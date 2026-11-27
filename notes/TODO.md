@@ -6,6 +6,12 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [ ] **2026-11-27 ~10:40 PM: STOP tooling; a quick brainstorm with the user in a NEW thread** (the user: "it's been
+      too much time spent on fine tuning the test function, it's draining all my usage"). Summary for it:
+      `notes/TESTING_JOURNEY.md` (versions, what works in main, what's not merged, trial 3, cost, open questions).
+      State: trial 3 scored, NOT GPT-audited (work account out of credits); round 4 on `livept` committed (`40f6e8c`,
+      7 fixes + controls), its watched run / suites / report NOT done (the Claude 5-hour limit cut the builder). Nothing
+      running.
 - [ ] **2026-11-25 ~06:30 PM: TESTING FIRST, game dev after (the user: "finish all these testing thing first ... once
       i'm satisfied then we'll talk about game dev").** Order (the user: A): (1) live play (branch `livept` in `dev`,
       NOT merged) -> (2) trial 3 -> (3) the creature-search speed-up; later: held + engine-on save points, leftovers.
