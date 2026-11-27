@@ -39,6 +39,10 @@ being built and tested), so this always shows where the work is right now.
         UI bugs nobody planted. Realtime: neither can catch a ~1 s cue. Next: GPT scoring audit, then the user's answer;
         then round 4 (livept lane items). Game fixes found: clipped driver prompt at the split, map "E" for the pad,
         starter refusal cut off (all real in the pictures; to the user with game dev).
+      - **~05:00 PM: GPT's scoring audit FAILED: "workspace is out of credits"** (the work account, the only one with
+        GPT Astra 6.2; the personal Codex has only gpt-6-luna). Task ready: `dev/notes/speed_research/trial3_score_audit_task.md`.
+        Asked the user: A refill -> GPT audits (scoring + round 4), B a fresh Claude auditor after the round-4 builder.
+        Round 4 builder (Claude) running on `livept` (`livept_round4_task.md`).
 - [x] **2026-11-25 03:45 PM: walked the user through how the AI tests the game** (new thread; skills learning-skill,
       me, testing-and-verification, project-memory). The user asked for it in chat, not as an app ("just explain here
       simply"), so a half-built learning page was deleted unpublished. Covered: robot players + walks, checks / frozen
