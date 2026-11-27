@@ -31,6 +31,14 @@ being built and tested), so this always shows where the work is right now.
         Players run from an empty folder `FindingNaresh/playbox` (own T3 project), not `main` (whose CLAUDE.md points
         at this TODO), and load NO skills (`testing-and-verification` §3c now names the trial's lookalikes and a plant).
         Session table drawn at random and sealed: plain sha256 `b5940cce3f26c235317a2aaca1eee135c1904abfccfbffad8d0f777c906fec0d`.
+      - **2026-11-27 ~04:55 PM: trial 3 PLAYED + SCORED (dev, branch `trial3`, `6eefb29`; `speed_research/trial3_result.md`).**
+        Calibration admitted 1 of 3 rows (/12 fuel `keeps_interest`); A' = trial 2's point with `stale_via` (replication);
+        /17 `no_fix` retired (live restore loses the held pot: a tool bug). GPT audit RUN WITH CHANGES -> amendment 1.
+        10 sessions (8 turn + 2 realtime), blind classifier (Claude) before the key. Claude: caught the fuel bug (18 s),
+        1 false alarm, A' planted no opportunity. GPT: fuel row partial (bars, not fuel), A' miss, 1 false alarm, 3 REAL
+        UI bugs nobody planted. Realtime: neither can catch a ~1 s cue. Next: GPT scoring audit, then the user's answer;
+        then round 4 (livept lane items). Game fixes found: clipped driver prompt at the split, map "E" for the pad,
+        starter refusal cut off (all real in the pictures; to the user with game dev).
 - [x] **2026-11-25 03:45 PM: walked the user through how the AI tests the game** (new thread; skills learning-skill,
       me, testing-and-verification, project-memory). The user asked for it in chat, not as an app ("just explain here
       simply"), so a half-built learning page was deleted unpublished. Covered: robot players + walks, checks / frozen
