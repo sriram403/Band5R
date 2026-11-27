@@ -6,6 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **2026-11-27 (brainstorm thread): explained the journey + asked 5 A / B questions** (GPT credits, livept merge or
+      park, "enough" testing, hearing speed-up, the 3 UI bugs) + the usage options (my pick: freeze tooling, back to
+      game dev). Waiting for the user's answers; then write them here and in CLAUDE.md / AGENTS.md if a rule changes.
 - [ ] **2026-11-27 ~10:40 PM: STOP tooling; a quick brainstorm with the user in a NEW thread** (the user: "it's been
       too much time spent on fine tuning the test function, it's draining all my usage"). Summary for it:
       `notes/TESTING_JOURNEY.md` (versions, what works in main, what's not merged, trial 3, cost, open questions).
