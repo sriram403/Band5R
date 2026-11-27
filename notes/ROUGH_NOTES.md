@@ -936,3 +936,11 @@ happened, the fix, and the habit to keep.
   audit showed the first pot only reaches 67.5 % coolant, under the 75 % repair threshold, so the bug can't show there.
   Habit: for each planted bug in a test design, trace in the code WHEN and WHERE its effect reaches the screen from the
   chosen moment before calling the session valid.
+- **2026-11-27 (trial-3 referee), "players can't read extras" was still only an instruction.** Assumed (the hand-off):
+  the sealed folder in `extras` was out of the players' reach. Reality: no permission rule blocks it; every child runs
+  with full disk access. Also: a player started in `main` auto-loads `CLAUDE.md`, which says "start with
+  `notes/TODO.md`", and TODO names the trial's plants; and the skill trial 2's players loaded
+  (`testing-and-verification`) now describes this trial's lookalikes and a plant. Fix: the key, rubric and finished
+  sessions only encrypted (`extras/referee/vault.sh`), the seal file wiped after `ready`, players in an empty
+  `playbox` folder, no skills. Habit: list what a child auto-loads (its folder's instruction files, the files those
+  point to, the skills it's told to load) as well as what it can reach, before every blind session.

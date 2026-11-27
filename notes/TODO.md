@@ -23,6 +23,14 @@ being built and tested), so this always shows where the work is right now.
         12 scored + 2 realtime). Next: calibration (`trial3_calibrate_task.md`, a Claude builder, branch `trial3` from
         `livept`), then the referee seals the key + rubric, then the sessions.
       - **New thread (the user, ~06:30 PM):** trial 3 runs there.
+      - **2026-11-27 (trial-3 referee thread):** calibration builder started (Claude Opus 5.5 high, branch `trial3`
+        from `livept` in dev). Game meter -> `extras/referee/meter_trial3.log`. **Blind by construction (new):**
+        `extras` was readable by every child (full access; trial 2's "can't read" was an instruction), so the key, the
+        rubric and each finished session's report + pictures live only encrypted (`extras/referee/vault.sh`, AES,
+        password held by the referee thread); the seal file is wiped right after `ready` (the game reads it once).
+        Players run from an empty folder `FindingNaresh/playbox` (own T3 project), not `main` (whose CLAUDE.md points
+        at this TODO), and load NO skills (`testing-and-verification` §3c now names the trial's lookalikes and a plant).
+        Session table drawn at random and sealed: plain sha256 `b5940cce3f26c235317a2aaca1eee135c1904abfccfbffad8d0f777c906fec0d`.
 - [x] **2026-11-25 03:45 PM: walked the user through how the AI tests the game** (new thread; skills learning-skill,
       me, testing-and-verification, project-memory). The user asked for it in chat, not as an app ("just explain here
       simply"), so a half-built learning page was deleted unpublished. Covered: robot players + walks, checks / frozen
