@@ -14,6 +14,10 @@ being built and tested), so this always shows where the work is right now.
 - [x] **2026-12-01: trial 3's UI bugs FIXED + pushed (`uifix` -> main).** Key line + warning span the half and wrap;
       33 texts name the pad button "(E / X)"; ramp hut "crouch (C)" -> Ctrl / B. Check `hud_text`: clean 7/7 PASS;
       plants `hud_box`, `keys_kb_only` FAIL all 4 bug rows (ledger 2026-12-01).
+- [~] **2026-12-01: v8 BUILDER running** (Claude Opus 5.5 high, branch `v8` in `../dev`, task
+      `../dev/notes/v8/build_task.md`, spec `spec_merged.md`: both specs + both cross-audits applied, rulings marked; the
+      speed dial deferred per pick A, its design kept in §9). Budget 25 game min, one check round, a recorded fresh ghat
+      walk. Next: GPT audits the result (one check), the video to the user, the user's OK, merge + push.
 - [~] **2026-12-01: asked the user** A) v8 without the speed dial now (the dial saves ~5 % on the ghat walk: Claude's
       spec, section 0), add it later for walking-heavy puzzles; B) all of v8 now. Merging the audits towards A meanwhile.
 - [ ] **2026-12-01: NEXT = game dev, in a new thread** (the user: "let's move to game dev"). Order: (1) build TESTING_METHOD
