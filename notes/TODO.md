@@ -6,6 +6,10 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **2026-12-01 (game-dev thread): building v8.** GPT credits back (the user): two-model rule, lean. Two blind specs
+      running (GPT Astra 6.2 high Standard + Claude Opus 5.5 high) from `../dev/notes/v8/brief.md` -> `spec_gpt.md` /
+      `spec_claude.md`; next: cross-audit, merge, one Claude builder on branch `v8` in `../dev`, one GPT check, video,
+      the user's OK, merge + push. GPT children always on the Standard tier (the user).
 - [ ] **2026-12-01: NEXT = game dev, in a new thread** (the user: "let's move to game dev"). Order: (1) build TESTING_METHOD
       v8 (movers report progress + named blocker + screenshot looked at first; speed dial per step; creature call);
       (2) fix trial 3's 3 real UI bugs (driver prompt clipped at the split, map "E" shown to the pad player, starter

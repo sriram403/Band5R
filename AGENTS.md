@@ -101,7 +101,7 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 - **GPT plans, Claude builds (the user, 2026-11-10).** GPT (Codex) writes no game code or game
   test code and doesn't run the game: it designs, audits, reviews and writes a spec in a file; a
   Claude builder builds exactly that and reports what it had to change. (AI limit, 2026-11: re-test
-  on newer models.) Skill: `game-dev` §1.6. **The GPT model (the user, 2026-11-24): GPT Astra 6.2, high** (`gpt-6.2-astra`) for every GPT role.
+  on newer models.) Skill: `game-dev` §1.6. **The GPT model (the user, 2026-11-24): GPT Astra 6.2, high** (`gpt-6.2-astra`) for every GPT role, **on the Standard tier** (`serviceTier: "default"`; Astra defaults to "priority" = Fast; Fast only when the user asks; Claude children `fastMode: false`; the user, 2026-12-01).
   **Exception, GPT as the TESTER (the user: A, 2026-11-25 02:04 PM; the experiment in `notes/TODO.md`):** a GPT child
   whose task file is a TESTER task (first: `notes/speed_research/step9_gpt_test_task.md`) RUNS the game's tests and
   walks and judges them; it still writes no game code and no test code. **Runs on the work account (the user: A,
