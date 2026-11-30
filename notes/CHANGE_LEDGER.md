@@ -804,3 +804,19 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   history or `appdata/`. Could break: nothing in the game; the control only. Tests: 13/13 in `dev` and in a clean
   `--depth 1` clone without `appdata/` (the old control: 0/1 there); guard off 5 BAD; t3 137/137, rv1 149/149, autoq
   80/81 in `dev` (the lane-lock row SKIPPED: the referee's walk held the real lock) and 81/81 in the clean clone.
+
+## 2026-12-01 trial 3's three UI bugs (branch `uifix` in `dev`; a bug fix: merged + pushed once its checks pass)
+- **Changed:** `PlayerHUD.gd`: the key prompt and the warning line span the player's view (16 px margins) and wrap;
+  the key line wraps only between items (no-break spaces inside an item, `_on_prompt`); the warning sits at y 132,
+  under the objective / hint / "[P] Phone" lines (was 96, could overlap the phone line). 33 game texts name the pad
+  button beside the keyboard key, "(E / X)" (`Story.gd` hints + openings, `MapState.who_has_it`, `Camper` tarp refusal,
+  `WindmillPower` napin line + starter note, `RampJump` note); the ramp hut's "crouch (C)" corrected to Ctrl / B.
+  One-off generator `tools/gen/keys_both_devices.py`. Plants `hud_box`, `keys_kb_only` (`Plant.gd`).
+- **Could break:** anything matching the old texts exactly (none found in tests / tools); a prompt now on two lines
+  where it was one (taller, centred under the crosshair); the warning 36 px lower.
+- **Tests:** new scenario `hud_text` (in the full order after `cockpit`): split view on, the driver's key line and the
+  longest starter refusal inside each half, no key parted from its action, every story text + the map line name the
+  pad button. Planted `hud_box,keys_kb_only` -> must FAIL the clip rows and the key row; clean PASS.
+  **Result:** clean 7/7 PASS; planted: key line FAIL (822 px in a 796 px half), both refusals FAIL (906 px), key text
+  FAIL ("map line to P2: '(E)'"); the picture of each matches trial 3's. ~1.5 game s per run, ~2 min wall each.
+  Not run: the full set (bug fix, not a milestone); no video (a still HUD layout: the two pictures show it).

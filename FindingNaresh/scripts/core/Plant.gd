@@ -36,6 +36,10 @@ extends RefCounted
 ##   wheel_unlinked  after a load the ramp loses track of its wheel in the hut (h1, found by a resumed walk)
 ##   stale_via       on its round it keeps a waypoint chosen elsewhere even when it lies across the van: taken
 ##                   to the nose by its own circling, it pushes at the van for good (the step-9 hang, 2026-11-25)
+##   hud_box         the driver's key line and the warning line sit in fixed boxes again: long ones run past
+##                   the split (trial 3, 2026-12-01)
+##   keys_kb_only    the map tells the other player to take it off them with "(E)" only, a pad player too
+##                   (trial 3, 2026-12-01)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

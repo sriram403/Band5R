@@ -531,7 +531,7 @@ func _open_chest(p: PlayerRig) -> void:
 	var st = boot.get("story")
 	if st != null:
 		st.flags["napin"] = true
-	p.say("The napin: a brass map pin with a little dial. Whoever has the map can stick it in (M, then click): the van's nav points at it.", 8.0)
+	p.say("The napin: a brass map pin with a little dial. Whoever has the map can stick it in (M / D-pad down, then click / A): the van's nav points at it.", 8.0)
 
 
 # --- saving ----------------------------------------------------------------------
@@ -815,7 +815,7 @@ func _build_lever() -> void:
 	a.set_meta("hold_fn", func(p, dt: float): _hold_lever(p, dt))
 	base.add_child(a)
 	NareshNote.make(base, "wm_lever", Vector3(0, 0.45, -0.26), 180.0,
-		"Starter lever. Hold it down till she catches the wind, don't let go.\nThe footings are cracked and the legs walk when she spins up.\nHead-butt them back (G). Works every time.\n- N")
+		"Starter lever. Hold it down till she catches the wind, don't let go.\nThe footings are cracked and the legs walk when she spins up.\nHead-butt them back (G / RB). Works every time.\n- N")
 
 
 func _local_ground(at: Vector3) -> float:

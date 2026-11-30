@@ -323,7 +323,7 @@ func _build_hut(hx: Transform3D) -> void:
 	hut.add_child(crate)
 	var legup_note := Vector3(wx + ws * (T * 0.5 + 0.03), 1.55, 1.05)
 	NareshNote.make(hut, "rj_legup", legup_note, 90.0 * ws,
-		"Too high for one. My friend crouched by the crate (C) and I went up off his back (jump). He weighs nothing.")
+		"Too high for one. My friend crouched by the crate (Ctrl / B) and I went up off his back (jump). He weighs nothing.")
 
 
 # --- running -------------------------------------------------------------------

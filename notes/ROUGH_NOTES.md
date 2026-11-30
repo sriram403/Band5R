@@ -963,3 +963,16 @@ happened, the fix, and the habit to keep.
 - **2026-11-27 (trial-3 referee), I reached for `sed -i` again; the guard stopped it.** A one-line title change on a
   copied file. No harm (blocked before it ran); done with cp + Edit. The guard (`no_shell_patch.py`) did its job on
   its second day.
+- **2026-12-01 (game-dev thread, trial 3's UI bugs), a clipping check that passed on the wrong screen.** Assumed: the
+  test game shows the split view, as trial 3's pictures did. Reality: with no pad plugged in the game starts SOLO
+  (one full-width view, "TAB switches player"), so "the key line stays inside P1's half" passed at 1598 px wide and
+  would have passed on the old bug too. Seen in the run's own log line (HUD size) and its picture. Fix: `t_hud_text`
+  switches to `Layout.SIDE_BY_SIDE` itself, checks the half is < 900 px, puts the layout back. Habit: a layout check
+  logs the container size and asserts the layout it is about; look at its picture before believing a PASS.
+- **2026-12-01, `:=` from an untyped value, twice in one scenario.** `PlayTest.boot` is untyped, so
+  `var ms := boot.map_state` and `var layout0 := boot.layout` don't compile (the compile step caught each in
+  seconds, nothing ran). Habit: in PlayTest, anything read through `boot.` gets an explicit type (`var x: int = ...`).
+- **2026-12-01, "the map says (E) to the pad player" was ~30 texts.** The trial reported one line; a scan of every
+  story text found keyboard-only keys all over the early game, and one wrong key (the ramp hut: "crouches on the
+  crate (C)"; crouch is Ctrl / B, C swaps seats). Habit: a text bug found once gets a scan over every text of its kind
+  (`t_hud_text`'s key scan now guards all story texts).

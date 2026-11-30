@@ -77,11 +77,16 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	_prompt = _label(22, Color(1, 1, 1, 0.95))
 	# Just under the crosshair, where you are already looking. At the bottom
 	# of the screen it sat on top of the driver's gauges.
-	_prompt.set_anchors_preset(Control.PRESET_CENTER)
-	_prompt.offset_left = -360
-	_prompt.offset_right = 360
+	# Trial 3 (2026-12-01): a fixed 720 px box let the driver's long key line run past the split; now it spans
+	# this player's view (16 px margins) and wraps, only between items (see _on_prompt)
+	_prompt.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	_prompt.anchor_top = 0.5
+	_prompt.anchor_bottom = 0.5
+	_prompt.offset_left = 16
+	_prompt.offset_right = -16
 	_prompt.offset_top = 40
 	_prompt.offset_bottom = 72
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_prompt)
 
@@ -123,13 +128,29 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	add_child(_hint)
 
 	_warn = _label(20, Color(1.0, 0.45, 0.35))
-	_warn.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_warn.offset_left = -300
-	_warn.offset_right = 300
-	_warn.offset_top = 96
-	_warn.offset_bottom = 126
+	# Trial 3 (2026-12-01): the starter refusal ran off the screen edge; it spans the view and wraps
+	_warn.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_warn.offset_left = 16
+	_warn.offset_right = -16
+	_warn.offset_top = 132         # under the objective, its hint line and the "[P] Phone" line (~126)
+	_warn.offset_bottom = 162
+	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_warn)
+	if Plant.on("hud_box"):
+		# test only: the boxes as they were before trial 3's fix (fixed width, no wrap)
+		for l in [_prompt, _warn]:
+			(l as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+		_prompt.set_anchors_preset(Control.PRESET_CENTER)
+		_prompt.offset_left = -360
+		_prompt.offset_right = 360
+		_prompt.offset_top = 40
+		_prompt.offset_bottom = 72
+		_warn.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_warn.offset_left = -300
+		_warn.offset_right = 300
+		_warn.offset_top = 96
+		_warn.offset_bottom = 126
 
 	# current objective, shared by both players; hold the hint key for more
 	_objective = _label(16, Color(1.0, 0.93, 0.70))
@@ -274,7 +295,15 @@ func _label(sz: int, col: Color) -> Label:
 
 
 func _on_prompt(text: String) -> void:
-	_prompt.text = text
+	# items are split by 3+ spaces ("[X]  Start engine     [E]  Get out"): spaces inside an item become
+	# no-break spaces, so a wrapped line never parts a key from its action
+	var items := _rx_items.sub(text.strip_edges(), "\n", true).split("\n")
+	for k in items.size():
+		items[k] = items[k].replace(" ", String.chr(0xA0))
+	_prompt.text = "     ".join(items)
+
+
+var _rx_items := RegEx.create_from_string(" {3,}")
 
 
 ## A note on screen. Plain text shows exactly as written; text starting
