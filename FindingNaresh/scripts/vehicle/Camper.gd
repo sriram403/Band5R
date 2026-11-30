@@ -1632,7 +1632,7 @@ func toggle_engine() -> void:
 		_fail_start("Too hot to start - %d C. Needs to cool below %d." % [int(temp), int(RESTART_BELOW)])
 		return
 	if attack != null and attack.tarped:
-		_fail_start("It's under the tarp. Get out and pull it off first (hold E at a back corner).")
+		_fail_start("It's under the tarp. Get out and pull it off first (hold E / X at a back corner).")
 		return
 	engine_on = true
 	temp = maxf(temp, TEMP_AMBIENT + 1.0)

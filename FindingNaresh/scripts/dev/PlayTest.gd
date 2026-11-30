@@ -751,7 +751,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -9021,6 +9021,69 @@ func t_enter() -> void:
 	await wait(0.3)
 	log_line("P2 at the occupied driver's door: '%s'" % p2().prompt_text)
 	check(p2().prompt_text.contains("taken"), "an occupied seat says so instead of offering a dead button")
+
+
+## Trial 3's three UI bugs (2026-12-01), each with its own check and plant: the driver's key line ran past the
+## split (plant hud_box), the starter's refusal ran off the screen edge (hud_box), and the map told a pad player
+## "(E)" (keys_kb_only). The text scan also covers every story text: a keyboard key named without its pad button.
+func t_hud_text() -> void:
+	await reset_camper(6)
+	await seat_p1_driver()
+	var c := camper()
+	if c.engine_on:
+		c.toggle_engine()
+	c.parking_brake = true
+	if p2().seat == null:
+		p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	# the split view (800 px halves) is where it clipped; a keyboard-only test machine starts solo (full width)
+	var layout0: int = boot.layout
+	boot._set_layout(Boot.Layout.SIDE_BY_SIDE)
+	await wait(0.5)
+	var h1: PlayerHUD = boot.huds[0]
+	var h2: PlayerHUD = boot.huds[1]
+	check(h1.get_global_rect().size.x < 900.0, "hud_text: the split view is on (P1's half %.0f px wide)" % h1.get_global_rect().size.x)
+	var pr: Label = h1._prompt
+	log_line("hud_text: P1 prompt '%s', label %s in HUD %s" % [p1().prompt_text, pr.get_global_rect(), h1.get_global_rect()])
+	check(p1().prompt_text.length() > 40, "hud_text: the driver's key line is up (engine off, handbrake on)")
+	check(h1.get_global_rect().encloses(pr.get_global_rect()), "hud_text: the driver's key line stays inside P1's half")
+	var split := false
+	for item in pr.text.split("     "):
+		split = split or String(item).strip_edges().contains(" ")
+	check(not split, "hud_text: no key is parted from its action when the line wraps ('%s')" % pr.text)
+	# the longest starter refusal, on both halves
+	c.start_fail = "The starter turns, the engine won't catch: the radiator is boiled dry. It needs coolant, or water."
+	c.start_fail_t = 4.0
+	await wait(0.3)               # the HUD fills the line on its own update (2 frames read it still empty)
+	for h in [h1, h2]:
+		var w: Label = (h as PlayerHUD)._warn
+		log_line("hud_text: warn '%s' %s in %s" % [w.text, w.get_global_rect(), (h as PlayerHUD).get_global_rect()])
+		check(w.text == c.start_fail and (h as PlayerHUD).get_global_rect().encloses(w.get_global_rect()),
+			"hud_text: the starter's refusal stays inside P%d's half" % ((h as PlayerHUD).player.index + 1))
+	await shot("hud_text_driver")
+	c.start_fail_t = 0.0
+	# keys: every text a player reads names the pad button beside a keyboard key ("(Ctrl / B)")
+	var texts: Array = []
+	var ms: MapState = boot.map_state
+	var was: int = ms.holder
+	ms.holder = 0
+	texts.append(["map line to P2", ms.who_has_it(1)])
+	ms.holder = was
+	var st := get_tree().get_first_node_in_group("story") as Story
+	for row in Story.P1_OPENING + Story.P2_OPENING:
+		texts.append(["opening", String(row[0]) + " | " + String(row[1])])
+	for o in st.objectives:
+		texts.append([String(o.get("id", "?")), String(o.get("text", "")) + " | " + String(o.get("hint", ""))])
+	var rx := RegEx.create_from_string(r"\((?:hold |tap )?(?:[A-Z]|Ctrl|Space)[),]|\b(?:press|hold|with|Hold|Press) (?:[A-Z]|Ctrl|Space)\b(?! /| or | \()|\b[A-Z] starts\b")
+	var bad: Array = []
+	for t in texts:
+		var m := rx.search(String(t[1]))
+		if m != null:
+			bad.append("%s: '%s'" % [t[0], m.get_string()])
+	log_line("hud_text: %d texts scanned, keyboard-only: %s" % [texts.size(), str(bad)])
+	check(texts.size() > 20 and bad.is_empty(), "hud_text: no text names a keyboard key without its pad button (%s)" % str(bad.slice(0, 4)))
+	boot._set_layout(layout0)
+	p2().force_exit = true
+	await physics_frames(3)
 
 
 func t_cockpit() -> void:

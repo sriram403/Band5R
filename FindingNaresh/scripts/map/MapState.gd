@@ -198,7 +198,9 @@ func lose_napin() -> void:
 func who_has_it(i: int) -> String:
 	if holder < 0:
 		return "The map is on the desk upstairs at P2's house."
-	return "P%d has the map. Go and take it off them (E)." % (holder + 1)
+	if Plant.on("keys_kb_only"):
+		return "P%d has the map. Go and take it off them (E)." % (holder + 1)
+	return "P%d has the map. Go and take it off them (E / X)." % (holder + 1)
 
 
 ## Remove the stamp nearest to a point, if one is within `radius` metres.
