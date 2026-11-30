@@ -219,7 +219,9 @@ Why: the step limits ("within 40 s") are guessed by the AI and cost their full l
 guesses of "how long will this take" are unreliable. Engine speed-up broke on code reading the PC clock.
 1. **Stuck = no progress, reported by the mover** (the user: my pick A). Every 0.1 s each mover (player, Naresh, van,
    creature) reports its distance to its current goal, what it is touching, and whether a path to the goal exists.
-   No closer for ~2 s -> FAIL at once with the blocker's name ("P1 stuck on: van's back wheel"). Standing still is
+   No closer for ~2 s -> FAIL at once with the blocker's name ("P1 stuck on: van's back wheel"). **The screenshot stays**
+   (the user, 2026-12-01): every stuck or failed step also takes a shot of that moment from an angle that shows it, and
+   the AI LOOKS at it first; the reports only support the picture (CLAUDE.md "Debug with pictures"). Standing still is
    allowed only where the step says so (waiting for a door). The long step limits stay only as a safety net: 3x the
    time MEASURED on the first clean run, never guessed.
 2. **A speed dial per step, not the engine** (the user's way): movers (walk, drive, creature move) run at 2x; clocks

@@ -6,6 +6,12 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [ ] **2026-12-01: NEXT = game dev, in a new thread** (the user: "let's move to game dev"). Order: (1) build TESTING_METHOD
+      v8 (movers report progress + named blocker + screenshot looked at first; speed dial per step; creature call);
+      (2) fix trial 3's 3 real UI bugs (driver prompt clipped at the split, map "E" shown to the pad player, starter
+      refusal cut off; pictures in `../dev/notes/speed_research/trial3_result.md`), each with its own check;
+      (3) ask the user which part of the game comes next. GPT work account is out of credits: the two-model rule for
+      v8 needs the user's A / B (pick: Claude-only for this small tooling build).
 - [x] **2026-12-01: live AI play PARKED (the user).** Branch `livept` in `dev` stays as it is (round 4 `40f6e8c`, no
       watched run, no more audits); trial 3 stays scored, unaudited. Come back only if the test method we designed
       together (TESTING_METHOD v8) doesn't work. New library skill `brainstorm-together` (the format of this session);
