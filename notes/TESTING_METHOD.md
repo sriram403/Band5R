@@ -224,7 +224,11 @@ guesses of "how long will this take" are unreliable. Engine speed-up broke on co
    time MEASURED on the first clean run, never guessed.
 2. **A speed dial per step, not the engine** (the user's way): movers (walk, drive, creature move) run at 2x; clocks
    (fuel, breath, storm, hearing) stay normal, so nothing reads the wrong time. A step whose puzzle cares about speed
-   (a van jump, the storm) is set to 1x. **Self-tuning:** a step that fails at 2x is replayed at 1x from its save point;
+   (a van jump, the storm) is set to 1x. **Set when the puzzle is built or tuned** (the user, 2026-12-01): whoever
+   builds a puzzle knows which sections care about speed (the speed ramp vs a normal drive), so those steps are
+   written as 1x in the walk from the start. **Self-tuning for the cases nobody foresaw:** a step that fails at 2x is replayed at 1x from its save point;
    passes at 1x -> a speed-made fake failure, that step is marked 1x for good; fails at 1x too -> a real bug. The AI
    sets and re-sets the dial as it goes. Videos may be sped up the same way (the user: fine).
 3. No video shortening (the user: not needed).
+4. **Creature call** (the user: A): in a test that isn't about HOW the creature finds the players, it starts near them,
+   so nobody waits minutes for it to wander over.

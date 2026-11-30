@@ -9,8 +9,8 @@ being built and tested), so this always shows where the work is right now.
 - [ ] **2026-12-01: test changes decided, to build first thing in the game-dev thread** (`notes/TESTING_METHOD.md` v8):
       (1) movers report progress / what they touch / path exists; stuck = no closer for ~2 s, named blocker; step
       limits only as a measured 3x safety net; (2) a speed dial per step: movers 2x, clocks normal, speed-sensitive steps
-      1x, a 2x failure replayed at 1x decides fake vs real; (3) no video shortening. Open: the "creature call" (start it
-      near the players in tests that aren't about how it finds you), asked the user.
+      1x (known ones set when the puzzle is built / tuned; a 2x failure replayed at 1x catches the rest); (3) no video
+      shortening; (4) creature call (the user: A): it starts near the players in tests that aren't about how it finds you.
 - [ ] **PARKED, for when the script flow hits a problem (the user, 2026-11-30): GPT live play vs our scripted walks.**
       Not for finding bugs (the user does that) but to see whether GPT, given a walk's steps as plain instructions,
       plays them through correctly in real time. If it does, the walks and their "stuck -> report back" flow may not
