@@ -212,3 +212,19 @@ marks every change **TO PROVE** until its own planted control passes. The tools 
    fresh with the reason; a new puzzle gets `restore_check.py` (a diagnostic of what the restore misses).
 7. **Never tell a blind runner how many holes exist** (it stopped at the count).
 
+
+## v8 (the user, 2026-12-01): movers report on themselves, a speed dial per step (DECIDED, NOT BUILT)
+
+Why: the step limits ("within 40 s") are guessed by the AI and cost their full length on every silent failure; AI
+guesses of "how long will this take" are unreliable. Engine speed-up broke on code reading the PC clock.
+1. **Stuck = no progress, reported by the mover** (the user: my pick A). Every 0.1 s each mover (player, Naresh, van,
+   creature) reports its distance to its current goal, what it is touching, and whether a path to the goal exists.
+   No closer for ~2 s -> FAIL at once with the blocker's name ("P1 stuck on: van's back wheel"). Standing still is
+   allowed only where the step says so (waiting for a door). The long step limits stay only as a safety net: 3x the
+   time MEASURED on the first clean run, never guessed.
+2. **A speed dial per step, not the engine** (the user's way): movers (walk, drive, creature move) run at 2x; clocks
+   (fuel, breath, storm, hearing) stay normal, so nothing reads the wrong time. A step whose puzzle cares about speed
+   (a van jump, the storm) is set to 1x. **Self-tuning:** a step that fails at 2x is replayed at 1x from its save point;
+   passes at 1x -> a speed-made fake failure, that step is marked 1x for good; fails at 1x too -> a real bug. The AI
+   sets and re-sets the dial as it goes. Videos may be sped up the same way (the user: fine).
+3. No video shortening (the user: not needed).
