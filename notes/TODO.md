@@ -6,6 +6,14 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [ ] **PARKED, for when the script flow hits a problem (the user, 2026-11-30): GPT live play vs our scripted walks.**
+      Not for finding bugs (the user does that) but to see whether GPT, given a walk's steps as plain instructions,
+      plays them through correctly in real time. If it does, the walks and their "stuck -> report back" flow may not
+      be needed. Measure: did it follow every step, how it handles real time, and how much context it uses per walk.
+      Only when the current flow causes trouble. Live play lives on `livept` in `dev` (not merged).
+- [ ] **LATER, own project (the user, 2026-11-30): a model benchmark** that gives a profile per subject (what each
+      model catches, misses, steady or spiky, real time, cost), pushed to GitHub. Rule written in the
+      `two-model-research` skill §3.
 - [~] **2026-11-27 (brainstorm thread): explained the journey + asked 5 A / B questions** (GPT credits, livept merge or
       park, "enough" testing, hearing speed-up, the 3 UI bugs) + the usage options (my pick: freeze tooling, back to
       game dev). Waiting for the user's answers; then write them here and in CLAUDE.md / AGENTS.md if a rule changes.
