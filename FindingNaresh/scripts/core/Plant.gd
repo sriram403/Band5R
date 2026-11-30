@@ -40,11 +40,26 @@ extends RefCounted
 ##                   the split (trial 3, 2026-12-01)
 ##   keys_kb_only    the map tells the other player to take it off them with "(E)" only, a pad player too
 ##                   (trial 3, 2026-12-01)
+## v8 (TESTING_METHOD v8, 2026-12-01: the stuck rule, the stuck picture, the creature call; proved by
+## tools/method/prove_v8.py on the probe walk tools/live/v8probe.json; placed by PlayTest.v8_plant /
+## creature_call, which do nothing without them):
+##   rock_in_path    an impassable cup `rock_planted` round P1's line (the goal reachable round it)
+##   rock_in_path_p2 the same round P2's line
+##   naresh_wall     a closed pen `wall_planted` round Naresh's GO goal
+##   creature_wall   a closed box `crate_planted` round the called creature
+##   van_log         a log `log_planted` across the van's short drive
+##   call_in_view    the creature call ignores P2's view (its spot can land in front of P2)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 
 static var _names := {}
 static var _read := false
+
+
+## Every plant this game was started with (LiveControl writes them into a walk run's run.json).
+static func all() -> Array:
+	on("")
+	return _names.keys().filter(func(k): return String(k) != "")
 
 
 static func on(name: String) -> bool:

@@ -1,5 +1,8 @@
 # v8 build task (Claude builder, 2026-12-01)
 
+AUDITED: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/notes/v8/audit_gpt_of_claude.md
+(GPT-6.2 Astra audited Claude's spec; and Claude audited GPT's spec: notes/v8/audit_claude_of_gpt.md); `spec_merged.md` applies both audits' changes, disputes ruled with reasons in it.
+
 READ-ONLY: `notes/v8/spec_claude.md`, `spec_gpt.md`, `audit_*.md`, `brief.md`, `audit_brief.md` (background only; the
 spec you build is `spec_merged.md`). Do not edit anything in `D:\mine\Agentics\T3_Code_Works\FindingNaresh\main`.
 DO-NOT-READ: `notes/speed_research/trial3_blind/`, `extras/referee/` (sealed trial material, unrelated).

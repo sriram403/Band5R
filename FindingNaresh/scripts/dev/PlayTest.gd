@@ -4805,6 +4805,323 @@ func obs_shot(tag: String, from: Vector3, at: Vector3) -> void:
 		prev.current = true
 
 
+# --- v8 (notes/v8/spec_merged.md, test only): the movers' goals, the stuck picture, the creature call ---
+
+var goals := {}                  ## "p1" / "p2" -> {to, arrive, by, action_id}: while a walk helper owns the player
+var van_goal := {}               ## {road, stop_idx, ad, id} while drive_until drives (cleared before its braking)
+var _van_goal_n := 0
+var _action_n := 0
+
+
+## A walk helper takes a player. A parent action (LiveControl's walk and its sidesteps) keeps its own goal:
+## -> the key this call set ("" = a parent owns it, nothing to clear).
+func goal_set(k: String, to: Vector3, arrive: float, by: String) -> String:
+	if goals.has(k):
+		return ""
+	_action_n += 1
+	goals[k] = {"to": to, "arrive": arrive, "by": by, "action_id": _action_n}
+	return k
+
+
+func goal_clear(k: String) -> void:
+	if k != "":
+		goals.erase(k)
+
+
+func _f3v(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.1), snappedf(v.y, 0.1), snappedf(v.z, 0.1)]
+
+
+## The stuck picture (spec 5): a temporary 1280x720 SubViewport on the same world with its own camera; no
+## player is moved. Camera at the mover / blocker midpoint, 4 m out sideways (6 m: far), 1.6 m up, looking
+## at the midpoint + 0.5 m; the left side, else the right if that line is blocked, else 45 deg above. No
+## blocker: side-on across the heading. -> the PNG's path (checked written and decodable) or "no picture: ...".
+func shot_side(tag: String, mover_pos: Vector3, blocker_pos: Vector3, heading := Vector3.FORWARD, out := "",
+		caption := "", far := false, ex: Array[RID] = []) -> String:
+	if headless:
+		return "no picture: headless"
+	var has_b := blocker_pos != Vector3.INF and blocker_pos.is_finite()
+	var mid := (mover_pos + blocker_pos) * 0.5 if has_b else mover_pos
+	var axis := Vector3(blocker_pos.x - mover_pos.x, 0, blocker_pos.z - mover_pos.z) if has_b else Vector3(heading.x, 0, heading.z)
+	if axis.length() < 0.05:
+		axis = Vector3(heading.x, 0, heading.z)
+	if axis.length() < 0.05:
+		axis = Vector3.FORWARD
+	axis = axis.normalized()
+	var side := Vector3(-axis.z, 0, axis.x)
+	var dist := 6.0 if far else 4.0
+	var look := mid + Vector3.UP * 0.5
+	var world: World3D = boot.viewports[0].find_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state
+	var cam_at := Vector3.INF
+	var where := ""
+	for opt in [["left", side * dist + Vector3.UP * 1.6], ["right", -side * dist + Vector3.UP * 1.6],
+			["45 deg above", side * dist * 0.7071 + Vector3.UP * (dist * 0.7071 + 0.5)]]:
+		var c: Vector3 = mid + opt[1]
+		cam_at = c
+		where = String(opt[0])
+		var under := c.y < Landscape.ground(c.x, c.z) + 0.3
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(c, look, 0xFFFFFFFF, ex))
+		if h.is_empty() and not under:
+			break
+	if nodraw:
+		_picture = true
+		RenderingServer.render_loop_enabled = true
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.world_3d = world
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.fov = 60.0
+	sv.add_child(cam)
+	if caption != "":
+		var lb := Label.new()
+		lb.text = caption
+		lb.position = Vector2(14, 10)
+		lb.add_theme_font_size_override("font_size", 22)
+		lb.add_theme_color_override("font_color", Color.WHITE)
+		lb.add_theme_color_override("font_outline_color", Color.BLACK)
+		lb.add_theme_constant_override("outline_size", 6)
+		sv.add_child(lb)
+	add_child(sv)
+	cam.global_transform = Transform3D(Basis.looking_at(look - cam_at, Vector3.UP), cam_at)
+	cam.current = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := sv.get_texture().get_image()
+	sv.queue_free()
+	if nodraw:
+		_nd_picture_done("shot_side " + tag)
+	var path := out if out != "" else ProjectSettings.globalize_path(shots_dir + "/test_%s.png" % tag)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err := img.save_png(path)
+	var back := Image.load_from_file(path)
+	if err != OK or back == null or back.get_width() != 1280 or back.get_height() != 720:
+		return "no picture: %s not written or not decodable (err %d)" % [path, err]
+	log_line("shot_side %s: from the %s at %s" % [path, where, str(_f3v(cam_at))])
+	return path
+
+
+var call_info := ""              ## the last creature call's walk line
+var call_spot := {}              ## {creature, from, spot, mid, dist, in_view: [P1, P2]} (call_ok judges it)
+
+
+## The ground (or a deck) under a point: a ray down from 30 m above it. INF = nothing.
+func _ground_y(at: Vector3) -> float:
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, at.y + 30.0, at.z), Vector3(at.x, at.y - 60.0, at.z), 1)
+	q.exclude = [p1().get_rid(), p2().get_rid()]
+	var h := space.intersect_ray(q)
+	return (h["position"] as Vector3).y if not h.is_empty() else INF
+
+
+## Is a body-height point in this camera's view: inside its frustum and a clear line to it.
+func _in_view(cam: Camera3D, at: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	if cam == null:
+		return false
+	var pt3 := at + Vector3.UP * 1.3
+	if not cam.is_position_in_frustum(pt3):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, pt3, 1 | 8 | 64, [p1().get_rid(), p2().get_rid()])
+	return space.intersect_ray(q).is_empty()
+
+
+## The creature call (spec 7): the nearest creature with no director, awake and not at a post, moved to a
+## spot 12-18 m from the players' midpoint, out of BOTH players' views (frustum + a clear line at body
+## height), off the roads (ROAD_HALF + 2), clear for its capsule, on a slope < 25 deg, outside both catch
+## radii; deterministic candidates (rings round the midpoint, starting behind P1's camera). None fits ->
+## refused, nothing changed. Its mind reset to WANDER, suspicion 0, no target, still. The declared setup.
+func creature_call(dist: float) -> bool:
+	call_spot = {}
+	var mid := (p1().global_position + p2().global_position) * 0.5
+	var best: Creature = null
+	for n in get_tree().get_nodes_in_group("creature"):
+		var cr := n as Creature
+		if cr.director.is_valid() or cr.dormant or cr.keeps_post:
+			continue
+		if best == null or cr.global_position.distance_to(mid) < best.global_position.distance_to(mid):
+			best = cr
+	if best == null:
+		call_info = "creature call refused: no creature without a director, awake and off its post"
+		return false
+	var cams: Array[Camera3D] = []
+	for vp in boot.viewports:
+		cams.append(vp.get_camera_3d())
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var back := Vector3(0, 0, 1)
+	if cams[0] != null:
+		back = cams[0].global_transform.basis.z
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.01 else Vector3(0, 0, 1)
+	var radii: Array[float] = [clampf(dist, 12.0, 18.0)]
+	for dr in [1.5, -1.5, 3.0, -3.0]:
+		var r: float = clampf(dist, 12.0, 18.0) + dr
+		if r >= 12.0 and r <= 18.0:
+			radii.append(r)
+	var ignore_p2 := Plant.on("call_in_view")     # planted (v8/call): the call ignores P2's view
+	var cap := CapsuleShape3D.new()
+	cap.radius = Creature.BODY_R
+	cap.height = Creature.HEIGHT
+	for r in radii:
+		for k in 36:
+			var a := floorf((k + 1) * 0.5) * 10.0 * (1.0 if k % 2 == 0 else -1.0)
+			var spot := mid + back.rotated(Vector3.UP, deg_to_rad(a)) * r
+			var gy := _ground_y(spot)
+			if gy == INF:
+				continue
+			spot.y = gy
+			if float(boot.builder.network.nearest(spot.x, spot.z)["dist"]) < Landscape.ROAD_HALF + 2.0:
+				continue
+			var gx := _ground_y(spot + Vector3(0.6, 0, 0))
+			var gz := _ground_y(spot + Vector3(0, 0, 0.6))
+			if gx == INF or gz == INF or rad_to_deg(atan(maxf(absf(gx - gy), absf(gz - gy)) / 0.6)) >= 25.0:
+				continue
+			var seen := false
+			for ci in cams.size():
+				if ci == 1 and ignore_p2:
+					continue
+				seen = seen or _in_view(cams[ci], spot, space)
+			if seen:
+				continue
+			var qp := PhysicsShapeQueryParameters3D.new()
+			qp.shape = cap
+			qp.transform = Transform3D(Basis(), spot + Vector3.UP * (Creature.HEIGHT * 0.5 + 0.1))
+			qp.exclude = [best.get_rid()]
+			if not space.intersect_shape(qp, 1).is_empty():
+				continue
+			if spot.distance_to(p1().global_position) <= Creature.CATCH or spot.distance_to(p2().global_position) <= Creature.CATCH:
+				continue
+			var from := best.global_position
+			best.global_position = spot + Vector3.UP * 0.05
+			best.velocity = Vector3.ZERO
+			best.state = Creature.State.WANDER
+			best.suspicion = 0.0
+			best.target = null
+			best._noticed_t = 99.0                 # what it glimpsed where it was is forgotten too
+			best.last_noticed = best.global_position
+			var away := spot - mid
+			best.rotation.y = atan2(-away.x, -away.z)    # facing away from the players
+			best.reset_physics_interpolation()
+			var iv: Array = []
+			for ci in cams.size():
+				iv.append(_in_view(cams[ci], spot, space))
+			var d := Vector2(spot.x - mid.x, spot.z - mid.z).length()
+			call_spot = {"creature": best, "from": from, "spot": spot, "mid": mid, "dist": d, "in_view": iv}
+			call_info = "creature call (declared setup, not proven): %s from %s to %s, %.1f m, out of view%s" % [best.name,
+				str(_f3v(from)), str(_f3v(spot)), d, " (P2's view ignored: planted call_in_view)" if ignore_p2 else ""]
+			if Plant.on("creature_wall"):
+				_plant_box("crate_planted", spot, 1.1, 2.4)
+			return true
+	call_info = "creature call refused: no spot 12-18 m off fits (out of both views, off the road, clear, level)"
+	return false
+
+
+## The call's own check (v8/call): the creature stands on the ground (+-0.3 m), was placed 12-18 m from
+## the players' midpoint, out of both views as judged with BOTH cameras.
+func call_ok() -> bool:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return false
+	var cr: Creature = call_spot["creature"]
+	var gy := _ground_y(cr.global_position)
+	return gy != INF and absf(cr.global_position.y - gy) <= 0.3 and float(call_spot["dist"]) >= 12.0 \
+		and float(call_spot["dist"]) <= 18.0 and not (call_spot["in_view"] as Array).has(true)
+
+
+## After the call: it wanders m metres further from the players (a set goal, its director), at its walk.
+func creature_wander_to(m: float) -> bool:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return false
+	var cr: Creature = call_spot["creature"]
+	var away: Vector3 = cr.global_position - (call_spot["mid"] as Vector3)
+	away.y = 0.0
+	var goal := cr.global_position + away.normalized() * m
+	var gy := _ground_y(goal)
+	goal.y = gy if gy != INF else cr.global_position.y
+	call_spot["goal"] = goal
+	cr.director = func() -> Dictionary: return {"goal": goal, "speed": float(Creature.SPEED[Creature.State.WANDER])}
+	log_line("creature wander (declared setup): %s to %s" % [cr.name, str(_f3v(goal))])
+	return true
+
+
+## How far the called creature has gone from its spot (m, flat).
+func called_moved() -> float:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return 0.0
+	var a: Vector3 = (call_spot["creature"] as Node3D).global_position
+	var b: Vector3 = call_spot["spot"]
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## The called creature put to sleep (the probe's later steps don't want it).
+func creature_rest() -> bool:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return false
+	var cr: Creature = call_spot["creature"]
+	cr.director = Callable()
+	cr.dormant = true
+	return true
+
+
+## v8 planted obstacles (test only; each does nothing unless the game runs with that plant): what the
+## probe walk (tools/live/make_v8probe.py) puts in a mover's way. One call per mover, the same in the clean
+## and the planted walk.
+func v8_plant(name: String, from: Vector3, to: Vector3) -> bool:
+	if not Plant.on(name):
+		return true
+	var dir := Vector3(to.x - from.x, 0, to.z - from.z).normalized()
+	var yaw := atan2(-dir.x, -dir.z)
+	match name:
+		"rock_in_path", "rock_in_path_p2":
+			# a cup round the player's line, 5 m ahead: a 14 m face and 5 m arms back towards them; the goal stays
+			# reachable round it
+			var c := from + dir * 5.0
+			c.y = _ground_y(c)
+			_plant_body("rock_planted", c, yaw, [[Vector3(14.0, 3.0, 0.8), Vector3(0, 1.5, 0)],
+				[Vector3(0.8, 3.0, 5.0), Vector3(-7.0, 1.5, 2.5)], [Vector3(0.8, 3.0, 5.0), Vector3(7.0, 1.5, 2.5)]])
+		"naresh_wall":
+			var c := to
+			c.y = _ground_y(c)
+			_plant_box("wall_planted", c, 2.2, 2.6)
+		"van_log":
+			var c := to
+			c.y = _ground_y(c)
+			_plant_body("log_planted", c, yaw, [[Vector3(12.0, 1.4, 1.0), Vector3(0, 0.7, 0)]])
+	log_line("planted %s at %s" % [name, str(_f3v(to))])
+	return true
+
+
+## A closed square pen (half size h, height ht) round c.
+func _plant_box(nm: String, c: Vector3, h: float, ht: float) -> void:
+	_plant_body(nm, c, 0.0, [[Vector3(2 * h + 0.4, ht, 0.4), Vector3(0, ht * 0.5, -h)], [Vector3(2 * h + 0.4, ht, 0.4), Vector3(0, ht * 0.5, h)],
+		[Vector3(0.4, ht, 2 * h), Vector3(-h, ht * 0.5, 0)], [Vector3(0.4, ht, 2 * h), Vector3(h, ht * 0.5, 0)]])
+
+
+func _plant_body(nm: String, c: Vector3, yaw: float, boxes: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.25, 0.15)
+	for bx in boxes:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = bx[0]
+		cs.shape = sh
+		cs.position = bx[1]
+		body.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = bx[0]
+		bm.material = mat
+		mi.mesh = bm
+		mi.position = bx[1]
+		body.add_child(mi)
+	boot.world.add_child(body)
+	body.global_position = c
+	body.rotation.y = yaw
+
+
 ## A point `back` m from Problem towards `toward`, at eye height, to look at it from.
 func _obs_from(cr: Creature, toward: Vector3, back: float, up := 1.6) -> Vector3:
 	var d := toward - cr.global_position
@@ -8136,6 +8453,7 @@ func walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s :
 
 
 func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s := 25.0) -> bool:
+	var gk := goal_set("p%d" % (p.index + 1), target, arrive, what)
 	var t := 0.0
 	var mark := p.global_position
 	var mark_t := 0.0
@@ -8147,6 +8465,7 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 		d.y = 0.0
 		if d.length() < arrive:
 			key(KEY_W, false)
+			goal_clear(gk)
 			return true
 		p.yaw = atan2(-d.x, -d.z)
 		p.rotation.y = p.yaw
@@ -8158,6 +8477,7 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 			mark = p.global_position
 			mark_t = t
 	key(KEY_W, false)
+	goal_clear(gk)
 	var house := boot.world.get_node_or_null("P2Home") as Node3D
 	var local := house.to_local(p.global_position) if house else p.global_position
 	log_line("WALK STUCK going to %s: at %s (house local %s), %.1f m short" % [what, p.global_position, local,
@@ -8330,6 +8650,9 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 		ad.look_gain = 0.25
 	var t := 0.0
 	var stuck := 0.0
+	# v8 MoverWatch: the van's goal while it drives (progress along the road), cleared before the braking
+	_van_goal_n += 1
+	van_goal = {"road": path, "stop_idx": stop_idx, "ad": ad, "id": _van_goal_n}
 	while t < limit_s:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
@@ -8344,6 +8667,7 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 		stuck = stuck + 1.0 / 60.0 if kmh() < 2.0 else 0.0
 		if ad.idx >= stop_idx or done.call() or (stuck > 8.0 and t > 10.0):
 			break
+	van_goal = {}
 	ad.release()
 	key(KEY_S, true)
 	var braking := 0.0
@@ -11341,6 +11665,7 @@ func pad_walk_to(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.0) ->
 
 
 func _pad_walk_to_raw(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.0) -> bool:
+	var gk := goal_set("p%d" % (q.index + 1), target, arrive, str(_f3v(target)))
 	var t := 0.0
 	var mark := q.global_position
 	var mark_t := 0.0
@@ -11351,6 +11676,7 @@ func _pad_walk_to_raw(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.
 		d.y = 0.0
 		if d.length() < arrive:
 			pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+			goal_clear(gk)
 			return true
 		q.yaw = atan2(-d.x, -d.z)
 		q.rotation.y = q.yaw
@@ -11361,6 +11687,7 @@ func _pad_walk_to_raw(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.
 			mark = q.global_position
 			mark_t = t
 	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	goal_clear(gk)
 	log_line("PAD WALK STUCK at %s, %.1f m short" % [q.global_position, Vector2(target.x - q.global_position.x, target.z - q.global_position.z).length()])
 	return false
 
