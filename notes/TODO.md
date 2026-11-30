@@ -10,6 +10,12 @@ being built and tested), so this always shows where the work is right now.
       running (GPT Astra 6.2 high Standard + Claude Opus 5.5 high) from `../dev/notes/v8/brief.md` -> `spec_gpt.md` /
       `spec_claude.md`; next: cross-audit, merge, one Claude builder on branch `v8` in `../dev`, one GPT check, video,
       the user's OK, merge + push. GPT children always on the Standard tier (the user).
+      GPT spec in (`spec_gpt.md`: thorough, heavy: ~25 planted controls; van stays 1x at first).
+- [x] **2026-12-01: trial 3's UI bugs FIXED + pushed (`uifix` -> main).** Key line + warning span the half and wrap;
+      33 texts name the pad button "(E / X)"; ramp hut "crouch (C)" -> Ctrl / B. Check `hud_text`: clean 7/7 PASS;
+      plants `hud_box`, `keys_kb_only` FAIL all 4 bug rows (ledger 2026-12-01).
+- [~] **2026-12-01: asked the user** A) v8 without the speed dial now (the dial saves ~5 % on the ghat walk: Claude's
+      spec, section 0), add it later for walking-heavy puzzles; B) all of v8 now. Merging the audits towards A meanwhile.
 - [ ] **2026-12-01: NEXT = game dev, in a new thread** (the user: "let's move to game dev"). Order: (1) build TESTING_METHOD
       v8 (movers report progress + named blocker + screenshot looked at first; speed dial per step; creature call);
       (2) fix trial 3's 3 real UI bugs (driver prompt clipped at the split, map "E" shown to the pad player, starter
