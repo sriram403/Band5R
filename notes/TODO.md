@@ -6,6 +6,10 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [x] **2026-12-01: live AI play PARKED (the user).** Branch `livept` in `dev` stays as it is (round 4 `40f6e8c`, no
+      watched run, no more audits); trial 3 stays scored, unaudited. Come back only if the test method we designed
+      together (TESTING_METHOD v8) doesn't work. New library skill `brainstorm-together` (the format of this session);
+      the AI offers it when work loops or usage drains.
 - [ ] **2026-12-01: test changes decided, to build first thing in the game-dev thread** (`notes/TESTING_METHOD.md` v8):
       (1) movers report progress / what they touch / path exists; stuck = no closer for ~2 s, named blocker; step
       limits only as a measured 3x safety net; (2) a speed dial per step: movers 2x, clocks normal, speed-sensitive steps

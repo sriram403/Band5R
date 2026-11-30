@@ -89,7 +89,8 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 - **Watch the user's real time (the user, 2026-10-14).** Know what a run
   costs in minutes before starting it, and notice when work goes in a
   loop (each run finds something -> fix -> push -> another run): stop and
-  tell the user instead of going round again.
+  tell the user instead of going round again, and offer a `brainstorm-together`
+  session (A / B; the user, 2026-12-01). Same when usage drains into tooling.
 - **Bug fixes are pushed as they are solved (the user, 2026-10-14).** A
   fix to a bug (from a long run, a test, the user's report) is pushed as
   soon as it is solved and its tests pass: commit, merge into `main`,
