@@ -7723,6 +7723,43 @@ func _cw_px_diff(a: Image, b: Image, r: Rect2i, thr: float) -> int:
 	return n
 
 
+## job 4, cw_beam_soft: down each 4th column of `r` the light the beams add (on minus off, >= 0). In a column the beam
+## covers (> 8 pixels over 0.02, its typical (75th percentile) added light >= 0.06): how many pixels its upper edge
+## takes to climb from 0.02 to half that light, over the beam's height there. -> {n: columns, median, p90}.
+## A soft glow climbs over a good part of its height; a hard edge jumps at once. Only the UPPER edge: it is seen
+## against the sky; low things in front (bushes) cut the lower side with their own edge, which any light would show.
+## (A first try, the biggest one-pixel jump / the brightest, read 0.35 soft vs 0.39 hard: the tone curve makes the
+## background's own edges show in on-minus-off.)
+func _cw_edge_steps(a: Image, b: Image, r: Rect2i) -> Dictionary:
+	var rr := r.intersection(Rect2i(0, 0, a.get_width(), a.get_height()))
+	var ratios: Array[float] = []
+	for xx in range(rr.position.x, rr.end.x, 4):
+		var col: Array[float] = []
+		var lit: Array[float] = []
+		var y0 := -1
+		for yy in range(rr.position.y, rr.end.y):
+			var d := maxf(0.0, a.get_pixel(xx, yy).get_luminance() - b.get_pixel(xx, yy).get_luminance())
+			col.append(d)
+			if d > 0.02:
+				lit.append(d)
+				if y0 < 0:
+					y0 = col.size() - 1
+		if lit.size() <= 8:
+			continue
+		lit.sort()
+		var top: float = lit[int(lit.size() * 0.75)]
+		if top < 0.06:
+			continue
+		var k := y0
+		while k < col.size() - 1 and col[k] < 0.5 * top:
+			k += 1
+		ratios.append(float(k - y0) / float(lit.size()))
+	ratios.sort()
+	if ratios.is_empty():
+		return {"n": 0, "median": 0.0, "p90": 0.0}
+	return {"n": ratios.size(), "median": ratios[ratios.size() / 2], "p90": ratios[int(ratios.size() * 0.9)]}
+
+
 ## The lighthouse's contrast in P1's view: the mean brightness of its white tower's pixels against a 20 px ring
 ## round it (the tower's box kept out of the ring).
 func _cw_lighthouse_contrast(p: PlayerRig, tower: MeshInstance3D, h: float, tag: String) -> float:
@@ -7924,6 +7961,31 @@ func t_cw_mist() -> void:
 			read_bad.append("%s %d px at %.0f m" % [nm, cnt, d])
 	check(read_bad.is_empty(), "cw_keeper_readable: the beams add clearly brighter pixels near its head, >= 150 from H2 (40-60 m), >= 30 from H1 (beams on vs off, same pose; bad: %s)" % [read_bad])
 	if _cw_stop_for(["beams_off"]):
+		cr.dormant = false
+		return
+	# --- cw_beam_soft (job 4: job 3's gulls picture showed the beams from the side as pale slabs with hard straight
+	# edges across the trunks): seen side-on from 10 m, beams on vs off at the same pose, down every column that
+	# crosses a beam the biggest one-pixel jump of the added light is small against that column's brightest ---
+	var hf2 := cr.head_forward()
+	var side2 := hf2.cross(Vector3.UP).normalized()
+	var mid2 := cr.eye_point() + hf2 * 6.0
+	await place_player(p, cr.global_position + hf2 * 6.0 + side2 * 10.0 + Vector3(0, 0.4, 0), 0.0)
+	await wait(0.5)
+	await look_at_point(p, mid2)
+	await wait(0.3)
+	var sd_on := await grab_p1()
+	cr.set_beams_shown(false)
+	var sd_off := await grab_p1()
+	cr.set_beams_shown(true)
+	sd_on.save_png(shots_dir + "/test_cw_mist_beam_side_on.png")
+	sd_off.save_png(shots_dir + "/test_cw_mist_beam_side_off.png")
+	var pa := p.cam.unproject_position(cr.eye_point())
+	var pb := p.cam.unproject_position(cr.eye_point() + hf2 * Creature.BEAM_LEN)
+	var rs := Rect2i(Vector2i(int(minf(pa.x, pb.x)) - 40, int(minf(pa.y, pb.y)) - 120), Vector2i(int(absf(pb.x - pa.x)) + 80, int(absf(pb.y - pa.y)) + 240))
+	var es := _cw_edge_steps(sd_on, sd_off, rs)
+	log_line("cw beam soft: side-on from 10 m, %d columns cross a beam; its upper edge climbs to half its light over a median %.3f of its height (90th %.3f); measured offline: soft 0.143, job 2's hard beams 0.048" % [es["n"], es["median"], es["p90"]])
+	check(es["n"] >= 40 and es["median"] >= 0.09, "cw_beam_soft: seen from the side the beams glow softly, no hard straight edge (the upper edge climbs over %.3f of the beam's height, >= 0.09, %d columns)" % [es["median"], es["n"]])
+	if _cw_stop_for(["beam_hard"]):
 		cr.dormant = false
 		return
 	# --- cw_lighthouse_mist: from the deck through binoculars at 8x the lighthouse stands out in the mist at least

@@ -1218,3 +1218,18 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   Naresh's note", the text box readable).
 - **Not done:** the recorded sounds heard / one muted (review #11): job 4's recording.
 - **Could break:** `t_hud_text` (new texts), the journal's notes page (a new note), `t_story` texts.
+
+## 2026-12-01 #7 build job 4: 0c the keeper's eye beams glow softly (no hard-edged slabs)
+- **Found:** the "hard-edged mist slabs" in job 3's `test_cw_gulls_flush.png` were the eye beams seen from the side
+  (gone with the beams off at the same pose; the fog has no edges).
+- **Changed:** `Creature.BEAM_SHADER`: brightness = the length of lit mist looked through (a (1 - x^2)^2 profile
+  across the beam, x 1/sin of the angle to its axis, capped 6), fading within 1.5 m of anything behind it (depth);
+  no `pow` of 0 (a NaN white disc seen once). New plant `beam_hard` (job 2's shader) and check `cw_beam_soft`
+  (t_cw_mist: side-on from 10 m, beams on vs off, the upper edge's climb to half its light / the beam's height:
+  clean 0.143, planted 0.053, rule >= 0.09). **PROVED** (`prove_cw.txt` 23:22).
+- **Also measured:** `cw_keeper_readable` H2 1908 px (was 1976), H1 432 px (was 316): still reads from the hides.
+- **Pictures looked at:** `test_cw_mist_beams_on_h1.png` (from the road: a soft glow from its eyes),
+  `..._h2.png` (a soft shaft), `test_cw_mist_beam_side_on.png` (a glow fading into the trees, no straight edge);
+  hard vs soft side by side `_shots/j4_hard_vs_soft.png`.
+- **Could break:** every creature with `beams` (only the keeper); `cw_mist_clip` (frames looked at again in the
+  recording).

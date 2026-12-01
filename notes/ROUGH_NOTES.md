@@ -1132,3 +1132,21 @@ happened, the fix, and the habit to keep.
   interested the van boils dry in ~20 s at 35 km/h, so the leash only matters for a van left running far off - split
   into two checks. Habit: before writing a check from a spec's premise, grep the code path the premise relies on
   (and work out the numbers it implies: 0.12 deg/m x 300 m + the base rate > the 34 deg left to the boil).
+- **2026-12-01 (#7 job 4, 0c), "the sea mist shows as hard-edged slabs" was the keeper's eye BEAMS.** Assumed (the
+  task): the pale see-through slabs across the trunks in `test_cw_gulls_flush.png` were the mist. Reality: the same
+  pose live with the beams switched off (`set_beams_shown(false)`): the slabs went; the environment fog has no edges.
+  The beams (job 2's cones, bright to their very silhouette, cut where they meet a trunk) seen from the side were the
+  slabs. Fix: the beam shader glows as the length of lit mist looked through (a (1 - x^2)^2 profile across it, 1/s
+  along it) and fades within 1.5 m of anything behind it. Habit: before "fixing" a named thing in a picture, switch
+  candidates off one at a time at the same pose and see which one the artefact goes with.
+- **2026-12-01 (#7 job 4, 0c), a NaN in a shader bloomed into a white disc.** Assumed: `pow(along, 1.5)` with along
+  clamped to [0, 1] is safe. Reality: at the beam's far rim along = 0 and `pow(0, p)` gave NaN pixels; the glow
+  turned them into a bright white disc with a dotted ring (seen in a live picture; gone with the beams off). Fix:
+  no pow on a value that can be 0 (`max(x, 1e-4)`, or plain products). Habit: a shader change gets a picture from a
+  pose that looks at every end and rim of the mesh, not only its middle.
+- **2026-12-01 (#7 job 4, 0c), my first "hard edge" number couldn't tell hard from soft.** Assumed: the biggest
+  one-pixel jump of (beams on - off) per column / its brightest catches a hard edge. Reality: clean 0.35 vs planted
+  0.39: the tone curve makes the background's own edges (bush tops, sky) show in on-minus-off, and bushes in front
+  cut the beam's lower side. Fix: measured offline on the two saved pictures first (soft 0.143 vs hard 0.048), then
+  wrote that rule: how far the UPPER edge (against the sky) takes to climb to half the beam's light, over its height.
+  Habit: design a picture metric offline on a clean and a planted picture before putting it in a scenario.

@@ -106,6 +106,8 @@ extends RefCounted
 ##   beams_off       L3: the beams never show (strength 0)
 ##   beam_collide    L3: a collision body inside each beam
 ##   beam_zfight     L3: each beam solid with a second solid beam a hair off it (z-fighting)
+##   beam_hard       L3 (job 4, found in job 3's gulls picture): the beams as job 2 made them: bright to their very
+##                   silhouette and cut off where they meet the ground or a trunk (pale slabs with hard straight edges)
 ##   box_seen_far    L4 / L7: a still box seen from 10 m (not 3)
 ##   box_ignored     L4: a box moving in its view is not seen
 ##   box_caught_takes L4: caught in a box you are taken (the old rule), the box left where you were

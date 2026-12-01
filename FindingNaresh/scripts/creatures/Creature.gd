@@ -244,14 +244,37 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec3 col = vec3(0.62, 0.86, 1.0);
 uniform float strength = 0.0;
 uniform float half_len = 7.0;
+uniform float soft_m = 1.5;
+uniform float path_cap = 6.0;
+uniform bool hard = false;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 varying float along;
+varying vec3 axis_v;
 void vertex() {
 	along = clamp((VERTEX.y + half_len) / (2.0 * half_len), 0.0, 1.0);
+	axis_v = (MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
 void fragment() {
-	float edge = sqrt(abs(dot(NORMAL, VIEW)));
+	// job 4 (the main thread's look at job 3's pictures): seen from the side the cone read as a pale slab with hard
+	// straight edges across the tree trunks. Now it glows like lit mist: as bright as the length of beam the eye
+	// looks through (a round beam's chord ~ ndv / sin^2 of the angle to its axis, capped), so its sides fade to
+	// nothing (no silhouette line) and seen end-on it still glows; and it fades out within soft_m of anything behind
+	// it (no cut line where it meets the ground or a trunk).
+	float ndv = abs(dot(NORMAL, VIEW));
+	float s = max(length(cross(VIEW, normalize(axis_v))), 0.02);
+	// q = how near the beam's middle this pixel is, from any angle (1 on the axis, 0 at its silhouette); the glow
+	// falls off as (1 - x^2)^2 across it (no step at the edge) and grows with the slant length looked through (1/s)
+	float q = clamp(ndv / s, 0.0, 1.0);
+	float path = min(q * q * q * q / s, path_cap);
+	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	vec4 sp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+	sp.xyz /= sp.w;
+	float soft = clamp((VERTEX.z - sp.z) / soft_m, 0.0, 1.0);
 	ALBEDO = col;
-	ALPHA = strength * along * edge;
+	ALPHA = clamp(strength * along * path * soft, 0.0, 1.0);
+	if (hard) {
+		ALPHA = strength * along * sqrt(ndv);   // planted beam_hard: job 2's beams
+	}
 }
 "
 var beams := false
@@ -267,6 +290,7 @@ func _add_beams() -> void:
 	_beam_mat = ShaderMaterial.new()
 	_beam_mat.shader = sh
 	_beam_mat.set_shader_parameter("half_len", BEAM_LEN * 0.5)
+	_beam_mat.set_shader_parameter("hard", Plant.on("beam_hard"))
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.03
 	cone.bottom_radius = 1.0
