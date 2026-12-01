@@ -9658,6 +9658,7 @@ func t_cw_pin() -> void:
 	var took := false
 	var max_walk := 0.0
 	var shot_done := false
+	var fade_shot := false
 	var w0 := GameClock._ms
 	while (GameClock._ms - w0) < 70000.0:
 		await wait(0.25)
@@ -9667,8 +9668,21 @@ func t_cw_pin() -> void:
 		if not shot_done and cw.leave_walked > 25.0:
 			shot_done = true
 			if cw.creature != null:
+				# job 4 (0b): P1 in the deck's middle looked down into its own floor (no keeper in the picture): the
+				# picture is taken from the rail on its side (as the walk's step 16 does), and P2 looks after it too
+				var dk: Vector3 = boot.builder.poi["coast_tower_deck"]
+				var tk := cw.creature.global_position - dk
+				tk.y = 0.0
+				await place_player(p, dk + tk.normalized() * 2.2 + Vector3(0, 0.3, 0), 0.0)
+				await wait(0.3)
 				await look_at_point(p, cw.creature.global_position + Vector3.UP * 1.5)
+				await look_at_point(q, cw.creature.global_position + Vector3.UP * 1.5)
 			await shot("cw_walk_off")
+		if shot_done and not fade_shot and cw.leave_walked > 47.0 and cw.creature != null:
+			fade_shot = true            # job 4 (0b): mid-fade (it fades from 40 m over 6 s)
+			await look_at_point(p, cw.creature.global_position + Vector3.UP * 1.5)
+			await look_at_point(q, cw.creature.global_position + Vector3.UP * 1.5)
+			await shot("cw_walk_off_fade")
 		if cw.creature == null and gone_s < 0.0:
 			gone_s = (GameClock._ms - w0) / 1000.0
 			break
