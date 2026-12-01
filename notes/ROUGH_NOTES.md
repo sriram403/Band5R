@@ -1015,3 +1015,12 @@ happened, the fix, and the habit to keep.
 - **2026-12-01 (v8 fix round), the village creature's crate stall showed at 2x, not at 1x.** Two 1x tries slid round
   the crates in ~5 s; every start whose first steps ran at 2x (two ghat walks, one elsewhere walk) met the stall.
   Not proven (3 vs 2 runs), but it hints the creature's pathing is speed-sensitive: a question for the creature code.
+- **2026-12-01 (focus thread), the keyboard grab starts before any game script runs.** Assumed: minimising the
+  window at the top of Boot (PlayTest.send_window_behind) hands the keyboard back at once. Reality (measured with
+  `../dev/tools/method/focus_watch.ps1`, 50 ms samples, two lanes): the game window takes the foreground ~4 s BEFORE
+  Boot runs (engine start), and the minimise made it worse (game focused 4 s + 7 s vs 5 s for the old code; the
+  plant `focus_grab` = old code: 5.1 s). Likely the minimise activated the other lane's new window. Fix (not built):
+  stop the grab from the LAUNCHER side (before the window exists), not in game script. Also measured: walks /
+  recordings pass `--refocus=0` (since 2026-11-10), so their hand-back found no window below the bottom-sent game and
+  the game kept the keyboard for the whole walk. Habit: time where a side effect starts (window creation) against
+  where your fix can first run before choosing the fix's place.

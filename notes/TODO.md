@@ -13,6 +13,16 @@ being built and tested), so this always shows where the work is right now.
       the v8 builder's walk runs (`tools/play_walk.sh` / `record_walk.sh`), and test key presses (`PlayTest.key` sends
       real input events?) reaching the desktop. Reproduce with one short run while typing in another window; fix; give
       it its own check.
+      **Result (1:46 PM): REPRODUCED, first fix FAILED, budget spent, stopped (asked the user A / B).** Measured with
+      `../dev/tools/method/focus_watch.ps1` (foreground every ~50 ms): every test launch takes the keyboard ~5 s (the
+      window grabs it at creation, ~4 s before any game script runs); walks / recordings (`--refocus=0`) keep it for
+      the whole walk (their hand-back searched only BELOW the bottom-sent window). No real OS input anywhere; mouse
+      capture is already off in tests; no pop-in-front seen in 3 runs (suspect: the hand-back can pick another lane's
+      game and lift it topmost). Fix tried on branch `focusfix` in `../dev` (WIP commit, NOT merged): minimise at Boot +
+      search from the top skipping other test games -> clean check FAILED (4 s + 7 s grabs), plant `focus_grab` FAILED
+      as wanted (5.1 s). Check: `tools/method/focus_check.sh [focus_grab]` (~50 s, two lanes). Next (my pick): stop the
+      grab from the launcher side before the window exists (a guard started before the game that hands the keyboard
+      straight back), keep the top-of-z-order hand-back; drop the minimise.
 - [~] **2026-12-01 (evening): TEST SPEED BUILT + PROVED (the user: A, "test it in a gym, your top 5 checks").** Branch
       `tscale` in `../dev` (commits `30cdb2c`, `eec9431`), NOT merged. `GameClock` replaces the PC clock in the game's
       timers (+ the resume stamps); `PlayTest._ts_set(k)` = time_scale k with physics k times as often; gym `ghat` =
