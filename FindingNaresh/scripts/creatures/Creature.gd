@@ -245,7 +245,7 @@ uniform vec3 col = vec3(0.62, 0.86, 1.0);
 uniform float strength = 0.0;
 uniform float half_len = 7.0;
 uniform float soft_m = 1.5;
-uniform float path_cap = 6.0;
+uniform float path_cap = 1.0;
 uniform bool hard = false;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 varying float along;
@@ -264,14 +264,22 @@ void fragment() {
 	float s = max(length(cross(VIEW, normalize(axis_v))), 0.02);
 	// q = how near the beam's middle this pixel is, from any angle (1 on the axis, 0 at its silhouette); the glow
 	// falls off as (1 - x^2)^2 across it (no step at the edge) and grows with the slant length looked through (1/s)
+	// (the slant factor capped at path_cap = 2: at 6 a beam pointed near the camera saturated into a flat slab with
+	// hard edges, seen in the gulls picture)
 	float q = clamp(ndv / s, 0.0, 1.0);
-	float path = min(q * q * q * q / s, path_cap);
+	float path = q * q * q * q * min(1.0 / s, path_cap);
 	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 sp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	sp.xyz /= sp.w;
 	float soft = clamp((VERTEX.z - sp.z) / soft_m, 0.0, 1.0);
 	ALBEDO = col;
-	ALPHA = clamp(strength * along * path * soft, 0.0, 1.0);
+	// and it fades out within ~6 m of the eye looking at it: the keeper looking at you from 16 m put its beam's wide
+	// end right by your face as a pale band across the view (the gulls picture, job 4)
+	float near_fade = smoothstep(1.5, 6.0, -VERTEX.z);
+	// brightest at its eyes and gone well before its end (along^2.5): seen from the side at eye height, an evenly
+	// lit beam read as a long pale band across the trees (the gulls picture), not as eyes glowing in the mist
+	float fall = pow(max(along, 1e-4), 2.5);
+	ALPHA = clamp(strength * fall * path * soft * near_fade, 0.0, 1.0);
 	if (hard) {
 		ALPHA = strength * along * sqrt(ndv);   // planted beam_hard: job 2's beams
 	}
@@ -291,6 +299,8 @@ func _add_beams() -> void:
 	_beam_mat.shader = sh
 	_beam_mat.set_shader_parameter("half_len", BEAM_LEN * 0.5)
 	_beam_mat.set_shader_parameter("hard", Plant.on("beam_hard"))
+	if Plant.on("beam_slab"):
+		_beam_mat.set_shader_parameter("path_cap", 6.0)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.03
 	cone.bottom_radius = 1.0

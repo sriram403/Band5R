@@ -1233,3 +1233,26 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   hard vs soft side by side `_shots/j4_hard_vs_soft.png`.
 - **Could break:** every creature with `beams` (only the keeper); `cw_mist_clip` (frames looked at again in the
   recording).
+- **Then (the gulls picture retaken: the slabs were STILL there):** a switch-off probe at that pose (beams off /
+  keeper off / mist off / every CoastWatch piece off) showed the beams again; the keeper, turned to the gulls, had its
+  beam at the players' eye height 13 m off, side-on: an evenly lit 14 m band across the trees. Now the glow falls as
+  along^2.5 (bright at the eyes, gone well before the end), the slant factor is capped at 1 (2 and 6 still made a
+  bright slab end-on), and it fades within 1.5-6 m of the camera. New check `cw_beam_endon` (9 m in front, 11 deg off
+  its axis: the light it adds, 98th percentile, clean 0.35, <= 0.55) + plant `beam_slab` (cap 6: 0.82). Both
+  `beam_hard` and `beam_slab` **PROVED** again on the final shader (00:00 / 00:01). Readability now H2 600 px (>= 150),
+  H1 124 px (>= 30). New picture `test_cw_mist_deck_keeper.png` (from the deck rail: a thin soft shaft). The gulls
+  picture now: a faint glow fading at the left, no band.
+
+## 2026-12-02 #7 build job 4: 0d throw_hits_self found its condition, PROVED twice
+- **The condition (logged where the thrown shell left from, in the thrower's frame):** the mouse turn lands at the
+  next DRAWN frame; at 2x there are two physics ticks to a drawn frame, so a click one tick after a quick turn came
+  sometimes BEFORE the turn (shell still in front: a self-hit impossible) and sometimes after (the shell 0.95 m behind
+  the thrower: the planted self-hit). A 3-frame flick carried the shell round the thrower's side (1 m out: no hit).
+- **Changed:** `Carryable.throw_from` logs `last_throw_rel` ("[carry] ... thrown from ... in the thrower's frame");
+  `cw_shell_hits` got a 4th throw, "a quick turn": a real 180 deg mouse flick, the click in the tick the turn has
+  landed in; it must be reached (the shell leaves from behind P1, in line with the body) or the check fails.
+- **Proved:** clean `cw_sounds_ramp__clean__job4.log` 11 / 11 (the shell left from (-0.42, 0.80, 0.95), 0 self-hits);
+  `throw_hits_self` PROVED 23:34 and 23:35 (self-hits 1, first hit "P1 hit_soft" both times). Note: the first planted
+  run also failed cw_gulls_triggers / cw_shell_look (other throws hit their thrower in that run), the second didn't:
+  those throws' frame phase is uncontrolled, so they are not counted for this plant.
+- **Could break:** nothing in play (a log line per throw).

@@ -59,6 +59,7 @@ ROWS = {
     "beam_collide": ("cw_mist", ["cw_beams_no_block"]),
     # job 4: the beams' hard straight edges (job 3's gulls picture)
     "beam_hard": ("cw_mist", ["cw_beam_soft"]),
+    "beam_slab": ("cw_mist", ["cw_beam_endon"]),
     "beams_off": ("cw_mist", ["cw_keeper_readable"]),
     "mist_thick": ("cw_mist", ["cw_lighthouse_mist"]),
     # beam_zfight: no row; cw_mist_clip is a picture check (job 2: the flicker score couldn't tell the plant apart)

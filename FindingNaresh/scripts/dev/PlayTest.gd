@@ -7760,6 +7760,27 @@ func _cw_edge_steps(a: Image, b: Image, r: Rect2i) -> Dictionary:
 	return {"n": ratios.size(), "median": ratios[ratios.size() / 2], "p90": ratios[int(ratios.size() * 0.9)]}
 
 
+## job 4, cw_beam_endon: the light the beams add (on minus off) in `r`; of the pixels over 0.04, the share at >= 0.9 x
+## their 98th percentile (a flat saturated plateau = a slab). -> {n, flat, p98}
+func _cw_plateau(a: Image, b: Image, r: Rect2i) -> Dictionary:
+	var rr := r.intersection(Rect2i(0, 0, a.get_width(), a.get_height()))
+	var vals: Array[float] = []
+	for yy in range(rr.position.y, rr.end.y, 2):
+		for xx in range(rr.position.x, rr.end.x, 2):
+			var d := a.get_pixel(xx, yy).get_luminance() - b.get_pixel(xx, yy).get_luminance()
+			if d > 0.04:
+				vals.append(d)
+	if vals.size() < 10:
+		return {"n": vals.size() * 4, "flat": 1.0, "p98": 0.0}
+	vals.sort()
+	var p98: float = vals[int(vals.size() * 0.98)]
+	var flat := 0
+	for v in vals:
+		if v >= 0.9 * p98:
+			flat += 1
+	return {"n": vals.size() * 4, "flat": float(flat) / vals.size(), "p98": p98}
+
+
 ## The lighthouse's contrast in P1's view: the mean brightness of its white tower's pixels against a 20 px ring
 ## round it (the tower's box kept out of the ring).
 func _cw_lighthouse_contrast(p: PlayerRig, tower: MeshInstance3D, h: float, tag: String) -> float:
@@ -7988,9 +8009,47 @@ func t_cw_mist() -> void:
 	if _cw_stop_for(["beam_hard"]):
 		cr.dormant = false
 		return
+	# --- cw_beam_endon (job 4, a slip of mine seen in the gulls picture: a beam pointed near you saturated into a
+	# flat bright slab): 9 m in front of it, 1.5 m off its line, looking at its eyes, beams on vs off: of the pixels the
+	# beams light (> 0.04), the share on a flat plateau (>= 0.9 x the 98th percentile) stays small ---
+	# (the beam's own axis now: the head had turned since the side pose, so hf2 put P1 behind it the first time)
+	var bax: Vector3 = -(cr._beams[0] as Node3D).global_transform.basis.y
+	bax.y = 0.0
+	bax = bax.normalized()
+	await place_player(p, cr.global_position + bax * 9.0 + bax.cross(Vector3.UP).normalized() * 1.5 + Vector3(0, 0.4, 0), 0.0)
+	await wait(0.5)
+	await look_at_point(p, cr.eye_point())
+	await wait(0.3)
+	var bax2: Vector3 = -(cr._beams[0] as Node3D).global_transform.basis.y
+	log_line("cw beam end-on: P1's eye %.0f deg off the beam's axis" % rad_to_deg(bax2.angle_to(p.head.global_position - cr.eye_point())))
+	var eo_on := await grab_p1()
+	cr.set_beams_shown(false)
+	var eo_off := await grab_p1()
+	cr.set_beams_shown(true)
+	eo_on.save_png(shots_dir + "/test_cw_mist_beam_endon_on.png")
+	eo_off.save_png(shots_dir + "/test_cw_mist_beam_endon_off.png")
+	var pe := p.cam.unproject_position(cr.eye_point())
+	var pl := _cw_plateau(eo_on, eo_off, Rect2i(int(pe.x) - 300, int(pe.y) - 200, 600, 400))
+	# the rule is the brightness the beams add (their 98th percentile): measured 0.45 (cap 1, the look kept), 0.66 (cap
+	# 2: still slab-like in the picture), 0.82 (cap 6, the slab). The plateau share could not tell them apart (0.13 /
+	# 0.14 / 0.09: the tone curve rounds a saturated slab off), so it is only logged.
+	log_line("cw beam end-on: from 9 m in front, %d pixels lit by the beams, the light they add: 98th percentile %.3f (plateau share %.3f)" % [pl["n"], pl["p98"], pl["flat"]])
+	check(pl["n"] >= 200 and pl["p98"] <= 0.55, "cw_beam_endon: a beam pointed near you glows softly from its eyes, no bright slab (the light it adds, 98th percentile %.3f <= 0.55, over %d pixels)" % [pl["p98"], pl["n"]])
+	if _cw_stop_for(["beam_slab"]):
+		cr.dormant = false
+		return
 	# --- cw_lighthouse_mist: from the deck through binoculars at 8x the lighthouse stands out in the mist at least
 	# half as well as with no mist, and does so on a clear day (review #11: positive clear-day contrast) ---
 	var deck: Vector3 = b.poi["coast_tower_deck"]
+	await place_player(p, deck + Vector3(0, 0.3, 0), 0.0)
+	# job 4 (0c): the beams seen from the deck, at its rail on the keeper's side, looking down at it (a picture, LOOKED AT)
+	var to_k := cr.global_position - deck
+	to_k.y = 0.0
+	await place_player(p, deck + to_k.normalized() * 2.2 + Vector3(0, 0.3, 0), 0.0)
+	await wait(0.3)
+	await look_at_point(p, cr.eye_point() + cr.head_forward() * 4.0)
+	await wait(0.3)
+	await shot("cw_mist_deck_keeper")
 	await place_player(p, deck + Vector3(0, 0.3, 0), 0.0)
 	var lh := get_tree().current_scene.find_child("LighthouseRock", true, false) as Node3D
 	var lt := lh.find_child("Tower", true, false) as MeshInstance3D if lh else null
@@ -8931,7 +8990,8 @@ func t_cw_sounds_ramp() -> void:
 	vside.y = 0.0
 	vside = vside.normalized()
 	var hit_bad: Array[String] = []
-	for tgt in ["P2", "the van", "the ground"]:
+	var self0 := Carryable.self_hits
+	for tgt in ["P2", "the van", "the ground", "a quick turn"]:
 		var stand := lay + vside * 9.0
 		if tgt == "the van":
 			stand = c.global_position + vside * 3.2
@@ -8949,6 +9009,36 @@ func t_cw_sounds_ramp() -> void:
 			hit_bad.append("%s: no shell" % tgt)
 			continue
 		var n0 := Carryable.shell_hits.size()        # from the throw on (not the pick-up)
+		if tgt == "a quick turn":
+			# job 4 (throw_hits_self was caught in 1 planted run of 2): the self-hit needs the held shell still swinging
+			# through the thrower's body. A player flicks the mouse right round (180 deg between two frames, as the old
+			# tests' look_at_point turned) and throws on the next frame: the shell, chasing its new hold point in front,
+			# is still crossing their body (logged). (A 3-frame flick carried it round their side, 1 m out: no hit.)
+			await look_at_point(p, stand - fw2 * 5.0)
+			await wait(0.6)
+			var yaw_a := p.yaw
+			mouse(Vector2(PI / (0.0022 * maxf(boot.mouse_sens, 0.01)), 0.0))
+			# THE CONDITION (found by logging where the shell left from, two runs): the mouse turn lands at the next
+			# DRAWN frame, and at 2x there are two physics ticks to a drawn frame, so a click one tick later sometimes
+			# came before the turn (shell still in front: no self-hit possible) and sometimes after (shell behind:
+			# the planted self-hit). So: click in the tick the turn has landed in, every time.
+			var tw_f := 0
+			while rad_to_deg(absf(wrapf(p.yaw - yaw_a, -PI, PI))) < 150.0 and tw_f < 30:
+				await get_tree().physics_frame
+				tw_f += 1
+			mouse_button(MOUSE_BUTTON_LEFT, true)
+			await physics_frames(2)
+			mouse_button(MOUSE_BUTTON_LEFT, false)
+			await wait(1.5)
+			var flick := rad_to_deg(absf(wrapf(p.yaw - yaw_a, -PI, PI)))
+			var rel := Carryable.last_throw_rel
+			# reached = it leaves from behind P1 (z > 0), in line with their body (|x| < 0.5), so a throw forward crosses it
+			var reached := rel.z > 0.0 and absf(rel.x) < 0.5
+			log_line("cw shell quick turn: turned %.0f deg in one frame and threw; the shell left from %s in P1's frame (behind P1, in line with the body: %s); self-hits %d; hits %s" % [
+				flick, rel, reached, Carryable.self_hits - self0, Carryable.shell_hits.slice(n0)])
+			if flick < 150.0 or not reached:
+				hit_bad.append("quick turn: not reached (turned %.0f deg, left from %s)" % [flick, rel])
+			continue
 		var aim2: Vector3 = q.global_position + Vector3.UP * 1.0
 		if tgt == "the van":
 			aim2 = c.global_position + Vector3.UP * 1.2

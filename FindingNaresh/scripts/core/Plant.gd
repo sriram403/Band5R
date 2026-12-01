@@ -108,6 +108,8 @@ extends RefCounted
 ##   beam_zfight     L3: each beam solid with a second solid beam a hair off it (z-fighting)
 ##   beam_hard       L3 (job 4, found in job 3's gulls picture): the beams as job 2 made them: bright to their very
 ##                   silhouette and cut off where they meet the ground or a trunk (pale slabs with hard straight edges)
+##   beam_slab       L3 (job 4, my own slip on the way, seen in the gulls picture): the beams' slant glow capped at 6,
+##                   so a beam pointed near you saturates into a flat bright slab
 ##   box_seen_far    L4 / L7: a still box seen from 10 m (not 3)
 ##   box_ignored     L4: a box moving in its view is not seen
 ##   box_caught_takes L4: caught in a box you are taken (the old rule), the box left where you were

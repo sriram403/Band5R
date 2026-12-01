@@ -108,7 +108,15 @@ var _thrown_by: Node = null
 static var self_hits := 0       ## a thrown thing hitting its own thrower, ever (tests: cw_shell_hits)
 
 
+static var last_throw_rel := Vector3.ZERO   ## job 4: where the thing was at the throw, in the thrower's own frame (tests)
+
+
 func throw_from(p, dir: Vector3) -> void:
+	if p is Node3D:
+		# job 4 (throw_hits_self caught 1 run in 2): log where it leaves from; after a quick turn the held thing still
+		# swings round through the thrower's body (behind / inside it: local z > -0.3)
+		last_throw_rel = (p as Node3D).global_transform.affine_inverse() * global_position
+		print("[carry] %s thrown from %s in the thrower's frame (x right, y up, -z ahead)" % [item_name, last_throw_rel])
 	release(p)
 	_thrown_by = p
 	if freeze and stowed_in == null:
