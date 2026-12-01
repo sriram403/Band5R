@@ -33,7 +33,7 @@ func _init(l) -> void:
 
 
 static func _now(unit: String) -> float:
-	return float(Time.get_ticks_msec()) if unit == "ms" else Time.get_ticks_msec() / 1000.0
+	return float(GameClock.ms()) if unit == "ms" else GameClock.ms() / 1000.0
 
 
 func _items() -> Array:
@@ -247,7 +247,7 @@ func apply_clock(point: Dictionary, drop: Array) -> void:
 	if "hearing" in drop:
 		return
 	var h: Dictionary = point.get("live_hearing", {})
-	var now := Time.get_ticks_msec()
+	var now := GameClock.ms()
 	var rec: Array = []
 	for s in h.get("events", []):
 		rec.append({"id": int(s["id"]), "pos": str_to_var(String(s["pos"])), "radius": float(s["radius"]),

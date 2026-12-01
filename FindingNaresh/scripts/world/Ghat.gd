@@ -360,7 +360,7 @@ func _walk_round(van: Camper, delta: float) -> void:
 				at_stop = true
 				_stop_t = 0.0
 		return
-	_stop_t += delta
+	_stop_t += delta / Engine.time_scale if Plant.on("stop_frames") else delta   # plant: a stop timed in frames
 	problem.pose = String(ROUND[stop_k][2])
 	problem.look_point = _round_look(van, stop_k)
 	_breath_at_window(van, delta)

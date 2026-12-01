@@ -940,8 +940,8 @@ func _stuck_long(goal: Vector3) -> void:
 	var p := _nearest_player()
 	if p != null and p.global_position.distance_to(global_position) < 2.0:   # a doorway: 1.4 let him give up as you came in (F3)
 		_stuck_count = 0
-		if Time.get_ticks_msec() - _excuse_ms > 5000:
-			_excuse_ms = Time.get_ticks_msec()
+		if GameClock.ms() - _excuse_ms > 5000:
+			_excuse_ms = GameClock.ms()
 			say("Excuse me!")
 		return
 	_stuck_count += 1

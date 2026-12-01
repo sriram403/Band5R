@@ -348,9 +348,16 @@ def rot_deg(b1, b2):
 
 
 # ---- normalisation (layer 2's only allowed edits) ---------------------------------------------------
+def _stamp_now(obs):
+    """The clock the timer stamps were taken on: the game's own clock (meta stamp_ms, GameClock, 2026-12-01);
+    older observations carry only the PC clock (wall_ms), which their stamps used then."""
+    m = obs.get("meta") or {}
+    return m.get("stamp_ms", m.get("wall_ms"))
+
+
 def normalise(obs, cfg):
     f = dict(_fields(obs))
-    now = (obs.get("meta") or {}).get("wall_ms")
+    now = _stamp_now(obs)
     notes = []
     for v in cfg["volatile"]:
         rx = re.compile(v["pattern"])
@@ -446,7 +453,7 @@ def refusal(obs, cfg=None, point=None):
     None / no record = the T4 v2 rules as before."""
     cfg = cfg or inv()
     f = _fields(obs)
-    now = (obs.get("meta") or {}).get("wall_ms")
+    now = _stamp_now(obs)
     why = []
     rv1, rv1_why = _rv1_ok(point, f)
     if isinstance(point, dict) and point.get("resume_v") is not None and not rv1:

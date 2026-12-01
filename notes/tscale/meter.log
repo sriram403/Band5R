@@ -1,0 +1,12 @@
+10:30:48 clean 1x+2x start
+10:33:22 2x bigstep (a) vs 2x samephysics (b)
+10:35:22 pc_clock 1x vs 2x: ts_clocks
+10:35:53 pc_clock done
+10:35:53 frame_push 1x vs 2x: ts_parked
+10:36:13 frame_push done
+10:36:13 hold_frames 1x vs 2x: ts_holds
+10:36:33 hold_frames done
+10:36:34 walk_frames 1x vs 2x: ts_spring
+10:36:57 walk_frames done
+10:36:57 stop_frames 1x vs 2x: ts_round
+10:38:04 stop_frames done

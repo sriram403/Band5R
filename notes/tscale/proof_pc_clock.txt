@@ -1,0 +1,6 @@
+ts_clocks DIFFERENT (1.0x vs 2.0x)
+   ok  temp_after_20s   88.0 vs 88.0 (tolerance 0.44)
+   XX  hearing_kept_ms  7466.7 vs 7050.0 (tolerance 40)
+   ok  cap_first_blew   True vs True
+   ok  cap_gap_s        -1.0 vs -1.0 (tolerance 0.04)
+not in both logs: ts_parked, ts_holds, ts_spring, ts_round

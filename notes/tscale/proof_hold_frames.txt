@@ -1,0 +1,5 @@
+ts_holds DIFFERENT (1.0x vs 2.0x)
+   XX  on_s             4.033 vs 8.033 (tolerance 0.04)
+   ok  stayed_on        True vs True
+   XX  off_s            2.033 vs 4.05 (tolerance 0.04)
+not in both logs: ts_clocks, ts_parked, ts_spring, ts_round
