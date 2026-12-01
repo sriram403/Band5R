@@ -15,7 +15,8 @@ steps = [
      "do": [{"do": "wait", "s": 70.0}],
      "expect": [{"name": "70 s went by", "expr": "true", "within": 2}]},
 ]
-walk_def = {"name": "v8elsewhere", "tspeed": 1, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
+# tspeed 2: both ghat walks that met the stall ran these first steps at 2x; two 1x tries slid round the crates
+walk_def = {"name": "v8elsewhere", "tspeed": 2, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8elsewhere.json")
 with open(out, "w", encoding="utf-8") as f:
     json.dump(walk_def, f, indent=1)

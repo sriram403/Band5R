@@ -1,6 +1,6 @@
 {
  "name": "v8elsewhere",
- "tspeed": 1,
+ "tspeed": 2,
  "setup": [
   {
    "do": "eval",

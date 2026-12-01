@@ -137,11 +137,12 @@ func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, bl
 	var off := _flat(pos - (h["anchor"] as Vector3))
 	var gained := off.dot(dir)
 	if blocked:
-		var away := d - float(h["d_anchor"])                 # > 0: further from the goal than at the anchor
+		# the MOVER's own step must not point mostly away from the goal (within 120 deg of it): judged by its direction,
+		# not by the distance, which also grows when the goal itself moves away (Problem following the van, 2026-12-01)
 		var revisit := false
 		for a in h["anchors"]:
 			revisit = revisit or _flat(pos - (a as Vector3)).length() < MIN_PROG
-		gained = off.length() if away <= 0.5 * off.length() and not revisit else 0.0
+		gained = off.length() if off.dot(dir) >= -0.5 * off.length() and not revisit else 0.0
 	if gained >= MIN_PROG:
 		(h["anchors"] as Array).append(h["anchor"])
 		if (h["anchors"] as Array).size() > 3:

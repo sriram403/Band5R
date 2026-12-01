@@ -39,3 +39,6 @@
 12:31 | v8_stuckrule #2 (lane b) | ~1 game s, 8 / 8 | ~5 wall s | 0 | lane a beside
 12:31 | v8probe PLANT creature_wall (lane b) | 30 game s (stuck on crate_planted, 2.0 s) | ~55 wall s | 1 (expected) | lane a beside
 -- fix round subtotal: ~3.0 game min
+12:34 | ghat 2x fresh (lane a, play) | ~107 game s (FAILED step 6: Problem following the van read as stuck: the away filter used the goal's distance) | ~70 wall s | 1 | lane b beside
+12:34 | v8elsewhere 70 s PLANT shed_patrol (lane b) | ~75 game s DONE (no stall: slid round again) | ~85 wall s | 0 | lane a beside
+-- fix round subtotal: ~6.1 game min
