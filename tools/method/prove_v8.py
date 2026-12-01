@@ -130,11 +130,11 @@ def judge(row, run, clean_run=None):
             if not any(("plan " + p) in line for p in f["plan_in"]):
                 why.append("plan %r (needs one of %s)" % (line, f["plan_in"]))
         if "sidesteps" in f:
-            # the walk helper's own tries: 4 walks, each ending "WALK STUCK" (3 sidesteps between them)
-            log = os.path.join(ROOT, "appdata", "live_run%s.log" % lane)
-            n = sum(1 for ln in open(log, encoding="utf-8", errors="replace") if "WALK STUCK going to live" in ln) if os.path.exists(log) else -1
-            if n != f["sidesteps"] + 1:
-                why.append("%d 'WALK STUCK' tries in the game log (%d needed: after %d sidesteps)" % (n, f["sidesteps"] + 1, f["sidesteps"]))
+            # the walk helper's own tries, from the run's own walk.log (the lane's game log is replaced by the next run)
+            want = "  walk: %s gave up after %d sidestep(s)" % (f.get("mover", "P1"), f["sidesteps"])
+            lines = open(os.path.join(d, "walk.log"), encoding="utf-8", errors="replace").read().splitlines()
+            if want not in lines:
+                why.append("walk.log has no %r" % want.strip())
     if clean_run:
         ok, cw = clean(clean_run)
         if not ok:

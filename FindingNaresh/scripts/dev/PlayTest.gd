@@ -5094,12 +5094,16 @@ var v8_to := {}                  ## the probe's picked lines: "p1" / "p2" / "nar
 ## van count as blockers too), the ground every metre within 0.35 m of the last, the end on the ground.
 func v8_pick(key_name: String, dist: float) -> bool:
 	var from: Vector3
+	# keys "P1" / "P2" / "naresh" (LiveControl's call turns a lowercase "p1" argument into the player itself)
 	match key_name:
-		"p1": from = p1().global_position
-		"p2": from = p2().global_position
+		"P1": from = p1().global_position
+		"P2": from = p2().global_position
 		"naresh": from = boot.naresh.global_position
+		_:
+			log_line("v8 line: unknown key %s" % key_name)
+			return false
 	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
-	var self_rid: RID = (p1() if key_name == "p1" else (p2() if key_name == "p2" else boot.naresh)).get_rid()
+	var self_rid: RID = (p1() if key_name == "P1" else (p2() if key_name == "P2" else boot.naresh)).get_rid()
 	for k in 24:
 		var a := deg_to_rad(15.0 * k)
 		var dir := Vector3(sin(a), 0, cos(a))
@@ -5129,6 +5133,27 @@ func v8_pick(key_name: String, dist: float) -> bool:
 			return true
 	log_line("v8 line for %s: none of 24 directions is clear and level for %.0f m" % [key_name, dist])
 	return false
+
+
+## v8 probe, declared setup (not proven): every creature but the one the call will take (the nearest to the
+## players with no director, awake, off its post) put to rest: the probe judges only its own movers (the first clean
+## probe failed on another village creature sliding along the fish crates, 0.30 m in 2 s).
+func v8_rest_others() -> bool:
+	var mid := (p1().global_position + p2().global_position) * 0.5
+	var keep: Creature = null
+	for n in get_tree().get_nodes_in_group("creature"):
+		var cr := n as Creature
+		if cr.director.is_valid() or cr.dormant or cr.keeps_post:
+			continue
+		if keep == null or cr.global_position.distance_to(mid) < keep.global_position.distance_to(mid):
+			keep = cr
+	var rested: Array = []
+	for n in get_tree().get_nodes_in_group("creature"):
+		if n != keep and not (n as Creature).dormant:
+			(n as Creature).dormant = true
+			rested.append(String(n.name))
+	log_line("v8 (declared setup): kept %s awake, rested %s" % [keep.name if keep != null else "none", str(rested)])
+	return keep != null
 
 
 func v8_target(key_name: String) -> Vector3:
@@ -8589,7 +8614,8 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 	var mark := p.global_position
 	var mark_t := 0.0
 	key(KEY_W, true)
-	while t < max_s:
+	var gen := walk_gen              # v8: a walk's first FAIL stops the helper
+	while t < max_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		var d := target - p.global_position
@@ -8784,7 +8810,8 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 	# v8 MoverWatch: the van's goal while it drives (progress along the road), cleared before the braking
 	_van_goal_n += 1
 	van_goal = {"road": path, "stop_idx": stop_idx, "ad": ad, "id": _van_goal_n}
-	while t < limit_s:
+	var gen := walk_gen              # v8: a walk's first FAIL stops the drive (the stuck picture waited 25 s for it)
+	while t < limit_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		# ease off before the stop like a driver looking for the place
@@ -12211,7 +12238,8 @@ func _pad_walk_to_raw(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.
 	var t := 0.0
 	var mark := q.global_position
 	var mark_t := 0.0
-	while t < max_s:
+	var gen := walk_gen              # v8: a walk's first FAIL stops the helper
+	while t < max_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		var d := target - q.global_position

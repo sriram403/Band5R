@@ -1035,6 +1035,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 				# (blocker, picture), else the plain `do` FAIL stands
 				var pk := "P2" if String(c.get("do", "")) == "walk" and int(c.get("who", 1)) == 2 else "P1"
 				if String(c.get("do", "")) == "walk" and mw.helper_stuck(pk, c_g0):
+					_say("  walk: %s gave up after %d sidestep(s)" % [pk, int(r.get("sidesteps", 0))])
 					_fail_stuck(pk)
 				else:
 					_failed("%s: '%s' did not work %s" % [nm, String(c.get("do", "")), JSON.stringify(c)], "do", "%d:%s" % [st.get("do", []).find(c), String(c.get("do", ""))])

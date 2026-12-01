@@ -1,0 +1,18 @@
+# v8 meter (one line per game run): start | what | game s | wall s | exit | CPU note
+00:00 (first) | v8probe clean #1 (lane a, play) | ~12 game s (failed step 2: v8_pick got a player, not a name) | ~60 wall s incl. boot | 1 | lane b running beside
+00:00 (first) | v8_wait clean (lane b, GYM=ghat FAST) | 5.5 game s scenario (+ gym boot) | 2.9 wall s scenario | 0 | lane a running beside
+11:25 | v8_wait planted wait_frames (lane b, GYM=ghat FAST) | 5.5 game s scenario | ~3 wall s scenario | 1 (expected: the 2x wait check FAILS) | lane a running beside
+11:25 | v8probe clean #2 (lane a, play) | ~60 game s (FAILED step 7: another village creature sliding on the fish crates; picture 25 s late) | ~75 wall s incl. boot | 1 | lane b beside
+11:28 | v8probe clean #3 (lane a, play) | 48 game s | ~70 wall s incl. boot | 0 DONE | lane b beside
+11:28 | v8probe PLANT rock_in_path (lane b, play) | 25 game s | ~50 wall s incl. boot | 1 (expected stuck P1) | lane a beside
+11:30 | v8probe_scope PLANT rock_in_path (lane a) | 25 game s | ~50 wall s | 1 (expected stuck P1) | lane b beside
+11:30 | v8probe PLANT rock_in_path_p2 (lane b) | 17 game s | ~45 wall s | 1 (expected stuck P2) | lane a beside
+11:31 | v8probe PLANT naresh_wall (lane a) | 56 game s (no stuck: the pen built first, P1's aim hit its wall, his goal became the wall) | ~80 wall s | 1 | lane b beside
+11:31 | v8probe PLANT creature_wall (lane b) | 30 game s (stuck on crate_planted but 1.7 s since last progress) | ~55 wall s | 1 | lane a beside
+11:34 | v8probe PLANT naresh_wall #2 (lane a) | 30 game s (stuck on wall_planted; plan 'full') | ~55 wall s | 1 | lane b beside
+11:34 | v8probe PLANT creature_wall #2 (lane b) | 30 game s (stuck on crate_planted, 2.0 s) | ~55 wall s | 1 | lane a beside
+11:35 | v8probe clean #4 (lane a) | 48 game s DONE | ~70 wall s | 0 | lane b beside
+11:35 | v8probe PLANT van_log (lane b) | 41 game s (stuck on log_planted) | ~65 wall s | 1 | lane a beside
+11:36 | v8probe PLANT call_in_view (lane b) | 21 game s (call_ok FAIL) | ~45 wall s | 1 | alone
+11:37 | v8probe PLANT rock_in_path #2 (lane a) | 25 game s (stuck P1 after 3 sidesteps) | ~50 wall s | 1 | alone
+-- subtotal so far: ~493 game s (8.2 game min) incl. the v8_wait runs

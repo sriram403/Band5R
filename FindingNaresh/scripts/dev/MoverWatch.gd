@@ -145,13 +145,16 @@ func sample(ms: int, step_i: int) -> Array:
 			var prog := 0.0
 			for s in h["samples"]:
 				prog += float(s[1])
-			if proj > 0.02:
-				h["last_prog"] = ms
 			var to_aim := _flat((g["aim"] as Vector3) - pos)
 			h["dir"] = to_aim.normalized() if to_aim.length() > 0.01 else Vector3.ZERO
 			h["pos"] = pos
 			var d := _flat((g["to"] as Vector3) - pos).length()
 			h["d"] = d
+			# progress (v8 build, spec change 1): closer to the goal than ever before on this goal (by 5 cm); backing
+			# off a wall or pacing is not progress, so "no progress for 2.0 s" is literally true at the FAIL
+			if not h.has("best") or d < float(h["best"]) - 0.05:
+				h["best"] = d
+				h["last_prog"] = ms
 			var t := touching(node, h["dir"])
 			if not t.is_empty():
 				h["touch"] = t.duplicate()
@@ -168,7 +171,7 @@ func sample(ms: int, step_i: int) -> Array:
 			var vel: Vector3 = (node as CharacterBody3D).velocity
 			r["v"] = snappedf(Vector2(vel.x, vel.z).length(), 0.01)
 			var full := ms - int(h["since"]) >= WINDOW_MS
-			if full and not bool(g["owned"]) and prog < MIN_PROG and d > float(g["arrive"]) + 0.5:
+			if full and not bool(g["owned"]) and prog < MIN_PROG and d > float(g["arrive"]) + 0.5 and ms - int(h["last_prog"]) >= WINDOW_MS:
 				stuck.append({"key": key, "kind": kind})
 		row["m"][key] = r
 		var tl: Array = tails.get(key, [])

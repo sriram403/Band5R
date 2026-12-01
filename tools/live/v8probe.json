@@ -21,6 +21,11 @@
     {
      "do": "wait",
      "s": 2.0
+    },
+    {
+     "do": "call",
+     "fn": "v8_rest_others",
+     "args": []
     }
    ],
    "expect": [
@@ -39,7 +44,7 @@
      "do": "call",
      "fn": "v8_pick",
      "args": [
-      "p1",
+      "P1",
       15.0
      ]
     },
@@ -49,13 +54,13 @@
      "args": [
       "rock_in_path",
       "expr:p1().global_position",
-      "expr:v8_target('p1')"
+      "expr:v8_target('P1')"
      ]
     },
     {
      "do": "walk",
      "who": 1,
-     "to": "expr:v8_target('p1')",
+     "to": "expr:v8_target('P1')",
      "arrive": 0.8,
      "max": 20
     }
@@ -63,7 +68,7 @@
    "expect": [
     {
      "name": "P1 walked 15 m",
-     "expr": "Vector2(p1().global_position.x - v8_target('p1').x, p1().global_position.z - v8_target('p1').z).length() < 1.5",
+     "expr": "Vector2(p1().global_position.x - v8_target('P1').x, p1().global_position.z - v8_target('P1').z).length() < 1.5",
      "within": 3
     }
    ]
@@ -76,7 +81,7 @@
      "do": "call",
      "fn": "v8_pick",
      "args": [
-      "p2",
+      "P2",
       15.0
      ]
     },
@@ -86,13 +91,13 @@
      "args": [
       "rock_in_path_p2",
       "expr:p2().global_position",
-      "expr:v8_target('p2')"
+      "expr:v8_target('P2')"
      ]
     },
     {
      "do": "walk",
      "who": 2,
-     "to": "expr:v8_target('p2')",
+     "to": "expr:v8_target('P2')",
      "arrive": 0.8,
      "max": 20
     }
@@ -100,7 +105,7 @@
    "expect": [
     {
      "name": "P2 walked 15 m",
-     "expr": "Vector2(p2().global_position.x - v8_target('p2').x, p2().global_position.z - v8_target('p2').z).length() < 1.5",
+     "expr": "Vector2(p2().global_position.x - v8_target('P2').x, p2().global_position.z - v8_target('P2').z).length() < 1.5",
      "within": 3
     }
    ]
@@ -118,19 +123,19 @@
      ]
     },
     {
+     "do": "job",
+     "who": 1,
+     "at": "expr:v8_target('naresh')",
+     "job": "go"
+    },
+    {
      "do": "call",
      "fn": "v8_plant",
      "args": [
       "naresh_wall",
       "expr:boot.naresh.global_position",
-      "expr:v8_target('naresh')"
+      "expr:boot.naresh.go_point"
      ]
-    },
-    {
-     "do": "job",
-     "who": 1,
-     "at": "expr:v8_target('naresh')",
-     "job": "go"
     }
    ],
    "expect": [

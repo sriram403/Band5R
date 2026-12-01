@@ -6,7 +6,8 @@ P1 walks 15 m, P2 pad-walks 15 m, Naresh is sent (GO) 15 m, a creature is called
 goal, then P1 drives the van ~35 m along the road. Each mover's line is picked at runtime (PlayTest.v8_pick: the
 first of 24 directions that is clear and level); each planted obstacle is placed by PlayTest.v8_plant / creature_call
 and does nothing without its plant (tools/method/prove_v8.py starts the game with PLANT=<name>).
-Declared setup (not proven): the lines picked, the van set on the road facing along it, the creature call itself.
+Declared setup (not proven): every creature but the one the call takes put to rest (the probe judges only its own
+movers), the lines picked, the van set on the road facing along it, the creature call itself.
 Everything at 1x (tspeed 1): the probe judges the stuck rule, not the test speed."""
 import json
 import os
@@ -22,22 +23,24 @@ def call(fn, *args):
 
 steps = [
     {"name": "1 F1 Story: nearly out of fuel (the village, on foot by the van)", "max": 25,
-     "do": [{"do": "menu", "tab": "Story", "row": "Nearly out of fuel"}, wait(2.0)],
+     "do": [{"do": "menu", "tab": "Story", "row": "Nearly out of fuel"}, wait(2.0), call("v8_rest_others")],
      "expect": [{"name": "at the village, on foot", "expr": "boot.story.current()['id'] == 'village' and p1().seat == null and p2().seat == null", "within": 4}]},
     {"name": "2 P1 walks 15 m", "max": 60,
-     "do": [call("v8_pick", "p1", 15.0),
-            call("v8_plant", "rock_in_path", "expr:p1().global_position", "expr:v8_target('p1')"),
-            {"do": "walk", "who": 1, "to": "expr:v8_target('p1')", "arrive": 0.8, "max": 20}],
-     "expect": [{"name": "P1 walked 15 m", "expr": "Vector2(p1().global_position.x - v8_target('p1').x, p1().global_position.z - v8_target('p1').z).length() < 1.5", "within": 3}]},
+     "do": [call("v8_pick", "P1", 15.0),
+            call("v8_plant", "rock_in_path", "expr:p1().global_position", "expr:v8_target('P1')"),
+            {"do": "walk", "who": 1, "to": "expr:v8_target('P1')", "arrive": 0.8, "max": 20}],
+     "expect": [{"name": "P1 walked 15 m", "expr": "Vector2(p1().global_position.x - v8_target('P1').x, p1().global_position.z - v8_target('P1').z).length() < 1.5", "within": 3}]},
     {"name": "3 P2 pad-walks 15 m", "max": 60,
-     "do": [call("v8_pick", "p2", 15.0),
-            call("v8_plant", "rock_in_path_p2", "expr:p2().global_position", "expr:v8_target('p2')"),
-            {"do": "walk", "who": 2, "to": "expr:v8_target('p2')", "arrive": 0.8, "max": 20}],
-     "expect": [{"name": "P2 walked 15 m", "expr": "Vector2(p2().global_position.x - v8_target('p2').x, p2().global_position.z - v8_target('p2').z).length() < 1.5", "within": 3}]},
+     "do": [call("v8_pick", "P2", 15.0),
+            call("v8_plant", "rock_in_path_p2", "expr:p2().global_position", "expr:v8_target('P2')"),
+            {"do": "walk", "who": 2, "to": "expr:v8_target('P2')", "arrive": 0.8, "max": 20}],
+     "expect": [{"name": "P2 walked 15 m", "expr": "Vector2(p2().global_position.x - v8_target('P2').x, p2().global_position.z - v8_target('P2').z).length() < 1.5", "within": 3}]},
     {"name": "4 P1 sends Naresh 15 m (GO)", "max": 60,
+     # the pen goes up round his GO goal right AFTER he is sent: built first, P1's aim landed on its wall and his
+     # goal became the wall face (planted run 1, 2026-12-01)
      "do": [call("v8_pick", "naresh", 15.0),
-            call("v8_plant", "naresh_wall", "expr:boot.naresh.global_position", "expr:v8_target('naresh')"),
-            {"do": "job", "who": 1, "at": "expr:v8_target('naresh')", "job": "go"}],
+            {"do": "job", "who": 1, "at": "expr:v8_target('naresh')", "job": "go"},
+            call("v8_plant", "naresh_wall", "expr:boot.naresh.global_position", "expr:boot.naresh.go_point")],
      "expect": [{"name": "Naresh went 15 m", "expr": "Vector2(boot.naresh.global_position.x - v8_target('naresh').x, boot.naresh.global_position.z - v8_target('naresh').z).length() < 3.0", "within": 40}]},
     {"name": "5 a creature called 12-18 m off, out of both views; it wanders 10 m on", "max": 40,
      "do": [{"do": "look", "who": 2, "at": "expr:v8_behind_p1(15.0)"}, wait(0.3),
