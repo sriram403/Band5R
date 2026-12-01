@@ -31,7 +31,7 @@ being built and tested), so this always shows where the work is right now.
       Not done: point-14 re-qualification (~10 game min). GPT results audit: 10 MUST (`audit_gpt_of_result.md`), the
       third big list in a row -> the user picked A: **fix round RUNNING** (same builder thread,
       `../dev/notes/v8/fix_task.md`, budget 18 game min, + the village patrol bug + point 14 if budget). After it: a
-      GPT check limited to those 5 fixes, the user's look at the video, merge + push, then the mouse / pop-up issue in
+      GPT check limited to those 5 fixes, (the user OK'd the ghat video, 2026-12-01) merge + push, then the mouse / pop-up issue in
       a new thread, then the game. Was: A = fix the 5 that matter in use (#3 stuck rule
       forgiving pacing, #4 far creatures ignored, #7 autoq hash of inherited speeds, #9 deadlines under load, #11 seated
       drive inputs at 2x), park the proof-strength ones (#2, #5, #6, #8, #10) in the notes, merge, go to the game.
