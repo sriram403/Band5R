@@ -22,10 +22,9 @@ being built and tested), so this always shows where the work is right now.
       beams, boxes, map drop, box your partner); job 3 L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
       (6) recorded walk, watched, sent with times. I look at each job's pictures before starting the next.
-      **The user questioned the mistake clips (2026-12-01): my answer + pick = no separate clips; the ONE recorded
-      walk makes 2 mistakes on purpose (caught in a box -> it goes on the pile; the gulls screech -> it turns);
-      the other mistakes proven by tests + pictures only. Put this in job 4's task file (overrides the amendment's
-      "short 1x clips").** Found: the Puzzles jump puts both players
+      **The user (2026-12-01): LEAN build confirmed; the video = ONE CLEAN run, no mistakes in it and no mistake
+      clips** (mistakes proven by tests + pictures; the user tries them later). Put this in job 4's task file
+      (overrides the amendment's "short 1x clips"). Found: the Puzzles jump puts both players
       under the tower and the van at the ramp foot inside the round (fix + its check in the build). Keyboard guard:
       this live run not measured; the first walk / recording in the build is its check.
 - [x] **FIXED + MERGED + PUSHED 2026-12-01 2:05 PM (the user: A = one more try):** `tools/run_game.sh` starts
