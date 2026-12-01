@@ -224,7 +224,15 @@ guesses of "how long will this take" are unreliable. Engine speed-up broke on co
    the AI LOOKS at it first; the reports only support the picture (CLAUDE.md "Debug with pictures"). Standing still is
    allowed only where the step says so (waiting for a door). The long step limits stay only as a safety net: 3x the
    time MEASURED on the first clean run, never guessed.
-2. **A speed dial per step, not the engine** (the user's way): movers (walk, drive, creature move) run at 2x; clocks
+2. **REPLACED 2026-12-01 (evening) by the TEST SPEED, built and proved (the user: A):** every wait shorter AND every
+   mover faster by ONE factor k, so the proportions hold (cooling 10 s -> 5 s, the 5 s walk back -> 2.5 s): one switch,
+   `PlayTest._ts_set(k)` = `Engine.time_scale = k` with the physics ticking k times as often (every step still 1/60
+   game s; k/60 s steps made a jug on the 9 % grade jitter). The game timers that read the PC clock moved to
+   `GameClock` (the game's own clock) first. Drives and handling tuning stay 1x; the user's real-time play-test
+   catches the fine-timing bugs. Proved in gym `ghat` (`tools/method/tscale_run.sh [plant scenario]`): 1x vs 2x,
+   5 / 5 checks SAME, 5 / 5 plants DIFFERENT. Still to do: a per-step `"speed"` in the walks (v8 build).
+   The dial below (movers only, clocks 1x) is NOT built: it broke proportions and saved ~5 %.
+   OLD: **A speed dial per step, not the engine** (the user's way): movers (walk, drive, creature move) run at 2x; clocks
    (fuel, breath, storm, hearing) stay normal, so nothing reads the wrong time. A step whose puzzle cares about speed
    (a van jump, the storm) is set to 1x. **Set when the puzzle is built or tuned** (the user, 2026-12-01): whoever
    builds a puzzle knows which sections care about speed (the speed ramp vs a normal drive), so those steps are

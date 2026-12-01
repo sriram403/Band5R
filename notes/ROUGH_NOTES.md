@@ -976,3 +976,12 @@ happened, the fix, and the habit to keep.
   story text found keyboard-only keys all over the early game, and one wrong key (the ramp hut: "crouches on the
   crate (C)"; crouch is Ctrl / B, C swaps seats). Habit: a text bug found once gets a scan over every text of its kind
   (`t_hud_text`'s key scan now guards all story texts).
+- **2026-12-01, "speed up the movers, keep the clocks" saved ~5 %, and I defended it.** Assumed: a test speed must
+  leave every clock alone so nothing reads the wrong time. Reality (the user): scale the waits AND the movers by the
+  same factor and the proportions hold; that is one switch (`Engine.time_scale`), once the few timers on the PC clock
+  move to the game's clock. Habit: when a speed-up keeps some things at 1x, check what fraction of the run those
+  things ARE before building it; scale everything together unless a part truly can't.
+- **2026-12-01, a 2x speed with bigger physics steps moved a resting jug.** Assumed: `Engine.time_scale = 2` alone is
+  fine (each physics step 1/30 s). Reality: a jug dropped on the 9 % grade still jittered 0.4 m/s after 6 s at 2x
+  (still at 1x); everything else matched. Fix: tick the physics k times as often (steps stay 1/60 s): 5 / 5 SAME and
+  no extra wall time in the gym. Habit: to run a simulation faster, change how often it steps, never the step size.

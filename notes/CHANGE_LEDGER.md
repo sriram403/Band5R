@@ -820,3 +820,24 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   **Result:** clean 7/7 PASS; planted: key line FAIL (822 px in a 796 px half), both refusals FAIL (906 px), key text
   FAIL ("map line to P2: '(E)'"); the picture of each matches trial 3's. ~1.5 game s per run, ~2 min wall each.
   Not run: the full set (bug fix, not a milestone); no video (a still HUD layout: the two pictures show it).
+
+## 2026-12-01 the test speed (branch `tscale` in `dev`; tooling + a game-clock change; waits for the user's OK)
+- **Changed:** new `GameClock` (the game's own clock, ticked in `Boot._physics_process`, stops when paused).
+  `Hearing.emit`, `Camper._blow_cap` (`_cap_t` now starts at -99), Naresh's "Excuse me!", `Carryable._on_hit`,
+  `BarnMaze.curtain_thin` read it instead of `Time.get_ticks_msec`. The resume system's stamp ages follow
+  (`ResumeV1._now` + hearing restore, `GateObs` meta `stamp_ms`, `LiveControl` collect, `walkgate._stamp_now`, old
+  records fall back to `wall_ms`). `PlayTest._ts_set(k)` (time_scale k, physics k times as often), `gwait`, five `ts_`
+  scenarios; gym `ghat` (`GymBuilder._ghat_gym`); `tools/method/tscale_diff.py`, `tscale_run.sh`. Plants `pc_clock`,
+  `walk_frames`, `stop_frames`, `frame_push` (Carryable), `hold_frames`.
+- **Could break:** hearing / cap / excuse / knock timings when the game lags (they now follow game time: correct, but
+  different from before under load); the maze curtain's phase (starts at game start, not PC boot); resuming a point
+  saved before this change (its stamps are PC-clock ages: re-qualify point 14, as v8 planned anyway); any test
+  comparing `last_honk_ms` / Naresh speech `t` (left on the PC clock on purpose).
+- **Tests:** gym `ghat`, 1x vs 2x. Clean with k/60 s steps: 4 / 5 SAME, ts_parked DIFFERENT (a jug jitters on the
+  grade at 2x). Clean with 1/60 s steps (default): **5 / 5 SAME** (clocks: sound kept 2017 / 2033 ms, cap 3.00 / 3.00 s;
+  net on 4.03 / 4.03 s; spring trip 6.3 / 6.3 s there, 6.0 / 6.0 s back, paths within 0.12 m; Problem's round, 5 phases
+  within 0.1 s, 4 stops, never inside the van). Plants, each alone on its own check: **5 / 5 DIFFERENT** (pc_clock:
+  sound kept 7.5 / 7.1 s; frame_push: jug 0.85 m apart; hold_frames: net 4.0 / 8.0 s; walk_frames: 6.3 / 12.5 s;
+  stop_frames: gives up at 61.5 / 75.5 s). Offline: `tscale_diff.py --check` PASS, `rv1_controls.py` 149 / 149.
+  `t4_controls.py` can't run (it reads an old `MPG_speed_t34` folder that no longer exists; not this change).
+  Logs `notes/tscale/`. Wall: ~1.5 min per 1x+2x pair in two lanes; ~9 game min in all.
