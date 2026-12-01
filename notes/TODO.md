@@ -29,7 +29,10 @@ being built and tested), so this always shows where the work is right now.
       INCOMPLETE), both ghat walks DONE (1x recorded `../dev/appdata/videos/ghat.mp4`, 382 s, frames look right; 2x play
       run, drives 1x, every step within max(0.5 s, 3 %)); test-speed proof re-run on v8: 5 / 5 SAME, plants 5 / 5.
       Not done: point-14 re-qualification (~10 game min). GPT results audit: 10 MUST (`audit_gpt_of_result.md`), the
-      third big list in a row -> asked the user (plain A / B / C): A = fix the 5 that matter in use (#3 stuck rule
+      third big list in a row -> the user picked A: **fix round RUNNING** (same builder thread,
+      `../dev/notes/v8/fix_task.md`, budget 18 game min, + the village patrol bug + point 14 if budget). After it: a
+      GPT check limited to those 5 fixes, the user's look at the video, merge + push, then the mouse / pop-up issue in
+      a new thread, then the game. Was: A = fix the 5 that matter in use (#3 stuck rule
       forgiving pacing, #4 far creatures ignored, #7 autoq hash of inherited speeds, #9 deadlines under load, #11 seated
       drive inputs at 2x), park the proof-strength ones (#2, #5, #6, #8, #10) in the notes, merge, go to the game.
       Game bug found: VillageCreature2's patrol leg (14,26)->(6,4) runs through the net shed + fish crates
