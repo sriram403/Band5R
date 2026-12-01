@@ -1037,3 +1037,10 @@ happened, the fix, and the habit to keep.
   `coast_road_stop` and the players at `coast_arrive`, with a check that fails on today's placement. Also: `eval`
   of an async helper (`place_player`) works up to its first await but logs "async without await" errors. Habit: a
   dev-menu jump gets its own check from where it drops you, not only the scenario that sets things up itself.
+- **2026-12-01 (watchtower plan), my cost estimate was 4-6 h; the plan came to ~25 builder hours.** Assumed: a
+  first version exists, so the build is a reshape. Reality (the planner's budget, `../dev/notes/watchtower/spec.md`
+  §7): 11 layers each with checks, ~62 planted bugs and two recorded walks, which is what the agreed test plan asks
+  for. Fix: GPT's review asked for keep / simplify / cut per layer and a lean version; the cost goes to the user as a
+  choice. Habit: estimate the build from the test list (checks x plants x walks), not from the features; say the test
+  plan's cost when it is sent. Also: the planner child patched its spec with Python through a shell heredoc (the
+  guarded habit); only the spec was touched, result checked by it.
