@@ -1,0 +1,8 @@
+ts_parked DIFFERENT (1.0x vs 2.0x)
+   ok  van_moved_m      0.0185 vs 0.0185 (tolerance 0.03)
+   ok  van_end          0.000 m apart (tolerance 0.05 m)
+   ok  van_v_late       0.1367 vs 0.1367 (tolerance 0.05)
+   ok  van_bob_late_m   0.0 vs 0.0 (tolerance 0.01)
+   XX  jug_end          0.850 m apart (tolerance 0.30 m)
+   ok  crate_end        0.210 m apart (tolerance 0.30 m)
+   ok  items_v_late     0.0001 vs 0.0001 (tolerance 0.1)

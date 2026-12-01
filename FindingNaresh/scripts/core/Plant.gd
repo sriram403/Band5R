@@ -40,6 +40,32 @@ extends RefCounted
 ##                   the split (trial 3, 2026-12-01)
 ##   keys_kb_only    the map tells the other player to take it off them with "(E)" only, a pad player too
 ##                   (trial 3, 2026-12-01)
+## v8 (TESTING_METHOD v8, 2026-12-01: the stuck rule, the stuck picture, the creature call; proved by
+## tools/method/prove_v8.py on the probe walk tools/live/v8probe.json; placed by PlayTest.v8_plant /
+## creature_call, which do nothing without them):
+##   rock_in_path    an impassable cup `rock_planted` round P1's line (the goal reachable round it)
+##   rock_in_path_p2 the same round P2's line
+##   naresh_wall     a closed pen `wall_planted` round Naresh's GO goal
+##   creature_wall   a closed box `crate_planted` round the called creature
+##   van_log         a log `log_planted` across the van's short drive
+##   call_in_view    the creature call ignores P2's view (its spot can land in front of P2)
+##   shed_patrol     VillageCreature2's old patrol leg through the net shed (FishingVillage._creatures); caught by
+##                   PlayTest.t_patrol_legs (v8 fix round, 2026-12-01)
+##   pacing_escape   (test code) MoverWatch's best-distance rule off: pacing wider / slower than the 2 s window (0-3 m)
+##                   never fails; caught by PlayTest.t_v8_stuckrule pacing_3m / pacing_along (GPT gaps re-check #3)
+##   far_box         (test code) a far creature boxed in where it stands (PlayTest.v8_box_far): the remote-creature walk
+##                   tools/live/v8elsewhere.json must then show its ELSEWHERE report (v8 fix check, 2026-12-01)
+##   wall_deadline   (test code) expect deadlines back on max(wall, game) (LiveControl._w_el); caught by the busy-PC
+##                   walk tools/live/v8deadline.json (v8 fix round)
+##   wait_frames     PlayTest.wait() back on the frame clock (ignores the test speed: k x s game s at k);
+##                   v8/tspeed_walk, proved by the short 2x wait in PlayTest.t_v8_wait
+## The test speed (2026-12-01: every wait shorter and every mover faster by one factor, Engine.time_scale;
+## proved by tools/method/tscale_diff.py, 1x vs 2x in the ghat gym; each plant only shows at 2x):
+##   pc_clock        every game timer back on the PC's clock (GameClock.ms = Time.get_ticks_msec, as before)
+##   walk_frames     a player's walk paced per frame, not per second
+##   stop_frames     Problem's stops round the van timed in frames
+##   frame_push      a small sideways push on every loose item, sized per frame, not per second
+##   hold_frames     pulling the net on / off timed in frames
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 
@@ -47,7 +73,15 @@ static var _names := {}
 static var _read := false
 
 
+## Every plant this game was started with (LiveControl writes them into a walk run's run.json).
+static func all() -> Array:
+	on("")
+	return _names.keys().filter(func(k): return String(k) != "")
+
+
 static func on(name: String) -> bool:
+	if not OS.is_debug_build():
+		return false             # v8 (GPT audit #14): plants act only in the dev (debug) build
 	if not _read:
 		_read = true
 		for a in OS.get_cmdline_user_args():

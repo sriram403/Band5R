@@ -101,7 +101,11 @@ def gate_identity(walk):
     d = tree_id.identity()
     d["schema"] = walkgate.SCHEMA
     d["profile"] = os.environ.get("WALK_PROFILE", "play")
+    # v8: the steps are hashed AFTER the test speed is resolved into each step (steptimes.resolve_tspeed), so the
+    # effective per-step speed policy is part of the receipt identity (GPT review of tscale #8, audit #8)
     d["walk"] = walkgate.steps_hash(walk.get("steps", []))
+    d["tspeed"] = [s_.get("tspeed", 1) for s_ in walk.get("steps", [])]
+    d["clock"] = walkgate.CLOCK_V        # v8 (GPT audit #9): this run's records carry the game clock format
     return d
 
 
@@ -147,6 +151,14 @@ def main() -> int:
         if rep:
             print("REFUSED (walk): %s: the driver skips a name already passed, so the later step is never "
                   "checked; give each its own name (tools/live/make_<walk>.py, then regenerate)" % "; ".join(rep), flush=True)
+            return 7
+        # v8 (spec_tspeed T1, GPT audit #3): the test speed resolved into every step (1 or 2; drives and unreviewed
+        # helpers / expressions 1); the creature call only in a walk that declares it
+        import steptimes
+        walk, tsw = steptimes.resolve_tspeed(walk)
+        tsw += steptimes.creature_call_refusals(walk)
+        if tsw:
+            print("REFUSED (walk): %s" % "; ".join(tsw), flush=True)
             return 7
         # By default a walk resumes from the step its last run failed at (the
         # user, 2026-11-10: a model restarted 10 trial plays from step 1 though
@@ -224,6 +236,9 @@ def main() -> int:
             if os.environ.get("GATE_PERTURB"):           # test-only control: "van:0.2"
                 w_, dx_ = os.environ["GATE_PERTURB"].split(":")
                 msg["perturb"] = {"what": w_, "dx": float(dx_)}
+            # v8 (spec 6): the measured steps' limits travel in the MESSAGE, never in the walk (no point voided)
+            import steptimes
+            msg["limits"] = steptimes.limits(walk)
         json.dump(msg, f)
     for _ in range(50):
         try:
@@ -280,6 +295,23 @@ def main() -> int:
                     res.get("run"), res.get("input_sends"), res.get("blocked_sends"), res.get("held_at_shot")))
                 if res.get("shot"):
                     print("shot:", res["shot"])
+                if res.get("picture"):
+                    print("LOOK FIRST: %s" % res["picture"], flush=True)
+                # v8 (spec 6): measured step times from a fresh, unplanted, DONE play-profile run only
+                import steptimes
+                endp = os.path.join(LIVE, "points", run_id, "end.json")
+                try:
+                    end = walkgate.load(endp)
+                except (OSError, ValueError):
+                    end = None
+                meta = {"run": run_id, "from": walk_from or "", "profile": os.environ.get("WALK_PROFILE", "play"),
+                        "probe": bool(os.environ.get("STOP_AFTER") or os.environ.get("GATE_PROBE") == "1"),
+                        "repair": bool(repair), "recording": os.environ.get("WALK_PROFILE", "play") != "play",
+                        "child": os.environ.get("AUTOQ_CHILD") == "1",
+                        "control": any(os.environ.get(x) for x in ("WALK_FAIL_AT", "GATE_L2_CONTINUE", "GATE_DROP", "GATE_PERTURB"))}
+                wrote, why_not = steptimes.write_times(walk, end, meta)
+                print("step times: %s" % (("wrote %d step(s) to %s" % (len(wrote), steptimes.times_path(walk.get("name", "walk"))))
+                                          if wrote else "none written (%s)" % (why_not or "every step measured already")), flush=True)
                 for k in ("naresh", "p1", "p2", "creatures", "story"):
                     if k in res.get("state", {}):
                         print("%s: %s" % (k, json.dumps(res["state"][k], separators=(",", ":"))))
@@ -312,7 +344,8 @@ def gate_step(g):
         except ValueError:
             return
         pobs = walkgate.load(os.path.join(g["prun"], "%d.obs.json" % k))
-        l1 = walkgate.layer1(robs)
+        # v8 (GPT audits #2 / #9): the restored observation is on the game clock and taken at 1x / 60 ticks
+        l1 = walkgate.layer1(robs) + walkgate.clock_rules(robs, walkgate.CLOCK_V, "restored observation")
         d = walkgate.layer2(pobs, robs)
         v = "SAME" if not (l1 or d) else ("REFUSED" if l1 else "DIFFERENT")
         why = "; ".join(l1 + ["%s: %s -> %s" % (x[0], str(x[1])[:60], str(x[2])[:60]) for x in d[:12]]) + (" (+%d more)" % (len(d) - 12) if len(d) > 12 else "")
@@ -331,8 +364,9 @@ def gate_step(g):
             return
         pobs = walkgate.load(os.path.join(g["prun"], "%d.obs.json" % k))
         d = walkgate.layer2(pobs, fobs)
-        v = "SAME" if not d else "DIFFERENT"
-        why = "; ".join("%s: %s -> %s" % (x[0], str(x[1])[:60], str(x[2])[:60]) for x in d[:12])
+        cr = walkgate.clock_rules(fobs, walkgate.CLOCK_V, "final observation")
+        v = "SAME" if not (d or cr) else ("REFUSED" if cr else "DIFFERENT")
+        why = "; ".join(cr + ["%s: %s -> %s" % (x[0], str(x[1])[:60], str(x[2])[:60]) for x in d[:12]])
         tmp = os.path.join(g["rrun"], "%d.l2f.json.tmp" % k)
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"verdict": v, "why": why, "diffs": d}, f)

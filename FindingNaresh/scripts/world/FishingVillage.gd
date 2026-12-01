@@ -258,8 +258,13 @@ static func _box_mesh(size: Vector3) -> BoxMesh:
 
 func _creatures(b) -> void:
 	var c := centre
+	# the second one's round goes past the net shed on its land side ((14, 26) -> (4, 18) -> (6, 4)): its old leg
+	# (14, 26) -> (6, 4) ran straight through the shed and its fish crates, and it stood pushing against them for
+	# 18.7 s (v8 ghat walk, 2026-12-01). Plant shed_patrol: the old leg (PlayTest.t_patrol_legs must catch it).
 	var paths := [[Vector3(4, 0, 12), Vector3(-6, 0, 4), Vector3(-6, 0, 22), Vector3(2, 0, 26)],
-		[Vector3(20, 0, 2), Vector3(24, 0, 20), Vector3(14, 0, 26), Vector3(6, 0, 4)]]
+		[Vector3(20, 0, 2), Vector3(24, 0, 20), Vector3(14, 0, 26), Vector3(4, 0, 18), Vector3(6, 0, 4)]]
+	if Plant.on("shed_patrol"):
+		paths[1] = [Vector3(20, 0, 2), Vector3(24, 0, 20), Vector3(14, 0, 26), Vector3(6, 0, 4)]
 	for i in paths.size():
 		var cr := Creature.new()
 		cr.name = "VillageCreature%d" % (i + 1)

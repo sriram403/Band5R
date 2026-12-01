@@ -106,7 +106,11 @@ static func observe(pt: PlayTest, extra: Dictionary = {}) -> Dictionary:
 	f["test.@helpers_running"] = var_to_str(pt.helpers_running)
 	for k in extra:
 		f[k] = str(extra[k])
-	return {"fields": f, "meta": {"wall_ms": wall0, "game_ms": PlayTest.gms(),
+	# stamp_ms: the GameClock the timer stamps (Hearing, _cap_t, _last_hit_t, _item_ms) are taken on (2026-12-01)
+	# v8 (GPT audits #2 / #9): the clock format named ("game": stamp_ms is GameClock, required) and the speed the
+	# world ran at when observed (a boundary / restore / release observation must be 1x / 60 ticks: walkgate)
+	return {"fields": f, "meta": {"wall_ms": wall0, "stamp_ms": GameClock.ms(), "game_ms": PlayTest.gms(),
+		"clock": "game", "time_scale": Engine.time_scale, "tps": Engine.physics_ticks_per_second,
 		"physics_frames": pf0, "frames_drawn": Engine.get_frames_drawn(),
 		"pid": OS.get_process_id(), "recording": Engine.get_write_movie_path() != ""}}
 
@@ -234,7 +238,7 @@ static func wide(pt: PlayTest) -> Dictionary:
 	var f := {}
 	var root: Node = pt.boot
 	_wide_walk(f, root, "", null, 0, pt, {})
-	return {"meta": {"wall_ms": Time.get_ticks_msec(), "physics_frames": Engine.get_physics_frames(),
+	return {"meta": {"wall_ms": Time.get_ticks_msec(), "stamp_ms": GameClock.ms(), "physics_frames": Engine.get_physics_frames(),
 		"capture_us": Time.get_ticks_usec() - t0, "fields": f.size()}, "fields": f}
 
 

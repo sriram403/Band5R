@@ -114,7 +114,7 @@ const COOLANT_RUN := 0.75          ## coolant it needs to run again after boilin
 const TICK_FROM := 100.0           ## C from which the hot engine ticks
 var cap_blows := 0                 ## S2: times the hot cap blew steam (the ghat listens)
 var breath_lock: Node = null       ## S3: this seated player is holding their breath (crouch, not the handbrake)
-var _cap_t := 0.0
+var _cap_t := -99.0             ## game s of the last cap blow (GameClock: starts at 0, so not 0 here)
 var _window_fog := {}              ## "driver"/"passenger" -> the mist on that side window
 var hot_ticks := 0                 ## ticks so far (tests read it)
 var _tick_t := 0.0
@@ -1642,9 +1642,9 @@ func toggle_engine() -> void:
 ## in your face (a white screen, a yelp), some coolant lost, and the noise
 ## carries: a Problem that had given up comes back.
 func _blow_cap(p) -> void:
-	if Time.get_ticks_msec() / 1000.0 - _cap_t < 3.0:
+	if GameClock.ms() / 1000.0 - _cap_t < 3.0:
 		return
-	_cap_t = Time.get_ticks_msec() / 1000.0
+	_cap_t = GameClock.ms() / 1000.0
 	cap_blows += 1
 	coolant = maxf(0.05, coolant - 0.08)
 	var at: Vector3 = global_transform * Vector3(0, 1.5, -3.7)

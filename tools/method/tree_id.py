@@ -48,7 +48,10 @@ def _git(args, env=None, root=ROOT, check=True):
 
 
 def excluded(path):
-    return path.startswith(EXCLUDE) or path.startswith(EXCLUDE_PREFIX_GLOB)
+    # v8 (spec 6, GPT audit #8): measured step times (tools/live/<walk>.times.json) are a run's OUTPUT; a new
+    # measurement must void no qualified point (the limits travel in the message, not the walk)
+    return path.startswith(EXCLUDE) or path.startswith(EXCLUDE_PREFIX_GLOB) or (
+        path.startswith("tools/live/") and path.endswith(".times.json"))
 
 
 def index_lines(root=ROOT):

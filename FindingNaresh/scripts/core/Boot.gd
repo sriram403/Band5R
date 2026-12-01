@@ -410,6 +410,8 @@ func _refresh_overlay() -> void:
 # --- loop ----------------------------------------------------------------------
 
 func _physics_process(_delta: float) -> void:
+	if not get_tree().paused:
+		GameClock.tick(_delta)
 	# Boot sits above the world in the tree, so this runs before any player or
 	# vehicle reads input in the same physics tick.
 	for d in devices:

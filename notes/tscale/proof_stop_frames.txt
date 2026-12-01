@@ -1,0 +1,8 @@
+ts_round DIFFERENT (1.0x vs 2.0x)
+   XX  timeline         leave at 61.50 vs 75.50 s, 0.00 m apart
+   ok  stops_done       4 vs 4
+   ok  search_restarts  0 vs 0
+   ok  breath_events    0 vs 0
+   ok  inside_margin_m  0.869 / 0.869 m outside the van's box (both > 0.3, within 0.15 of each other)
+   ok  taken            0 vs 0
+   ok  end              0.017 m apart (tolerance 1.50 m)

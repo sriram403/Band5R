@@ -33,7 +33,7 @@ func _init(l) -> void:
 
 
 static func _now(unit: String) -> float:
-	return float(Time.get_ticks_msec()) if unit == "ms" else Time.get_ticks_msec() / 1000.0
+	return float(GameClock.ms()) if unit == "ms" else GameClock.ms() / 1000.0
 
 
 func _items() -> Array:
@@ -189,6 +189,13 @@ func collect(point: Dictionary, obs_wall: int, obs_frames: int) -> void:
 	point["seed_proto"] = SEED_PROTO
 	point["rng_seed"] = int(hash(String(point.get("point_id", "")))) & 0x7fffffff
 	point["wall_ms"] = obs_wall
+	# v8 (GPT review of tscale #8, audit #9): the stamp clock named, its stamp kept apart from the PC's real time,
+	# and the speed the point was taken at (points are 1x / 60 ticks only: walkgate refuses others)
+	point["clock"] = "game"
+	point["stamp_ms"] = obs_wall
+	point["real_wall_ms"] = Time.get_ticks_msec()
+	point["time_scale"] = Engine.time_scale
+	point["tps"] = Engine.physics_ticks_per_second
 	point["phys_frame"] = obs_frames
 	point["live_frames"] = _frame_ages(obs_frames)
 	var c0: Camper = pt.boot.camper
@@ -247,7 +254,7 @@ func apply_clock(point: Dictionary, drop: Array) -> void:
 	if "hearing" in drop:
 		return
 	var h: Dictionary = point.get("live_hearing", {})
-	var now := Time.get_ticks_msec()
+	var now := GameClock.ms()
 	var rec: Array = []
 	for s in h.get("events", []):
 		rec.append({"id": int(s["id"]), "pos": str_to_var(String(s["pos"])), "radius": float(s["radius"]),

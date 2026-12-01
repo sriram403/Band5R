@@ -56,8 +56,19 @@ extends RefCounted
 ## the input gate and cancels helpers (PlayTest.cancel_inputs) before the failure picture.
 ## Lanes: instance.json (pid, lane) lets the client refuse a misrouted command.
 
+## v8 (notes/v8/spec_merged.md 1-8 + spec_tspeed.md, 2026-12-01): every mover with a goal is watched for progress
+## (MoverWatch, sampled every 6 physics ticks = 0.1 game s at any speed): no progress for 2.0 game s -> FAIL kind
+## `stuck`, naming the mover and what it touches, with a side picture (points/<run>/stuck_<i>_<mover>.png, looked at
+## first). end.json carries each completed step's game ms (`step_ms`); the message's `limits` (from
+## tools/live/<walk>.times.json, written by tools/live.py) bound a measured step on game ms. A step's test speed
+## (`tspeed`, 1 or 2; drives 1) goes on right after its boundary (the point and its observation are taken at 1x)
+## and back to 1 at a failure, a probe stop and the walk's end; a recording plays every step at 1.
+const MoverWatch := preload("res://scripts/dev/MoverWatch.gd")
 const GateObs := preload("res://scripts/dev/GateObs.gd")
 const ResumeV1 := preload("res://scripts/dev/ResumeV1.gd")
+## helpers that drive the van (refused above 1x: drives stay 1x, the user) and the helpers reviewed as safe at 2x
+const DRIVE_FNS := ["drive_until", "van_to", "seat_p1_driver", "mz_pad_drive", "ramp_drive_off", "t_drive", "auto_drive"]
+const REVIEWED_2X := ["place_player", "_to_tarp_corner", "_to_door", "walk_breath_bot", "go_to"]
 ## fields a resume re-applies from the point's record at release (wall / frame stamps, the hearing queue's times)
 var _rx_stamps := RegEx.create_from_string(r"^(problem\._item_ms|item\[.*\]\._last_hit_t|van\._cap_t|static\.Hearing\.recent|van\.attack\._(last_pull|hold_start|done_f)|p[12]\._climb_since)$")
 
@@ -80,11 +91,67 @@ var _no_last_fail := false       ## autoq child / probe runs never write or dele
 var _stopped := false            ## a runtime stop_after ended the walk early (restore check probes)
 var _wide := false               ## WIDE_OBS: the generic diagnostic observation at points and after a restore
 var rv                           ## ResumeV1 (resume fix v1, 2026-11-17)
+var mw                           ## MoverWatch (v8)
+var _stuck := {}                 ## v8: the stuck FAIL's latch (MoverWatch.latch + its picture path), {} = none
+var _walk := {}                  ## the walk running now (its top-level flags: creature_call, tspeed)
+var _step_ms: Array = []         ## v8: [i, name, game ms] of every completed step (end.json)
+var _step_rec: Array = []        ## v8: [i, name, tspeed asked, engine scale, ticks/s, game ms, wall ms] (end.json)
+var _limits := {}                ## v8: {step name: game ms} from the message (measured steps)
+var _allow_logged := {}          ## v8: "<step>|<allow name>" logged once
 
 
 func _init(test: PlayTest) -> void:
 	pt = test
 	rv = ResumeV1.new(self)
+	mw = MoverWatch.new(test)
+
+
+## v8: the test speed (PlayTest._ts_set) with the walk's rules: only in a test run (this object exists only there),
+## 1 or 2, and 1 while a movie is recorded (the user's video plays at real speed).
+func _ts(k: float) -> void:
+	if pt._recording():
+		k = 1.0
+	pt._ts_set(k)
+
+
+## A step's effective test speed: its own `tspeed`, else the walk's, else 1. -> [k, why] (k < 0: invalid).
+func _step_ts(st: Dictionary) -> Array:
+	var v = st.get("tspeed", _walk.get("tspeed", 1))
+	if not (v is float or v is int) or not (is_equal_approx(float(v), 1.0) or is_equal_approx(float(v), 2.0)):
+		return [-1.0, "tspeed %s is not 1 or 2" % str(v)]
+	if pt._recording():
+		return [1.0, "recording"]
+	return [float(v), ""]
+
+
+## Is this command driving the van? v8 fix round (GPT results audit #11): THE shared rule in drive_rule.json (also read
+## by tools/method/steptimes.py): a drive, a drive helper, a throttle / brake / steer input of any length, any seat.
+var _drive_rule := {}
+
+
+func _drives(c: Dictionary) -> bool:
+	if _drive_rule.is_empty():
+		_drive_rule = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/dev/drive_rule.json"))
+	var r := _drive_rule
+	var what := String(c.get("do", ""))
+	if what in r["cmds"]:
+		return true
+	if what in ["call", "spawn"]:
+		var fn := String(c.get("fn", ""))
+		if fn in r["fns"]:
+			return true
+		for w in r["fn_words"]:
+			if fn.contains(String(w)):
+				return true
+		return false
+	if what in r["key_cmds"] and String(c.get("key", "")) in r["keys"]:
+		return true
+	if what in r["axis_cmds"] and String(c.get("axis", "")) in r["axes"]:
+		return true
+	# seat-dependent pad buttons (B = the handbrake when seated, crouch on foot): a drive only when P2 (the pad) is seated
+	if what in r["pad_btn_cmds"] and String(c.get("btn", "")) in r["seated_pad_btns"]:
+		return pt.p2().seat != null
+	return false
 
 
 func run() -> void:
@@ -158,7 +225,7 @@ func run() -> void:
 		_write({"id": _last_id, "results": results, "messages": msgs, "state": state(), "shot": shot_path})
 
 
-const INPUT_CMDS := ["tap", "hold", "down", "up", "pad_tap", "pad_hold", "pad_down", "pad_up", "pad_axis", "mouse", "look", "walk", "job", "menu", "drive", "call", "spawn"]
+const INPUT_CMDS := ["tap", "hold", "down", "up", "pad_tap", "pad_hold", "pad_down", "pad_up", "pad_axis", "mouse", "look", "walk", "job", "menu", "drive", "call", "spawn", "creature_call"]
 
 
 ## T4 v2 lanes: physics frames written every 0.5 s (a sentinel reads it advancing)
@@ -218,7 +285,27 @@ func _key(name: String) -> Key:
 func _do(c: Dictionary) -> Dictionary:
 	var what := String(c.get("do", ""))
 	var r := {"do": what, "ok": true}
+	if Engine.time_scale > 1.01 and _drives(c):
+		# v8 (spec_tspeed T1, GPT audit #3): drives stay 1x (the user); tools/live.py refuses such a walk first
+		return {"do": what, "ok": false, "error": "drives stay 1x (the user): refused at test speed %.0f" % Engine.time_scale}
 	match what:
+		"stall":
+			# TEST ONLY (v8 fix round, audit #9 control): a busy PC: the whole game stops for ms of wall time (no game
+			# time passes)
+			OS.delay_msec(int(c.get("ms", 3000)))
+			_say("stall (test only): the game held %d wall ms" % int(c.get("ms", 3000)))
+		"creature_call":
+			# v8 (spec 7): only in a walk that declares it (never the ghat); the declared setup, not proven
+			if not bool(_walk.get("creature_call", false)):
+				r["ok"] = false
+				r["error"] = "creature_call refused: this walk has no top-level \"creature_call\": true"
+				_say("creature call refused: the walk doesn't declare \"creature_call\": true")
+			else:
+				r["ok"] = pt.creature_call(float(c.get("dist", 15.0)))
+				_say(pt.call_info)
+				if r["ok"]:
+					# its record starts again at the new spot (the move isn't progress)
+					mw.hist.erase("creature:" + String((pt.call_spot["creature"] as Node).name))
 		"state":
 			pass
 		"eval":
@@ -268,16 +355,16 @@ func _do(c: Dictionary) -> Dictionary:
 			# wait in the game till an expression is true (checked every 0.1 s):
 			# a shell loop round the client broke on a missing tool (bc) and
 			# Naresh was taken while it spun
-			var t := 0.0
+			# v8 (GPT audit #4): elapsed GAME time from start / end stamps (adding 0.1 per poll lost time)
+			var g0 := PlayTest.gms()
 			var mx := float(c.get("max", 60.0))
 			r["ok"] = false
-			while t < mx:
+			while PlayTest.gms() - g0 < int(mx * 1000.0):
 				if bool(_eval(String(c.get("expr", "false")))):
 					r["ok"] = true
 					break
 				await pt.wait(0.1)
-				t += 0.1
-			r["after"] = snappedf(t, 0.1)
+			r["after"] = snappedf((PlayTest.gms() - g0) / 1000.0, 0.1)
 		"tap":
 			await pt.tap(_key(String(c["key"])))
 		"hold":
@@ -322,13 +409,16 @@ func _do(c: Dictionary) -> Dictionary:
 				r["ok"] = await pt.pad_walk_to(pt.p2(), to, float(c.get("arrive", 0.8)), float(c.get("max", 40.0)))
 			else:
 				# stuck (a tree, a corner): step aside and go on, as a person
-				# would; three tries
+				# would; three tries. v8: ONE goal (one action id) across the tries and the sidesteps, so
+				# MoverWatch's progress isn't reset between them (GPT audit 1)
+				var gk := pt.goal_set("p1", to, float(c.get("arrive", 0.8)), "live walk to %s" % str(_f3(to)))
 				for k in 4:
 					r["ok"] = await pt.walk_to(pt.p1(), to, "live", float(c.get("arrive", 0.8)), float(c.get("max", 40.0)))
 					if r["ok"] or k == 3:
 						break
 					await pt.hold_physics(KEY_D if k % 2 == 0 else KEY_A, 1.0)
 					r["sidesteps"] = k + 1
+				pt.goal_clear(gk)
 		"job":
 			var at := _v3(c.get("at"))
 			if at == Vector3.INF:
@@ -467,9 +557,97 @@ func _failed(why: String, kind: String = "other", check: String = "") -> void:
 		_fail_check = check
 		_fail_i = _cur_i
 		_outcomes.append([_cur_i, "FAIL", kind + ":" + check])
+		_ts(1.0)                     # v8 (GPT audit #1): back to 1x at a failure, before its pictures
 		_say("FAIL " + why)
+		mw.flush(_movers_path())
 		# T4 v2: cancel helpers and close the input gate at once (before the failure picture)
 		pt.cancel_inputs("walk FAIL: " + why.substr(0, 80))
+
+
+func _movers_path() -> String:
+	return "%s/points/%s/movers.jsonl" % [dir, _run] if _run != "" else dir + "/movers.jsonl"
+
+
+## v8 (spec 4-5): a mover stuck. The evidence is latched in THIS tick (MoverWatch.latch: mover, blocker and their
+## positions, the contact); the side picture is rendered first thing in _end_walk, before the releases.
+func _fail_stuck(key: String) -> void:
+	if _fail != "":
+		return
+	var lt: Dictionary = mw.latch(key, PlayTest.gms())
+	var pic := "%s/points/%s/stuck_%d_%s.png" % [dir, _run, _cur_i, key.replace(":", "_").replace(" ", "_")]
+	lt["picture"] = pic
+	lt["frame"] = Engine.get_physics_frames()
+	_stuck = lt
+	var who := "the creature (%s)" % key.substr(9) if key.begins_with("creature:") else key
+	_failed("%s stuck on: %s (going to %s, %.1f m short, no progress for %.1f s; %s) picture: %s" % [who,
+		String(lt["blocker"]), String(lt["by"]), float(lt["short"]), maxf(2.0, float(lt["still_s"])), String(lt["line"]), pic],
+		"stuck", key)
+	_stuck_shot()                    # v8 build (spec change 3): rendered now, not when the running command returns
+
+
+## An expect's elapsed time for its deadline: GAME ms since it was armed (v8 fix round, audit #9). Planted
+## `wall_deadline`: the old max(wall, game), which a busy PC's stall fails.
+func _w_el(w: Dictionary) -> int:
+	if Plant.on("wall_deadline"):
+		return pt.el_ms(w["from"])
+	return PlayTest.gms() - int(w.get("from_g", PlayTest.gms()))
+
+
+## v8 fix round (GPT results audit #4): a creature stuck far from the players (not this walk's scene): named, with its
+## picture, written to walk.log and end.json "elsewhere", once per stuck spell (again only after it made progress);
+## the walk goes on. The picture is rendered now (its own coroutine), in this run's folder.
+var _elsewhere: Array = []
+var _elsewhere_seen := {}
+
+
+func _elsewhere_report(key: String) -> void:
+	var h: Dictionary = mw.hist.get(key, {})
+	var spell := int(h.get("last_prog", -1))
+	if int(_elsewhere_seen.get(key, -2)) == spell:
+		return
+	_elsewhere_seen[key] = spell
+	var lt: Dictionary = mw.latch(key, PlayTest.gms())
+	var near := INF
+	for p in pt.boot.players:
+		near = minf(near, (p as Node3D).global_position.distance_to(lt["mover_pos"]))
+	var pic := "%s/points/%s/elsewhere_%d_%s.png" % [dir, _run, _cur_i, key.replace(":", "_")]
+	var rec := {"mover": key, "blocker": String(lt["blocker"]), "by": String(lt["by"]), "short": float(lt["short"]),
+		"still_s": float(lt["still_s"]), "from_players_m": snappedf(near, 1.0), "step": _cur_i, "game_ms": PlayTest.gms(),
+		"picture": pic}
+	_elsewhere.append(rec)
+	pt.v8_elsewhere_n += 1           # the remote-creature walk's final expect requires it (GPT fix check #4)
+	_say("ELSEWHERE in the world (%.0f m from the players, not this walk's scene; the walk goes on): %s stuck on: %s (going to %s, %.1f m short, no progress for %.1f s) picture: %s" % [
+		near, key, String(lt["blocker"]), String(lt["by"]), float(lt["short"]), float(lt["still_s"]), pic])
+	var ex: Array[RID] = []
+	for p in pt.boot.players:
+		ex.append((p as CollisionObject3D).get_rid())
+	var got: String = await pt.shot_side("elsewhere_" + key.replace(":", "_"), lt["mover_pos"], lt["blocker_pos"], lt["heading"], pic,
+		"elsewhere: %s stuck on: %s" % [key, String(lt["blocker"])], false, ex)
+	rec["picture"] = got
+
+
+## The stuck picture, started in the FAIL tick (the walk's end waited for the running command: a van's braking, a
+## drive's time limit; the picture came 6.7-15.5 m late). _end_walk waits for it.
+func _stuck_shot() -> void:
+	var now_pos := Vector3.INF
+	for mv in mw.movers():
+		if String(mv[0]) == String(_stuck["mover"]) and is_instance_valid(mv[1]):
+			now_pos = (mv[1] as Node3D).global_position
+	var cap := "%s stuck on: %s" % [String(_stuck["mover"]), String(_stuck["blocker"])]
+	var ex: Array[RID] = []
+	for p in pt.boot.players:
+		ex.append((p as CollisionObject3D).get_rid())
+	var f0 := Engine.get_physics_frames()
+	var pic: String = await pt.shot_side("stuck_%s" % String(_stuck["mover"]), _stuck["mover_pos"], _stuck["blocker_pos"],
+		_stuck["heading"], String(_stuck["picture"]), cap, String(_stuck.get("kind", "")) == "van", ex)
+	var moved := 0.0
+	for mv in mw.movers():
+		if String(mv[0]) == String(_stuck["mover"]) and is_instance_valid(mv[1]) and now_pos.is_finite():
+			moved = ((mv[1] as Node3D).global_position - (_stuck["mover_pos"] as Vector3)).length()
+	_stuck["picture_result"] = pic
+	_stuck["shot_done"] = true
+	_say("stuck picture: %s (taken %d physics ticks after the failure; the mover moved %.2f m since)" % [pic,
+		Engine.get_physics_frames() - f0, moved])
 
 
 ## --- a save point's live part (test only) -------------------------------------
@@ -594,7 +772,10 @@ func _json_out(path: String, d: Dictionary) -> void:
 ## The +3 game s sample of a step (layer 3's evidence): taken while the step's actions run.
 func _t3_sample(path: String, idx: int, step: String, gms0: int, log0: int, msg0: int, in0: int) -> void:
 	var ticks: Array = []
-	while PlayTest.gms() - gms0 < 3000:
+	# v8 build (spec change 6): exactly 180 physics ticks (3 game s at any speed) from the first tick: on the game clock
+	# (which ticks at the END of a physics frame) a resume started from the paused hold read one tick earlier and its
+	# window held one input more than the fresh run's (179 / 180; point-14 resume 1, 2026-12-01)
+	for _k in 180:
 		await pt.get_tree().physics_frame
 		if ticks.size() < 12:
 			var row: Array = [PlayTest.gms() - gms0, Engine.get_frames_drawn(), snappedf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y), 0.001)]
@@ -613,7 +794,7 @@ func _t3_sample(path: String, idx: int, step: String, gms0: int, log0: int, msg0
 	var lines: Array = []
 	for ln in _log.slice(log0):
 		lines.append(String(ln))
-	_json_out(path, {"index": idx, "step": step, "at_game_ms": PlayTest.gms() - gms0, "obs": obs,
+	_json_out(path, {"index": idx, "step": step, "at_game_ms": maxi(PlayTest.gms() - gms0, 3000), "ticks_n": 180, "obs": obs,
 		"lines": lines, "messages": msgs, "inputs": ins, "failed_before": _fail, "ticks": ticks})
 
 
@@ -645,6 +826,24 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	_no_last_fail = bool(msg.get("no_last_fail", false))
 	_stopped = false
 	_wide = bool(msg.get("wide", false))
+	# v8
+	_walk = walk
+	_ev = {}
+	_stuck = {}
+	_elsewhere = []
+	_elsewhere_seen = {}
+	_step_ms.clear()
+	_step_rec.clear()
+	_allow_logged.clear()
+	_limits = msg.get("limits", {}) if msg.get("limits", {}) is Dictionary else {}
+	mw = MoverWatch.new(pt)
+	pt.goals.clear()
+	pt.van_goal = {}
+	_ts(1.0)
+	for st0 in walk.get("steps", []):
+		var tv: Array = _step_ts(st0)
+		if float(tv[0]) < 0.0:
+			return {"ok": false, "fail": "step '%s': %s (only 1 or 2)" % [String(st0.get("name", "")), String(tv[1])], "log": []}
 	var stop_after := int(msg.get("stop_after", -1))
 	_log.clear()
 	pt.open_inputs()
@@ -664,7 +863,8 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	_json_out(rdir + "/run.json", {"run": _run, "walk": _walk_name, "identity": identity, "from": from,
 		"from_point": String(msg.get("from_point", "")), "pid": OS.get_process_id(), "recording": Engine.get_write_movie_path(),
 		"mode": String(msg.get("mode", "")), "no_last_fail": _no_last_fail, "stop_after": int(msg.get("stop_after", -1)),
-		"wide": bool(msg.get("wide", false)), "control": _controls(msg)})
+		"wide": bool(msg.get("wide", false)), "control": _controls(msg), "plants": Plant.all(), "limits": _limits,
+		"debug_build": OS.is_debug_build()})
 	for old in ["walk.log", "abort"]:
 		if FileAccess.file_exists(dir + "/" + old):
 			DirAccess.remove_absolute(dir + "/" + old)
@@ -806,6 +1006,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 				_say("gate control: van moved %.2f m after the release check" % float(pert.get("dx", 0.0)))
 		if rv1:
 			tree.paused = false
+			# (v8: game ms is the GameClock now, which stands still while paused: +0 = no game time passed held)
 			_say("gate: held paused %d wall ms; physics frames +%d, game ms +%d while held" % [Time.get_ticks_msec() - int(hold0[0]),
 				Engine.get_physics_frames() - int(hold0[1]), PlayTest.gms() - int(hold0[2])])
 		# no Naresh in some puzzles (#6): the old line read his state and died on it
@@ -825,6 +1026,8 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 		var st: Dictionary = steps[i]
 		var nm := String(st.get("name", "step %d" % i))
 		_cur_i = i
+		# v8 (GPT audit #1): every boundary is entered at 1x; the step's own speed goes on after its point
+		_ts(1.0)
 		# T4 v2: the boundary's independent observation, in the same tick as the point (no await between)
 		var open_w: Array = []
 		for w0 in ctx["watches"]:
@@ -860,9 +1063,22 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 			point["live_naresh"] = {"pos": [nz.global_position.x, nz.global_position.y, nz.global_position.z],
 				"state": int(nz.state), "leader": pt.boot.players.find(nz.leader) if nz.leader != null else -1,
 				"go": [nz.go_point.x, nz.go_point.y, nz.go_point.z]}
-		rv.collect(point, int(obs0["meta"]["wall_ms"]), int(obs0["meta"]["physics_frames"]))
+		# v8 (GPT audit #9): the game clock's stamp is REQUIRED (no fall-back to the PC clock)
+		rv.collect(point, int(obs0["meta"]["stamp_ms"]), int(obs0["meta"]["physics_frames"]))
 		_json_out("%s/%d.json" % [rdir, i], point)
+		# v8 (spec_tspeed T2): the step's speed, right after its point, before any needs wait, sample or action
+		var tsv: Array = _step_ts(st)
+		_ts(float(tsv[0]))
 		ctx["allow"] = st.get("allow", [])
+		# v8 fix round (GPT results audit #9): the step's timer and limit start HERE, before its needs wait (the previous
+		# step's stayed armed through it), and that wait counts in the step's time
+		var lim_ms := int(_limits.get(nm, -1))
+		ctx["step_from"] = pt.clk()
+		ctx["step_g0"] = PlayTest.gms()
+		ctx["step_w0"] = Time.get_ticks_msec()
+		ctx["step_max_ms"] = int(float(st.get("max", 300.0)) * 1000.0)
+		ctx["step_limit_game"] = lim_ms
+		ctx["step_name"] = nm
 		# what this step needs from earlier watches
 		for need in st.get("needs", []):
 			var armed: bool = ctx["passed"].has(need)
@@ -882,7 +1098,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 					_failed("%s needs '%s', which no earlier step expects" % [nm, need], "needs", need)
 					break
 				ctx["watches"].append({"name": need, "expr": String(plan.get("expr", "true")), "step": nm,
-					"within_ms": int(float(plan.get("within", 5.0)) * 1000.0), "from": pt.clk()})
+					"within_ms": int(float(plan.get("within", 5.0)) * 1000.0), "from": pt.clk(), "from_g": PlayTest.gms()})
 				_say("armed '%s' again (resumed past the step that set it)" % need)
 			while not ctx["passed"].has(need) and _fail == "":
 				await pt.wait(0.1)
@@ -890,44 +1106,62 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 			break
 		# the frame: a recording at a fixed fps cuts a resumed take here (tools/record_walk.sh)
 		_say("step %s (%.0f s, frame %d)" % [nm, pt.el_ms(t0) / 1000.0, Engine.get_frames_drawn()])
-		_t3_sample("%s/%d.t3.json" % [rdir, i], i, nm, PlayTest.gms(), _log.size() - 1, _trace_msgs.size(), pt.input_trace.size())
+		# v8 (GPT audit #5): the step line above stays byte-compatible; speed and limit go on their own line
+		_say("  speed: tspeed %s (%s; engine %.2fx, %d ticks/s); limit: %s" % [str(float(tsv[0])),
+			String(tsv[1]) if String(tsv[1]) != "" else "asked %s" % str(st.get("tspeed", _walk.get("tspeed", 1))),
+			Engine.time_scale, Engine.physics_ticks_per_second,
+			("%.1f game s (measured: 3 x + 2 s)" % (lim_ms / 1000.0)) if lim_ms > 0 else "unmeasured (max %d s)" % int(float(st.get("max", 300.0)))])
+		_t3_sample("%s/%d.t3.json" % [rdir, i], i, nm, PlayTest.gms(), _log.size() - 2, _trace_msgs.size(), pt.input_trace.size())
 		var fa: Dictionary = msg.get("fail_at", {})
 		if not fa.is_empty() and int(fa.get("step", -1)) == i:
 			_break_after(nm, float(fa.get("s", 0.0)))
-		ctx["step_from"] = pt.clk()
-		ctx["step_max_ms"] = int(float(st.get("max", 300.0)) * 1000.0)
-		ctx["step_name"] = nm
 		# seed-v1 (resume fix): the global RNG from the same seed right before the step's first action, in the
 		# fresh run (its own point's seed) and in a resume (the restored point's seed)
 		seed(int(gate["seed"]) if i == start and gate.has("seed") else int(point.get("rng_seed", 0)))
 		for c in st.get("do", []):
 			if _fail != "":
 				break
+			var c_g0 := PlayTest.gms()
 			var r: Dictionary = await _do(c)
-			if not bool(r.get("ok", true)):
-				_failed("%s: '%s' did not work %s" % [nm, String(c.get("do", "")), JSON.stringify(c)], "do", "%d:%s" % [st.get("do", []).find(c), String(c.get("do", ""))])
+			if not bool(r.get("ok", true)) and _fail == "":
+				# v8 (spec 4): a walk helper that owned a player failed with no progress: the FAIL is `stuck`
+				# (blocker, picture), else the plain `do` FAIL stands
+				var pk := "P2" if String(c.get("do", "")) == "walk" and int(c.get("who", 1)) == 2 else "P1"
+				if String(c.get("do", "")) == "walk" and mw.helper_stuck(pk, c_g0):
+					_say("  walk: %s gave up after %d sidestep(s)" % [pk, int(r.get("sidesteps", 0))])
+					_fail_stuck(pk)
+				else:
+					_failed("%s: '%s' did not work %s" % [nm, String(c.get("do", "")), JSON.stringify(c)], "do", "%d:%s" % [st.get("do", []).find(c), String(c.get("do", ""))])
 		for e in st.get("expect", []):
 			if _fail != "":
 				break
 			var within := float(e.get("within", 5.0))
 			var w := {"name": String(e.get("name", nm)), "expr": String(e.get("expr", "true")), "step": nm,
-				"within_ms": int(within * 1000.0), "from": pt.clk()}
+				"within_ms": int(within * 1000.0), "from": pt.clk(), "from_g": PlayTest.gms()}
 			if bool(e.get("watch", false)):
 				ctx["watches"].append(w)
 				continue
 			while _fail == "" and not ctx["passed"].has(w["name"]):
+				# v8 fix round (GPT results audit #9): expect deadlines on GAME time (a busy PC stalls the wall clock)
 				if bool(_eval(w["expr"])):
 					ctx["passed"][w["name"]] = true
-					_say("PASS %s (%.1f s)" % [w["name"], pt.el_ms(w["from"]) / 1000.0])
+					_say("PASS %s (%.1f s)" % [w["name"], (PlayTest.gms() - int(w["from_g"])) / 1000.0])
 					_outcomes.append([_cur_i, "PASS", String(w["name"])])
-				elif pt.el_ms(w["from"]) > int(w["within_ms"]):
+				elif _w_el(w) > int(w["within_ms"]):
 					_failed("%s: expected '%s' (%s) within %.0f s" % [nm, w["name"], w["expr"], within], "expect", String(w["name"]))
 				else:
 					await pt.wait(0.1)
 		if _fail == "":
+			# v8 (spec 6): the step's game ms from entry to completion (+ its speed and wall ms, GPT audit #5)
+			var gms_st := PlayTest.gms() - int(ctx["step_g0"])
+			_step_ms.append([i, nm, gms_st])
+			_step_rec.append([i, nm, float(tsv[0]), Engine.time_scale, Engine.physics_ticks_per_second, gms_st,
+				Time.get_ticks_msec() - int(ctx["step_w0"])])
+			mw.flush(_movers_path())
 			i += 1
 			if stop_after >= 0 and i > stop_after:
 				_stopped = true
+				_ts(1.0)
 				_say("stopped after step %s (stop_after, a probe)" % nm)
 				break
 	# the open watches still get their time once the steps are done
@@ -938,6 +1172,18 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 
 
 func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
+	_ts(1.0)                         # v8: the walk ends at 1x
+	# v8 (spec 5, RULING): the stuck picture FIRST, before the releases: from the side, a temporary camera (no
+	# player moved); how far the mover went since the latch is logged, and named on the picture if > 0.3 m
+	var pictures: Array = []
+	if not _stuck.is_empty():
+		var w0 := Time.get_ticks_msec()
+		while not bool(_stuck.get("shot_done", false)) and Time.get_ticks_msec() - w0 < 5000:
+			await pt.get_tree().process_frame
+		var pic := String(_stuck.get("picture_result", "no picture: not rendered in 5 s"))
+		_stuck["picture_result"] = pic
+		if not pic.begins_with("no picture"):
+			pictures.append(pic)
 	_release()
 	pt.release_everything()
 	# T4 v2 (found by the cancel control, run A): the releases are queued input events; until they
@@ -957,6 +1203,21 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 		_say("inputs held at the failure picture: %s; presses dropped by the gate so far: %d" % [str(held_at_shot), pt.blocked_sends])
 		await pt.shot("walk_fail")
 		shot = ProjectSettings.globalize_path(pt.shots_dir + "/test_walk_fail.png")
+		pictures.append(shot)
+	mw.flush(_movers_path())
+	pt.goals.clear()
+	pt.van_goal = {}
+	var st_extra := {"step_ms": _step_ms.duplicate(), "step_rec": _step_rec.duplicate(), "pictures": pictures,
+		"picture": pictures[0] if not pictures.is_empty() else "", "plants": Plant.all(), "limits": _limits,
+		"elsewhere": _elsewhere.duplicate(true)}
+	if not _stuck.is_empty():
+		st_extra["mover"] = String(_stuck["mover"])
+		st_extra["blocker"] = String(_stuck["blocker"])
+		st_extra["mover_tail"] = mw.tail(String(_stuck["mover"]))
+		st_extra["stuck"] = {"by": String(_stuck["by"]), "short": float(_stuck["short"]), "still_s": float(_stuck["still_s"]),
+			"line": String(_stuck["line"]), "picture": String(_stuck.get("picture_result", "")), "latch_frame": int(_stuck["frame"])}
+	if not pictures.is_empty():
+		_say("LOOK FIRST: %s" % String(pictures[0]))
 	_say("%s %s in %.0f s" % ["FAILED" if _fail != "" else "DONE", _walk_name, pt.el_ms(t0) / 1000.0])
 	var failed_step := String(steps[mini(i, steps.size() - 1)].get("name", "")) if _fail != "" and steps.size() > 0 else ""
 	# where the next run starts by default (tools/live.py: resume from the last failed step)
@@ -964,7 +1225,7 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	if _run != "":
 		_json_out("%s/points/%s/end.json" % [dir, _run], {"status": "FAILED" if _fail != "" else ("STOPPED" if _stopped else "DONE"),
 			"failed_index": _fail_i if _fail != "" else -1, "failed_step": failed_step, "kind": _fail_kind, "check": _fail_check,
-			"text": _fail, "outcomes": _outcomes.duplicate(), "steps": steps.size(), "from": from})
+			"text": _fail, "outcomes": _outcomes.duplicate(), "steps": steps.size(), "from": from}.merged(st_extra))
 	var lf := "%s/points/%s_last_fail.json" % [dir, _walk_name]
 	if _no_last_fail or _stopped:
 		pass                             # autoq child / probe: last_fail is the producer's, never touched here
@@ -976,9 +1237,75 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 		ff.close()
 	elif FileAccess.file_exists(lf):
 		DirAccess.remove_absolute(lf)
-	return {"ok": _fail == "", "fail": _fail, "failed_step": failed_step,
+	return {"ok": _fail == "", "fail": _fail, "failed_step": failed_step, "picture": st_extra["picture"],
 		"log": _log.duplicate(), "shot": shot, "run": _run, "held_at_shot": held_at_shot,
 		"blocked_sends": pt.blocked_sends, "input_sends": pt.input_sends, "walk_gen": pt.walk_gen}
+
+
+## v8 (spec_tspeed T5, GPT audit #11): the ghat's events the 1x / 2x comparison judges (tools/method/tspeed_walk.py),
+## read-only, one line per change into points/<run>/events.jsonl: the net put on (and each player's pulling work
+## since the last toggle: P1 = E held, P2 = the pad's X held), each pour (coolant up), the radiator cooling to 104 C
+## after a boil, the engine on / off, each window it leans in at, each held breath (P1 Ctrl, P2 the pad's B) and its
+## release, the search's phase / restarts and the cap blowing.
+var _ev := {}
+
+
+func _events_tick() -> void:
+	var g := pt.get_tree().get_first_node_in_group("ghat") as Ghat
+	var c: Camper = pt.camper()
+	if g == null or c == null or c.attack == null:
+		return
+	var ms := PlayTest.gms()
+	var rows: Array = []
+	var now := {"tarped": c.attack.tarped, "work": c.attack.tarp_work, "engine": c.engine_on, "coolant": c.coolant,
+		"window": String(g.breath_p.seat_role) if g.breath_p != null else "", "p1_hold": Input.is_physical_key_pressed(KEY_CTRL),
+		"p2_hold": Input.is_joy_button_pressed(0, JOY_BUTTON_B), "phase": g.phase, "restarts": g.search_restarts,
+		"cap": c.cap_blows, "boiled": c.boiled_dry, "temp": c.temp}
+	if _ev.is_empty():
+		_ev = now.duplicate()
+		_ev["w1"] = 0.0
+		_ev["w2"] = 0.0
+		_ev["pour0"] = -1.0
+		_ev["hot"] = c.boiled_dry
+	var dw := float(now["work"]) - float(_ev["work"])
+	if dw > 0.0:
+		if Input.is_physical_key_pressed(KEY_E):
+			_ev["w1"] = float(_ev["w1"]) + dw
+		if Input.is_joy_button_pressed(0, JOY_BUTTON_X):
+			_ev["w2"] = float(_ev["w2"]) + dw
+	if bool(now["tarped"]) != bool(_ev["tarped"]):
+		rows.append({"ev": "net_on" if now["tarped"] else "net_off", "p1_work": snappedf(float(_ev["w1"]), 0.01), "p2_work": snappedf(float(_ev["w2"]), 0.01)})
+		_ev["w1"] = 0.0
+		_ev["w2"] = 0.0
+	var dc := float(now["coolant"]) - float(_ev["coolant"])
+	if dc > 0.005 and float(_ev["pour0"]) < 0.0:
+		_ev["pour0"] = float(_ev["coolant"])
+	elif dc <= 0.0005 and float(_ev["pour0"]) >= 0.0:
+		rows.append({"ev": "pour", "from": snappedf(float(_ev["pour0"]), 0.001), "to": snappedf(float(now["coolant"]), 0.001)})
+		_ev["pour0"] = -1.0
+	# armed once per boil (on the change to boiled dry), so "cool104" is one event, not one per sample
+	if bool(now["boiled"]) and not bool(_ev["boiled"]):
+		_ev["hot"] = true
+	if bool(_ev["hot"]) and float(now["temp"]) <= 104.0:
+		rows.append({"ev": "cool104", "temp": snappedf(float(now["temp"]), 0.1)})
+		_ev["hot"] = false
+	for k in ["engine", "window", "p1_hold", "p2_hold", "phase", "restarts", "cap"]:
+		if str(now[k]) != str(_ev[k]):
+			rows.append({"ev": k, "v": now[k]})
+	for k in now:
+		_ev[k] = now[k]
+	if rows.is_empty() or _run == "":
+		return
+	var path := "%s/points/%s/events.jsonl" % [dir, _run]
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	if f == null:
+		return
+	f.seek_end()
+	for r in rows:
+		r["ms"] = ms
+		r["i"] = _cur_i
+		f.store_line(JSON.stringify(r))
+	f.close()
 
 
 const GIVE_UP := ["I can't get there.", "I can't get any closer than this.", "Found a way round!"]
@@ -990,11 +1317,40 @@ func _watcher(ctx: Dictionary) -> void:
 	var still := 0.0
 	var van_mark := Vector3.INF
 	var van_still := 0.0
+	var n_samples := 0
 	while bool(ctx["running"]) and _fail == "":
-		await pt.wait(0.1)
+		# v8 (spec 4): every 6 physics ticks = 0.1 game s at any test speed (pt.wait(0.1) ignored the time scale)
+		for _k in 6:
+			await pt.get_tree().physics_frame
+		if not bool(ctx["running"]) or _fail != "":
+			break
 		if FileAccess.file_exists(dir + "/abort"):
 			_failed("the client saw in the log: " + FileAccess.get_file_as_string(dir + "/abort").strip_edges(), "abort", "client")
 			break
+		# v8: each mover with a goal, progress over the last 2.0 game s (MoverWatch); a step's allow
+		# "<mover>_still" (p1_still, p2_still, naresh_still, van_still, creature_still) exempts that mover only
+		if not pt.get_tree().paused:
+			_events_tick()
+			var stuck: Array = mw.sample(PlayTest.gms(), _cur_i)
+			n_samples += 1
+			if n_samples % 10 == 0:
+				mw.flush(_movers_path())
+			for s in stuck:
+				var key := String(s["key"])
+				if bool(s.get("far", false)):
+					_elsewhere_report(key)       # v8 fix round (audit #4): reported, the walk goes on
+					continue
+				var an := ("creature" if key.begins_with("creature:") else key.to_lower()) + "_still"
+				if an in ctx["allow"]:
+					var lk := "%d|%s|%s" % [_cur_i, an, key]
+					if not _allow_logged.has(lk):
+						_allow_logged[lk] = true
+						_say("allowed: %s would be stuck (no progress 2.0 s) in this step (allow %s)" % [key, an])
+					continue
+				_fail_stuck(key)
+				break
+			if _fail != "":
+				break
 		# read fresh each tick: there's no Naresh before a jump, and a jump
 		# makes a new one (the first watcher read him once and died on it).
 		# No Naresh (the bridge, #5) must not switch the rest off: it skipped
@@ -1004,16 +1360,21 @@ func _watcher(ctx: Dictionary) -> void:
 		var has_n := n != null and is_instance_valid(n)
 		var allow: Array = ctx["allow"]
 		var watches: Array = ctx["watches"]
-		if ctx.has("step_from") and pt.el_ms(ctx["step_from"]) > int(ctx["step_max_ms"]):
+		# v8 (spec 6): a measured step's limit on GAME ms (3 x measured + 2 s); unmeasured: its max on el_ms as before
+		if ctx.has("step_from") and int(ctx.get("step_limit_game", -1)) > 0:
+			if PlayTest.gms() - int(ctx["step_g0"]) > int(ctx["step_limit_game"]):
+				_failed("step %s took longer than its measured limit (%.1f game s)" % [ctx["step_name"], int(ctx["step_limit_game"]) / 1000.0], "limit", String(ctx["step_name"]))
+				break
+		elif ctx.has("step_from") and pt.el_ms(ctx["step_from"]) > int(ctx["step_max_ms"]):
 			_failed("step %s took longer than its limit" % ctx["step_name"], "limit", String(ctx["step_name"]))
 			break
 		for w in watches.duplicate():
 			if bool(_eval(w["expr"])):
 				ctx["passed"][w["name"]] = true
 				watches.erase(w)
-				_say("PASS %s (%.1f s, watched)" % [w["name"], pt.el_ms(w["from"]) / 1000.0])
+				_say("PASS %s (%.1f s, watched)" % [w["name"], (PlayTest.gms() - int(w.get("from_g", PlayTest.gms()))) / 1000.0])
 				_outcomes.append([_cur_i, "PASS", String(w["name"])])
-			elif pt.el_ms(w["from"]) > int(w["within_ms"]):
+			elif _w_el(w) > int(w["within_ms"]):    # game time (audit #9)
 				_failed("%s: expected '%s' (%s) in time (watched)" % [w["step"], w["name"], w["expr"]], "watch", String(w["name"]))
 		# the van: someone driving with the throttle down, and it doesn't move
 		# for 5 s = stuck (the skill's "nothing that should move stands still")

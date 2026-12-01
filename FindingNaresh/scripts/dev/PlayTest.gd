@@ -268,8 +268,11 @@ func _nd_picture_done(what: String) -> void:
 ## speed-up. Gameplay deadlines use clk() / el_ms(): the elapsed time is the LARGER of game and wall,
 ## so a deadline is never looser than before on either clock: at 1x (physics can't run ahead of the
 ## wall clock) it is exactly the old wall deadline; fast, the game clock decides.
+## v8 (spec_tspeed T3, 2026-12-01): on the game's own clock (GameClock._ms, the raw sum of the physics steps), not
+## physics frames x 1000 / ticks per second, which is wrong once the test speed changes the tick rate. Identical at
+## 1x; it stops while the game is paused (physics frames don't).
 static func gms() -> int:
-	return int(Engine.get_physics_frames() * 1000 / Engine.physics_ticks_per_second)
+	return int(GameClock._ms)
 
 
 func clk() -> Vector2i:
@@ -460,9 +463,29 @@ func release_all() -> void:
 func wait(s: float) -> void:
 	var _mo := mrec.open("wait", s + 2.0) if mrec != null else ""
 	await _rig_pause_guard()
-	await get_tree().create_timer(s, true, false, true).timeout
+	if Plant.on("wait_frames"):
+		# planted (v8/tspeed_walk): the old frame-clock wait, which ignores the test speed (k x s game s at k)
+		await get_tree().create_timer(s, true, false, true).timeout
+	else:
+		await game_wait(s)
 	await _rig_pause_guard()
 	if mrec != null: mrec.close(_mo)
+
+
+## v8 (spec_tspeed T3, GPT audit #4): `s` seconds of GAME time, counted from the physics steps (GameClock), so a
+## wait is the same game time at any test speed and isn't rounded to drawn frames. While the game is paused
+## (the F1 menu's own taps: DevMenu pauses it) the game clock stands still, so that part counts on the PC clock.
+func game_wait(s: float) -> void:
+	var left := s * 1000.0
+	while left > 0.001:
+		if get_tree().paused:
+			var w := Time.get_ticks_usec()
+			await get_tree().process_frame
+			left -= (Time.get_ticks_usec() - w) / 1000.0
+		else:
+			var g := GameClock._ms
+			await get_tree().physics_frame
+			left -= GameClock._ms - g
 
 
 ## The pause guard (c1): a wrapped scenario never steps through a paused game
@@ -751,7 +774,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -4805,6 +4828,491 @@ func obs_shot(tag: String, from: Vector3, at: Vector3) -> void:
 		prev.current = true
 
 
+# --- v8 (notes/v8/spec_merged.md, test only): the movers' goals, the stuck picture, the creature call ---
+
+var goals := {}                  ## "p1" / "p2" -> {to, arrive, by, action_id}: while a walk helper owns the player
+var van_goal := {}               ## {road, stop_idx, ad, id} while drive_until drives (cleared before its braking)
+var _van_goal_n := 0
+var _action_n := 0
+
+
+## A walk helper takes a player. A parent action (LiveControl's walk and its sidesteps) keeps its own goal:
+## -> the key this call set ("" = a parent owns it, nothing to clear).
+func goal_set(k: String, to: Vector3, arrive: float, by: String) -> String:
+	if goals.has(k):
+		return ""
+	_action_n += 1
+	goals[k] = {"to": to, "arrive": arrive, "by": by, "action_id": _action_n}
+	return k
+
+
+func goal_clear(k: String) -> void:
+	if k != "":
+		goals.erase(k)
+
+
+func _f3v(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.1), snappedf(v.y, 0.1), snappedf(v.z, 0.1)]
+
+
+## The stuck picture (spec 5): a temporary 1280x720 SubViewport on the same world with its own camera; no
+## player is moved. Camera at the mover / blocker midpoint, 4 m out sideways (6 m: far), 1.6 m up, looking
+## at the midpoint + 0.5 m; the left side, else the right if that line is blocked, else 45 deg above. No
+## blocker: side-on across the heading. -> the PNG's path (checked written and decodable) or "no picture: ...".
+func shot_side(tag: String, mover_pos: Vector3, blocker_pos: Vector3, heading := Vector3.FORWARD, out := "",
+		caption := "", far := false, ex: Array[RID] = []) -> String:
+	if headless:
+		return "no picture: headless"
+	var has_b := blocker_pos != Vector3.INF and blocker_pos.is_finite()
+	var mid := (mover_pos + blocker_pos) * 0.5 if has_b else mover_pos
+	var axis := Vector3(blocker_pos.x - mover_pos.x, 0, blocker_pos.z - mover_pos.z) if has_b else Vector3(heading.x, 0, heading.z)
+	if axis.length() < 0.05:
+		axis = Vector3(heading.x, 0, heading.z)
+	if axis.length() < 0.05:
+		axis = Vector3.FORWARD
+	axis = axis.normalized()
+	var side := Vector3(-axis.z, 0, axis.x)
+	var dist := 6.0 if far else 4.0
+	var look := mid + Vector3.UP * 0.5
+	var world: World3D = boot.viewports[0].find_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state
+	var cam_at := Vector3.INF
+	var where := ""
+	for opt in [["left", side * dist + Vector3.UP * 1.6], ["right", -side * dist + Vector3.UP * 1.6],
+			["45 deg above", side * dist * 0.7071 + Vector3.UP * (dist * 0.7071 + 0.5)]]:
+		var c: Vector3 = mid + opt[1]
+		cam_at = c
+		where = String(opt[0])
+		var under := c.y < Landscape.ground(c.x, c.z) + 0.3
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(c, look, 0xFFFFFFFF, ex))
+		if h.is_empty() and not under:
+			break
+	if nodraw:
+		_picture = true
+		RenderingServer.render_loop_enabled = true
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.world_3d = world
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.fov = 60.0
+	sv.add_child(cam)
+	if caption != "":
+		var lb := Label.new()
+		lb.text = caption
+		lb.position = Vector2(14, 10)
+		lb.add_theme_font_size_override("font_size", 22)
+		lb.add_theme_color_override("font_color", Color.WHITE)
+		lb.add_theme_color_override("font_outline_color", Color.BLACK)
+		lb.add_theme_constant_override("outline_size", 6)
+		sv.add_child(lb)
+	add_child(sv)
+	cam.global_transform = Transform3D(Basis.looking_at(look - cam_at, Vector3.UP), cam_at)
+	cam.current = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := sv.get_texture().get_image()
+	sv.queue_free()
+	if nodraw:
+		_nd_picture_done("shot_side " + tag)
+	var path := out if out != "" else ProjectSettings.globalize_path(shots_dir + "/test_%s.png" % tag)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err := img.save_png(path)
+	var back := Image.load_from_file(path)
+	if err != OK or back == null or back.get_width() != 1280 or back.get_height() != 720:
+		return "no picture: %s not written or not decodable (err %d)" % [path, err]
+	log_line("shot_side %s: from the %s at %s" % [path, where, str(_f3v(cam_at))])
+	return path
+
+
+var call_info := ""              ## the last creature call's walk line
+var call_spot := {}              ## {creature, from, spot, mid, dist, in_view: [P1, P2]} (call_ok judges it)
+
+
+## The ground (or a deck) under a point: a ray down from 30 m above it. INF = nothing.
+func _ground_y(at: Vector3) -> float:
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, at.y + 30.0, at.z), Vector3(at.x, at.y - 60.0, at.z), 1)
+	q.exclude = [p1().get_rid(), p2().get_rid()]
+	var h := space.intersect_ray(q)
+	return (h["position"] as Vector3).y if not h.is_empty() else INF
+
+
+## Is a body-height point in this camera's view: inside its frustum and a clear line to it.
+func _in_view(cam: Camera3D, at: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	if cam == null:
+		return false
+	var pt3 := at + Vector3.UP * 1.3
+	if not cam.is_position_in_frustum(pt3):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, pt3, 1 | 8 | 64, [p1().get_rid(), p2().get_rid()])
+	return space.intersect_ray(q).is_empty()
+
+
+## The creature call (spec 7): the nearest creature with no director, awake and not at a post, moved to a
+## spot 12-18 m from the players' midpoint, out of BOTH players' views (frustum + a clear line at body
+## height), off the roads (ROAD_HALF + 2), clear for its capsule, on a slope < 25 deg, outside both catch
+## radii; deterministic candidates (rings round the midpoint, starting behind P1's camera). None fits ->
+## refused, nothing changed. Its mind reset to WANDER, suspicion 0, no target, still. The declared setup.
+func creature_call(dist: float) -> bool:
+	call_spot = {}
+	var mid := (p1().global_position + p2().global_position) * 0.5
+	var best: Creature = null
+	for n in get_tree().get_nodes_in_group("creature"):
+		var cr := n as Creature
+		if cr.director.is_valid() or cr.dormant or cr.keeps_post:
+			continue
+		if best == null or cr.global_position.distance_to(mid) < best.global_position.distance_to(mid):
+			best = cr
+	if best == null:
+		call_info = "creature call refused: no creature without a director, awake and off its post"
+		return false
+	var cams: Array[Camera3D] = []
+	for vp in boot.viewports:
+		cams.append(vp.get_camera_3d())
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var back := Vector3(0, 0, 1)
+	if cams[0] != null:
+		back = cams[0].global_transform.basis.z
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.01 else Vector3(0, 0, 1)
+	var radii: Array[float] = [clampf(dist, 12.0, 18.0)]
+	for dr in [1.5, -1.5, 3.0, -3.0]:
+		var r: float = clampf(dist, 12.0, 18.0) + dr
+		if r >= 12.0 and r <= 18.0:
+			radii.append(r)
+	var ignore_p2 := Plant.on("call_in_view")     # planted (v8/call): the call ignores P2's view
+	var cap := CapsuleShape3D.new()
+	cap.radius = Creature.BODY_R
+	cap.height = Creature.HEIGHT
+	for r in radii:
+		for k in 36:
+			var a := floorf((k + 1) * 0.5) * 10.0 * (1.0 if k % 2 == 0 else -1.0)
+			var spot := mid + back.rotated(Vector3.UP, deg_to_rad(a)) * r
+			var gy := _ground_y(spot)
+			if gy == INF:
+				continue
+			spot.y = gy
+			if float(boot.builder.network.nearest(spot.x, spot.z)["dist"]) < Landscape.ROAD_HALF + 2.0:
+				continue
+			var gx := _ground_y(spot + Vector3(0.6, 0, 0))
+			var gz := _ground_y(spot + Vector3(0, 0, 0.6))
+			if gx == INF or gz == INF or rad_to_deg(atan(maxf(absf(gx - gy), absf(gz - gy)) / 0.6)) >= 25.0:
+				continue
+			var seen := false
+			for ci in cams.size():
+				if ci == 1 and ignore_p2:
+					continue
+				seen = seen or _in_view(cams[ci], spot, space)
+			if seen:
+				continue
+			var qp := PhysicsShapeQueryParameters3D.new()
+			qp.shape = cap
+			qp.transform = Transform3D(Basis(), spot + Vector3.UP * (Creature.HEIGHT * 0.5 + 0.1))
+			qp.exclude = [best.get_rid()]
+			if not space.intersect_shape(qp, 1).is_empty():
+				continue
+			if spot.distance_to(p1().global_position) <= Creature.CATCH or spot.distance_to(p2().global_position) <= Creature.CATCH:
+				continue
+			var from := best.global_position
+			best.global_position = spot + Vector3.UP * 0.05
+			best.velocity = Vector3.ZERO
+			best.state = Creature.State.WANDER
+			best.suspicion = 0.0
+			best.target = null
+			best._noticed_t = 99.0                 # what it glimpsed where it was is forgotten too
+			best.last_noticed = best.global_position
+			var away := spot - mid
+			best.rotation.y = atan2(-away.x, -away.z)    # facing away from the players
+			best.reset_physics_interpolation()
+			var iv: Array = []
+			for ci in cams.size():
+				iv.append(_in_view(cams[ci], spot, space))
+			var d := Vector2(spot.x - mid.x, spot.z - mid.z).length()
+			call_spot = {"creature": best, "from": from, "spot": spot, "mid": mid, "dist": d, "in_view": iv}
+			call_info = "creature call (declared setup, not proven): %s from %s to %s, %.1f m, out of view%s" % [best.name,
+				str(_f3v(from)), str(_f3v(spot)), d, " (P2's view ignored: planted call_in_view)" if ignore_p2 else ""]
+			if Plant.on("creature_wall"):
+				_plant_box("crate_planted", spot, 1.1, 2.4)
+			return true
+	call_info = "creature call refused: no spot 12-18 m off fits (out of both views, off the road, clear, level)"
+	return false
+
+
+## The call's own check (v8/call): the creature stands on the ground (+-0.3 m), was placed 12-18 m from
+## the players' midpoint, out of both views as judged with BOTH cameras.
+func call_ok() -> bool:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return false
+	var cr: Creature = call_spot["creature"]
+	var gy := _ground_y(cr.global_position)
+	return gy != INF and absf(cr.global_position.y - gy) <= 0.3 and float(call_spot["dist"]) >= 12.0 \
+		and float(call_spot["dist"]) <= 18.0 and not (call_spot["in_view"] as Array).has(true)
+
+
+## After the call: it wanders m metres further from the players (a set goal, its director), at its walk.
+func creature_wander_to(m: float) -> bool:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return false
+	var cr: Creature = call_spot["creature"]
+	var away: Vector3 = cr.global_position - (call_spot["mid"] as Vector3)
+	away.y = 0.0
+	var goal := cr.global_position + away.normalized() * m
+	var gy := _ground_y(goal)
+	goal.y = gy if gy != INF else cr.global_position.y
+	call_spot["goal"] = goal
+	cr.director = func() -> Dictionary: return {"goal": goal, "speed": float(Creature.SPEED[Creature.State.WANDER])}
+	log_line("creature wander (declared setup): %s to %s" % [cr.name, str(_f3v(goal))])
+	return true
+
+
+## How far the called creature has gone from its spot (m, flat).
+func called_moved() -> float:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return 0.0
+	var a: Vector3 = (call_spot["creature"] as Node3D).global_position
+	var b: Vector3 = call_spot["spot"]
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## The called creature put to sleep (the probe's later steps don't want it).
+func creature_rest() -> bool:
+	if call_spot.is_empty() or not is_instance_valid(call_spot["creature"]):
+		return false
+	var cr: Creature = call_spot["creature"]
+	cr.director = Callable()
+	cr.dormant = true
+	return true
+
+
+var v8_to := {}                  ## the probe's picked lines: "p1" / "p2" / "naresh" / "van" -> the end point
+
+
+## v8 probe (test only): pick a clear, level line `dist` m long from a mover (24 directions, deterministic, the
+## first that fits): 4 rays at knee / chest / both sides clear of everything (mask 1|8|64, players, Naresh and the
+## van count as blockers too), the ground every metre within 0.35 m of the last, the end on the ground.
+func v8_pick(key_name: String, dist: float) -> bool:
+	var from: Vector3
+	# keys "P1" / "P2" / "naresh" (LiveControl's call turns a lowercase "p1" argument into the player itself)
+	match key_name:
+		"P1": from = p1().global_position
+		"P2": from = p2().global_position
+		"naresh": from = boot.naresh.global_position
+		_:
+			log_line("v8 line: unknown key %s" % key_name)
+			return false
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var self_rid: RID = (p1() if key_name == "P1" else (p2() if key_name == "P2" else boot.naresh)).get_rid()
+	for k in 24:
+		var a := deg_to_rad(15.0 * k)
+		var dir := Vector3(sin(a), 0, cos(a))
+		var to := from + dir * dist
+		var gy := _ground_y(to)
+		if gy == INF:
+			continue
+		to.y = gy
+		var ok := absf(to.y - from.y) < 3.0
+		var side := Vector3(-dir.z, 0, dir.x) * 0.4
+		for off in [Vector3(0, 0.45, 0), Vector3(0, 1.3, 0), side + Vector3(0, 0.8, 0), -side + Vector3(0, 0.8, 0)]:
+			if not ok:
+				break
+			var q := PhysicsRayQueryParameters3D.create(from + off, Vector3(to.x, from.y, to.z) + off + dir * 1.0, 1 | 8 | 64, [self_rid])
+			ok = space.intersect_ray(q).is_empty()
+		var last := from.y
+		for m in range(1, int(dist) + 2):
+			if not ok:
+				break
+			var at := from + dir * float(m)
+			var y := _ground_y(at)
+			ok = y != INF and absf(y - last) < 0.35
+			last = y
+		if ok:
+			v8_to[key_name] = to
+			log_line("v8 line for %s: %s -> %s (%.0f deg)" % [key_name, str(_f3v(from)), str(_f3v(to)), 15.0 * k])
+			return true
+	log_line("v8 line for %s: none of 24 directions is clear and level for %.0f m" % [key_name, dist])
+	return false
+
+
+## v8 probe, declared setup (not proven): every creature but the one the call will take (the nearest to the
+## players with no director, awake, off its post) put to rest: the probe judges only its own movers (the first clean
+## probe failed on another village creature sliding along the fish crates, 0.30 m in 2 s).
+func v8_rest_others() -> bool:
+	var mid := (p1().global_position + p2().global_position) * 0.5
+	var keep: Creature = null
+	for n in get_tree().get_nodes_in_group("creature"):
+		var cr := n as Creature
+		if cr.director.is_valid() or cr.dormant or cr.keeps_post:
+			continue
+		if keep == null or cr.global_position.distance_to(mid) < keep.global_position.distance_to(mid):
+			keep = cr
+	var rested: Array = []
+	for n in get_tree().get_nodes_in_group("creature"):
+		if n != keep and not (n as Creature).dormant:
+			(n as Creature).dormant = true
+			rested.append(String(n.name))
+	log_line("v8 (declared setup): kept %s awake, rested %s" % [keep.name if keep != null else "none", str(rested)])
+	return keep != null
+
+
+var _v8_mark_ms := 0
+var v8_elsewhere_n := 0          ## "elsewhere in the world" reports so far (LiveControl counts them)
+
+
+## v8 fix check (GPT #4): plant far_box (test only) boxes a far creature in where it stands, so the remote-creature
+## walk has a certain stuck to report (the old patrol's crate stall happens only some runs). Does nothing unplanted.
+func v8_box_far(cr_name: String) -> bool:
+	if not Plant.on("far_box"):
+		return true
+	var cr := boot.world.find_child(cr_name, true, false) as Node3D
+	if cr == null:
+		return false
+	_plant_box("crate_far", cr.global_position, 1.1, 2.4)
+	log_line("planted far_box round %s at %s" % [cr_name, str(_f3v(cr.global_position))])
+	return true
+
+
+## v8 fix check (GPT #4 control walk v8farnaresh): a ground point dx m east of P1 (the players are moved there).
+func v8_far_spot(dx: float) -> Vector3:
+	var at := p1().global_position + Vector3(dx, 0, 0)
+	var gy := _ground_y(at)
+	at.y = gy if gy != INF else Landscape.ground(at.x, at.z)
+	return at
+
+
+## v8 fix round (audit #9 control walk tools/live/v8deadline.json): a game-time mark and the game s since it.
+func v8_mark() -> bool:
+	_v8_mark_ms = gms()
+	return true
+
+
+func v8_since() -> float:
+	return (gms() - _v8_mark_ms) / 1000.0
+
+
+func v8_target(key_name: String) -> Vector3:
+	return v8_to.get(key_name, Vector3.INF)
+
+
+## v8 probe: the point `r` m behind P1's camera from the players' midpoint (where the creature call looks first),
+## so P2 can face it: the call_in_view plant then has a spot inside P2's view to take.
+func v8_behind_p1(r: float) -> Vector3:
+	var mid := (p1().global_position + p2().global_position) * 0.5
+	var cam: Camera3D = boot.viewports[0].get_camera_3d()
+	var back: Vector3 = cam.global_transform.basis.z if cam != null else Vector3(0, 0, 1)
+	back.y = 0.0
+	return mid + back.normalized() * r + Vector3.UP * 1.0
+
+
+## v8 probe, declared setup (not proven): the van set on the nearest road, facing along it (the way the
+## AutoDriver drives), parked, engine off; its drive's end ~m metres on (v8_to["van"]) and the log's spot
+## half-way (v8_to["van_log"]).
+func v8_van_on_road(m: float) -> bool:
+	var c := camper()
+	var near: Dictionary = boot.builder.network.nearest(c.global_position.x, c.global_position.z)
+	if near["road"] == null:
+		log_line("v8 van: no road")
+		return false
+	var road: Route = near["road"]
+	var n := road.point_count()
+	var i0 := clampi(int(near["index"]), 0, n - 3)
+	var tan := road.point(i0 + 2) - road.point(i0)
+	tan.y = 0.0
+	var at := road.point(i0)              # the road's own surface height
+	c.engine_on = false
+	c.parking_brake = true
+	c.global_transform = Transform3D(Basis.looking_at(tan.normalized(), Vector3.UP), at + Vector3.UP * 0.9)
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.reset_physics_interpolation()
+	var walked := 0.0
+	var k := i0
+	var half := Vector3.INF
+	while k < n - 2 and walked < m:
+		walked += road.point(k).distance_to(road.point(k + 1))
+		k += 1
+		if half == Vector3.INF and walked >= m * 0.45:
+			half = road.point(k)
+	v8_to["van"] = road.point(k)
+	v8_to["van_road"] = road
+	v8_to["van_stop"] = k
+	v8_to["van_log"] = half
+	await physics_frames(90)
+	log_line("v8 van (declared setup): on %s at sample %d facing along it, the drive to sample %d (%.0f m)" % [road.name, i0, k, walked])
+	return true
+
+
+## v8 probe: P1 drives the van the ~m metres picked above (the drive_until helper: the van's goal is watched).
+func v8_drive() -> bool:
+	if not v8_to.has("van_road"):
+		return false
+	var c := camper()
+	var p0 := c.global_position
+	await drive_until(v8_to["van_road"], int(v8_to["van_stop"]), func() -> bool: return false, 25.0, 15.0)
+	key(KEY_W, false)
+	return c.global_position.distance_to(p0) > 10.0
+
+
+## v8 planted obstacles (test only; each does nothing unless the game runs with that plant): what the
+## probe walk (tools/live/make_v8probe.py) puts in a mover's way. One call per mover, the same in the clean
+## and the planted walk.
+func v8_plant(name: String, from: Vector3, to: Vector3) -> bool:
+	if not Plant.on(name):
+		return true
+	var dir := Vector3(to.x - from.x, 0, to.z - from.z).normalized()
+	var yaw := atan2(-dir.x, -dir.z)
+	match name:
+		"rock_in_path", "rock_in_path_p2":
+			# a cup round the player's line, 5 m ahead: a 14 m face and 5 m arms back towards them; the goal stays
+			# reachable round it
+			var c := from + dir * 5.0
+			c.y = _ground_y(c)
+			_plant_body("rock_planted", c, yaw, [[Vector3(14.0, 3.0, 0.8), Vector3(0, 1.5, 0)],
+				[Vector3(0.8, 3.0, 5.0), Vector3(-7.0, 1.5, 2.5)], [Vector3(0.8, 3.0, 5.0), Vector3(7.0, 1.5, 2.5)]])
+		"naresh_wall":
+			var c := to
+			c.y = _ground_y(c)
+			_plant_box("wall_planted", c, 2.2, 2.6)
+		"van_log":
+			var c := to
+			c.y = _ground_y(c)
+			_plant_body("log_planted", c, yaw, [[Vector3(12.0, 1.4, 1.0), Vector3(0, 0.7, 0)]])
+	log_line("planted %s at %s" % [name, str(_f3v(to))])
+	return true
+
+
+## A closed square pen (half size h, height ht) round c.
+func _plant_box(nm: String, c: Vector3, h: float, ht: float) -> void:
+	_plant_body(nm, c, 0.0, [[Vector3(2 * h + 0.4, ht, 0.4), Vector3(0, ht * 0.5, -h)], [Vector3(2 * h + 0.4, ht, 0.4), Vector3(0, ht * 0.5, h)],
+		[Vector3(0.4, ht, 2 * h), Vector3(-h, ht * 0.5, 0)], [Vector3(0.4, ht, 2 * h), Vector3(h, ht * 0.5, 0)]])
+
+
+func _plant_body(nm: String, c: Vector3, yaw: float, boxes: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.25, 0.15)
+	for bx in boxes:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = bx[0]
+		cs.shape = sh
+		cs.position = bx[1]
+		body.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = bx[0]
+		bm.material = mat
+		mi.mesh = bm
+		mi.position = bx[1]
+		body.add_child(mi)
+	boot.world.add_child(body)
+	body.global_position = c
+	body.rotation.y = yaw
+
+
 ## A point `back` m from Problem towards `toward`, at eye height, to look at it from.
 func _obs_from(cr: Creature, toward: Vector3, back: float, up := 1.6) -> Vector3:
 	var d := toward - cr.global_position
@@ -8136,17 +8644,20 @@ func walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s :
 
 
 func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s := 25.0) -> bool:
+	var gk := goal_set("p%d" % (p.index + 1), target, arrive, what)
 	var t := 0.0
 	var mark := p.global_position
 	var mark_t := 0.0
 	key(KEY_W, true)
-	while t < max_s:
+	var gen := walk_gen              # v8: a walk's first FAIL stops the helper
+	while t < max_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		var d := target - p.global_position
 		d.y = 0.0
 		if d.length() < arrive:
 			key(KEY_W, false)
+			goal_clear(gk)
 			return true
 		p.yaw = atan2(-d.x, -d.z)
 		p.rotation.y = p.yaw
@@ -8158,6 +8669,7 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 			mark = p.global_position
 			mark_t = t
 	key(KEY_W, false)
+	goal_clear(gk)
 	var house := boot.world.get_node_or_null("P2Home") as Node3D
 	var local := house.to_local(p.global_position) if house else p.global_position
 	log_line("WALK STUCK going to %s: at %s (house local %s), %.1f m short" % [what, p.global_position, local,
@@ -8330,7 +8842,11 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 		ad.look_gain = 0.25
 	var t := 0.0
 	var stuck := 0.0
-	while t < limit_s:
+	# v8 MoverWatch: the van's goal while it drives (progress along the road), cleared before the braking
+	_van_goal_n += 1
+	van_goal = {"road": path, "stop_idx": stop_idx, "ad": ad, "id": _van_goal_n}
+	var gen := walk_gen              # v8: a walk's first FAIL stops the drive (the stuck picture waited 25 s for it)
+	while t < limit_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		# ease off before the stop like a driver looking for the place
@@ -8344,6 +8860,7 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 		stuck = stuck + 1.0 / 60.0 if kmh() < 2.0 else 0.0
 		if ad.idx >= stop_idx or done.call() or (stuck > 8.0 and t > 10.0):
 			break
+	van_goal = {}
 	ad.release()
 	key(KEY_S, true)
 	var braking := 0.0
@@ -9021,6 +9538,592 @@ func t_enter() -> void:
 	await wait(0.3)
 	log_line("P2 at the occupied driver's door: '%s'" % p2().prompt_text)
 	check(p2().prompt_text.contains("taken"), "an occupied seat says so instead of offering a dead button")
+
+
+## ---- The test speed (the user, 2026-12-01: A) -------------------------------------------------------------------
+## Tests shrink every wait and speed every mover by ONE factor: Engine.time_scale = k (game arg --test-speed=k), so
+## every clock and every mover keep their proportions. Proved in the ghat gym (GYM=ghat): the five ts_ scenarios run
+## once at 1x and once at 2x; each logs one "TSCALE <name> {json}" line of GAME-time measures, and
+## tools/method/tscale_diff.py says SAME or DIFFERENT per measure. Game time here is GameClock._ms (the raw sum of
+## the physics steps: the pc_clock plant can't fool it); wait() runs on the frame clock, so these use gwait().
+
+func _ts_k() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test-speed="):
+			return maxf(0.1, a.get_slice("=", 1).to_float())
+	return 1.0
+
+
+## The test speed on (k) or off (1): Engine.time_scale = k, and the physics ticks k times as often, so every step
+## is still 1/60 game s: the same physics as 1x (measured 2026-12-01: k/60 s steps left a jug dropped on the 9 %
+## grade jittering at 2x; the same steps cost no extra wall time in the gym). --test-physics=big: k/60 s steps.
+func _ts_set(k: float) -> void:
+	if not OS.is_debug_build():
+		k = 1.0                  # v8 (GPT audit #14): a release build launched with test arguments stays 1x / 60
+	Engine.time_scale = k
+	var same := not "--test-physics=big" in OS.get_cmdline_user_args()
+	Engine.physics_ticks_per_second = int(round(60.0 * k)) if same else 60
+	Engine.max_physics_steps_per_frame = maxi(8, int(ceil(8.0 * k)))
+
+
+func _tms() -> float:
+	return GameClock._ms
+
+
+## Wait `s` seconds of game time.
+func gwait(s: float) -> void:
+	var t0 := _tms()
+	while _tms() - t0 < s * 1000.0:
+		await get_tree().physics_frame
+
+
+func _v(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)]
+
+
+## The ghat gym back to its start, at 1x: no Problem, the net off, the van parked where the gym put it, cool and
+## full, the players on the road behind it (or both inside under the net: `hide`). Then the test speed goes on.
+func _ts_begin(name: String, hide := false) -> Ghat:
+	_ts_set(1.0)
+	if boot.gym != "ghat":
+		log_line("%s: needs the ghat gym (GYM=ghat): skipped" % name)
+		return null
+	var g := get_tree().get_first_node_in_group("ghat") as Ghat
+	g.reset()
+	var st: Story = boot.story
+	st.flags["ghat_glimpse"] = true          # no Problem of its own from the road: the scenario spawns it
+	var c := camper()
+	for p in [p1(), p2()]:
+		var pl := p as PlayerRig
+		if pl.held != null:
+			pl.drop_held()
+		if pl.seat != null:
+			pl.force_exit = true
+	await physics_frames(4)
+	c.attack.set_tarp(false)
+	c.attack.tarp_work = 0.0
+	c.engine_on = false
+	c.parking_brake = true
+	c.boiled_dry = false
+	c.coolant = 1.0
+	c.temp = Camper.TEMP_AMBIENT
+	var xf: Transform3D = boot.builder.camper_spawn
+	c.global_transform = xf
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.reset_physics_interpolation()
+	var sp: Array = boot.builder.player_spawns
+	for k in 2:
+		var t: Transform3D = sp[k]
+		await place_player(boot.players[k], t.origin, t.basis.get_euler().y)
+	if hide:
+		boot._on_joy_changed(0, true)        # P2 on a pad: its B holds the breath
+		c.attack.set_tarp(true)
+		p1().enter_seat(c, c.seat_nodes["driver"], "driver")
+		p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	await physics_frames(60)                 # settled, at 1x
+	_ts_set(_ts_k())
+	log_line("%s: test speed %.2fx (Engine.time_scale)" % [name, Engine.time_scale])
+	return g
+
+
+func _ts_end(name: String, out: Dictionary) -> void:
+	out["k"] = Engine.time_scale
+	out["tps"] = Engine.physics_ticks_per_second
+	_ts_set(1.0)
+	release_all()
+	pad_button(JOY_BUTTON_B, false)
+	log_line("TSCALE %s %s" % [name, JSON.stringify(out)])
+
+
+## Walk to `target` (W held, facing it every frame), sampling the position every 0.5 game s into `path`.
+func _ts_walk(p: PlayerRig, target: Vector3, arrive: float, max_s: float, path: Array) -> Dictionary:
+	var t0 := _tms()
+	var next := 0.0
+	var ok := false
+	key(KEY_W, true)
+	while (_tms() - t0) / 1000.0 < max_s:
+		await get_tree().physics_frame
+		var t := (_tms() - t0) / 1000.0
+		if t >= next:
+			path.append(_v(p.global_position))
+			next += 0.5
+		var d := target - p.global_position
+		d.y = 0.0
+		if d.length() < arrive:
+			ok = true
+			break
+		p.yaw = atan2(-d.x, -d.z)
+		p.rotation.y = p.yaw
+		if not Input.is_physical_key_pressed(KEY_W):
+			key(KEY_W, true)
+	key(KEY_W, false)
+	return {"ok": ok, "s": snappedf((_tms() - t0) / 1000.0, 0.001), "end": _v(p.global_position)}
+
+
+## v8 fix round (the village creature stuck on the fish crates, 2026-12-01; the user: every issue gets its own check):
+## no creature's patrol leg anywhere in the world runs through a building or a solid prop. Each leg (and the loop back)
+## is cast every 0.5 m at knee (0.45 m) and chest (1.3 m) height over the leg's own ground line; the terrain, the
+## creatures, the players and the van are left out. Plant shed_patrol (the old leg through the net shed) must FAIL it.
+func t_patrol_legs() -> void:
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var ex: Array[RID] = [p1().get_rid(), p2().get_rid(), camper().get_rid()]
+	var crs := get_tree().get_nodes_in_group("creature")
+	for cr in crs:
+		ex.append((cr as CollisionObject3D).get_rid())
+	var legs := 0
+	var bad: Array = []
+	for cr in crs:
+		var pts: PackedVector3Array = (cr as Creature).patrol
+		if pts.size() < 2:
+			continue
+		for k in pts.size():
+			var a: Vector3 = pts[k]
+			var b: Vector3 = pts[(k + 1) % pts.size()]
+			legs += 1
+			var n := maxi(1, int(ceil(Vector2(b.x - a.x, b.z - a.z).length() / 0.5)))
+			var hit_name := ""
+			for j in n:
+				if hit_name != "":
+					break
+				var p0 := a.lerp(b, float(j) / n)
+				var p1v := a.lerp(b, float(j + 1) / n)
+				for hgt in [0.45, 1.3]:
+					var exl := ex.duplicate()
+					for _try in 4:
+						var q := PhysicsRayQueryParameters3D.create(p0 + Vector3.UP * hgt, p1v + Vector3.UP * hgt, 1, exl)
+						var hit := space.intersect_ray(q)
+						if hit.is_empty():
+							break
+						var col := hit["collider"] as Node
+						if col != null and String(col.name) == "Terrain":
+							exl.append((col as CollisionObject3D).get_rid())
+							continue
+						hit_name = "%s in %s at %s (%.1f m up)" % [col.name if col else "?", col.get_parent().name if col and col.get_parent() else "-",
+							str(_f3v(hit["position"])), hgt]
+						break
+					if hit_name != "":
+						break
+			if hit_name != "":
+				bad.append("%s leg %d -> %d: %s" % [cr.name, k, (k + 1) % pts.size(), hit_name])
+	for x in bad:
+		log_line("PATROL LEG BLOCKED: " + x)
+	log_line("patrol legs: %d legs of %d creatures cast, %d blocked" % [legs, crs.size(), bad.size()])
+	check(legs > 0 and bad.is_empty(), "no creature's patrol leg runs through a building or solid prop (%d legs, %d blocked)" % [legs, bad.size()])
+
+
+## v8 fix round (GPT results audit #3): the stuck rule (MoverWatch.step_rule) on made-up movements, no physics: each
+## case is fed 0.1 s samples and must come out as named. Stuck by ~2 s: a mover standing still while its target shifts
+## in and out of its arrival margin, pacing 0.2 m out and back at a wall, 5 cm nudges with no net gain, stopping after a
+## walk (FAIL 2.0-2.1 s after its last progress). Never stuck: a straight walk, the slow detour round a slope (0.36 m/s,
+## 60 deg off the goal line, line blocked: the build's change-5 case), and a real arrival followed by a new stop.
+func t_v8_stuckrule() -> void:
+	var mw = preload("res://scripts/dev/MoverWatch.gd").new(self)
+	var cases := {}
+	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "pacing_3m", "pacing_along", "nudges", "halt", "backoff", "walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
+		var h: Dictionary = mw._rec(nm, nm, 0, Vector3.ZERO)
+		var first_stuck := -1
+		var last_prog_at_fail := -1
+		for s in 160:
+			var ms := s * 100
+			var pos := Vector3.ZERO
+			var goal := Vector3(0, 0, -20)
+			var blocked := false
+			match nm:
+				"shifting_target":
+					goal = Vector3(0, 0, -0.4) if (s / 10) % 2 == 0 else Vector3(0, 0, -3.0)
+				"pacing_wall":
+					pos = Vector3(0, 0, -0.1 * (s % 4 if s % 4 <= 2 else 4 - s % 4))
+					blocked = true
+				"nudges":
+					pos = Vector3(0, 0, -0.05 if s % 3 == 1 else 0.0)
+				"halt":
+					pos = Vector3(0, 0, -0.13 * mini(s, 30))
+				"walk":
+					pos = Vector3(0, 0, -0.13 * s) * 0.1 + Vector3(0, 0, -0.12 * s)
+					goal = Vector3(0, 0, -40)
+				"slow_detour":
+					var t := s * 0.1
+					pos = Vector3(0.36 * t * sin(deg_to_rad(60)), 0, -0.36 * t * cos(deg_to_rad(60)))
+					goal = Vector3(0, 0, -112)
+					blocked = true
+				"arrive_next":
+					# walks to a stop 3 m off, poses 3 s there, then the next stop 4 m further: walks on
+					goal = Vector3(0, 0, -3) if s < 50 else Vector3(0, 0, -7)
+					pos = Vector3(0, 0, -minf(3.0, 0.13 * s)) if s < 50 else Vector3(0, 0, -minf(7.0, 3.0 + 0.13 * (s - 50)))
+				"pacing_wide":
+					# GPT fix check #3: 0-2 m sideways and back at 0.2 m per 100 ms, the goal straight across a wall
+					var ph := s % 20
+					pos = Vector3(0.2 * (ph if ph <= 10 else 20 - ph), 0, 0)
+					blocked = true
+				"pacing_3m":
+					# GPT gaps re-check #3: the same, 0-3 m (a 3 s round trip outruns the 2 s window)
+					var p3 := s % 30
+					pos = Vector3(0.2 * (p3 if p3 <= 15 else 30 - p3), 0, 0)
+					blocked = true
+				"pacing_along":
+					# the class on a clear line: 3 m towards the goal and back, 3 s each way
+					var pa := s % 30
+					pos = Vector3(0, 0, -0.2 * (pa if pa <= 15 else 30 - pa))
+				"backoff":
+					# into a wall 1 s, then backs straight off it at 0.72 m/s (the crate witness): line blocked
+					pos = Vector3(0, 0, -0.13 * mini(s, 10)) if s < 10 else Vector3(0, 0, -1.3 + 0.072 * (s - 10))
+					blocked = true
+				"goal_runs_away":
+					# following a van that drives off faster than it walks (Problem in VAN, step 6): line blocked by a slope
+					pos = Vector3(0, 0, -0.16 * s)
+					goal = Vector3(0, 0, -10.0 - 0.78 * s)
+					blocked = true
+				"goal_jump":
+					# a patrol: walking to a point; 1.3 m short of it the next point (behind a wall: line blocked)
+					# becomes the goal and it walks there at 1.3 m/s (the village creature, 2026-12-01)
+					goal = Vector3(0, 0, -5) if s < 28 else Vector3(-20, 0, 8)
+					var gp := Vector3(0, 0, -0.13 * mini(s, 28))
+					pos = gp if s < 28 else gp + (Vector3(-20, 0, 8) - gp).normalized() * 0.13 * (s - 28)
+					blocked = s >= 28
+			var to := goal - pos
+			to.y = 0.0
+			h["dir"] = to.normalized() if to.length() > 0.01 else Vector3.ZERO
+			if mw.step_rule(h, ms, pos, to.length(), 0.3, blocked, goal) and first_stuck < 0:
+				first_stuck = ms
+				last_prog_at_fail = int(h["last_prog"])
+		cases[nm] = [first_stuck, last_prog_at_fail]
+		log_line("STUCKRULE %s: first stuck at %d ms (last progress %d ms)" % [nm, first_stuck, last_prog_at_fail])
+	# GPT fix check #4: the elsewhere exemption is for creatures only
+	check(mw.elsewhere_ok("creature", true) and not mw.elsewhere_ok("creature", false) and not mw.elsewhere_ok("naresh", true)
+		and not mw.elsewhere_ok("player", true) and not mw.elsewhere_ok("van", true),
+		"stuck rule: only a far CREATURE is reported elsewhere; a far Naresh / player / van still fails")
+	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "nudges", "backoff"]:
+		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 6000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
+	# pacing of any width / period (the best-distance rule, BEST_MS 10 s after the best was set)
+	for nm in ["pacing_3m", "pacing_along"]:
+		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 14000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
+	var hf: int = int(cases["halt"][0]) - int(cases["halt"][1])
+	check(int(cases["halt"][0]) >= 0 and hf >= 2000 and hf <= 2100, "stuck rule: a halt fails 2.0-2.1 s after its last progress (%d ms)" % hf)
+	for nm in ["walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
+		check(int(cases[nm][0]) < 0, "stuck rule: %s is never stuck (%d)" % [nm, int(cases[nm][0])])
+
+
+## v8 fix check (GPT #11): the game's drive classifier (LiveControl._drives, the shared drive_rule.json) on the pad's B
+## tap: seated (B = the handbrake) it is a drive input (refused above 1x); the same tap on foot is not.
+func t_v8_padb() -> void:
+	var g := await _ts_begin("v8_padb", true)        # both seated inside the van
+	if g == null:
+		return
+	_ts_set(1.0)
+	var lc = preload("res://scripts/dev/LiveControl.gd").new(self)
+	var b := {"do": "pad_tap", "btn": "B"}
+	var seated_drive: bool = p2().seat != null and lc._drives(b)
+	# GPT gaps re-check #11: through the real command path at 2x (LiveControl._do), not the classifier alone
+	_ts_set(2.0)
+	var seated_res: Dictionary = await lc._do(b)
+	_ts_set(1.0)
+	p1().force_exit = true
+	p2().force_exit = true
+	await physics_frames(10)
+	var foot_drive: bool = lc._drives(b)
+	_ts_set(2.0)
+	var foot_res: Dictionary = await lc._do(b)
+	_ts_set(1.0)
+	log_line("v8 pad B at 2x via _do: seated -> %s; on foot -> %s" % [seated_res, foot_res])
+	check(not bool(seated_res.get("ok", true)) and String(seated_res.get("error", "")).contains("drives stay 1x"),
+		"a seated pad B tap sent through the live command path at 2x is refused (drives stay 1x)")
+	check(bool(foot_res.get("ok", false)), "the same pad B tap on foot through the live command path at 2x is accepted")
+	log_line("v8 pad B: seated %s -> drive %s; on foot %s -> drive %s" % [seated_drive, seated_drive, p2().seat == null, foot_drive])
+	check(seated_drive, "a seated pad B tap (the handbrake) is a driving input: refused at 2x")
+	check(p2().seat == null and not foot_drive, "the same pad B tap on foot is not a driving input: passes at 2x")
+	check(lc._drives({"do": "pad_tap", "btn": "X"}) == false and lc._drives({"do": "tap", "key": "W"}),
+		"(context) pad X on foot passes; a W tap is a drive whatever the seat")
+
+
+## v8 (spec_tspeed T3 + T5 v8/tspeed_walk, GPT audit #4 / #11 / #13): the test's own waits on game time.
+## (1) a 1.0 s wait at 2x lasts 1.0 game s (planted wait_frames: ~2.0); (2) 1x -> 2x -> paused -> 1x adds up to the
+## waits' game time only; (3) the F1 menu opens, takes a select and closes while the game is paused (the paused
+## part of a wait runs on the PC clock: no hang); (4) the camera shake draws no global random numbers.
+func t_v8_wait() -> void:
+	var g := await _ts_begin("v8_wait")
+	if g == null:
+		return
+	_ts_set(1.0)
+	var t0 := GameClock._ms
+	await wait(1.0)
+	var d1 := GameClock._ms - t0
+	_ts_set(2.0)
+	t0 = GameClock._ms
+	var w0 := Time.get_ticks_msec()
+	await wait(1.0)
+	var d2 := GameClock._ms - t0
+	var w2 := Time.get_ticks_msec() - w0
+	_ts_set(1.0)
+	log_line("TSPEED_WAIT 1x %.1f game ms; 2x %.1f game ms (%d wall ms)" % [d1, d2, w2])
+	check(absf(d1 - 1000.0) <= 20.0, "v8: a 1.0 s wait at 1x lasts 1.0 game s (%.0f ms)" % d1)
+	check(absf(d2 - 1000.0) <= 20.0, "v8: a 1.0 s wait at 2x lasts 1.0 game s (%.0f ms)" % d2)
+	# (2) 1 -> 2 -> pause -> 1
+	t0 = GameClock._ms
+	await wait(0.5)
+	_ts_set(2.0)
+	await wait(0.5)
+	get_tree().paused = true
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	get_tree().paused = false
+	_ts_set(1.0)
+	await wait(0.5)
+	var d3 := GameClock._ms - t0
+	log_line("TSPEED_MIX 1x 0.5 + 2x 0.5 + paused 0.3 wall + 1x 0.5 = %.1f game ms" % d3)
+	check(absf(d3 - 1500.0) <= 40.0, "v8: waits across 1x -> 2x -> a pause -> 1x add up to their game time (%.0f of 1500 ms)" % d3)
+	# (3) the F1 menu while paused
+	var dm: DevMenu = boot.dev_menu
+	var w3 := Time.get_ticks_msec()
+	await tap(KEY_F1)
+	await physics_frames(3)
+	var was_open := dm.open
+	var sel0 := int(dm._sel.get(dm.tab, -1))
+	await tap(KEY_DOWN)
+	await wait(0.3)
+	var sel1 := int(dm._sel.get(dm.tab, -1))
+	await tap(KEY_F1)
+	await wait(0.3)
+	log_line("v8 F1: open %s, selection %d -> %d, closed %s, %d wall ms" % [was_open, sel0, sel1, not dm.open, Time.get_ticks_msec() - w3])
+	check(was_open and sel1 != sel0 and not dm.open and Time.get_ticks_msec() - w3 < 5000,
+		"v8: the F1 menu opens, takes a select and closes with game-time waits (no hang while paused)")
+	# (4) the camera shake's random numbers
+	seed(4242)
+	p1()._shake_t = 10.0
+	for _k in 10:
+		await RenderingServer.frame_post_draw if not headless else get_tree().process_frame
+	var x1 := randf()
+	seed(4242)
+	p1()._shake_t = 0.0
+	for _k in 10:
+		await RenderingServer.frame_post_draw if not headless else get_tree().process_frame
+	var x2 := randf()
+	log_line("v8 shake: randf after 10 frames shaking %.6f, still %.6f" % [x1, x2])
+	check(is_equal_approx(x1, x2), "v8: the camera shake draws none of the global random numbers (a gameplay draw survives it)")
+	_ts_end("v8_wait", {})
+
+
+## C1, the clocks: the radiator cooling, how long a sound is remembered (Hearing.KEEP_MS), the hot cap's 3 s
+## window. Plant pc_clock: the old PC clock under the game's timers.
+func t_ts_clocks() -> void:
+	var g := await _ts_begin("ts_clocks")
+	if g == null:
+		return
+	var c := camper()
+	var out := {}
+	# the walk's cooling (step 15): boiled, the coolant low, locked out until it falls below RESTART_BELOW
+	c.temp = Camper.TEMP_MAX
+	c.coolant = 0.3
+	c.heat_lockout = true
+	var tc := _tms()
+	while c.heat_lockout and _tms() - tc < 120000.0:
+		await get_tree().physics_frame
+	out["cool_to_restart_s"] = snappedf((_tms() - tc) / 1000.0, 0.001) if not c.heat_lockout else -1.0
+	c.coolant = 1.0
+	Hearing.recent.clear()
+	Hearing.emit(Vector3(0, -900, 0), 0.01, "ts_probe")
+	var probe := Hearing.last_id()
+	var t0 := _tms()
+	var kept := -1.0
+	while _tms() - t0 < 10000.0:
+		await get_tree().physics_frame
+		Hearing.emit(Vector3(0, -900, 0), 0.01, "ts_tick")
+		if Hearing.recent.filter(func(s): return int(s["id"]) == probe).is_empty():
+			kept = _tms() - t0
+			break
+	Hearing.recent.clear()
+	out["hearing_kept_ms"] = snappedf(kept, 0.1)
+	var cb0 := c.cap_blows
+	c._blow_cap(p1())
+	out["cap_first_blew"] = c.cap_blows == cb0 + 1        # at once, on the first call
+	var t1 := _tms()
+	var gap := -1.0
+	while _tms() - t1 < 10000.0:
+		await get_tree().physics_frame
+		c._blow_cap(p1())
+		if c.cap_blows > cb0 + 1:
+			gap = (_tms() - t1) / 1000.0
+			break
+	out["cap_gap_s"] = snappedf(gap, 0.001)
+	check(kept > 1950.0 and kept < 2100.0 and gap > 2.95 and gap < 3.1 and bool(out["cap_first_blew"]) and float(out["cool_to_restart_s"]) > 0.0,
+		"clocks as designed (sound kept %.0f game ms of 2000, cap at once %s and again after %.2f game s of 3, cooled to restart in %.1f game s)" % [
+		kept, out["cap_first_blew"], gap, out["cool_to_restart_s"]])
+	_ts_end("ts_clocks", out)
+
+
+## C4, the parked van on the ghat's grade (handbrake on, engine off) and two loose things dropped beside it:
+## where everything comes to rest and whether anything still moves or bobs in the last 4 s.
+## Plant frame_push: a push on the van once a frame.
+func t_ts_parked() -> void:
+	var g := await _ts_begin("ts_parked")
+	if g == null:
+		return
+	var c := camper()
+	var x0 := c.global_position
+	var jug := CoolantJug.new()
+	jug.name = "TsJug"
+	boot.world.add_child(jug)
+	var crate := Crate.new()
+	crate.name = "TsCrate"
+	boot.world.add_child(crate)
+	var a := c._body_root.global_transform * Vector3(2.5, 0, 0.5)
+	var b := c._body_root.global_transform * Vector3(2.6, 0, -2.2)
+	jug.global_position = Vector3(a.x, Landscape.ground(a.x, a.z) + 1.5, a.z)
+	crate.global_position = Vector3(b.x, Landscape.ground(b.x, b.z) + 1.5, b.z)
+	var vmax := 0.0
+	var imax := 0.0
+	var ymin := INF
+	var ymax := -INF
+	var t0 := _tms()
+	while _tms() - t0 < 10000.0:
+		await get_tree().physics_frame
+		if _tms() - t0 > 6000.0:
+			vmax = maxf(vmax, c.linear_velocity.length())
+			imax = maxf(imax, maxf(jug.linear_velocity.length(), crate.linear_velocity.length()))
+			ymin = minf(ymin, c.global_position.y)
+			ymax = maxf(ymax, c.global_position.y)
+	var out := {"van_moved_m": snappedf((c.global_position - x0).length(), 0.0001), "van_end": _v(c.global_position),
+		"van_v_late": snappedf(vmax, 0.0001), "van_bob_late_m": snappedf(ymax - ymin, 0.0001),
+		"jug_end": _v(jug.global_position), "crate_end": _v(crate.global_position), "items_v_late": snappedf(imax, 0.0001)}
+	await shot("ts_parked_%dx" % int(round(Engine.time_scale)))
+	check(vmax < 0.2 and imax < 0.3, "parked on the grade, everything comes to rest (van %.3f m/s, items %.3f m/s late)" % [vmax, imax])
+	jug.queue_free()
+	crate.queue_free()
+	_ts_end("ts_parked", out)
+
+
+## C5, a hold: pulling the net on at the back corner (E held), then holding on 2 s more (the net must stay on:
+## a hold going when it finished does nothing more), then pulling it off. Plant hold_frames.
+func t_ts_holds() -> void:
+	var g := await _ts_begin("ts_holds")
+	if g == null:
+		return
+	var c := camper()
+	_ts_set(1.0)
+	await _to_tarp_corner(p1(), c, -1.0)
+	_ts_set(_ts_k())
+	var out := {}
+	key(KEY_E, true)
+	var t0 := _tms()
+	while not c.attack.tarped and _tms() - t0 < 20000.0:
+		await get_tree().physics_frame
+		if not Input.is_physical_key_pressed(KEY_E):
+			key(KEY_E, true)
+	out["on_s"] = snappedf((_tms() - t0) / 1000.0, 0.001)
+	await gwait(2.0)
+	out["stayed_on"] = c.attack.tarped
+	key(KEY_E, false)
+	await physics_frames(6)
+	key(KEY_E, true)
+	var t1 := _tms()
+	while c.attack.tarped and _tms() - t1 < 20000.0:
+		await get_tree().physics_frame
+		if not Input.is_physical_key_pressed(KEY_E):
+			key(KEY_E, true)
+	out["off_s"] = snappedf((_tms() - t1) / 1000.0, 0.001)
+	key(KEY_E, false)
+	check(bool(out["stayed_on"]) and not c.attack.tarped, "the net goes on (%.2f game s), stays on while held, comes off (%.2f game s)" % [out["on_s"], out["off_s"]])
+	_ts_end("ts_holds", out)
+
+
+## C2, the spring trip (P2's job in the walk; P1 here: the keyboard walks it): from the van's door to the spring
+## up the road on foot, pick the pot up, fill it at the pipe, carry it back to the van's front wheel.
+## Plant walk_frames.
+func t_ts_spring() -> void:
+	var g := await _ts_begin("ts_spring")
+	if g == null:
+		return
+	var c := camper()
+	var pot: WaterPot = g.pots[1]
+	var sp: Node3D = g.springs[1]
+	var q := p1()
+	var out := {}
+	_ts_set(1.0)
+	var start := c._body_root.global_transform * Vector3(-2.6, 0, -1.0)
+	var stand := sp.global_transform * Vector3(0.62, 0, 1.5)
+	var to := stand - start
+	await place_player(q, Vector3(start.x, Landscape.ground(start.x, start.z) + 0.3, start.z), atan2(-to.x, -to.z))
+	_ts_set(_ts_k())
+	await gwait(0.5)
+	var path_out: Array = []
+	var w1 := await _ts_walk(q, stand, 0.4, 40.0, path_out)
+	out["out"] = w1
+	out["path_out"] = path_out
+	await face_point(q, pot.global_position + Vector3.UP * 0.15, 1.6, sp.global_transform.basis.z)
+	await tap(KEY_E)
+	await physics_frames(10)
+	out["picked"] = q.held == pot
+	await face_point(q, sp.global_transform * Vector3(0, 0.8, -0.3), 1.3, sp.global_transform.basis.z)
+	key(KEY_E, true)
+	await gwait(WaterPot.POT_L / Ghat.FILL_RATE * 0.5)
+	out["litres_half"] = snappedf(pot.litres, 0.001)
+	await gwait(WaterPot.POT_L / Ghat.FILL_RATE * 0.5 + 0.8)
+	key(KEY_E, false)
+	out["litres"] = snappedf(pot.litres, 0.001)
+	await physics_frames(4)
+	var set_at := c._body_root.global_transform * Vector3(-1.9, 0, -4.4)
+	var path_back: Array = []
+	var w2 := await _ts_walk(q, set_at, 0.5, 40.0, path_back)
+	out["back"] = w2
+	out["path_back"] = path_back
+	out["held_end"] = q.held == pot
+	await shot("ts_spring_back_%dx" % int(round(Engine.time_scale)))
+	check(bool(w1["ok"]) and bool(out["picked"]) and float(out["litres"]) > WaterPot.POT_L - 0.1 and bool(w2["ok"]) and bool(out["held_end"]),
+		"the spring trip: there %.1f game s, pot filled %.2f L, back with it %.1f game s" % [w1["s"], out["litres"], w2["s"]])
+	if q.held != null:
+		q.drop_held()
+	_ts_end("ts_spring", out)
+
+
+## C3, Problem's whole visit to the netted van, both inside holding their breath at its windows: out of the trees
+## at the hairpin, it watches, follows, comes, goes round the van stop by stop, gives up and walks off. Every
+## phase's start (game s) and place, its stops, restarts, breath events, and how close it ever got to the van's
+## box (it must never be inside). Plant stop_frames.
+func t_ts_round() -> void:
+	var g := await _ts_begin("ts_round", true)
+	if g == null:
+		return
+	var c := camper()
+	g._spawn_problem(g.road.point(g.hairpins[g.seen_hp()]), c)
+	var cr: Creature = g.problem
+	var timeline: Array = []
+	var phase := ""
+	var inside := INF
+	var holding: PlayerRig = null
+	var t0 := _tms()
+	while _tms() - t0 < 300000.0:
+		await get_tree().physics_frame
+		if g.problem == null or not is_instance_valid(cr):
+			break
+		var t := (_tms() - t0) / 1000.0
+		if g.phase != phase:
+			phase = g.phase
+			timeline.append([phase, snappedf(t, 0.001), _v(cr.global_position)])
+		var lp := c._body_root.global_transform.affine_inverse() * cr.global_position
+		inside = minf(inside, maxf(absf(lp.x) - 1.05, absf(lp.z) - 2.7))
+		if holding == null and g.breath_p != null and g.breath_state == "wait":
+			holding = g.breath_p
+			if holding == p1():
+				key(KEY_CTRL, true)
+			else:
+				pad_button(JOY_BUTTON_B, true)
+		elif holding != null and g.breath_p != holding:
+			if holding == p1():
+				key(KEY_CTRL, false)
+			else:
+				pad_button(JOY_BUTTON_B, false)
+			holding = null
+		if phase == "leave" and t - float(timeline[-1][1]) > Ghat.SLUMP_S + 4.0:
+			break
+	key(KEY_CTRL, false)
+	pad_button(JOY_BUTTON_B, false)
+	var out := {"timeline": timeline, "stops_done": g.stops_done, "search_restarts": g.search_restarts,
+		"breath_events": g.breath_events, "inside_margin_m": snappedf(inside, 0.001),
+		"end": _v(cr.global_position) if is_instance_valid(cr) else [], "taken": get_tree().get_nodes_in_group("taken").size()}
+	await shot("ts_round_%dx" % int(round(Engine.time_scale)))
+	check(phase == "leave" and inside > 0.0, "Problem's visit: %s, %d stops, never inside the van (margin %.2f m)" % [
+		" > ".join(timeline.map(func(e): return "%s %.1f" % [e[0], e[1]])), g.stops_done, inside])
+	_ts_end("ts_round", out)
+	g.reset()
 
 
 ## Trial 3's three UI bugs (2026-12-01), each with its own check and plant: the driver's key line ran past the
@@ -11341,16 +12444,19 @@ func pad_walk_to(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.0) ->
 
 
 func _pad_walk_to_raw(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.0) -> bool:
+	var gk := goal_set("p%d" % (q.index + 1), target, arrive, str(_f3v(target)))
 	var t := 0.0
 	var mark := q.global_position
 	var mark_t := 0.0
-	while t < max_s:
+	var gen := walk_gen              # v8: a walk's first FAIL stops the helper
+	while t < max_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		var d := target - q.global_position
 		d.y = 0.0
 		if d.length() < arrive:
 			pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+			goal_clear(gk)
 			return true
 		q.yaw = atan2(-d.x, -d.z)
 		q.rotation.y = q.yaw
@@ -11361,6 +12467,7 @@ func _pad_walk_to_raw(q: PlayerRig, target: Vector3, arrive := 0.8, max_s := 40.
 			mark = q.global_position
 			mark_t = t
 	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	goal_clear(gk)
 	log_line("PAD WALK STUCK at %s, %.1f m short" % [q.global_position, Vector2(target.x - q.global_position.x, target.z - q.global_position.z).length()])
 	return false
 

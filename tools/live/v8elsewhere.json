@@ -1,0 +1,58 @@
+{
+ "name": "v8elsewhere",
+ "tspeed": 2,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "1 F1 Puzzles: the ghat (far from the fishing village)",
+   "max": 25,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The ghat pace notes"
+    },
+    {
+     "do": "wait",
+     "s": 2.0
+    },
+    {
+     "do": "call",
+     "fn": "v8_box_far",
+     "args": [
+      "VillageCreature2"
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "at the ghat",
+     "expr": "p1().seat != null and gh().phase == ''",
+     "within": 4
+    }
+   ]
+  },
+  {
+   "name": "2 the world goes on for 70 s",
+   "max": 95,
+   "do": [
+    {
+     "do": "wait",
+     "s": 70.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "the elsewhere report came",
+     "expr": "v8_elsewhere_n > 0",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

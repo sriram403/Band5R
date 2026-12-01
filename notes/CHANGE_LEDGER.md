@@ -820,3 +820,75 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   **Result:** clean 7/7 PASS; planted: key line FAIL (822 px in a 796 px half), both refusals FAIL (906 px), key text
   FAIL ("map line to P2: '(E)'"); the picture of each matches trial 3's. ~1.5 game s per run, ~2 min wall each.
   Not run: the full set (bug fix, not a milestone); no video (a still HUD layout: the two pictures show it).
+
+## 2026-12-01 the test speed (branch `tscale` in `dev`; tooling + a game-clock change; waits for the user's OK)
+- **Changed:** new `GameClock` (the game's own clock, ticked in `Boot._physics_process`, stops when paused).
+  `Hearing.emit`, `Camper._blow_cap` (`_cap_t` now starts at -99), Naresh's "Excuse me!", `Carryable._on_hit`,
+  `BarnMaze.curtain_thin` read it instead of `Time.get_ticks_msec`. The resume system's stamp ages follow
+  (`ResumeV1._now` + hearing restore, `GateObs` meta `stamp_ms`, `LiveControl` collect, `walkgate._stamp_now`, old
+  records fall back to `wall_ms`). `PlayTest._ts_set(k)` (time_scale k, physics k times as often), `gwait`, five `ts_`
+  scenarios; gym `ghat` (`GymBuilder._ghat_gym`); `tools/method/tscale_diff.py`, `tscale_run.sh`. Plants `pc_clock`,
+  `walk_frames`, `stop_frames`, `frame_push` (Carryable), `hold_frames`.
+- **Could break:** hearing / cap / excuse / knock timings when the game lags (they now follow game time: correct, but
+  different from before under load); the maze curtain's phase (starts at game start, not PC boot); resuming a point
+  saved before this change (its stamps are PC-clock ages: re-qualify point 14, as v8 planned anyway); any test
+  comparing `last_honk_ms` / Naresh speech `t` (left on the PC clock on purpose).
+- **Tests:** gym `ghat`, 1x vs 2x. Clean with k/60 s steps: 4 / 5 SAME, ts_parked DIFFERENT (a jug jitters on the
+  grade at 2x). Clean with 1/60 s steps (default): **5 / 5 SAME** (clocks: sound kept 2017 / 2033 ms, cap 3.00 / 3.00 s;
+  net on 4.03 / 4.03 s; spring trip 6.3 / 6.3 s there, 6.0 / 6.0 s back, paths within 0.12 m; Problem's round, 5 phases
+  within 0.1 s, 4 stops, never inside the van). Plants, each alone on its own check: **5 / 5 DIFFERENT** (pc_clock:
+  sound kept 7.5 / 7.1 s; frame_push: jug 0.85 m apart; hold_frames: net 4.0 / 8.0 s; walk_frames: 6.3 / 12.5 s;
+  stop_frames: gives up at 61.5 / 75.5 s). Offline: `tscale_diff.py --check` PASS, `rv1_controls.py` 149 / 149.
+  `t4_controls.py` can't run (it reads an old `MPG_speed_t34` folder that no longer exists; not this change).
+  Logs `notes/tscale/`. Wall: ~1.5 min per 1x+2x pair in two lanes; ~9 game min in all.
+
+## 2026-12-01 v8: the stuck rule + picture, measured step limits, the creature call, the test speed per step (branch `v8` in `dev`; NOT merged)
+- **What changed** (spec `notes/v8/spec_merged.md` 1-8 + `spec_tspeed.md`; report `notes/v8/build_result.md`):
+  `scripts/dev/MoverWatch.gd` (new: each mover's goal, progress over 2.0 game s, what it touches, line / plan / road),
+  `LiveControl.gd` (FAIL kind `stuck` + side picture taken in the FAIL tick, `movers.jsonl`, `events.jsonl`, `step_ms`
+  / `step_rec` in end.json, `limits` from the message, per-step `tspeed` set after each boundary and 1 at points /
+  failures / the end / recordings, drives refused above 1x, `creature_call`), `PlayTest.gd` (`gms()` on GameClock,
+  `wait()` on game time, goals, `shot_side`, `creature_call`, v8 probe helpers, helpers stop at a walk FAIL,
+  `t_v8_wait`), `PlayerRig.gd` (camera shake's own RNG), `Plant.gd` (debug build only; 7 new plants), `GateObs.gd` /
+  `ResumeV1.gd` (clock format + speed in every record), `tools/live.py` + `tools/method/steptimes.py` (tspeed resolved
+  into every step, refusals, `<walk>.times.json`, limits), `walkgate.py` (`stuck` qualifiable, `clock_rules`),
+  `tree_id.py` (times files excluded), `make_ghat.py` (2x, drives 3 / 5 / 6 / 19 at 1x), `play_walk.sh` (`PLANT=`).
+- **Could break:** every walk's timing at 1x (waits now count physics ticks of game time, not drawn frames), every
+  qualified point (new test code + identity `clock`), any walk with a creature within 150 m that pauses or detours
+  (the 2 s rule), the gate's layer 3 (the +3 s sample is now 180 ticks).
+- **Covered by / results:** `tools/method/v8_manifest.json` rows: v8/p1, p1_scope, p2, creature, van, call PROVED
+  (`prove_v8.py`, clean probe `v8probe_20261201_113450_3368`); v8/naresh INCOMPLETE (stuck + blocker + picture right,
+  but his plan reads `full`); v8/call_flag, limit, tspeed_drive, tspeed_1x_points PROVED offline (`v8_offline.py`
+  51 / 51); v8/tspeed_walk PROVED (`wait_frames` fails the short 2x wait; `tspeed_walk.py` 1x take vs 2x walk PASS,
+  its 3 controls fail by name); v8/tspeed_pin dropped (T4 out). Ghat: 1x recorded DONE + 2x DONE. NOT run (budget):
+  point-14 re-qualification, `tscale_run.sh`. Found in the world, not fixed: a fishing-village creature stuck on the
+  net shed's fish crates for 18.7 s.
+
+## 2026-12-01 v8 fix round: five GPT results-audit items + the village patrol (branch `v8` in `dev`; NOT merged)
+- **What changed** (`notes/v8/fix_task.md`): `MoverWatch.step_rule` (progress = a net 0.3 m step from an anchor;
+  on a blocked line its length if the mover's own step isn't > 120 deg from the goal and doesn't revisit the last 3
+  anchors; at-goal restart only after 0.3 s there and 0.3 m moved since the last restart; a jumped target moves the
+  distance baseline, no credit); every creature watched again, a far one (> 150 m) reported `ELSEWHERE` (named,
+  picture, end.json `elsewhere`) and the walk goes on; `autoq.load_walk` resolves speeds at both reads; LiveControl
+  step timer before the needs wait, expect / watch deadlines on game ms (`_w_el`, test plant `wall_deadline`),
+  test-only `stall`; `scripts/dev/drive_rule.json` read by both `steptimes.drives` and `LiveControl._drives` (taps,
+  any seat); **game:** `FishingVillage._creatures` VillageCreature2 via (4, 18) round the net shed's land side (plant
+  `shed_patrol` = the old leg). New checks: `t_patrol_legs` (world), `t_v8_stuckrule`, walks `v8deadline`,
+  `v8elsewhere`; manifest rows `v8fix/*`.
+- **Could break:** any walk with a creature or Naresh near obstacles (the rule changed), deadlines under heavy load
+  (game time now), the village creature's round (one more patrol point), walks with raw W/S/A/D/SPACE at 2x (refused).
+- **Results:** patrol_legs clean PASS (11 legs), planted FAIL (FishCrates); stuck rule 10 / 10; v8/creature PROVED
+  (`v8probe_20261201_123750_8476` vs clean `v8probe_20261201_123843_16592`); ELSEWHERE shown with the old leg at 2x
+  (`v8elsewhere_20261201_123951_5928`, DONE; two 1x tries slid round the crates); v8deadline clean DONE, planted
+  FAIL; offline 62 / 62; ghat 2x steps 1-9 PASS (probe); `tscale_run.sh` 5 / 5 SAME. Not run: point-14 qualification.
+
+## 2026-12-01 v8 gaps re-check fixes (GPT `notes/v8/audit_gpt_of_gaps.md`: #3 not fixed, #11 unproved; branch `v8`)
+- **Changed:** `MoverWatch.step_rule`: a second rule beside the 2 s window: the BEST distance to a goal that stays
+  put must improve by 0.3 m within 10 s (`BEST_MS`), else stuck; a goal moving > 1 m or arriving restarts it. Pacing of
+  any width / period now fails (0-3 m sideways escaped the 2 s window). Test plant `pacing_escape` = the rule off.
+  `t_v8_padb`: a pad B tap sent through `LiveControl._do` at 2x: refused seated, accepted on foot.
+- **Could break:** a mover whose real route keeps it no closer to a fixed goal for 10 s (a long detour round a
+  building): it now FAILS as stuck.
+- **Results:** `t_v8_stuckrule` + `t_v8_padb` clean 0 failures (pacing_3m caught at 10.0 s, pacing_along 3.4 s; walk,
+  slow detour, arrive-next, goal jump, goal running away never stuck); planted `pacing_escape`: pacing_3m FAILS.
+  2x ghat walk fresh (lane b, `ghat_20261201_131937_19364`): DONE 20 / 20, 377 game s, no stuck report.

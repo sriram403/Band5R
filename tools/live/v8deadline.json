@@ -1,0 +1,66 @@
+{
+ "name": "v8deadline",
+ "tspeed": 1,
+ "setup": [],
+ "steps": [
+  {
+   "name": "1 a game-time mark; a watch for 1.2 game s after it (2 s allowed)",
+   "max": 20,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "v8_mark()"
+    }
+   ],
+   "expect": [
+    {
+     "name": "1.2 game s since the mark",
+     "expr": "v8_since() > 1.2",
+     "within": 2,
+     "watch": true
+    }
+   ]
+  },
+  {
+   "name": "2 a busy PC: the game held 3 s of wall time, then 1.5 game s",
+   "max": 20,
+   "do": [
+    {
+     "do": "stall",
+     "ms": 3000
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "the stall is over",
+     "expr": "true",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "3 needs the watch",
+   "max": 20,
+   "needs": [
+    "1.2 game s since the mark"
+   ],
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.2
+    }
+   ],
+   "expect": [
+    {
+     "name": "after the needs",
+     "expr": "true",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

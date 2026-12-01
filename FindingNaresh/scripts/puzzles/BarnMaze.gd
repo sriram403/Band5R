@@ -683,7 +683,7 @@ func _show_curtain() -> void:
 ## 0 = the shower at its thickest, 1 = thinned (a gap in it), on a 20 s
 ## cycle with ~4 s thin, eased in and out.
 func curtain_thin() -> float:
-	var t := fmod(Time.get_ticks_msec() / 1000.0, CURTAIN_CYCLE)
+	var t := fmod(GameClock.ms() / 1000.0, CURTAIN_CYCLE)
 	return smoothstep(0.0, 1.2, t - (CURTAIN_CYCLE - 5.2)) * (1.0 - smoothstep(0.0, 1.0, t - (CURTAIN_CYCLE - 1.0)))
 
 

@@ -146,6 +146,10 @@ var _butt_t := 0.0                     ## > 0 while the head lunges forward
 const BUTT_WINDUP := 0.14
 var _butt_wind := 0.0                  ## > 0 while rearing back
 var _shake_t := 0.0                    ## > 0: the view shakes (a butt landed)
+## the camera shake's own random numbers (v8, GPT review of tscale #10): drawn once per DRAWN frame, so from the
+## global generator the number of frames drawn (the test speed, the PC's load) changed the creature's patience /
+## sniff draws. Static: outside the players' observed instance state (GPT audit #13), cosmetic only.
+static var _shake_rng := RandomNumberGenerator.new()
 var dazed_t := 0.0                     ## > 0: stars circling your view
 ## In the river at the gap (`RampJump`): you swim to `_swim_to` on the van's
 ## bank and climb out soaked (`wet_t`: drips and shivers for a while)
@@ -417,7 +421,7 @@ func _process(delta: float) -> void:
 	else:
 		var lunge := sin(clampf(_butt_t / 0.22, 0.0, 1.0) * PI) * 0.32
 		var rear := sin(clampf(1.0 - _butt_wind / BUTT_WINDUP, 0.0, 1.0) * PI * 0.5) * 0.16 if _butt_wind > 0.0 else 0.0
-		var shake := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.035 * (_shake_t / 0.18) if _shake_t > 0.0 else Vector3.ZERO
+		var shake := Vector3(_shake_rng.randf_range(-1, 1), _shake_rng.randf_range(-1, 1), 0) * 0.035 * (_shake_t / 0.18) if _shake_t > 0.0 else Vector3.ZERO
 		var origin := get_global_transform_interpolated().origin + Basis(Vector3.UP, yaw) * (Vector3(0, eye_height - lunge * 0.3 + rear * 0.3, -lunge + rear) + peek_offset + shake) + bob_offset
 		var av_head := _mesh_root.get_node_or_null("Head") as Node3D
 		if av_head != null and _pose_stand.has("Head") and seat == null and knocked_t <= 0.0:
@@ -526,6 +530,8 @@ func _walk(delta: float) -> void:
 	if held != null:
 		speed *= held.speed_factor()
 	speed *= f
+	if Plant.on("walk_frames"):
+		speed /= Engine.time_scale     # test speed plant: a walk paced per frame, not per second
 
 	var accel := (ACCEL_GROUND if is_on_floor() else ACCEL_AIR) * f
 	var target := dir * speed

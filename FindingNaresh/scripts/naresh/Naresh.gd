@@ -878,6 +878,7 @@ func _walk_to(goal: Vector3, speed: float, arrive: float, delta: float) -> bool:
 		elif on_it and not box.has_point(goal) and to_entry > 1.0:
 			_walk_to(entry, speed, 0.8, delta)
 			return false
+	walk_goal = [goal, arrive, Engine.get_physics_frames()]
 	var to := goal - global_position
 	to.y = 0.0
 	if to.length() <= arrive:
@@ -928,6 +929,9 @@ func _walk_to(goal: Vector3, speed: float, arrive: float, delta: float) -> bool:
 	return false
 
 
+## test read-out only (v8 MoverWatch, 2026-12-01): [the goal _walk_to walks to after the funnel, arrive,
+## physics frame]; written here, read by the tests, never read by the game
+var walk_goal: Array = []
 var _stuck_count := 0
 var _excuse_ms := -99999
 ## Stuck once on the way to this goal: plan round on the grid from now on.
@@ -940,8 +944,8 @@ func _stuck_long(goal: Vector3) -> void:
 	var p := _nearest_player()
 	if p != null and p.global_position.distance_to(global_position) < 2.0:   # a doorway: 1.4 let him give up as you came in (F3)
 		_stuck_count = 0
-		if Time.get_ticks_msec() - _excuse_ms > 5000:
-			_excuse_ms = Time.get_ticks_msec()
+		if GameClock.ms() - _excuse_ms > 5000:
+			_excuse_ms = GameClock.ms()
 			say("Excuse me!")
 		return
 	_stuck_count += 1
