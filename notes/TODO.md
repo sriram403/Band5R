@@ -14,10 +14,14 @@ being built and tested), so this always shows where the work is right now.
       Q1-Q10). **The user answered (2026-12-01, §7 "Round 1"): Q1 B + leaving before the pin brings it to the
       van; Q4 = one beach, the pin exactly near the lighthouse; the rest my picks. Test plan sent (§7 "How #7 will be
       tested").** Round 2-3: S2 dropped; speeds per part; the role view (§7 Round 3). **Round 4: the user said A =
-      AGREED, BUILD (2026-12-01); no look pictures (polish stage).** Steps: (1) plan by a fresh Claude child
-      (`notes/watchtower/plan_task.md` -> `../dev/notes/watchtower/spec.md`) [~]; (2) GPT Astra 6.2 high reviews it
-      (Standard tier); (3) main thread applies the review's exact changes; (4) fresh Claude builder on `../dev`
-      branch `g16`; (5) results reviewed by GPT + a fresh Claude; (6) recorded walk, watched, sent with times. Found: the Puzzles jump puts both players
+      AGREED, BUILD (2026-12-01); no look pictures (polish stage).** Steps: (1) [x] plan by a fresh Claude child
+      (`../dev/notes/watchtower/spec.md`, ~25 h); (2) [x] GPT Astra 6.2 high review (`review_gpt.md`: 10 MUST, 4 SHOULD,
+      1 NIT; lean ~17 h); (3) [x] applied as "REVIEW AMENDMENTS" at the end of the spec, LEAN scope (my pick, told to
+      the user; ledger the cost miss: 4-6 h told); (4) [~] build in 4 jobs, each a fresh Claude child from its own task
+      file in `../dev/notes/watchtower/`: job 1 L0-L2 (jump, place, keeper's round) STARTED; job 2 L3-L5 + L7 (mist,
+      beams, boxes, map drop, box your partner); job 3 L6, L8-L10 + edges (creak, gulls, shell, leaving before the
+      pin, the pin, sound, note); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
+      (6) recorded walk, watched, sent with times. I look at each job's pictures before starting the next. Found: the Puzzles jump puts both players
       under the tower and the van at the ramp foot inside the round (fix + its check in the build). Keyboard guard:
       this live run not measured; the first walk / recording in the build is its check.
 - [x] **FIXED + MERGED + PUSHED 2026-12-01 2:05 PM (the user: A = one more try):** `tools/run_game.sh` starts
