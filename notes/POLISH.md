@@ -53,3 +53,9 @@ each puzzle's changes (asked, proposed, agreed) are in
       on the dash needle and the grille steam), and come back otherwise. At
       the polish phase: talk through the whole HUD (bars, banners, prompts,
       the breath bar) with the user. Files: `ui/PlayerHUD.gd`.
+
+- **#7 the coast watchtower: the hides' look (main thread, 2026-12-01, from job 1's pictures; the user: look waits
+  for the polish stage).** From the lay-by and H2: the fallen hut wall reads as a flat grey board with a window drawn
+  on (a billboard), the rowing boat as a dark red box, the low cover as a grey block, the rocks as small lumps. They
+  work as cover; make them read as what they are (a broken wall with rubble and a jagged top, a clinker boat on logs,
+  real rock clumps). Shots: `FindingNaresh/_shots/test_cw_place_layby.png`, `test_cw_place_h2.png`.
