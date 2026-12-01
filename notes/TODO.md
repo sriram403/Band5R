@@ -27,7 +27,12 @@ being built and tested), so this always shows where the work is right now.
       L2 11/12, L3 4/4, L5 7/7, L7 1/1 plants proved; L4's 6 plants + the ramp window not proved; a general "both
       taken" text bug found + fixed; 59 of 75 game min). My look at its pictures: the boxed player's head pokes out of
       the box; the keeper's carried box floats (arms down) -> both into job 3. The map appears at the pile (not where
-      its carrier was taken): the user: A = polish stage (on POLISH.md); job 3 STARTED 6:02 PM on the WORK account
+      its carrier was taken): the user: A = polish stage (on POLISH.md); job 3 STARTED 6:02 PM on the WORK account,
+      **STOPPED by the user ~6:35 PM ("stop all the tasks, we'll continue later")**: step 0 committed (`5048c78`: L4
+      plants 6/6, the head above the box fixed + proved, the carried box in the keeper's hands); the ramp-window plant
+      and L6 onward NOT done; uncommitted job-3 work left in `../dev` (Plant.gd, Creature.gd, PlayTest.gd,
+      Carryable.gd, PlayerRig.gd, CoastWatch.gd, prove_cw.py): the next job-3 child looks at that diff first (keep
+      or drop) and carries on from step 0b, from `build_job3.md`
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
       (6) recorded walk, watched, sent with times. I look at each job's pictures before starting the next.
