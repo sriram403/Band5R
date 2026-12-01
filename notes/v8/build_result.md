@@ -128,3 +128,23 @@ Run folders below sit under `appdata/playtest[_b]/FindingNaresh/live/points/`.
   required test-speed re-run it would pass 18. The batch-4 2x ghat run (steps 1-9) is a probe, not a producer.
 - **tscale re-run:** `tools/method/tscale_run.sh` clean: **5 / 5 SAME** (1x vs 2x, 180.5 game s per lane).
 - **Meter:** ~17.4 of 18 game min (`notes/v8/meter.log`).
+
+### Fix check (GPT `audit_gpt_of_fix.md`, 3 gaps; budget 6 game min, used ~5.6)
+1. **#3 wide pacing: FIXED.** On a blocked line a step counts as progress only if the NET displacement over the 2 s
+   window is 0.3 m too. New control beside the 0.2 m one: 0-2 m sideways and back at 0.2 m / 100 ms, goal across a
+   wall: FAILS at 3.8 s (2.0 s after its last progress). The slow detour, a goal jump and a goal driving away still
+   never stick; a halt still fails at 2.0 s (`t_v8_stuckrule`, all PASS, lane b).
+2. **#4 creatures only: FIXED.** `MoverWatch.elsewhere_ok`: only a far CREATURE is reported elsewhere (scenario check
+   PASS). Live: `v8farnaresh_20261201_125508_19696` (plant `naresh_wall`, both players moved > 160 m off): FAIL kind
+   stuck, "Naresh stuck on: wall_planted", picture `stuck_1_Naresh.png`; clean run DONE. The remote-creature walk now
+   ends with the expect "the elsewhere report came" (`v8_elsewhere_n > 0`): unplanted it FAILS (report missing);
+   plant `far_box` (the far creature boxed in: a certain stuck) PASSES, ELSEWHERE "VillageCreature2 stuck on:
+   crate_far, 1224 m" (`v8elsewhere`, lane b). The old patrol (`shed_patrol`) stalled in 1 of 2 tries at 2x, so it
+   isn't the positive control.
+3. **#11 pad B: FIXED.** The shared `drive_rule.json` has seat-dependent pad buttons (`seated_pad_btns`: B, the
+   handbrake when seated). The game's classifier (`LiveControl._drives`, P2's seat) and `steptimes.drives(seated=)`
+   read it. In game (`t_v8_padb`): a seated B tap is a drive input (refused at 2x), the same tap on foot is not; offline
+   the same both ways (66 / 66). The preflight can't see seats, so it leaves B to the game's check (said in the file).
+- **Not done:** #7's end-to-end qualification control (optional; skipped for budget).
+- **Found:** a measured step limit (3 x + 2 s) can fail an F1-menu jump step: one planted run's menu navigation took
+  > 10.2 game s against a measured 2.7 (119 menu taps dropped after the FAIL). The rerun used no times file.

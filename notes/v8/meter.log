@@ -55,3 +55,8 @@
 13:0x | v8farnaresh PLANT naresh_wall + clean (lane a) | 12 + 13 game s, both DONE (the planted one passed a too-loose 3 m expect) | ~40 wall s each | 0 / 0 | lane b beside
 13:0x | v8elsewhere 2x PLANT shed_patrol + clean (lane b) | 75 + 75 game s, both FAILED on "the elsewhere report came" (no stall this time; clean = the negative) | ~55 wall s each | 1 / 1 | lane a beside
 -- fix check subtotal: ~3.2 game min
+13:0x | v8farnaresh PLANT naresh_wall #2 (lane a) | ~38 game s (FAILED in step 1 on its measured limit 10.2 s: the F1 menu nav took longer; not Naresh) | ~60 wall s | 1 | lane b beside
+13:0x | v8farnaresh clean #2 (lane a) | 12 game s DONE (within 2 m of his goal) | ~40 wall s | 0 | lane b beside
+13:0x | v8elsewhere 2x PLANT far_box (lane b) | 73 game s DONE: ELSEWHERE VillageCreature2 on crate_far, "the elsewhere report came" PASS | ~55 wall s | 0 | lane a beside
+13:0x | v8farnaresh PLANT naresh_wall #3 (lane a, times file moved aside) | ~18 game s: FAIL stuck Naresh on wall_planted, players > 160 m off | ~40 wall s | 1 (expected) | alone
+== FIX CHECK TOTAL: ~5.6 game min of 6.
