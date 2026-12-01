@@ -37,7 +37,14 @@ being built and tested), so this always shows where the work is right now.
       **NEW BUILD THREAD (2026-12-01 evening):** the stopped builder's diff = the ramp-window plant + L6 (creak, gulls,
       shell) begun, unrun; kept for the next builder to review (RESUME section added to `build_job3.md`, dev `07727cb`).
       **Job 3 RESTARTED** as a fresh child on the WORK account (Claude Opus 5.5 high, Standard), from 0b on; ~4.5 h,
-      ~80 game min. Next: look at its pictures -> `build_job4.md` -> job 4
+      ~80 game min. **Job 3 DONE** (dev `a40e6bc`, `1547a97`; `job3_report.md`): L6, L8, L9, L10 built, all clean;
+      31 plants proved; open: 6 L8 rows, edges 3/6/7/9, `throw_hits_self` 1/2, ramp window uncertified (my pick: keep it
+      as a measurement, told the user). My look at its pictures: binocular zoom label still over P2's controls line (maybe
+      a planted-run overwrite), the walk-off shot empty, the sea mist with hard box edges across tree trunks -> all into
+      job 4. **Job 4 STARTED** on the PERSONAL account (`build_job4.md`, dev `a83cec2`: fix list, open proofs + edges,
+      the scoped all-systems check, walk `tower`, ONE clean recording; `tower_mistakes` walk dropped per the user's
+      one-clean-video rule); ~5 h, ~120 game min. Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
+      to the user (job 4
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
       (6) recorded walk, watched, sent with times. I look at each job's pictures before starting the next.
