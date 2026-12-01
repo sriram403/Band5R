@@ -32,7 +32,8 @@ being built and tested), so this always shows where the work is right now.
       plants 6/6, the head above the box fixed + proved, the carried box in the keeper's hands); the ramp-window plant
       and L6 onward NOT done; uncommitted job-3 work left in `../dev` (Plant.gd, Creature.gd, PlayTest.gd,
       Carryable.gd, PlayerRig.gd, CoastWatch.gd, prove_cw.py): the next job-3 child looks at that diff first (keep
-      or drop) and carries on from step 0b, from `build_job3.md`
+      or drop) and carries on from step 0b, from `build_job3.md`. **The user: continue in a NEW thread** (hand-over
+      `notes/handoff_watchtower_build.md`)
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
       (6) recorded walk, watched, sent with times. I look at each job's pictures before starting the next.
