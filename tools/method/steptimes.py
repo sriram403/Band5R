@@ -109,20 +109,38 @@ def _num_ok(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and float(v) in (1.0, 2.0)
 
 
+DRIVE_RULE_PATH = os.path.join(HERE, "..", "..", "FindingNaresh", "scripts", "dev", "drive_rule.json")
+
+
+def drive_rule():
+    with open(DRIVE_RULE_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def drives(c, rule=None):
+    """v8 fix round (GPT results audit #11): THE shared rule (drive_rule.json, also read by LiveControl.gd): a drive,
+    a drive helper, or a throttle / brake / steer input of any length, whatever the seat."""
+    r = rule or drive_rule()
+    what = c.get("do", "")
+    if what in r["cmds"]:
+        return True
+    if what in ("call", "spawn"):
+        fn = c.get("fn", "")
+        return fn in r["fns"] or any(w in fn for w in r["fn_words"])
+    if what in r["key_cmds"] and c.get("key", "") in r["keys"]:
+        return True
+    if what in r["axis_cmds"] and c.get("axis", "") in r["axes"]:
+        return True
+    return False
+
+
 def cmd_class(c):
     """'drive' | 'unreviewed' | 'ok' for one command at a speed above 1x."""
     what = c.get("do", "")
-    if what == "drive":
+    if drives(c):
         return "drive"
     if what in ("call", "spawn"):
-        fn = c.get("fn", "")
-        if fn in DRIVE_FNS or "drive" in fn:
-            return "drive"
-        return "ok" if fn in REVIEWED_2X else "unreviewed"
-    if what in ("hold", "down") and c.get("key", "") in ("W", "S", "A", "D", "SPACE"):
-        return "unreviewed"      # a raw throttle / brake / steer key: maybe seated (a drive); 1x unless reviewed
-    if what == "pad_axis" and c.get("axis", "") in ("LT", "RT"):
-        return "unreviewed"
+        return "ok" if c.get("fn", "") in REVIEWED_2X else "unreviewed"
     if what in ("eval", "creature_call"):
         return "unreviewed"
     return "ok" if what in SAFE_2X else "unreviewed"

@@ -121,6 +121,42 @@ def tspeed_drive():
     case("v8/tspeed_drive", "the ghat walk: admitted, steps 3 5 6 19 at 1x, the rest 2x", not why and pins == ["3", "5", "6", "19"], str(why)[:80] + str(pins))
 
 
+def drive_rule_shared():
+    """v8 fix round (GPT results audit #11): one rule for the preflight and the game: short taps and seated steer
+    count; an on-foot step at 2x still passes; LiveControl reads the very same file."""
+    for nm, do in (("a W tap", {"do": "tap", "key": "W"}), ("a SPACE tap (brake)", {"do": "tap", "key": "SPACE"}),
+                   ("an S press (down)", {"do": "down", "key": "S"}), ("an A hold (steer)", {"do": "hold", "key": "A", "s": 0.2}),
+                   ("a seated pad steer (LX)", {"do": "pad_axis", "axis": "LX", "v": 0.5}),
+                   ("a pad throttle (RT)", {"do": "pad_axis", "axis": "RT", "v": 1.0})):
+        _w, why = steptimes.resolve_tspeed(walk_of([st("x", [do])], tspeed=2))
+        case("v8/tspeed_drive (fix)", nm + " at tspeed 2: refused", bool(why) and "drives stay 1x" in why[0], (why or [""])[0][:60])
+    _w, why = steptimes.resolve_tspeed(walk_of([st("x", [{"do": "walk", "who": 2, "to": [0, 0, 0]}, {"do": "tap", "key": "E"},
+                                                          {"do": "pad_tap", "btn": "X"}, {"do": "pad_hold", "btn": "B", "s": 1}])], tspeed=2))
+    case("v8/tspeed_drive (fix)", "(clean) an on-foot step at 2x (walk, E, pad X / B): allowed", not why, str(why))
+    src = open(os.path.join(HERE, "..", "..", "FindingNaresh", "scripts", "dev", "LiveControl.gd"), encoding="utf-8").read()
+    case("v8/tspeed_drive (fix)", "the game's refusal reads the same rule file", 'res://scripts/dev/drive_rule.json' in src
+         and os.path.normpath(steptimes.DRIVE_RULE_PATH).endswith(os.path.normpath("FindingNaresh/scripts/dev/drive_rule.json")))
+
+
+def autoq_forms():
+    """v8 fix round (GPT results audit #7): autoq reads the generator file in the form live.py saves (speeds resolved)."""
+    import autoq
+    raw_p = os.path.join(HERE, "..", "live", "ghat.json")
+    raw = json.load(open(raw_p, encoding="utf-8"))
+    saved, _ = steptimes.resolve_tspeed(raw)                       # what the producer's walk.json holds
+    case("autoq (fix)", "(the bug) the raw file differs from the saved walk", walkgate.walk_hash(raw) != walkgate.walk_hash(saved))
+    case("autoq (fix)", "an unchanged walk with inherited speeds: the same walk", walkgate.walk_hash(autoq.load_walk(raw_p)) == walkgate.walk_hash(saved))
+    tmp = os.path.join(HERE, "..", "..", "appdata", "tmp", "zz_ghat_speededit.json")
+    ed = copy.deepcopy(raw)
+    ed["steps"][1]["tspeed"] = 1                                     # a real speed change on an earlier step (2)
+    json.dump(ed, open(tmp, "w", encoding="utf-8"))
+    try:
+        cw = walkgate.classify_walk(saved, autoq.load_walk(tmp), 13)
+    finally:
+        os.remove(tmp)
+    case("autoq (fix)", "a speed change on step 2 refuses a point-14 resume", cw["mode"] == "refuse", cw["why"][:70])
+
+
 def tspeed_1x_points():
     good_obs = {"meta": {"wall_ms": 1000, "stamp_ms": 900, "clock": "game", "time_scale": 1.0, "tps": 60}, "fields": {}}
     good_pt = {"clock": "game", "stamp_ms": 900, "real_wall_ms": 1000, "time_scale": 1.0, "tps": 60, "wall_ms": 900}
@@ -162,6 +198,8 @@ def main():
     call_flag()
     limit()
     tspeed_drive()
+    drive_rule_shared()
+    autoq_forms()
     tspeed_1x_points()
     print("%d / %d OK" % (sum(RES), len(RES)))
     return 0 if all(RES) else 1

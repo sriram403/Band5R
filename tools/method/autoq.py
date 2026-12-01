@@ -48,6 +48,14 @@ def say(msg):
     print("[autoq] " + msg, flush=True)
 
 
+def load_walk(p):
+    """v8 fix round (GPT results audit #7): the walk as tools/live.py sends and saves it: the test speed resolved into
+    every step (steptimes.resolve_tspeed). Both of autoq's reads use this, so an unchanged generator file with inherited
+    speeds compares equal to the producer's saved (resolved) walk.json; a real speed edit still differs."""
+    import steptimes
+    return steptimes.resolve_tspeed(wg.load(p))[0]
+
+
 def identity(walk):
     if os.environ.get("AUTOQ_TEST_IDENT"):       # offline controls only (autoq_controls.py): a synthetic identity
         return json.loads(os.environ["AUTOQ_TEST_IDENT"])
@@ -166,7 +174,7 @@ def run(argv):
         say("NOT QUALIFIED: failed by %r, not a game outcome: next run fresh" % end.get("kind"))
         return 0
     walk_now_p = os.environ.get("AUTOQ_TEST_WALK") or os.path.join(ROOT, "tools", "live", "%s.json" % wname)
-    walk_now = wg.load(walk_now_p)
+    walk_now = load_walk(walk_now_p)
     ident = identity(walk_now)
     if rr.get("from", "") != "":
         # a resumed run: its source point, if still qualified, is the next start (no games)
@@ -229,7 +237,7 @@ def run(argv):
     jwrite(recp, book)
     for i in range(1, wg.RESUMES + 1):
         # the tree must still be the producer's (a walk edited while qualifying would be refused anyway: say why now)
-        cur_walk = wg.load(walk_now_p)
+        cur_walk = load_walk(walk_now_p)
         ident = identity(cur_walk)
         changed = [x for x in ("game", "test", "testcode", "tools", "bin") if prod_id.get(x) != ident.get(x)]
         if wg.walk_hash(cur_walk) != wg.walk_hash(wg.load(os.path.join(rdir, "walk.json"))):

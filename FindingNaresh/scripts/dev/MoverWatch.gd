@@ -46,14 +46,10 @@ func movers() -> Array:
 	var c = b.camper
 	if c != null and is_instance_valid(c):
 		out.append(["van", c, "van"])
+	# v8 fix round (GPT results audit #4): EVERY creature with an active goal, wherever it is; one far from the players
+	# (beyond NEAR_CREATURE) that gets stuck is reported "elsewhere in the world" by LiveControl, the walk going on
 	for cr in pt.get_tree().get_nodes_in_group("creature"):
-		# v8 build (spec change 2): only creatures within NEAR_CREATURE m of a player (the scene under test; the walk's
-		# own state lists the same radius): the ghat walk failed on a village creature stuck on crates ~1 km away
-		var near := INF
-		for p in b.players:
-			near = minf(near, (p as Node3D).global_position.distance_to((cr as Node3D).global_position))
-		if near <= NEAR_CREATURE:
-			out.append(["creature:" + String(cr.name), cr, "creature"])
+		out.append(["creature:" + String(cr.name), cr, "creature"])
 	return out
 
 
@@ -98,7 +94,63 @@ func goal_of(key: String, node, kind: String) -> Dictionary:
 
 func _rec(key: String, gid: String, ms: int, pos: Vector3) -> Dictionary:
 	return {"gid": gid, "since": ms, "pos": pos, "dir": Vector3.ZERO, "samples": [], "last_prog": ms,
-		"touch": {}, "van": [], "ended": -1, "goal": {}, "d": 0.0, "line": "", "v": 0.0}
+		"touch": {}, "van": [], "ended": -1, "goal": {}, "d": 0.0, "line": "", "v": 0.0,
+		"anchor": pos, "d_anchor": INF, "anchors": [], "at_n": 0, "reset_pos": Vector3.INF, "net": 0.0}
+
+
+## The progress rule (v8 fix round, GPT results audit #3; replaces build changes 1, 4 and 5), pure: h = the mover's
+## record, updated in place. -> true when the mover is stuck now.
+## Progress = a NET step of MIN_PROG (0.3 m) from the anchor (the place of the last progress): along the direction to
+## the goal on a clear line; on a blocked line (a detour round a slope / wall) its length, if it isn't mostly away from
+## the goal and doesn't return within 0.3 m of the last three anchors. Pacing out and back, 5 cm nudges and backing off
+## never make 0.3 m net, so they never refresh the timer. At the goal (d <= arrive + 0.5) it isn't judged; leaving the
+## goal after >= 0.3 s there restarts the 2 s, but only if it has moved 0.3 m since the last such restart (a bound: a
+## target shifting round a mover that stands still restarts it once). Stuck: 2.0 s without progress, a full window,
+## outside the arrival margin. h["net"]: the net displacement over the last 2.0 s (the log's prog_2s).
+func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, blocked: bool) -> bool:
+	var dir: Vector3 = h["dir"]
+	var ring: Array = h["samples"]
+	ring.append([ms, pos])
+	while ring.size() > 1 and int(ring[1][0]) <= ms - WINDOW_MS:
+		ring.pop_front()
+	var net_v := _flat(pos - (ring[0][1] as Vector3))
+	h["net"] = net_v.length() if blocked else net_v.dot(dir)
+	if float(h["d_anchor"]) == INF:
+		h["d_anchor"] = d
+	var at_goal := d <= arrive + 0.5
+	if at_goal:
+		h["at_n"] = int(h["at_n"]) + 1
+	else:
+		if int(h["at_n"]) >= 3 and ((h["reset_pos"] as Vector3) == Vector3.INF or _flat(pos - (h["reset_pos"] as Vector3)).length() >= MIN_PROG):
+			h["anchor"] = pos
+			h["d_anchor"] = d
+			h["last_prog"] = ms
+			h["reset_pos"] = pos
+		h["at_n"] = 0
+	var off := _flat(pos - (h["anchor"] as Vector3))
+	var gained := off.dot(dir)
+	if blocked:
+		var away := d - float(h["d_anchor"])                 # > 0: further from the goal than at the anchor
+		var revisit := false
+		for a in h["anchors"]:
+			revisit = revisit or _flat(pos - (a as Vector3)).length() < MIN_PROG
+		gained = off.length() if away <= 0.5 * off.length() and not revisit else 0.0
+	if gained >= MIN_PROG:
+		(h["anchors"] as Array).append(h["anchor"])
+		if (h["anchors"] as Array).size() > 3:
+			(h["anchors"] as Array).pop_front()
+		h["anchor"] = pos
+		h["d_anchor"] = d
+		h["last_prog"] = ms
+	return not at_goal and ms - int(h["since"]) >= WINDOW_MS and ms - int(h["last_prog"]) >= WINDOW_MS
+
+
+## Is this mover far from both players (beyond NEAR_CREATURE: not the scene the walk is about)?
+func far_from_players(node) -> bool:
+	var near := INF
+	for p in pt.boot.players:
+		near = minf(near, (p as Node3D).global_position.distance_to((node as Node3D).global_position))
+	return near > NEAR_CREATURE
 
 
 ## One watcher sample (every 6 physics ticks). -> the movers stuck now: [{key, kind, ...}]
@@ -143,37 +195,14 @@ func sample(ms: int, step_i: int) -> Array:
 			if ms - int(h["since"]) >= WINDOW_MS and int(h["van"][0][0]) <= ms - WINDOW_MS + 200 and gained < VAN_MIN_SAMPLES:
 				stuck.append({"key": key, "kind": kind})
 		else:
-			var disp := _flat(pos - (h["pos"] as Vector3))
-			var proj := disp.dot(h["dir"] as Vector3)
-			# v8 build (spec change 5): with the straight line to the goal blocked (a slope, a wall) a detour is right, so
-			# the distance moved counts: Problem's slow leave round a slope read 0.35 m in 2 s toward a goal 112 m off
-			if String(h["line"]).begins_with("line blocked"):
-				proj = maxf(proj, disp.length())
-			if int(h["since"]) != ms:
-				(h["samples"] as Array).append([ms, proj])
-			while not (h["samples"] as Array).is_empty() and int(h["samples"][0][0]) <= ms - WINDOW_MS:
-				(h["samples"] as Array).pop_front()
-			var prog := 0.0
-			for s in h["samples"]:
-				prog += float(s[1])
 			var to_aim := _flat((g["aim"] as Vector3) - pos)
 			h["dir"] = to_aim.normalized() if to_aim.length() > 0.01 else Vector3.ZERO
-			h["pos"] = pos
 			var d := _flat((g["to"] as Vector3) - pos).length()
 			h["d"] = d
-			# v8 build (spec change 4): at its goal = not judged, and its 2 s start again from here: Problem posed at a
-			# stop (d 0) and was failed on the first sample after the director gave it the next stop 3.6 m away
-			if d <= float(g["arrive"]) + 0.5:
-				h["samples"] = []
-				h["since"] = ms
-				h["last_prog"] = ms
-				h["best"] = d
-			# progress (v8 build, spec change 1): closer to the goal than ever before on this goal (by 5 cm); backing
-			# off a wall or pacing is not progress, so "no progress for 2.0 s" is literally true at the FAIL
-			if not h.has("best") or d < float(h["best"]) - 0.05 or proj >= 0.05:
-				# (or a real step toward the goal, 5 cm in 0.1 s: a goal that moves away isn't approached "ever closer")
-				h["best"] = minf(d, float(h.get("best", d)))
-				h["last_prog"] = ms
+			var blocked := String(h["line"]).begins_with("line blocked")
+			var stuck_now := step_rule(h, ms, pos, d, float(g["arrive"]), blocked)
+			var prog := float(h["net"])
+			h["pos"] = pos
 			var t := touching(node, h["dir"])
 			if not t.is_empty():
 				h["touch"] = t.duplicate()
@@ -189,9 +218,8 @@ func sample(ms: int, step_i: int) -> Array:
 				h["line"] = "line " + String(r["line"])
 			var vel: Vector3 = (node as CharacterBody3D).velocity
 			r["v"] = snappedf(Vector2(vel.x, vel.z).length(), 0.01)
-			var full := ms - int(h["since"]) >= WINDOW_MS
-			if full and not bool(g["owned"]) and prog < MIN_PROG and d > float(g["arrive"]) + 0.5 and ms - int(h["last_prog"]) >= WINDOW_MS:
-				stuck.append({"key": key, "kind": kind})
+			if stuck_now and not bool(g["owned"]):
+				stuck.append({"key": key, "kind": kind, "far": far_from_players(node)})
 		row["m"][key] = r
 		var tl: Array = tails.get(key, [])
 		tl.append({"ms": ms, "i": step_i, key: r})
@@ -208,11 +236,8 @@ func helper_stuck(key: String, since_ms: int) -> bool:
 	var h: Dictionary = hist.get(key, {})
 	if h.is_empty() or int(h["since"]) < since_ms:
 		return false                              # no record of THIS command's goal (an older one)
-	var prog := 0.0
-	for s in h["samples"]:
-		prog += float(s[1])
 	var g: Dictionary = h["goal"]
-	return not g.is_empty() and prog < MIN_PROG and float(h["d"]) > float(g["arrive"]) + 0.5
+	return not g.is_empty() and float(h.get("net", 0.0)) < MIN_PROG and float(h["d"]) > float(g["arrive"]) + 0.5
 
 
 ## What the mover touches now (slide collisions of its last move_and_slide; floor hits skipped; the hits

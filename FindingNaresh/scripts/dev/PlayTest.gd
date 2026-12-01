@@ -774,7 +774,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -5154,6 +5154,19 @@ func v8_rest_others() -> bool:
 			rested.append(String(n.name))
 	log_line("v8 (declared setup): kept %s awake, rested %s" % [keep.name if keep != null else "none", str(rested)])
 	return keep != null
+
+
+var _v8_mark_ms := 0
+
+
+## v8 fix round (audit #9 control walk tools/live/v8deadline.json): a game-time mark and the game s since it.
+func v8_mark() -> bool:
+	_v8_mark_ms = gms()
+	return true
+
+
+func v8_since() -> float:
+	return (gms() - _v8_mark_ms) / 1000.0
 
 
 func v8_target(key_name: String) -> Vector3:
@@ -9624,6 +9637,112 @@ func _ts_walk(p: PlayerRig, target: Vector3, arrive: float, max_s: float, path: 
 			key(KEY_W, true)
 	key(KEY_W, false)
 	return {"ok": ok, "s": snappedf((_tms() - t0) / 1000.0, 0.001), "end": _v(p.global_position)}
+
+
+## v8 fix round (the village creature stuck on the fish crates, 2026-12-01; the user: every issue gets its own check):
+## no creature's patrol leg anywhere in the world runs through a building or a solid prop. Each leg (and the loop back)
+## is cast every 0.5 m at knee (0.45 m) and chest (1.3 m) height over the leg's own ground line; the terrain, the
+## creatures, the players and the van are left out. Plant shed_patrol (the old leg through the net shed) must FAIL it.
+func t_patrol_legs() -> void:
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var ex: Array[RID] = [p1().get_rid(), p2().get_rid(), camper().get_rid()]
+	var crs := get_tree().get_nodes_in_group("creature")
+	for cr in crs:
+		ex.append((cr as CollisionObject3D).get_rid())
+	var legs := 0
+	var bad: Array = []
+	for cr in crs:
+		var pts: PackedVector3Array = (cr as Creature).patrol
+		if pts.size() < 2:
+			continue
+		for k in pts.size():
+			var a: Vector3 = pts[k]
+			var b: Vector3 = pts[(k + 1) % pts.size()]
+			legs += 1
+			var n := maxi(1, int(ceil(Vector2(b.x - a.x, b.z - a.z).length() / 0.5)))
+			var hit_name := ""
+			for j in n:
+				if hit_name != "":
+					break
+				var p0 := a.lerp(b, float(j) / n)
+				var p1v := a.lerp(b, float(j + 1) / n)
+				for hgt in [0.45, 1.3]:
+					var exl := ex.duplicate()
+					for _try in 4:
+						var q := PhysicsRayQueryParameters3D.create(p0 + Vector3.UP * hgt, p1v + Vector3.UP * hgt, 1, exl)
+						var hit := space.intersect_ray(q)
+						if hit.is_empty():
+							break
+						var col := hit["collider"] as Node
+						if col != null and String(col.name) == "Terrain":
+							exl.append((col as CollisionObject3D).get_rid())
+							continue
+						hit_name = "%s in %s at %s (%.1f m up)" % [col.name if col else "?", col.get_parent().name if col and col.get_parent() else "-",
+							str(_f3v(hit["position"])), hgt]
+						break
+					if hit_name != "":
+						break
+			if hit_name != "":
+				bad.append("%s leg %d -> %d: %s" % [cr.name, k, (k + 1) % pts.size(), hit_name])
+	for x in bad:
+		log_line("PATROL LEG BLOCKED: " + x)
+	log_line("patrol legs: %d legs of %d creatures cast, %d blocked" % [legs, crs.size(), bad.size()])
+	check(legs > 0 and bad.is_empty(), "no creature's patrol leg runs through a building or solid prop (%d legs, %d blocked)" % [legs, bad.size()])
+
+
+## v8 fix round (GPT results audit #3): the stuck rule (MoverWatch.step_rule) on made-up movements, no physics: each
+## case is fed 0.1 s samples and must come out as named. Stuck by ~2 s: a mover standing still while its target shifts
+## in and out of its arrival margin, pacing 0.2 m out and back at a wall, 5 cm nudges with no net gain, stopping after a
+## walk (FAIL 2.0-2.1 s after its last progress). Never stuck: a straight walk, the slow detour round a slope (0.36 m/s,
+## 60 deg off the goal line, line blocked: the build's change-5 case), and a real arrival followed by a new stop.
+func t_v8_stuckrule() -> void:
+	var mw = preload("res://scripts/dev/MoverWatch.gd").new(self)
+	var cases := {}
+	for nm in ["shifting_target", "pacing_wall", "nudges", "halt", "walk", "slow_detour", "arrive_next"]:
+		var h: Dictionary = mw._rec(nm, nm, 0, Vector3.ZERO)
+		var first_stuck := -1
+		var last_prog_at_fail := -1
+		for s in 120:
+			var ms := s * 100
+			var pos := Vector3.ZERO
+			var goal := Vector3(0, 0, -20)
+			var blocked := false
+			match nm:
+				"shifting_target":
+					goal = Vector3(0, 0, -0.4) if (s / 10) % 2 == 0 else Vector3(0, 0, -3.0)
+				"pacing_wall":
+					pos = Vector3(0, 0, -0.1 * (s % 4 if s % 4 <= 2 else 4 - s % 4))
+					blocked = true
+				"nudges":
+					pos = Vector3(0, 0, -0.05 if s % 3 == 1 else 0.0)
+				"halt":
+					pos = Vector3(0, 0, -0.13 * mini(s, 30))
+				"walk":
+					pos = Vector3(0, 0, -0.13 * s) * 0.1 + Vector3(0, 0, -0.12 * s)
+					goal = Vector3(0, 0, -40)
+				"slow_detour":
+					var t := s * 0.1
+					pos = Vector3(0.36 * t * sin(deg_to_rad(60)), 0, -0.36 * t * cos(deg_to_rad(60)))
+					goal = Vector3(0, 0, -112)
+					blocked = true
+				"arrive_next":
+					# walks to a stop 3 m off, poses 3 s there, then the next stop 4 m further: walks on
+					goal = Vector3(0, 0, -3) if s < 50 else Vector3(0, 0, -7)
+					pos = Vector3(0, 0, -minf(3.0, 0.13 * s)) if s < 50 else Vector3(0, 0, -3.0 - 0.13 * (s - 50))
+			var to := goal - pos
+			to.y = 0.0
+			h["dir"] = to.normalized() if to.length() > 0.01 else Vector3.ZERO
+			if mw.step_rule(h, ms, pos, to.length(), 0.3, blocked) and first_stuck < 0:
+				first_stuck = ms
+				last_prog_at_fail = int(h["last_prog"])
+		cases[nm] = [first_stuck, last_prog_at_fail]
+		log_line("STUCKRULE %s: first stuck at %d ms (last progress %d ms)" % [nm, first_stuck, last_prog_at_fail])
+	for nm in ["shifting_target", "pacing_wall", "nudges"]:
+		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 6000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
+	var hf: int = int(cases["halt"][0]) - int(cases["halt"][1])
+	check(int(cases["halt"][0]) >= 0 and hf >= 2000 and hf <= 2100, "stuck rule: a halt fails 2.0-2.1 s after its last progress (%d ms)" % hf)
+	for nm in ["walk", "slow_detour", "arrive_next"]:
+		check(int(cases[nm][0]) < 0, "stuck rule: %s is never stuck (%d)" % [nm, int(cases[nm][0])])
 
 
 ## v8 (spec_tspeed T3 + T5 v8/tspeed_walk, GPT audit #4 / #11 / #13): the test's own waits on game time.

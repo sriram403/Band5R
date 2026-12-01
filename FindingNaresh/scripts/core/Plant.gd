@@ -49,6 +49,10 @@ extends RefCounted
 ##   creature_wall   a closed box `crate_planted` round the called creature
 ##   van_log         a log `log_planted` across the van's short drive
 ##   call_in_view    the creature call ignores P2's view (its spot can land in front of P2)
+##   shed_patrol     VillageCreature2's old patrol leg through the net shed (FishingVillage._creatures); caught by
+##                   PlayTest.t_patrol_legs (v8 fix round, 2026-12-01)
+##   wall_deadline   (test code) expect deadlines back on max(wall, game) (LiveControl._w_el); caught by the busy-PC
+##                   walk tools/live/v8deadline.json (v8 fix round)
 ##   wait_frames     PlayTest.wait() back on the frame clock (ignores the test speed: k x s game s at k);
 ##                   v8/tspeed_walk, proved by the short 2x wait in PlayTest.t_v8_wait
 ## The test speed (2026-12-01: every wait shorter and every mover faster by one factor, Engine.time_scale;

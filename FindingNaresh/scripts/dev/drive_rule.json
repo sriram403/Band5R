@@ -1,0 +1,10 @@
+{
+ "about": "v8 fix round (GPT results audit #11): THE rule for 'this command drives the van', read by BOTH tools/method/steptimes.py (the preflight) and LiveControl.gd (the game's refusal above 1x). Drives stay 1x (the user). Throttle / brake / steer inputs count whatever the seat (a preflight can't see seats) and short taps count too.",
+ "cmds": ["drive"],
+ "fns": ["drive_until", "van_to", "seat_p1_driver", "mz_pad_drive", "ramp_drive_off", "t_drive", "auto_drive"],
+ "fn_words": ["drive"],
+ "key_cmds": ["tap", "hold", "down"],
+ "keys": ["W", "S", "A", "D", "SPACE"],
+ "axis_cmds": ["pad_axis"],
+ "axes": ["LT", "RT", "LX"]
+}

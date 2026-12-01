@@ -1,0 +1,21 @@
+"""v8 fix round (GPT results audit #4): a stuck creature far from the players is REPORTED, not a FAIL.
+python tools/live/make_v8elsewhere.py -> tools/live/v8elsewhere.json
+The ghat jump (the players ~1 km from the fishing village), then 35 game s of waiting. With the plant shed_patrol (the
+village creature's old leg through the net shed) the creature sticks on the fish crates: walk.log must show an
+"ELSEWHERE in the world" line naming it, with its picture, and the walk must still end DONE. 1x."""
+import json
+import os
+
+steps = [
+    {"name": "1 F1 Puzzles: the ghat (far from the fishing village)", "max": 25,
+     "do": [{"do": "menu", "tab": "Puzzles", "row": "The ghat pace notes"}, {"do": "wait", "s": 2.0}],
+     "expect": [{"name": "at the ghat", "expr": "p1().seat != null and gh().phase == ''", "within": 4}]},
+    {"name": "2 the world goes on for 35 s", "max": 60,
+     "do": [{"do": "wait", "s": 35.0}],
+     "expect": [{"name": "35 s went by", "expr": "true", "within": 2}]},
+]
+walk_def = {"name": "v8elsewhere", "tspeed": 1, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8elsewhere.json")
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(walk_def, f, indent=1)
+print(out, len(steps), "steps")
