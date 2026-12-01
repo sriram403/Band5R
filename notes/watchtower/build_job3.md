@@ -1,3 +1,17 @@
+# RESUME (2026-12-01, new thread; read this first)
+The first job-3 builder was stopped by the user after step 0. You are a FRESH builder carrying on.
+- DONE and committed (`5048c78`): step 0a (L4 plants 6/6), 0c (the head above the box: fixed, `box_head_out`
+  proved), 0d (the carried box in the keeper's hands, picture check). Do not redo them.
+- UNCOMMITTED work of the stopped builder sits in `dev` (not run, not proved): `core/Plant.gd` (plants `ramp_slow`,
+  `creak_off`, `creak_single`, `creak_silent`, `gulls_*`, `shell_lure`, `shell_dull`), `creatures/Creature.gd`
+  (EVENT_STEP / EVENT_CAP for creak / gulls / shell), `items/Carryable.gd` (`_shell_hit`), `player/PlayerRig.gd`
+  (`ramp_slow`), `world/CoastWatch.gd` (+241 lines), `dev/PlayTest.gd` (+448 lines), `tools/method/prove_cw.py`
+  (rows for 0b + L6). Read `git diff` first: keep what is sound and matches the spec, drop the rest, say which in
+  your report. `notes/tscale/*` in the diff are NOT yours: never stage them.
+- `job3_report.md` has the first builder's start: continue that file (keep its tally, add yours).
+- Carry on from **0b** (ramp window), then L6, L8, L9, L10, the edge cases, as below.
+- Budget for you: about 4.5 builder hours and about 80 game minutes (the stopped run used little). Stop at 80 %.
+
 # Build job 3 of 4: puzzle #7, the coast watchtower: job 2's open items, then L6 (creak, gulls, shell),
 # L8 (leaving before the pin), L9 (the pin), L10 (sound, note, texts), the edge cases (spec section 3)
 
