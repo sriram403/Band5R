@@ -6,6 +6,14 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **2026-12-01 (evening): TEST SPEED BUILT + PROVED (the user: A, "test it in a gym, your top 5 checks").** Branch
+      `tscale` in `../dev` (commits `30cdb2c`, `eec9431`), NOT merged. `GameClock` replaces the PC clock in the game's
+      timers (+ the resume stamps); `PlayTest._ts_set(k)` = time_scale k with physics k times as often; gym `ghat` =
+      the real ground, forest, ghat road and Ghat. 1x vs 2x: 5 / 5 checks SAME; 5 / 5 plants DIFFERENT (ledger
+      2026-12-01). Found: k/60 s physics steps made a dropped jug jitter -> steps stay 1/60 s (no wall cost measured).
+      Now: ONE GPT review running (`../dev/notes/tscale/gpt_review_task.md` -> `gpt_review.md`); then fix its must-fix
+      points, the user's OK, merge + push. Then the v8 builder, with a per-step "speed" in the walks instead of the dial
+      (spec_merged §9 is obsolete), the point-14 re-qualification, then the next part of the game (the user asks).
 - [~] **2026-12-01 (game-dev thread): building v8.** GPT credits back (the user): two-model rule, lean. Two blind specs
       running (GPT Astra 6.2 high Standard + Claude Opus 5.5 high) from `../dev/notes/v8/brief.md` -> `spec_gpt.md` /
       `spec_claude.md`; next: cross-audit, merge, one Claude builder on branch `v8` in `../dev`, one GPT check, video,
