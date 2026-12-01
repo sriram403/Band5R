@@ -2,8 +2,8 @@ ts_spring DIFFERENT (1.0x vs 2.0x)
    XX  out              arrived True vs True; game s 6.3 vs 12.533 (tolerance 0.376); end 0.043 m apart (tolerance 0.35 m)
    XX  path_out         13 vs 26 samples
    ok  picked           True vs True
-   ok  litres_half      1.25 vs 1.242 (tolerance 0.03)
+   ok  litres_half      1.25 vs 1.233 (tolerance 0.03)
    ok  litres           2.5 vs 2.5 (tolerance 0.03)
-   XX  back             arrived True vs True; game s 6.033 vs 12.0 (tolerance 0.36); end 0.032 m apart (tolerance 0.35 m)
+   XX  back             arrived True vs True; game s 6.033 vs 12.017 (tolerance 0.361); end 0.030 m apart (tolerance 0.35 m)
    XX  path_back        13 vs 25 samples
    ok  held_end         True vs True
