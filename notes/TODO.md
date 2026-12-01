@@ -31,8 +31,11 @@ being built and tested), so this always shows where the work is right now.
       Not done: point-14 re-qualification (~10 game min). GPT results audit: 10 MUST (`audit_gpt_of_result.md`), the
       third big list in a row -> the user picked A: **fix round DONE (`7724bff`, 6 / 6 fixed with checks, 17.4 game
       min; point 14 NOT re-qualified: needs a fresh 2x walk + 2 resumes, ~10 game min, later). Scope-limited GPT check:
-      3 gaps -> fixed (`48348cf`, 3 / 3 with controls); GPT re-check of just those (`audit_gaps_task.md`) RUNNING;
-      then merge + push. Later: a measured step limit (3 x measured + 2 s) can fail a step that goes through the F1
+      3 gaps -> fixed (`48348cf`, 3 / 3 with controls); GPT re-check of just those: #4 fixed, #3 not
+      (0-3 m pacing escaped), #11 unproved -> fixed (`62e4b60`: best distance must improve in 10 s, plant
+      `pacing_escape` caught; pad B through the live command path at 2x; 2x ghat walk DONE 20 / 20).
+      **v8 MERGED into main + PUSHED (`33000f4`, 2026-12-01 1:30 PM).** Next: the mouse / pop-up issue (top item), then
+      ask the user which part of the game comes next. Later: a measured step limit (3 x measured + 2 s) can fail a step that goes through the F1
       menu (menu took 10.2 game s vs 2.7 measured in a planted run): menu-jump steps need their own allowance. Later: the village creature's crate stall appeared only in the
       runs that started at 2x (3 / 3 vs 0 / 2 at 1x): a hint its pathing differs at 2x, unproven; check in the gym.**
       Was: fix round (same builder thread,
