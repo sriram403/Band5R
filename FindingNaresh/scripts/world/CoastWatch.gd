@@ -104,7 +104,10 @@ func setup(xf: Transform3D, ramp_foot: Vector3, _arrive: Vector3, ground: Callab
 	var front := ROUND_FRONT if not Plant.on("round_small") else fz - 12.0
 	corners = PackedVector3Array([lp(ROUND_X, fz + ROUND_BACK), lp(-ROUND_X, fz + ROUND_BACK), lp(-ROUND_X, front), lp(ROUND_X, front)])
 	patrol = corners
+	pile_at = lp(PILE.x, PILE.y)
 	_build_layby()
+	for bx in boxes:
+		_stack_xf.append(bx.transform)
 	_build_spots()
 	_build_dressing()
 	_build_trees()
@@ -878,6 +881,9 @@ func _keeper_round() -> Dictionary:
 	var now := GameClock._ms
 	var dt := get_physics_process_delta_time()
 	var speed := 3.0 if Plant.on("keeper_fast") else KEEPER_SPEED
+	if kp_phase in ["lift", "carry"] and _carry != null:
+		_kp_last_ms = now
+		return _carry_tick(dt)
 	if now - _kp_last_ms > 250.0:
 		# it was busy (a noise, a look, a chase) or just started: on to the nearest corner, then on in order
 		var best := 0
@@ -979,6 +985,9 @@ func _ramp_funnel() -> Dictionary:
 
 
 func _physics_process(delta: float) -> void:
+	_update_mist()
+	if not pile.is_empty():
+		_watch_pile()
 	_check_t -= delta
 	if _check_t > 0.0:
 		return
@@ -1023,6 +1032,9 @@ func spawn() -> void:
 		creature.sight_cap = 0.0
 	creature.head_yaw = 0.0
 	creature.director = _keeper_round
+	creature.beams = true                       # L3: its eye glow shows as two faint beams in the mist
+	creature.box_catch = box_catch              # L4: caught in a box = the box lifted off, not taken
+	creature.took.connect(_on_took)             # L5: taken with the map = the map falls on its pile
 	get_tree().get_first_node_in_group("world_root").add_child(creature)
 	# it starts at K3 (the far side) facing along to K4
 	kp_phase = "leg"
@@ -1048,6 +1060,37 @@ func spawn() -> void:
 ## F1 (Puzzles, or a story jump to the tower or before): the creature gone
 ## until someone comes near again, its first line said again.
 func reset() -> void:
+	# L4 / L5 (spec edge case 7): the boxes back on their stack, the pile empty, a map on it back with P1
+	if _carry != null and is_instance_valid(_carry):
+		_carry.unstow()
+	_carry = null
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p.box != null and p.box in boxes:
+			p.leave_box(false)
+		if p.held != null and p.held in boxes:
+			p.drop_held()
+	for i in mini(boxes.size(), _stack_xf.size()):
+		var bx := boxes[i]
+		if not is_instance_valid(bx):
+			continue
+		if bx.stowed_in != null:
+			bx.unstow()
+		bx.transform = _stack_xf[i]
+		bx.linear_velocity = Vector3.ZERO
+		bx.angular_velocity = Vector3.ZERO
+		bx.reset_physics_interpolation()
+	pile.clear()
+	deliveries = 0
+	removals = 0
+	box_events.clear()
+	var ms = get_tree().current_scene.get("map_state")
+	if ms != null and ms.holder == -2:
+		ms.holder = 0
+		ms.changed.emit()
+	for m in get_tree().get_nodes_in_group("tower_map"):
+		m.queue_free()
+	mist_hold = -1.0
 	if creature != null and is_instance_valid(creature):
 		creature.queue_free()
 	creature = null
@@ -1067,3 +1110,203 @@ func on_deck(deck: Vector3) -> bool:
 		if p.global_position.distance_to(deck) < 3.5 and p.is_on_floor():
 			return true
 	return false
+
+# --- L3: the sea mist (Mood.mist) --------------------------------------------------------------
+## Late afternoon, a sea mist rolling in: 1 within 300 m of the tower (the nearest player), none from 500 m; gone
+## once the pin is done (L9 eases it out with the keeper).
+const MIST_NEAR := 300.0
+const MIST_FAR := 500.0
+var mist_hold := -1.0            ## tests: >= 0 holds the mist at that (the lighthouse check's clear-day shot)
+
+
+func _update_mist() -> void:
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood == null:
+		return
+	var m := 0.0
+	var st = get_tree().current_scene.get("story")
+	if st == null or not st.flags.has("tower_done"):
+		var dmin := INF
+		for n in get_tree().get_nodes_in_group("player"):
+			var p := n as Node3D
+			dmin = minf(dmin, Vector2(p.global_position.x - tower_xf.origin.x, p.global_position.z - tower_xf.origin.z).length())
+		m = clampf((MIST_FAR - dmin) / (MIST_FAR - MIST_NEAR), 0.0, 1.0)
+	if mist_hold >= 0.0:
+		m = mist_hold
+	mood.mist = m
+	if creature != null and is_instance_valid(creature):
+		creature.beam_mist = m
+
+
+# --- L4: the boxes and the keeper's pile ---------------------------------------------------------
+## Caught in a box, you aren't taken: it lifts the box off you (1 s), carries it in both arms to its pile under the
+## deck by the front sea-side leg and puts it down there, deaf and blind while its hands are full; then back to its
+## round. Three boxes, tracked by name: the pile is what it put down minus what you took back.
+const PILE := Vector2(-2.0, -3.6)    ## local: under the deck's front edge by its front sea-side leg
+const LIFT_S := 1.0
+const CARRY_AT := Vector3(0, 1.04, -0.45)   ## the box's bottom in the keeper's arms (its middle at chest height 1.6)
+const MAP_AT_PILE := "The map fell at the foot of the watchtower, on its pile."
+var pile_at := Vector3.ZERO
+var pile: Array[CardboardBox] = []   ## the boxes on its pile now, by identity
+var deliveries := 0
+var removals := 0
+var box_events: Array[String] = []   ## "TowerBox1 caught / piled / taken back" (tests log it)
+var _carry: CardboardBox = null
+var _carry_slot: Node3D = null
+var _carry_t := 0.0
+var _stack_xf: Array[Transform3D] = []
+
+
+func tower_boxes() -> Array:
+	return get_tree().get_nodes_in_group("carryable").filter(func(n): return String(n.name).begins_with("TowerBox") and not n.is_queued_for_deletion())
+
+
+## The boxes lying on the pile now (within 1.5 m of it, on the ground, not held or worn).
+func boxes_on_pile() -> Array:
+	return tower_boxes().filter(func(bx): return (bx as CardboardBox).holders.is_empty() and (bx as CardboardBox).stowed_in == null \
+		and Vector2(bx.global_position.x - pile_at.x, bx.global_position.z - pile_at.z).length() <= 1.5)
+
+
+func boxes_on_stack() -> int:
+	var n := 0
+	for i in boxes.size():
+		if i < _stack_xf.size() and boxes[i].global_position.distance_to(_stack_xf[i].origin) < 0.3:
+			n += 1
+	return n
+
+
+## Creature.box_catch: the keeper reached someone in a box.
+func box_catch(p: PlayerRig) -> void:
+	var b := p.box
+	p.leave_box(false)
+	if b == null or creature == null:
+		return
+	print("[cw] box %s caught over P%d at %s" % [b.name, p.index + 1, p.global_position])
+	box_events.append("%s caught" % b.name)
+	if Plant.on("box_spawn_new"):
+		_new_stack_box()
+	if Plant.on("box_dropped_where_caught"):
+		# planted: it leaves the box where it caught you, but counts it as piled
+		pile.append(b)
+		deliveries += 1
+		return
+	_carry = b
+	_carry_t = 0.0
+	if _carry_slot == null or not is_instance_valid(_carry_slot):
+		_carry_slot = Node3D.new()
+		_carry_slot.name = "CarrySlot"
+		creature.add_child(_carry_slot)
+	# the box starts where it sat, then comes up into its arms over LIFT_S
+	var at_l := creature.global_transform.affine_inverse() * b.global_position
+	_carry_slot.position = Vector3(at_l.x, maxf(at_l.y, 0.0), at_l.z)
+	b.stow(_carry_slot)
+	creature.carrying = true
+	creature.passive = not Plant.on("carry_sees")
+	kp_phase = "lift"
+	Sfx.play3d("pickup", b.global_position + Vector3.UP * 0.5, -2.0)
+
+
+## Planted `box_spawn_new`: a fresh box on the stack for the caught one.
+func _new_stack_box() -> void:
+	var bx := CardboardBox.new()
+	bx.name = "TowerBox%d" % (3 + deliveries + removals + randi() % 1000)
+	add_child(bx)
+	bx.transform = _stack_xf[2] if _stack_xf.size() > 2 else Transform3D(Basis(), layby)
+	boxes.append(bx)
+
+
+func _carry_tick(dt: float) -> Dictionary:
+	_carry_t += dt
+	var spd := 3.0 if Plant.on("keeper_fast") else KEEPER_SPEED
+	if kp_phase == "lift":
+		var k := clampf(_carry_t / LIFT_S, 0.0, 1.0)
+		_carry_slot.position = _carry_slot.position.lerp(CARRY_AT, k)
+		if k >= 1.0:
+			kp_phase = "carry"
+		return {"goal": creature.global_position, "speed": spd}
+	# carrying it to the pile
+	if Vector2(pile_at.x - creature.global_position.x, pile_at.z - creature.global_position.z).length() > 0.9:
+		return {"goal": pile_at, "speed": spd}
+	_put_down()
+	return {"goal": creature.global_position, "speed": spd}
+
+
+func _put_down() -> void:
+	var b := _carry
+	_carry = null
+	creature.carrying = false
+	creature.passive = false
+	kp_phase = ""
+	_kp_last_ms = -1e9                  # next tick: on to the nearest corner
+	if b == null or not is_instance_valid(b):
+		return
+	b.unstow()
+	# tumbled on the pile, never in a grid: three uneven places round P (the first free one), each turned its own way
+	var k := deliveries + removals
+	var at := pile_at
+	for off in [Vector3(0.1, 0, -0.1), Vector3(1.05, 0, 0.45), Vector3(-0.35, 0, 1.0), Vector3(0.8, 0, -1.0)]:
+		var cand: Vector3 = pile_at + tower_xf.basis * off
+		var free := true
+		for other in pile:
+			if is_instance_valid(other) and Vector2(other.global_position.x - cand.x, other.global_position.z - cand.z).length() < 0.85:
+				free = false
+		if free:
+			at = cand
+			break
+	at.y = _ground.call(at.x, at.z) + 0.04
+	b.global_transform = Transform3D(Basis(Vector3.UP, k * 1.9 + 0.4) * Basis(Vector3.RIGHT, deg_to_rad(5.0 * sin(k * 3.1))), at)
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	b.reset_physics_interpolation()
+	pile.append(b)
+	deliveries += 1
+	box_events.append("%s piled" % b.name)
+	Sfx.play3d("drop", at, -4.0)
+	print("[cw] box %s put on the pile at %s (%d on it)" % [b.name, at, pile.size()])
+
+
+func _watch_pile() -> void:
+	for bx in pile.duplicate():
+		var b := bx as CardboardBox
+		if not is_instance_valid(b) or not b.holders.is_empty() or b.stowed_in != null \
+				or Vector2(b.global_position.x - pile_at.x, b.global_position.z - pile_at.z).length() > 2.0:
+			pile.erase(b)
+			removals += 1
+			box_events.append("%s taken back" % (b.name if is_instance_valid(b) else "?"))
+			print("[cw] box %s taken back off the pile" % (b.name if is_instance_valid(b) else "?"))
+
+
+# --- L5: the map falls on the pile when its carrier is taken ---------------------------------------
+func _on_took(p: PlayerRig) -> void:
+	_map_fall.call_deferred(p)
+
+
+func _map_fall(p: PlayerRig) -> void:
+	var ms = get_tree().current_scene.get("map_state")
+	var st = get_tree().current_scene.get("story")
+	if ms == null or st == null or p.taken_grace <= 0.0:
+		return
+	if not String(st.current()["id"]) in ["tower", "stamp_beach"] or ms.holder != p.index:
+		return
+	if Plant.on("map_goes_with"):
+		return
+	ms.holder = -2
+	ms.changed.emit()
+	_drop_map()
+	print("[cw] P%d taken with the map: it fell on the pile" % (p.index + 1))
+
+
+func _drop_map() -> void:
+	for m in get_tree().get_nodes_in_group("tower_map"):
+		m.queue_free()
+	var at := pile_at + tower_xf.basis * Vector3(0.6, 0, -0.5)
+	at.y = _ground.call(at.x, at.z) + 0.01
+	TowerMap.drop_at(get_tree().get_first_node_in_group("world_root"), at, randf_range(0, TAU))
+
+
+## A save loaded (SaveGame.apply): a map lying on the pile is lying there again (L5; the full mid-puzzle load rule is
+## spec edge case 6).
+func match_story() -> void:
+	var ms = get_tree().current_scene.get("map_state")
+	if ms != null and ms.holder == -2 and get_tree().get_nodes_in_group("tower_map").is_empty():
+		_drop_map()

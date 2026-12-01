@@ -54,6 +54,28 @@ ROWS = {
     # job 2: the reversed round leaves the ramp's window as long (the round is symmetric about the ramp): the corner
     # order catches it; the window gets its own calibrated plant (review #5)
     "round_reversed": ("cw_round", ["cw_round_corners"]),
+    # L3, mist and the eye beams (job 2)
+    "beams_body": ("cw_mist", ["cw_beams_follow_head"]),
+    "beam_collide": ("cw_mist", ["cw_beams_no_block"]),
+    "beams_off": ("cw_mist", ["cw_keeper_readable"]),
+    "mist_thick": ("cw_mist", ["cw_lighthouse_mist"]),
+    # beam_zfight: no row; cw_mist_clip is a picture check (job 2: the flicker score couldn't tell the plant apart)
+    # L4, the boxes and the keeper's pile
+    "box_seen_far": ("cw_boxes", ["cw_box_still_safe"]),
+    "box_ignored": ("cw_boxes", ["cw_box_moves_looked"]),
+    "box_caught_takes": ("cw_boxes", ["cw_box_caught_pile"]),
+    "carry_sees": ("cw_boxes", ["cw_carry_passive"]),
+    "box_dropped_where_caught": ("cw_boxes", ["cw_pile_tally"]),
+    "box_spawn_new": ("cw_boxes", ["cw_three_boxes"]),
+    # L5, the map falls on the pile
+    "map_goes_with": ("cw_map", ["cw_map_drops"]),
+    "drop_inside": ("cw_map", ["cw_drop_point"]),
+    "map_text_desk": ("cw_map", ["cw_map_text"]),
+    "map_desk_too": ("cw_map", ["cw_map_one_owner"]),
+    "map_pickup_dead": ("cw_map", ["cw_map_pickup"]),
+    "both_wake_far": ("cw_map", ["cw_both_taken"]),
+    # L7, box your partner
+    "box_partner_off": ("cw_partner", ["cw_box_partner"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
     # 67.0 s, head_inward (60 deg in on its legs) 63.0 s, round_small (front leg 12 m before the ramp's foot) 31.5 s,
     # fov_wide with two loops 62.75 s, all >= 11.6 s needed: from the round's front half the ramp's own slab hides a

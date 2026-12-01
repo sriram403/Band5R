@@ -53,7 +53,8 @@ func _ready() -> void:
 	player.leave_box(false)     # the box stays behind where you were
 	player.ladder = null
 	var partner := _partner()
-	both = partner != null and partner.taken_grace > 0.0 and partner.global_position.distance_to(from) > 30.0
+	both = partner != null and partner.taken_grace > 0.0 and partner.global_position.distance_to(from) > 30.0 \
+		and not Plant.on("both_wake_far")
 	_choose_drop()
 	_wisp(from + Vector3.UP * 1.0)
 	if not both and partner != null:
@@ -80,6 +81,11 @@ func _choose_drop() -> void:
 		near = "the van"
 		return
 	var pts: Array = boot.builder.drop_points if boot != null and boot.get("builder") != null else []
+	if Plant.on("drop_inside") and boot != null and boot.get("builder") != null and boot.builder.poi.has("coast_tower"):
+		# planted (#7 cw_drop_point): you wake at the tower itself, inside its round
+		to = boot.builder.poi["coast_tower"] + Vector3(6, 0, 6)
+		near = "the watchtower"
+		return
 	var best := {}
 	var best_d := INF
 	for d in pts:

@@ -57,7 +57,8 @@ func _build() -> void:
 	var desk := Build.interact_area(Vector3(0.9, 0.55, 0.5), Vector3(-3.9, 4.15, -0.95),
 		"Take the paper map", func(p):
 			var ms = get_tree().current_scene.get("map_state")
-			if ms != null and ms.holder < 0:
+			# only -1 is "on the desk"; -2 is the map fallen at the watchtower (#7, review #9: one owner value)
+			if ms != null and (ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)):
 				ms.holder = p.index
 				ms.changed.emit()
 				map_on_desk.visible = false
@@ -66,7 +67,7 @@ func _build() -> void:
 		"MapDesk")
 	desk.set_meta("prompt_fn", func(_p) -> String:
 		var ms = get_tree().current_scene.get("map_state")
-		map_on_desk.visible = ms == null or ms.holder < 0
+		map_on_desk.visible = ms == null or ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)
 		return "Take the paper map" if map_on_desk.visible else "")
 	add_child(desk)
 	add_child(Build.box(Vector3(0.42, 0.12, 0.55), ToonMat.make(Color(0.36, 0.26, 0.18)),

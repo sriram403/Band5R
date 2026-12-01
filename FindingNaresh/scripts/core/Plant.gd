@@ -101,6 +101,24 @@ extends RefCounted
 ##   rows            L1: the old four grey blocks back, in a line at even spacing
 ##   sign_post_front L1: the sign's post in front of its card (crosses "take one")
 ##   boxes_row       L1: the three boxes in a row on the ground, not stacked
+##   mist_thick      L3: the mist's fog ends at 300 m (the lighthouse gone from the deck)
+##   beams_body      L3: the eye beams fixed to its body, not its head
+##   beams_off       L3: the beams never show (strength 0)
+##   beam_collide    L3: a collision body inside each beam
+##   beam_zfight     L3: each beam solid with a second solid beam a hair off it (z-fighting)
+##   box_seen_far    L4 / L7: a still box seen from 10 m (not 3)
+##   box_ignored     L4: a box moving in its view is not seen
+##   box_caught_takes L4: caught in a box you are taken (the old rule), the box left where you were
+##   carry_sees      L4: carrying a box it still sees and takes
+##   box_spawn_new   L4: a caught box is replaced by a new one at the stack (four boxes)
+##   box_dropped_where_caught L4: it leaves the box where it caught you (but counts it as piled)
+##   map_goes_with   L5: taken with the map, the map stays yours (nothing falls)
+##   map_pickup_dead L5: the fallen map has no "Pick up the map"
+##   map_text_desk   L5: the fallen map's text says it is on the desk at P2's
+##   map_desk_too    L5 (review #9): the desk at P2's gives out the map while it lies on the pile (two maps)
+##   both_wake_far   L5: both taken, you still wake at the drop points (the both-rule off)
+##   drop_inside     L5: taken by the tower you wake at the tower itself
+##   box_partner_off L7: no "Put the box over P2" (box your partner gone)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

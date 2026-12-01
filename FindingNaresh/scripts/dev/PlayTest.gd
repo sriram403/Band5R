@@ -7688,6 +7688,830 @@ func _cw_sight_head(cw: CoastWatch, cr: Creature) -> void:
 	check(seen_out and not seen_back, "cw_sight_head: mid-sweep it sees someone 15 m out where its head looks (%s); after turning on, not someone 15 m back along the way it came (%s)" % [seen_out, seen_back])
 
 
+# --- #7 job 2: L3 mist + beams, L4 boxes + pile, L5 the map falls, L7 box your partner ------------------------------
+
+## The creature call (v8 item 4, declared): the keeper put on its round `before` m short of corner `to` (0..3 = K1..K4),
+## walking the leg that ends there, calm. Tests that aren't about how it finds you start it where the action is.
+func _cw_call(cw: CoastWatch, to: int, before: float) -> void:
+	var cr := cw.creature
+	var from := (to + 3) % 4
+	var d := (cw.corners[to] - cw.corners[from])
+	d.y = 0.0
+	var at := cw.corners[to] - d.normalized() * before
+	at.y = Landscape.ground(at.x, at.z) + 0.1
+	await _cw_calm(cr)
+	cr.global_position = at
+	cr.rotation.y = CoastWatch.yaw_of(d.normalized())
+	cr.velocity = Vector3.ZERO
+	cr.reset_physics_interpolation()
+	cw.kp_from = from
+	cw.kp_target = to
+	cw.kp_phase = "leg"
+	cw._kp_last_ms = GameClock._ms
+	cr.head_yaw = 0.0
+	await physics_frames(2)
+
+
+## Pixels inside `r` (clipped to the image) at least `thr` brighter in `a` than in `b`.
+func _cw_px_diff(a: Image, b: Image, r: Rect2i, thr: float) -> int:
+	var rr := r.intersection(Rect2i(0, 0, a.get_width(), a.get_height()))
+	var n := 0
+	for yy in range(rr.position.y, rr.end.y, 2):
+		for xx in range(rr.position.x, rr.end.x, 2):
+			if a.get_pixel(xx, yy).get_luminance() - b.get_pixel(xx, yy).get_luminance() > thr:
+				n += 4
+	return n
+
+
+## The lighthouse's contrast in P1's view: the mean brightness of its white tower's pixels against a 20 px ring
+## round it (the tower's box kept out of the ring).
+func _cw_lighthouse_contrast(p: PlayerRig, tower: MeshInstance3D, h: float, tag: String) -> float:
+	var img := await grab_p1()
+	img.save_png(shots_dir + "/test_cw_mist_lighthouse_%s.png" % tag)
+	var mid := tower.global_position
+	var a2 := p.cam.unproject_position(mid - Vector3.UP * h * 0.3)
+	var b2 := p.cam.unproject_position(mid + Vector3.UP * h * 0.3)
+	var c2 := p.cam.unproject_position(mid)
+	var e2 := p.cam.unproject_position(mid + p.cam.global_transform.basis.x * 1.9)
+	var half_w := maxf(absf(e2.x - c2.x), 1.0)
+	var inner := Rect2i(int(c2.x - half_w * 0.6), int(minf(a2.y, b2.y)), maxi(int(half_w * 1.2), 1), maxi(int(absf(a2.y - b2.y)), 1))
+	var keep_out := Rect2i(int(c2.x - half_w - 3.0), int(minf(a2.y, b2.y)) - int(h), int(half_w * 2.0 + 6.0), int(absf(a2.y - b2.y) * 3.0))
+	var outer := Rect2i(int(c2.x - half_w - 23.0), inner.position.y - 20, int(half_w * 2.0 + 46.0), inner.size.y + 40)
+	outer = outer.intersection(Rect2i(0, 0, img.get_width(), img.get_height()))
+	var li := 0.0
+	var ni := 0
+	var lo := 0.0
+	var no := 0
+	for yy in range(outer.position.y, outer.end.y):
+		for xx in range(outer.position.x, outer.end.x):
+			var l := img.get_pixel(xx, yy).get_luminance()
+			if inner.has_point(Vector2i(xx, yy)):
+				li += l
+				ni += 1
+			elif not keep_out.has_point(Vector2i(xx, yy)):
+				lo += l
+				no += 1
+	log_line("cw lighthouse %s: tower box %s (%d px) mean %.3f; ring %d px mean %.3f" % [tag, inner, ni, li / maxi(ni, 1), no, lo / maxi(no, 1)])
+	if ni == 0 or no == 0:
+		return 0.0
+	return absf(li / ni - lo / no)
+
+
+## A camera pass at 1x (TESTING_METHOD v7 item 5): P1's eye circles the keeper at 20 m for `secs`, looking at its head
+## and along its beams; every drawn frame of P1's view is shrunk to 160 px wide and compared with the two before it.
+## A pixel "reverses" when it brightens then darkens (or the other way) by > 0.05 both times: flicker / z-fighting
+## does that, smooth motion doesn't. 30 frames from the middle are kept in _shots/cw_clip for looking at.
+const CW_FLICKER_MAX := 0.004    ## first value; set from the clean and planted measurements (ledger)
+func _cw_clip(p: PlayerRig, cr: Creature, secs: float) -> Dictionary:
+	var c := cr.global_position
+	var prev2 := PackedFloat32Array()
+	var prev1 := PackedFloat32Array()
+	var rev := 0
+	var px := 0
+	var frames := 0
+	var t := 0.0
+	var a0 := atan2(p.global_position.x - c.x, p.global_position.z - c.z)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(shots_dir + "/cw_clip"))
+	var t_last := Time.get_ticks_usec()
+	while t < secs:
+		var a := a0 + t / secs * deg_to_rad(120.0)
+		var eye := c + Vector3(sin(a), 0, cos(a)) * 20.0
+		eye.y = Landscape.ground(eye.x, eye.z) + 0.05
+		p.global_position = eye
+		p.velocity = Vector3.ZERO
+		# along its beams: from its eyes out to 7 m and back
+		var look := cr.eye_point() + cr.head_forward() * (3.5 + 3.5 * sin(t * 0.9))
+		var d := look - p.head.global_position
+		p.yaw = atan2(-d.x, -d.z)
+		p.rotation.y = p.yaw
+		p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var r := (boot.viewports[0].get_parent() as Control).get_global_rect()
+		img = img.get_region(Rect2i(r))
+		if frames >= 120 and frames < 150:
+			img.save_png(shots_dir + "/cw_clip/f%03d.png" % (frames - 120))
+		img.resize(160, int(160.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_BILINEAR)
+		var cur := PackedFloat32Array()
+		cur.resize(img.get_width() * img.get_height())
+		var k := 0
+		for yy in img.get_height():
+			for xx in img.get_width():
+				cur[k] = img.get_pixel(xx, yy).get_luminance()
+				k += 1
+		if prev2.size() == cur.size():
+			for i in cur.size():
+				var d1 := prev1[i] - prev2[i]
+				var d2 := cur[i] - prev1[i]
+				if d1 * d2 < 0.0 and absf(d1) > 0.05 and absf(d2) > 0.05:
+					rev += 1
+			px += cur.size()
+		prev2 = prev1
+		prev1 = cur
+		frames += 1
+		var now := Time.get_ticks_usec()
+		t += (now - t_last) / 1000000.0
+		t_last = now
+	var score := float(rev) / maxf(px, 1.0)
+	log_line("cw clip: %d frames in %.1f s, %d reversals over %d pixel-frames (%.5f)" % [frames, secs, rev, px, score])
+	return {"frames": frames, "score": score}
+
+
+## L3: the sea mist and the keeper's two eye beams. The beams follow its head through a corner sweep and show only in
+## mist (none at Bessi); nothing collides with them; from where a player hides they add visible light near its head
+## (beams on vs off at the same pose, 1x); from the deck the lighthouse still shows through binoculars in the mist; a
+## 1x camera pass round it has no flicker.
+func t_cw_mist() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	var lay: Vector3 = b.poi["coast_layby"]
+	var e := mood.env_of(p)
+	log_line("cw mist at the lay-by: %.2f (fog begin %.0f m, end %.0f m, density %.2f, height fog %.3f at %.1f m)" % [
+		mood.mist, e.fog_depth_begin, e.fog_depth_end, e.fog_density, e.fog_height_density, e.fog_height])
+	log_line("STATE cw_mist: keeper %s, beams %d, mist %.2f" % [cr != null, cr._beams.size(), mood.mist])
+	await shot("cw_mist_layby")
+	# --- cw_beams_follow_head: through a corner sweep each beam's axis stays on the head's forward ---
+	await _cw_call(cw, 3, 1.5)
+	var tw := 0
+	while cw.kp_phase != "corner" and tw < 600:
+		await get_tree().physics_frame
+		tw += 1
+	var worst := 0.0
+	var head_turn := 0.0
+	var y0 := cr.head_forward()
+	var n_s := 0
+	var a_mist := 0.0
+	while cw.kp_phase == "corner" and n_s < 600:
+		await get_tree().physics_frame
+		var hf := cr.head_forward()
+		head_turn = maxf(head_turn, rad_to_deg(y0.angle_to(hf)))
+		for bm in cr._beams:
+			var ax: Vector3 = -(bm as Node3D).global_transform.basis.y
+			ax.y = 0.0
+			worst = maxf(worst, rad_to_deg(ax.normalized().angle_to(hf)))
+		a_mist = maxf(a_mist, cr.beam_alpha())
+		n_s += 1
+	# both far off at Bessi: no mist there, no beams
+	var bes: Vector3 = b.poi["photo_spot"]
+	await place_player(p, bes + Vector3(0, 0.5, 0), 0.0)
+	await place_player(q, bes + Vector3(2, 0.5, 0), 0.0)
+	await wait(1.0)
+	var m_far := mood.mist
+	var a_far := cr.beam_alpha()
+	var end_far := mood.env_of(p).fog_depth_end
+	log_line("cw beams: %d samples over a %.0f deg head sweep, worst beam axis %.2f deg off the head; strength %.3f in the mist; at Bessi mist %.2f, strength %.3f, fog end %.0f m" % [
+		n_s, head_turn, worst, a_mist, m_far, a_far, end_far])
+	check(n_s > 60 and head_turn >= 80.0 and worst <= 3.0 and a_mist > 0.0 and m_far == 0.0 and a_far == 0.0,
+		"cw_beams_follow_head: both beams stay within 3 deg of its head through a corner sweep (%.1f deg over %.0f deg); they show in the mist (%.3f) and not at Bessi with no mist (%.3f)" % [worst, head_turn, a_mist, a_far])
+	if _cw_stop_for(["beams_body"]):
+		return
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	await place_player(q, lay + Vector3(2, 0.5, 0), 0.0)
+	await wait(1.0)
+	# --- cw_beams_no_block: rays on every layer (bodies and areas) pass through both beams ---
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var blocked: Array[String] = []
+	var rays := 0
+	for bm in cr._beams:
+		var o: Vector3 = (bm as Node3D).global_position
+		var ax2: Vector3 = -(bm as Node3D).global_transform.basis.y
+		var side := ax2.cross(Vector3.UP).normalized()
+		for seg in [[o - ax2 * 4.0, o + ax2 * 4.0], [o + side * 3.0, o - side * 3.0], [o + ax2 * 3.0 + side * 3.0 + Vector3.UP, o + ax2 * 3.0 - side * 3.0 - Vector3.UP]]:
+			var qr := PhysicsRayQueryParameters3D.create(seg[0], seg[1], 0xFFFFFFFF, [cr.get_rid()])
+			qr.collide_with_areas = true
+			var hit := space.intersect_ray(qr)
+			rays += 1
+			if not hit.is_empty() and cr.is_ancestor_of(hit["collider"] as Node):
+				blocked.append(String((hit["collider"] as Node).name))
+	check(rays >= 6 and blocked.is_empty(), "cw_beams_no_block: %d rays on every layer (bodies and areas) along and across both beams pass through them (hit: %s)" % [rays, blocked])
+	if _cw_stop_for(["beam_collide"]):
+		return
+	# --- cw_keeper_readable: from H2 (40-60 m) and H1 the beams add light near its head: on vs off, same pose, 1x ---
+	_ts_set(1.0)
+	await _cw_call(cw, 3, 9.0)
+	await wait(1.0)
+	cr.dormant = true
+	var sp: Dictionary = cw.spots
+	var read_bad: Array[String] = []
+	for nm in ["H2", "H1"]:
+		var at: Vector3 = sp[nm]["hide"]
+		await place_player(p, at + Vector3(0, 0.3, 0), 0.0)
+		await look_at_point(p, cr.global_position + Vector3.UP * 2.0)
+		await wait(0.5)
+		var d := Vector2(cr.global_position.x - at.x, cr.global_position.z - at.z).length()
+		var img_on := await grab_p1()
+		cr.set_beams_shown(false)
+		var img_off := await grab_p1()
+		cr.set_beams_shown(true)
+		img_on.save_png(shots_dir + "/test_cw_mist_beams_on_%s.png" % nm.to_lower())
+		img_off.save_png(shots_dir + "/test_cw_mist_beams_off_%s.png" % nm.to_lower())
+		var hp: Vector2 = p.cam.unproject_position(cr.eye_point())
+		# job 2: > 0.05 brighter (seen in a picture), not > 0.015: at the spec's beam strength 556 pixels passed > 0.015
+		# while no beam could be seen in the picture
+		var cnt := _cw_px_diff(img_on, img_off, Rect2i(int(hp.x) - 200, int(hp.y) - 150, 400, 300), 0.05)
+		log_line("cw keeper readable from %s at %.0f m: %d pixels clearly brighter with the beams on (its eyes at %s px)" % [nm, d, cnt, hp])
+		if cnt < (150 if nm == "H2" else 30) or (nm == "H2" and (d < 37.0 or d > 62.0)):
+			read_bad.append("%s %d px at %.0f m" % [nm, cnt, d])
+	check(read_bad.is_empty(), "cw_keeper_readable: the beams add clearly brighter pixels near its head, >= 150 from H2 (40-60 m), >= 30 from H1 (beams on vs off, same pose; bad: %s)" % [read_bad])
+	if _cw_stop_for(["beams_off"]):
+		cr.dormant = false
+		return
+	# --- cw_lighthouse_mist: from the deck through binoculars at 8x the lighthouse stands out in the mist at least
+	# half as well as with no mist, and does so on a clear day (review #11: positive clear-day contrast) ---
+	var deck: Vector3 = b.poi["coast_tower_deck"]
+	await place_player(p, deck + Vector3(0, 0.3, 0), 0.0)
+	var lh := get_tree().current_scene.find_child("LighthouseRock", true, false) as Node3D
+	var lt := lh.find_child("Tower", true, false) as MeshInstance3D if lh else null
+	var c_on := 0.0
+	var c_off := 0.0
+	if lt != null:
+		var th: float = (lt.mesh as CylinderMesh).height
+		var had := p.has_binoculars
+		p.has_binoculars = true
+		p.zoom_level = 8.0
+		await look_at_point(p, lt.global_position)
+		await mouse_button(MOUSE_BUTTON_RIGHT, true)
+		await wait(1.5)
+		c_on = await _cw_lighthouse_contrast(p, lt, th, "on")
+		cw.mist_hold = 0.0
+		await wait(1.0)
+		c_off = await _cw_lighthouse_contrast(p, lt, th, "off")
+		cw.mist_hold = -1.0
+		await mouse_button(MOUSE_BUTTON_RIGHT, false)
+		p.has_binoculars = had
+	log_line("cw lighthouse through binoculars (zoom %.1f): contrast to its ring %.3f in the mist, %.3f with none" % [p.zoom, c_on, c_off])
+	check(lt != null and c_off > 0.03 and c_on >= 0.5 * c_off, "cw_lighthouse_mist: from the deck through binoculars the lighthouse stands out in the mist (%.3f) at least half as well as on a clear day (%.3f)" % [c_on, c_off])
+	if _cw_stop_for(["mist_thick"]):
+		cr.dormant = false
+		return
+	# --- cw_mist_clip: a 10 s camera pass round the keeper at 20 m, 1x, every drawn frame: no flicker ---
+	await place_player(p, cr.global_position + Vector3(20, 0.5, 0), 0.0)
+	await wait(0.5)
+	var fl := await _cw_clip(p, cr, 10.0)
+	# job 2: no automated verdict. The whole-view reversal score read 0.0234 clean and 0.0231 with the planted solid
+	# twin beam (which shows as a solid orange beam, not a flicker): it can't tell them apart. cw_mist_clip is a
+	# picture check, as the spec says: the 30 frames in _shots/cw_clip are LOOKED AT by the builder.
+	log_line("cw_mist_clip (looked at, not judged here): %d frames, reversal score %.5f; frames in _shots/cw_clip" % [fl["frames"], fl["score"]])
+	cr.dormant = false
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	_ts_set(1.0)
+
+
+## P takes box `k` off the stack and gets under it with the real keys (E picks it up, E again gets under it).
+func _cw_box_on(p: PlayerRig, cw: CoastWatch, k: int) -> CardboardBox:
+	var bx: CardboardBox = cw.boxes[k]
+	if p.in_box:
+		p.leave_box(false)
+	if p.held != null:
+		p.drop_held()
+	var to := bx.global_position - cw.tower_xf.origin
+	to.y = 0.0
+	await place_player(p, bx.global_position + to.normalized() * 1.3 + Vector3(0, 0.4, 0), 0.0)
+	await look_at_point(p, bx.global_position + Vector3.UP * 0.5)
+	await tap(KEY_E)
+	await physics_frames(3)
+	await tap(KEY_E)
+	await physics_frames(3)
+	return bx
+
+
+## A ground point `side` m out from leg `leg` (the one from corner leg to leg + 1), `along` of the way along it.
+func _cw_leg_side(cw: CoastWatch, leg: int, along: float, side: float) -> Vector3:
+	var a := cw.corners[leg]
+	var c2 := cw.corners[(leg + 1) % 4]
+	var mid := a.lerp(c2, along)
+	var centre := (cw.corners[0] + cw.corners[2]) * 0.5
+	var dirl := (c2 - a)
+	dirl.y = 0.0
+	dirl = dirl.normalized()
+	var out := mid - centre
+	out.y = 0.0
+	out = out - dirl * out.dot(dirl)
+	var w := mid + out.normalized() * side
+	w.y = Landscape.ground(w.x, w.z)
+	return w
+
+
+## Someone (in a box) keeping still `side` m off the road-side leg (K4 -> K1) while the keeper walks it: was it caught?
+func _cw_box_by_leg(cw: CoastWatch, who: PlayerRig) -> Dictionary:
+	var cr := cw.creature
+	var spot := _cw_leg_side(cw, 3, 0.5, 4.0)
+	await place_player(who, spot + Vector3(0, 0.4, 0), 0.0)
+	await _cw_call(cw, 0, cw.corners[3].distance_to(cw.corners[0]) - 1.0)
+	var sus_max := 0.0
+	var caught := false
+	var passed := false
+	var closest := INF
+	var tw := 0
+	while tw < 60 * 45:
+		await get_tree().physics_frame
+		tw += 1
+		sus_max = maxf(sus_max, cr.suspicion)
+		closest = minf(closest, Vector2(cr.global_position.x - who.global_position.x, cr.global_position.z - who.global_position.z).length())
+		if not who.in_box or cw.kp_phase == "lift" or who.taken_grace > 0.0:
+			caught = true
+			break
+		if cw.kp_phase == "corner" and cw.kp_target == 0:
+			passed = true
+			break
+	return {"caught": caught, "passed": passed, "sus": sus_max, "closest": closest}
+
+
+## L4: the boxes and the keeper's pile. Still in a box by its leg: safe. A box moving where it looks: it comes and
+## stares. Caught in a box: it lifts the box off (you're not taken), carries it to its pile under the deck and puts it
+## down; deaf and blind while its hands are full, sees again after; back on its round. Three boxes, tracked by name.
+func t_cw_boxes() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	var lay: Vector3 = b.poi["coast_layby"]
+	await place_player(q, lay + Vector3(0, 0.5, 0), 0.0)
+	# --- cw_box_still_safe ---
+	var bx0 := await _cw_box_on(p, cw, 0)
+	var boxed := p.in_box
+	var r1 := await _cw_box_by_leg(cw, p)
+	log_line("cw box still by the leg: boxed %s, came within %.1f m, suspicion max %.2f, caught %s, walked past %s" % [boxed, r1["closest"], r1["sus"], r1["caught"], r1["passed"]])
+	log_line("STATE cw_boxes: boxed %s" % boxed)
+	check(boxed and r1["passed"] and not r1["caught"] and r1["sus"] < 0.3, "cw_box_still_safe: still in a box 4 m off its leg, it walks past (closest %.1f m): not caught, suspicion %.2f < 0.3" % [r1["closest"], r1["sus"]])
+	if _cw_stop_for(["box_seen_far"]):
+		return
+	# --- cw_box_moves_looked: a box moving 20 m ahead where it looks: curious, walks up to 4.5 m and stares ---
+	await _cw_call(cw, 2, 30.0)
+	var fw := -cr.global_transform.basis.z
+	fw.y = 0.0
+	fw = fw.normalized()
+	var ahead := cr.global_position + fw * 20.0
+	ahead.y = Landscape.ground(ahead.x, ahead.z)
+	await place_player(p, ahead + Vector3(0, 0.4, 0), atan2(fw.x, fw.z))
+	key(KEY_D, true)
+	await wait(1.2)
+	key(KEY_D, false)
+	var cur_seen := false
+	var stare_d := -1.0
+	var still_t := 0.0
+	var tw := 0
+	while tw < 60 * 20:
+		await get_tree().physics_frame
+		tw += 1
+		if cr.state == Creature.State.CURIOUS:
+			cur_seen = true
+		if cur_seen and cr.state == Creature.State.CURIOUS and Vector2(cr.velocity.x, cr.velocity.z).length() < 0.1:
+			still_t += 1.0 / 60.0
+			stare_d = Vector2(cr.global_position.x - p.global_position.x, cr.global_position.z - p.global_position.z).length()
+			if still_t > 1.0:
+				break
+	log_line("cw box moved 20 m ahead: curious %s, stood staring %.2f m off (suspicion %.2f)" % [cur_seen, stare_d, cr.suspicion])
+	check(cur_seen and absf(stare_d - Creature.BOX_STARE) <= 0.7, "cw_box_moves_looked: a box moving 20 m ahead in its view: it goes curious and walks up to stare from %.1f m (4.5 +- 0.7)" % stare_d)
+	if _cw_stop_for(["box_ignored"]):
+		return
+	# --- cw_box_caught_pile + cw_carry_passive: caught in a box twice ---
+	var notes: Array[String] = []
+	var caught_ok := true
+	var carry_bad: Array[String] = []
+	for k in 2:
+		var bxk: CardboardBox = bx0 if k == 0 else await _cw_box_on(p, cw, 1)
+		if not p.in_box:
+			bxk = await _cw_box_on(p, cw, k)
+		await _cw_call(cw, 2, 20.0)
+		var f2 := -cr.global_transform.basis.z
+		f2.y = 0.0
+		var at := cr.global_position + f2.normalized() * 2.5
+		at.y = Landscape.ground(at.x, at.z)
+		await place_player(p, at + Vector3(0, 0.4, 0), atan2(f2.x, f2.z))
+		var catch_at := p.global_position
+		var t0 := GameClock._ms
+		var lifted := false
+		tw = 0
+		while tw < 60 * 8 and not lifted:
+			await get_tree().physics_frame
+			tw += 1
+			lifted = cw.kp_phase == "lift"
+		var grace := p.taken_grace
+		var off := not p.in_box
+		if k == 0 and lifted:
+			await look_at_point(p, cr.global_position + Vector3.UP * 1.5)
+			await shot("cw_box_lift")
+		# P1 steps back out of the way (to the lay-by); P2 stands in the open 10 m in front of it while it carries
+		await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+		var ran := false
+		var saw_carry := false
+		var took_carry := false
+		tw = 0
+		while tw < 60 * 60 and cw.kp_phase in ["lift", "carry"]:
+			await get_tree().physics_frame
+			tw += 1
+			if cw.kp_phase == "carry" and not ran and tw > 60:
+				ran = true
+				var f3 := -cr.global_transform.basis.z
+				f3.y = 0.0
+				var front := cr.global_position + f3.normalized() * 10.0
+				front.y = Landscape.ground(front.x, front.z)
+				await place_player(q, front + Vector3(0, 0.4, 0), atan2(f3.x, f3.z))
+				if k == 0:
+					await look_at_point(q, cr.global_position + Vector3.UP * 1.5)
+			if ran and cr.seen_now.has(q):
+				saw_carry = true
+			if ran and (q.taken_grace > 0.0 or not get_tree().get_nodes_in_group("taken").is_empty()):
+				took_carry = true
+		var carry_s := (GameClock._ms - t0) / 1000.0
+		var dropped_d := Vector2(bxk.global_position.x - cw.pile_at.x, bxk.global_position.z - cw.pile_at.z).length()
+		var trip := Vector2(catch_at.x - cw.pile_at.x, catch_at.z - cw.pile_at.z).length()
+		# back on its round inside a deadline from the route (review #12): lift + carry + walk to the nearest corner
+		var nearest := INF
+		for c in cw.corners:
+			nearest = minf(nearest, Vector2(cw.pile_at.x - c.x, cw.pile_at.z - c.z).length())
+		var deadline := CoastWatch.LIFT_S + trip / CoastWatch.KEEPER_SPEED + nearest / CoastWatch.KEEPER_SPEED + 5.0
+		var back_t := -1.0
+		tw = 0
+		while tw < int(60 * deadline) + 60:
+			await get_tree().physics_frame
+			tw += 1
+			if cw.kp_phase == "corner" or (cw.kp_phase == "leg" and tw > 30):
+				back_t = (GameClock._ms - t0) / 1000.0
+				break
+		# it sees again once its hands are free: P2 standing 8 m in front
+		var reseen := false
+		if ran:
+			var f4 := -cr.global_transform.basis.z
+			f4.y = 0.0
+			var fr := cr.global_position + f4.normalized() * 8.0
+			fr.y = Landscape.ground(fr.x, fr.z)
+			await place_player(q, fr + Vector3(0, 0.4, 0), 0.0)
+			for _i in 30:
+				await get_tree().physics_frame
+				if cr.seen_now.has(q):
+					reseen = true
+					break
+		await place_player(q, lay + Vector3(0, 0.5, 0), 0.0)
+		await _cw_calm(cr)
+		notes.append("catch %d (%s): lifted %s, box off %s, grace %.0f, carried %.0f m in %.1f s, put down %.2f m from the pile, back on its round after %.1f s (deadline %.1f)" % [
+			k + 1, bxk.name, lifted, off, grace, trip, carry_s, dropped_d, back_t, deadline])
+		if not lifted or not off or grace > 0.0 or dropped_d > 1.5 or back_t < 0.0 or back_t > deadline:
+			caught_ok = false
+		if not ran or saw_carry or took_carry or not reseen:
+			carry_bad.append("catch %d: ran %s, seen while carrying %s, taken %s, seen again after %s" % [k + 1, ran, saw_carry, took_carry, reseen])
+	for n in notes:
+		log_line("cw " + n)
+	log_line("STATE cw_boxes: catches 2, deliveries %d, events %s" % [cw.deliveries, cw.box_events])
+	check(caught_ok, "cw_box_caught_pile: caught in a box twice: the box lifted off, never taken, each put down within 1.5 m of its pile, back on its round inside the route's deadline (%s)" % ["; ".join(notes)])
+	check(carry_bad.is_empty(), "cw_carry_passive: while it carries a box someone standing 10 m in front is neither seen nor taken; with its hands free it sees again (bad: %s)" % [carry_bad])
+	if _cw_stop_for(["box_caught_takes", "carry_sees"]):
+		return
+	# pictures: the pile from the round's front leg
+	cr.passive = true
+	var view := cw.pile_at + (cw.tower_xf.basis * Vector3(4.0, 0, -6.0))
+	view.y = Landscape.ground(view.x, view.z)
+	await place_player(p, view + Vector3(0, 0.4, 0), 0.0)
+	await look_at_point(p, cw.pile_at + Vector3.UP * 0.4)
+	await shot("cw_box_pile")
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	cr.passive = false
+	# --- cw_pile_tally: by name, on the pile = put down - taken back; then P2 (pad X) takes one back ---
+	var on_pile := cw.boxes_on_pile()
+	var tally1 := cw.deliveries - cw.removals
+	var back_box: CardboardBox = cw.pile[0] if not cw.pile.is_empty() else null
+	if back_box != null:
+		cr.passive = true
+		var aw := back_box.global_position - cw.tower_xf.origin
+		aw.y = 0.0
+		await place_player(q, back_box.global_position + aw.normalized() * 1.3 + Vector3(0, 0.5, 0), 0.0)
+		await look_at_point(q, back_box.global_position + Vector3.UP * 0.5)
+		await pad_tap(JOY_BUTTON_X)
+		await physics_frames(3)
+		await place_player(q, lay + Vector3(0, 0.5, 0), 0.0)
+		await wait(0.5)
+		cr.passive = false
+	var on_pile2 := cw.boxes_on_pile()
+	var tally2 := cw.deliveries - cw.removals
+	log_line("cw pile: %d on it %s (tally %d: %d put down, %d taken back); P2 took %s back (holds %s): %d on it (tally %d); events %s" % [
+		on_pile.size(), on_pile.map(func(x): return x.name), tally1, cw.deliveries, cw.removals, back_box.name if back_box else "-",
+		q.held.name if q.held else "-", on_pile2.size(), tally2, cw.box_events])
+	check(on_pile.size() == tally1 and tally1 == 2 and on_pile2.size() == tally2 and tally2 == 1 and back_box != null and q.held == back_box,
+		"cw_pile_tally: the boxes lying on its pile match its tally by name (%d / %d), and after P2 takes one back (%d / %d)" % [on_pile.size(), tally1, on_pile2.size(), tally2])
+	if _cw_stop_for(["box_dropped_where_caught"]):
+		return
+	# --- cw_three_boxes: exactly three TowerBox nodes after the catches, after reset(), after save + load ---
+	var counts: Array[int] = [cw.tower_boxes().size()]
+	cw.reset()
+	await physics_frames(5)
+	counts.append(cw.tower_boxes().size())
+	var stacked := cw.boxes_on_stack()
+	var d := SaveGame.collect(boot)
+	SaveGame.apply(boot, d)
+	await physics_frames(10)
+	counts.append(cw.tower_boxes().size())
+	log_line("cw boxes: %s (after the catches, after reset, after save + load); after the reset %d back on the stack" % [counts, stacked])
+	check(counts == [3, 3, 3] and stacked == 3, "cw_three_boxes: exactly three boxes after two catches, after a reset (all back on the stack) and after save + load (%s)" % [counts])
+	_ts_set(1.0)
+
+
+## `who` seen standing at `at` in front of the keeper (the creature call: it is turned to them) and taken.
+func _cw_taken_at(cw: CoastWatch, who: PlayerRig, at: Vector3) -> bool:
+	var cr := cw.creature
+	var to := cr.global_position - at
+	await place_player(who, at + Vector3(0, 0.4, 0), atan2(-to.x, -to.z))
+	var tk := who.global_position - cr.global_position
+	cr.rotation.y = atan2(-tk.x, -tk.z)
+	cr.head_yaw = 0.0
+	var tw := 0
+	while tw < 60 * 15:
+		await get_tree().physics_frame
+		tw += 1
+		if who.taken_grace > 0.0:
+			return true
+	return false
+
+
+## L5: the map falls on the keeper's pile when its carrier is taken (in the open, on the ramp); either player picks it
+## up there; its text; the desk at P2's can't give it out meanwhile; both taken; where you wake.
+func t_cw_map() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	var ms: MapState = boot.map_state
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	var lay: Vector3 = b.poi["coast_layby"]
+	var tower: Vector3 = b.poi["coast_tower"]
+	await place_player(q, lay + Vector3(0, 0.5, 0), 0.0)
+	# --- cw_map_drops + cw_drop_point: P1 with the map, seen standing in the open 12 m in front of it ---
+	await _cw_call(cw, 2, 25.0)
+	var fw := -cr.global_transform.basis.z
+	fw.y = 0.0
+	var open_at := cr.global_position + fw.normalized() * 12.0
+	open_at.y = Landscape.ground(open_at.x, open_at.z)
+	var holder0 := ms.holder
+	var took := await _cw_taken_at(cw, p, open_at)
+	await wait(1.5)
+	var tm := get_tree().get_first_node_in_group("tower_map") as TowerMap
+	var tm_d := INF
+	var tm_gap := INF
+	if tm != null:
+		tm_d = Vector2(tm.global_position.x - cw.pile_at.x, tm.global_position.z - cw.pile_at.z).length()
+		tm_gap = tm.global_position.y - Landscape.ground(tm.global_position.x, tm.global_position.z)
+	log_line("STATE cw_map: taken %s, holder %d -> %d, a map on the pile %s" % [took, holder0, ms.holder, tm != null])
+	log_line("cw map: P1 (holder %d) taken in the open %s; holder %d; the map %s %.2f m from the pile, %.2f m over the ground, landed %s" % [
+		holder0, took, ms.holder, "lies" if tm else "missing", tm_d, tm_gap, tm.landed if tm else false])
+	check(holder0 == 0 and took and ms.holder == -2 and tm != null and tm.landed and tm_d <= 1.5 and absf(tm_gap) < 0.12,
+		"cw_map_drops: P1 taken in the open with the map: it falls on the keeper's pile (%.2f m from it, on the ground) and nobody has it (holder %d)" % [tm_d, ms.holder])
+	await wait(3.5)
+	var woke := p.global_position
+	var from_take := Vector2(woke.x - open_at.x, woke.z - open_at.z).length()
+	var from_tower := Vector2(woke.x - tower.x, woke.z - tower.z).length()
+	log_line("cw woke at %s: %.0f m from where taken, %.0f m from the tower" % [woke, from_take, from_tower])
+	check(took and from_take >= 150.0 and from_take <= 400.0 and from_tower > 130.0, "cw_drop_point: taken by the tower you wake %.0f m away (150-400), %.0f m from the tower (> 130)" % [from_take, from_tower])
+	# --- cw_map_text + cw_map_one_owner ---
+	var t0 := ms.who_has_it(0)
+	var t1 := ms.who_has_it(1)
+	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
+	var desk: Node = house.find_child("MapDesk", true, false) if house else null
+	var desk_txt := "?"
+	if desk != null:
+		desk_txt = (desk.get_meta("prompt_fn") as Callable).call(q)
+		(desk.get_meta("callback") as Callable).call(q)
+	log_line("cw map text: P1 '%s', P2 '%s'; the desk at P2's offers '%s', holder after its callback %d" % [t0, t1, desk_txt, ms.holder])
+	check(t0 == CoastWatch.MAP_AT_PILE and t1 == CoastWatch.MAP_AT_PILE, "cw_map_text: both players are told the map fell at the foot of the watchtower, on its pile ('%s')" % t0)
+	check(desk != null and desk_txt == "" and ms.holder == -2, "cw_map_one_owner: while it lies on the pile the desk at P2's has no map to give (offers '%s', holder %d)" % [desk_txt, ms.holder])
+	if _cw_stop_for(["map_goes_with", "map_text_desk", "map_desk_too", "drop_inside"]):
+		return
+	# --- cw_map_pickup: P2 on the pad at the pile picks it up (X), it is P2's, and it opens (D-Down) ---
+	var tm2 := get_tree().get_first_node_in_group("tower_map") as TowerMap
+	var gone := false
+	var opened := false
+	if tm2 != null:
+		cr.passive = true
+		var away := tm2.global_position - cw.tower_xf.origin
+		away.y = 0.0
+		await place_player(q, tm2.global_position + away.normalized() * 1.0 + Vector3(0, 0.5, 0), 0.0)
+		await look_at_point(q, tm2.global_position)
+		await physics_frames(3)
+		await pad_tap(JOY_BUTTON_X)
+		await physics_frames(4)
+		gone = not is_instance_valid(tm2) or tm2.is_queued_for_deletion()
+		await pad_tap(JOY_BUTTON_DPAD_DOWN)
+		await wait(0.5)
+		opened = q.map_open
+		await pad_tap(JOY_BUTTON_DPAD_DOWN)
+		await wait(0.3)
+		cr.passive = false
+	log_line("cw map pickup: P2 (pad X) at the pile: holder %d, the pickup gone %s, opened %s" % [ms.holder, gone, opened])
+	check(ms.holder == 1 and gone and opened, "cw_map_pickup: P2 on the pad picks the map up off the pile (X): theirs (holder %d), gone from the pile, and it opens" % ms.holder)
+	if _cw_stop_for(["map_pickup_dead"]):
+		return
+	# --- cw_map_drops_ramp: P2 (with it now) seen on the lower ramp and taken: it falls on the pile too; P1 (E) picks it up ---
+	q.taken_grace = 0.0
+	var tn := tan(deg_to_rad(28.0))
+	var z_end := 2.6 + (16.0 - cw.foot_rel) / tn
+	var on_ramp := cw.tower_xf * Vector3(0, cw.foot_rel + 4.0 * tn + 0.3, z_end - 4.0)
+	await _cw_calm(cr)
+	cr.director = Callable()
+	var kpos := cw.tower_xf * Vector3(7.0, 0, z_end - 3.0)
+	kpos.y = Landscape.ground(kpos.x, kpos.z)
+	var tk2 := on_ramp - kpos
+	await calm_creature(cr, kpos, atan2(-tk2.x, -tk2.z))
+	await place_player(q, on_ramp, atan2(tk2.x, tk2.z))
+	var took2 := false
+	var tw := 0
+	while tw < 60 * 15 and not took2:
+		await get_tree().physics_frame
+		tw += 1
+		took2 = q.taken_grace > 0.0
+	cr.director = cw._keeper_round
+	await wait(1.5)
+	var tm3 := get_tree().get_first_node_in_group("tower_map") as TowerMap
+	var d3 := Vector2(tm3.global_position.x - cw.pile_at.x, tm3.global_position.z - cw.pile_at.z).length() if tm3 else INF
+	var p_got := false
+	if tm3 != null:
+		await _cw_calm(cr)
+		cr.passive = true
+		var away3 := tm3.global_position - cw.tower_xf.origin
+		away3.y = 0.0
+		p.taken_grace = 0.0
+		await place_player(p, tm3.global_position + away3.normalized() * 1.0 + Vector3(0, 0.4, 0), 0.0)
+		await look_at_point(p, tm3.global_position)
+		await physics_frames(3)
+		await tap(KEY_E)
+		await physics_frames(4)
+		p_got = ms.holder == 0
+		await look_at_point(p, cw.pile_at + Vector3.UP * 0.3)
+		cr.passive = false
+	log_line("cw map on the ramp: P2 taken %s, the map %.2f m from the pile; P1 (E) picked it up %s" % [took2, d3, p_got])
+	check(took2 and d3 <= 1.5 and p_got, "cw_map_drops_ramp: taken on the lower ramp with the map: it falls on the pile (%.2f m) and P1 (E) picks it up" % d3)
+	# --- cw_both_taken: P2 taken, then P1 (the map) taken 30+ m away: both by the van, a leak, the map on the pile,
+	# the keeper back on its round within 30 s ---
+	var c := camper()
+	await _cw_calm(cr)
+	for tk in get_tree().get_nodes_in_group("taken"):
+		(tk as Taken).cancel()
+	p.taken_grace = 0.0
+	q.taken_grace = 0.0
+	await place_player(q, lay + Vector3(3, 0.5, 0), 0.0)
+	Taken.take(q, cr)                      # declared: P2 taken first (by code, at the lay-by, 60+ m off)
+	await wait(0.5)
+	await _cw_call(cw, 2, 25.0)
+	var fw2 := -cr.global_transform.basis.z
+	fw2.y = 0.0
+	var at2 := cr.global_position + fw2.normalized() * 10.0
+	at2.y = Landscape.ground(at2.x, at2.z)
+	var leak0 := c.fuel_leak
+	var took3 := await _cw_taken_at(cw, p, at2)
+	await wait(4.5)
+	var tm4 := get_tree().get_first_node_in_group("tower_map") as TowerMap
+	var dv1 := Vector2(p.global_position.x - c.global_position.x, p.global_position.z - c.global_position.z).length()
+	var dv2 := Vector2(q.global_position.x - c.global_position.x, q.global_position.z - c.global_position.z).length()
+	var back_t := -1.0
+	var t1s := 0.0
+	while t1s < 30.0:
+		if cw.kp_phase in ["leg", "corner"] and cr.state == Creature.State.WANDER:
+			back_t = t1s
+			break
+		await wait(0.5)
+		t1s += 0.5
+	log_line("cw both taken: P1 taken %s; P1 %.1f m and P2 %.1f m from the van; leak %.3f -> %.3f; the map on the pile %s (holder %d); on its round after %.1f s" % [
+		took3, dv1, dv2, leak0, c.fuel_leak, tm4 != null, ms.holder, back_t])
+	check(took3 and dv1 < 6.0 and dv2 < 6.0 and c.fuel_leak > leak0 and tm4 != null and ms.holder == -2 and back_t >= 0.0,
+		"cw_both_taken: P2 taken, then P1 with the map 30+ m away: both wake by the van with a leak, the map stays on the pile, the keeper on its round (%.0f s)" % back_t)
+	await shot("cw_map_both_van")
+	_ts_set(1.0)
+
+
+## L7 (S1): box your partner. Holding a box, face your partner close by: E / X puts it over them; they lift it off with
+## their own button and hold it. Both ways round, both devices; never onto a partner holding something, in a box or
+## seated. And a partner boxed by you is as safe by the keeper's leg as anyone in a box.
+func t_cw_partner() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	cr.passive = true
+	var lay: Vector3 = b.poi["coast_layby"]
+	var spot := lay + (cw.tower_xf.origin - lay).normalized() * 8.0
+	spot.y = Landscape.ground(spot.x, spot.z)
+	var bx := await _cw_box_on(p, cw, 2)
+	if p.in_box:
+		await tap(KEY_E)                 # lifted off again: held
+		await physics_frames(3)
+	await place_player(p, spot + Vector3(0, 0.4, 0), 0.0)
+	var fwd := -p.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+	await look_at_point(p, q.global_position + Vector3.UP * 0.9)
+	await physics_frames(3)
+	var prompt1 := p.prompt_text
+	await tap(KEY_E)
+	await physics_frames(4)
+	var a1 := q.in_box and q.box == bx and p.held == null
+	await shot("cw_partner_boxed")
+	await pad_tap(JOY_BUTTON_X)
+	await physics_frames(4)
+	var a2 := not q.in_box and q.held == bx
+	await look_at_point(q, p.global_position + Vector3.UP * 0.9)
+	await physics_frames(3)
+	var prompt2 := q.prompt_text
+	await pad_tap(JOY_BUTTON_X)
+	await physics_frames(4)
+	var a3 := p.in_box and p.box == bx and q.held == null
+	await tap(KEY_E)
+	await physics_frames(4)
+	var a4 := not p.in_box and p.held == bx
+	log_line("cw box your partner: P1 '%s' -> P2 boxed %s; P2 X -> holds it %s; P2 '%s' -> P1 boxed %s; P1 E -> holds it %s" % [
+		prompt1, a1, a2, prompt2, a3, a4])
+	log_line("STATE cw_partner: boxings %d" % [int(a1) + int(a3)])
+	# guarded: P2 holding something, P2 already in a box, P2 seated: no prompt, nothing changes hands
+	var guard_bad: Array[String] = []
+	var c := camper()
+	for case in ["holding", "in a box", "seated"]:
+		if p.held != bx:
+			p.drop_held()
+			p.pick_up(bx)
+			await physics_frames(2)
+		await place_player(p, spot + Vector3(0, 0.4, 0), 0.0)
+		match case:
+			"holding":
+				await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+				q.pick_up(cw.shells[0])
+			"in a box":
+				q.pick_up(cw.boxes[1])
+				await physics_frames(2)
+				q.enter_box()
+				await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+			"seated":
+				q.enter_seat(c, c.seat_nodes["passenger"], "passenger")
+				await physics_frames(10)
+				var door := c.exit_transform_for("passenger").origin
+				var outw := door - q.global_position
+				outw.y = 0.0
+				await place_player(p, q.global_position + outw.normalized() * 1.2 + Vector3(0, 0.0, 0), 0.0)
+		await look_at_point(p, q.global_position + Vector3.UP * 0.9)
+		await physics_frames(3)
+		var pr := p.prompt_text
+		var held_before := q.held
+		await tap(KEY_E)
+		await physics_frames(4)
+		if q.box == bx or pr.contains("over P2") or q.held != held_before:
+			guard_bad.append("%s ('%s')" % [case, pr])
+		if q.in_box:
+			q.leave_box(false)
+		q.drop_held()
+		if q.seat != null:
+			q.force_exit = true
+			await physics_frames(6)
+	check(a1 and a2 and a3 and a4 and guard_bad.is_empty() and prompt1.contains("over P2") and prompt2.contains("over P1"),
+		"cw_box_partner: P1 (E) puts the box over P2, P2 (X) lifts it off and holds it; P2 (X) puts it over P1, P1 (E) lifts it off; never onto a partner holding something, in a box or seated (bad: %s)" % [guard_bad])
+	if _cw_stop_for(["box_partner_off"]):
+		return
+	# --- cw_box_partner_hides: P2 boxed by P1, kept still 4 m off the road-side leg while it walks past ---
+	cr.passive = false
+	if p.held != bx:
+		p.drop_held()
+		p.pick_up(bx)
+		await physics_frames(2)
+	await place_player(p, spot + Vector3(0, 0.4, 0), 0.0)
+	await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+	await look_at_point(p, q.global_position + Vector3.UP * 0.9)
+	await physics_frames(3)
+	await tap(KEY_E)
+	await physics_frames(4)
+	var boxed := q.in_box
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	var r := await _cw_box_by_leg(cw, q)
+	log_line("cw partner-boxed P2 by the leg: boxed %s, caught %s, walked past %s, suspicion max %.2f, closest %.1f m" % [boxed, r["caught"], r["passed"], r["sus"], r["closest"]])
+	check(boxed and r["passed"] and not r["caught"] and r["sus"] < 0.3, "cw_box_partner_hides: P2, boxed by P1, keeps still 4 m off its leg: it walks past (%.1f m), not caught (suspicion %.2f)" % [r["closest"], r["sus"]])
+	_ts_set(1.0)
+
+
 ## Puzzle #3, the barn maze: up the silo's ladder; the walker takes a flag
 ## (it shows above the hedges); the hedges stop you walking straight through;
 ## walk the way round the pits; heavy snow from the courtyard; the chest (a

@@ -53,6 +53,12 @@ const SNOW_FOG_COL := Color(0.84, 0.86, 0.90)
 const STORM_FOG := [4.0, 85.0]        ## fog begin / end in the full storm
 const STORM_FOG_COL := Color(0.20, 0.22, 0.26)
 const FLASH_COL := Color(0.78, 0.82, 0.95)
+## #7 the coast watchtower (spec L3): 0..1 a late-afternoon sea mist rolling in, thicker low down towards the water
+## (set by CoastWatch from the nearest player's distance to the tower). Fog begin / end / density and its colour.
+var mist := 0.0
+const MIST_FOG := [25.0, 1100.0, 0.70]   ## measured (job 2): end 1000 + height fog 0.05 hid the lighthouse a hair too much
+const MIST_HEIGHT_FOG := 0.035
+const MIST_COL := Color(0.74, 0.78, 0.82)
 var _shown_storm := -1.0
 var target := 1.0
 var _env: Environment
@@ -127,11 +133,17 @@ func apply() -> void:
 		_env.fog_depth_end = lerpf(_blend("fog_end"), 40.0, fog_boost)
 		if fog_boost > 0.0:
 			_env.fog_light_color = _blend("fog").lerp(Color(0.72, 0.74, 0.76), fog_boost)
+		if mist > 0.0:
+			_env.fog_depth_begin = lerpf(_env.fog_depth_begin, MIST_FOG[0], mist)
+			_env.fog_depth_end = lerpf(_env.fog_depth_end, 300.0 if Plant.on("mist_thick") else MIST_FOG[1], mist)
+			_env.fog_light_color = _env.fog_light_color.lerp(MIST_COL, mist)
+		_env.fog_height = Landscape.SEA_Y + 15.0
+		_env.fog_height_density = MIST_HEIGHT_FOG * mist
 		if storm > 0.0:
 			_env.fog_depth_begin = lerpf(_env.fog_depth_begin, STORM_FOG[0], storm)
 			_env.fog_depth_end = minf(_env.fog_depth_end, lerpf(_env.fog_depth_end, STORM_FOG[1], storm))
 			_env.fog_light_color = _env.fog_light_color.lerp(STORM_FOG_COL, storm)
-		_env.fog_density = lerpf(0.55, 1.0, storm)
+		_env.fog_density = maxf(lerpf(0.55, 1.0, storm), lerpf(0.55, MIST_FOG[2], mist))
 		_env.fog_sky_affect = 0.85 * storm        # the sky melts into the rain
 		if flash > 0.0:
 			_env.fog_light_color = _env.fog_light_color.lerp(FLASH_COL, flash * 0.6)
@@ -161,7 +173,7 @@ func light() -> int:
 
 ## Everything besides the dial that changes the look (to know when to redraw).
 func _extras() -> float:
-	var x := storm + flash * 3.0 + dark * 7.0 + clouds * 11.0 + cloud_dark * 13.0 + snow * 17.0
+	var x := storm + flash * 3.0 + dark * 7.0 + clouds * 11.0 + cloud_dark * 13.0 + snow * 17.0 + mist * 5.0
 	var k := 19.0
 	for p in snow_by:
 		x += float(snow_by[p]) * k
@@ -183,7 +195,7 @@ func _apply_players() -> void:
 			p.cam.environment = _player_envs[p]
 		var e := _player_envs[p] as Environment
 		for k in ["fog_light_color", "fog_depth_begin", "fog_depth_end", "fog_density", "fog_sky_affect",
-				"ambient_light_energy", "adjustment_saturation"]:
+				"ambient_light_energy", "adjustment_saturation", "fog_height", "fog_height_density"]:
 			e.set(k, _env.get(k))
 		var sn: float = snow_by.get(p, 0.0)
 		if sn > 0.0:

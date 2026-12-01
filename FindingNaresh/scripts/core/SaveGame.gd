@@ -198,6 +198,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	boot.get_tree().call_group("radio_mast", "match_story")         # F7: the generator, the dishes
 	boot.get_tree().call_group("homecoming", "match_story")         # F8: he's home or not
 	boot.get_tree().call_group("ghat", "match_story")               # #6: Problem only mid-encounter
+	boot.get_tree().call_group("coast_watch", "match_story")        # #7: a map lying on the keeper's pile
 	boot.map_state.from_dict(d.get("map", {}))
 	var station := boot.get_tree().get_first_node_in_group("cooling_station") as CoolingStation
 	if station and d.has("station"):

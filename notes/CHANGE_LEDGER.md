@@ -994,3 +994,30 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Could break:** nothing outside the #7 tests (plant lines are off without --method-fixture).
 - **Pictures looked at:** `_shots/test_cw_round_sweep_from_h2.png` (the keeper mid-sweep by the legs, 59 m, a small
   dark figure), `test_cw_round_sweep_from_b1.png` (peeking past the wall's end, the keeper mid-sweep 47 m off).
+
+## 2026-12-01 #7 the coast watchtower, L3 mist + eye beams (branch `g16`, build job 2)
+- **Changed:** `Mood.mist` (0..1): fog begin -> 25 m, end -> 1100 m, density -> 0.70, colour -> (0.74, 0.78, 0.82),
+  height fog at SEA_Y + 15 with density 0.035 x mist (thicker near the water); in the shared and per-player
+  environments; `_extras` redraws on a change. `CoastWatch._update_mist` sets it every tick from the nearest
+  player: 1 within 300 m of the tower, 0 from 500 m, 0 once `tower_done`; `mist_hold` (tests). `Creature.beams`
+  (off by default; the keeper only): two cones on the head (0.03 -> 1.0 m, 14 m), unshaded, added light, fog off,
+  no collision / shadow, strength `BEAM_STRENGTH` 0.35 x mist x (0.5 + 0.5 x eye level), fading along the length.
+  The creature's arms now hang from a shoulder pivot (same look; L4 lifts them). New scenario `t_cw_mist` (2x;
+  the readable, lighthouse and clip parts 1x; ~25 game s).
+- **Changed from the spec (measured, pictures):** beam strength 0.35 not 0.10 (at 0.10, 51 m from H2, the beams
+  added < 2 % light: 556 pixels > 0.015 and nothing visible in the picture); fog end 1100 not 1000 and height fog
+  0.035 not 0.05 (the lighthouse's contrast through binoculars was 0.49 of the clear day, need 0.5; now 0.56);
+  binoculars at their real 8x (the game's ZOOM_MAX); cw_keeper_readable counts pixels > 0.05 brighter (>= 150 from
+  H2, >= 30 from H1) beams on vs off at one pose (review #11), not a hue count (the pale mist itself has that hue);
+  **cw_mist_clip is a picture check only** (the whole-view flicker score read 0.0234 clean and 0.0231 with the
+  planted solid twin beam, which shows as a solid orange beam: no verdict line; 30 frames in `_shots/cw_clip`).
+- **Could break:** every place's fog (mist must be 0 away from the tower: checked at Bessi, 0.00, fog end 1188);
+  any creature (beams default off; the arm pivot is the same mesh in the same place); `t_mood`.
+- **Checks / plants (lane b, `appdata/method/prove_cw.txt`):** cw_beams_follow_head / beams_body PROVED;
+  cw_beams_no_block / beam_collide PROVED; cw_keeper_readable / beams_off PROVED; cw_lighthouse_mist / mist_thick
+  PROVED; cw_mist_clip / beam_zfight: picture check (looked at, no plant row).
+- **Pictures looked at:** `test_cw_mist_beams_on_h2.png` vs `_off_h2` (51 m: a pale cone from its head shows where
+  it looks; off: nothing), `test_cw_mist_lighthouse_on/off.png` (8x from the deck: the white tower reads in both;
+  the sea paler in the mist), `test_cw_clip_clean_grid.png` (12 consecutive frames at 1x: the beam steady, no
+  speckle), `test_cw_clip_zfight_grid.png` (the plant: a solid orange beam), `test_cw_box_pile.png` (the beam
+  at close range). The mist itself is faint near the tower (it shows at 200 m+): for the polish stage.

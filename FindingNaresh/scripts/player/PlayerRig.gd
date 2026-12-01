@@ -1016,6 +1016,42 @@ func leave_box(hold := true) -> void:
 		pick_up(b)
 
 
+## #7 S1, box your partner (spec L7): holding a box, your partner right in front of you (within 1.6 m, in your
+## aim), on their feet with empty hands, not in a box, not taken, not seated or on a ladder.
+const BOX_PARTNER_REACH := 1.6
+
+
+func _box_partner_target() -> PlayerRig:
+	if not held is CardboardBox or seat != null or in_box or Plant.on("box_partner_off"):
+		return null
+	for n in get_tree().get_nodes_in_group("player"):
+		var q := n as PlayerRig
+		if q == self or q.seat != null or q.ladder != null or q.held != null or q.in_box or not q.is_on_floor() \
+				or q.taken_grace > 0.0 or not q.visible or q.knocked_t > 0.0:
+			continue
+		var to := q.global_position - global_position
+		to.y = 0.0
+		var aim := -head.global_transform.basis.z
+		aim.y = 0.0
+		if to.length() < BOX_PARTNER_REACH and aim.length() > 0.01 and aim.angle_to(to) < deg_to_rad(40.0):
+			return q
+	return null
+
+
+## Put the box you hold over your partner: they are under it, crouched, as if they had got under it themselves.
+func box_partner(q: PlayerRig) -> void:
+	var b := held as CardboardBox
+	if b == null or q == null:
+		return
+	drop_held()
+	q.box = b
+	q.in_box = true
+	b.wear(q, q._box_slot)
+	Sfx.play3d("drop", q.global_position + Vector3.UP * 0.5, -10.0)
+	q.say("P%d put a box over you. [%s] lifts it off." % [index + 1, q.dev.glyph("interact")], 3.0)
+	print("[box] P%d put %s over P%d" % [index + 1, b.name, q.index + 1])
+
+
 func _scan_box() -> void:
 	var text := "[%s]  Lift the box off" % dev.glyph("interact")
 	if text != prompt_text:
@@ -1086,7 +1122,7 @@ func sight_range(light: int) -> float:
 	var planar := Vector2(velocity.x, velocity.z).length()
 	var r: float = SIGHT_STAND[light]
 	if in_box:
-		r = 3.0 if planar < 0.3 else 6.0
+		r = (10.0 if Plant.on("box_seen_far") else 3.0) if planar < 0.3 else 6.0
 	elif crouching and not peeking:
 		r *= 0.5
 	elif planar > WALK + 0.5:
@@ -1481,6 +1517,9 @@ func _scan_holding() -> void:
 			text = "%s     [%s]  Drop     [%s]  Fire a flare" % [held.label().capitalize(), dev.glyph("interact"), dev.glyph("throw")]
 		if held is CardboardBox:
 			text = "Cardboard box     [%s]  Get under it     [%s]  Throw" % [dev.glyph("interact"), dev.glyph("throw")]
+			var bq := _box_partner_target()
+			if bq != null:
+				text = "[%s]  Put the box over P%d     [%s]  Throw" % [dev.glyph("interact"), bq.index + 1, dev.glyph("throw")]
 		if held is BatteryPack:
 			text = "[%s]  Fit the batteries in your torch     [%s]  Drop" % [dev.glyph("flashlight"), dev.glyph("interact")]
 	if text != prompt_text:
@@ -1496,7 +1535,11 @@ func _scan_holding() -> void:
 			_using = ctx
 			(ctx.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), true)
 		elif held is CardboardBox:
-			enter_box()
+			var bq2 := _box_partner_target()
+			if bq2 != null:
+				box_partner(bq2)
+			else:
+				enter_box()
 		else:
 			drop_held()
 		return

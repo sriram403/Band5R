@@ -110,6 +110,10 @@ var sight_up_deg := INF              ## someone more than this above its eyes' h
 var head_yaw := NAN                  ## a puzzle turns the head itself (rad from the body; NAN: look_point)
 var fov_deg := FOV_DEG               ## its field of view
 var skin_color := Color(0.16, 0.17, 0.2, 0.82)
+## #7 L4: someone it catches in a box: called instead of taking them (the keeper lifts the box off and carries it)
+var box_catch: Callable
+var carrying := false                ## its arms forward, holding something (the keeper's box)
+var _arms: Array[Node3D] = []
 var _rig: Node3D                     ## everything you see, hinged at the feet
 var _head: Node3D
 var _lean := 0.0
@@ -164,7 +168,13 @@ func _build() -> void:
 	_rig.add_child(Build.cyl(0.2, HEIGHT - 0.5, skin, Vector3(0, (HEIGHT - 0.5) * 0.5, 0), Vector3.ZERO, 8, "Body"))
 	_rig.add_child(Build.box(Vector3(0.9, 0.08, 0.1), skin, Vector3(0, HEIGHT - 0.75, 0), Vector3(0, 0, 8), "Shoulders"))
 	for sx in [-0.42, 0.42]:
-		_rig.add_child(Build.cyl(0.05, 1.5, skin, Vector3(sx, HEIGHT - 1.5, 0), Vector3(0, 0, sx * 6.0), 6, "Arm"))
+		# hinged at the shoulder (the same arm as before: its middle 0.75 m below), so it can hold things out (#7)
+		var sh := Node3D.new()
+		sh.name = "Shoulder"
+		sh.position = Vector3(sx, HEIGHT - 0.75, 0)
+		_rig.add_child(sh)
+		sh.add_child(Build.cyl(0.05, 1.5, skin, Vector3(0, -0.75, 0), Vector3(0, 0, sx * 6.0), 6, "Arm"))
+		_arms.append(sh)
 	# the head turns on its own neck (eyes and glow with it)
 	_head = Node3D.new()
 	_head.name = "HeadPivot"
@@ -207,11 +217,109 @@ func _build() -> void:
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		halo.position = Vector3(sx, 0.15, -0.22)
 		_head.add_child(halo)
+	if beams:
+		_add_beams()
 	_hum = NoiseLoop.new()
 	_hum.kind = NoiseLoop.Kind.HUM
 	_hum.volume_db = -4.0
 	_hum.position = Vector3(0, HEIGHT - 0.4, 0)
 	add_child(_hum)
+
+
+## #7 L3: two faint beams from its eyes, along where its head looks, seen in the sea mist (spec L3): a cone 0.03 m at
+## the eye to 1.0 m at its end, 14 m long, unshaded, added light, fading out along its length; no collision, no
+## shadow, on layer 1 (both players). Strength 0.10 x the mist x (0.5 + 0.5 x how lit its eyes are).
+const BEAM_LEN := 14.0
+const BEAM_STRENGTH := 0.35
+const BEAM_SHADER := "shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 col = vec3(0.62, 0.86, 1.0);
+uniform float strength = 0.0;
+uniform float half_len = 7.0;
+varying float along;
+void vertex() {
+	along = clamp((VERTEX.y + half_len) / (2.0 * half_len), 0.0, 1.0);
+}
+void fragment() {
+	float edge = sqrt(abs(dot(NORMAL, VIEW)));
+	ALBEDO = col;
+	ALPHA = strength * along * edge;
+}
+"
+var beams := false
+var beam_mist := 0.0
+var _beams: Array[MeshInstance3D] = []
+var _beam_mat: ShaderMaterial
+var _beams_shown := true
+
+
+func _add_beams() -> void:
+	var sh := Shader.new()
+	sh.code = BEAM_SHADER
+	_beam_mat = ShaderMaterial.new()
+	_beam_mat.shader = sh
+	_beam_mat.set_shader_parameter("half_len", BEAM_LEN * 0.5)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.03
+	cone.bottom_radius = 1.0
+	cone.height = BEAM_LEN
+	cone.radial_segments = 12
+	cone.rings = 1
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var on_body := Plant.on("beams_body")
+	for sx in [-0.07, 0.07]:
+		var m := MeshInstance3D.new()
+		m.name = "EyeBeam"
+		m.mesh = cone
+		m.material_override = _beam_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# the cone's narrow top (+Y) at the eye, its length out along -Z (where the head looks)
+		var eye := Vector3(sx, 0.15, -0.16)
+		if on_body:
+			eye += _head.position          # planted: fixed to the body, not the head
+		m.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), eye + Vector3(0, 0, -BEAM_LEN * 0.5))
+		(_rig if on_body else _head).add_child(m)
+		_beams.append(m)
+		if Plant.on("beam_collide"):
+			var body := StaticBody3D.new()
+			body.name = "BeamBody"
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.5
+			cyl.height = BEAM_LEN
+			cs.shape = cyl
+			body.add_child(cs)
+			m.add_child(body)
+		if Plant.on("beam_zfight"):
+			# planted: the beam solid, and a second solid beam a hair off it (the two fight for the same pixels)
+			var m2 := MeshInstance3D.new()
+			m2.name = "EyeBeamTwin"
+			m2.mesh = cone
+			var mat2 := StandardMaterial3D.new()
+			mat2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat2.albedo_color = Color(1.0, 0.55, 0.2)
+			m2.material_override = mat2
+			m2.transform = Transform3D(Basis(Vector3.UP, 0.0004), Vector3(0.0003, 0.0, 0.0))
+			m.add_child(m2)
+			var mat1 := StandardMaterial3D.new()
+			mat1.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat1.albedo_color = Color(0.62, 0.86, 1.0)
+			m.material_override = mat1
+
+
+## The beams' strength now (tests read it): 0 with no mist.
+func beam_alpha() -> float:
+	if _beam_mat == null or not _beams_shown:
+		return 0.0
+	return float(_beam_mat.get_shader_parameter("strength"))
+
+
+## Tests: the beams off / on at the same pose (beam-on vs beam-off pictures).
+func set_beams_shown(on: bool) -> void:
+	_beams_shown = on
+	for m in _beams:
+		m.visible = on
 
 
 ## Back to nothing on its mind, as at the start (a story jump or load puts
@@ -360,7 +468,7 @@ func _look(dt: float) -> void:
 		# a box is a box, but a box that moves gets looked at from as far as
 		# it would see you standing ("that box moved")
 		var box_reach := 0.0
-		if p.in_box and Vector2(p.velocity.x, p.velocity.z).length() >= 0.3:
+		if p.in_box and Vector2(p.velocity.x, p.velocity.z).length() >= 0.3 and not Plant.on("box_ignored"):
 			box_reach = minf(float(PlayerRig.SIGHT_STAND[clampi(light, 0, 2)]), sight_cap)
 		if d > maxf(maxf(reach, box_reach), CLOSE_SENSE):
 			continue
@@ -560,8 +668,11 @@ func _move(delta: float) -> void:
 				state = State.WANDER
 				suspicion = 0.2
 				target = null
-				took.emit(p)
-				Taken.take(p, self)
+				if p.in_box and box_catch.is_valid() and not Plant.on("box_caught_takes"):
+					box_catch.call(p)           # #7: the keeper lifts the box off you instead of taking you
+				else:
+					took.emit(p)
+					Taken.take(p, self)
 	_dir_speed = -1.0
 	var face := Vector3.INF
 	if director.is_valid() and state == State.WANDER and _noticed_t >= ATTEND:
@@ -666,8 +777,15 @@ func _show(delta: float) -> void:
 	_glow_mat.albedo_color.a = lerpf(0.35, 1.0, level)
 	_hum.target = 0.35 + level * 0.65
 	_hum.pitch = 1.0 + level * 1.6
+	if _beam_mat != null:
+		# measured 2026-12-01 (job 2, beams on / off at 51 m): the spec's 0.10 added < 2 % light, invisible in the
+		# picture; 0.35 makes a soft beam you can see
+		_beam_mat.set_shader_parameter("strength", 0.0 if Plant.on("beams_off") else BEAM_STRENGTH * beam_mist * (0.5 + 0.5 * level))
 	if _rig == null:
 		return
+	# arms out in front, 70 deg, while it holds something (the keeper's box); hanging otherwise
+	for a in _arms:
+		a.rotation.x = lerpf(a.rotation.x, deg_to_rad(70.0) if carrying else 0.0, 1.0 - exp(-delta * 6.0))
 	var k := 1.0 - exp(-delta * 3.0)
 	_lean = lerpf(_lean, 1.0 if pose == "lean" else 0.0, k)
 	_crouch = lerpf(_crouch, 1.0 if pose == "crouch" else 0.0, k)
