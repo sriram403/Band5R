@@ -1,5 +1,17 @@
 # v8 amendment: the TEST SPEED per step (replaces spec_merged.md §9, the dial; 2026-12-01 evening)
 
+## THE USER'S DECISIONS (brainstorm 2026-12-01, after GPT's audit; these override T2 / T4 below)
+1. **A failure at 2x is first judged: speed, or something else?** Look at the stuck picture and what broke. Clearly
+   not speed (a missing item, a wrong text, a broken rule) -> a real bug: fix it, no 1x rerun (else every real bug
+   would get hidden behind "run it at normal speed"). Could be speed -> rerun THAT step at 1x.
+2. **Not a one-way ticket:** the 1x rerun covers only the failing step; the walk carries on at 2x from the next step.
+3. **Fails at 1x too -> a real bug:** fixed (tested at 1x), then the final test runs at 2x again.
+4. **Tell the user in ONE plain line** (no technical terms): what the issue is and the plan to solve it.
+5. **Restarts from a save point run at 2x too** (2x is proved to work; no reason to drop to 1x). So T2's
+   "resumes at 1x" is out: GPT audit items on resuming at speed (#1, #2, #8, #9) stay in the build.
+Open (asked): who judges "speed or not" (the AI from the picture, my pick; or a tool); and whether a step proved
+speed-sensitive stays 1x in later runs (my pick: yes, like the drives).
+
 Why: the user (2026-12-01, A): shrink every wait and speed every mover by ONE factor, so proportions hold; drives and
 handling tuning stay 1x; the user's real-time play-test catches fine-timing bugs. Built and proved on branch `tscale`
 (merged into `v8` first): `GameClock` (the game's own clock; the game timers that read the PC clock moved to it, the
