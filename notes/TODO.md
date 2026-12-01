@@ -6,7 +6,12 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **NEW THREAD STARTED 2026-12-01 1:30 PM (the user: A; hand-over `notes/handoff_focus_issue.md`): test runs take over the user's mouse and
+- [ ] **NEXT: ask the user which part of the game comes next (A / B).**
+- [x] **FIXED + MERGED + PUSHED 2026-12-01 2:05 PM (the user: A = one more try):** `tools/run_game.sh` starts
+      `tools/focus_guard.ps1` before every quiet test game; it hands the keyboard back < 50 ms (was ~5 s; walks for
+      good). Check `tools/method/focus_check.sh`: clean PASS, plant `focus_grab` FAIL (4.7 s). Ledger 2026-12-01. Not
+      run with the guard: a walk / recording launch (first real walk = its check; if a recording looks wrong, suspect it).
+- [x] **NEW THREAD STARTED 2026-12-01 1:30 PM (the user: A; hand-over `notes/handoff_focus_issue.md`): test runs take over the user's mouse and
       keyboard and sometimes pop in front of their windows; "before we didn't have this issue".** A regression of the
       rule "tests stay behind the user's windows" (`tools/run_test.sh`: off screen at x 4000, sent behind, focus
       handed back). Suspects to check first, from today's runs: the two-lane FAST gym runs (`tools/method/tscale_run.sh`),

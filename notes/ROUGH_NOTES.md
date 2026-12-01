@@ -1024,3 +1024,8 @@ happened, the fix, and the habit to keep.
   recordings pass `--refocus=0` (since 2026-11-10), so their hand-back found no window below the bottom-sent game and
   the game kept the keyboard for the whole walk. Habit: time where a side effect starts (window creation) against
   where your fix can first run before choosing the fix's place.
+- **2026-12-01 (focus thread), the fix that worked lives in the launcher.** A guard started BEFORE the game
+  (`tools/focus_guard.ps1`, ready in ~2 s, polls every 15 ms, joins the game's input queue to hand the foreground on)
+  cut the grab from ~5 s to < 50 ms. Habit: a "zero" bound on a measured side effect is checked against what is
+  physically reachable (Godot activates its window at creation; only the engine could make that 0): bound it (0.25 s)
+  and prove the old code fails it by a wide margin (4.7 s).
