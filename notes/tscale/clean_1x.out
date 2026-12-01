@@ -3,7 +3,7 @@ engine args: --fixed-fps 60 --disable-vsync --max-fps 0
 Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
 Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
 
-[PlayTest] window behind in 506 ms
+[PlayTest] window behind in 498 ms
 WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will be set to 256 internally.
    at: set_radiance_size (servers/rendering/renderer_rd/environment/sky.cpp:594)
    GDScript backtrace (most recent call first):
@@ -12,8 +12,8 @@ WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will 
        [2] build (res://scripts/world/GymBuilder.gd:61)
        [3] _ready (res://scripts/core/Boot.gd:90)
 [World] undergrowth: 56314 trees, 38409 links
-[World] undergrowth 1347 ms
-[Boot] world built in 7457 ms
+[World] undergrowth 1431 ms
+[Boot] world built in 7158 ms
 [Boot] user data: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh
 [test] adapter=NVIDIA GeForce RTX 3060  refresh=144Hz  window=(1600, 900) at (160, 77)  pads=[]
 [test] route length 766 m, 383 samples
@@ -22,40 +22,40 @@ WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will 
 [test] mem: video 409 MB, textures 259 MB, static 385 MB, objects 67258
 [rig] start: ts_clocks
 [test] ts_clocks: test speed 1.00x (Engine.time_scale)
-[test] PASS  clocks measured (sound kept 2017 game ms, cap again after 3.00 game s)
-[test] TSCALE ts_clocks {"cap_first_blew":true,"cap_gap_s":3.0,"hearing_kept_ms":2016.7,"k":1.0,"temp_after_20s":88.0}
+[test] PASS  clocks as designed (sound kept 2017 game ms of 2000, cap at once true and again after 3.00 game s of 3, cooled to restart in 62.9 game s)
+[test] TSCALE ts_clocks {"cap_first_blew":true,"cap_gap_s":3.0,"cool_to_restart_s":62.867,"hearing_kept_ms":2016.7,"k":1.0,"tps":60}
 [rig] end: ts_clocks
-[test] time ts_clocks 26.2 s
-[speed] ts_clocks: game 26.2 s in wall 14.4 s = 1.82x; frames drawn 1573 over 1573 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[test] time ts_clocks 69.1 s
+[speed] ts_clocks: game 69.1 s in wall 39.3 s = 1.76x; frames drawn 4145 over 4145 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_parked ----
 [test] mem: video 409 MB, textures 259 MB, static 385 MB, objects 67323
 [rig] start: ts_parked
 [test] ts_parked: test speed 1.00x (Engine.time_scale)
 [test] shot test_ts_parked_1x.png
 [test] PASS  parked on the grade, everything comes to rest (van 0.000 m/s, items 0.000 m/s late)
-[test] TSCALE ts_parked {"crate_end":[956.824,17.658,-53.272],"items_v_late":0.0001,"jug_end":[959.004,17.581,-51.315],"k":1.0,"van_bob_late_m":0.0,"van_end":[956.968,18.345,-49.887],"van_moved_m":0.0,"van_v_late":0.0}
+[test] TSCALE ts_parked {"crate_end":[956.824,17.658,-53.272],"items_v_late":0.0001,"jug_end":[959.004,17.581,-51.315],"k":1.0,"tps":60,"van_bob_late_m":0.0,"van_end":[956.968,18.345,-49.887],"van_moved_m":0.0,"van_v_late":0.0}
 [rig] end: ts_parked
 [test] time ts_parked 11.2 s
-[speed] ts_parked: game 11.2 s in wall 6.5 s = 1.73x; frames drawn 673 over 673 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_parked: game 11.2 s in wall 6.9 s = 1.62x; frames drawn 672 over 672 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_holds ----
 [test] mem: video 409 MB, textures 259 MB, static 390 MB, objects 67360
 [rig] start: ts_holds
 [test] ts_holds: test speed 1.00x (Engine.time_scale)
 [test] PASS  the net goes on (4.03 game s), stays on while held, comes off (2.03 game s)
-[test] TSCALE ts_holds {"k":1.0,"off_s":2.033,"on_s":4.033,"stayed_on":true}
+[test] TSCALE ts_holds {"k":1.0,"off_s":2.033,"on_s":4.033,"stayed_on":true,"tps":60}
 [rig] end: ts_holds
 [test] time ts_holds 9.9 s
-[speed] ts_holds: game 9.9 s in wall 5.3 s = 1.87x; frames drawn 597 over 597 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_holds: game 9.9 s in wall 5.8 s = 1.72x; frames drawn 596 over 596 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_spring ----
 [test] mem: video 409 MB, textures 259 MB, static 386 MB, objects 67346
 [rig] start: ts_spring
 [test] ts_spring: test speed 1.00x (Engine.time_scale)
 [test] shot test_ts_spring_back_1x.png
 [test] PASS  the spring trip: there 6.3 game s, pot filled 2.50 L, back with it 6.0 game s
-[test] TSCALE ts_spring {"back":{"end":[952.036,17.828,-51.399],"ok":true,"s":6.033},"held_end":true,"k":1.0,"litres":2.5,"litres_half":1.25,"out":{"end":[936.847,19.277,-68.573],"ok":true,"s":6.3},"path_back":[[936.577,19.361,-69.63],[937.815,19.182,-68.17],[939.104,19.043,-66.65],[940.393,18.905,-65.13],[941.682,18.772,-63.61],[942.971,18.64,-62.09],[944.26,18.518,-60.57],[945.55,18.399,-59.05],[946.839,18.282,-57.53],[948.085,18.172,-56.06],[949.373,18.059,-54.541],[950.662,17.947,-53.02],[951.95,17.835,-51.5]],"path_out":[[954.591,17.604,-48.434],[953.235,17.724,-49.972],[951.817,17.844,-51.581],[950.398,17.965,-53.19],[948.98,18.088,-54.799],[947.562,18.21,-56.408],[946.144,18.334,-58.016],[944.726,18.46,-59.625],[943.309,18.591,-61.233],[941.892,18.728,-62.841],[940.476,18.876,-64.448],[939.06,19.021,-66.056],[937.645,19.164,-67.665]],"picked":true}
+[test] TSCALE ts_spring {"back":{"end":[952.036,17.828,-51.399],"ok":true,"s":6.033},"held_end":true,"k":1.0,"litres":2.5,"litres_half":1.242,"out":{"end":[936.847,19.277,-68.573],"ok":true,"s":6.3},"path_back":[[936.577,19.361,-69.63],[937.772,19.189,-68.221],[939.061,19.047,-66.701],[940.35,18.907,-65.181],[941.639,18.777,-63.661],[942.928,18.644,-62.141],[944.218,18.522,-60.621],[945.507,18.404,-59.101],[946.796,18.286,-57.581],[948.085,18.172,-56.06],[949.373,18.059,-54.541],[950.662,17.947,-53.02],[951.95,17.835,-51.5]],"path_out":[[954.591,17.604,-48.434],[953.283,17.72,-49.918],[951.864,17.84,-51.528],[950.445,17.961,-53.136],[949.027,18.083,-54.745],[947.609,18.206,-56.354],[946.191,18.33,-57.963],[944.773,18.456,-59.571],[943.356,18.587,-61.18],[941.939,18.723,-62.788],[940.523,18.871,-64.395],[939.107,19.016,-66.002],[937.692,19.158,-67.611]],"picked":true,"tps":60}
 [rig] end: ts_spring
 [test] time ts_spring 20.5 s
-[speed] ts_spring: game 20.5 s in wall 10.7 s = 1.92x; frames drawn 1231 over 1231 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_spring: game 20.5 s in wall 10.7 s = 1.92x; frames drawn 1228 over 1228 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_round ----
 [test] mem: video 409 MB, textures 259 MB, static 390 MB, objects 67369
 [rig] start: ts_round
@@ -64,10 +64,10 @@ WARNING: [Physics interpolation] Interpolated Camera3D triggered from outside ph
    at: _notification (scene/3d/camera_3d.cpp:218)
 [test] shot test_ts_round_1x.png
 [test] PASS  Problem's visit: watch 0.0 > follow 2.5 > come 4.9 > circle 28.9 > leave 61.5, 4 stops, never inside the van (margin 0.87 m)
-[test] TSCALE ts_round {"breath_events":0,"end":[950.743,17.803,-48.861],"inside_margin_m":0.866,"k":1.0,"search_restarts":0,"stops_done":4,"taken":0,"timeline":[["watch",0.017,[997.713,16.516,8.737]],["follow",2.517,[997.694,16.495,8.713]],["come",4.867,[992.022,15.021,-12.76]],["circle",28.867,[962.415,17.074,-44.09]],["leave",61.5,[953.702,17.68,-49.351]]]}
+[test] TSCALE ts_round {"breath_events":0,"end":[950.726,17.803,-48.859],"inside_margin_m":0.866,"k":1.0,"search_restarts":0,"stops_done":4,"taken":0,"timeline":[["watch",0.017,[997.713,16.516,8.737]],["follow",2.517,[997.694,16.495,8.713]],["come",4.867,[992.022,15.021,-12.76]],["circle",28.867,[962.415,17.074,-44.09]],["leave",61.5,[953.702,17.68,-49.351]]],"tps":60}
 [rig] end: ts_round
 [test] time ts_round 69.8 s
-[speed] ts_round: game 69.8 s in wall 40.9 s = 1.71x; frames drawn 4186 over 4186 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_round: game 69.8 s in wall 33.9 s = 2.06x; frames drawn 4187 over 4187 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [rig] quit: failures=0
 [test] window ended at (160, 77)
 [test] ==== 0 failure(s) ====

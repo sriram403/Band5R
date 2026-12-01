@@ -21,10 +21,12 @@ NO_CHECK=1 FAST=1 GYM=ghat ARGS="--test-speed=1 $FIX" TIMEOUT=900 "$DIR/run_test
 pa=$!
 LANE=b NO_CHECK=1 FAST=1 GYM=ghat ARGS="--test-speed=$K $FIX" TIMEOUT=900 "$DIR/run_test.sh" "$SCEN" > "$OUT/${TAG}_2x.out" 2>&1 &
 pb=$!
-wait $pa $pb
-echo "$(date +%T) $TAG done" >> "$OUT/meter.log"
+wait $pa; ea=$?
+wait $pb; eb=$?
+echo "$(date +%T) $TAG done (lane exits $ea / $eb)" >> "$OUT/meter.log"
+# a lane's own exit is judged by tscale_diff from its log (summary line, script errors, failed checks)
 if [ -n "$EXPECT" ]; then
-	python "$DIR/method/tscale_diff.py" "$OUT/${TAG}_1x.out" "$OUT/${TAG}_2x.out" --expect-different "$EXPECT"
+	python "$DIR/method/tscale_diff.py" "$OUT/${TAG}_1x.out" "$OUT/${TAG}_2x.out" --scen "$SCEN" --k "$K" --expect-different "$EXPECT"
 else
-	python "$DIR/method/tscale_diff.py" "$OUT/${TAG}_1x.out" "$OUT/${TAG}_2x.out"
+	python "$DIR/method/tscale_diff.py" "$OUT/${TAG}_1x.out" "$OUT/${TAG}_2x.out" --scen "$SCEN" --k "$K"
 fi

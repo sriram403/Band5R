@@ -3,7 +3,6 @@ ts_round DIFFERENT (1.0x vs 2.0x)
    ok  stops_done       4 vs 4
    ok  search_restarts  0 vs 0
    ok  breath_events    0 vs 0
-   ok  inside_margin_m  0.869 / 0.869 m outside the van's box (both must be > 0)
+   ok  inside_margin_m  0.869 / 0.869 m outside the van's box (both > 0.3, within 0.15 of each other)
    ok  taken            0 vs 0
    ok  end              0.016 m apart (tolerance 1.50 m)
-not in both logs: ts_clocks, ts_parked, ts_holds, ts_spring

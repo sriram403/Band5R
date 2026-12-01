@@ -7,4 +7,3 @@ ts_spring DIFFERENT (1.0x vs 2.0x)
    XX  back             arrived True vs True; game s 6.033 vs 12.0 (tolerance 0.36); end 0.032 m apart (tolerance 0.35 m)
    XX  path_back        13 vs 25 samples
    ok  held_end         True vs True
-not in both logs: ts_clocks, ts_parked, ts_holds, ts_round

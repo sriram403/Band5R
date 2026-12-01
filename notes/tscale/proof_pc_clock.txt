@@ -1,6 +1,11 @@
+   (planted run, allowed) 1x lane: a check failed: FAIL  clocks as designed (sound kept 7400 game ms of 2000, cap at once true and again after -1.00 game s of 3, cooled to restart in 6
+   (planted run, allowed) 2x lane: a check failed: FAIL  clocks as designed (sound kept 6850 game ms of 2000, cap at once true and again after -1.00 game s of 3, cooled to restart in 6
 ts_clocks DIFFERENT (1.0x vs 2.0x)
-   ok  temp_after_20s   88.0 vs 88.0 (tolerance 0.44)
-   XX  hearing_kept_ms  7466.7 vs 7050.0 (tolerance 40)
+   ok  cool_to_restart_s 62.867 vs 62.867 (tolerance 0.314)
+   XX  hearing_kept_ms  7400.0 vs 6850.0 (tolerance 40)
    ok  cap_first_blew   True vs True
    ok  cap_gap_s        -1.0 vs -1.0 (tolerance 0.04)
-not in both logs: ts_parked, ts_holds, ts_spring, ts_round
+   XX  off its design: hearing_kept_ms = 7400.0, design 1950.0..2100.0
+   XX  off its design: cap_gap_s = -1.0, design 2.95..3.1
+   XX  off its design: hearing_kept_ms = 6850.0, design 1950.0..2100.0
+   XX  off its design: cap_gap_s = -1.0, design 2.95..3.1

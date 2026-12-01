@@ -9150,9 +9150,15 @@ func t_ts_clocks() -> void:
 		return
 	var c := camper()
 	var out := {}
-	c.temp = Camper.TEMP_MAX - 2.0
-	await gwait(20.0)
-	out["temp_after_20s"] = snappedf(c.temp, 0.01)
+	# the walk's cooling (step 15): boiled, the coolant low, locked out until it falls below RESTART_BELOW
+	c.temp = Camper.TEMP_MAX
+	c.coolant = 0.3
+	c.heat_lockout = true
+	var tc := _tms()
+	while c.heat_lockout and _tms() - tc < 120000.0:
+		await get_tree().physics_frame
+	out["cool_to_restart_s"] = snappedf((_tms() - tc) / 1000.0, 0.001) if not c.heat_lockout else -1.0
+	c.coolant = 1.0
 	Hearing.recent.clear()
 	Hearing.emit(Vector3(0, -900, 0), 0.01, "ts_probe")
 	var probe := Hearing.last_id()
@@ -9168,6 +9174,7 @@ func t_ts_clocks() -> void:
 	out["hearing_kept_ms"] = snappedf(kept, 0.1)
 	var cb0 := c.cap_blows
 	c._blow_cap(p1())
+	out["cap_first_blew"] = c.cap_blows == cb0 + 1        # at once, on the first call
 	var t1 := _tms()
 	var gap := -1.0
 	while _tms() - t1 < 10000.0:
@@ -9176,9 +9183,10 @@ func t_ts_clocks() -> void:
 		if c.cap_blows > cb0 + 1:
 			gap = (_tms() - t1) / 1000.0
 			break
-	out["cap_first_blew"] = c.cap_blows > cb0
 	out["cap_gap_s"] = snappedf(gap, 0.001)
-	check(kept > 0.0 and gap > 0.0, "clocks measured (sound kept %.0f game ms, cap again after %.2f game s)" % [kept, gap])
+	check(kept > 1950.0 and kept < 2100.0 and gap > 2.95 and gap < 3.1 and bool(out["cap_first_blew"]) and float(out["cool_to_restart_s"]) > 0.0,
+		"clocks as designed (sound kept %.0f game ms of 2000, cap at once %s and again after %.2f game s of 3, cooled to restart in %.1f game s)" % [
+		kept, out["cap_first_blew"], gap, out["cool_to_restart_s"]])
 	_ts_end("ts_clocks", out)
 
 
