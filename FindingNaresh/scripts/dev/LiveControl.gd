@@ -562,6 +562,31 @@ func _fail_stuck(key: String) -> void:
 	_failed("%s stuck on: %s (going to %s, %.1f m short, no progress for %.1f s; %s) picture: %s" % [who,
 		String(lt["blocker"]), String(lt["by"]), float(lt["short"]), maxf(2.0, float(lt["still_s"])), String(lt["line"]), pic],
 		"stuck", key)
+	_stuck_shot()                    # v8 build (spec change 3): rendered now, not when the running command returns
+
+
+## The stuck picture, started in the FAIL tick (the walk's end waited for the running command: a van's braking, a
+## drive's time limit; the picture came 6.7-15.5 m late). _end_walk waits for it.
+func _stuck_shot() -> void:
+	var now_pos := Vector3.INF
+	for mv in mw.movers():
+		if String(mv[0]) == String(_stuck["mover"]) and is_instance_valid(mv[1]):
+			now_pos = (mv[1] as Node3D).global_position
+	var cap := "%s stuck on: %s" % [String(_stuck["mover"]), String(_stuck["blocker"])]
+	var ex: Array[RID] = []
+	for p in pt.boot.players:
+		ex.append((p as CollisionObject3D).get_rid())
+	var f0 := Engine.get_physics_frames()
+	var pic: String = await pt.shot_side("stuck_%s" % String(_stuck["mover"]), _stuck["mover_pos"], _stuck["blocker_pos"],
+		_stuck["heading"], String(_stuck["picture"]), cap, String(_stuck.get("kind", "")) == "van", ex)
+	var moved := 0.0
+	for mv in mw.movers():
+		if String(mv[0]) == String(_stuck["mover"]) and is_instance_valid(mv[1]) and now_pos.is_finite():
+			moved = ((mv[1] as Node3D).global_position - (_stuck["mover_pos"] as Vector3)).length()
+	_stuck["picture_result"] = pic
+	_stuck["shot_done"] = true
+	_say("stuck picture: %s (taken %d physics ticks after the failure; the mover moved %.2f m since)" % [pic,
+		Engine.get_physics_frames() - f0, moved])
 
 
 ## --- a save point's live part (test only) -------------------------------------
@@ -1083,21 +1108,11 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	# player moved); how far the mover went since the latch is logged, and named on the picture if > 0.3 m
 	var pictures: Array = []
 	if not _stuck.is_empty():
-		var now_pos := Vector3.INF
-		for mv in mw.movers():
-			if String(mv[0]) == String(_stuck["mover"]) and is_instance_valid(mv[1]):
-				now_pos = (mv[1] as Node3D).global_position
-		var moved := (now_pos - (_stuck["mover_pos"] as Vector3)).length() if now_pos.is_finite() and (_stuck["mover_pos"] as Vector3).is_finite() else 0.0
-		var cap := "%s stuck on: %s" % [String(_stuck["mover"]), String(_stuck["blocker"])]
-		if moved > 0.3:
-			cap += "  (moved %.1f m since the failure)" % moved
-		var ex: Array[RID] = []
-		for p in pt.boot.players:
-			ex.append((p as CollisionObject3D).get_rid())
-		var pic: String = await pt.shot_side("stuck_%s" % String(_stuck["mover"]), _stuck["mover_pos"], _stuck["blocker_pos"],
-			_stuck["heading"], String(_stuck["picture"]), cap, String(_stuck.get("kind", "")) == "van", ex)
+		var w0 := Time.get_ticks_msec()
+		while not bool(_stuck.get("shot_done", false)) and Time.get_ticks_msec() - w0 < 5000:
+			await pt.get_tree().process_frame
+		var pic := String(_stuck.get("picture_result", "no picture: not rendered in 5 s"))
 		_stuck["picture_result"] = pic
-		_say("stuck picture: %s (the mover moved %.2f m between the failure tick and the picture)" % [pic, moved])
 		if not pic.begins_with("no picture"):
 			pictures.append(pic)
 	_release()

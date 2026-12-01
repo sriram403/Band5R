@@ -14,6 +14,7 @@ const WINDOW_MS := 2000
 const MIN_PROG := 0.3
 const VAN_MIN_SAMPLES := 2
 const TAIL := 30
+const NEAR_CREATURE := 150.0
 
 var pt                               ## PlayTest
 var hist := {}                       ## key -> the mover's running record (see _rec)
@@ -46,7 +47,13 @@ func movers() -> Array:
 	if c != null and is_instance_valid(c):
 		out.append(["van", c, "van"])
 	for cr in pt.get_tree().get_nodes_in_group("creature"):
-		out.append(["creature:" + String(cr.name), cr, "creature"])
+		# v8 build (spec change 2): only creatures within NEAR_CREATURE m of a player (the scene under test; the walk's
+		# own state lists the same radius): the ghat walk failed on a village creature stuck on crates ~1 km away
+		var near := INF
+		for p in b.players:
+			near = minf(near, (p as Node3D).global_position.distance_to((cr as Node3D).global_position))
+		if near <= NEAR_CREATURE:
+			out.append(["creature:" + String(cr.name), cr, "creature"])
 	return out
 
 

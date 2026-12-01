@@ -16,3 +16,5 @@
 11:36 | v8probe PLANT call_in_view (lane b) | 21 game s (call_ok FAIL) | ~45 wall s | 1 | alone
 11:37 | v8probe PLANT rock_in_path #2 (lane a) | 25 game s (stuck P1 after 3 sidesteps) | ~50 wall s | 1 | alone
 -- subtotal so far: ~493 game s (8.2 game min) incl. the v8_wait runs
+11:38 | ghat RECORDED 1x #1 (lane a, rec25) | ~25 game s (FAILED step 3: a village creature ~1 km off stuck on fish crates 18.7 s) | ~60 wall s | 1 | lane b beside
+11:38 | ghat 2x #1 (lane b, play) | ~25 game s (same FAIL, same creature) | ~40 wall s | 1 | lane a beside
