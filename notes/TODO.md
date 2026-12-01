@@ -11,9 +11,12 @@ being built and tested), so this always shows where the work is right now.
       timers (+ the resume stamps); `PlayTest._ts_set(k)` = time_scale k with physics k times as often; gym `ghat` =
       the real ground, forest, ghat road and Ghat. 1x vs 2x: 5 / 5 checks SAME; 5 / 5 plants DIFFERENT (ledger
       2026-12-01). Found: k/60 s physics steps made a dropped jug jitter -> steps stay 1/60 s (no wall cost measured).
-      Now: ONE GPT review running (`../dev/notes/tscale/gpt_review_task.md` -> `gpt_review.md`); then fix its must-fix
-      points, the user's OK, merge + push. Then the v8 builder, with a per-step "speed" in the walks instead of the dial
-      (spec_merged §9 is obsolete), the point-14 re-qualification, then the next part of the game (the user asks).
+      GPT review done (`gpt_review.md`, 5 must-fix): the comparer / probe ones fixed + re-proved (`b43861f`: clean 5 / 5
+      SAME, plants 5 / 5 caught); the walk ones folded into the v8 amendment. The user: A = finish v8 before the game.
+      `tscale` merged into `v8` (`ec3df5c`); amendment `../dev/notes/v8/spec_tspeed.md` (per-step "tspeed", drives 1x,
+      test waits / deadlines on game time, self-tuning replay, a 2x ghat walk vs the 1x one) is with GPT for audit
+      (`audit_tspeed_task.md` -> `audit_gpt_of_tspeed.md`); then one Claude builder (`build_task.md`, carries on from
+      WIP `9bc889b`, budget 33 game min), one GPT check, video, the user's OK, merge + push; then the game.
 - [~] **2026-12-01 (game-dev thread): building v8.** GPT credits back (the user): two-model rule, lean. Two blind specs
       running (GPT Astra 6.2 high Standard + Claude Opus 5.5 high) from `../dev/notes/v8/brief.md` -> `spec_gpt.md` /
       `spec_claude.md`; next: cross-audit, merge, one Claude builder on branch `v8` in `../dev`, one GPT check, video,
