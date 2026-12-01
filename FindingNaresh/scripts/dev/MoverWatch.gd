@@ -107,8 +107,15 @@ func _rec(key: String, gid: String, ms: int, pos: Vector3) -> Dictionary:
 ## goal after >= 0.3 s there restarts the 2 s, but only if it has moved 0.3 m since the last such restart (a bound: a
 ## target shifting round a mover that stands still restarts it once). Stuck: 2.0 s without progress, a full window,
 ## outside the arrival margin. h["net"]: the net displacement over the last 2.0 s (the log's prog_2s).
-func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, blocked: bool) -> bool:
+func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, blocked: bool, to := Vector3.INF) -> bool:
 	var dir: Vector3 = h["dir"]
+	# a new target (the goal point jumped > 1 m, e.g. a patrol's next point taken before our arrival margin): the
+	# distance baseline moves with it, WITHOUT any progress credit (a shifting target never refreshes the timer)
+	if to != Vector3.INF:
+		var tp: Vector3 = h.get("to_prev", to)
+		if _flat(to - tp).length() > 1.0:
+			h["d_anchor"] = d
+		h["to_prev"] = to
 	var ring: Array = h["samples"]
 	ring.append([ms, pos])
 	while ring.size() > 1 and int(ring[1][0]) <= ms - WINDOW_MS:
@@ -200,7 +207,7 @@ func sample(ms: int, step_i: int) -> Array:
 			var d := _flat((g["to"] as Vector3) - pos).length()
 			h["d"] = d
 			var blocked := String(h["line"]).begins_with("line blocked")
-			var stuck_now := step_rule(h, ms, pos, d, float(g["arrive"]), blocked)
+			var stuck_now := step_rule(h, ms, pos, d, float(g["arrive"]), blocked, g["to"])
 			var prog := float(h["net"])
 			h["pos"] = pos
 			var t := touching(node, h["dir"])

@@ -29,3 +29,13 @@
 == TOTAL: ~1920 game s = 32.0 game min of 33. Not run (budget): a new 2x producer + 2 point-14 resumes (~10 game min),
    the test speed's proof tools/method/tscale_run.sh (~6 game min: ~3 per lane). CPU: two lanes shared the PC for
    most runs; each lane's wall time is logged alone above.
+== v8 FIX ROUND (fix_task.md, budget 18 game min) ==
+12:27 | patrol_legs clean (lane a, world) + PLANT shed_patrol | ~2 game s each (+ world boot) | ~40 wall s each | 0 / 1 (expected) | lane b beside
+12:27 | v8_stuckrule (lane b, GYM=ghat FAST) | ~1 game s | ~5 wall s | 1 (arrive_next: my made-up path walked past its stop) | lane a beside
+12:28 | v8deadline clean + PLANT wall_deadline (lane b, play) | ~7 game s each | ~25 wall s each | 0 / 1 (expected) | lane a beside
+12:28 | v8elsewhere PLANT shed_patrol (lane a, play) | ~40 game s DONE (ELSEWHERE reported, but 2 s after a patrol goal switch: rule flaw) | ~60 wall s | 0 | lane b beside
+12:31 | v8elsewhere PLANT shed_patrol #2 (lane a) | 40 game s DONE (no stall this time: it slid round the crates in ~5 s) | ~60 wall s | 0 | lane b beside
+12:32 | v8probe clean (lane a) | 48 game s DONE | ~70 wall s | 0 | lane b beside
+12:31 | v8_stuckrule #2 (lane b) | ~1 game s, 8 / 8 | ~5 wall s | 0 | lane a beside
+12:31 | v8probe PLANT creature_wall (lane b) | 30 game s (stuck on crate_planted, 2.0 s) | ~55 wall s | 1 (expected) | lane a beside
+-- fix round subtotal: ~3.0 game min

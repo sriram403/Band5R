@@ -10,9 +10,10 @@ steps = [
     {"name": "1 F1 Puzzles: the ghat (far from the fishing village)", "max": 25,
      "do": [{"do": "menu", "tab": "Puzzles", "row": "The ghat pace notes"}, {"do": "wait", "s": 2.0}],
      "expect": [{"name": "at the ghat", "expr": "p1().seat != null and gh().phase == ''", "within": 4}]},
-    {"name": "2 the world goes on for 35 s", "max": 60,
-     "do": [{"do": "wait", "s": 35.0}],
-     "expect": [{"name": "35 s went by", "expr": "true", "within": 2}]},
+    # 70 s (was 35): the old leg's crate stall depends on how it meets the crate corner; one 35 s run slid round in 5 s
+    {"name": "2 the world goes on for 70 s", "max": 95,
+     "do": [{"do": "wait", "s": 70.0}],
+     "expect": [{"name": "70 s went by", "expr": "true", "within": 2}]},
 ]
 walk_def = {"name": "v8elsewhere", "tspeed": 1, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8elsewhere.json")

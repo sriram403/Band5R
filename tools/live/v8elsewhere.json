@@ -31,17 +31,17 @@
    ]
   },
   {
-   "name": "2 the world goes on for 35 s",
-   "max": 60,
+   "name": "2 the world goes on for 70 s",
+   "max": 95,
    "do": [
     {
      "do": "wait",
-     "s": 35.0
+     "s": 70.0
     }
    ],
    "expect": [
     {
-     "name": "35 s went by",
+     "name": "70 s went by",
      "expr": "true",
      "within": 2
     }

@@ -9698,7 +9698,7 @@ func t_patrol_legs() -> void:
 func t_v8_stuckrule() -> void:
 	var mw = preload("res://scripts/dev/MoverWatch.gd").new(self)
 	var cases := {}
-	for nm in ["shifting_target", "pacing_wall", "nudges", "halt", "walk", "slow_detour", "arrive_next"]:
+	for nm in ["shifting_target", "pacing_wall", "nudges", "halt", "walk", "slow_detour", "arrive_next", "goal_jump"]:
 		var h: Dictionary = mw._rec(nm, nm, 0, Vector3.ZERO)
 		var first_stuck := -1
 		var last_prog_at_fail := -1
@@ -9728,11 +9728,18 @@ func t_v8_stuckrule() -> void:
 				"arrive_next":
 					# walks to a stop 3 m off, poses 3 s there, then the next stop 4 m further: walks on
 					goal = Vector3(0, 0, -3) if s < 50 else Vector3(0, 0, -7)
-					pos = Vector3(0, 0, -minf(3.0, 0.13 * s)) if s < 50 else Vector3(0, 0, -3.0 - 0.13 * (s - 50))
+					pos = Vector3(0, 0, -minf(3.0, 0.13 * s)) if s < 50 else Vector3(0, 0, -minf(7.0, 3.0 + 0.13 * (s - 50)))
+				"goal_jump":
+					# a patrol: walking to a point; 1.3 m short of it the next point (behind a wall: line blocked)
+					# becomes the goal and it walks there at 1.3 m/s (the village creature, 2026-12-01)
+					goal = Vector3(0, 0, -5) if s < 28 else Vector3(-20, 0, 8)
+					var gp := Vector3(0, 0, -0.13 * mini(s, 28))
+					pos = gp if s < 28 else gp + (Vector3(-20, 0, 8) - gp).normalized() * 0.13 * (s - 28)
+					blocked = s >= 28
 			var to := goal - pos
 			to.y = 0.0
 			h["dir"] = to.normalized() if to.length() > 0.01 else Vector3.ZERO
-			if mw.step_rule(h, ms, pos, to.length(), 0.3, blocked) and first_stuck < 0:
+			if mw.step_rule(h, ms, pos, to.length(), 0.3, blocked, goal) and first_stuck < 0:
 				first_stuck = ms
 				last_prog_at_fail = int(h["last_prog"])
 		cases[nm] = [first_stuck, last_prog_at_fail]
@@ -9741,7 +9748,7 @@ func t_v8_stuckrule() -> void:
 		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 6000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
 	var hf: int = int(cases["halt"][0]) - int(cases["halt"][1])
 	check(int(cases["halt"][0]) >= 0 and hf >= 2000 and hf <= 2100, "stuck rule: a halt fails 2.0-2.1 s after its last progress (%d ms)" % hf)
-	for nm in ["walk", "slow_detour", "arrive_next"]:
+	for nm in ["walk", "slow_detour", "arrive_next", "goal_jump"]:
 		check(int(cases[nm][0]) < 0, "stuck rule: %s is never stuck (%d)" % [nm, int(cases[nm][0])])
 
 
