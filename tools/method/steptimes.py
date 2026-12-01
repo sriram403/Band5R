@@ -21,7 +21,8 @@ LIVE_DIR = os.path.join(HERE, "..", "live")
 # the commands / helpers that drive the van (refused above 1x: "drives stay 1x", the user) and the helpers reviewed as
 # safe at 2x (LiveControl.gd DRIVE_FNS / REVIEWED_2X say the same)
 DRIVE_FNS = ("drive_until", "van_to", "seat_p1_driver", "mz_pad_drive", "ramp_drive_off", "t_drive", "auto_drive")
-REVIEWED_2X = ("place_player", "_to_tarp_corner", "_to_door", "walk_breath_bot", "go_to")
+REVIEWED_2X = ("place_player", "_to_tarp_corner", "_to_door", "walk_breath_bot", "go_to",
+               "v8_box_far")     # v8 fix check: a test-only plant helper (boxes a far creature in; no input, no drive)
 SAFE_2X = ("wait", "until", "tap", "hold", "down", "up", "pad_tap", "pad_hold", "pad_down", "pad_up", "pad_axis", "mouse",
            "look", "walk", "job", "menu", "shot", "state", "marker")
 

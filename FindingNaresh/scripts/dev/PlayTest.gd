@@ -5160,6 +5160,19 @@ var _v8_mark_ms := 0
 var v8_elsewhere_n := 0          ## "elsewhere in the world" reports so far (LiveControl counts them)
 
 
+## v8 fix check (GPT #4): plant far_box (test only) boxes a far creature in where it stands, so the remote-creature
+## walk has a certain stuck to report (the old patrol's crate stall happens only some runs). Does nothing unplanted.
+func v8_box_far(cr_name: String) -> bool:
+	if not Plant.on("far_box"):
+		return true
+	var cr := boot.world.find_child(cr_name, true, false) as Node3D
+	if cr == null:
+		return false
+	_plant_box("crate_far", cr.global_position, 1.1, 2.4)
+	log_line("planted far_box round %s at %s" % [cr_name, str(_f3v(cr.global_position))])
+	return true
+
+
 ## v8 fix check (GPT #4 control walk v8farnaresh): a ground point dx m east of P1 (the players are moved there).
 func v8_far_spot(dx: float) -> Vector3:
 	var at := p1().global_position + Vector3(dx, 0, 0)

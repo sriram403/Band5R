@@ -51,6 +51,8 @@ extends RefCounted
 ##   call_in_view    the creature call ignores P2's view (its spot can land in front of P2)
 ##   shed_patrol     VillageCreature2's old patrol leg through the net shed (FishingVillage._creatures); caught by
 ##                   PlayTest.t_patrol_legs (v8 fix round, 2026-12-01)
+##   far_box         (test code) a far creature boxed in where it stands (PlayTest.v8_box_far): the remote-creature walk
+##                   tools/live/v8elsewhere.json must then show its ELSEWHERE report (v8 fix check, 2026-12-01)
 ##   wall_deadline   (test code) expect deadlines back on max(wall, game) (LiveControl._w_el); caught by the busy-PC
 ##                   walk tools/live/v8deadline.json (v8 fix round)
 ##   wait_frames     PlayTest.wait() back on the frame clock (ignores the test speed: k x s game s at k);

@@ -20,6 +20,13 @@
     {
      "do": "wait",
      "s": 2.0
+    },
+    {
+     "do": "call",
+     "fn": "v8_box_far",
+     "args": [
+      "VillageCreature2"
+     ]
     }
    ],
    "expect": [

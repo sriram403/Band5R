@@ -22,7 +22,8 @@ steps = [
             call("place_player", "p2", "expr:v8_far_spot(203.0)", 0.0),
             call("place_player", "p1", "expr:v8_far_spot(200.0)", 0.0)],
      "expect": [{"name": "the players are far from Naresh", "expr": "p1().global_position.distance_to(boot.naresh.global_position) > 160.0", "within": 3},
-                {"name": "Naresh went his 15 m", "expr": "Vector2(boot.naresh.global_position.x - v8_target('naresh').x, boot.naresh.global_position.z - v8_target('naresh').z).length() < 3.0", "within": 30}]},
+                # within 2 m of his own goal: the pen's walls stand 2.2 m from it (the first planted run passed a 3 m test)
+                {"name": "Naresh went his 15 m", "expr": "Vector2(boot.naresh.global_position.x - boot.naresh.go_point.x, boot.naresh.global_position.z - boot.naresh.go_point.z).length() < 2.0", "within": 30}]},
 ]
 walk_def = {"name": "v8farnaresh", "tspeed": 1, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8farnaresh.json")

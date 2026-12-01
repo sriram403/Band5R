@@ -50,3 +50,8 @@
 -- fix round subtotal: ~11.4 game min
 12:41 | tscale_run.sh clean (lanes a + b, GYM=ghat FAST) | 180.5 game s per lane = 6.0 game min; 5 / 5 SAME | ~75 wall s per lane | 0 | both lanes
 == FIX ROUND TOTAL: ~17.4 game min of 18. Not run: point-14 re-qualification (a fresh DONE 2x walk + 2 resumes, ~10 game min).
+== v8 FIX CHECK (audit_gpt_of_fix.md, budget 6 game min) ==
+13:0x | v8_stuckrule,v8_padb (lane b, GYM=ghat FAST) | ~2 game s | ~10 wall s | 0 (all PASS) | lane a beside
+13:0x | v8farnaresh PLANT naresh_wall + clean (lane a) | 12 + 13 game s, both DONE (the planted one passed a too-loose 3 m expect) | ~40 wall s each | 0 / 0 | lane b beside
+13:0x | v8elsewhere 2x PLANT shed_patrol + clean (lane b) | 75 + 75 game s, both FAILED on "the elsewhere report came" (no stall this time; clean = the negative) | ~55 wall s each | 1 / 1 | lane a beside
+-- fix check subtotal: ~3.2 game min

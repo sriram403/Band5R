@@ -89,7 +89,7 @@
     },
     {
      "name": "Naresh went his 15 m",
-     "expr": "Vector2(boot.naresh.global_position.x - v8_target('naresh').x, boot.naresh.global_position.z - v8_target('naresh').z).length() < 3.0",
+     "expr": "Vector2(boot.naresh.global_position.x - boot.naresh.go_point.x, boot.naresh.global_position.z - boot.naresh.go_point.z).length() < 2.0",
      "within": 30
     }
    ]

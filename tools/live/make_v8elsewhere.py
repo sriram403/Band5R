@@ -8,7 +8,9 @@ import os
 
 steps = [
     {"name": "1 F1 Puzzles: the ghat (far from the fishing village)", "max": 25,
-     "do": [{"do": "menu", "tab": "Puzzles", "row": "The ghat pace notes"}, {"do": "wait", "s": 2.0}],
+     # plant far_box: the far village creature boxed in where it stands (a certain stuck to report); nothing unplanted
+     "do": [{"do": "menu", "tab": "Puzzles", "row": "The ghat pace notes"}, {"do": "wait", "s": 2.0},
+            {"do": "call", "fn": "v8_box_far", "args": ["VillageCreature2"]}],
      "expect": [{"name": "at the ghat", "expr": "p1().seat != null and gh().phase == ''", "within": 4}]},
     # 70 s (was 35): the old leg's crate stall depends on how it meets the crate corner; one 35 s run slid round in 5 s
     {"name": "2 the world goes on for 70 s", "max": 95,
