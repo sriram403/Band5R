@@ -59,3 +59,7 @@ each puzzle's changes (asked, proposed, agreed) are in
   on (a billboard), the rowing boat as a dark red box, the low cover as a grey block, the rocks as small lumps. They
   work as cover; make them read as what they are (a broken wall with rubble and a jagged top, a clinker boat on logs,
   real rock clumps). Shots: `FindingNaresh/_shots/test_cw_place_layby.png`, `test_cw_place_h2.png`.
+- **#7 the coast watchtower: where the map turns up (the user: A, 2026-12-01).** When the map's carrier is taken,
+  the map appears falling at the box pile, not where they were taken, so it can read as "out of nowhere". At the
+  polish stage: the keeper is seen carrying the map to the pile (the spec's first version) or dropping it there.
+  Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
