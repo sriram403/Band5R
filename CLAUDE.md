@@ -114,6 +114,13 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   applying the audits' exact changes (disputes to the user) and writes no spec of its own; a fresh Claude builder
   builds; the results are audited by GPT and a fresh Claude auditor. A new thread loads every skill it names BEFORE
   any work (the user, 2026-11-24). Skills: `two-model-research` §2, `project-memory` §4.
+- **One subagent per job (the user, 2026-12-01).** Every job handed to a child (a build, a fix round, a re-check,
+  an audit) is a NEW child started from its own task file in the notes (the job, absolute paths, rules, budget,
+  report shape), like a thread hand-over. Never send a new job to an old child: its context grows with every job.
+  Only a child whose turn failed mid-job gets a "carry on". Skill: `project-memory` §0.
+- **No technical detail to the user (the user, 2026-12-01)** unless they ask: plain words, what a thing does and
+  what it costs; a break = one plain line (issue + plan). Questions and choices go in one marked block at the top
+  or bottom. Skill: `me`.
 
 ## Two copies of the project
 
