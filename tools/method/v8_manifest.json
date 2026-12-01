@@ -22,7 +22,13 @@
    "fail": "the short 2x wait (PlayTest.t_v8_wait) lasts > 1.02 game s",
    "clean": "tools/method/tspeed_walk.py: the fresh 2x ghat walk DONE, every non-drive step within max(0.5 s, 3 %) of the recorded 1x walk, the three walk risks present in both"},
   {"row": "v8/tspeed_drive", "kind": "offline", "test": "tspeed_drive"},
-  {"row": "v8/tspeed_1x_points", "kind": "offline", "test": "tspeed_1x_points"}
+  {"row": "v8/tspeed_1x_points", "kind": "offline", "test": "tspeed_1x_points"},
+  {"row": "v8fix/stuck_rule", "kind": "scenario", "test": "PlayTest.t_v8_stuckrule (GYM=ghat): shifting target, pacing at a wall, nudges, backing off FAIL; a halt FAILs 2.0-2.1 s after its last progress; walk, slow detour, arrive-then-next, goal jump, goal running away never stuck (added 2026-12-01, fix round)"},
+  {"row": "v8fix/elsewhere", "kind": "live", "walk": "v8elsewhere", "plant": "shed_patrol", "expect": "an ELSEWHERE line naming VillageCreature2 + its picture in the run folder, walk DONE"},
+  {"row": "v8fix/patrol_legs", "kind": "scenario", "plant": "shed_patrol", "test": "PlayTest.t_patrol_legs (world): no patrol leg through a building / solid prop; FAILS planted"},
+  {"row": "v8fix/deadline", "kind": "live", "walk": "v8deadline", "plant": "wall_deadline", "expect": "clean DONE through a 3 s wall stall; planted FAILS the watch"},
+  {"row": "v8fix/drive_rule", "kind": "offline", "test": "v8_offline.py drive_rule_shared: taps / seated steer / pad throttle refused at 2x, on-foot passes, one rule file"},
+  {"row": "v8fix/autoq_forms", "kind": "offline", "test": "v8_offline.py autoq_forms: inherited speeds compare equal, a step-2 speed edit refuses point 14"}
  ],
  "dropped": [{"row": "v8/tspeed_pin", "why": "the automatic 1x replay and its pin (T4, GPT audit #6 / #7 / #12) are OUT by the user's decisions 6 (spec_tspeed.md top)"}]
 }

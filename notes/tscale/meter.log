@@ -34,3 +34,5 @@
 12:13:12 walk_frames done (lane exits 0 / 0)
 12:13:12 stop_frames 1x vs 2x: ts_round
 12:14:19 stop_frames done (lane exits 0 / 0)
+12:40:54 clean 1x vs 2x: ts_clocks,ts_parked,ts_holds,ts_spring,ts_round
+12:42:46 clean done (lane exits 0 / 0)

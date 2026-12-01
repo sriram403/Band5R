@@ -1007,3 +1007,11 @@ happened, the fix, and the habit to keep.
 - **2026-12-01 (v8 builder), I reached for `sed -i` and wrote a shell `until` loop that `exit`ed the shell.** The
   guard stopped the first; the second ended a wait early (no harm). Habit: Edit for files; a wait loop's test is a
   function that `return`s.
+- **2026-12-01 (v8 fix round), "further from the goal" is not "moving away".** Assumed: a blocked-line step counts
+  unless the distance to the goal grew. Reality: a patrol's next point (a jump in the goal) and a goal driving off
+  (Problem following the van) both grow the distance while the mover walks well: two false stucks in two runs. Fix:
+  judge the mover's own step direction; a jumped goal moves the baseline without credit. Habit: a progress rule is fed
+  the moving-goal cases (jump, runs away) as made-up controls before it meets a real walk.
+- **2026-12-01 (v8 fix round), the village creature's crate stall showed at 2x, not at 1x.** Two 1x tries slid round
+  the crates in ~5 s; every start whose first steps ran at 2x (two ghat walks, one elsewhere walk) met the stall.
+  Not proven (3 vs 2 runs), but it hints the creature's pathing is speed-sensitive: a question for the creature code.

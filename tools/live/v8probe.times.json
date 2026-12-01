@@ -1,0 +1,44 @@
+{
+ "1 F1 Story: nearly out of fuel (the village, on foot by the van)": {
+  "date": "2026-12-01",
+  "game_s": 2.75,
+  "hash": "8851ef2d2e242f1f",
+  "run": "v8probe_20261201_123202_20064"
+ },
+ "2 P1 walks 15 m": {
+  "date": "2026-12-01",
+  "game_s": 3.35,
+  "hash": "35ba8833de7f4ab4",
+  "run": "v8probe_20261201_123202_20064"
+ },
+ "3 P2 pad-walks 15 m": {
+  "date": "2026-12-01",
+  "game_s": 3.35,
+  "hash": "86b9338c61dd3684",
+  "run": "v8probe_20261201_123202_20064"
+ },
+ "4 P1 sends Naresh 15 m (GO)": {
+  "date": "2026-12-01",
+  "game_s": 3.616,
+  "hash": "7316ba3028abcfd6",
+  "run": "v8probe_20261201_123202_20064"
+ },
+ "5 a creature called 12-18 m off, out of both views; it wanders 10 m on": {
+  "date": "2026-12-01",
+  "game_s": 0.367,
+  "hash": "55c1836acf615f77",
+  "run": "v8probe_20261201_123202_20064"
+ },
+ "6 the called creature wanders 10 m on its set goal": {
+  "date": "2026-12-01",
+  "game_s": 10.0,
+  "hash": "60d71db9a52c1d24",
+  "run": "v8probe_20261201_123202_20064"
+ },
+ "7 the creature put to rest; the van set on the road; P1 drives it ~35 m": {
+  "date": "2026-12-01",
+  "game_s": 18.55,
+  "hash": "1af747537de39463",
+  "run": "v8probe_20261201_123202_20064"
+ }
+}

@@ -3,7 +3,7 @@ engine args: --fixed-fps 60 --disable-vsync --max-fps 0
 Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
 Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
 
-[PlayTest] window behind in 498 ms
+[PlayTest] window behind in 493 ms
 WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will be set to 256 internally.
    at: set_radiance_size (servers/rendering/renderer_rd/environment/sky.cpp:594)
    GDScript backtrace (most recent call first):
@@ -12,23 +12,23 @@ WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will 
        [2] build (res://scripts/world/GymBuilder.gd:61)
        [3] _ready (res://scripts/core/Boot.gd:90)
 [World] undergrowth: 56314 trees, 38409 links
-[World] undergrowth 1431 ms
-[Boot] world built in 7158 ms
+[World] undergrowth 1384 ms
+[Boot] world built in 7123 ms
 [Boot] user data: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh
 [test] adapter=NVIDIA GeForce RTX 3060  refresh=144Hz  window=(1600, 900) at (160, 77)  pads=[]
 [test] route length 766 m, 383 samples
 [rig] plan: ts_clocks,ts_parked,ts_holds,ts_spring,ts_round
 [test] ---- ts_clocks ----
-[test] mem: video 409 MB, textures 259 MB, static 385 MB, objects 67258
+[test] mem: video 409 MB, textures 259 MB, static 386 MB, objects 67261
 [rig] start: ts_clocks
 [test] ts_clocks: test speed 1.00x (Engine.time_scale)
 [test] PASS  clocks as designed (sound kept 2017 game ms of 2000, cap at once true and again after 3.00 game s of 3, cooled to restart in 62.9 game s)
 [test] TSCALE ts_clocks {"cap_first_blew":true,"cap_gap_s":3.0,"cool_to_restart_s":62.867,"hearing_kept_ms":2016.7,"k":1.0,"tps":60}
 [rig] end: ts_clocks
 [test] time ts_clocks 69.1 s
-[speed] ts_clocks: game 69.1 s in wall 39.3 s = 1.76x; frames drawn 4145 over 4145 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_clocks: game 69.1 s in wall 40.1 s = 1.72x; frames drawn 4145 over 4145 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_parked ----
-[test] mem: video 409 MB, textures 259 MB, static 385 MB, objects 67323
+[test] mem: video 409 MB, textures 259 MB, static 386 MB, objects 67325
 [rig] start: ts_parked
 [test] ts_parked: test speed 1.00x (Engine.time_scale)
 [test] shot test_ts_parked_1x.png
@@ -36,18 +36,18 @@ WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will 
 [test] TSCALE ts_parked {"crate_end":[956.824,17.658,-53.272],"items_v_late":0.0001,"jug_end":[959.004,17.581,-51.315],"k":1.0,"tps":60,"van_bob_late_m":0.0,"van_end":[956.968,18.345,-49.887],"van_moved_m":0.0,"van_v_late":0.0}
 [rig] end: ts_parked
 [test] time ts_parked 11.2 s
-[speed] ts_parked: game 11.2 s in wall 6.9 s = 1.62x; frames drawn 672 over 672 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_parked: game 11.2 s in wall 7.0 s = 1.61x; frames drawn 672 over 673 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_holds ----
-[test] mem: video 409 MB, textures 259 MB, static 390 MB, objects 67360
+[test] mem: video 409 MB, textures 259 MB, static 390 MB, objects 67362
 [rig] start: ts_holds
 [test] ts_holds: test speed 1.00x (Engine.time_scale)
 [test] PASS  the net goes on (4.03 game s), stays on while held, comes off (2.03 game s)
 [test] TSCALE ts_holds {"k":1.0,"off_s":2.033,"on_s":4.033,"stayed_on":true,"tps":60}
 [rig] end: ts_holds
 [test] time ts_holds 9.9 s
-[speed] ts_holds: game 9.9 s in wall 5.8 s = 1.72x; frames drawn 596 over 596 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_holds: game 9.9 s in wall 5.9 s = 1.68x; frames drawn 596 over 595 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_spring ----
-[test] mem: video 409 MB, textures 259 MB, static 386 MB, objects 67346
+[test] mem: video 409 MB, textures 259 MB, static 386 MB, objects 67348
 [rig] start: ts_spring
 [test] ts_spring: test speed 1.00x (Engine.time_scale)
 [test] shot test_ts_spring_back_1x.png
@@ -55,9 +55,9 @@ WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will 
 [test] TSCALE ts_spring {"back":{"end":[952.036,17.828,-51.399],"ok":true,"s":6.033},"held_end":true,"k":1.0,"litres":2.5,"litres_half":1.242,"out":{"end":[936.847,19.277,-68.573],"ok":true,"s":6.3},"path_back":[[936.577,19.361,-69.63],[937.772,19.189,-68.221],[939.061,19.047,-66.701],[940.35,18.907,-65.181],[941.639,18.777,-63.661],[942.928,18.644,-62.141],[944.218,18.522,-60.621],[945.507,18.404,-59.101],[946.796,18.286,-57.581],[948.085,18.172,-56.06],[949.373,18.059,-54.541],[950.662,17.947,-53.02],[951.95,17.835,-51.5]],"path_out":[[954.591,17.604,-48.434],[953.283,17.72,-49.918],[951.864,17.84,-51.528],[950.445,17.961,-53.136],[949.027,18.083,-54.745],[947.609,18.206,-56.354],[946.191,18.33,-57.963],[944.773,18.456,-59.571],[943.356,18.587,-61.18],[941.939,18.723,-62.788],[940.523,18.871,-64.395],[939.107,19.016,-66.002],[937.692,19.158,-67.611]],"picked":true,"tps":60}
 [rig] end: ts_spring
 [test] time ts_spring 20.5 s
-[speed] ts_spring: game 20.5 s in wall 10.7 s = 1.92x; frames drawn 1228 over 1228 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_spring: game 20.5 s in wall 10.9 s = 1.88x; frames drawn 1229 over 1230 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [test] ---- ts_round ----
-[test] mem: video 409 MB, textures 259 MB, static 390 MB, objects 67369
+[test] mem: video 409 MB, textures 259 MB, static 391 MB, objects 67371
 [rig] start: ts_round
 [test] ts_round: test speed 1.00x (Engine.time_scale)
 WARNING: [Physics interpolation] Interpolated Camera3D triggered from outside physics process: "/root/Main/World/Camper/RearMirrorView/RearMirrorCam" (possibly benign).
@@ -67,7 +67,7 @@ WARNING: [Physics interpolation] Interpolated Camera3D triggered from outside ph
 [test] TSCALE ts_round {"breath_events":0,"end":[950.726,17.803,-48.859],"inside_margin_m":0.866,"k":1.0,"search_restarts":0,"stops_done":4,"taken":0,"timeline":[["watch",0.017,[997.713,16.516,8.737]],["follow",2.517,[997.694,16.495,8.713]],["come",4.867,[992.022,15.021,-12.76]],["circle",28.867,[962.415,17.074,-44.09]],["leave",61.5,[953.702,17.68,-49.351]]],"tps":60}
 [rig] end: ts_round
 [test] time ts_round 69.8 s
-[speed] ts_round: game 69.8 s in wall 33.9 s = 2.06x; frames drawn 4187 over 4187 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[speed] ts_round: game 69.8 s in wall 34.1 s = 2.04x; frames drawn 4187 over 4185 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
 [rig] quit: failures=0
 [test] window ended at (160, 77)
 [test] ==== 0 failure(s) ====

@@ -863,3 +863,21 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   its 3 controls fail by name); v8/tspeed_pin dropped (T4 out). Ghat: 1x recorded DONE + 2x DONE. NOT run (budget):
   point-14 re-qualification, `tscale_run.sh`. Found in the world, not fixed: a fishing-village creature stuck on the
   net shed's fish crates for 18.7 s.
+
+## 2026-12-01 v8 fix round: five GPT results-audit items + the village patrol (branch `v8` in `dev`; NOT merged)
+- **What changed** (`notes/v8/fix_task.md`): `MoverWatch.step_rule` (progress = a net 0.3 m step from an anchor;
+  on a blocked line its length if the mover's own step isn't > 120 deg from the goal and doesn't revisit the last 3
+  anchors; at-goal restart only after 0.3 s there and 0.3 m moved since the last restart; a jumped target moves the
+  distance baseline, no credit); every creature watched again, a far one (> 150 m) reported `ELSEWHERE` (named,
+  picture, end.json `elsewhere`) and the walk goes on; `autoq.load_walk` resolves speeds at both reads; LiveControl
+  step timer before the needs wait, expect / watch deadlines on game ms (`_w_el`, test plant `wall_deadline`),
+  test-only `stall`; `scripts/dev/drive_rule.json` read by both `steptimes.drives` and `LiveControl._drives` (taps,
+  any seat); **game:** `FishingVillage._creatures` VillageCreature2 via (4, 18) round the net shed's land side (plant
+  `shed_patrol` = the old leg). New checks: `t_patrol_legs` (world), `t_v8_stuckrule`, walks `v8deadline`,
+  `v8elsewhere`; manifest rows `v8fix/*`.
+- **Could break:** any walk with a creature or Naresh near obstacles (the rule changed), deadlines under heavy load
+  (game time now), the village creature's round (one more patrol point), walks with raw W/S/A/D/SPACE at 2x (refused).
+- **Results:** patrol_legs clean PASS (11 legs), planted FAIL (FishCrates); stuck rule 10 / 10; v8/creature PROVED
+  (`v8probe_20261201_123750_8476` vs clean `v8probe_20261201_123843_16592`); ELSEWHERE shown with the old leg at 2x
+  (`v8elsewhere_20261201_123951_5928`, DONE; two 1x tries slid round the crates); v8deadline clean DONE, planted
+  FAIL; offline 62 / 62; ghat 2x steps 1-9 PASS (probe); `tscale_run.sh` 5 / 5 SAME. Not run: point-14 qualification.

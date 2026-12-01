@@ -96,3 +96,35 @@ producer walk + 2 resumes, ~10 game min, over the budget).
 ~1920 game s = **32.0 game min** of 33 (24 game runs; `notes/v8/meter.log`).
 Found in the world (not fixed, game code): a fishing-village creature stuck on the net shed's fish crates for 18.7 s
 (picture: `appdata/playtest_b/FindingNaresh/live/points/ghat_20261201_113838_19348/stuck_2_creature_VillageCreature2.png`).
+
+## Fix round (2026-12-01, `notes/v8/fix_task.md`; budget 18 game min, used ~17.4)
+Run folders below sit under `appdata/playtest[_b]/FindingNaresh/live/points/`.
+1. **#3 stuck rule: FIXED.** Progress is now a net 0.3 m step from the place of the last progress (on a blocked line
+   its length, if the mover's own step isn't pointing away from the goal and doesn't return to the last 3 places);
+   leaving a goal restarts the 2 s only after 0.3 s there and 0.3 m moved since the last restart. Controls
+   (`t_v8_stuckrule`, 10 / 10): a shifting target, pacing at a wall, 5 cm nudges and backing off FAIL; a halt FAILs
+   2.0 s after its last progress; a walk, the slow slope detour, arrive-then-next, a goal jump and a goal driving off
+   never do. v8/creature re-proved: `v8probe_20261201_123750_8476` (stuck on `crate_planted`, 2.0 s) vs clean
+   `v8probe_20261201_123843_16592` DONE. Two real-walk false stucks found and fixed on the way (a patrol's next point;
+   Problem following the van); the 2x ghat walk then passed steps 1-9 (`ghat` probe run, batch 4).
+2. **#4 far creatures: FIXED.** Every creature is watched; one stuck > 150 m from the players is written as
+   `ELSEWHERE in the world` (name, blocker, picture, end.json `elsewhere`) and the walk goes on. Shown with the old
+   village leg (plant `shed_patrol`): `v8elsewhere_20261201_123951_5928` (lane b): "VillageCreature2 stuck on:
+   FishCrates in NetShed", picture `elsewhere_1_creature_VillageCreature2.png` (it at the crate stairs), walk DONE.
+   Note: two 1x tries slid round the crates; the stall showed at 2x (as in both earlier ghat walks).
+3. **#7 autoq: FIXED** (offline). Both reads go through `autoq.load_walk` (speeds resolved as live.py saves them).
+   `v8_offline.py`: the raw file differs from the saved walk (the bug), the resolved one equals it, a step-2 speed
+   edit refuses a point-14 resume.
+4. **#9 deadlines: FIXED.** The step's timer and limit start before its needs wait (counted in `step_ms`); expect
+   and watch deadlines on game ms (unmeasured `max` on max(wall, game) kept as the watchdog). `v8deadline` walk with a
+   3 s whole-game stall (test-only `stall`): clean DONE; plant `wall_deadline` (the old deadline) FAILS the watch.
+5. **#11 driving inputs: FIXED** (offline). One rule file `scripts/dev/drive_rule.json` read by `steptimes.drives`
+   and `LiveControl._drives`: W / S / A / D / SPACE taps, holds and presses and pad LT / RT / LX, any seat, refused
+   at 2x; an on-foot step (walk, E, pad X / B) passes; 8 / 8 cases. The game-side refusal wasn't run live.
+6. **Village patrol: FIXED.** VillageCreature2 now goes (14, 26) -> (4, 18) -> (6, 4), round the shed's land side.
+   New check `t_patrol_legs` (world): clean PASS (11 legs, 0 blocked); plant `shed_patrol` FAILS ("VillageCreature2
+   leg 2 -> 3: FishCrates in NetShed"). Ledger entry written.
+- **Point 14: NOT re-qualified.** It needs a fresh DONE 2x walk + two SAME resumes (~10 game min); with the
+  required test-speed re-run it would pass 18. The batch-4 2x ghat run (steps 1-9) is a probe, not a producer.
+- **tscale re-run:** `tools/method/tscale_run.sh` clean: **5 / 5 SAME** (1x vs 2x, 180.5 game s per lane).
+- **Meter:** ~17.4 of 18 game min (`notes/v8/meter.log`).

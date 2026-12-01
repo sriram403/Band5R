@@ -1,0 +1,20 @@
+{
+ "1 a game-time mark; a watch for 1.2 game s after it (2 s allowed)": {
+  "date": "2026-12-01",
+  "game_s": 0.0,
+  "hash": "abcae4b4d376b2a9",
+  "run": "v8deadline_20261201_122828_13788"
+ },
+ "2 a busy PC: the game held 3 s of wall time, then 1.5 game s": {
+  "date": "2026-12-01",
+  "game_s": 1.5,
+  "hash": "4fc816f055dfeab0",
+  "run": "v8deadline_20261201_122828_13788"
+ },
+ "3 needs the watch": {
+  "date": "2026-12-01",
+  "game_s": 0.2,
+  "hash": "fb988a8d2bd18a2f",
+  "run": "v8deadline_20261201_122828_13788"
+ }
+}

@@ -42,3 +42,11 @@
 12:34 | ghat 2x fresh (lane a, play) | ~107 game s (FAILED step 6: Problem following the van read as stuck: the away filter used the goal's distance) | ~70 wall s | 1 | lane b beside
 12:34 | v8elsewhere 70 s PLANT shed_patrol (lane b) | ~75 game s DONE (no stall: slid round again) | ~85 wall s | 0 | lane a beside
 -- fix round subtotal: ~6.1 game min
+12:37 | ghat 2x fresh STOP_AFTER step 9 (lane a, play probe) | 168 game s (steps 1-9 PASS: the drive with Problem following + the first search) | ~95 wall s | 0 | lane b beside
+12:37 | v8_stuckrule #3 (lane b) 10 / 10 | ~1 game s | ~5 wall s | 0 | lane a beside
+12:37 | v8probe PLANT creature_wall (lane b) | 30 game s (stuck on crate_planted, 2.0 s) | ~55 wall s | 1 (expected) | lane a beside
+12:38 | v8probe clean (lane b) | 48 game s DONE | ~70 wall s | 0 | lane a beside
+12:39 | v8elsewhere 2x PLANT shed_patrol (lane b) | 73 game s DONE, ELSEWHERE: VillageCreature2 on the FishCrates | ~50 wall s | 0 | alone
+-- fix round subtotal: ~11.4 game min
+12:41 | tscale_run.sh clean (lanes a + b, GYM=ghat FAST) | 180.5 game s per lane = 6.0 game min; 5 / 5 SAME | ~75 wall s per lane | 0 | both lanes
+== FIX ROUND TOTAL: ~17.4 game min of 18. Not run: point-14 re-qualification (a fresh DONE 2x walk + 2 resumes, ~10 game min).
