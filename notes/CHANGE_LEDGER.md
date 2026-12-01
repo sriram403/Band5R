@@ -1256,3 +1256,34 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   run also failed cw_gulls_triggers / cw_shell_look (other throws hit their thrower in that run), the second didn't:
   those throws' frame phase is uncontrolled, so they are not counted for this plant.
 - **Could break:** nothing in play (a log line per throw).
+
+## 2026-12-02 #7 build job 4: 0a / 0b pictures, the 6 L8 rows, the edge cases 3 / 6 / 7 / 9
+- **0a:** `test_cw_pin_bino.png` retaken on a clean cw_pin: the zoom label sits clear above P2's controls line (the
+  22:55 picture came from the `bino_label_low` proof in the same lane). **0b:** `test_cw_walk_off.png` now taken from
+  the deck rail on the keeper's side (P1 had looked into the deck floor) + P2 below: it walks off; new
+  `test_cw_walk_off_fade.png` at 47 m (faded, the mist gone with it).
+- **L8 rows PROVED (lane b, reusing `cw_leave__clean__job3.log`):** drive_through_free, arm_parked_only,
+  heat_near_only, no_leash, pin_no_release, leave_after_pin (00:09-00:23). Other FAILs listed in prove_cw.txt (e.g.
+  heat_near_only also fails cw_leave_engine): not counted.
+- **Edge cases (new scenario `t_cw_edges`, 2x, 30.5 game s, clean 4 / 4):**
+  - 9 `cw_naresh_absent`: no Naresh at the jump; a dev-spawned one 10 m off for 12 s never draws it (plant
+    `keeper_follows_naresh`: keeps_post off -> drawn). Note: the round's director already sets its goal; keeps_post is
+    the second guard (its `naresh_drawn` flag is what the plant flips).
+  - 3 `cw_ramp_box`: a box laid mid-ramp by the side rail; P1 walks up past it (real W) to the deck; it stays on the
+    ramp (plant `box_wide`, 1.7 m: P1 can't pass). The on-ramp rule is the box's middle within 1.2 m of the slope
+    over the ramp's footprint (CoastWatch.on_ramp's 0.5 m read a tilted box as off it once).
+  - 7 `cw_reset_jump`: box on the pile, map dropped there, gulls flushed, note read, tower_done -> a Puzzles jump:
+    all back (plant `reset_keeps_pile`). **Changed:** `CoastWatch.reset(keep_story := false)` now clears tower_done and
+    the journal's "tower" note on a jump.
+  - 6 `cw_load_back_road` (review #9): saved on the deck at stamp_beach with the van driven 417 m off, a box on the
+    pile, the map dropped: the load puts the story at tower, the van parked at the lay-by, both on foot beside it on
+    its tower side, keeper gone, 3 boxes on the stack, the map with P1, no pin; after a good pin it stays on the deck;
+    at the ghat step nothing moves (plant `load_keeps_deck`). **Changed:** `CoastWatch.adjust_save` (called from
+    `SaveGame.collect` when not raw, like the ghat's: a walk's raw save points never do it) and `CoastWatch.after_load`
+    (end of `SaveGame.apply`: `reset(true)` when the save was adjusted).
+  - All 4 plants **PROVED** twice-over (first round on the old ramp rule, then again on the fixed one, 00:33-00:35).
+  - Not done: a save DURING the keeper's carry (review #9's list); the carry isn't saved and reset() puts boxes back,
+    so it is covered by the same path but not run.
+- **Could break:** `t_save` (a non-raw save now changes at tower / stamp_beach only), `t_cw_boxes` cw_three_boxes
+  (save + load: now a road reset; still 3 boxes), every Puzzles / story jump to the tower or before (tower_done and
+  the note cleared), `t_puzzle_resets`.

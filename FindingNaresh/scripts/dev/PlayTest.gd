@@ -8088,6 +8088,160 @@ func t_cw_mist() -> void:
 	_ts_set(1.0)
 
 
+## Spec section 3, edge cases 3, 6, 7, 9 (job 4; review #9). Declared: the states each case starts from are set by
+## code (a box laid mid-ramp, the van driven far = put there, a box on the pile, the map dropped, the story step), the
+## save / load is the game's own (SaveGame.collect + apply, as a player's slot); the walk up the ramp is real W.
+func t_cw_edges() -> void:
+	_cw_speed_on()
+	boot._on_joy_changed(0, true)
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	var c := camper()
+	var st: Story = boot.story
+	var deck: Vector3 = b.poi["coast_tower_deck"]
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	# --- cw_naresh_absent (edge 9): at the jump no Naresh; one spawned (dev) 10 m from it doesn't draw it off its round ---
+	var absent: bool = boot.naresh == null or not is_instance_valid(boot.naresh) or not boot.naresh.is_inside_tree()
+	var npos := cr.global_position + Vector3(10, 0, 0)
+	npos.y = Landscape.ground(npos.x, npos.z) + 0.5
+	var nar := Naresh.spawn(boot.world, npos)
+	boot.naresh = nar
+	var drawn := false
+	var off_max := 0.0
+	var n_s := 0
+	var w0 := GameClock._ms
+	while (GameClock._ms - w0) < 12000.0 and cw.creature != null:
+		await wait(0.25)
+		n_s += 1
+		drawn = drawn or cr.naresh_drawn
+		var rn := cw.round_nearest(cr.global_position)
+		off_max = maxf(off_max, Vector2(rn.x - cr.global_position.x, rn.z - cr.global_position.z).length())
+	log_line("cw naresh absent: no Naresh at the jump %s; a dev Naresh 10 m off for 12 s: drawn %s, at most %.2f m off its round (%d samples)" % [absent, drawn, off_max, n_s])
+	log_line("STATE cw_edges: naresh samples %d" % n_s)
+	check(absent and not drawn and off_max < 1.5 and n_s > 20, "cw_naresh_absent: no Naresh at the tower; a dev-spawned one 10 m off never draws it off its round (drawn %s, %.2f m off)" % [drawn, off_max])
+	nar.queue_free()
+	boot.naresh = null
+	await physics_frames(3)
+	if _cw_stop_for(["keeper_follows_naresh"]):
+		return
+	# --- cw_ramp_box (edge 3): a box left mid-ramp by one side rail; P1 walks up past it (real W) ---
+	cr.passive = true
+	var bx: CardboardBox = cw.boxes[1]
+	var bx_x := 0.9 - CardboardBox.SIZE.x * 0.5 - 0.03
+	bx.global_transform = Transform3D(cw.tower_xf.basis, cw.ramp_point(0.5, 0.05, bx_x))
+	bx.linear_velocity = Vector3.ZERO
+	bx.reset_physics_interpolation()
+	await wait(1.0)
+	var foot := cw.ramp_point(1.0, 0.4, -0.45) + cw.tower_xf.basis.z * 1.2
+	await place_player(p, foot, 0.0)
+	var up := await walk_to(p, deck, "up the ramp past the box", 1.4, 30.0)
+	await wait(1.5)
+	# on the ramp = over its 1.8 m footprint, its middle within 1.2 m of the slope (job 4: CoastWatch.on_ramp's 0.5 m,
+	# meant for feet, read a box settled tilted on the slope as off it in one run of five)
+	var bl := cw.tower_xf.affine_inverse() * (bx.global_position + bx.global_transform.basis.y * CardboardBox.SIZE.y * 0.5)
+	var surf := 16.0 - (bl.z - 2.6) * (16.0 - cw.foot_rel) / cw.ramp_run() + 0.05
+	var on_r: bool = absf(bl.x) < 0.95 and bl.z > 2.6 and bl.z < 2.6 + cw.ramp_run() and absf(bl.y - surf) < 1.2
+	var foot_d := Vector2(bx.global_position.x - foot.x, bx.global_position.z - foot.z).length()
+	var p_up := p.global_position.distance_to(deck) < 3.5 and p.is_on_floor()
+	log_line("cw ramp box: P1 up past the box %s (on the deck %s); the box on the ramp %s, %.1f m from its foot at %s" % [up, p_up, on_r, foot_d, bx.global_position])
+	check(up and p_up and (on_r or foot_d < 3.0), "cw_ramp_box: a box left on the ramp: P1 walks up past it (%s) and it stays on the ramp or by its foot (%s, %.1f m)" % [up, on_r, foot_d])
+	cr.passive = false
+	if _cw_stop_for(["box_wide"]):
+		return
+	# --- cw_reset_jump (edge 7): after mistakes (a box on its pile, the map dropped there, the gulls flushed, the note
+	# read, even a good pin) a Puzzles jump puts the puzzle back as it starts ---
+	var pb: CardboardBox = cw.boxes[0]
+	pb.global_position = cw.pile_at + Vector3(0.6, 0.6, 0.3)
+	cw.pile.append(pb)
+	cw.deliveries += 1
+	boot.map_state.holder = -2
+	cw._drop_map()
+	cw._gull_flush("test")
+	st.flags["tower_done"] = true
+	if not note_read("tower"):
+		st.notes.append({"id": "tower", "text": "test"})
+	await wait(1.0)
+	var before := "pile %d, map %d, gulls %s, done %s, note %s" % [cw.boxes_on_pile().size(), boot.map_state.holder, cw.gull_state, st.flags.has("tower_done"), note_read("tower")]
+	await _cw_jump()
+	await physics_frames(5)
+	var maps := get_tree().get_nodes_in_group("tower_map").size()
+	var after := "stack %d, pile %d, map %d (pickups %d), gulls %s, done %s, note %s, story %s, keeper %s" % [cw.boxes_on_stack(), cw.boxes_on_pile().size(),
+		boot.map_state.holder, maps, cw.gull_state, st.flags.has("tower_done"), note_read("tower"), st.current()["id"], cw.creature != null]
+	log_line("cw reset jump: before %s; after the jump %s" % [before, after])
+	check(cw.boxes_on_stack() == 3 and cw.boxes_on_pile().is_empty() and cw.deliveries == 0 and boot.map_state.holder == 0 and maps == 0
+		and cw.gull_state == "rail" and not st.flags.has("tower_done") and not note_read("tower") and st.current()["id"] == "tower",
+		"cw_reset_jump: after the mistakes a Puzzles jump puts it all back: boxes on the stack, the pile empty, the map with P1, the gulls on the rail, not done, the note unread (%s)" % after)
+	if _cw_stop_for(["reset_keeps_pile"]):
+		return
+	# --- cw_load_back_road (edge 6, review #9): saved on the deck mid-puzzle with the van driven far, a box on the
+	# pile and the map dropped there: the load puts it back at the road, once ---
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var road: Route = cw.road
+	var lay_i: int = int(road.nearest(cw.layby.x, cw.layby.z)["index"])
+	var far_i := _cw_road_i(road, cw, lay_i, cw.road_dir, 400.0)
+	await _cw_van_at(road, far_i)
+	var van_far := Vector2(c.global_position.x - cw.layby.x, c.global_position.z - cw.layby.z).length()
+	st.jump_to(st.index_of("stamp_beach"))
+	pb.global_position = cw.pile_at + Vector3(0.6, 0.6, 0.3)
+	cw.pile.append(pb)
+	cw.deliveries += 1
+	boot.map_state.holder = -2
+	cw._drop_map()
+	await place_player(p, deck + Vector3(0.6, 0.3, 0), 0.0)
+	await place_player(q, deck + Vector3(-0.6, 0.3, 0.4), 0.0)
+	await wait(1.0)
+	var d := SaveGame.collect(boot)
+	SaveGame.apply(boot, d)
+	await physics_frames(3)
+	var vd := Vector2(c.global_position.x - cw.layby.x, c.global_position.z - cw.layby.z).length()
+	var tw_side := c.global_transform.basis.x * (1.0 if c.global_transform.basis.x.dot(cw.tower_xf.origin - c.global_position) > 0.0 else -1.0)
+	var pl_ok := true
+	for pl in [p, q]:
+		var pd := Vector2(pl.global_position.x - c.global_position.x, pl.global_position.z - c.global_position.z).length()
+		if pl.seat != null or pd > 6.0 or tw_side.dot(pl.global_position - c.global_position) < 1.0:
+			pl_ok = false
+	var maps2 := get_tree().get_nodes_in_group("tower_map").size()
+	var res := "story %s, van %.1f m from the lay-by (was %.0f m), engine %s, brake %s, players by it on its tower side %s, keeper %s, stack %d, pile %d, map %d (pickups %d), stamps %d" % [
+		st.current()["id"], vd, van_far, c.engine_on, c.parking_brake, pl_ok, cw.creature != null, cw.boxes_on_stack(), cw.boxes_on_pile().size(),
+		boot.map_state.holder, maps2, boot.map_state.stamps.size()]
+	log_line("cw load back road: saved on the deck: %s" % res)
+	var ok6: bool = st.current()["id"] == "tower" and vd < 3.0 and not c.engine_on and c.parking_brake and pl_ok and cw.creature == null \
+		and cw.boxes_on_stack() == 3 and cw.boxes_on_pile().is_empty() and boot.map_state.holder == 0 and maps2 == 0
+	# ... after a good pin: no reset (the deck, the story on)
+	await place_player(p, deck + Vector3(0.6, 0.3, 0), 0.0)
+	st.flags["tower_done"] = true
+	st.jump_to(st.index_of("to_beach"))
+	await wait(0.5)
+	var d2 := SaveGame.collect(boot)
+	SaveGame.apply(boot, d2)
+	await physics_frames(3)
+	var stay: bool = p.global_position.distance_to(deck) < 2.5 and st.current()["id"] == "to_beach" and st.flags.has("tower_done")
+	log_line("cw load back road: after a good pin, saved on the deck: P1 %.1f m from the deck, story %s, done %s" % [p.global_position.distance_to(deck), st.current()["id"], st.flags.has("tower_done")])
+	# ... from another story step (the ghat, the van far off): nothing moves. (First try at to_tower: the players on
+	# the deck finished to_tower at once, so the save was at `tower` and rightly went back to the road.)
+	st.flags.erase("tower_done")
+	st.jump_to(st.index_of("ghat"))
+	await _cw_van_at(road, far_i)
+	var at_step: String = st.current()["id"]
+	var d3 := SaveGame.collect(boot)
+	SaveGame.apply(boot, d3)
+	await physics_frames(3)
+	var vd3 := Vector2(c.global_position.x - cw.layby.x, c.global_position.z - cw.layby.z).length()
+	log_line("cw load back road: saved at %s with the van %.0f m off: it stays %.0f m off" % [at_step, van_far, vd3])
+	check(ok6 and stay and vd3 > 300.0 and at_step == "ghat", "cw_load_back_road: a mid-puzzle save on the deck (the van driven %.0f m off) loads at the road: %s; after a good pin it stays on the deck (%s); at another step nothing moves (%.0f m)" % [van_far, res, stay, vd3])
+	_ts_set(1.0)
+
+
 ## P takes box `k` off the stack and gets under it with the real keys (E picks it up, E again gets under it).
 func _cw_box_on(p: PlayerRig, cw: CoastWatch, k: int) -> CardboardBox:
 	var bx: CardboardBox = cw.boxes[k]

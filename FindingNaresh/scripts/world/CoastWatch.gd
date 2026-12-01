@@ -1103,7 +1103,7 @@ func spawn() -> void:
 	creature.name = "TowerCreature"
 	# the keeper (spec L2): darker against the pale mist, its own round, sight from its head, not up at the deck
 	creature.skin_color = Color(0.10, 0.11, 0.13, 0.9)
-	creature.keeps_post = true
+	creature.keeps_post = not Plant.on("keeper_follows_naresh")     # edge case 9: a dev-spawned Naresh near it
 	creature.light = 0
 	creature.turn_cap = 60.0
 	creature.sight_head = not Plant.on("sight_body")
@@ -1144,7 +1144,9 @@ func spawn() -> void:
 
 ## F1 (Puzzles, or a story jump to the tower or before): the creature gone
 ## until someone comes near again, its first line said again.
-func reset() -> void:
+## keep_story (job 4, a mid-puzzle load: `after_load`): the journal's note and the flags stay as saved; a story or
+## Puzzles jump (DevMenu WAY_OUT_RESETS) clears them too (spec edge case 7: tower_done, the note read).
+func reset(keep_story := false) -> void:
 	# L4 / L5 (spec edge case 7): the boxes back on their stack, the pile empty, a map on it back with P1
 	if _carry != null and is_instance_valid(_carry):
 		_carry.unstow()
@@ -1155,7 +1157,7 @@ func reset() -> void:
 			p.leave_box(false)
 		if p.held != null and p.held in boxes:
 			p.drop_held()
-	for i in mini(boxes.size(), _stack_xf.size()):
+	for i in (0 if Plant.on("reset_keeps_pile") else mini(boxes.size(), _stack_xf.size())):
 		var bx := boxes[i]
 		if not is_instance_valid(bx):
 			continue
@@ -1165,9 +1167,10 @@ func reset() -> void:
 		bx.linear_velocity = Vector3.ZERO
 		bx.angular_velocity = Vector3.ZERO
 		bx.reset_physics_interpolation()
-	pile.clear()
-	deliveries = 0
-	removals = 0
+	if not Plant.on("reset_keeps_pile"):
+		pile.clear()
+		deliveries = 0
+		removals = 0
 	box_events.clear()
 	var ms = get_tree().current_scene.get("map_state")
 	if ms != null and ms.holder == -2:
@@ -1186,6 +1189,13 @@ func reset() -> void:
 	var st = get_tree().current_scene.get("story")
 	if st != null:
 		st.flags.erase("tower_seen")
+		if not keep_story:
+			# edge case 7 (job 4): a jump back to the tower (or before) puts the puzzle back as it was: not done, the
+			# note not read
+			st.flags.erase("tower_done")
+			for k in range(st.notes.size() - 1, -1, -1):
+				if String(st.notes[k].get("id", "")) == "tower":
+					st.notes.remove_at(k)
 	# L6: the gulls back on the rail, the creak counter cleared
 	_gulls_home()
 	creaks = 0
@@ -1452,6 +1462,64 @@ func match_story() -> void:
 	var ms = get_tree().current_scene.get("map_state")
 	if ms != null and ms.holder == -2 and get_tree().get_nodes_in_group("tower_map").is_empty():
 		_drop_map()
+
+
+## Spec edge case 6 + review #9 (job 4): a save made in the middle of the puzzle (the story at `tower` or `stamp_beach`,
+## no good pin yet) loads back at the road, as the ghat's goes back before its encounter (Ghat.adjust_save): the story at
+## `tower`, the van parked at the lay-by (wherever it had been driven), both players on foot beside it on its tower side,
+## the boxes on their stack, the map back with P1, no pin. One road reset, written into the save itself; a walk's raw
+## save points (SaveGame.collect raw) never do this. After a good pin, or at any other step, nothing changes.
+func adjust_save(out: Dictionary) -> void:
+	if Plant.on("load_keeps_deck"):
+		return
+	var sd: Dictionary = out.get("story", {})
+	var obj := String(sd.get("objective", ""))
+	var flags: Dictionary = sd.get("flags", {})
+	if not obj in ["tower", "stamp_beach"] or flags.has("tower_done"):
+		return
+	var st = get_tree().current_scene.get("story")
+	if st != null and obj == "stamp_beach":
+		sd["index"] = st.index_of("tower")
+		sd["objective"] = "tower"
+	# the van at the lay-by, facing down the road (DevMenu._tower_jump's placement)
+	var fw := layby_fwd
+	fw.y = 0.0
+	fw = fw.normalized()
+	var vxf := Transform3D(Basis(Vector3.UP, atan2(-fw.x, -fw.z)), Vector3(layby.x, _ground.call(layby.x, layby.z) + 0.9, layby.z))
+	var cd: Dictionary = out.get("camper", {})
+	cd["xf"] = SaveGame._xf(vxf)
+	cd["park_brake"] = true
+	var s := 1.0 if vxf.basis.x.dot(tower_xf.origin - vxf.origin) > 0.0 else -1.0
+	var along := [-1.2, 1.6]
+	var pl: Array = out.get("players", [])
+	for i in pl.size():
+		var at: Vector3 = vxf * Vector3(s * 3.2, 0, float(along[mini(i, 1)]))
+		at.y = _ground.call(at.x, at.z) + 0.1
+		var to_t := tower_xf.origin - at
+		pl[i]["pos"] = SaveGame._v(at)
+		pl[i]["yaw"] = atan2(-to_t.x, -to_t.z)
+		pl[i]["pitch"] = 0.0
+		pl[i]["seat"] = ""
+	# the boxes on their stack (reset() puts them there again after the load: the keeper's carry isn't saved)
+	for e in out.get("items", []):
+		var nm := String(e.get("name", ""))
+		for k in mini(boxes.size(), _stack_xf.size()):
+			if is_instance_valid(boxes[k]) and String(boxes[k].name) == nm:
+				e["xf"] = SaveGame._xf(global_transform * _stack_xf[k])
+				e.erase("slot")
+	var md: Dictionary = out.get("map", {})
+	if int(md.get("holder", 0)) == -2:
+		md["holder"] = 0
+	md["stamps"] = []
+	out["cw_road"] = true
+
+
+## After SaveGame.apply (job 4): a road-reset save puts the puzzle itself back too (the keeper gone until someone comes
+## near, boxes, pile, gulls, any pin waiting to come out), keeping the journal and flags as saved.
+func after_load(d: Dictionary) -> void:
+	if bool(d.get("cw_road", false)):
+		reset(true)
+		print("[cw] loaded mid-puzzle: back at the road (the lay-by), the puzzle as it starts")
 
 
 # --- L6: the ramp's creak, the gulls on its rail (a thrown shell: Carryable._shell_hit) --------------------------------

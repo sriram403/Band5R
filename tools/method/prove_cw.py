@@ -60,6 +60,11 @@ ROWS = {
     # job 4: the beams' hard straight edges (job 3's gulls picture)
     "beam_hard": ("cw_mist", ["cw_beam_soft"]),
     "beam_slab": ("cw_mist", ["cw_beam_endon"]),
+    # job 4: the edge cases 3, 6, 7, 9 (spec section 3)
+    "keeper_follows_naresh": ("cw_edges", ["cw_naresh_absent"]),
+    "box_wide": ("cw_edges", ["cw_ramp_box"]),
+    "reset_keeps_pile": ("cw_edges", ["cw_reset_jump"]),
+    "load_keeps_deck": ("cw_edges", ["cw_load_back_road"]),
     "beams_off": ("cw_mist", ["cw_keeper_readable"]),
     "mist_thick": ("cw_mist", ["cw_lighthouse_mist"]),
     # beam_zfight: no row; cw_mist_clip is a picture check (job 2: the flicker score couldn't tell the plant apart)

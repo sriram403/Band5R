@@ -108,6 +108,10 @@ extends RefCounted
 ##   beam_zfight     L3: each beam solid with a second solid beam a hair off it (z-fighting)
 ##   beam_hard       L3 (job 4, found in job 3's gulls picture): the beams as job 2 made them: bright to their very
 ##                   silhouette and cut off where they meet the ground or a trunk (pale slabs with hard straight edges)
+##   box_wide        edge 3 (job 4): every cardboard box 1.7 m wide (a box left on the 1.8 m ramp blocks it)
+##   load_keeps_deck edge 6 (job 4): a mid-puzzle save loads where it was made (on the deck, the van far off)
+##   reset_keeps_pile edge 7 (job 4): a jump back to the tower leaves the boxes where they were (on its pile)
+##   keeper_follows_naresh edge 9 (job 4): the keeper doesn't keep its post (a Naresh near it draws it off its round)
 ##   beam_slab       L3 (job 4, my own slip on the way, seen in the gulls picture): the beams' slant glow capped at 6,
 ##                   so a beam pointed near you saturates into a flat bright slab
 ##   box_seen_far    L4 / L7: a still box seen from 10 m (not 3)

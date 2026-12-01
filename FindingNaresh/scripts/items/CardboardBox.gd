@@ -18,13 +18,16 @@ func _ready() -> void:
 	mass = 2.5
 	var card := ToonMat.make(Color(0.72, 0.56, 0.36), 0.01)
 	var tape := ToonMat.make(Color(0.86, 0.78, 0.6), 0.008)
-	add_child(Build.box(SIZE, card, Vector3(0, SIZE.y * 0.5, 0), Vector3.ZERO, "Card"))
+	var sz := SIZE
+	if Plant.on("box_wide"):
+		sz.x = 1.7               # planted (#7 edge case 3): a box nearly as wide as the 1.8 m ramp
+	add_child(Build.box(sz, card, Vector3(0, SIZE.y * 0.5, 0), Vector3.ZERO, "Card"))
 	add_child(Build.box(Vector3(0.12, 0.01, SIZE.z + 0.01), tape, Vector3(0, SIZE.y + 0.003, 0), Vector3.ZERO, "Tape"))
 	for s in [-1.0, 1.0]:
 		add_child(Build.box(Vector3(0.12, 0.25, 0.01), tape, Vector3(0, SIZE.y - 0.12, s * (SIZE.z * 0.5 + 0.004)), Vector3.ZERO, "TapeEnd"))
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
-	sh.size = SIZE
+	sh.size = sz
 	cs.shape = sh
 	cs.position = Vector3(0, SIZE.y * 0.5, 0)
 	add_child(cs)
