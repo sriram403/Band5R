@@ -74,6 +74,7 @@ ROWS = {
     "map_desk_too": ("cw_map", ["cw_map_one_owner"]),
     "map_pickup_dead": ("cw_map", ["cw_map_pickup"]),
     "both_wake_far": ("cw_map", ["cw_both_taken"]),
+    "both_text_stale": ("cw_map", ["cw_both_texts"]),
     # L7, box your partner
     "box_partner_off": ("cw_partner", ["cw_box_partner"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed

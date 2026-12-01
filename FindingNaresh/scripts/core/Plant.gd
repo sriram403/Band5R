@@ -119,6 +119,8 @@ extends RefCounted
 ##   both_wake_far   L5: both taken, you still wake at the drop points (the both-rule off)
 ##   drop_inside     L5: taken by the tower you wake at the tower itself
 ##   box_partner_off L7: no "Put the box over P2" (box your partner gone)
+##   both_text_stale L5 (found in the both-taken picture, job 2): the partner taken a moment earlier is moved to the van
+##                   but their own take still says "You wake up on the ground by the pass"
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

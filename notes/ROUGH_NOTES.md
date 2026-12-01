@@ -1092,3 +1092,19 @@ happened, the fix, and the habit to keep.
   in front, so no peek; the camera sat 0.5 m from the wall. Fix: face the cover first (as cw_spots_peek does), peek,
   then wait for a clear line from the player's own head to the keeper mid-sweep. Habit: a picture helper copies the
   check's proven pose, not a new one.
+- **2026-12-01 (#7 job 2, L3), a "readable" check passed on beams nobody could see.** Assumed: >= 30 pixels
+  brighter by > 0.015 with the beams on = the player can read where it looks. Reality (the beams-on picture at
+  51 m): 556 pixels passed and no beam was visible; the spec's strength 0.10 added < 2 % light. Fix: strength 0.35;
+  the check counts pixels > 0.05 brighter, >= 150 from H2. Habit: set a picture check's threshold by LOOKING at the
+  passing picture first: if I can't see it, the threshold is too low.
+- **2026-12-01 (#7 job 2, L3), a whole-view flicker score can't see z-fighting.** Assumed: counting per-pixel
+  brighten-then-darken reversals over the view at 1x catches flicker. Reality: 0.0234 clean vs 0.0231 with the
+  planted twin beam; the frames are drawn at ~14 fps while saving, and the twin shows as a steady solid orange beam,
+  not a flicker. Fix: cw_mist_clip stays a picture check (frames looked at). Habit: try a metric on its plant ONCE
+  before building on it; a plant whose effect isn't the symptom (solid, not flickering) proves nothing either way.
+- **2026-12-01 (#7 job 2, L4), two test slips in the first t_cw_boxes run.** (1) Assumed: `_cw_box_on(p, cw, 0)`
+  takes box 0. Reality: E takes whatever box the aim finds (the stack's top one, TowerBox2); the test then measured
+  box 0 "85 m from the pile" while TowerBox2 lay on it. Fix: the helper returns the box P really holds / wears.
+  (2) Assumed: `pad_tap(X)` presses P2's X. Reality: no pad was connected in that scenario (p2dev=KBM), so the
+  press went nowhere. Fix: `boot._on_joy_changed(0, true)` first, as the other pad tests do. Habit: a test names
+  the thing it measures from the game's own state (who holds what), and a pad test starts by plugging the pad in.

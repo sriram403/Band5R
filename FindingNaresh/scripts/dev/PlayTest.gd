@@ -7982,7 +7982,10 @@ func _cw_box_on(p: PlayerRig, cw: CoastWatch, k: int) -> CardboardBox:
 	await physics_frames(3)
 	await tap(KEY_E)
 	await physics_frames(3)
-	return bx
+	# the box P really took (E takes whichever box the aim finds: the stack's top one, job 2's first run)
+	if p.in_box and p.box != null:
+		return p.box
+	return p.held as CardboardBox if p.held is CardboardBox else bx
 
 
 ## A ground point `side` m out from leg `leg` (the one from corner leg to leg + 1), `along` of the way along it.
@@ -8032,6 +8035,7 @@ func _cw_box_by_leg(cw: CoastWatch, who: PlayerRig) -> Dictionary:
 ## down; deaf and blind while its hands are full, sees again after; back on its round. Three boxes, tracked by name.
 func t_cw_boxes() -> void:
 	_cw_speed_on()
+	boot._on_joy_changed(0, true)      # P2 on a pad (its X); job 2's first run had no pad: X did nothing
 	var b: LevelBuilder = boot.builder
 	var cw := _cw()
 	var p := p1()
@@ -8087,9 +8091,14 @@ func t_cw_boxes() -> void:
 	var caught_ok := true
 	var carry_bad: Array[String] = []
 	for k in 2:
-		var bxk: CardboardBox = bx0 if k == 0 else await _cw_box_on(p, cw, 1)
-		if not p.in_box:
-			bxk = await _cw_box_on(p, cw, k)
+		if k > 0 or not p.in_box:
+			# a box still on the stack (one on the pile would be a legit take-back: job 2's second run did that)
+			var free_i := 0
+			for i in cw.boxes.size():
+				if not cw.boxes[i] in cw.pile and cw.boxes[i].stowed_in == null:
+					free_i = i
+			await _cw_box_on(p, cw, free_i)
+		var bxk: CardboardBox = p.box
 		await _cw_call(cw, 2, 20.0)
 		var f2 := -cr.global_transform.basis.z
 		f2.y = 0.0
@@ -8107,7 +8116,12 @@ func t_cw_boxes() -> void:
 		var grace := p.taken_grace
 		var off := not p.in_box
 		if k == 0 and lifted:
-			await look_at_point(p, cr.global_position + Vector3.UP * 1.5)
+			# a step back (the box starts at P1's own head) and look
+			var back := p.global_position - cr.global_position
+			back.y = 0.0
+			p.global_position = p.global_position + back.normalized() * 4.0
+			p.reset_physics_interpolation()
+			await look_at_point(p, cr.global_position + Vector3.UP * 1.3)
 			await shot("cw_box_lift")
 		# P1 steps back out of the way (to the lay-by); P2 stands in the open 10 m in front of it while it carries
 		await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
@@ -8244,6 +8258,7 @@ func _cw_taken_at(cw: CoastWatch, who: PlayerRig, at: Vector3) -> bool:
 ## up there; its text; the desk at P2's can't give it out meanwhile; both taken; where you wake.
 func t_cw_map() -> void:
 	_cw_speed_on()
+	boot._on_joy_changed(0, true)      # P2 on a pad (X picks up, D-Down opens the map)
 	var b: LevelBuilder = boot.builder
 	var cw := _cw()
 	var p := p1()
@@ -8370,9 +8385,15 @@ func t_cw_map() -> void:
 	p.taken_grace = 0.0
 	q.taken_grace = 0.0
 	await place_player(q, lay + Vector3(3, 0.5, 0), 0.0)
+	# the keeper called first: _cw_call calms it, and calming cancels any take under way (job 2's first run
+	# cancelled P2's take here, so P1 woke alone at the drop point)
+	await _cw_call(cw, 2, 25.0)
+	var q_msgs: Array[String] = []
+	var p_msgs: Array[String] = []
+	q.message.connect(func(t, _s): q_msgs.append(String(t)))
+	p.message.connect(func(t, _s): p_msgs.append(String(t)))
 	Taken.take(q, cr)                      # declared: P2 taken first (by code, at the lay-by, 60+ m off)
 	await wait(0.5)
-	await _cw_call(cw, 2, 25.0)
 	var fw2 := -cr.global_transform.basis.z
 	fw2.y = 0.0
 	var at2 := cr.global_position + fw2.normalized() * 10.0
@@ -8395,6 +8416,12 @@ func t_cw_map() -> void:
 		took3, dv1, dv2, leak0, c.fuel_leak, tm4 != null, ms.holder, back_t])
 	check(took3 and dv1 < 6.0 and dv2 < 6.0 and c.fuel_leak > leak0 and tm4 != null and ms.holder == -2 and back_t >= 0.0,
 		"cw_both_taken: P2 taken, then P1 with the map 30+ m away: both wake by the van with a leak, the map stays on the pile, the keeper on its round (%.0f s)" % back_t)
+	# found in the picture (job 2): P2, taken a moment before P1, stood by the van but was told "by the pass"
+	var q_last := q_msgs[-1] if not q_msgs.is_empty() else ""
+	var p_last := p_msgs[-1] if not p_msgs.is_empty() else ""
+	log_line("cw both taken texts: P2's last '%s'; P1's last '%s'" % [q_last, p_last])
+	check(took3 and q_last.contains("van") and p_last.contains("van") and not q_last.contains("pass"),
+		"cw_both_texts: both taken: each player's last text says they woke by the van (P2 '%s')" % q_last)
 	await shot("cw_map_both_van")
 	_ts_set(1.0)
 
@@ -8404,6 +8431,7 @@ func t_cw_map() -> void:
 ## seated. And a partner boxed by you is as safe by the keeper's leg as anyone in a box.
 func t_cw_partner() -> void:
 	_cw_speed_on()
+	boot._on_joy_changed(0, true)      # P2 on a pad (X)
 	var b: LevelBuilder = boot.builder
 	var cw := _cw()
 	var p := p1()
@@ -8427,9 +8455,12 @@ func t_cw_partner() -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+	await wait(0.5)                      # P2 on their feet first (still falling = not "on the floor": job 2's first run)
 	await look_at_point(p, q.global_position + Vector3.UP * 0.9)
 	await physics_frames(3)
 	var prompt1 := p.prompt_text
+	log_line("cw box your partner: P2 %.2f m in front of P1 (the held box between them), on the floor %s" % [
+		Vector2(q.global_position.x - p.global_position.x, q.global_position.z - p.global_position.z).length(), q.is_on_floor()])
 	await tap(KEY_E)
 	await physics_frames(4)
 	var a1 := q.in_box and q.box == bx and p.held == null
@@ -8453,6 +8484,9 @@ func t_cw_partner() -> void:
 	var guard_bad: Array[String] = []
 	var c := camper()
 	for case in ["holding", "in a box", "seated"]:
+		if p.in_box:
+			p.leave_box(true)            # (a guard's E with nobody to box puts P1 under it: lift it off again)
+			await physics_frames(2)
 		if p.held != bx:
 			p.drop_held()
 			p.pick_up(bx)
@@ -8461,12 +8495,16 @@ func t_cw_partner() -> void:
 		match case:
 			"holding":
 				await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
-				q.pick_up(cw.shells[0])
+				var sh: Carryable = cw.shells[0]
+				sh.global_position = q.global_position + Vector3.UP * 1.0     # into reach first (a far item snags off)
+				q.pick_up(sh)
 			"in a box":
-				q.pick_up(cw.boxes[1])
+				await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+				var ob: CardboardBox = cw.boxes[1] if cw.boxes[1] != bx else cw.boxes[0]
+				ob.global_position = q.global_position + Vector3.UP * 0.6
+				q.pick_up(ob)
 				await physics_frames(2)
 				q.enter_box()
-				await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
 			"seated":
 				q.enter_seat(c, c.seat_nodes["passenger"], "passenger")
 				await physics_frames(10)
@@ -8475,9 +8513,11 @@ func t_cw_partner() -> void:
 				outw.y = 0.0
 				await place_player(p, q.global_position + outw.normalized() * 1.2 + Vector3(0, 0.0, 0), 0.0)
 		await look_at_point(p, q.global_position + Vector3.UP * 0.9)
-		await physics_frames(3)
+		await wait(0.5)                  # both on their feet (job 2: a partner still falling isn't "on the floor")
 		var pr := p.prompt_text
 		var held_before := q.held
+		log_line("cw partner guard '%s': P2 holds %s, in a box %s, seated %s, %.2f m off; P1's prompt '%s'" % [case, q.held.name if q.held else "-",
+			q.in_box, q.seat != null, Vector2(q.global_position.x - p.global_position.x, q.global_position.z - p.global_position.z).length(), pr])
 		await tap(KEY_E)
 		await physics_frames(4)
 		if q.box == bx or pr.contains("over P2") or q.held != held_before:
@@ -8494,12 +8534,19 @@ func t_cw_partner() -> void:
 		return
 	# --- cw_box_partner_hides: P2 boxed by P1, kept still 4 m off the road-side leg while it walks past ---
 	cr.passive = false
+	if p.in_box:
+		p.leave_box(true)
+		await physics_frames(2)
+	if q.seat != null:
+		q.force_exit = true
+		await physics_frames(6)
 	if p.held != bx:
 		p.drop_held()
 		p.pick_up(bx)
 		await physics_frames(2)
 	await place_player(p, spot + Vector3(0, 0.4, 0), 0.0)
 	await place_player(q, spot + fwd * 1.2 + Vector3(0, 0.4, 0), p.yaw + PI)
+	await wait(0.5)
 	await look_at_point(p, q.global_position + Vector3.UP * 0.9)
 	await physics_frames(3)
 	await tap(KEY_E)

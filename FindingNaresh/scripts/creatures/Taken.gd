@@ -166,6 +166,15 @@ func _move_player() -> void:
 			partner.velocity = Vector3.ZERO
 			partner.reset_physics_interpolation()
 			partner.say("Everything goes white... You are back at the van. Something has been at it: it smells of fuel.", 6.0)
+			# the partner's own take may still be running (taken a moment before you): it wakes them at the van too,
+			# with the van's text, not "by the pass" (found by #7's both-taken picture, job 2, 2026-12-01)
+			if not Plant.on("both_text_stale"):
+				for n in get_tree().get_nodes_in_group("taken"):
+					var other := n as Taken
+					if other != self and other.player == partner and not other._cancelled:
+						other.both = true
+						other.near = "the van"
+						other.to = partner.global_position
 			camper.fuel_leak = maxf(camper.fuel_leak, Camper.CREATURE_LEAK)
 			camper.attack.leak_left = VanAttack.TAKEN_LEAK_S
 

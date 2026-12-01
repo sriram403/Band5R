@@ -1021,3 +1021,64 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   the sea paler in the mist), `test_cw_clip_clean_grid.png` (12 consecutive frames at 1x: the beam steady, no
   speckle), `test_cw_clip_zfight_grid.png` (the plant: a solid orange beam), `test_cw_box_pile.png` (the beam
   at close range). The mist itself is faint near the tower (it shows at 200 m+): for the polish stage.
+
+## 2026-12-01 #7 the coast watchtower, L4 boxes + the keeper's pile (branch `g16`, build job 2)
+- **Changed:** `Creature.box_catch` (Callable, unset for every other creature): a keeper that reaches someone in a
+  box calls it instead of `Taken.take` (`took` is now emitted only for real takes). `Creature.carrying`: arms out
+  70 deg from new shoulder pivots. `CoastWatch.box_catch`: the box comes off (`leave_box(false)`, no grace), is
+  stowed in a slot on the keeper and lifted from where it sat to chest height over 1 s (phase "lift"), carried at
+  1.5 m/s to the pile P = local (-2.0, -3.6) (phase "carry", `passive`: deaf and blind), put down tumbled at the
+  first free one of four uneven places round P, then back to the nearest corner. `pile` (by identity), `deliveries`,
+  `removals`, `box_events`; `_watch_pile` counts a box taken back when it is held, worn or moved > 2 m off.
+  `reset()` puts the three boxes back on their stack transforms (from worn / held / carried too), empties the pile.
+  Plants in `PlayerRig.sight_range` (box_seen_far), `Creature._look` (box_ignored), `Creature._move`
+  (box_caught_takes). New scenario `t_cw_boxes` (2x, ~68 game s; the keeper called to its leg, declared).
+- **Results:** clean 6 / 6 PASS (`appdata/method/job2_runs/cw_boxes_clean3.log`): still in a box 4 m off its leg,
+  suspicion 0.00; a box moved 20 m ahead -> it stares from 4.52 m; two catches: lifted, never taken, carried 15 m
+  in 12.9 s, put down 0.14 m from P, back on its round after 13.5 s (route deadline 20.8 s); while carrying, P2
+  standing 10 m in front neither seen nor taken, seen again after; pile by name 2 / 2, after P2 took TowerBox2 back
+  1 / 1; three boxes after the catches, a reset and save + load. **Plants NOT yet proved** (game minutes):
+  box_seen_far, box_ignored, box_caught_takes, carry_sees, box_dropped_where_caught, box_spawn_new (rows in
+  `prove_cw.py`).
+- **Pictures looked at:** `test_cw_box_lift.png` (the box rising in front of the keeper, its beam on; P1's view
+  still fading out of the box view: by design, 0.25 s), `test_cw_box_pile.png` (two boxes on the ground by the
+  front legs, the keeper beside them).
+- **Could break:** every creature's take (unchanged unless `box_catch` is set: only the keeper); the arm pivots
+  (same mesh, same place); `reset()` on a story jump (boxes restacked); saves (boxes are ordinary carryables).
+
+## 2026-12-01 #7 the coast watchtower, L5 the map falls on the pile (branch `g16`, build job 2)
+- **Changed:** `CoastWatch._on_took` (the keeper's `took`, deferred): the map holder taken at `tower` /
+  `stamp_beach` -> `MapState.holder = -2` and a `TowerMap` (new `scripts/world/TowerMap.gd`: a folded sheet that
+  flutters down 1.4 m onto the ground at the pile, then "Pick up the map", E / X) - no carry animation (review #13).
+  -1 is the desk at P2's only (review #9): `HouseInterior` gives the map out only at -1; `MapState.who_has_it(-2)` =
+  "The map fell at the foot of the watchtower, on its pile."; `reset()` gives a map on the pile back to P1 and
+  removes the pickup; `SaveGame.apply` calls `coast_watch.match_story` (a holder -2 save remakes the pickup; the full
+  mid-puzzle load rule is edge case 6, job 3). Plants in `Taken` (both_wake_far, drop_inside).
+- **Bug found (the both-taken picture) and fixed:** `Taken`, both taken in quick succession: the partner taken a
+  moment earlier was moved to the van, but their own take sequence still said "You wake up on the ground by the
+  pass" (and could have moved them on to the pass). Now the second take turns the partner's running take into the
+  van's too. New check cw_both_texts + plant both_text_stale.
+- **Results:** clean 9 / 9 PASS (`job2_runs/cw_map_clean3.log`): the map 0.78 m from P, on the ground; woke 343 m
+  away, 337 m from the tower; both texts; the desk offers nothing while it lies there; P2 (pad X) picks it up and
+  opens it (D-Down); taken on the lower ramp -> on the pile, P1 (E) picks it up; both taken -> both 2.7 m from the
+  van, leak 0 -> 1, the map stays on the pile; both told "by the van". **Plants, all PROVED (lane b):**
+  cw_map_drops / map_goes_with; cw_drop_point / drop_inside; cw_map_text / map_text_desk; cw_map_one_owner /
+  map_desk_too; cw_map_pickup / map_pickup_dead; cw_both_taken / both_wake_far; cw_both_texts / both_text_stale.
+  Not proved: cw_map_drops_ramp has no plant of its own (map_goes_with stops the run before it).
+- **Could break:** `t_map`, `t_save` (holder -2 kept by to_dict / from_dict), the desk at P2's (`t_opening`),
+  every two-player take (`t_taken`, `stealth`).
+
+## 2026-12-01 #7 the coast watchtower, L7 box your partner (branch `g16`, build job 2)
+- **Changed:** `PlayerRig._box_partner_target` / `box_partner`: holding a box, your partner within 2.3 m and 40 deg
+  of your aim, on the floor, hands empty, not in a box, not seated / on a ladder / taken / knocked: the prompt
+  "[E / X]  Put the box over P2" and the press puts it over them (`wear`, as if they got under it); they lift it off
+  with their own button and hold it. Plant box_partner_off. New scenario `t_cw_partner` (2x, ~35 game s).
+- **Changed from the spec (measured):** reach 2.3 m, not 1.6: the held box itself keeps the partner 1.89-1.90 m
+  away, so 1.6 m never reached anyone in front of you.
+- **Results:** clean 2 / 2 PASS (`job2_runs/cw_partner_clean5.log`): P1 (E) boxes P2, P2 (X) lifts it off; P2 (X)
+  boxes P1, P1 (E) lifts it off; no prompt when P2 holds a shell, is in a box or is seated; P2 boxed by P1 stays
+  hidden 4 m off the keeper's leg (suspicion 0.00). Plants: cw_box_partner / box_partner_off PROVED;
+  cw_box_partner_hides / box_seen_far not run yet (it is the L4 row's plant too).
+- **Picture looked at:** `test_cw_partner_boxed.png`: P2's head shows above the box in P1's view, 4 physics frames
+  after boxing (the crouch may still be easing in) - to check (job 3).
+- **Could break:** carrying a box near your partner (E now boxes them instead of you): `t_carry`, the hiding tests.

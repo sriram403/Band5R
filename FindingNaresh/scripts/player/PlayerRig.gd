@@ -1018,7 +1018,9 @@ func leave_box(hold := true) -> void:
 
 ## #7 S1, box your partner (spec L7): holding a box, your partner right in front of you (within 1.6 m, in your
 ## aim), on their feet with empty hands, not in a box, not taken, not seated or on a ladder.
-const BOX_PARTNER_REACH := 1.6
+## measured 2026-12-01 (job 2): the held box itself (0.95 m) keeps a partner 1.9 m off, so the spec's 1.6 m never
+## reached anyone standing in front of you; 2.3 m
+const BOX_PARTNER_REACH := 2.3
 
 
 func _box_partner_target() -> PlayerRig:
