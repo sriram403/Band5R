@@ -40,6 +40,18 @@ ROWS = {
     "rows": ("cw_place", ["cw_not_rows"]),
     "sign_post_front": ("cw_place", ["cw_sign_readable"]),
     "boxes_row": ("cw_place", ["cw_boxes_stacked"]),
+    # L2, the keeper's round (each planted run ends at its target check: t_cw_round's _cw_stop_for)
+    "spawn_any_story": ("cw_round", ["cw_spawn_story"]),
+    "keeper_blind": ("cw_round", ["cw_seen_open"]),
+    "no_ramp_funnel": ("cw_round", ["cw_ramp_chase"]),
+    "sight_body": ("cw_round", ["cw_sight_head"]),
+    "fov_wide": ("cw_round", ["cw_blind_behind"]),
+    "keeper_fast": ("cw_round", ["cw_speed"]),
+    "no_corner_stop": ("cw_round", ["cw_round_corners"]),
+    "no_sweep": ("cw_round", ["cw_sweep"]),
+    "looks_back": ("cw_round", ["cw_never_back"]),
+    "sees_up": ("cw_round", ["cw_deck_unseen"]),
+    "round_reversed": ("cw_round", ["cw_ramp_window"]),
 }
 
 

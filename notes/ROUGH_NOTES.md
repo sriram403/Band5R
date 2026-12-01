@@ -1061,3 +1061,19 @@ happened, the fix, and the habit to keep.
   counts the scatter pines and round trees too, and a view lane is cut from the deck to the lighthouse. Habit: a
   probe's blockers list = everything DRAWN between, not only what has a collider; look at the picture before
   believing a view check.
+- **2026-12-01 (#7 L2), global transforms read while the world is built: every casuarina "stood" at (0, 0, 0).**
+  Assumed: `node.global_transform` / `global_position` work right after `add_child` in `CoastWatch.setup`. Reality:
+  the world isn't in the scene tree while the builder runs, so every global READ returned the identity (549
+  "!is_inside_tree()" errors in each run's log, unread for a whole layer) and the probes' tree list put all trees at
+  the origin: the sea / deck probes never saw a single casuarina (why `belt_tall` could never fail, three "fixes"
+  in). Writes happened to land right (this node and the world sit at the origin). Fix: build code uses local
+  `transform` / `position`. Habit: grep a new scenario's log for ERROR lines on the first run, not only PASS / FAIL;
+  a plant that "can't fail" after two calibrations points at the check's inputs first.
+- **2026-12-01 (#7 L2), the box stack stood on H1's sight line.** Assumed: the boxes by the sign are dressing near
+  the van, out of any sight line. Reality: the stack sat 0.4 m off the straight line from H1 to the tower, so the
+  top box hid a peek over the lobster pots (diagnosed by logging what the head ray hit: "TowerBox2"). Moved ~2.5 m
+  off that line. Habit: when a sight check fails, log WHAT the ray hit before moving anything.
+- **2026-12-01 (#7 job 1), the game-minute budget went to whack-a-mole, not to proofs.** ~16 of ~38 game minutes
+  were cw_place reruns while hiding the sea down the road; the L2 plants could not be proved inside the budget.
+  Habit: when a layer's look-and-feel tuning starts to loop, cap it in game minutes up front and keep the proof
+  minutes (each plant run x rows) reserved.

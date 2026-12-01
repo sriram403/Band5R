@@ -104,6 +104,12 @@ var look_point := Vector3.INF        ## the head turns to this (within reach of 
 var show_interest := -1.0            ## 0..1, eyes and whine follow this when >= 0 (else suspicion)
 var face_rate := 2.5                 ## how fast it turns to a director's "face" point
 var turn_cap := 0.0                  ## deg/s at most while turning to "face" (0 = no cap)
+## #7, the watchtower's keeper (CoastWatch); all off by default, so no other creature changes:
+var sight_head := false              ## its field of view is centred on its head (head_forward), not its body
+var sight_up_deg := INF              ## someone more than this above its eyes' horizontal isn't seen
+var head_yaw := NAN                  ## a puzzle turns the head itself (rad from the body; NAN: look_point)
+var fov_deg := FOV_DEG               ## its field of view
+var skin_color := Color(0.16, 0.17, 0.2, 0.82)
 var _rig: Node3D                     ## everything you see, hinged at the feet
 var _head: Node3D
 var _lean := 0.0
@@ -152,7 +158,7 @@ func _build() -> void:
 	_rig.name = "Rig"
 	add_child(_rig)
 	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.16, 0.17, 0.2, 0.82)
+	skin.albedo_color = skin_color
 	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	skin.roughness = 1.0
 	_rig.add_child(Build.cyl(0.2, HEIGHT - 0.5, skin, Vector3(0, (HEIGHT - 0.5) * 0.5, 0), Vector3.ZERO, 8, "Body"))
@@ -342,7 +348,7 @@ func _look(dt: float) -> void:
 	seen_now.clear()
 	box_moved = false
 	var eye := global_position + Vector3.UP * (HEIGHT - 0.27)
-	var fwd := -global_transform.basis.z
+	var fwd := head_forward() if sight_head else -global_transform.basis.z
 	var space := get_world_3d().direct_space_state
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
@@ -360,8 +366,12 @@ func _look(dt: float) -> void:
 			continue
 		if d > CLOSE_SENSE:
 			var flat := Vector3(to.x, 0, to.z).normalized()
-			if rad_to_deg(fwd.angle_to(flat)) > FOV_DEG * 0.5:
+			if rad_to_deg(fwd.angle_to(flat)) > fov_deg * 0.5:
 				continue
+			if sight_up_deg < 90.0:
+				var mid := p.global_position + Vector3.UP * (p.eye_height * 0.55)
+				if rad_to_deg(atan2(mid.y - eye.y, Vector2(mid.x - eye.x, mid.z - eye.z).length())) > sight_up_deg:
+					continue
 			# the head ray follows the head: peeking puts it out past the cover
 			if not _line_clear(space, eye, p, p.head.global_position + Vector3.UP * 0.1) \
 					and not _line_clear(space, eye, p, p.global_position + Vector3.UP * (p.eye_height * 0.55)):
@@ -560,10 +570,21 @@ func _move(delta: float) -> void:
 			goal = dd["goal"]
 			_dir_speed = float(dd.get("speed", -1.0))
 			face = dd.get("face", Vector3.INF)
+	elif not is_nan(head_yaw):
+		head_yaw = 0.0                   # its own business (a noise, a chase): the head looks where the body does
 	for f in funnels:
 		var box: AABB = f["box"]
 		if box.has_point(goal) and not box.has_point(global_position):
 			goal = f["entry"]
+			# #7: a funnel with an "approach" (the watchtower's ramp): off the ramp's line it goes to the ramp's
+			# foot first, then straight up the middle (not through the rails from the side)
+			if f.has("approach"):
+				var ap: Vector3 = f["approach"]
+				var en: Vector3 = f["entry"]
+				var me := Vector3(global_position.x, 0, global_position.z)
+				var on := Geometry3D.get_closest_point_to_segment(me, Vector3(ap.x, 0, ap.z), Vector3(en.x, 0, en.z))
+				if me.distance_to(on) > 0.6:
+					goal = ap
 	goal_now = goal
 	var to := goal - global_position
 	to.y = 0.0
@@ -662,7 +683,10 @@ func _show(delta: float) -> void:
 		yaw = clampf(atan2(-lp.x, -lp.z), deg_to_rad(-110.0), deg_to_rad(110.0))
 		var flat := Vector2(lp.x, lp.z).length()
 		pitch += clampf(atan2(lp.y - (HEIGHT - 0.3), maxf(flat, 0.3)), -0.7, 0.5)
-	_head.rotation.y = lerp_angle(_head.rotation.y, yaw, 1.0 - exp(-delta * 5.0))
+	if not is_nan(head_yaw):
+		_head.rotation.y = head_yaw              # a puzzle turns it (the keeper's sweep), exactly
+	else:
+		_head.rotation.y = lerp_angle(_head.rotation.y, yaw, 1.0 - exp(-delta * 5.0))
 	_head.rotation.x = lerpf(_head.rotation.x, pitch, 1.0 - exp(-delta * 4.0))
 	# crouched down at something, it sniffs
 	if pose == "crouch" and _crouch > 0.7:
@@ -673,6 +697,33 @@ func _show(delta: float) -> void:
 			Sfx.play3d("sniff", _head.global_position, -2.0)
 	else:
 		_sniff_t = 0.4
+
+
+## Could it see someone standing still at `feet` right now? Its real sight rules (range for standing, the field of
+## view from its head or body, the up limit, a clear line to the head or the body), for a point with nobody there:
+## the #7 probes (the ramp's safe window, the deck) ask this.
+func sees_standing_at(feet: Vector3) -> bool:
+	var eye := global_position + Vector3.UP * (HEIGHT - 0.27)
+	var to := feet - global_position
+	var d := to.length()
+	var reach := minf(float(PlayerRig.SIGHT_STAND[clampi(light, 0, 2)]), sight_cap)
+	if d > maxf(reach, CLOSE_SENSE):
+		return false
+	if d <= CLOSE_SENSE:
+		return true
+	var fwd := head_forward() if sight_head else -global_transform.basis.z
+	if rad_to_deg(fwd.angle_to(Vector3(to.x, 0, to.z).normalized())) > fov_deg * 0.5:
+		return false
+	var head := feet + Vector3.UP * (PlayerRig.STAND_HEIGHT - 0.06)
+	var mid := feet + Vector3.UP * ((PlayerRig.STAND_HEIGHT - 0.16) * 0.55)
+	if sight_up_deg < 90.0 and rad_to_deg(atan2(mid.y - eye.y, Vector2(mid.x - eye.x, mid.z - eye.z).length())) > sight_up_deg:
+		return false
+	var space := get_world_3d().direct_space_state
+	for t in [head, mid]:
+		var q := PhysicsRayQueryParameters3D.create(eye, t, 1 | 8 | Carryable.LAYER, [get_rid()])
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
 
 
 ## Where its eyes are (tests and the puzzles read it).

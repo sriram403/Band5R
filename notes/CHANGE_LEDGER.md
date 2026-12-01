@@ -949,3 +949,29 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   straight down Beach Road towards Bessi (>= 20 m within 7 m of a road, < 3 m up: nothing beside a road can hide
   them; 8 such lines) - a question for the user; `cw_deck_view` aims at the promenade's two ends (its middle is behind
   trees by the beach, 650-690 m out), so 14 targets not 15.
+
+## 2026-12-01 #7 the coast watchtower, L2 the keeper's round (branch `g16`, build job 1)
+- **Changed:** `Creature`: new options, all off by default (`sight_head`, `sight_up_deg`, `head_yaw`, `fov_deg`,
+  `skin_color`), `sees_standing_at(feet)` (its real sight rules for a probe point), a funnel may carry an
+  "approach" (off the ramp's line it goes to the foot first, then up the middle), and with a director its head
+  looks straight ahead whenever the director isn't steering. `CoastWatch`: the keeper (darker, keeps its post, day
+  sight, 60 deg/s turns, FOV from the head, sight up to 24 deg) on the director `_keeper_round`: K3 -> K4 -> K1 -> K2
+  -> K3 at 1.5 m/s, a 7 s corner (sweep out 90 deg at 30 deg/s, hold 1 s, back, turn on at 60 deg/s, never through
+  the way it came); busy -> back to the nearest corner; a ramp funnel while it exists; it wakes only at to_tower /
+  tower / stamp_beach before `tower_done`. The build code reads LOCAL transforms (global reads at build time gave
+  the origin: every casuarina had sat at (0, 0, 0) for the L1 probes). The box stack + sign moved off H1's line to
+  the tower. `t_tower` (QUICK_WORLD smoke) rewritten over the new rules (jump, round, seen in the open, hidden
+  behind B1, peek seen, up the ramp, the old beach pin until L9). New scenario `t_cw_round` (2x, ~5 game min).
+- **Measured:** loop 104.1 s; corners 7.0 s within 0.3 m; leg speed 1.50 m/s; sweep 90 deg; closest look back 89.0
+  deg off -dA (the next leg runs ~1 deg off dB: it stops 0.3 m short of the corner); climb (P1 walking, W) 9.6 s;
+  safe window 67.25 s (need 11.6 s); the deck's lowest point in its sight is 25.0 deg up.
+- **Changed from the spec:** `sight_up_deg` 24 not 35 (at 35 the deck's back corners showed 118 times a round from
+  the far ends of the side legs, 25-28 deg up); cw_never_back allows 1.5 deg at the turn's end (review #5,
+  inclusive endpoints); plant `fov_wide` 340 deg (250 can't see 0 / +-30 deg behind).
+- **Could break:** every creature (the new options default off; the director head reset only applies when a puzzle
+  set `head_yaw`); funnels with an "approach" only; `t_tower` in the smoke; the decoy test (funnels).
+- **Checks / plants (NOT yet proved: game minutes ran out):** cw_spawn_story / spawn_any_story; cw_seen_open /
+  keeper_blind; cw_ramp_chase / no_ramp_funnel; cw_sight_head / sight_body; cw_blind_behind / fov_wide; cw_speed /
+  keeper_fast; cw_round_corners / no_corner_stop; cw_sweep / no_sweep; cw_never_back / looks_back; cw_deck_unseen /
+  sees_up; cw_ramp_window / round_reversed (may need calibrating: 67 s window vs 11.6 s needed). Rows are in
+  `tools/method/prove_cw.py`. Results: clean `t_cw_round` 0 failures (12 checks), clean `t_cw_place` 0 failures.

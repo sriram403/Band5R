@@ -673,9 +673,10 @@ what the agreed test plan asks for. See Q5.
 | Sea visible today (before L1) | from 19 of 24 ground eye points (40 sea points over the arc: 60 m and 2 km out on 20 bearings); not from the lay-by itself; mostly far NE / E / SE | probe (`no_dunes`) |
 | Sea visible after L1 | from 1 of 24 (B3, one far SSE line) + ~20 lines that run straight down Beach Road towards Bessi (0.5-3 m over the road; nothing beside a road hides them); the deck sees all 15 targets | probe, picture `test_cw_place_b3_bessi.png` |
 | Hops (measured after placement) | way B: H2-B1 16.0, B1-B3 16.8, B3-foot 15.5 m; way A: B1-A1 16.3, A1-A3 16.1, A3-foot 14.3 m; the way in H1 -> H2 stays >= 37.0 m from the round; nearest solid edge to the round 6.2 m (the chimney) | `cw_spacing` log |
-| Loop time | | run |
-| Climb time (walk, ramp foot -> deck) | | run, real inputs |
-| Safe window per loop | | probe |
+| Loop time | 104.1 s (corners 7.0 s each, within 0.3 m; legs 1.50 m/s) | `t_cw_round` trace, 2 loops |
+| Climb time (walk, ramp foot -> deck) | 9.6 s (P1, W held, the test steering) -> the window rule needs 11.6 s | run, real inputs |
+| Safe window per loop | 67.25 s with ALL ramp points (every 1 m of slope) unseen, cyclic over a loop, sight_up 24 deg | probe (its real sight every 0.25 s) |
+| Deck: lowest look-up angle in its sight | 25.0 deg (so `sight_up_deg` is 24, not the spec's 35: at 35 the back corners showed 118 times a loop) | probe |
 | Paper sheet size (side-by-side), m per px at 1x / 6x | | log |
 | Fog values after tuning | | picture checks |
 | Lighthouse contrast, mist 0 / mist on | | picture |

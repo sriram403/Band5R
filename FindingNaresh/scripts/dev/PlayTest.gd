@@ -6690,79 +6690,67 @@ func _to_door(pl: PlayerRig, c: Camper, role: String) -> void:
 	await physics_frames(3)
 
 
-## D11, the coast watchtower: park, get out, and the creature at its base
-## wakes and paces; it sees a player standing in the open; crouched behind
-## the cover it doesn't; up the ramp to the deck, then stamp the beach.
+## #7, the coast watchtower, the short smoke (spec L0: rewritten over the new rules; the old D11 body's crouch,
+## peek and story assertions kept): F1 jump to the lay-by; the keeper wakes and walks its round; standing in the
+## open in front of it, seen; crouched behind the hut wall (B1) with it facing, not; peeking, seen; up the ramp;
+## the pin (the old beach rule until L9 replaces it).
 func t_tower() -> void:
 	var b: LevelBuilder = boot.builder
 	var cw := get_tree().get_first_node_in_group("coast_watch") as CoastWatch
-	check(cw != null and cw.covers.size() >= 4 and cw.boxes.size() == 3, "the watchtower has cover and a stack of boxes")
+	check(cw != null and cw.spots.size() == 6 and cw.boxes.size() == 3, "the watchtower has six hiding spots and a stack of three boxes")
 	if cw == null:
 		return
 	var st: Story = boot.story
-	st.flags.erase("tower_seen")
-	st.index = st.index_of("to_tower")
 	var ms: MapState = boot.map_state
-	ms.stamps.clear()
-	var c := camper()
-	await van_to(b.poi["coast_road_stop"])
-	if c.engine_on:
-		c.toggle_engine()
-	c.set_headlights(false)
 	var p := p1()
-	var q := p2()
-	for pl in [p, q]:
-		if pl.seat != null:
-			pl.force_exit = true
-	await physics_frames(4)
-	await place_player(p, b.poi["coast_arrive"] + Vector3(0, 0.5, 0), 0.0)
-	await place_player(q, b.poi["coast_arrive"] + Vector3(1.5, 0.5, 0), 0.0)
+	await _cw_jump()
 	await wait(1.2)
-	log_line("arrive %.0f m from the tower, ramp foot %.0f m; P1 %.0f m" % [b.poi["coast_arrive"].distance_to(b.poi["coast_tower"]), b.poi["coast_tower_ramp_foot"].distance_to(b.poi["coast_tower"]), p.global_position.distance_to(b.poi["coast_tower"])])
-	check(cw.creature != null and st.flags.has("tower_seen"), "on foot near the tower, the creature at its base shows itself")
+	check(cw.creature != null and st.flags.has("tower_seen"), "on foot near the tower, the keeper at its base shows itself")
 	check(st.current()["id"] == "tower", "the objective: get up the tower unseen")
 	var cr := cw.creature
 	if cr == null:
 		return
 	var from := cr.global_position
 	await wait(3.0)
-	log_line("it paced %.1f m in 3 s" % cr.global_position.distance_to(from))
-	check(cr.global_position.distance_to(from) > 2.0, "it paces round the tower's base")
+	log_line("it walked %.1f m in 3 s (%s)" % [cr.global_position.distance_to(from), cw.kp_phase])
+	check(cr.global_position.distance_to(from) > 2.0 and cw.kp_phase != "", "it walks its round of the tower's base")
 	await look_at_point(p, cr.global_position + Vector3.UP * 1.5)
 	await shot("tower_arrive")
-	# standing in the open in front of it at 16 m: seen
+	# standing in the open in front of it at 16 m: seen (it's held where it stands for these two)
 	var tower: Vector3 = b.poi["coast_tower"]
-	var spot := cw.patrol[0]
-	await calm_creature(cr, spot, 0.0)
+	cr.director = Callable()
+	var spot := cr.global_position
+	await calm_creature(cr, spot, cr.rotation.y)
 	var fwd := -cr.global_transform.basis.z
 	fwd.y = 0.0
 	await place_player(p, spot + fwd.normalized() * 16.0 + Vector3(0, 0.5, 0), 0.0)
 	await wait(1.0)
 	log_line("standing 16 m in front: seen %s, suspicion %.2f" % [cr.seen_now.has(p), cr.suspicion])
 	check(cr.seen_now.has(p), "standing in the open in front of it, it sees you")
-	# crouched behind the rock nearest the tower, with the rock between: not seen
-	var rock := cw.covers[2]
-	var away := rock.global_position - tower
+	# crouched behind the hut wall (B1), with the wall between it and you: not seen
+	var hide: Vector3 = cw.spots["B1"]["hide"]
+	var away: Vector3 = hide - (cw.spots["B1"]["cover"] as Vector3)
 	away.y = 0.0
-	spot = rock.global_position - away.normalized() * 12.0
+	spot = hide - away.normalized() * 10.0
 	spot.y = Landscape.ground(spot.x, spot.z)
 	await calm_creature(cr, spot, atan2(-away.x, -away.z))
-	await place_player(p, rock.global_position + away.normalized() * 1.4 + Vector3(0, 0.3, 0), 0.0)
+	await place_player(p, hide + Vector3(0, 0.3, 0), 0.0)
 	await look_at_point(p, spot + Vector3.UP * 1.5)
 	key(KEY_CTRL, true)
 	await wait(1.5)
 	var hidden := not cr.seen_now.has(p)
-	log_line("crouched behind the rock %.0f m from it: seen %s" % [p.global_position.distance_to(spot), cr.seen_now.has(p)])
-	check(hidden, "crouched behind the rock, it doesn't see you")
-	# peek over it: seen (it's looking this way)
+	log_line("crouched behind the hut wall %.0f m from it: seen %s" % [p.global_position.distance_to(spot), cr.seen_now.has(p)])
+	check(hidden, "crouched behind the hut wall, it doesn't see you")
+	# peek past it: seen (it's looking this way)
 	await mouse_button(MOUSE_BUTTON_RIGHT, true)
 	await wait(1.0)
 	log_line("peeking: %s, seen %s" % [p.peeking, cr.seen_now.has(p)])
-	check(p.peeking and cr.seen_now.has(p), "peek over the rock (hold RMB): you see it, and it sees you")
+	check(p.peeking and cr.seen_now.has(p), "peek past the wall (hold RMB): you see it, and it sees you")
 	await shot("tower_peek")
 	await mouse_button(MOUSE_BUTTON_RIGHT, false)
 	key(KEY_CTRL, false)
 	await wait(0.3)
+	cr.director = cw._keeper_round
 	# up the ramp to the deck (it's sent round the far side, off duty for the test)
 	cr.passive = true
 	await calm_creature(cr, tower + (tower - b.poi["coast_tower_ramp_foot"]).normalized() * 12.0, 0.0)
@@ -6783,8 +6771,7 @@ func t_tower() -> void:
 	await wait(0.6)
 	check(st.current()["id"] == "to_beach", "stamping the beach: done; the nav points there")
 	cr.passive = false
-	cr.queue_free()
-	cw.creature = null
+	cw.reset()
 	ms.stamps.clear()
 
 
@@ -7131,6 +7118,8 @@ func t_cw_place() -> void:
 		await physics_frames(2)
 	var cr := cw.creature
 	var p := p1()
+	cr.director = Callable()          # declared setup: the keeper held where the test puts it, off its round
+	cr.head_yaw = 0.0
 	await place_player(p2(), b.poi["coast_layby"] + Vector3(0, 0.5, 0), 0.0)
 	var hide_bad: Array[String] = []
 	var peek_bad: Array[String] = []
@@ -7152,7 +7141,12 @@ func t_cw_place() -> void:
 			var cand: Vector3 = hide + side * float(o)
 			cand.y = Landscape.ground(cand.x, cand.z)
 			var qq := PhysicsRayQueryParameters3D.create(kp + Vector3.UP * 2.33, cand + Vector3.UP * 0.95, 1 | 8 | Carryable.LAYER, ex)
-			if space.intersect_ray(qq).is_empty():
+			# (and clear of the box stack: a player put down in it knocked the top box onto H1's sight line)
+			var by_box := false
+			for bx0 in cw.boxes:
+				if Vector2(bx0.global_position.x - cand.x, bx0.global_position.z - cand.z).length() < 2.0:
+					by_box = true
+			if not by_box and space.intersect_ray(qq).is_empty():
 				open = cand
 				break
 		open.y = Landscape.ground(open.x, open.z)
@@ -7189,6 +7183,14 @@ func t_cw_place() -> void:
 				seen_peek = true
 				break
 		var peeked := p.peeking
+		if not seen_peek:
+			# diagnosis: what its sight saw at that moment
+			var to_p := p.global_position - cr.global_position
+			var hq := PhysicsRayQueryParameters3D.create(cr.global_position + Vector3.UP * (Creature.HEIGHT - 0.27), p.head.global_position + Vector3.UP * 0.1, 1 | 8 | Carryable.LAYER, [cr.get_rid(), p.get_rid()])
+			var hh := space.intersect_ray(hq)
+			log_line("cw spot %s peek not seen: %.1f m, %.0f deg off its head, reach %.1f, head at %.2f m up, the head ray hits %s" % [k, to_p.length(),
+				rad_to_deg(cr.head_forward().angle_to(Vector3(to_p.x, 0, to_p.z).normalized())), p.sight_range(0),
+				p.head.global_position.y - p.global_position.y, (hh["collider"] as Node).name if not hh.is_empty() else "nothing"])
 		await mouse_button(MOUSE_BUTTON_RIGHT, false)
 		# 4) release: hidden again
 		await calm_creature(cr, kp, facing)
@@ -7206,7 +7208,7 @@ func t_cw_place() -> void:
 			hide_bad.append(k)
 		if off == Vector3.ZERO or not seen_peek:
 			peek_bad.append(k)
-	cr.patrol = cw.patrol
+	cr.director = cw._keeper_round
 	await wait(0.3)
 	check(hide_bad.is_empty() and total_q > 0, "cw_spots_hide: at every spot, with the keeper facing it 10 m off: crouched in the open seen, crouched behind it hidden, released hidden (bad: %s; %d samples)" % [hide_bad, total_q])
 	check(peek_bad.is_empty(), "cw_spots_peek: at every spot a held peek leans out past the cover and the keeper sees you (bad: %s)" % [peek_bad])
@@ -7216,7 +7218,6 @@ func t_cw_place() -> void:
 	# --- cw_place_shots: from where a player stands ---
 	cr.passive = true
 	await calm_creature(cr, cw.corners[2], 0.0)
-	cr.patrol = cw.patrol
 	await place_player(p, b.poi["coast_layby"] + (tower - b.poi["coast_layby"]).normalized() * 3.0 + Vector3(0, 0.4, 0), 0.0)
 	await wait(0.4)
 	await look_at_point(p, tower + Vector3.UP * 6.0)
@@ -7254,6 +7255,416 @@ func t_cw_place() -> void:
 	await shot("cw_place_deck_lighthouse")
 	cr.passive = false
 	_ts_set(1.0)
+
+
+## The keeper calmed where it stands (its round goes on: the director stays), nobody taken.
+func _cw_calm(cr: Creature) -> void:
+	cr.suspicion = 0.0
+	cr.state = Creature.State.WANDER
+	cr.target = null
+	cr.last_noticed = cr.global_position
+	cr._noticed_t = 99.0
+	cr._heard_id = Hearing.last_id()
+	for tk in get_tree().get_nodes_in_group("taken"):
+		(tk as Taken).cancel()
+	for pl in boot.players:
+		pl.taken_grace = 0.0
+		pl.visible = true
+	await physics_frames(2)
+
+
+## Standing points up the ramp's middle every 1 m of its slope (foot to deck) and 9 on the deck (middle, the
+## corners and the rail mids, 0.5 m in), for the window and deck probes.
+func _cw_ramp_pts(cw: CoastWatch) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var tn := tan(deg_to_rad(28.0))
+	var run := (16.0 - cw.foot_rel) / tn
+	var s := 0.3
+	while s < run / cos(deg_to_rad(28.0)):
+		var z := 2.6 + run - s * cos(deg_to_rad(28.0))
+		out.append(cw.tower_xf * Vector3(0, cw.foot_rel + (2.6 + run - z) * tn + 0.05, z))
+		s += 1.0
+	return out
+
+
+func _cw_deck_pts(cw: CoastWatch) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for d in [Vector2(0, 0), Vector2(2.7, 2.1), Vector2(-2.7, 2.1), Vector2(2.7, -2.1), Vector2(-2.7, -2.1),
+			Vector2(2.7, 0), Vector2(-2.7, 0), Vector2(0, 2.1), Vector2(0, -2.1)]:
+		out.append(cw.tower_xf * Vector3(d.x, 16.15, d.y))
+	return out
+
+
+## Stop a planted run once its target check has run (review #14: each mutation ends at its target assertion).
+func _cw_stop_for(plants: Array) -> bool:
+	for pl in Plant.all():
+		if pl in plants:
+			_ts_set(1.0)
+			return true
+	return false
+
+
+## L2: the keeper's round. Story gate; seen in the open; the chase up the ramp; the climb (real keys); then the
+## round itself traced tick by tick (corners, sweep, never back, speed, the blind wedge, the ramp's safe window and
+## the deck, both probed with its real sight every 0.25 s); then sight from the head; pictures.
+func t_cw_round() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var st: Story = boot.story
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	await _cw_jump()
+	await wait(1.0)
+	var tower: Vector3 = b.poi["coast_tower"]
+	# --- cw_spawn_story ---
+	var at_tower: Vector3 = b.poi["coast_layby"]
+	var spawned := {}
+	for sid in ["ghat", "to_beach", "tower", "tower_done"]:
+		cw.reset()
+		st.flags.erase("tower_done")
+		st.index = st.index_of("tower" if sid == "tower_done" else sid)
+		if sid == "tower_done":
+			st.flags["tower_done"] = true
+		await place_player(p, at_tower + (tower - at_tower).normalized() * 20.0 + Vector3(0, 0.5, 0), 0.0)
+		await wait(1.5)
+		spawned[sid] = cw.creature != null
+	st.flags.erase("tower_done")
+	st.index = st.index_of("tower")
+	log_line("cw spawn by story: %s" % [spawned])
+	check(not spawned["ghat"] and not spawned["to_beach"] and spawned["tower"] and not spawned["tower_done"],
+		"cw_spawn_story: no keeper at 'ghat' or 'to_beach' with someone on foot at the tower; one at 'tower'; none after the pin (%s)" % [spawned])
+	if _cw_stop_for(["spawn_any_story"]):
+		return
+	cw.reset()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	await place_player(q, at_tower + Vector3(0, 0.5, 0), 0.0)
+	# --- cw_seen_open: standing in the open 16 m in front of it on a leg ---
+	var t0 := 0
+	while cw.kp_phase != "leg" and t0 < 600:
+		await get_tree().physics_frame
+		t0 += 1
+	var fw := -cr.global_transform.basis.z
+	fw.y = 0.0
+	var front := cr.global_position + fw.normalized() * 16.0
+	front.y = Landscape.ground(front.x, front.z)
+	var to_k := cr.global_position - front
+	await place_player(p, front + Vector3(0, 0.4, 0), atan2(-to_k.x, -to_k.z))
+	var seen_at := -1.0
+	var taken_at := -1.0
+	var tt := 0.0
+	while tt < 6.5:
+		await get_tree().physics_frame
+		tt += 1.0 / 60.0
+		if seen_at < 0.0 and cr.seen_now.has(p):
+			seen_at = tt
+		if taken_at < 0.0 and (p.taken_grace > 0.0 or not p.visible or not get_tree().get_nodes_in_group("taken").is_empty()):
+			taken_at = tt
+			break
+	log_line("cw seen in the open 16 m in front: seen after %.2f s, taken after %.2f s" % [seen_at, taken_at])
+	check(seen_at >= 0.0 and seen_at <= 0.5 and taken_at >= 0.0 and taken_at <= 6.0,
+		"cw_seen_open: standing in the open 16 m in front of it: seen at once (%.2f s) and taken within 6 s (%.2f s)" % [seen_at, taken_at])
+	await _cw_calm(cr)
+	if _cw_stop_for(["keeper_blind"]):
+		return
+	# --- cw_ramp_chase: seen standing on the lower ramp, from either side: to its foot, then up the middle ---
+	var tn := tan(deg_to_rad(28.0))
+	var run := (16.0 - cw.foot_rel) / tn
+	var z_end := 2.6 + run
+	var chase_bad: Array[String] = []
+	for side in [1.0, -1.0]:
+		await _cw_calm(cr)
+		cr.director = Callable()
+		var pz := z_end - 4.0
+		var pp := cw.tower_xf * Vector3(0, cw.foot_rel + 4.0 * tn + 0.3, pz)
+		var kpos := cw.tower_xf * Vector3(side * 7.0, 0, z_end - 3.0)
+		kpos.y = Landscape.ground(kpos.x, kpos.z)
+		var tk := pp - kpos
+		await calm_creature(cr, kpos, atan2(-tk.x, -tk.z))
+		await place_player(p, pp, atan2(tk.x, tk.z))
+		var max_lat := 0.0
+		var reached_foot := false
+		var caught := false
+		var ap: Vector3 = cw._funnel.get("approach", Vector3.INF) if not cw._funnel.is_empty() else cw.tower_xf * Vector3(0, 0, cw.fz + 1.5)
+		var t2 := 0.0
+		while t2 < 14.0:
+			await get_tree().physics_frame
+			t2 += 1.0 / 60.0
+			var l := cw.tower_xf.affine_inverse() * cr.global_position
+			if Vector2(cr.global_position.x - ap.x, cr.global_position.z - ap.z).length() < 1.0:
+				reached_foot = true
+			# its feet on the ramp's top (not under it, not on the ground beside it): how far off the middle
+			if l.z < z_end - 0.3 and l.z > 2.6 and absf(l.y - (cw.foot_rel + (z_end - l.z) * tn)) < 0.35 and absf(l.x) < 1.6:
+				max_lat = maxf(max_lat, absf(l.x))
+			if p.taken_grace > 0.0 or not get_tree().get_nodes_in_group("taken").is_empty():
+				caught = true
+				break
+		var lk := cw.tower_xf.affine_inverse() * cr.global_position
+		log_line("cw ramp chase from the %s: reached the foot %s, on the ramp max %.2f m off its middle, caught P1 %s (it ended at local %.1f, %.1f, %.1f)" % [
+			"road side" if side > 0.0 else "sea side", reached_foot, max_lat, caught, lk.x, lk.y, lk.z])
+		if not reached_foot or not caught or max_lat > 0.65:
+			chase_bad.append("road side" if side > 0.0 else "sea side")
+		await _cw_calm(cr)
+		cr.director = cw._keeper_round
+	check(chase_bad.is_empty(), "cw_ramp_chase: seen on the lower ramp, it goes to the ramp's foot and up its middle (never at a rail) from both sides (bad: %s)" % [chase_bad])
+	if _cw_stop_for(["no_ramp_funnel"]):
+		return
+	# --- the climb (real keys): P1 walks from the ramp's foot to the deck; the keeper off duty meanwhile ---
+	cr.passive = true
+	var foot: Vector3 = b.poi["coast_tower_ramp_foot"]
+	var deck: Vector3 = b.poi["coast_tower_deck"]
+	await place_player(p, foot + Vector3(0, 0.4, 0), 0.0)
+	var c0 := GameClock._ms
+	var up := await walk_to(p, deck, "up the watchtower ramp", 1.2, 30.0)
+	var climb := (GameClock._ms - c0) / 1000.0
+	log_line("cw climb: P1 walking (W) from the ramp's foot to the deck in %.1f s (reached %s)" % [climb, up])
+	st.index = st.index_of("tower")
+	await place_player(p, at_tower + Vector3(0, 0.5, 0), 0.0)
+	cr.passive = false
+	# --- the trace: a fresh keeper at K3 ---
+	cw.reset()
+	cw.spawn()
+	await physics_frames(2)
+	cr = cw.creature
+	if Plant.on("sight_body"):
+		await _cw_sight_head(cw, cr)
+		_ts_set(1.0)
+		return
+	var short := false
+	for pl in Plant.all():
+		if pl in ["fov_wide", "keeper_fast", "no_corner_stop", "no_sweep", "looks_back"]:
+			short = true
+	var loops := 1 if not Plant.all().is_empty() else 2
+	var loop_est := (2.0 * (cw.corners[0].distance_to(cw.corners[1]) + cw.corners[1].distance_to(cw.corners[2]))) / CoastWatch.KEEPER_SPEED + 4.0 * CoastWatch.CORNER_S
+	var trace_s := 25.0 if short else loop_est * loops + 25.0
+	var ramp := _cw_ramp_pts(cw)
+	var deck_pts := _cw_deck_pts(cw)
+	var stops: Array = []                  # [corner index, start s, end s, dist to corner, max sweep reach deg]
+	var stop_from := -1.0
+	var stop_reach := 0.0
+	var visits: Array[int] = []
+	var seen_series: Array[bool] = []
+	var series_t: Array[float] = []
+	var deck_seen := 0
+	var deck_up_min := 90.0
+	var behind_seen := 0
+	var back_worst := 180.0
+	var leg_speeds: Array[float] = []
+	var last_corner := 2
+	var prev_corner := 1
+	var t := 0.0
+	var sample_t := 0.0
+	var dt := 1.0 / 60.0
+	while t < trace_s:
+		await get_tree().physics_frame
+		t += dt
+		sample_t += dt
+		if not is_instance_valid(cr):
+			break
+		var v := Vector2(cr.velocity.x, cr.velocity.z).length()
+		var hf := cr.head_forward()
+		# stops at corners (observed: it stands still)
+		if v < 0.15:
+			if stop_from < 0.0:
+				stop_from = t
+				stop_reach = 0.0
+			var ci := 0
+			for i in 4:
+				if cr.global_position.distance_to(cw.corners[i]) < cr.global_position.distance_to(cw.corners[ci]):
+					ci = i
+			var dA := (cw.corners[ci] - cw.corners[prev_corner if ci == last_corner else last_corner])
+			dA.y = 0.0
+			dA = dA.normalized()
+			var nb := cw.corners[(ci + 1) % 4] - cw.corners[ci]
+			if Plant.on("round_reversed"):
+				nb = cw.corners[(ci + 3) % 4] - cw.corners[ci]
+			nb.y = 0.0
+			var out_sign := signf(dA.signed_angle_to(-nb.normalized(), Vector3.UP))
+			stop_reach = maxf(stop_reach, rad_to_deg(dA.signed_angle_to(hf, Vector3.UP)) * out_sign)
+		elif stop_from >= 0.0:
+			var ci2 := 0
+			for i in 4:
+				if cr.global_position.distance_to(cw.corners[i]) < cr.global_position.distance_to(cw.corners[ci2]):
+					ci2 = i
+			if t - stop_from > 1.0:
+				stops.append([ci2, stop_from, t, Vector2(cr.global_position.x - cw.corners[ci2].x, cr.global_position.z - cw.corners[ci2].z).length(), stop_reach])
+				if ci2 != last_corner:
+					prev_corner = last_corner
+					last_corner = ci2
+				visits.append(ci2)
+			stop_from = -1.0
+		# where it came from: walking -> its walking direction; standing at a corner -> the leg it walked in on
+		var came: Vector3
+		if v > 0.5:
+			came = Vector3(cr.velocity.x, 0, cr.velocity.z).normalized()
+			var mid_leg := true
+			for i in 4:
+				if Vector2(cr.global_position.x - cw.corners[i].x, cr.global_position.z - cw.corners[i].z).length() < 4.0:
+					mid_leg = false
+			if mid_leg:
+				leg_speeds.append(v)
+		else:
+			came = cw.kp_came_dir()
+		back_worst = minf(back_worst, rad_to_deg(hf.angle_to(-came)))
+		if sample_t >= 0.25:
+			sample_t = 0.0
+			var any := false
+			for rp in ramp:
+				if cr.sees_standing_at(rp):
+					any = true
+					break
+			seen_series.append(any)
+			series_t.append(t)
+			for dp in deck_pts:
+				if cr.sees_standing_at(dp):
+					deck_seen += 1
+				# measuring: how far up would it have to look to see this deck point (no up limit)?
+				var su := cr.sight_up_deg
+				cr.sight_up_deg = INF
+				if cr.sees_standing_at(dp):
+					var e3 := cr.global_position + Vector3.UP * (Creature.HEIGHT - 0.27)
+					var m3 := dp + Vector3.UP * 0.86
+					deck_up_min = minf(deck_up_min, rad_to_deg(atan2(m3.y - e3.y, Vector2(m3.x - e3.x, m3.z - e3.z).length())))
+				cr.sight_up_deg = su
+			# the blind wedge: 10 m behind it, 0 and +-30 deg about the way it came
+			for a in [0.0, 30.0, -30.0]:
+				var bp := cr.global_position + (-came).rotated(Vector3.UP, deg_to_rad(a)) * 10.0
+				bp.y = Landscape.ground(bp.x, bp.z)
+				if cr.sees_standing_at(bp):
+					behind_seen += 1
+	# --- judging the trace ---
+	var stop_txt: Array[String] = []
+	for s in stops:
+		stop_txt.append("K%d %.1f s (%.1f m, sweep %.0f deg)" % [int(s[0]) + 1, float(s[2]) - float(s[1]), float(s[3]), float(s[4])])
+	log_line("cw round trace %.0f s: stops %s" % [t, ", ".join(stop_txt)])
+	var expect := [3, 0, 1, 2] if not Plant.on("round_reversed") else [1, 0, 3, 2]
+	var corners_ok := stops.size() >= (1 if short else 4)
+	var sweep_ok := stops.size() >= 1
+	for i in stops.size():
+		var s: Array = stops[i]
+		if int(s[0]) != int(expect[i % 4]) or float(s[2]) - float(s[1]) < 6.5 or float(s[2]) - float(s[1]) > 7.5 or float(s[3]) > 1.0:
+			corners_ok = false
+		if float(s[4]) < 80.0:
+			sweep_ok = false
+	# the loop time: between two arrivals at the same corner
+	var loop_t := -1.0
+	for i in stops.size():
+		for j in range(i + 1, stops.size()):
+			if int(stops[j][0]) == int(stops[i][0]) and loop_t < 0.0:
+				loop_t = float(stops[j][1]) - float(stops[i][1])
+	var mean_v := 0.0
+	for sv in leg_speeds:
+		mean_v += sv
+	mean_v = mean_v / maxf(leg_speeds.size(), 1)
+	log_line("cw round: loop %.1f s (expected %.0f), leg speed %.2f m/s (%d samples), nearest look back %.1f deg off -dA, behind seen %d, deck seen %d" % [
+		loop_t, loop_est, mean_v, leg_speeds.size(), back_worst, behind_seen, deck_seen])
+	check(corners_ok, "cw_round_corners: it stops at the corners in round order, 6.5-7.5 s each, within 1.0 m (%s)" % ", ".join(stop_txt))
+	check(sweep_ok, "cw_sweep: at every corner its head sweeps out >= 80 deg from the way it came towards -dB")
+	# inclusive at the turn's end (review #5): it stops ~0.3 m short of a corner, so its next leg runs ~1 deg off dB
+	check(back_worst >= 88.5, "cw_never_back: its head never comes within 90 deg of the way it came (closest %.1f deg, 1.5 deg allowed at the turn's end)" % back_worst)
+	check(behind_seen == 0, "cw_blind_behind: someone standing 10 m behind it (0 and +-30 deg) is never seen (%d samples seen)" % behind_seen)
+	check(absf(mean_v - CoastWatch.KEEPER_SPEED) <= 0.1 and leg_speeds.size() > 30, "cw_speed: it walks its legs at 1.5 +- 0.1 m/s (%.2f)" % mean_v)
+	if _cw_stop_for(["fov_wide", "keeper_fast", "no_corner_stop", "no_sweep", "looks_back"]):
+		return
+	# the ramp's safe window: the longest stretch with ALL ramp points unseen, over one whole loop (cyclic)
+	var win := 0.0
+	if loop_t > 0.0 and seen_series.size() > 4:
+		var n_loop := mini(int(round(loop_t / 0.25)), seen_series.size())
+		var best := 0
+		var run_n := 0
+		for i in n_loop * 2:
+			if not seen_series[i % n_loop]:
+				run_n += 1
+				best = maxi(best, mini(run_n, n_loop))
+			else:
+				run_n = 0
+		win = best * 0.25
+	var need := maxf(climb + 2.0, 1.2 * climb)
+	log_line("cw ramp window: %.2f s with every ramp point unseen (need >= %.1f s for a %.1f s climb); %d of %d samples saw the ramp" % [
+		win, need, climb, seen_series.count(true), seen_series.size()])
+	check(up and win >= need, "cw_ramp_window: the ramp is out of its sight %.1f s a loop, >= the climb %.1f s + margin (%.1f)" % [win, climb, need])
+	log_line("cw deck: lowest look-up angle at which a deck point would be in its sight %.1f deg (its limit %.0f)" % [deck_up_min, cr.sight_up_deg])
+	check(deck_seen == 0, "cw_deck_unseen: someone standing anywhere on the deck (9 points) is never seen over the round (%d sightings)" % deck_seen)
+	if _cw_stop_for(["sees_up", "round_reversed"]):
+		return
+	await _cw_sight_head(cw, cr)
+	# --- cw_round_shots: the keeper mid-sweep at a corner, from H2 and from behind B1 peeking ---
+	cr.passive = true
+	var sp: Dictionary = cw.spots
+	var space2: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	for w in [["H2", false], ["B1", true]]:
+		# a corner it sweeps at that this spot's eye (standing / peeking up) can see
+		var eye2: Vector3 = (sp[w[0]]["hide"] as Vector3) + Vector3.UP * 1.6
+		var tw := 0
+		while tw < 9000:
+			await get_tree().physics_frame
+			tw += 1
+			if cw.kp_phase == "corner" and cw.kp_corner_t > 1.5 and cw.kp_corner_t < 3.5:
+				var qv := PhysicsRayQueryParameters3D.create(eye2, cr.global_position + Vector3.UP * 2.2, 1 | 8, [p.get_rid(), q.get_rid(), cr.get_rid()])
+				if space2.intersect_ray(qv).is_empty():
+					break
+		await place_player(p, sp[w[0]]["hide"] + Vector3(0, 0.3, 0), 0.0)
+		if w[1]:
+			key(KEY_CTRL, true)
+			await wait(0.4)
+		await look_at_point(p, cr.global_position + Vector3.UP * 2.0)
+		if w[1]:
+			await mouse_button(MOUSE_BUTTON_RIGHT, true)
+			await wait(0.5)
+		await shot("cw_round_sweep_from_%s" % String(w[0]).to_lower())
+		if w[1]:
+			await mouse_button(MOUSE_BUTTON_RIGHT, false)
+			key(KEY_CTRL, false)
+	cr.passive = false
+	_ts_set(1.0)
+
+
+## cw_sight_head: at a corner with its head at -dB, someone standing 15 m out along -dB is seen; once it has turned
+## on, someone 15 m along the way it came (dA) is not.
+func _cw_sight_head(cw: CoastWatch, cr: Creature) -> void:
+	var p := p1()
+	var tw := 0
+	while not (cw.kp_phase == "corner" and cw.kp_corner_t > 3.1 and cw.kp_corner_t < 3.6) and tw < 4000:
+		await get_tree().physics_frame
+		tw += 1
+	var c := cw.corners[cw.kp_target]
+	var dA := cw.kp_came_dir()
+	var nb := cw.corners[cw._next_corner(cw.kp_target)] - c
+	nb.y = 0.0
+	nb = nb.normalized()
+	var out := c - nb * 15.0
+	out.y = Landscape.ground(out.x, out.z)
+	var to_k := c - out
+	await place_player(p, out + Vector3(0, 0.4, 0), atan2(-to_k.x, -to_k.z))
+	var seen_out := false
+	for _i in 24:
+		await get_tree().physics_frame
+		if cr.seen_now.has(p):
+			seen_out = true
+			break
+	await place_player(p, boot.builder.poi["coast_layby"] + Vector3(0, 0.5, 0), 0.0)
+	await _cw_calm(cr)
+	# after the turn: walking on along dB, someone 15 m back along dA from the corner
+	tw = 0
+	while not (cw.kp_phase == "leg" and cr.global_position.distance_to(c) > 2.0) and tw < 3000:
+		await get_tree().physics_frame
+		tw += 1
+	var back := c - dA * 15.0
+	back.y = Landscape.ground(back.x, back.z)
+	await place_player(p, back + Vector3(0, 0.4, 0), 0.0)
+	var seen_back := false
+	for _i in 30:
+		await get_tree().physics_frame
+		if cr.seen_now.has(p):
+			seen_back = true
+	await place_player(p, boot.builder.poi["coast_layby"] + Vector3(0, 0.5, 0), 0.0)
+	await _cw_calm(cr)
+	log_line("cw sight from the head: 15 m out along -dB mid-sweep seen %s; 15 m back along dA after the turn seen %s" % [seen_out, seen_back])
+	check(seen_out and not seen_back, "cw_sight_head: mid-sweep it sees someone 15 m out where its head looks (%s); after turning on, not someone 15 m back along the way it came (%s)" % [seen_out, seen_back])
 
 
 ## Puzzle #3, the barn maze: up the silo's ladder; the walker takes a flag

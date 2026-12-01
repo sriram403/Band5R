@@ -172,7 +172,8 @@ func _place(body: Node3D, size: Vector3, w: Vector3, yaw_deg: float, kind: Strin
 	var b := (yb * lb).orthonormalized()
 	var bottom := Vector3(w.x, (hs[0] + hs[1] + hs[2] + hs[3]) * 0.25 - sink, w.z)
 	add_child(body)
-	body.global_transform = Transform3D(b, bottom + b.y * (size.y * 0.5))
+	# built before the world is in the tree: local == world here (this node and the world sit at the origin)
+	body.transform = Transform3D(b, bottom + b.y * (size.y * 0.5))
 	pieces.append({"node": body, "size": size, "kind": kind, "rock": false, "rest_y": NAN})
 	return body
 
@@ -201,7 +202,7 @@ func _rock(w: Vector3, size: Vector3, sink: float, yaw_deg: float, kind := "cove
 	body.add_child(cs)
 	add_child(body)
 	var g: float = _ground.call(w.x, w.z)
-	body.global_transform = Transform3D(_yb(yaw_deg) * Basis.from_euler(Vector3(deg_to_rad(_rand(-8, 8)), 0, deg_to_rad(_rand(-8, 8)))),
+	body.transform = Transform3D(_yb(yaw_deg) * Basis.from_euler(Vector3(deg_to_rad(_rand(-8, 8)), 0, deg_to_rad(_rand(-8, 8)))),
 		Vector3(w.x, g + size.y * (0.5 - sink), w.z))
 	pieces.append({"node": body, "size": size, "kind": kind, "rock": true, "rest_y": NAN})
 	return body
@@ -233,7 +234,7 @@ func _build_layby() -> void:
 		var post := _solid(Vector3(0.13, 1.25, 0.13), wood, "FencePost%d" % i)
 		_place(post, Vector3(0.13, 1.25, 0.13), w, _rand(0, 40), "post", 0.25, Vector2(0, float(lean[i])))
 		fence_posts.append(post)
-		tops.append(post.global_transform * Vector3(0, 0.45, 0))
+		tops.append(post.transform * Vector3(0, 0.45, 0))
 	for i in 3:
 		for hgt in [0.0, -0.4]:
 			var a: Vector3 = tops[i] + Vector3.UP * hgt
@@ -244,9 +245,11 @@ func _build_layby() -> void:
 				var s1: Vector3 = seg[1]
 				var wire := Build.box(Vector3(0.015, 0.015, s0.distance_to(s1)), ToonMat.make(Color(0.35, 0.33, 0.30), 0.0), Vector3.ZERO, Vector3.ZERO, "Wire")
 				add_child(wire)
-				wire.global_transform = Transform3D(Basis.looking_at(s1 - s0, Vector3.UP), (s0 + s1) * 0.5)
+				wire.transform = Transform3D(Basis.looking_at(s1 - s0, Vector3.UP), (s0 + s1) * 0.5)
 	# the sign, its card facing the road, the post BEHIND the card (seen from the road)
-	var sw := layby + fw * 5.8 + ts * 8.6
+	# (measured 2026-12-01: at fw 7.6 / ts 9.4 the stack stood 0.4 m off the line from H1 to the tower, so a peek
+	# over the lobster pots was hidden by the top box; now ~2.5 m off that line)
+	var sw := layby + fw * 1.8 + ts * 10.0
 	sign_n = Node3D.new()
 	sign_n.name = "BoxSign"
 	add_child(sign_n)
@@ -257,12 +260,12 @@ func _build_layby() -> void:
 	card = _solid(Vector3(0.9, 0.5, 0.03), Color(0.9, 0.86, 0.72), "SignCard")
 	sign_n.add_child(card)
 	var g: float = _ground.call(sw.x, sw.z)
-	card.global_transform = Transform3D(Basis.looking_at(-face, Vector3.UP), Vector3(sw.x, g + 1.05, sw.z))
+	card.transform = Transform3D(Basis.looking_at(-face, Vector3.UP), Vector3(sw.x, g + 1.05, sw.z))
 	var lbl := Build.label3d("FREE BOXES\ntake one", Vector3(0, 0, 0.02), Vector3(0, 0, 0), 0.1, Color(0.2, 0.18, 0.15))
 	card.add_child(lbl)
 	pieces.append({"node": card, "size": Vector3(0.9, 0.5, 0.03), "kind": "sign", "rock": false, "rest_y": NAN})
 	# three boxes: two side by side on the ground, one on top, a little askew (plant boxes_row: the old row)
-	var bw := layby + fw * 7.6 + ts * 9.4
+	var bw := layby + fw * 3.6 + ts * 10.6
 	var bb := Basis.looking_at(-ts, Vector3.UP)
 	for k in 3:
 		var bx := CardboardBox.new()
@@ -272,15 +275,15 @@ func _build_layby() -> void:
 		if Plant.on("boxes_row"):
 			at = bw + fw * (k * 1.1 - 1.1)
 			at.y = _ground.call(at.x, at.z) + 0.02
-			bx.global_transform = Transform3D(bb, at)
+			bx.transform = Transform3D(bb, at)
 		elif k < 2:
 			at = bw + fw * (0.48 if k == 0 else -0.48)
 			at.y = _ground.call(at.x, at.z) + 0.02
-			bx.global_transform = Transform3D(bb.rotated(Vector3.UP, deg_to_rad(4.0 * k)), at)
+			bx.transform = Transform3D(bb.rotated(Vector3.UP, deg_to_rad(4.0 * k)), at)
 		else:
 			at = bw
 			at.y = maxf(_ground.call((bw + fw * 0.48).x, (bw + fw * 0.48).z), _ground.call((bw - fw * 0.48).x, (bw - fw * 0.48).z)) + CardboardBox.SIZE.y + 0.04
-			bx.global_transform = Transform3D(bb.rotated(Vector3.UP, deg_to_rad(14.0)), at)
+			bx.transform = Transform3D(bb.rotated(Vector3.UP, deg_to_rad(14.0)), at)
 		boxes.append(bx)
 
 
@@ -350,7 +353,7 @@ func _build_spots() -> void:
 		var lw := a1 + _yb(-25.0) * Vector3(0, 0, lz)
 		add_child(lg)
 		var g: float = _ground.call(lw.x, lw.z)
-		lg.global_transform = Transform3D(_yb(-25.0) * Basis(Vector3.FORWARD, PI * 0.5), Vector3(lw.x, g + log_r - 0.04, lw.z))
+		lg.transform = Transform3D(_yb(-25.0) * Basis(Vector3.FORWARD, PI * 0.5), Vector3(lw.x, g + log_r - 0.04, lw.z))
 		pieces.append({"node": lg, "size": Vector3(2 * log_r, 2 * log_r, 1.9), "kind": "log", "rock": false, "rest_y": NAN, "cyl_r": log_r})
 	var hull_h := 0.9 * low if not big else 2.5
 	var hull := _solid(Vector3(1.4 + (1.0 if big else 0.0), hull_h, 4.2), Color(0.25, 0.42, 0.55), "Boat")
@@ -360,7 +363,7 @@ func _build_spots() -> void:
 	var rest := gl + 2.0 * log_r - 0.04
 	if Plant.on("float_boat"):
 		rest += 0.5
-	hull.global_transform = Transform3D(_yb(-25.0) * Basis(Vector3.FORWARD, deg_to_rad(3.0)), Vector3(a1.x, rest + hull_h * 0.5, a1.z))
+	hull.transform = Transform3D(_yb(-25.0) * Basis(Vector3.FORWARD, deg_to_rad(3.0)), Vector3(a1.x, rest + hull_h * 0.5, a1.z))
 	hull.add_child(Build.box(Vector3(0.12, 0.1, 4.3), ToonMat.make(Color(0.85, 0.82, 0.74)), Vector3(0, hull_h * 0.5 + 0.05, 0), Vector3.ZERO, "Keel"))
 	hull.add_child(Build.box(Vector3(1.0, hull_h * 0.8, 0.7), ToonMat.make(Color(0.25, 0.42, 0.55)), Vector3(0, -0.05, -2.3), Vector3(0, 45, 0), "Bow"))
 	pieces.append({"node": hull, "size": Vector3(1.4, hull_h, 4.2), "kind": "hull", "rock": false, "rest_y": gl + 2.0 * log_r - 0.04})
@@ -410,7 +413,7 @@ func _cover_pots(w: Vector3, yaw: float, col: Color, low: float, big: bool) -> v
 		else:
 			add_child(pot)
 			var gy: float = maxf(_ground.call((w + yb * Vector3(-0.38, 0, 0)).x, (w + yb * Vector3(-0.38, 0, 0)).z), _ground.call((w + yb * Vector3(0.38, 0, 0)).x, (w + yb * Vector3(0.38, 0, 0)).z))
-			pot.global_transform = Transform3D(yb.rotated(Vector3.UP, deg_to_rad(7.0)), Vector3(at.x, gy + ps.y * 1.5 - 0.03, at.z))
+			pot.transform = Transform3D(yb.rotated(Vector3.UP, deg_to_rad(7.0)), Vector3(at.x, gy + ps.y * 1.5 - 0.03, at.z))
 			pieces.append({"node": pot, "size": ps, "kind": "cover", "rock": false, "rest_y": gy + ps.y - 0.03})
 		for k in 3:
 			pot.add_child(Build.box(Vector3(ps.x + 0.01, 0.03, 0.03), ToonMat.make(Color(0.55, 0.45, 0.3)), Vector3(0, -ps.y * 0.3 + k * ps.y * 0.3, ps.z * 0.5)))
@@ -422,7 +425,7 @@ func _cover_pots(w: Vector3, yaw: float, col: Color, low: float, big: bool) -> v
 	var coil := Build.cyl(0.32, 0.14, ToonMat.make(Color(0.72, 0.62, 0.42)), Vector3.ZERO, Vector3.ZERO, 12, "RopeCoil")
 	add_child(coil)
 	var cw := w + yb * Vector3(0.3, 0, -0.8)
-	coil.global_position = Vector3(cw.x, _ground.call(cw.x, cw.z) + 0.06, cw.z)
+	coil.position = Vector3(cw.x, _ground.call(cw.x, cw.z) + 0.06, cw.z)
 
 
 # --- dressing: grass, lone rocks, the nets, an oar, tiles, a fish crate, shells ----------------
@@ -434,7 +437,7 @@ func _grass(w: Vector3, n: int) -> void:
 		var tuft := Build.cone(_rand(0.18, 0.32), _rand(0.45, 0.8), g, Vector3.ZERO, Vector3.ZERO, 5, "DuneGrass")
 		add_child(tuft)
 		var gy: float = _ground.call(at.x, at.z)
-		tuft.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(_rand(-12, 12)), _rand(0, TAU), deg_to_rad(_rand(-12, 12)))), Vector3(at.x, gy + 0.2, at.z))
+		tuft.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(_rand(-12, 12)), _rand(0, TAU), deg_to_rad(_rand(-12, 12)))), Vector3(at.x, gy + 0.2, at.z))
 
 
 func _build_dressing() -> void:
@@ -454,12 +457,12 @@ func _build_dressing() -> void:
 	var oar := Build.box(Vector3(0.08, 0.05, 1.9), ToonMat.make(Color(0.62, 0.5, 0.34)), Vector3.ZERO, Vector3.ZERO, "Oar")
 	add_child(oar)
 	var ow := lp(21.5, 37.0)
-	oar.global_transform = Transform3D(_yb(70.0), Vector3(ow.x, _ground.call(ow.x, ow.z) + 0.03, ow.z))
+	oar.transform = Transform3D(_yb(70.0), Vector3(ow.x, _ground.call(ow.x, ow.z) + 0.03, ow.z))
 	for t in 5:
 		var tw := lp(27.5 + _rand(-1.5, 1.5), 22.0 + _rand(-1.2, 1.2))
 		var tile := Build.box(Vector3(0.3, 0.03, 0.42), ToonMat.make(Color(0.62, 0.32, 0.24)), Vector3.ZERO, Vector3.ZERO, "RoofTile")
 		add_child(tile)
-		tile.global_transform = Transform3D(_yb(_rand(0, 180)) * Basis(Vector3.RIGHT, deg_to_rad(_rand(-6, 6))), Vector3(tw.x, _ground.call(tw.x, tw.z) + 0.02, tw.z))
+		tile.transform = Transform3D(_yb(_rand(0, 180)) * Basis(Vector3.RIGHT, deg_to_rad(_rand(-6, 6))), Vector3(tw.x, _ground.call(tw.x, tw.z) + 0.02, tw.z))
 	var crate := _solid(Vector3(0.7, 0.35, 0.5), Color(0.55, 0.42, 0.28), "FishCrate")
 	_place(crate, Vector3(0.7, 0.35, 0.5), lp(42.5, 20.5), 25.0, "dressing", 0.02)
 	# shells scattered in the grass, at least two by each spot of the ways
@@ -474,7 +477,7 @@ func _build_dressing() -> void:
 		var s := _shell()
 		add_child(s)
 		var at: Vector3 = sh_at[k]
-		s.global_position = Vector3(at.x, _ground.call(at.x, at.z) + 0.05, at.z)
+		s.position = Vector3(at.x, _ground.call(at.x, at.z) + 0.05, at.z)
 		s.rotation.y = _rand(0, TAU)
 		shells.append(s)
 
@@ -640,10 +643,12 @@ func _tree(w: Vector3, h: float, trunk: Material, needles: Material) -> void:
 	# leaning 3-8 deg away from the sea (towards +X local, inland)
 	var lean := deg_to_rad(_rand(3.0, 8.0))
 	var axis := tower_xf.basis.z.normalized()        # tipping about local z leans along local x
-	root.global_transform = Transform3D(Basis(axis, -lean), Vector3(w.x, w.y - 0.2, w.z))
+	root.transform = Transform3D(Basis(axis, -lean), Vector3(w.x, w.y - 0.2, w.z))
 	root.add_child(Build.cyl(0.18, th, trunk, Vector3(0, th * 0.5, 0), Vector3.ZERO, 6, "CasuarinaTrunk"))
 	root.add_child(Build.cone(r, ch, needles, Vector3(0, h - ch * 0.5, 0), Vector3.ZERO, 7, "Casuarina"))
-	trees.append({"pos": root.global_position, "basis": root.global_transform.basis, "cone_y": h - ch, "r": r, "h": ch, "top": root.global_transform * Vector3(0, h, 0)})
+	# (read back locally: the world isn't in the tree while it is built, so global reads gave the origin and every
+	# casuarina sat at (0, 0, 0) for the sea and deck probes until 2026-12-01 evening)
+	trees.append({"pos": root.position, "basis": root.transform.basis, "cone_y": h - ch, "r": r, "h": ch, "top": root.transform * Vector3(0, h, 0)})
 
 
 ## Is `p` inside any casuarina's cone (the sea probe: the needles are what you see)?
@@ -821,6 +826,148 @@ func _plant_rows() -> void:
 		covers.append(blk)
 
 
+# --- L2: the keeper's round ------------------------------------------------------------------
+## K1 -> K2 (the back leg, behind the ramp's foot) -> K3 (the sea-side leg) -> K4 (the front leg) -> K1 (the road
+## side), for ever. On a leg it looks straight ahead; at each corner it stops facing the way it came (dA), its head
+## sweeps out through the outward diagonal to -dB (30 deg/s, 3 s), holds 1 s, comes back to dA and the body turns on
+## to dB (60 deg/s, 3 s): 7 s. It never looks back the way it came (the 70 deg wedge behind it).
+
+const KEEPER_SPEED := 1.5
+const SIGHT_UP := 24.0           ## deg: someone higher than this above its eyes isn't seen (spec 35; measured: the deck's
+                                 ## lowest point in its sight is 25.0 deg up: a 1 deg margin; see spawn)
+const SWEEP_S := 3.0
+const HOLD_S := 1.0
+const BACK_S := 1.5
+const TURN_S := 1.5
+const CORNER_S := SWEEP_S + HOLD_S + BACK_S + TURN_S
+
+var kp_phase := ""               ## "leg", "corner" ("" before it starts or while busy): tests read it
+var kp_target := 3               ## the corner it walks to / stands at (0..3 = K1..K4)
+var kp_from := 2
+var kp_corner_t := 0.0
+var _kp_last_ms := -1e9
+var _funnel := {}
+
+
+func _next_corner(i: int) -> int:
+	return (i + 3) % 4 if Plant.on("round_reversed") else (i + 1) % 4
+
+
+func _prev_corner(i: int) -> int:
+	return (i + 1) % 4 if Plant.on("round_reversed") else (i + 3) % 4
+
+
+static func yaw_of(v: Vector3) -> float:
+	return atan2(-v.x, -v.z)
+
+
+func _flat_dir(a: Vector3, b: Vector3) -> Vector3:
+	var d := b - a
+	d.y = 0.0
+	return d.normalized()
+
+
+## The director (Creature.director): called each tick while the keeper has nothing else on its mind.
+func _keeper_round() -> Dictionary:
+	if creature == null:
+		return {}
+	var now := GameClock._ms
+	var dt := get_physics_process_delta_time()
+	var speed := 3.0 if Plant.on("keeper_fast") else KEEPER_SPEED
+	if now - _kp_last_ms > 250.0:
+		# it was busy (a noise, a look, a chase) or just started: on to the nearest corner, then on in order
+		var best := 0
+		for i in 4:
+			if creature.global_position.distance_to(corners[i]) < creature.global_position.distance_to(corners[best]):
+				best = i
+		kp_target = best
+		kp_from = _prev_corner(best)
+		kp_phase = "leg"
+		print("[cw] keeper back to its round at K%d" % (best + 1))
+	_kp_last_ms = now
+	if kp_phase == "leg":
+		creature.head_yaw = 0.0
+		var goal := corners[kp_target]
+		if Vector2(goal.x - creature.global_position.x, goal.z - creature.global_position.z).length() < 0.35:
+			if Plant.on("no_corner_stop"):
+				kp_from = kp_target
+				kp_target = _next_corner(kp_target)
+				return {"goal": corners[kp_target], "speed": speed}
+			kp_phase = "corner"
+			kp_corner_t = 0.0
+		else:
+			return {"goal": goal, "speed": speed}
+	# at a corner
+	kp_corner_t += dt
+	var c := corners[kp_target]
+	var dA := _flat_dir(corners[kp_from], c)
+	var dB := _flat_dir(c, corners[_next_corner(kp_target)])
+	var yA := yaw_of(dA)
+	var yB := yaw_of(dB)
+	var sweep := wrapf(yaw_of(-dB) - yA, -PI, PI)              # +-90 deg, outwards
+	if Plant.on("looks_back"):
+		sweep = -signf(sweep) * deg_to_rad(150.0)            # planted: the sweep goes round to the way it came
+	var t := kp_corner_t
+	var body := yA
+	var gaze := yA
+	if t < SWEEP_S:
+		gaze = yA + sweep * t / SWEEP_S
+	elif t < SWEEP_S + HOLD_S:
+		gaze = yA + sweep
+	elif t < SWEEP_S + HOLD_S + BACK_S:
+		gaze = yA + sweep * (1.0 - (t - SWEEP_S - HOLD_S) / BACK_S)
+	elif t < CORNER_S:
+		body = yA + wrapf(yB - yA, -PI, PI) * (t - SWEEP_S - HOLD_S - BACK_S) / TURN_S
+		gaze = body
+	else:
+		kp_from = kp_target
+		kp_target = _next_corner(kp_target)
+		kp_phase = "leg"
+		creature.head_yaw = 0.0
+		return {"goal": corners[kp_target], "speed": speed}
+	if Plant.on("no_sweep"):
+		gaze = body
+	creature.head_yaw = wrapf(gaze - creature.rotation.y, -PI, PI)
+	return {"goal": c, "speed": speed, "face": c + Vector3(-sin(body), 0, -cos(body)) * 6.0}
+
+
+## The keeper's leg it came along (dA) right now, flat (tests read it).
+func kp_came_dir() -> Vector3:
+	return _flat_dir(corners[kp_from], corners[kp_target])
+
+
+## The ramp + deck as a funnel (spec L2): a chase onto the ramp goes to its foot and up its middle.
+func _ramp_funnel() -> Dictionary:
+	var deck_y := 16.0
+	var run := (deck_y - foot_rel) / tan(deg_to_rad(28.0))
+	var pts: Array[Vector3] = []
+	for x in [-3.2, 3.2]:
+		for z in [-2.6, 2.6 + run]:
+			for y in [foot_rel - 0.5, deck_y + 3.0]:
+				pts.append(tower_xf * Vector3(x, y, z))
+	var box := AABB(pts[0], Vector3.ZERO)
+	for p in pts:
+		box = box.expand(p)
+	var gmax := -INF
+	var gx := box.position.x
+	while gx <= box.end.x:
+		var gz := box.position.z
+		while gz <= box.end.z:
+			var l := tower_xf.affine_inverse() * Vector3(gx, 0, gz)
+			if absf(l.x) < 1.0 and l.z > 2.6 and l.z < 2.6 + run:     # under the ramp itself
+				gmax = maxf(gmax, _ground.call(gx, gz))
+			gz += 1.0
+		gx += 1.0
+	var bottom := gmax + 1.2
+	box = AABB(Vector3(box.position.x, bottom, box.position.z), Vector3(box.size.x, box.end.y - bottom, box.size.z))
+	# the entry: on the ramp's middle where its top is ~1.6 m up (inside the box); the approach: its foot
+	var entry_z := 2.6 + run - 1.6 / tan(deg_to_rad(28.0))
+	var entry := tower_xf * Vector3(0, foot_rel + 1.7, entry_z)
+	var ap := tower_xf * Vector3(0, foot_rel, fz + 1.5)
+	ap.y = _ground.call(ap.x, ap.z)
+	return {"box": box, "entry": entry, "approach": ap}
+
+
 func _physics_process(delta: float) -> void:
 	_check_t -= delta
 	if _check_t > 0.0:
@@ -828,6 +975,12 @@ func _physics_process(delta: float) -> void:
 	_check_t = 0.5
 	if creature != null:
 		return
+	# the story gate (spec L2): only on the way to the tower, at it, and pinning, before the pin is done
+	var st0 = get_tree().current_scene.get("story")
+	if st0 != null and not Plant.on("spawn_any_story"):
+		var sid := String(st0.current()["id"])
+		if not sid in ["to_tower", "tower", "stamp_beach"] or st0.flags.has("tower_done"):
+			return
 	var here := tower_xf.origin
 	var wake := false
 	for n in get_tree().get_nodes_in_group("player"):
@@ -846,9 +999,33 @@ func spawn() -> void:
 		return
 	creature = Creature.new()
 	creature.name = "TowerCreature"
+	# the keeper (spec L2): darker against the pale mist, its own round, sight from its head, not up at the deck
+	creature.skin_color = Color(0.10, 0.11, 0.13, 0.9)
+	creature.keeps_post = true
+	creature.light = 0
+	creature.turn_cap = 60.0
+	creature.sight_head = not Plant.on("sight_body")
+	# measured 2026-12-01: at the spec's 35 deg the deck's back corners showed 118 times a round from the far ends of
+	# the side legs (25-28 deg up, 28-31 m off); 24 deg keeps the whole deck out of its sight
+	creature.sight_up_deg = INF if Plant.on("sees_up") else SIGHT_UP
+	creature.fov_deg = 340.0 if Plant.on("fov_wide") else Creature.FOV_DEG
+	if Plant.on("keeper_blind"):
+		creature.sight_cap = 0.0
+	creature.head_yaw = 0.0
+	creature.director = _keeper_round
 	get_tree().get_first_node_in_group("world_root").add_child(creature)
-	creature.global_position = patrol[2]
-	creature.patrol = patrol
+	# it starts at K3 (the far side) facing along to K4
+	kp_phase = "leg"
+	kp_from = 2
+	kp_target = _next_corner(2)
+	_kp_last_ms = GameClock._ms
+	creature.global_position = corners[2] + Vector3.UP * 0.1
+	creature.rotation.y = yaw_of(_flat_dir(corners[2], corners[kp_target]))
+	creature.reset_physics_interpolation()
+	if not Plant.on("no_ramp_funnel"):
+		_funnel = _ramp_funnel()
+		Creature.funnels.append(_funnel)
+	print("[cw] keeper spawned at K3, heading K%d" % (kp_target + 1))
 	var st = get_tree().current_scene.get("story")
 	if st != null and not st.flags.has("tower_seen"):
 		st.flags["tower_seen"] = true
@@ -864,6 +1041,10 @@ func reset() -> void:
 	if creature != null and is_instance_valid(creature):
 		creature.queue_free()
 	creature = null
+	kp_phase = ""
+	if not _funnel.is_empty():
+		Creature.funnels.erase(_funnel)
+		_funnel = {}
 	var st = get_tree().current_scene.get("story")
 	if st != null:
 		st.flags.erase("tower_seen")

@@ -77,6 +77,17 @@ extends RefCounted
 ##   no_dunes        L1: the dune ridge and the casuarina belt not built (the sea shows from the ground)
 ##   belt_tall       L1: the belt's trees 32 m tall (they block the deck's view; 22 m, the spec's, never did)
 ##   no_tower_lane   L1 (found in the deck picture): no lane felled to the lighthouse (a pine hides it from the deck)
+##   no_corner_stop  L2: the keeper walks through its corners (no stop, no look out)
+##   no_sweep        L2: at a corner its head stays with its body (no sweep)
+##   looks_back      L2: the corner sweep swings 150 deg round to the way it came
+##   sight_body      L2: its field of view from its body, not its head (as before)
+##   fov_wide        L2: a 340 deg field of view (calibrated: the spec's 250 deg can't see 0 / +-30 deg behind)
+##   sees_up         L2: no 35 deg limit looking up
+##   round_reversed  L2: the round walked the other way (K1 -> K4 -> K3 -> K2)
+##   keeper_blind    L2: it sees nothing (sight 0)
+##   keeper_fast     L2: it walks its legs at 3.0 m/s
+##   spawn_any_story L2: it wakes at any story step (the old rule)
+##   no_ramp_funnel  L2: no funnel on the ramp (a chase goes straight at you through the rails)
 ##   cover_low       L1: every hiding spot's cover half as tall
 ##   peek_blocked    L1: every cover 2.5 m tall and 1 m wider (no peeking past it)
 ##   first_far       L1: H1 15 m from the van
