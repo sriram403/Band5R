@@ -18,8 +18,16 @@ being built and tested), so this always shows where the work is right now.
       user: a 2x failure is first judged by the AI from the picture (speed or a real bug); only a speed-looking one is
       rerun at 1x, that step only, the walk goes on at 2x; a step proved speed-sensitive stays 1x; restarts run at 2x;
       no automatic replay tool (audit #6, #7, #12 dropped); the user gets ONE plain line: issue, plan, why 1x.
-      **v8 builder round 2 RUNNING** (Claude Opus 5.5 high, `build_task.md`, carries on from WIP `9bc889b`, budget 33
-      game min). Next: one GPT check of its result, the 1x video to the user, the user's OK, merge + push; then the game.
+      **v8 BUILT (round 2, `b6abad3`; report `../dev/notes/v8/build_result.md`):** 11 / 12 rows proved (Naresh's plan row
+      INCOMPLETE), both ghat walks DONE (1x recorded `../dev/appdata/videos/ghat.mp4`, 382 s, frames look right; 2x play
+      run, drives 1x, every step within max(0.5 s, 3 %)); test-speed proof re-run on v8: 5 / 5 SAME, plants 5 / 5.
+      Not done: point-14 re-qualification (~10 game min). GPT results audit: 10 MUST (`audit_gpt_of_result.md`), the
+      third big list in a row -> asked the user (plain A / B / C): A = fix the 5 that matter in use (#3 stuck rule
+      forgiving pacing, #4 far creatures ignored, #7 autoq hash of inherited speeds, #9 deadlines under load, #11 seated
+      drive inputs at 2x), park the proof-strength ones (#2, #5, #6, #8, #10) in the notes, merge, go to the game.
+      Game bug found: VillageCreature2's patrol leg (14,26)->(6,4) runs through the net shed + fish crates
+      (`FishingVillage._creatures`): route it round the shed's land side via (4,18), with a check that no patrol leg
+      crosses a building (to do as a bug fix, pushed at once).
       Skills pushed (me: no technical detail to the user; questions in one marked block at the top or bottom).
 - [~] **2026-12-01 (game-dev thread): building v8.** GPT credits back (the user): two-model rule, lean. Two blind specs
       running (GPT Astra 6.2 high Standard + Claude Opus 5.5 high) from `../dev/notes/v8/brief.md` -> `spec_gpt.md` /
