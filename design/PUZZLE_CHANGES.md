@@ -1881,3 +1881,22 @@ Not right:
   | The recording | 1x | always |
   Checks not about how the keeper finds you start it near the players (no waiting for it to wander over); planted-bug
   proofs run in the second game lane while the walk runs in the first.
+
+### Round 3 (2026-12-01): the user
+- **Planning: no blind GPT plan.** One plan by a fresh Claude, GPT reviews it (GPT is weak at planning, good at
+  reviewing and computer use; written into `game-dev` §1.6, `two-model-research` §2, CLAUDE.md / AGENTS.md, memory).
+- **Every proposal goes out by role (job title), each with what we'll do + questions + how it's tested** (`game-dev`
+  §1.2). #7 by role:
+
+| Role | What we'll do | Open question (my pick) | How it's tested |
+|---|---|---|---|
+| Game designer | The keeper's round (stops and looks out at each corner, never looks back); take turns sneaking; 3 boxes, a caught one goes on its pile; the map drops at its feet if its carrier is taken; leaving before the pin brings it to the van (heat rule); the pin within ~40-60 m of the lighthouse; after the pin it walks off. Fun moves: box your partner, throw a shell | How long it stays out of sight on the far side: at least the ramp climb + a margin (~12 s if the climb is ~10 s), set by measuring | A check per rule, each proved by putting the bug back |
+| Level designer | Van stop on the road ~90 m out, out of its round; 5-6 hiding spots, first one a few steps from where you arrive, two ways in (round the boat, round the hut wall); dunes hide the sea from the road; menu jump fixed | Two ways in (yes) | The full run; a picture from the road (no sea); every spot hides a crouched player |
+| Environment artist | Rowing boat on the sand, net poles with nets, lobster pots, the fallen hut wall, half-sunk rock clumps, dune grass, casuarinas; the boxes stacked; the sign's post behind its card | Show 2-3 pictures of the look before placing it all (yes) | Pictures from where a player stands; nothing floating or sunk |
+| Creature artist / animator | The keeper a head or more taller than a person; slow head sweep at each corner; lifts a box and carries it to the pile; walks off into the mist | none | Pictures of each move; a check that the head turns at corners |
+| Lighting and weather | Late afternoon, sea mist coming in, thicker near the water; its eye glow shows as faint beams | Mist thin enough that the lighthouse shows through binoculars (yes) | A deck picture through binoculars; a slow camera pass (flicker) |
+| Sound designer | Wind and waves up top, gulls, its hum, the ramp's creak, the box lift, the shell's click | none | Each sound logged when it plays; heard in the video |
+| Writer | Naresh's note on the fence (the keeper's rule); a line when a pin misses ("doesn't match what you see") | none | The text check (right key names, fits the box) |
+| UI designer | No new screens; the pin goes on the paper map as now | Zoom on the map for the exact pin if it can't already (yes) | Pin near the lighthouse sticks, a miss doesn't |
+| Gameplay / AI programmer | It hears the creak, the gulls, the shell; it sees by the "never looks back" rule; quitting mid-puzzle puts you back at the road | none | Planted bugs for each |
+| Tester | The full run with real keys and pad, speeds per part (Round 2 table), watched; then the video | none | The video, watched by me first, sent with times |

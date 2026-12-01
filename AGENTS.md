@@ -98,10 +98,11 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   puzzle changes still wait for the user's look (rule 2). Every new
   session starts from a game that is clean as far as we know.
 
-- **GPT plans, Claude builds (the user, 2026-11-10).** GPT (Codex) writes no game code or game
-  test code and doesn't run the game: it designs, audits, reviews and writes a spec in a file; a
-  Claude builder builds exactly that and reports what it had to change. (AI limit, 2026-11: re-test
-  on newer models.) Skill: `game-dev` §1.6. **The GPT model (the user, 2026-11-24): GPT Astra 6.2, high** (`gpt-6.2-astra`) for every GPT role, **on the Standard tier** (`serviceTier: "default"`; Astra defaults to "priority" = Fast; Fast only when the user asks; Claude children `fastMode: false`; the user, 2026-12-01).
+- **Claude plans and builds, GPT reviews (the user, 2026-12-01; was "GPT plans" 2026-11-10).** GPT (Codex)
+  writes no game code, no game test code and **no plans or specs** (weak at planning in the Sol / Astra 6.2 era): it
+  REVIEWS plans and results, and does computer use (playing / testing as a player). A fresh Claude child writes the
+  plan; a fresh Claude builder builds it and reports what it had to change. (AI limit, 2026-12: re-test on newer
+  models.) Skill: `game-dev` §1.6. **The GPT model (the user, 2026-11-24): GPT Astra 6.2, high** (`gpt-6.2-astra`) for every GPT role, **on the Standard tier** (`serviceTier: "default"`; Astra defaults to "priority" = Fast; Fast only when the user asks; Claude children `fastMode: false`; the user, 2026-12-01).
   **Exception, GPT as the TESTER (the user: A, 2026-11-25 02:04 PM; the experiment in `notes/TODO.md`):** a GPT child
   whose task file is a TESTER task (first: `notes/speed_research/step9_gpt_test_task.md`) RUNS the game's tests and
   walks and judges them; it still writes no game code and no test code. **Runs on the work account (the user: A,
@@ -109,10 +110,13 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   a GPT task file names skills to LOAD BY NAME, never the library path `D:\mine\Agentics\Skills\...` (the work
   account's file forbids reading the library folder itself). (Try 1 stopped because this exception wasn't written here
   yet and its task pointed at the library path; the personal Codex has no Astra.)
-- **Both plan, each audits the other; the main thread referees (the user: A, 2026-11-24).** A design before a build
-  gets two blind specs (a Claude child + a GPT child), each model audits the other's, the main thread merges by
-  applying the audits' exact changes (disputes to the user) and writes no spec of its own; a fresh Claude builder
-  builds; the results are audited by GPT and a fresh Claude auditor. A new thread loads every skill it names BEFORE
+- **One Claude plan, GPT reviews it; the main thread referees (the user, 2026-12-01; replaces "both plan blind",
+  2026-11-24).** A design before a build gets ONE spec from a fresh Claude child; GPT reviews it; the main thread
+  merges by applying the review's exact changes (disputes to the user) and writes no spec of its own; a fresh Claude
+  builder builds; the results are reviewed by GPT and a fresh Claude auditor. **Every proposal / build plan for a new
+  part goes to the user as the door sweep, one section per game-dev role by job title (game designer, level designer,
+  environment artist, ...), each with what we'll do + questions with picks + how it's tested** (the user, 2026-12-01,
+  `game-dev` §1.2). A new thread loads every skill it names BEFORE
   any work (the user, 2026-11-24). Skills: `two-model-research` §2, `project-memory` §4.
 - **One subagent per job (the user, 2026-12-01).** Every job handed to a child (a build, a fix round, a re-check,
   an audit) is a NEW child started from its own task file in the notes (the job, absolute paths, rules, budget,
