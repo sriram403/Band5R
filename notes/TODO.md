@@ -18,7 +18,9 @@ being built and tested), so this always shows where the work is right now.
       (`../dev/notes/watchtower/spec.md`, ~25 h); (2) [x] GPT Astra 6.2 high review (`review_gpt.md`: 10 MUST, 4 SHOULD,
       1 NIT; lean ~17 h); (3) [x] applied as "REVIEW AMENDMENTS" at the end of the spec, LEAN scope (my pick, told to
       the user; ledger the cost miss: 4-6 h told); (4) [~] build in 4 jobs, each a fresh Claude child from its own task
-      file in `../dev/notes/watchtower/`: job 1 L0-L2 (jump, place, keeper's round) STARTED; job 2 L3-L5 + L7 (mist,
+      file in `../dev/notes/watchtower/`: job 1 L0-L2 (jump, place, keeper's round) DONE (`job1_report.md`; L1 / L2
+      plants not yet proved, game-minute budget ran out at 1.3 of 5.5 builder h; the sea down Beach Road accepted, my
+      pick A; the hides' look on POLISH.md); job 2 STARTED (proofs of L1-L2 first, then) L3-L5 + L7 (mist,
       beams, boxes, map drop, box your partner); job 3 L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
       (6) recorded walk, watched, sent with times. I look at each job's pictures before starting the next.
