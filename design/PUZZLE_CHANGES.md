@@ -1830,3 +1830,36 @@ Not right:
 - Two-model planning, lean (a Claude spec + a GPT spec + one cross-audit each): ~30-40 min of model time.
 - Build in layers ~4-6 h (my estimate), then the recorded walk (~10 min) watched and sent with times.
 - Each issue found gets its own check (planted bug, clean game); the jump fix (item 1) gets one too.
+
+### Round 1: the user's answers (2026-12-01)
+- **Q1 = B** (the keeper walks off into the mist after the stamp), **plus the user's rule: try to leave without the
+  stamp and it comes after the van too, so the only way on to the beach is the climb.** My reading (built so, say
+  if not): until the pin is on the map, starting the van brings the keeper to it, and the agreed rule for every
+  creature from the ghat holds (it heats and leaks until it loses interest; no driving away). It goes back to its
+  round when it loses interest.
+- **Q4 changed: only one beach.** The job is to put the pin **exactly on the beach, near the lighthouse** (harder).
+  Today a pin anywhere within 300 m of the beach counts. My picks: the paper map shows the coast and the roads but
+  NOT the lighthouse; the binocular player reads where it stands (against the road bend, the shore line) and talks
+  the map player in; the pin must land within ~40-60 m of the lighthouse (the exact number set by measuring what a
+  pencil can place on the map). A miss doesn't stick ("doesn't match what you see") and you try again; leaving with
+  no good pin = the keeper comes for the van.
+- Everything else: my picks (Q2 A, Q3 A, Q5-Q10 A; S1-S7 yes).
+- The user: tell them how it will be tested **before starting**.
+
+### How #7 will be tested (sent to the user 2026-12-01, before any work)
+1. **The menu jump first:** fixed so you arrive at the road with the van out of the round; a check that fails on
+   today's placement.
+2. **Each piece gets its own check, proved by planting the bug back** (the check must fail on the bug and pass on
+   the clean game): the keeper stops at each corner and never looks back; its beams show in the mist; crouched
+   behind each hiding spot it can't see you, peeking it can; nothing floating or sunk; a box it catches goes on
+   its pile, only three; the map drops at its feet when the carrier is taken; two on the ramp creak and it turns;
+   the gulls' screech turns it; a shell's click turns its head; box your partner; pull your partner down; the pin
+   near the lighthouse sticks, a miss doesn't; starting the van before the pin brings it to the van and the heat
+   rule; after the pin it walks off into the mist; the sea can't be seen from the road (a picture from the road).
+3. **Pictures from where a player stands** for every new thing, looked at before anything is called done.
+4. **One walk with real keys and pad, both players, end to end:** arrive, leapfrog in, one up the ramp at a time,
+   find the lighthouse, pin it, back down. Watched every few seconds while it runs; a failure resumes from that
+   step. Then recorded, watched by me first, sent to the user with times and what to judge. The first walk is also
+   the check that test games leave the user's keyboard alone.
+5. **Only this part's checks** + the short all-systems check; no full game run (that's for the milestone end).
+6. Every change into the change ledger as it lands.

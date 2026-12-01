@@ -11,7 +11,9 @@ being built and tested), so this always shows where the work is right now.
       questions A / B) before any build. B (the fishing village) kept for later.
       **Look DONE + proposal SENT (2026-12-01):** one live run, 6 shots `FindingNaresh/_shots/test_live_cw_0*.png`;
       proposal "the keeper's round" = `design/PUZZLE_CHANGES.md` §7 (8 issues seen, repeats table, 10/10, S1-S7,
-      Q1-Q10). **Waiting for the user's answers; no build before.** Then: lean two-model specs (Claude + GPT Astra
+      Q1-Q10). **The user answered (2026-12-01, §7 "Round 1"): Q1 B + leaving before the pin brings it to the
+      van; Q4 = one beach, the pin exactly near the lighthouse; the rest my picks. Test plan sent (§7 "How #7 will be
+      tested"); waiting for the user's go on it before the two-model plans start.** Then: lean two-model specs (Claude + GPT Astra
       6.2 high, Standard) -> fresh builder on a new `../dev` branch (`g16`). Found: the Puzzles jump puts both players
       under the tower and the van at the ramp foot inside the round (fix + its check in the build). Keyboard guard:
       this live run not measured; the first walk / recording in the build is its check.
