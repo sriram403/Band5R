@@ -6,6 +6,13 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [ ] **NEXT, IN A NEW THREAD once v8 is settled (the user, 2026-12-01): test runs take over the user's mouse and
+      keyboard and sometimes pop in front of their windows; "before we didn't have this issue".** A regression of the
+      rule "tests stay behind the user's windows" (`tools/run_test.sh`: off screen at x 4000, sent behind, focus
+      handed back). Suspects to check first, from today's runs: the two-lane FAST gym runs (`tools/method/tscale_run.sh`),
+      the v8 builder's walk runs (`tools/play_walk.sh` / `record_walk.sh`), and test key presses (`PlayTest.key` sends
+      real input events?) reaching the desktop. Reproduce with one short run while typing in another window; fix; give
+      it its own check.
 - [~] **2026-12-01 (evening): TEST SPEED BUILT + PROVED (the user: A, "test it in a gym, your top 5 checks").** Branch
       `tscale` in `../dev` (commits `30cdb2c`, `eec9431`), NOT merged. `GameClock` replaces the PC clock in the game's
       timers (+ the resume stamps); `PlayTest._ts_set(k)` = time_scale k with physics k times as often; gym `ghat` =
