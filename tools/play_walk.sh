@@ -38,8 +38,9 @@ live="appdata/playtest$sfx/FindingNaresh/live"
 mkdir -p "$live"
 rm -f "$live/log_seen" "$live/walk.log" "$live/instance.json" "$live/res.json" "$live/cmd.json" "$live/abort"
 runlog="appdata/live_run$sfx.log"
+# v8: PLANT=<name[,name]> starts the game with those planted bugs (tools/method/prove_v8.py; never a real walk)
 nohup tools/run_game.sh --resolution 1600x900 --position 4000,0 \
-	-- --playtest=live --refocus=0 --lane=$LANE --shots-dir=res://_shots$sfx > "$runlog" 2>&1 &
+	-- --playtest=live --refocus=0 --lane=$LANE --shots-dir=res://_shots$sfx ${PLANT:+--method-fixture=$PLANT} > "$runlog" 2>&1 &
 for i in $(seq 1 90); do
 	grep -q "\[live\] ready" "$runlog" 2>/dev/null && break
 	grep -m3 "Parse Error\|SCRIPT ERROR" "$runlog" 2>/dev/null && { echo "the game failed to start"; break; }

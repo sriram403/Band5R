@@ -1,5 +1,6 @@
 {
  "name": "ghat",
+ "tspeed": 2,
  "setup": [
   {
    "do": "eval",
@@ -86,7 +87,8 @@
      "expr": "camper().global_position.distance_to(boot.builder.poi['ghat_milestone']) < 18.0 and camper().parking_brake",
      "within": 95
     }
-   ]
+   ],
+   "tspeed": 1
   },
   {
    "name": "4 P1 out: Naresh's note on the milestone",
@@ -177,7 +179,8 @@
      "expr": "p1().seat_role == 'driver' and camper().engine_on",
      "within": 25
     }
-   ]
+   ],
+   "tspeed": 1
   },
   {
    "name": "6 hairpin 1: something tall in the trees turns its head to follow the van; the needle climbs; the engine dies in the fog",
@@ -213,7 +216,8 @@
      "expr": "gh().seen_index > 0 and camper().boiled_dry and camper().linear_velocity.length() < 0.5 and camper().parking_brake",
      "within": 115
     }
-   ]
+   ],
+   "tspeed": 1
   },
   {
    "name": "7 both out: the old shade net over the van, one corner each",
@@ -892,7 +896,8 @@
      "expr": "boot.story.current()['id'] == 'to_tower' and camper().engine_on and p1().seat_role == 'driver' and p2().seat != null",
      "within": 85
     }
-   ]
+   ],
+   "tspeed": 1
   },
   {
    "name": "20 stopped past the pass: the marks it left on the van",

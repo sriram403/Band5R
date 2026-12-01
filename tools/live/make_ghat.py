@@ -157,7 +157,14 @@ steps = [
 
 # P2 on the pad (split screen), as the ramp's walk: without it the walk played
 # solo on one keyboard and P2's pad presses went nowhere (take 1, 2026-11-10)
-walk_def = {"name": "ghat", "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
+# v8 (spec_tspeed T1, the user 2026-12-01): the test speed. The whole walk at 2x (every wait shrinks and every mover
+# speeds up by the same factor, so proportions hold); the drives stay 1x (the user: handling tuning is 1x): step 3
+# (up the hill), 5 (back in, on up the hairpins), 6 (the hairpin drive until it boils) and 19 (on over the pass;
+# GPT audit #3). A step later proved speed-sensitive stays 1x here too, with a comment saying why (decision 7).
+for st in steps:
+    if st["name"].split(" ")[0] in ("3", "5", "6", "19"):
+        st["tspeed"] = 1
+walk_def = {"name": "ghat", "tspeed": 2, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ghat.json")
 with open(out, "w", encoding="utf-8") as f:
     json.dump(walk_def, f, indent=1)

@@ -739,6 +739,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	_wide = bool(msg.get("wide", false))
 	# v8
 	_walk = walk
+	_ev = {}
 	_stuck = {}
 	_step_ms.clear()
 	_step_rec.clear()
@@ -1155,6 +1156,72 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 		"blocked_sends": pt.blocked_sends, "input_sends": pt.input_sends, "walk_gen": pt.walk_gen}
 
 
+## v8 (spec_tspeed T5, GPT audit #11): the ghat's events the 1x / 2x comparison judges (tools/method/tspeed_walk.py),
+## read-only, one line per change into points/<run>/events.jsonl: the net put on (and each player's pulling work
+## since the last toggle: P1 = E held, P2 = the pad's X held), each pour (coolant up), the radiator cooling to 104 C
+## after a boil, the engine on / off, each window it leans in at, each held breath (P1 Ctrl, P2 the pad's B) and its
+## release, the search's phase / restarts and the cap blowing.
+var _ev := {}
+
+
+func _events_tick() -> void:
+	var g := pt.get_tree().get_first_node_in_group("ghat") as Ghat
+	var c: Camper = pt.camper()
+	if g == null or c == null or c.attack == null:
+		return
+	var ms := PlayTest.gms()
+	var rows: Array = []
+	var now := {"tarped": c.attack.tarped, "work": c.attack.tarp_work, "engine": c.engine_on, "coolant": c.coolant,
+		"window": String(g.breath_p.seat_role) if g.breath_p != null else "", "p1_hold": Input.is_physical_key_pressed(KEY_CTRL),
+		"p2_hold": Input.is_joy_button_pressed(0, JOY_BUTTON_B), "phase": g.phase, "restarts": g.search_restarts,
+		"cap": c.cap_blows, "boiled": c.boiled_dry, "temp": c.temp}
+	if _ev.is_empty():
+		_ev = now.duplicate()
+		_ev["w1"] = 0.0
+		_ev["w2"] = 0.0
+		_ev["pour0"] = -1.0
+		_ev["hot"] = c.boiled_dry
+	var dw := float(now["work"]) - float(_ev["work"])
+	if dw > 0.0:
+		if Input.is_physical_key_pressed(KEY_E):
+			_ev["w1"] = float(_ev["w1"]) + dw
+		if Input.is_joy_button_pressed(0, JOY_BUTTON_X):
+			_ev["w2"] = float(_ev["w2"]) + dw
+	if bool(now["tarped"]) != bool(_ev["tarped"]):
+		rows.append({"ev": "net_on" if now["tarped"] else "net_off", "p1_work": snappedf(float(_ev["w1"]), 0.01), "p2_work": snappedf(float(_ev["w2"]), 0.01)})
+		_ev["w1"] = 0.0
+		_ev["w2"] = 0.0
+	var dc := float(now["coolant"]) - float(_ev["coolant"])
+	if dc > 0.005 and float(_ev["pour0"]) < 0.0:
+		_ev["pour0"] = float(_ev["coolant"])
+	elif dc <= 0.0005 and float(_ev["pour0"]) >= 0.0:
+		rows.append({"ev": "pour", "from": snappedf(float(_ev["pour0"]), 0.001), "to": snappedf(float(now["coolant"]), 0.001)})
+		_ev["pour0"] = -1.0
+	if bool(now["boiled"]) or float(now["temp"]) > 104.0:
+		if not bool(_ev["hot"]) and bool(now["boiled"]):
+			_ev["hot"] = true
+	if bool(_ev["hot"]) and float(now["temp"]) <= 104.0:
+		rows.append({"ev": "cool104", "temp": snappedf(float(now["temp"]), 0.1)})
+		_ev["hot"] = false
+	for k in ["engine", "window", "p1_hold", "p2_hold", "phase", "restarts", "cap"]:
+		if str(now[k]) != str(_ev[k]):
+			rows.append({"ev": k, "v": now[k]})
+	for k in now:
+		_ev[k] = now[k]
+	if rows.is_empty() or _run == "":
+		return
+	var path := "%s/points/%s/events.jsonl" % [dir, _run]
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	if f == null:
+		return
+	f.seek_end()
+	for r in rows:
+		r["ms"] = ms
+		r["i"] = _cur_i
+		f.store_line(JSON.stringify(r))
+	f.close()
+
+
 const GIVE_UP := ["I can't get there.", "I can't get any closer than this.", "Found a way round!"]
 
 ## Alongside the steps, every 0.1 s: the open watches and the always-on rules.
@@ -1177,6 +1244,7 @@ func _watcher(ctx: Dictionary) -> void:
 		# v8: each mover with a goal, progress over the last 2.0 game s (MoverWatch); a step's allow
 		# "<mover>_still" (p1_still, p2_still, naresh_still, van_still, creature_still) exempts that mover only
 		if not pt.get_tree().paused:
+			_events_tick()
 			var stuck: Array = mw.sample(PlayTest.gms(), _cur_i)
 			n_samples += 1
 			if n_samples % 10 == 0:

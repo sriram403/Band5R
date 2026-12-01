@@ -5135,6 +5135,16 @@ func v8_target(key_name: String) -> Vector3:
 	return v8_to.get(key_name, Vector3.INF)
 
 
+## v8 probe: the point `r` m behind P1's camera from the players' midpoint (where the creature call looks first),
+## so P2 can face it: the call_in_view plant then has a spot inside P2's view to take.
+func v8_behind_p1(r: float) -> Vector3:
+	var mid := (p1().global_position + p2().global_position) * 0.5
+	var cam: Camera3D = boot.viewports[0].get_camera_3d()
+	var back: Vector3 = cam.global_transform.basis.z if cam != null else Vector3(0, 0, 1)
+	back.y = 0.0
+	return mid + back.normalized() * r + Vector3.UP * 1.0
+
+
 ## v8 probe, declared setup (not proven): the van set on the nearest road, facing along it (the way the
 ## AutoDriver drives), parked, engine off; its drive's end ~m metres on (v8_to["van"]) and the log's spot
 ## half-way (v8_to["van_log"]).

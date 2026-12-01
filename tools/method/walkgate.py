@@ -788,7 +788,49 @@ def spill_ok(old, new, k, t3):
 
 
 # ---- autoq: the outcome layer (GPT audit #3) ------------------------------------------------------
-QUALIFIABLE_KINDS = ("expect", "watch", "do", "limit", "needs", "van_stuck", "naresh", "taken", "other")
+QUALIFIABLE_KINDS = ("expect", "watch", "do", "limit", "needs", "van_stuck", "naresh", "taken", "other", "stuck")
+
+# ---- v8 (GPT audits #2 / #9 of spec_tspeed): the clock format and the speed a record was taken at ----------------
+CLOCK_V = "game-1"      # tools/live.py writes it into every run's identity ("clock"); no "clock" = identified legacy
+
+
+def _fin(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def clock_rules(rec, fmt, what="obs", boundary=True):
+    """[] when a record (an observation: its meta; a point: its top level) of a run with clock format `fmt` carries
+    the game clock, a finite stamp_ms, the real wall time, and (boundary records and points) 1x / 60 ticks.
+    fmt None = a legacy run (identified by its identity, never by missing fields): legacy decoding, no rule."""
+    if fmt is None:
+        return []
+    if fmt != CLOCK_V:
+        return ["%s: clock format %r unknown (this gate knows %s)" % (what, fmt, CLOCK_V)]
+    if not isinstance(rec, dict):
+        return ["%s: missing" % what]
+    m = rec.get("meta") if what != "point" else rec
+    if not isinstance(m, dict):
+        return ["%s: no meta" % what]
+    why = []
+    if m.get("clock") != "game":
+        why.append("%s: clock %r (\"game\" required)" % (what, m.get("clock")))
+    wall = "real_wall_ms" if what == "point" else "wall_ms"
+    for k in ("stamp_ms", wall, "time_scale", "tps"):
+        if not _fin(m.get(k)):
+            why.append("%s: %s missing / not a finite number (%r)" % (what, k, m.get(k)))
+    if boundary and not why:
+        if float(m["time_scale"]) != 1.0 or int(m["tps"]) != 60:
+            why.append("%s taken at %sx / %s ticks per s (points and boundary observations are 1x / 60 only)" % (
+                what, m["time_scale"], m["tps"]))
+    return why
+
+
+def run_clock(run_dir):
+    """The clock format a run's identity names (None = legacy)."""
+    try:
+        return (load(os.path.join(run_dir, "run.json")).get("identity") or {}).get("clock")
+    except (OSError, ValueError):
+        return "unreadable"
 
 
 def _int(x):
@@ -964,6 +1006,10 @@ def admit(points_dir, walk, walk_from, point_id, ident, probe=False):
             why.append("the point's observation %s is missing" % op)
         else:
             pobs = load(op)
+            # v8: the producer's clock format decides the rules (never the records' own fields)
+            fmt = run_clock(prun)
+            why += clock_rules(pobs, fmt, "the point's observation") + clock_rules(
+                load(os.path.join(points_dir, point_id + ".json")), fmt, "point")
             ref = refusal(pobs, None, load(os.path.join(points_dir, point_id + ".json"))) + layer1(pobs)
             if ref and probe:
                 note = "; ".join(ref)
