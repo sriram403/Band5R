@@ -9,8 +9,15 @@
 4. **Tell the user in ONE plain line** (no technical terms): what the issue is and the plan to solve it.
 5. **Restarts from a save point run at 2x too** (2x is proved to work; no reason to drop to 1x). So T2's
    "resumes at 1x" is out: GPT audit items on resuming at speed (#1, #2, #8, #9) stay in the build.
-Open (asked): who judges "speed or not" (the AI from the picture, my pick; or a tool); and whether a step proved
-speed-sensitive stays 1x in later runs (my pick: yes, like the drives).
+6. **The AI judges "speed or not"** from the stuck picture and what broke (the user: my pick). No automatic replay
+   tool: T4 below is OUT, and with it GPT audit items #6, #7, #12 (the automatic replay / pin flow).
+   How the AI reruns one step at 1x: set that step's `tspeed` to 1 in `make_ghat.py` (or the walk's generator) and
+   resume from the nearest qualified point: a changed step resumes as REPAIR (the existing flow). The steps after it
+   stay 2x.
+7. **A step proved speed-sensitive stays 1x in later runs**, like the drives (the user: my pick): its `tspeed: 1`
+   stays in the generator with a comment saying why.
+8. **The one plain line to the user also says WHY normal speed** ("step 9 failed at double speed: the creature
+   overshot its stop, which looks like speed; rerunning just that step at normal speed").
 
 Why: the user (2026-12-01, A): shrink every wait and speed every mover by ONE factor, so proportions hold; drives and
 handling tuning stay 1x; the user's real-time play-test catches fine-timing bugs. Built and proved on branch `tscale`

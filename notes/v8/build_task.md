@@ -3,7 +3,10 @@
 AUDITED: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/notes/v8/audit_gpt_of_claude.md
 AUDITED: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/notes/v8/audit_gpt_of_tspeed.md
 (GPT-6.2 Astra audited Claude's spec; and Claude audited GPT's spec: notes/v8/audit_claude_of_gpt.md); `spec_merged.md` applies both audits' changes, disputes ruled with reasons in it.
-`spec_tspeed.md` (the test speed per step, replacing spec_merged §9) applies GPT's audit `audit_gpt_of_tspeed.md`.
+`spec_tspeed.md` (the test speed per step, replacing spec_merged §9): build it WITH GPT's audit
+`audit_gpt_of_tspeed.md` applied (its MUST items are part of the spec), EXCEPT items #6, #7 and #12 (the automatic
+replay; dropped with T4 by the user's decisions at the top of spec_tspeed.md, which win over anything below them).
+Its SHOULD items #13 and #14 are in; #15 (the check-round list) is in.
 
 READ-ONLY: `notes/v8/spec_claude.md`, `spec_gpt.md`, `audit_*.md`, `brief.md`, `audit_brief.md`, `notes/tscale/*`
 (background only; the specs you build are `spec_merged.md` §1-8 and `spec_tspeed.md`). Do not edit anything in
