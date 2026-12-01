@@ -98,8 +98,27 @@ func release(p) -> void:
 	remove_collision_exception_with(p)
 
 
+## A thrown thing leaves its thrower's hand from inside their reach: for THROW_CLEAR s it passes through them (job 3,
+## found with the shell: a throw's first "hit" was the thrower's own body, which also made a thrown thing's loud
+## landing sound at the thrower's feet).
+const THROW_CLEAR := 0.3
+var _clear_of: Node = null      ## the thrower, passed through for THROW_CLEAR s (Snowball keeps its own `_thrower`)
+var _clear_of_t := 0.0
+var _thrown_by: Node = null
+static var self_hits := 0       ## a thrown thing hitting its own thrower, ever (tests: cw_shell_hits)
+
+
 func throw_from(p, dir: Vector3) -> void:
 	release(p)
+	_thrown_by = p
+	if freeze and stowed_in == null:
+		freeze = false            # a thing set out in place and thrown (by a test or a puzzle) flies
+	if p != null and p is PhysicsBody3D and holders.is_empty() and not Plant.on("throw_hits_self"):
+		add_collision_exception_with(p)
+		_clear_of = p
+		_clear_of_t = THROW_CLEAR
+	if holders.is_empty() and kind == "shell" and p is PlayerRig and not Plant.on("shell_from_hand"):
+		dir = _crosshair_dir(p as PlayerRig, dir)
 	if holders.is_empty():
 		var speed := lerpf(9.0, 3.0, heaviness())
 		# never slam it straight into the ground: throws always carry forward
@@ -110,7 +129,27 @@ func throw_from(p, dir: Vector3) -> void:
 		angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)) * (1.0 - heaviness())
 
 
+## A shell is aimed (S3: at the gulls, your partner, the van): it leaves the hand (0.4 m right of and below the eye)
+## towards the point under the crosshair, not along a line parallel to it (job 3: thrown at P2 3 m off, it passed
+## beside them). The snowball does the same in its own throw.
+func _crosshair_dir(p: PlayerRig, dir: Vector3) -> Vector3:
+	var eye: Vector3 = p.head.global_position
+	var f := dir.normalized()
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + f * 20.0)
+	q.exclude = [p.get_rid(), get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var at: Vector3 = hit["position"] if not hit.is_empty() else eye + f * 20.0
+	var d := at - global_position
+	return d.normalized() if d.length() > 0.3 else f
+
+
 func _physics_process(delta: float) -> void:
+	if _clear_of != null:
+		_clear_of_t -= delta
+		if _clear_of_t <= 0.0:
+			if is_instance_valid(_clear_of) and not _clear_of in holders:
+				remove_collision_exception_with(_clear_of)
+			_clear_of = null
 	if stowed_in != null:
 		return
 	_safety_net(delta)
@@ -168,6 +207,13 @@ func _on_hit(_body: Node) -> void:
 	if (v < 1.5 and not _thrown) or now - _last_hit_t < 150 or stowed_in != null:
 		return
 	_last_hit_t = now
+	if _thrown and _body != null and _body == _thrown_by:
+		self_hits += 1
+		print("[carry] %s hit its own thrower %s" % [item_name, _body.name])
+	if kind == "shell":
+		if holders.is_empty():
+			_shell_hit(_body)     # a shell in your hand makes no click (it lifted off the ground clicking: job 3)
+		return
 	var key := "hit_soft"
 	match kind:
 		"fuel_can": key = "hit_metal_heavy" if mass > 10.0 else "hit_metal"
@@ -178,6 +224,34 @@ func _on_hit(_body: Node) -> void:
 		# contact reports the speed after the bounce, so a throw's first
 		# landing always counts as a throw.
 		Hearing.emit(global_position, Hearing.ITEM_LANDS if v > 4.0 or _thrown else Hearing.LANDING, "item")
+	_thrown = false
+
+
+## #7 S3, a thrown shell (spec L6, review #13): a click on the ground, a soft bonk on your partner, a clang on the van;
+## its first landing after a throw is a small sound (SHELL_LANDS m, "shell": the keeper stops and looks, no more).
+const SHELL_LANDS := 12.0
+static var shell_hits: Array[String] = []   ## "P2 hit_soft", "the van hit_metal", ... (tests read it)
+
+
+func _shell_hit(body: Node) -> void:
+	var key := "click"
+	var on := "the ground"
+	if body is PlayerRig:
+		key = "hit_soft"
+		on = "P%d" % ((body as PlayerRig).index + 1)
+		(body as PlayerRig).say("Ow! A shell.", 1.5)
+	elif body is Camper:
+		key = "hit_metal"
+		on = "the van"
+	if Plant.on("shell_dull"):
+		key = "click"            # planted: every hit sounds like the ground
+	Sfx.play3d(key, global_position, -4.0)
+	shell_hits.append("%s %s" % [on, key])
+	print("[shell] %s hit %s (%s, %.1f m/s%s) at %s (%s)" % [name, on, body.name if body != null else "?", linear_velocity.length(),
+		", thrown" if _thrown else "", global_position, key])
+	if _thrown:
+		Hearing.emit(global_position, SHELL_LANDS, "shell")
+		print("[cw] sound shell at %s" % global_position)
 	_thrown = false
 
 

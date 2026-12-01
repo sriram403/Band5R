@@ -123,6 +123,34 @@ extends RefCounted
 ##                   but their own take still says "You wake up on the ground by the pass"
 ##   box_head_out    L7 (found in the partner picture, job 3): the avatar never squats, so a boxed player's head shows
 ##                   above the box (and a crouched one looks standing)
+##   ramp_slow       L2 (job 3, the one climb-side try for cw_ramp_window): the ramp lets you climb only at a
+##                   crouch's pace
+##   creak_off       L6: two on the ramp never creak
+##   creak_single    L6: the ramp creaks for one player too
+##   creak_silent    L10: the creak is heard by the keeper but plays no sound (and logs none)
+##   gulls_silent    L6: the gulls flush without a sound the keeper can hear
+##   gulls_far       L6: their screech carries 200 m (heard from the front leg)
+##   gulls_pop       L6: they come back by appearing on the rail, no flight
+##   gulls_tame      L6: only someone standing near scares them (no crouched, box or thrown-thing flush)
+##   shell_lure      L6: a shell counts as a lure (0.35: it walks over to look)
+##   shell_dull      L6: a thrown shell sounds the same on the partner, the van and the ground
+##   throw_hits_self L6 (job 3, general): a thrown thing hits its own thrower as it leaves the hand ("Ow! A shell.")
+##   shell_from_hand L6 (job 3): a shell flies parallel to the crosshair from the hand (it passes beside a partner 3 m
+##                   off instead of hitting them)
+##   under_ramp      L6 (job 3): the way to the ramp's foot goes straight, under the deck and the ramp (it sticks)
+##   shell_rolls     L6 (job 3): the shells are little balls: one laid on a slope rolls away, clicking
+##   stuck_at_entry  L6 (job 3): a chase up the ramp stops at the ramp's entry point (its feet under the funnel box)
+##   leave_free      L8: starting the engine before the pin brings nothing
+##   drive_free      L8: driving off from where the van stood (engine on since arrival) brings nothing
+##   van_unseen      L8: a van moving close by / in its view goes unseen
+##   drive_through_free L8 (review #2): driving on past the tower without stopping brings nothing
+##   arm_parked_only L8 (review #2, the old rule): only a parked van (engine off) wakes the keeper, so a drive-through
+##                   never meets it
+##   trigger_on_idle L8: an idling engine after arrival brings it (arriving quietly is punished)
+##   keeper_keeps_van L8: switched off, it never loses interest
+##   heat_near_only  L8: the van only heats while it is within 60 m (drive away and it's over)
+##   pin_no_release  L8 / L9: a good pin doesn't end van mode
+##   leave_after_pin L8 / L9: after a good pin, starting the van still brings it
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

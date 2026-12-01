@@ -32,6 +32,10 @@ const BOX_RISE := 1.0 / 1.5       ## per second while it watches a box move
 const BOX_CAP := 0.65             ## a moving box makes it curious, never more
 const BOX_STARE := 4.5            ## m; it walks up to a box that moved this close, and stares
 const SOUND_CAP := 0.9            ## sounds alone make it search, only sight makes it take
+## #7 the watchtower (review #6): the ramp's creak and the gulls' screech carry 25-30 m but are plain sounds (one step:
+## the first never sends it searching); a shell's click makes it stop and look, never walk over ("a helper only")
+const EVENT_STEP := {"creak": 0.25, "gulls": 0.25, "shell": 0.25}
+const EVENT_CAP := {"shell": 0.29}
 const GIVE_UP := 10.0             ## s after losing sight of the one it chases
 const ATTEND := 2.5               ## s it stops and stares towards anything it noticed
 const SIGHT_HZ := 10.0
@@ -570,9 +574,19 @@ func _listen() -> void:
 			if s["what"] == "item":
 				_item_ms = int(s["t"])
 				_item_at = pos
-			if suspicion < SOUND_CAP and not bounce:
-				var step := LURE_STEP if float(s["radius"]) >= Hearing.ITEM_LANDS else SOUND_STEP
-				suspicion = minf(SOUND_CAP, suspicion + step)
+			var step := LURE_STEP if float(s["radius"]) >= Hearing.ITEM_LANDS else SOUND_STEP
+			var cap := SOUND_CAP
+			var what := String(s["what"])
+			if EVENT_STEP.has(what):
+				# #7 (review #6): the watchtower's sounds each raise it one set step, whatever their radius; a shell
+				# stops it and turns it to look, never more (planted `shell_lure`: a shell is a lure like a thrown can)
+				step = EVENT_STEP[what]
+				cap = EVENT_CAP.get(what, SOUND_CAP)
+				if what == "shell" and Plant.on("shell_lure"):
+					step = LURE_STEP
+					cap = SOUND_CAP
+			if suspicion < cap and not bounce:
+				suspicion = minf(cap, suspicion + step)
 			_notice(pos)
 
 
@@ -687,7 +701,12 @@ func _move(delta: float) -> void:
 	for f in funnels:
 		var box: AABB = f["box"]
 		if box.has_point(goal) and not box.has_point(global_position):
-			goal = f["entry"]
+			var en0: Vector3 = f["entry"]
+			var gnd := Landscape.ground(global_position.x, global_position.z)
+			if f.has("approach") and global_position.y > gnd + 0.6 and not Plant.on("stuck_at_entry"):
+				continue        # up on the ramp already: on up it (job 3: at its entry its feet were still under the
+				                # box, so it was sent to the entry it stood on, for ever)
+			goal = en0
 			# #7: a funnel with an "approach" (the watchtower's ramp): off the ramp's line it goes to the ramp's
 			# foot first, then straight up the middle (not through the rails from the side)
 			if f.has("approach"):
@@ -696,7 +715,9 @@ func _move(delta: float) -> void:
 				var me := Vector3(global_position.x, 0, global_position.z)
 				var on := Geometry3D.get_closest_point_to_segment(me, Vector3(ap.x, 0, ap.z), Vector3(en.x, 0, en.z))
 				if me.distance_to(on) > 0.6:
-					goal = ap
+					# round the ramp's side, never under the deck and the ramp (job 3: from the front it walked under
+					# them and stuck where the ramp comes down)
+					goal = (f["route"] as Callable).call(global_position) if f.has("route") else ap
 	goal_now = goal
 	var to := goal - global_position
 	to.y = 0.0

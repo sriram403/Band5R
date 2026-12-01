@@ -1109,3 +1109,41 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   pose (skipped while seated; `_set_seated_pose(false)` restores standing, the blend takes over next step), the
   keeper's carry route (the box is now 1.4 m ahead of its body: it stops ~1.4 m sooner); `t_carry`, `stealth`,
   `t_cw_boxes`, `t_cw_partner`.
+
+## 2026-12-01 #7 build job 3 (second builder): 0b and L6 the creak, the gulls, the shell (branch `g16`)
+- **0b `cw_ramp_window`: uncertified, needs the user's OK.** The one climb-side try (`ramp_slow`: the ramp at a
+  crouch's pace) measured a 18.9 s climb against a 67.25 s window (need 22.7 s): the check stays green. Nothing
+  realistic shortens a 67 s window enough; the plant stays in `Plant.gd`, the row NOT PROVED.
+- **L6 changed (game):** kept the stopped builder's code (creak every 1 s while both stand on the ramp, heard 30 m;
+  gulls on the road-side rail flush at 6 m / 3 m crouched / a box moving or a thrown thing within 4 m, screech
+  heard 25 m (measured: the front leg >= 30.3 m off, the back leg <= 16.3 m), fly back 60 s later; a shell's click
+  12 m; `Creature.EVENT_STEP` 0.25 per creak / gulls / shell, a shell capped at 0.29). Found and fixed while testing:
+  (1) **the keeper walked UNDER the deck and ramp** to reach the ramp's foot from the front and stuck where the ramp
+  comes down: `CoastWatch._ramp_route` (funnel "route"): out to 4.5 m beside it, along to behind the foot, then the
+  foot; (2) **at the ramp's entry it stood still for ever** (its feet under the funnel box, so it was sent to the point
+  it stood on): `Creature._move` lets it on up once its feet are 0.6 m over the ground; (3) (tried and REMOVED: a
+  "look up at a noise from above" exception to the 24 deg limit; its plant showed it isn't needed: from the ramp's
+  foot it sees the lower of two creaking players anyway); (4) **a thrown thing hit its own thrower** as it left the
+  hand (general: `Carryable.throw_from` passes through the thrower for 0.3 s; `Carryable.self_hits` counts it); (5) **a shell flew parallel to the crosshair** from the hand and missed a
+  partner 3 m off: a shell now flies from the hand to the point under the crosshair (as the snowball does); (6) **a
+  shell clicked while being picked up** (no click while held); (7) **shells rolled and crept** (a sphere collider on a
+  slope by B1 rolled ~50 s, clicking; with a flat box three still crept 0.4-0.8 m and never slept: a 0.2 kg body on
+  the terrain in GodotPhysics): laid shells are set out frozen, flat on the ground's tilt, until picked up; a throw
+  always unfreezes (`Carryable.throw_from`).
+- **Checks (t_cw_sounds_ramp, 2x, ~107 game s):** cw_hear_margins, cw_creak, cw_creak_seen, cw_creak_single,
+  cw_gulls_flush, cw_shells_still (new), cw_gulls_triggers, cw_shell_look, cw_shell_hits, cw_gulls_return,
+  cw_shell_shots (picture). Clean 11 / 11 PASS, 0 engine errors (`appdata/method/prove_cw/cw_sounds_ramp__clean__job3.log`).
+- **Plants (lane b), 12 PROVED:** creak_off, creak_single, gulls_silent, gulls_far, gulls_tame, shell_lure,
+  shell_dull, gulls_pop, and the new under_ramp, stuck_at_entry (cw_creak_seen), shell_rolls (cw_shells_still),
+  shell_from_hand (cw_shell_hits). **NOT PROVED: throw_hits_self** (cw_shell_hits counts any thrown thing hitting
+  its thrower over the scenario: the self-hit shows only when the held shell is still swinging through the body
+  after a quick turn; seen in 1 of 2 planted runs). Results: `appdata/method/prove_cw.txt`; the current clean log
+  `appdata/method/prove_cw/cw_sounds_ramp__clean__1796144203.log` (11 / 11).
+- **Pictures looked at:** `test_cw_gulls_rail.png` (three gulls perched on the rail, from the ramp's foot and from
+  P2 below: on the rail, not floating); `test_cw_gulls_flush.png` (taken 3 s into the flush: specks over the trees,
+  flying off to the sea); `test_cw_creak_seen.png` (P2 on the ramp looking down: the keeper at the foot, its beam
+  up the ramp, the gulls on the rail between).
+- **Could break:** every creature's look-up (only the keeper has a limit: others INF), every funnel with an
+  "approach" (only the ramp's), every thrown item (passes through its thrower for 0.3 s: `decoy`, `snowball`
+  (has its own), the ghat's jug, `t_carry`), shells (frozen until picked up: saves restore them unfrozen),
+  `t_cw_round` (rerun clean after the creature changes: 0 failures, 338.7 game s), `t_cw_boxes`.

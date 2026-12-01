@@ -39,6 +39,7 @@ var spots := {}                  ## name -> {centre, hide, top, half, way, kind}
 var pieces: Array = []           ## every placed piece: {node, size, kind, rock, rest_y}
 var trees: Array = []            ## casuarinas: {pos (trunk foot), cone_y (cone base), r, h (cone height), top}
 var shells: Array = []
+var shell_laid: Array[Vector3] = []   ## where each shell was laid (cw_shells_still)
 var covers: Array[Node3D] = []
 var boxes: Array[CardboardBox] = []
 var sign_n: Node3D = null
@@ -113,6 +114,7 @@ func setup(xf: Transform3D, ramp_foot: Vector3, _arrive: Vector3, ground: Callab
 	_build_trees()
 	if Plant.on("rows"):
 		_plant_rows()
+	_build_gulls()
 	print("[cw] placed %d pieces, %d spots, %d trees, %d shells" % [pieces.size(), spots.size(), trees.size(), shells.size()])
 
 
@@ -483,9 +485,20 @@ func _build_dressing() -> void:
 		var s := _shell()
 		add_child(s)
 		var at: Vector3 = sh_at[k]
-		s.position = Vector3(at.x, _ground.call(at.x, at.z) + 0.05, at.z)
-		s.rotation.y = _rand(0, TAU)
+		var yaw := _rand(0, TAU)
+		if Plant.on("shell_rolls"):
+			s.position = Vector3(at.x, _ground.call(at.x, at.z) + 0.05, at.z)     # planted: loose, as first built
+			s.rotation.y = yaw
+		else:
+			# set out in place, flat on the ground's tilt, until someone picks it up (job 3: loose, three crept
+			# 0.4-0.8 m on 2-5 deg ground and never slept: a 0.2 kg body on the terrain in GodotPhysics)
+			var n := Vector3(_ground.call(at.x - 0.3, at.z) - _ground.call(at.x + 0.3, at.z), 0.6,
+				_ground.call(at.x, at.z - 0.3) - _ground.call(at.x, at.z + 0.3)).normalized()
+			s.transform = Transform3D(Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw),
+				Vector3(at.x, _ground.call(at.x, at.z) + 0.025, at.z))
+			s.freeze = true
 		shells.append(s)
+		shell_laid.append(s.position)     # this node sits at the world's origin: local = world (tests)
 
 
 func _shell() -> Carryable:
@@ -496,9 +509,15 @@ func _shell() -> Carryable:
 	s.mass = 0.2
 	s.add_child(Build.sphere(0.06, ToonMat.make(Color(0.93, 0.88, 0.80), 0.006), Vector3.ZERO, Vector3(1.2, 0.5, 1.0), "ShellMesh"))
 	var cs := CollisionShape3D.new()
-	var sh := SphereShape3D.new()
-	sh.radius = 0.05
-	cs.shape = sh
+	if Plant.on("shell_rolls"):
+		var ball := SphereShape3D.new()     # planted: a round shell rolls down any slope, clicking at every bump
+		ball.radius = 0.05
+		cs.shape = ball
+	else:
+		# flat, like the mesh (job 3: a sphere collider made a shell on the slope by B1 roll for ~50 s, clicking)
+		var flat := BoxShape3D.new()
+		flat.size = Vector3(0.13, 0.05, 0.11)
+		cs.shape = flat
 	s.add_child(cs)
 	return s
 
@@ -884,6 +903,11 @@ func _keeper_round() -> Dictionary:
 	if kp_phase in ["lift", "carry"] and _carry != null:
 		_kp_last_ms = now
 		return _carry_tick(dt)
+	if van_mode:
+		# L8: to the van and round it (no _kp_last_ms: once it's over it goes back to the nearest corner)
+		kp_phase = "van"
+		creature.head_yaw = 0.0
+		return _van_goal()
 	if now - _kp_last_ms > 250.0:
 		# it was busy (a noise, a look, a chase) or just started: on to the nearest corner, then on in order
 		var best := 0
@@ -981,13 +1005,38 @@ func _ramp_funnel() -> Dictionary:
 	var entry := tower_xf * Vector3(0, foot_rel + 1.7, entry_z)
 	var ap := tower_xf * Vector3(0, foot_rel, fz + 1.5)
 	ap.y = _ground.call(ap.x, ap.z)
-	return {"box": box, "entry": entry, "approach": ap}
+	var fn := {"box": box, "entry": entry, "approach": ap}
+	if not Plant.on("under_ramp"):
+		fn["route"] = _ramp_route
+	return fn
+
+
+## The way to the ramp's foot from anywhere (job 3): out to the side of the deck and the ramp (RAMP_SIDE m from its
+## middle line, the side it is on), along it to behind the foot, then to the foot. Never under them.
+const RAMP_SIDE := 4.5
+
+
+func _ramp_route(from: Vector3) -> Vector3:
+	var l := tower_xf.affine_inverse() * from
+	var s := 1.0 if l.x >= 0.0 else -1.0
+	var w: Vector3
+	if l.z < fz + 0.5 and absf(l.x) < RAMP_SIDE - 0.5:
+		w = tower_xf * Vector3(s * RAMP_SIDE, 0, l.z)            # out from in front of / under it, sideways
+	elif l.z < fz + 0.5:
+		w = tower_xf * Vector3(s * RAMP_SIDE, 0, fz + 2.0)       # along its side to behind the foot
+	else:
+		w = tower_xf * Vector3(0, 0, fz + 1.5)                   # the foot
+	w.y = _ground.call(w.x, w.z)
+	return w
 
 
 func _physics_process(delta: float) -> void:
 	_update_mist()
 	if not pile.is_empty():
 		_watch_pile()
+	_creak_tick(delta)
+	_gull_tick(delta)
+	_van_tick(delta)
 	_check_t -= delta
 	if _check_t > 0.0:
 		return
@@ -1007,7 +1056,9 @@ func _physics_process(delta: float) -> void:
 		if p.seat == null and Vector2(p.global_position.x - here.x, p.global_position.z - here.z).length() < WAKE:
 			wake = true
 	var van := get_tree().get_first_node_in_group("camper") as Camper
-	if van != null and not van.engine_on and Vector2(van.global_position.x - here.x, van.global_position.z - here.z).length() < WAKE:
+	# L8 (review #2): the encounter arms on the approach, engine on or off, whether or not anyone got out
+	if van != null and Vector2(van.global_position.x - here.x, van.global_position.z - here.z).length() < WAKE \
+			and (not van.engine_on or not Plant.on("arm_parked_only")):
 		wake = true
 	if wake:
 		spawn()
@@ -1041,6 +1092,7 @@ func spawn() -> void:
 	kp_from = 2
 	kp_target = _next_corner(2)
 	_kp_last_ms = GameClock._ms
+	_van_arm()
 	creature.global_position = corners[2] + Vector3.UP * 0.1
 	creature.rotation.y = yaw_of(_flat_dir(corners[2], corners[kp_target]))
 	creature.reset_physics_interpolation()
@@ -1101,6 +1153,36 @@ func reset() -> void:
 	var st = get_tree().current_scene.get("story")
 	if st != null:
 		st.flags.erase("tower_seen")
+	# L6: the gulls back on the rail, the creak counter cleared
+	_gulls_home()
+	creaks = 0
+	_creak_t = 0.0
+	sounds.clear()
+	# L8: no van mode
+	van_mode = false
+	van_why = ""
+	van_events.clear()
+
+
+## The ramp (LevelLandmarks._lookout): 1.8 m wide, from the deck's back edge (local z 2.6, 16 m up) down at 28 deg to
+## its foot. Feet on its top surface (within 0.5 m of it, inside its width) = on the ramp.
+func ramp_run() -> float:
+	return (16.0 - foot_rel) / tan(deg_to_rad(28.0))
+
+
+func on_ramp(w: Vector3) -> bool:
+	var l := tower_xf.affine_inverse() * w
+	var run := ramp_run()
+	if absf(l.x) > 0.95 or l.z < 2.6 or l.z > 2.6 + run:
+		return false
+	var surf := 16.0 - (l.z - 2.6) * (16.0 - foot_rel) / run + 0.05
+	return absf(l.y - surf) < 0.5
+
+
+## A point on the ramp's middle, `k` of the way down (0 = the deck's edge, 1 = its foot), `up` m above its surface.
+func ramp_point(k: float, up := 0.0, x := 0.0) -> Vector3:
+	var run := ramp_run()
+	return tower_xf * Vector3(x, 16.0 - k * (16.0 - foot_rel) + 0.05 + up, 2.6 + k * run)
 
 
 ## Someone standing on the deck.
@@ -1322,3 +1404,366 @@ func match_story() -> void:
 	var ms = get_tree().current_scene.get("map_state")
 	if ms != null and ms.holder == -2 and get_tree().get_nodes_in_group("tower_map").is_empty():
 		_drop_map()
+
+
+# --- L6: the ramp's creak, the gulls on its rail (a thrown shell: Carryable._shell_hit) --------------------------------
+## Two on the ramp at once and it creaks, every second, heard all round its round. Three gulls on the ramp's road-side
+## rail flush towards the sea when someone comes near (6 m, 3 m crouched, flat), a thrown thing lands within 4 m or a
+## box moves within 4 m; their screech carries GULL_HEAR m; they fly back GULL_BACK s later. Each sound's suspicion is
+## Creature.EVENT_STEP (review #6: the first creak never makes it search). Every sound logs "[cw] sound <name> at ...".
+const CREAK_HEAR := 30.0         ## m: measured (job 3) the farthest round point is 26.7 m from the ramp's middle
+const CREAK_EVERY := 1.0
+## m: the spec's 30 left the front leg 0.06 m outside (measured, job 3: its nearest point is 30.1 m from them, the back
+## corners 15.5-16.5 m), so 25: heard on the back leg and most of the side legs, never on the front leg, 5 m margin each
+const GULL_HEAR := 25.0
+const GULL_BACK := 60.0          ## s after a flush they fly back (one safe window)
+const GULL_NEAR := 6.0
+const GULL_NEAR_CROUCH := 3.0
+const GULL_THROW := 4.0
+const GULL_K := [0.64, 0.665, 0.69]   ## along the ramp (0 = the deck's edge, 1 = its foot): two thirds of the way down
+const GULL_OUT_S := 5.0          ## s to fly off out of sight
+const GULL_IN_S := 6.0           ## s to fly back in, the second and third a moment behind the first
+var creaks := 0
+var _creak_t := 0.0
+var gulls: Array[Node3D] = []
+var gull_perch: Array[Vector3] = []
+var gull_state := "rail"         ## "rail", "off" (flying away, then gone), "back" (flying in)
+var gull_t := 0.0
+var gull_flushes := 0
+var gull_far: Array[float] = [0.0, 0.0, 0.0]   ## farthest each was from its perch while flying back in (tests)
+var gull_why := ""
+var gull_flush_ms := -1.0
+var gull_home_ms := -1.0
+var _gull_heard := 0
+
+
+## How far their screech carries (planted `gulls_far`: 200 m).
+func gull_hear() -> float:
+	return 200.0 if Plant.on("gulls_far") else GULL_HEAR
+var sounds: Array[String] = []   ## every sound as it happens: "creak", "gulls", ... (tests)
+
+
+## A sound the players hear: the Sfx and a log line where it plays (L10, cw_sounds_logged).
+func play_sound(nm: String, key: String, at: Vector3, vol := 0.0, pitch := 1.0) -> void:
+	Sfx.play3d(key, at, vol, 0.08, pitch)
+	sounds.append(nm)
+	print("[cw] sound %s at %s" % [nm, at])
+
+
+func gull_mid() -> Vector3:
+	return (gull_perch[0] + gull_perch[2]) * 0.5 if gull_perch.size() == 3 else Vector3.INF
+
+
+func _ramp_line(k: float) -> Vector3:
+	# the ramp's middle line (LevelLandmarks._lookout: from the deck's edge 16.025 m up to its foot 0.1 under the ground)
+	return Vector3(0, 16.025, 2.6).lerp(Vector3(0, foot_rel - 0.1, 2.6 + ramp_run()), k)
+
+
+func _build_gulls() -> void:
+	gull_perch.clear()
+	var white := ToonMat.make(Color(0.95, 0.95, 0.93), 0.01)
+	var grey := ToonMat.make(Color(0.60, 0.63, 0.68), 0.01)
+	var yellow := ToonMat.make(Color(0.95, 0.74, 0.20), 0.006)
+	for i in 3:
+		# feet on the road-side rail's top (the rail: 0.95 out, 0.95 up from the ramp's middle line, 0.08 thick)
+		gull_perch.append(tower_xf * (_ramp_line(GULL_K[i]) + Vector3(0.95, 0.99, 0)))
+		var g := Node3D.new()
+		g.name = "Gull%d" % (i + 1)
+		var body := Node3D.new()
+		body.name = "Body"
+		g.add_child(body)
+		body.add_child(Build.sphere(0.11, white, Vector3(0, 0.16, 0.02), Vector3(0.85, 0.8, 1.5), "Torso"))
+		body.add_child(Build.sphere(0.065, white, Vector3(0, 0.27, -0.13), Vector3.ONE, "Head"))
+		body.add_child(Build.box(Vector3(0.025, 0.025, 0.07), yellow, Vector3(0, 0.26, -0.21), Vector3.ZERO, "Beak"))
+		body.add_child(Build.box(Vector3(0.14, 0.03, 0.10), grey, Vector3(0, 0.15, 0.2), Vector3(-10, 0, 0), "Tail"))
+		for sx in [-1.0, 1.0]:
+			var w := Node3D.new()
+			w.name = "WingL" if sx < 0.0 else "WingR"
+			w.position = Vector3(sx * 0.08, 0.2, 0.02)
+			w.add_child(Build.box(Vector3(0.05, 0.03, 0.28), grey, Vector3(sx * 0.02, 0, 0.02), Vector3.ZERO, "Feathers"))
+			body.add_child(w)
+			body.add_child(Build.box(Vector3(0.012, 0.08, 0.012), yellow, Vector3(sx * 0.035, 0.04, 0), Vector3.ZERO, "Leg"))
+		add_child(g)
+		gulls.append(g)
+	_gulls_home()
+
+
+## The gulls on the rail (setup, reset), each turned its own way, as gulls stand.
+func _gulls_home() -> void:
+	if gulls.is_empty():
+		return
+	gull_state = "rail"
+	gull_t = 0.0
+	_gull_heard = Hearing.last_id()
+	for i in gulls.size():
+		var g := gulls[i]
+		g.visible = true
+		g.transform = Transform3D(tower_xf.basis * Basis(Vector3.UP, deg_to_rad([-70.0, -100.0, -55.0][i])), gull_perch[i])
+		_gull_wings(g, 0.0, false)
+
+
+## Where gull `i` flies off to: out over the dunes towards the sea (local -X), climbing.
+func _gull_away(i: int) -> Vector3:
+	return gull_perch[i] + tower_xf.basis * Vector3(-45.0 - 6.0 * i, 18.0 + 3.0 * i, -8.0 + 7.0 * i)
+
+
+func _gull_wings(g: Node3D, t: float, flying: bool) -> void:
+	for nm in ["WingL", "WingR"]:
+		var w := g.get_node("Body/" + nm) as Node3D
+		var sx := -1.0 if nm == "WingL" else 1.0
+		w.scale = Vector3(7.0, 1.0, 1.0) if flying else Vector3.ONE
+		w.rotation.z = sx * sin(t * 13.0) * 0.6 if flying else 0.0
+
+
+func _gull_tick(dt: float) -> void:
+	if gulls.is_empty():
+		return
+	gull_t += dt
+	match gull_state:
+		"rail":
+			for i in gulls.size():
+				gulls[i].position = gull_perch[i] + Vector3.UP * (0.012 * sin(gull_t * 2.1 + i * 1.7))
+			var why := _gull_trigger()
+			if why != "":
+				_gull_flush(why)
+		"off":
+			for i in gulls.size():
+				var s := clampf((gull_t - 0.3 * i) / GULL_OUT_S, 0.0, 1.0)
+				_gull_fly(i, gull_perch[i], _gull_away(i), s)
+				gulls[i].visible = s < 1.0
+			if gull_t >= GULL_BACK - GULL_IN_S:     # set off back so the last lands GULL_BACK s after the flush
+				gull_state = "back"
+				gull_t = 0.0
+				print("[cw] gulls flying back")
+		"back":
+			var done := true
+			for i in gulls.size():
+				var s := clampf((gull_t - 0.8 * i) / (GULL_IN_S - 1.6), 0.0, 1.0)
+				if Plant.on("gulls_pop"):
+					s = 1.0             # planted: back on the rail at once, out of nowhere
+				gulls[i].visible = s > 0.0
+				_gull_fly(i, _gull_away(i), gull_perch[i], s)
+				if gulls[i].visible:
+					gull_far[i] = maxf(gull_far[i], gulls[i].position.distance_to(gull_perch[i]))
+				if s < 1.0:
+					done = false
+			if done:
+				_gulls_home()
+				gull_home_ms = GameClock._ms
+				print("[cw] gulls back on the rail (flew in from %.0f / %.0f / %.0f m)" % [gull_far[0], gull_far[1], gull_far[2]])
+
+
+func _gull_fly(i: int, from: Vector3, to: Vector3, s: float) -> void:
+	var e := s * s * (3.0 - 2.0 * s)
+	var at := from.lerp(to, e) + Vector3.UP * sin(s * PI) * 2.0
+	var d := to - from
+	d.y = 0.0
+	var g := gulls[i]
+	g.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), at)
+	_gull_wings(g, gull_t + i, s > 0.0 and s < 1.0)
+
+
+## What scares them off the rail, or "".
+func _gull_trigger() -> String:
+	var mid := gull_mid()
+	var tame := Plant.on("gulls_tame")     # planted: only someone standing near scares them
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p.seat != null or not p.visible or (tame and (p.crouching or p.in_box)):
+			continue
+		var d := Vector2(p.global_position.x - mid.x, p.global_position.z - mid.z).length()
+		if d < (GULL_NEAR_CROUCH if p.crouching else GULL_NEAR):
+			return "P%d %.1f m off%s" % [p.index + 1, d, " crouched" if p.crouching else ""]
+		if p.in_box and Vector2(p.velocity.x, p.velocity.z).length() >= 0.3 and d < GULL_THROW:
+			return "a box moving %.1f m off" % d
+	for s in Hearing.since(_gull_heard):
+		_gull_heard = maxi(_gull_heard, int(s["id"]))
+		var at: Vector3 = s["pos"]
+		if not tame and String(s["what"]) in ["item", "shell"] and Vector2(at.x - mid.x, at.z - mid.z).length() < GULL_THROW:
+			return "a thrown thing landed %.1f m off" % Vector2(at.x - mid.x, at.z - mid.z).length()
+	return ""
+
+
+func _gull_flush(why: String) -> void:
+	gull_state = "off"
+	gull_t = 0.0
+	gull_flushes += 1
+	gull_flush_ms = GameClock._ms
+	for i in gull_far.size():
+		gull_far[i] = 0.0
+	gull_why = why
+	var mid := gull_mid()
+	if not Plant.on("gulls_silent"):
+		Hearing.emit(mid, gull_hear(), "gulls")
+	play_sound("gulls", "caw", mid, 0.0, 1.6)
+	print("[cw] gulls flushed: %s" % why)
+
+
+func _creak_tick(dt: float) -> void:
+	var on := 0
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p.seat == null and p.visible and on_ramp(p.global_position):
+			on += 1
+	if on >= (1 if Plant.on("creak_single") else 2) and not Plant.on("creak_off"):
+		_creak_t -= dt
+		if _creak_t <= 0.0:
+			_creak_t = CREAK_EVERY
+			creaks += 1
+			var mid := tower_xf * _ramp_line(0.5)
+			Hearing.emit(mid, CREAK_HEAR, "creak")
+			if not Plant.on("creak_silent"):
+				play_sound("creak", "creak", mid, 2.0)
+	else:
+		_creak_t = 0.0                # the moment the second steps on, it creaks
+
+
+# --- L8: leaving before the pin brings the keeper to the van (spec L8 + review #2) --------------------------------------
+## Armed when the keeper appears (the van or someone on foot within WAKE m, engine on or off). Before the pin, van mode
+## starts when (a) the engine goes from off to on; (b) the van, engine on, is driven > VAN_MOVE m from where it first
+## came to rest; (c) the van moves > VAN_SEE_SPEED m/s within VAN_SEE m inside its head's view, or within VAN_NEAR m;
+## (d) the van, engine on and never stopped (driving through), passes the departure line: on Beach Road past the tower
+## and > DEPART m from it. Arriving with the engine on and leaving it idling is quiet. In van mode it walks to the van
+## and round it (it still sees and takes anyone on foot); the van heats and leaks wherever it is (the ghat's rule);
+## VAN_CALM s after the engine goes off it walks back to its round; it never goes more than LEASH m from the tower.
+const VAN_MOVE := 10.0
+const VAN_SEE := 45.0
+const VAN_SEE_SPEED := 1.5
+const VAN_NEAR := 15.0
+const VAN_CALM := 25.0
+const LEASH := 150.0
+const DEPART := 70.0
+const VAN_SPEED := 1.6
+var van_mode := false
+var van_why := ""
+var van_events: Array[String] = []   ## "start: the engine started", "end: ...": tests read it
+var van_mode_ms := -1.0
+var van_end_ms := -1.0
+var van_calm_t := 0.0
+var van_rest := Vector3.INF          ## where the van first came to rest after the keeper appeared
+var _van_still_t := 0.0
+var _van_engine_was := false
+
+
+func _van() -> Camper:
+	return get_tree().get_first_node_in_group("camper") as Camper
+
+
+## The keeper just appeared: the van's state now is the start (an engine already running is not "started").
+func _van_arm() -> void:
+	var v := _van()
+	_van_engine_was = v != null and v.engine_on
+	van_rest = Vector3.INF
+	_van_still_t = 0.0
+	van_mode = false
+	van_calm_t = 0.0
+
+
+func tower_done() -> bool:
+	var st = get_tree().current_scene.get("story")
+	return st != null and st.flags.has("tower_done")
+
+
+## On Beach Road past the tower (towards Bessi) and more than DEPART m from it.
+func past_departure(w: Vector3) -> bool:
+	if road == null:
+		return false
+	var nr := road.nearest(w.x, w.z)
+	if float(nr["dist"]) > 30.0:
+		return false
+	var flat := Vector2(w.x - tower_xf.origin.x, w.z - tower_xf.origin.z).length()
+	return (int(nr["index"]) - road_from) * road_dir > 0 and flat > DEPART
+
+
+func _van_tick(dt: float) -> void:
+	var v := _van()
+	if creature == null or not is_instance_valid(creature) or v == null:
+		return
+	if tower_done():
+		if van_mode and not Plant.on("pin_no_release"):
+			_van_end("the pin is in")
+		_van_engine_was = v.engine_on
+		if not (van_mode and Plant.on("pin_no_release")) and not Plant.on("leave_after_pin"):
+			return
+	var spd := Vector2(v.linear_velocity.x, v.linear_velocity.z).length()
+	if spd < 0.3:
+		_van_still_t += dt
+		if _van_still_t >= 1.0 and van_rest == Vector3.INF:
+			van_rest = v.global_position
+			print("[cw] the van came to rest at %s (engine %s)" % [van_rest, "on" if v.engine_on else "off"])
+	else:
+		_van_still_t = 0.0
+	if not van_mode and not kp_phase in ["lift", "carry"]:
+		var why := ""
+		var d := Vector2(v.global_position.x - creature.global_position.x, v.global_position.z - creature.global_position.z).length()
+		if v.engine_on and not _van_engine_was and not Plant.on("leave_free"):
+			why = "the engine started"
+		elif v.engine_on and van_rest != Vector3.INF and not Plant.on("drive_free") \
+				and Vector2(v.global_position.x - van_rest.x, v.global_position.z - van_rest.z).length() > VAN_MOVE:
+			why = "driven %.0f m from where it stood" % Vector2(v.global_position.x - van_rest.x, v.global_position.z - van_rest.z).length()
+		elif spd > VAN_SEE_SPEED and not Plant.on("van_unseen") and (d < VAN_NEAR or (d < VAN_SEE \
+				and rad_to_deg(creature.head_forward().angle_to(Vector3(v.global_position.x - creature.global_position.x, 0,
+				v.global_position.z - creature.global_position.z).normalized())) < creature.fov_deg * 0.5)):
+			why = "saw it moving %.0f m off" % d
+		elif v.engine_on and van_rest == Vector3.INF and past_departure(v.global_position) and not Plant.on("drive_through_free"):
+			why = "it drove on past without stopping"
+		elif Plant.on("trigger_on_idle") and v.engine_on:
+			why = "the engine idling (planted)"
+		if why != "":
+			_van_start(why)
+	_van_engine_was = v.engine_on
+	if not van_mode:
+		return
+	var far := Vector2(v.global_position.x - creature.global_position.x, v.global_position.z - creature.global_position.z).length()
+	if not (Plant.on("heat_near_only") and far > 60.0):
+		v.attack.creature_interested(creature, dt)
+	if v.engine_on:
+		van_calm_t = 0.0
+	else:
+		van_calm_t += dt
+		if van_calm_t >= VAN_CALM and not Plant.on("keeper_keeps_van"):
+			_van_end("the engine off %.0f s" % VAN_CALM)
+
+
+func _van_start(why: String) -> void:
+	van_mode = true
+	van_why = why
+	van_calm_t = 0.0
+	van_mode_ms = GameClock._ms
+	van_events.append("start: " + why)
+	print("[cw] keeper: van mode (%s)" % why)
+
+
+func _van_end(why: String) -> void:
+	van_mode = false
+	van_end_ms = GameClock._ms
+	van_events.append("end: " + why)
+	van_rest = Vector3.INF            # a new rest is measured from here on
+	_van_still_t = 0.0
+	if kp_phase == "van":
+		kp_phase = "leg"
+	print("[cw] keeper: van mode over (%s)" % why)
+
+
+## Van mode's goal: in to VAN_ORBIT m of the van and round it; on the leash it stands at LEASH m and faces the van.
+func _van_goal() -> Dictionary:
+	var v := _van()
+	if v == null:
+		return {}
+	var c := v.global_position
+	var off := creature.global_position - c
+	off.y = 0.0
+	var goal: Vector3
+	if off.length() > VanAttack.NEAR:
+		goal = c + off.normalized() * Creature.VAN_ORBIT
+	else:
+		var a := atan2(off.z, off.x) + 0.35
+		goal = c + Vector3(cos(a), 0, sin(a)) * Creature.VAN_ORBIT
+	var here := tower_xf.origin
+	var out := Vector3(goal.x - here.x, 0, goal.z - here.z)
+	if out.length() > LEASH:
+		goal = here + out.normalized() * LEASH
+		goal.y = _ground.call(goal.x, goal.z)
+		return {"goal": goal, "speed": VAN_SPEED, "face": c}
+	goal.y = _ground.call(goal.x, goal.z)
+	return {"goal": goal, "speed": VAN_SPEED}

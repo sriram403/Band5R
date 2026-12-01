@@ -7594,7 +7594,7 @@ func t_cw_round() -> void:
 		check(up and win >= need, "cw_ramp_window: the ramp is out of its sight %.1f s a loop, >= the climb %.1f s + margin (%.1f)" % [win, climb, need])
 	log_line("cw deck: lowest look-up angle at which a deck point would be in its sight %.1f deg (its limit %.0f)" % [deck_up_min, cr.sight_up_deg])
 	check(deck_seen == 0, "cw_deck_unseen: someone standing anywhere on the deck (9 points) is never seen over the round (%d sightings)" % deck_seen)
-	if _cw_stop_for(["sees_up", "round_reversed", "round_small", "fov_wide", "head_inward"]):
+	if _cw_stop_for(["sees_up", "round_reversed", "round_small", "fov_wide", "head_inward", "ramp_slow"]):
 		return
 	await _cw_sight_head(cw, cr)
 	# --- cw_round_shots: the keeper mid-sweep at a corner, from H2 and from behind B1 peeking ---
@@ -8437,9 +8437,494 @@ func t_cw_map() -> void:
 	_ts_set(1.0)
 
 
-## L7 (S1): box your partner. Holding a box, face your partner close by: E / X puts it over them; they lift it off with
-## their own button and hold it. Both ways round, both devices; never onto a partner holding something, in a box or
-## seated. And a partner boxed by you is as safe by the keeper's leg as anyone in a box.
+## Degrees between the keeper's body (flat) and the flat way to `at`.
+func _cw_face_err(cr: Creature, at: Vector3) -> float:
+	var f := -cr.global_transform.basis.z
+	f.y = 0.0
+	var to := at - cr.global_position
+	to.y = 0.0
+	return rad_to_deg(f.angle_to(to)) if f.length() > 0.01 and to.length() > 0.01 else 180.0
+
+
+## A world point on the ramp's surface, `k` of the way down from the deck, `x` m across (+ = the road side).
+func _cw_on_ramp_pt(cw: CoastWatch, k: float, x := 0.0) -> Vector3:
+	return cw.tower_xf * (cw._ramp_line(k) + Vector3(x, 0.45, 0))
+
+
+## A ground point `x`, `z` local (the tower's frame).
+func _cw_ground_l(cw: CoastWatch, x: float, z: float) -> Vector3:
+	var w := cw.tower_xf * Vector3(x, 0, z)
+	w.y = Landscape.ground(w.x, w.z)
+	return w
+
+
+## Throw what P1 holds (real LMB) towards `at`, aimed ~40 deg up so it carries; returns where it came to rest.
+func _cw_throw_at(p: PlayerRig, at: Vector3) -> Vector3:
+	var it := p.held as Carryable
+	var flat := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length()
+	await look_at_point(p, at + Vector3.UP * (flat * 0.75))
+	mouse_button(MOUSE_BUTTON_LEFT, true)
+	await physics_frames(3)
+	mouse_button(MOUSE_BUTTON_LEFT, false)
+	var tw := 0
+	while tw < 60 * 5 and it != null and is_instance_valid(it):
+		await get_tree().physics_frame
+		tw += 1
+		if tw > 20 and it.linear_velocity.length() < 0.2:
+			break
+	return it.global_position if it != null and is_instance_valid(it) else Vector3.INF
+
+
+## Hand P1 one of the tower's shells (moved in front of P1: declared), picked up with the real E.
+func _cw_take_shell(p: PlayerRig, cw: CoastWatch, i: int) -> Carryable:
+	if p.held != null:
+		p.drop_held()
+	var s: Carryable = cw.shells[i % cw.shells.size()]
+	# on the player's far side from the tower: a hide point's cover lies between it and the tower (job 3: in front of
+	# P1 at B3 the shell went into the chimney and E found nothing)
+	var fw := p.global_position - cw.tower_xf.origin
+	fw.y = 0.0
+	var at := p.global_position + fw.normalized() * 1.0
+	at.y = Landscape.ground(at.x, at.z) + 0.1
+	s.global_position = at
+	s.linear_velocity = Vector3.ZERO
+	s.reset_physics_interpolation()
+	await physics_frames(3)
+	await look_at_point(p, at)
+	await tap(KEY_E)
+	await physics_frames(3)
+	return p.held as Carryable if p.held == s else null
+
+
+## L6: the ramp's creak, the gulls on its rail, a thrown shell (spec L6 + review #6 / #13). How far each sound carries,
+## measured in 3D over every leg on the real ground; each sound's own suspicion step (the first creak never sends it
+## searching); the gulls' two-sided hearing proof with the keeper's SIGHT off (declared: only its hearing is measured
+## there, review #6 "isolated fixtures"); crouched / box / real-throw flushes; a shell landing by it (declared: thrown by
+## code 8 m off, so no thrower is seen); real throws at the partner, the van and the ground; the gulls fly back.
+func t_cw_sounds_ramp() -> void:
+	_cw_speed_on()
+	boot._on_joy_changed(0, true)
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	var lay: Vector3 = b.poi["coast_layby"]
+	var foot: Vector3 = b.poi["coast_tower_ramp_foot"]
+	var deck: Vector3 = b.poi["coast_tower_deck"]
+	Carryable.shell_hits.clear()
+	Carryable.self_hits = 0
+	# --- cw_hear_margins: 3D, the keeper's feet on every 1 m of its legs (real ground) ---
+	var creak_at := cw.tower_xf * cw._ramp_line(0.5)
+	var gmid := cw.gull_mid()
+	var creak_max := 0.0
+	var front_min := INF
+	var back_max := 0.0
+	for leg in 4:
+		var a := cw.corners[leg]
+		var c2 := cw.corners[(leg + 1) % 4]
+		var n := int(a.distance_to(c2))
+		for i in n + 1:
+			var w := a.lerp(c2, float(i) / n)
+			w.y = Landscape.ground(w.x, w.z)
+			creak_max = maxf(creak_max, w.distance_to(creak_at))
+			if leg == 2:
+				front_min = minf(front_min, w.distance_to(gmid))
+			if leg == 0:
+				back_max = maxf(back_max, w.distance_to(gmid))
+	var gh := cw.gull_hear()
+	log_line("cw hearing: the creak (%.0f m) reaches %.1f m at most; the gulls (%.0f m): front leg >= %.1f m, back leg <= %.1f m; the gulls sit %.1f m up" % [
+		CoastWatch.CREAK_HEAR, creak_max, gh, front_min, back_max, gmid.y - Landscape.ground(gmid.x, gmid.z)])
+	check(creak_max <= CoastWatch.CREAK_HEAR - 2.0 and front_min >= gh + 2.0 and back_max <= gh - 2.0,
+		"cw_hear_margins: the creak carries to every round point with >= 2 m to spare (%.1f of %.0f m); the gulls reach the whole back leg (%.1f) and never the front leg (%.1f), >= 2 m margins (%.0f m)" % [
+		creak_max, CoastWatch.CREAK_HEAR, back_max, front_min, gh])
+	# --- pictures: the gulls on the rail from the ramp's foot ---
+	cr.passive = true
+	await place_player(p, foot + Vector3(0, 0.4, 0), 0.0)
+	await place_player(q, _cw_ground_l(cw, 7.0, cw.fz - 6.0) + Vector3(0, 0.4, 0), 0.0)
+	await look_at_point(p, gmid + Vector3.UP * 0.2)
+	await look_at_point(q, gmid + Vector3.UP * 0.2)
+	await shot("cw_gulls_rail")
+	var gulls_rail_ok := cw.gull_state == "rail"
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	await place_player(q, lay + Vector3(2.0, 0.5, 0), 0.0)
+	cw._gulls_home()
+	cr.passive = false
+	# --- cw_creak + cw_creak_seen: the keeper on the front leg (the ramp out of its sight), both placed on the ramp ---
+	await _cw_call(cw, 3, 9.0)
+	var creaks0 := cw.creaks
+	# both > 6 m (flat) up the ramp from the gulls (k 0.64-0.69), so only the creak is heard (job 3: P2 at k 0.55
+	# flushed them in the first run)
+	await place_player(p, _cw_on_ramp_pt(cw, 0.30, -0.35), 0.0)
+	await place_player(q, _cw_on_ramp_pt(cw, 0.40, 0.35), 0.0)
+	var both_on := p.global_position.y > 0.0 and cw.on_ramp(p.global_position) and cw.on_ramp(q.global_position)
+	var t0 := GameClock._ms
+	var first_creak := -1.0
+	var sus1 := -1.0
+	var state1 := ""
+	var turned := -1.0
+	var taken := -1.0
+	var creak_shot := false
+	var tw := 0
+	while tw < 60 * 45:
+		await get_tree().physics_frame
+		tw += 1
+		var t := (GameClock._ms - t0) / 1000.0
+		if first_creak < 0.0 and cw.creaks > creaks0:
+			first_creak = t
+		elif first_creak >= 0.0 and sus1 < 0.0 and t > first_creak + 0.05:
+			sus1 = cr.suspicion
+			state1 = Creature.State.keys()[cr.state]
+		if first_creak >= 0.0 and turned < 0.0 and _cw_face_err(cr, creak_at) < 30.0:
+			turned = t - first_creak
+		if not creak_shot and cr.state == Creature.State.TAKE:
+			creak_shot = true      # the moment it saw them: P2's view down the ramp at it
+			await look_at_point(q, cr.global_position + Vector3.UP * 1.5)
+			await shot("cw_creak_seen")
+		if tw % 60 == 0:
+			var kl := cw.to_local2(cr.global_position)
+			log_line("cw creak trace %.0f s: %s sus %.2f phase '%s' at local (%.1f, %.1f) y %.1f, %.1f m from the ramp foot; on the ramp %s / %s" % [
+				t, Creature.State.keys()[cr.state], cr.suspicion, cw.kp_phase, kl.x, kl.y, cr.global_position.y,
+				cr.global_position.distance_to(foot), cw.on_ramp(p.global_position), cw.on_ramp(q.global_position)])
+		if p.taken_grace > 0.0 or q.taken_grace > 0.0 or not get_tree().get_nodes_in_group("taken").is_empty():
+			taken = t
+			break
+		if first_creak < 0.0 and t > 3.0:
+			break
+	log_line("cw creak: both on the ramp %s; first creak %.2f s; suspicion after it %.2f (%s); turned to the ramp %.2f s after; someone taken at %.1f s; creaks %d" % [
+		both_on, first_creak, sus1, state1, turned, taken, cw.creaks - creaks0])
+	log_line("STATE cw_sounds: creaks %d" % (cw.creaks - creaks0))
+	check(both_on and first_creak >= 0.0 and first_creak <= 1.0 and turned >= 0.0 and turned <= 3.0 and sus1 >= 0.25 and sus1 < 0.3,
+		"cw_creak: two on the ramp creak within 1 s (%.2f); it turns to the ramp from its front leg within 3 s (%.2f); the first creak is one step (%.2f: >= 0.25, < 0.3, %s)" % [first_creak, turned, sus1, state1])
+	check(taken > 0.0, "cw_creak_seen: they stay on the ramp: it comes round, sees them and takes one (at %.1f s)" % taken)
+	if _cw_stop_for(["creak_off", "under_ramp", "stuck_at_entry"]):
+		return
+	await _cw_calm(cr)
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	await place_player(q, lay + Vector3(2.0, 0.5, 0), 0.0)
+	# --- cw_creak_single: P1 alone walks the whole ramp (real W): no creak (the keeper off duty meanwhile) ---
+	cr.passive = true
+	await place_player(p, foot + Vector3(0, 0.4, 0), 0.0)
+	var creaks1 := cw.creaks
+	var c0 := GameClock._ms
+	var up := await walk_to(p, deck, "up the ramp alone", 1.2, 40.0)
+	log_line("cw creak single: P1 alone up the ramp in %.1f s (reached %s): %d creaks; the gulls %s (%s)" % [
+		(GameClock._ms - c0) / 1000.0, up, cw.creaks - creaks1, cw.gull_state, cw.gull_why])
+	check(up and cw.creaks == creaks1, "cw_creak_single: one player walking up the whole ramp: no creak (%d)" % (cw.creaks - creaks1))
+	if _cw_stop_for(["creak_single"]):
+		return
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	cr.passive = false
+	# --- cw_gulls_flush: (a) the keeper on the back leg (14-16 m from them) hears and turns; (b) on the front leg it
+	# doesn't. Its sight off for both (declared): P1 is put 4.5 m from them, standing still (no step sounds) ---
+	var flush_bad: Array[String] = []
+	var sight0 := cr.sight_cap
+	for case in ["back", "front"]:
+		cw._gulls_home()
+		await _cw_calm(cr)
+		if case == "back":
+			await _cw_call(cw, 1, 7.0)
+		else:
+			await _cw_call(cw, 3, 9.0)
+		cr.sight_cap = 0.0
+		var yaw0 := cr.rotation.y
+		var fl0 := cw.gull_flushes
+		var heard0 := cw.sounds.count("gulls")
+		await place_player(p, _cw_ground_l(cw, 0.95 + 4.5, cw.to_local2(gmid).y) + Vector3(0, 0.4, 0), 0.0)
+		var g0 := GameClock._ms
+		var flushed := -1.0
+		var s_after := -1.0
+		var turn_t := -1.0
+		var yaw_max := 0.0
+		var sus_max := 0.0
+		tw = 0
+		while tw < 60 * 4:
+			await get_tree().physics_frame
+			tw += 1
+			var t := (GameClock._ms - g0) / 1000.0
+			if flushed < 0.0 and cw.gull_flushes > fl0:
+				flushed = t
+			elif flushed >= 0.0 and s_after < 0.0 and t > flushed + 0.05:
+				s_after = cr.suspicion
+			sus_max = maxf(sus_max, cr.suspicion)
+			yaw_max = maxf(yaw_max, rad_to_deg(absf(wrapf(cr.rotation.y - yaw0, -PI, PI))))
+			if flushed >= 0.0 and turn_t < 0.0 and _cw_face_err(cr, gmid) < 30.0:
+				turn_t = t - flushed
+			if flushed >= 0.0 and t > flushed + 3.0:
+				break
+		var screech := cw.sounds.count("gulls") > heard0
+		log_line("cw gulls %s: flushed %.2f s (%s), screech %s, the keeper %.1f m from them: suspicion after %.2f (max %.2f), turned to them %.2f s after, its body turned %.0f deg" % [
+			case, flushed, cw.gull_why, screech, cr.global_position.distance_to(gmid), s_after, sus_max, turn_t, yaw_max])
+		if flushed < 0.0 or flushed > 0.5 or not screech:
+			flush_bad.append("%s: flushed %.2f, screech %s" % [case, flushed, screech])
+		elif case == "back" and (turn_t < 0.0 or turn_t > 3.0 or s_after < 0.25 or s_after >= 0.3):
+			flush_bad.append("back: turned %.2f s, suspicion %.2f" % [turn_t, s_after])
+		elif case == "front" and (sus_max > 0.01 or turn_t >= 0.0 and yaw_max > 20.0):
+			flush_bad.append("front: suspicion %.2f, turned %.0f deg" % [sus_max, yaw_max])
+		cr.sight_cap = sight0
+		if case == "back":
+			# mid-flush: P2 by the ramp's foot (road side) looks at them flying off over the dunes
+			await place_player(q, _cw_ground_l(cw, 7.0, cw.fz - 6.0) + Vector3(0, 0.4, 0), 0.0)
+			await look_at_point(q, cw.gulls[1].global_position)
+			await look_at_point(p, cw.gulls[1].global_position)
+			await shot("cw_gulls_flush")
+			await place_player(q, lay + Vector3(2.0, 0.5, 0), 0.0)
+		await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	check(flush_bad.is_empty(), "cw_gulls_flush: P1 near them: they flush at once and screech; the keeper on its back leg turns to them within 3 s (one step); on its front leg it doesn't react (bad: %s)" % [flush_bad])
+	if _cw_stop_for(["gulls_silent", "gulls_far"]):
+		return
+	# --- cw_shells_still: no shell has been touched yet; each still lies where it was laid (job 3: a round collider
+	# rolled one down the slope by B1 for ~50 s, clicking at every bump) ---
+	var moved_max := 0.0
+	var moved_n := 0
+	for i in cw.shells.size():
+		var dm := (cw.shells[i] as Node3D).global_position.distance_to(cw.shell_laid[i])
+		moved_max = maxf(moved_max, dm)
+		if dm > 0.3:
+			moved_n += 1
+			var la: Vector3 = cw.shell_laid[i]
+			var sl := rad_to_deg(atan(Vector2(Landscape.ground(la.x + 0.5, la.z) - Landscape.ground(la.x - 0.5, la.z),
+				Landscape.ground(la.x, la.z + 0.5) - Landscape.ground(la.x, la.z - 0.5)).length()))
+			log_line("cw shell %d moved %.2f m: laid %s (ground %.2f, slope %.0f deg), now %s (ground %.2f), asleep %s" % [i, dm, la,
+				Landscape.ground(la.x, la.z), sl, (cw.shells[i] as Node3D).global_position,
+				Landscape.ground((cw.shells[i] as Node3D).global_position.x, (cw.shells[i] as Node3D).global_position.z),
+				(cw.shells[i] as RigidBody3D).sleeping])
+	log_line("cw shells: %d laid, %d moved > 0.3 m from where they were laid (most %.2f m), %.0f s after the start" % [
+		cw.shells.size(), moved_n, moved_max, (GameClock._ms - t0) / 1000.0])
+	check(cw.shells.size() >= 8 and moved_n == 0, "cw_shells_still: every shell still lies where it was laid, a minute on (%d moved, most %.2f m)" % [moved_n, moved_max])
+	if _cw_stop_for(["shell_rolls"]):
+		return
+	# --- cw_gulls_triggers: crouched at 4.5 m no, crouched at 2.3 m yes; a box moving 3.5 m off yes; a real throw
+	# (LMB) from the last cover (B3) or, if it falls short, from 9 m: lands within 4 m, yes. The keeper off duty ---
+	cr.passive = true
+	var trig: Array[String] = []
+	var gl := cw.to_local2(gmid)
+	for tc in [["crouch far", 0.95 + 4.5, false], ["crouch near", 0.95 + 2.3, true]]:
+		# crouch first, well away (job 3: placed first, P1 stood a frame at 4.5 m before the crouch took)
+		await place_player(p, _cw_ground_l(cw, tc[1] + 8.0, gl.y) + Vector3(0, 0.4, 0), 0.0)
+		key(KEY_CTRL, true)
+		await wait(0.5)
+		cw._gulls_home()
+		var crouched0 := p.crouching
+		await place_player(p, _cw_ground_l(cw, tc[1], gl.y) + Vector3(0, 0.4, 0), 0.0)
+		await wait(1.0)
+		var f: bool = cw.gull_state != "rail"
+		log_line("cw gulls, %s: crouched %s / %s, flushed %s (%s)" % [tc[0], crouched0, p.crouching, f, cw.gull_why])
+		key(KEY_CTRL, false)
+		await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+		if f != tc[2]:
+			trig.append("%s: flushed %s" % [tc[0], f])
+	cw._gulls_home()
+	var bxg := await _cw_box_on(p, cw, 1)
+	if not p.in_box and p.held is CardboardBox:
+		await tap(KEY_E)
+		await physics_frames(3)
+	await place_player(p, _cw_ground_l(cw, 0.95 + 3.5, gl.y + 1.0) + Vector3(0, 0.4, 0), PI * 0.5)
+	await wait(0.5)
+	var box_still: bool = cw.gull_state == "rail"
+	key(KEY_W, true)
+	await wait(0.8)
+	key(KEY_W, false)
+	await wait(0.3)
+	var box_moved: bool = cw.gull_state != "rail"
+	log_line("cw gulls, a box: in it %s, still %s (gulls stay), moved %s (%s)" % [p.in_box, box_still, box_moved, cw.gull_why])
+	if not p.in_box or not box_still or not box_moved:
+		trig.append("box: in %s, still ok %s, moved flushed %s" % [p.in_box, box_still, box_moved])
+	if p.in_box:
+		await tap(KEY_E)
+		await physics_frames(3)
+	if p.held != null:
+		p.drop_held()
+	log_line("cw gulls, the box used: %s" % [bxg.name if bxg != null else "none"])
+	# the real throw: from B3's hide point first (the walk's), else from 9 m on the road side
+	var thrown_ok := false
+	var throw_txt: Array[String] = []
+	var from_pts: Array = [["B3", cw.spots["B3"]["hide"]], ["9 m", _cw_ground_l(cw, 0.95 + 9.0, gl.y)]]
+	for fp in from_pts:
+		cw._gulls_home()
+		await place_player(p, (fp[1] as Vector3) + Vector3(0, 0.4, 0), 0.0)
+		var sh := await _cw_take_shell(p, cw, 0)
+		if sh == null:
+			throw_txt.append("%s: no shell in hand" % fp[0])
+			continue
+		var aim := gmid
+		aim.y = Landscape.ground(aim.x, aim.z)
+		var rest := await _cw_throw_at(p, aim)
+		await physics_frames(5)
+		var ld := Vector2(rest.x - gmid.x, rest.z - gmid.z).length()
+		var fl: bool = cw.gull_state != "rail"
+		throw_txt.append("from %s (%.1f m flat): came to rest %.1f m from them, flushed %s (%s)" % [fp[0],
+			Vector2(p.global_position.x - gmid.x, p.global_position.z - gmid.z).length(), ld, fl, cw.gull_why])
+		if fl:
+			thrown_ok = true
+			break
+	log_line("cw gulls, a real throw: %s" % "; ".join(throw_txt))
+	if not thrown_ok:
+		trig.append("no real throw flushed them")
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	cr.passive = false
+	check(trig.is_empty(), "cw_gulls_triggers: crouched they flush only within 3 m; a box moving within 4 m flushes them, a still one doesn't; a real throw lands among them and flushes them (bad: %s)" % [trig])
+	if _cw_stop_for(["gulls_tame"]):
+		return
+	var flush_last := cw.gull_flush_ms
+	# --- cw_shell_look: a shell landing 8 m off its leg (thrown by code: declared): it stops, turns, never walks over;
+	# a shell never lowers its suspicion; a thrown box (an ordinary thing) still draws it over ---
+	await _cw_calm(cr)
+	await _cw_call(cw, 0, 14.0)
+	var side := cr.global_transform.basis.x
+	side.y = 0.0
+	var sh2: Carryable = cw.shells[1]
+	var land := cr.global_position + side.normalized() * 8.0
+	sh2.global_position = Vector3(land.x, Landscape.ground(land.x, land.z) + 2.0, land.z)
+	sh2.linear_velocity = Vector3.ZERO
+	sh2.reset_physics_interpolation()
+	sh2.throw_from(null, Vector3.DOWN)
+	var l0 := GameClock._ms
+	var heard := -1.0
+	var look_t := -1.0
+	var smax := 0.0
+	var curious := false
+	var closest := INF
+	var dist0 := cr.global_position.distance_to(land)
+	var hid0 := Hearing.last_id()
+	tw = 0
+	while tw < 60 * 9:
+		await get_tree().physics_frame
+		tw += 1
+		var t := (GameClock._ms - l0) / 1000.0
+		if heard < 0.0:
+			for s in Hearing.since(hid0):
+				if String(s["what"]) == "shell":
+					heard = t
+					land = s["pos"]
+		if heard >= 0.0 and look_t < 0.0 and _cw_face_err(cr, land) < 30.0:
+			look_t = t - heard
+		smax = maxf(smax, cr.suspicion)
+		curious = curious or cr.state == Creature.State.CURIOUS
+		if heard >= 0.0:
+			closest = minf(closest, Vector2(cr.global_position.x - land.x, cr.global_position.z - land.z).length())
+	var back_round := cw.kp_phase in ["leg", "corner"] and cr.state == Creature.State.WANDER
+	# a shell at 0.5 suspicion: it stays (declared: suspicion set to 0.5)
+	await _cw_calm(cr)
+	cr.suspicion = 0.5
+	var sh3: Carryable = cw.shells[2]
+	var land2 := cr.global_position + side.normalized() * 6.0
+	sh3.global_position = Vector3(land2.x, Landscape.ground(land2.x, land2.z) + 1.5, land2.z)
+	sh3.linear_velocity = Vector3.ZERO
+	sh3.reset_physics_interpolation()
+	sh3.throw_from(null, Vector3.DOWN)
+	var low_bad := false
+	var s_after2 := -1.0
+	var hid1 := Hearing.last_id()
+	tw = 0
+	var s_before := cr.suspicion
+	while tw < 60 * 3:
+		var sb := cr.suspicion
+		await get_tree().physics_frame
+		tw += 1
+		var got := false
+		for s in Hearing.since(hid1):
+			if String(s["what"]) == "shell":
+				got = true
+		if got:
+			s_before = sb
+			await get_tree().physics_frame
+			s_after2 = cr.suspicion
+			low_bad = s_after2 < sb - 0.01
+			break
+	# an ordinary thrown thing (a tower box, thrown by code) still draws it over
+	await _cw_calm(cr)
+	var bx3: CardboardBox = cw.boxes[0]
+	var land3 := cr.global_position + side.normalized() * 8.0
+	bx3.global_position = Vector3(land3.x, Landscape.ground(land3.x, land3.z) + 2.0, land3.z)
+	bx3.linear_velocity = Vector3.ZERO
+	bx3.reset_physics_interpolation()
+	bx3.throw_from(null, Vector3.DOWN)
+	var item_sus := 0.0
+	var item_cur := false
+	tw = 0
+	while tw < 60 * 4:
+		await get_tree().physics_frame
+		tw += 1
+		item_sus = maxf(item_sus, cr.suspicion)
+		item_cur = item_cur or cr.state == Creature.State.CURIOUS
+	log_line("cw shell look: heard %.2f s after the throw, %.1f m off; turned to it %.2f s later; suspicion max %.2f, curious %s; came within %.1f m (was %.1f); back on its round %s (%s); at 0.50 a shell left it %.2f -> %.2f; a thrown box: suspicion %.2f, curious %s" % [
+		heard, dist0, look_t, smax, curious, closest, dist0, back_round, cw.kp_phase, s_before, s_after2, item_sus, item_cur])
+	check(heard >= 0.0 and look_t >= 0.0 and look_t <= 2.5 and smax < 0.3 and not curious and closest > dist0 - 3.0 and back_round and s_after2 >= 0.0 and not low_bad and item_cur,
+		"cw_shell_look: a shell landing 8 m off: it stops and turns to it within 2.5 s (%.2f), suspicion stays < 0.3 (%.2f), it never walks over, back on its round; a shell never lowers its suspicion; a thrown box still draws it over (%s)" % [
+		look_t, smax, item_cur])
+	await _cw_calm(cr)
+	if _cw_stop_for(["shell_lure"]):
+		return
+	# --- cw_shell_hits: real throws (LMB): at P2 standing 3 m off, at the van's side, at the ground ---
+	cr.passive = true
+	Carryable.shell_hits.clear()
+	var c := camper()
+	var vside := c.global_transform.basis.x
+	vside.y = 0.0
+	vside = vside.normalized()
+	var hit_bad: Array[String] = []
+	for tgt in ["P2", "the van", "the ground"]:
+		var stand := lay + vside * 9.0
+		if tgt == "the van":
+			stand = c.global_position + vside * 3.2
+		stand.y = Landscape.ground(stand.x, stand.z)
+		await place_player(p, stand + Vector3(0, 0.4, 0), 0.0)
+		var fw2 := (lay + vside * 30.0) - stand
+		fw2.y = 0.0
+		fw2 = fw2.normalized()
+		if tgt == "P2":
+			await place_player(q, stand + fw2 * 3.0 + Vector3(0, 0.4, 0), 0.0)
+		else:
+			await place_player(q, lay + Vector3(0, 0.5, 0) - vside * 4.0, 0.0)
+		var sh4 := await _cw_take_shell(p, cw, 3 + hit_bad.size())
+		if sh4 == null:
+			hit_bad.append("%s: no shell" % tgt)
+			continue
+		var n0 := Carryable.shell_hits.size()        # from the throw on (not the pick-up)
+		var aim2: Vector3 = q.global_position + Vector3.UP * 1.0
+		if tgt == "the van":
+			aim2 = c.global_position + Vector3.UP * 1.2
+		elif tgt == "the ground":
+			aim2 = stand + fw2 * 5.0
+		await look_at_point(p, aim2)
+		mouse_button(MOUSE_BUTTON_LEFT, true)
+		await physics_frames(3)
+		mouse_button(MOUSE_BUTTON_LEFT, false)
+		await wait(1.5)
+		var first := Carryable.shell_hits[n0] if Carryable.shell_hits.size() > n0 else "nothing"
+		var want: String = {"P2": "P2 hit_soft", "the van": "the van hit_metal", "the ground": "the ground click"}[tgt]
+		log_line("cw shell thrown at %s: first hit '%s' (all %s)" % [tgt, first, Carryable.shell_hits.slice(n0)])
+		if first != want:
+			hit_bad.append("%s: '%s'" % [tgt, first])
+	log_line("cw shell hits: thrown things that hit their own thrower in this scenario: %d" % Carryable.self_hits)
+	check(hit_bad.is_empty() and Carryable.self_hits == 0, "cw_shell_hits: thrown (LMB) a shell bonks P2 (soft), clangs on the van (metal), clicks on the ground; no throw ever hits its thrower (%d) (bad: %s)" % [Carryable.self_hits, hit_bad])
+	await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
+	await place_player(q, lay + Vector3(2.0, 0.5, 0), 0.0)
+	cr.passive = false
+	if _cw_stop_for(["shell_dull", "throw_hits_self", "shell_from_hand"]):
+		return
+	# --- cw_gulls_return: the last flush (the real throw) -> back on the rail 60 +- 5 s later, each flying in from > 20 m ---
+	var w0 := GameClock._ms
+	while (GameClock._ms - w0) < 75000.0 and not (cw.gull_state == "rail" and cw.gull_home_ms > flush_last):
+		await wait(0.5)
+	var back_s := (cw.gull_home_ms - flush_last) / 1000.0 if cw.gull_home_ms > flush_last else -1.0
+	var perch_err := 0.0
+	for i in cw.gulls.size():
+		perch_err = maxf(perch_err, cw.gulls[i].position.distance_to(cw.gull_perch[i]))
+	log_line("cw gulls return: back on the rail %.1f s after the flush; flew in from %.0f / %.0f / %.0f m; perch error %.2f m" % [
+		back_s, cw.gull_far[0], cw.gull_far[1], cw.gull_far[2], perch_err])
+	check(back_s >= 55.0 and back_s <= 65.0 and cw.gull_far.min() > 20.0 and perch_err < 0.2,
+		"cw_gulls_return: they land back on the rail %.1f s after a flush (60 +- 5), each flying in from > 20 m (%.0f m min)" % [back_s, cw.gull_far.min()])
+	check(gulls_rail_ok, "cw_shell_shots: pictures of the gulls on the rail from the ramp's foot and as they flush (LOOKED AT)")
+	_ts_set(1.0)
+
+
 ## Box your partner with the real button (`pad`: P2's X, else P1's E), watched from the press: at 0.1, 0.5 and 2 s
 ## after the box goes on, the top of the boxed player's avatar (its meshes, world AABB) stays >= 0.02 m under the
 ## box's top; a picture from the partner's eyes each time (job 3: a whole head showed above the box). Returns samples.
@@ -8490,6 +8975,9 @@ func _cw_box_press_watch(who: PlayerRig, by: PlayerRig, bx: CardboardBox, pad: b
 	return n
 
 
+## L7 (S1): box your partner. Holding a box, face your partner close by: E / X puts it over them; they lift it off with
+## their own button and hold it. Both ways round, both devices; never onto a partner holding something, in a box or
+## seated. And a partner boxed by you is as safe by the keeper's leg as anyone in a box.
 func t_cw_partner() -> void:
 	_cw_speed_on()
 	boot._on_joy_changed(0, true)      # P2 on a pad (X)

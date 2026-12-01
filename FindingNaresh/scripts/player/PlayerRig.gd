@@ -567,6 +567,11 @@ func _walk(delta: float) -> void:
 		speed = SPRINT
 	if held != null:
 		speed *= held.speed_factor()
+	if Plant.on("ramp_slow"):
+		# planted (#7 job 3, cw_ramp_window): the watchtower's ramp only lets you climb at a crouch's pace
+		var cwr = get_tree().get_first_node_in_group("coast_watch")
+		if cwr != null and cwr.on_ramp(global_position):
+			speed = minf(speed, CROUCH)
 	speed *= f
 	if Plant.on("walk_frames"):
 		speed /= Engine.time_scale     # test speed plant: a walk paced per frame, not per second

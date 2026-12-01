@@ -1114,3 +1114,9 @@ happened, the fix, and the habit to keep.
   over the clean one (both lanes share `FindingNaresh/_shots`). The bug it showed was real anyway (the avatar had no
   crouch pose: a whole head above any box). Habit: before judging a picture, read its HUD and its time against the
   runs (a lane-b proof overwrites lane a's pictures); look at clean pictures before starting proofs of that scenario.
+- **2026-12-01 (#7 job 3, L8), I edited CoastWatch.gd while lane b's proof runner was going.** Assumed: a proof run
+  is one game that already loaded the scripts. Reality: `prove_cw.py` starts a NEW game (with a compile check) per
+  row, so the next row would have compiled my half-written L8 code (a call to a function not written yet). Caught
+  between rows; stopped the runner (creak_off done, creak_single cut short) and reran those rows later. Habit: a
+  proof RUNNER with many rows is a running test for its whole length: build the next layer only in files no row
+  loads, or wait for the runner to finish (or use a worktree copy).

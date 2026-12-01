@@ -77,6 +77,22 @@ ROWS = {
     "both_text_stale": ("cw_map", ["cw_both_texts"]),
     # L7, box your partner
     "box_partner_off": ("cw_partner", ["cw_box_partner"]),
+    # job 3, the one climb-side try for the window: the ramp at a crouch's pace (2.1 m/s)
+    "ramp_slow": ("cw_round", ["cw_ramp_window"]),
+    # L6, the creak, the gulls, the shell (job 3)
+    "creak_off": ("cw_sounds_ramp", ["cw_creak", "cw_creak_seen"]),
+    "creak_single": ("cw_sounds_ramp", ["cw_creak_single"]),
+    "gulls_silent": ("cw_sounds_ramp", ["cw_gulls_flush"]),
+    "gulls_far": ("cw_sounds_ramp", ["cw_gulls_flush", "cw_hear_margins"]),
+    "gulls_tame": ("cw_sounds_ramp", ["cw_gulls_triggers"]),
+    "shell_lure": ("cw_sounds_ramp", ["cw_shell_look"]),
+    "shell_dull": ("cw_sounds_ramp", ["cw_shell_hits"]),
+    "gulls_pop": ("cw_sounds_ramp", ["cw_gulls_return"]),
+    "throw_hits_self": ("cw_sounds_ramp", ["cw_shell_hits"]),
+    "shell_from_hand": ("cw_sounds_ramp", ["cw_shell_hits"]),
+    "under_ramp": ("cw_sounds_ramp", ["cw_creak_seen"]),
+    "shell_rolls": ("cw_sounds_ramp", ["cw_shells_still"]),
+    "stuck_at_entry": ("cw_sounds_ramp", ["cw_creak_seen"]),
     # job 3: the head above the box (the avatar had no crouch pose)
     "box_head_out": ("cw_partner", ["cw_box_head_hidden"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
