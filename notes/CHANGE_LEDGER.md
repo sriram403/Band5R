@@ -841,3 +841,25 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   stop_frames: gives up at 61.5 / 75.5 s). Offline: `tscale_diff.py --check` PASS, `rv1_controls.py` 149 / 149.
   `t4_controls.py` can't run (it reads an old `MPG_speed_t34` folder that no longer exists; not this change).
   Logs `notes/tscale/`. Wall: ~1.5 min per 1x+2x pair in two lanes; ~9 game min in all.
+
+## 2026-12-01 v8: the stuck rule + picture, measured step limits, the creature call, the test speed per step (branch `v8` in `dev`; NOT merged)
+- **What changed** (spec `notes/v8/spec_merged.md` 1-8 + `spec_tspeed.md`; report `notes/v8/build_result.md`):
+  `scripts/dev/MoverWatch.gd` (new: each mover's goal, progress over 2.0 game s, what it touches, line / plan / road),
+  `LiveControl.gd` (FAIL kind `stuck` + side picture taken in the FAIL tick, `movers.jsonl`, `events.jsonl`, `step_ms`
+  / `step_rec` in end.json, `limits` from the message, per-step `tspeed` set after each boundary and 1 at points /
+  failures / the end / recordings, drives refused above 1x, `creature_call`), `PlayTest.gd` (`gms()` on GameClock,
+  `wait()` on game time, goals, `shot_side`, `creature_call`, v8 probe helpers, helpers stop at a walk FAIL,
+  `t_v8_wait`), `PlayerRig.gd` (camera shake's own RNG), `Plant.gd` (debug build only; 7 new plants), `GateObs.gd` /
+  `ResumeV1.gd` (clock format + speed in every record), `tools/live.py` + `tools/method/steptimes.py` (tspeed resolved
+  into every step, refusals, `<walk>.times.json`, limits), `walkgate.py` (`stuck` qualifiable, `clock_rules`),
+  `tree_id.py` (times files excluded), `make_ghat.py` (2x, drives 3 / 5 / 6 / 19 at 1x), `play_walk.sh` (`PLANT=`).
+- **Could break:** every walk's timing at 1x (waits now count physics ticks of game time, not drawn frames), every
+  qualified point (new test code + identity `clock`), any walk with a creature within 150 m that pauses or detours
+  (the 2 s rule), the gate's layer 3 (the +3 s sample is now 180 ticks).
+- **Covered by / results:** `tools/method/v8_manifest.json` rows: v8/p1, p1_scope, p2, creature, van, call PROVED
+  (`prove_v8.py`, clean probe `v8probe_20261201_113450_3368`); v8/naresh INCOMPLETE (stuck + blocker + picture right,
+  but his plan reads `full`); v8/call_flag, limit, tspeed_drive, tspeed_1x_points PROVED offline (`v8_offline.py`
+  51 / 51); v8/tspeed_walk PROVED (`wait_frames` fails the short 2x wait; `tspeed_walk.py` 1x take vs 2x walk PASS,
+  its 3 controls fail by name); v8/tspeed_pin dropped (T4 out). Ghat: 1x recorded DONE + 2x DONE. NOT run (budget):
+  point-14 re-qualification, `tscale_run.sh`. Found in the world, not fixed: a fishing-village creature stuck on the
+  net shed's fish crates for 18.7 s.

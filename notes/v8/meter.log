@@ -25,3 +25,7 @@
 11:46 | ghat RECORDED 1x #3 (lane a, rec25) | 266 game s (FAILED step 9: Problem's slow leave round a slope read as stuck) | ~330 wall s | 1 | lane b beside part of the time
 11:51 | ghat resume of point 14 #1 (lane b, play) | ~3 game s (layer 3 DIFFERENT: the +3 s window one tick longer) | ~35 wall s | 1 | lane a beside
 -- subtotal: ~1546 game s (25.8 game min)
+11:55 | ghat RECORDED 1x #4 (lane a, rec25) | 374 game s DONE (the user's video, appdata/videos/ghat.mp4, 382 s) | ~560 wall s (Movie Maker 68 %) | 0 | alone
+== TOTAL: ~1920 game s = 32.0 game min of 33. Not run (budget): a new 2x producer + 2 point-14 resumes (~10 game min),
+   the test speed's proof tools/method/tscale_run.sh (~6 game min: ~3 per lane). CPU: two lanes shared the PC for
+   most runs; each lane's wall time is logged alone above.

@@ -47,7 +47,9 @@ def risks(tag, walk, evs):
     for n in ("16", "18"):
         if not [e for e in evs if e["ev"] == "pour" and e["i"] == idx[n] and e["to"] > e["from"]]:
             out.append(("spring", "%s step %s: no pour (coolant up)" % (tag, n)))
-    cool = [e for e in evs if e["ev"] == "cool104" and e["i"] == idx["15"]]
+    # the first crossing from step 15 on (the step passes on the tick the needle reaches 104 C, so the watcher's next
+    # sample can already sit in step 16: the 1x take of 2026-12-01)
+    cool = [e for e in evs if e["ev"] == "cool104" and idx["15"] <= e["i"] <= idx["16"]][:1]
     start = [e for e in evs if e["ev"] == "engine" and e["v"] is True and e["i"] == idx["19"]]
     if not cool:
         out.append(("spring", "%s step 15: the radiator never came down to 104 C" % tag))
@@ -65,7 +67,8 @@ def risks(tag, walk, evs):
                 roles.add(cur)
                 who = "p1_hold" if cur == "driver" else "p2_hold"
                 rest = se[k + 1:]
-                nxt = next((j for j, x in enumerate(rest) if x["ev"] == "window"), len(rest))
+                # up to the NEXT visit (the release lands a sample after the window clears)
+                nxt = next((j for j, x in enumerate(rest) if x["ev"] == "window" and x["v"]), len(rest))
                 held = [x for x in rest[:nxt + 1] if x["ev"] == who]
                 if not (held and held[0]["v"] is True and any(x["v"] is False for x in held)):
                     out.append(("windows", "%s step %s: the %s window's visit has no held breath + release (%s)" % (tag, n, cur, held)))

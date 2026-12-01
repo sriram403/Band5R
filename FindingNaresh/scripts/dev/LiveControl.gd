@@ -1216,9 +1216,9 @@ func _events_tick() -> void:
 	elif dc <= 0.0005 and float(_ev["pour0"]) >= 0.0:
 		rows.append({"ev": "pour", "from": snappedf(float(_ev["pour0"]), 0.001), "to": snappedf(float(now["coolant"]), 0.001)})
 		_ev["pour0"] = -1.0
-	if bool(now["boiled"]) or float(now["temp"]) > 104.0:
-		if not bool(_ev["hot"]) and bool(now["boiled"]):
-			_ev["hot"] = true
+	# armed once per boil (on the change to boiled dry), so "cool104" is one event, not one per sample
+	if bool(now["boiled"]) and not bool(_ev["boiled"]):
+		_ev["hot"] = true
 	if bool(_ev["hot"]) and float(now["temp"]) <= 104.0:
 		rows.append({"ev": "cool104", "temp": snappedf(float(now["temp"]), 0.1)})
 		_ev["hot"] = false

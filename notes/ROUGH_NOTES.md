@@ -985,3 +985,25 @@ happened, the fix, and the habit to keep.
   fine (each physics step 1/30 s). Reality: a jug dropped on the 9 % grade still jittered 0.4 m/s after 6 s at 2x
   (still at 1x); everything else matched. Fix: tick the physics k times as often (steps stay 1/60 s): 5 / 5 SAME and
   no extra wall time in the gym. Habit: to run a simulation faster, change how often it steps, never the step size.
+- **2026-12-01 (v8 builder), a "call" argument "p1" is the player, not a word.** Assumed: `call v8_pick ["p1", 15]`
+  passes the string. Reality: LiveControl's `call` turns "p1" / "p2" into the players; the helper got an Object, the
+  call failed in the log and the walk went on to walk to INF. Fix: keys "P1" / "P2". Habit: helper keys called through
+  `call` never spell "p1" / "p2".
+- **2026-12-01 (v8 builder), "render the stuck picture first thing in _end_walk" came 6.7-25 s late.** Assumed (the
+  spec's ruling): a stuck mover barely moves, so the end of the walk is soon enough. Reality: the walk ends only when
+  the running command returns (a drive to its time limit, a van's braking); the creature had moved 15.5 m. Fix: the
+  helpers stop at a walk FAIL and the picture is rendered in the FAIL tick (3 ticks later). Habit: evidence of a moment
+  is taken at that moment, never "at the end".
+- **2026-12-01 (v8 builder), a 2 s stuck rule over "every creature" judged the whole world.** Reality, in order: a
+  village creature ~1 km from the ghat stuck on fish crates (a real stall, not the walk's); Problem failed the tick its
+  director gave it the next posed stop (a full window of "no progress" while it stood AT its goal); Problem's slow
+  leave round a slope (0.35 m in 2 s along the straight line). Fixes: creatures within 150 m; at the goal = the 2 s
+  start again; a blocked straight line counts the distance moved. Habit: a new always-on rule meets the real walk
+  before its spec is called right; trace each false FAIL to the rule's own definition.
+- **2026-12-01 (v8 builder), the game clock ticks at the END of a physics frame.** Assumed: `gms()` on GameClock is
+  identical to the frame counter at 1x. Reality: same rate, other phase: a resume starting its step from the paused hold
+  read one tick earlier, and its +3 s window held one input more than the fresh run's (179 / 180). Fix: the sample
+  counts 180 ticks. Habit: changing which clock a window is measured on re-proves the real resume (testing skill §3.5).
+- **2026-12-01 (v8 builder), I reached for `sed -i` and wrote a shell `until` loop that `exit`ed the shell.** The
+  guard stopped the first; the second ended a wait early (no harm). Habit: Edit for files; a wait loop's test is a
+  function that `return`s.
