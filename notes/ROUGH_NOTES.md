@@ -1029,3 +1029,11 @@ happened, the fix, and the habit to keep.
   cut the grab from ~5 s to < 50 ms. Habit: a "zero" bound on a measured side effect is checked against what is
   physically reachable (Godot activates its window at creation; only the engine could make that 0): bound it (0.25 s)
   and prove the old code fails it by a wide margin (4.7 s).
+- **2026-12-01 (watchtower thread), the Puzzles jump starts the tower puzzle already lost.** Assumed: F1 -> Puzzles
+  -> "The coast watchtower" puts you at the arrival point, as `t_tower` does by hand. Reality (live run, shot
+  `test_live_cw_01_jump.png`): both players stand at the tower's own centre and the van sits at the ramp's foot,
+  inside the creature's round; it went for the players and then the van (leak) within seconds. `t_tower` never
+  noticed because it places players at `coast_arrive` itself. Fix (in the #7 build): the jump puts the van at
+  `coast_road_stop` and the players at `coast_arrive`, with a check that fails on today's placement. Also: `eval`
+  of an async helper (`place_player`) works up to its first await but logs "async without await" errors. Habit: a
+  dev-menu jump gets its own check from where it drops you, not only the scenario that sets things up itself.

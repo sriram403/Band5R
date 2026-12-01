@@ -1741,3 +1741,92 @@ ready to build.* Summary of what's agreed for #6:
   it gives up only after a full round of the van; each window can give you away once an encounter
   (else the search never ends); once given up it no longer looks for people (only the hot cap's yelp
   brings it back); the radiator cap opens with empty hands; a dead engine in gear drags the van to a stop.
+
+## 7. The coast watchtower: *proposed* (2026-12-01), first version built (D11), nothing changed yet
+
+### What the beat asks (BEAT_CHART 21:00, the user picked it 2026-12-01)
+First sight of the sea and Bessi beach far off; teach **hiding on foot** (cover, crouch, peek, the cardboard
+box) against a creature pacing round the tower's base; from the deck, **stamp the beach** on the paper map.
+
+### What I saw in the built version (one watched live run, 6 pictures, `FindingNaresh/_shots/test_live_cw_0*.png`)
+Works: the creature appears when you come near on foot and paces round the base; standing in the open it walks
+over and takes you (P1 taken ~10 s after arriving, 37 m out); the ramp reaches the deck; the view from the deck
+is good (the sea, the lighthouse, the coast road winding down); a stamp on the beach moves the story on.
+Not right:
+1. **The Puzzles jump drops both players under the tower and parks the van at the ramp's foot**, inside the
+   creature's round: it goes straight for the van (fuel leak) and then the players. (Fixed in the build.)
+2. **The cover is four grey blocks in a line** along the path (rocks are cubes, the wall a grey slab): placed
+   by a program, not by a person or by nature.
+3. **The sea is already in view from the ground** (it's just behind the tower), so the deck isn't the first sight.
+4. **The arrival spot is open grass**: the first cover is ~9 m away, so a new player is taken before learning anything.
+5. **Only one player needs to go up**: the other has no job (breaks "both out, each with a job").
+6. The "FREE BOXES" sign: its post runs in front of "take one". The three boxes lie in a row, not a stack.
+7. The creature at 37 m is a thin grey figure, easy to lose against the grass; its eyes are the only tell.
+8. A taken player is the only consequence; nothing here is special to this place.
+
+### Repeats I see (flagged, as the rules ask)
+| Creeps in | Earlier | Way round |
+|---|---|---|
+| Hide and peek | #6 the ghat: hide the VAN and keep still till it leaves | Here you MOVE while it moves, on foot; the van stays on the road, out of it |
+| One watches, one moves | #3 silo guide; #6 spring (one fills, one watches) | **Leapfrog**: the two swap at every hop, nobody is the fixed guide |
+| Climb up for a view | #2 windmill, #3 silo, #4 lookout | The climb IS the sneak; up top only the view and the stamp, no reading puzzle |
+| A lure | R1 fishing village (Naresh as decoy) | A thrown shell's clack, not a person; small, a helper only |
+| Picking a spot far off | #8 the photo at Bessi (lining things up) | Only "which beach", no lining up |
+
+### The proposal: "the keeper's round" (10 / 10 first; you tone it down)
+- **The place.** A bare headland. A dune ridge with casuarina trees hides the sea from the road, so the deck is
+  the first real sight of it. Between the road and the tower: a beached rowing boat, poles with nets drying,
+  lobster pots, a fallen coast-guard hut wall, dune grass clumps, all placed unevenly. The van stays on the road,
+  ~90 m off, engine off, out of its round.
+- **The keeper.** A tall one walks a round of the tower like the old coast guard did: it walks, stops at each of
+  the four corners and looks out with a slow head sweep, then walks on. **It never looks back the way it came.**
+  Late afternoon, sea mist coming in: its eye glow shows as two faint beams in the mist, so you can read where it
+  looks (real: light shows in fog).
+- **Naresh's note** on the fence by the road: *"They like high places. This one keeps watch like the coast guard
+  did. It looks out at every corner and never looks back the way it came. Stay behind it."*
+- **Both must reach the deck** (the stamp needs the map AND the binoculars, one each, see below).
+- **Leapfrog in.** One peeks from cover and calls "go" when the beams turn away; the other runs to the next
+  cover, then peeks and calls for the first. Both are watcher and runner in turn.
+- **The ramp** is in the open its whole length (~10 s up). Go only while the keeper is behind the tower's legs.
+  **Two on the ramp at once and it creaks**: it turns. One at a time; the first up watches from the deck and calls
+  the second.
+- **The boxes.** Three by the road. In a box, standing still, you are a box; a box that moves while it looks gets
+  looked at. **A box it catches you in, it lifts off you and carries to a pile by a tower leg.** Three boxes, no more.
+- **The stamp.** From the deck three beaches show down the coast. One holds the binoculars (Bessi: the white
+  lighthouse at its north end, boats pulled up under palms), the other holds the paper map and stamps where told.
+- **Getting down** unseen too, back to the van.
+- **Mistakes:** seen in the open = taken (you wake 150-400 m away, as everywhere). **Taken with the map = the map
+  falls at the tower's foot, inside its round**: sneak in and get it back. Both taken = back at the van, with a leak.
+- **Play time:** about 6-10 min clean, 15+ with mistakes.
+
+### Three fun mechanics (yours to keep all game: on your partner, Naresh and the van)
+- **S1. Box your partner:** drop a box over the other player (hide them when they freeze in the open, or a prank).
+  Later: box Naresh.
+- **S2. The tug-down:** grab your partner and pull them down into a crouch beside you. Later: Naresh.
+- **S3. Throw a shell:** its clack where it lands turns the keeper's head (throwing exists already). Bonk your
+  partner, clang the van.
+
+### More of my ideas (yes / no each)
+- **S4. The keeper's pile:** your taken boxes (and a dropped map) pile up by its leg: a funny tally of your mistakes.
+- **S5. The creaking ramp** (two at once = a creak it hears).
+- **S6. The map falls** at the tower's foot when its carrier is taken.
+- **S7. Gulls on the ramp rail:** come too close and they flap off screeching, a noise it hears (real on a coast).
+
+### Door sweep (game-dev §1.2): 8 roles -> 10 questions, my pick each
+| # | Role | Question | My pick |
+|---|---|---|---|
+| Q1 | Design | How hard? A) the full 10 / 10 above; B) 8 / 10: all of it but getting down (it walks off into the mist after the stamp) | B: the beat ends on the view |
+| Q2 | Design | Boxes: A) 3, a caught one goes on its pile; B) 5, a caught one is only knocked over | A |
+| Q3 | Design | Taken with the map: A) the map falls at its feet (S6); B) the map goes with you | A |
+| Q4 | Design | A wrong beach stamped: A) your partner says "no lighthouse there" and the stamp won't stick; B) the nav takes you there | A: no wrong-beach trip to build or test |
+| Q5 | Level | Hide the sea from the road (dunes + casuarinas) so the deck is the first sight? A) yes; B) leave it | A |
+| Q6 | Art | Swap the grey blocks for lived-in cover (boat, nets, pots, the hut wall, dune grass)? A) yes; B) keep | A |
+| Q7 | Creature | The keeper's round (stops at corners, never looks back, beams in mist)? A) yes; B) keep the plain oval | A |
+| Q8 | Light / weather | A) late afternoon, sea mist rolling in; B) clear day as now | A |
+| Q9 | Audio | A) wind and surf up top, gulls, its hum, the ramp's creak; B) as now | A |
+| Q10 | Writing | Naresh's note by the road (the keeper's rule)? A) yes; B) only the game's line as now | A |
+
+### Cost (told to the user)
+- Two-model planning, lean (a Claude spec + a GPT spec + one cross-audit each): ~30-40 min of model time.
+- Build in layers ~4-6 h (my estimate), then the recorded walk (~10 min) watched and sent with times.
+- Each issue found gets its own check (planted bug, clean game); the jump fix (item 1) gets one too.

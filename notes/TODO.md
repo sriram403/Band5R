@@ -9,6 +9,12 @@ being built and tested), so this always shows where the work is right now.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
+      **Look DONE + proposal SENT (2026-12-01):** one live run, 6 shots `FindingNaresh/_shots/test_live_cw_0*.png`;
+      proposal "the keeper's round" = `design/PUZZLE_CHANGES.md` §7 (8 issues seen, repeats table, 10/10, S1-S7,
+      Q1-Q10). **Waiting for the user's answers; no build before.** Then: lean two-model specs (Claude + GPT Astra
+      6.2 high, Standard) -> fresh builder on a new `../dev` branch (`g16`). Found: the Puzzles jump puts both players
+      under the tower and the van at the ramp foot inside the round (fix + its check in the build). Keyboard guard:
+      this live run not measured; the first walk / recording in the build is its check.
 - [x] **FIXED + MERGED + PUSHED 2026-12-01 2:05 PM (the user: A = one more try):** `tools/run_game.sh` starts
       `tools/focus_guard.ps1` before every quiet test game; it hands the keyboard back < 50 ms (was ~5 s; walks for
       good). Check `tools/method/focus_check.sh`: clean PASS, plant `focus_grab` FAIL (4.7 s). Ledger 2026-12-01. Not
