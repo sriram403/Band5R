@@ -14,6 +14,21 @@ being built and tested), so this always shows where the work is right now.
 - [x] **2026-12-01: trial 3's UI bugs FIXED + pushed (`uifix` -> main).** Key line + warning span the half and wrap;
       33 texts name the pad button "(E / X)"; ramp hut "crouch (C)" -> Ctrl / B. Check `hud_text`: clean 7/7 PASS;
       plants `hud_box`, `keys_kb_only` FAIL all 4 bug rows (ledger 2026-12-01).
+- [ ] **PAUSED 2026-12-01 by the user ("stop this right now, we'll continue from tomorrow").** The v8 builder was
+      cancelled early; its partial work is a WIP commit on `v8` in `../dev` (MoverWatch.gd + goals in PlayTest / Naresh,
+      NOT compiled or tested). Tomorrow: answer the open A / B (v8 without the speed dial = my pick; B = all of it), then
+      start a fresh builder from `../dev/notes/v8/build_task.md` (tell it to read the WIP commit's diff first and carry on).
+- [~] **2026-12-01 (evening), the user's decision: TEST SPEED replaces the dial.** Test runs shrink the waits AND speed
+      the movers by the SAME factor (cooling 10 s -> 5 s means P2's 5 s walk back -> 2.5 s), so the test checks the core
+      of the game, not the fine timing; the user's own real-time play-test catches the fine bugs. Drives (and any
+      handling / curve tuning) stay 1x. Dev build only. My proposal (asked, A / B): do it with ONE switch,
+      `Engine.time_scale = k` per step (Godot scales every clock and every mover together, nothing scaled by hand),
+      after moving the PC-clock readers (`Hearing.gd` l.29, the radiator cap window) onto the game clock; prove with
+      one side-by-side (step at 1x vs 2x, same outcome); the video take at 1x. B: scale each timer and mover by hand.
+- [ ] **2026-12-01: v8 BUILDER (stopped, see above)** (Claude Opus 5.5 high, branch `v8` in `../dev`, task
+      `../dev/notes/v8/build_task.md`, spec `spec_merged.md`: both specs + both cross-audits applied, rulings marked; the
+      speed dial deferred per pick A, its design kept in §9). Budget 25 game min, one check round, a recorded fresh ghat
+      walk. Next: GPT audits the result (one check), the video to the user, the user's OK, merge + push.
 - [~] **2026-12-01: asked the user** A) v8 without the speed dial now (the dial saves ~5 % on the ghat walk: Claude's
       spec, section 0), add it later for walking-heavy puzzles; B) all of v8 now. Merging the audits towards A meanwhile.
 - [ ] **2026-12-01: NEXT = game dev, in a new thread** (the user: "let's move to game dev"). Order: (1) build TESTING_METHOD

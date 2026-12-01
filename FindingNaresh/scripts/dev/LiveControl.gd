@@ -860,7 +860,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 			point["live_naresh"] = {"pos": [nz.global_position.x, nz.global_position.y, nz.global_position.z],
 				"state": int(nz.state), "leader": pt.boot.players.find(nz.leader) if nz.leader != null else -1,
 				"go": [nz.go_point.x, nz.go_point.y, nz.go_point.z]}
-		rv.collect(point, int(obs0["meta"]["wall_ms"]), int(obs0["meta"]["physics_frames"]))
+		rv.collect(point, int(obs0["meta"].get("stamp_ms", obs0["meta"]["wall_ms"])), int(obs0["meta"]["physics_frames"]))
 		_json_out("%s/%d.json" % [rdir, i], point)
 		ctx["allow"] = st.get("allow", [])
 		# what this step needs from earlier watches

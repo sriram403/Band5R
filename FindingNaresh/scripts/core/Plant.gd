@@ -49,6 +49,13 @@ extends RefCounted
 ##   creature_wall   a closed box `crate_planted` round the called creature
 ##   van_log         a log `log_planted` across the van's short drive
 ##   call_in_view    the creature call ignores P2's view (its spot can land in front of P2)
+## The test speed (2026-12-01: every wait shorter and every mover faster by one factor, Engine.time_scale;
+## proved by tools/method/tscale_diff.py, 1x vs 2x in the ghat gym; each plant only shows at 2x):
+##   pc_clock        every game timer back on the PC's clock (GameClock.ms = Time.get_ticks_msec, as before)
+##   walk_frames     a player's walk paced per frame, not per second
+##   stop_frames     Problem's stops round the van timed in frames
+##   frame_push      a small sideways push on every loose item, sized per frame, not per second
+##   hold_frames     pulling the net on / off timed in frames
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

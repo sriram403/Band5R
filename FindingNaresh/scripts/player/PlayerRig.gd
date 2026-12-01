@@ -526,6 +526,8 @@ func _walk(delta: float) -> void:
 	if held != null:
 		speed *= held.speed_factor()
 	speed *= f
+	if Plant.on("walk_frames"):
+		speed /= Engine.time_scale     # test speed plant: a walk paced per frame, not per second
 
 	var accel := (ACCEL_GROUND if is_on_floor() else ACCEL_AIR) * f
 	var target := dir * speed

@@ -307,7 +307,7 @@ func _pull(p: PlayerRig, dt: float) -> void:
 	if fmod(tarp_work, 1.5) < dt:
 		Hearing.emit(van.global_position, Hearing.DOOR, "tarp")
 		Sfx.play3d("hit_soft", p.global_position + Vector3.UP, -8.0)
-	tarp_work += dt
+	tarp_work += dt / Engine.time_scale if Plant.on("hold_frames") else dt   # plant: a hold timed in frames
 	if tarp_work >= (TARP_OFF_S if tarped else TARP_ON_S):
 		tarp_work = 0.0
 		_done_f = f

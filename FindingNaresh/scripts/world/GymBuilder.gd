@@ -11,8 +11,13 @@ extends LevelBuilder
 ##          a coolant jug and a wall to hide behind
 ## More gyms (tagging, hiding, creatures, Naresh, storm) are added as those
 ## mechanics are built; each one starts as a copy of `base`.
+##   ghat   (2026-12-01, the test speed) NOT a copy of base: the real world's ground (hills, mounds, the
+##          river, the forest from the same seed), the real ghat road with its real pins and grade, and the
+##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
+##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat"]
+const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
 ## Stealth gym: a creature at STEALTH_EYE facing the players' side (+Z), cover
 ## pieces between, the players' lane 30 m out.
 const STEALTH_EYE := Vector3(60, 0, -30)
@@ -52,6 +57,8 @@ static func slope_height(x: float, z: float) -> float:
 func build() -> Node3D:
 	Creature.on_return = false      # statics outlive a scene: a gym is never the return
 	Creature.funnels.clear()
+	if gym == "ghat":
+		return _ghat_gym()
 	Landscape.height_fn = GymBuilder.slope_height
 	Landscape.EXTENT = 1200.0
 	network = RoadNetwork.new()
@@ -618,6 +625,63 @@ func _storm_gym() -> void:
 		at.y = _h(at.x, at.z)
 		world.add_child(Build.box(Vector3(2.0, 2.0, 0.1), ToonMat.make(Color(0.95, 0.94, 0.88)), at + Vector3(0, 1.6, 0), Vector3(0, 90, 0), "SeeBoard%d" % d))
 		world.add_child(Build.label3d("%d m" % d, at + Vector3(-0.08, 1.6, 0), Vector3(0, -90, 0), 0.9, Color(0.1, 0.1, 0.1)))
+
+
+## The ghat gym (see the header): the world's own ground and forest, the real
+## ghat road (same points, pins and grade as LevelBuilder._build_roads) and the
+## real Ghat node, at the world's coordinates, so every distance, slope, spring
+## and tree round the breakdown stretch is the game's. Nothing else is built.
+func _ghat_gym() -> Node3D:
+	network = RoadNetwork.new()
+	Landscape.height_fn = Callable()
+	Landscape.EXTENT = WORLD_EXTENT
+	Landscape.coast = PackedVector2Array(COAST)
+	Landscape.setup(null, null, PONDS, MOUNDS)
+	var base := Landscape.base_height
+	var j3h := _pin_height(J3)
+	var pass_h := _pin_height(GHAT_PASS, 30.0)
+	route = _road("ghat_road", GHAT_ROAD, j3h, pass_h, "asphalt", GHAT_GRADE)
+	var rv := Route.new(PackedVector2Array(RIVER), false, base, NAN, NAN, 40)
+	rv.make_monotonic_descending()
+	river = rv
+	Landscape.setup(network, river, PONDS, MOUNDS)
+	Landscape.set_pads([])
+	poi["j3"] = Vector3(J3.x, j3h, J3.y)
+	poi["ghat_pass"] = Vector3(GHAT_PASS.x, pass_h, GHAT_PASS.y)
+
+	world = Node3D.new()
+	world.name = "World"
+	world.add_to_group("world_root")
+	world.add_child(_environment())
+	world.add_child(_sun())
+	world.add_child(Landscape.build_terrain())
+	world.add_child(Landscape.build_road(route, 0.0))
+	world.add_child(Landscape.build_river())
+	world.add_child(Landscape.build_sea())
+	for p in PONDS:
+		world.add_child(_pond(p))
+	_scatter()
+	var ghat := Ghat.new()
+	ghat.name = "Ghat"
+	world.add_child(ghat)
+	ghat.setup(self)
+	var mood := Mood.new()
+	mood.name = "Mood"
+	world.add_child(mood)
+
+	# the van parked on the breakdown stretch, the two of them on the road behind it
+	var i := GHAT_GYM_VAN_I
+	var p := route.point(i)
+	var f := route.forward(i)
+	var r := route.right(i)
+	camper_spawn = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), p + r * 1.7 + Vector3.UP * 0.8)
+	poi["camper_spawn"] = camper_spawn.origin
+	poi["ghat_gym_van"] = p + r * 1.7
+	for k in 2:
+		var pos := p + r * (1.0 + k * 1.6) - f * 8.0
+		pos.y = _h(pos.x, pos.z) + 0.25
+		player_spawns.append(Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), pos))
+	return world
 
 
 ## A gate panel that slides up out of a doorway (its collider goes with it).

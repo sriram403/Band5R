@@ -751,7 +751,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -9345,6 +9345,349 @@ func t_enter() -> void:
 	await wait(0.3)
 	log_line("P2 at the occupied driver's door: '%s'" % p2().prompt_text)
 	check(p2().prompt_text.contains("taken"), "an occupied seat says so instead of offering a dead button")
+
+
+## ---- The test speed (the user, 2026-12-01: A) -------------------------------------------------------------------
+## Tests shrink every wait and speed every mover by ONE factor: Engine.time_scale = k (game arg --test-speed=k), so
+## every clock and every mover keep their proportions. Proved in the ghat gym (GYM=ghat): the five ts_ scenarios run
+## once at 1x and once at 2x; each logs one "TSCALE <name> {json}" line of GAME-time measures, and
+## tools/method/tscale_diff.py says SAME or DIFFERENT per measure. Game time here is GameClock._ms (the raw sum of
+## the physics steps: the pc_clock plant can't fool it); wait() runs on the frame clock, so these use gwait().
+
+func _ts_k() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test-speed="):
+			return maxf(0.1, a.get_slice("=", 1).to_float())
+	return 1.0
+
+
+## The test speed on (k) or off (1): Engine.time_scale = k, and the physics ticks k times as often, so every step
+## is still 1/60 game s: the same physics as 1x (measured 2026-12-01: k/60 s steps left a jug dropped on the 9 %
+## grade jittering at 2x; the same steps cost no extra wall time in the gym). --test-physics=big: k/60 s steps.
+func _ts_set(k: float) -> void:
+	Engine.time_scale = k
+	var same := not "--test-physics=big" in OS.get_cmdline_user_args()
+	Engine.physics_ticks_per_second = int(round(60.0 * k)) if same else 60
+	Engine.max_physics_steps_per_frame = maxi(8, int(ceil(8.0 * k)))
+
+
+func _tms() -> float:
+	return GameClock._ms
+
+
+## Wait `s` seconds of game time.
+func gwait(s: float) -> void:
+	var t0 := _tms()
+	while _tms() - t0 < s * 1000.0:
+		await get_tree().physics_frame
+
+
+func _v(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)]
+
+
+## The ghat gym back to its start, at 1x: no Problem, the net off, the van parked where the gym put it, cool and
+## full, the players on the road behind it (or both inside under the net: `hide`). Then the test speed goes on.
+func _ts_begin(name: String, hide := false) -> Ghat:
+	_ts_set(1.0)
+	if boot.gym != "ghat":
+		log_line("%s: needs the ghat gym (GYM=ghat): skipped" % name)
+		return null
+	var g := get_tree().get_first_node_in_group("ghat") as Ghat
+	g.reset()
+	var st: Story = boot.story
+	st.flags["ghat_glimpse"] = true          # no Problem of its own from the road: the scenario spawns it
+	var c := camper()
+	for p in [p1(), p2()]:
+		var pl := p as PlayerRig
+		if pl.held != null:
+			pl.drop_held()
+		if pl.seat != null:
+			pl.force_exit = true
+	await physics_frames(4)
+	c.attack.set_tarp(false)
+	c.attack.tarp_work = 0.0
+	c.engine_on = false
+	c.parking_brake = true
+	c.boiled_dry = false
+	c.coolant = 1.0
+	c.temp = Camper.TEMP_AMBIENT
+	var xf: Transform3D = boot.builder.camper_spawn
+	c.global_transform = xf
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.reset_physics_interpolation()
+	var sp: Array = boot.builder.player_spawns
+	for k in 2:
+		var t: Transform3D = sp[k]
+		await place_player(boot.players[k], t.origin, t.basis.get_euler().y)
+	if hide:
+		boot._on_joy_changed(0, true)        # P2 on a pad: its B holds the breath
+		c.attack.set_tarp(true)
+		p1().enter_seat(c, c.seat_nodes["driver"], "driver")
+		p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	await physics_frames(60)                 # settled, at 1x
+	_ts_set(_ts_k())
+	log_line("%s: test speed %.2fx (Engine.time_scale)" % [name, Engine.time_scale])
+	return g
+
+
+func _ts_end(name: String, out: Dictionary) -> void:
+	out["k"] = Engine.time_scale
+	out["tps"] = Engine.physics_ticks_per_second
+	_ts_set(1.0)
+	release_all()
+	pad_button(JOY_BUTTON_B, false)
+	log_line("TSCALE %s %s" % [name, JSON.stringify(out)])
+
+
+## Walk to `target` (W held, facing it every frame), sampling the position every 0.5 game s into `path`.
+func _ts_walk(p: PlayerRig, target: Vector3, arrive: float, max_s: float, path: Array) -> Dictionary:
+	var t0 := _tms()
+	var next := 0.0
+	var ok := false
+	key(KEY_W, true)
+	while (_tms() - t0) / 1000.0 < max_s:
+		await get_tree().physics_frame
+		var t := (_tms() - t0) / 1000.0
+		if t >= next:
+			path.append(_v(p.global_position))
+			next += 0.5
+		var d := target - p.global_position
+		d.y = 0.0
+		if d.length() < arrive:
+			ok = true
+			break
+		p.yaw = atan2(-d.x, -d.z)
+		p.rotation.y = p.yaw
+		if not Input.is_physical_key_pressed(KEY_W):
+			key(KEY_W, true)
+	key(KEY_W, false)
+	return {"ok": ok, "s": snappedf((_tms() - t0) / 1000.0, 0.001), "end": _v(p.global_position)}
+
+
+## C1, the clocks: the radiator cooling, how long a sound is remembered (Hearing.KEEP_MS), the hot cap's 3 s
+## window. Plant pc_clock: the old PC clock under the game's timers.
+func t_ts_clocks() -> void:
+	var g := await _ts_begin("ts_clocks")
+	if g == null:
+		return
+	var c := camper()
+	var out := {}
+	# the walk's cooling (step 15): boiled, the coolant low, locked out until it falls below RESTART_BELOW
+	c.temp = Camper.TEMP_MAX
+	c.coolant = 0.3
+	c.heat_lockout = true
+	var tc := _tms()
+	while c.heat_lockout and _tms() - tc < 120000.0:
+		await get_tree().physics_frame
+	out["cool_to_restart_s"] = snappedf((_tms() - tc) / 1000.0, 0.001) if not c.heat_lockout else -1.0
+	c.coolant = 1.0
+	Hearing.recent.clear()
+	Hearing.emit(Vector3(0, -900, 0), 0.01, "ts_probe")
+	var probe := Hearing.last_id()
+	var t0 := _tms()
+	var kept := -1.0
+	while _tms() - t0 < 10000.0:
+		await get_tree().physics_frame
+		Hearing.emit(Vector3(0, -900, 0), 0.01, "ts_tick")
+		if Hearing.recent.filter(func(s): return int(s["id"]) == probe).is_empty():
+			kept = _tms() - t0
+			break
+	Hearing.recent.clear()
+	out["hearing_kept_ms"] = snappedf(kept, 0.1)
+	var cb0 := c.cap_blows
+	c._blow_cap(p1())
+	out["cap_first_blew"] = c.cap_blows == cb0 + 1        # at once, on the first call
+	var t1 := _tms()
+	var gap := -1.0
+	while _tms() - t1 < 10000.0:
+		await get_tree().physics_frame
+		c._blow_cap(p1())
+		if c.cap_blows > cb0 + 1:
+			gap = (_tms() - t1) / 1000.0
+			break
+	out["cap_gap_s"] = snappedf(gap, 0.001)
+	check(kept > 1950.0 and kept < 2100.0 and gap > 2.95 and gap < 3.1 and bool(out["cap_first_blew"]) and float(out["cool_to_restart_s"]) > 0.0,
+		"clocks as designed (sound kept %.0f game ms of 2000, cap at once %s and again after %.2f game s of 3, cooled to restart in %.1f game s)" % [
+		kept, out["cap_first_blew"], gap, out["cool_to_restart_s"]])
+	_ts_end("ts_clocks", out)
+
+
+## C4, the parked van on the ghat's grade (handbrake on, engine off) and two loose things dropped beside it:
+## where everything comes to rest and whether anything still moves or bobs in the last 4 s.
+## Plant frame_push: a push on the van once a frame.
+func t_ts_parked() -> void:
+	var g := await _ts_begin("ts_parked")
+	if g == null:
+		return
+	var c := camper()
+	var x0 := c.global_position
+	var jug := CoolantJug.new()
+	jug.name = "TsJug"
+	boot.world.add_child(jug)
+	var crate := Crate.new()
+	crate.name = "TsCrate"
+	boot.world.add_child(crate)
+	var a := c._body_root.global_transform * Vector3(2.5, 0, 0.5)
+	var b := c._body_root.global_transform * Vector3(2.6, 0, -2.2)
+	jug.global_position = Vector3(a.x, Landscape.ground(a.x, a.z) + 1.5, a.z)
+	crate.global_position = Vector3(b.x, Landscape.ground(b.x, b.z) + 1.5, b.z)
+	var vmax := 0.0
+	var imax := 0.0
+	var ymin := INF
+	var ymax := -INF
+	var t0 := _tms()
+	while _tms() - t0 < 10000.0:
+		await get_tree().physics_frame
+		if _tms() - t0 > 6000.0:
+			vmax = maxf(vmax, c.linear_velocity.length())
+			imax = maxf(imax, maxf(jug.linear_velocity.length(), crate.linear_velocity.length()))
+			ymin = minf(ymin, c.global_position.y)
+			ymax = maxf(ymax, c.global_position.y)
+	var out := {"van_moved_m": snappedf((c.global_position - x0).length(), 0.0001), "van_end": _v(c.global_position),
+		"van_v_late": snappedf(vmax, 0.0001), "van_bob_late_m": snappedf(ymax - ymin, 0.0001),
+		"jug_end": _v(jug.global_position), "crate_end": _v(crate.global_position), "items_v_late": snappedf(imax, 0.0001)}
+	await shot("ts_parked_%dx" % int(round(Engine.time_scale)))
+	check(vmax < 0.2 and imax < 0.3, "parked on the grade, everything comes to rest (van %.3f m/s, items %.3f m/s late)" % [vmax, imax])
+	jug.queue_free()
+	crate.queue_free()
+	_ts_end("ts_parked", out)
+
+
+## C5, a hold: pulling the net on at the back corner (E held), then holding on 2 s more (the net must stay on:
+## a hold going when it finished does nothing more), then pulling it off. Plant hold_frames.
+func t_ts_holds() -> void:
+	var g := await _ts_begin("ts_holds")
+	if g == null:
+		return
+	var c := camper()
+	_ts_set(1.0)
+	await _to_tarp_corner(p1(), c, -1.0)
+	_ts_set(_ts_k())
+	var out := {}
+	key(KEY_E, true)
+	var t0 := _tms()
+	while not c.attack.tarped and _tms() - t0 < 20000.0:
+		await get_tree().physics_frame
+		if not Input.is_physical_key_pressed(KEY_E):
+			key(KEY_E, true)
+	out["on_s"] = snappedf((_tms() - t0) / 1000.0, 0.001)
+	await gwait(2.0)
+	out["stayed_on"] = c.attack.tarped
+	key(KEY_E, false)
+	await physics_frames(6)
+	key(KEY_E, true)
+	var t1 := _tms()
+	while c.attack.tarped and _tms() - t1 < 20000.0:
+		await get_tree().physics_frame
+		if not Input.is_physical_key_pressed(KEY_E):
+			key(KEY_E, true)
+	out["off_s"] = snappedf((_tms() - t1) / 1000.0, 0.001)
+	key(KEY_E, false)
+	check(bool(out["stayed_on"]) and not c.attack.tarped, "the net goes on (%.2f game s), stays on while held, comes off (%.2f game s)" % [out["on_s"], out["off_s"]])
+	_ts_end("ts_holds", out)
+
+
+## C2, the spring trip (P2's job in the walk; P1 here: the keyboard walks it): from the van's door to the spring
+## up the road on foot, pick the pot up, fill it at the pipe, carry it back to the van's front wheel.
+## Plant walk_frames.
+func t_ts_spring() -> void:
+	var g := await _ts_begin("ts_spring")
+	if g == null:
+		return
+	var c := camper()
+	var pot: WaterPot = g.pots[1]
+	var sp: Node3D = g.springs[1]
+	var q := p1()
+	var out := {}
+	_ts_set(1.0)
+	var start := c._body_root.global_transform * Vector3(-2.6, 0, -1.0)
+	var stand := sp.global_transform * Vector3(0.62, 0, 1.5)
+	var to := stand - start
+	await place_player(q, Vector3(start.x, Landscape.ground(start.x, start.z) + 0.3, start.z), atan2(-to.x, -to.z))
+	_ts_set(_ts_k())
+	await gwait(0.5)
+	var path_out: Array = []
+	var w1 := await _ts_walk(q, stand, 0.4, 40.0, path_out)
+	out["out"] = w1
+	out["path_out"] = path_out
+	await face_point(q, pot.global_position + Vector3.UP * 0.15, 1.6, sp.global_transform.basis.z)
+	await tap(KEY_E)
+	await physics_frames(10)
+	out["picked"] = q.held == pot
+	await face_point(q, sp.global_transform * Vector3(0, 0.8, -0.3), 1.3, sp.global_transform.basis.z)
+	key(KEY_E, true)
+	await gwait(WaterPot.POT_L / Ghat.FILL_RATE * 0.5)
+	out["litres_half"] = snappedf(pot.litres, 0.001)
+	await gwait(WaterPot.POT_L / Ghat.FILL_RATE * 0.5 + 0.8)
+	key(KEY_E, false)
+	out["litres"] = snappedf(pot.litres, 0.001)
+	await physics_frames(4)
+	var set_at := c._body_root.global_transform * Vector3(-1.9, 0, -4.4)
+	var path_back: Array = []
+	var w2 := await _ts_walk(q, set_at, 0.5, 40.0, path_back)
+	out["back"] = w2
+	out["path_back"] = path_back
+	out["held_end"] = q.held == pot
+	await shot("ts_spring_back_%dx" % int(round(Engine.time_scale)))
+	check(bool(w1["ok"]) and bool(out["picked"]) and float(out["litres"]) > WaterPot.POT_L - 0.1 and bool(w2["ok"]) and bool(out["held_end"]),
+		"the spring trip: there %.1f game s, pot filled %.2f L, back with it %.1f game s" % [w1["s"], out["litres"], w2["s"]])
+	if q.held != null:
+		q.drop_held()
+	_ts_end("ts_spring", out)
+
+
+## C3, Problem's whole visit to the netted van, both inside holding their breath at its windows: out of the trees
+## at the hairpin, it watches, follows, comes, goes round the van stop by stop, gives up and walks off. Every
+## phase's start (game s) and place, its stops, restarts, breath events, and how close it ever got to the van's
+## box (it must never be inside). Plant stop_frames.
+func t_ts_round() -> void:
+	var g := await _ts_begin("ts_round", true)
+	if g == null:
+		return
+	var c := camper()
+	g._spawn_problem(g.road.point(g.hairpins[g.seen_hp()]), c)
+	var cr: Creature = g.problem
+	var timeline: Array = []
+	var phase := ""
+	var inside := INF
+	var holding: PlayerRig = null
+	var t0 := _tms()
+	while _tms() - t0 < 300000.0:
+		await get_tree().physics_frame
+		if g.problem == null or not is_instance_valid(cr):
+			break
+		var t := (_tms() - t0) / 1000.0
+		if g.phase != phase:
+			phase = g.phase
+			timeline.append([phase, snappedf(t, 0.001), _v(cr.global_position)])
+		var lp := c._body_root.global_transform.affine_inverse() * cr.global_position
+		inside = minf(inside, maxf(absf(lp.x) - 1.05, absf(lp.z) - 2.7))
+		if holding == null and g.breath_p != null and g.breath_state == "wait":
+			holding = g.breath_p
+			if holding == p1():
+				key(KEY_CTRL, true)
+			else:
+				pad_button(JOY_BUTTON_B, true)
+		elif holding != null and g.breath_p != holding:
+			if holding == p1():
+				key(KEY_CTRL, false)
+			else:
+				pad_button(JOY_BUTTON_B, false)
+			holding = null
+		if phase == "leave" and t - float(timeline[-1][1]) > Ghat.SLUMP_S + 4.0:
+			break
+	key(KEY_CTRL, false)
+	pad_button(JOY_BUTTON_B, false)
+	var out := {"timeline": timeline, "stops_done": g.stops_done, "search_restarts": g.search_restarts,
+		"breath_events": g.breath_events, "inside_margin_m": snappedf(inside, 0.001),
+		"end": _v(cr.global_position) if is_instance_valid(cr) else [], "taken": get_tree().get_nodes_in_group("taken").size()}
+	await shot("ts_round_%dx" % int(round(Engine.time_scale)))
+	check(phase == "leave" and inside > 0.0, "Problem's visit: %s, %d stops, never inside the van (margin %.2f m)" % [
+		" > ".join(timeline.map(func(e): return "%s %.1f" % [e[0], e[1]])), g.stops_done, inside])
+	_ts_end("ts_round", out)
+	g.reset()
 
 
 ## Trial 3's three UI bugs (2026-12-01), each with its own check and plant: the driver's key line ran past the

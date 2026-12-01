@@ -26,7 +26,7 @@ static var _next_id := 1
 
 
 static func emit(pos: Vector3, radius: float, what := "") -> void:
-	var now := Time.get_ticks_msec()
+	var now := GameClock.ms()
 	while not recent.is_empty() and now - int(recent[0]["t"]) > KEEP_MS:
 		recent.pop_front()
 	recent.append({"id": _next_id, "pos": pos, "radius": radius, "t": now, "what": what})

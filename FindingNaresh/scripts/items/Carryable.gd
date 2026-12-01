@@ -114,6 +114,9 @@ func _physics_process(delta: float) -> void:
 	if stowed_in != null:
 		return
 	_safety_net(delta)
+	if Plant.on("frame_push") and holders.is_empty() and not freeze:
+		# test speed plant: a sideways nudge sized per frame, not per second (at 2x it halves)
+		apply_central_impulse(Vector3.RIGHT * mass * 0.03 / Engine.time_scale)
 	if holders.is_empty():
 		return
 	var target := Vector3.ZERO
@@ -161,7 +164,7 @@ var _last_hit_t := 0
 
 func _on_hit(_body: Node) -> void:
 	var v := linear_velocity.length()
-	var now := Time.get_ticks_msec()
+	var now := GameClock.ms()
 	if (v < 1.5 and not _thrown) or now - _last_hit_t < 150 or stowed_in != null:
 		return
 	_last_hit_t = now
