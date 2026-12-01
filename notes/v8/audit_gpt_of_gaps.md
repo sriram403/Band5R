@@ -1,0 +1,5 @@
+﻿# Three-gap re-check at 48348cf
+
+- **#3 wide pacing — NOT FIXED.** The recorded 0–2 m trace trips at 3.8 s. Widen the same sideways route to 0–3 m at the same 0.2 m per 100 ms and its round trip takes 3 s. Applying the committed rule to 60 s of those positions credits progress at least once per second. The mover keeps pacing against the wall without tripping the 2 s alarm. Add the 3 s cycle beside the 2 s control.
+- **#4 remote creatures — FIXED.** Only far creatures qualify. The remote-creature walk failed its final check without a report (125109_12096) and passed with VillageCreature2 reported at 1,224 m (125321_13792). Far Naresh failed on the planted wall (125508_19696) and reached his goal cleanly (125411_17172).
+- **#11 seated pad B — FIXED BUT UNPROVED.** The runtime guard uses the seat-aware classifier before dispatch. The recorded test calls that classifier directly at 1×. A B tap through the actual command path at 2×, refused while seated and accepted on foot, is still missing.

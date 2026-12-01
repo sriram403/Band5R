@@ -9720,11 +9720,11 @@ func t_patrol_legs() -> void:
 func t_v8_stuckrule() -> void:
 	var mw = preload("res://scripts/dev/MoverWatch.gd").new(self)
 	var cases := {}
-	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "nudges", "halt", "backoff", "walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
+	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "pacing_3m", "pacing_along", "nudges", "halt", "backoff", "walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
 		var h: Dictionary = mw._rec(nm, nm, 0, Vector3.ZERO)
 		var first_stuck := -1
 		var last_prog_at_fail := -1
-		for s in 120:
+		for s in 160:
 			var ms := s * 100
 			var pos := Vector3.ZERO
 			var goal := Vector3(0, 0, -20)
@@ -9756,6 +9756,15 @@ func t_v8_stuckrule() -> void:
 					var ph := s % 20
 					pos = Vector3(0.2 * (ph if ph <= 10 else 20 - ph), 0, 0)
 					blocked = true
+				"pacing_3m":
+					# GPT gaps re-check #3: the same, 0-3 m (a 3 s round trip outruns the 2 s window)
+					var p3 := s % 30
+					pos = Vector3(0.2 * (p3 if p3 <= 15 else 30 - p3), 0, 0)
+					blocked = true
+				"pacing_along":
+					# the class on a clear line: 3 m towards the goal and back, 3 s each way
+					var pa := s % 30
+					pos = Vector3(0, 0, -0.2 * (pa if pa <= 15 else 30 - pa))
 				"backoff":
 					# into a wall 1 s, then backs straight off it at 0.72 m/s (the crate witness): line blocked
 					pos = Vector3(0, 0, -0.13 * mini(s, 10)) if s < 10 else Vector3(0, 0, -1.3 + 0.072 * (s - 10))
@@ -9786,6 +9795,9 @@ func t_v8_stuckrule() -> void:
 		"stuck rule: only a far CREATURE is reported elsewhere; a far Naresh / player / van still fails")
 	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "nudges", "backoff"]:
 		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 6000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
+	# pacing of any width / period (the best-distance rule, BEST_MS 10 s after the best was set)
+	for nm in ["pacing_3m", "pacing_along"]:
+		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 14000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
 	var hf: int = int(cases["halt"][0]) - int(cases["halt"][1])
 	check(int(cases["halt"][0]) >= 0 and hf >= 2000 and hf <= 2100, "stuck rule: a halt fails 2.0-2.1 s after its last progress (%d ms)" % hf)
 	for nm in ["walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
@@ -9802,10 +9814,21 @@ func t_v8_padb() -> void:
 	var lc = preload("res://scripts/dev/LiveControl.gd").new(self)
 	var b := {"do": "pad_tap", "btn": "B"}
 	var seated_drive: bool = p2().seat != null and lc._drives(b)
+	# GPT gaps re-check #11: through the real command path at 2x (LiveControl._do), not the classifier alone
+	_ts_set(2.0)
+	var seated_res: Dictionary = await lc._do(b)
+	_ts_set(1.0)
 	p1().force_exit = true
 	p2().force_exit = true
 	await physics_frames(10)
 	var foot_drive: bool = lc._drives(b)
+	_ts_set(2.0)
+	var foot_res: Dictionary = await lc._do(b)
+	_ts_set(1.0)
+	log_line("v8 pad B at 2x via _do: seated -> %s; on foot -> %s" % [seated_res, foot_res])
+	check(not bool(seated_res.get("ok", true)) and String(seated_res.get("error", "")).contains("drives stay 1x"),
+		"a seated pad B tap sent through the live command path at 2x is refused (drives stay 1x)")
+	check(bool(foot_res.get("ok", false)), "the same pad B tap on foot through the live command path at 2x is accepted")
 	log_line("v8 pad B: seated %s -> drive %s; on foot %s -> drive %s" % [seated_drive, seated_drive, p2().seat == null, foot_drive])
 	check(seated_drive, "a seated pad B tap (the handbrake) is a driving input: refused at 2x")
 	check(p2().seat == null and not foot_drive, "the same pad B tap on foot is not a driving input: passes at 2x")

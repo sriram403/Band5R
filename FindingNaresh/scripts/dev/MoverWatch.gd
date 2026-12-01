@@ -12,6 +12,7 @@ extends RefCounted
 
 const WINDOW_MS := 2000
 const MIN_PROG := 0.3
+const BEST_MS := 10000          ## the best distance to a still goal must improve by MIN_PROG within this (pacing of any shape)
 const VAN_MIN_SAMPLES := 2
 const TAIL := 30
 const NEAR_CREATURE := 150.0
@@ -95,7 +96,8 @@ func goal_of(key: String, node, kind: String) -> Dictionary:
 func _rec(key: String, gid: String, ms: int, pos: Vector3) -> Dictionary:
 	return {"gid": gid, "since": ms, "pos": pos, "dir": Vector3.ZERO, "samples": [], "last_prog": ms,
 		"touch": {}, "van": [], "ended": -1, "goal": {}, "d": 0.0, "line": "", "v": 0.0,
-		"anchor": pos, "d_anchor": INF, "anchors": [], "at_n": 0, "reset_pos": Vector3.INF, "net": 0.0}
+		"anchor": pos, "d_anchor": INF, "anchors": [], "at_n": 0, "reset_pos": Vector3.INF, "net": 0.0,
+		"best_d": INF, "best_ms": ms, "best_to": Vector3.INF}
 
 
 ## The progress rule (v8 fix round, GPT results audit #3; replaces build changes 1, 4 and 5), pure: h = the mover's
@@ -154,6 +156,18 @@ func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, bl
 		h["anchor"] = pos
 		h["d_anchor"] = d
 		h["last_prog"] = ms
+	# The whole pacing class (GPT gaps re-check #3: 0-2 m pacing was caught, 0-3 m escaped; any width or period can
+	# outrun a 2 s window): the BEST distance to a goal that stays put must improve by MIN_PROG within BEST_MS. Pacing
+	# of any shape never gets closer than its best; a real detour does within 10 s. A goal that moves > 1 m (a patrol's
+	# next point, a van driving off) or arriving at it starts the count again.
+	if to != Vector3.INF and not Plant.on("pacing_escape"):
+		var bt: Vector3 = h["best_to"]
+		if at_goal or bt == Vector3.INF or _flat(to - bt).length() > 1.0 or d < float(h["best_d"]) - MIN_PROG:
+			h["best_d"] = d
+			h["best_ms"] = ms
+			h["best_to"] = to
+		elif ms - int(h["best_ms"]) >= BEST_MS:
+			return true
 	return not at_goal and ms - int(h["since"]) >= WINDOW_MS and ms - int(h["last_prog"]) >= WINDOW_MS
 
 

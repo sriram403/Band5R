@@ -881,3 +881,14 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   (`v8probe_20261201_123750_8476` vs clean `v8probe_20261201_123843_16592`); ELSEWHERE shown with the old leg at 2x
   (`v8elsewhere_20261201_123951_5928`, DONE; two 1x tries slid round the crates); v8deadline clean DONE, planted
   FAIL; offline 62 / 62; ghat 2x steps 1-9 PASS (probe); `tscale_run.sh` 5 / 5 SAME. Not run: point-14 qualification.
+
+## 2026-12-01 v8 gaps re-check fixes (GPT `notes/v8/audit_gpt_of_gaps.md`: #3 not fixed, #11 unproved; branch `v8`)
+- **Changed:** `MoverWatch.step_rule`: a second rule beside the 2 s window: the BEST distance to a goal that stays
+  put must improve by 0.3 m within 10 s (`BEST_MS`), else stuck; a goal moving > 1 m or arriving restarts it. Pacing of
+  any width / period now fails (0-3 m sideways escaped the 2 s window). Test plant `pacing_escape` = the rule off.
+  `t_v8_padb`: a pad B tap sent through `LiveControl._do` at 2x: refused seated, accepted on foot.
+- **Could break:** a mover whose real route keeps it no closer to a fixed goal for 10 s (a long detour round a
+  building): it now FAILS as stuck.
+- **Results:** `t_v8_stuckrule` + `t_v8_padb` clean 0 failures (pacing_3m caught at 10.0 s, pacing_along 3.4 s; walk,
+  slow detour, arrive-next, goal jump, goal running away never stuck); planted `pacing_escape`: pacing_3m FAILS.
+  2x ghat walk fresh (lane b, `ghat_20261201_131937_19364`): DONE 20 / 20, 377 game s, no stuck report.

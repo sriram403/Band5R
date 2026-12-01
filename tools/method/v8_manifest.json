@@ -28,7 +28,9 @@
   {"row": "v8fix/patrol_legs", "kind": "scenario", "plant": "shed_patrol", "test": "PlayTest.t_patrol_legs (world): no patrol leg through a building / solid prop; FAILS planted"},
   {"row": "v8fix/deadline", "kind": "live", "walk": "v8deadline", "plant": "wall_deadline", "expect": "clean DONE through a 3 s wall stall; planted FAILS the watch"},
   {"row": "v8fix/drive_rule", "kind": "offline", "test": "v8_offline.py drive_rule_shared: taps / seated steer / pad throttle refused at 2x, on-foot passes, one rule file"},
-  {"row": "v8fix/autoq_forms", "kind": "offline", "test": "v8_offline.py autoq_forms: inherited speeds compare equal, a step-2 speed edit refuses point 14"}
+  {"row": "v8fix/autoq_forms", "kind": "offline", "test": "v8_offline.py autoq_forms: inherited speeds compare equal, a step-2 speed edit refuses point 14"},
+  {"row": "v8gaps/pacing_any", "kind": "scenario", "test": "PlayTest.t_v8_stuckrule (GYM=ghat): pacing 0-3 m sideways and 3 m along the line FAIL within 14 s (the best distance to a still goal must improve 0.3 m in 10 s); plant pacing_escape (--method-fixture) = pacing_3m never fails (added 2026-12-01, GPT gaps re-check #3)"},
+  {"row": "v8gaps/padb_live", "kind": "scenario", "test": "PlayTest.t_v8_padb (GYM=ghat): a pad B tap through LiveControl._do at 2x is refused seated and accepted on foot (added 2026-12-01, GPT gaps re-check #11)"}
  ],
  "dropped": [{"row": "v8/tspeed_pin", "why": "the automatic 1x replay and its pin (T4, GPT audit #6 / #7 / #12) are OUT by the user's decisions 6 (spec_tspeed.md top)"}]
 }

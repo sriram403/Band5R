@@ -1,0 +1,53 @@
+==== segment 1: base | v8_stuckrule ====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
+
+[PlayTest] window behind in 482 ms
+WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will be set to 256 internally.
+   at: set_radiance_size (servers/rendering/renderer_rd/environment/sky.cpp:594)
+   GDScript backtrace (most recent call first):
+       [0] _environment (res://scripts/world/LevelBuilder.gd:278)
+       [1] build (res://scripts/world/GymBuilder.gd:86)
+       [2] _ready (res://scripts/core/Boot.gd:90)
+[Boot] world built in 6855 ms
+[Boot] user data: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh
+[test] adapter=NVIDIA GeForce RTX 3060  refresh=144Hz  window=(1600, 900) at (160, 77)  pads=[]
+[test] route length 1000 m, 500 samples
+[rig] plan: v8_stuckrule
+[test] ---- v8_stuckrule ----
+[test] mem: video 404 MB, textures 258 MB, static 177 MB, objects 2960
+[rig] start: v8_stuckrule
+[test] STUCKRULE shifting_target: first stuck at 3000 ms (last progress 1000 ms)
+[test] STUCKRULE pacing_wall: first stuck at 2000 ms (last progress 0 ms)
+[test] STUCKRULE pacing_wide: first stuck at 3800 ms (last progress 1800 ms)
+[test] STUCKRULE pacing_3m: first stuck at 10000 ms (last progress 9800 ms)
+[test] STUCKRULE pacing_along: first stuck at 3400 ms (last progress 1400 ms)
+[test] STUCKRULE nudges: first stuck at 2000 ms (last progress 0 ms)
+[test] STUCKRULE halt: first stuck at 5000 ms (last progress 3000 ms)
+[test] STUCKRULE backoff: first stuck at 2900 ms (last progress 900 ms)
+[test] STUCKRULE walk: first stuck at -1 ms (last progress -1 ms)
+[test] STUCKRULE slow_detour: first stuck at -1 ms (last progress -1 ms)
+[test] STUCKRULE arrive_next: first stuck at -1 ms (last progress -1 ms)
+[test] STUCKRULE goal_jump: first stuck at -1 ms (last progress -1 ms)
+[test] STUCKRULE goal_runs_away: first stuck at -1 ms (last progress -1 ms)
+[test] PASS  stuck rule: only a far CREATURE is reported elsewhere; a far Naresh / player / van still fails
+[test] PASS  stuck rule: shifting_target fails (at 3000 ms)
+[test] PASS  stuck rule: pacing_wall fails (at 2000 ms)
+[test] PASS  stuck rule: pacing_wide fails (at 3800 ms)
+[test] PASS  stuck rule: nudges fails (at 2000 ms)
+[test] PASS  stuck rule: backoff fails (at 2900 ms)
+[test] PASS  stuck rule: pacing_3m fails (at 10000 ms)
+[test] PASS  stuck rule: pacing_along fails (at 3400 ms)
+[test] PASS  stuck rule: a halt fails 2.0-2.1 s after its last progress (2000 ms)
+[test] PASS  stuck rule: walk is never stuck (-1)
+[test] PASS  stuck rule: slow_detour is never stuck (-1)
+[test] PASS  stuck rule: arrive_next is never stuck (-1)
+[test] PASS  stuck rule: goal_jump is never stuck (-1)
+[test] PASS  stuck rule: goal_runs_away is never stuck (-1)
+[rig] end: v8_stuckrule
+[test] time v8_stuckrule 0.4 s
+[speed] v8_stuckrule: game 0.0 s in wall 0.4 s = 0.09x; frames drawn 1 over 2 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[rig] quit: failures=0
+[test] window ended at (160, 77)
+[test] ==== 0 failure(s) ====
+==== RUN 'v8_stuckrule' (gym base): 1 segment(s), 1 scenario(s), 0 failure(s) ====
