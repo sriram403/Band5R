@@ -6,5 +6,8 @@
  "key_cmds": ["tap", "hold", "down"],
  "keys": ["W", "S", "A", "D", "SPACE"],
  "axis_cmds": ["pad_axis"],
- "axes": ["LT", "RT", "LX"]
+ "axes": ["LT", "RT", "LX"],
+ "pad_btn_cmds": ["pad_tap", "pad_hold", "pad_down"],
+ "seated_pad_btns": ["B"],
+ "seated_note": "seat-dependent: B is the handbrake when the pad player is seated (a drive input, refused above 1x) and crouch / hold breath on foot (allowed). The game checks the seat; the preflight can't see seats, so it leaves these to the game."
 }

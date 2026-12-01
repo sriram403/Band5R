@@ -13,7 +13,8 @@ steps = [
     # 70 s (was 35): the old leg's crate stall depends on how it meets the crate corner; one 35 s run slid round in 5 s
     {"name": "2 the world goes on for 70 s", "max": 95,
      "do": [{"do": "wait", "s": 70.0}],
-     "expect": [{"name": "70 s went by", "expr": "true", "within": 2}]},
+     # GPT fix check #4: DONE alone can't catch a missing report: the walk's last expect requires it
+     "expect": [{"name": "the elsewhere report came", "expr": "v8_elsewhere_n > 0", "within": 2}]},
 ]
 # tspeed 2: both ghat walks that met the stall ran these first steps at 2x; two 1x tries slid round the crates
 walk_def = {"name": "v8elsewhere", "tspeed": 2, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}

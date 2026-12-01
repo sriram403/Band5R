@@ -1,0 +1,98 @@
+{
+ "name": "v8farnaresh",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "1 F1 Story: nearly out of fuel (the village, on foot by the van)",
+   "max": 25,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Nearly out of fuel"
+    },
+    {
+     "do": "wait",
+     "s": 2.0
+    },
+    {
+     "do": "call",
+     "fn": "v8_rest_others",
+     "args": []
+    }
+   ],
+   "expect": [
+    {
+     "name": "at the village, on foot",
+     "expr": "boot.story.current()['id'] == 'village' and p1().seat == null",
+     "within": 4
+    }
+   ]
+  },
+  {
+   "name": "2 P1 sends Naresh 15 m; the players then go 200 m away",
+   "max": 60,
+   "do": [
+    {
+     "do": "call",
+     "fn": "v8_pick",
+     "args": [
+      "naresh",
+      15.0
+     ]
+    },
+    {
+     "do": "job",
+     "who": 1,
+     "at": "expr:v8_target('naresh')",
+     "job": "go"
+    },
+    {
+     "do": "call",
+     "fn": "v8_plant",
+     "args": [
+      "naresh_wall",
+      "expr:boot.naresh.global_position",
+      "expr:boot.naresh.go_point"
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:v8_far_spot(203.0)",
+      0.0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:v8_far_spot(200.0)",
+      0.0
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "the players are far from Naresh",
+     "expr": "p1().global_position.distance_to(boot.naresh.global_position) > 160.0",
+     "within": 3
+    },
+    {
+     "name": "Naresh went his 15 m",
+     "expr": "Vector2(boot.naresh.global_position.x - v8_target('naresh').x, boot.naresh.global_position.z - v8_target('naresh').z).length() < 3.0",
+     "within": 30
+    }
+   ]
+  }
+ ]
+}

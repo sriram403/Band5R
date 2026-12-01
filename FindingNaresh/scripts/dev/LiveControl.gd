@@ -148,6 +148,9 @@ func _drives(c: Dictionary) -> bool:
 		return true
 	if what in r["axis_cmds"] and String(c.get("axis", "")) in r["axes"]:
 		return true
+	# seat-dependent pad buttons (B = the handbrake when seated, crouch on foot): a drive only when P2 (the pad) is seated
+	if what in r["pad_btn_cmds"] and String(c.get("btn", "")) in r["seated_pad_btns"]:
+		return pt.p2().seat != null
 	return false
 
 
@@ -612,6 +615,7 @@ func _elsewhere_report(key: String) -> void:
 		"still_s": float(lt["still_s"]), "from_players_m": snappedf(near, 1.0), "step": _cur_i, "game_ms": PlayTest.gms(),
 		"picture": pic}
 	_elsewhere.append(rec)
+	pt.v8_elsewhere_n += 1           # the remote-creature walk's final expect requires it (GPT fix check #4)
 	_say("ELSEWHERE in the world (%.0f m from the players, not this walk's scene; the walk goes on): %s stuck on: %s (going to %s, %.1f m short, no progress for %.1f s) picture: %s" % [
 		near, key, String(lt["blocker"]), String(lt["by"]), float(lt["short"]), float(lt["still_s"]), pic])
 	var ex: Array[RID] = []

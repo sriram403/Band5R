@@ -774,7 +774,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -5157,6 +5157,15 @@ func v8_rest_others() -> bool:
 
 
 var _v8_mark_ms := 0
+var v8_elsewhere_n := 0          ## "elsewhere in the world" reports so far (LiveControl counts them)
+
+
+## v8 fix check (GPT #4 control walk v8farnaresh): a ground point dx m east of P1 (the players are moved there).
+func v8_far_spot(dx: float) -> Vector3:
+	var at := p1().global_position + Vector3(dx, 0, 0)
+	var gy := _ground_y(at)
+	at.y = gy if gy != INF else Landscape.ground(at.x, at.z)
+	return at
 
 
 ## v8 fix round (audit #9 control walk tools/live/v8deadline.json): a game-time mark and the game s since it.
@@ -9698,7 +9707,7 @@ func t_patrol_legs() -> void:
 func t_v8_stuckrule() -> void:
 	var mw = preload("res://scripts/dev/MoverWatch.gd").new(self)
 	var cases := {}
-	for nm in ["shifting_target", "pacing_wall", "nudges", "halt", "backoff", "walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
+	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "nudges", "halt", "backoff", "walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
 		var h: Dictionary = mw._rec(nm, nm, 0, Vector3.ZERO)
 		var first_stuck := -1
 		var last_prog_at_fail := -1
@@ -9729,6 +9738,11 @@ func t_v8_stuckrule() -> void:
 					# walks to a stop 3 m off, poses 3 s there, then the next stop 4 m further: walks on
 					goal = Vector3(0, 0, -3) if s < 50 else Vector3(0, 0, -7)
 					pos = Vector3(0, 0, -minf(3.0, 0.13 * s)) if s < 50 else Vector3(0, 0, -minf(7.0, 3.0 + 0.13 * (s - 50)))
+				"pacing_wide":
+					# GPT fix check #3: 0-2 m sideways and back at 0.2 m per 100 ms, the goal straight across a wall
+					var ph := s % 20
+					pos = Vector3(0.2 * (ph if ph <= 10 else 20 - ph), 0, 0)
+					blocked = true
 				"backoff":
 					# into a wall 1 s, then backs straight off it at 0.72 m/s (the crate witness): line blocked
 					pos = Vector3(0, 0, -0.13 * mini(s, 10)) if s < 10 else Vector3(0, 0, -1.3 + 0.072 * (s - 10))
@@ -9753,12 +9767,37 @@ func t_v8_stuckrule() -> void:
 				last_prog_at_fail = int(h["last_prog"])
 		cases[nm] = [first_stuck, last_prog_at_fail]
 		log_line("STUCKRULE %s: first stuck at %d ms (last progress %d ms)" % [nm, first_stuck, last_prog_at_fail])
-	for nm in ["shifting_target", "pacing_wall", "nudges", "backoff"]:
+	# GPT fix check #4: the elsewhere exemption is for creatures only
+	check(mw.elsewhere_ok("creature", true) and not mw.elsewhere_ok("creature", false) and not mw.elsewhere_ok("naresh", true)
+		and not mw.elsewhere_ok("player", true) and not mw.elsewhere_ok("van", true),
+		"stuck rule: only a far CREATURE is reported elsewhere; a far Naresh / player / van still fails")
+	for nm in ["shifting_target", "pacing_wall", "pacing_wide", "nudges", "backoff"]:
 		check(int(cases[nm][0]) >= 0 and int(cases[nm][0]) <= 6000, "stuck rule: %s fails (at %d ms)" % [nm, int(cases[nm][0])])
 	var hf: int = int(cases["halt"][0]) - int(cases["halt"][1])
 	check(int(cases["halt"][0]) >= 0 and hf >= 2000 and hf <= 2100, "stuck rule: a halt fails 2.0-2.1 s after its last progress (%d ms)" % hf)
 	for nm in ["walk", "slow_detour", "arrive_next", "goal_jump", "goal_runs_away"]:
 		check(int(cases[nm][0]) < 0, "stuck rule: %s is never stuck (%d)" % [nm, int(cases[nm][0])])
+
+
+## v8 fix check (GPT #11): the game's drive classifier (LiveControl._drives, the shared drive_rule.json) on the pad's B
+## tap: seated (B = the handbrake) it is a drive input (refused above 1x); the same tap on foot is not.
+func t_v8_padb() -> void:
+	var g := await _ts_begin("v8_padb", true)        # both seated inside the van
+	if g == null:
+		return
+	_ts_set(1.0)
+	var lc = preload("res://scripts/dev/LiveControl.gd").new(self)
+	var b := {"do": "pad_tap", "btn": "B"}
+	var seated_drive: bool = p2().seat != null and lc._drives(b)
+	p1().force_exit = true
+	p2().force_exit = true
+	await physics_frames(10)
+	var foot_drive: bool = lc._drives(b)
+	log_line("v8 pad B: seated %s -> drive %s; on foot %s -> drive %s" % [seated_drive, seated_drive, p2().seat == null, foot_drive])
+	check(seated_drive, "a seated pad B tap (the handbrake) is a driving input: refused at 2x")
+	check(p2().seat == null and not foot_drive, "the same pad B tap on foot is not a driving input: passes at 2x")
+	check(lc._drives({"do": "pad_tap", "btn": "X"}) == false and lc._drives({"do": "tap", "key": "W"}),
+		"(context) pad X on foot passes; a W tap is a drive whatever the seat")
 
 
 ## v8 (spec_tspeed T3 + T5 v8/tspeed_walk, GPT audit #4 / #11 / #13): the test's own waits on game time.

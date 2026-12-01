@@ -41,8 +41,8 @@
    ],
    "expect": [
     {
-     "name": "70 s went by",
-     "expr": "true",
+     "name": "the elsewhere report came",
+     "expr": "v8_elsewhere_n > 0",
      "within": 2
     }
    ]

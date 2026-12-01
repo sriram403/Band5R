@@ -143,6 +143,10 @@ func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, bl
 		for a in h["anchors"]:
 			revisit = revisit or _flat(pos - (a as Vector3)).length() < MIN_PROG
 		gained = off.length() if off.dot(dir) >= -0.5 * off.length() and not revisit else 0.0
+		# v8 fix check (GPT #3): and the NET displacement over the window must be a real 0.3 m too: pacing out and back
+		# of any width (0-2 m sideways at 0.2 m / 0.1 s repeats every 2 s) nets ~0.2 m and never counts
+		if float(h["net"]) < MIN_PROG:
+			gained = 0.0
 	if gained >= MIN_PROG:
 		(h["anchors"] as Array).append(h["anchor"])
 		if (h["anchors"] as Array).size() > 3:
@@ -151,6 +155,12 @@ func step_rule(h: Dictionary, ms: int, pos: Vector3, d: float, arrive: float, bl
 		h["d_anchor"] = d
 		h["last_prog"] = ms
 	return not at_goal and ms - int(h["since"]) >= WINDOW_MS and ms - int(h["last_prog"]) >= WINDOW_MS
+
+
+## v8 fix check (GPT #4): the "elsewhere in the world" exemption is for creatures only: a commanded Naresh (or anything
+## else) stuck far from the players still FAILS the step.
+static func elsewhere_ok(kind: String, far: bool) -> bool:
+	return kind == "creature" and far
 
 
 ## Is this mover far from both players (beyond NEAR_CREATURE: not the scene the walk is about)?
@@ -227,7 +237,7 @@ func sample(ms: int, step_i: int) -> Array:
 			var vel: Vector3 = (node as CharacterBody3D).velocity
 			r["v"] = snappedf(Vector2(vel.x, vel.z).length(), 0.01)
 			if stuck_now and not bool(g["owned"]):
-				stuck.append({"key": key, "kind": kind, "far": far_from_players(node)})
+				stuck.append({"key": key, "kind": kind, "far": elsewhere_ok(kind, far_from_players(node))})
 		row["m"][key] = r
 		var tl: Array = tails.get(key, [])
 		tl.append({"ms": ms, "i": step_i, key: r})

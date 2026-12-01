@@ -133,7 +133,15 @@ def drive_rule_shared():
     _w, why = steptimes.resolve_tspeed(walk_of([st("x", [{"do": "walk", "who": 2, "to": [0, 0, 0]}, {"do": "tap", "key": "E"},
                                                           {"do": "pad_tap", "btn": "X"}, {"do": "pad_hold", "btn": "B", "s": 1}])], tspeed=2))
     case("v8/tspeed_drive (fix)", "(clean) an on-foot step at 2x (walk, E, pad X / B): allowed", not why, str(why))
+    # GPT fix check #11: the pad's B (the handbrake when seated) is seat-dependent, one rule for both classifiers
+    b = {"do": "pad_tap", "btn": "B"}
+    case("v8/tspeed_drive (fix)", "a SEATED pad B tap is a driving input (refused at 2x)", steptimes.drives(b, seated=True))
+    case("v8/tspeed_drive (fix)", "the same pad B tap ON FOOT is not (passes at 2x)", not steptimes.drives(b, seated=False))
+    _w, why = steptimes.resolve_tspeed(walk_of([st("x", [b])], tspeed=2))
+    case("v8/tspeed_drive (fix)", "the preflight (no seats known) leaves pad B to the game's seat check", not why, str(why))
     src = open(os.path.join(HERE, "..", "..", "FindingNaresh", "scripts", "dev", "LiveControl.gd"), encoding="utf-8").read()
+    case("v8/tspeed_drive (fix)", "the game's classifier uses the same seat-dependent list (seated_pad_btns, P2's seat)",
+         'r["seated_pad_btns"]' in src and "pt.p2().seat != null" in src)
     case("v8/tspeed_drive (fix)", "the game's refusal reads the same rule file", 'res://scripts/dev/drive_rule.json' in src
          and os.path.normpath(steptimes.DRIVE_RULE_PATH).endswith(os.path.normpath("FindingNaresh/scripts/dev/drive_rule.json")))
 

@@ -117,10 +117,14 @@ def drive_rule():
         return json.load(f)
 
 
-def drives(c, rule=None):
+def drives(c, rule=None, seated=None):
     """v8 fix round (GPT results audit #11): THE shared rule (drive_rule.json, also read by LiveControl.gd): a drive,
-    a drive helper, or a throttle / brake / steer input of any length, whatever the seat."""
+    a drive helper, or a throttle / brake / steer input of any length, whatever the seat. Seat-dependent pad buttons
+    (B: the handbrake when seated) count only when `seated` is True; the preflight passes None (it can't see seats) and
+    leaves them to the game's check, which knows the seat."""
     r = rule or drive_rule()
+    if c.get("do", "") in r.get("pad_btn_cmds", []) and c.get("btn", "") in r.get("seated_pad_btns", []):
+        return seated is True
     what = c.get("do", "")
     if what in r["cmds"]:
         return True
