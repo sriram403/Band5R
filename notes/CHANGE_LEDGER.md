@@ -1082,3 +1082,30 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Picture looked at:** `test_cw_partner_boxed.png`: P2's head shows above the box in P1's view, 4 physics frames
   after boxing (the crouch may still be easing in) - to check (job 3).
 - **Could break:** carrying a box near your partner (E now boxes them instead of you): `t_carry`, the hiding tests.
+
+## 2026-12-01 #7 build job 3, step 0: job 2's open items (branch `g16`; `notes/watchtower/job3_report.md`)
+- **0a, the L4 plants: 6 / 6 PROVED** (lane b, job 2's clean log reused): box_seen_far, box_ignored, box_caught_takes,
+  carry_sees, box_dropped_where_caught, box_spawn_new (`appdata/method/prove_cw.txt`, 18:02-18:07).
+- **0c, the head above the box (bug, general):** the player's avatar had NO crouch pose: crouched or boxed it stood
+  upright, head top 1.58 m, the box 1.12 m (the picture job 2 looked at came from the box_partner_off planted run in
+  lane b: P1 under the box). **Changed:** `PlayerRig.CROUCH_POSE` + `_pose_avatar` (each step on foot): crouched the
+  avatar squats (head top 1.02 m), easing over 0.2 s; under a box it snaps at once; the avatar's head (lunge code)
+  follows the blend. Plant `box_head_out` (the avatar never squats). New check `cw_box_head_hidden` in `t_cw_partner`
+  (`_cw_box_press_watch`): the real button (E / X), both ways round, the avatar's world top vs the box's top at 0.1,
+  0.5 and 2 s, a picture from the partner's eyes each time.
+  **box_head_out PROVED** (lane b: planted, the avatar's top 1.58 m, 0.46 m above the box at all six samples; the
+  planted picture shows the whole head above the box).
+- **0d, the carried box floated:** the box sat at the keeper's chest (CARRY_AT z -0.45) with its 1.5 m arms reaching
+  1.4 m ahead. **Changed:** `CoastWatch.CARRY_AT` (0, 0.78, -1.41) = where the hands end with the arms 70 deg out;
+  `Creature.carry_at`: the arms reach for the held box (down to it on the ground as it lifts, splayed 2 deg onto its
+  sides); the carry walks until the BOX is over the pile and sets it down there (it would have jumped 1.4 m back).
+  **A picture check only** (`test_cw_box_carry.png`, P1 crouched 7 m off its side + P2 in front; no plant row).
+- **Results:** clean `cw_partner` 3 / 3, `cw_boxes` 6 / 6 (`appdata/method/job3_runs/cw_partner_boxes_clean1.log`):
+  avatar top 1.02 m, box top 1.12 m at all six samples; catches still put down within 1.5 m, back on the round in time.
+- **Pictures looked at:** `test_cw_partner_boxed_p2_0_1.png` / `_p1_2_0.png` (the partner sees a plain box, no head;
+  from inside, your own view out); `test_cw_box_carry.png` (side: the arm from its shoulder to the box held out in
+  front; front: the box before it, P1 squatting); `test_cw_box_lift.png` (the box rising in front of it).
+- **Could break:** every view of a crouched partner (they now squat: any picture check of a crouched player), seated
+  pose (skipped while seated; `_set_seated_pose(false)` restores standing, the blend takes over next step), the
+  keeper's carry route (the box is now 1.4 m ahead of its body: it stops ~1.4 m sooner); `t_carry`, `stealth`,
+  `t_cw_boxes`, `t_cw_partner`.

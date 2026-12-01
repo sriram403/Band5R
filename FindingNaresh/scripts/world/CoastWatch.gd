@@ -1144,7 +1144,10 @@ func _update_mist() -> void:
 ## round. Three boxes, tracked by name: the pile is what it put down minus what you took back.
 const PILE := Vector2(-2.0, -3.6)    ## local: under the deck's front edge by its front sea-side leg
 const LIFT_S := 1.0
-const CARRY_AT := Vector3(0, 1.04, -0.45)   ## the box's bottom in the keeper's arms (its middle at chest height 1.6)
+## the box's bottom (its own origin) in the keeper's hands: its middle where the hands end with the arms 70 deg out
+## (shoulders 1.85 m up, arms 1.5 m: 1.34 m up, 1.41 m ahead). Job 3: it was (0, 1.04, -0.45), at the chest, 1 m short
+## of the hands, and read as floating in the pictures.
+const CARRY_AT := Vector3(0, 0.78, -1.41)
 const MAP_AT_PILE := "The map fell at the foot of the watchtower, on its pile."
 var pile_at := Vector3.ZERO
 var pile: Array[CardboardBox] = []   ## the boxes on its pile now, by identity
@@ -1200,6 +1203,7 @@ func box_catch(p: PlayerRig) -> void:
 	var at_l := creature.global_transform.affine_inverse() * b.global_position
 	_carry_slot.position = Vector3(at_l.x, maxf(at_l.y, 0.0), at_l.z)
 	b.stow(_carry_slot)
+	creature.carry_at = _carry_slot.position + Vector3(0, CardboardBox.SIZE.y * 0.5, 0)
 	creature.carrying = true
 	creature.passive = not Plant.on("carry_sees")
 	kp_phase = "lift"
@@ -1221,11 +1225,14 @@ func _carry_tick(dt: float) -> Dictionary:
 	if kp_phase == "lift":
 		var k := clampf(_carry_t / LIFT_S, 0.0, 1.0)
 		_carry_slot.position = _carry_slot.position.lerp(CARRY_AT, k)
+		creature.carry_at = _carry_slot.position + Vector3(0, CardboardBox.SIZE.y * 0.5, 0)
 		if k >= 1.0:
 			kp_phase = "carry"
 		return {"goal": creature.global_position, "speed": spd}
-	# carrying it to the pile
-	if Vector2(pile_at.x - creature.global_position.x, pile_at.z - creature.global_position.z).length() > 0.9:
+	# carrying it to the pile: walking at the pile until the box in its hands (1.4 m ahead) is over it
+	var held_at := _carry_slot.global_position
+	if Vector2(pile_at.x - held_at.x, pile_at.z - held_at.z).length() > 0.9 \
+			and Vector2(pile_at.x - creature.global_position.x, pile_at.z - creature.global_position.z).length() > 0.9:
 		return {"goal": pile_at, "speed": spd}
 	_put_down()
 	return {"goal": creature.global_position, "speed": spd}
@@ -1235,6 +1242,7 @@ func _put_down() -> void:
 	var b := _carry
 	_carry = null
 	creature.carrying = false
+	creature.carry_at = Vector3.INF
 	creature.passive = false
 	kp_phase = ""
 	_kp_last_ms = -1e9                  # next tick: on to the nearest corner
@@ -1244,8 +1252,12 @@ func _put_down() -> void:
 	# tumbled on the pile, never in a grid: three uneven places round P (the first free one), each turned its own way
 	var k := deliveries + removals
 	var at := pile_at
+	var cands: Array[Vector3] = []
+	if _carry_slot != null and Vector2(_carry_slot.global_position.x - pile_at.x, _carry_slot.global_position.z - pile_at.z).length() < 1.2:
+		cands.append(_carry_slot.global_position)       # job 3: set down right where its hands hold it, if that's on the pile
 	for off in [Vector3(0.1, 0, -0.1), Vector3(1.05, 0, 0.45), Vector3(-0.35, 0, 1.0), Vector3(0.8, 0, -1.0)]:
-		var cand: Vector3 = pile_at + tower_xf.basis * off
+		cands.append(pile_at + tower_xf.basis * off)
+	for cand in cands:
 		var free := true
 		for other in pile:
 			if is_instance_valid(other) and Vector2(other.global_position.x - cand.x, other.global_position.z - cand.z).length() < 0.85:

@@ -77,6 +77,8 @@ ROWS = {
     "both_text_stale": ("cw_map", ["cw_both_texts"]),
     # L7, box your partner
     "box_partner_off": ("cw_partner", ["cw_box_partner"]),
+    # job 3: the head above the box (the avatar had no crouch pose)
+    "box_head_out": ("cw_partner", ["cw_box_head_hidden"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
     # 67.0 s, head_inward (60 deg in on its legs) 63.0 s, round_small (front leg 12 m before the ramp's foot) 31.5 s,
     # fov_wide with two loops 62.75 s, all >= 11.6 s needed: from the round's front half the ramp's own slab hides a

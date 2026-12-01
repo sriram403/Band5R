@@ -8138,9 +8138,20 @@ func t_cw_boxes() -> void:
 				f3.y = 0.0
 				var front := cr.global_position + f3.normalized() * 10.0
 				front.y = Landscape.ground(front.x, front.z)
+				if k == 0:
+					# job 3, the hands on the box: P1 crouched 7 m off its side (a hide's view), P2 in front; one picture
+					var side := cr.global_position + cr.global_transform.basis.x * 7.0
+					side.y = Landscape.ground(side.x, side.z)
+					await place_player(p, side + Vector3(0, 0.4, 0), 0.0)
+					key(KEY_CTRL, true)
+					await look_at_point(p, cr.global_position + Vector3.UP * 1.3)
 				await place_player(q, front + Vector3(0, 0.4, 0), atan2(f3.x, f3.z))
 				if k == 0:
 					await look_at_point(q, cr.global_position + Vector3.UP * 1.5)
+					await look_at_point(p, cr.global_position + Vector3.UP * 1.3)
+					await shot("cw_box_carry")
+					key(KEY_CTRL, false)
+					await place_player(p, lay + Vector3(0, 0.5, 0), 0.0)
 			if ran and cr.seen_now.has(q):
 				saw_carry = true
 			if ran and (q.taken_grace > 0.0 or not get_tree().get_nodes_in_group("taken").is_empty()):
@@ -8429,6 +8440,56 @@ func t_cw_map() -> void:
 ## L7 (S1): box your partner. Holding a box, face your partner close by: E / X puts it over them; they lift it off with
 ## their own button and hold it. Both ways round, both devices; never onto a partner holding something, in a box or
 ## seated. And a partner boxed by you is as safe by the keeper's leg as anyone in a box.
+## Box your partner with the real button (`pad`: P2's X, else P1's E), watched from the press: at 0.1, 0.5 and 2 s
+## after the box goes on, the top of the boxed player's avatar (its meshes, world AABB) stays >= 0.02 m under the
+## box's top; a picture from the partner's eyes each time (job 3: a whole head showed above the box). Returns samples.
+func _cw_box_press_watch(who: PlayerRig, by: PlayerRig, bx: CardboardBox, pad: bool, tag: String, bad: Array[String]) -> int:
+	if pad:
+		pad_button(JOY_BUTTON_X, true)
+	else:
+		key(KEY_E, true)
+	var t0 := GameClock._ms
+	var on_ms := -1.0
+	var marks := [0.1, 0.5, 2.0]
+	var released := false
+	var n := 0
+	while GameClock._ms - t0 < 3500.0 and not marks.is_empty():
+		await get_tree().physics_frame
+		if not released and GameClock._ms - t0 >= 70.0:
+			released = true
+			if pad:
+				pad_button(JOY_BUTTON_X, false)
+			else:
+				key(KEY_E, false)
+		if on_ms < 0.0 and who.in_box:
+			on_ms = GameClock._ms
+		if on_ms < 0.0 or (GameClock._ms - on_ms) / 1000.0 < float(marks[0]) - 0.001:
+			continue
+		var mk: float = marks.pop_front()
+		var top := -INF
+		for m in who._mesh_root.get_children():
+			var mi := m as MeshInstance3D
+			if mi == null or not mi.is_visible_in_tree():
+				continue
+			top = maxf(top, (mi.global_transform * mi.get_aabb()).end.y)
+		var box_top := (bx.global_transform * Vector3(0, CardboardBox.SIZE.y, 0)).y
+		log_line("cw box over %s, %.1f s on: avatar top %.2f m, box top %.2f m (%.2f under)" % [tag, mk, top - who.global_position.y,
+			box_top - who.global_position.y, box_top - top])
+		n += 1
+		if top > box_top - 0.02:
+			bad.append("%s at %.1f s: %.2f m above the box" % [tag, mk, top - box_top])
+		await look_at_point(by, who.global_position + Vector3.UP * 0.9)
+		await shot("cw_partner_boxed_%s_%s" % [tag, str(mk).replace(".", "_")])
+	if not released:
+		if pad:
+			pad_button(JOY_BUTTON_X, false)
+		else:
+			key(KEY_E, false)
+	if on_ms < 0.0:
+		bad.append("%s never boxed" % tag)
+	return n
+
+
 func t_cw_partner() -> void:
 	_cw_speed_on()
 	boot._on_joy_changed(0, true)      # P2 on a pad (X)
@@ -8461,19 +8522,21 @@ func t_cw_partner() -> void:
 	var prompt1 := p.prompt_text
 	log_line("cw box your partner: P2 %.2f m in front of P1 (the held box between them), on the floor %s" % [
 		Vector2(q.global_position.x - p.global_position.x, q.global_position.z - p.global_position.z).length(), q.is_on_floor()])
-	await tap(KEY_E)
-	await physics_frames(4)
+	var head_bad: Array[String] = []
+	var head_n := await _cw_box_press_watch(q, p, bx, false, "p2", head_bad)
 	var a1 := q.in_box and q.box == bx and p.held == null
-	await shot("cw_partner_boxed")
 	await pad_tap(JOY_BUTTON_X)
 	await physics_frames(4)
 	var a2 := not q.in_box and q.held == bx
 	await look_at_point(q, p.global_position + Vector3.UP * 0.9)
 	await physics_frames(3)
 	var prompt2 := q.prompt_text
-	await pad_tap(JOY_BUTTON_X)
-	await physics_frames(4)
+	head_n += await _cw_box_press_watch(p, q, bx, true, "p1", head_bad)
 	var a3 := p.in_box and p.box == bx and q.held == null
+	log_line("STATE cw_partner: head samples %d" % head_n)
+	if head_n < 6:
+		head_bad.append("only %d of 6 samples" % head_n)
+	check(a1 and a3 and head_bad.is_empty(), "cw_box_head_hidden: boxed by the partner (both ways), nothing of the boxed player shows above the box at 0.1, 0.5 and 2 s (bad: %s)" % [head_bad])
 	await tap(KEY_E)
 	await physics_frames(4)
 	var a4 := not p.in_box and p.held == bx

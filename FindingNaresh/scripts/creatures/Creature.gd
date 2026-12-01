@@ -113,6 +113,7 @@ var skin_color := Color(0.16, 0.17, 0.2, 0.82)
 ## #7 L4: someone it catches in a box: called instead of taking them (the keeper lifts the box off and carries it)
 var box_catch: Callable
 var carrying := false                ## its arms forward, holding something (the keeper's box)
+var carry_at := Vector3.INF          ## (its own frame) the middle of what it holds: the hands reach for it
 var _arms: Array[Node3D] = []
 var _rig: Node3D                     ## everything you see, hinged at the feet
 var _head: Node3D
@@ -783,9 +784,16 @@ func _show(delta: float) -> void:
 		_beam_mat.set_shader_parameter("strength", 0.0 if Plant.on("beams_off") else BEAM_STRENGTH * beam_mist * (0.5 + 0.5 * level))
 	if _rig == null:
 		return
-	# arms out in front, 70 deg, while it holds something (the keeper's box); hanging otherwise
+	# arms out in front, 70 deg, while it holds something (the keeper's box); hanging otherwise. With `carry_at` (job 3:
+	# the box hung 1 m short of its hands, floating) the hands reach for that point (its own frame), down to a box on
+	# the ground as it lifts it, splayed 2 deg so they sit on the box's sides
+	var arm_x := deg_to_rad(70.0) if carrying else 0.0
+	if carrying and carry_at != Vector3.INF:
+		var sh_y := HEIGHT - 0.75
+		arm_x = clampf(atan2(-carry_at.z, sh_y - carry_at.y), 0.0, deg_to_rad(110.0))
 	for a in _arms:
-		a.rotation.x = lerpf(a.rotation.x, deg_to_rad(70.0) if carrying else 0.0, 1.0 - exp(-delta * 6.0))
+		a.rotation.x = lerpf(a.rotation.x, arm_x, 1.0 - exp(-delta * 6.0))
+		a.rotation.z = lerpf(a.rotation.z, signf(a.position.x) * deg_to_rad(2.0) if carrying else 0.0, 1.0 - exp(-delta * 6.0))
 	var k := 1.0 - exp(-delta * 3.0)
 	_lean = lerpf(_lean, 1.0 if pose == "lean" else 0.0, k)
 	_crouch = lerpf(_crouch, 1.0 if pose == "crouch" else 0.0, k)

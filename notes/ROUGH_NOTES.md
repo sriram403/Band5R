@@ -1108,3 +1108,9 @@ happened, the fix, and the habit to keep.
   (2) Assumed: `pad_tap(X)` presses P2's X. Reality: no pad was connected in that scenario (p2dev=KBM), so the
   press went nowhere. Fix: `boot._on_joy_changed(0, true)` first, as the other pad tests do. Habit: a test names
   the thing it measures from the game's own state (who holds what), and a pad test starts by plugging the pad in.
+- **2026-12-01 (#7 job 3), the "boxed partner" picture came from a PLANTED run.** Assumed (job 2): the picture
+  `test_cw_partner_boxed.png` showed the clean run's P2 boxed by P1. Reality (its HUD): P1's own view said "[E] Lift
+  the box off" = P1 under the box: the `box_partner_off` proof run in lane b (17:58) had written the same picture name
+  over the clean one (both lanes share `FindingNaresh/_shots`). The bug it showed was real anyway (the avatar had no
+  crouch pose: a whole head above any box). Habit: before judging a picture, read its HUD and its time against the
+  runs (a lane-b proof overwrites lane a's pictures); look at clean pictures before starting proofs of that scenario.

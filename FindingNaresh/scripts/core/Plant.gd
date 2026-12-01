@@ -121,6 +121,8 @@ extends RefCounted
 ##   box_partner_off L7: no "Put the box over P2" (box your partner gone)
 ##   both_text_stale L5 (found in the both-taken picture, job 2): the partner taken a moment earlier is moved to the van
 ##                   but their own take still says "You wake up on the ground by the pass"
+##   box_head_out    L7 (found in the partner picture, job 3): the avatar never squats, so a boxed player's head shows
+##                   above the box (and a crouched one looks standing)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 
