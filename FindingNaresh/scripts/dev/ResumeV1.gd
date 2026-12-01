@@ -189,6 +189,13 @@ func collect(point: Dictionary, obs_wall: int, obs_frames: int) -> void:
 	point["seed_proto"] = SEED_PROTO
 	point["rng_seed"] = int(hash(String(point.get("point_id", "")))) & 0x7fffffff
 	point["wall_ms"] = obs_wall
+	# v8 (GPT review of tscale #8, audit #9): the stamp clock named, its stamp kept apart from the PC's real time,
+	# and the speed the point was taken at (points are 1x / 60 ticks only: walkgate refuses others)
+	point["clock"] = "game"
+	point["stamp_ms"] = obs_wall
+	point["real_wall_ms"] = Time.get_ticks_msec()
+	point["time_scale"] = Engine.time_scale
+	point["tps"] = Engine.physics_ticks_per_second
 	point["phys_frame"] = obs_frames
 	point["live_frames"] = _frame_ages(obs_frames)
 	var c0: Camper = pt.boot.camper

@@ -268,8 +268,11 @@ func _nd_picture_done(what: String) -> void:
 ## speed-up. Gameplay deadlines use clk() / el_ms(): the elapsed time is the LARGER of game and wall,
 ## so a deadline is never looser than before on either clock: at 1x (physics can't run ahead of the
 ## wall clock) it is exactly the old wall deadline; fast, the game clock decides.
+## v8 (spec_tspeed T3, 2026-12-01): on the game's own clock (GameClock._ms, the raw sum of the physics steps), not
+## physics frames x 1000 / ticks per second, which is wrong once the test speed changes the tick rate. Identical at
+## 1x; it stops while the game is paused (physics frames don't).
 static func gms() -> int:
-	return int(Engine.get_physics_frames() * 1000 / Engine.physics_ticks_per_second)
+	return int(GameClock._ms)
 
 
 func clk() -> Vector2i:
@@ -460,9 +463,29 @@ func release_all() -> void:
 func wait(s: float) -> void:
 	var _mo := mrec.open("wait", s + 2.0) if mrec != null else ""
 	await _rig_pause_guard()
-	await get_tree().create_timer(s, true, false, true).timeout
+	if Plant.on("wait_frames"):
+		# planted (v8/tspeed_walk): the old frame-clock wait, which ignores the test speed (k x s game s at k)
+		await get_tree().create_timer(s, true, false, true).timeout
+	else:
+		await game_wait(s)
 	await _rig_pause_guard()
 	if mrec != null: mrec.close(_mo)
+
+
+## v8 (spec_tspeed T3, GPT audit #4): `s` seconds of GAME time, counted from the physics steps (GameClock), so a
+## wait is the same game time at any test speed and isn't rounded to drawn frames. While the game is paused
+## (the F1 menu's own taps: DevMenu pauses it) the game clock stands still, so that part counts on the PC clock.
+func game_wait(s: float) -> void:
+	var left := s * 1000.0
+	while left > 0.001:
+		if get_tree().paused:
+			var w := Time.get_ticks_usec()
+			await get_tree().process_frame
+			left -= (Time.get_ticks_usec() - w) / 1000.0
+		else:
+			var g := GameClock._ms
+			await get_tree().physics_frame
+			left -= GameClock._ms - g
 
 
 ## The pause guard (c1): a wrapped scenario never steps through a paused game
@@ -751,7 +774,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -5063,6 +5086,104 @@ func creature_rest() -> bool:
 	return true
 
 
+var v8_to := {}                  ## the probe's picked lines: "p1" / "p2" / "naresh" / "van" -> the end point
+
+
+## v8 probe (test only): pick a clear, level line `dist` m long from a mover (24 directions, deterministic, the
+## first that fits): 4 rays at knee / chest / both sides clear of everything (mask 1|8|64, players, Naresh and the
+## van count as blockers too), the ground every metre within 0.35 m of the last, the end on the ground.
+func v8_pick(key_name: String, dist: float) -> bool:
+	var from: Vector3
+	match key_name:
+		"p1": from = p1().global_position
+		"p2": from = p2().global_position
+		"naresh": from = boot.naresh.global_position
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var self_rid: RID = (p1() if key_name == "p1" else (p2() if key_name == "p2" else boot.naresh)).get_rid()
+	for k in 24:
+		var a := deg_to_rad(15.0 * k)
+		var dir := Vector3(sin(a), 0, cos(a))
+		var to := from + dir * dist
+		var gy := _ground_y(to)
+		if gy == INF:
+			continue
+		to.y = gy
+		var ok := absf(to.y - from.y) < 3.0
+		var side := Vector3(-dir.z, 0, dir.x) * 0.4
+		for off in [Vector3(0, 0.45, 0), Vector3(0, 1.3, 0), side + Vector3(0, 0.8, 0), -side + Vector3(0, 0.8, 0)]:
+			if not ok:
+				break
+			var q := PhysicsRayQueryParameters3D.create(from + off, Vector3(to.x, from.y, to.z) + off + dir * 1.0, 1 | 8 | 64, [self_rid])
+			ok = space.intersect_ray(q).is_empty()
+		var last := from.y
+		for m in range(1, int(dist) + 2):
+			if not ok:
+				break
+			var at := from + dir * float(m)
+			var y := _ground_y(at)
+			ok = y != INF and absf(y - last) < 0.35
+			last = y
+		if ok:
+			v8_to[key_name] = to
+			log_line("v8 line for %s: %s -> %s (%.0f deg)" % [key_name, str(_f3v(from)), str(_f3v(to)), 15.0 * k])
+			return true
+	log_line("v8 line for %s: none of 24 directions is clear and level for %.0f m" % [key_name, dist])
+	return false
+
+
+func v8_target(key_name: String) -> Vector3:
+	return v8_to.get(key_name, Vector3.INF)
+
+
+## v8 probe, declared setup (not proven): the van set on the nearest road, facing along it (the way the
+## AutoDriver drives), parked, engine off; its drive's end ~m metres on (v8_to["van"]) and the log's spot
+## half-way (v8_to["van_log"]).
+func v8_van_on_road(m: float) -> bool:
+	var c := camper()
+	var near: Dictionary = boot.builder.network.nearest(c.global_position.x, c.global_position.z)
+	if near["road"] == null:
+		log_line("v8 van: no road")
+		return false
+	var road: Route = near["road"]
+	var n := road.point_count()
+	var i0 := clampi(int(near["index"]), 0, n - 3)
+	var tan := road.point(i0 + 2) - road.point(i0)
+	tan.y = 0.0
+	var at := road.point(i0)              # the road's own surface height
+	c.engine_on = false
+	c.parking_brake = true
+	c.global_transform = Transform3D(Basis.looking_at(tan.normalized(), Vector3.UP), at + Vector3.UP * 0.9)
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.reset_physics_interpolation()
+	var walked := 0.0
+	var k := i0
+	var half := Vector3.INF
+	while k < n - 2 and walked < m:
+		walked += road.point(k).distance_to(road.point(k + 1))
+		k += 1
+		if half == Vector3.INF and walked >= m * 0.45:
+			half = road.point(k)
+	v8_to["van"] = road.point(k)
+	v8_to["van_road"] = road
+	v8_to["van_stop"] = k
+	v8_to["van_log"] = half
+	await physics_frames(90)
+	log_line("v8 van (declared setup): on %s at sample %d facing along it, the drive to sample %d (%.0f m)" % [road.name, i0, k, walked])
+	return true
+
+
+## v8 probe: P1 drives the van the ~m metres picked above (the drive_until helper: the van's goal is watched).
+func v8_drive() -> bool:
+	if not v8_to.has("van_road"):
+		return false
+	var c := camper()
+	var p0 := c.global_position
+	await drive_until(v8_to["van_road"], int(v8_to["van_stop"]), func() -> bool: return false, 25.0, 15.0)
+	key(KEY_W, false)
+	return c.global_position.distance_to(p0) > 10.0
+
+
 ## v8 planted obstacles (test only; each does nothing unless the game runs with that plant): what the
 ## probe walk (tools/live/make_v8probe.py) puts in a mover's way. One call per mover, the same in the clean
 ## and the planted walk.
@@ -9365,6 +9486,8 @@ func _ts_k() -> float:
 ## is still 1/60 game s: the same physics as 1x (measured 2026-12-01: k/60 s steps left a jug dropped on the 9 %
 ## grade jittering at 2x; the same steps cost no extra wall time in the gym). --test-physics=big: k/60 s steps.
 func _ts_set(k: float) -> void:
+	if not OS.is_debug_build():
+		k = 1.0                  # v8 (GPT audit #14): a release build launched with test arguments stays 1x / 60
 	Engine.time_scale = k
 	var same := not "--test-physics=big" in OS.get_cmdline_user_args()
 	Engine.physics_ticks_per_second = int(round(60.0 * k)) if same else 60
@@ -9464,6 +9587,72 @@ func _ts_walk(p: PlayerRig, target: Vector3, arrive: float, max_s: float, path: 
 			key(KEY_W, true)
 	key(KEY_W, false)
 	return {"ok": ok, "s": snappedf((_tms() - t0) / 1000.0, 0.001), "end": _v(p.global_position)}
+
+
+## v8 (spec_tspeed T3 + T5 v8/tspeed_walk, GPT audit #4 / #11 / #13): the test's own waits on game time.
+## (1) a 1.0 s wait at 2x lasts 1.0 game s (planted wait_frames: ~2.0); (2) 1x -> 2x -> paused -> 1x adds up to the
+## waits' game time only; (3) the F1 menu opens, takes a select and closes while the game is paused (the paused
+## part of a wait runs on the PC clock: no hang); (4) the camera shake draws no global random numbers.
+func t_v8_wait() -> void:
+	var g := await _ts_begin("v8_wait")
+	if g == null:
+		return
+	_ts_set(1.0)
+	var t0 := GameClock._ms
+	await wait(1.0)
+	var d1 := GameClock._ms - t0
+	_ts_set(2.0)
+	t0 = GameClock._ms
+	var w0 := Time.get_ticks_msec()
+	await wait(1.0)
+	var d2 := GameClock._ms - t0
+	var w2 := Time.get_ticks_msec() - w0
+	_ts_set(1.0)
+	log_line("TSPEED_WAIT 1x %.1f game ms; 2x %.1f game ms (%d wall ms)" % [d1, d2, w2])
+	check(absf(d1 - 1000.0) <= 20.0, "v8: a 1.0 s wait at 1x lasts 1.0 game s (%.0f ms)" % d1)
+	check(absf(d2 - 1000.0) <= 20.0, "v8: a 1.0 s wait at 2x lasts 1.0 game s (%.0f ms)" % d2)
+	# (2) 1 -> 2 -> pause -> 1
+	t0 = GameClock._ms
+	await wait(0.5)
+	_ts_set(2.0)
+	await wait(0.5)
+	get_tree().paused = true
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	get_tree().paused = false
+	_ts_set(1.0)
+	await wait(0.5)
+	var d3 := GameClock._ms - t0
+	log_line("TSPEED_MIX 1x 0.5 + 2x 0.5 + paused 0.3 wall + 1x 0.5 = %.1f game ms" % d3)
+	check(absf(d3 - 1500.0) <= 40.0, "v8: waits across 1x -> 2x -> a pause -> 1x add up to their game time (%.0f of 1500 ms)" % d3)
+	# (3) the F1 menu while paused
+	var dm: DevMenu = boot.dev_menu
+	var w3 := Time.get_ticks_msec()
+	await tap(KEY_F1)
+	await physics_frames(3)
+	var was_open := dm.open
+	var sel0 := int(dm._sel.get(dm.tab, -1))
+	await tap(KEY_DOWN)
+	await wait(0.3)
+	var sel1 := int(dm._sel.get(dm.tab, -1))
+	await tap(KEY_F1)
+	await wait(0.3)
+	log_line("v8 F1: open %s, selection %d -> %d, closed %s, %d wall ms" % [was_open, sel0, sel1, not dm.open, Time.get_ticks_msec() - w3])
+	check(was_open and sel1 != sel0 and not dm.open and Time.get_ticks_msec() - w3 < 5000,
+		"v8: the F1 menu opens, takes a select and closes with game-time waits (no hang while paused)")
+	# (4) the camera shake's random numbers
+	seed(4242)
+	p1()._shake_t = 10.0
+	for _k in 10:
+		await RenderingServer.frame_post_draw if not headless else get_tree().process_frame
+	var x1 := randf()
+	seed(4242)
+	p1()._shake_t = 0.0
+	for _k in 10:
+		await RenderingServer.frame_post_draw if not headless else get_tree().process_frame
+	var x2 := randf()
+	log_line("v8 shake: randf after 10 frames shaking %.6f, still %.6f" % [x1, x2])
+	check(is_equal_approx(x1, x2), "v8: the camera shake draws none of the global random numbers (a gameplay draw survives it)")
+	_ts_end("v8_wait", {})
 
 
 ## C1, the clocks: the radiator cooling, how long a sound is remembered (Hearing.KEEP_MS), the hot cap's 3 s

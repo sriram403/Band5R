@@ -107,7 +107,10 @@ static func observe(pt: PlayTest, extra: Dictionary = {}) -> Dictionary:
 	for k in extra:
 		f[k] = str(extra[k])
 	# stamp_ms: the GameClock the timer stamps (Hearing, _cap_t, _last_hit_t, _item_ms) are taken on (2026-12-01)
+	# v8 (GPT audits #2 / #9): the clock format named ("game": stamp_ms is GameClock, required) and the speed the
+	# world ran at when observed (a boundary / restore / release observation must be 1x / 60 ticks: walkgate)
 	return {"fields": f, "meta": {"wall_ms": wall0, "stamp_ms": GameClock.ms(), "game_ms": PlayTest.gms(),
+		"clock": "game", "time_scale": Engine.time_scale, "tps": Engine.physics_ticks_per_second,
 		"physics_frames": pf0, "frames_drawn": Engine.get_frames_drawn(),
 		"pid": OS.get_process_id(), "recording": Engine.get_write_movie_path() != ""}}
 

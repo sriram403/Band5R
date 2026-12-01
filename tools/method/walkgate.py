@@ -558,6 +558,8 @@ def _strip_times(line):
     line = re.sub(r"\(\d+ s, frame \d+\)", "(t)", line)
     line = re.sub(r"\(\d+\.\d s(, watched)?\)", "(t)", line)
     line = re.sub(r" in \d+ s$", " in t", line)
+    # v8 (spec_merged 6): a step's limit travels in the message (a new measurement voids no point)
+    line = re.sub(r"; limit: .*$", "; limit: (l)", line)
     return line
 
 

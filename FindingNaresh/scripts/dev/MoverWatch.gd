@@ -184,13 +184,13 @@ func sample(ms: int, step_i: int) -> Array:
 ## progress in its last window (the FAIL is then 'stuck', else the plain 'do' FAIL stands).
 func helper_stuck(key: String, since_ms: int) -> bool:
 	var h: Dictionary = hist.get(key, {})
-	if h.is_empty() or int(h["since"]) < since_ms - 600000:
-		return false
+	if h.is_empty() or int(h["since"]) < since_ms:
+		return false                              # no record of THIS command's goal (an older one)
 	var prog := 0.0
 	for s in h["samples"]:
 		prog += float(s[1])
 	var g: Dictionary = h["goal"]
-	return not g.is_empty() and prog < MIN_PROG and float(h["d"]) > float(g["arrive"]) + 0.5 and int(h["since"]) >= since_ms - 1
+	return not g.is_empty() and prog < MIN_PROG and float(h["d"]) > float(g["arrive"]) + 0.5
 
 
 ## What the mover touches now (slide collisions of its last move_and_slide; floor hits skipped; the hits
@@ -288,7 +288,7 @@ func naresh_plan(n) -> String:
 
 ## The van at FAIL time only: van_stuck_report's shape query + 3 forward rays, without its P2 teleport
 ## and picture. -> {blocker, pos, detail}
-func van_detail(c) -> Dictionary:
+func van_detail(c: Camper) -> Dictionary:
 	var fwd := -c.global_transform.basis.z
 	var space := (c as Node3D).get_world_3d().direct_space_state
 	var best := {}
