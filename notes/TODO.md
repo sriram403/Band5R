@@ -6,7 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [ ] **NEXT: ask the user which part of the game comes next (A / B).**
+- [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
+      `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
+      questions A / B) before any build. B (the fishing village) kept for later.
 - [x] **FIXED + MERGED + PUSHED 2026-12-01 2:05 PM (the user: A = one more try):** `tools/run_game.sh` starts
       `tools/focus_guard.ps1` before every quiet test game; it hands the keyboard back < 50 ms (was ~5 s; walks for
       good). Check `tools/method/focus_check.sh`: clean PASS, plant `focus_grab` FAIL (4.7 s). Ledger 2026-12-01. Not
