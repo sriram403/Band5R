@@ -1863,3 +1863,21 @@ Not right:
    the check that test games leave the user's keyboard alone.
 5. **Only this part's checks** + the short all-systems check; no full game run (that's for the milestone end).
 6. Every change into the change ledger as it lands.
+
+### Round 2 (2026-12-01): the user
+- **S2 (pull your partner down) dropped.** Fun moves kept: S1 box your partner, S3 throw a shell.
+- Asked what the two models would plan, and which test speed goes where. Sent (the walk's speed per step, rough,
+  set in the walk when it is written; a step that fails at 2x and looks speed-made is replayed at 1x and marked):
+  | Walk part | Speed | Why |
+  |---|---|---|
+  | Driving to the stop; the "leave before the pin" drive | 1x | drives always 1x |
+  | Out of the van, walking to the first cover | 2x | plain walking |
+  | Leapfrog hops, boxes, shell, gulls, the keeper's round | 2x | everything speeds up together, timings keep their proportions |
+  | Up the ramp one at a time, the creak | 2x | walking on a slope, steps stay small |
+  | Taken: the walk back from 150-400 m | 2x | the biggest saving |
+  | The map and the pin on the deck | 1x | menu-like steps ran slow at 2x before; only seconds |
+  | A slow camera pass around the mist and beams | 1x | flicker only shows at normal rate |
+  | After the pin: it walks off into the mist | 2x | |
+  | The recording | 1x | always |
+  Checks not about how the keeper finds you start it near the players (no waiting for it to wander over); planted-bug
+  proofs run in the second game lane while the walk runs in the first.
