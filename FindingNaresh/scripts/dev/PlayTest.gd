@@ -177,13 +177,9 @@ func _recording() -> bool:
 static func send_window_behind() -> void:
 	if OS.get_name() != "Windows" or OS.get_cmdline_user_args().has("--show"):
 		return
-	# Godot activates its window when it opens, so the user's typing went into the test until the PowerShell
-	# below ran (~5 s, measured 2026-12-01; walks and recordings pass no --refocus, so never). Minimising gives the
-	# keyboard straight back to the window the user was in (Windows activates the next one); the PowerShell then
-	# shows it again without activating it (SW_SHOWNOACTIVATE). Plant focus_grab: the old way.
-	var grab := Plant.on("focus_grab")
-	if not grab:    # not only when window_is_focused(): Windows may not have told Godot yet
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	# Godot activates its window when it opens, ~4 s before this runs (measured 2026-12-01): too late to step aside
+	# here (minimising here made it worse). tools/run_game.sh starts tools/focus_guard.ps1 first, which hands the
+	# keyboard straight back.
 	var hwnd := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
 	var screen := DisplayServer.screen_get_usable_rect(0)
 	var size := DisplayServer.window_get_size_with_decorations()
@@ -193,7 +189,6 @@ static func send_window_behind() -> void:
 	sig += " [DllImport(\"user32.dll\")] public static extern int GetWindowLong(IntPtr h, int i);"
 	sig += " [DllImport(\"user32.dll\")] public static extern int SetWindowLong(IntPtr h, int i, int v);"
 	sig += " [DllImport(\"user32.dll\")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint k, byte a, uint f);"
-	sig += " [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int c);"
 	# WS_EX_NOACTIVATE (no focus from a click) | WS_EX_LAYERED + WS_EX_TRANSPARENT
 	# (clicks pass through), drawn fully opaque.
 	var ex := 0x08080020
@@ -206,8 +201,6 @@ static func send_window_behind() -> void:
 		ps += "[void][U.W]::SetForegroundWindow([IntPtr]%d); " % prev
 	ps += "$h = [IntPtr]%d; [void][U.W]::SetWindowLong($h, -20, ([U.W]::GetWindowLong($h, -20) -bor %d)); " % [hwnd, ex]
 	ps += "[void][U.W]::SetLayeredWindowAttributes($h, 0, 255, 2); "
-	if not grab:
-		ps += "[void][U.W]::ShowWindow($h, 4); "   # SW_SHOWNOACTIVATE: back from minimised, no focus
 	# HWND_BOTTOM, NOSIZE | NOACTIVATE | FRAMECHANGED | SHOWWINDOW
 	ps += "[void][U.W]::SetWindowPos($h, [IntPtr]1, %d, %d, 0, 0, 0x71)" % [maxi(pos.x, 0), maxi(pos.y, 0)]
 	# -EncodedCommand (UTF-16LE base64) so the quotes survive the command line.
