@@ -678,3 +678,54 @@ what the agreed test plan asks for. See Q5.
 | Fog values after tuning | | picture checks |
 | Lighthouse contrast, mist 0 / mist on | | picture |
 | Walk step times (clean run) -> caps 3x | | first clean walk |
+
+---
+
+## REVIEW AMENDMENTS (binding; they override the sections above where they differ)
+
+Applied by the main thread (referee) from GPT Astra 6.2's review `notes/watchtower/review_gpt.md` (2026-12-01):
+every finding 1-15 is accepted as written; its **"Apply:"** text is part of this spec, word for word. No disputes.
+In short (the review file is the authority on the exact text):
+1. Pin: accepted only on printed beach sand within the radius (sea rejected); the walk's pin click is on sand; the
+   boundary cases x=1875 accept, 1920 reject, 1854 reject at z=290; a stale rejected-stamp timer never erases a good pin.
+2. Arrival / departure: the encounter arms on approach whether or not anyone got out; driving through or crossing
+   the beachward departure boundary before the pin = the same pursuit, heat and fuel loss; quiet arrival = no attack;
+   each trigger proved alone; normal departure after the pin.
+3. Five or six hides (not nine), two ways in, every exposed hop and nearest solid edge measured after placement; the
+   last cover clears the keeper's round and the ramp.
+4. Every hide proved in a scenario with a facing keeper in range: open seen, crouched hidden, real held peek seen,
+   release hidden; zero qualifying samples = INCOMPLETE; keep the old smoke's crouch / peek / story assertions.
+5. The safe window = the longest stretch where ALL ramp samples are unseen at EVERY observation (loop wrap included),
+   >= measured climb + margin; a real late-start climb from the last cover; the back-look probes at 0 / +-30 degrees
+   about the back direction; calibrated plants.
+6. Hearing in 3D over each whole leg on the final ground; the gulls' spot / radius with a measured audible and
+   inaudible margin; per-event suspicion for creak, gull, shell (the first creak never jumps to searching; a shell
+   never lowers suspicion); real throws reach the gulls.
+7. The pin needs BOTH jobs: the partner's binocular sighting of the lighthouse from the deck enables the map holder's
+   pin, both on the deck, tested both ways round and on both devices; the sheet's real size and sand width recorded;
+   placing by the visible shore and road bend, coordinates only for boundary checks.
+8. Walk controls: put the box down before peeking; both players give a visible "go"; the wearer removes the partner's
+   box with their own button; S1 shown both ways; guarded states don't change ownership.
+9. The dropped map: one owner value for the tower pickup (not the desk's); one road reset on a mid-puzzle load (van and
+   both players back at the lay-by even if the van was driven far); saves during carry, on deck, after a valid pin, from
+   another story step; either player can pick the map up.
+10. Acceptance: the jump stays its own scenario; the walk starts by driving in at 1x and ends back at the van after the
+    keeper leaves; judged from the players' views; real inputs throughout the fresh recording; the keyboard check with
+    the user's window observed in the first run; speeds as §7 Round 2 of the design, 2x only with reviewed helpers;
+    save points are candidates until two SAME receipts.
+11. Check what reaches the player: real split-screen frames for road, approaches, deck, sign, lighthouse, beams
+    (on / off at the same pose, at 1x); recorded sounds heard, one muted to prove the check notices; the keeper's
+    height against a player; valid support points for rocks and the boat.
+12. Box identities tracked (pile = deliveries minus removals); return deadlines from route length and measured speed;
+    the van's leak shown apart from normal fuel use; the ramp chase from both sides with real collisions.
+13. The map FALLS at the pile when its carrier is taken (no carry animation for the map; the box keeps its carry); the
+    shell's hit on the ground, the partner and the van seen and heard; other thrown things keep their old reaction.
+14. A frozen proof table (rule, state, clean outcome, single mutation, failing assertion, evidence); a wrong earlier
+    failure or zero exposures leaves the row uncertified; existing checks kept; the scoped short all-systems check;
+    game minutes, wall minutes, CPU load, concurrent runs and builder hours recorded apart.
+15. Pad zoom uses the existing Y / B bindings; both arrivals on the tower-facing side of the van, at distinct spots.
+
+**Scope: the LEAN version (review "Cost and proof decisions", ~17 builder hours), the referee's pick, told to the
+user.** It keeps all agreed moves, consequences, gulls and S1; it drops the extra hides beyond 5-6, a map carry
+animation, per-bird gull timers, and the second feature-length mistakes take (short 1x clips of each mistake instead).
+Q1-Q4: A as picked (the review agrees). Q5: neither offered option; the lean scope.
