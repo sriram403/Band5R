@@ -28,6 +28,18 @@ ROWS = {
     "jump_at_tower": ("cw_jump", ["cw_jump_place", "cw_jump_calm"]),
     "jump_no_kit": ("cw_jump", ["cw_jump_kit"]),
     "jump_bright": ("cw_jump", ["cw_jump_mood"]),
+    # L1, the place
+    "no_dunes": ("cw_place", ["cw_sea_hidden"]),
+    "belt_tall": ("cw_place", ["cw_deck_view"]),
+    "no_tower_lane": ("cw_place", ["cw_deck_view"]),
+    "cover_low": ("cw_place", ["cw_spots_hide"]),
+    "peek_blocked": ("cw_place", ["cw_spots_peek"]),
+    "first_far": ("cw_place", ["cw_first_spot"]),
+    "spot_on_round": ("cw_place", ["cw_spacing"]),
+    "float_boat": ("cw_place", ["cw_grounded"]),
+    "rows": ("cw_place", ["cw_not_rows"]),
+    "sign_post_front": ("cw_place", ["cw_sign_readable"]),
+    "boxes_row": ("cw_place", ["cw_boxes_stacked"]),
 }
 
 

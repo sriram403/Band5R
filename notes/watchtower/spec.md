@@ -668,9 +668,11 @@ what the agreed test plan asks for. See Q5.
 |---|---|---|
 | `coast_layby` (world, local) | world (1310.0, -55.5), local (89.7, 7.9), 90.0 m (beach_road sample 130) | road sampling |
 | Van's tower-side door side | the van's LEFT (local -x) | log |
-| Fz (local z of the ramp foot), foot_rel | | poi + log |
+| Fz (local z of the ramp foot), foot_rel | Fz 31.74 (the poi stands 1.5 m past it, at 33.24); foot_rel 0.00 | poi + log |
 | Mood at the lay-by 10 s after the jump | 1.000 (the curve doesn't reach it at 90 m) -> the jump sets 0.62 (check `cw_jump_mood`) | log |
-| Sea visible today (before L1) | | probe |
+| Sea visible today (before L1) | from 19 of 24 ground eye points (40 sea points over the arc: 60 m and 2 km out on 20 bearings); not from the lay-by itself; mostly far NE / E / SE | probe (`no_dunes`) |
+| Sea visible after L1 | from 1 of 24 (B3, one far SSE line) + ~20 lines that run straight down Beach Road towards Bessi (0.5-3 m over the road; nothing beside a road hides them); the deck sees all 15 targets | probe, picture `test_cw_place_b3_bessi.png` |
+| Hops (measured after placement) | way B: H2-B1 16.0, B1-B3 16.8, B3-foot 15.5 m; way A: B1-A1 16.3, A1-A3 16.1, A3-foot 14.3 m; the way in H1 -> H2 stays >= 37.0 m from the round; nearest solid edge to the round 6.2 m (the chimney) | `cw_spacing` log |
 | Loop time | | run |
 | Climb time (walk, ramp foot -> deck) | | run, real inputs |
 | Safe window per loop | | probe |

@@ -134,10 +134,6 @@ func _coast_watch() -> void:
 	off.y = 0.0
 	arrive += off.normalized() * (Landscape.ROAD_HALF + 3.0)     # the verge, not the road
 	arrive.y = _h(arrive.x, arrive.z)
-	var cw := CoastWatch.new()
-	cw.name = "CoastWatch"
-	world.add_child(cw)
-	cw.setup(xf, foot, arrive, _h)
 	poi["coast_arrive"] = arrive
 	poi["coast_road_stop"] = road.point(best_i)
 	# #7 (spec L0): the lay-by ~90 m out, on the PASS side of the nearest stop (the way you come from), the road
@@ -163,6 +159,15 @@ func _coast_watch() -> void:
 	var ll := xf.affine_inverse() * lay
 	print("[World] coast_layby world (%.1f, %.1f), local (%.1f, %.1f), %.1f m from the tower (road sample %d, pass side step %d)" % [
 		lay.x, lay.z, ll.x, ll.z, Vector2(lay.x - at.x, lay.z - at.z).length(), lay_i, step])
+	var cw := CoastWatch.new()
+	cw.name = "CoastWatch"
+	world.add_child(cw)
+	cw.layby = lay
+	cw.layby_fwd = fw.normalized()
+	cw.road = road
+	cw.road_from = best_i
+	cw.road_dir = -step
+	cw.setup(xf, foot, arrive, _h)
 
 
 func _lap(what: String, since: int) -> int:
@@ -180,7 +185,7 @@ func _build_roads() -> void:
 			Landscape.EXTENT = a.get_slice("=", 1).to_float()
 	Landscape.coast = PackedVector2Array(COAST)
 	# Landscape needs ponds and mounds before any road can sample the ground.
-	Landscape.setup(null, null, PONDS, MOUNDS)
+	Landscape.setup(null, null, PONDS, MOUNDS + CoastWatch.dune_mounds(COAST_TOWER, ROSE_CENTRE, BEACH_ROAD))
 	var base := Landscape.base_height
 
 	var loop_pts := PackedVector2Array()
@@ -234,7 +239,7 @@ func _build_roads() -> void:
 	var rv := Route.new(PackedVector2Array(RIVER), false, base, NAN, NAN, 40)
 	rv.make_monotonic_descending()
 	river = rv
-	Landscape.setup(network, river, PONDS, MOUNDS)
+	Landscape.setup(network, river, PONDS, MOUNDS + CoastWatch.dune_mounds(COAST_TOWER, ROSE_CENTRE, BEACH_ROAD))
 	# + flat ground for the rail tunnel gallery's side passages (they reach past the tunnel's slot)
 	Landscape.set_pads(PADS + RailTunnel.fork_pads(network.road("coast_road")))
 

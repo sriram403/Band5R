@@ -74,6 +74,17 @@ extends RefCounted
 ##   jump_at_tower   L0: the Puzzles jump's old placement (both at the tower's middle, the van at its ramp)
 ##   jump_no_kit     L0: the jump skips the kit (P2's binoculars, P1's map and napin)
 ##   jump_bright     L0 (found building, cw_jump_mood): the jump leaves the mood at 1.0 (the lay-by never reaches 0.62)
+##   no_dunes        L1: the dune ridge and the casuarina belt not built (the sea shows from the ground)
+##   belt_tall       L1: the belt's trees 32 m tall (they block the deck's view; 22 m, the spec's, never did)
+##   no_tower_lane   L1 (found in the deck picture): no lane felled to the lighthouse (a pine hides it from the deck)
+##   cover_low       L1: every hiding spot's cover half as tall
+##   peek_blocked    L1: every cover 2.5 m tall and 1 m wider (no peeking past it)
+##   first_far       L1: H1 15 m from the van
+##   spot_on_round   L1: B3 moved onto the road-side line of the round
+##   float_boat      L1: the upturned boat 0.5 m above its logs
+##   rows            L1: the old four grey blocks back, in a line at even spacing
+##   sign_post_front L1: the sign's post in front of its card (crosses "take one")
+##   boxes_row       L1: the three boxes in a row on the ground, not stacked
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

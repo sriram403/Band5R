@@ -1037,3 +1037,27 @@ happened, the fix, and the habit to keep.
   `coast_road_stop` and the players at `coast_arrive`, with a check that fails on today's placement. Also: `eval`
   of an async helper (`place_player`) works up to its first await but logs "async without await" errors. Habit: a
   dev-menu jump gets its own check from where it drops you, not only the scenario that sets things up itself.
+- **2026-12-01 (#7 build job 1, L0), the lay-by never reaches the tower's mood.** Assumed (spec): the jump's
+  `set_now(1.0)` eases to the tower's 0.62 by itself. Reality: the mood curve only falls within its REACH of a place;
+  at the lay-by (90 m) it stayed 1.000. Fix: the tower jump sets 0.62; check `cw_jump_mood` + plant `jump_bright`.
+  Habit: a place-driven value is measured at the new start point, not assumed from the old one.
+- **2026-12-01 (#7 L1), `:=` from a Dictionary / untyped read, three times in one scenario (again).** `var p := o +
+  dir * (d + extra)` (extra from an untyped loop), `boot.world.find_child`, `b.poi[...]` in an expression: compile
+  stopped each. Habit (already written above, not followed): in PlayTest / loops over literals, type every `var`.
+- **2026-12-01 (#7 L1), "a dune ridge hides the sea" was a 5-round whack-a-mole down the road.** Assumed: a ridge on
+  the sea side + casuarinas hide the sea from the ground. Reality (probe + line profiles + a picture from B3): the
+  ridge hid the near sea at once (19 -> 0 eyes for the NE/E sea), but the far horizon showed DOWN BEACH ROAD towards
+  Bessi: the lines run along the road 0.5-3 m over its surface, then over the land 10-45 m off it; random tree clumps
+  left gaps, and casuarina cones start 28 % up the trunk, so low lines pass UNDER the needles. Scrub on both verges, a
+  dune bank and a scrub patch in front of the tower took it from 20 eyes to 1 (+ ~20 lines that run straight down the
+  road, which nothing beside a road can hide). Stopped at the spec's cap; the corridor is a question for the user.
+  Also: each new `_rand()` call shifts every later random placement (a sequential seed), so one fix moved other
+  bushes and re-opened another line. Habit: profile a failing sight line (height over the ground every 50 m + what
+  is near it) BEFORE placing blockers; place blockers deterministically where the profile says; keep placement
+  seeds per feature so one change can't reshuffle another.
+- **2026-12-01 (#7 L1), the deck-view probe passed while a pine hid the lighthouse.** Assumed: physics rays + my own
+  trees = what blocks the view. Reality (the deck picture): a scatter pine ~40 m off (no crown collider: only a trunk
+  cylinder on the van layer) sits right on the line to the lighthouse; the probe was blind to it. Fix: the probe
+  counts the scatter pines and round trees too, and a view lane is cut from the deck to the lighthouse. Habit: a
+  probe's blockers list = everything DRAWN between, not only what has a collider; look at the picture before
+  believing a view check.

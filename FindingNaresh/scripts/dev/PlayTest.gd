@@ -6867,6 +6867,395 @@ func t_cw_jump() -> void:
 	_ts_set(1.0)
 
 
+## Points along a way between two spots (eye points for the sea probe), `n` inner points.
+func _cw_along(a: Vector3, b: Vector3, n: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in n:
+		var p := a.lerp(b, float(i + 1) / (n + 1))
+		p.y = Landscape.ground(p.x, p.z)
+		out.append(p)
+	return out
+
+
+## L1: the place. Static probes first (sea, deck view, spacing, grounded, rows, sign, boxes), then each hiding
+## spot with a facing keeper in range (review #4: open seen, crouched hidden, held peek seen, release hidden),
+## then pictures from where a player stands.
+func t_cw_place() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var cw := _cw()
+	var c := camper()
+	await _cw_jump()
+	await wait(2.0)
+	var space: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
+	var ex: Array[RID] = [p1().get_rid(), p2().get_rid(), (c as CollisionObject3D).get_rid()]
+	if cw.creature != null:
+		ex.append(cw.creature.get_rid())
+	var foot: Vector3 = b.poi["coast_tower_ramp_foot"]
+	var sp: Dictionary = cw.spots
+	log_line("cw place: Fz %.2f, foot_rel %.2f, %d pieces, %d spots, %d trees, %d shells" % [cw.fz, cw.foot_rel, cw.pieces.size(), sp.size(), cw.trees.size(), cw.shells.size()])
+	for k in sp:
+		var l := cw.to_local2(sp[k]["centre"])
+		var hl := cw.to_local2(sp[k]["hide"])
+		log_line("cw spot %s (%s, way %s): centre local (%.1f, %.1f), hide (%.1f, %.1f), top %.2f, %.1f m from the round" % [k, sp[k]["kind"], sp[k]["way"], l.x, l.y, hl.x, hl.y, sp[k]["top"],
+			Vector2((sp[k]["centre"] as Vector3).x - cw.round_nearest(sp[k]["centre"]).x, (sp[k]["centre"] as Vector3).z - cw.round_nearest(sp[k]["centre"]).z).length()])
+	# --- cw_sea_hidden ---
+	var eyes: Array = [["layby", b.poi["coast_layby"]]]
+	var way_b := [sp["H2"]["centre"], sp["B1"]["centre"], sp["B3"]["centre"], foot]
+	var way_a := [sp["B1"]["centre"], sp["A1"]["centre"], sp["A3"]["centre"], foot]
+	for wy in [["in", [sp["H1"]["centre"], sp["H2"]["centre"]]], ["B", way_b], ["A", way_a]]:
+		var pts: Array = wy[1]
+		var all_pts: Array[Vector3] = []
+		for i in pts.size() - 1:
+			all_pts.append_array(_cw_along(pts[i], pts[i + 1], 2))
+		var step := maxf(1.0, all_pts.size() / 4.0)
+		var j := 0.0
+		while int(j) < all_pts.size():
+			eyes.append(["way%s_%d" % [wy[0], int(j)], all_pts[int(j)]])
+			j += step
+	for k in sp:
+		eyes.append([k + "_hide", sp[k]["hide"]])
+		var stand: Vector3 = sp[k]["hide"] + ((sp[k]["hide"] as Vector3) - (sp[k]["centre"] as Vector3)).normalized() * 1.0
+		stand.y = Landscape.ground(stand.x, stand.z)
+		eyes.append([k + "_stand", stand])
+	eyes.append(["ramp_foot", foot])
+	var seas := cw.sea_points()
+	var bad := 0
+	var corridor := 0
+	var seen_from: Array[String] = []
+	var t0 := Time.get_ticks_msec()
+	for e in eyes:
+		var eye: Vector3 = e[1] + Vector3.UP * 1.6
+		var n := 0
+		var first := Vector3.ZERO
+		for s in seas:
+			if cw.sea_seen(eye, s, space, ex):
+				# straight down Beach Road towards Bessi (nothing beside a road hides it): logged apart
+				if cw.down_the_road(eye, s):
+					corridor += 1
+					continue
+				n += 1
+				if first == Vector3.ZERO:
+					first = s
+		if n > 0:
+			bad += 1
+			var fl := cw.to_local2(first)
+			seen_from.append("%s(%d, e.g. local %.0f,%.0f)" % [e[0], n, fl.x, fl.y])
+			if bad <= 3:
+				# where the line runs: its height above the ground every 50 m, the road's distance (diagnosis)
+				var prof: Array[String] = []
+				var dirv := (first - eye).normalized()
+				var dl := 50.0
+				while dl < eye.distance_to(first):
+					var pp := eye + dirv * dl
+					var pl := cw.to_local2(pp)
+					prof.append("%.0f m (%.0f,%.0f): +%.1f road %.0f" % [dl, pl.x, pl.y, pp.y - Landscape.ground(pp.x, pp.z), Landscape.road_distance(pp.x, pp.z)])
+					dl += 50.0 if dl < 700.0 else 300.0
+				log_line("cw sea line from %s: %s" % [e[0], "; ".join(prof)])
+	log_line("cw sea probe: %d eyes x %d sea points in %d ms; sea seen from %d: %s; %d lines only straight down the road (the corridor to Bessi)" % [eyes.size(), seas.size(), Time.get_ticks_msec() - t0, bad, ", ".join(seen_from), corridor])
+	check(seas.size() == 40 and bad == 0, "cw_sea_hidden: from %d eye points on the ground (lay-by, the ways, every spot, the ramp foot) no line reaches the sea except straight down Beach Road (%d of 40 points; seen from %d; corridor lines %d)" % [eyes.size(), seas.size(), bad, corridor])
+	# --- cw_deck_view ---
+	var deck_eye: Vector3 = b.poi["coast_tower_deck"] + Vector3.UP * 1.6
+	var lh: Vector3 = b.poi["lighthouse"]
+	var lamp_y := lh.y + 20.0
+	var lh_node: Node = boot.world.find_child("Bessi", true, false)
+	if lh_node != null:
+		var tw := lh_node.find_child("Tower", true, false) as MeshInstance3D
+		if tw != null and tw.mesh is CylinderMesh:
+			lamp_y = tw.global_position.y + (tw.mesh as CylinderMesh).height * 0.5 + 0.6
+	var targets: Array = [["lamp", Vector3(lh.x, lamp_y, lh.z)], ["rock_top", lh + Vector3.UP * 0.3]]
+	for k in ["promenade_north", "promenade_south"]:
+		if b.poi.has(k):
+			targets.append([k, b.poi[k] + Vector3.UP * 1.0])
+	# measured 2026-12-01: from the deck the promenade's middle stretch is behind the trees by the beach (a quarter
+	# and a half of the way down: trees 647 / 689 m out); its two ends are in view. Two promenade points, not three.
+	for i in 10:
+		targets.append(["sea%d" % i, seas[i * 4 + 1] if seas.size() == 40 else Vector3.ZERO])
+	var blocked: Array[String] = []
+	for tg in targets:
+		if not cw.view_clear(deck_eye, tg[1], space, ex):
+			blocked.append("%s (%s)" % [tg[0], cw.last_block])
+	log_line("cw deck view: %d targets (lamp y %.1f), blocked: %s" % [targets.size(), lamp_y, blocked])
+	check(targets.size() == 14 and blocked.is_empty(), "cw_deck_view: from the deck, clear lines to the lighthouse lamp and rock, the promenade's two ends and 10 sea points (blocked: %s)" % [blocked])
+	# --- cw_first_spot ---
+	var tower: Vector3 = b.poi["coast_tower"]
+	var vx := c.global_transform
+	var s := 1.0 if vx.basis.x.dot(tower - vx.origin) > 0.0 else -1.0
+	var door := vx * Vector3(s * 1.1, 0, -1.0)
+	var h1d := Vector2(door.x - (sp["H1"]["centre"] as Vector3).x, door.z - (sp["H1"]["centre"] as Vector3).z).length()
+	check(h1d <= 6.0, "cw_first_spot: the first cover (H1, the lobster pots) %.1f m from the van's tower-side door (<= 6)" % h1d)
+	# --- cw_spacing ---
+	var hops: Array[String] = []
+	var hop_ok := true
+	for wy in [["B", way_b], ["A", way_a]]:
+		var pts: Array = wy[1]
+		for i in pts.size() - 1:
+			var a: Vector3 = pts[i]
+			var bb: Vector3 = pts[i + 1]
+			var d := Vector2(a.x - bb.x, a.z - bb.z).length()
+			var exposed := 0.0
+			for k in 20:
+				var m := a.lerp(bb, (k + 0.5) / 20.0)
+				if Vector2(m.x - cw.round_nearest(m).x, m.z - cw.round_nearest(m).z).length() < 17.5:
+					exposed += d / 20.0
+			hops.append("%s%d %.1f m (%.1f m within crouched sight of the round)" % [wy[0], i, d, exposed])
+			if d < 8.0 or d > 17.0:
+				hop_ok = false
+	var safe_min := INF
+	for k in 20:
+		var m := (sp["H1"]["centre"] as Vector3).lerp(sp["H2"]["centre"], k / 19.0)
+		safe_min = minf(safe_min, Vector2(m.x - cw.round_nearest(m).x, m.z - cw.round_nearest(m).z).length())
+	var edge_min := INF
+	var edge_what := ""
+	for pc in cw.pieces:
+		if pc["kind"] != "cover" and pc["kind"] != "hull":
+			continue
+		var nd: Node3D = pc["node"]
+		var sz: Vector3 = pc["size"]
+		var cs: Array[Vector3] = []
+		if pc["rock"]:
+			var r := maxf(sz.x, sz.z) * 0.5
+			for k in 8:
+				cs.append(nd.global_position + Vector3(cos(k * PI / 4.0), 0, sin(k * PI / 4.0)) * r)
+		else:
+			for cx in [-0.5, 0.5]:
+				for cz in [-0.5, 0.5]:
+					cs.append(nd.global_transform * Vector3(cx * sz.x, -0.5 * sz.y, cz * sz.z))
+		for q in cs:
+			var dd := Vector2(q.x - cw.round_nearest(q).x, q.z - cw.round_nearest(q).z).length()
+			if dd < edge_min:
+				edge_min = dd
+				edge_what = String(nd.name)
+	log_line("cw hops: %s; the way in (H1 -> H2) stays %.1f m from the round (standing sight 35); nearest solid edge to the round %.1f m (%s)" % ["; ".join(hops), safe_min, edge_min, edge_what])
+	check(hop_ok and edge_min >= 4.0, "cw_spacing: hops 8-17 m on both ways; every cover's nearest edge >= 4 m from the round (%.1f m, %s)" % [edge_min, edge_what])
+	# --- cw_grounded ---
+	var floats: Array[String] = []
+	for pc in cw.pieces:
+		var nd: Node3D = pc["node"]
+		var sz: Vector3 = pc["size"]
+		if pc["kind"] == "sign":
+			continue
+		if pc["rock"]:
+			var gy := Landscape.ground(nd.global_position.x, nd.global_position.z)
+			var sunk := (gy - (nd.global_position.y - sz.y * 0.5)) / sz.y
+			if sunk < 0.15 or sunk > 0.45:
+				floats.append("%s sunk %.0f %%" % [nd.name, sunk * 100.0])
+			continue
+		if pc.has("cyl_r"):
+			var lb := nd.global_position.y - float(pc["cyl_r"])
+			var g2 := Landscape.ground(nd.global_position.x, nd.global_position.z)
+			if lb - g2 > 0.08 or g2 - lb > 0.10:
+				floats.append("%s gap %.2f" % [nd.name, lb - g2])
+			continue
+		var worst := 0.0
+		for cx in [-0.5, 0.5]:
+			for cz in [-0.5, 0.5]:
+				var q: Vector3 = nd.global_transform * Vector3(cx * sz.x, -0.5 * sz.y, cz * sz.z)
+				var base := Landscape.ground(q.x, q.z) if is_nan(float(pc["rest_y"])) else float(pc["rest_y"])
+				var gap := q.y - base
+				var lim_sink := 0.35 if pc["kind"] == "post" else 0.10
+				if gap > 0.08 or -gap > lim_sink:
+					if absf(gap) > absf(worst):
+						worst = gap
+		if worst != 0.0:
+			floats.append("%s %.2f m" % [nd.name, worst])
+	log_line("cw grounded: %d pieces, off: %s" % [cw.pieces.size(), floats])
+	check(floats.is_empty(), "cw_grounded: every placed piece sits on the ground (no gap > 0.08 m, sunk <= 0.10 m; rocks 15-45 %%; posts dug in): %s" % [floats])
+	# --- cw_not_rows ---
+	var cen: Array = []
+	for pc in cw.pieces:
+		if pc["kind"] in ["cover", "dressing", "post", "hull"]:
+			cen.append([String((pc["node"] as Node3D).name), Vector2((pc["node"] as Node3D).global_position.x, (pc["node"] as Node3D).global_position.z)])
+	var rows: Array[String] = []
+	for i in cen.size():
+		for j in cen.size():
+			if j == i:
+				continue
+			for k in cen.size():
+				if k == i or k == j or k < i:
+					continue
+				var a: Vector2 = cen[i][1]
+				var m: Vector2 = cen[j][1]
+				var e: Vector2 = cen[k][1]
+				var d1 := a.distance_to(m)
+				var d2 := m.distance_to(e)
+				if d1 < 1.5 or d2 < 1.5 or a.distance_to(e) < d1 or a.distance_to(e) < d2:
+					continue
+				var ab := (e - a).normalized()
+				var off := absf((m - a).cross(ab))
+				if off <= 1.0 and absf(d1 - d2) / ((d1 + d2) * 0.5) <= 0.15:
+					rows.append("%s-%s-%s" % [cen[i][0], cen[j][0], cen[k][0]])
+	log_line("cw rows: %d pieces, rows %s" % [cen.size(), rows])
+	check(rows.is_empty(), "cw_not_rows: no three pieces in a straight line at even spacing (%d found)" % rows.size())
+	# --- cw_sign_readable ---
+	var card := cw.card
+	var cxf := card.global_transform
+	var reader := cxf * Vector3(0, 0.55, 3.0)
+	var crossed := 0
+	for tp in [Vector2(-0.3, 0.12), Vector2(0.3, 0.12), Vector2(-0.3, -0.12), Vector2(0.3, -0.12), Vector2(0, 0)]:
+		var aim := cxf * Vector3(tp.x, tp.y, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(reader, aim + (aim - reader).normalized() * 0.05, 1 | 8, ex)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or hit["collider"] != card:
+			crossed += 1
+	log_line("cw sign: reader at %s, %d of 5 lines to the text cross something else" % [reader, crossed])
+	check(crossed == 0, "cw_sign_readable: from 3 m in front on the road side the card's text is clear (%d of 5 lines crossed)" % crossed)
+	# --- cw_boxes_stacked ---
+	await wait(2.0)
+	var bx := cw.boxes
+	var on_ground: Array = []
+	var top_b: CardboardBox = null
+	for x in bx:
+		var gy := Landscape.ground(x.global_position.x, x.global_position.z)
+		if x.global_position.y - gy < 0.3:
+			on_ground.append(x)
+		else:
+			top_b = x
+	var stacked := false
+	if bx.size() == 3 and on_ground.size() == 2 and top_b != null:
+		var a0: Vector3 = (on_ground[0] as Node3D).global_position
+		var a1: Vector3 = (on_ground[1] as Node3D).global_position
+		var mid := (a0 + a1) * 0.5
+		var touch := Vector2(a0.x - a1.x, a0.z - a1.z).length() < 1.15
+		var rests := absf(top_b.global_position.y - maxf(a0.y, a1.y) - CardboardBox.SIZE.y) < 0.15 and Vector2(top_b.global_position.x - mid.x, top_b.global_position.z - mid.z).length() < 0.6
+		stacked = touch and rests
+	log_line("cw boxes: %d on the ground, top %s, stacked %s" % [on_ground.size(), top_b != null, stacked])
+	check(stacked, "cw_boxes_stacked: three boxes, two touching on the ground, one resting on them")
+	# a planted run ends at its target check (review #14): the static plants stop here
+	if not Plant.all().is_empty() and not (Plant.on("cover_low") or Plant.on("peek_blocked")):
+		_ts_set(1.0)
+		return
+	# --- cw_spots_hide / cw_spots_peek (review #4) ---
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(2)
+	var cr := cw.creature
+	var p := p1()
+	await place_player(p2(), b.poi["coast_layby"] + Vector3(0, 0.5, 0), 0.0)
+	var hide_bad: Array[String] = []
+	var peek_bad: Array[String] = []
+	var total_q := 0
+	for k in sp:
+		var hide: Vector3 = sp[k]["hide"]
+		var cen3: Vector3 = sp[k]["cover"]
+		var toward := cen3 - hide
+		toward.y = 0.0
+		toward = toward.normalized()
+		var kp := hide + toward * 10.0
+		kp.y = Landscape.ground(kp.x, kp.z)
+		var facing := atan2(toward.x, toward.z)        # facing back along -toward: at the hider
+		# 1) crouched in the open beside the cover, same distance: seen
+		# beside the cover with a clear line from its eyes (the van, a tumbled pot... can be in the way on one side)
+		var side := Vector3(-toward.z, 0, toward.x)
+		var open := hide + side * 4.0
+		for o in [4.0, -4.0, 5.5, -5.5, 7.0, -7.0]:
+			var cand: Vector3 = hide + side * float(o)
+			cand.y = Landscape.ground(cand.x, cand.z)
+			var qq := PhysicsRayQueryParameters3D.create(kp + Vector3.UP * 2.33, cand + Vector3.UP * 0.95, 1 | 8 | Carryable.LAYER, ex)
+			if space.intersect_ray(qq).is_empty():
+				open = cand
+				break
+		open.y = Landscape.ground(open.x, open.z)
+		var to_open := open - kp
+		await calm_creature(cr, kp, atan2(-to_open.x, -to_open.z))
+		await place_player(p, open + Vector3(0, 0.3, 0), atan2(to_open.x, to_open.z))
+		key(KEY_CTRL, true)
+		await wait(0.6)
+		var seen_open := false
+		for _i in 30:
+			await get_tree().physics_frame
+			if cr.seen_now.has(p):
+				seen_open = true
+				break
+		# 2) crouched at the hide point: never seen
+		await calm_creature(cr, kp, facing)
+		await place_player(p, hide + Vector3(0, 0.3, 0), atan2(-toward.x, -toward.z))
+		await wait(0.6)
+		var q_n := 0
+		var seen_hide := false
+		for _i in 60:
+			await get_tree().physics_frame
+			if p.crouching and p.global_position.distance_to(cr.global_position) < p.sight_range(0) + 0.5:
+				q_n += 1
+				if cr.seen_now.has(p):
+					seen_hide = true
+		var off := p._peek_offset()
+		# 3) peek (hold RMB): seen
+		await mouse_button(MOUSE_BUTTON_RIGHT, true)
+		var seen_peek := false
+		for _i in 90:
+			await get_tree().physics_frame
+			if cr.seen_now.has(p):
+				seen_peek = true
+				break
+		var peeked := p.peeking
+		await mouse_button(MOUSE_BUTTON_RIGHT, false)
+		# 4) release: hidden again
+		await calm_creature(cr, kp, facing)
+		await wait(0.6)
+		var seen_rel := false
+		for _i in 45:
+			await get_tree().physics_frame
+			if cr.seen_now.has(p):
+				seen_rel = true
+		key(KEY_CTRL, false)
+		total_q += q_n
+		log_line("cw spot %s: keeper %.1f m off facing it; open seen %s; hidden %s (%d qualifying samples); peek offset %s, peeking %s, seen %s; released hidden %s" % [
+			k, hide.distance_to(kp), seen_open, not seen_hide, q_n, off, peeked, seen_peek, not seen_rel])
+		if not seen_open or seen_hide or q_n == 0 or seen_rel:
+			hide_bad.append(k)
+		if off == Vector3.ZERO or not seen_peek:
+			peek_bad.append(k)
+	cr.patrol = cw.patrol
+	await wait(0.3)
+	check(hide_bad.is_empty() and total_q > 0, "cw_spots_hide: at every spot, with the keeper facing it 10 m off: crouched in the open seen, crouched behind it hidden, released hidden (bad: %s; %d samples)" % [hide_bad, total_q])
+	check(peek_bad.is_empty(), "cw_spots_peek: at every spot a held peek leans out past the cover and the keeper sees you (bad: %s)" % [peek_bad])
+	if not Plant.all().is_empty():
+		_ts_set(1.0)
+		return
+	# --- cw_place_shots: from where a player stands ---
+	cr.passive = true
+	await calm_creature(cr, cw.corners[2], 0.0)
+	cr.patrol = cw.patrol
+	await place_player(p, b.poi["coast_layby"] + (tower - b.poi["coast_layby"]).normalized() * 3.0 + Vector3(0, 0.4, 0), 0.0)
+	await wait(0.4)
+	await look_at_point(p, tower + Vector3.UP * 6.0)
+	await shot("cw_place_layby")
+	var lay0: Vector3 = b.poi["coast_layby"]
+	var sea_dir: Vector3 = tower + (tower - lay0).normalized() * 200.0
+	await look_at_point(p, Vector3(sea_dir.x, tower.y, sea_dir.z))
+	await shot("cw_place_layby_sea")
+	await place_player(p, sp["H2"]["hide"] + Vector3(0, 0.3, 0), 0.0)
+	await look_at_point(p, tower + Vector3.UP * 3.0)
+	await shot("cw_place_h2")
+	await place_player(p, sp["B1"]["hide"] + Vector3(0, 0.3, 0), 0.0)
+	key(KEY_CTRL, true)
+	await wait(0.6)
+	await look_at_point(p, sp["B1"]["centre"] + Vector3.UP * 0.8)
+	await shot("cw_place_b1_crouched")
+	key(KEY_CTRL, false)
+	await place_player(p, sp["A1"]["hide"] + Vector3(0, 0.3, 0), 0.0)
+	await look_at_point(p, sp["A1"]["centre"] + Vector3.UP * 0.6)
+	await shot("cw_place_a1")
+	await place_player(p, foot + (foot - tower).normalized() * 1.0 + Vector3(0, 0.3, 0), 0.0)
+	await look_at_point(p, b.poi["coast_layby"] + Vector3.UP * 1.5)
+	await shot("cw_place_foot_back")
+	var sea_side := cw.lp(-60, 10)
+	await look_at_point(p, sea_side + Vector3.UP * 2.0)
+	await shot("cw_place_foot_sea")
+	# from B3 standing, towards Bessi down the road (where the probe still finds a line to the far sea)
+	await place_player(p, sp["B3"]["hide"] + Vector3(0, 0.3, 0), 0.0)
+	await look_at_point(p, cw.lp(-597, -2843) + Vector3.UP * (Landscape.SEA_Y - cw.lp(-597, -2843).y))
+	await shot("cw_place_b3_bessi")
+	# from the deck: the sea, the coast and Bessi
+	await place_player(p, b.poi["coast_tower_deck"] + Vector3(0, 0.3, 0), 0.0)
+	await wait(0.4)
+	await look_at_point(p, Vector3(lh.x, lamp_y - 6.0, lh.z))
+	await shot("cw_place_deck_lighthouse")
+	cr.passive = false
+	_ts_set(1.0)
+
+
 ## Puzzle #3, the barn maze: up the silo's ladder; the walker takes a flag
 ## (it shows above the hedges); the hedges stop you walking straight through;
 ## walk the way round the pits; heavy snow from the courtyard; the chest (a

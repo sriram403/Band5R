@@ -154,6 +154,8 @@ func _scatter() -> void:
 	var logs: Array[Transform3D] = []
 	var t_under := Time.get_ticks_msec()
 	_undergrowth(tree_pts, colliders, bushes, bush_cols, logs)
+	Landscape.scatter_pines = pines
+	Landscape.scatter_blobs = blobs
 	print("[World] undergrowth %d ms" % (Time.get_ticks_msec() - t_under))
 
 	var trunk_mesh := CylinderMesh.new()

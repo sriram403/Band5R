@@ -923,3 +923,29 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   lane b, ~30 s wall a run at 2x). Pictures looked at: `_shots/test_cw_jump_view_tower.png` (the tower 90 m off, the
   keeper small under the ramp, the old grey blocks and THE SEA showing on the horizon: L1's job),
   `test_cw_jump_view_van.png` (P1 beside the van's tower-side doors).
+
+## 2026-12-01 #7 the coast watchtower, L1 the place (branch `g16`, build job 1)
+- **Changed:** `CoastWatch` rewritten for the place: the old grey blocks, box row and sign gone. A lay-by fence (4
+  uneven posts, one leaning, sagging wire), the FREE BOXES card on its own post (post behind the card), three boxes
+  stacked 2 + 1 askew. Six hiding spots (review #3), each sat on the ground's slope: H1 lobster pots 5.4 m from the
+  van's door, H2 a wall stub + leaning guard post (safe ground, 37 m from the round), B1 the fallen hut wall (boarded
+  window; the hide near its tower end so a side peek clears it), then way B: B3 the chimney + barrel, way A: A1 the
+  upturned boat on two logs, A3 three half-sunk rocks. Dressing: dune grass, two lone rocks, net poles + heap, an oar,
+  roof tiles, a fish crate, 10 shells (Carryable "shell"). Terrain: a dune ridge (mounds, `CoastWatch.dune_mounds`)
+  wrapping the sea side, and a low dune bank 36 m off Beach Road's sea side 95-340 m out; casuarina clumps on both,
+  never taller than the deck's view of the sea; dune scrub (one multimesh, ~460 bushes) on both verges of Beach Road
+  55-300 m out and a patch in front of the tower. A view lane felled from the tower to the lighthouse
+  (`LevelLayout.in_tower_lane`, 9 m each side, 420 m): a scatter pine hid it from the deck. `Landscape.scatter_pines /
+  scatter_blobs` keep the scattered crowns for sight probes. New scenario `t_cw_place` (2x).
+- **Could break:** the terrain near the tower and down Beach Road (new mounds: the road's own heights were sampled
+  with them; ~40 m clearance kept); D13 `way_out` (drives past), the E walks (the drive to Bessi past the scrub);
+  `t_tower` (its old covers / patrol are gone: rewritten in L2); `perf` (+~200 meshes, + one multimesh); trees in the
+  tower lane gone (the relay lane rule unchanged).
+- **Checks / plants:** cw_sea_hidden / no_dunes; cw_deck_view / belt_tall (calibrated 32 m: the spec's 22 m never
+  blocked a line), no_tower_lane (new); cw_spots_hide / cover_low; cw_spots_peek / peek_blocked; cw_first_spot /
+  first_far; cw_spacing / spot_on_round; cw_grounded / float_boat; cw_not_rows / rows; cw_sign_readable /
+  sign_post_front; cw_boxes_stacked / boxes_row. cw_place_shots looked at.
+- **Changed from the spec (measured):** six hides not nine (review #3); `cw_sea_hidden` excludes lines that run
+  straight down Beach Road towards Bessi (>= 20 m within 7 m of a road, < 3 m up: nothing beside a road can hide
+  them; 8 such lines) - a question for the user; `cw_deck_view` aims at the promenade's two ends (its middle is behind
+  trees by the beach, 650-690 m out), so 14 targets not 15.

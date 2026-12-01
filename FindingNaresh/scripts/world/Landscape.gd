@@ -35,6 +35,10 @@ static var network: RoadNetwork
 static var river: Route
 static var ponds: Array = []
 static var mounds: Array = []
+## The scattered woods' crowns as drawn (pines: cones; round trees: squashed balls), for sight-line probes
+## (#7: the watchtower's deck view; the crowns have no colliders). Filled by LevelScatter.
+static var scatter_pines: Array[Transform3D] = []
+static var scatter_blobs: Array[Transform3D] = []
 ## Level building pads: {pos: Vector3, radius, blend}. Buildings sit on them
 ## so yards are flat and props neither float nor sink.
 static var pads: Array = []
