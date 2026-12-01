@@ -143,11 +143,17 @@ func _hand_focus_back(on_top: bool) -> void:
 	sig += " [DllImport(\"dwmapi.dll\")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);"
 	sig += " [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h);"
 	sig += " [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);"
+	sig += " [DllImport(\"user32.dll\")] public static extern IntPtr GetTopWindow(IntPtr h);"
 	var ps := "Add-Type -Name W -Namespace U -MemberDefinition '%s'; " % sig
-	ps += "$me = [IntPtr]%d; $w = [U.W]::GetWindow($me, 2); " % hwnd
-	# skip hidden, minimised, untitled, tool and cloaked (hidden store app) windows
+	# The user's window = the first real window from the TOP of the z-order (2026-12-01): searching only below this
+	# one found nothing once it sat at the bottom, so it kept the keyboard. Skip this window, hidden, minimised,
+	# untitled, tool (0x80), topmost overlays (0x8), other test games (WS_EX_NOACTIVATE 0x08000000: two lanes handed
+	# focus to each other and popped in front) and cloaked (hidden store app) windows. Plant focus_grab: the old search.
+	var old := Plant.on("focus_grab")
+	var skip := 0x80 if old else 0x08000088
+	ps += "$me = [IntPtr]%d; $w = %s; " % [hwnd, "[U.W]::GetWindow($me, 2)" if old else "[U.W]::GetTopWindow([IntPtr]::Zero)"]
 	ps += "while ($w -ne [IntPtr]::Zero) { $c = 0; [void][U.W]::DwmGetWindowAttribute($w, 14, [ref]$c, 4); "
-	ps += "if ([U.W]::IsWindowVisible($w) -and -not [U.W]::IsIconic($w) -and [U.W]::GetWindowTextLength($w) -gt 0 -and -not ([U.W]::GetWindowLong($w, -20) -band 0x80) -and $c -eq 0) { break }; "
+	ps += "if ($w -ne $me -and [U.W]::IsWindowVisible($w) -and -not [U.W]::IsIconic($w) -and [U.W]::GetWindowTextLength($w) -gt 0 -and -not ([U.W]::GetWindowLong($w, -20) -band %d) -and $c -eq 0) { break }; " % skip
 	ps += "$w = [U.W]::GetWindow($w, 2) }; "
 	ps += "if ($w -ne [IntPtr]::Zero) { [void][U.W]::SetForegroundWindow($w) }; "
 	# let that window come up first, then lift this one above it without focus
@@ -171,6 +177,9 @@ func _recording() -> bool:
 static func send_window_behind() -> void:
 	if OS.get_name() != "Windows" or OS.get_cmdline_user_args().has("--show"):
 		return
+	# Godot activates its window when it opens, ~4 s before this runs (measured 2026-12-01): too late to step aside
+	# here (minimising here made it worse). tools/run_game.sh starts tools/focus_guard.ps1 first, which hands the
+	# keyboard straight back.
 	var hwnd := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
 	var screen := DisplayServer.screen_get_usable_rect(0)
 	var size := DisplayServer.window_get_size_with_decorations()

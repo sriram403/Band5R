@@ -892,3 +892,18 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Results:** `t_v8_stuckrule` + `t_v8_padb` clean 0 failures (pacing_3m caught at 10.0 s, pacing_along 3.4 s; walk,
   slow detour, arrive-next, goal jump, goal running away never stuck); planted `pacing_escape`: pacing_3m FAILS.
   2x ghat walk fresh (lane b, `ghat_20261201_131937_19364`): DONE 20 / 20, 377 game s, no stuck report.
+
+## 2026-12-01 Test games took the user's keyboard (branch `focusfix`; the user: "tests take over my mouse and keyboard")
+- **Measured first** (`tools/method/focus_watch.ps1`, foreground every ~50 ms, two lanes): Godot activates its window as
+  it opens, ~4 s before any game script runs; every launch held the keyboard ~5 s, walks / recordings (`--refocus=0`)
+  for good (their hand-back searched only below the bottom-sent window). No real OS input; mouse capture already off.
+  A minimise at Boot was tried and FAILED (4 s + 7 s): too late, and it activated the other lane.
+- **Changed:** `tools/run_game.sh` starts `tools/focus_guard.ps1` before a quiet test game (`--playtest`, not `--show`
+  / `--headless`): for 40 s it hands the keyboard back whenever a Godot process started after it has the foreground
+  (to the first real non-Godot window from the top). `PlayTest._hand_focus_back` searches from the TOP of the z-order,
+  skipping itself, topmost overlays and other test games (WS_EX_NOACTIVATE). Plant `focus_grab` = no guard + the old
+  search. Check `tools/method/focus_check.sh [focus_grab]` (~50 s; PASS = keyboard back within 0.25 s, nothing in front).
+- **Could break:** a user's own Godot game started DURING a test's first 40 s loses the keyboard to their other window;
+  a launch on a slow PC waits up to 5 s for the guard; recordings (`--write-movie`) untested with the guard.
+- **Results:** clean PASS (longest grab < 50 ms, 1 sample; both lanes 0 failures); planted `focus_grab` FAIL (4.7 s).
+  Not run: a walk / recording launch with the guard; pop-in-front never reproduced in 5 runs.

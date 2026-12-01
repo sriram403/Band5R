@@ -66,6 +66,10 @@ extends RefCounted
 ##   stop_frames     Problem's stops round the van timed in frames
 ##   frame_push      a small sideways push on every loose item, sized per frame, not per second
 ##   hold_frames     pulling the net on / off timed in frames
+## The user's desktop (2026-12-01: "tests take over my mouse and keyboard and pop in front"):
+##   focus_grab      (test code) no keyboard guard at launch (tools/run_game.sh skips tools/focus_guard.ps1): the
+##                   window keeps the keyboard ~5 s (walks / recordings: for good), and the hand-back searches only
+##                   below this window, so it can pick another test game; caught by tools/method/focus_check.sh
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 
