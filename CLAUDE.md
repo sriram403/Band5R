@@ -113,10 +113,11 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 - **One Claude plan, GPT reviews it; the main thread referees (the user, 2026-12-01; replaces "both plan blind",
   2026-11-24).** A design before a build gets ONE spec from a fresh Claude child; GPT reviews it; the main thread
   merges by applying the review's exact changes (disputes to the user) and writes no spec of its own; a fresh Claude
-  builder builds; the results are reviewed by GPT and a fresh Claude auditor. **Every proposal / build plan for a new
-  part goes to the user as the door sweep, one section per game-dev role by job title (game designer, level designer,
-  environment artist, ...), each with what we'll do + questions with picks + how it's tested** (the user, 2026-12-01,
-  `game-dev` §1.2). A new thread loads every skill it names BEFORE
+  builder builds; the results are reviewed by GPT and a fresh Claude auditor. **Three gates for every new part (the
+  user, 2026-12-01, `game-dev` §1.2):** (1) the proposal (10 / 10, repeats, S-ideas, questions) -> accepted -> (2) the
+  role view: one section per job title (game designer, level designer, environment artist, ...), each with what we'll
+  do + questions with picks + how it's tested, plus the test plan -> agreed -> (3) build. Look pictures wait for the
+  polish stage unless asked. A new thread loads every skill it names BEFORE
   any work (the user, 2026-11-24). Skills: `two-model-research` §2, `project-memory` §4.
 - **One subagent per job (the user, 2026-12-01).** Every job handed to a child (a build, a fix round, a re-check,
   an audit) is a NEW child started from its own task file in the notes (the job, absolute paths, rules, budget,

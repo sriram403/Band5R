@@ -13,8 +13,11 @@ being built and tested), so this always shows where the work is right now.
       proposal "the keeper's round" = `design/PUZZLE_CHANGES.md` §7 (8 issues seen, repeats table, 10/10, S1-S7,
       Q1-Q10). **The user answered (2026-12-01, §7 "Round 1"): Q1 B + leaving before the pin brings it to the
       van; Q4 = one beach, the pin exactly near the lighthouse; the rest my picks. Test plan sent (§7 "How #7 will be
-      tested"); waiting for the user's go on it before the two-model plans start.** Then: lean two-model specs (Claude + GPT Astra
-      6.2 high, Standard) -> fresh builder on a new `../dev` branch (`g16`). Found: the Puzzles jump puts both players
+      tested").** Round 2-3: S2 dropped; speeds per part; the role view (§7 Round 3). **Round 4: the user said A =
+      AGREED, BUILD (2026-12-01); no look pictures (polish stage).** Steps: (1) plan by a fresh Claude child
+      (`notes/watchtower/plan_task.md` -> `../dev/notes/watchtower/spec.md`) [~]; (2) GPT Astra 6.2 high reviews it
+      (Standard tier); (3) main thread applies the review's exact changes; (4) fresh Claude builder on `../dev`
+      branch `g16`; (5) results reviewed by GPT + a fresh Claude; (6) recorded walk, watched, sent with times. Found: the Puzzles jump puts both players
       under the tower and the van at the ramp foot inside the round (fix + its check in the build). Keyboard guard:
       this live run not measured; the first walk / recording in the build is its check.
 - [x] **FIXED + MERGED + PUSHED 2026-12-01 2:05 PM (the user: A = one more try):** `tools/run_game.sh` starts

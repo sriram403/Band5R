@@ -1900,3 +1900,9 @@ Not right:
 | UI designer | No new screens; the pin goes on the paper map as now | Zoom on the map for the exact pin if it can't already (yes) | Pin near the lighthouse sticks, a miss doesn't |
 | Gameplay / AI programmer | It hears the creak, the gulls, the shell; it sees by the "never looks back" rule; quitting mid-puzzle puts you back at the road | none | Planted bugs for each |
 | Tester | The full run with real keys and pad, speeds per part (Round 2 table), watched; then the video | none | The video, watched by me first, sent with times |
+
+### Round 4 (2026-12-01): the user: **A, agreed, build it**
+- The environment artist places things by own judgement, **no look pictures now** (that is the polish stage).
+- The order from now on (skills `game-dev` §1.2, pushed): proposal -> accepted -> role view with testing -> agreed -> build.
+- Status: *agreed*, being built (branch `g16` in `../dev`; plan by a fresh Claude, reviewed by GPT Astra 6.2 high,
+  then a fresh Claude builder).
