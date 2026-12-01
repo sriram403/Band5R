@@ -149,8 +149,22 @@ extends RefCounted
 ##   trigger_on_idle L8: an idling engine after arrival brings it (arriving quietly is punished)
 ##   keeper_keeps_van L8: switched off, it never loses interest
 ##   heat_near_only  L8: the van only heats while it is within 60 m (drive away and it's over)
+##   no_leash        L8: it follows a running van anywhere (no 150 m leash)
 ##   pin_no_release  L8 / L9: a good pin doesn't end van mode
 ##   leave_after_pin L8 / L9: after a good pin, starting the van still brings it
+##   pin_old_rule    L9: the old rule: any pin within 300 m of Bessi beach counts
+##   pin_any         L9: any pin counts
+##   pin_one         L9: one player on the deck is enough
+##   pin_unseen      L9 (review #7): nobody has to find the lighthouse through the binoculars first
+##   pin_in_sea      L9 (review #1): a pin in the sea near the lighthouse counts
+##   pin_tiny        L9: the good pin's circle is 5 m (unreadable on the map)
+##   lighthouse_on_map L9: the deck puts the lighthouse on the map
+##   keeper_stays    L9: after the pin it stays on its round
+##   to_beach_old    L9: 'to_beach' is not done by the lighthouse
+##   pad_no_zoom     L9: P2's pad doesn't zoom the map
+##   bino_label_low  (job 3, general): the binoculars' zoom label sits on the HUD's controls line (split screen)
+##   note_missing    L10: no note from Naresh at the lay-by
+##   tower_keys_kb   L10: the watchtower's texts name keyboard keys only
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

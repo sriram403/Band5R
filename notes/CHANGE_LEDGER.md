@@ -1147,3 +1147,74 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   "approach" (only the ramp's), every thrown item (passes through its thrower for 0.3 s: `decoy`, `snowball`
   (has its own), the ghat's jug, `t_carry`), shells (frozen until picked up: saves restore them unfrozen),
   `t_cw_round` (rerun clean after the creature changes: 0 failures, 338.7 game s), `t_cw_boxes`.
+
+## 2026-12-01 #7 build job 3 (second builder): L8 leaving before the pin brings the keeper to the van (branch `g16`)
+- **Changed:** `CoastWatch` arms the encounter when the keeper appears (the van within 130 m with the engine on OR
+  off, or someone on foot: review #2; was: a parked van only). Van mode (`_van_tick`, `_van_goal`) starts on (a) the
+  engine off -> on; (b) the van, engine on, driven > 10 m from where it first came to rest; (c) moving > 1.5 m/s within
+  45 m inside its head's view, or within 15 m; (d) engine on, never stopped, past the departure line on Beach Road (past
+  the tower and > 70 m off it). In van mode it walks to the van and round it at 1.6 m/s, still sees and takes anyone on
+  foot, the van heats and leaks (`VanAttack.creature_interested`), and 25 s after the engine goes off it walks back to
+  the nearest corner; leash 150 m from the tower. A good pin ends it (L9). New `Creature.hears_van` (default true;
+  the keeper false): the spec's premise "a director creature has no van senses" wasn't true for hearing (an engine
+  within 40-60 m put it in the plain creature's van state, outside L8's rules); the ghat's Problem keeps it.
+- **Measured / changed from the spec:** driven off with it interested at 35 km/h the van boils dry in ~20 s (~180-270
+  m), long before 300 m (the ghat's heat rule), so `cw_no_drive_away` checks the van keeps heating while > 60 m from
+  the keeper until it boils dry, and the 150 m leash got its own case (`cw_leash`, a running van left 200 m off).
+  Driving past the tower, a keeper on its road-side leg sees the van 45 m off first (c): the drive-through case puts
+  it on its back leg as it wakes (declared) so (d) is tested alone.
+- **Checks (t_cw_leave, 2x, drives 1x, ~274 game s): clean 10 / 10 PASS, 0 errors**
+  (`appdata/method/prove_cw/cw_leave__clean__job3.log`): engine start -> van mode 0.18 s, the keeper walking in, the
+  extra leak 4.0 L/min; switched off: over 24.9 s later, heat off 0.02 s after, back on its round 25.0 s after
+  (allowed 36); a quiet arrival (woke while both were in, 30 s idling): nothing; driven on 10 m: (b); rolled in: (c) at
+  14.9 m; drive-through: (d), +33.8 deg while > 60 m off, boiled dry; leash 149.7 m; a good pin: interest off in 0.02
+  s, it leaves; after the pin, the engine and a 50 m drive: nothing.
+- **Plants PROVED (lane b):** leave_free, keeper_keeps_van, trigger_on_idle, drive_free, van_unseen. **NOT RUN:**
+  drive_through_free, arm_parked_only, heat_near_only, no_leash, pin_no_release, leave_after_pin (each planted run
+  needs ~4 game min: the game-minute budget).
+- **Could break:** the keeper now wakes for a van driving past at the to_tower / tower steps (spawn rule); `t_cw_jump`,
+  `t_cw_round`, `way_out` (D13 drive past the tower: the keeper now appears and, on a drive past, comes: by design);
+  every creature's engine / horn hearing (unchanged unless `hears_van` false: only the keeper).
+
+## 2026-12-01 #7 build job 3 (second builder): L9 the pin near the lighthouse, the keeper walks off
+- **Changed:** `CoastWatch._deck_tick` / `_deck_reveal` (the first time anyone stands on the deck: Beach Road, the
+  Bessi loop, the Coast Road from the loop north to z -250 and "roses" go on the map; never the lighthouse or the
+  beach), the binocular sighting (binoculars up on the deck, the lamp within 3 deg for 0.5 s: `sighted_by`), the pin
+  judge (`pin_why`: both on the deck, found by the OTHER one, within 50 m of the lighthouse AND on the printed sand;
+  else the pin stays 1 s and comes out with a line; only that pin: a stale timer never takes out a later good one),
+  `_pin_good` (flag `tower_done`), `_keeper_leave` / `_leave_tick` (passive, walks to the sea at 1.3 m/s, fades from
+  40 m over 6 s, gone at 60 m, the funnel removed), the mist eases out over 20 s. `Story`: stamp_beach done =
+  `tower_done`, its text / hint (L9 wording); to_beach also done on foot within 120 m of the lighthouse.
+- **General fix found in a picture:** the binoculars' zoom label sat on top of the HUD's controls line in a
+  split-screen half (`BinocularView` label 130 px up, was 18). Check `cw_bino_label`, plant `bino_label_low`.
+- **Measured:** the side-by-side sheet is 748 px; R_PIN 50 m = 9.4 px at 1x, 56.1 px at 6x; the sand (BEACH_W 50 m)
+  the same; at z 290 the rule gives 1875 / 1855 yes, 1854 / 1920 (sea) no.
+- **Checks (t_cw_pin, 2x, ~72 game s):** cw_deck_reveal, cw_pin_both, cw_pin_unseen (new), cw_bino_label (new),
+  cw_sighting (new), cw_pin_rule (new), cw_pin_miss, cw_pin_readable, cw_pin_near, cw_pin_stale (new), cw_walk_off,
+  cw_to_beach_lighthouse, cw_map_zoom_pad, cw_pin_swapped (new, both ways round, both devices), cw_pin_shots. Clean
+  15 / 15 after the label fix (`appdata/method/prove_cw/cw_pin__clean__1796145427.log`; at 100 px it still
+  overlapped by 8 px). **Plants, 11 PROVED:** lighthouse_on_map, pin_one, pin_unseen, pin_in_sea, pin_any, pin_tiny,
+  pin_old_rule, keeper_stays, to_beach_old, pad_no_zoom, bino_label_low.
+- **Pictures looked at:** `test_cw_pin_bino.png` (P2 through the binoculars: the white lighthouse on its rocks, its
+  beam; P1's half shows the "find it first" line), `test_cw_pin_map.png` (P1's map at 6x: the pin on the sand strip by
+  the water; the shot was one frame stale, now taken 4 frames later), `test_cw_walk_off.png` (taken after it had
+  faded: nothing to see; now taken at 25 m out).
+- **Could break:** `t_map` (the deck reveal adds roads), `t_puzzle_resets` / any test stamping `beach` (stamp_beach is
+  now the watchtower's flag), `t_beach`, `t_photo`, the E walks (to_beach also by the lighthouse), every binocular
+  view (the label moved).
+
+## 2026-12-01 #7 build job 3 (second builder): L10 sound, Naresh's note, the texts
+- **Changed:** Naresh's note (`NareshNote` id "tower") on the road side of the fence post nearest the van; the
+  keeper's first line, the tower hint and the stamp_beach text / hint (spec wording; keys "(keyboard / pad)" as every
+  text in the game: the existing key scan rejects keyboard-only text, so not per-device glyphs); the deck's wind and
+  surf (`NoiseLoop` WIND + WATER over the deck, heard within 25 m; new `NoiseLoop.max_distance`, default 50 as before;
+  silent unless someone is within 35 m); "[cw] sound <name> at <pos>" for creak, gulls, shell, the box lift (pickup)
+  and the map drop (paper_close).
+- **Checks (t_cw_texts, 2x, 9 game s): clean 3 / 3 PASS:** cw_note (walked to with W, read with E, in the journal, the
+  box fits P1's half), cw_sounds_logged (creak 2, gulls / shell / lift / map 1 each; the bed 37.4 m from the ramp's
+  foot, 1.1 m from the deck), cw_texts_keys (5 texts, none keyboard-only). **Plants PROVED:** note_missing,
+  creak_silent, tower_keys_kb.
+- **Picture looked at:** `test_cw_note.png` (the note pinned to the post by a red pin, the wire behind, "[E] Read
+  Naresh's note", the text box readable).
+- **Not done:** the recorded sounds heard / one muted (review #11): job 4's recording.
+- **Could break:** `t_hud_text` (new texts), the journal's notes page (a new note), `t_story` texts.

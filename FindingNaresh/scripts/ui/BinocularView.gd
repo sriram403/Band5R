@@ -48,7 +48,9 @@ func _init() -> void:
 	_level.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_level.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_level.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_level.position.y -= 18.0
+	# above the HUD's controls line (two lines in a split-screen half): at 18 px up it sat on top of it (#7 job 3,
+	# seen in P2's binocular picture); planted `bino_label_low`: the old place
+	_level.position.y -= 18.0 if Plant.on("bino_label_low") else 130.0   # measured: the line's box is 88 px tall
 	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_level.add_theme_font_size_override("font_size", 18)
 	_level.add_theme_color_override("font_color", Color(0.85, 0.85, 0.8, 0.85))

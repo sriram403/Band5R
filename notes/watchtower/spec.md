@@ -677,7 +677,9 @@ what the agreed test plan asks for. See Q5.
 | Climb time (walk, ramp foot -> deck) | 9.6 s (P1, W held, the test steering) -> the window rule needs 11.6 s | run, real inputs |
 | Safe window per loop | 67.25 s with ALL ramp points (every 1 m of slope) unseen, cyclic over a loop, sight_up 24 deg | probe (its real sight every 0.25 s) |
 | Deck: lowest look-up angle in its sight | 25.0 deg (so `sight_up_deg` is 24, not the spec's 35: at 35 the back corners showed 118 times a loop) | probe |
-| Paper sheet size (side-by-side), m per px at 1x / 6x | | log |
+| Paper sheet size (side-by-side), m per px at 1x / 6x | 748 px (1600 x 900 window); 5.35 m a px at 1x, 0.89 at 6x; R_PIN 50 m = 9.4 / 56.1 px (job 3) | `cw_pin_readable` log |
+| L6 hearing (3D, real ground) | creak heard 30 m, farthest round point 27.2 m; gulls 25 m (spec 30: the front leg was 0.06 m outside), front leg >= 30.3 m, back leg <= 16.3 m; the gulls 5.8 m up (job 3) | `cw_hear_margins` log |
+| L8 drive-off | at 35 km/h with it interested the van boils dry ~20 s after the trigger (~180-270 m from the tower); leash 149.7 m (job 3) | `t_cw_leave` |
 | Fog values after tuning | | picture checks |
 | Lighthouse contrast, mist 0 / mist on | | picture |
 | Walk step times (clean run) -> caps 3x | | first clean walk |

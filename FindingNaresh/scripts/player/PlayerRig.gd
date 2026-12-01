@@ -1466,7 +1466,7 @@ func _map_controls() -> void:
 	elif dev.just_pressed("map_remove"):
 		if paper_map.remove_stamp():
 			Sfx.play3d("page", head.global_position, -6.0)
-	if dev.just_pressed("map_zoom_in"):
+	if dev.just_pressed("map_zoom_in") and not (Plant.on("pad_no_zoom") and index == 1):   # planted: P2's pad can't
 		paper_map.zoom_by(1.5)
 	elif dev.just_pressed("map_zoom_out"):
 		paper_map.zoom_by(1.0 / 1.5)

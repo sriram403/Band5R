@@ -8925,6 +8925,756 @@ func t_cw_sounds_ramp() -> void:
 	_ts_set(1.0)
 
 
+## The van on `r` at sample `i`, facing along it towards Bessi (+ index), parked, physics settled (declared).
+func _cw_van_at(r: Route, i: int) -> void:
+	var c := camper()
+	var pt := r.point(i)
+	var f := r.forward(i)
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), pt + Vector3.UP * 0.9)
+	c.reset_physics_interpolation()
+	c.parking_brake = true
+	await physics_frames(30)
+
+
+## Both in their seats (declared): P1 driving, P2 beside.
+func _cw_both_in() -> void:
+	var c := camper()
+	if p1().seat == null:
+		p1().enter_seat(c, c.seat_nodes["driver"], "driver")
+	if p2().seat == null:
+		p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	await physics_frames(3)
+
+
+func _cw_both_out() -> void:
+	for pl in [p1(), p2()]:
+		if (pl as PlayerRig).seat != null:
+			(pl as PlayerRig).exit_vehicle()
+	await physics_frames(5)
+
+
+## The first sample on `r` from `from_i` stepping `step` whose flat distance to the tower is >= `d`.
+func _cw_road_i(r: Route, cw: CoastWatch, from_i: int, step: int, d: float) -> int:
+	var i := from_i
+	while i > 0 and i < r.point_count() - 1:
+		var pt := r.point(i)
+		if Vector2(pt.x - cw.tower_xf.origin.x, pt.z - cw.tower_xf.origin.z).length() >= d:
+			return i
+		i += step
+	return i
+
+
+## L8: leaving before the pin brings the keeper to the van (spec L8, review #2 / #12). Each trigger alone: (a) the engine
+## started (real X); (b) driven on from where the van came to rest, the engine on since the arrival; (c) the van moving
+## close by (pushed by code: declared); (d) a drive-through that never stops. A quiet arrival, the engine idling, brings
+## nothing; switched off it calms 25 s later and goes back to its round; driven 300 m off the van still heats and the
+## keeper stands at its 150 m leash; a good pin (its own effect, called: the real pin is t_cw_pin's) ends it at once,
+## and after it the van is free. Declared: seats (enter_seat / exit_vehicle), the van put on the road, its push in (c).
+func t_cw_leave() -> void:
+	_cw_speed_on()
+	var k2 := Engine.time_scale
+	var cw := _cw()
+	var c := camper()
+	var road: Route = cw.road
+	var here := cw.tower_xf.origin
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	log_line("cw leave: road dir %d (+ = towards Bessi), the van %.0f m from the tower, engine %s" % [cw.road_dir,
+		Vector2(c.global_position.x - here.x, c.global_position.z - here.z).length(), c.engine_on])
+	# --- cw_leave_engine: from the jump (engine off), P1 in the driver's seat presses X ---
+	await _cw_both_in()        # P2 in too: in the open by the van it would be seen and taken
+	await wait(0.5)
+	var d0 := cr.global_position.distance_to(c.global_position)
+	var t0 := GameClock._ms
+	await tap(KEY_X)
+	var got := -1.0
+	var tw := 0
+	while tw < 60 * 3:
+		await get_tree().physics_frame
+		tw += 1
+		if got < 0.0 and c.attack.interested() and cw.van_mode:
+			got = (GameClock._ms - t0) / 1000.0
+	await wait(3.0)
+	var d1 := cr.global_position.distance_to(c.global_position)
+	var leak := c.attack.problem_leak()
+	log_line("STATE cw_leave: van modes %d" % cw.van_events.size())
+	log_line("cw leave engine: engine %s; van mode %s (%s) %.2f s after X; the keeper %.1f -> %.1f m from the van in 3 s (%s); its leak %.1f L/min on top of the engine's use" % [
+		c.engine_on, cw.van_mode, cw.van_why, got, d0, d1, cw.kp_phase, leak])
+	check(c.engine_on and got >= 0.0 and got <= 2.0 and cw.van_why == "the engine started" and cw.kp_phase == "van" and d1 < d0 - 2.0 and leak > 0.0,
+		"cw_leave_engine: no pin, P1 starts the engine (X): within 2 s it is interested (%.2f s, '%s'), walks to the van (%.1f -> %.1f m), the van leaks (%.1f L/min more)" % [got, cw.van_why, d0, d1, leak])
+	if _cw_stop_for(["leave_free"]):
+		return
+	# --- cw_leave_calm: the engine off (X): interest ends 25 +- 1 s later, the heat within 1.5 s of that, back on its
+	# round within the time its walk back takes (review #12) ---
+	await wait(2.0)
+	await tap(KEY_X)
+	var off_ms := GameClock._ms
+	var end_s := -1.0
+	var heat_s := -1.0
+	var round_s := -1.0
+	var dl := 0.0
+	tw = 0
+	while tw < 60 * 150:
+		await get_tree().physics_frame
+		tw += 1
+		var t := (GameClock._ms - off_ms) / 1000.0
+		if end_s < 0.0 and not cw.van_mode:
+			end_s = t
+			var best := INF
+			for k in 4:
+				best = minf(best, cr.global_position.distance_to(cw.corners[k]))
+			dl = best / CoastWatch.KEEPER_SPEED + 10.0
+		if end_s >= 0.0 and heat_s < 0.0 and not c.attack.interested():
+			heat_s = t - end_s
+		if end_s >= 0.0 and round_s < 0.0 and cw.kp_phase in ["leg", "corner"] \
+				and cr.global_position.distance_to(cw.round_nearest(cr.global_position)) < 1.5:
+			round_s = t - end_s
+		if round_s >= 0.0 and heat_s >= 0.0:
+			break
+		if end_s < 0.0 and t > 40.0:
+			break
+	log_line("cw leave calm: engine %s; van mode over %.1f s after the engine went off; the heat stopped %.2f s after; back on its round %.1f s after (allowed %.1f)" % [
+		c.engine_on, end_s, heat_s, round_s, dl])
+	check(not c.engine_on and end_s >= 24.0 and end_s <= 26.0 and heat_s >= 0.0 and heat_s <= 1.5 and round_s >= 0.0 and round_s <= dl,
+		"cw_leave_calm: switched off, it loses interest 25 +- 1 s later (%.1f), the heat stops within 1.5 s (%.2f), it is back on its round in %.1f s (<= %.1f)" % [end_s, heat_s, round_s, dl])
+	if _cw_stop_for(["keeper_keeps_van"]):
+		return
+	# --- cw_arrival_quiet: the van 150 m up the road (pass side), both in, engine on; driven in to the lay-by (1x),
+	# stopped, both out, the engine left idling 30 s: nothing comes. It woke while both were still in (review #2) ---
+	# the van away first, then the keeper gone: it must wake on the approach, not at once (job 3: reset first, it woke
+	# with the van still at the lay-by, engine off, and the next X counted as "the engine started")
+	var lay_i: int = int(road.nearest(cw.layby.x, cw.layby.z)["index"])
+	var far_i := _cw_road_i(road, cw, lay_i, -cw.road_dir, 150.0)
+	await _cw_both_out()
+	await _cw_van_at(road, far_i)
+	cw.reset()
+	await physics_frames(3)
+	await _cw_both_in()
+	await tap(KEY_X)
+	if c.parking_brake:
+		await tap(KEY_SPACE)
+	var fx := {"armed_in": false, "trig_in": false, "kp_far": 0.0, "heat_after": false}   # lambdas capture by value
+	_ts_set(1.0)
+	await drive_until(road, lay_i, func() -> bool:
+		if cw.creature != null and p1().seat != null and p2().seat != null:
+			fx["armed_in"] = true
+		return false, 60.0, 30.0)
+	var armed_in: bool = fx["armed_in"]
+	_ts_set(k2)
+	await _cw_both_out()
+	var arr_ms := GameClock._ms
+	while (GameClock._ms - arr_ms) < 30000.0 and not cw.van_mode:
+		await wait(0.5)
+	log_line("cw arrival: the keeper woke with both still in %s; the van came to rest at %s; engine %s; 30 s idling: van mode %s (%s)" % [
+		armed_in, cw.van_rest, c.engine_on, cw.van_mode, cw.van_events])
+	check(armed_in and c.engine_on and not cw.van_mode and cw.van_events.is_empty(),
+		"cw_arrival_quiet: arriving with the engine on (it woke while both were in: %s), both out, 30 s idling: it doesn't come (%s)" % [armed_in, cw.van_events])
+	if _cw_stop_for(["trigger_on_idle"]):
+		return
+	# --- cw_leave_drive: the engine on since the arrival, P1 back in drives on: it comes (b), nothing else ---
+	await _cw_both_in()        # P2 in too: in the open by the van it would be seen and taken
+	if c.parking_brake:
+		await tap(KEY_SPACE)
+	_ts_set(1.0)
+	await drive_until(road, lay_i + cw.road_dir * int(25.0 / Route.SAMPLE_SPACING), func() -> bool: return cw.van_mode, 20.0, 12.0)
+	_ts_set(k2)
+	log_line("cw leave drive: van mode %s (%s)" % [cw.van_mode, cw.van_why])
+	check(cw.van_mode and cw.van_why.begins_with("driven"),
+		"cw_leave_drive: no pin, the engine running since the arrival, driven on: it comes ('%s')" % cw.van_why)
+	if _cw_stop_for(["drive_free"]):
+		return
+	# --- cw_van_close: the van, engine on, rolling in at 3 m/s straight at the keeper on its front leg (pushed by code:
+	# declared), it never stopped since the keeper appeared: it comes when it sees it close (c), nothing else ---
+	await tap(KEY_X)
+	var vs := cw.tower_xf * Vector3(0, 0, -34.0)
+	vs.y = Landscape.ground(vs.x, vs.z) + 0.9
+	var to_k := (cw.tower_xf * Vector3(0, 0, -7.0)) - vs
+	to_k.y = 0.0
+	c.global_transform = Transform3D(Basis.looking_at(to_k.normalized(), Vector3.UP), vs)
+	c.reset_physics_interpolation()
+	c.engine_on = true
+	c.parking_brake = false
+	c.linear_velocity = to_k.normalized() * 3.0
+	cw.reset()                 # in the same frame: it wakes now, with the van already running and rolling
+	cw.spawn()
+	cr = cw.creature
+	await _cw_call(cw, 3, 9.0)
+	var close_d := -1.0
+	tw = 0
+	while tw < 60 * 15 and not cw.van_mode:
+		var tk := cw.tower_xf * Vector3(0, 0, -7.0) - c.global_position
+		tk.y = 0.0
+		c.linear_velocity = Vector3(tk.normalized().x * 3.0, c.linear_velocity.y, tk.normalized().z * 3.0)
+		await get_tree().physics_frame
+		tw += 1
+		if Vector2(c.global_position.x - cr.global_position.x, c.global_position.z - cr.global_position.z).length() < 6.0:
+			break
+	close_d = Vector2(c.global_position.x - cr.global_position.x, c.global_position.z - cr.global_position.z).length()
+	c.linear_velocity = Vector3.ZERO
+	c.parking_brake = true
+	log_line("cw van close: van mode %s ('%s') with the van %.1f m from it; never at rest %s" % [cw.van_mode, cw.van_why, close_d, cw.van_rest == Vector3.INF])
+	check(cw.van_mode and cw.van_why.begins_with("saw it moving"),
+		"cw_van_close: the van rolling in close: it comes ('%s', %.1f m)" % [cw.van_why, close_d])
+	if _cw_stop_for(["van_unseen"]):
+		return
+	# --- cw_drive_through + cw_no_drive_away: from 150 m up the road, both in, engine on, driven on past the tower
+	# without stopping (1x): it woke as they came (both still in), comes when they pass the departure line; driving on
+	# doesn't escape it: the van keeps heating far from it until it boils dry (the ghat's rule; job 3: at 35 km/h it
+	# boils long before 300 m, so the leash is its own case below) ---
+	c.engine_on = false
+	await _cw_both_out()
+	await _cw_van_at(road, far_i)
+	cw.reset()
+	await physics_frames(3)
+	await _cw_both_in()
+	await tap(KEY_X)
+	if c.parking_brake:
+		await tap(KEY_SPACE)
+	var end_i := _cw_road_i(road, cw, lay_i + cw.road_dir * 20, cw.road_dir, 300.0)
+	fx["far_heat"] = 0.0
+	fx["t_prev"] = c.temp
+	_ts_set(1.0)
+	fx["called"] = false
+	await drive_until(road, end_i, func() -> bool:
+		if cw.creature != null and not fx["called"]:
+			# isolate (d) (review #2): the moment it wakes, it is put on its back leg, 14 m before K2, facing away from
+			# the road (declared; job 3: on its road-side leg it saw the van pass 45 m off: trigger (c) came first)
+			fx["called"] = true
+			var kd := cw.corners[1] - cw.corners[0]
+			kd.y = 0.0
+			var at := cw.corners[1] - kd.normalized() * 14.0
+			cw.creature.global_position = Vector3(at.x, Landscape.ground(at.x, at.z) + 0.1, at.z)
+			cw.creature.rotation.y = CoastWatch.yaw_of(kd.normalized())
+			cw.creature.velocity = Vector3.ZERO
+			cw.creature.reset_physics_interpolation()
+			cw.kp_from = 0
+			cw.kp_target = 1
+			cw.kp_phase = "leg"
+			cw._kp_last_ms = GameClock._ms
+		if cw.van_mode and cw.creature != null and c.temp > float(fx["t_prev"]) and Vector2(c.global_position.x - cw.creature.global_position.x,
+				c.global_position.z - cw.creature.global_position.z).length() > 60.0:
+			fx["far_heat"] = float(fx["far_heat"]) + c.temp - float(fx["t_prev"])
+		fx["t_prev"] = c.temp
+		if c.boiled_dry:
+			return true
+		if Engine.get_physics_frames() % 240 == 0:
+			log_line("cw drive through trace: engine %s, %.0f km/h, temp %.1f, boiled %s, van mode %s, the van %.0f m from the tower, the keeper %.0f m" % [
+				c.engine_on, c.linear_velocity.length() * 3.6, c.temp, c.boiled_dry, cw.van_mode,
+				Vector2(c.global_position.x - here.x, c.global_position.z - here.z).length(),
+				Vector2(cw.creature.global_position.x - here.x, cw.creature.global_position.z - here.z).length() if cw.creature != null else -1.0])
+		if cw.van_mode and not fx["trig_in"] and p1().seat != null and p2().seat != null:
+			fx["trig_in"] = true
+		if cw.creature != null:
+			fx["kp_far"] = maxf(float(fx["kp_far"]), Vector2(cw.creature.global_position.x - here.x, cw.creature.global_position.z - here.z).length())
+		return false, 120.0, 35.0)
+	_ts_set(k2)
+	var trig_in: bool = fx["trig_in"]
+	var far_heat: float = fx["far_heat"]
+	var vd := Vector2(c.global_position.x - here.x, c.global_position.z - here.z).length()
+	log_line("cw drive through: van mode %s ('%s'), both still in when it came %s; the van %.0f m from the tower; it heated %.1f deg while > 60 m from the keeper; boiled dry %s (temp %.1f)" % [
+		cw.van_mode, cw.van_why, trig_in, vd, far_heat, c.boiled_dry, c.temp])
+	check(trig_in and cw.van_why == "it drove on past without stopping",
+		"cw_drive_through: both aboard, driven past the tower without stopping: it comes ('%s', both in %s)" % [cw.van_why, trig_in])
+	check(far_heat >= 10.0 and c.boiled_dry,
+		"cw_no_drive_away: driven on, the van keeps heating far from it (+%.1f deg while > 60 m off) until it boils dry (%s)" % [far_heat, c.boiled_dry])
+	if _cw_stop_for(["drive_through_free", "arm_parked_only", "heat_near_only"]):
+		return
+	# --- cw_leash: a running van left 200 m down the road (declared: a fresh van put there, van mode started): the
+	# keeper follows no further than 150 m from the tower and stands there; the van still heats ---
+	var lea_i := _cw_road_i(road, cw, lay_i, cw.road_dir, 200.0)
+	await _cw_van_at(road, lea_i)
+	c.repair_all()
+	c.engine_on = true
+	cw.reset()
+	cw.spawn()
+	cw._van_start("left running down the road (test)")
+	var kmax := 0.0
+	var still := 0.0
+	var lp0 := cw.creature.global_position
+	var l0 := GameClock._ms
+	while (GameClock._ms - l0) < 130000.0 and cw.creature != null:
+		await wait(0.5)
+		var kpos := cw.creature.global_position
+		kmax = maxf(kmax, Vector2(kpos.x - here.x, kpos.z - here.z).length())
+		still = still + 0.5 if kpos.distance_to(lp0) < 0.2 else 0.0
+		lp0 = kpos
+		if kmax > 100.0 and still >= 3.0:
+			break
+	var heats := c.attack.interested() and c.engine_on
+	log_line("cw leash: the van %.0f m from the tower, engine %s; the keeper at most %.1f m from the tower, standing still %.1f s; interested %s, temp %.1f" % [
+		Vector2(c.global_position.x - here.x, c.global_position.z - here.z).length(), c.engine_on, kmax, still, heats, c.temp])
+	check(kmax <= CoastWatch.LEASH + 1.5 and kmax >= CoastWatch.LEASH - 5.0 and still >= 3.0 and heats,
+		"cw_leash: a van left running 200 m off: it follows to 150 m from the tower and stands there (%.1f m), the van still heats (%s)" % [kmax, heats])
+	if _cw_stop_for(["no_leash"]):
+		return
+	# --- cw_pin_beats_van + cw_after_pin_free: from the jump, X: van mode; the good pin's effect (called, declared):
+	# interest off within 1 s, it leaves; then the engine off and on again and a 50 m drive: nothing ---
+	await tap(KEY_X)
+	await _cw_both_out()
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	await _cw_both_in()        # P2 in too: in the open by the van it would be seen and taken
+	await tap(KEY_X)
+	await wait(2.0)
+	var was_van := cw.van_mode
+	var lh: Vector3 = boot.builder.poi["lighthouse"]
+	var pin_ms := GameClock._ms
+	cw._pin_good(Vector2(lh.x - 30.0, lh.z))
+	var off_s := -1.0
+	tw = 0
+	while tw < 60 * 3:
+		await get_tree().physics_frame
+		tw += 1
+		if off_s < 0.0 and not c.attack.interested() and not cw.van_mode:
+			off_s = (GameClock._ms - pin_ms) / 1000.0
+	log_line("cw pin beats van: van mode before %s; after the pin interest off %.2f s later; keeper phase '%s'" % [was_van, off_s, cw.kp_phase])
+	check(was_van and off_s >= 0.0 and off_s <= 1.0 and cw.kp_phase in ["leave", "gone"],
+		"cw_pin_beats_van: in van mode, a good pin: interest off within 1 s (%.2f), it leaves ('%s')" % [off_s, cw.kp_phase])
+	if _cw_stop_for(["pin_no_release"]):
+		return
+	var ev0 := cw.van_events.size()
+	await tap(KEY_X)
+	await wait(1.0)
+	await tap(KEY_X)
+	if c.parking_brake:
+		await tap(KEY_SPACE)
+	var lay_j: int = int(road.nearest(c.global_position.x, c.global_position.z)["index"])
+	_ts_set(1.0)
+	await drive_until(road, lay_j + cw.road_dir * int(50.0 / Route.SAMPLE_SPACING), func() -> bool:
+		if c.attack.interested():
+			fx["heat_after"] = true
+		return false, 30.0, 20.0)
+	_ts_set(k2)
+	var heat_after: bool = fx["heat_after"]
+	var starts := cw.van_events.slice(ev0).filter(func(e): return String(e).begins_with("start"))
+	log_line("cw after pin: engine %s, drove to %s; van mode starts after the pin %s; interested at any time %s" % [c.engine_on, c.global_position, starts, heat_after])
+	check(c.engine_on and starts.is_empty() and not heat_after,
+		"cw_after_pin_free: after a good pin, the engine started and a 50 m drive: no van mode (%s), no heat (%s)" % [starts, heat_after])
+	await tap(KEY_X)
+	_ts_set(1.0)
+
+
+## World xz -> the paper map's 0..1 point.
+func _cw_map_u(w: Vector2) -> Vector2:
+	var bb := MapState.BOUNDS
+	return Vector2((w.x - bb.position.x) / bb.size.x, (w.y - bb.position.y) / bb.size.y)
+
+
+## The map holder pins `w` with the real controls: open (M / D-Down), zoom to 6x (wheel / Y), the pencil moved to the
+## point (declared: a player steers it by eye from the shore and the road), place (LMB / A).
+func _cw_pin_with(pl: PlayerRig, w: Vector2, pad: bool) -> void:
+	if not pl.map_open:
+		if pad:
+			await pad_tap(JOY_BUTTON_DPAD_DOWN)
+		else:
+			await tap(KEY_M)
+		await physics_frames(3)
+	var pm := pl.paper_map
+	pm.cursor = _cw_map_u(w)
+	var n := 0
+	while pm.zoom < 5.9 and n < 8:
+		n += 1
+		if pad:
+			await pad_tap(JOY_BUTTON_Y)
+		else:
+			mouse_button(MOUSE_BUTTON_WHEEL_UP, true)
+			await physics_frames(2)
+			mouse_button(MOUSE_BUTTON_WHEEL_UP, false)
+			await physics_frames(2)
+	pm.cursor = _cw_map_u(w)
+	if pad:
+		await pad_tap(JOY_BUTTON_A)
+	else:
+		mouse_button(MOUSE_BUTTON_LEFT, true)
+		await physics_frames(3)
+		mouse_button(MOUSE_BUTTON_LEFT, false)
+	await physics_frames(3)
+
+
+## A point on the printed sand `d` m (flat) from the lighthouse, the northmost such (review #1).
+func _cw_sand_at(lh: Vector3, d: float) -> Vector2:
+	var best := Vector2.INF
+	for k in 360:
+		var a := deg_to_rad(k)
+		var w := Vector2(lh.x, lh.z) + Vector2(cos(a), sin(a)) * d
+		var inl := Landscape.coast_inland(w.x, w.y)
+		if inl >= 8.0 and inl < Landscape.BEACH_W - 8.0 and (best == Vector2.INF or w.y < best.y):
+			best = w
+	return best
+
+
+## The binoculars up (RMB / LT held) on the lighthouse's lamp, ~1.8 s.
+func _cw_sight(pl: PlayerRig, lamp: Vector3, pad: bool) -> void:
+	await look_at_point(pl, lamp)
+	if pad:
+		pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	else:
+		mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await wait(1.2)
+	await look_at_point(pl, lamp)
+	await wait(0.6)
+
+
+func _cw_sight_end(pad: bool) -> void:
+	if pad:
+		pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	else:
+		mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await physics_frames(3)
+
+
+## What the map shows of the coast (cw_deck_reveal).
+func _cw_reveal(ms: MapState) -> Dictionary:
+	var out := {"beach_road": false, "bessi_loop": false, "coast_south": false, "coast_north": false,
+		"roses": ms.is_revealed("roses"), "lighthouse": ms.is_revealed("lighthouse"), "beach": ms.is_revealed("beach")}
+	for r in ms.roads:
+		var nm := String(r["name"])
+		var ch: Array = r["chunks"]
+		if nm in ["beach_road", "bessi_loop"]:
+			out[nm] = not ch.has(false)
+		elif nm == "coast_road":
+			var pts: PackedVector2Array = r["pts"]
+			var south := true
+			var north := false
+			for c in ch.size():
+				var i0: int = c * MapState.ROAD_CHUNK
+				if i0 >= pts.size():
+					continue
+				if pts[i0].y >= CoastWatch.COAST_REVEAL_Z + 20.0 and not ch[c]:
+					south = false
+				if pts[i0].y < CoastWatch.COAST_REVEAL_Z - 200.0 and ch[c]:
+					north = true
+			out["coast_south"] = south
+			out["coast_north"] = north
+	return out
+
+
+## L9: the pin near the lighthouse (spec L9, review #1 / #7 / #15). The deck shows the coast on the map; a pin counts only
+## on the sand within 50 m of the lighthouse, with both on the deck and the OTHER one having found it through the
+## binoculars; else it comes out with a line; a stale rejected pin never takes out a good one; the keeper walks off;
+## to_beach is done by the lighthouse; the pad zooms (Y / B); then the same pin the other way round (P1 binoculars on
+## the keyboard, P2 the map on the pad). Declared: both put on the deck (the climb is t_cw_round's and the walk's), the
+## keeper off duty meanwhile, the pencil moved to the point (the click is real), the kit swapped for the second round.
+func t_cw_pin() -> void:
+	_cw_speed_on()
+	boot._on_joy_changed(0, true)
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	var ms: MapState = boot.map_state
+	var st: Story = boot.story
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	cr.passive = true
+	var poi: Dictionary = boot.builder.poi
+	var deck: Vector3 = poi["coast_tower_deck"]
+	var lh: Vector3 = poi["lighthouse"]
+	var lamp: Vector3 = poi["lighthouse_lamp"]
+	var foot: Vector3 = poi["coast_tower_ramp_foot"]
+	var deck_a: Vector3 = deck + Vector3(0, 0.4, 0) + cw.tower_xf.basis * Vector3(-1.2, 0, 0.8)
+	var deck_b: Vector3 = deck + Vector3(0, 0.4, 0) + cw.tower_xf.basis * Vector3(1.2, 0, 0.8)
+	# --- cw_deck_reveal: P1 up: Beach Road, the loop, the Coast Road to z -250 and Bessi on the map; no lighthouse,
+	# no beach ---
+	var r0 := _cw_reveal(ms)
+	await place_player(p, deck_a, 0.0)
+	await wait(1.0)
+	var r1 := _cw_reveal(ms)
+	log_line("cw deck reveal: before %s; after %s; P1 on the deck %s; story '%s'" % [r0, r1, cw.on_deck_p(p), st.current()["id"]])
+	check(r1["beach_road"] and r1["bessi_loop"] and r1["coast_south"] and not r1["coast_north"] and r1["roses"] and not r1["lighthouse"] and not r1["beach"],
+		"cw_deck_reveal: from the deck the map shows Beach Road, the Bessi loop, the Coast Road to z -250 and Bessi; never the lighthouse; the beach still hidden (%s)" % r1)
+	if _cw_stop_for(["lighthouse_on_map"]):
+		return
+	var good := _cw_sand_at(lh, 40.0)
+	var far := _cw_sand_at(lh, 80.0)
+	log_line("cw pin points: good %s (sand %.1f m in, %.1f m off), far %s (%.1f m off); the lighthouse %s, beach poi %s" % [good,
+		Landscape.coast_inland(good.x, good.y), good.distance_to(Vector2(lh.x, lh.z)), far, far.distance_to(Vector2(lh.x, lh.z)), lh, poi.get("beach", Vector3.INF)])
+	# --- cw_pin_both: only P1 up (P2 at the ramp's foot): a pin on the right spot comes out after 1 s with the line ---
+	await place_player(q, foot + Vector3(0, 0.4, 0), 0.0)
+	var ev0 := cw.pin_events.size()
+	await _cw_pin_with(p, good, false)
+	var in1 := ms.stamps.size()
+	await wait(1.4)
+	log_line("cw pin one up: in %d -> %d; events %s; it stayed %.2f s; story '%s'" % [in1, ms.stamps.size(), cw.pin_events.slice(ev0), cw.pin_shown_s, st.current()["id"]])
+	check(cw.pin_shown_s >= 0.9 and cw.pin_shown_s <= 1.2 and ms.stamps.is_empty() and "out (one up)" in cw.pin_events.slice(ev0) and not st.flags.has("tower_done"),
+		"cw_pin_both: only one on the deck: the pin stays %.2f s (1) and comes out with \"%s\"" % [cw.pin_shown_s, CoastWatch.LINE_ONE_UP])
+	if _cw_stop_for(["pin_one"]):
+		return
+	# --- cw_pin_unseen (review #7): both up, nobody has looked yet: it comes out ("find it first") ---
+	await place_player(q, deck_b, 0.0)
+	await wait(0.5)
+	ev0 = cw.pin_events.size()
+	await _cw_pin_with(p, good, false)
+	await wait(1.4)
+	log_line("cw pin unseen: events %s" % [cw.pin_events.slice(ev0)])
+	check(ms.stamps.is_empty() and "out (not seen)" in cw.pin_events.slice(ev0) and not st.flags.has("tower_done"),
+		"cw_pin_unseen: both up but nobody found it through the binoculars yet: the pin comes out with \"%s\"" % CoastWatch.LINE_NOT_SEEN)
+	if _cw_stop_for(["pin_unseen"]):
+		return
+	# --- cw_sighting: P2 (pad) holds LT on the lighthouse: found ---
+	if p.map_open:
+		await tap(KEY_M)
+	await _cw_sight(q, lamp, true)
+	await shot("cw_pin_bino")
+	# cw_bino_label (job 3, general): the zoom label clear of the controls line on P2's half
+	var hq: PlayerHUD = null
+	for h in get_tree().root.find_children("*", "PlayerHUD", true, false):
+		if (h as PlayerHUD).player == q:
+			hq = h
+	var lab_r := Rect2()
+	var hint_r := Rect2()
+	if hq != null:
+		hq._hint_age["foot"] = 0.0            # the controls line shown again (it shows for the first seconds on foot)
+		await physics_frames(3)
+		lab_r = hq.binoculars._level.get_global_rect()
+		hint_r = hq._hint.get_global_rect() if hq._hint.visible and hq._hint.text != "" else Rect2()
+	log_line("cw bino label: zoom label %s, controls line %s ('%s')" % [lab_r, hint_r, hq._hint.text.left(40) if hq != null else "-"])
+	check(hq != null and lab_r.size.x > 0.0 and hint_r.size.x > 0.0 and not lab_r.intersects(hint_r),
+		"cw_bino_label: through the binoculars the zoom label stays clear of the controls line (%s vs %s)" % [lab_r, hint_r])
+	await _cw_sight_end(true)
+	log_line("cw sighting: found by P%d (binoculars %.1fx)" % [cw.sighted_by + 1, q.zoom_level])
+	check(cw.sighted_by == 1, "cw_sighting: P2 on the deck, binoculars (LT) on the lighthouse: found (by P%d)" % (cw.sighted_by + 1))
+	# --- cw_pin_rule (review #1, the rule itself at z 290): x 1875 sand 30 m yes, 1855 (50 m) yes, 1854 (51 m) no,
+	# 1920 (in the sea, 15 m) no ---
+	var rule := {}
+	for x in [1875.0, 1855.0, 1854.0, 1920.0]:
+		rule[x] = cw.pin_why(Vector2(x, 290.0), ms.holder)
+	log_line("cw pin rule at z 290: %s (inland %.1f / %.1f / %.1f / %.1f m)" % [rule, Landscape.coast_inland(1875, 290),
+		Landscape.coast_inland(1855, 290), Landscape.coast_inland(1854, 290), Landscape.coast_inland(1920, 290)])
+	check(rule[1875.0] == "" and rule[1855.0] == "" and rule[1854.0] == "miss" and rule[1920.0] == "miss",
+		"cw_pin_rule: on the sand within 50 m counts (1875, 1855); 51 m off (1854) and in the sea 15 m off (1920) don't (%s)" % rule)
+	if _cw_stop_for(["pin_in_sea", "pin_any"]):
+		return
+	# --- cw_pin_miss: 80 m off on the sand: out after 1 s, the line, still stamp_beach ---
+	ev0 = cw.pin_events.size()
+	await _cw_pin_with(p, far, false)
+	var miss_in := ms.stamps.size()
+	await wait(1.4)
+	log_line("cw pin miss: in %d -> %d; events %s; story '%s'" % [miss_in, ms.stamps.size(), cw.pin_events.slice(ev0), st.current()["id"]])
+	check(cw.pin_shown_s >= 0.9 and cw.pin_shown_s <= 1.2 and ms.stamps.is_empty() and "out (miss)" in cw.pin_events.slice(ev0) and String(st.current()["id"]) == "stamp_beach",
+		"cw_pin_miss: 80 m off: out after 1 s with \"%s\", still '%s'" % [CoastWatch.LINE_MISS, st.current()["id"]])
+	# --- cw_pin_readable: the sheet in the side-by-side view; R_PIN and the sand's width at z 290 in pixels ---
+	var pm := p.paper_map
+	var sheet := pm.paper_rect()
+	var px_m := sheet.size.x / MapState.BOUNDS.size.x
+	log_line("cw pin readable: sheet %s px; R_PIN %.0f m = %.1f px at 1x, %.1f px at 6x; the sand (BEACH_W %.0f m) %.1f / %.1f px" % [
+		sheet.size, cw.pin_r(), cw.pin_r() * px_m, cw.pin_r() * px_m * 6.0, Landscape.BEACH_W, Landscape.BEACH_W * px_m, Landscape.BEACH_W * px_m * 6.0])
+	check(cw.pin_r() * px_m * 6.0 >= 30.0 and cw.pin_r() * px_m >= 6.0,
+		"cw_pin_readable: the pin's circle is %.1f px at 6x (>= 30) and %.1f px at 1x (>= 6) on a %.0f px sheet" % [cw.pin_r() * px_m * 6.0, cw.pin_r() * px_m, sheet.size.x])
+	if _cw_stop_for(["pin_tiny"]):
+		return
+	# --- cw_pin_near + cw_pin_stale: a miss, and 0.4 s later the good pin (real LMB both): the good one stays, the
+	# story moves on (to_beach); the miss's timer doesn't take it out ---
+	ev0 = cw.pin_events.size()
+	await _cw_pin_with(p, far, false)
+	await wait(0.4)
+	await _cw_pin_with(p, good, false)
+	await physics_frames(4)          # the map redraws a frame after the pin goes in
+	await shot("cw_pin_map")
+	await wait(1.6)
+	log_line("cw pin near: stamps %d at %s; events %s; tower_done %s; story '%s'" % [ms.stamps.size(),
+		ms.stamps[0]["pos"] if not ms.stamps.is_empty() else "-", cw.pin_events.slice(ev0), st.flags.has("tower_done"), st.current()["id"]])
+	check(ms.stamps.size() == 1 and st.flags.has("tower_done") and String(st.current()["id"]) == "to_beach",
+		"cw_pin_near: both up, P2 found it, a pin 40 m off on the sand (LMB): it sticks, the story moves on ('%s')" % st.current()["id"])
+	check(ms.stamps.size() == 1 and (ms.stamps[0]["pos"] as Vector2).distance_to(good) < 2.0,
+		"cw_pin_stale: a miss then the good pin within 1 s: the miss's timer doesn't take the good one out")
+	if _cw_stop_for(["pin_old_rule"]):
+		return
+	if p.map_open:
+		await tap(KEY_M)
+	# --- cw_walk_off: it turns to the sea and walks off; P2 standing in its way 10 m out is not taken; gone by 60 m;
+	# never back ---
+	var lf := cw.leave_from
+	var ld := cw.leave_dir
+	if ld != Vector3.ZERO:
+		var inway := lf + ld * 10.0
+		inway.y = Landscape.ground(inway.x, inway.z) + 0.4
+		await place_player(q, inway, 0.0)
+	var gone_s := -1.0
+	var took := false
+	var max_walk := 0.0
+	var shot_done := false
+	var w0 := GameClock._ms
+	while (GameClock._ms - w0) < 70000.0:
+		await wait(0.25)
+		if q.taken_grace > 0.0 or not get_tree().get_nodes_in_group("taken").is_empty():
+			took = true
+		max_walk = maxf(max_walk, cw.leave_walked)
+		if not shot_done and cw.leave_walked > 25.0:
+			shot_done = true
+			if cw.creature != null:
+				await look_at_point(p, cw.creature.global_position + Vector3.UP * 1.5)
+			await shot("cw_walk_off")
+		if cw.creature == null and gone_s < 0.0:
+			gone_s = (GameClock._ms - w0) / 1000.0
+			break
+	await wait(3.0)
+	var back := cw.creature != null
+	log_line("cw walk off: direction %s (the sea is local -X), walked %.1f m, gone after %.1f s, took someone %s, back after %s; mist %.2f" % [
+		ld, max_walk, gone_s, took, back, (get_tree().get_first_node_in_group("mood") as Mood).mist])
+	check(gone_s > 0.0 and max_walk >= CoastWatch.LEAVE_GONE_AT - 1.0 and not took and not back,
+		"cw_walk_off: after the pin it walks off to the sea, gone by 60 m (%.1f s), takes nobody in its way, never comes back" % gone_s)
+	if _cw_stop_for(["keeper_stays"]):
+		return
+	# --- cw_to_beach_lighthouse: story at to_beach, P1 on foot 100 m inland from the lighthouse: done ---
+	var by_lh := Vector3(lh.x - 100.0, 0, lh.z)
+	by_lh.y = Landscape.ground(by_lh.x, by_lh.z) + 0.5
+	var sid0 := String(st.current()["id"])
+	await place_player(p, by_lh, 0.0)
+	await wait(2.0)
+	log_line("cw to_beach: '%s' -> '%s' with P1 100 m from the lighthouse" % [sid0, st.current()["id"]])
+	check(sid0 == "to_beach" and String(st.current()["id"]) != "to_beach",
+		"cw_to_beach_lighthouse: on foot 100 m from the lighthouse, 'to_beach' is done ('%s')" % st.current()["id"])
+	if _cw_stop_for(["to_beach_old"]):
+		return
+	# --- cw_map_zoom_pad (review #15): P2 with the map on the pad: D-Down opens it, Y zooms in (1.5), B out (1.0) ---
+	ms.holder = 1
+	await pad_tap(JOY_BUTTON_DPAD_DOWN)
+	await physics_frames(3)
+	var z0 := q.paper_map.zoom
+	await pad_tap(JOY_BUTTON_Y)
+	var z1 := q.paper_map.zoom
+	await pad_tap(JOY_BUTTON_B)
+	var z2 := q.paper_map.zoom
+	await pad_tap(JOY_BUTTON_DPAD_DOWN)
+	log_line("cw map zoom pad: open %s, zoom %.2f -> Y %.2f -> B %.2f" % [q.map_open, z0, z1, z2])
+	check(absf(z0 - 1.0) < 0.01 and absf(z1 - 1.5) < 0.01 and absf(z2 - 1.0) < 0.01,
+		"cw_map_zoom_pad: P2 on the pad zooms the map in with Y (%.2f) and out with B (%.2f)" % [z1, z2])
+	if _cw_stop_for(["pad_no_zoom"]):
+		return
+	# --- cw_pin_swapped (review #7): the other way round, the other devices: P1 the binoculars (keyboard, RMB),
+	# P2 the map (pad, A): the same pin counts (the puzzle reset to stamp_beach: declared) ---
+	cw.reset()
+	st.flags.erase("tower_done")
+	st.jump_to(st.index_of("stamp_beach"))
+	ms.stamps.clear()
+	ms.holder = 1
+	p.has_binoculars = true
+	q.has_binoculars = false
+	await place_player(p, deck_a, 0.0)
+	await place_player(q, deck_b, 0.0)
+	await wait(0.5)
+	await _cw_sight(p, lamp, false)
+	await _cw_sight_end(false)
+	ev0 = cw.pin_events.size()
+	await _cw_pin_with(q, good, true)
+	await wait(1.6)
+	if q.map_open:
+		await pad_tap(JOY_BUTTON_DPAD_DOWN)
+	log_line("cw pin swapped: found by P%d; events %s; tower_done %s" % [cw.sighted_by + 1, cw.pin_events.slice(ev0), st.flags.has("tower_done")])
+	check(cw.sighted_by == 0 and st.flags.has("tower_done") and ms.stamps.size() == 1,
+		"cw_pin_swapped: P1 finds it (RMB), P2 pins it on the pad (A): it counts")
+	check(true, "cw_pin_shots: the deck through the binoculars at the lighthouse and the map at 6x with the pin (LOOKED AT)")
+	_ts_set(1.0)
+
+
+## L10: Naresh's note at the lay-by (walked to with the real keys, read with E; the box fits P1's half); every watchtower
+## sound logged where it plays in one pass (declared: the players put where each sound happens, the catch called, the
+## map dropped by its own call); the deck's wind and surf heard on the deck, not at the ramp's foot; every new text
+## names its keys for both devices (t_hud_text's key scan).
+func t_cw_texts() -> void:
+	_cw_speed_on()
+	var cw := _cw()
+	var p := p1()
+	var q := p2()
+	var st: Story = boot.story
+	var b: LevelBuilder = boot.builder
+	var foot: Vector3 = b.poi["coast_tower_ramp_foot"]
+	var deck: Vector3 = b.poi["coast_tower_deck"]
+	await _cw_jump()
+	await wait(1.0)
+	if cw.creature == null:
+		cw.spawn()
+		await physics_frames(3)
+	var cr := cw.creature
+	var h1: PlayerHUD = boot.huds[0]
+	# --- cw_note: P1 walks to the post by the van (W, real keys) and reads the note (E) ---
+	var nread := false
+	var fits := false
+	var walked := false
+	if cw.note != null:
+		var nt := cw.note
+		var front := nt.global_position + nt.global_transform.basis.z * 0.9
+		front.y = Landscape.ground(front.x, front.z)
+		walked = await walk_to(p, front, "to Naresh's note", 0.5, 25.0)
+		await look_at_point(p, nt.global_position)
+		await tap(KEY_E)
+		await wait(0.6)
+		nread = st.notes.any(func(nn): return String(nn["id"]) == "tower")
+		fits = h1._note.visible and h1.get_global_rect().encloses(h1._note.get_global_rect())
+		await shot("cw_note")
+	log_line("cw note: there %s, walked to it %s, read %s, the box fits P1's half %s" % [cw.note != null, walked, nread, fits])
+	check(walked and nread and fits,
+		"cw_note: P1 walks to the fence post by the van and reads Naresh's note (E): it's in the journal; the text box fits P1's half")
+	if _cw_stop_for(["note_missing"]):
+		return
+	# --- cw_sounds_logged: the creak, the gulls, a shell, a box lifted off, the map dropping: each logged once where it
+	# plays; the deck's bed within earshot of the deck, out of earshot at the ramp's foot ---
+	cw.sounds.clear()
+	cr.passive = true
+	await place_player(p, _cw_on_ramp_pt(cw, 0.30, -0.35), 0.0)
+	await place_player(q, _cw_on_ramp_pt(cw, 0.40, 0.35), 0.0)
+	await wait(1.5)
+	await place_player(q, cw.layby + Vector3(2.0, 0.5, 0), 0.0)
+	var gmid := cw.gull_mid()
+	await place_player(p, _cw_ground_l(cw, 0.95 + 4.5, cw.to_local2(gmid).y) + Vector3(0, 0.4, 0), 0.0)
+	await wait(0.5)
+	var sh: Carryable = cw.shells[4]
+	var land := cr.global_position + Vector3(6.0, 0, 0)
+	sh.global_position = Vector3(land.x, Landscape.ground(land.x, land.z) + 1.5, land.z)
+	sh.linear_velocity = Vector3.ZERO
+	sh.reset_physics_interpolation()
+	sh.throw_from(null, Vector3.DOWN)
+	await wait(1.5)
+	cr.passive = false
+	await _cw_box_on(p, cw, 1)
+	if not p.in_box and p.held is CardboardBox:
+		await tap(KEY_E)
+		await physics_frames(3)
+	if p.in_box:
+		cw.box_catch(p)
+	await wait(0.5)
+	cw._drop_map()
+	await wait(0.5)
+	var counts := {}
+	for nm in ["creak", "gulls", "shell", "lift", "map"]:
+		counts[nm] = cw.sounds.count(nm)
+	var bed_ok: bool = cw._bed.size() == 2 and cw.bed_at.distance_to(foot) > CoastWatch.BED_HEAR \
+		and cw.bed_at.distance_to(deck) < CoastWatch.BED_HEAR and cw._bed[0].max_distance == CoastWatch.BED_HEAR
+	log_line("cw sounds: %s; the bed %.1f m from the ramp's foot, %.1f m from the deck (heard within %.0f m)" % [counts,
+		cw.bed_at.distance_to(foot), cw.bed_at.distance_to(deck), CoastWatch.BED_HEAR])
+	check(int(counts["creak"]) >= 1 and int(counts["gulls"]) == 1 and int(counts["shell"]) == 1 and int(counts["lift"]) == 1 and int(counts["map"]) == 1 and bed_ok,
+		"cw_sounds_logged: the creak, the gulls, a shell, the box lifted, the map dropping each play and log where they happen (%s); the wind and surf only on the deck (%s)" % [counts, bed_ok])
+	if _cw_stop_for(["creak_silent"]):
+		return
+	# --- cw_texts_keys: every new text names its keys for both devices ---
+	var texts := [["first line", cw.first_line()], ["note", CoastWatch.NOTE_TEXT], ["pin lines", CoastWatch.LINE_MISS + " | " + CoastWatch.LINE_ONE_UP + " | " + CoastWatch.LINE_NOT_SEEN + " | " + CoastWatch.LINE_FOUND]]
+	for o in st.objectives:
+		if String(o.get("id", "")) in ["tower", "stamp_beach"]:
+			texts.append([String(o["id"]), String(o.get("text", "")) + " | " + String(o.get("hint", ""))])
+	var rx := RegEx.create_from_string(r"\((?:hold |tap )?(?:[A-Z]|Ctrl|Space)[),]|\b(?:press|hold|with|Hold|Press) (?:[A-Z]|Ctrl|Space)\b(?! /| or | \()|\b[A-Z] starts\b")
+	var bad: Array = []
+	for t in texts:
+		var m := rx.search(String(t[1]))
+		if m != null:
+			bad.append("%s: '%s'" % [t[0], m.get_string()])
+	log_line("cw texts keys: %d texts, keyboard-only %s" % [texts.size(), bad])
+	check(texts.size() >= 5 and bad.is_empty(), "cw_texts_keys: the watchtower's texts name the pad button beside every keyboard key (%s)" % [bad])
+	_ts_set(1.0)
+
+
 ## Box your partner with the real button (`pad`: P2's X, else P1's E), watched from the press: at 0.1, 0.5 and 2 s
 ## after the box goes on, the top of the boxed player's avatar (its meshes, world AABB) stays >= 0.02 m under the
 ## box's top; a picture from the partner's eyes each time (job 3: a whole head showed above the box). Returns samples.

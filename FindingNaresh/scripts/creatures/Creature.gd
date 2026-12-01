@@ -111,6 +111,9 @@ var turn_cap := 0.0                  ## deg/s at most while turning to "face" (0
 ## #7, the watchtower's keeper (CoastWatch); all off by default, so no other creature changes:
 var sight_head := false              ## its field of view is centred on its head (head_forward), not its body
 var sight_up_deg := INF              ## someone more than this above its eyes' horizontal isn't seen
+## #7 (job 3): false = the engine and the horn don't draw it to the van (the watchtower's keeper: its puzzle decides
+## when the van matters, spec L8); a horn is then an ordinary noise
+var hears_van := true
 var head_yaw := NAN                  ## a puzzle turns the head itself (rad from the body; NAN: look_point)
 var fov_deg := FOV_DEG               ## its field of view
 var skin_color := Color(0.16, 0.17, 0.2, 0.82)
@@ -558,9 +561,10 @@ func _listen() -> void:
 		if pos.distance_to(global_position) <= float(s["radius"]):
 			# the engine running only draws it to the van; the horn does both
 			if s["what"] == "engine":
-				_want_van()
+				if hears_van:
+					_want_van()
 				continue
-			if s["what"] == "horn":
+			if s["what"] == "horn" and hears_van:
 				_want_van()
 				continue
 			# a door or the tarp: it looks at the van's side, not into its middle

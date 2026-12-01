@@ -45,6 +45,13 @@ const P2_OPENING := [
 	["Get into the van with P1", "Join P1 in the van when the gear is loaded."],
 ]
 
+## #7 the coast watchtower (spec L9 / L10): the hints. Keys name both devices, "(keyboard / pad)", as every text does
+## (`t_hud_text`'s key scan); planted `tower_keys_kb`: keyboard keys only.
+const TOWER_HINT := "It walks round the tower and looks out at each corner, never back the way it came. Move when its back is to you: one peeks and says go, the other moves, then swap. One up the ramp at a time: two on it and it creaks. Mind the gulls on the rail. The boxes by the road: keep still when it looks."
+const TOWER_HINT_KB := "It walks round the tower and looks out at each corner. Keep low (Ctrl) and peek (hold RMB). One up the ramp at a time: two on it and it creaks."
+const STAMP_HINT := "One looks through the binoculars (hold RMB / LT): the white lighthouse stands on the rocks at the north end of Bessi beach. It isn't on the map: tell the one with the map where it is, against the shore and the roads. Open the map (M / D-Down), zoom in (wheel / Y) and stick the napin on it (LMB / A)."
+const STAMP_HINT_KB := "One looks through the binoculars (hold RMB): the white lighthouse stands on the rocks. Open the map (M), zoom in (wheel) and stick the napin on it (LMB)."
+
 ## Objectives in order. `done` is checked a few times a second.
 var objectives: Array = []
 
@@ -112,14 +119,16 @@ func setup(b: Node) -> void:
 			"hint": "Beach Road runs down from the pass. The watchtower stands off the road on the left, high on its legs. From up there you'd see the whole coast.",
 			"done": func(): return _near_on_foot("coast_tower", 100.0) or _van_near("coast_tower", 100.0)},
 		{"id": "tower", "text": "Something paces round the watchtower. Get up it without being seen",
-			"hint": "Keep low (Ctrl / B) and keep cover between you and it; peek out (hold RMB / LT) to watch where it goes. Move when it's on the far side. A box from the stack by the road works too - keep still when it looks. The ramp is at the back.",
+			"hint": TOWER_HINT_KB if Plant.on("tower_keys_kb") else TOWER_HINT,
 			"done": func(): return _on_deck("coast_tower_deck")},
-		{"id": "stamp_beach", "text": "From the top: find Bessi beach and put the napin on it",
-			"hint": "Look out to the sea: the long beach with the stalls, the rose-shaped hill behind it. Whoever has the map opens it (M / D-pad down), moves the pencil over the beach and sticks the napin in. The nav in the van will point there.",
-			"done": func(): return _stamp_near("beach", 300.0)},
+		{"id": "stamp_beach", "text": "From the top: find the lighthouse at Bessi and put the napin on it",
+			"hint": STAMP_HINT_KB if Plant.on("tower_keys_kb") else STAMP_HINT,
+			# #7 L9: the watchtower judges the pin (the lighthouse, on the sand, both up, the other one found it)
+			"done": func(): return flags.has("tower_done")},
 		{"id": "to_beach", "text": "Down to Bessi beach",
 			"hint": "Down the Beach Road to the loop round the rose-shaped hill, then east to the sea: the promenade with the stalls.",
-			"done": func(): return _near_on_foot("beach", 90.0) or _near_on_foot("photo_spot", 60.0)},
+			"done": func(): return _near_on_foot("beach", 90.0) or _near_on_foot("photo_spot", 60.0) \
+				or (_near_on_foot("lighthouse", 120.0) and not Plant.on("to_beach_old"))},
 		{"id": "photo", "text": "Find where Naresh's photo was taken",
 			"hint": "Only P2 has the photo (their phone, P / D-pad right). In it, things line up: something tall right behind something else, a mast over a roof. P2 describes it; the other looks around (binoculars, tags). Then walk until it all lines up, and look the way the photo does.",
 			"done": func(): return flags.has("photo_spot")},

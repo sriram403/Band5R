@@ -115,6 +115,7 @@ func setup(xf: Transform3D, ramp_foot: Vector3, _arrive: Vector3, ground: Callab
 	if Plant.on("rows"):
 		_plant_rows()
 	_build_gulls()
+	_build_bed()
 	print("[cw] placed %d pieces, %d spots, %d trees, %d shells" % [pieces.size(), spots.size(), trees.size(), shells.size()])
 
 
@@ -243,6 +244,19 @@ func _build_layby() -> void:
 		_place(post, Vector3(0.13, 1.25, 0.13), w, _rand(0, 40), "post", 0.25, Vector2(0, float(lean[i])))
 		fence_posts.append(post)
 		tops.append(post.transform * Vector3(0, 0.45, 0))
+	# L10: Naresh's note pinned to the road-facing side of the post nearest the van (build time: local transforms only)
+	if not Plant.on("note_missing"):
+		var p0 := fence_posts[0]
+		var face := Vector3.ZERO
+		for ax in [p0.transform.basis.x, -p0.transform.basis.x, p0.transform.basis.z, -p0.transform.basis.z]:
+			var a: Vector3 = ax
+			a.y = 0.0
+			a = a.normalized()
+			if face == Vector3.ZERO or a.dot(-ts) > face.dot(-ts):
+				face = a
+		var at := p0.transform * Vector3(0, 0.36, 0) + face * 0.066
+		note = NareshNote.make(self, "tower", at, 0.0, NOTE_TEXT)
+		note.transform = Transform3D(Basis.looking_at(-face, Vector3.UP), at)
 	for i in 3:
 		for hgt in [0.0, -0.4]:
 			var a: Vector3 = tops[i] + Vector3.UP * hgt
@@ -903,6 +917,8 @@ func _keeper_round() -> Dictionary:
 	if kp_phase in ["lift", "carry"] and _carry != null:
 		_kp_last_ms = now
 		return _carry_tick(dt)
+	if kp_phase == "leave":
+		return _leave_goal()               # L9: off to the sea
 	if van_mode:
 		# L8: to the van and round it (no _kp_last_ms: once it's over it goes back to the nearest corner)
 		kp_phase = "van"
@@ -1037,6 +1053,9 @@ func _physics_process(delta: float) -> void:
 	_creak_tick(delta)
 	_gull_tick(delta)
 	_van_tick(delta)
+	_deck_tick(delta)
+	_leave_tick(delta)
+	_bed_tick()
 	_check_t -= delta
 	if _check_t > 0.0:
 		return
@@ -1064,6 +1083,19 @@ func _physics_process(delta: float) -> void:
 		spawn()
 
 
+## L10: the keeper's first line (on spawn), keys for both devices as every text names them (planted: keyboard only).
+const FIRST_LINE := "Something tall is walking round the watchtower, slow, like a guard on his round. It stops at each corner and looks out. Keep low (Ctrl / B) behind things and peek (hold RMB / LT) to watch it."
+const FIRST_LINE_KB := "Something tall is walking round the watchtower, slow, like a guard on his round. Keep low (Ctrl) behind things and peek (hold RMB) to watch it."
+## L10: Naresh's note on the fence post nearest the van.
+const NOTE_TEXT := "They like high places. This one keeps watch like the coast guard did: it walks round, looks out at every corner, and never looks back the way it came. Stay behind it, and keep quiet: it turns to a noise. - N."
+var note: NareshNote = null
+
+
+## The keeper's first line as the game says it.
+func first_line() -> String:
+	return FIRST_LINE_KB if Plant.on("tower_keys_kb") else FIRST_LINE
+
+
 func spawn() -> void:
 	if creature != null:
 		return
@@ -1083,6 +1115,7 @@ func spawn() -> void:
 		creature.sight_cap = 0.0
 	creature.head_yaw = 0.0
 	creature.director = _keeper_round
+	creature.hears_van = false                  # L8: the van's rules are the puzzle's (CoastWatch._van_tick)
 	creature.beams = true                       # L3: its eye glow shows as two faint beams in the mist
 	creature.box_catch = box_catch              # L4: caught in a box = the box lifted off, not taken
 	creature.took.connect(_on_took)             # L5: taken with the map = the map falls on its pile
@@ -1106,7 +1139,7 @@ func spawn() -> void:
 		for n in get_tree().get_nodes_in_group("player"):
 			var p := n as PlayerRig
 			if p.global_position.distance_to(tower_xf.origin) < WAKE + 40.0:
-				p.say("Something tall is pacing round the foot of the watchtower, slow, round and round.\n\nIt hasn't seen you. Keep low (Ctrl / B), keep things between you and it, and peek out (hold RMB / LT) to watch it. The boxes by the road might help.", 11.0)
+				p.say(first_line(), 11.0)
 
 
 ## F1 (Puzzles, or a story jump to the tower or before): the creature gone
@@ -1162,6 +1195,15 @@ func reset() -> void:
 	van_mode = false
 	van_why = ""
 	van_events.clear()
+	# L9: nobody has found the lighthouse, no pin waiting to come out, the keeper not leaving
+	sighted_by = -1
+	_sight_t = [0.0, 0.0]
+	_pending.clear()
+	_judged = null
+	pin_events.clear()
+	leave_from = Vector3.INF
+	leave_walked = 0.0
+	_fade_t = 0.0
 
 
 ## The ramp (LevelLandmarks._lookout): 1.8 m wide, from the deck's back edge (local z 2.6, 16 m up) down at 28 deg to
@@ -1213,6 +1255,10 @@ func _update_mist() -> void:
 			var p := n as Node3D
 			dmin = minf(dmin, Vector2(p.global_position.x - tower_xf.origin.x, p.global_position.z - tower_xf.origin.z).length())
 		m = clampf((MIST_FAR - dmin) / (MIST_FAR - MIST_NEAR), 0.0, 1.0)
+	else:
+		# L9: the pin's done: the mist eases out over MIST_EASE_S
+		m = maxf(0.0, _mist_now - get_physics_process_delta_time() / MIST_EASE_S)
+	_mist_now = m
 	if mist_hold >= 0.0:
 		m = mist_hold
 	mood.mist = m
@@ -1268,6 +1314,7 @@ func box_catch(p: PlayerRig) -> void:
 		return
 	print("[cw] box %s caught over P%d at %s" % [b.name, p.index + 1, p.global_position])
 	box_events.append("%s caught" % b.name)
+	play_sound("lift", "pickup", b.global_position, -2.0)       # L10: the box lifted off you
 	if Plant.on("box_spawn_new"):
 		_new_stack_box()
 	if Plant.on("box_dropped_where_caught"):
@@ -1396,6 +1443,7 @@ func _drop_map() -> void:
 	var at := pile_at + tower_xf.basis * Vector3(0.6, 0, -0.5)
 	at.y = _ground.call(at.x, at.z) + 0.01
 	TowerMap.drop_at(get_tree().get_first_node_in_group("world_root"), at, randf_range(0, TAU))
+	play_sound("map", "paper_close", at + Vector3.UP * 1.4, -4.0)   # L10: the map flutters down onto the pile
 
 
 ## A save loaded (SaveGame.apply): a map lying on the pile is lying there again (L5; the full mid-puzzle load rule is
@@ -1441,6 +1489,37 @@ var _gull_heard := 0
 func gull_hear() -> float:
 	return 200.0 if Plant.on("gulls_far") else GULL_HEAR
 var sounds: Array[String] = []   ## every sound as it happens: "creak", "gulls", ... (tests)
+
+
+## L10: the wind and the surf heard from the deck only (a source over the deck, BED_HEAR m): up there the sea is close.
+const BED_HEAR := 25.0
+var bed_at := Vector3.INF
+var _bed: Array[NoiseLoop] = []
+
+
+## The bed plays only while someone is within earshot (its noise is made sample by sample: silent costs nothing).
+func _bed_tick() -> void:
+	var near := false
+	for n in get_tree().get_nodes_in_group("player"):
+		if (n as Node3D).global_position.distance_to(bed_at) < BED_HEAR + 10.0:
+			near = true
+	for b in _bed:
+		b.target = 0.6 if near else 0.0
+
+
+func _build_bed() -> void:
+	bed_at = tower_xf * Vector3(0, 17.2, 0)
+	for k in [NoiseLoop.Kind.WIND, NoiseLoop.Kind.WATER]:
+		var n := NoiseLoop.new()
+		n.name = "DeckWind" if k == NoiseLoop.Kind.WIND else "DeckSurf"
+		n.kind = k
+		n.max_distance = BED_HEAR
+		n.volume_db = -8.0
+		n.target = 0.0
+		n.position = bed_at            # this node sits at the world's origin: local = world
+		add_child(n)
+		_bed.append(n)
+	print("[cw] sound bed (wind, surf) at %s, heard within %.0f m" % [bed_at, BED_HEAR])
 
 
 ## A sound the players hear: the Sfx and a log line where it plays (L10, cw_sounds_logged).
@@ -1761,9 +1840,236 @@ func _van_goal() -> Dictionary:
 		goal = c + Vector3(cos(a), 0, sin(a)) * Creature.VAN_ORBIT
 	var here := tower_xf.origin
 	var out := Vector3(goal.x - here.x, 0, goal.z - here.z)
-	if out.length() > LEASH:
+	if out.length() > LEASH and not Plant.on("no_leash"):
 		goal = here + out.normalized() * LEASH
 		goal.y = _ground.call(goal.x, goal.z)
 		return {"goal": goal, "speed": VAN_SPEED, "face": c}
 	goal.y = _ground.call(goal.x, goal.z)
 	return {"goal": goal, "speed": VAN_SPEED}
+
+
+# --- L9: the pin near the lighthouse (spec L9 + review #1 / #7), the deck reveal, the keeper walks off -----------------
+## A good pin: within R_PIN m (flat) of the lighthouse AND on the printed beach sand (0 <= coast_inland < BEACH_W: a pin
+## in the sea is wrong, review #1), placed while BOTH stand on the deck, after the OTHER one (not the map's holder) has
+## found the lighthouse through the binoculars from the deck (review #7: both jobs). Anything else stays PIN_SHOW s and
+## comes out again with a line saying why; only that pin comes out (a later good one stays). The first time anyone
+## stands on the deck the map gets what you see from up there (not the lighthouse, not the beach).
+const R_PIN := 50.0
+const PIN_SHOW := 1.0
+const SIGHT_DEG := 3.0           ## the lamp within this of the binoculars' centre ...
+const SIGHT_HOLD := 0.5          ## ... this long (s) = found
+const LEAVE_SPEED := 1.3
+const LEAVE_FADE_AT := 40.0
+const LEAVE_GONE_AT := 60.0
+const LEAVE_FADE_S := 6.0
+const MIST_EASE_S := 20.0
+const COAST_REVEAL_Z := -250.0   ## the Coast Road shows from the loop north to here (world z)
+const LINE_MISS := "That's not it. It doesn't match what I can see."
+const LINE_ONE_UP := "You need the other one up here too: one on the binoculars, one on the map."
+const LINE_NOT_SEEN := "Find it first: the one with the binoculars looks for the lighthouse from up here."
+const LINE_FOUND := "There: the white lighthouse, on the rocks at the end of the beach. It isn't on the map."
+var sighted_by := -1             ## who found the lighthouse through the binoculars from the deck (-1: nobody yet)
+var _sight_t: Array[float] = [0.0, 0.0]
+var deck_seen := false
+var pin_events: Array[String] = []   ## "judged ...", "out (miss)", "good at ...": tests read it
+var _judged = null               ## the stamp (by identity) last judged
+var _pending: Array = []         ## [{s: stamp, t: ms, why, at: ms}]
+var pin_shown_s := -1.0          ## how long the last wrong pin stayed in before it came out (tests)
+var leave_from := Vector3.INF
+var leave_dir := Vector3.ZERO
+var leave_walked := 0.0
+var _fade_t := 0.0
+var _mist_now := 0.0
+
+
+func _poi(key: String) -> Vector3:
+	var b = get_tree().current_scene.get("builder")
+	if b == null or not b.poi.has(key):
+		return Vector3.INF
+	return b.poi[key]
+
+
+## Feet on the deck (6.4 x 5.2 m, 16 m up).
+func on_deck_p(p: Node3D) -> bool:
+	var l := tower_xf.affine_inverse() * p.global_position
+	return absf(l.x) <= 3.2 and absf(l.z) <= 2.6 and l.y > 15.5 and l.y < 16.7
+
+
+func _players() -> Array:
+	var out := []
+	for n in get_tree().get_nodes_in_group("player"):
+		out.append(n)
+	out.sort_custom(func(a, b): return a.index < b.index)
+	return out
+
+
+func _deck_tick(dt: float) -> void:
+	var lamp := _poi("lighthouse_lamp")
+	for n in _players():
+		var p := n as PlayerRig
+		var on := on_deck_p(p)
+		if on and not deck_seen:
+			_deck_reveal()
+		if p.index > 1:
+			continue
+		if on and p.has_binoculars and p.zoom > 2.0 and lamp != Vector3.INF and not tower_done():
+			var f := -p.head.global_transform.basis.z
+			var to := (lamp - p.head.global_position).normalized()
+			if rad_to_deg(f.angle_to(to)) < SIGHT_DEG:
+				_sight_t[p.index] += dt
+			else:
+				_sight_t[p.index] = 0.0
+			if _sight_t[p.index] >= SIGHT_HOLD and sighted_by != p.index:
+				sighted_by = p.index
+				p.say(LINE_FOUND, 5.0)
+				print("[cw] P%d found the lighthouse through the binoculars" % (p.index + 1))
+		else:
+			_sight_t[p.index] = 0.0
+	_pin_tick()
+
+
+func _deck_reveal() -> void:
+	deck_seen = true
+	var ms = get_tree().current_scene.get("map_state")
+	if ms == null:
+		return
+	for r in ms.roads:
+		var nm := String(r["name"])
+		if nm == "beach_road" or nm == "bessi_loop":
+			(r["chunks"] as Array).fill(true)
+		elif nm == "coast_road":
+			# from the loop north to COAST_REVEAL_Z: the chunks from its start until the first one north of it
+			var pts: PackedVector2Array = r["pts"]
+			var chunks: Array = r["chunks"]
+			for c in chunks.size():
+				var i0: int = c * MapState.ROAD_CHUNK
+				if i0 < pts.size() and pts[i0].y >= COAST_REVEAL_Z:
+					chunks[c] = true
+				else:
+					break
+	ms._reveal_landmark("roses")
+	if Plant.on("lighthouse_on_map"):
+		# planted: as if the lighthouse were printed on the map
+		var lh := _poi("lighthouse")
+		ms.landmarks.append({"id": "lighthouse", "label": "Lighthouse", "icon": "tower", "pos": Vector2(lh.x, lh.z), "revealed": true})
+	ms.changed.emit()
+	print("[cw] the deck: the map now shows Beach Road, the Bessi loop, the Coast Road to z %.0f and Bessi" % COAST_REVEAL_Z)
+
+
+func _pin_tick() -> void:
+	var ms = get_tree().current_scene.get("map_state")
+	var st = get_tree().current_scene.get("story")
+	if ms == null or st == null:
+		return
+	var now := GameClock._ms
+	for pend in _pending.duplicate():
+		if now < float(pend["t"]):
+			continue
+		_pending.erase(pend)
+		for i in ms.stamps.size():
+			if is_same(ms.stamps[i], pend["s"]):
+				ms.stamps.remove_at(i)
+				ms.changed.emit()
+				_pin_line(String(pend["why"]))
+				pin_events.append("out (%s)" % pend["why"])
+				pin_shown_s = (now - float(pend["at"])) / 1000.0
+				print("[cw] the pin came out (%s)" % pend["why"])
+				break
+	if ms.stamps.is_empty() or tower_done():
+		return
+	var s = ms.stamps[0]
+	if is_same(s, _judged):
+		return
+	_judged = s
+	if String(st.current()["id"]) != "stamp_beach":
+		return
+	var pos: Vector2 = s["pos"]
+	var why := pin_why(pos, ms.holder)
+	if why == "":
+		_pin_good(pos)
+	else:
+		_pending.append({"s": s, "t": now + PIN_SHOW * 1000.0, "why": why, "at": now})
+		pin_events.append("judged %s at (%.0f, %.0f)" % [why, pos.x, pos.y])
+		print("[cw] a pin at (%.0f, %.0f): %s" % [pos.x, pos.y, why])
+
+
+## The radius a good pin may be off the lighthouse (planted `pin_tiny`: 5 m).
+func pin_r() -> float:
+	return 5.0 if Plant.on("pin_tiny") else R_PIN
+
+
+## "" for a good pin at `pos` (world xz) by the map's holder `holder`, else why not: "one up", "not seen", "miss".
+func pin_why(pos: Vector2, holder: int) -> String:
+	var lh := _poi("lighthouse")
+	var d := pos.distance_to(Vector2(lh.x, lh.z))
+	if Plant.on("pin_any"):
+		return ""
+	if Plant.on("pin_old_rule"):
+		var bch := _poi("beach")
+		return "" if pos.distance_to(Vector2(bch.x, bch.z)) < 300.0 else "miss"
+	var pl := _players()
+	var both: bool = pl.size() >= 2 and on_deck_p(pl[0]) and on_deck_p(pl[1])
+	if not both and not Plant.on("pin_one"):
+		return "one up"
+	if (sighted_by < 0 or sighted_by == holder) and not Plant.on("pin_unseen"):
+		return "not seen"
+	var inland := Landscape.coast_inland(pos.x, pos.y)
+	var sand := inland >= 0.0 and inland < Landscape.BEACH_W
+	if d > pin_r() or (not sand and not Plant.on("pin_in_sea")):
+		return "miss"
+	return ""
+
+
+func _pin_line(why: String) -> void:
+	var t := LINE_MISS if why == "miss" else (LINE_ONE_UP if why == "one up" else LINE_NOT_SEEN)
+	for n in _players():
+		(n as PlayerRig).say(t, 4.0)
+
+
+## A good pin: the puzzle's done (Story's stamp_beach reads the flag), the keeper leaves.
+func _pin_good(pos: Vector2) -> void:
+	var st = get_tree().current_scene.get("story")
+	st.flags["tower_done"] = true
+	pin_events.append("good at (%.0f, %.0f)" % [pos.x, pos.y])
+	print("[cw] a good pin at (%.0f, %.0f): the keeper leaves" % [pos.x, pos.y])
+	if not Plant.on("keeper_stays"):
+		_keeper_leave()
+
+
+## It stops, turns to the sea and walks off into the mist, fading; it never comes back (tower_done).
+func _keeper_leave() -> void:
+	if creature == null or not is_instance_valid(creature):
+		return
+	creature.passive = true
+	kp_phase = "leave"
+	leave_from = creature.global_position
+	leave_dir = tower_xf.basis * Vector3(-1, 0, 0)
+	leave_dir.y = 0.0
+	leave_dir = leave_dir.normalized()
+	leave_walked = 0.0
+	_fade_t = 0.0
+	if not _funnel.is_empty():
+		Creature.funnels.erase(_funnel)
+		_funnel = {}
+
+
+func _leave_tick(dt: float) -> void:
+	if kp_phase != "leave" or creature == null or not is_instance_valid(creature):
+		return
+	leave_walked = Vector2(creature.global_position.x - leave_from.x, creature.global_position.z - leave_from.z).length()
+	if leave_walked >= LEAVE_FADE_AT:
+		_fade_t += dt
+	var a := clampf(_fade_t / LEAVE_FADE_S, 0.0, 1.0)
+	for g in creature.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).transparency = a
+	if leave_walked >= LEAVE_GONE_AT:
+		print("[cw] the keeper is gone into the mist (%.0f m off)" % leave_walked)
+		creature.queue_free()
+		creature = null
+		kp_phase = "gone"
+
+
+func _leave_goal() -> Dictionary:
+	var g := leave_from + leave_dir * (LEAVE_GONE_AT + 20.0)
+	g.y = _ground.call(g.x, g.z)
+	return {"goal": g, "speed": LEAVE_SPEED}

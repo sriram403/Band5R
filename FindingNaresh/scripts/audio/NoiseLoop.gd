@@ -15,6 +15,7 @@ var target := 0.0                  ## desired loudness 0..1
 var positional := true
 var volume_db := -6.0
 var pitch := 1.0                   ## HUM: 1 = the low hum, higher = the rising whine
+var max_distance := 50.0           ## m, positional: heard no further (#7: the deck's wind and surf, 25 m)
 
 var _player: Node
 var _playback: AudioStreamGeneratorPlayback
@@ -33,7 +34,7 @@ func _ready() -> void:
 	if positional:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.unit_size = 5.0
-		p3.max_distance = 50.0
+		p3.max_distance = max_distance
 		_player = p3
 	else:
 		_player = AudioStreamPlayer.new()

@@ -252,6 +252,9 @@ func _shell_hit(body: Node) -> void:
 	if _thrown:
 		Hearing.emit(global_position, SHELL_LANDS, "shell")
 		print("[cw] sound shell at %s" % global_position)
+		var cwn := get_tree().get_first_node_in_group("coast_watch")
+		if cwn != null:
+			cwn.sounds.append("shell")
 	_thrown = false
 
 

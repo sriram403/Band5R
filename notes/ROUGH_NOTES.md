@@ -1120,3 +1120,15 @@ happened, the fix, and the habit to keep.
   between rows; stopped the runner (creak_off done, creak_single cut short) and reran those rows later. Habit: a
   proof RUNNER with many rows is a running test for its whole length: build the next layer only in files no row
   loads, or wait for the runner to finish (or use a worktree copy).
+- **2026-12-01 (#7 job 3, L8), a test reset the keeper BEFORE moving the van away.** Assumed: `cw.reset()` then
+  putting the van 150 m up the road gives a keeper that wakes on the approach. Reality: the next 0.5 s spawn check
+  found the van still at the lay-by (engine off) and woke it at once, so the following X counted as "the engine
+  started" and the drive-through case tested the wrong trigger (the arrival case passed only by timing). Fix: move the
+  van first, then reset (or reset + spawn in the same frame). Habit: in any test that re-arms a watcher, set the
+  world to the state the watcher should first see BEFORE re-arming it.
+- **2026-12-01 (#7 job 3, L8), two premises in the spec weren't true.** (1) "A director creature has no van senses":
+  its HEARING still sent it into the plain van state on an engine within 40-60 m (only its sight was off) - a
+  keeper-only `hears_van` option. (2) "The van driven 300 m off keeps heating, the keeper stops at 150 m": with it
+  interested the van boils dry in ~20 s at 35 km/h, so the leash only matters for a van left running far off - split
+  into two checks. Habit: before writing a check from a spec's premise, grep the code path the premise relies on
+  (and work out the numbers it implies: 0.12 deg/m x 300 m + the base rate > the 34 deg left to the boil).
