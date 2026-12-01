@@ -157,10 +157,18 @@ func sample(ms: int, step_i: int) -> Array:
 			h["pos"] = pos
 			var d := _flat((g["to"] as Vector3) - pos).length()
 			h["d"] = d
+			# v8 build (spec change 4): at its goal = not judged, and its 2 s start again from here: Problem posed at a
+			# stop (d 0) and was failed on the first sample after the director gave it the next stop 3.6 m away
+			if d <= float(g["arrive"]) + 0.5:
+				h["samples"] = []
+				h["since"] = ms
+				h["last_prog"] = ms
+				h["best"] = d
 			# progress (v8 build, spec change 1): closer to the goal than ever before on this goal (by 5 cm); backing
 			# off a wall or pacing is not progress, so "no progress for 2.0 s" is literally true at the FAIL
-			if not h.has("best") or d < float(h["best"]) - 0.05:
-				h["best"] = d
+			if not h.has("best") or d < float(h["best"]) - 0.05 or proj >= 0.05:
+				# (or a real step toward the goal, 5 cm in 0.1 s: a goal that moves away isn't approached "ever closer")
+				h["best"] = minf(d, float(h.get("best", d)))
 				h["last_prog"] = ms
 			var t := touching(node, h["dir"])
 			if not t.is_empty():

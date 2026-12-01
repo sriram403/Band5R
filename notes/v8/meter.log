@@ -18,3 +18,6 @@
 -- subtotal so far: ~493 game s (8.2 game min) incl. the v8_wait runs
 11:38 | ghat RECORDED 1x #1 (lane a, rec25) | ~25 game s (FAILED step 3: a village creature ~1 km off stuck on fish crates 18.7 s) | ~60 wall s | 1 | lane b beside
 11:38 | ghat 2x #1 (lane b, play) | ~25 game s (same FAIL, same creature) | ~40 wall s | 1 | lane a beside
+11:41 | ghat 2x #2 (lane b, play) | ~211 game s (FAILED step 9: Problem failed the moment its next posed stop was given; rule bug) | ~125 wall s | 1 | lane a beside
+11:41 | ghat RECORDED 1x #2 (lane a, rec25) | ~150 game s (same FAIL at step 9 at 1x: not the speed); stopped by me | ~220 wall s | killed | lane b beside
+-- subtotal: ~904 game s (15.1 game min)
