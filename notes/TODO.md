@@ -14,9 +14,13 @@ being built and tested), so this always shows where the work is right now.
       GPT review done (`gpt_review.md`, 5 must-fix): the comparer / probe ones fixed + re-proved (`b43861f`: clean 5 / 5
       SAME, plants 5 / 5 caught); the walk ones folded into the v8 amendment. The user: A = finish v8 before the game.
       `tscale` merged into `v8` (`ec3df5c`); amendment `../dev/notes/v8/spec_tspeed.md` (per-step "tspeed", drives 1x,
-      test waits / deadlines on game time, self-tuning replay, a 2x ghat walk vs the 1x one) is with GPT for audit
-      (`audit_tspeed_task.md` -> `audit_gpt_of_tspeed.md`); then one Claude builder (`build_task.md`, carries on from
-      WIP `9bc889b`, budget 33 game min), one GPT check, video, the user's OK, merge + push; then the game.
+      test waits / deadlines on game time, a 2x ghat walk vs the 1x one). GPT audit: 12 MUST -> brainstorm with the
+      user: a 2x failure is first judged by the AI from the picture (speed or a real bug); only a speed-looking one is
+      rerun at 1x, that step only, the walk goes on at 2x; a step proved speed-sensitive stays 1x; restarts run at 2x;
+      no automatic replay tool (audit #6, #7, #12 dropped); the user gets ONE plain line: issue, plan, why 1x.
+      **v8 builder round 2 RUNNING** (Claude Opus 5.5 high, `build_task.md`, carries on from WIP `9bc889b`, budget 33
+      game min). Next: one GPT check of its result, the 1x video to the user, the user's OK, merge + push; then the game.
+      Skills pushed (me: no technical detail to the user; questions in one marked block at the top or bottom).
 - [~] **2026-12-01 (game-dev thread): building v8.** GPT credits back (the user): two-model rule, lean. Two blind specs
       running (GPT Astra 6.2 high Standard + Claude Opus 5.5 high) from `../dev/notes/v8/brief.md` -> `spec_gpt.md` /
       `spec_claude.md`; next: cross-audit, merge, one Claude builder on branch `v8` in `../dev`, one GPT check, video,
