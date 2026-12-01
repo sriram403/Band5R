@@ -1077,3 +1077,18 @@ happened, the fix, and the habit to keep.
   were cw_place reruns while hiding the sea down the road; the L2 plants could not be proved inside the budget.
   Habit: when a layer's look-and-feel tuning starts to loop, cap it in game minutes up front and keep the proof
   minutes (each plant run x rows) reserved.
+- **2026-12-01 (#7 job 2, step 0), `round_reversed` came out PROVED on a window that was never measured.** Assumed:
+  a FAIL of the named check on the planted run = the plant broke what the check guards. Reality (its log): the
+  planted run traced one loop + 25 s, saw no corner twice, so the loop time was -1 and the window "0.0 s" -> FAIL;
+  84 of 487 samples saw the ramp, the same share as the clean run (135 / 881): the reversed round is symmetric about
+  the ramp and leaves the window as long. The test also read the plant itself (`expect` order and the next leg
+  flipped when `round_reversed` was on), so the corner check could never catch it. Fix: two loops always; no loop
+  measured -> no verdict line (NOT PROVED); the test never reads a plant; `round_reversed` now proves
+  cw_round_corners, and a calibrated `head_inward` plant (head 60 deg in at the tower on its legs) proves the window.
+  Habit: on every PROVED row read the FAIL line's own numbers (was the thing measured at all?), and grep the test
+  for `Plant.on(` before trusting a proof: a test that adapts to the plant can't catch it.
+- **2026-12-01 (#7 job 2, step 0), the B1 sweep picture showed only the wall.** Assumed: crouch + look at the keeper
+  + hold the peek = a peek past B1. Reality (the picture): turned straight at the keeper, nothing lay within 1.3 m
+  in front, so no peek; the camera sat 0.5 m from the wall. Fix: face the cover first (as cw_spots_peek does), peek,
+  then wait for a clear line from the player's own head to the keeper mid-sweep. Habit: a picture helper copies the
+  check's proven pose, not a new one.

@@ -7438,7 +7438,9 @@ func t_cw_round() -> void:
 	for pl in Plant.all():
 		if pl in ["fov_wide", "keeper_fast", "no_corner_stop", "no_sweep", "looks_back"]:
 			short = true
-	var loops := 1 if not Plant.all().is_empty() else 2
+	# two loops always (a planted run too): one loop + 25 s often saw no corner twice, so no loop time and no window
+	# (job 2: round_reversed "failed" cw_ramp_window on a 0.0 s window that was never measured)
+	var loops := 2
 	var loop_est := (2.0 * (cw.corners[0].distance_to(cw.corners[1]) + cw.corners[1].distance_to(cw.corners[2]))) / CoastWatch.KEEPER_SPEED + 4.0 * CoastWatch.CORNER_S
 	var trace_s := 25.0 if short else loop_est * loops + 25.0
 	var ramp := _cw_ramp_pts(cw)
@@ -7479,9 +7481,8 @@ func t_cw_round() -> void:
 			var dA := (cw.corners[ci] - cw.corners[prev_corner if ci == last_corner else last_corner])
 			dA.y = 0.0
 			dA = dA.normalized()
+			# the spec's next leg (the test never reads a plant: job 2 removed two such reads)
 			var nb := cw.corners[(ci + 1) % 4] - cw.corners[ci]
-			if Plant.on("round_reversed"):
-				nb = cw.corners[(ci + 3) % 4] - cw.corners[ci]
 			nb.y = 0.0
 			var out_sign := signf(dA.signed_angle_to(-nb.normalized(), Vector3.UP))
 			stop_reach = maxf(stop_reach, rad_to_deg(dA.signed_angle_to(hf, Vector3.UP)) * out_sign)
@@ -7541,7 +7542,7 @@ func t_cw_round() -> void:
 	for s in stops:
 		stop_txt.append("K%d %.1f s (%.1f m, sweep %.0f deg)" % [int(s[0]) + 1, float(s[2]) - float(s[1]), float(s[3]), float(s[4])])
 	log_line("cw round trace %.0f s: stops %s" % [t, ", ".join(stop_txt)])
-	var expect := [3, 0, 1, 2] if not Plant.on("round_reversed") else [1, 0, 3, 2]
+	var expect := [3, 0, 1, 2]           # the spec's order from K3: K4, K1, K2, K3
 	var corners_ok := stops.size() >= (1 if short else 4)
 	var sweep_ok := stops.size() >= 1
 	for i in stops.size():
@@ -7584,12 +7585,16 @@ func t_cw_round() -> void:
 				run_n = 0
 		win = best * 0.25
 	var need := maxf(climb + 2.0, 1.2 * climb)
-	log_line("cw ramp window: %.2f s with every ramp point unseen (need >= %.1f s for a %.1f s climb); %d of %d samples saw the ramp" % [
-		win, need, climb, seen_series.count(true), seen_series.size()])
-	check(up and win >= need, "cw_ramp_window: the ramp is out of its sight %.1f s a loop, >= the climb %.1f s + margin (%.1f)" % [win, climb, need])
+	log_line("cw ramp window: %.2f s with every ramp point unseen (need >= %.1f s for a %.1f s climb); %d of %d samples saw the ramp; loop %.1f s" % [
+		win, need, climb, seen_series.count(true), seen_series.size(), loop_t])
+	if loop_t <= 0.0:
+		# no loop measured = no window measured: no verdict line (prove_cw.py reads a missing line as NOT PROVED)
+		log_line("cw_ramp_window NOT MEASURED: no corner was seen twice in the trace")
+	else:
+		check(up and win >= need, "cw_ramp_window: the ramp is out of its sight %.1f s a loop, >= the climb %.1f s + margin (%.1f)" % [win, climb, need])
 	log_line("cw deck: lowest look-up angle at which a deck point would be in its sight %.1f deg (its limit %.0f)" % [deck_up_min, cr.sight_up_deg])
 	check(deck_seen == 0, "cw_deck_unseen: someone standing anywhere on the deck (9 points) is never seen over the round (%d sightings)" % deck_seen)
-	if _cw_stop_for(["sees_up", "round_reversed"]):
+	if _cw_stop_for(["sees_up", "round_reversed", "round_small", "fov_wide", "head_inward"]):
 		return
 	await _cw_sight_head(cw, cr)
 	# --- cw_round_shots: the keeper mid-sweep at a corner, from H2 and from behind B1 peeking ---
@@ -7597,24 +7602,40 @@ func t_cw_round() -> void:
 	var sp: Dictionary = cw.spots
 	var space2: PhysicsDirectSpaceState3D = boot.viewports[0].find_world_3d().direct_space_state
 	for w in [["H2", false], ["B1", true]]:
-		# a corner it sweeps at that this spot's eye (standing / peeking up) can see
-		var eye2: Vector3 = (sp[w[0]]["hide"] as Vector3) + Vector3.UP * 1.6
+		# job 2: the player goes into place first (behind B1: crouched, facing the cover, the peek held, as in
+		# cw_spots_peek), then waits for a corner mid-sweep that their own eye can see (the B1 picture had shown the
+		# wall from 0.5 m: looking straight at the keeper, no peek happened)
+		var hide2: Vector3 = sp[w[0]]["hide"]
+		var tow: Vector3 = (sp[w[0]]["cover"] as Vector3) - hide2
+		tow.y = 0.0
+		await place_player(p, hide2 + Vector3(0, 0.3, 0), atan2(-tow.x, -tow.z))
+		if w[1]:
+			key(KEY_CTRL, true)
+			await wait(0.4)
+			await mouse_button(MOUSE_BUTTON_RIGHT, true)
+			await wait(0.6)
 		var tw := 0
+		var seen_line := false
 		while tw < 9000:
 			await get_tree().physics_frame
 			tw += 1
 			if cw.kp_phase == "corner" and cw.kp_corner_t > 1.5 and cw.kp_corner_t < 3.5:
-				var qv := PhysicsRayQueryParameters3D.create(eye2, cr.global_position + Vector3.UP * 2.2, 1 | 8, [p.get_rid(), q.get_rid(), cr.get_rid()])
+				var qv := PhysicsRayQueryParameters3D.create(p.head.global_position, cr.global_position + Vector3.UP * 2.2, 1 | 8, [p.get_rid(), q.get_rid(), cr.get_rid()])
 				if space2.intersect_ray(qv).is_empty():
+					seen_line = true
 					break
-		await place_player(p, sp[w[0]]["hide"] + Vector3(0, 0.3, 0), 0.0)
+		var aim := cr.global_position + Vector3.UP * 2.0
 		if w[1]:
-			key(KEY_CTRL, true)
-			await wait(0.4)
-		await look_at_point(p, cr.global_position + Vector3.UP * 2.0)
-		if w[1]:
-			await mouse_button(MOUSE_BUTTON_RIGHT, true)
-			await wait(0.5)
+			# keep the peek: turn only as far as the cover still lies in front (pitch to its head, yaw half-way)
+			var dk := aim - p.head.global_position
+			var yk := atan2(-dk.x, -dk.z)
+			p.yaw = p.yaw + angle_difference(p.yaw, yk) * 0.5
+			p.rotation.y = p.yaw
+			p.pitch = atan2(dk.y, Vector2(dk.x, dk.z).length())
+			await physics_frames(10)
+		else:
+			await look_at_point(p, aim)
+		log_line("cw round shot from %s: a clear line to its head mid-sweep %s, peeking %s, %.0f m off" % [w[0], seen_line, p.peeking, p.global_position.distance_to(cr.global_position)])
 		await shot("cw_round_sweep_from_%s" % String(w[0]).to_lower())
 		if w[1]:
 			await mouse_button(MOUSE_BUTTON_RIGHT, false)

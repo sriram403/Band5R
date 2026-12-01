@@ -83,7 +83,12 @@ extends RefCounted
 ##   sight_body      L2: its field of view from its body, not its head (as before)
 ##   fov_wide        L2: a 340 deg field of view (calibrated: the spec's 250 deg can't see 0 / +-30 deg behind)
 ##   sees_up         L2: no 35 deg limit looking up
-##   round_reversed  L2: the round walked the other way (K1 -> K4 -> K3 -> K2)
+##   round_reversed  L2: the round walked the other way (K1 -> K4 -> K3 -> K2); caught by cw_round_corners (job 2: the
+##                   ramp's window stays as long, the round being symmetric about the ramp)
+##   head_inward     L2 (job 2, tried for cw_ramp_window): on its legs its head looks 60 deg in at the tower; the
+##                   window stayed 63 s (the ramp's slab hides anyone on it from the front): not a window plant
+##   round_small     L2 (job 2, tried for cw_ramp_window): the round's front leg 12 m before the ramp's foot; the window
+##                   still 31.5 s (need 11.6): not enough. cw_ramp_window has no proving plant yet (uncertified)
 ##   keeper_blind    L2: it sees nothing (sight 0)
 ##   keeper_fast     L2: it walks its legs at 3.0 m/s
 ##   spawn_any_story L2: it wakes at any story step (the old rule)

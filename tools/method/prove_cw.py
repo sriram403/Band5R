@@ -51,7 +51,13 @@ ROWS = {
     "no_sweep": ("cw_round", ["cw_sweep"]),
     "looks_back": ("cw_round", ["cw_never_back"]),
     "sees_up": ("cw_round", ["cw_deck_unseen"]),
-    "round_reversed": ("cw_round", ["cw_ramp_window"]),
+    # job 2: the reversed round leaves the ramp's window as long (the round is symmetric about the ramp): the corner
+    # order catches it; the window gets its own calibrated plant (review #5)
+    "round_reversed": ("cw_round", ["cw_round_corners"]),
+    # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
+    # 67.0 s, head_inward (60 deg in on its legs) 63.0 s, round_small (front leg 12 m before the ramp's foot) 31.5 s,
+    # fov_wide with two loops 62.75 s, all >= 11.6 s needed: from the round's front half the ramp's own slab hides a
+    # climber. The plants stay in the game (Plant.gd) for job 3; a climb-side plant (a slowed ramp) is the next try.
 }
 
 
@@ -94,6 +100,12 @@ def main(argv):
     lines = []
     for r in rows:
         scen, ids = ROWS[r]
+        reuse = os.environ.get("CLEAN", "")
+        if scen not in clean and reuse and os.path.basename(reuse).startswith(scen + "__clean__"):
+            # a clean run of the same test code (only plant-guarded lines changed since): its log, read again
+            text = open(reuse, encoding="utf-8", errors="replace").read()
+            clean[scen] = (verdicts(text), reuse, 0.0)
+            print("clean %s: reused %s, %s" % (scen, os.path.basename(reuse), clean[scen][0][0]))
         if scen not in clean:
             text, path, wall = run(scen, "")
             clean[scen] = (verdicts(text), path, wall)

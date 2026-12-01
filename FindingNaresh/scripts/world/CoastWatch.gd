@@ -99,7 +99,10 @@ func setup(xf: Transform3D, ramp_foot: Vector3, _arrive: Vector3, ground: Callab
 	fz = fl.z - 1.5            # the poi stands 1.5 m past the ramp's end
 	foot_rel = ramp_foot.y - xf.origin.y
 	print("[cw] ramp foot local z (Fz) %.2f (poi %.2f), its ground %.2f m above the tower's base" % [fz, fl.z, foot_rel])
-	corners = PackedVector3Array([lp(ROUND_X, fz + ROUND_BACK), lp(-ROUND_X, fz + ROUND_BACK), lp(-ROUND_X, ROUND_FRONT), lp(ROUND_X, ROUND_FRONT)])
+	# planted `round_small` (job 2, calibrated for cw_ramp_window): the front leg pulled back to 12 m before the ramp's
+	# foot, so the keeper never walks in front of the deck (where the ramp's own slab hides anyone on it)
+	var front := ROUND_FRONT if not Plant.on("round_small") else fz - 12.0
+	corners = PackedVector3Array([lp(ROUND_X, fz + ROUND_BACK), lp(-ROUND_X, fz + ROUND_BACK), lp(-ROUND_X, front), lp(ROUND_X, front)])
 	patrol = corners
 	_build_layby()
 	_build_spots()
@@ -840,6 +843,7 @@ const HOLD_S := 1.0
 const BACK_S := 1.5
 const TURN_S := 1.5
 const CORNER_S := SWEEP_S + HOLD_S + BACK_S + TURN_S
+const HEAD_INWARD := 60.0        ## deg: the planted `head_inward` (calibrated against cw_ramp_window)
 
 var kp_phase := ""               ## "leg", "corner" ("" before it starts or while busy): tests read it
 var kp_target := 3               ## the corner it walks to / stands at (0..3 = K1..K4)
@@ -887,6 +891,12 @@ func _keeper_round() -> Dictionary:
 	_kp_last_ms = now
 	if kp_phase == "leg":
 		creature.head_yaw = 0.0
+		if Plant.on("head_inward"):
+			# planted (job 2, calibrated): on its legs it looks in at the tower, HEAD_INWARD deg off its way
+			var dl := _flat_dir(corners[kp_from], corners[kp_target])
+			var inw := (corners[0] + corners[2]) * 0.5 - creature.global_position
+			inw.y = 0.0
+			creature.head_yaw = signf(dl.signed_angle_to(inw, Vector3.UP)) * deg_to_rad(HEAD_INWARD)
 		var goal := corners[kp_target]
 		if Vector2(goal.x - creature.global_position.x, goal.z - creature.global_position.z).length() < 0.35:
 			if Plant.on("no_corner_stop"):

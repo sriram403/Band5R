@@ -975,3 +975,22 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   keeper_fast; cw_round_corners / no_corner_stop; cw_sweep / no_sweep; cw_never_back / looks_back; cw_deck_unseen /
   sees_up; cw_ramp_window / round_reversed (may need calibrating: 67 s window vs 11.6 s needed). Rows are in
   `tools/method/prove_cw.py`. Results: clean `t_cw_round` 0 failures (12 checks), clean `t_cw_place` 0 failures.
+
+## 2026-12-01 #7 build job 2, step 0: job 1's proofs (branch `g16`; `notes/watchtower/job2_report.md`)
+- **Results (lane b, `appdata/method/prove_cw.txt`):** L1 `cw_place` clean PASS (no "!is_inside_tree" errors
+  left), 12 / 12 plants PROVED (`belt_tall` too). L2 `cw_round` clean PASS, 11 / 12 rows PROVED: spawn_any_story,
+  keeper_blind, no_ramp_funnel, sight_body, fov_wide, keeper_fast, no_corner_stop, no_sweep, looks_back, sees_up,
+  round_reversed (now on cw_round_corners). **cw_ramp_window: NO proving plant (uncertified).**
+- **Changed (test code only, + plant-only game lines):** `t_cw_round` never reads a plant (it had flipped its
+  expected corner order and next leg when `round_reversed` was on, so the plant could never be caught); the trace is
+  two loops in planted runs too; no loop measured -> no cw_ramp_window line (was a FAIL on a "0.0 s" window never
+  measured: the first "PROVED" of round_reversed was that); the B1 sweep picture faces the cover, peeks, then waits
+  for a clear line from the player's own head (it had shown only the wall). `prove_cw.py`: CLEAN=<log> reuses a clean
+  run of the same test code. New plants `head_inward`, `round_small` (in `CoastWatch`, plant-guarded only).
+- **Measured, the ramp's safe window under each keeper mutation:** clean 67.25 s; reversed 67.0; head 60 deg in on
+  its legs 63.0; front leg 12 m before the ramp's foot 31.5; 340 deg field of view 62.75 (need 11.6). From the
+  round's front half the ramp's own slab hides a climber, so the window is long by geometry. Next try (job 3): a
+  climb-side plant (a slowed ramp).
+- **Could break:** nothing outside the #7 tests (plant lines are off without --method-fixture).
+- **Pictures looked at:** `_shots/test_cw_round_sweep_from_h2.png` (the keeper mid-sweep by the legs, 59 m, a small
+  dark figure), `test_cw_round_sweep_from_b1.png` (peeking past the wall's end, the keeper mid-sweep 47 m off).
