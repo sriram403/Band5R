@@ -70,6 +70,10 @@ extends RefCounted
 ##   focus_grab      (test code) no keyboard guard at launch (tools/run_game.sh skips tools/focus_guard.ps1): the
 ##                   window keeps the keyboard ~5 s (walks / recordings: for good), and the hand-back searches only
 ##                   below this window, so it can pick another test game; caught by tools/method/focus_check.sh
+## #7, the coast watchtower (notes/watchtower/spec.md; proved by tools/method/prove_cw.py, each plant alone):
+##   jump_at_tower   L0: the Puzzles jump's old placement (both at the tower's middle, the van at its ramp)
+##   jump_no_kit     L0: the jump skips the kit (P2's binoculars, P1's map and napin)
+##   jump_bright     L0 (found building, cw_jump_mood): the jump leaves the mood at 1.0 (the lay-by never reaches 0.62)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

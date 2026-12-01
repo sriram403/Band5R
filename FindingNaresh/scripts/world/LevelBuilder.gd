@@ -140,6 +140,29 @@ func _coast_watch() -> void:
 	cw.setup(xf, foot, arrive, _h)
 	poi["coast_arrive"] = arrive
 	poi["coast_road_stop"] = road.point(best_i)
+	# #7 (spec L0): the lay-by ~90 m out, on the PASS side of the nearest stop (the way you come from), the road
+	# sample whose flat distance to the tower is closest to 90 m. The pass side is the end of the road nearer the pass.
+	var pass_at: Vector3 = poi.get("ghat_pass", Vector3(1050, 0, -80))
+	var step := -1 if road.point(0).distance_to(pass_at) < road.point(road.point_count() - 1).distance_to(pass_at) else 1
+	var lay_i := best_i
+	var i := best_i
+	while i >= 0 and i < road.point_count():
+		var dd := Vector2(road.point(i).x - at.x, road.point(i).z - at.z).length()
+		var db := Vector2(road.point(lay_i).x - at.x, road.point(lay_i).z - at.z).length()
+		if absf(dd - 90.0) < absf(db - 90.0):
+			lay_i = i
+		if dd > 130.0:
+			break
+		i += step
+	var lay := road.point(lay_i)
+	poi["coast_layby"] = lay
+	# the way down the road towards the tower (away from the pass) at the lay-by
+	var fw := road.forward(lay_i) * float(-step)
+	fw.y = 0.0
+	poi["coast_layby_fwd"] = fw.normalized()
+	var ll := xf.affine_inverse() * lay
+	print("[World] coast_layby world (%.1f, %.1f), local (%.1f, %.1f), %.1f m from the tower (road sample %d, pass side step %d)" % [
+		lay.x, lay.z, ll.x, ll.z, Vector2(lay.x - at.x, lay.z - at.z).length(), lay_i, step])
 
 
 func _lap(what: String, since: int) -> int:

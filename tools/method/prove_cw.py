@@ -1,0 +1,107 @@
+"""Prove #7's (the coast watchtower) checks against their planted bugs (notes/watchtower/spec.md §4, review #14).
+
+Each row: a plant (core/Plant.gd), the scenario that exercises it, and the exact check ids it must break. A row is
+PROVED only when, in a run with ONLY that plant, every one of its ids logged "FAIL  <id>:" AND, in a clean run of the
+same scenario, every one of them logged "PASS  <id>:". A check id that never logged at all (zero exposures) leaves
+the row NOT PROVED (uncertified), whatever else failed. Other failures in the planted run are listed, not counted.
+
+Usage: python tools/method/prove_cw.py <row|scenario> ...      (no names: every row)
+       LANE=b python tools/method/prove_cw.py cw_jump           (in the second lane while the first builds)
+       CLEAN=<file> reuses a clean run's log instead of running it again (one clean per scenario per call anyway)
+Output: appdata/method/prove_cw.txt (appended, one line per row, with the run logs' paths).
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+OUT = os.path.join(ROOT, "appdata", "method", "prove_cw.txt")
+LOGS = os.path.join(ROOT, "appdata", "method", "prove_cw")
+
+# plant: (scenario, [its own check ids])
+ROWS = {
+    # L0, the menu jump
+    "jump_at_tower": ("cw_jump", ["cw_jump_place", "cw_jump_calm"]),
+    "jump_no_kit": ("cw_jump", ["cw_jump_kit"]),
+    "jump_bright": ("cw_jump", ["cw_jump_mood"]),
+}
+
+
+def run(scen, plant):
+    lane = os.environ.get("LANE", "")
+    env = dict(os.environ)
+    env["ARGS"] = ("--method-fixture=%s" % plant) if plant else ""
+    env["NO_CHECK"] = env.get("NO_CHECK", "")
+    t0 = time.time()
+    out = subprocess.run(["sh", "tools/run_test.sh", scen], cwd=ROOT, env=env, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace")
+    os.makedirs(LOGS, exist_ok=True)
+    runs = os.path.join(ROOT, "appdata", "playtest" + ("_" + lane if lane else ""), "runs")
+    seg = os.path.join(runs, "seg_1.log")
+    keep = os.path.join(LOGS, "%s__%s__%d.log" % (scen, plant or "clean", int(t0)))
+    if os.path.exists(seg):
+        shutil.copy(seg, keep)
+    text = open(keep, encoding="utf-8", errors="replace").read() if os.path.exists(keep) else out.stdout
+    return text, keep, time.time() - t0
+
+
+def verdicts(text):
+    v = {}
+    for m in re.finditer(r"\[test\] (PASS|FAIL)  (cw_[a-z0-9_]+):", text):
+        cid = m.group(2)
+        # a check that ran twice: any FAIL wins
+        if v.get(cid) != "FAIL":
+            v[cid] = m.group(1)
+    errors = len(re.findall(r"SCRIPT ERROR", text))
+    return v, errors
+
+
+def main(argv):
+    want = argv or list(ROWS)
+    rows = [r for r in ROWS if r in want or ROWS[r][0] in want]
+    if not rows:
+        print("no rows match %s" % want)
+        return 2
+    clean = {}
+    lines = []
+    for r in rows:
+        scen, ids = ROWS[r]
+        if scen not in clean:
+            text, path, wall = run(scen, "")
+            clean[scen] = (verdicts(text), path, wall)
+            print("clean %s: %.0f s wall, %s" % (scen, wall, clean[scen][0][0]))
+        (cv, cerr), cpath, _ = clean[scen]
+        text, path, wall = run(scen, r)
+        pv, perr = verdicts(text)
+        failed = [i for i in ids if pv.get(i) == "FAIL"]
+        missing = [i for i in ids if i not in pv or i not in cv]
+        clean_bad = [i for i in ids if cv.get(i) != "PASS"]
+        others = sorted(k for k, s in pv.items() if s == "FAIL" and k not in ids)
+        ok = len(failed) == len(ids) and not missing and not clean_bad and cerr == 0
+        why = []
+        if missing:
+            why.append("never logged: %s" % ",".join(missing))
+        if clean_bad:
+            why.append("clean not PASS: %s" % ",".join(clean_bad))
+        if len(failed) != len(ids):
+            why.append("planted not FAIL: %s" % ",".join(i for i in ids if i not in failed))
+        if cerr or perr:
+            why.append("script errors clean %d planted %d" % (cerr, perr))
+        line = "%s %-16s %-10s ids %s | %s%s | other FAILs %s | %.0f s | %s | clean %s" % (
+            time.strftime("%Y-%m-%d %H:%M"), r, scen, ",".join(ids), "PROVED" if ok else "NOT PROVED",
+            (" (" + "; ".join(why) + ")") if why else "", others or "-", wall, os.path.relpath(path, ROOT),
+            os.path.relpath(cpath, ROOT))
+        print(line)
+        lines.append(line)
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return 0 if all("| PROVED" in l for l in lines) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -6788,6 +6788,85 @@ func t_tower() -> void:
 	ms.stamps.clear()
 
 
+## ---- #7, the coast watchtower ("the keeper's round", notes/watchtower/spec.md) -------------------------------
+## Every check's text starts with its spec id ("cw_jump_place: ..."), so tools/method/prove_cw.py can find it.
+## Scenarios run at the test speed 2x (TESTING_METHOD v8) unless the command line gives --test-speed.
+
+func _cw_speed_on() -> void:
+	var k := 2.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test-speed="):
+			k = _ts_k()
+	_ts_set(k)
+	log_line("cw test speed %.1fx" % k)
+
+
+func _cw() -> CoastWatch:
+	return get_tree().get_first_node_in_group("coast_watch") as CoastWatch
+
+
+## F1 -> Puzzles -> "The coast watchtower" (the user's way).
+func _cw_jump() -> void:
+	var dm: DevMenu = boot.dev_menu
+	var rows := {}
+	for k in DevMenu.PUZZLES.size():
+		rows[DevMenu.PUZZLES[k][0]] = k
+	dm.run("puzzle", rows["The coast watchtower"])
+	for h in boot.huds:
+		(h as PlayerHUD).dismiss_note()
+
+
+## L0: the menu jump: the lay-by, the van out of reach, calm, the kit split.
+func t_cw_jump() -> void:
+	_cw_speed_on()
+	var b: LevelBuilder = boot.builder
+	var c := camper()
+	var tower: Vector3 = b.poi["coast_tower"]
+	var lay: Vector3 = b.poi["coast_layby"]
+	var cw := _cw()
+	await _cw_jump()
+	var fuel0 := c.fuel
+	await wait(2.0)
+	var vd := Vector2(c.global_position.x - lay.x, c.global_position.z - lay.z).length()
+	var side_n := c.global_transform.basis.x * (1.0 if c.global_transform.basis.x.dot(tower - c.global_position) > 0.0 else -1.0)
+	var ok_p := true
+	var parts: Array[String] = []
+	for p in [p1(), p2()]:
+		var pd := Vector2(p.global_position.x - c.global_position.x, p.global_position.z - c.global_position.z).length()
+		var side := side_n.dot(p.global_position - c.global_position)
+		parts.append("P%d %.1f m from the van, %.1f m on the tower side, seat %s, floor %s" % [p.index + 1, pd, side, p.seat != null, p.is_on_floor()])
+		if p.seat != null or not p.is_on_floor() or pd > 6.0 or side < 1.0:
+			ok_p = false
+	var kd := INF
+	if cw.creature != null:
+		for at in [p1().global_position, p2().global_position, c.global_position]:
+			kd = minf(kd, Vector2(cw.creature.global_position.x - at.x, cw.creature.global_position.z - at.z).length())
+	log_line("cw jump: van %.1f m from the lay-by (%.1f m from the tower), engine %s, handbrake %s; %s; keeper %s, nearest %.1f m" % [
+		vd, Vector2(c.global_position.x - tower.x, c.global_position.z - tower.z).length(), c.engine_on, c.parking_brake,
+		", ".join(parts), cw.creature != null, kd])
+	log_line("STATE cw_jump: players placed %d, keeper spawned %s" % [2, cw.creature != null])
+	check(vd < 3.0 and not c.engine_on and c.parking_brake and ok_p and kd >= 60.0,
+		"cw_jump_place: the van at the lay-by (%.1f m), engine off, handbrake on; both out on its tower side; the keeper %.0f m off (>= 60)" % [vd, kd])
+	check(p2().has_binoculars and not p1().has_binoculars and boot.map_state.holder == 0 and boot.map_state.napin and boot.map_state.stamps.is_empty(),
+		"cw_jump_kit: P2 the binoculars, P1 the map with the napin, no pin yet")
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	# what P1 sees on arrival: towards the tower (the keeper far off), then back at the van
+	await look_at_point(p1(), tower + Vector3.UP * 8.0)
+	await shot("cw_jump_view_tower")
+	await look_at_point(p1(), c.global_position + Vector3.UP * 1.0)
+	await shot("cw_jump_view_van")
+	await wait(7.0)
+	log_line("cw jump: mood %.3f 10 s after the jump (target %.3f)" % [mood.value if mood else -1.0, mood.target if mood else -1.0])
+	check(mood != null and absf(mood.value - 0.62) <= 0.05, "cw_jump_mood: 10 s after the jump the mood is the tower's 0.62 +- 0.05 (%.3f)" % [mood.value if mood else -1.0])
+	await wait(5.0)
+	var sus := cw.creature.suspicion if cw.creature != null else 0.0
+	log_line("cw jump: 15 s on: keeper %s at %s, suspicion %.2f, van interested %s, fuel %.3f -> %.3f" % [cw.creature != null,
+		cw.creature.global_position if cw.creature else Vector3.ZERO, sus, c.attack.interested(), fuel0, c.fuel])
+	check(sus < 0.3 and not c.attack.interested() and absf(c.fuel - fuel0) < 0.01,
+		"cw_jump_calm: 15 s after the jump the keeper is calm (%.2f), the van left alone, fuel unchanged (%.3f L)" % [sus, c.fuel - fuel0])
+	_ts_set(1.0)
+
+
 ## Puzzle #3, the barn maze: up the silo's ladder; the walker takes a flag
 ## (it shows above the hedges); the hedges stop you walking straight through;
 ## walk the way round the pits; heavy snow from the courtyard; the chest (a

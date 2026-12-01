@@ -907,3 +907,19 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   a launch on a slow PC waits up to 5 s for the guard; recordings (`--write-movie`) untested with the guard.
 - **Results:** clean PASS (longest grab < 50 ms, 1 sample; both lanes 0 failures); planted `focus_grab` FAIL (4.7 s).
   Not run: a walk / recording launch with the guard; pop-in-front never reproduced in 5 runs.
+
+## 2026-12-01 #7 the coast watchtower, L0 the menu jump (branch `g16`, build job 1; spec `notes/watchtower/spec.md`)
+- **Changed:** `LevelBuilder._coast_watch`: new poi `coast_layby` (the beach_road sample on the pass side of
+  `coast_road_stop` closest to 90 m from the tower; measured world (1310.0, -55.5), local (89.7, 7.9), sample 130) and
+  `coast_layby_fwd` (down the road towards the tower). `DevMenu.PUZZLES` row 7 -> `coast_layby`; `play_puzzle`'s new
+  `_tower_jump`: the van there facing down the road, engine off, handbrake on, lights off; both out on its tower side
+  (measured: the van's LEFT side) at two spots along it, facing the tower; P2 binoculars, P1 the map + napin, no pin;
+  the mood set to 0.62 (measured: the curve left it at 1.0 at the lay-by). `Story.to_tower` done at 100 / 100 m.
+  New scenario `t_cw_jump` (2x) and the proof tool `tools/method/prove_cw.py`.
+- **Could break:** `t_puzzle_resets` (row 7's place), `t_teleports`, D13 `way_out` (the 100 m radii; `coast_road_stop`
+  unchanged), anything reading PUZZLES[6][2].
+- **Checks / plants:** cw_jump_place + cw_jump_calm / `jump_at_tower`; cw_jump_kit / `jump_no_kit`; cw_jump_mood
+  (found building) / `jump_bright`. **Results:** clean 4 / 4 PASS; all 3 plants PROVED (`appdata/method/prove_cw.txt`,
+  lane b, ~30 s wall a run at 2x). Pictures looked at: `_shots/test_cw_jump_view_tower.png` (the tower 90 m off, the
+  keeper small under the ramp, the old grey blocks and THE SEA showing on the horizon: L1's job),
+  `test_cw_jump_view_van.png` (P1 beside the van's tower-side doors).

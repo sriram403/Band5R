@@ -110,7 +110,7 @@ func setup(b: Node) -> void:
 			"done": func(): return not boot.camper.boiled_dry and boot.camper.engine_on},
 		{"id": "to_tower", "text": "Over the pass towards the sea: stop at the coast watchtower",
 			"hint": "Beach Road runs down from the pass. The watchtower stands off the road on the left, high on its legs. From up there you'd see the whole coast.",
-			"done": func(): return _near_on_foot("coast_tower", 90.0) or _van_near("coast_tower", 70.0)},
+			"done": func(): return _near_on_foot("coast_tower", 100.0) or _van_near("coast_tower", 100.0)},
 		{"id": "tower", "text": "Something paces round the watchtower. Get up it without being seen",
 			"hint": "Keep low (Ctrl / B) and keep cover between you and it; peek out (hold RMB / LT) to watch where it goes. Move when it's on the far side. A box from the stack by the road works too - keep still when it looks. The ramp is at the back.",
 			"done": func(): return _on_deck("coast_tower_deck")},

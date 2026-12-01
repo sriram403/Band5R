@@ -666,10 +666,10 @@ what the agreed test plan asks for. See Q5.
 
 | Number | Value | How |
 |---|---|---|
-| `coast_layby` (world, local) | | road sampling |
-| Van's tower-side door side | | log |
+| `coast_layby` (world, local) | world (1310.0, -55.5), local (89.7, 7.9), 90.0 m (beach_road sample 130) | road sampling |
+| Van's tower-side door side | the van's LEFT (local -x) | log |
 | Fz (local z of the ramp foot), foot_rel | | poi + log |
-| Mood at the lay-by 10 s after the jump | | log |
+| Mood at the lay-by 10 s after the jump | 1.000 (the curve doesn't reach it at 90 m) -> the jump sets 0.62 (check `cw_jump_mood`) | log |
 | Sea visible today (before L1) | | probe |
 | Loop time | | run |
 | Climb time (walk, ramp foot -> deck) | | run, real inputs |
