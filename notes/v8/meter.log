@@ -21,3 +21,7 @@
 11:41 | ghat 2x #2 (lane b, play) | ~211 game s (FAILED step 9: Problem failed the moment its next posed stop was given; rule bug) | ~125 wall s | 1 | lane a beside
 11:41 | ghat RECORDED 1x #2 (lane a, rec25) | ~150 game s (same FAIL at step 9 at 1x: not the speed); stopped by me | ~220 wall s | killed | lane b beside
 -- subtotal: ~904 game s (15.1 game min)
+11:46 | ghat 2x #3 (lane b, play) | 373 game s DONE (the timing producer; wrote ghat.times.json) | ~190 wall s | 0 | lane a recording beside
+11:46 | ghat RECORDED 1x #3 (lane a, rec25) | 266 game s (FAILED step 9: Problem's slow leave round a slope read as stuck) | ~330 wall s | 1 | lane b beside part of the time
+11:51 | ghat resume of point 14 #1 (lane b, play) | ~3 game s (layer 3 DIFFERENT: the +3 s window one tick longer) | ~35 wall s | 1 | lane a beside
+-- subtotal: ~1546 game s (25.8 game min)

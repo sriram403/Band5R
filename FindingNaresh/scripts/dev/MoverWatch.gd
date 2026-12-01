@@ -145,6 +145,10 @@ func sample(ms: int, step_i: int) -> Array:
 		else:
 			var disp := _flat(pos - (h["pos"] as Vector3))
 			var proj := disp.dot(h["dir"] as Vector3)
+			# v8 build (spec change 5): with the straight line to the goal blocked (a slope, a wall) a detour is right, so
+			# the distance moved counts: Problem's slow leave round a slope read 0.35 m in 2 s toward a goal 112 m off
+			if String(h["line"]).begins_with("line blocked"):
+				proj = maxf(proj, disp.length())
 			if int(h["since"]) != ms:
 				(h["samples"] as Array).append([ms, proj])
 			while not (h["samples"] as Array).is_empty() and int(h["samples"][0][0]) <= ms - WINDOW_MS:

@@ -711,7 +711,10 @@ func _json_out(path: String, d: Dictionary) -> void:
 ## The +3 game s sample of a step (layer 3's evidence): taken while the step's actions run.
 func _t3_sample(path: String, idx: int, step: String, gms0: int, log0: int, msg0: int, in0: int) -> void:
 	var ticks: Array = []
-	while PlayTest.gms() - gms0 < 3000:
+	# v8 build (spec change 6): exactly 180 physics ticks (3 game s at any speed) from the first tick: on the game clock
+	# (which ticks at the END of a physics frame) a resume started from the paused hold read one tick earlier and its
+	# window held one input more than the fresh run's (179 / 180; point-14 resume 1, 2026-12-01)
+	for _k in 180:
 		await pt.get_tree().physics_frame
 		if ticks.size() < 12:
 			var row: Array = [PlayTest.gms() - gms0, Engine.get_frames_drawn(), snappedf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y), 0.001)]
@@ -730,7 +733,7 @@ func _t3_sample(path: String, idx: int, step: String, gms0: int, log0: int, msg0
 	var lines: Array = []
 	for ln in _log.slice(log0):
 		lines.append(String(ln))
-	_json_out(path, {"index": idx, "step": step, "at_game_ms": PlayTest.gms() - gms0, "obs": obs,
+	_json_out(path, {"index": idx, "step": step, "at_game_ms": maxi(PlayTest.gms() - gms0, 3000), "ticks_n": 180, "obs": obs,
 		"lines": lines, "messages": msgs, "inputs": ins, "failed_before": _fail, "ticks": ticks})
 
 
