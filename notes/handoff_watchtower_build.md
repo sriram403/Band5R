@@ -10,7 +10,10 @@
   the video (polish list, and maybe cut step 10's wait in the video); (3) the dev menu shows for the first 3 s.
 - **Loop signal:** two builders, each run finds the next route snag, steps 12-18 still unrun. Asked the user (A / B):
   A = first make the tower walk resumable (the user's idea, the general way: each puzzle lists its own saved pieces +
-  a save-and-load check), then finish the walk; B = push on fresh. Waiting for the answer (usage is scarce).
+  a save-and-load check), then finish the walk; B = push on fresh. **The user (~1:40 PM): resume for every walk FIRST,
+  always.** Planner child started (`../dev/notes/resume_all/plan_task.md`, dev `35278cf`) -> spec -> GPT Astra review
+  -> builder -> then finish the tower walk (step 12 + the keeper stuck on the chimney) with resume on. Open: GPT live
+  play for the tower (asked A / B).
 - The ramp answer A is in the dev ledger (`484279e`).
 
 # LIVE STATUS (2026-12-02, new thread, superseded)
