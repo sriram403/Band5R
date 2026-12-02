@@ -126,6 +126,15 @@ being built and tested), so this always shows where the work is right now.
       watcher bug). Table fixes F1-F3 (WHEN rule window, P2 crouches in C1a and C3) + open-point decisions written into
       the spec (dev `6284f5b`). Not run on a real engine yet (J1p proves `ue.ps1`). **J1p STARTED ~4:25 PM** (cap 60
       min). The unseen edit: the referee writes it just before J3, sealed.
+      **J1p DONE, path A (C++)** (29 of 60 min; `engine_trial\results\ue_preflight.md`): build tool takes MSVC
+      14.52.37029 + SDK 22621 (warning only); cold editor open 105 s, then ~12 s; save-to-first-log 47.6 s; one-line
+      rebuild 9-14 s; game beside the editor, behind the user's windows, ~74 fps; input at the game-viewport level
+      (keyboard -> P1, pad -> P2, background OK; device level never reaches a background window); `-dumpmovie` works;
+      no shader compile; Zen cache on Z:; C: -53 MB. Slips: the modal "map not found" box on the user's screen (Git
+      Bash rewrote the map path; now PowerShell only + quoted + `-unattended -nosplash`), a loose cleanup pattern
+      stopped Opera's crash-reporter helper (now exact names), the editor took the keyboard 2.5 s / 8.1 s on two
+      reopens before the flags. Lessons into skills `unreal-vfx` + `testing-and-verification` (pushed).
+      **J1 (UE yard) STARTED ~5 PM**, cap 2.0 h (`tasks/J1_ue_yard.md`).
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
