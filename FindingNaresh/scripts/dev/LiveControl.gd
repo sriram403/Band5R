@@ -367,7 +367,9 @@ func _do(c: Dictionary) -> Dictionary:
 			var g0 := PlayTest.gms()
 			var mx := float(c.get("max", 60.0))
 			r["ok"] = false
-			while PlayTest.gms() - g0 < int(mx * 1000.0):
+			# idea test 2: a FAIL raised meanwhile (a watcher, the stage tell) ends the wait at once; before, the run
+			# idled to this wait's max (up to 150 s) with the inputs cut and the world going on
+			while PlayTest.gms() - g0 < int(mx * 1000.0) and _fail == "":
 				if bool(_eval(String(c.get("expr", "false")))):
 					r["ok"] = true
 					break

@@ -1222,3 +1222,20 @@ happened, the fix, and the habit to keep.
 - **2026-12-02 (idea test 2), `1 in [1.0]` is false in GDScript.** The producer's STAGE_SHOTS list came through JSON as
   floats and no point picture was taken (no error). Fix: map to int first. Habit: any number list a message carries
   into GDScript is cast before `in` / `has` (the walk driver already does this for call args).
+- **2026-12-03 (idea test 2), stopping a producer mid-walk left its wrapper holding the lane.** Assumed:
+  `tools/method/stop_lane.sh` ("game gone (verified)") ends the run. Reality: it ends the GAME; the producer's
+  `live.py` and its two `play_walk.sh` shells lived on and kept the lane lock, so the next run printed "[lane] the
+  lane is busy" and never started, and my watcher (end lines only) waited 3 wall min on nothing. Fix: after a
+  stop_lane, list `play_walk|tools/live.py` processes and stop those exact pids; every watcher also ends on "lane is
+  busy" and "didn't start". Habit: a stop is verified by the LANE being free, not only the game being gone.
+- **2026-12-03 (idea test 2), the fix above, done by command-line match, killed its own shell.** Assumed: a
+  `CommandLine -match 'play_walk|tools/live\.py'` sweep hits only the test. Reality: the bash running the sweep had
+  both words in ITS command line and was stopped mid-command (exit 255; nothing else hit). The testing skill already
+  says this (§5b). Fix: list first, then stop exact pids in a second call, excluding my own shell's tree. Habit: never
+  match-and-kill in one command.
+- **2026-12-03 (idea test 2), "stop: lane 'a' game gone (verified)" while the game ran on for 4 min.** Assumed: the
+  stop_lane line is proof. Reality: the S4-16 staged game (pid 16152, its console parent 8576) lived on, played the
+  walk to DONE by itself and sat idle until the next launch was REFUSED ("a game of this copy runs in lane 'a'"); my
+  own check had filtered `godot.exe`, but the exe is `Godot_v4.7.1-stable_win64.exe`. Cause of stop_lane's miss not
+  traced (out of scope; test tooling). Fix: verify with `Name -like 'Godot*'` after every stop; watchers end on
+  "REFUSED" too. Habit: verify a stop with an independent list by the REAL exe name.

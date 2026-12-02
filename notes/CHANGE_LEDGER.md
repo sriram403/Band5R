@@ -1307,3 +1307,18 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
     if the first press missed;
   - step 11: P1 goes round B1's end too, and stands 1.8 m back from the chimney (was stuck on both).
   **Could break:** only walk `tower` (and its recording); **covered by** the walk itself, run fresh to the end.
+
+## 2026-12-03 idea test 2 (branch `rs2`, test code only): a STAGED resume, and a FAIL ends an `until` wait
+- **What changed:** `scripts/dev/StageV2.gd` (new) + `LiveControl.gd` wiring: every point carries a `stage` block
+  (declared puzzle vars, the creature, held continuous inputs from the driver's send log, hands / box / crouch / map,
+  movers' speeds, stamps as ages, refusal reasons judged live); `STAGE=1` on a `--from` retry loads the nearest
+  eligible point (`tools/method/stagesel.py`), holds the creatures + the active puzzle 30 ticks, checks the start,
+  takes pictures, then plays the step. A step observer in both arms (`<i>.stepobs.json`); compare
+  `tools/method/stage_bench.py`; bench walk `tools/live/stage_bench*.json`. Plants (test side): `stage_no_hold`,
+  `stage_stale_stamp`. Also `LiveControl.gd` `"until"`: the wait ends at once on a FAIL raised meanwhile (it idled to
+  its max, up to 150 s, with the inputs cut; pre-existing, also in `main`).
+- **Could break:** non-staged resumes (rv1 / autoq: their gate is now armed only when no stage is selected); every
+  walk's `until` after a FAIL (ends sooner; the FAIL text, picture and verdict are unchanged). No game code.
+- **Covered by:** `notes/idea_tests/resume_result.md` (S1', S3, S4-16, S5, S1b, both plants PROVED); the `until`
+  change by the stale-stamp plant take 2 (ended 1 s after its FAIL). NOT covered: an rv1 / autoq resume run on this
+  branch after the change (none run).

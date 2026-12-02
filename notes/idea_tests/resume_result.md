@@ -13,7 +13,29 @@ AMENDMENTS R1-R6, which override). Branch `rs2` (from `g16` at `ab22ea7`), lane 
 |---|---|---|---|
 | to 23:52 | bench producer v1 + S3 staged + bench producer v2 (pictures) + tower producer (to step 10's FAIL) | 9.8 | 9.8 |
 | 23:58-00:03 | S1' staged tower step 10 (the producer's failed step; 221 game s) | 3.7 | 13.5 |
-| 00:03- | ghat producer (fresh, to step 16's end) | (running) | |
+| 00:03-00:07 | ghat producer (fresh, stopped after step 19 began; ~325 game s) | 5.5 | 19.0 |
+| 00:11-00:15 | S4-16 staged (63 game s of walk to DONE) + **~3.6 min idle**: its game outlived my stop (ROUGH_NOTES) | 4.6 | 23.6 |
+| 00:16 | plant `stage_no_hold` (fails at the stage check) | 0.1 | 23.7 |
+| 00:17-00:18 | plant `stage_stale_stamp` take 1 (FAIL fired, the walk didn't end: killed at ~80 s) | 1.4 | 25.1 |
+| 00:19 | plant `stage_stale_stamp` take 2 (after the `until` fix; ends 1 s after the FAIL) | 0.1 | 25.2 |
+| 00:19-00:20 | S5 staged (steps 6-7) | 0.1 | 25.3 |
+| 00:23-00:24 | S1b fresh edited reference (16 game s) + S1b staged (steps 5-7) | 0.4 | **25.7** |
+
+Builder clock: 23:27 -> 00:26 = ~1.0 h (incl. the ~5 min limit pause). Under the 2 h checkpoint, the 36 game min
+report line and the 45 cap.
+
+## Summary
+
+| # | Start | Verdict | Same outcome? | Old resume here | Speed (invoked -> first target input) |
+|---|---|---|---|---|---|
+| S1' | tower step 10 (the real failed step; P2 holds a box, both crouched, keeper on its round) | **YES** | Y (every keeper state at the same game second, same take, same snag) | refused (4 reasons) -> replay from step 1 | staged 19.7 s vs replay 228.5 s |
+| S1 | tower step 12 | **UNRESOLVED** | point never existed (walk fails at step 10, reproducibly) | - | - |
+| S3 | bench step 3, van rolling 6.51 m/s | **YES** | Y | n/a (made-up walk) | 21.1 s vs fresh 28.3 s (short prefix) |
+| S4-16 | ghat step 16, P2 HOLDS the full pot | **YES** | Y (pour 0.05 -> 0.675 both) | point refused (6 reasons) -> fresh in `rs2`; in `main`, the qualified step-14 point | staged 20.2 s vs replay ~219 s |
+| S5 | bench step 7, P1's map open | **YES** (refused, staged 1 earlier) | Y | n/a | 20.5 s vs fresh 33.8 s |
+| S1b | bench step 5 EDITED, pre-edit point | **YES** | Y vs the fresh edited run | n/a | 19.8 s vs fresh 30.8 s |
+| S6 | tower step 11, box WORN | **UNRESOLVED** | point never existed | - | - |
+| plants | `stage_no_hold`, `stage_stale_stamp` | **both PROVED** | | | |
 
 ## How it works (what was built)
 
@@ -110,11 +132,124 @@ AMENDMENTS R1-R6, which override). Branch `rs2` (from `g16` at `ab22ea7`), lane 
   (`-1.obs.json`), because the gate was armed for a staged start; fixed in `fcd5c3c` (the gate is armed only for a
   non-staged resume).
 
+### S4-16 the ghat, P2 HOLDS the full pot and pours (a start rv1 refuses)
+- Producer `ghat_20261203_000339_11524` (fresh, `STAGE_SHOTS=15`, steps 1-18 PASS; stopped after step 19 began, to
+  save ~2 game min). Staged run `ghat_20261203_001159_11960`.
+- Target start: ghat step 16 "P2 pours the water into the radiator"; **staged at step 16 itself (0 earlier)**;
+  refused at: none (`stagesel`: point 15 ELIGIBLE).
+- Stage check: **PASS** (P2 holds GhatPot2, re-taken through the game's pick-up); hold 0.48 s, events during the hold:
+  none; tells: none (no keeper here; the Problem is not near).
+- **Same outcome as the fresh run? Y.** "PASS the water went in" both, 2.82 | 2.82 game s.
+- Side effects (R4's agreed set, fresh | staged): pot ownership P2 holds `GhatPot2` from 0.0 s to the step's end |
+  the same; the pour event `{"ev":"pour","from":0.05,"to":0.675}` | the same (water out of the pot, coolant gained
+  0.625 both); coolant 0.05 -> 0.675 | 0.05 -> 0.675; no takes, sounds, suspicion: **all SAME**. (The staged game, left
+  running by my stop mistake, also played steps 17-20 to DONE, second pour 0.675 -> 1.0 as fresh: not certified,
+  doubt 2.)
+- **What the old failure really cost:** the OLD gate on this point (`--from` step 16, run 00:08) REFUSES it: the
+  Problem's hearing serial can't be restored, P2 holds a carryable, rv1 record malformed (Problem child poses / script
+  fields), unconsumed hearing events, the global RNG (Creature._sniff_t). The old DEFAULT in `rs2`: "START fresh: no
+  failed run on record" (no qualified point under `rs2`'s identity). In `main` it would take the qualified ghat step-14
+  point (CLAUDE.md: "~4 of ~6.4 min saved per repair") and replay 14-15 (~53 game s, 248 -> 301 s in this producer)
+  before the pour. Not re-measured (R1: no rv1 speed quoted unless measured under a comparable identity). Staging
+  here: **RESOLVED** (starts at 16 itself).
+- **Speed (retry invoked -> first input of step 16), matched end points:** staged **20.2 s wall** (the stage 852 ms)
+  | replay = the producer's launch (00:03:20) -> its point 15 written (00:06:59.3) **~219 s wall**. vs rv1: not
+  comparable (not measured).
+- Pictures (looked at): producer `ghat_20261203_000339_11524/point_15_views.png` | staged
+  `ghat_20261203_001159_11960/stage_15_views.png`: P1 at the bonnet, "[E] Open the radiator cap - 103 C" both; P2
+  "Steel Pot (2.5 L Of Water) [X] Drop [RB] Throw", the pot in front, both. **One visible difference:** the fresh shot
+  still shows fading steam above the windscreen and a steam puff on the bonnet's right; the staged shot has no steam
+  and a round white puff on the bonnet's left. The steam particles are run-time effect state, not saved (doubt 3);
+  the hiss had already stopped (step 15 "cool enough"), so it is looks only, no game effect; a player resuming here
+  would see the steam vanish. `stage_15_side.png`: both players at the van's nose on the hairpin, nothing floating.
+- Game s / process s: 2.82 game s for the step (+ the orphaned remainder, tally); lane a; CPU not sampled.
+- **Verdict: YES.** The held-pot start the old resume refuses was staged and poured the same litres.
+
+### S5 an open map (bench step 7): refused, staged one step earlier
+- Producer `stage_bench_20261202_234047_17992` (bench v2, fresh, all PASS, pictures at every point); staged run
+  `stage_bench_20261203_002002_16348`.
+- Target start: bench step 7 "P1 closes the map (M)"; **refused at step 7: "p1 has the map open (map_open true, the
+  map on screen true)"**: "on screen" is the map node's own `CanvasItem.visible`, read live at the point, not the
+  flag; the producer's `point_6_views.png` shows the ROSE VALLEY road map filling P1's view at that boundary. Refused
+  before any input (the gate check printed it before the game started). **Staged at step 6 (1 earlier)**, the
+  closed-map start.
+- Stage check: PASS; hold 0.48 s, no events; tells: none.
+- **Same outcome? Y.** Step 6 "PASS P1's map open, on screen" both (0.97 | 0.97 game s; the map opens 0.02 s in,
+  both); step 7 "PASS P1's map closed" both (0.77 | 0.77 game s).
+- Side effects: no suspicion, takes, sounds; hands empty: SAME.
+- Speed (invoked -> first input of step 7): staged 20.5 s | fresh 33.8 s (a short prefix: little to save).
+- Pictures: producer `point_6_views.png` (map open, P2 at the van door) and `point_5_views.png`; staged
+  `stage_bench_20261203_002002_16348/stage_5_views.png` (map closed, as point 5).
+- **Verdict: YES** (the refusal named the real reason, the fall-back start opened and closed the map normally).
+
+### S1b the edited retry (bench step 5, its ACTION edited, the pre-edit point reused)
+- The edit (`tools/live/make_stage_bench.py` -> `stage_bench_edit.json`): step 5's walk target and its expect moved
+  4 m along the van (`van_side(-3.0, -1.0)` -> `van_side(-3.0, -5.0)`); nothing else.
+- Reference: a FRESH run of the edited walk `stage_bench_20261203_002335_17656` (all PASS). Staged: the edited walk
+  retried from the PRE-edit producer's point 4 (`stage_bench_20261202_234047_17992/4`), run
+  `stage_bench_20261203_002418_17272`.
+- Stage check PASS; `stagesel` notes "test changed since the producer (allowed: test side)".
+- **The edited action executed:** P1's position at step 5's end (point 5): staged (1257.501, -63.377) | fresh edited
+  (1257.503, -63.374), 3 mm apart | the pre-edit producer (1253.837, -63.680), 3.7 m off.
+- **Same outcome as the fresh edited run? Y**: steps 5, 6, 7 PASS both, 1.13 / 0.97 / 0.77 game s both; map
+  open / close at the same ticks.
+- **Which source edits still invalidate a point** (`stagesel.py`): (1) any GAME-code edit (identity `game` hash):
+  every point is out; (2) an edit to the walk's setup or to ANY step BEFORE the point (they made the world it holds);
+  (3) a point missing the `stage` block (older producers) or with a non-empty `refuse`. Allowed: the target step and
+  everything after it, test code (`testcode` / `test` identity changes are printed as notes).
+- Speed (invoked -> first input of step 5): staged 19.8 s | fresh edited 30.8 s. Failure -> edit -> retry was not
+  timed (a made-up edit), so no failure-to-input number.
+- Pictures: staged `stage_bench_20261203_002418_17272/stage_4_side.png`: the van on Beach Road, P2 by its side door,
+  P1 hidden behind the van, and a slope cuts the left corner (the high camera is weak where the ground rises);
+  producer `point_4_*` for the same start.
+- **Verdict: YES.**
+
+### S6 the WORN box at tower step 11 -- UNRESOLVED
+- Point 10 (step 11's start) never existed: the producer failed at step 10 (S1'). Not run. Worn-box staging is built
+  but unproven on a real point; P1's bump count on B1's end not measured.
+
 ## Plants
 
 | Plant | Check that must FAIL | FAIL with plant? | executed (log line) | PASS clean? | PROVED? |
 |---|---|---|---|---|---|
+| `stage_no_hold` (S4-16: the pick-up skipped) | the stage check "p2.held" | **Y**: `FAIL stage: STAGE BAD: p2.held: GhatPot2 vs ` (run `ghat_20261203_001630_4544`, ended in 1 s); its picture shows the pot on the road and no hand prompt | `stage: PLANT stage_no_hold executed (P2's GhatPot2 not in hand)` | Y: S4-16 clean, "stage: check PASS" | **PROVED** |
+| `stage_stale_stamp` (S1': stamps not re-aged at release) | the tell: a WITNESSED stale director call within 1 s of release + the game's own `[cw] keeper back to its round` | **Y**: `stage: TELL: the keeper's director ran stale 16 game ms after the release` + `[cw] keeper back to its round at K3` -> `FAIL STAGE BAD after release` (take 2, run ended 1 s later; take 1 the same at 17 ms) | `stage: PLANT stage_stale_stamp executed (stamps not re-aged at release)` | Y: S1' clean, first director call 17 ms after release, `stale: false`, phase `leg`, no tell | **PROVED** |
+
+Negative controls (R5): the two refused real points, each paired with an earlier start that worked: S3 (moving van
+-> step 2 worked), S5 (open map -> step 6 worked).
+
+**Test-tool bug found by the stale plant (pre-existing, also in `main`), fixed in `rs2`:** a FAIL raised while a
+walk's `until` action waits didn't end the wait; take 1 cut the inputs (P1's held crouch with them), and the run went
+on for ~80 s until I killed it, P1 standing up at B1 and being taken with the map. `LiveControl.gd` `"until"`: the
+loop also ends on `_fail != ""`. Take 2 ended 1 s after the FAIL. Ledger entry written.
 
 ## Not tested, one line each
+- S1 (tower step 12): its point never existed (the producer failed at step 10, reproducibly); see S1.
+- S6 (tower step 11, the WORN box next to the keeper): its point never existed (same reason). Worn-box staging
+  (pick up + wear, in order) is built (`StageV2.load_point` step 4) but never ran on a real point.
+- S2 as a separate retry (R1 cut). Its start (P2 HOLDS a box at B1) was staged anyway as S1'; "carrying a box past
+  obstacles on resume" did happen in S1' (the snag reproduced at the same spot).
+- S4-14 re-run, rv1 requalifying, an rv1 speed (R1 cut): only the recorded qualified comparison is quoted.
+- The map left on the keeper's pile (R1 cut; the refusal line exists in `collect`, never reached).
+- S6's pause-length sweep; the forced-unsafe-load, bypassed-checks and yaw (`stage_mid_turn`) plants (R1 cut).
+- Starts with gulls in flight, ladders, swimming, seated driving with the van moving, Naresh in a job, a ride: none
+  reached (moving van refused in S3).
+- Anything AFTER a staged step (doubt 2): steps that followed a staged start are not certified by this test.
 
 ## Spec "say so" items
+- **Doubt 9, the ghat's lean-in refusal:** built as "the Problem within 150 m of a player AND a ghat phase AND
+  `breath_state` in wait / holding / fogged / gasped" (`StageV2.collect`), from `Ghat.gd`'s breath machine; not
+  measured on a mid-encounter point (none in the final set).
+- **R2, the hold:** the creature and the active puzzle node are held by `process_mode` (not `dormant`), prior modes
+  restored at release; every staged run so far logged "gameplay events during the hold: none". ONE first action after
+  release: the step's own first input, logged with its unix time.
+- **R2, the stale stamp:** the trap is checked as a WITNESSED director call (`_wrap_director`), not a changed target:
+  S1' clean: first call 17 game ms after release, `stale: false`, phase `leg`.
+- **R2, held vs worn:** hands are rebuilt through the game's own pick-up / wear functions, never by replaying an
+  interaction press; S1' showed the first real press path intact (P2 walked on with the box until the snag, as fresh).
+- **R2, signed axes:** held inputs come from the driver's own send log (`pt.input_trace`), signed values kept; GateObs'
+  unsigned read is stored beside it as `read` only.
+- **R3, the old default** is inspected per scenario (S1': refused point 9 for 4 reasons -> fresh).
+- **The side picture** frames both players and the creature from high up; on the tower it is too far out to read the
+  players (S1'). Not fixed here (test code only, a picture tweak): note for the next use.
+- **A staged start doesn't re-show the puzzle's intro note** (S3 pictures): right for a mid-puzzle start.

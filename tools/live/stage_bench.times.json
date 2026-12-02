@@ -1,0 +1,44 @@
+{
+ "1 F1 Puzzles: the coast watchtower; (declared) the van back up the road, both in, engine on": {
+  "date": "2026-12-02",
+  "game_s": 3.934,
+  "hash": "3393d9810d1d4aad",
+  "run": "stage_bench_20261202_233737_16372"
+ },
+ "2 throttle down Beach Road, then off the throttle still rolling": {
+  "date": "2026-12-02",
+  "game_s": 1.3,
+  "hash": "ae9da21bd48f831c",
+  "run": "stage_bench_20261202_233737_16372"
+ },
+ "3 brake to a stop, handbrake on": {
+  "date": "2026-12-02",
+  "game_s": 1.766,
+  "hash": "f2c34dd5e4ceb910",
+  "run": "stage_bench_20261202_233737_16372"
+ },
+ "4 engine off, both out": {
+  "date": "2026-12-02",
+  "game_s": 2.767,
+  "hash": "1d74854db6e3d62d",
+  "run": "stage_bench_20261202_233737_16372"
+ },
+ "5 P1 walks a few metres beside the van": {
+  "date": "2026-12-03",
+  "game_s": 1.134,
+  "hash": "6f0a29a6bda44da9",
+  "run": "stage_bench_20261203_002335_17656"
+ },
+ "6 P1 opens the map (M)": {
+  "date": "2026-12-02",
+  "game_s": 0.967,
+  "hash": "c9a76b14ccf2ff46",
+  "run": "stage_bench_20261202_233737_16372"
+ },
+ "7 P1 closes the map (M)": {
+  "date": "2026-12-02",
+  "game_s": 0.767,
+  "hash": "a79291177782e9b8",
+  "run": "stage_bench_20261202_233737_16372"
+ }
+}
