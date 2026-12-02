@@ -6694,6 +6694,41 @@ func _to_door(pl: PlayerRig, c: Camper, role: String) -> void:
 ## peek and story assertions kept): F1 jump to the lay-by; the keeper wakes and walks its round; standing in the
 ## open in front of it, seen; crouched behind the hut wall (B1) with it facing, not; peeking, seen; up the ramp;
 ## the pin (the old beach rule until L9 replaces it).
+## Idea test 1 (notes/idea_tests/nav_spec.md, REVIEW AMENDMENTS A1-A10): Godot's own navigation at the tower's chimney.
+## The bench is scripts/dev/NavBench.gd (test code). Their own list: never in smoke / quick / full.
+var _navb: NavBench = null
+
+
+func _nav() -> NavBench:
+	if _navb == null:
+		_navb = NavBench.new(self)
+	return _navb
+
+
+func t_nav_bake() -> void:
+	await _nav().run("bake")
+
+
+func t_nav_s1() -> void:
+	await _nav().run("s1")
+
+
+func t_nav_s2() -> void:
+	await _nav().run("s2")
+
+
+func t_nav_s3() -> void:
+	await _nav().run("s3")
+
+
+func t_nav_s4() -> void:
+	await _nav().run("s4")
+
+
+func t_nav_s8() -> void:
+	await _nav().run("s8")
+
+
 func t_tower() -> void:
 	var b: LevelBuilder = boot.builder
 	var cw := get_tree().get_first_node_in_group("coast_watch") as CoastWatch
