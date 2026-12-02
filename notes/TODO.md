@@ -45,7 +45,11 @@ being built and tested), so this always shows where the work is right now.
       the scoped all-systems check, walk `tower`, ONE clean recording; `tower_mistakes` walk dropped per the user's
       one-clean-video rule); ~5 h, ~120 game min. **STOPPED by the user ~1 AM 2026-12-02 ("start tomorrow on a new thread")**: job 4
       steps 0-1 committed (`77a9177`, `65ffa8d`, `e35df0b`), the walk being set up (uncommitted), recording not started;
-      where to pick up: LIVE STATUS at the top of `notes/handoff_watchtower_build.md`. Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
+      where to pick up: LIVE STATUS at the top of `notes/handoff_watchtower_build.md`.
+      **NEW THREAD 2026-12-02:** the stopped builder's walk set-up looked at and KEPT (dev `90c7dab`, with a RESUME
+      section on `build_job4.md`; its last walk try passed steps 1-4); **job 4 RESTARTED** as a fresh child on the
+      PERSONAL account (Opus 5.5 high, Standard), from step 2; ~3.5 h, ~90 game min. (The work Claude account is not
+      signed in on this PC right now: needs `claude auth login` before it can be the fallback.) Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
       to the user (job 4
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;

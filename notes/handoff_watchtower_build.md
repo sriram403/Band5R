@@ -1,4 +1,12 @@
-# LIVE STATUS (2026-12-02 ~1 AM, read this first; it overrides "The job, in order" below)
+# LIVE STATUS (2026-12-02, new thread)
+- The uncommitted job-4 walk set-up was looked at and KEPT (dev `90c7dab`, RESUME section on top of `build_job4.md`).
+- **Job 4 RESTARTED** as a fresh child (personal account, Opus 5.5 high, fastMode false) from step 2. When it reports:
+  look at its pictures, watch the video (frame grid + the beam pass), then GPT Astra 6.2 high review (codexWork,
+  serviceTier default) + a fresh Claude auditor, then the video to the user. No merge before the user's OK.
+- The work Claude account (`claudeWork`) is NOT signed in on this PC (needs `claude auth login` with
+  CLAUDE_CONFIG_DIR=C:\Users\srira\.claude-work): no Claude fallback if personal runs out until the user does that.
+
+# LIVE STATUS (2026-12-02 ~1 AM, superseded by the one above)
 The user stopped the work for the night ("stop it for now, I'll start tomorrow on a new thread"). Test games stopped
 (verified: no Godot left).
 - **Job 3 DONE** (dev `a40e6bc`, `1547a97`, report `dev/notes/watchtower/job3_report.md`). My look at its pictures ->
