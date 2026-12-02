@@ -1167,3 +1167,27 @@ happened, the fix, and the habit to keep.
   can run at 2x. Reality: `drive_rule.json` counts every LT as a pedal and steptimes refuses any helper not in
   REVIEWED_2X. Fix: P2's binoculars through `tw_lt` (refuses when seated), and the whole walk at 1x (same game
   minutes). Habit: run `tools/live.py --gate-check` (the preflight) on a new walk before the first trial.
+- **2026-12-02 (#7 job 4, second builder), the lane guard read a lane-b scenario run as lane a.** Assumed: with
+  `LANE=b tools/run_test.sh ...` going, a lane-a walk may start. Reality: `godot_guard.py` finds a game's lane from
+  `--lane=` or `--shots-dir=..._shots_<x>`; run_test.sh passes neither (only `--progress=.../appdata/playtest_b/...`),
+  so the lane-b game counted as lane a and `play_walk.sh tower` was REFUSED (no harm: nothing started). Fix: the
+  guard also reads the lane from the `--progress` path (checked: lane a free, lane b refused, while it ran). Done
+  before the first walk run, so no save point's tools identity changed under it. Habit: a guard that classifies
+  processes gets tried against every launcher that makes them (run_test, play_walk, method_run), not only its own.
+- **2026-12-02 (#7 job 4), walk `tower` can't resume: the resume tools know only the ghat.** Assumed (the task, the
+  testing skill): a failed walk step resumes from its save point (the tools' default). Reality: `LiveControl.LIVE_GROUPS`
+  is `["ghat"]` and `GateObs` observes only the ghat and its creature; the keeper, its round (kp_* vars), the ramp
+  funnel, the gulls aren't saved or restored, so every autoq resume of a tower point fails the gate at once
+  (`static.Creature.funnels: 2 -> 1`) and the next run starts fresh (the tool says so: safe, but every fix replays
+  from step 1). Making it resume = CoastWatch + the keeper in LIVE_GROUPS, GateObs and ResumeV1, proved bit-exact like
+  the ghat (`restore_check.py`): a test-tool job of hours, not done here. Meanwhile `AUTOQ=0` (each refused try cost a
+  game launch). Habit: before a new walk's first trial, run `python tools/method/restore_check.py <walk>` (the
+  CLAUDE.md "new puzzle" line): it would have said this before the first failure, not after.
+- **2026-12-02 (#7 job 4), the walk's step 7 met the lobster pots and the box stack (runs 1-3).** Assumed (the stopped
+  builder's walk): from H1 both players can walk straight to H2. Reality (pictures `test_walk_stuck_live.png`,
+  `stuck_6_P1.png`): the pots stand between H1 and the tower, the van 3 m to one side and the box stack 5 m to the
+  other; straight on they stuck on the pots and knocked the stack over; step 8 then aimed 0.5 m above a box's ORIGIN
+  (a box on its side: aimed over it, no prompt) and P2 came back empty-handed. Round the van's side they were hemmed in.
+  Fix: back 2.2 m off the pots, out 8 m past the stack's far side, then on to H2; the stack box aimed at its middle
+  (`tw_stack_top`). Habit: a walk leg that starts at a cover gets a top-down picture of that cover first (what stands
+  round it: the van, props, the cover itself).

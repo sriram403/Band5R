@@ -274,6 +274,34 @@
     {
      "do": "walk",
      "who": 1,
+     "to": "expr:tw_h1_out(0, 1.0)",
+     "arrive": 0.6,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:van_side(-2.6, -5.4)",
+     "arrive": 0.8,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_h1_out(1, 1.0)",
+     "arrive": 0.6,
+     "max": 20
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_h1_out(1, -1.0)",
+     "arrive": 0.6,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 1,
      "to": "expr:tw_hide('H2', -0.9)",
      "arrive": 0.6,
      "max": 40

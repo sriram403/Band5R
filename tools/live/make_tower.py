@@ -104,7 +104,12 @@ steps = [
      "do": [call("tw_pan", "p2", 10.0), lt(0.0), wait(0.3)],
      "expect": [{"name": "the beams showing", "expr": "_cw().creature.beam_alpha() > 0.0 and " + CLEAN, "within": 15}]},
     {"name": "7 both stand and walk on to the broken wall stub (open, safe ground)", "max": 50,
-     "do": stand_both() + [walk(1, "expr:tw_hide('H2', -0.9)", 0.6, 40), walk(2, "expr:tw_hide('H2', 0.9)", 0.6, 40)],
+     # (walk runs 1-4 + a bench, job 4: straight on from H1 both met the lobster pots and scattered the box stack; P2
+    # crouches in the pocket between the van's side and the pots: it leaves the way it came in, along the van; P1 backs
+    # off the pots; both then pass the stack's far side, 3-4 m clear of it)
+     "do": stand_both() + [walk(1, "expr:tw_h1_out(0, 1.0)", 0.6, 15), walk(2, "expr:van_side(-2.6, -5.4)", 0.8, 15),
+                           walk(1, "expr:tw_h1_out(1, 1.0)", 0.6, 20), walk(2, "expr:tw_h1_out(1, -1.0)", 0.6, 25),
+                           walk(1, "expr:tw_hide('H2', -0.9)", 0.6, 40), walk(2, "expr:tw_hide('H2', 0.9)", 0.6, 40)],
      "expect": [{"name": "both at H2, never seen", "expr": "tw_near(1, tw_hide('H2', -0.9), 1.5) and tw_near(2, tw_hide('H2', 0.9), 1.5) and " + CLEAN, "within": 45}]},
     {"name": "8 P2 walks back to the box stack, takes a box, comes back to H2", "max": 80,
      "do": [walk(2, "expr:tw_stack_stand()", 0.5, 40)] + look(2, "expr:tw_stack_top()", 0.4) + [pad("X"), wait(0.6),

@@ -1,0 +1,43 @@
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
+
+[PlayTest] window behind in 470 ms
+[World] roads 527 ms
+WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will be set to 256 internally.
+   at: set_radiance_size (servers/rendering/renderer_rd/environment/sky.cpp:594)
+   GDScript backtrace (most recent call first):
+       [0] _environment (res://scripts/world/LevelBuilder.gd:306)
+       [1] build (res://scripts/world/LevelBuilder.gd:40)
+       [2] _ready (res://scripts/core/Boot.gd:90)
+[World] terrain 2186 ms
+[World] road meshes 241 ms
+[World] undergrowth: 53364 trees, 35663 links
+[World] undergrowth 1228 ms
+[World] scatter 3305 ms
+[ramp] the hut's floor is 0.14 m above the ground at the door
+[World] coast_layby world (1310.0, -55.5), local (89.7, 7.9), 90.0 m from the tower (road sample 130, pass side step -1)
+[cw] ramp foot local z (Fz) 31.74 (poi 33.24), its ground 0.00 m above the tower's base
+[cw] dune scrub: 458 bushes
+[cw] sound bed (wind, surf) at (1395.0, 44.20244, -85.0), heard within 25 m
+[cw] placed 28 pieces, 6 spots, 636 trees, 10 shells
+[World] landmarks 666 ms
+[Boot] world built in 8781 ms
+[Boot] user data: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh
+[test] adapter=NVIDIA GeForce RTX 3060  refresh=144Hz  window=(1600, 900) at (160, 77)  pads=[]
+[test] route length 802 m, 401 samples
+[live] ready, commands in D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh/live/cmd.json
+[walk] gate: restored observation written (tower_20261202_121226_12672/4)
+[walk] FAIL gate: layer 1+2 DIFFERENT before any input (static.Creature.funnels: 2 -> 1)
+[cancel] gen 1: walk FAIL: gate: layer 1+2 DIFFERENT before any input (static.Creature.funnels: 2 -> 1) (inputs closed, everything released)
+[walk] gate: held paused 148 wall ms; physics frames +13, game ms +0 while held
+[walk] resumed at 5 both crouch behind the lobster pots; P2 watches it through the binoculars (LT) till it stops at a corner and looks out from its save point (Naresh none, creatures [[1717.58520507813, 0.07383342832327, -601.266784667969], [1720.05139160156, 0.07264041155577, -604.431030273438]], ghat phase '', Problem none)
+[walk] inputs held at the failure picture: []; presses dropped by the gate so far: 0
+[test] shot test_walk_fail.png
+[walk] LOOK FIRST: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/FindingNaresh/_shots/test_walk_fail.png
+[walk] FAILED tower in 0 s
+[cw] keeper spawned at K3, heading K4
+[cw] the van came to rest at (1309.712, 27.82588, -57.70191) (engine off)
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

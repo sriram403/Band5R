@@ -8227,17 +8227,39 @@ func tw_pan(pl: PlayerRig, secs: float) -> void:
 	await physics_frames(3)
 
 
+## The top box's MIDDLE, however it lies (job 4, walk run 1: a box knocked onto its side has its origin at one side:
+## origin + 0.5 up aimed over it, no prompt, no box).
 func tw_stack_top() -> Vector3:
 	var cw := _cw()
-	return cw.boxes[2].global_position + Vector3.UP * 0.5
+	return cw.boxes[2].global_transform * Vector3(0.0, CardboardBox.SIZE.y * 0.5, 0.0)
+
+
+## Out from behind the lobster pots (H1) before heading on to H2 (job 4, walk runs 1-3: straight on from H1 both
+## players met the pots and scattered the box stack beside them; round the van's side the van hems them in). So:
+## `stage` 0 = 2.2 m straight back from the pots, 1 = level with the hide, 8 m out on the box stack's side (past the
+## stack and its sign), from where H2 lies clear ahead. `side` -1 / +1 keeps the two players 1.6 m apart.
+func tw_h1_out(stage: int, side: float) -> Vector3:
+	var cw := _cw()
+	var h: Vector3 = cw.spots["H1"]["hide"]
+	var tdir := cw.tower_xf.origin - h
+	tdir.y = 0.0
+	tdir = tdir.normalized()
+	var m := tdir.cross(Vector3.UP)
+	if m.dot(cw._stack_xf[0].origin - h) < 0.0:
+		m = -m                     # m points to the stack's side (away from the van)
+	var at := h - tdir * 2.2 + m * side * 0.8 if stage == 0 else h + m * (8.0 + side * 0.8)
+	at.y = Landscape.ground(at.x, at.z)
+	return at
 
 
 func tw_stack_stand() -> Vector3:
 	var cw := _cw()
-	var bx := cw.boxes[2].global_position
-	var to := bx - cw.tower_xf.origin
+	# on the TOWER side of the stack: P2 comes back to it from H2 (job 4 bench: a stand on the far side made P2 walk
+	# through the stack and knock the top box off, every run)
+	var bx := tw_stack_top()
+	var to := cw.tower_xf.origin - bx
 	to.y = 0.0
-	var at := bx + to.normalized() * 1.4
+	var at := bx + to.normalized() * 1.3
 	at.y = Landscape.ground(at.x, at.z)
 	return at
 

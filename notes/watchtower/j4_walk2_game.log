@@ -1,0 +1,72 @@
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
+
+[PlayTest] window behind in 535 ms
+[World] roads 596 ms
+WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will be set to 256 internally.
+   at: set_radiance_size (servers/rendering/renderer_rd/environment/sky.cpp:594)
+   GDScript backtrace (most recent call first):
+       [0] _environment (res://scripts/world/LevelBuilder.gd:306)
+       [1] build (res://scripts/world/LevelBuilder.gd:40)
+       [2] _ready (res://scripts/core/Boot.gd:90)
+[World] terrain 2347 ms
+[World] road meshes 262 ms
+[World] undergrowth: 53364 trees, 35663 links
+[World] undergrowth 1458 ms
+[World] scatter 3900 ms
+[ramp] the hut's floor is 0.14 m above the ground at the door
+[World] coast_layby world (1310.0, -55.5), local (89.7, 7.9), 90.0 m from the tower (road sample 130, pass side step -1)
+[cw] ramp foot local z (Fz) 31.74 (poi 33.24), its ground 0.00 m above the tower's base
+[cw] dune scrub: 458 bushes
+[cw] sound bed (wind, surf) at (1395.0, 44.20244, -85.0), heard within 25 m
+[cw] placed 28 pieces, 6 spots, 636 trees, 10 shells
+[World] landmarks 699 ms
+[Boot] world built in 9818 ms
+[Boot] user data: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh
+[test] adapter=NVIDIA GeForce RTX 3060  refresh=144Hz  window=(1600, 900) at (160, 77)  pads=[]
+[test] route length 802 m, 401 samples
+[live] ready, commands in D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh/live/cmd.json
+[walk] step 1 F1 Puzzles: the coast watchtower; (declared) the van back up the road (150 m from the tower), both in, engine on (0 s, frame 317)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 30 s)
+[cw] jump: the van's tower-facing side is local - x (left)
+[test] menu: Puzzles → ' 7. The coast watchtower' (7. The coast watchtower: reset, the story at its step, you're there.)
+[cw] keeper spawned at K3, heading K4
+[cw] the van came to rest at (1309.954, 27.84151, -55.49077) (engine off)
+[walk] PASS both in, engine on, up the road (0.0 s)
+[walk] step 2 drive in down Beach Road and STOP at the lay-by; engine off (6 s, frame 701)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 90 s)
+[cw] keeper spawned at K3, heading K4
+[test] drive: 14 s, 64 m, off-road max 2.5 m, now (1309.704, 27.82594, -57.6295), fuel 69.6 L
+[cw] the van came to rest at (1309.704, 27.82594, -57.6295) (engine on)
+[walk] PASS parked at the lay-by, engine off, the keeper on its round, nothing coming (0.0 s)
+[walk] step 3 both out on the tower side (23 s, frame 1723)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 15 s)
+[walk] PASS both on foot (0.0 s)
+[walk] step 4 P1 reads Naresh's note on the fence post (E) (25 s, frame 1880)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 40 s)
+[walk] PASS the note read (0.0 s)
+[walk] step 5 both crouch behind the lobster pots; P2 watches it through the binoculars (LT) till it stops at a corner and looks out (33 s, frame 2653)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 140 s)
+[walk] PASS P2 looking, it at a corner (0.0 s)
+[walk] step 6 (1x) P2's view pans slowly across it and its beams in the mist (57 s, frame 4534)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 20 s)
+[walk] PASS the beams showing (0.0 s)
+[walk] step 7 both stand and walk on to the broken wall stub (open, safe ground) (67 s, frame 5592)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 50 s)
+[test] WALK STUCK going to live: at (1310.155, 27.18638, -62.82767) (house local (-1985.811, 20.24831, -1424.412)), 41.1 m short
+[test] shot test_walk_stuck_live.png
+[test] WALK STUCK going to live: at (1311.169, 27.19339, -60.82686) (house local (-1984.06, 20.25532, -1425.814)), 41.3 m short
+[test] shot test_walk_stuck_live.png
+[walk] PASS both at H2, never seen (0.0 s)
+[walk] step 8 P2 walks back to the box stack, takes a box, comes back to H2 (93 s, frame 7835)
+[walk]   speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 80 s)
+[walk] FAIL step 8 P2 walks back to the box stack, takes a box, comes back to H2 took longer than its limit
+[cancel] gen 1: walk FAIL: step 8 P2 walks back to the box stack, takes a box, comes back to H2 took longer (inputs closed, everything released)
+[walk] inputs held at the failure picture: []; presses dropped by the gate so far: 0
+[test] shot test_walk_fail.png
+[walk] LOOK FIRST: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/FindingNaresh/_shots/test_walk_fail.png
+[walk] FAILED tower in 174 s
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
