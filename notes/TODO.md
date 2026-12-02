@@ -148,7 +148,8 @@ being built and tested), so this always shows where the work is right now.
       engine-caused (the warm sample at D 4.0 had one). **The UE yard's two (17:17, 17:25): the user thinks theirs too**
       (looked at the game while it played) -> no engine took the keyboard on its own that we know of; the UE game's
       hand-back stays (harmless). The user wants to be able to watch runs -> proposed: the focus check tells the
-      user's own click / Alt+Tab from a game grab (a user look = noted, no failed run), ~15 min, in J5 (asked A / B). The trial folder switched back to
+      user's own click / Alt+Tab from a game grab (a user look = noted, no failed run), ~15 min, in J5 -> **the user: B (no)**: they hover the taskbar
+      button to watch, or accept the short reruns. Not built. The trial folder switched back to
       `master` (`2411aba`); **J4 UE edit STARTED 18:55** (timed, cap 30 min, work account, Opus 5.5 high).
       **J1 DONE 17:58** (64 of 120 builder min; `engine_trial\results\ue_yard_j1.md`, HANDOVER on Z:): TABLE, C1a 3/3,
       C1b 3/3, C2, C3 all PASS + PROVED; C4 split / cameras / TAB PASS, device rows UNTESTED -> **ruling (main thread):
