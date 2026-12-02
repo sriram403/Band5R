@@ -626,3 +626,13 @@ they differ. In short:
   running server's path and watch growth DURING a session; `-dumpmovie` writes under GameScreenshotSaveDirectory (set
   or discover it; dump mode skips the window / UI screenshot path); a game beside the editor: unknown here. The C++
   gate: a successful UBT build with a supported SDK decides, not the installer's word.
+
+## J0 TABLE FIXES + open-point decisions (J0 builder, 2026-12-02; applied by the main thread; BINDING)
+Full text: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\engine_trial\TABLE_FIXES.md` (read it). Found by
+`judge\window_check.py` on the table: **F1** the WHEN rule checks the keeper over `t_i - 0.5 .. t_i + 1.0` every
+0.1 s with path samples every 0.25 m (a single check at `t_i + 0.5` let sweeping gazes see the bot at starts 0 and
+46); **F2** P2 crouches at its start in C1a (standing reached suspicion 0.98); **F3** P2 crouches at the watch spot
+in C3 (standing reached 1.47 = a chase). Decisions where the spec was open: loop time 0 = the keeper leaving K1 for
+K2; C1a "unseen" = zero sight ticks for P1; sight distances horizontal; head sweeps and body turns move evenly along
+the shortest turn. The record format both yards write: `engine_trial\judge\SCHEMA.md`. Every tool reads the yard
+from `judge\trial_geom.py`.
