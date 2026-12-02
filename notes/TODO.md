@@ -12,7 +12,12 @@ being built and tested), so this always shows where the work is right now.
       input-injection test helper, Learning Agents; repeats: key + door = #1, sneak + lure = #7; proposed a
       keeper-brain bake-off in both engines, ~3 builder h). GPT Astra 6.2 high (work Codex, Standard) reviewing ->
       `..._round3_gpt.md` (task `..._round3_gpt_task.md`). Then ONE answer to the user. Build nothing.
-      **GPT IN (~9:10 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
+      **The user (~8:55 PM): Q1 = A (run the small test H1 "heard behind cover" in both yards); the heist is FOR
+      THE TEST ONLY, never for the game** (so Q2 is moot: it stays a test scene; built in both engines only if H1
+      shows a UE win). **H1 PLAN started ~8:58 PM** (fresh Claude, work account, Opus 5.5 high): task
+      `../dev/notes/engine_trial/round2/plan_task.md` (dev `b431808`) -> `h1_spec.md` -> GPT Astra review -> builders
+      (UE, Godot, 30 min each) -> the referee plants a secret fault -> blind diagnosis (15 min each) -> report.
+      **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
       bar, P1 turns the key: the way round #1's key + door). (2) Three keeper rules: waiting still must NOT always
