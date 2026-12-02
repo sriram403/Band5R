@@ -256,6 +256,12 @@ happened, the fix, and the habit to keep.
   said "load first"), ~10 min lost. **Fix:** a new reviewer from the same task file, now saying "load them if your
   session offers them; if not, carry on: the rules you need are in this file". **Habit:** a GPT task file never makes
   a skill load a precondition; the review rules it needs are written in the file itself.
+- **Assumed** (2026-12-02 ~9:25 PM, the referee, applying GPT's review) the existing 6 x 4 m hut could be the only
+  cover for H1. **Reality:** H0 found no passing layout in 8 min: the hut sits INSIDE the keeper's round, so a knock
+  18 m from the round is far outside it and P1's slip crosses open ground the keeper faces. **Fix:** any existing
+  solid may be cover; else freeze the planner's original shed-wall layout. **Habit:** before cutting a designed
+  layout to "reuse what exists", check the existing piece against the case's distances on paper (2 min).
+  Also: the H0 child used `sed -i` + a heredoc on its clock file (the guard did not stop a child).
 - **Assumed** (2026-12-02 ~8:50 PM) the small H1 test would cost ~1.5 h of usage (told the user). **Reality:** the
   planner's spec came to ~3-3.5 h wall (a shared judge job + the reviews + diagnosis on top of the 1 h builder cap).
   **Fix:** told the user; GPT asked to cut it back. **Habit:** quote the WHOLE chain (plan, review, setup, builds,
