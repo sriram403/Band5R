@@ -256,6 +256,14 @@ happened, the fix, and the habit to keep.
   said "load first"), ~10 min lost. **Fix:** a new reviewer from the same task file, now saying "load them if your
   session offers them; if not, carry on: the rules you need are in this file". **Habit:** a GPT task file never makes
   a skill load a precondition; the review rules it needs are written in the file itself.
+- **Assumed** (2026-12-02 ~10:15 PM, the referee) a "wrong effective hearing range" fault would need real digging,
+  so the diagnosis race could show whether UE's AI recorder finds causes sooner. **Reality:** the Godot fault-finder
+  found it in 28 s: the keeper's own decision line (written by both builders, as the spec asked) printed
+  `loud 0.75, range 11.25, ignored, out of range`. The race could not separate the engines; UE's run was skipped
+  because it could no longer win under the frozen rule (half the time AND >= 3 min faster). **Fix:** result scored
+  as "no UE win, recorder value untested". **Habit:** when a test measures a TOOL's diagnostic value, first check
+  the fault isn't printed outright by logs both arms already write (pick a fault whose symptom is in timing / space
+  / order, or strip the decision log from both arms equally), and check on paper the race can still be won.
 - **Assumed** (2026-12-02 ~9:25 PM, the referee, applying GPT's review) the existing 6 x 4 m hut could be the only
   cover for H1. **Reality:** H0 found no passing layout in 8 min: the hut sits INSIDE the keeper's round, so a knock
   18 m from the round is far outside it and P1's slip crosses open ground the keeper faces. **Fix:** any existing

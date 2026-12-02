@@ -45,6 +45,17 @@ being built and tested), so this always shows where the work is right now.
       **D-G (Godot diagnosis):** first try on the work account died at once on its 5-hour limit (resets 11 PM;
       nothing touched, clock not started) -> **restarted ~22:25 on the personal account** (`..\diag_h1\godot\TASK.md`,
       cap 10 min); D-U after it.
+      **D-G DONE 22:24:44: right cause in 28 s** (the keeper's own decision line printed the wrong loudness; no game
+      run needed). **The sealed fault, now opened:** a crouched P1's knock had loudness 0.75 instead of 1.0 (range
+      11.25 m < the near knock's 11.95 m), same one line in both copies. **D-U SKIPPED (referee, ~22:27):** under the
+      frozen rule UE could no longer win (half of 28 s AND >= 3 min faster is impossible), so its 10 min of scarce
+      usage buys nothing that changes the result; the user can ask for it (the UE copy stays sealed and ready).
+      **H1 RESULT: NO UE WIN.** Both engines built it inside the cap (Godot 9 min, UE 21.6), both pass, same
+      player-visible behaviour, all plants caught in both; the diagnosis race proved only that our own decision log
+      makes this fault class trivial in either engine (mistake log). Per the frozen rule: **Godot stays**, the big
+      engine question stays closed; the heist stays test-only and is not built. Next: back to the Godot work order
+      (idea test 1 = Godot pathfinding at the tower, the lean S1-S4 + S8 plan GPT cut to ~2.8 builder h), after the
+      user's OK.
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
