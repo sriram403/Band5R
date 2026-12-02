@@ -25,7 +25,16 @@ being built and tested), so this always shows where the work is right now.
       chimney margin (the shell bug). **Reviews STARTED ~23:06:** GPT Astra 6.2 high (work Codex, Standard)
       `nav_result_review_gpt_task.md` -> `nav_result_review_gpt.md`; fresh Claude Opus 5.5 high (personal)
       `nav_result_audit_task.md` -> `nav_result_audit.md` (both in `../dev/notes/idea_tests/`, dev `3e87877`).
-      Then the per-scenario report to the user, then idea test 2 (resume "load still, then trigger") the same way.
+      **REVIEWS IN (~23:25), both agree:** test bot **PARTLY** (no stall on leg B 5 / 5, but 20+ chimney contacts:
+      the start pose sits inside the margin because a shell sits inside the chimney; step 12's real cost, P1 seen on
+      the same open ground, untested), keeper **YES** for the one angle tested (still P2), S1 / S2A / S3 agreed, S8
+      refusal agreed (GPT: its 0.5 s timing unproven; Claude: same-tick refusal meets it), the beach-stamp failure
+      pre-existing (both). Auditor extras: the bake misses every tree trunk (must fix before real use); the 31 s
+      retry is the bench's setup speed, not comparable to take 2's 6:56; rules A7 / A8 broken by the result page.
+      (`../dev/notes/idea_tests/nav_result_review_gpt.md`, `nav_result_audit.md`.) Lesson -> testing skill §1 +
+      mistake log; idea test 2's task asks for the fixed result template. **Asked the user: adopt pathfinding for
+      the bot + keeper (my pick A) once idea test 2 is done.** Next: idea test 2 planner
+      (`../dev/notes/idea_tests/resume_plan_task.md`, fresh Claude, personal).
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
