@@ -56,8 +56,9 @@ being built and tested), so this always shows where the work is right now.
       personal); meter `extras/referee/meter_rs2.log`. Then GPT + fresh Claude reviews -> report per scenario.
       **PAUSED 23:43 (personal 5-hour limit, resets 00:50)** after ~16 builder min, 9.8 game min: the mechanism is
       committed (`rs2` `fcd5c3c`, bench producer all PASS); the tower producer ran and FAILED at step 10 (time limit),
-      not step 12 as planned (the spec's keeper-noise doubt). A one-shot at 00:52 sends the same builder "carry on"
-      with that state (same child: its turn failed mid-job).
+      not step 12 as planned (the spec's keeper-noise doubt). **The user (~00:00): "just use this work account"** ->
+      the same builder moved to the WORK account (Opus 5.5 high, fast off) and sent "carry on" with that state at
+      ~00:01 (the 00:52 one-shot deleted).
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
