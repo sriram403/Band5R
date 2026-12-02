@@ -1051,3 +1051,13 @@ happened, the fix, and the habit to keep.
   two builders). CLAUDE.md even says "a new puzzle: `restore_check.py <walk>`", but `build_job4.md` never ordered it.
   Habit: a new puzzle's walk task starts with the restore check; if the puzzle's state is missing, adding it is the
   first sub-step (or the cost of going without it is told to the user before the walk starts).
+- **2026-12-02, engine trial J1p: a UE launch popped a modal dialog in front of the user** ("The map specified on the
+  commandline 'C:/Program' could not be found..."). Assumed: the launcher's arguments reach UE intact and UE runs
+  quietly behind. Reality: an unquoted path with a space split, UE read "C:/Program" as the map, and UE asks with a
+  modal box on the user's screen. Fix: quote every path (or pass an argument array), launch UE with `-unattended
+  -nosplash` by default in `ue.ps1`. Habit: any new engine / tool launched on the user's PC gets its "never show a
+  dialog" switch in the launcher's default before the first run, and paths with spaces are tested once.
+- **2026-12-02, C++ toolchain for UE:** assumed Visual Studio on D: needs only D: space. Reality: the VS update's
+  pre-check wanted 5.58 GB free on C: (shared parts), and the Windows SDK refused a D: path because an old 5.7 MB
+  Windows Kits stub on C: fixed its location. Habit: before any toolchain install, check C: free against the
+  installer's own pre-check and look for an existing install root.
