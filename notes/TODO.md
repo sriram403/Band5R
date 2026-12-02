@@ -6,6 +6,27 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **BRAINSTORM 2026-12-02 (~2 PM, the user + Claude Opus 5.5): testing reset. Decided, NOT built.**
+      Facts found: the game uses NO engine pathfinding (0 uses of NavigationAgent3D / NavigationRegion3D /
+      NavigationServer3D in 106 scripts, ~58k lines, Godot 4.7); walk players move straight to goals (`goal_set`),
+      creatures steer on their own -> the step-12 snag and the keeper stuck on the chimney are the same root cause.
+      GPT live play (trial 3): ~13-18 s before its first move, several s per look, ~3-8 wall min per 45-150 s of game
+      (~3-5x slower than the game), so it is NOT faster than a script; fast tier untested.
+      **D1 (the user): drop "a resumed step must match a fresh run exactly".** That rule (from the speed research, so a
+      resume could count as proof) is what forced per-puzzle / per-situation custom restore code (held item, crouch,
+      engine on...). Resume is for FIXING speed only; the proof is the final fresh clean run (the video run).
+      **D2 (the user's design): resume v2 = "load still, then trigger".** Save at every step start automatically (every
+      object's position + its script variables, read generically, no per-puzzle list); on load: put everything back AT
+      REST (speeds zero, held items in hands, poses), a short still pause, the bot gets into the step's start position,
+      then the step starts and triggers its own action (the creature turns, the run starts). Steps that need momentum
+      from the step before resume one step earlier. Est. ~1.5-2 builder h + one check on the tower and the ghat.
+      Replaces the stopped `resume_all` plan draft.
+      **D3 (the user): GPT is not used for real time or bug hunting now; movement = a script bot while we stay in Godot.**
+      Goal now = building levels; the user play-tests. GPT live play stays parked.
+      **Open (asked the user, A / B):** Q1 engine: A = trial Godot's built-in pathfinding first (walk bot + keeper, at
+      the tower, ~1-1.5 h), UE5 sample only if it fails; B = a UE5 sample scene now too. Q2 order: A = pathfinding trial
+      first (it settles the engine question; resume v2 in Godot would be waste if we move), then resume v2, then finish
+      the tower walk + video; B = resume v2 first.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
