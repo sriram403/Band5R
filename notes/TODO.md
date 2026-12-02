@@ -90,6 +90,13 @@ being built and tested), so this always shows where the work is right now.
       then Windows SDK 10.0.22621 (`/installpath D:\Core_Apps\WindowsKits`, C++ x64 / x86 + signing tools). The
       planner was told (steer): UE yard as a C++ project, project + caches on Z: (e.g. `Z:\FindingNaresh_engine_trial\
       ue_yard`), a toolchain preflight as the UE builder's first step.
+      **INSTALLS FAILED (3:46 PM), nothing installed:** the VS update (to 18.12, it would also add the Game / Unreal
+      workload) stopped at its pre-check: needs 5.58 GB free on C:, C: had 3.08 GB (`%TEMP%\dd_setup_
+      20261202154541.log`); only the installer's self-update ran (C: 3.39 -> 3.08 GB). The SDK refused D: (exit 1001:
+      "another installation detected ... C:\Program Files (x86)\Windows Kits\10" = a 5.7 MB stub of Redist /
+      UnionMetadata). Clearable caches on C: (measured): pip 1.2 GB, npm 1.0 GB, NVIDIA shader cache 2.0 GB, Temp
+      1.6 GB. Even cleared, the VS update + SDK on C: would leave C: near 2 GB: risky. Planner steered: UE yard WITHOUT
+      C++ (Blueprints + editor Python + MCP), C++ as an optional note. Asked the user A / B.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
