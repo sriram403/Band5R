@@ -31,6 +31,14 @@ being built and tested), so this always shows where the work is right now.
       first, then one answer** (skill `brainstorm-together` v2 §1b, pushed). Round 1: `notes/brainstorm/
       2026-12-02_round1.md` -> GPT Astra 6.2 high (work account, Standard) reviewing -> `..._round1_gpt.md`. D1-D3
       above stand as the user's own decisions; Claude's facts / picks get re-answered after the review.
+      **The user (~2:30 PM): Q1 = A, Q2 = A. Moving engines is a one-time cost: don't weigh it** (if Godot's
+      pathfinding fails the trial, the UE5 sample is judged on merit only). **Do NOT finish the tower walk yet.**
+      **D4: IDEA TEST first:** prove each idea on a few made-up scenarios (varied, some random, some hard) and report
+      per scenario what worked; only once the user agrees do we put it to real use (skill `brainstorm-together` §1c).
+      Order: (1) GPT's round-1 review in -> settle the approach; (2) idea test 1 = Godot pathfinding (walk bot +
+      keeper) on bench scenarios: plan by a fresh Claude child, GPT review, a fresh Claude builder, report to the user;
+      (3) idea test 2 = resume "load still, then trigger" the same way; (4) the user's OK -> put to use -> then the
+      tower walk + video.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
