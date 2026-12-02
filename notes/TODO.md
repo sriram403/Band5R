@@ -85,6 +85,11 @@ being built and tested), so this always shows where the work is right now.
       VS-installer SDK goes to C:, and **C: has only 3.4 GB free** -> use the standalone SDK installer with an install
       path on D:. Free: D: 24 GB, Z: 103 GB (UE lives on Z:; the UE yard's caches may be safer on Z:). Both installs
       need the user's click on the Windows permission prompt. Asked the user A / B. Blueprint-only UE needs neither.
+      **The user: A (C++).** Installs STARTED ~3:45 PM, elevated, one script `D:\Core_Apps\_installers\
+      ue_toolchain.ps1` (log `ue_toolchain.log` beside it, C: free logged at each stage): VS update in place on D:,
+      then Windows SDK 10.0.22621 (`/installpath D:\Core_Apps\WindowsKits`, C++ x64 / x86 + signing tools). The
+      planner was told (steer): UE yard as a C++ project, project + caches on Z: (e.g. `Z:\FindingNaresh_engine_trial\
+      ue_yard`), a toolchain preflight as the UE builder's first step.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
