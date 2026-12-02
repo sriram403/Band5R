@@ -78,6 +78,13 @@ being built and tested), so this always shows where the work is right now.
       **Engine trial PLAN started** (fresh Claude child, personal account): `../dev/notes/engine_trial/plan_task.md`
       -> `spec.md` -> GPT review -> builders (UE yard, Godot yard, then the two edits; the referee writes the edit and
       keeps it out of the repo until then).
+      **C++ for UE (the user: "install it if needed"). Checked:** Visual Studio Enterprise 2026 (18.1.1) IS installed
+      at `D:\Core_Apps\MVS\18\Enterprise` (package cache + shared parts on D:), MSVC 14.50.35717 present, BUT UE 5.8
+      BANS 14.50.0-14.50.35722 (internal compiler errors; `Z:\app\UE5\UE_5.8\Engine\Config\Windows\Windows_SDK.json`)
+      -> update VS to 18.2+ (MSVC >= 14.50.35723). The Windows SDK is MISSING (UE wants 10.0.22621, min 19041); the
+      VS-installer SDK goes to C:, and **C: has only 3.4 GB free** -> use the standalone SDK installer with an install
+      path on D:. Free: D: 24 GB, Z: 103 GB (UE lives on Z:; the UE yard's caches may be safer on Z:). Both installs
+      need the user's click on the Windows permission prompt. Asked the user A / B. Blueprint-only UE needs neither.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
