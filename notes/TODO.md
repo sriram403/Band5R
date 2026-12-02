@@ -58,7 +58,15 @@ being built and tested), so this always shows where the work is right now.
       committed (`rs2` `fcd5c3c`, bench producer all PASS); the tower producer ran and FAILED at step 10 (time limit),
       not step 12 as planned (the spec's keeper-noise doubt). **The user (~00:00): "just use this work account"** ->
       the same builder moved to the WORK account (Opus 5.5 high, fast off) and sent "carry on" with that state at
-      ~00:01 (the 00:52 one-shot deleted).
+      ~00:01 (the 00:52 one-shot deleted). **BUILDER DONE ~00:26** (~1.0 builder h, 25.7 game min; `rs2` `fcd5c3c`,
+      `1ea2bf9`, `82ae490`; `../rs2/notes/idea_tests/resume_result.md`). Its verdicts: S1' tower step 10 (the real
+      failure, retargeted) YES, 19.7 s vs 228.5 s replay; S1 + S6 UNRESOLVED (the walk fails at step 10 every time:
+      a held box snags at B1's end and is dropped, the game's designed drop, a tower-walk repair item); S3 moving van
+      YES (refused, one step earlier); S4-16 ghat pour YES 20.2 s vs ~219 s; S5 map open YES (refused); S1b edited
+      step YES; both plants PROVED. Test-code fix: a failure during a waiting step now ends the wait (was in `main`
+      too, fixed on `rs2` only). Looks-only: ghat step-16 steam not restored. **Reviews STARTED ~00:28 (both on the
+      WORK account per the user):** GPT Astra 6.2 high Standard -> `resume_result_review_gpt.md`; fresh Claude Opus
+      5.5 high -> `resume_result_audit.md` (`../dev/notes/idea_tests/`).
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
