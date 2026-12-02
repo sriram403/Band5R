@@ -1,5 +1,5 @@
 {
- "about": "Idea test 1, the frozen setups (declared, never claimed as proven). s2 / s4 from job 4's take 2 step-12 save point: dev/appdata/playtest/FindingNaresh/live/points/tower_20261202_130056_19524/11.json (players, items) and movers.jsonl (the keeper's TAKE after P2 at 461.9 s). y = the body's feet. quat = [x, y, z, w].",
+ "about": "Idea test 1, the frozen setups (declared, never claimed as proven). s2 / s4 from job 4's take 2 step-12 save point: dev/appdata/playtest/FindingNaresh/live/points/tower_20261202_130056_19524/11.json (players, items) and movers.jsonl (the keeper's TAKE after P2 at 461.9 s). y = the body's feet. quat = [x, y, z, w]. S2 runs two legs: A (step 11's end -> the shell stand, as A7 says) and B (the shell stand -> the throw stand: the leg take 2 really stuck on).",
  "s2": {
   "p1": [1367.0798, 27.7951, -107.1655],
   "p1_yaw": -0.6242196,

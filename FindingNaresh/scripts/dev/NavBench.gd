@@ -18,7 +18,8 @@ extends RefCounted
 ## sent into TAKE for S4), P1 / P2 / the near box put where job 4's take 2 had them at step 12 (frozen in
 ## notes/idea_tests/nav_cases.json). Only the movement after that is measured.
 ##
-## Run: tools/run_test.sh nav_bake | nav_s1 | nav_s2 | nav_s3 | nav_s4 | nav_s8 (their own list, not in smoke).
+## Run: tools/run_test.sh nav_bake | nav_s1 | nav_s2 | nav_s3 | nav_s4 | nav_s8 (their own list, not in smoke), or
+## several joined with commas in one launch (the bake is done once per game process, ~30 ms).
 ## Results: one JSON line per case run in user://nav/result.jsonl (appdata/playtest/FindingNaresh/nav/), pictures in
 ## user://nav/shots/.
 
@@ -339,6 +340,12 @@ func follow(goal: Vector3, arrive: float, max_s: float, crouch: bool, tag: Strin
 		r["inputs"] = 0
 		t.log_line("nav %s: NO PATH (path %d points, its end %.2f m from the goal); no input sent" % [tag, pth.size(), end_gap])
 		return r
+	# run 3 (S2 leg A): the shell stand sits against the chimney, inside the bake's 0.40 m margin (the player is 0.34): the
+	# path ends ~0.5 m short of it and the bot stood at that end. Like a person, the last bit (<= arrive + 0.5 m) off the
+	# mesh is walked straight to the true goal
+	if end_gap > 0.05:
+		pth.append(goal)
+		r["last_bit_off_mesh"] = _r(end_gap)
 	if crouch:
 		t.key(KEY_CTRL, true)
 		await t.physics_frames(6)
@@ -417,6 +424,8 @@ func follow(goal: Vector3, arrive: float, max_s: float, crouch: bool, tag: Strin
 			if replans == 0:
 				replans = 1
 				pth = path(pos, goal)
+				if pth.size() > 0 and pth[pth.size() - 1].distance_to(goal) > 0.05:
+					pth.append(goal)
 				i = 1
 				anchor = pos
 				anchor_ms = GameClock._ms
@@ -436,6 +445,7 @@ func follow(goal: Vector3, arrive: float, max_s: float, crouch: bool, tag: Strin
 	r["replans"] = replans
 	r["inputs"] = inputs
 	r["first_input_unix"] = first_unix
+	t.log_line("nav %s: first input at unix %.2f" % [tag, first_unix])
 	r["end"] = _a(pos2)
 	r["end_gap"] = _r(_flat(pos2, goal))
 	r["min_chimney"] = _r(min_chim)
@@ -612,6 +622,11 @@ func _case_s2() -> void:
 	var a := _v(s2["p1"])
 	var throw := t.tw_throw_stand()
 	var sh := t._tw_shell()
+	if sh != null:
+		var chp := _piece("Chimney")
+		var sl := (chp["node"] as Node3D).global_transform.affine_inverse() * sh.global_position
+		t.log_line("nav S2: the shell %s is %.2f m outside the chimney's footprint (0 = inside), chimney-local (%.2f, %.2f, %.2f), chimney size %s" % [
+			sh.name, _rect_gap(chp, sh.global_position), sl.x, sl.y, sl.z, str(chp["size"])])
 	t.log_line("nav S2: the shell %s; leg A %s -> the shell stand %s (%.1f m); leg B the shell stand -> the throw stand %s (%.1f m)" % [
 		sh.name if sh != null else "none", _s(a), _s(goal), _flat(a, goal), _s(throw), _flat(goal, throw)])
 	# leg A (A7 as written): step 11's real end -> the shell stand, arrive 0.4 (make_tower.py step 12's first walk)
@@ -666,12 +681,17 @@ func baseline_walk(goal: Vector3, arrive: float, max_s: float, crouch: bool, tag
 	var sidesteps := 0
 	var ok := false
 	var chim := _piece("Chimney")
+	r["first_input_unix"] = Time.get_unix_time_from_system()   # walk_to presses W at once
+	t.log_line("nav %s: first input at unix %.2f" % [tag, float(r["first_input_unix"])])
 	for k in 4:
 		ok = await t.walk_to(p, goal, tag, arrive, max_s)
 		if ok:
 			break
 		if first.is_empty():
 			first = {"at": _a(p.global_position), "t": _r((GameClock._ms - g0) / 1000.0), "chimney_gap": _r(_rect_gap(chim, p.global_position) - 0.34)}
+			# the side view AT the stall (run 4's was taken after the walk ended: P1 was gone from the spot)
+			r["shot_side"] = await t.shot_side("nav_%s_first" % tag, p.global_position, (chim["node"] as Node3D).global_position if not chim.is_empty() else Vector3.INF,
+				Vector3(-sin(p.yaw), 0, -cos(p.yaw)), _shots().path_join("%s_side.png" % tag), "nav %s: straight walk, first obstruction at %.1f s" % [tag, float(first["t"])])
 		if k == 3:
 			break
 		await t.hold_physics(KEY_D if k % 2 == 0 else KEY_A, 1.0)
@@ -688,10 +708,6 @@ func baseline_walk(goal: Vector3, arrive: float, max_s: float, crouch: bool, tag
 	r["end_gap"] = _r(_flat(p.global_position, goal))
 	r["min_chimney"] = _r(min_chim)
 	r["trail"] = trail
-	if not ok or not first.is_empty():
-		var fp: Vector3 = _v(first["at"]) if not first.is_empty() else p.global_position
-		r["shot_side"] = await t.shot_side("nav_%s_first" % tag, fp, (chim["node"] as Node3D).global_position if not chim.is_empty() else Vector3.INF,
-			Vector3.FORWARD, _shots().path_join("%s_side.png" % tag), "nav %s: straight walk, first obstruction at %.1f s" % [tag, float(first.get("t", 0.0))])
 	t.log_line("nav %s (BASELINE): %s in %.1f s, first obstruction %s, side-steps %d, end %.2f m from the goal, min gap to chimney %.2f m" % [
 		tag, r["verdict"], float(r["time_s"]), str(first), sidesteps, float(r["end_gap"]), min_chim])
 	return r
@@ -819,6 +835,11 @@ func _case_s4() -> void:
 				lost = "left TAKE at %.1f s: %s" % [(GameClock._ms - g0) / 1000.0, st]
 				verdict = "LOST PURSUIT"
 				break
+			if cr.unstick_sidesteps > side0 and stall_shot == "":
+				# the meaningful stall: _unstick gave up pressing on (1.5 s < 0.4 m) and side-steps now: the picture now
+				stall_shot = await t.shot_side("nav_s4_%s_sidestep" % mode.to_lower(), q, (chim["node"] as Node3D).global_position,
+					Vector3.FORWARD, _shots().path_join("s4_%s_sidestep_side.png" % mode.to_lower()),
+					"nav S4 %s: the keeper's first side-step at %.1f s (TAKE, after P2)" % [mode, (GameClock._ms - g0) / 1000.0])
 			if _flat(q, anchor) > STALL_D:
 				anchor = q
 				anchor_ms = GameClock._ms
