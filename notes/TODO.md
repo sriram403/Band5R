@@ -27,7 +27,7 @@ being built and tested), so this always shows where the work is right now.
       **GPT REVIEW IN: REWORK -> applied by the referee as REVIEW AMENDMENTS R1-R7 at the end of `h1_spec.md`** (dev
       `7ca38c5`): 90 active min from 21:25 (H0 14, Godot 23, UE 23, referee fault 6, diagnoses 10 + 10, GPT 4); reuse
       the existing HUT (no new walls); UE arm must run a real Behavior / State Tree, stop at 12 min without one (no
-      hand-written fallback); fault = runtime effective-range error, nominal constant right; timeouts never win.
+      hand-written fallback); the secret fault = sealed (referee only, written here after both diagnoses); timeouts never win.
       (First GPT reviewer stopped on skill loading: task fixed, mistake log.) **H0 STARTED ~21:27** (work account,
       `round2/tasks/h1_H0.md`); builder tasks ready (`h1_BG.md`, `h1_BU.md`, dev `db4b470`): Godot next, then UE.
       **H0 DONE 21:37 (~13 min, 2 parts):** hut-only cover failed (the hut sits inside the round) -> referee ruling ->
