@@ -1302,5 +1302,7 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
     caught the wall stub's end (`[carry] ... snagged ... WallStub`);
   - `tw_box_up` / `tw_box_down`: P2 walks with the pad's stick (`_tw_walk` -> `pad_walk_to`; `walk_to` presses W,
     P1's key: P2 never moved), stands on its own side of the box, and the set-down is aimed at the ground 1.5 m off
-    (it had flown ~6.7 m).
+    (it had flown ~6.7 m); the pick-up aims at the box's middle (a box on its side was missed) and presses once more
+    if the first press missed;
+  - step 11: P1 goes round B1's end too, and stands 1.8 m back from the chimney (was stuck on both).
   **Could break:** only walk `tower` (and its recording); **covered by** the walk itself, run fresh to the end.

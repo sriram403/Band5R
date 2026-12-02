@@ -8346,9 +8346,15 @@ func tw_box_up(pl: PlayerRig) -> void:
 	# job 4 walk run 7: walk_to presses W, which is P1's keyboard: P2 (the pad) never moved and P1 walked into the
 	# wall. P2 walks with the pad's stick (pad_walk_to), as every P2 walk does
 	await _tw_walk(pl, best.global_position + to.normalized() * 1.1, "to the box", 0.5, 15.0)
-	await look_at_point(pl, best.global_position + Vector3.UP * 0.5)
-	await pad_tap(JOY_BUTTON_X)
-	await physics_frames(3)
+	# job 4 recording take 1: the set-down box landed on its side and "origin + 0.5 m up" aimed past it (no pick-up):
+	# aim at the box's middle (as tw_stack_top), and press again if the first press missed, as a player would
+	for _try in 2:
+		await look_at_point(pl, best.global_transform * Vector3(0.0, CardboardBox.SIZE.y * 0.5, 0.0))
+		await pad_tap(JOY_BUTTON_X)
+		await physics_frames(3)
+		if pl.held != null:
+			break
+		log_line("tw_box_up: the press missed the box, again")
 	if _tw_box_hide != Vector3.INF:
 		await _tw_walk(pl, _tw_box_hide, "back to the cover", 0.5, 15.0)
 

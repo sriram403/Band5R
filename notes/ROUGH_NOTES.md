@@ -1198,3 +1198,18 @@ happened, the fix, and the habit to keep.
   clue. Also the "set down" threw the box ~6.7 m (aimed 0.2 m up). Fix: `_tw_walk` (P2 = `pad_walk_to`, the stick),
   the set-down aimed at the ground 1.5 m off. Habit: a helper that moves a player checks WHICH controls it presses;
   in a walk-stuck, look at BOTH players' views and compare the stuck spot across runs before guessing.
+- **2026-12-02 (#7 job 4), step 11: P1 met the same cover end P2 had been routed round (run 8).** Assumed: fixing P2's
+  hop from B1 (step 10, `tw_round_end`) fixed the hop. Reality: P1 makes the same hop a step later, straight from
+  behind B1, and stuck on its end; then 1 m short against the chimney block (0.3 m back is inside its footprint).
+  Fix: the same round-the-end leg for P1, 1.8 m back like P2. Habit: a route fix for one player is checked against
+  every later leg (either player) between the same two covers.
+- **2026-12-02 (#7 job 4), recording take 1: the same "aim above the origin" slip, a second helper.** Assumed: fixing
+  `tw_stack_top` (aim at the box's middle) covered box aiming. Reality: `tw_box_up` had its own "origin + 0.5 m up";
+  run 8's set-down box landed upright (worked by luck), take 1's landed on its side (missed, no pick-up, step 9 ran out
+  its 200 s). Fix: aim at the middle, press again on a miss. Habit: a fix to how one helper aims at a thing -> grep
+  every helper that aims at that kind of thing (`grep "UP \* 0.5"`), and a physics-landed object gets a retry.
+- **2026-12-02 (#7 job 4), take 2 step 12: the walk's own "unstick" put P1 in the keeper's sight.** Assumed: a live
+  walk stuck on a corner side-steps (D / A) and goes on, harmlessly. Reality: in a stealth puzzle the side-step
+  carried P1 out past the chimney's end into the open on the tower side: seen, taken. Fix (next builder): route legs
+  round each cover explicitly so the unstick never fires. Habit: in a walk where being seen fails it, treat any
+  "WALK STUCK" line as a failure to fix, even when the step went on to pass.
