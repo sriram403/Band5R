@@ -24,6 +24,12 @@ being built and tested), so this always shows where the work is right now.
       asked to cut it back). Doubts: UE may not fit 30 min; a wrong-range fault is findable by reading source in
       both; 2.9 s cover margin; one sample each. **GPT Astra review STARTED** (`round2/review_task.md` ->
       `h1_review_gpt.md`, dev `7fafe3c`).
+      **GPT REVIEW IN: REWORK -> applied by the referee as REVIEW AMENDMENTS R1-R7 at the end of `h1_spec.md`** (dev
+      `7ca38c5`): 90 active min from 21:25 (H0 14, Godot 23, UE 23, referee fault 6, diagnoses 10 + 10, GPT 4); reuse
+      the existing HUT (no new walls); UE arm must run a real Behavior / State Tree, stop at 12 min without one (no
+      hand-written fallback); fault = runtime effective-range error, nominal constant right; timeouts never win.
+      (First GPT reviewer stopped on skill loading: task fixed, mistake log.) **H0 STARTED ~21:27** (work account,
+      `round2/tasks/h1_H0.md`); builder tasks ready (`h1_BG.md`, `h1_BU.md`, dev `db4b470`): Godot next, then UE.
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
