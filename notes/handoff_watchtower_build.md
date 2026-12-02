@@ -1,3 +1,21 @@
+# LIVE STATUS (2026-12-02 ~1:55 PM): BRAINSTORM THREAD (the user: "stop the subagent, brainstorming, in a new thread")
+No child running, no game running; dev clean at `35278cf` (branch `g16`). The resume planner was STOPPED before it
+wrote anything (its task file `../dev/notes/resume_all/plan_task.md` stays as a draft). **This thread is a
+`brainstorm-together` session with the user, not a build:** open with one simple picture of where testing stands, then
+answer the user's points by number, A / B with picks, every decision written into `notes/TODO.md` "Right now" at once.
+Topics on the table (the user's, 2026-12-02):
+1. **Resume for every walk of every puzzle, from the first run, always** (the user's idea: save every 2-3 min or less,
+   load "around where we were"). Fact: saves happen at every step start already; the exact restore knows only the
+   ghat's state, and points with a held item / crouch / engine on are refused, so the tower walk could never resume
+   (~10 retries from step 1, ~8 min each to reach step 12). My view given: keep step-start saves (calm moments), add
+   each puzzle's own saved pieces + a save-and-load check at build time; a "near enough" load only for fixing.
+2. **GPT plays the game instead of hard-coded walk routes** (the user's parked item "when the script flow hits a
+   problem", now triggered; live play tool on `livept`, unmerged). My pick given: A = both (GPT plays the tower as a
+   tester; the script only for the one clean video); B = GPT plays the video run too (untested). Unanswered.
+3. The tower's own state: walk steps 1-11 clean, step 12 fails (route into the chimney -> side-step into the open ->
+   caught), 13-18 never run; a GAME bug: the keeper stuck on the chimney block; no video yet.
+After the brainstorm: write the decisions, then the build order (one fresh child per job, Claude plans, GPT reviews).
+
 # LIVE STATUS (2026-12-02 ~1:30 PM)
 - **Job 4 (resumed child) STOPPED at its budget, walk NOT clean, no video** (dev `58f1abb`, `4954ade`, `f01e73d`;
   `job4_report.md`). Step 2 all-systems check clean (2 frame-rate misses with two games, pass alone). Walk steps 1-11
