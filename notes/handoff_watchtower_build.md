@@ -1,3 +1,26 @@
+# LIVE STATUS (2026-12-02 ~1 AM, read this first; it overrides "The job, in order" below)
+The user stopped the work for the night ("stop it for now, I'll start tomorrow on a new thread"). Test games stopped
+(verified: no Godot left).
+- **Job 3 DONE** (dev `a40e6bc`, `1547a97`, report `dev/notes/watchtower/job3_report.md`). My look at its pictures ->
+  fix list in job 4. The ramp window = a measurement, not a proved check (my pick A, told the user; no answer yet).
+- **Job 4 STOPPED mid-walk** (personal account, task file `dev/notes/watchtower/build_job4.md`). Committed: `77a9177`
+  (0c the beams' hard slabs fixed + proved; 0d `throw_hits_self` condition found, proved twice), `65ffa8d` (0a the
+  binocular label is fine: the bad picture came from a planted run; 0b the walk-off pictures retaken), `e35df0b` (the 6
+  L8 rows proved; edges 3/6/7/9 built, 4/4 + 4 plants proved; the mid-puzzle load goes back to the road).
+  NOT done: step 2 (the scoped all-systems check) not shown in a commit; step 3 the walk `tower` was being made to run;
+  step 4 the recording not started.
+- **Uncommitted job-4 work in `dev`** (the stopped builder's, sound by its notes, not reviewed): `MoverWatch.gd` (a
+  respawned creature's goal keyed by instance: a false stuck), `CoastWatch.gd` (shells named `TowerShell<k>` so save
+  points restore them), `PlayTest.gd` (+352, walk helpers incl. `tw_lt`), `notes/ROUGH_NOTES.md` (+4 entries: read
+  them), untracked `tools/live/make_tower.py`, `tools/live/tower.json`, `notes/watchtower/focus_walk*.log` (the
+  keyboard check during a walk: the game held the keyboard 1 ms at most, never above the user's window: PASS as far
+  as seen). `job4_report.md` has only its header.
+- **Next (new thread):** a FRESH job-4 child from `build_job4.md` with a RESUME section on top (steps 0 and 1 done in
+  the three commits above; review and keep / drop the uncommitted diff; carry on from step 2, then the walk at 1x (the
+  walk tools refuse LT and unreviewed helpers at 2x), then ONE clean recording). Check which account has usage first.
+  Then the reviews (GPT Astra 6.2 high, Standard tier, work account + a fresh Claude auditor) and the video to the
+  user. No merge before the user's OK on the video.
+
 # Hand-over: puzzle #7, the coast watchtower: the BUILD, from job 3 on (2026-12-01, ~6:40 PM)
 
 The design is agreed and half built. This thread carries the build to the end: job 3 (resumed), job 4 (walk +
