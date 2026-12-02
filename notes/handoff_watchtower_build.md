@@ -1,3 +1,9 @@
+# LIVE STATUS (2026-12-02 ~11:05 PM): IDEA TEST 1 BUILDER RUNNING
+Steps 1-2 below DONE (amendments dev `40e904d`; worktree `../nav1` branch `nav1`, task `build_nav1.md` `b096e8b`).
+Step 3: builder started ~11:02 PM (personal account, Opus 5.5 high, fastMode false); game meter
+`extras/referee/meter_nav1.log`. If this thread dies: read the builder's thread / `../nav1/notes/idea_tests/
+nav_result.md`; never start a second builder on top of a live one. Then step 4.
+
 # LIVE STATUS (2026-12-02 ~10:45 PM): NEW THREAD = IDEA TEST 1, GODOT PATHFINDING AT THE TOWER (the user: "A, continue now")
 Nothing running (no child, no game). **Round 3 + the H1 engine test are DONE: no UE win, Godot stays, engine question
 closed** (TODO "Right now" top item has every number). The heist is test-only, now saved as a model benchmark

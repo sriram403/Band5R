@@ -1081,6 +1081,9 @@ happened, the fix, and the habit to keep.
   modal box on the user's screen. Fix: quote every path (or pass an argument array), launch UE with `-unattended
   -nosplash` by default in `ue.ps1`. Habit: any new engine / tool launched on the user's PC gets its "never show a
   dialog" switch in the launcher's default before the first run, and paths with spaces are tested once.
+- **2026-12-02 (idea test 1), a long `cat >> file <<'EOF'` append failed to parse** ("unexpected EOF while looking
+  for matching `'`") though the delimiter was quoted; nothing was written (checked with `wc -l`). Fix: the Edit tool.
+  Habit: notes and specs are appended with Edit / Write, never a shell heredoc, even a quoted one.
 - **2026-12-02, C++ toolchain for UE:** assumed Visual Studio on D: needs only D: space. Reality: the VS update's
   pre-check wanted 5.58 GB free on C: (shared parts), and the Windows SDK refused a D: path because an old 5.7 MB
   Windows Kits stub on C: fixed its location. Habit: before any toolchain install, check C: free against the

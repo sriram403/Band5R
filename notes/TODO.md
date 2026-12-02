@@ -6,6 +6,15 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
+      now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
+      `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
+      disputes: none). (2) Own worktree `../nav1`, branch `nav1` from `g16` (Godot exes + import cache copied);
+      builder task `../nav1/notes/idea_tests/build_nav1.md` (`b096e8b`): lean S1, S2, S3, S4, S8; budget ~2.8 builder
+      h, 10-17 game min; checkpoint at 90 min; hard cap 3.5 h / 25 game min. (3) **Builder STARTED ~11:02 PM** (fresh
+      Claude Opus 5.5 high, fastMode false, PERSONAL account). Game meter `extras/referee/meter_nav1.log`, watched.
+      Next: (4) GPT Astra 6.2 high review (work Codex, Standard) + a fresh Claude auditor -> per-scenario report to
+      the user. Then idea test 2 (resume "load still, then trigger") the same way.
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
