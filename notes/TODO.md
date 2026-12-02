@@ -97,6 +97,11 @@ being built and tested), so this always shows where the work is right now.
       UnionMetadata). Clearable caches on C: (measured): pip 1.2 GB, npm 1.0 GB, NVIDIA shader cache 2.0 GB, Temp
       1.6 GB. Even cleared, the VS update + SDK on C: would leave C: near 2 GB: risky. Planner steered: UE yard WITHOUT
       C++ (Blueprints + editor Python + MCP), C++ as an optional note. Asked the user A / B.
+      **The user: A (clear the caches, retry).** C: was already at 9 GB free when looked at (freed elsewhere); cleared
+      pip cache, npm cache, NVIDIA DX / GL shader caches (a few in-use files stayed), Temp older than a day (this
+      session's folder kept) -> 14 GB free. Retry STARTED 3:55 PM (C: 13.0 GB): VS update, then the SDK to its default
+      C: path (the C: stub forces it; the user accepted C: in A). Planner steered: C++ again with a toolchain preflight,
+      fallback to no-C++. First try's log: `D:\Core_Apps\_installers\ue_toolchain_try1.log`.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
