@@ -34,6 +34,9 @@ being built and tested), so this always shows where the work is right now.
       the planner's SH / ST layout frozen (`trial_geom.H1`; geometry check ALL PASS, margin 4.44 s, closest 7.28 m),
       cases + 3 plants + fixtures 8/8 + 3/3, `YARD_DIR` launcher override; trial branch `h1_judge` `741d132`.
       **B-G (Godot builder) STARTED ~21:38**, cap 23 min (work account).
+      **B-G DONE 21:46 (~9 of 23 min):** H1N + H1F clean PASS, TABLE PASS, 3 / 3 plants PROVED (trial branch
+      `h1_godot` `50ad6ee`; `results\godot_h1_clock.md`); hearing setup ~1.5 min; 1 retry (its own shot timing).
+      Judge nit: the plan view doesn't draw SH / ST. **B-U (UE builder) STARTED ~21:48**, cap 23 min.
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
