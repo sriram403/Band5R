@@ -1213,3 +1213,12 @@ happened, the fix, and the habit to keep.
   carried P1 out past the chimney's end into the open on the tower side: seen, taken. Fix (next builder): route legs
   round each cover explicitly so the unstick never fires. Habit: in a walk where being seen fails it, treat any
   "WALK STUCK" line as a failure to fix, even when the step went on to pass.
+- **2026-12-02 (idea test 2, staged resume), a released key still read "held" at the boundary.** Assumed: what
+  `Input.is_physical_key_pressed` says at a save point is what the test driver holds. Reality: the bench's step 2 sent
+  `up W` and its expect passed in the same tick; the release was still a queued event, so the point read W held (the
+  same trap LiveControl._end_walk already flushes for). Staging it would have pressed W again on the retry. Fix
+  (StageV2.collect): the driver's LAST sent value per input (`pt.input_trace`) decides; what Input read is kept beside
+  it as `read`. Habit: a "what is held" record comes from the sender's own log, never from a poll in the same tick.
+- **2026-12-02 (idea test 2), `1 in [1.0]` is false in GDScript.** The producer's STAGE_SHOTS list came through JSON as
+  floats and no point picture was taken (no error). Fix: map to int first. Habit: any number list a message carries
+  into GDScript is cast before `in` / `has` (the walk driver already does this for call args).
