@@ -116,6 +116,10 @@ being built and tested), so this always shows where the work is right now.
       `../dev/notes/engine_trial/tasks/J0_judge.md`; trial folder `FindingNaresh\engine_trial\` (own git). Next: J1p UE
       preflight once the installs finish (the main thread tells it), then J1 UE yard, J2 Godot yard, J3 / J4 the unseen
       edit (the referee writes it, sealed), J5 report, then GPT reviews the results.
+      **Installs DONE 4:09 PM:** VS 18.12.1, MSVC 14.52.37025 (not banned; above UE's preferred list), Game / Unreal
+      workload added; Windows SDK 10.0.22621 (+ 26100) in `C:\Program Files (x86)\Windows Kits\10`. C: 13.0 -> 7.44 GB
+      free. VS exit 3010 = a Windows restart suggested (not done; told the user). J1p task written
+      (`tasks/J1p_ue_preflight.md`); it starts when J0 ends (one Claude child at a time on the critical path).
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
