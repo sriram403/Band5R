@@ -1,7 +1,7 @@
 # Idea test 1: Godot's own pathfinding at the tower chimney (result)
 
 Builder: a fresh Claude (Opus 5.5), branch `nav1`, worktree `D:\mine\Agentics\T3_Code_Works\FindingNaresh\nav1`.
-**Started 2026-12-02 22:34 (PC clock), done 23:05 (~31 builder min).** Spec: `nav_spec.md` (REVIEW AMENDMENTS
+**Started 2026-12-02 22:34 (PC clock), done 23:03 (~29 builder min).** Spec: `nav_spec.md` (REVIEW AMENDMENTS
 A1-A10 rule). Task: `build_nav1.md`. Raw rows: `shots_nav/result.jsonl` (one JSON row per mode per case).
 Pictures: `shots_nav/` (top views: cyan = the walkable map, yellow = the real pieces, red = the planned path,
 green = where the body really went, crosses = start / goal).
