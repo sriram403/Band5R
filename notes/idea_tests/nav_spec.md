@@ -274,3 +274,112 @@ plan -> stop it, look at the picture, say so.
 Per scenario the verdict row (section 4), the change-to-retry minutes, the bake's ms, the pictures' paths, the
 running game-minute tally, what it had to change from this spec and why, and any Godot limit it hit (named, with the
 smallest case that shows it: that case is what UE5 would be tried on).
+
+---
+
+## REVIEW AMENDMENTS (referee, main thread, 2026-12-02 ~10:55 PM) -- these OVERRIDE everything above
+
+Source: GPT Astra 6.2 high's review `nav_review_gpt.md` (work Codex, Standard tier). The referee applied its changes
+as written; no spec of the referee's own. **Disputes: none** (nothing sent to the user). The referee checked GPT's three
+code corrections in the code before applying them (LiveControl.gd 412-421, MoverWatch.gd 117-155, job4_report.md
+step-12 row): all three are right.
+
+### A1. Scope: the lean set only
+- **Run: S1, S2, S3, S4, S8**, all on the ground round the real chimney.
+- **Cut, reported as UNTESTED with the reason:** S2b (same stance and goal as S2 once crouch is held), S5 (avoidance;
+  the keeper and the players pass through each other under today's collision masks, so arrival tells nothing), S6
+  (cover: a stealth failure on a walkable route is about WHEN, not an engine reason; revisit only if exposure is what
+  is left blocking step 12), S7 / S7b (ladder link, ramp: not on the failed leg), S3c / S2c (a carried box snagging,
+  a moved box making the map stale: real possible misses, never priced).
+
+### A2. Budget, checkpoint, stop
+- **~2.8 builder h, 10-17 game min for one pass** (none of these are measured build times).
+- **Checkpoint at 90 builder minutes:** write it into the result file: the local mesh picture, the straight and the
+  routed chimney attempts (S2), the elapsed retry time, what is still missing. If the keeper (S4) hasn't run, its
+  verdict is PENDING.
+- A budget stop = **INCOMPLETE** for the cases not reached, with the measured cost and where it got.
+
+### A3. Baseline rule
+- Paired BASELINE (today's straight helper / steering) runs ONLY where a known failure is the reason: **S2 and S4.**
+- S1 is the positive control (both modes run it, both must arrive within the deadline: a failure there isolates
+  controls, mesh placement or timing before any clutter). S8 is the negative control (NAV only).
+- If the straight route clears the chimney, keep that result. Check the start pose and the obstruction against the
+  original take before claiming an improvement. **Never tune the baseline until it fails.**
+
+### A4. The bench and the bake (replaces 1.2's 180 m square and its two maps)
+- **A patch covering only the chosen cases** (the chimney / B3 / shell stand area and S3's pairs). Omit the distant van
+  and box stack; include nearby obstacles exactly as actually placed.
+- **One conservative clearance profile for both bodies** if a ground-level route fits both: radius >= the player's
+  (0.34 m + margin, so 0.40), height >= the keeper's 2.6 m. Say in the report that narrower passages and low ceilings
+  stay untested with it. (Two maps only if this one profile can't route round the chimney; say so if used.)
+- After baking: **check a top view against the physical chimney and barrel** and **query a known connected pair**
+  (an iteration id alone cannot show the latest geometry is present).
+- **The terrain:** one scaled height map on a **5 m grid** (`Landscape.gd:14, 605-616`); a 1 m sampled patch is a
+  reconstruction. Check real floor contact and obstacle alignment before blaming the engine.
+- The Puzzles jump parks near a lay-by picked ~90 m from the tower (`LevelBuilder.gd:139-160`, `DevMenu.gd:974-1001`).
+
+### A5. The bot (replaces 2.1 where they differ)
+- **Keep:** real P1 look, crouch and movement inputs; a deadline; stall evidence (side shot + the touching collider).
+- **One path per fixed goal, one retry on a stall.** Skip P2 steering, link metadata, periodic re-planning.
+- Direct yaw (setting `p.yaw`) may be used to DIAGNOSE steering only; a result driven by it earns at most **PARTLY**
+  for real controls.
+- **A moving waypoint must not restart the stall deadline each tick.**
+- **The stuck rule (correction):** section 0's MoverWatch line is out of date. The current rule
+  (`MoverWatch.gd:117-155`) is displacement from an anchor, an arrival margin, and special handling for blocked lines
+  and pacing. Either read MoverWatch's own verdict, or label the bench's own deadline as a separate rule (never call
+  it "the MoverWatch rule").
+
+### A6. The keeper (2.2-2.3, kept with two additions)
+- Keep: the opt-in steering change (null = today's code, byte for byte), normal goal selection, the existing recovery
+  and its side-step / hop counters.
+- **Keep the FINAL goal's stopping radius separate from the intermediate path points**, or it stops short of a corner.
+- **Check the default steering with the switch OFF** (unchanged behaviour).
+
+### A7. The cases (replace section 3's rows for S1, S2, S3, S4, S8)
+- **S1 open (simplified):** a short, visibly clear leg beside B3 (not from the lay-by). Both modes arrive within the
+  deadline.
+- **S2 chimney (kept, sharpened):** crouched throughout, from the ACTUAL step-11 end to the ACTUAL shell stand. Freeze
+  and log both endpoints, the shell's identity, the nearby box and P2's placement. The nominal hide point is an
+  approximation: check it against the recorded feet and shell positions of job 4's take 2 (step 11 accepts an AREA;
+  step 12 asks for 0.4 m arrival, `tools/live/make_tower.py:132-135`; the goal depends on the nearest surviving
+  shell, `PlayTest.gd:8370-8394`). Identical setups for both modes.
+  - BASELINE: **the walk's real helper wraps the straight walk in up to 3 alternating side-steps**
+    (`LiveControl.gd:412-421`). Record the first stall / contact (the raw helper's result = "first obstruction",
+    labelled so) AND whether the side-step recovery eventually arrives.
+  - NAV: physical arrival within the walk's 0.4 m, no stall, no hand detour; record the side it went round. With the
+    keeper asleep either clear side answers traversal; an exposed route leaves stealth unresolved (say so).
+- **S3 sample (simplified):** ten short pairs inside the baked patch, **coordinates frozen (written to a file and
+  committed) before running.** Include lines that cross clutter. Don't keep only pairs the tested planner calls
+  reachable (that hides missing connections): publish every result, including rejected endpoints and why; physically
+  check disputed pairs. A timeout, a wrong level or one genuine stall is a reported miss even at 9 / 10. **No baseline
+  runs, no ten-picture sheet.**
+- **S4 keeper (kept, sharpened):** one witnessed blocking angle first (the angle of
+  `shots_job4/take2_step12_keeper_stuck_chimney.png`). P1 kept away. Before blaming a stall, verify the keeper is in
+  TAKE, chasing the intended target, with the chase goal expected. Count every side-step and hop; require the ACTUAL
+  catch. A second angle only if the baseline simply strolls through. Neither reproduces -> report that. TAKE can
+  switch to a last-seen goal and give up (`Creature.gd:458-465, 716-728`): log a loss of pursuit separately from a
+  stall. Its fourth failed recovery moves it 1.2 m back and 0.2 m up (`:798-824`). The keeper is on layer 32 and
+  omits players from its mask (`:154-155`); players omit 32 (`PlayerRig.gd:172-173`).
+- **S8 no route (simplified):** ONE physically isolated walkable target with a clear gap, on the same synced map
+  (NOT inside the chimney: that point can fall inside the arrival tolerance). Verify start and target each lie on
+  their intended surface. A partial path, a nearest-point snap or movement toward the gap does not count as arrival.
+  Pass = zero movement input and a refusal within 0.5 game s after the map is ready.
+
+### A8. Measures and report (section 4, corrected)
+- One row per case; the path drawn over the actual ground; a side view at each meaningful stall; parse and bake
+  time; the **local edit-to-first-input wall time across three launches**.
+- **Timing correction:** take 2 ENTERED step 12 at **6:56** on the recording clock; 7:52 is the whole failed take
+  (`notes/watchtower/job4_report.md:58-73`). Report bench seconds from a saved edit to the first movement; a speed-up
+  claim needs matched wall-clock endpoints.
+- **Hand waypoints:** count only for legs actually run. Several of the six `tw_*` helpers pick interaction poses or
+  send controls, so "six detours eliminated" is unproven: don't claim it.
+- Kept: 1x watched runs, lane-specific outputs, ledger entry, no merge. Omitted: the full walk, resume, adoption work.
+
+### A9. When a failure points at UE5
+A reproducible failure merits a UE5 comparison only after checking that the collision geometry, the connected mesh,
+the endpoint, the chase state and the input follower explain none of it. Then carry the SAME minimal failing geometry,
+actor sizes, endpoints and success measure into UE5. The cost of moving engines has no bearing on that comparison.
+
+### A10. Where (referee ruling on section 5's open pick)
+Its own worktree `D:\mine\Agentics\T3_Code_Works\FindingNaresh\nav1`, branch `nav1` from `g16` (the spec's pick:
+`dev` has another thread's uncommitted files). Made by the referee before the builder starts.
