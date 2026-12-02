@@ -31,6 +31,9 @@ S3 pairs committed before the runs; the keeper in TAKE before a stall is blamed,
 no-op with its switch off (prove it from the diff); S8 zero input and refusal within 0.5 game s; the bake's top view
 against the chimney and barrel; contact with the chimney during a NAV "arrival" (an early S2 run arrived with
 `touched { "Chimney": 22 }`, min gap -0.01 m, marked PASS: is scraping the obstacle an answer?); any failure blamed on Godot that the bot, the bake or the endpoint explains.
+Also: a run of `nav_s2,tower` (~22:56) FAILED the old tower check "stamping the beach: done; the nav points there"
+(`PlayTest.gd:6772`, the story route pointer). Is that failure pre-existing on `g16` or caused by `nav1`'s change?
+Answer from evidence (the builder's report / a `g16` run log / the diff); NOT SHOWN if neither proves it.
 **B. The rules (short compliance check).** Mark followed / broken / not shown, with evidence: every run watched (any
 sign of a fire-and-forget run: a run that sat stuck past its point); the budget / 90-min checkpoint / cap; the mistake
 log entries; the ledger entry; pictures looked at; commits by name. For each broken one: its cost and one fix that

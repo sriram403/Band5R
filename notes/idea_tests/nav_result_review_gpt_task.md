@@ -38,6 +38,8 @@ AGREE / CHANGE TO <verdict> / NOT SHOWN, with the reason. In particular:
 - **Contact counts as a miss to explain:** the referee saw an early S2 NAV run "arrive" with `touched { "Chimney": 22 }`
   and a min gap of -0.01 m, marked PASS. Does an arrival that scrapes the obstacle the trial is about answer the
   question? Check the final runs' touch counts and gaps, and whether the clearance profile explains it.
+- **The old tower check that failed:** a `nav_s2,tower` run (~22:56) failed "stamping the beach: done; the nav points
+  there" (`PlayTest.gd:6772`). Pre-existing on `g16`, or caused by `nav1`? Evidence or NOT SHOWN.
 - **S3:** pairs frozen and committed BEFORE the runs (check commit order)? Rejected endpoints published? Any stall
   hidden in a "9 / 10"?
 - **S4:** was the keeper really in TAKE, chasing the intended target, before a stall was blamed? Side-steps / hops
