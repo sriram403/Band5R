@@ -153,7 +153,11 @@ being built and tested), so this always shows where the work is right now.
       change). Also open: the user's 3-min real keyboard + pad check (optional); the 2 `unreal-vfx` lessons (personal
       account); main was 42 notes commits ahead of GitHub -> **the user: A, pushed ~19:45**.
       The user asked what the second puzzle would be (before choosing A / B): proposed "the noisy gravel" (a hearing
-      mechanic + costly ground, nothing like the held gate), ~1.5 h; waiting on the pick.
+      mechanic + costly ground, nothing like the held gate), ~1.5 h. **The user (~19:50): run it too ("the full test
+      sweep"), and make the area HARDER to get through; brainstorm first.** Proposed (10 / 10 first): a gravel field
+      across the whole width, scattered silent stepping stones, crouch = quiet, standing / running = heard far, the
+      keeper walks to the noise and searches; P2 throws a pebble from above to draw the keeper away (both on foot);
+      10 / 10 adds a dry-leaves patch and a clattering loose plank. Asked: difficulty, cap (30 vs 45 min).
       **J5 DONE 19:33** (23 of 36 min; `engine_trial\report\report.md`, `results\j5_measure.md`; trial `cce2538`
       `0c1c860`, UE `d52e03d`): **M5 verdict GODOT** (both pass the gate, all 5 co-op rows PROVED; edit 10.5 vs 14.5
       min = 27.6 % vs a 25 % line, thin, one sample; warm replay median 5.3 vs 35.8 s; deciding test if needed = a
