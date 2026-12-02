@@ -341,3 +341,100 @@ the fresh video run is the proof).
    `Ghat.gd` which encounter phases rebuild from plain vars). No lean scenario starts mid-encounter.
 10. **The builder-hour estimate is uncertain both ways** (see the calibration line in 4). The 1.5-2 h figure from the
     brainstorm covered steps 1-10 only; the trial's checks, bench walk, producers and result are the rest.
+
+---
+
+## REVIEW AMENDMENTS (referee, main thread, 2026-12-02 ~11:55 PM) -- these OVERRIDE everything above
+
+Source: GPT Astra 6.2 high's review `resume_review_gpt.md` (work Codex, Standard tier). Applied as written; no spec of
+the referee's own. **Disputes: none.**
+
+### R1. Final set (replaces section 3's list)
+- **Run:** S1 (tower step 12), S3 (moving van, shortened), S4-16 (ghat: held full pot, measured transfer), S5
+  (unsupported start, simplified), S6 (worn box, ONCE at the normal pause), plus **one edited retry on the short bench**
+  (S1b simplified), and **two plants**.
+- **Cut / reported UNTESTED:** S2 as a separate retry (its fresh step still gives evidence; "carrying a box past
+  obstacles on resume" untested); S4-14 is NOT re-run (use the recorded qualified comparison and the old selector's
+  actual decision; never quote an rv1 speed not measured under comparable identity; no requalifying); the map left on
+  the keeper's pile (untested); S6's pause-length sweep (only to diagnose a discrepancy); the forced-unsafe-load,
+  bypassed-checks and yaw plants.
+- **S1b:** a real target-action edit on the short bench, reusing a pre-edit point, compared with fresh edited actions;
+  the edited action must execute. Report which source edits still invalidate a point. Tower route repair is its own job.
+- **S3:** a small real-input walk: stopped, seated, engine on -> accelerate -> a measured rolling boundary -> brake.
+  The saved point must exceed 5 m/s, give the named refusal, actually replay the preceding actions, and match the
+  stopping outcome. Seat occupants need no on-foot floor test. Check the brake state at release (the tower arrival
+  setup releases it on purpose, `PlayTest.gd:8098-8112`).
+- **S5:** an on-foot map-open boundary appended to the short bench. Witness the right holder and the map UI really
+  open at that boundary (read UI state independently, not a JSON flag), the refusal before the target input, then the
+  fall back to the preceding closed-map start, opened normally and closed with the target step.
+- **S6:** verify P2 removes the box once, where it lands, the keeper's reaction; a recurring obstruction is material
+  (record the bump count).
+
+### R2. Load order and the hold (replaces 1.2 where they differ)
+- **Spawn FIRST, then restore the chosen puzzle and keeper fields** (spawn writes leg, from, target and last-tick
+  time and clears van encounter state; the ghat restore already spawns first, `LiveControl.gd:732-751`). Confirm the
+  funnel appears once, the keeper faces the saved leg, and actually walks that leg after release
+  (`CoastWatch.gd:1120-1139, 1803-1810`).
+- **Not "dormant" for the hold** (it wipes suspicion, target, state, consumes hearing, still falls,
+  `Creature.gd:433-442`). Disabling processing is a candidate, not proof: CoastWatch ticks creaks, gulls, van and
+  wake-up every physics frame and gull time advances even on the rail (`CoastWatch.gd:1052-1086, 1668-1676`). Hold
+  the consequential puzzle updates through settling; verify ZERO new gameplay events during the hold and ONE first
+  action after release; restore the prior processing mode. (Drop the "gulls equal within 0.05 s" claim.)
+- **The stale-stamp trap bites only when the plain-round director runs** and the age is > 250 game ms (carry, leave
+  and van paths return earlier; the nearest corner can already be its target). Require the reset log line AND a
+  witnessed director call, not a changed target (`CoastWatch.gd:914-941`). A stale hearing id can suppress events:
+  where the step makes a relevant sound, check it is handled once.
+- **At rest, really:** carryables get linear speed cleared but NOT angular (`SaveGame.gd:166-180, 237-261, 272-290`):
+  check a box's up direction and that it stays supported (attached / worn / stowed items may be above the floor).
+- **Held vs worn:** entering the box drops the held object before wearing it; removing it can put it back in hand
+  (`PlayerRig.gd:523-528, 1037-1059`). Restore only supported CONTINUOUS controls; never replay an interaction press
+  during setup; check the first real press still has its intended effect. GateObs loses the signed axis value
+  (`GateObs.gd:91-105`): capture it if axes are supported.
+- **Refusal facts:** hearing and a frozen van's stored speed are lifted by a valid rv1 (section 0's "rv1 or not" is
+  wrong for those two). Two crouched players + CTRL + B give THREE reason strings (shared key list,
+  `walkgate.py:450-517`). Store refusal facts while the producer can see live objects (Python can't evaluate a
+  scene-tree expression on a saved point). An older point missing required fields is ineligible, with a reason.
+  Limit participation to the active puzzle.
+
+### R3. Selection (T3 / T4)
+One opt-in path through the normal retry; one saved eligibility record, re-checked in game. **Search the compatible
+earlier points nearest first** (no fixed three-step cutoff): report the distance and why each closer point failed; none
+-> report the fresh fallback and the unresolved replay cost. Inspect what the OLD default actually selects (incl.
+earlier qualified points, `tools/live.py:80-92`): step 16 being refused alone doesn't prove "replay from step 1".
+
+### R4. What counts as "the same step" (section 2, sharpened)
+- **Start observing before the first action in BOTH arms.** The tower's walk observer starts lazily on the first
+  `tw_clean()` call (`PlayTest.gd:8130-8162`): a resume can first call it at the final expect and miss an earlier
+  sighting. Record the producer's clean / dirty status at entry; collect step-local events from release to the
+  terminal event. A missing observer, picture or producer = **UNRESOLVED**, never a clean zero.
+- Agree the consequential observations BEFORE running. S1: P1 contacting the chimney on the throw-stand leg, any
+  escape into view, the terminal reason (incl. "taken"); report the fresh chain actually seen. S4: pot ownership,
+  water removed, coolant gained. Record participant, order, named obstacle; repeated samples on one contact = one
+  episode.
+- At the saved instant compare the keeper's position, facing, leg and target to the producer. Across runs these may
+  vary (report the values): position at exposure, corner wait, exact peak suspicion, contact sample count, elapsed s.
+  **Material:** crossing the seen threshold (0.3), a take, a changed blocker, hearing the decoy, a missed transfer.
+- Two agreeing staged runs vs one fresh = suggests a missed state; two disagreeing staged runs = maybe a staging race;
+  neither names the cause. On a difference repeat once from the SAME point, then an independent fresh reference if
+  affordable; until explained, that outcome stays UNRESOLVED.
+- `walkgate.next_step` compares whole log lines and can fail on elapsed time (`walkgate.py:661-683`): compare the
+  named action, verdict, terminal reason and agreed side effects separately; capture the same three views without
+  advancing one arm extra ticks.
+- **Timing:** both arms from invoking the retry to the first target action (incl. point selection, preflight,
+  fallback steps); log the first real player input if the step starts with a wait; launch separately. Report
+  failure-to-input only when the failure, the edit / idle gap and the retry were actually timed. 6:56 and ~31 s use
+  different end points: never compare them.
+
+### R5. Plants and checks (3.4 / T5 / T6)
+- **Two plants:** a missing pickup on S4-16, a stale stamp on S1. Each needs the named failed check, evidence the plant
+  executed, and its clean counterpart; a stale-stamp plant that never reaches its director = "unproved". The two
+  refused real points are negative controls, each paired with an earlier start that works.
+- Keep: paired player / side views, independent observations, a per-scenario row with the concrete failed checks,
+  evidence, old start, both timings and unresolved effects; position alone misses an overturned box; look at the
+  pictures before judging. Branch isolation, watched runs, final fresh acceptance.
+
+### R6. Budget and cap
+**~4-5 builder h, 24-30 game min at 1x** (~14.5 for the tower + ghat producers, ~2-3 for S1 / S6, ~1-2 the pot, ~4-6
+the bench incl. the edited reference, ~2 plants, the rest short repeats; a 7-min fresh repeat is extra). **Report at 36
+game min; hard cap 45 game min.** Do not spend the reserve fixing the walk. Setup changes, a required point never
+exists, or the hold itself changes gameplay -> report the cost and the case as UNRESOLVED.
