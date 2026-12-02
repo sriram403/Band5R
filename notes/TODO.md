@@ -102,6 +102,13 @@ being built and tested), so this always shows where the work is right now.
       session's folder kept) -> 14 GB free. Retry STARTED 3:55 PM (C: 13.0 GB): VS update, then the SDK to its default
       C: path (the C: stub forces it; the user accepted C: in A). Planner steered: C++ again with a toolchain preflight,
       fallback to no-C++. First try's log: `D:\Core_Apps\_installers\ue_toolchain_try1.log`.
+      **Engine-trial SPEC DONE** (dev `6f5abff`, `../dev/notes/engine_trial/spec.md`): 6.0 builder h within the caps
+      (UE yard 2.0, Godot yard 2.0, the unseen edit 0.5 + 0.5 Godot first then UE, shared judge tools + report 1.0) +
+      one-time setup apart (UE <= 1.0 h, Godot <= 0.25 h); wall ~7.5-8.5 h in series. Doubts: 2 h per engine is tight
+      (expect some UNTESTED rows), one edit sample each, UE bot inputs at device level unproven (setup checks it),
+      frame times not like for like (defaults shown), cover rules are ours (measures pathfinding, not UE sight), yard
+      chimney raised to 1.4 m, C: watch (stop UE work under 3 GB free), several UE "I think" facts checked at setup.
+      GPT Astra review STARTED (`review_task.md` -> `review_gpt.md`).
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
