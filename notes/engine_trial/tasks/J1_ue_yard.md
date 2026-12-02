@@ -38,3 +38,13 @@ case right after building it (review: don't leave every plant, video and hand-ov
 - Last message (spec 6, J1 row): the path (A); per case verdict + PROVED / not + picture paths; minutes waiting on
   builds / editor opens / saves; setup vs build minutes; what you changed from the spec and why; the input level
   used; C: free at start / end; the video path; the HANDOVER path.
+
+## RESUME (2026-12-02 ~17:10 IST): the first J1 builder stopped at ~17:04 (usage limit, personal account)
+- You are the second J1 builder (work account). The first one ran 16:51-17:04 (~14 min) and left UNCOMMITTED work:
+  in `Z:\FindingNaresh_engine_trial\ue_yard`: `Source\UEYard\Yard.h`, `Source\UEYard\Yard.cpp` (57 KB, last write
+  17:04: may be cut off mid-edit), `Content\Yard.umap`, `tools\make_yard_level.txt`; in the trial folder:
+  `results\ue_clock.md` (start row only), the LEDGER J1 row "(running)". No UE or game process is running now.
+- First: read those files, check Yard.cpp compiles and is whole (finish or trim what was cut off), then carry on
+  with the job. Keep what is sound; don't redo it for style.
+- Clock: the 14 min used count against the cap -> **~106 builder min left** (stop by ~19:00 IST at the latest).
+  Add a ledger note "builder 1 stopped 17:04 (usage limit); builder 2 from <time>".
