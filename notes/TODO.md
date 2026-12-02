@@ -131,8 +131,11 @@ being built and tested), so this always shows where the work is right now.
       viewport level with real device ids counts as device** (spec "J1 RULINGS"; J5 relabels + reruns the proof). 4
       video takes. Incident: the UE game window took the user's keyboard twice (17:17 ~5 s, 17:25 37 s); fix = the game
       hands it back itself + one game at a time; 18 clean runs since. Judge bug fixed (a watcher stop was "not healthy",
-      so STALLED plants could never prove). For the `unreal-vfx` skill (2 lessons): asked the user (library edits need
-      their OK; the work account may not read the library).
+      so STALLED plants could never prove). For the `unreal-vfx` skill (2 lessons): **the user: A (~6:15 PM) = add them
+      from the PERSONAL account later** (the work account may not open the library): (1) UE's game window always grabs
+      the keyboard when it first opens (no flag); only the foreground process can hand it back -> do it inside the
+      game; (2) `-dumpmovie` skips in-game screenshots and runs ~2-4x slower. Source: `engine_trial\results\
+      ue_clock.md` incidents.
       **J2 Godot yard STARTED ~18:08** (work account, Opus 5.5 high, task `../dev/notes/engine_trial/tasks/
       J2_godot_yard.md`; setup <= 15 min + 2 h cap -> ~20:25 at the latest). The main thread's pick: work account now
       instead of idling until the personal account resets at 7:50 PM.
