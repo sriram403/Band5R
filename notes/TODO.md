@@ -142,6 +142,16 @@ being built and tested), so this always shows where the work is right now.
       applied by the main thread** (UE `95e4ea5` on Z:, Godot trial `2411aba`). **J3 Godot edit STARTED** (timed, cap
       30 min, work account, Opus 5.5 high), launched **18:44** by the PC clock (the "~18:45 / ~18:50" times above were
       guesses, both earlier).
+      **ENGINE TRIAL DONE (~19:42). G1 IN (`results_review_gpt.md`): GODOT, "supported with caveats".** MUSTs applied
+      by the main thread to the report (trial `d93bc5b`): (1) the edit's stop = the recorded pass: **Godot 7:12-7:26,
+      UE 10:57-11:13** (32-36 % lead; 10.5 / 14.5 = whole job); (2) M5 only partly frozen (25 % + gate fixed before; the
+      denominator + warm tolerance written in J5 after the clocks; the verdict holds either way). SHOULDs: UE focus =
+      hands back (meets the J1 ruling, not "never in front"); UE C4 proof = the J5 pair (re-proved 19:40). Caveats: one
+      edit sample each; UE perf without Lumen / virtual shadows. **Next = the user's call (asked A / B):** A = go with
+      Godot -> back to the D4 order (idea test 1 = Godot pathfinding at the tower, then idea test 2 = resume "load
+      still, then trigger"); B = the deciding test first (a second unseen edit in both, ~1.5 h incl. a new referee
+      change). Also open: the user's 3-min real keyboard + pad check (optional); the 2 `unreal-vfx` lessons (personal
+      account); main is 42 notes commits ahead of GitHub (asked: push?).
       **J5 DONE 19:33** (23 of 36 min; `engine_trial\report\report.md`, `results\j5_measure.md`; trial `cce2538`
       `0c1c860`, UE `d52e03d`): **M5 verdict GODOT** (both pass the gate, all 5 co-op rows PROVED; edit 10.5 vs 14.5
       min = 27.6 % vs a 25 % line, thin, one sample; warm replay median 5.3 vs 35.8 s; deciding test if needed = a
