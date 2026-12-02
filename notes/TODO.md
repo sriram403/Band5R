@@ -30,6 +30,10 @@ being built and tested), so this always shows where the work is right now.
       hand-written fallback); fault = runtime effective-range error, nominal constant right; timeouts never win.
       (First GPT reviewer stopped on skill loading: task fixed, mistake log.) **H0 STARTED ~21:27** (work account,
       `round2/tasks/h1_H0.md`); builder tasks ready (`h1_BG.md`, `h1_BU.md`, dev `db4b470`): Godot next, then UE.
+      **H0 DONE 21:37 (~13 min, 2 parts):** hut-only cover failed (the hut sits inside the round) -> referee ruling ->
+      the planner's SH / ST layout frozen (`trial_geom.H1`; geometry check ALL PASS, margin 4.44 s, closest 7.28 m),
+      cases + 3 plants + fixtures 8/8 + 3/3, `YARD_DIR` launcher override; trial branch `h1_judge` `741d132`.
+      **B-G (Godot builder) STARTED ~21:38**, cap 23 min (work account).
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
