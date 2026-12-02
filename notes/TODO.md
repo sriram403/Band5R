@@ -58,6 +58,13 @@ being built and tested), so this always shows where the work is right now.
       a wait rule; first UE5 candidate if it fails), the ground bake needs ~40 lines, the map doesn't know moved boxes,
       the ramp is narrow, nav fixes only walking steps (7, 11, 12 of job 4), the cover rule reads game state.
       GPT Astra review STARTED (`nav_review_task.md` -> `nav_review_gpt.md`); asked the user: lean vs full.
+      **GPT review IN** (`nav_review_gpt.md`): keep S1, S2, S3, S4, S8, narrowed to the chimney patch, ~2.8 builder h,
+      10-17 game min; cut S2b, S5, S6 (a cover failure is timing, not an engine reason), S7, box cases (reported
+      untested); baseline only on S2 + S4; corrections: the walk's real helper adds 3 side-steps (`LiveControl.gd`
+      412-421), MoverWatch rule described wrong in the spec, step 12 entered at 6:56 not 7:52.
+      **The user (~3 PM): "first test whether Godot or UE5, high priority".** Round 2 (`notes/brainstorm/
+      2026-12-02_round2.md`): a head-to-head on the SAME neutral bench in both engines; GPT reviewing. UE 5.8.3 is
+      installed (`Z:\app\UE5\UE_5.8`). The Godot-only tower plan is on hold until round 2 settles.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
