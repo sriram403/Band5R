@@ -1,3 +1,15 @@
+# LIVE STATUS (2026-12-02 ~8 PM): NEW THREAD = BRAINSTORM ROUND 3 (the user: "let's do this in a new thread")
+Nothing running (no child, no game). **The engine trial is DONE:** Godot under the frozen rule, GPT "supported with
+caveats" (`../engine_trial/report/report.md`; TODO "Right now" has every number). The user then asked for a second,
+HARDER unseen puzzle and turned it into a real gameplay heist + the question "where is UE5 stronger than Godot for
+building AND testing accuracy (behaviour trees for keeper and player AI instead of simulated key presses)?".
+**Your job:** `brainstorm-together` v2: read `notes/brainstorm/2026-12-02_round3_points.md` (the user's points word
+for word + Claude's unchecked notes), check the facts (UE 5.8 at `Z:\app\UE5\UE_5.8`, the two trial yards, the
+report), write the discussion file `..._round3.md`, a FRESH GPT Astra 6.2 high child (work Codex, Standard tier)
+reviews it -> `..._round3_gpt.md`, then ONE answer to the user by number (where the two models stand on each point),
+the 10 / 10 version of the heist first, the costs, A / B with picks. Build nothing; decisions into TODO at once,
+commit, push. The trial folder: both gits on `master`; edit branches `edit_godot` / `edit_ue` kept as evidence.
+
 # LIVE STATUS (2026-12-02 ~1:55 PM): BRAINSTORM THREAD (the user: "stop the subagent, brainstorming, in a new thread")
 No child running, no game running; dev clean at `35278cf` (branch `g16`). The resume planner was STOPPED before it
 wrote anything (its task file `../dev/notes/resume_all/plan_task.md` stays as a draft). **This thread is a

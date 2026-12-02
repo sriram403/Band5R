@@ -158,6 +158,12 @@ being built and tested), so this always shows where the work is right now.
       across the whole width, scattered silent stepping stones, crouch = quiet, standing / running = heard far, the
       keeper walks to the noise and searches; P2 throws a pebble from above to draw the keeper away (both on foot);
       10 / 10 adds a dry-leaves patch and a clattering loose plank. Asked: difficulty, cap (30 vs 45 min).
+      **The user (~7:55 PM): difficulty A, AND make it real gameplay: a hut heist (key inside, the keeper investigates:
+      checks round the building, sweeps inside, climbs a ladder to look; player AI sneaks; alarm on taking the key;
+      P1 runs to P2; both use the key on a door) + "where is UE5 stronger for building and testing accuracy
+      (behaviour trees for keeper + player AI)?"** -> **moved to a NEW THREAD (the user, ~8 PM)**: brainstorm round 3,
+      points word for word in `notes/brainstorm/2026-12-02_round3_points.md`; hand-over at the top of
+      `notes/handoff_watchtower_build.md`.
       **J5 DONE 19:33** (23 of 36 min; `engine_trial\report\report.md`, `results\j5_measure.md`; trial `cce2538`
       `0c1c860`, UE `d52e03d`): **M5 verdict GODOT** (both pass the gate, all 5 co-op rows PROVED; edit 10.5 vs 14.5
       min = 27.6 % vs a 25 % line, thin, one sample; warm replay median 5.3 vs 35.8 s; deciding test if needed = a
