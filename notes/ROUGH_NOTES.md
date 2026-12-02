@@ -1223,3 +1223,12 @@ happened, the fix, and the habit to keep.
   filter keeps the parse small. Reality: parse 3.3 s, 14.8 M faces (the map-wide HeightMapShape3D); the filter only
   applies in the bake. Fix: parse only static bodies near the patch (a group) plus a copy of the height map cut to the
   patch. Habit: time each stage of a pipeline once (parse / bake / sync) before deciding which one to cut.
+- **2026-12-02 (idea test 1, S2), a report's step description was not what the log said.** Assumed (spec, from
+  `job4_report.md`): take 2 stuck walking to the shell stand. Reality (`j4_rec10_game.log`): it reached the shell
+  stand; it stuck on the NEXT walk, to the throw stand, "7.5 m short", and the side-step round the chimney got P1
+  seen. Fix: S2 runs both legs; leg B (the real one) reproduced the stall to the centimetre. Habit: rebuild a failure
+  case from the run's own log lines, never from a summary of it.
+- **2026-12-02 (idea test 1, S2 leg A), the planner's "stuck" was my endpoint.** Assumed: NAV stuck 0.51 m short =
+  a Godot miss. Reality: the shell stand lies inside the map's 0.40 m margin round the chimney, so the path ends at the
+  margin. Fix: walk a last bit of ≤ arrive + 0.5 m straight; anything further is NO PATH. Habit: check where the
+  endpoint sits against the margin before blaming the planner.
