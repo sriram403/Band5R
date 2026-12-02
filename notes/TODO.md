@@ -37,6 +37,12 @@ being built and tested), so this always shows where the work is right now.
       **B-G DONE 21:46 (~9 of 23 min):** H1N + H1F clean PASS, TABLE PASS, 3 / 3 plants PROVED (trial branch
       `h1_godot` `50ad6ee`; `results\godot_h1_clock.md`); hearing setup ~1.5 min; 1 retry (its own shot timing).
       Judge nit: the plan view doesn't draw SH / ST. **B-U (UE builder) STARTED ~21:48**, cap 23 min.
+      **B-U DONE 22:08 (~21.6 of 23 min):** H1N + H1F clean PASS, 3 / 3 plants PROVED, Behavior Tree built in C++ at
+      run time, recorder file in every run (`results\ue_h1_clock.md`); 2 retries (tree property, tree restart).
+      **Referee R5 ruling: PASS** (a real tree ran its Listen task at 21:55:52, inside 12 min; first correct listen
+      16 s after the mark, the rule was "stop without one", it had one). Sealed fault planted in both copies (same
+      fault, same pointer quality in both handovers; failing runs Godot 22:09, UE 22:18; leak check clean).
+      **D-G (Godot diagnosis) STARTED ~22:27** (work account, `..\diag_h1\godot\TASK.md`, cap 10 min); D-U after it.
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
