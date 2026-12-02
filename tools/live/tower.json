@@ -1,0 +1,967 @@
+{
+ "name": "tower",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "1 F1 Puzzles: the coast watchtower; (declared) the van back up the road (150 m from the tower), both in, engine on",
+   "max": 30,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The coast watchtower"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "call",
+     "fn": "tw_arrive_setup",
+     "args": []
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "both in, engine on, up the road",
+     "expr": "p1().seat != null and p2().seat != null and camper().engine_on and tw_van_to_layby() > 50.0",
+     "within": 10
+    }
+   ]
+  },
+  {
+   "name": "2 drive in down Beach Road and STOP at the lay-by; engine off",
+   "max": 90,
+   "do": [
+    {
+     "do": "drive",
+     "road": "beach_road",
+     "to": "expr:_cw().layby",
+     "kmh": 30,
+     "max": 70
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "parked at the lay-by, engine off, the keeper on its round, nothing coming",
+     "expr": "tw_van_to_layby() < 8.0 and camper().linear_velocity.length() < 0.5 and not camper().engine_on and _cw().creature != null and not _cw().van_mode",
+     "within": 85
+    }
+   ]
+  },
+  {
+   "name": "3 both out on the tower side",
+   "max": 15,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "both on foot",
+     "expr": "p1().seat == null and p2().seat == null and tw_clean()",
+     "within": 10
+    }
+   ]
+  },
+  {
+   "name": "4 P1 reads Naresh's note on the fence post (E)",
+   "max": 40,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_note_stand()",
+     "arrive": 0.4,
+     "max": 25
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_note_at()"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 6.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "the note read",
+     "expr": "note_read('tower') and tw_clean()",
+     "within": 35
+    }
+   ]
+  },
+  {
+   "name": "5 both crouch behind the lobster pots; P2 watches it through the binoculars (LT) till it stops at a corner and looks out",
+   "max": 140,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('H1', -0.9)",
+     "arrive": 0.5,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:van_side(2.6, -5.4)",
+     "arrive": 0.8,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:van_side(-2.6, -5.4)",
+     "arrive": 0.8,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('H1', 0.9)",
+     "arrive": 0.5,
+     "max": 25
+    },
+    {
+     "do": "down",
+     "key": "CTRL"
+    },
+    {
+     "do": "pad_down",
+     "btn": "B"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_kp_eye()"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:tw_kp_eye()"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "call",
+     "fn": "tw_lt",
+     "args": [
+      1.0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "tw_track_keeper",
+     "args": [
+      "p2",
+      130.0
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "P2 looking, it at a corner",
+     "expr": "_cw().kp_phase == 'corner' and tw_clean()",
+     "within": 135
+    }
+   ]
+  },
+  {
+   "name": "6 (1x) P2's view pans slowly across it and its beams in the mist",
+   "max": 20,
+   "do": [
+    {
+     "do": "call",
+     "fn": "tw_pan",
+     "args": [
+      "p2",
+      10.0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "tw_lt",
+     "args": [
+      0.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "the beams showing",
+     "expr": "_cw().creature.beam_alpha() > 0.0 and tw_clean()",
+     "within": 15
+    }
+   ]
+  },
+  {
+   "name": "7 both stand and walk on to the broken wall stub (open, safe ground)",
+   "max": 50,
+   "do": [
+    {
+     "do": "up",
+     "key": "CTRL"
+    },
+    {
+     "do": "pad_up",
+     "btn": "B"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('H2', -0.9)",
+     "arrive": 0.6,
+     "max": 40
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('H2', 0.9)",
+     "arrive": 0.6,
+     "max": 40
+    }
+   ],
+   "expect": [
+    {
+     "name": "both at H2, never seen",
+     "expr": "tw_near(1, tw_hide('H2', -0.9), 1.5) and tw_near(2, tw_hide('H2', 0.9), 1.5) and tw_clean()",
+     "within": 45
+    }
+   ]
+  },
+  {
+   "name": "8 P2 walks back to the box stack, takes a box, comes back to H2",
+   "max": 80,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_stack_stand()",
+     "arrive": 0.5,
+     "max": 40
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:tw_stack_top()"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('H2', 0.9, 1.8)",
+     "arrive": 0.6,
+     "max": 40
+    }
+   ],
+   "expect": [
+    {
+     "name": "P2 holds a box at H2",
+     "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and tw_clean()",
+     "within": 75
+    }
+   ]
+  },
+  {
+   "name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go",
+   "max": 200,
+   "do": [
+    {
+     "do": "down",
+     "key": "CTRL"
+    },
+    {
+     "do": "pad_down",
+     "btn": "B"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "until",
+     "expr": "tw_far_side_early()",
+     "max": 150
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_kp_eye()"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "mouse",
+     "btn": "right",
+     "down": true
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "mouse",
+     "btn": "right",
+     "down": false
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('B1', 0.9, 1.8)",
+     "arrive": 0.6,
+     "max": 25
+    },
+    {
+     "do": "call",
+     "fn": "tw_box_down",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:tw_kp_eye()"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "call",
+     "fn": "tw_lt",
+     "args": [
+      1.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "call",
+     "fn": "tw_lt",
+     "args": [
+      0.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('B1', -0.9)",
+     "arrive": 0.6,
+     "max": 25
+    },
+    {
+     "do": "call",
+     "fn": "tw_box_up",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "both at B1, never seen",
+     "expr": "tw_near(1, tw_hide('B1', -0.9), 1.8) and tw_near(2, tw_hide('B1', 0.9, 1.8), 1.8) and tw_holds_box(2) and tw_clean()",
+     "within": 195
+    }
+   ]
+  },
+  {
+   "name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past",
+   "max": 220,
+   "do": [
+    {
+     "do": "until",
+     "expr": "tw_far_side_early()",
+     "max": 150
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_kp_eye()"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "mouse",
+     "btn": "right",
+     "down": true
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "mouse",
+     "btn": "right",
+     "down": false
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('B3', 0.6, 1.8)",
+     "arrive": 0.6,
+     "max": 25
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "until",
+     "expr": "tw_passed_b3()",
+     "max": 150
+    }
+   ],
+   "expect": [
+    {
+     "name": "it walked past P2's box and never knew",
+     "expr": "p2().in_box and tw_passed_b3() and tw_clean()",
+     "within": 215
+    }
+   ]
+  },
+  {
+   "name": "11 behind it now: P2 lifts the box off and sets it down; P1 comes on to the chimney on P2's go",
+   "max": 160,
+   "do": [
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "until",
+     "expr": "tw_far_side_early()",
+     "max": 120
+    },
+    {
+     "do": "call",
+     "fn": "tw_box_down",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:tw_kp_eye()"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "call",
+     "fn": "tw_lt",
+     "args": [
+      1.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "call",
+     "fn": "tw_lt",
+     "args": [
+      0.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('B3', -0.9)",
+     "arrive": 0.6,
+     "max": 25
+    }
+   ],
+   "expect": [
+    {
+     "name": "both at B3, P2's box left there, never seen",
+     "expr": "tw_near(1, tw_hide('B3', -0.9), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and tw_clean()",
+     "within": 155
+    }
+   ]
+  },
+  {
+   "name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls",
+   "max": 140,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_shell_stand()",
+     "arrive": 0.4,
+     "max": 15
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_shell_at()"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "until",
+     "expr": "tw_at_k3()",
+     "max": 120
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_throw_stand()",
+     "arrive": 0.5,
+     "max": 15
+    },
+    {
+     "do": "call",
+     "fn": "tw_throw_gulls",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "the gulls flushed, it didn't hear",
+     "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and tw_clean()",
+     "within": 135
+    }
+   ]
+  },
+  {
+   "name": "13 P1 walks to the ramp's foot and up to the deck",
+   "max": 40,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_ramp_foot()",
+     "arrive": 0.7,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_deck(0.0, 0.0)",
+     "arrive": 0.7,
+     "max": 25
+    }
+   ],
+   "expect": [
+    {
+     "name": "P1 on the deck, never seen, no creak",
+     "expr": "tw_on_deck(1) and tw_clean()",
+     "within": 35
+    }
+   ]
+  },
+  {
+   "name": "14 P2 follows up the ramp once P1 is off it",
+   "max": 60,
+   "do": [
+    {
+     "do": "up",
+     "key": "CTRL"
+    },
+    {
+     "do": "pad_up",
+     "btn": "B"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_ramp_foot()",
+     "arrive": 0.7,
+     "max": 20
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_deck(1.2, 0.8)",
+     "arrive": 0.7,
+     "max": 25
+    }
+   ],
+   "expect": [
+    {
+     "name": "both on the deck, never seen, no creak, P1 never with a box",
+     "expr": "tw_on_deck(1) and tw_on_deck(2) and tw_clean()",
+     "within": 55
+    }
+   ]
+  },
+  {
+   "name": "15 (1x) P2 finds the lighthouse through the binoculars; P1 opens the map, zooms in, and pins it 120 m off: a miss",
+   "max": 40,
+   "do": [
+    {
+     "do": "call",
+     "fn": "tw_sight",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "M"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "call",
+     "fn": "tw_zoom_in",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "tw_pencil_to",
+     "args": [
+      "p1",
+      "expr:tw_pin_miss()"
+     ]
+    },
+    {
+     "do": "mouse",
+     "btn": "left",
+     "down": true
+    },
+    {
+     "do": "wait",
+     "s": 0.1
+    },
+    {
+     "do": "mouse",
+     "btn": "left",
+     "down": false
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "the pin came out with the line",
+     "expr": "tw_miss_seen() and boot.story.current()['id'] == 'stamp_beach'",
+     "within": 30
+    }
+   ]
+  },
+  {
+   "name": "16 (1x) P1 moves the pencil to the sand by the lighthouse and pins it",
+   "max": 30,
+   "do": [
+    {
+     "do": "call",
+     "fn": "tw_pencil_to",
+     "args": [
+      "p1",
+      "expr:tw_pin_good()"
+     ]
+    },
+    {
+     "do": "mouse",
+     "btn": "left",
+     "down": true
+    },
+    {
+     "do": "wait",
+     "s": 0.1
+    },
+    {
+     "do": "mouse",
+     "btn": "left",
+     "down": false
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "the pin stuck: tower_done, on to the beach",
+     "expr": "boot.story.flags.has('tower_done') and boot.story.current()['id'] == 'to_beach'",
+     "within": 25
+    }
+   ]
+  },
+  {
+   "name": "17 P1 closes the map; both watch from the rail as it walks off into the mist",
+   "max": 90,
+   "do": [
+    {
+     "do": "tap",
+     "key": "M"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_rail_sea(-0.8)",
+     "arrive": 0.4,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_rail_sea(0.8)",
+     "arrive": 0.4,
+     "max": 10
+    },
+    {
+     "do": "call",
+     "fn": "tw_watch_leave",
+     "args": [
+      80.0
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "it's gone, it took nobody",
+     "expr": "_cw().creature == null and tw_clean()",
+     "within": 85
+    }
+   ]
+  },
+  {
+   "name": "18 both down the ramp and back in the van",
+   "max": 120,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_ramp_foot()",
+     "arrive": 0.8,
+     "max": 30
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_door('driver')",
+     "arrive": 0.5,
+     "max": 60
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_door_at('driver')"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_ramp_foot()",
+     "arrive": 0.8,
+     "max": 30
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:van_side(-2.6, -5.4)",
+     "arrive": 0.8,
+     "max": 60
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:van_side(2.6, -5.4)",
+     "arrive": 0.8,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_door('passenger')",
+     "arrive": 0.5,
+     "max": 15
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:tw_door_at('passenger')"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "both back in the van",
+     "expr": "p1().seat != null and p2().seat != null and tw_p1_never_box()",
+     "within": 115
+    }
+   ]
+  }
+ ]
+}

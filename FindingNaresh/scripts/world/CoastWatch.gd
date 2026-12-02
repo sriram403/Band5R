@@ -497,6 +497,9 @@ func _build_dressing() -> void:
 	sh_at.append(lp(18, 40))
 	for k in sh_at.size():
 		var s := _shell()
+		# each its own name (job 4: ten "Shell"s under one parent became "@RigidBody3D@<n>": a save matched none of
+		# them by name, and a walk's save points refused to restore them)
+		s.name = "TowerShell%d" % k
 		add_child(s)
 		var at: Vector3 = sh_at[k]
 		var yaw := _rand(0, TAU)

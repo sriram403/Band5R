@@ -1,3 +1,24 @@
+# RESUME (2026-12-02, main thread; read this first, it overrides "The job, in order" below)
+The first job-4 builder was stopped by the user mid-walk (~1 AM). You are a FRESH builder carrying on.
+- **Done, committed (do not redo):** step 0 (a-d) in `77a9177` + `65ffa8d`; step 1 (the 6 L8 rows PROVED, edges
+  3/6/7/9 built, 4/4 + 4 plants PROVED, the mid-puzzle load back to the road) in `e35df0b`.
+- **The stopped builder's uncommitted walk set-up: KEPT** (main thread read it; committed with this RESUME):
+  `MoverWatch.gd` (a respawned creature's goal keyed by instance: fixed a false stuck), `CoastWatch.gd` (shells named
+  `TowerShell<k>` so save points restore them), `PlayTest.gd` (+352: the `tw_*` walk helpers), `tools/live/make_tower.py`
+  + `tools/live/tower.json` (walk `tower`), `notes/watchtower/focus_walk*.log` (keyboard watch of the first walk tries:
+  the game held the keyboard 1 ms at most, never above the user's window), 4 new mistake-log entries in
+  `notes/ROUGH_NOTES.md` (read them: the walk runs at 1x; `tools/live.py --gate-check` before a trial).
+  None of it is proven yet: the MoverWatch change touches every walk's stuck watch, so step 2 covers it too.
+- **Where the walk got to:** its last try passed steps 1-4 (drive in, stop at the lay-by, both out, the note) and was
+  in step 5 (the lobster pots, binoculars) when stopped. Live log: `appdata/playtest/FindingNaresh/live/walk.log`,
+  save points in `.../live/points`.
+- **`job4_report.md` has only its header**: fill it (the first builder's game minutes are unknown; start the tally at 0
+  and say so).
+- **Carry on from step 2** (the scoped all-systems check + the ghat hearing / throw scenarios, lane b), then step 3
+  (walk `tower` at 1x, resume from the failed step, never step 1; the first clean walk is also the keyboard check), then
+  step 4 (ONE clean recording, `--fresh`). Budget for what is left: ~3.5 builder hours, ~90 game minutes; at 80 % stop
+  at a clean commit and report.
+
 # Build job 4 of 4: puzzle #7, the coast watchtower: the open items, the walk, ONE clean recorded run
 
 You are a fresh Claude builder. You build exactly what the spec says; you add no ideas of your own. Anything you had to

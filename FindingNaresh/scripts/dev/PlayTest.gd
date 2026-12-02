@@ -8088,6 +8088,358 @@ func t_cw_mist() -> void:
 	_ts_set(1.0)
 
 
+# --- walk `tower` (tools/live/make_tower.py, job 4): the helpers its steps call; the waits on the keeper read its
+# round the way a peeking player does (declared in the walk's header) ---------------------------------------------
+var _tw := {}                    ## the whole-walk tracker (tw_clean): started lazily, so a resumed walk starts it too
+var _tw_box_hide := Vector3.INF  ## where P2 stood when it set its box down (tw_box_up goes back there)
+
+
+## Declared setup: the van 150 m back up Beach Road (the pass side), both in, the engine on, the keeper not yet up.
+func tw_arrive_setup() -> void:
+	var cw := _cw()
+	var road: Route = cw.road
+	var lay_i: int = int(road.nearest(cw.layby.x, cw.layby.z)["index"])
+	var far_i := _cw_road_i(road, cw, lay_i, -cw.road_dir, 150.0)
+	await _cw_both_out()
+	await _cw_van_at(road, far_i)
+	cw.reset(true)
+	await physics_frames(3)
+	await _cw_both_in()
+	await tap(KEY_X)
+	if camper().parking_brake:
+		await tap(KEY_SPACE)
+	await physics_frames(10)
+
+
+## P2's left trigger on foot = the binoculars / peek (the walk tools read every LT as a pedal: this one refuses seated).
+func tw_lt(v: float) -> void:
+	if p2().seat != null:
+		push_error("tw_lt: P2 is seated: LT would be a pedal (drives stay 1x)")
+		return
+	pad_axis(JOY_AXIS_TRIGGER_LEFT, v)
+	await physics_frames(2)
+
+
+func tw_van_to_layby() -> float:
+	var c := camper()
+	var cw := _cw()
+	return Vector2(c.global_position.x - cw.layby.x, c.global_position.z - cw.layby.z).length()
+
+
+## Never seen (suspicion < 0.3), never a creak, nobody taken, P1 never with a box, since the tracker started.
+func tw_clean() -> bool:
+	if not _tw.get("on", false):
+		_tw = {"on": true, "bad": [], "sus_max": 0.0, "creaks0": _cw().creaks, "p1_box": false}
+		_tw_track()
+	return (_tw["bad"] as Array).is_empty()
+
+
+func tw_p1_never_box() -> bool:
+	return tw_clean() and not bool(_tw.get("p1_box", false))
+
+
+func _tw_track() -> void:
+	var cw := _cw()
+	while true:
+		await get_tree().physics_frame
+		var cr := cw.creature
+		var bad: Array = _tw["bad"]
+		if cr != null and is_instance_valid(cr) and cw.kp_phase != "leave":
+			_tw["sus_max"] = maxf(float(_tw["sus_max"]), cr.suspicion)
+			if cr.suspicion >= 0.3 and bad.size() < 5:
+				bad.append("seen: suspicion %.2f at %.1f s (%s)" % [cr.suspicion, GameClock._ms / 1000.0, cw.kp_phase])
+		if cw.creaks > int(_tw["creaks0"]) and bad.size() < 5:
+			bad.append("creak at %.1f s" % (GameClock._ms / 1000.0))
+			_tw["creaks0"] = cw.creaks
+		for pl in [p1(), p2()]:
+			if (pl as PlayerRig).taken_grace > 0.0 and bad.size() < 5 and not ("taken P%d" % ((pl as PlayerRig).index + 1)) in bad:
+				bad.append("taken P%d" % ((pl as PlayerRig).index + 1))
+		if (p1().held is CardboardBox or p1().in_box) and not bool(_tw["p1_box"]):
+			_tw["p1_box"] = true
+			bad.append("P1 with a box")
+		if bad.size() > 0 and not _tw.has("logged"):
+			_tw["logged"] = true
+			log_line("tw tracker: %s" % [bad])
+
+
+func tw_note_at() -> Vector3:
+	var cw := _cw()
+	return cw.note.global_position if cw.note != null else Vector3.INF
+
+
+func tw_note_stand() -> Vector3:
+	var nt := _cw().note
+	if nt == null:
+		return Vector3.INF
+	var front := nt.global_position + nt.global_transform.basis.z * 0.9
+	front.y = Landscape.ground(front.x, front.z)
+	return front
+
+
+## A hide point, `side` m to the side of it (across the line to the tower), so two players don't stand in one spot.
+## `back`: further back from the cover (walk 5: P2 carrying a box holds it 1.6 m in front; arriving behind the wall stub
+## the box went into the wall, snagged and was dropped).
+func tw_hide(nm: String, side: float, back := 0.0) -> Vector3:
+	var cw := _cw()
+	var h: Vector3 = cw.spots[nm]["hide"]
+	var to_t := cw.tower_xf.origin - h
+	to_t.y = 0.0
+	var across := to_t.normalized().cross(Vector3.UP)
+	# (walk 3: 0.9 m aside at the lobster pots was inside the tumbled ones; aside a little further and 0.3 m back)
+	var at := h + across * side * 1.4 - to_t.normalized() * ((0.3 if side != 0.0 else 0.0) + back)
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
+func tw_near(who: int, at: Vector3, r: float) -> bool:
+	var pl := p1() if who == 1 else p2()
+	return Vector2(pl.global_position.x - at.x, pl.global_position.z - at.z).length() <= r
+
+
+func tw_kp_eye() -> Vector3:
+	var cw := _cw()
+	return cw.creature.eye_point() if cw.creature != null else cw.tower_xf.origin + Vector3.UP * 3.0
+
+
+## P2 keeps its eyes (binoculars) on the keeper till it stops at a corner and looks out.
+func tw_track_keeper(pl: PlayerRig, max_s: float) -> void:
+	var cw := _cw()
+	var t0 := GameClock._ms
+	while (GameClock._ms - t0) < max_s * 1000.0:
+		if cw.creature != null:
+			await look_at_point(pl, cw.creature.eye_point())
+		if cw.kp_phase == "corner" and cw.kp_corner_t > 1.0:
+			return
+		await wait(0.25)
+
+
+## The slow camera pass (1x): from a little to one side of it, the right stick held gently across it.
+func tw_pan(pl: PlayerRig, secs: float) -> void:
+	var cw := _cw()
+	if cw.creature != null:
+		var e := cw.creature.eye_point()
+		var to := e - pl.global_position
+		to.y = 0.0
+		await look_at_point(pl, e - to.normalized().cross(Vector3.UP) * (to.length() * 0.12))
+	pad_axis(JOY_AXIS_RIGHT_X, 0.16)
+	await wait(secs)
+	pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	await physics_frames(3)
+
+
+func tw_stack_top() -> Vector3:
+	var cw := _cw()
+	return cw.boxes[2].global_position + Vector3.UP * 0.5
+
+
+func tw_stack_stand() -> Vector3:
+	var cw := _cw()
+	var bx := cw.boxes[2].global_position
+	var to := bx - cw.tower_xf.origin
+	to.y = 0.0
+	var at := bx + to.normalized() * 1.4
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
+func tw_holds_box(who: int) -> bool:
+	return (p1() if who == 1 else p2()).held is CardboardBox
+
+
+## Far round the other side: on its sea-side leg, with most of it still to walk (way B is >= 20 m off from there on
+## through the front leg: out of crouched sight, 17.5 m).
+func tw_far_side_early() -> bool:
+	var cw := _cw()
+	if cw.creature == null or cw.kp_phase != "leg" or cw.kp_from != 1 or cw.kp_target != 2:
+		return false
+	return cw.creature.global_position.distance_to(cw.corners[2]) > 18.0
+
+
+## It has walked the road-side leg past the chimney (B3) and done its corner there: on its back leg now.
+func tw_passed_b3() -> bool:
+	var cw := _cw()
+	return cw.creature != null and cw.kp_phase == "leg" and cw.kp_from == 0 and cw.kp_target == 1 \
+		and cw.creature.global_position.distance_to(cw.corners[0]) > 3.0
+
+
+func tw_at_k3() -> bool:
+	var cw := _cw()
+	return cw.creature != null and cw.kp_phase == "corner" and cw.kp_target == 2
+
+
+## P2 sets its box down behind it (a short toss, away from the tower) so it can peek; tw_box_up fetches it.
+func tw_box_down(pl: PlayerRig) -> void:
+	if not pl.held is CardboardBox:
+		return
+	_tw_box_hide = pl.global_position
+	var cw := _cw()
+	var away := pl.global_position - cw.tower_xf.origin
+	away.y = 0.0
+	await look_at_point(pl, pl.global_position + away.normalized() * 3.0 + Vector3.UP * 0.2)
+	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await wait(1.2)
+
+
+func tw_box_up(pl: PlayerRig) -> void:
+	var cw := _cw()
+	var best: CardboardBox = null
+	for bx in cw.boxes:
+		if best == null or bx.global_position.distance_to(pl.global_position) < best.global_position.distance_to(pl.global_position):
+			best = bx
+	if best == null or pl.held != null:
+		return
+	var to := best.global_position - cw.tower_xf.origin
+	to.y = 0.0
+	await walk_to(pl, best.global_position + to.normalized() * 1.1, "to the box", 0.5, 15.0)
+	await look_at_point(pl, best.global_position + Vector3.UP * 0.5)
+	await pad_tap(JOY_BUTTON_X)
+	await physics_frames(3)
+	if _tw_box_hide != Vector3.INF:
+		await walk_to(pl, _tw_box_hide, "back to the cover", 0.5, 15.0)
+
+
+## The shell nearest the chimney (B3), and where to stand to pick it up (on its far side from the tower).
+func _tw_shell() -> Carryable:
+	var cw := _cw()
+	var h: Vector3 = cw.spots["B3"]["hide"]
+	var best: Carryable = null
+	for s in cw.shells:
+		if is_instance_valid(s) and (best == null or (s as Node3D).global_position.distance_to(h) < best.global_position.distance_to(h)):
+			best = s
+	return best
+
+
+func tw_shell_at() -> Vector3:
+	var s := _tw_shell()
+	return s.global_position if s != null else Vector3.INF
+
+
+func tw_shell_stand() -> Vector3:
+	var s := _tw_shell()
+	if s == null:
+		return Vector3.INF
+	var cw := _cw()
+	var to := s.global_position - cw.tower_xf.origin
+	to.y = 0.0
+	var at := s.global_position + to.normalized() * 0.8
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
+## ~8 m on from the chimney towards the gulls (job 3: from B3 a throw falls short; a 9 m throw lands among them).
+func tw_throw_stand() -> Vector3:
+	var cw := _cw()
+	var h: Vector3 = cw.spots["B3"]["hide"]
+	var g := cw.gull_mid()
+	var d := g - h
+	d.y = 0.0
+	var at := h + d.normalized() * minf(8.0, d.length() - 6.5)
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
+func tw_throw_gulls(pl: PlayerRig) -> void:
+	await _cw_throw_at(pl, _cw().gull_mid())
+
+
+func tw_ramp_foot() -> Vector3:
+	var cw := _cw()
+	var at := cw.ramp_point(1.0) + cw.tower_xf.basis.z * 1.3
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
+func tw_deck(x: float, z: float) -> Vector3:
+	var cw := _cw()
+	var deck: Vector3 = boot.builder.poi["coast_tower_deck"]
+	return deck + cw.tower_xf.basis * Vector3(x, 0.0, z)
+
+
+func tw_on_deck(who: int) -> bool:
+	var pl := p1() if who == 1 else p2()
+	var deck: Vector3 = boot.builder.poi["coast_tower_deck"]
+	return Vector2(pl.global_position.x - deck.x, pl.global_position.z - deck.z).length() < 3.2 and absf(pl.global_position.y - deck.y) < 1.2
+
+
+## Near the deck's sea-side rail (local -X), `side` m along it.
+func tw_rail_sea(side: float) -> Vector3:
+	return tw_deck(-2.3, side)
+
+
+## P2 finds the lighthouse through the binoculars (looks, holds LT ~1.8 s).
+func tw_sight(pl: PlayerRig) -> void:
+	var lamp: Vector3 = boot.builder.poi["lighthouse_lamp"]
+	await _cw_sight(pl, lamp, pl == p2())
+	await _cw_sight_end(pl == p2())
+
+
+func tw_zoom_in(pl: PlayerRig) -> void:
+	var pm := pl.paper_map
+	var n := 0
+	while pm != null and pm.zoom < 5.9 and n < 8:
+		n += 1
+		mouse_button(MOUSE_BUTTON_WHEEL_UP, true)
+		await physics_frames(2)
+		mouse_button(MOUSE_BUTTON_WHEEL_UP, false)
+		await physics_frames(4)
+
+
+## The pencil moved with the real mouse (closed loop: a push, a look where it went, the next push).
+func tw_pencil_to(pl: PlayerRig, w: Vector2) -> void:
+	var pm := pl.paper_map
+	if pm == null:
+		return
+	var goal := _cw_map_u(w)
+	for k in 40:
+		var du := goal - pm.cursor
+		if du.length() < 0.00015:
+			break
+		var r: Rect2 = pm.paper_rect()
+		var px := Vector2(du.x * r.size.x, du.y * r.size.y) * pm.zoom
+		mouse(px.limit_length(60.0))
+		await physics_frames(2)
+	log_line("tw pencil: at %s, wanted %s (%.1f m off)" % [pm.cursor_world(), w, pm.cursor_world().distance_to(w)])
+
+
+## A spot on the printed sand 120 m from the lighthouse (a miss) and the good one by it (job 3: (1872, 268), on sand).
+func tw_pin_miss() -> Vector2:
+	return _cw_sand_at(boot.builder.poi["lighthouse"], 120.0)
+
+
+func tw_pin_good() -> Vector2:
+	return Vector2(1872.0, 268.0)
+
+
+func tw_miss_seen() -> bool:
+	var cw := _cw()
+	return cw.pin_events.any(func(e): return String(e).begins_with("out")) and boot.map_state.stamps.is_empty()
+
+
+## Both watch it walk off (look at it every 0.5 s) till it's gone.
+func tw_watch_leave(max_s: float) -> void:
+	var cw := _cw()
+	var t0 := GameClock._ms
+	while cw.creature != null and (GameClock._ms - t0) < max_s * 1000.0:
+		var e := cw.creature.global_position + Vector3.UP * 1.6
+		await look_at_point(p1(), e)
+		await look_at_point(p2(), e)
+		await wait(0.5)
+
+
+func tw_door(role: String) -> Vector3:
+	var c := camper()
+	var sx := -1.0 if role == "driver" else 1.0
+	var at: Vector3 = c._body_root.global_transform * Vector3(sx * 2.4, 0, -1.8)
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
+func tw_door_at(role: String) -> Vector3:
+	var c := camper()
+	var sx := -1.0 if role == "driver" else 1.0
+	return c._body_root.global_transform * Vector3(sx * 1.46, 1.4, -1.8)
+
+
 ## Spec section 3, edge cases 3, 6, 7, 9 (job 4; review #9). Declared: the states each case starts from are set by
 ## code (a box laid mid-ramp, the van driven far = put there, a box on the pile, the map dropped, the story step), the
 ## save / load is the game's own (SaveGame.collect + apply, as a player's slot); the walk up the ramp is real W.
