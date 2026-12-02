@@ -27,6 +27,10 @@ being built and tested), so this always shows where the work is right now.
       the tower, ~1-1.5 h), UE5 sample only if it fails; B = a UE5 sample scene now too. Q2 order: A = pathfinding trial
       first (it settles the engine question; resume v2 in Godot would be waste if we move), then resume v2, then finish
       the tower walk + video; B = resume v2 first.
+      **The user (~2:20 PM): REDO this with both models; from now on every brainstorm idea is argued by Claude + GPT
+      first, then one answer** (skill `brainstorm-together` v2 §1b, pushed). Round 1: `notes/brainstorm/
+      2026-12-02_round1.md` -> GPT Astra 6.2 high (work account, Standard) reviewing -> `..._round1_gpt.md`. D1-D3
+      above stand as the user's own decisions; Claude's facts / picks get re-answered after the review.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
