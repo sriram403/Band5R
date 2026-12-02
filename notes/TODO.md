@@ -44,6 +44,13 @@ being built and tested), so this always shows where the work is right now.
       real walks (a made-up walk ~2.5 game min), step 12 may not fail the same way twice (keeper noise), the
       creature's "dormant" resets it every frame (frozen another way), clock stamps must be reset.
       **GPT Astra review STARTED** (`resume_review_task.md` -> `resume_review_gpt.md`, dev `8f91933`).
+      **REVIEW IN, applied as REVIEW AMENDMENTS R1-R6** (dev `ab22ea7`; disputes none): set S1, S3 (short), S4-16,
+      S5 (simplified, on the bench), S6 once, an edited bench retry, 2 plants (missing pickup, stale stamp); cut S2,
+      S4-14 re-run, map-on-pile, pause sweep; spawn FIRST then restore; no "dormant" hold (zero events during the
+      hold, one action after); observe from before the first action in both arms; nearest-first fallback; matched
+      timings. Budget ~4-5 builder h, 24-30 game min, report at 36, cap 45. Own worktree `../rs2` (branch `rs2`
+      from `g16`), task `build_rs2.md` (`63eee04`). **Builder STARTED ~00:00** (fresh Claude Opus 5.5 high,
+      personal); meter `extras/referee/meter_rs2.log`. Then GPT + fresh Claude reviews -> report per scenario.
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
