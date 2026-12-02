@@ -5,8 +5,10 @@
   Read-only everywhere else. No git commands that change anything; never switch branches (the trial folder's
   `edit_godot` / `edit_ue` branches are evidence). Start nothing: no engine, editor, game, agent.
 - Do not read `D:\mine\Agentics\T3_Code_Works\FindingNaresh\engine_trial\edit\` (the referee's).
-- Load these skills first, by name (never open a skills library folder by path): testing-and-verification,
-  two-model-research, first-principles-solving, game-dev.
+- Skills: if your session offers skills by name, load testing-and-verification, two-model-research,
+  first-principles-solving, game-dev. If it does not, DO NOT stop: carry on without them; every rule you need for
+  this review is written in this file. Never open a skills library folder by path.
+  (A first reviewer stopped here at 9:2x PM; this line replaces the old "load first" rule.)
 - You review; you write no plan, spec, game code or test code.
 
 ## Read
