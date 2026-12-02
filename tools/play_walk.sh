@@ -14,6 +14,8 @@
 # resumable point at or before the failed step, 2 resumes in new games that must end the same way); the default
 # rerun resumes it (a REPAIR after a fix to the walk), or starts fresh with the reason printed. AUTOQ=0: skip.
 cd "$(dirname "$0")/.."
+# idea test 2: when this retry / run was invoked (unix s): the game logs each step's first action against it
+export WALK_T0=${WALK_T0:-$(date +%s.%N)}
 w=${1:?which walk, e.g. ghat}
 shift
 sfx=${LANE:+_$LANE}
