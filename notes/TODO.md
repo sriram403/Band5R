@@ -64,7 +64,12 @@ being built and tested), so this always shows where the work is right now.
       **~1:20 PM job 4 STOPPED at its budget: walk steps 1-11 clean, step 12 fails, 13-18 unrun, NO video**
       (`job4_report.md`). My look found a game bug: the keeper gets stuck on the chimney block (fix + check). Loop
       signal: asked the user A (make the tower walk resumable first, the general way, then finish) / B (push on fresh);
-      LIVE STATUS in `notes/handoff_watchtower_build.md`. Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
+      LIVE STATUS in `notes/handoff_watchtower_build.md`.
+      **The user decided (2026-12-02 ~1:40 PM): resume for EVERY walk of every puzzle, from the first run, always,
+      BEFORE finishing the tower video.** Plan child STARTED (personal, Opus 5.5 high): task
+      `../dev/notes/resume_all/plan_task.md` -> `spec.md` (LEAN vs FULL cost); then GPT Astra review, then a builder.
+      Also asked: GPT live play for the tower (the user's parked item "when the script flow hits a problem" has now
+      triggered; live play is on `livept`, unmerged). Keeper = the creature, not a player (explained). Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
       to the user (job 4
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
