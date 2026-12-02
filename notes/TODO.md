@@ -142,6 +142,15 @@ being built and tested), so this always shows where the work is right now.
       applied by the main thread** (UE `95e4ea5` on Z:, Godot trial `2411aba`). **J3 Godot edit STARTED** (timed, cap
       30 min, work account, Opus 5.5 high), launched **18:44** by the PC clock (the "~18:45 / ~18:50" times above were
       guesses, both earlier).
+      **J5 DONE 19:33** (23 of 36 min; `engine_trial\report\report.md`, `results\j5_measure.md`; trial `cce2538`
+      `0c1c860`, UE `d52e03d`): **M5 verdict GODOT** (both pass the gate, all 5 co-op rows PROVED; edit 10.5 vs 14.5
+      min = 27.6 % vs a 25 % line, thin, one sample; warm replay median 5.3 vs 35.8 s; deciding test if needed = a
+      second unseen edit in both). Judge: viewport ruling applied (UE C4 PROVED), `c3.still` needs >= 1 frozen
+      heartbeat (C3 reran + PROVED in both). Perf 1920x1080 split: Godot 0.73 / 3.09 ms (median / worst 1 %), 751 MB
+      private; UE 6.54 / 9.14 ms, 2,615 MB, **UE without Lumen / virtual shadows** (hand-written settings) = not like
+      for like; two at once: both yes (Godot ~2 ms, UE ~16 ms each). Not done: the user's 3-min real keyboard + pad
+      check. **G1 STARTED ~19:35:** GPT Astra 6.2 high reviews the results (`tasks/G1_results_review.md` ->
+      `results_review_gpt.md`).
       **THE UNSEEN EDIT (C5 "the held gate": P2 holds a floor plate, a gate sinks, P1 walks through; tuning value = the
       gate's close delay):** Godot J3 **10.5 min**, 2 retries (both the user opening the window to watch), warm
       change-to-replay 6.0 / 5.3 / 5.2 s (value = a script constant); UE J4 **14.5 min**, 0 retries, cold editor open
