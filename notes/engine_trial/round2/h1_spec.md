@@ -394,3 +394,37 @@ search inside -> ladder look -> bell -> chase) as a test scene in both yards, pr
 Counted game runs per engine at the stop point: TABLE + H1N (clean, no_search, track_instigator) + H1F (clean,
 hear_all) = 6 runs, ~3.2 game min; UE adds ~6 x 30 s of starts (~6.2 min of its 30 before any dev run). Wall clock
 for the whole H1, one child at a time: ~3-3.5 h.
+
+---
+
+## REVIEW AMENDMENTS (binding; override everything above where they differ)
+
+GPT Astra 6.2 high reviewed this spec: `h1_review_gpt.md` in this folder, verdict REWORK. **Every MUST, SHOULD and
+NIT there is applied as written** (its quoted replacement texts are the rules; read that file in full). The main
+thread (referee) adds these rulings, 2026-12-02 21:25:
+
+- **R1 the clock.** 90 active minutes from 21:25 to the final verdict (MUST 1). Planning + the two reviews (~50 min)
+  are sunk and reported apart. The user was told ~3-3.5 h for all of H1 and did not object; 90 from here fits under it.
+- **R2 the split (MUST 1's envelopes, rebalanced by the referee, both arms equal):** H0 shared prep **14 min** (it is
+  the dependency of both arms: an unfinished H0 kills both), **Godot arm 23**, **UE arm 23**, referee faults + sealed
+  copies **6**, diagnoses **10 + 10**, GPT results review **4** = 90. Everything inside its envelope (briefs, reads,
+  starts, retries, rebuilds, the handover lines, recording, reporting). Cap reached -> stop, report what was earned.
+- **R3 cut:** sections 2's new solids SH / ST and spots, 3.4's picture gallery and extra take, 5.3 G-check, the
+  standalone HANDOVER job (MUST 2). The layout reuses the existing HUT (6 x 4 x 3 m at (0, -9)) and the existing
+  spots / keeper round; H0 picks and freezes N (knock), H (hide), the near and far keeper positions (loop phases),
+  two search stops, with `trial_geom.py`'s own functions (distances, occlusion along the real routes, walk
+  clearance, earliest keeper exposure vs latest P1 clearance; near ~12 m, far ~18 m, >= 2 m from 15 m each side).
+- **R4 the contract** = MUST 3 (near: knock, P1 leaves for cover, keeper arrives, two distinct stops each with a
+  visible look, P1 hidden and outside the threshold until knock 2, then the keeper approaches knock 2's spot; far:
+  uninterrupted patrol; missing evidence = INCOMPLETE; no catch tail, no return-phase replay). Plants = MUST 5
+  (skip a look -> the search check first; seek hidden P1 in the pre-knock-2 wait -> the memory check first; bypass
+  range -> the far check first).
+- **R5 UE arm** = MUST 6: native hearing + a RUNNING Behavior Tree or State Tree directing the search; at 12 min
+  without a running listen step: record the blocker and STOP the UE arm (no hand-written fallback). SHOULD: no
+  3-minute tool discovery (the experimental toolset only reads trees).
+- **R6 the blind fault** = MUST 7 + 8: the referee picks a runtime-dependent effective-range error (the nominal
+  constant stays right), keeps it out of every project file and git until both diagnoses end; diagnosers get only
+  MUST 8's bundle. Known host limit: T3 children start in the parent's project folder and auto-load its CLAUDE.md /
+  memory: the referee checks those hold nothing about the fault before each launch.
+- **R7 scoring** = MUST 9 (paired "much sooner": UE <= half of Godot's seconds AND >= 180 s sooner AND a decisive
+  recorder observation on the cause path; timeouts are inconclusive, never wins; Godot stays the standing choice).
