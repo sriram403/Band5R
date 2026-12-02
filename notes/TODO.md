@@ -120,6 +120,12 @@ being built and tested), so this always shows where the work is right now.
       workload added; Windows SDK 10.0.22621 (+ 26100) in `C:\Program Files (x86)\Windows Kits\10`. C: 13.0 -> 7.44 GB
       free. VS exit 3010 = a Windows restart suggested (not done; told the user). J1p task written
       (`tasks/J1p_ue_preflight.md`); it starts when J0 ends (one Claude child at a time on the critical path).
+      **J0 DONE** (~20 of 36 min; trial git `4fd04d6` in `FindingNaresh\engine_trial\`): judge, live watcher (phase /
+      actor aware), plant prover, record schema, launchers (Godot, UE), focus guard / watch, CPU + C: samplers; fixtures
+      56 / 56, plants 11 / 11, case level 5 / 5, watcher 13 / 13 + a live fake-game stop in 4.7 s (found + fixed a
+      watcher bug). Table fixes F1-F3 (WHEN rule window, P2 crouches in C1a and C3) + open-point decisions written into
+      the spec (dev `6284f5b`). Not run on a real engine yet (J1p proves `ue.ps1`). **J1p STARTED ~4:25 PM** (cap 60
+      min). The unseen edit: the referee writes it just before J3, sealed.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
