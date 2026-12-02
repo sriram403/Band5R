@@ -62,6 +62,9 @@ ghat puzzle (#6) and refuses held items, crouch and engine-on.
 3. **The measure the user cares about:** per scenario, does the resumed step PLAY THE SAME WAY a fresh run's step plays
    (same outcome: the action happens, the check passes or fails the same), not "bit-exact"; the seconds from a failure
    to the retry's first input vs today's replay-from-step-1; and every staged start's picture looked at.
+   **The result page's template must carry (lesson from idea test 1's reviews):** per scenario "same outcome as the
+   fresh run? Y / N"; "what the old failure really cost, resolved / unresolved"; a speed line only with matched end
+   points, else "not comparable"; every check reads contact / side effects, not only "it got there".
 4. **The proof it can fail:** at least one planted mistake in staging (e.g. the item not attached, the creature left
    mid-turn) that a scenario's check must catch.
 5. **Game code vs test code**, where it lives; its own copy + branch from `g16` (e.g. `...\FindingNaresh\rs2`, branch
