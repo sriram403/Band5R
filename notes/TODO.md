@@ -126,6 +126,17 @@ being built and tested), so this always shows where the work is right now.
       watcher bug). Table fixes F1-F3 (WHEN rule window, P2 crouches in C1a and C3) + open-point decisions written into
       the spec (dev `6284f5b`). Not run on a real engine yet (J1p proves `ue.ps1`). **J1p STARTED ~4:25 PM** (cap 60
       min). The unseen edit: the referee writes it just before J3, sealed.
+      **J2 DONE 18:38** (setup 10 of 15 min + ~27 of 120 builder min; trial `0845eb7`): TABLE, C1a 3/3, C1b 3/3, C2,
+      C3, C4 (all 6 rows at the device level) all PASS + PROVED; a Godot window never took the foreground (35/35 runs);
+      5 video takes; HANDOVER `engine_trial\godot_yard\HANDOVER.md`. It widened the shared focus guard (raises the
+      user's window over a new game window; additive, UE runs use it too). Judge weakness for J5: `c3.still` passed
+      with nothing to check when heartbeat times were rounded -> require >= 1 heartbeat inside the hold (rerun both C3).
+      **The unseen edit WRITTEN by the referee (~18:50), sealed, untracked in `engine_trial\edit\`** (change + J3 / J4
+      task files; details withheld here until J4 is done). Fairness: J3 on branch `edit_godot`, J4 on `edit_ue` both
+      from trial `master` (switch the trial folder back to master before J4); same model / settings (work account,
+      Opus 5.5 high). **G0 STARTED ~18:45:** GPT Astra 6.2 high checks the two HANDOVERs for equal detail
+      (`../dev/notes/engine_trial/tasks/G0_handover_look.md` -> `handover_look_gpt.md`); a thin one is fixed before
+      its edit starts.
       **J1 DONE 17:58** (64 of 120 builder min; `engine_trial\results\ue_yard_j1.md`, HANDOVER on Z:): TABLE, C1a 3/3,
       C1b 3/3, C2, C3 all PASS + PROVED; C4 split / cameras / TAB PASS, device rows UNTESTED -> **ruling (main thread):
       viewport level with real device ids counts as device** (spec "J1 RULINGS"; J5 relabels + reruns the proof). 4
