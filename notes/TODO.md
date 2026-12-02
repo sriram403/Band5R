@@ -13,8 +13,19 @@ being built and tested), so this always shows where the work is right now.
       builder task `../nav1/notes/idea_tests/build_nav1.md` (`b096e8b`): lean S1, S2, S3, S4, S8; budget ~2.8 builder
       h, 10-17 game min; checkpoint at 90 min; hard cap 3.5 h / 25 game min. (3) **Builder STARTED ~10:33 PM by the PC clock** (fresh
       Claude Opus 5.5 high, fastMode false, PERSONAL account). Game meter `extras/referee/meter_nav1.log`, watched.
-      Next: (4) GPT Astra 6.2 high review (work Codex, Standard) + a fresh Claude auditor -> per-scenario report to
-      the user. Then idea test 2 (resume "load still, then trigger") the same way.
+      **BUILDER DONE 23:03** (~29 builder min of 2.8 h; meter 8.0 game min incl. imports, builder counts 4.4;
+      `nav1` `a5ae146`, `3686762`, `44e2d95`, `f498c4d`; `../nav1/notes/idea_tests/nav_result.md`). Its verdicts:
+      S1 SAME, S2 leg A SAME, S2 leg B YES (today stuck at take 2's spot, side-step; nav round the chimney's end in
+      5.0 s), S3 YES 10 / 10, S4 YES (keeper: today 5.4 s + 1 side-step, nav 1.4 s), S8 PASS; no Godot limit;
+      bake 15 ms; edit-to-first-input ~31 s x 3. Changes: patch-only parse, 5 cm cell height, "ready" = answers a
+      query, the last <= 0.9 m walked straight when the goal is just off the mesh, S2 split in two legs. Game bugs
+      seen: a tower shell inside the chimney block; the keeper's side-step at chase speed (~11 m); the tower test's
+      "stamping the beach" check fails on g16 too (pre-existing); job 4's report put the step-12 stall on the wrong
+      walk. Referee look: mesh hugs chimney + barrel; leg B's 20 chimney touches come from the start pose inside the
+      chimney margin (the shell bug). **Reviews STARTED ~23:06:** GPT Astra 6.2 high (work Codex, Standard)
+      `nav_result_review_gpt_task.md` -> `nav_result_review_gpt.md`; fresh Claude Opus 5.5 high (personal)
+      `nav_result_audit_task.md` -> `nav_result_audit.md` (both in `../dev/notes/idea_tests/`, dev `3e87877`).
+      Then the per-scenario report to the user, then idea test 2 (resume "load still, then trigger") the same way.
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
