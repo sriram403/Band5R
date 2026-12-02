@@ -1111,7 +1111,8 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   `t_cw_boxes`, `t_cw_partner`.
 
 ## 2026-12-01 #7 build job 3 (second builder): 0b and L6 the creak, the gulls, the shell (branch `g16`)
-- **0b `cw_ramp_window`: uncertified, needs the user's OK.** The one climb-side try (`ramp_slow`: the ramp at a
+- **0b `cw_ramp_window`: uncertified; the user's OK 2026-12-02 (A): kept as a recorded MEASUREMENT ("measured,
+  uncertified"), not a proved check; no more time on a plant.** The one climb-side try (`ramp_slow`: the ramp at a
   crouch's pace) measured a 18.9 s climb against a 67.25 s window (need 22.7 s): the check stays green. Nothing
   realistic shortens a 67 s window enough; the plant stays in `Plant.gd`, the row NOT PROVED.
 - **L6 changed (game):** kept the stopped builder's code (creak every 1 s while both stand on the ramp, heard 30 m;
