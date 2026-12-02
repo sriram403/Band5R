@@ -142,9 +142,11 @@ being built and tested), so this always shows where the work is right now.
       applied by the main thread** (UE `95e4ea5` on Z:, Godot trial `2411aba`). **J3 Godot edit STARTED** (timed, cap
       30 min, work account, Opus 5.5 high), launched **18:44** by the PC clock (the "~18:45 / ~18:50" times above were
       guesses, both earlier).
-      **J3 DONE 18:54** (results sealed here until J4 is done; branch `edit_godot`, `godot_edit_clock.md`). Found: a
-      Godot game window DID take the user's foreground twice (4.5 s, 8.2 s) when their foreground went to the desktop
-      -> for J5: the Godot launcher / game must hand it back like the UE game does. The trial folder switched back to
+      **J3 DONE 18:54** (results sealed here until J4 is done; branch `edit_godot`, `godot_edit_clock.md`). Its 2
+      "focus" retries (4.5 s, 8.2 s) were **the user clicking the game window to watch it (the user, ~19:00), NOT the
+      game taking the keyboard** -> no Godot focus bug; J5 / the report count those 2 retries as user-caused, not
+      engine-caused (the warm sample at D 4.0 had one). Asked the user whether the UE yard's two (17:17, 17:25) were
+      the same. The trial folder switched back to
       `master` (`2411aba`); **J4 UE edit STARTED 18:55** (timed, cap 30 min, work account, Opus 5.5 high).
       **J1 DONE 17:58** (64 of 120 builder min; `engine_trial\results\ue_yard_j1.md`, HANDOVER on Z:): TABLE, C1a 3/3,
       C1b 3/3, C2, C3 all PASS + PROVED; C4 split / cameras / TAB PASS, device rows UNTESTED -> **ruling (main thread):
