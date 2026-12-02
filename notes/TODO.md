@@ -142,6 +142,10 @@ being built and tested), so this always shows where the work is right now.
       applied by the main thread** (UE `95e4ea5` on Z:, Godot trial `2411aba`). **J3 Godot edit STARTED** (timed, cap
       30 min, work account, Opus 5.5 high), launched **18:44** by the PC clock (the "~18:45 / ~18:50" times above were
       guesses, both earlier).
+      **J3 DONE 18:54** (results sealed here until J4 is done; branch `edit_godot`, `godot_edit_clock.md`). Found: a
+      Godot game window DID take the user's foreground twice (4.5 s, 8.2 s) when their foreground went to the desktop
+      -> for J5: the Godot launcher / game must hand it back like the UE game does. The trial folder switched back to
+      `master` (`2411aba`); **J4 UE edit STARTED 18:55** (timed, cap 30 min, work account, Opus 5.5 high).
       **J1 DONE 17:58** (64 of 120 builder min; `engine_trial\results\ue_yard_j1.md`, HANDOVER on Z:): TABLE, C1a 3/3,
       C1b 3/3, C2, C3 all PASS + PROVED; C4 split / cameras / TAB PASS, device rows UNTESTED -> **ruling (main thread):
       viewport level with real device ids counts as device** (spec "J1 RULINGS"; J5 relabels + reruns the proof). 4
