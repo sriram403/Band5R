@@ -1,3 +1,9 @@
+# LIVE STATUS (2026-12-02 ~11:30 PM): IDEA TEST 1 DONE + REVIEWED; IDEA TEST 2 PLANNER RUNNING
+Idea test 1: bot PARTLY, keeper YES (both reviewers; TODO "Right now" top item has the detail). Reported to the user
+with A / B "adopt pathfinding". Idea test 2 planner started ~11:30 PM (personal, Opus 5.5 high):
+`../dev/notes/idea_tests/resume_plan_task.md` -> `resume_spec.md`. Next: GPT Astra review of that spec -> referee
+amendments -> a fresh Claude builder in its own copy -> GPT + Claude reviews -> report per scenario.
+
 # LIVE STATUS (2026-12-02 ~10:35 PM, PC clock): IDEA TEST 1 BUILDER RUNNING
 Steps 1-2 below DONE (amendments dev `40e904d`; worktree `../nav1` branch `nav1`, task `build_nav1.md` `b096e8b`).
 Reviewer task files ready (dev `89f12c2`: `nav_result_review_gpt_task.md`, `nav_result_audit_task.md`).

@@ -34,7 +34,7 @@ being built and tested), so this always shows where the work is right now.
       (`../dev/notes/idea_tests/nav_result_review_gpt.md`, `nav_result_audit.md`.) Lesson -> testing skill §1 +
       mistake log; idea test 2's task asks for the fixed result template. **Asked the user: adopt pathfinding for
       the bot + keeper (my pick A) once idea test 2 is done.** Next: idea test 2 planner
-      (`../dev/notes/idea_tests/resume_plan_task.md`, fresh Claude, personal).
+      (`../dev/notes/idea_tests/resume_plan_task.md`, fresh Claude, personal): STARTED ~11:30 PM.
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
