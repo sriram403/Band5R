@@ -8191,6 +8191,33 @@ func tw_hide(nm: String, side: float, back := 0.0) -> Vector3:
 	return at
 
 
+## Out past the END of cover `nm` on the side towards spot `toward`, 2 m clear of it and 0.6 m back (job 4, walk run 5:
+## P2 crouched at the wall stub's end walked off to B1 with the box held in front; the box caught the wall's end and
+## dropped). The cover's length is the placed piece nearest the spot.
+func tw_round_end(nm: String, toward: String) -> Vector3:
+	var cw := _cw()
+	var h: Vector3 = cw.spots[nm]["hide"]
+	var c: Vector3 = cw.spots[nm]["centre"]
+	var half := 1.0
+	var best := INF
+	for p in cw.pieces:
+		var nd := p["node"] as Node3D
+		if nd != null and is_instance_valid(nd) and nd.global_position.distance_to(c) < best:
+			best = nd.global_position.distance_to(c)
+			var sz: Vector3 = p["size"]
+			half = maxf(sz.x, sz.z) * 0.5
+	var to_t := cw.tower_xf.origin - h
+	to_t.y = 0.0
+	to_t = to_t.normalized()
+	var across := to_t.cross(Vector3.UP)
+	var dest: Vector3 = cw.spots[toward]["hide"]
+	if across.dot(dest - h) < 0.0:
+		across = -across
+	var at := c + across * (half + 2.0) - to_t * 0.6
+	at.y = Landscape.ground(at.x, at.z)
+	return at
+
+
 func tw_near(who: int, at: Vector3, r: float) -> bool:
 	var pl := p1() if who == 1 else p2()
 	return Vector2(pl.global_position.x - at.x, pl.global_position.z - at.z).length() <= r
@@ -8297,7 +8324,9 @@ func tw_box_down(pl: PlayerRig) -> void:
 	var cw := _cw()
 	var away := pl.global_position - cw.tower_xf.origin
 	away.y = 0.0
-	await look_at_point(pl, pl.global_position + away.normalized() * 3.0 + Vector3.UP * 0.2)
+	# job 4 walk run 7: aimed 0.2 m up at 3 m, the "set down" flew ~6.7 m out into the open: aim at the ground ~1.5 m
+	# off, so it lands by the feet (the spec's "sets the box down at its feet"; a box has no drop, only a throw)
+	await look_at_point(pl, pl.global_position + away.normalized() * 1.5 - Vector3.UP * 0.6)
 	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
 	await wait(1.2)
 
@@ -8310,14 +8339,25 @@ func tw_box_up(pl: PlayerRig) -> void:
 			best = bx
 	if best == null or pl.held != null:
 		return
-	var to := best.global_position - cw.tower_xf.origin
+	# job 4 walk run 6: the stand point was on the box's far side from the tower, but tw_box_down throws it AWAY from
+	# the tower, so P2 walked straight into the box and stuck: stand on P2's own side of it, as a person would
+	var to := pl.global_position - best.global_position
 	to.y = 0.0
-	await walk_to(pl, best.global_position + to.normalized() * 1.1, "to the box", 0.5, 15.0)
+	# job 4 walk run 7: walk_to presses W, which is P1's keyboard: P2 (the pad) never moved and P1 walked into the
+	# wall. P2 walks with the pad's stick (pad_walk_to), as every P2 walk does
+	await _tw_walk(pl, best.global_position + to.normalized() * 1.1, "to the box", 0.5, 15.0)
 	await look_at_point(pl, best.global_position + Vector3.UP * 0.5)
 	await pad_tap(JOY_BUTTON_X)
 	await physics_frames(3)
 	if _tw_box_hide != Vector3.INF:
-		await walk_to(pl, _tw_box_hide, "back to the cover", 0.5, 15.0)
+		await _tw_walk(pl, _tw_box_hide, "back to the cover", 0.5, 15.0)
+
+
+## A tw_* helper's walk with that player's own controls: P1 the keyboard (W), P2 the pad's stick.
+func _tw_walk(pl: PlayerRig, at: Vector3, what: String, arrive: float, max_s: float) -> bool:
+	if pl.index == 1:
+		return await pad_walk_to(pl, at, arrive, max_s)
+	return await walk_to(pl, at, what, arrive, max_s)
 
 
 ## The shell nearest the chimney (B3), and where to stand to pick it up (on its far side from the tower).

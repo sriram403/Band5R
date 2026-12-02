@@ -1287,3 +1287,20 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Could break:** `t_save` (a non-raw save now changes at tower / stamp_beach only), `t_cw_boxes` cw_three_boxes
   (save + load: now a road reset; still 3 boxes), every Puzzles / story jump to the tower or before (tower_done and
   the note cleared), `t_puzzle_resets`.
+
+## 2026-12-02 #7 build job 4 (second builder): step 2-3, the lane guard and walk `tower` (test code only)
+- **`tools/method/godot_guard.py`:** a game's lane is also read from run_test's `--progress=.../appdata/playtest_<x>/`
+  (a `LANE=b tools/run_test.sh` game was read as lane a and refused a lane-a walk).
+  **Could break:** any lane check (walks, method_run, run_test); **covered by** the guard run by hand with a lane-b
+  run_test game alive (lane a ok, lane b refused).
+- **Walk `tower` (`tools/live/make_tower.py`, `tower.json`, PlayTest `tw_*`), no game code changed:**
+  - step 7: P1 backs 2.2 m off the pots, P2 leaves along the van, both pass the box stack's far side (`tw_h1_out`);
+    runs 1-4 stuck on the pots or scattered the stack (bench-proved, top-down pictures);
+  - step 8: `tw_stack_top` aims at the top box's middle (was origin + 0.5 m: no prompt), `tw_stack_stand` on the
+    tower side (P2 had walked through the stack);
+  - steps 9-10: P2 with the box goes round the end of the cover first (`tw_round_end`): the box held out in front
+    caught the wall stub's end (`[carry] ... snagged ... WallStub`);
+  - `tw_box_up` / `tw_box_down`: P2 walks with the pad's stick (`_tw_walk` -> `pad_walk_to`; `walk_to` presses W,
+    P1's key: P2 never moved), stands on its own side of the box, and the set-down is aimed at the ground 1.5 m off
+    (it had flown ~6.7 m).
+  **Could break:** only walk `tower` (and its recording); **covered by** the walk itself, run fresh to the end.

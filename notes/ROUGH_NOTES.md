@@ -1191,3 +1191,10 @@ happened, the fix, and the habit to keep.
   Fix: back 2.2 m off the pots, out 8 m past the stack's far side, then on to H2; the stack box aimed at its middle
   (`tw_stack_top`). Habit: a walk leg that starts at a cover gets a top-down picture of that cover first (what stands
   round it: the van, props, the cover itself).
+- **2026-12-02 (#7 job 4), step 9: P2 never moved to pick its box back up (runs 6-7).** Assumed: `tw_box_up`'s
+  `walk_to` walks whichever player it is given. Reality: `walk_to` presses W, P1's KEYBOARD key; it only turns P2
+  (sets its yaw) while P1 walks: P2 stood still at the same spot to the mm in both runs, and P1's view was pressed into
+  the wall (the fail picture). Run 6's first guess (P2 walking INTO the box) was wrong; the same position twice was the
+  clue. Also the "set down" threw the box ~6.7 m (aimed 0.2 m up). Fix: `_tw_walk` (P2 = `pad_walk_to`, the stick),
+  the set-down aimed at the ground 1.5 m off. Habit: a helper that moves a player checks WHICH controls it presses;
+  in a walk-stuck, look at BOTH players' views and compare the stuck spot across runs before guessing.

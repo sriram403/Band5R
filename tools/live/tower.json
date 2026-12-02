@@ -417,6 +417,13 @@
     {
      "do": "walk",
      "who": 2,
+     "to": "expr:tw_round_end('H2', 'B1')",
+     "arrive": 0.6,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
      "to": "expr:tw_hide('B1', 0.9, 1.8)",
      "arrive": 0.6,
      "max": 25
@@ -529,6 +536,13 @@
     {
      "do": "walk",
      "who": 2,
+     "to": "expr:tw_round_end('B1', 'B3')",
+     "arrive": 0.6,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
      "to": "expr:tw_hide('B3', 0.6, 1.8)",
      "arrive": 0.6,
      "max": 25
@@ -621,7 +635,14 @@
     {
      "do": "walk",
      "who": 1,
-     "to": "expr:tw_hide('B3', -0.9)",
+     "to": "expr:tw_round_end('B1', 'B3')",
+     "arrive": 0.6,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('B3', -0.9, 1.8)",
      "arrive": 0.6,
      "max": 25
     }
@@ -629,7 +650,7 @@
    "expect": [
     {
      "name": "both at B3, P2's box left there, never seen",
-     "expr": "tw_near(1, tw_hide('B3', -0.9), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and tw_clean()",
+     "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and tw_clean()",
      "within": 155
     }
    ]

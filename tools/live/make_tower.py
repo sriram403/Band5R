@@ -116,16 +116,21 @@ steps = [
             walk(2, "expr:tw_hide('H2', 0.9, 1.8)", 0.6, 40)],
      "expect": [{"name": "P2 holds a box at H2", "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and " + CLEAN, "within": 75}]},
     {"name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go", "max": 200,
+     # (walk run 5: the box P2 holds out in front caught the wall stub's end: round the end first)
      "do": crouch_both() + [until("tw_far_side_early()", 150)] + p1_go_cue()
-           + [walk(2, "expr:tw_hide('B1', 0.9, 1.8)", 0.6, 25)] + p2_go_cue() + [walk(1, "expr:tw_hide('B1', -0.9)", 0.6, 25)] + p2_box_up(),
+           + [walk(2, "expr:tw_round_end('H2', 'B1')", 0.6, 15), walk(2, "expr:tw_hide('B1', 0.9, 1.8)", 0.6, 25)] + p2_go_cue() + [walk(1, "expr:tw_hide('B1', -0.9)", 0.6, 25)] + p2_box_up(),
      "expect": [{"name": "both at B1, never seen", "expr": "tw_near(1, tw_hide('B1', -0.9), 1.8) and tw_near(2, tw_hide('B1', 0.9, 1.8), 1.8) and tw_holds_box(2) and " + CLEAN, "within": 195}]},
     {"name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past", "max": 220,
-     "do": [until("tw_far_side_early()", 150)] + p1_go_cue() + [walk(2, "expr:tw_hide('B3', 0.6, 1.8)", 0.6, 25), wait(0.3), pad("X"), wait(0.5),
+     "do": [until("tw_far_side_early()", 150)] + p1_go_cue() + [walk(2, "expr:tw_round_end('B1', 'B3')", 0.6, 15),
+            walk(2, "expr:tw_hide('B3', 0.6, 1.8)", 0.6, 25), wait(0.3), pad("X"), wait(0.5),
             until("tw_passed_b3()", 150)],
      "expect": [{"name": "it walked past P2's box and never knew", "expr": "p2().in_box and tw_passed_b3() and " + CLEAN, "within": 215}]},
     {"name": "11 behind it now: P2 lifts the box off and sets it down; P1 comes on to the chimney on P2's go", "max": 160,
-     "do": [pad("X"), wait(0.5), until("tw_far_side_early()", 120)] + p2_go_cue() + [walk(1, "expr:tw_hide('B3', -0.9)", 0.6, 25)],
-     "expect": [{"name": "both at B3, P2's box left there, never seen", "expr": "tw_near(1, tw_hide('B3', -0.9), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and " + CLEAN, "within": 155}]},
+     # (walk run 8: P1 went straight from behind B1, stuck on B1's own end, and then 1 m short against the chimney
+     #  block: round B1's end first, and 1.8 m back from the chimney like P2)
+     "do": [pad("X"), wait(0.5), until("tw_far_side_early()", 120)] + p2_go_cue() + [walk(1, "expr:tw_round_end('B1', 'B3')", 0.6, 15),
+                                                                                    walk(1, "expr:tw_hide('B3', -0.9, 1.8)", 0.6, 25)],
+     "expect": [{"name": "both at B3, P2's box left there, never seen", "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and " + CLEAN, "within": 155}]},
     {"name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls", "max": 140,
      "do": [walk(1, "expr:tw_shell_stand()", 0.4, 15)] + look(1, "expr:tw_shell_at()", 0.3) + [{"do": "tap", "key": "E"}, wait(0.4),
             until("tw_at_k3()", 120), walk(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
