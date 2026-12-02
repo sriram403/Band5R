@@ -142,6 +142,13 @@ being built and tested), so this always shows where the work is right now.
       applied by the main thread** (UE `95e4ea5` on Z:, Godot trial `2411aba`). **J3 Godot edit STARTED** (timed, cap
       30 min, work account, Opus 5.5 high), launched **18:44** by the PC clock (the "~18:45 / ~18:50" times above were
       guesses, both earlier).
+      **THE UNSEEN EDIT (C5 "the held gate": P2 holds a floor plate, a gate sinks, P1 walks through; tuning value = the
+      gate's close delay):** Godot J3 **10.5 min**, 2 retries (both the user opening the window to watch), warm
+      change-to-replay 6.0 / 5.3 / 5.2 s (value = a script constant); UE J4 **14.5 min**, 0 retries, cold editor open
+      16.2 s wall, one build 15 s, warm 35.8 / 36.0 / 35.4 s (value in an .ini, no build; ~30 s of each is the game
+      start). Both DONE: C5 PASS, C2-1 PASS, plant PROVED, video each. Branches `edit_godot` / `edit_ue` kept unmerged
+      as evidence; both gits back on `master`. **J5 STARTED ~19:12** (measure + report, cap 36 min, task
+      `../dev/notes/engine_trial/tasks/J5_measure_report.md`); then G1 = GPT reviews the results.
       **J3 DONE 18:54** (results sealed here until J4 is done; branch `edit_godot`, `godot_edit_clock.md`). Its 2
       "focus" retries (4.5 s, 8.2 s) were **the user clicking the game window to watch it (the user, ~19:00), NOT the
       game taking the keyboard** -> no Godot focus bug; J5 / the report count those 2 retries as user-caused, not
