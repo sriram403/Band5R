@@ -126,6 +126,10 @@ being built and tested), so this always shows where the work is right now.
       watcher bug). Table fixes F1-F3 (WHEN rule window, P2 crouches in C1a and C3) + open-point decisions written into
       the spec (dev `6284f5b`). Not run on a real engine yet (J1p proves `ue.ps1`). **J1p STARTED ~4:25 PM** (cap 60
       min). The unseen edit: the referee writes it just before J3, sealed.
+      **J1 builder 1 STOPPED 17:04** (personal Claude hit its 5-hour limit, resets 7:50 PM; ~14 min in, left an
+      uncommitted yard level + game code on Z:). This thread moved to the work Claude account; **J1 builder 2 STARTED
+      ~17:12 on the work account** (Opus 5.5 high, carry-on note at the end of the J1 task file, ~106 min left of the
+      2 h cap).
       **J1p DONE, path A (C++)** (29 of 60 min; `engine_trial\results\ue_preflight.md`): build tool takes MSVC
       14.52.37029 + SDK 22621 (warning only); cold editor open 105 s, then ~12 s; save-to-first-log 47.6 s; one-line
       rebuild 9-14 s; game beside the editor, behind the user's windows, ~74 fps; input at the game-viewport level
