@@ -1,4 +1,19 @@
-# LIVE STATUS (2026-12-02, new thread)
+# LIVE STATUS (2026-12-02 ~1:30 PM)
+- **Job 4 (resumed child) STOPPED at its budget, walk NOT clean, no video** (dev `58f1abb`, `4954ade`, `f01e73d`;
+  `job4_report.md`). Step 2 all-systems check clean (2 frame-rate misses with two games, pass alone). Walk steps 1-11
+  pass with real inputs; step 12 fails; 13-18 never ran. 66.8 game min, ~1.5 builder h. Every retry replayed from step
+  1 (~8 min to get back to step 12): the resume restore knows only the ghat's state.
+- **My look (take 2 grid + the step-12 picture):** steps 1-11 play as planned. Found: (1) a GAME bug, not only the
+  walk's: the keeper gets STUCK ON THE CHIMNEY block while going for a player (`shots_job4/
+  take2_step12_keeper_stuck_chimney.png`, MoverWatch "stuck on: Chimney"): needs a fix + its own check + plant;
+  (2) P1's view stares at the hut wall for ~3 min in step 10 and P2's box covers half its view: a long dull stretch in
+  the video (polish list, and maybe cut step 10's wait in the video); (3) the dev menu shows for the first 3 s.
+- **Loop signal:** two builders, each run finds the next route snag, steps 12-18 still unrun. Asked the user (A / B):
+  A = first make the tower walk resumable (the user's idea, the general way: each puzzle lists its own saved pieces +
+  a save-and-load check), then finish the walk; B = push on fresh. Waiting for the answer (usage is scarce).
+- The ramp answer A is in the dev ledger (`484279e`).
+
+# LIVE STATUS (2026-12-02, new thread, superseded)
 - The uncommitted job-4 walk set-up was looked at and KEPT (dev `90c7dab`, RESUME section on top of `build_job4.md`).
 - **Job 4 RESTARTED** as a fresh child (personal account, Opus 5.5 high, fastMode false) from step 2. When it reports:
   look at its pictures, watch the video (frame grid + the beam pass), then GPT Astra 6.2 high review (codexWork,

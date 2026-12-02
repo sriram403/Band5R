@@ -1044,3 +1044,10 @@ happened, the fix, and the habit to keep.
   choice. Habit: estimate the build from the test list (checks x plants x walks), not from the features; say the test
   plan's cost when it is sent. Also: the planner child patched its spec with Python through a shell heredoc (the
   guarded habit); only the spec was touched, result checked by it.
+- **2026-12-02 (watchtower job 4), my task file sent a builder into a new puzzle's walk with no working resume.**
+  Assumed: "resume from the failed step" is the tools' default, so any walk gets it. Reality: the exact restore
+  (`scripts/dev/ResumeV1.gd`) knows only the ghat's puzzle state; the tower's keeper / mist / boxes / shells are not
+  in a save point, so every one of ~10 retries replayed from step 1 (~8 min to reach step 12, ~30+ game min lost over
+  two builders). CLAUDE.md even says "a new puzzle: `restore_check.py <walk>`", but `build_job4.md` never ordered it.
+  Habit: a new puzzle's walk task starts with the restore check; if the puzzle's state is missing, adding it is the
+  first sub-step (or the cost of going without it is told to the user before the walk starts).

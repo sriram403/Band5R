@@ -60,7 +60,11 @@ being built and tested), so this always shows where the work is right now.
       2-3 min, and at calm moments; a clock save lands mid-carry / mid-jump, the hardest to restore); the real gap is
       per-puzzle state. Proposed AFTER job 4 (asked A / B): A = each puzzle declares its own state for the save + a
       save-and-restore check at build time (general, ~3-4 builder h + GPT review); B = a loose "near enough" resume for
-      fixing only, never for proofs or the video (~1-2 h). Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
+      fixing only, never for proofs or the video (~1-2 h).
+      **~1:20 PM job 4 STOPPED at its budget: walk steps 1-11 clean, step 12 fails, 13-18 unrun, NO video**
+      (`job4_report.md`). My look found a game bug: the keeper gets stuck on the chimney block (fix + check). Loop
+      signal: asked the user A (make the tower walk resumable first, the general way, then finish) / B (push on fresh);
+      LIVE STATUS in `notes/handoff_watchtower_build.md`. Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
       to the user (job 4
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
