@@ -65,6 +65,19 @@ being built and tested), so this always shows where the work is right now.
       **The user (~3 PM): "first test whether Godot or UE5, high priority".** Round 2 (`notes/brainstorm/
       2026-12-02_round2.md`): a head-to-head on the SAME neutral bench in both engines; GPT reviewing. UE 5.8.3 is
       installed (`Z:\app\UE5\UE_5.8`). The Godot-only tower plan is on hold until round 2 settles.
+      **Round 2 settled (`..._round2_gpt.md`): BOTH AGREE, GPT's 5 changes taken:** (1) one dimensioned table for the
+      same yard (no importer), matched sizes / slopes / speeds / sight / inputs; (2) three separating cases: C1 cover
+      + keeper turning + lure round the chimney, C2 a box moved across the route, C3 load still with P2 holding the map
+      then release; defer random pairs, ladder, crowd, no-path; (3) THE UNSEEN EDIT: a fresh builder gets the same new
+      small puzzle change in each engine, timed to a recorded pass (order swapped, broken version must fail) = the
+      future AI build speed; (4) caps ~6 h: 2 h per engine for yard + cases, 30 min per engine for the edit, 1 h shared;
+      UE first, Godot time reserved; unfinished = untested; (5) co-op basics in both: split screen, both control sets,
+      frame times + memory, two instances behind the user's windows; vehicle feel judged by the user later on the
+      leader. Decision rule: required co-op behaviour + shorter repeatable puzzle-edit cycle. Licence: Godot MIT, UE 5 %
+      above US$1M.
+      **Engine trial PLAN started** (fresh Claude child, personal account): `../dev/notes/engine_trial/plan_task.md`
+      -> `spec.md` -> GPT review -> builders (UE yard, Godot yard, then the two edits; the referee writes the edit and
+      keeps it out of the repo until then).
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
