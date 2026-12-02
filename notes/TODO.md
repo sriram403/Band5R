@@ -39,6 +39,17 @@ being built and tested), so this always shows where the work is right now.
       keeper) on bench scenarios: plan by a fresh Claude child, GPT review, a fresh Claude builder, report to the user;
       (3) idea test 2 = resume "load still, then trigger" the same way; (4) the user's OK -> put to use -> then the
       tower walk + video.
+      **Round 1 settled (GPT `..._round1_gpt.md`): BOTH AGREE, GPT's 4 changes taken by Claude:** (1) no engine move
+      case (Unreal saves also need chosen data); (2) pathfinding fixes the ground leg only: test the keeper on its own
+      (lure it round the chimney), ladders / jumps need links + a real input, a fixed "costly ground" can't tell WHEN
+      to go -> a wait-for-cover rule; (3) drop the "3-5x slower" claim as a number (no same-route race measured; one
+      look-to-action gap 3.5 s, 2.5-6 wall min per session) -> script bot anyway; (4) "load still" will NOT copy every
+      variable generically (ResumeV1 had to special-case references, timers, hearing, runtime-built children): stage
+      the step's start directly (players placed, item in hand, creature ready), no walking into place in the pause;
+      can't rebuild cheaply -> start a step earlier; the 1.5-2 h estimate is premature. GPT's shortcut: the nav trial
+      starts beside the real chimney; measure minutes from a route edit to the retry.
+      **Idea test 1 PLAN started** (fresh Claude child, personal account): `../dev/notes/idea_tests/nav_plan_task.md`
+      -> `nav_spec.md` -> GPT review -> a fresh Claude builder -> per-scenario report to the user.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
