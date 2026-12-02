@@ -76,7 +76,9 @@ being built and tested), so this always shows where the work is right now.
       compare tool: ignore total run time, read the event log (a fake "cool104" from the logger restart); (3) the
       stop script that missed a game (3 overruns); (4) the "failure ends a waiting step" fix to `main` on its own
       (a bug in `main` too); (5) keep fresh runs' fail pictures + snag lines (no overwrite). **Asked the user A / B:
-      adopt "load still, then trigger" for the kinds of start shown (my pick A, fix-ups 1-5 first).**
+      adopt "load still, then trigger" for the kinds of start shown (my pick A, fix-ups 1-5 first).** **The user
+      (~00:50): "A, do this in a new thread"** -> idea tests DONE; the adoption job (pathfinding + staged resume +
+      fix-ups 1-5) goes to a new thread (handoff LIVE STATUS 00:50).
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an

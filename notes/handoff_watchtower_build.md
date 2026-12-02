@@ -1,3 +1,20 @@
+# LIVE STATUS (2026-12-03 ~00:50): NEW THREAD = ADOPT PATHFINDING + STAGED RESUME (the user: "A, do this in a new thread")
+Nothing running (no child, no game). The user said A twice: (1) adopt Godot pathfinding for the walk bot + keeper,
+(2) adopt the staged resume ("load still, then trigger", `rs2` `fcd5c3c`..`82ae490`) for the kinds of start shown.
+**Your job, one plan for both (gates: proposal -> role view -> build, `game-dev` §1.2; plan by a fresh Claude child,
+GPT Astra reviews, you referee, a fresh Claude builder, GPT + fresh Claude review the results):**
+- Pathfinding (idea test 1's reviews, `../dev/notes/idea_tests/nav_result_review_gpt.md`, `nav_result_audit.md`):
+  fix the tower shell inside the chimney block; bake the tree trunks (colliders on bodies at the world origin);
+  keep clearance ("arrived with contact" = a failure); keeper nav on with its own check + plant `keeper_no_nav`.
+- Staged resume fix-ups (idea test 2's reviews, `resume_result_review_gpt.md`, `resume_result_audit.md`): (1) the
+  worn-box start on the bench walk; (2) the compare tool ignores total run time and reads the event log; (3) the
+  stop script that missed a game; (4) "a failure ends a waiting step" to `main` ON ITS OWN, at once (a bug fix:
+  push rule); (5) fresh runs keep their fail pictures + the lines that prove a failure (no overwrite / rotation).
+- Then the tower walk with pathfinding + staged resume (step 10's held-box snag at B1's end is a walk-route item;
+  "fails at step 10 every time" rests on ONE fresh run).
+Accounts: the user said use the WORK account (2026-12-03 ~00:00); say the cost (builder h, game min) before each
+child; open every update with the time left; plain words, no technical detail; every step into TODO, push main.
+
 # LIVE STATUS (2026-12-03 ~00:45): IDEA TESTS 1 + 2 DONE AND REVIEWED; nothing running
 Idea test 2 verdicts (builder / GPT / Claude auditor; detail in TODO "Right now"): S4-16 held pot, S5 map open, S1b
 edited step YES (all 3); both plants PROVED (all 3); S1' tower step 10 YES (builder, auditor: from one run) / GPT
