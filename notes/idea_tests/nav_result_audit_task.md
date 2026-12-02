@@ -29,7 +29,8 @@ CHANGE TO <verdict> / NOT SHOWN, with the evidence. Look hardest at: real inputs
 steering earns at most PARTLY); baselines on S2 / S4 using the same setup and the walk's real side-stepping helper;
 S3 pairs committed before the runs; the keeper in TAKE before a stall is blamed, a real catch, and the keeper change a
 no-op with its switch off (prove it from the diff); S8 zero input and refusal within 0.5 game s; the bake's top view
-against the chimney and barrel; any failure blamed on Godot that the bot, the bake or the endpoint explains.
+against the chimney and barrel; contact with the chimney during a NAV "arrival" (an early S2 run arrived with
+`touched { "Chimney": 22 }`, min gap -0.01 m, marked PASS: is scraping the obstacle an answer?); any failure blamed on Godot that the bot, the bake or the endpoint explains.
 **B. The rules (short compliance check).** Mark followed / broken / not shown, with evidence: every run watched (any
 sign of a fire-and-forget run: a run that sat stuck past its point); the budget / 90-min checkpoint / cap; the mistake
 log entries; the ledger entry; pictures looked at; commits by name. For each broken one: its cost and one fix that

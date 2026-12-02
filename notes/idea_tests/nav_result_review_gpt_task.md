@@ -35,6 +35,9 @@ AGREE / CHANGE TO <verdict> / NOT SHOWN, with the reason. In particular:
   (A5: at most PARTLY), any teleport during the measured part?
 - **Baselines (S2, S4):** same start, same goal, same obstacles as the NAV run? Was the baseline the walk's real
   helper with its side-steps (A7)? Did it reproduce job 4's failure, and if not, is that reported honestly?
+- **Contact counts as a miss to explain:** the referee saw an early S2 NAV run "arrive" with `touched { "Chimney": 22 }`
+  and a min gap of -0.01 m, marked PASS. Does an arrival that scrapes the obstacle the trial is about answer the
+  question? Check the final runs' touch counts and gaps, and whether the clearance profile explains it.
 - **S3:** pairs frozen and committed BEFORE the runs (check commit order)? Rejected endpoints published? Any stall
   hidden in a "9 / 10"?
 - **S4:** was the keeper really in TAKE, chasing the intended target, before a stall was blamed? Side-steps / hops
