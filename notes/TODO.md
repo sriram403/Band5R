@@ -35,6 +35,15 @@ being built and tested), so this always shows where the work is right now.
       mistake log; idea test 2's task asks for the fixed result template. **Asked the user: adopt pathfinding for
       the bot + keeper (my pick A) once idea test 2 is done.** Next: idea test 2 planner
       (`../dev/notes/idea_tests/resume_plan_task.md`, fresh Claude, personal): STARTED ~11:30 PM.
+      **SPEC DONE** (dev `ae7402d`, `resume_spec.md`): reuses today's save points + one block per point (puzzle
+      state, held buttons, held / worn items); a 6-8 line entry per puzzle (creature home, spawn, clock stamps to
+      reset, refuse rule, one warning line); S1 tower step 12, S2 tower step 10 P2 carrying, S3 moving van -> one step
+      earlier, S4 ghat 14 vs old resume + 16 (pour from held pot, refused today), S5 must-refuse (P1 taken with the
+      map), S6 box worn, short vs long pause; 3 planted staging mistakes; own copy `rs2`; test code only. Cost full
+      ~6.25 h / ~57 game min, lean ~5.5 h / ~30 game min (planner: maybe 2-5x high). Doubts: no moving starts in
+      real walks (a made-up walk ~2.5 game min), step 12 may not fail the same way twice (keeper noise), the
+      creature's "dormant" resets it every frame (frozen another way), clock stamps must be reset.
+      **GPT Astra review STARTED** (`resume_review_task.md` -> `resume_review_gpt.md`, dev `8f91933`).
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
