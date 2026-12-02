@@ -17,6 +17,13 @@ being built and tested), so this always shows where the work is right now.
       shows a UE win). **H1 PLAN started ~8:58 PM** (fresh Claude, work account, Opus 5.5 high): task
       `../dev/notes/engine_trial/round2/plan_task.md` (dev `b431808`) -> `h1_spec.md` -> GPT Astra review -> builders
       (UE, Godot, 30 min each) -> the referee plants a secret fault -> blind diagnosis (15 min each) -> report.
+      **SPEC DONE** (dev `d6f5763`, `h1_spec.md`): a shed wall + wood stack in the yard's east, near knock 12 m /
+      far 18 m vs a 15 m range, 3 check groups each with a plant, shared judge job first (<= 20 min), Godot then UE,
+      UE falls back to a hand-written loop after 12 min, "much sooner" = UE <= half of Godot's diagnosis AND >= 3 min
+      faster AND the recorder on the path. **Cost miss: ~3-3.5 h wall vs the ~1.5 h told to the user** (told; GPT
+      asked to cut it back). Doubts: UE may not fit 30 min; a wrong-range fault is findable by reading source in
+      both; 2.9 s cover margin; one sample each. **GPT Astra review STARTED** (`round2/review_task.md` ->
+      `h1_review_gpt.md`, dev `7fafe3c`).
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
