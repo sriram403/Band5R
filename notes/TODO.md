@@ -42,7 +42,9 @@ being built and tested), so this always shows where the work is right now.
       **Referee R5 ruling: PASS** (a real tree ran its Listen task at 21:55:52, inside 12 min; first correct listen
       16 s after the mark, the rule was "stop without one", it had one). Sealed fault planted in both copies (same
       fault, same pointer quality in both handovers; failing runs Godot 22:09, UE 22:18; leak check clean).
-      **D-G (Godot diagnosis) STARTED ~22:27** (work account, `..\diag_h1\godot\TASK.md`, cap 10 min); D-U after it.
+      **D-G (Godot diagnosis):** first try on the work account died at once on its 5-hour limit (resets 11 PM;
+      nothing touched, clock not started) -> **restarted ~22:25 on the personal account** (`..\diag_h1\godot\TASK.md`,
+      cap 10 min); D-U after it.
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
