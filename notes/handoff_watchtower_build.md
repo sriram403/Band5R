@@ -4,7 +4,7 @@ build_rs2.md`; builder started ~00:00 (personal, Opus 5.5 high). Meter `extras/r
 dies: read the builder's thread / `../rs2/notes/idea_tests/resume_result.md`; never a second builder on a live one.
 Then: GPT Astra review + fresh Claude audit of the results (write their task files like idea test 1's
 `nav_result_review_gpt_task.md` / `nav_result_audit_task.md`), then the per-scenario report to the user.
-The user's open A / B: adopt pathfinding for bot + keeper (my pick A).
+The user (~00:05): **A = adopt pathfinding for bot + keeper** after idea test 2 (adoption job in TODO).
 
 # LIVE STATUS (2026-12-02 ~11:30 PM): IDEA TEST 1 DONE + REVIEWED; IDEA TEST 2 PLANNER RUNNING
 Idea test 1: bot PARTLY, keeper YES (both reviewers; TODO "Right now" top item has the detail). Reported to the user

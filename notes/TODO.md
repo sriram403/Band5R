@@ -33,7 +33,10 @@ being built and tested), so this always shows where the work is right now.
       retry is the bench's setup speed, not comparable to take 2's 6:56; rules A7 / A8 broken by the result page.
       (`../dev/notes/idea_tests/nav_result_review_gpt.md`, `nav_result_audit.md`.) Lesson -> testing skill §1 +
       mistake log; idea test 2's task asks for the fixed result template. **Asked the user: adopt pathfinding for
-      the bot + keeper (my pick A) once idea test 2 is done.** Next: idea test 2 planner
+      the bot + keeper (my pick A) once idea test 2 is done.** **The user (2026-12-03 ~00:05): A.** Adoption job
+      (after idea test 2's report): fix the shell inside the chimney, bake the tree trunks (colliders on bodies at
+      the world origin), keep clearance (no scraping: "arrived with contact" is a failure), keeper nav on with its own
+      check + plant (`keeper_no_nav`); then the tower walk with pathfinding + resume. Plan -> GPT review -> builder. Next: idea test 2 planner
       (`../dev/notes/idea_tests/resume_plan_task.md`, fresh Claude, personal): STARTED ~11:30 PM.
       **SPEC DONE** (dev `ae7402d`, `resume_spec.md`): reuses today's save points + one block per point (puzzle
       state, held buttons, held / worn items); a 6-8 line entry per puzzle (creature home, spawn, clock stamps to
