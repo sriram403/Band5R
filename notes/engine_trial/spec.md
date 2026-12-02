@@ -587,3 +587,42 @@ Game minutes per engine: ~20-25 (C1a 6 runs incl. plants ~9 min, C3 3 runs ~6 mi
 13. **The edit cycle differs in kind by path:** path A adds C++ build waits (and editor restarts for structural
     changes); path B has no compile but graph round-trips. Only the path that ran is timed; a later run on the other
     path would be its own column, never mixed.
+
+---
+
+## REVIEW AMENDMENTS (GPT Astra 6.2 high review `review_gpt.md`, applied by the main thread 2026-12-02; BINDING)
+
+Every builder reads `review_gpt.md` in this folder in full; its MUST, SHOULD and NIT items override this spec where
+they differ. In short:
+- **M1 the watcher knows who owes movement and the phase:** a movement timeout only while that actor owes movement
+  (P1 stands still in C1b, P2 collects the map in C3, nobody moves in the perf sample); heartbeat enforced only after
+  readiness; wall time through the paused hold; save and reload linked across the intended process exit; keep the
+  first diagnostic and capture the view before any kill.
+- **M2 freeze what proves each case, incl. the expected negative:** a plant is proved by ITS named check / actor /
+  phase, whatever the verdict class (TEST, STALLED or FAIL); a crash, an unrelated timeout or a missing run never
+  proves it. Report proved passes, observed failures and untested variants apart (two passes + one unrun is not an
+  engine failure). The per-case independent observations in the review's table (TABLE, C1a incl. the choice of what
+  "unseen" means: decide ZERO sight ticks, C1b, C2 incl. the path through A observed before the move in that run, C3,
+  C4 with distinguishable moves of both players at once) are required.
+- **M3 the judge's evidence:** per-frame aggregates (not one sample per 0.25 s) for p99, event-time crossings,
+  per-player sight maxima, held-item and camera-ownership observations, paired save / load snapshots; screenshots
+  checked against body motion and map use; a missing-evidence fixture that must give UNTESTED.
+- **M4 protect the edit timing:** both editors get the same proved baseline and hand-over detail; a missing
+  prerequisite holds the paired timing (untested); the sealed task and the first editor's results stay out of the
+  second editor's context; same model / settings / access / help; one external clock for save-to-first-input; the
+  changed value seen taking effect after reopening; help and account switches logged; cold open, three warm samples
+  and total edit time reported apart.
+- **M5 the decision rule frozen before results:** proved required behaviour is the gate (a point per case can't
+  override a missing co-op requirement); total edit minutes and median warm replay seconds compared separately, each
+  with its own stated tolerance and denominator (no 5-minute overlap floor); mixed / unproved / tie -> one named
+  deciding test; report both renderers' defaults, internal resolution, quality settings and PC load.
+- **SHOULD:** one short video per engine (changed route, held map through reload, input swap, chase) + the edit's
+  recorded pass; the 6 h ledger visible; reuse neutral tools first; equal tuning time; one table and one set of case
+  limits for both (C3: make the 60 s reach and the 70 s wait rule consistent).
+- **NIT:** "one keyboard with TAB swap", not "hardware tested", unless a physical keyboard + pad check was observed;
+  the results review gets its own file name; footage timestamps; CPU private bytes vs working set.
+- UE facts checked by the review (installed 5.8 source): Slate input handlers exist, background delivery UNKNOWN;
+  Blueprint action injection yes, device-level injection unverified; Zen `-ZenDataPath=` override exists, verify the
+  running server's path and watch growth DURING a session; `-dumpmovie` writes under GameScreenshotSaveDirectory (set
+  or discover it; dump mode skips the window / UI screenshot path); a game beside the editor: unknown here. The C++
+  gate: a successful UBT build with a supported SDK decides, not the installer's word.
