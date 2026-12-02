@@ -5,6 +5,8 @@
   serviceTier default) + a fresh Claude auditor, then the video to the user. No merge before the user's OK.
 - The work Claude account (`claudeWork`) is NOT signed in on this PC (needs `claude auth login` with
   CLAUDE_CONFIG_DIR=C:\Users\srira\.claude-work): no Claude fallback if personal runs out until the user does that.
+- **Open question CLOSED (the user, 2026-12-02): A.** The ramp safe-gap check stays a recorded measurement ("measured,
+  uncertified"), no plant hunt. The job-4 child writes it into the dev ledger + manifest; check it in its report.
 
 # LIVE STATUS (2026-12-02 ~1 AM, superseded by the one above)
 The user stopped the work for the night ("stop it for now, I'll start tomorrow on a new thread"). Test games stopped

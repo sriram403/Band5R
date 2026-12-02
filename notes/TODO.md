@@ -49,7 +49,10 @@ being built and tested), so this always shows where the work is right now.
       **NEW THREAD 2026-12-02:** the stopped builder's walk set-up looked at and KEPT (dev `90c7dab`, with a RESUME
       section on `build_job4.md`; its last walk try passed steps 1-4); **job 4 RESTARTED** as a fresh child on the
       PERSONAL account (Opus 5.5 high, Standard), from step 2; ~3.5 h, ~90 game min. (The work Claude account is not
-      signed in on this PC right now: needs `claude auth login` before it can be the fallback.) Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
+      signed in on this PC right now: needs `claude auth login` before it can be the fallback.)
+      **The user, 2026-12-02: ramp safe-gap = A**: `cw_ramp_window` stays a recorded measurement (safe ~67 s vs a
+      9-19 s climb), "measured, uncertified", no more time on a plant. The job-4 child marks it so in the dev ledger +
+      manifest (its task file says so; I check that at its report). Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
       to the user (job 4
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
