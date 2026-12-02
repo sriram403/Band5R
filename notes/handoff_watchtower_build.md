@@ -1,3 +1,22 @@
+# LIVE STATUS (2026-12-02 ~10:45 PM): NEW THREAD = IDEA TEST 1, GODOT PATHFINDING AT THE TOWER (the user: "A, continue now")
+Nothing running (no child, no game). **Round 3 + the H1 engine test are DONE: no UE win, Godot stays, engine question
+closed** (TODO "Right now" top item has every number). The heist is test-only, now saved as a model benchmark
+(`D:\mine\Agentics\T3_Code_Works\FutureModelTestTasks\keeper-heard-behind-cover.md`, its own local git); not built.
+**Your job (TODO "Right now", 2nd item, D4 + "Order"):** idea test 1 = Godot's built-in pathfinding (walk bot + keeper)
+at the real tower chimney, the LEAN set GPT kept: S1, S2, S3, S4, S8, narrowed to the chimney patch, ~2.8 builder h,
+10-17 game min; S2b, S5, S6, S7 and box cases cut (report them as untested); the straight-line baseline only on S2 + S4.
+1. As referee, apply GPT's review `../dev/notes/idea_tests/nav_review_gpt.md` to `../dev/notes/idea_tests/nav_spec.md`
+   as a REVIEW AMENDMENTS section (its exact changes, incl. the 3 corrections: the walk helper's 3 side-steps
+   `LiveControl.gd` 412-421, the MoverWatch rule, step 12 entered at 6:56). Disputes -> the user. No spec of your own.
+2. Write the builder's task file (shape: `project-memory` §0: read-only lists first, absolute paths, the clock, cap,
+   budget in game minutes, report shape: per scenario what worked). Own copy + branch `nav1` from `g16` per the spec
+   (dev is on `g16`, a few uncommitted meter / tscale logs: leave them).
+3. Start ONE fresh Claude builder (Opus 5.5 high, fast mode off; personal account first, the work account only if
+   personal is out; both hit 5-hour limits today, reset 11 PM). Watch it (never fire and forget).
+4. Results: GPT Astra 6.2 high (work Codex, Standard) reviews + a fresh Claude auditor; then report to the user per
+   scenario, plain words (D4: idea test before real use). Then idea test 2 = resume "load still, then trigger".
+Every step into TODO "Right now" at once, commit by name, push main.
+
 # LIVE STATUS (2026-12-02 ~8 PM): NEW THREAD = BRAINSTORM ROUND 3 (the user: "let's do this in a new thread")
 Nothing running (no child, no game). **The engine trial is DONE:** Godot under the frozen rule, GPT "supported with
 caveats" (`../engine_trial/report/report.md`; TODO "Right now" has every number). The user then asked for a second,

@@ -56,6 +56,11 @@ being built and tested), so this always shows where the work is right now.
       engine question stays closed; the heist stays test-only and is not built. Next: back to the Godot work order
       (idea test 1 = Godot pathfinding at the tower, the lean S1-S4 + S8 plan GPT cut to ~2.8 builder h), after the
       user's OK.
+      **The user (~10:35 PM): A = start idea test 1 NOW; and save the heist as a model benchmark** -> DONE:
+      `D:\mine\Agentics\T3_Code_Works\FutureModelTestTasks\keeper-heard-behind-cover.md` (4 tiers: hearing in Godot,
+      the same in UE, the full heist, a hidden fault) + `.GRADER.md` (Opus 5.5's times, traps, better faults) + `.KIT\`
+      (start yards from the frozen commits, judge, spec), local git `8a4ce91`. **Round 3 CLOSED.** Moved to a new
+      thread for idea test 1 (`notes/handoff_watchtower_build.md` top).
       **GPT IN (~8:50 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
       silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
       ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the

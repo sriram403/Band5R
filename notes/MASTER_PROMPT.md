@@ -23,7 +23,8 @@ pace notes: the user plays F1 → Puzzles → 6 and says what to change.**
 Before that, 2026-11-05: the ramp built on `g12`; the user played it ("the whole thing works").
 Before that, 2026-10-20 (later). **#5 CUT by the user:** the seesaw
 bridge comes out of the game; its full brief is a model benchmark at
-`D:\mine\Agentics\FutureModelTestTasks\bridge-puzzle-from-naresh.md`; the
+`D:\mine\Agentics\T3_Code_Works\FutureModelTestTasks\bridge-puzzle-from-naresh.md` (also there since 2026-12-02:
+`keeper-heard-behind-cover.md`, the keeper hearing test + the heist, 4 tiers); the
 build stays on `g11`, tag `bridge-puzzle-reference` (never merged). In its
 place a ramp jump (a fun thing: jump the gap, a tyre breaks off, found in
 the far hut). **Next: the user's answers to the ramp proposal, then branch
