@@ -12,6 +12,24 @@ being built and tested), so this always shows where the work is right now.
       input-injection test helper, Learning Agents; repeats: key + door = #1, sneak + lure = #7; proposed a
       keeper-brain bake-off in both engines, ~3 builder h). GPT Astra 6.2 high (work Codex, Standard) reviewing ->
       `..._round3_gpt.md` (task `..._round3_gpt_task.md`). Then ONE answer to the user. Build nothing.
+      **GPT IN (~9:10 PM), Claude took every change; both agree:** (1) the heist keeps the user's pick: gravel +
+      silent slabs + crouch + P2's pebble (P2 chooses WHEN / WHERE to pull the search away; throwing is a game-wide
+      ability, not a puzzle repeat); no leaves, no plank, no gate bolts; the exit = a two-hand gate (P2 lifts the
+      bar, P1 turns the key: the way round #1's key + door). (2) Three keeper rules: waiting still must NOT always
+      win (a second hiding spot where waiting gets you seen); walls don't stop hearing (no "inside = safe"); the
+      bell sends the keeper to the HOOK, it chases P1's current spot only after a new sight / sound; the ladder
+      window is read from seeing it climb, not a guessed 4 s. (3) Real key / stick presses stay (UE's action
+      injection skips key binding + device routing: the C4 bug class). (4) Player AI deferred until the engine is
+      settled; when built it never sees through walls, its catch rate describes the bot, check 1 success + 1 failure
+      before 20-50 runs (20-50 x 6-10 min = 2-8 h of play). (5) NO full keeper bake-off (3-5 h); instead, if run:
+      the smallest test = "P1 makes a sound and slips behind cover: does the keeper go to the sound and search
+      there?" in BOTH existing yards, UE with its own hearing + tree, Godot its normal way; caps 30 builder min per
+      yard + 15 min blind diagnosis of a planted wrong-hearing-range bug per engine; scoring rules frozen before
+      the clocks; unfinished = inconclusive. Reopen the big engine question only if UE shows a player-visible
+      behaviour Godot misses or a verified cause found much sooner. (6) Godot stays the measured pick meanwhile.
+      **Asked the user:** Q1 A = run that small test (~1.5 h of usage incl. plan + review) / B = skip, stay Godot;
+      Q2 A = the heist as a bench first in the chosen engine (idea test), real puzzle later with its own proposal /
+      B = straight into the game as puzzle #8 now.
 - [~] **BRAINSTORM 2026-12-02 (~2 PM, the user + Claude Opus 5.5): testing reset. Decided, NOT built.**
       Facts found: the game uses NO engine pathfinding (0 uses of NavigationAgent3D / NavigationRegion3D /
       NavigationServer3D in 106 scripts, ~58k lines, Godot 4.7); walk players move straight to goals (`goal_set`),
