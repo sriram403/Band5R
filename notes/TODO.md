@@ -109,6 +109,13 @@ being built and tested), so this always shows where the work is right now.
       frame times not like for like (defaults shown), cover rules are ours (measures pathfinding, not UE sight), yard
       chimney raised to 1.4 m, C: watch (stop UE work under 3 GB free), several UE "I think" facts checked at setup.
       GPT Astra review STARTED (`review_task.md` -> `review_gpt.md`).
+      **GPT review IN** (`review_gpt.md`: 5 MUST on judging fairly: phase-aware watcher, plant proof by its named
+      check, enough evidence per case incl. "unseen" = zero sight ticks, protect the edit timing, decision rule frozen
+      before results; + SHOULD / NIT; UE facts checked in the 5.8 source). Applied as binding "REVIEW AMENDMENTS" at the
+      end of the spec (dev `2a22f16`). **J0 (judge tools) STARTED** ~4:15 PM, fresh Claude, personal, cap 0.6 h, task
+      `../dev/notes/engine_trial/tasks/J0_judge.md`; trial folder `FindingNaresh\engine_trial\` (own git). Next: J1p UE
+      preflight once the installs finish (the main thread tells it), then J1 UE yard, J2 Godot yard, J3 / J4 the unseen
+      edit (the referee writes it, sealed), J5 report, then GPT reviews the results.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
