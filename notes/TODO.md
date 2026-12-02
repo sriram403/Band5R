@@ -50,6 +50,14 @@ being built and tested), so this always shows where the work is right now.
       starts beside the real chimney; measure minutes from a route edit to the retry.
       **Idea test 1 PLAN started** (fresh Claude child, personal account): `../dev/notes/idea_tests/nav_plan_task.md`
       -> `nav_spec.md` -> GPT review -> a fresh Claude builder -> per-scenario report to the user.
+      **Spec DONE** (dev `d0a1ea3`, `nav_spec.md`): bench at the real tower via the Puzzles jump (~40-60 s to the
+      chimney), two baked maps (players, keeper), real-input bot, keeper on the map behind an off-by-default switch,
+      every scenario also run with today's straight-line moves (must stick = the test can fail); its own copy + branch
+      `nav1` from `g16`. **Cost ~5.3 builder h / ~28 game min full; lean S1-S4 + S8 ~3.8 h / ~18 game min** (the
+      user was told 1-1.5 h: corrected to the user). Doubts: no MOVING cost areas in Godot (S6 cover = fixed band +
+      a wait rule; first UE5 candidate if it fails), the ground bake needs ~40 lines, the map doesn't know moved boxes,
+      the ramp is narrow, nav fixes only walking steps (7, 11, 12 of job 4), the cover rule reads game state.
+      GPT Astra review STARTED (`nav_review_task.md` -> `nav_review_gpt.md`); asked the user: lean vs full.
 - [~] **2026-12-01 ~2:15 PM: the user picked A = puzzle #7, the coast watchtower, in a NEW thread** (hand-over
       `notes/handoff_watchtower.md`): look at the built D11 version, then a proposal (hardest first, door problem,
       questions A / B) before any build. B (the fishing village) kept for later.
