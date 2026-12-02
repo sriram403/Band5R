@@ -6,6 +6,12 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
+      Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
+      ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an
+      input-injection test helper, Learning Agents; repeats: key + door = #1, sneak + lure = #7; proposed a
+      keeper-brain bake-off in both engines, ~3 builder h). GPT Astra 6.2 high (work Codex, Standard) reviewing ->
+      `..._round3_gpt.md` (task `..._round3_gpt_task.md`). Then ONE answer to the user. Build nothing.
 - [~] **BRAINSTORM 2026-12-02 (~2 PM, the user + Claude Opus 5.5): testing reset. Decided, NOT built.**
       Facts found: the game uses NO engine pathfinding (0 uses of NavigationAgent3D / NavigationRegion3D /
       NavigationServer3D in 106 scripts, ~58k lines, Godot 4.7); walk players move straight to goals (`goal_set`),
