@@ -636,3 +636,15 @@ in C3 (standing reached 1.47 = a chase). Decisions where the spec was open: loop
 K2; C1a "unseen" = zero sight ticks for P1; sight distances horizontal; head sweeps and body turns move evenly along
 the shortest turn. The record format both yards write: `engine_trial\judge\SCHEMA.md`. Every tool reads the yard
 from `judge\trial_geom.py`.
+
+## J1 RULINGS (the main thread, 2026-12-02 ~18:05, after the UE yard; BINDING for both engines)
+- **C4 input level:** "the game viewport with real device ids" (UE) counts as the device level: the engine, not our
+  code, still decides which player each device drives (the UE builder's offline check: clean run PASS, `p2_reads_p1`
+  PROVED). The judge accepts it; the report names each engine's exact level, and the user's optional 3-min
+  real-device check stays the backstop. J5 applies the relabel and reruns the C4 proof.
+- **Shared rules taken from J1's changes (Godot does the same):** the keeper walks its ROUND along its timed path
+  directly (pure function of time, 2.3); only the CHASE uses the navigation path. C3's second process continues the
+  game clock from the save. C4 steps get 0.4 s of quiet before and 0.6 s after each input. In C1b, P1 is placed at its
+  spot after the TABLE check runs. The optional route-cost part is not built in either engine.
+- **Engine-only (not shared):** UE's motion blur off + camera cut at the reload (a render-smear fix for still pictures).
+- **One game at a time** unless a case needs two; a game window that takes the keyboard must hand it back itself.
