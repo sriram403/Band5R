@@ -251,6 +251,16 @@ is careful not to repeat them on the next. Models don't learn while they work
 disagrees with what you assumed.** Each entry: what I assumed, what really
 happened, the fix, and the habit to keep.
 
+- **Assumed** (2026-12-02 ~9:20 PM) a GPT reviewer can always load skills by name, as the round-3 reviewer did an
+  hour earlier. **Reality:** the H1 spec reviewer said its session had no by-name skill loader and STOPPED (the task
+  said "load first"), ~10 min lost. **Fix:** a new reviewer from the same task file, now saying "load them if your
+  session offers them; if not, carry on: the rules you need are in this file". **Habit:** a GPT task file never makes
+  a skill load a precondition; the review rules it needs are written in the file itself.
+- **Assumed** (2026-12-02 ~8:50 PM) the small H1 test would cost ~1.5 h of usage (told the user). **Reality:** the
+  planner's spec came to ~3-3.5 h wall (a shared judge job + the reviews + diagnosis on top of the 1 h builder cap).
+  **Fix:** told the user; GPT asked to cut it back. **Habit:** quote the WHOLE chain (plan, review, setup, builds,
+  checks, report) when giving the user a cost, not only the builder caps.
+
 - **Assumed** (2026-10-07) a Python patch in a bash heredoc could match a
   GDScript line holding `\n` (the lever's label). **Reality:** the fourth
   time: the assert failed, and the rest of that patch (a test fix) never
