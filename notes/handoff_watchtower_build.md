@@ -1,6 +1,7 @@
-# LIVE STATUS (2026-12-02 ~11:05 PM): IDEA TEST 1 BUILDER RUNNING
+# LIVE STATUS (2026-12-02 ~10:35 PM, PC clock): IDEA TEST 1 BUILDER RUNNING
 Steps 1-2 below DONE (amendments dev `40e904d`; worktree `../nav1` branch `nav1`, task `build_nav1.md` `b096e8b`).
-Step 3: builder started ~11:02 PM (personal account, Opus 5.5 high, fastMode false); game meter
+Reviewer task files ready (dev `89f12c2`: `nav_result_review_gpt_task.md`, `nav_result_audit_task.md`).
+Step 3: builder started ~10:33 PM (personal account, Opus 5.5 high, fastMode false); game meter
 `extras/referee/meter_nav1.log`. If this thread dies: read the builder's thread / `../nav1/notes/idea_tests/
 nav_result.md`; never start a second builder on top of a live one. Then step 4.
 

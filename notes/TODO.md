@@ -11,7 +11,7 @@ being built and tested), so this always shows where the work is right now.
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
       disputes: none). (2) Own worktree `../nav1`, branch `nav1` from `g16` (Godot exes + import cache copied);
       builder task `../nav1/notes/idea_tests/build_nav1.md` (`b096e8b`): lean S1, S2, S3, S4, S8; budget ~2.8 builder
-      h, 10-17 game min; checkpoint at 90 min; hard cap 3.5 h / 25 game min. (3) **Builder STARTED ~11:02 PM** (fresh
+      h, 10-17 game min; checkpoint at 90 min; hard cap 3.5 h / 25 game min. (3) **Builder STARTED ~10:33 PM by the PC clock** (fresh
       Claude Opus 5.5 high, fastMode false, PERSONAL account). Game meter `extras/referee/meter_nav1.log`, watched.
       Next: (4) GPT Astra 6.2 high review (work Codex, Standard) + a fresh Claude auditor -> per-scenario report to
       the user. Then idea test 2 (resume "load still, then trigger") the same way.
