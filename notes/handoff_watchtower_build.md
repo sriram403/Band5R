@@ -17,7 +17,9 @@ The user stopped the work for the night ("stop it for now, I'll start tomorrow o
   as seen). `job4_report.md` has only its header.
 - **Next (new thread):** a FRESH job-4 child from `build_job4.md` with a RESUME section on top (steps 0 and 1 done in
   the three commits above; review and keep / drop the uncommitted diff; carry on from step 2, then the walk at 1x (the
-  walk tools refuse LT and unreviewed helpers at 2x), then ONE clean recording). Check which account has usage first.
+  walk tools refuse LT and unreviewed helpers at 2x), then ONE clean recording).
+  **Accounts (the user, 2026-12-02, always): the PERSONAL account first (`claudeAgent`); the work account
+  (`claudeWork`) only once personal runs out; back to personal after its reset.** (GPT Astra exists only on work.)
   Then the reviews (GPT Astra 6.2 high, Standard tier, work account + a fresh Claude auditor) and the video to the
   user. No merge before the user's OK on the video.
 
