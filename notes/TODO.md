@@ -52,7 +52,15 @@ being built and tested), so this always shows where the work is right now.
       signed in on this PC right now: needs `claude auth login` before it can be the fallback.)
       **The user, 2026-12-02: ramp safe-gap = A**: `cw_ramp_window` stays a recorded measurement (safe ~67 s vs a
       9-19 s climb), "measured, uncertified", no more time on a plant. The job-4 child marks it so in the dev ledger +
-      manifest (its task file says so; I check that at its report). Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
+      manifest (its task file says so; I check that at its report).
+      **The user's idea (2026-12-02 ~1 PM): save every 2-3 min while play-testing, resume from the last save, general
+      for every puzzle.** Found: job 4's walk retries all replayed from step 1 (~2 min each, ~15 min so far) because
+      `scripts/dev/ResumeV1.gd` restores only the ghat's state (#6): the watchtower's keeper, mist, boxes, shells are
+      not in a save point, so autoq refuses. My answer: saves already happen at every step start (more often than
+      2-3 min, and at calm moments; a clock save lands mid-carry / mid-jump, the hardest to restore); the real gap is
+      per-puzzle state. Proposed AFTER job 4 (asked A / B): A = each puzzle declares its own state for the save + a
+      save-and-restore check at build time (general, ~3-4 builder h + GPT review); B = a loose "near enough" resume for
+      fixing only, never for proofs or the video (~1-2 h). Next: reviews (GPT Astra 6.2 high + a fresh Claude auditor), the video
       to the user (job 4
       (`build_job3.md`: job 2's open items first, then L6, L8-L10 + edges (creak, gulls, shell, leaving before the
       pin, the pin, sound, note)); job 4 proofs + the walk + recording; (5) results reviewed by GPT + a fresh Claude;
