@@ -66,7 +66,17 @@ being built and tested), so this always shows where the work is right now.
       step YES; both plants PROVED. Test-code fix: a failure during a waiting step now ends the wait (was in `main`
       too, fixed on `rs2` only). Looks-only: ghat step-16 steam not restored. **Reviews STARTED ~00:28 (both on the
       WORK account per the user):** GPT Astra 6.2 high Standard -> `resume_result_review_gpt.md`; fresh Claude Opus
-      5.5 high -> `resume_result_audit.md` (`../dev/notes/idea_tests/`).
+      5.5 high -> `resume_result_audit.md` (`../dev/notes/idea_tests/`). **REVIEWS IN (~00:45):** all three agree
+      S4-16, S5, S1b YES and both plants PROVED; S1 + S6 UNRESOLVED. Split: S1' (step 10) builder + auditor YES
+      (one run), GPT UNRESOLVED (the fresh run's fail picture was overwritten, snag lines rotated out of the game
+      log); S3 builder + auditor YES, GPT UNRESOLVED (comparison picture from another fresh run). Time saved: GPT
+      confirms 208.8 s to the step's wait at tower step 10; "to first input" unverified. Auditor: "fails at step 10
+      every time" = ONE fresh run (job 4 take 2 got past step 10); the staged box also touched the hut wall (R4's one
+      repeat not done). Fix-ups if adopted: (1) the worn-box start on the bench walk (~1-2 game min); (2) the
+      compare tool: ignore total run time, read the event log (a fake "cool104" from the logger restart); (3) the
+      stop script that missed a game (3 overruns); (4) the "failure ends a waiting step" fix to `main` on its own
+      (a bug in `main` too); (5) keep fresh runs' fail pictures + snag lines (no overwrite). **Asked the user A / B:
+      adopt "load still, then trigger" for the kinds of start shown (my pick A, fix-ups 1-5 first).**
 - [~] **BRAINSTORM ROUND 3 (2026-12-02 ~8:40 PM, new thread): the hut heist + where UE5 is really stronger.**
       Claude's take: `notes/brainstorm/2026-12-02_round3.md` (facts checked: the trial tested no AI brains; UE 5.8
       ships Behavior Tree / State Tree, Perception with hearing, EQS, nav links, Visual Logger, Rewind Debugger, an

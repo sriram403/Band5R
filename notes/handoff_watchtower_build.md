@@ -1,3 +1,11 @@
+# LIVE STATUS (2026-12-03 ~00:45): IDEA TESTS 1 + 2 DONE AND REVIEWED; nothing running
+Idea test 2 verdicts (builder / GPT / Claude auditor; detail in TODO "Right now"): S4-16 held pot, S5 map open, S1b
+edited step YES (all 3); both plants PROVED (all 3); S1' tower step 10 YES (builder, auditor: from one run) / GPT
+UNRESOLVED (fresh pictures gone); S3 moving van YES / GPT UNRESOLVED (comparison picture from another run); S1 step
+12 + S6 worn box UNRESOLVED (all). Auditor: "fails at step 10 every time" rests on ONE fresh run (job 4 take 2 got
+past it). Asked the user A / B: adopt "load still, then trigger" (my pick A, with 5 fix-ups first). Next job (the
+user's A, ~00:05): the pathfinding adoption (TODO), plan -> GPT review -> builder, plus the resume fix-ups if A.
+
 # LIVE STATUS (2026-12-03 ~00:00): IDEA TEST 2 BUILDER RUNNING
 Spec + amendments R1-R6 (dev `ab22ea7`), worktree `../rs2` (branch `rs2`), task `../rs2/notes/idea_tests/
 build_rs2.md`; builder started ~00:00 (personal, Opus 5.5 high). Meter `extras/referee/meter_rs2.log`. If this thread
