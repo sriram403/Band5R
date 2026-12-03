@@ -1095,3 +1095,10 @@ happened, the fix, and the habit to keep.
   pre-check wanted 5.58 GB free on C: (shared parts), and the Windows SDK refused a D: path because an old 5.7 MB
   Windows Kits stub on C: fixed its location. Habit: before any toolchain install, check C: free against the
   installer's own pre-check and look for an existing install root.
+- **2026-12-03 (tool-fix port), `cp -r main/tools/godot <new copy>/tools/godot` nested the binaries** in
+  `tools/godot/godot/`: a fresh worktree already HAS `tools/godot/` (git tracks `tools/godot/._sc_`), so `cp -r`
+  copied the folder inside it. Seen in `git status` (`?? tools/godot/godot/`) before any run; moved up. Habit: copy
+  the CONTENTS (`cp -r main/tools/godot/. <copy>/tools/godot/`) and `ls` the exe path before the first launch.
+- **2026-12-03 (tool-fix port), a walk ported between branches can need test helpers the target lacks:** adopt's
+  `snagsmoke` calls `_cw()` / `tw_holds_box()` (puzzle #7 PlayTest helpers not on main). Habit: before porting a
+  check, grep every helper its walks call in the target branch; swap to a walk the target has.
