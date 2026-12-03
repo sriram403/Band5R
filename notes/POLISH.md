@@ -53,3 +53,7 @@ each puzzle's changes (asked, proposed, agreed) are in
       on the dash needle and the grille steam), and come back otherwise. At
       the polish phase: talk through the whole HUD (bars, banners, prompts,
       the breath bar) with the user. Files: `ui/PlayerHUD.gd`.
+- [ ] **A creature stands ~1.5 s against an obstacle before it side-steps (referee note, 2026-12-03, adoption r1c).**
+      Seen with the tower keeper at the chimney's corner. Lifting it the moment it snags would remove the pause, but
+      it would then slide round with no side-step (a change to how creatures look when blocked). Talk it through at
+      the polish phase. Files: `scripts/creatures/Creature.gd` (`_unstick`).

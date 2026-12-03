@@ -87,6 +87,12 @@ being built and tested), so this always shows where the work is right now.
       (replace, keep the old rows) + the stall first, on a bench. Order now: **r1c** (`build_A_r1c.md`, the corner pin,
       may change game code) -> **r1b** (`build_A_r1b.md`, a keeper-only round plant + a check reaching fix 1) -> r2 ->
       r3. Meter baseline before r1c: 52.2 proc.
+      **r1c DONE** (~23 min, 7.4 game min; `adopt` `a2ac4b0`): cause = the keeper stopped 2 cm from the chimney with
+      only the GROUND touching; from there the ground blocked 6-8 / 8 side-step directions, decided by 0.01 mm of
+      position (the "chase time" lead was wrong). GAME fix: the side-step starts 3 cm off the ground (`Creature.gd
+      _unstick`, shared by every creature). 5 / 5 clean; plant `sidestep_no_lift` FAILS, `sidestep_full` FAILS. Open:
+      the keeper still stands 1.5 s before each side-step (referee pick: keep as is, a POLISH note; changing it = a
+      design change); other creature scenes not run -> added to r2 (r2 now ~15-20 game min, cap 25).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
