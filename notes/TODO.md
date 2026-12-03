@@ -67,6 +67,11 @@ being built and tested), so this always shows where the work is right now.
       `extras/referee/meter_adopt_b3b.log` + a referee Monitor at 42 / 53 and on a stalled meter. Referee on the same
       account: if the window runs low, a timer to its reset (or the work account), never idle. Next when A is done:
       GPT Astra review + fresh Claude audit of S..A (task files to write), then builder 4 (part C).
+      **21:48: 32.7 proc / 19.5 wall game min** (many short plant/clean runs, 2-4 games at once); two games from
+      21:44 (cw_navround pid 11780, cw_nav pid 16216) still alive + near idle 5 min later: told the builder (stop by
+      pid, trace it on the result page: the B3 orphan bug back?). Cap measure = proc min (stop at 42), both reported.
+      Builder found + is fixing: the keeper on nav never reached its round's far corner (K3 / K4 lie past the 52 m
+      map edge; it was dragged through a tower leg the map leaves out). Review task files ready (`774f573`).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
