@@ -1,8 +1,10 @@
 # LIVE STATUS (2026-12-03 ~12:00 PC clock): ADOPTION JOB RUNNING (this thread)
 - Fix-up 4 DONE and pushed (`88f5394`: a FAIL ends a walk's `until` wait; check `v8fix/until_fail` PROVED).
-- Planner child RUNNING (work account): `notes/adopt/plan_task.md` -> `notes/adopt/adopt_spec.md`. If this thread
-  dies: read the planner's thread / the spec; never a second planner on a live one. Next: GPT review
-  (`notes/adopt/review_task.md`), referee applies its exact changes, then the role view to the user, then a builder.
+- Spec done + GPT review applied (spec §12, `cb31a81`). **Builder 1 RUNNING** (parts S + C0 + B: the `adopt` copy,
+  a 2nd fresh tower run, the resume fix-ups; task `notes/adopt/build_S_C0_B.md`; result
+  `..\adopt\notes\adopt\adopt_result_S_C0_B.md`); meter `extras/referee/meter_adopt_b1.log`. If this thread dies:
+  read the builder's thread; never a second builder on a live one. Next: GPT + fresh Claude review of builder 1's
+  result, bring B3 / B4 tool fixes to main, the role view + U1-U3 answers, then builder 2 (part A) from its own task.
 
 # LIVE STATUS (2026-12-03 ~00:50): NEW THREAD = ADOPT PATHFINDING + STAGED RESUME (the user: "A, do this in a new thread")
 Nothing running (no child, no game). The user said A twice: (1) adopt Godot pathfinding for the walk bot + keeper,

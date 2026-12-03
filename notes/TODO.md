@@ -15,6 +15,15 @@ being built and tested), so this always shows where the work is right now.
       (1) **PLANNER STARTED ~11:58 (PC clock)**, fresh Claude Opus 5.5 high, WORK account, fast off; task
       `notes/adopt/plan_task.md` (`41a05e6`) -> `notes/adopt/adopt_spec.md`; ~45 min, no games. Next: GPT Astra
       6.2 high (work Codex, Standard) review task `notes/adopt/review_task.md` -> `adopt_review_gpt.md`.
+      **SPEC DONE** (`c59273d`, `notes/adopt/adopt_spec.md`): order S -> C0 (2nd fresh tower run) -> B (resume
+      fix-ups) -> A (pathfinding, the game changes) -> C (tower walk); full ~8.75 h / ~120 game min, lean ~6.25 / ~85;
+      U1-U3 for the user. **GPT REVIEW IN** (`adopt_review_gpt.md`): keep both; stricter proofs; 5 fact fixes (keeper
+      agent never bound to its map; stop-script cause unproven; compare tool; the staged-retry command; bake
+      sources); cost 4.9-9.2 builder h / 87-142 game min, chain 7.65-11.95 h. **Applied as spec §12 REVIEW
+      AMENDMENTS F1-F5, R1-R25** (`cb31a81`; disputes none). **BUILDER 1 STARTED** (S + C0 + B, test tools only;
+      fresh Claude Opus 5.5 high, work, fast off; task `notes/adopt/build_S_C0_B.md`; ~2-3.3 h, ~30-45 game min,
+      caps 4 h / 48 game min); meter `extras/referee/meter_adopt_b1.log`. U1-U3 asked (my picks A, A, A); needed
+      before builder 2 (part A, the game changes).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
