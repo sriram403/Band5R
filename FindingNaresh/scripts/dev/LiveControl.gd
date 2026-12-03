@@ -85,6 +85,7 @@ var _walk_name := ""
 var _fail_kind := ""             ## autoq (2026-11-17): what failed: expect / watch / do / limit / needs / gate / abort / break / van_stuck / naresh / taken
 var _fail_check := ""            ## the check / rule / command that failed (no diagnostics)
 var _fail_i := -1                ## the step index running when it failed
+var _fail_g := -1                ## game ms at the first failure (end.json fail_to_end_g_ms: how long the walk ran on after it)
 var _cur_i := -1                 ## the step running now
 var _outcomes: Array = []        ## [step index, "PASS"/"FAIL", check] in order (end.json)
 var _no_last_fail := false       ## autoq child / probe runs never write or delete last_fail
@@ -359,7 +360,10 @@ func _do(c: Dictionary) -> Dictionary:
 			var g0 := PlayTest.gms()
 			var mx := float(c.get("max", 60.0))
 			r["ok"] = false
-			while PlayTest.gms() - g0 < int(mx * 1000.0):
+			# 2026-12-03 (found by idea test 2's stale plant): a FAIL raised meanwhile (a watcher, a limit) ends the
+			# wait at once; before, the run idled to this wait's max (up to 150 s) with the inputs cut and the world
+			# going on. Plant `until_ignores_fail` = the old loop; check v8fix/until_fail (tools/live/v8untilfail.json)
+			while PlayTest.gms() - g0 < int(mx * 1000.0) and (_fail == "" or Plant.on("until_ignores_fail")):
 				if bool(_eval(String(c.get("expr", "false")))):
 					r["ok"] = true
 					break
@@ -556,6 +560,7 @@ func _failed(why: String, kind: String = "other", check: String = "") -> void:
 		_fail_kind = kind
 		_fail_check = check
 		_fail_i = _cur_i
+		_fail_g = PlayTest.gms()
 		_outcomes.append([_cur_i, "FAIL", kind + ":" + check])
 		_ts(1.0)                     # v8 (GPT audit #1): back to 1x at a failure, before its pictures
 		_say("FAIL " + why)
@@ -821,6 +826,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	_fail_kind = ""
 	_fail_check = ""
 	_fail_i = -1
+	_fail_g = -1
 	_cur_i = -1
 	_outcomes.clear()
 	_no_last_fail = bool(msg.get("no_last_fail", false))
@@ -1172,6 +1178,8 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 
 
 func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
+	# 2026-12-03: game ms from the first FAIL to here, before the pictures (v8fix/until_fail: a FAIL ends the walk at once)
+	var fail_to_end := PlayTest.gms() - _fail_g if _fail_g >= 0 else -1
 	_ts(1.0)                         # v8: the walk ends at 1x
 	# v8 (spec 5, RULING): the stuck picture FIRST, before the releases: from the side, a temporary camera (no
 	# player moved); how far the mover went since the latch is logged, and named on the picture if > 0.3 m
@@ -1209,7 +1217,7 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	pt.van_goal = {}
 	var st_extra := {"step_ms": _step_ms.duplicate(), "step_rec": _step_rec.duplicate(), "pictures": pictures,
 		"picture": pictures[0] if not pictures.is_empty() else "", "plants": Plant.all(), "limits": _limits,
-		"elsewhere": _elsewhere.duplicate(true)}
+		"elsewhere": _elsewhere.duplicate(true), "fail_to_end_g_ms": fail_to_end}
 	if not _stuck.is_empty():
 		st_extra["mover"] = String(_stuck["mover"])
 		st_extra["blocker"] = String(_stuck["blocker"])

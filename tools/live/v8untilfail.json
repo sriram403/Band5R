@@ -1,0 +1,43 @@
+{
+ "name": "v8untilfail",
+ "tspeed": 1,
+ "setup": [],
+ "steps": [
+  {
+   "name": "1 a watch that never passes (1 game s allowed)",
+   "max": 20,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.1
+    }
+   ],
+   "expect": [
+    {
+     "name": "never true",
+     "expr": "false",
+     "within": 1,
+     "watch": true
+    }
+   ]
+  },
+  {
+   "name": "2 a 20 s until wait the watch fails during",
+   "max": 40,
+   "do": [
+    {
+     "do": "until",
+     "expr": "false",
+     "max": 20
+    }
+   ],
+   "expect": [
+    {
+     "name": "after the wait",
+     "expr": "true",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

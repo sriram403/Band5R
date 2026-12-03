@@ -6,7 +6,13 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
+- [~] **ADOPTION JOB: pathfinding + staged resume (2026-12-03, new thread; the user: "A, do this in a new thread").**
+      (0) **Fix-up 4 into main ON ITS OWN, DONE:** a FAIL now ends a walk's `until` wait (branch `untilfix`);
+      plant `until_ignores_fail`, check `v8fix/until_fail` PROVED (clean 16 game ms to the end, planted 18.9 s;
+      swapped pair NOT PROVED); ledger entry; ~1 game min (meter `extras/referee/meter_main_untilfix.log`).
+      Next: (1) one plan for the rest from a fresh Claude child (work account) -> GPT Astra review -> referee ->
+      builder in its own copy -> GPT + fresh Claude result reviews -> report per part.
+- [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
       disputes: none). (2) Own worktree `../nav1`, branch `nav1` from `g16` (Godot exes + import cache copied);

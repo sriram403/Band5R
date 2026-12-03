@@ -907,3 +907,14 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   a launch on a slow PC waits up to 5 s for the guard; recordings (`--write-movie`) untested with the guard.
 - **Results:** clean PASS (longest grab < 50 ms, 1 sample; both lanes 0 failures); planted `focus_grab` FAIL (4.7 s).
   Not run: a walk / recording launch with the guard; pop-in-front never reproduced in 5 runs.
+
+## 2026-12-03 A FAIL ends a walk's `until` wait (branch `untilfix`; a bug fix, found by idea test 2's stale plant on `rs2`)
+- **Changed:** `LiveControl._do` "until": the wait loop also ends when `_fail` is set (a watch, a limit, a stuck mover).
+  Before, the run idled to the wait's max (up to 150 s) with the inputs cut while the world went on (~80 s in idea test
+  2's stale-plant take 1: P1 stood up and was taken). `_fail_g` (game ms at the first FAIL) + end.json
+  `fail_to_end_g_ms` (game ms from it to the walk's end, before the pictures). Test plant `until_ignores_fail` = the
+  old loop. Check `v8fix/until_fail` (`tools/live/v8untilfail.json`, `prove_v8.py untilfail <planted> <clean>`).
+- **Could break:** a walk that relied on an `until` running on after a FAIL (none known: a FAIL already ended the step).
+- **Results:** clean `v8untilfail_20261203_115114_15800` FAILED on the watch as designed, 16 game ms to the end;
+  planted `v8untilfail_20261203_115153_9848` 18 917 game ms; PROVED; the swapped pair NOT PROVED. ~1 game min (meter
+  `extras/referee/meter_main_untilfix.log`).
