@@ -30,8 +30,8 @@ No adopt game is running now (checked 22:03: 0 Godot processes; 11780 / 16216 we
 | A4 moving chase (R14) | DONE except the clip | cw_keeper_chase_moving: P2 walks off with the real stick (7.3 m), caught 2.48 s, 0 side-steps, min gap 0.51 m, LOS at the catch | keeper_no_nav (min gap 0.05 m) | r16 (final code, 21:54, lane a seg log): PASS |
 | A4 target off the map (U4) | DONE | cw_keeper_off_patch: caught 11.6 m outside, goal flagged off-map, 0 s stand-still, still bound | keeper_no_offpatch (stops at the edge 7.8 s) `cw_nav__keeper_no_offpatch__1796314710.log` | `cw_nav__clean__adoptA_r12.log`; r16 |
 | A4 lifetime (R17) | DONE | cw_nav_lifetime (reset, respawn, departure, scene exit all free) | nav_leak `cw_nav__nav_leak__1796313776.log` | r12, r16 |
-| A4 patrol round (R15) | **PARTLY** | cw_keeper_round_time: K4 / K1 with map vs without, same start, <= 3 %: **10.47 / 10.45 s (0.2 %), 45.25 / 45.07 s (0.4 %)** | **keeper_offmap_drag PROVED 22:02**: stopped against the tower leg at 7.5 s, 1 side-step, K4 59.2 % / K1 13.5 % late `cw_navround__keeper_offmap_drag__1796315428.log`. **nav_round_wide and keeper_no_lastbit: no planted run** | `cw_navround__clean__1796315331.log` (final code) |
-| A4 cw_nav plants on the final code | **PARTLY** | the cw_nav rows above | proved 21:31-21:34, BEFORE the last three keeper fixes (21:50-21:53) | r16 on the final code passes every cw_nav check |
+| A4 patrol round (R15) | **PARTLY** (r1: the check is proved able to fail; 2 of its 3 plants can't reach it) | cw_keeper_round_time: K4 / K1 with map vs without, same start, <= 3 %: **10.47 / 10.45 s (0.2 %), 45.25 / 45.07 s (0.4 %)** | **keeper_offmap_drag PROVED 22:02**: stopped against the tower leg at 7.5 s, 1 side-step, K4 59.2 % / K1 13.5 % late `cw_navround__keeper_offmap_drag__1796315428.log`. **r1: nav_round_wide NOT PROVED (PASS 0.0 / 0.7 %), keeper_no_lastbit NOT PROVED (PASS 0.2 / 0.4 %, identical to clean)**: the final steering never reaches either plant's state on this round (r1 section) | `cw_navround__clean__1796315331.log` (final code) |
+| A4 cw_nav plants on the final code | **DONE (r1, 22:11-22:14)** | the cw_nav rows above | all 6 PROVED again on the final code: keeper_wrong_map, keeper_no_nav, sidestep_full, nav_leak, nav_query_early, keeper_no_offpatch (r1 section) | fresh clean `cw_nav__clean__1796316026.log`: every cw_nav check PASS. **New: cw_sidestep_short failed as a side effect in 3 of those planted runs** (open bug below) |
 | A5 last bit | **DONE** | cw_nav_no_path (S8 boat top refused, 0 game ms, no input) + cw_nav_lastbit (goal 0.43 m off the chimney, path ends 0.18 m short, walked straight, ARRIVED) | nav_lastbit_any (Log x13 + Boat x152, STUCK) / nav_lastbit_off (SHORT) | `nav_lastbit__clean__1796313900.log` |
 | A6 engine errors | **DONE** | cw_nav_no_engine_errors (every navigation ERROR line + next line, to exit) | nav_query_early `cw_nav__nav_query_early__1796313816.log`; nav_leak | every clean nav run: 0 |
 | A7 stealth line | **NOT STARTED** (UNRESOLVED) | reporting field | - | - |
@@ -98,6 +98,19 @@ Every walk leg: **UNRESOLVED** (no walk was run; the bench legs run with the kee
   keeper_no_offpatch planted run). Not reproduced, not explained, not matched by the nav engine-error check (it is not
   a navigation line). Lead: something freed while still in a list during teardown (the nav patch's free order?).
 - `nav_cases.json`'s frozen S2 shell stand may no longer hold (TowerShell4 moved with A1); not run.
+- **(r1, NEW) cw_sidestep_short stalls in 3 of 5 runs on the final code** (the keeper pinned on the chimney's corner
+  for the whole 8 s: 3 side-steps, 0.00 m moved, P2 not caught, LOS false). Unplanted for this check in all 3 runs
+  (nav_leak, nav_query_early, keeper_no_offpatch, 22:13-22:14); it passed in the fresh clean (22:10), r16 and all 9
+  earlier runs that reached it (before the last keeper fixes). Evidence: the trails are identical to 0.01 m up to the
+  chimney contact at (1370.71, -104.65); the passing runs then slide 1.2 m along the face and side-step 1.52 m, the
+  failing ones stop dead. Picture `adopt/FindingNaresh/_shots/test_cw_sidestep_end.png` + top view
+  `adopt/appdata/playtest/FindingNaresh/nav/shots/cw_sidestep_top.png` (both from the failing keeper_no_offpatch run,
+  looked at: the keeper at the chimney's corner by the barrel, P2 on the far side). **Lead:** state carried from the
+  chase scene: every failing run's chase caught P2 at 2.37 s, every passing one at 2.40-2.62 s (the same creature,
+  P2 a pad player, the stick input landing on drawn frames); the scene does not reset the keeper's unstick state
+  (`_detour_side`, `_stuck_*`, `_detours`) or wait for P2's take to settle the same way each time. Not fixed (my job
+  was re-proving; it is either a test-carried-state bug or a game corner-pin bug: needs a bench, the referee decides).
+  It also means cw_sidestep_short's clean PASS is not repeatable on the final code.
 
 ## Mistake-log and ledger entries
 `notes/ROUGH_NOTES.md` (2026-12-03 builder 3): A0 was the test; P2's pad walk without a PAD device; the side-step
@@ -134,3 +147,63 @@ in `Creature.gd _nav_dir`; the plants already PROVED above; the clean round on t
 - **Rules learned here:** first run after any edit WITHOUT NO_CHECK (a parse error otherwise leaves a game idle);
   planted runs overwrite the top-view shots, so look at a clean run's pictures right after it; P2's routed walks need
   `p2_pad()`.
+
+## r1 (plants re-proved on the final code)
+
+Builder: r1 child, Claude Opus 5.5 (high), PERSONAL account. 22:05-22:25 (PC clock, 2026-12-03), ~20 min builder
+time. No code changed (game or test); no NO_CHECK. CPU sampler `adopt/appdata/cpu/session_r1.tsv` (stopped 22:18,
+0 Godot processes left). **Game minutes: 7.2 proc min (= 7.2 wall min with a game running), CPU mean 33 % / max 79 %.**
+Commands: `CLEAN=appdata/method/prove_cw/cw_navround__clean__1796315331.log python tools/method/prove_cw.py
+keeper_no_lastbit nav_round_wide`, then `python tools/method/prove_cw.py keeper_wrong_map keeper_no_nav sidestep_full
+nav_leak nav_query_early keeper_no_offpatch` (a fresh clean cw_nav first). Every run watched every ~9 s.
+
+### Item 1: the round plants (cw_navround, clean reused: `cw_navround__clean__1796315331.log`)
+| Plant | Check | Result | Planted run | game min | CPU |
+|---|---|---|---|---|---|
+| nav_round_wide | cw_keeper_round_time | **NOT PROVED**: PASS, K4 10.45 / 10.45 s (0.0 %), K1 45.40 / 45.07 s (0.7 %) | `cw_navround__nav_round_wide__1796315759.log` | ~1.6 | 31 % mean / 79 % max (both round runs) |
+| keeper_no_lastbit | cw_keeper_round_time | **NOT PROVED**: PASS, K4 10.47 s (0.2 %), K1 45.25 s (0.4 %): to the hundredth the same as the clean run | `cw_navround__keeper_no_lastbit__1796315853.log` | ~1.6 | (as above) |
+
+**Why neither can fail (from the logs; no picture: the test shoots only when a lap misses a corner or stops):**
+- The first-leg trace (every 0.5 s) of the planted nav laps falls 0.75 m per 0.5 s at 1.50 m/s from d15.97 to d0.94,
+  within 0.03 m of the lap WITHOUT the map at every sample, never "finished" (F) and never "off-map goal" (O). The
+  keeper walks K3 -> K4 by its ordinary steering: since fix 2 (the keeper > 1 m off its map -> ordinary steering), the
+  leg runs outside the 52 m patch until it is almost at K4, so the agent's route never gets used up there.
+- **keeper_no_lastbit** removes only fix 1 (route used up -> last bit straight). In r8 (before fix 2) the keeper came
+  to K4 on its route, was "finished" 0.54 m short with the agent pulling it back to the map's edge point (r8 log: agent
+  finished true, map gap 0.60 m). With fix 2 that state is no longer reached on this round: fix 2 masks fix 1 here. The
+  plant's state ("route used up, goal not reached, keeper on its map") is not counted by any check (a plant no
+  scenario reaches proves nothing). Fix 1 can still matter elsewhere (a chase target standing in a map hole's margin,
+  e.g. right beside the chimney, with the keeper on its map): **untested**. A check for it needs a new scene (a chase
+  to a target inside a margin), not a fix round here.
+- **nav_round_wide** (profile radius 2.0): a wider margin moves the map's edge, but the keeper ignores the margin by
+  design (fix 2 off the map, fix 1 at the end): the round can't change. The review (A4 patrol) predicted it: "widening
+  radius on open ground may change nothing". It is a plant the final code is meant to be immune to.
+- So cw_keeper_round_time **is proved able to fail** (keeper_offmap_drag, 22:02, 59 % late), but only by that one
+  plant. No fix rounds spent: neither is a broken check, both are plants that miss the final code. **For the referee
+  (no change made):** A) retire both rows from prove_cw (needs the user's OK: removing a planted control), or B)
+  replace them with a keeper-only disturbance the review asked for (e.g. the keeper's corner wait or speed off by
+  5 %), and give fix 1 its own chase-into-a-margin check. My pick: B.
+
+### Item 2: the cw_nav plants on the final code (fresh clean `cw_nav__clean__1796316026.log`, 22:10, every check PASS)
+| Plant | Check(s) | Result | Planted run | game min | CPU |
+|---|---|---|---|---|---|
+| (clean) | all 6 cw_nav checks | PASS (chase caught 2.40 s, min gap 0.51 m; side-step 1.52 m) | `cw_nav__clean__1796316026.log` | 0.7 | 35 % mean / 74 % max (all cw_nav runs) |
+| keeper_wrong_map | cw_keeper_map | **PROVED** (FAIL; nothing else failed) | `cw_nav__keeper_wrong_map__1796316069.log` | 0.4 | |
+| keeper_no_nav | cw_keeper_map, cw_keeper_chase_moving | **PROVED** (min gap 0.03 m < 0.2) | `cw_nav__keeper_no_nav__1796316094.log` | 0.5 | |
+| sidestep_full | cw_sidestep_short | **PROVED** (11.32 m at 7.07 m/s, its own reason) | `cw_nav__sidestep_full__1796316126.log` | 0.6 | |
+| nav_leak | cw_nav_lifetime, cw_nav_no_engine_errors | **PROVED** (4 NavRegion3D + 4 NavMap3D RIDs leaked at exit); other FAIL: cw_sidestep_short | `cw_nav__nav_leak__1796316164.log` | 0.7 | |
+| nav_query_early | cw_nav_no_engine_errors | **PROVED** ("map query ... before first map synchronization"); other FAIL: cw_sidestep_short | `cw_nav__nav_query_early__1796316207.log` | 0.7 | |
+| keeper_no_offpatch | cw_keeper_off_patch | **PROVED** (caught 0.0 m outside: stops at the edge); other FAIL: cw_sidestep_short | `cw_nav__keeper_no_offpatch__1796316248.log` | 0.7 | |
+
+Game min per run = wall time with that game alive (the prove line's seconds incl. boot). Summary lines in
+`adopt/appdata/method/prove_cw.txt` (22:07-22:14).
+
+**New, not caused by any plant: cw_sidestep_short failed in 3 of those runs** (pinned on the chimney's corner, 3
+side-steps of 0.00 m). Full evidence and lead under "Open bugs and leads". Not fixed, not chased further (a bench job;
+it would cost more game minutes than this job had left, and a fix to game code would void the clean runs).
+
+### Not tested / not done in r1
+- No picture of the two round plants (the scenario doesn't shoot on a passing lap); the logs are the evidence.
+- The cw_sidestep_short stall: no rerun, no bench, cause not found.
+- Fix 1 (the keeper's last bit) has no check that reaches it on the final code.
+- Items 3-5 of the hand-over (chase clip, A-close, A7 stealth): not in this job.

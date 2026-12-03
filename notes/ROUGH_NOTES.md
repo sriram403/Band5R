@@ -1426,3 +1426,14 @@ happened, the fix, and the habit to keep.
   the agent held 0.54 m short forever (the corner needs 0.35). Fix (game): the keeper off its map steers its ordinary
   way; a route used up -> the last bit straight. Habit: a timing check against the old behaviour (here the 3 % round
   check) is what finds where a new system's edges are; log a trace and take a picture at the first stop.
+- **2026-12-03 (adoption r1), a later fix masked an earlier fix's plant.** Assumed: keeper_no_lastbit (fix 1 off)
+  would stall the round at K4 again, as r8 did. Reality: PASS, identical to clean: fix 2 (off its map -> ordinary
+  steering) now walks the whole K3 -> K4 leg outside the patch, so the "route used up short of the goal" state is never
+  reached on the round. nav_round_wide also passes (the keeper ignores the margin by design). Fix: none (the referee
+  picks: retire / replace the plants, a new check for fix 1). Habit: after each fix to the same function, re-prove
+  every plant of that function at once, and log a count of each plant's state in the scene (the trace had no
+  "keeper off its map" flag, so it took reasoning instead of a number).
+- **2026-12-03 (adoption r1), a check passed 9 / 9, then failed 3 of the next 5 runs.** cw_sidestep_short: the keeper
+  pins on the chimney's corner (0.00 m side-steps) whenever the chase scene before it caught P2 at 2.37 s (passes:
+  2.40-2.62 s). Not fixed (open bug in adopt_result_A.md). Habit: an "other FAIL" in a planted run is a finding, not
+  noise: tabulate it against the scene before it.
