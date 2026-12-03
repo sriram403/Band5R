@@ -40,6 +40,15 @@ being built and tested), so this always shows where the work is right now.
       clean case PASS, every plant run FAIL (case 6 planted now redone: caught); stop-check cases 2 / 4 use main's
       `gateprobe_clean` (main lacks the tower helpers `snagsmoke` needs). **Merged into main (`d539710`) and pushed.**
       Worktree `../toolfix` left in place (removing it = a delete: ask the user).
+      **BUILDER 2 DONE ~14:05** (~1 h, 24.2 game min; `adopt` `d7feac8`, `cbc2d2f`; result
+      `..\adopt\notes\adopt\adopt_result_B_rest.md`): B1 worn-box start, B2 compare tool (6 controls exact), R9 review
+      gaps, snag verdict (floor = support; full mask), side picture not from inside a hull: all PROVED. Found + fixed
+      two ghat restore gaps (the van's cap-blow count not restored; the hold kept the van cooling). Open: (1) the ghat
+      walk's note step failed 1 / 4 fresh runs, no "[E]" prompt on screen, cause not traced -> its own small job
+      after part A (a check that fails on it first); (2) the shot_side inside-a-hull fix reaches main with `adopt`
+      (its proof needs the tower helpers main lacks; only the snag hook has shown it). **BUILDER 3 STARTED ~14:07**
+      (part A, the game changes; task `notes/adopt/build_A.md`; caps 5 h / 53 game min; meter
+      `meter_adopt_b3.log`).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
