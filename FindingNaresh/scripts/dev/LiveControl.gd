@@ -900,6 +900,15 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 			return {"ok": false, "fail": "no step named " + from, "log": []}
 	var t0 := pt.clk()
 	var ctx := {"watches": [], "passed": {}, "allow": [], "running": true}
+	# adoption B5: a STAGED resume's point is judged BEFORE the setup (no world change, no input yet); the game does
+	# not trust the client's selector (a direct send, STAGE_DIRECT=1, bypasses it)
+	if start > 0 and bool(msg.get("stage", false)):
+		var sp := "%s/points/%s.json" % [dir, String(msg.get("from_point", ""))]
+		var spoint = JSON.parse_string(FileAccess.get_file_as_string(sp)) if FileAccess.file_exists(sp) else null
+		var elig: String = StageV2.eligibility(spoint) if typeof(spoint) == TYPE_DICTIONARY else "point %s unreadable" % sp
+		if elig != "":
+			print("[stage] REFUSED before setup: %s" % elig)
+			return {"ok": false, "fail": "stage: REFUSED before setup (no world change, no input): " + elig, "log": []}
 	for c in walk.get("setup", []):
 		await _do(c)
 	var gate := {}

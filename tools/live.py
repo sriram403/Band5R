@@ -169,8 +169,15 @@ def main() -> int:
         if os.environ.get("STAGE") == "1" and walk_from is not None:
             # idea test 2: a STAGED resume: the nearest eligible point at or before the target, its prefix played
             import stagesel
-            stage_sel = stagesel.select(os.path.join(LIVE, "points"), walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
-            print(stagesel.show(stage_sel), flush=True)
+            if os.environ.get("STAGE_DIRECT") == "1":
+                # adoption B5, TEST ONLY: the selector bypassed; FROM_POINT goes to the game as a staged resume as it is
+                # (the game's own eligibility guard must refuse a bad point: it doesn't trust the client)
+                stage_sel = {"target": walk_from, "from": walk_from, "point": os.environ.get("FROM_POINT", ""),
+                             "search": [], "why": "STAGE_DIRECT (test only): the selector bypassed"}
+                print("STAGE DIRECT (test only): the selector bypassed, point %s sent as it is" % stage_sel["point"], flush=True)
+            else:
+                stage_sel = stagesel.select(os.path.join(LIVE, "points"), walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
+                print(stagesel.show(stage_sel), flush=True)
             if gate_check_only:
                 return 0
             walk_from = stage_sel["from"]

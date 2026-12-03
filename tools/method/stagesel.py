@@ -15,6 +15,21 @@ import os
 import walkgate
 
 
+def refusal(st):
+    """adoption B5 (GPT finding 7): a stage record's refusal reasons; [] = eligible. A record with NO refusal list, a
+    list of the wrong type or a non-empty list is refused (StageV2.eligibility in the game has the same rule).
+    Plant SEL_OLD=1: the old trust, `.get("refuse", [])` (a missing list reads as empty = eligible)."""
+    if os.environ.get("SEL_OLD") == "1":
+        old = st.get("refuse", [])
+        return ["refused: %s" % r for r in old] if isinstance(old, list) else []
+    if "refuse" not in st:
+        return ["refused: stage record has no refusal list"]
+    rf = st["refuse"]
+    if not isinstance(rf, list):
+        return ["refused: stage record's refusal list is not a list (%s)" % type(rf).__name__]
+    return ["refused: %s" % r for r in rf]
+
+
 def select(points_dir, walk, target, point_id, ident):
     names = [s.get("name", "") for s in walk.get("steps", [])]
     out = {"target": target, "from": None, "point": "", "search": [], "why": ""}
@@ -57,7 +72,7 @@ def select(points_dir, walk, target, point_id, ident):
                 if not isinstance(st, dict):
                     why.append("an older point: no stage record")
                 else:
-                    why += ["refused: " + r for r in st.get("refuse", [])]
+                    why += refusal(st)
                 if j >= len(old_names) or j >= len(names) or old_names[j] != names[j]:
                     why.append("step %d's name differs from the producer's" % j)
         if walkgate.steps_hash(old_walk.get("steps", [])[:j]) != walkgate.steps_hash(walk.get("steps", [])[:j]) or \

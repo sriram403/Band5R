@@ -258,7 +258,31 @@ static func GateObs_KEYS() -> Array:
 
 ## -> "" or the STAGE BAD text. Called with the world just restored by LiveControl (save, ghat, creature positions,
 ## held items, Naresh). Runs the hold (game time passes: HOLD_TICKS), checks, takes the pictures, releases.
+## adoption B5 (GPT finding 7, 2026-12-03): may this point be staged at all? "" = yes, else the refusal. The game does
+## not trust the tool (tools/method/stagesel.py has the same rule): a stage record with NO refusal list, a list of the
+## wrong type, or a non-empty list is refused. LiveControl asks this BEFORE the walk's setup (no world change, no
+## input); load_point asks again (a direct caller). Plant stage_refuse_old = the old trust (`.get("refuse", [])`).
+static func eligibility(point: Dictionary) -> String:
+	var st = point.get("stage")
+	if typeof(st) != TYPE_DICTIONARY:
+		return "no stage record (an older point: ineligible)"
+	if Plant.on("stage_refuse_old"):
+		var old = st.get("refuse", [])
+		return "" if typeof(old) != TYPE_ARRAY or (old as Array).is_empty() else "refused: " + "; ".join((old as Array).map(func(x): return str(x)))
+	if not st.has("refuse"):
+		return "stage record has no refusal list"
+	var rf = st["refuse"]
+	if typeof(rf) != TYPE_ARRAY:
+		return "stage record's refusal list is not a list (%s)" % type_string(typeof(rf))
+	if not (rf as Array).is_empty():
+		return "refused: " + "; ".join((rf as Array).map(func(x): return str(x)))
+	return ""
+
+
 func load_point(point: Dictionary, idx: int, rdir: String) -> String:
+	var elig := eligibility(point)
+	if elig != "":
+		return "REFUSED before loading: " + elig
 	var st: Dictionary = point.get("stage", {})
 	var t_load := Time.get_ticks_msec()
 	var groups: Dictionary = st.get("groups", {})
