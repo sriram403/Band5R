@@ -280,10 +280,49 @@ def case4():
     return why, rec
 
 
+def case6():
+    """A stop that NAMES lane a (`stop_lane.sh a`, as tools/method/lane_sentinel.sh documents) mid-walk: lane a's game
+    carries `--lane=` (empty) and lives in appdata/playtest; the stop must find it, its wrapper and its lock (found
+    2026-12-03 by the B5 check: "game gone (verified: 0 pids)" while the game ran on). Plant LANE_A_RAW=1 FAILS."""
+    why, rec = [], {}
+    log = os.path.join(TMP, "slc6.out")
+    try:   # the last run's walk.log read "step 1" before play_walk removed it (the plant run's capture came too early)
+        os.remove(os.path.join(lanestop.live_dir(""), "walk.log"))
+    except OSError:
+        pass
+    p, f = start("AUTOQ=0 tools/play_walk.sh slcwait --fresh", {"LANE": ""}, log)
+    if not wait_for(os.path.join(lanestop.live_dir(""), "walk.log"), "step 1", 90):
+        why.append("the walk never reached step 1")
+    st = lanestop.state("")
+    cap = {int(q): d for q, d in st["targets"].items()} if isinstance(st.get("targets"), dict) else {}
+    rec["captured"] = {q: d.get("name") for q, d in cap.items()}
+    if not any(str(d.get("name", "")).lower().startswith("godot") for d in cap.values()):
+        why.append("no game captured before the stop (the check's own view)")
+    sp, sf = start("tools/method/stop_lane.sh a", {"LANE": ""}, os.path.join(TMP, "slc6_stop.out"))
+    sp.wait(timeout=90)
+    sf.close()
+    rec["stop"] = {"rc": sp.returncode, "out": " | ".join(lines(os.path.join(TMP, "slc6_stop.out")))[-300:]}
+    time.sleep(2)
+    procs = lanestop.listing()
+    a = alive(procs, cap)
+    if a:
+        why.append("still alive after `stop_lane.sh a`: %s" % ", ".join("%d %s" % (q, procs[q]["name"]) for q in a))
+    if lanelock.holder(lanestop.live_dir("")):
+        why.append("the lane lock is still held")
+    try:
+        p.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    f.close()
+    if why:
+        cleanup("")
+    return why, rec
+
+
 def main(a):
     n = a[0] if a else "1"
-    fn = {"1": case1, "2": case2, "3": case3, "4": case4, "5": case5}[n]
-    plants = [k for k in ("STOP_LANE_OLD", "END_LINE_OFF") if os.environ.get(k) == "1"]
+    fn = {"1": case1, "2": case2, "3": case3, "4": case4, "5": case5, "6": case6}[n]
+    plants = [k for k in ("STOP_LANE_OLD", "END_LINE_OFF", "LANE_A_RAW") if os.environ.get(k) == "1"]
     why, rec = fn()
     line = "STOP_LANE_CHECK %s %s%s%s" % (n, "PASS" if not why else "FAIL", " [plants %s]" % ",".join(plants) if plants else "",
                                          "" if not why else ": " + "; ".join(why))

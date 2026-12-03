@@ -45,6 +45,15 @@ def lane_of(cmdline):
     return m.group(1) if m else ""
 
 
+def norm_lane(lane):
+    """Lane "a" IS the default lane: its game carries `--lane=` (empty) and its folder is appdata/playtest. Before this
+    (adoption B4/B5, 2026-12-03) `stop_lane.sh a` looked for `--lane=a` and appdata/playtest_a: it found no game and
+    no lock and said "game gone (verified)" while the game ran on. Plant LANE_A_RAW=1: the old literal name."""
+    if os.environ.get("LANE_A_RAW") == "1":
+        return lane
+    return "" if lane in ("", "a") else lane
+
+
 def mine(lines, lane):
     """This copy's games in this lane."""
     root = ROOT.replace("\\", "/").lower()
@@ -56,7 +65,7 @@ def main(a):
     if a and a[0] == "--pids":
         pids = True
         a = a[1:]
-    lane = a[0] if a else os.environ.get("LANE", "")
+    lane = norm_lane(a[0] if a else os.environ.get("LANE", ""))
     lines = processes()
     g = games(lines)
     m = mine(lines, lane)

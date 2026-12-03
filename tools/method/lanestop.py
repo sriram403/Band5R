@@ -257,10 +257,10 @@ def main(a):
     own = "--own" in a
     a = [x for x in a if x != "--own"]
     if a[:1] == ["stop"]:
-        return stop(a[1] if len(a) > 1 else os.environ.get("LANE", ""), own)
+        return stop(godot_guard.norm_lane(a[1] if len(a) > 1 else os.environ.get("LANE", "")), own)
     if a[:1] == ["state"]:
         try:
-            print(json.dumps(state(a[1] if len(a) > 1 else os.environ.get("LANE", "")), indent=1))
+            print(json.dumps(state(godot_guard.norm_lane(a[1] if len(a) > 1 else os.environ.get("LANE", ""))), indent=1))
             return 0
         except QueryFailed as e:
             print("NOT VERIFIED: %s" % e)
