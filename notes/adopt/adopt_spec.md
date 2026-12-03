@@ -501,3 +501,105 @@ Running tally: | when | run | lane | game s | process s | CPU mean / max | total
 - **U3. Step 10 if the box catches the GROUND (doubt 1):** **A (my pick): a route round the bump now (test-side,
   noted), the carry question to the polish list** with its picture. B: change the game's carry so a held box rides
   over small bumps (a game change: its own proposal and checks).
+
+---
+
+## 12. REVIEW AMENDMENTS (binding; the referee, 2026-12-03, from `adopt_review_gpt.md`; disputes: none)
+
+GPT Astra 6.2 (high) reviewed this spec against the code (`notes/adopt/adopt_review_gpt.md`). The referee applies its
+changes as written. **Where this spec and the review differ, the review wins.** Every builder reads the review's
+"Build and proof decisions" table: **each of its rows is the acceptance text for that part, word for word** (S, C0,
+B1, B2, B3, B4, B5 eligibility, B5 CPU and framing, B review gaps, A0-A8, A-close, C1/C2). The short list below names
+each change so nothing is missed; the row text is the detail.
+
+**Fact corrections (the review checked them in the code):**
+- F1 (bake, A2): the bench adds each nearby tower BOX separately (`nav1 NavBench.gd:215-234`); it does not parse
+  loose bodies in general. A trunk's place = the tile body's transform composed with the shape owner's transform
+  (`LevelScatter.gd:124,132,147,329-355`). The crown in the picture is a candidate trunk, not a verified one.
+- F2 (A4): `NavBench.gd:791` calls `agent.set_navigation_map(map)`; parenting an agent and setting
+  `creature.nav_agent` does NOT bind it. The game code must bind the keeper's agent to the keeper-profile map (check:
+  map RID equality; plant: the agent on the wrong map must FAIL). The keeper is removed on two different paths
+  (`CoastWatch.gd:1183-1187`, `2138-2139`): free / release the nav objects on both.
+- F3 (B3): the stop script's miss is NOT proven to be the exe name: it asks the same process finder before and after
+  killing (`stop_lane.sh:11-19`), and `godot_guard.py:18-46` already queries `Godot%`. Re-running that query is not
+  independent verification; `play_walk.sh:26-31,56` owns a lock and calls stop on ordinary completion (killing the
+  caller could lose the evidence). Find the cause first (row B3).
+- F4 (B2): `stage_bench.py:36-46` matches FAILED as FAIL; `:100-139` can return SAME with missing end evidence. Use the
+  step index `LiveControl.gd:1346-1355` already writes on each event; keep event order; compare payloads; timestamps
+  apart. A per-step "observer done" receipt with its event count tells a lost log from zero events.
+- F5 (S, C): the naked `stagesel.py` command is wrong (it needs FROM_POINT and four arguments; `tools/live.py:169-186`,
+  `stagesel.py:89-92`). Staged retries run as: `STAGE=1 AUTOQ=0 FROM_POINT=<run>/<index> tools/play_walk.sh tower
+  --from "<exact step name>"`; verify the printed selected point before timing.
+
+**Changes per part (the review's row is the detail):**
+- R1 S: offline positive selection against its matching producer identity + a negative changed-game case (replaces
+  the naked `stagesel` line). Record actual commit ids.
+- R2 C0: archive the actual snag frame, holder / box poses and every touching body ON THAT TICK (the snag prints from
+  `Carryable.gd:179-181`, not through the walk runner: a late log-tail picture cannot name the surface); "mixed /
+  unknown" allowed. No edits to live inputs, tools or scripts in the running copy until the evidence is sealed (so the
+  B builder works on files the C0 run does not load, or waits). Report counts honestly: a second fail = "2 / 2 on the
+  compared setups", never "always".
+- R3 B1: the bench starts ~150 m up the road: a short separate bench with a declared start beside a real box if
+  needed; P2 picks up and wears by real input; resume the following step; exact wearer / item; remove + set down by
+  input; the skip-wear plant must execute and fail before release; keep the moving-van / open-map fallback cases.
+- R4 B2: as F4 + the review's row (fixtures for the false total and the phantom event, restore the logger state, an
+  offline dropped / changed event must read DIFFERENT, missing evidence = UNRESOLVED, no manual SAME over a missing
+  receipt, a changed blocker gets one matched repeat).
+- R5 B3: as F3 + the row (capture PID, creation time, checkout, lane, lock token; prove with a deliberately missed
+  live child; both entry points; keep the real refusal reason and a nonzero status; an ordinary recording still
+  finishes).
+- R6 B4: as the row (decoded non-empty PNG, step-specific game lines, run id, both file hashes after a second failure,
+  missing-picture and missing-log controls incl. the recording wrapper). Prove it on `main` before the referee
+  publishes the tool fix.
+- R7 B5 eligibility: both entry points; refusal before side effects / input, also for a non-empty refusal list and an
+  invalid type; each guard disabled on its own; a selector-only plant proves nothing about direct loading.
+- R8 B5 CPU: SIMPLIFY: the existing sampler beside each timed run (interval, mean / max, speed, end points); no speed
+  claim without it; CUT new camera / sampler work.
+- R9 B review gaps: KEEP the three findings the spec deferred (§8 "NOT done": quiet hold, keeper path, old default),
+  on the same short runs, as the row says (+0.3-0.6 h, 2-5 game min).
+- R10 A0: keep the red and an issue-specific regression proof until fixed; "one line" is no test of whether a game fix
+  belongs here.
+- R11 A1: SIMPLIFY to shells and their real interaction stands (rotated footprints, grounded, visible / reachable
+  pick-up by input, clear of neighbours); restore TowerShell4's old spot as the plant. CUT "every loose dressing
+  item" (Q4 of the role view now: shells only).
+- R12 A2: an independent trunk inventory from live physics shapes with a positive count; clearance at walkable height
+  for both profiles; a nearby walkable control so an empty map cannot pass.
+- R13 A3: chained leg A -> B; the REAL P1 and P2 routed helpers, not only the bench follower; per-tick contacts with
+  collider / shape, point, normal, tick, episode; support faces excluded by the floor-angle rule (not "named
+  Terrain"); the carried / worn item by identity (holder vs own item ignored; held item vs walls, loose blockers and
+  a snag / drop COUNT); clean controls: slope / ramp, a box carry, a wall-free turn; a forced grazing route that still
+  arrives must FAIL with its reason and spot.
+- R14 A4 chase: real P2 motion (measured displacement before the catch), a real take, clearance / line of sight at the
+  catch, map RID equality (F2); `keeper_no_nav` and the wrong-map plant each FAIL for their own reason; record the
+  chase clip; define what happens when the target leaves the mapped patch (role view question below), incl. reset,
+  departure, scene exit.
+- R15 A4 patrol: SIMPLIFY to the existing lap / corner receipts + matched nav on / off from the same starting phase;
+  measure repeatability before the tolerance; a keeper-only speed / corner plant must exceed it.
+- R16 A5: the S8 negative timed from BEFORE the query; a reachable near-edge case needing the straight finish from
+  the real helper; plants both ways.
+- R17 A6: early-query and leaked-handle plants each on their own; scan the WHOLE process output through exit; test
+  reset / respawn and departure; parse once per tower lifetime, the player profile on demand.
+- R18 A7: remove Q7's causal claim (both routes crossed open ground); only an awake keeper on the real leg resolves
+  seen / unseen; missing observations = UNRESOLVED.
+- R19 A8: keeper only, never the shared creature speed; a real side-step with onset, excursion, recovery; the plant
+  restores the old speed; a zero-event trial cannot pass.
+- R20 A-close: one tower area pass + one set of frozen route pairs; reuse clean receipts, no re-runs for the report.
+- R21 C1 / C2: the problem legs first; keep box stands, van clearance and ramp / deck paths until a replaced leg
+  serves the same interaction; deadlines set before the fresh take; no walk edits after the proof; the retry command
+  as F5; prove a chained point's prefix, identity, load and fresh outcome for steps 11-12; a staged continuation
+  playing THROUGH a step does not test loading that step's own start; bench after 2-3 failed fixes; the fresh
+  recorded take is kept even when stopping early.
+- R22 Role view: Q4 (all loose dressing) -> shells only (R11). New Game designer question: "If P2 leaves the mapped
+  ground, the keeper continues its ordinary pursuit (pick) or stops at the edge?"; perception / cover rules unchanged
+  either way. Owners: level designer = reachable shell + usable box stand; artist = checks from pick-up height; AI
+  programmer = map binding, fallback, lifetime; animator = a real moving chase clip; tester = route clearance vs item
+  snag vs detection.
+- R23 Order: setup -> watched frozen C0 -> B (stop / evidence first, then stage controls) -> A -> C (real producer,
+  targeted repairs, fresh recorded take). No separate full-game pass.
+- R24 Cost (replaces §0 / §8's totals as the range told to the user): builder **4.9-9.2 h**, **87-142 game min**;
+  with planning, reviews and report **7.65-11.95 h**. Per part (I think, the review): S + C0 0.4-0.7 h / 11-18 min,
+  B 1.5-2.5 h / 16-24, A 2-3.5 h / 25-40, C 1-2.5 h / 35-60. Track elapsed and active time apart; report actual
+  usage after B and after the first tower producer; never spend the high end by default. Caps stay 1.5x the spec's
+  full numbers, stop at 80 %.
+- R25 U2 note (the review): a lean option that drops steps 13-18 or the video does not complete the tower walk the
+  user asked for; it is a stop point, not an end.
