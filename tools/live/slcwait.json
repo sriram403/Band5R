@@ -1,0 +1,24 @@
+{
+ "name": "slcwait",
+ "tspeed": 1,
+ "steps": [
+  {
+   "name": "1 wait 60 game s, mid-walk, for a stop from outside",
+   "max": 90,
+   "do": [
+    {
+     "do": "until",
+     "expr": "false",
+     "max": 60
+    }
+   ],
+   "expect": [
+    {
+     "name": "the game is up",
+     "expr": "true",
+     "within": 5
+    }
+   ]
+  }
+ ]
+}
