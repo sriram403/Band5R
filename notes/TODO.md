@@ -72,6 +72,15 @@ being built and tested), so this always shows where the work is right now.
       pid, trace it on the result page: the B3 orphan bug back?). Cap measure = proc min (stop at 42), both reported.
       Builder found + is fixing: the keeper on nav never reached its round's far corner (K3 / K4 lie past the 52 m
       map edge; it was dragged through a tower leg the map leaves out). Review task files ready (`774f573`).
+      **The user (~22:00): "don't fill one subagent's context; many small subagents" + A (a fresh builder finishes the
+      rest).** Builder 3 told to finish its item and hand over. **BUILDER 3 DONE ~22:06** (56 min, 44.7 proc / 28.1
+      wall game min, ~10 of them two idle games after a parse error; `adopt` `fa529ca`, `46ba768`; page
+      `../adopt/notes/adopt/adopt_result_A.md`): DONE A0, A1, A2, A3, A5, A6, A8; PARTLY A4; NOT STARTED A7 (goes to
+      part C's walk), A-close. Three new keeper steering rules (route used up -> last bit straight; keeper off its
+      map -> old steering; back on -> new route). Open: `p_elem` engine errors at teardown; S2 shell stand; tool lead
+      for main = quit when a scenario never starts. **Rest split into 3 small jobs, in a row** (same copy):
+      `notes/adopt/build_A_r1.md` (plants re-proved, ~8-12 game min), `build_A_r2.md` (area pass A-close, ~10-15),
+      `build_A_r3.md` (chase clip + teardown error, ~6-10).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
