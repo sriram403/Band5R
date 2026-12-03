@@ -6955,6 +6955,44 @@ func _cw_off_walk(p2: PlayerRig, g: Vector3, out: Dictionary) -> void:
 	out["ok"] = await pad_walk_to(p2, g, 0.6, 9.0)
 
 
+## r1c bench (adoption A8, the side-step corner pin): cw_nav's chase + side-step pair only, several rounds in one game,
+## every tick at the chimney contact logged (_cw_trace). Not a check: a measuring bench (notes/adopt/build_A_r1c.md).
+var _cw_trace := false
+
+
+func _cw_motion(xf: Transform3D, motion: Vector3, margin: float) -> PhysicsTestMotionParameters3D:
+	var p := PhysicsTestMotionParameters3D.new()
+	p.from = xf
+	p.motion = motion
+	p.margin = margin
+	p.recovery_as_collision = true
+	return p
+
+
+func t_cw_sidestep_bench() -> void:
+	_cw_speed_on()
+	var nb := _nav()
+	nb._load_cases()
+	await nb._setup_world()
+	var cw := _cw()
+	var w0 := GameClock._ms
+	while cw.nav_agent == null and GameClock._ms - w0 < 3000:
+		await get_tree().physics_frame
+	var s4: Dictionary = nb.cases.get("s4", {})
+	_cw_trace = true
+	var rounds := 5
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bench-rounds="):
+			rounds = int(a.get_slice("=", 1))
+	for i in rounds:
+		var res := await _cw_chase(nb, s4, true, "chase")
+		var res2 := await _cw_chase(nb, s4, false, "sidestep")
+		log_line("bench round %d: chase caught %.2f s, P2 moved %.2f m; side-step %s: steps %d, excursion %.2f m, %s" % [i, float(res["t"]),
+			float(res["p2_moved"]), "OK" if (int(res2["sidesteps"]) >= 1 and float(res2["excursion"]) <= 2.0 and res2["recovered"]) else "PINNED",
+			int(res2["sidesteps"]), float(res2["excursion"]), res2["recovered_txt"]])
+	_cw_trace = false
+
+
 ## One keeper chase from take 2's spots. nav = the game's own agent bound (else declared: the agent taken off).
 ## Returns the facts; P2 walks away round the chimney with its real routed pad helper when nav (the moving chase),
 ## stands still otherwise (the side-step).
@@ -7007,6 +7045,11 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 		_cw_chase_walk(p2, g, walker)
 	var g0 := GameClock._ms
 	log_line("cw %s: starts at drawn frame %d (for the clip's cut)" % [tag, Engine.get_frames_drawn()])
+	if _cw_trace:
+		log_line("cw %s trace start: keeper %s rot %.3f, detour_side %.0f, detour_t %.3f, detours %d, stuck_t %.3f, stuck_mark %s, P2 %s, last_noticed %s, seen P2 %s, physics frame %d" % [
+			tag, _f3v(cr.global_position), cr.rotation.y, cr._detour_side, cr._detour_t, cr._detours, cr._stuck_t, str(cr._stuck_mark),
+			_f3v(p2.global_position), _f3v(cr.last_noticed), cr.seen_now.has(p2), Engine.get_physics_frames()])
+	var tr_n := 0
 	var min_gap := INF
 	var los := false
 	var p2_at_catch := p2.global_position
@@ -7029,6 +7072,41 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 		if trail.is_empty() or NavBench._flat(q, NavBench._v(trail[-1])) > 0.25:
 			trail.append(NavBench._a(q))
 		min_gap = minf(min_gap, nb._rect_gap(chp, q) - Creature.BODY_R)
+		if _cw_trace and not nav and tr_n < 400 and (nb._rect_gap(chp, q) - Creature.BODY_R < 0.15 or cr._detour_t > 0.0):
+			tr_n += 1
+			var hits: Array = []
+			for k in cr.get_slide_collision_count():
+				var kc := cr.get_slide_collision(k)
+				var cn := kc.get_normal()
+				var cp := kc.get_position()
+				hits.append("%s#%d n(%.3f,%.3f,%.3f) at(%.3f,%.3f,%.3f) d%.4f" % [(kc.get_collider() as Node).get_path() if kc.get_collider() is Node else "?",
+					kc.get_collider_shape_index(), cn.x, cn.y, cn.z, cp.x, cp.y, cp.z, kc.get_depth()])
+			if tr_n == 1:
+				log_line("cw %s body: max_slides %d, floor_max_angle %.1f deg, wall_min_slide %.1f deg, floor_block_on_wall %s, floor_stop_on_slope %s, floor_snap %.2f, safe_margin %.4f, motion_mode %d, up %s; chimney %s at %s rot %s" % [
+					tag, cr.max_slides, rad_to_deg(cr.floor_max_angle), rad_to_deg(cr.wall_min_slide_angle), cr.floor_block_on_wall, cr.floor_stop_on_slope,
+					cr.floor_snap_length, cr.safe_margin, cr.motion_mode, str(cr.up_direction), (chp["node"] as Node3D).get_path(),
+					str((chp["node"] as Node3D).global_position), str((chp["node"] as Node3D).global_rotation_degrees)])
+			if tr_n == 40 or tr_n == 150:
+				# r1c probe: which ways can it move from here (10 cm test moves), as it stands and lifted a little
+				var probe: Array = []
+				for lift in [0.0, 0.005, 0.02]:
+					var row: Array = []
+					for k in 8:
+						var dir := Vector3(cos(k * PI / 4.0), 0.0, sin(k * PI / 4.0)) * 0.1
+						var xf := cr.global_transform
+						xf.origin += Vector3.UP * lift
+						var pr := PhysicsTestMotionResult3D.new()
+						var hit: bool = PhysicsServer3D.body_test_motion(cr.get_rid(), _cw_motion(xf, dir, cr.safe_margin), pr)
+						row.append("%d:%s%s" % [k * 45, "free" if not hit else "HIT %.2f %s n(%.2f,%.2f,%.2f)" % [pr.get_collision_safe_fraction(),
+							(pr.get_collider() as Node).name if pr.get_collider() is Node else "?", pr.get_collision_normal().x,
+							pr.get_collision_normal().y, pr.get_collision_normal().z], ""])
+					probe.append("lift %.3f: %s" % [lift, " | ".join(row)])
+				log_line("cw %s probe tick %d at %s (x in cell %.3f, z in cell %.3f): %s" % [tag, frames, str(q), fposmod(q.x, Landscape.STEP),
+					fposmod(q.z, Landscape.STEP), " || ".join(probe)])
+			if tr_n <= 12 or tr_n % 6 == 0:
+				log_line("cw %s tick %d: pos %s vel %s real %s floor %s wall %s, detour_t %.3f side %.0f detours %d stuck_t %.3f, goal %s seen %s, P2 %s, hits %s" % [
+				tag, frames, str(q), _f3v(cr.velocity), _f3v(cr.get_real_velocity()), cr.is_on_floor(), cr.is_on_wall(), cr._detour_t,
+				cr._detour_side, cr._detours, cr._stuck_t, _f3v(cr.goal_now), cr.seen_now.has(p2), _f3v(p2.global_position), str(hits)])
 		if cr.sidestep_log.size() > log0 and on_at == Vector3.INF:
 			on_at = (cr.sidestep_log[log0] as Dictionary)["at"]
 			on_ms = int((cr.sidestep_log[log0] as Dictionary)["ms"])

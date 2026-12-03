@@ -1437,3 +1437,15 @@ happened, the fix, and the habit to keep.
   pins on the chimney's corner (0.00 m side-steps) whenever the chase scene before it caught P2 at 2.37 s (passes:
   2.40-2.62 s). Not fixed (open bug in adopt_result_A.md). Habit: an "other FAIL" in a planted run is a finding, not
   noise: tabulate it against the scene before it.
+- **2026-12-03 (adoption r1c), the "carried state" lead was a coincidence; the keeper was caught on the GROUND.**
+  Assumed (r1's lead): state carried from the chase scene (catch at 2.37 s vs 2.40+, the unstick fields) decides the
+  pin. Reality (a bench: the chase + side-step pair 10 times in 3 games, every tick at the contact logged): pass and pin
+  rounds were identical to 0.1 mm at the contact, both stopped 2 cm short of the chimney with only GROUND contacts
+  (6 per tick, a flat-floor normal, 0.1 mm deep); the pin round's second side-step went the very direction that had
+  freed the pass round, from the same spot, and moved 0 m. A test-move probe from the stuck pose: 6-8 of 8 directions
+  blocked by the ground at zero travel, which ones changing with 0.01 mm of pose; lifted 5 mm, all 8 free. Godot's
+  physics catches the capsule on the scaled height-map. Catch time and side parity were not the condition (pins with
+  both sides, passes after a 2.33 s catch). Fix (GAME): a side-step starts 3 cm up (`Creature.SNAG_LIFT`); plant
+  `sidestep_no_lift`. Habit: when "identical inputs, different outcome", log what the body TOUCHES each tick (collider,
+  normal, depth) before chasing carried state; a probe of test moves in 8 directions (as it stands and lifted a little)
+  tells "wedged by a thing" from "caught on the floor" in one run.

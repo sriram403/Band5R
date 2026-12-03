@@ -193,6 +193,8 @@ extends RefCounted
 ##   nav_query_early A6: NavPatch queries a map before the engine says it changed (an engine error)
 ##   nav_leak        A6: NavPatch.free_all frees nothing (maps and regions leak)
 ##   sidestep_full   A8: the keeper's side-step at the speed it was going (TAKE: ~11 m flung)
+##   sidestep_no_lift A8 (r1c): a side-step starts where the keeper stands (no 3 cm lift): caught on the height-map
+##                   ground beside the chimney it can't move at all (pinned 3 / 5, found 2026-12-03)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

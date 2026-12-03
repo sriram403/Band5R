@@ -140,6 +140,8 @@ ROWS = {
     "keeper_wrong_map": ("cw_nav", ["cw_keeper_map"]),
     "keeper_no_nav": ("cw_nav", ["cw_keeper_map", "cw_keeper_chase_moving"]),
     "sidestep_full": ("cw_nav", ["cw_sidestep_short"]),
+    # r1c: the keeper caught on the height-map ground beside the chimney (no lift at the side-step's start)
+    "sidestep_no_lift": ("cw_nav", ["cw_sidestep_short"]),
     "nav_leak": ("cw_nav", ["cw_nav_lifetime", "cw_nav_no_engine_errors"]),
     "nav_query_early": ("cw_nav", ["cw_nav_no_engine_errors"]),
     "nav_round_wide": ("cw_navround", ["cw_keeper_round_time"]),

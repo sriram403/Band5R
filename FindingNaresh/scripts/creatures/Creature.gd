@@ -87,6 +87,7 @@ var goal_now := Vector3.ZERO          ## where it's heading this frame (the live
 ## so the shed side never cleared (the decoy test, 2026-10-03).
 const STUCK_S := 1.5
 const DETOUR_S := 1.6
+const SNAG_LIFT := 0.03                ## a side-step starts this far up (off a ground snag: r1c)
 var _stuck_mark := Vector3.INF
 var _stuck_t := 0.0
 var _detour := Vector3.ZERO
@@ -836,6 +837,12 @@ func _unstick(v: Vector3, delta: float) -> Vector3:
 		reset_physics_interpolation()
 		return Vector3.ZERO
 	unstick_sidesteps += 1
+	# r1c (2026-12-03): stood still, the capsule can sit caught on the height-map ground itself (Godot physics; 0.1 mm
+	# deep, a flat-floor contact blocking 6-8 of 8 directions at zero travel, which ones changing with 0.01 mm of pose):
+	# then no side-step moves it (pinned 3 of 5 runs beside the chimney, cw_sidestep_short). Lifted 5 mm every direction
+	# was free (measured): the side-step starts 3 cm up and the floor snap sets it down. Planted `sidestep_no_lift`.
+	if is_on_floor() and not Plant.on("sidestep_no_lift"):
+		global_position.y += SNAG_LIFT
 	_detour_side = -_detour_side
 	var side := Vector3(-v.z, 0.0, v.x).normalized() * _detour_side
 	_detour = (side + v.normalized() * 0.3).normalized()

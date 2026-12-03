@@ -98,7 +98,10 @@ Every walk leg: **UNRESOLVED** (no walk was run; the bench legs run with the kee
   keeper_no_offpatch planted run). Not reproduced, not explained, not matched by the nav engine-error check (it is not
   a navigation line). Lead: something freed while still in a list during teardown (the nav patch's free order?).
 - `nav_cases.json`'s frozen S2 shell stand may no longer hold (TowerShell4 moved with A1); not run.
-- **(r1, NEW) cw_sidestep_short stalls in 3 of 5 runs on the final code** (the keeper pinned on the chimney's corner
+- **FIXED in r1c (GAME change, see "r1c" below): the cause was the keeper caught on the height-map ground, not
+  state carried from the chase; the 2.37 s lead was a coincidence (clean runs after the fix caught at 2.33-2.38 s and
+  passed).** Original entry:
+  **(r1, NEW) cw_sidestep_short stalls in 3 of 5 runs on the final code** (the keeper pinned on the chimney's corner
   for the whole 8 s: 3 side-steps, 0.00 m moved, P2 not caught, LOS false). Unplanted for this check in all 3 runs
   (nav_leak, nav_query_early, keeper_no_offpatch, 22:13-22:14); it passed in the fresh clean (22:10), r16 and all 9
   earlier runs that reached it (before the last keeper fixes). Evidence: the trails are identical to 0.01 m up to the
@@ -207,3 +210,86 @@ it would cost more game minutes than this job had left, and a fix to game code w
 - The cw_sidestep_short stall: no rerun, no bench, cause not found.
 - Fix 1 (the keeper's last bit) has no check that reaches it on the final code.
 - Items 3-5 of the hand-over (chase clip, A-close, A7 stealth): not in this job.
+
+## r1c (side-step corner pin)
+
+Builder: r1c child, Claude Opus 5.5 (high), PERSONAL account. ~22:17-22:40 (PC clock, 2026-12-03), **~23 min builder
+time**. Task `main/notes/adopt/build_A_r1c.md`. CPU sampler `adopt/appdata/cpu/session_r1c.tsv` (22:22:49-22:34:42,
+stopped; 0 Godot processes left, checked). **Game minutes: 7.4 proc min (= 7.4 wall min with a game running, never
+two at once), CPU mean 48 % / max 91 %.** Every run watched every 7-8 s (step, contact, errors); the first run after
+each edit kept the compile check (NO_CHECK only on clean runs 2-5, after run 1 compiled the same code).
+
+**Verdict: a GAME bug, not a test bug.** The keeper's capsule gets caught on the height-map GROUND beside the
+chimney; no side-step can move it. Carried state from the chase was a coincidence.
+
+### The bench and what split pass from pin
+`t_cw_sidestep_bench` (new, test code): cw_nav's setup, then the chase + side-step pair N times in one game, every
+tick at the chimney contact logged (pose to 0.01 mm, commanded and real velocity, every slide contact: collider path,
+normal, point, depth; `_detour_side`, `_detour_t`, `_detours`, `_stuck_t`, the goal, seen P2) and an 8-direction
+test-move probe (10 cm moves, as it stands and lifted 5 mm / 2 cm) at the stuck moment.
+
+| Run | rounds | result | log |
+|---|---|---|---|
+| bench 1 | 5 | 5 / 5 pinned during the side-step window (rounds 3-4 counted "recovered" only by the 0.5 m re-aim rule) | `adopt/appdata/method/r1c_bench1.log` |
+| bench 2 | 2 | round 0 PASS (1 side-step, 1.52 m), round 1 PINNED (3 side-steps, 0.00 m) | `.../r1c_bench2.log` |
+| bench 3 (probe) | 3 | 3 / 3 pinned | `.../r1c_bench3.log` |
+
+What the numbers say (bench 2, a pass and a pin in one game):
+- **Both rounds stop at the same spot**, (1370.786, 27.7489, -104.8101/-104.8102), 2 cm short of the chimney's
+  footprint, at tick 51-52, commanded (-6.9, 0, -1.0) m/s, real velocity 0. **Not one contact with the chimney**:
+  6 contacts per tick, all `/root/Main/World/Terrain#0`, normal (0.010, 1.000, 0.024) (flat floor), depth 0.0001 m,
+  right under the keeper's feet. In the PASS round too: its side-step only came after the same 1.5 s stall.
+- **Side parity is not the condition:** pass round: first side-step to side -1, direction (-0.5, 0, 1.2): moved. Pin
+  round: first side-step side +1 (-0.2, 0, -1.3): 0 m; its SECOND side-step, side -1, the very direction (-0.5, 0, 1.2)
+  that freed the pass round, from the same spot to 0.1 mm: also 0 m. Bench 1's round 0 pinned with the pass round's
+  starting side (+1).
+- **Catch time is not the condition:** pins after catches of 2.37, 2.47, 2.55, 2.83, 2.87, 3.05, 3.07 s; after the fix,
+  clean passes after catches of 2.33, 2.35, 2.38 s (r1's "fail" band).
+- **The probe (bench 3, 6 probes at the stuck pose):** as it stands, the ground blocks 6, 8, 8, 8, 7, 7 of 8 directions
+  at zero travel (safe fraction 0.00, normal (0.01, 1.00, 0.02)); the free ones differ between rounds whose poses differ
+  by 0.01 mm. **Lifted 5 mm or 2 cm: all 8 directions free, in every probe.** The pose's x / z modulo 5 m are 0.786 /
+  0.190 (if the height map's lines fall on multiples of 5 m, which I did not check, that is 0.19 m from a cell edge,
+  inside the capsule's 0.3 m radius: a seam snag; not proven).
+- **Cause:** Godot physics (GodotPhysics3D, the terrain is one HeightMapShape3D scaled x5) catches the keeper's capsule
+  on the ground at that pose; which ways it can still move depends on sub-millimetre pose, so it looked random. A
+  real-play bug: any creature stood still on such a spot (every Creature side-steps through `_unstick`) stays stuck
+  until the 4th try's hop (~12 s).
+
+### The fix (GAME change, said loudly) and its plant
+- `Creature.gd _unstick`: **a side-step starts 3 cm up** (`SNAG_LIFT = 0.03`, only when on the floor; the floor snap
+  sets it down within the tick). One line + a constant. Measured basis: 5 mm frees every direction; 3 cm is margin.
+- Plant **`sidestep_no_lift`** (Plant.gd, read in `_unstick`): no lift. Row added to `prove_cw.py` -> cw_sidestep_short.
+- Test code: the bench scenario and the trace / probe (off unless the bench sets `_cw_trace`).
+
+### Proof on the final code
+| Run | cw_sidestep_short | other cw_nav checks | log |
+|---|---|---|---|
+| clean 1 (prove_cw) | PASS, 1 side-step, 1.52 m at 1.32 m/s, caught P2 1.70 s after | all PASS (incl. engine errors) | `adopt/appdata/method/prove_cw/cw_nav__clean__1796317192.log` |
+| clean 2 | PASS (same numbers; chase caught 2.33 s) | 5 PASS, 0 FAIL, 0 ERROR lines | `.../cw_nav__clean__r1c_2.log` |
+| clean 3 | PASS (chase 2.35 s) | 5 PASS, 0 FAIL, 0 ERROR | `.../cw_nav__clean__r1c_3.log` |
+| clean 4 | PASS (chase 2.38 s) | 5 PASS, 0 FAIL, 0 ERROR | `.../cw_nav__clean__r1c_4.log` |
+| clean 5 | PASS (chase 2.33 s) | 5 PASS, 0 FAIL, 0 ERROR | `.../cw_nav__clean__r1c_5.log` |
+| **plant sidestep_no_lift** | **FAIL** (3 side-steps, 0.00 m: the original pin) | no other FAIL | `.../cw_nav__sidestep_no_lift__1796317274.log` (PROVED) |
+| **plant sidestep_full** | **FAIL** (flung, its own reason) | no other FAIL | `.../cw_nav__sidestep_full__1796317236.log` (PROVED) |
+
+**5 / 5 clean in a row; both plants PROVED** (`adopt/appdata/method/prove_cw.txt`, 22:31). Game min per run: clean 1
++ 2 plants 2.0 (44 + 38 + 42 s wall); clean 2-5 ~0.6 each; benches 1.3 / 1.1 / 1.2 (incl. the compile checks).
+
+### Pictures (looked at)
+| File | what I saw | judged |
+|---|---|---|
+| `adopt/FindingNaresh/_shots/test_cw_sidestep_end.png` (r1's pin, looked at first) | keeper at the chimney's barrel corner, P2 beyond | the bug |
+| `adopt/appdata/playtest/FindingNaresh/nav/shots/cw_sidestep_top.png` (r1's pin) | trail ends at the chimney's corner | the bug |
+| same top view, overwritten by clean 5 | trail reaches the corner, steps round the barrel end, on to P2 | OK |
+| `adopt/FindingNaresh/_shots/test_cw_sidestep_end.png`, clean 5 | keeper beside P2 past the chimney, feet on the ground, nothing floating | OK |
+
+### Not tested / open
+- **The 1.5 s stall before the side-step is still there** (pass rounds too): the ground snag holds the keeper until
+  `_unstick` fires. A lift the moment "commanded > 0, real 0, only floor contacts" would remove it, but then the keeper
+  would slide on round the chimney with no side-step, and cw_sidestep_short (which needs a side-step) would have to
+  change what it measures. Not done: the referee's call. It also means take 2's original corner side-step may have been
+  this same ground snag, not the chimney.
+- Other creatures' scenes with side-steps (the ghat's creature, cw_round, the gyms) not run on the lift: the area pass.
+- No engine-level fix (Jolt physics, a trimesh terrain, a smaller cell) tried: out of scope for a small job.
+- The bench's "recovered" rule (closer to P2 by 0.5 m after the side-step) can call a pinned round "OK" (bench 1
+  rounds 3-4); the real check also needs excursion and a side-step, so it is not fooled; the bench line is.

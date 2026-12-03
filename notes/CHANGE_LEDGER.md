@@ -1515,3 +1515,17 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Results:** in `notes/adopt/adopt_result_A.md` (12 rows PROVED by prove_cw + A0 by hand; keeper_offmap_drag
   proved 22:02 on the final code; nav_round_wide, keeper_no_lastbit without a planted run; runs under
   appdata/method/prove_cw/).
+
+## 2026-12-03 Adoption r1c (GAME + test code): the keeper's side-step lifts it off a ground snag
+- **Changed (game):** `creatures/Creature.gd` `_unstick`: a side-step starts `SNAG_LIFT` (0.03 m) up when on the floor
+  (stood still, the capsule could sit caught on the height-map ground: no side-step moved it). `core/Plant.gd`: plant
+  `sidestep_no_lift` (documented; read in `_unstick`).
+- **Changed (test):** `PlayTest`: `t_cw_sidestep_bench` (the chase + side-step pair N rounds, `--bench-rounds=N`; a
+  measuring bench, no check) and an off-by-default per-tick trace + 8-direction test-move probe in `_cw_chase`
+  (`_cw_trace`, `_cw_motion`). `tools/method/prove_cw.py`: row sidestep_no_lift -> cw_sidestep_short.
+- **Could break:** anything measuring the keeper's height right at a side-step's start (3 cm for one tick, the floor
+  snap sets it down); any creature's side-step (every Creature uses `_unstick`: the ghat's creature, the coast keeper,
+  the gyms) - a side-step under a low overhang; the hop count (fewer hops if side-steps now free more often).
+- **Covered by:** cw_nav (cw_sidestep_short 5 / 5 clean; plants sidestep_no_lift and sidestep_full PROVED). NOT run:
+  the other keeper / creature scenes (the ghat's creature scenes, cw_round, the gyms): the A-close / area pass.
+- **Results:** `notes/adopt/adopt_result_A.md` section r1c.
