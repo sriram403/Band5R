@@ -1259,3 +1259,49 @@ happened, the fix, and the habit to keep.
   own check had filtered `godot.exe`, but the exe is `Godot_v4.7.1-stable_win64.exe`. Cause of stop_lane's miss not
   traced (out of scope; test tooling). Fix: verify with `Name -like 'Godot*'` after every stop; watchers end on
   "REFUSED" too. Habit: verify a stop with an independent list by the REAL exe name.
+- **2026-12-03 (adoption builder S/C0/B), REPEAT of 2026-11-06: `:=` from an untyped getter.** `var rdir := "%s" %
+  [lc.dir, ...]` in SnagWatch (lc untyped): "Cannot infer the type of rdir"; the game would not parse. Fix: `var rdir:
+  String`. Habit (logged before, broken again): in test code that reads through an untyped reference, type EVERY local.
+  A guard candidate (a grep for `:=` on a line naming an untyped param before the compile check).
+- **2026-12-03 (adoption C0), a new `class_name` is unknown until the import runs.** "Could not find type SnagWatch".
+  Fix: `tools/run_game.sh --headless --import` refreshes the global class cache. Habit: a new class file -> import first.
+- **2026-12-03 (adoption B3), `cd adopt && ( ... ) &` backgrounded the cd too.** Assumed: the following commands ran
+  in `adopt`. Reality: the tool shell starts in `main`; the backgrounded group took the cd with it, so my next commands
+  (lane_state, a finder poll, and `tools/method/stop_lane.sh` itself) ran in MAIN at ~12:32 and ~12:50. Consequences:
+  (1) a FALSE finding, "the finder misses a booting game" (it was looking at main's lane, where nothing ran); (2) main's
+  old stop_lane ran against main's lane a (no main game since 11:52: nothing stopped) and left
+  `main/appdata/playtest/FindingNaresh/live/cmd.json` (12:50), which I deleted (a launcher deletes it anyway). Fix:
+  every command `cd /abs/adopt && ...` in the same call, backgrounds via the tool's background mode (never `&` after a
+  cd), and every run command prints `pwd` first. Habit: a command's folder is proved in its own output, not assumed.
+- **2026-12-03 (adoption), empty `python - <<` heredocs typed three times.** One opened a Python prompt that hung on
+  stdin until stopped. The heredoc form is banned here anyway. Habit: a check script is a file written with Write.
+- **2026-12-03 (adoption C0), the snag smoke snagged in the same tick it started.** A code pickup from metres away
+  snapped the box to the hand and the hold rule dropped it before the hook's first snapshot (nothing recorded). Fix:
+  hand the box AT the hold point, hold 1 s, then move it 3 m. Habit: a hook that compares tick to tick needs one quiet
+  tick of the state it watches before the event.
+- **2026-12-03 (adoption C0), the snag verdict counted the floor as a blocker.** The Terrain face under the box
+  (normal y .997) was listed as touching and the verdict said "mixed". Reading the json by hand: support, not a block.
+  Not fixed in this job (test code, noted): exclude faces with `floor_angle_ok`, and query every body with the full
+  mask (the partner P1 was an engine contact but not in `touching`). Habit: a contact list separates support from push.
+- **2026-12-03 (adoption B3), Godot's console exe breaks the parent chain on this PC (MSYS).** Assumed: the game is
+  a child of the walk's wrapper. Reality: the console stub execs the real exe, whose parent pid points at a gone
+  process; a tree walk from the wrapper never reaches it. Fix: the game pids come from the finder (`Godot*` with this
+  copy's path) and `instance.json`, joined with the wrapper's tree. Habit: never find a game by its parents alone.
+- **2026-12-03 (adoption B3), my first stop check used the planted until walk.** v8untilfail is run with
+  `until_ignores_fail` planted, so the graceful abort waited out 20 s and lane b had ended meanwhile (the check's "b
+  survives" proved nothing). Fix: walk `slcwait` (60 s until, no plant). Habit: a control walk must not carry a plant
+  that changes the very thing the check times.
+- **2026-12-03 (adoption B3 tools, found in B5), my stop checks never NAMED lane a.** Assumed: lane "" and lane "a" are
+  the same to the stop tools. Reality: every B3 check passed lane "" (the wrappers' form); `stop_lane.sh a` (the form
+  `lane_sentinel.sh` documents, and the one I typed in the B5 check) looked for `--lane=a` / appdata/playtest_a and
+  printed "game gone (verified: 0 pids)" over a running game. Fix: `godot_guard.norm_lane`, check case 6 (plant
+  LANE_A_RAW=1). Habit: a tool's check calls it in EVERY form its docs show, not only the form my wrapper uses; and
+  "verified: 0 pids" is a red flag, never a pass.
+- **2026-12-03 (adoption B5), a planted run that proceeds plays its whole step.** My live check waited for the client
+  to return; with the game guard planted off, the staged step 10 played on (~1.3 game min) until I stopped it from
+  outside. Fix (for the next run of this check): stop the lane the moment a step begins. Habit: a check whose plant
+  makes the game PROCEED needs its own early stop on the first sign of it.
+- **2026-12-03 (adoption, stop check case 6), a stale file answered the wait.** The check waited for "step 1" in
+  walk.log right after launching; the last run's walk.log still said it, so the capture came before the game existed.
+  Fix: the check removes walk.log before the launch. Habit: wait on a file only after removing (or time-stamping) the
+  last run's copy.

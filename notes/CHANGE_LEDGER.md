@@ -1344,3 +1344,76 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Results:** clean `v8untilfail_20261203_115114_15800` FAILED on the watch as designed, 16 game ms to the end;
   planted `v8untilfail_20261203_115153_9848` 18 917 game ms; PROVED; the swapped pair NOT PROVED. ~1 game min (meter
   `extras/referee/meter_main_untilfix.log`).
+
+## 2026-12-03 Adoption S (branch `adopt` from `g16`; test code only): nav1 + rs2 merged, main's until fix taken
+- **Changed:** merged `nav1` (34ca2e9, clean) and `rs2` (333f6a2; this ledger and ROUGH_NOTES kept both sides);
+  cherry-picked main 88f5394 as 820565b (LiveControl's `until` loop = main's line; end.json keeps both `stage` /
+  `first_action_unix` and `t0_unix` / `fail_to_end_g_ms`). New `tools/method/stagesel_check.py` (7534c90): the stage
+  selector picks `<run>/<i>` for the producer's own identity, goes FRESH ("game code") on every point when the game
+  hash changes, and the real caller (`live.py --gate-check`, STAGE=1) gives the expected pick / fresh.
+- **Could break:** walks that use nav1's opt-in keeper steering (off by default); the staged resume (rs2) on adopt's
+  changed game identity (rs2's points no longer match: caller FRESH, as it should).
+- **Results:** compile clean; `v8fix/until_fail` PROVED on adopt; cw_place baseline 0 failures; stagesel_check PASS
+  (rs2 producer: positive PICK /9, negative FRESH 9 points, caller fresh; C0 producer: caller "STAGE from '10 P2
+  alone...' point /9, 0 steps before"). ~2 game min.
+
+## 2026-12-03 Adoption C0 (test code only): the snag hook, and is the tower step-10 snag one cause? (56e21d4, d4b4ef8)
+- **Changed:** new `FindingNaresh/scripts/dev/SnagWatch.gd`, started by LiveControl after its watcher: every physics
+  tick a snapshot of each held carryable (pose, velocity, holders and hold point, every body touching it with contact
+  point / normal / "against the hold", engine contacts); the tick a held item comes loose from >= 2.0 m it pauses the
+  world, takes two side pictures `snag_<i>_<n>_a/b.png`, writes `snag_<i>_<n>.json` (verdict piece / ground / mixed /
+  unknown) and says `SNAG ...`; end.json `snags`. `_end_walk` waits <= 5 s for a busy hook. Smoke walk `snagsmoke`
+  (`tools/live/make_snagsmoke.py`).
+- **Could break:** every walk that carries an item (the hook only reads and pauses for its pictures; a paused world
+  costs no game time); end.json readers (a new key).
+- **Results:** smoke: SNAG recorded with both pictures (picture a sat inside the van: shot_side cannot see a hull it
+  starts in; noted). Tower fresh run `tower_20261203_122346_13116` FAILED at step 10 on its limit after the snag at
+  ~84 s into the step, near B1; compared with idea test 2's take: spots 3.25 m apart, blockers differ (Terrain only vs
+  P1 + loose shell TowerShell7): not one fixed piece. Verdict flaw noted (floor face counted). ~8.7 game min.
+
+## 2026-12-03 Adoption B3 (TOOL BUG FIX, commit 0d7f504, for main): an external stop ends the wrapper; one WALK END line
+- **Changed:** new `tools/method/lanestop.py` (a stop captures the lane's whole tree: game pids from the finder +
+  instance.json, the owning wrapper's tree; external stop = abort file, 25 s grace, then fresh capture and bottom-up
+  kill of exact pids, child sweep, stale lock removed; verified twice by creation time); `stop_lane.sh` calls it
+  (`--own` from the wrappers; plant `STOP_LANE_OLD=1`); `godot_guard.py` refuses when the process query fails;
+  `play_walk.sh` and `record_walk.sh` end on ONE line `WALK END: DONE | FAILED <why> | REFUSED <why> | NOT STARTED
+  <why>` (plant `END_LINE_OFF=1`), record_walk owns the lane lock. Checks `tools/method/stop_lane_check.sh 1-5`
+  (manifest rows adopt/stop_midwalk, stop_boot, walk_end_refused, walk_end_ordinary).
+- **Could break:** anything that parsed the wrappers' old last lines; scripts that called `stop_lane.sh` with no
+  args (still lane a, external mode); a second recording on a busy lane (now refused at once).
+- **Results:** case 2 PASS 12:41:07 / plant FAIL 12:41:09; case 1 PASS 12:45:46 (graceful) and 13:00 (STOP_GRACE=0
+  kill path) / plant FAIL 12:47:59; case 5 PASS 12:55:03 / plant FAIL 12:56:33; case 3 PASS 12:57:16; case 4 PASS
+  12:58:04. For main: cherry-pick 0d7f504 (cases 2 and 4 use walk `snagsmoke` from 56e21d4: take its two walk files
+  too, or swap the walk; main's play_walk.sh lacks rs2's WALK_T0 lines: expect a conflict there). Prove on main first.
+
+## 2026-12-03 Adoption B4 (TOOL BUG FIX, commit 6133318, for main): a failed walk's evidence kept in its run folder
+- **Changed:** LiveControl copies the failure picture to `<run>/fail_<i>.png` and prints `[live] run <id>`;
+  `tools/method/evidence.py` (called by play_walk.sh and record_walk.sh after the game exited) keeps
+  `<run>/game.log` and `<run>/<i>.gamelog.txt` (the failed step's lines), never overwriting; a failed recording ends
+  `WALK END: FAILED at '<step>'`. Check `tools/method/evidence_check.py play|record` (row adopt/evidence_kept).
+- **Could break:** nothing reads the new files yet; a run folder gets ~3 kB of log and a ~0.6 MB picture per failure.
+- **Results:** play PASS 13:05:16 (two runs, the first run's three files byte-identical after the second), record
+  PASS 13:08:36; plants EVIDENCE_OFF=1 / pic / log (play) and log (record) each FAIL. ~3 game min (7 short runs).
+  For main: cherry-pick 6133318 after 0d7f504 (it edits the same wrapper lines). Prove on main first.
+
+## 2026-12-03 Adoption (TOOL BUG FIX, commit 00a4f2e, for main): `stop_lane.sh a` was blind to lane a
+- **Changed:** `godot_guard.norm_lane` ("a" is the default lane: `--lane=` empty, appdata/playtest; plant
+  `LANE_A_RAW=1`), used by godot_guard's main and lanestop's stop / state. Check `stop_lane_check.sh 6` (row
+  adopt/stop_lane_a).
+- **Could break:** a launcher that really passes `--lane=a` for a separate lane (none found: lane b is the only other).
+- **Results:** found when the B5 check's own `stop_lane.sh a --own` said "game gone (verified: 0 pids)" and the game
+  (pid 12580) ran on (stopped by exact pid). Clean PASS 13:16:37; plant FAIL 13:17:29 (wrapper bash + lock survived;
+  that run also captured too early through a stale walk.log, fixed after, not re-run: the B cap). The OLD stop script
+  had the same blind spot (lane_sentinel.sh documents `stop_lane.sh a`): a likely cause of idea test 2's 4-minute
+  orphan, not proven. For main: cherry-pick after 0d7f504.
+
+## 2026-12-03 Adoption B5 (test code, commit d2b58a9): a stage record without a valid, empty refusal list is never staged
+- **Changed:** `stagesel.refusal()` (plant `SEL_OLD=1`); `StageV2.eligibility()` asked by LiveControl BEFORE the walk's
+  setup and again by `load_point` (plant `stage_refuse_old`); `tools/live.py` `STAGE_DIRECT=1` (test only: past the
+  selector). Check `tools/method/stage_elig_check.py offline|live` (row adopt/stage_refuse_missing).
+- **Could break:** any staged resume from a point recorded before rs2's stage block had `refuse` (refused, as it
+  should be); the staged path now reads the point file twice (before setup and at the restore).
+- **Results:** offline PASS 13:13:50 / SEL_OLD=1 FAIL; live PASS 13:14:23 (missing / non-empty / bad type sent
+  directly, and missing through the selector with its guard off: each refused by the game before the setup, no step
+  begun) / PLANT=stage_refuse_old FAIL 13:18:58 (the point loaded, step 10 began; the run was stopped from outside at
+  13:19 because the check waited for the step's end: ~1.3 game min lost, see the mistake log). ~2.5 game min.
