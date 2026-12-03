@@ -26,6 +26,16 @@ being built and tested), so this always shows where the work is right now.
       before builder 2 (part A, the game changes). **The user: "ur picks" -> U1-U4 all A** (keep the faster
       keeper; full with a stop at steps 10-12; route round a ground bump, carry to POLISH; off the map the keeper
       keeps chasing). Role view agreed: part A may be built (spec §11).
+      **BUILDER 1 DONE ~13:25** (1.3 h, 35.6 game min; `adopt` `34ca2e9`..`8a42121`; result
+      `..\adopt\notes\adopt\adopt_result_S_C0_B.md`): S, C0, B3, B4, B5 PROVED; stopped at B's 80 % line, so B1, B2,
+      R9 not started. **C0: 2 / 2 fresh runs fail at step 10** after the box snag, spots 3.25 m apart; the picture:
+      crouched P2 pushes the box into P1 behind B1's fallen wall (the partner, a walk-route item for part C, not a
+      bump). New tool bug found + fixed: `stop_lane.sh a` blind to lane a. Snag hook counts the floor (fix noted).
+      **Next, side by side (~13:35):** (a) PORT child (`notes/adopt/port_toolfix.md`, copy `../toolfix` from main):
+      `0d7f504`, `6133318`, `00a4f2e` to main, proved there; meter `meter_toolfix.log`; then the referee
+      fast-forwards main + pushes. (b) BUILDER 2 (`notes/adopt/build_B_rest.md`, in `adopt`): B1, B2, R9, the snag
+      verdict; caps 3 h / 40 game min; meter `meter_adopt_b2.log`. Then GPT + fresh Claude review S..B, then builder
+      3 (part A).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
