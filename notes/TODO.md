@@ -36,6 +36,10 @@ being built and tested), so this always shows where the work is right now.
       fast-forwards main + pushes. (b) BUILDER 2 (`notes/adopt/build_B_rest.md`, in `adopt`): B1, B2, R9, the snag
       verdict; caps 3 h / 40 game min; meter `meter_adopt_b2.log`. Then GPT + fresh Claude review S..B, then builder
       3 (part A).
+      **PORT DONE ~13:38** (14 min, ~7.5 game min): `toolfix` `56db872`, `2638abf`, `f33dd42`, `8e105b5`; every
+      clean case PASS, every plant run FAIL (case 6 planted now redone: caught); stop-check cases 2 / 4 use main's
+      `gateprobe_clean` (main lacks the tower helpers `snagsmoke` needs). **Merged into main (`d539710`) and pushed.**
+      Worktree `../toolfix` left in place (removing it = a delete: ask the user).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
