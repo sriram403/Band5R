@@ -57,6 +57,9 @@ extends RefCounted
 ##                   tools/live/v8elsewhere.json must then show its ELSEWHERE report (v8 fix check, 2026-12-01)
 ##   wall_deadline   (test code) expect deadlines back on max(wall, game) (LiveControl._w_el); caught by the busy-PC
 ##                   walk tools/live/v8deadline.json (v8 fix round)
+##   until_ignores_fail (test code) a walk's `until` wait no longer ends on a FAIL (LiveControl._do "until"): the run
+##                   idles to the wait's max with the inputs cut; caught by tools/live/v8untilfail.json (2026-12-03,
+##                   found by idea test 2's stale plant)
 ##   wait_frames     PlayTest.wait() back on the frame clock (ignores the test speed: k x s game s at k);
 ##                   v8/tspeed_walk, proved by the short 2x wait in PlayTest.t_v8_wait
 ## The test speed (2026-12-01: every wait shorter and every mover faster by one factor, Engine.time_scale;

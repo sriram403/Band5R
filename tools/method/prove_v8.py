@@ -144,9 +144,42 @@ def judge(row, run, clean_run=None):
     return not why, why
 
 
+def untilfail(planted, clean_run):
+    """v8fix/until_fail (2026-12-03): both runs FAIL the never-passing watch during step 2's until wait; the clean run
+    ends <= 2000 game ms after its FAIL, the planted (until_ignores_fail) one runs on >= 15000 game ms."""
+    why = []
+    for run, plants, lo, hi in ((planted, ["until_ignores_fail"], 15000, None), (clean_run, [], None, 2000)):
+        d, _ = points_dir(run)
+        if d is None:
+            why.append("no run folder %s" % run)
+            continue
+        e = load(os.path.join(d, "end.json"))
+        rr = load(os.path.join(d, "run.json"))
+        tag = "planted" if plants else "clean"
+        if rr.get("walk") != "v8untilfail":
+            why.append("%s: walk %s (v8untilfail needed)" % (tag, rr.get("walk")))
+        if (rr.get("plants") or []) != plants:
+            why.append("%s: planted %s (%s needed)" % (tag, rr.get("plants"), plants))
+        if e.get("status") != "FAILED" or e.get("kind") != "watch" or e.get("check") != "never true":
+            why.append("%s: %s %s %s (FAILED on the watch 'never true' needed)" % (tag, e.get("status"), e.get("kind"), e.get("check")))
+        if e.get("failed_index") != 1:
+            why.append("%s: failed in step %s (step index 1, the until wait, needed)" % (tag, e.get("failed_index")))
+        f2e = e.get("fail_to_end_g_ms")
+        if not isinstance(f2e, int) or f2e < 0:
+            why.append("%s: no fail_to_end_g_ms (%r)" % (tag, f2e))
+        elif lo is not None and f2e < lo:
+            why.append("%s: ran on only %d game ms after the FAIL (>= %d needed: the plant did not act)" % (tag, f2e, lo))
+        elif hi is not None and f2e > hi:
+            why.append("%s: ran on %d game ms after the FAIL (<= %d needed)" % (tag, f2e, hi))
+    return not why, why
+
+
 def main(a):
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    if a[:1] == ["clean"] and len(a) == 2:
+    if a[:1] == ["untilfail"] and len(a) == 3:
+        ok, why = untilfail(a[1], a[2])
+        line = "v8fix/until_fail %s %s %s %s" % ("PROVED" if ok else "NOT PROVED", a[1], a[2], "; ".join(why))
+    elif a[:1] == ["clean"] and len(a) == 2:
         ok, why = clean(a[1])
         line = "CLEAN %s %s %s" % ("PASS" if ok else "FAIL", a[1], "; ".join(why))
     elif a[:1] == ["row"] and len(a) >= 3:
