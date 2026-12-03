@@ -1,0 +1,148 @@
+{
+ "snag": 1,
+ "step": 9,
+ "verdict": "mixed",
+ "line": "[carry] cardboard box snagged 2.4 m from the hold point [1358.281, 27.01, -93.006] at [1357.632, 27.932, -90.882] (holder at (1357.489, 26.901, -92.355)); touching [\"Player1\"]",
+ "snapshot": {
+  "frame": 17734,
+  "game_ms": 293299,
+  "item": "cardboard box",
+  "node": "TowerBox2",
+  "pos": [
+   1357.632,
+   27.932,
+   -90.882
+  ],
+  "rot_deg": [
+   -1.998,
+   -155.995,
+   176.291
+  ],
+  "vel": [
+   0.538,
+   0.074,
+   -0.76
+  ],
+  "holders": [
+   {
+    "name": "Player2",
+    "pos": [
+     1357.489,
+     26.901,
+     -92.355
+    ],
+    "hold_point": [
+     1358.281,
+     27.01,
+     -93.006
+    ]
+   }
+  ],
+  "hold_point": [
+   1358.281,
+   27.01,
+   -93.006
+  ],
+  "dist_to_hold": 2.404,
+  "touching": [
+   {
+    "body": "TowerShell7",
+    "path": "/root/Main/World/CoastWatch/TowerShell7",
+    "class": "RigidBody3D",
+    "shape": "BoxShape3D",
+    "point": [
+     1357.216,
+     26.871,
+     -91.254
+    ],
+    "normal": [
+     0.407,
+     -0.035,
+     0.913
+    ],
+    "against_hold": -0.68,
+    "floor_angle_ok": false
+   },
+   {
+    "body": "Terrain",
+    "path": "/root/Main/World/Terrain",
+    "class": "StaticBody3D",
+    "shape": "HeightMapShape3D",
+    "point": [
+     1357.922,
+     26.872,
+     -91.572
+    ],
+    "normal": [
+     -0.053,
+     0.997,
+     0.064
+    ],
+    "against_hold": -0.45,
+    "floor_angle_ok": true
+   }
+  ],
+  "engine_contacts": [
+   "Player1"
+  ],
+  "holder_slides": [
+   {
+    "holder": "Player2",
+    "body": "Terrain",
+    "normal": [
+     -0.053,
+     0.997,
+     0.064
+    ],
+    "point": [
+     1357.498,
+     26.9,
+     -92.359
+    ]
+   },
+   {
+    "holder": "Player2",
+    "body": "Terrain",
+    "normal": [
+     -0.053,
+     0.997,
+     0.064
+    ],
+    "point": [
+     1357.502,
+     26.901,
+     -92.366
+    ]
+   },
+   {
+    "holder": "Player2",
+    "body": "Terrain",
+    "normal": [
+     -0.053,
+     0.997,
+     0.064
+    ],
+    "point": [
+     1357.507,
+     26.902,
+     -92.377
+    ]
+   }
+  ],
+  "step": 9
+ },
+ "seen_frame": 17743,
+ "item_pos_at_picture": [
+  1357.639,
+  27.932,
+  -90.893
+ ],
+ "moved_since_snapshot_m": 0.013,
+ "dist_to_hold_after": 2.393,
+ "pictures": [
+  "D:/mine/Agentics/T3_Code_Works/FindingNaresh/adopt/appdata/playtest/FindingNaresh/live/points/tower_20261203_122346_13116/snag_9_1_a.png",
+  "D:/mine/Agentics/T3_Code_Works/FindingNaresh/adopt/appdata/playtest/FindingNaresh/live/points/tower_20261203_122346_13116/snag_9_1_b.png"
+ ],
+ "picture_frames": 8,
+ "paused_for_pictures": true
+}

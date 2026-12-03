@@ -17,6 +17,16 @@ extends RefCounted
 ## gulls, box events, hands, the map, the van, coolant, director calls (a witnessed call, R2) -> <i>.stepobs.json.
 ## Plants (test-side, --method-fixture): stage_no_hold (step 4 skips the pick-up), stage_stale_stamp (the release
 ## doesn't re-age the declared stamps).
+## Adoption B1 / B2 / R9 (2026-12-03, adopt_spec 4 + 12 R3 R4 R9): a worn box is picked up and WORN again (plant
+## stage_no_wear: picked up, not worn); the test event logger's state (LiveControl._ev) is saved in the stage block and
+## restored at the release (plant stage_ev_fresh: left empty, the old phantom `cool104`); the hold is observed EVERY
+## tick, not only its two ends (plant stage_hold_blip: a coolant change at hold tick 10 that reverses at tick 20); the
+## step observer samples the keeper's path at matched game ages (every 0.25 s) and the step's first PHYSICAL input
+## apart from its dispatch (plant stage_kp_perturb: the restored keeper moved 2 m along its leg at the release); every
+## picture writes the on-screen UI texts beside it (<tag>_ui.json) so a UI overlay difference is logged. The van's
+## cap_blows (left out by the game save) is saved, restored and checked (plant stage_no_capblows: left at the save's 0).
+## The van's temperature (it runs on through the hold: the van is not held) is set back at the release and checked
+## (plant stage_temp_drift); the event logger's state is checked field by field at the release (plant stage_ev_fresh).
 
 const VERSION := "stage-1"
 ## The per-puzzle declaration (spec 1.3): data, never code per step. The property holding the creature, its own
@@ -171,7 +181,8 @@ func collect(obs0: Dictionary) -> Dictionary:
 	# movers
 	var c: Camper = pt.boot.camper
 	s["van"] = {"pos": _f3(c.global_position), "speed": snappedf(c.linear_velocity.length(), 0.001), "engine_on": c.engine_on,
-		"parking_brake": c.parking_brake, "up_y": snappedf(c.global_transform.basis.y.y, 0.001)}
+		"parking_brake": c.parking_brake, "up_y": snappedf(c.global_transform.basis.y.y, 0.001), "cap_blows": c.cap_blows,
+		"temp": var_to_str(c.temp)}
 	if c.linear_velocity.length() > 0.3:
 		refuse.append("van moving %.2f m/s (> 0.3): start earlier" % c.linear_velocity.length())
 	var items: Array = []
@@ -246,6 +257,8 @@ func collect(obs0: Dictionary) -> Dictionary:
 		s["tw"] = {"bad": (tw.get("bad", []) as Array).duplicate(), "sus_max": float(tw.get("sus_max", 0.0)),
 			"creaks0": int(tw.get("creaks0", 0)), "p1_box": bool(tw.get("p1_box", false)), "logged": tw.has("logged")}
 	s["refuse"] = refuse
+	# adoption B2 (R4): the test event logger's state, so a staged run's logger starts where the fresh one stood
+	s["ev"] = (lc._ev as Dictionary).duplicate()
 	return s
 
 
@@ -319,12 +332,24 @@ func load_point(point: Dictionary, idx: int, rdir: String) -> String:
 			if pl.held != null:
 				pl.drop_held()
 			pl.pick_up(bx)
-			pl.enter_box()
+			if Plant.on("stage_no_wear"):
+				# planted (test only, adoption B1): the wear skipped: the box stays in P's hands
+				print("[stage] PLANT stage_no_wear: P%d's %s picked up, not worn" % [i + 1, bx.name])
+				lc._say("stage: PLANT stage_no_wear executed (P%d's %s picked up, not worn)" % [i + 1, bx.name])
+			else:
+				pl.enter_box()
 	# 5. the van: engine and brake set directly (D1; toggle_engine has side effects)
 	var c: Camper = pt.boot.camper
 	var vd: Dictionary = st.get("van", {})
 	c.engine_on = bool(vd.get("engine_on", false))
 	c.parking_brake = bool(vd.get("parking_brake", c.parking_brake))
+	# the hot cap's blow count (a counter the game save leaves out; the ghat compares it with its own _cap_blows_seen,
+	# so a second blow must bring the Problem back): found by the B2 compare (a staged `cap 0` event), 2026-12-03
+	if vd.has("cap_blows"):
+		if Plant.on("stage_no_capblows"):
+			lc._say("stage: PLANT stage_no_capblows executed (the van's cap_blows left at %d, the point had %d)" % [c.cap_blows, int(vd["cap_blows"])])
+		else:
+			c.cap_blows = int(vd["cap_blows"])
 	# 6. the continuous inputs held again, through the driver's own calls
 	var ins: Dictionary = st.get("inputs", {})
 	for k in ins.get("keys", []):
@@ -344,15 +369,32 @@ func load_point(point: Dictionary, idx: int, rdir: String) -> String:
 	_hold_on()
 	var f0 := Engine.get_physics_frames()
 	var g0 := PlayTest.gms()
-	for _k in HOLD_TICKS:
-		await pt.get_tree().physics_frame
-	var ev1 := _events_now()
+	# R9 (the review's quiet-hold gap): EVERY held tick is compared with the hold's start, so a change that reverses
+	# before the release is still seen (the ends-only compare is kept beside it in the log line, for the proof)
 	var during: Array = []
+	var seen_k := {}
+	var blip_c := 0.0
+	for _k in HOLD_TICKS:
+		if Plant.on("stage_hold_blip") and (_k == 10 or _k == 20):
+			# planted (test only): a gameplay value changes at hold tick 10 and changes back at tick 20
+			var c0: Camper = pt.boot.camper
+			blip_c = 0.1 if _k == 10 else -0.1
+			c0.coolant += blip_c
+			lc._say("stage: PLANT stage_hold_blip executed (coolant %+.1f at hold tick %d)" % [blip_c, _k])
+		await pt.get_tree().physics_frame
+		var evk := _events_now()
+		for k in ev0:
+			if str(ev0[k]) != str(evk.get(k, "<gone>")) and not seen_k.has(k):
+				seen_k[k] = true
+				during.append("%s %s -> %s (hold tick %d)" % [k, str(ev0[k]), str(evk.get(k, "<gone>")), _k])
+	var ev1 := _events_now()
+	var ends: Array = []
 	for k in ev0:
-		if str(ev0[k]) != str(ev1[k]):
-			during.append("%s %s -> %s" % [k, str(ev0[k]), str(ev1[k])])
-	lc._say("stage: held still %d physics ticks (%.2f game s); gameplay events during the hold: %s" % [Engine.get_physics_frames() - f0,
-		(PlayTest.gms() - g0) / 1000.0, "none" if during.is_empty() else ", ".join(during)])
+		if str(ev0[k]) != str(ev1.get(k, "<gone>")):
+			ends.append(k)
+	lc._say("stage: held still %d physics ticks (%.2f game s); gameplay events during the hold (every tick): %s; ends-only compare: %s" % [
+		Engine.get_physics_frames() - f0, (PlayTest.gms() - g0) / 1000.0, "none" if during.is_empty() else ", ".join(during),
+		"none" if ends.is_empty() else ", ".join(ends)])
 	# 9. the stage check + the pictures, paused (no game time passes for them)
 	var tree := pt.get_tree()
 	tree.paused = true
@@ -370,6 +412,41 @@ func load_point(point: Dictionary, idx: int, rdir: String) -> String:
 		lc._say("stage: PLANT stage_stale_stamp executed (stamps not re-aged at release)")
 	_hold_off()
 	_restore_tw(st)
+	# B2 (R4): the test event logger restored before the resumed observation (its first tick after the release)
+	if Plant.on("stage_ev_fresh"):
+		lc._ev = {}
+		lc._say("stage: PLANT stage_ev_fresh executed (the event logger left empty, as before B2)")
+	else:
+		lc._ev = _ev_restore(st.get("ev", {}))
+		lc._say("stage: event logger restored from the point (%d fields)" % (lc._ev as Dictionary).size())
+	# B2 check: the logger's state equals the point's, field by field (the plant above leaves it empty -> STAGE BAD)
+	var ev_want := _ev_restore(st.get("ev", {}))
+	var ev_bad: Array = []
+	for k in ev_want:
+		if str((lc._ev as Dictionary).get(k, "<missing>")) != str(ev_want[k]):
+			ev_bad.append("%s: %s vs %s" % [k, str(ev_want[k]), str((lc._ev as Dictionary).get(k, "<missing>"))])
+	if not ev_bad.is_empty():
+		diffs.append("event logger state differs from the point (%d): %s" % [ev_bad.size(), ", ".join(ev_bad.slice(0, 4))])
+	# B2 finding (2026-12-03): the van is not held (a disabled RigidBody leaves the physics space), so its temperature
+	# kept cooling through the hold (0.48 game s x 0.35 C/s): the retry's cool-down ran ~0.5 s ahead (cool104 at
+	# 103.8 vs 104.0). Set it back at the release, and check it (plant stage_temp_drift: not set back)
+	var vd2: Dictionary = st.get("van", {})
+	if vd2.has("temp"):
+		var t_pt := float(str_to_var(String(vd2["temp"])))
+		var t_now := c.temp
+		if Plant.on("stage_temp_drift"):
+			lc._say("stage: PLANT stage_temp_drift executed (the van's temperature left at %.4f, the point had %.4f)" % [t_now, t_pt])
+		else:
+			c.temp = t_pt
+			lc._say("stage: the van's temperature set back to the point's (%.4f -> %.4f: it ran on through the hold)" % [t_now, t_pt])
+		if absf(c.temp - t_pt) > 0.0001:
+			diffs.append("van.temp at the release: %.4f vs %.4f (it ran on through the hold)" % [t_pt, c.temp])
+	# R9 control: the restored keeper's leg perturbed AFTER the stage check (the keeper-path compare must see it)
+	if Plant.on("stage_kp_perturb") and cw != null and cw.get("creature") is Creature:
+		var kq := cw.get("creature") as Creature
+		kq.global_position += -kq.global_transform.basis.z * 2.0
+		kq.reset_physics_interpolation()
+		lc._say("stage: PLANT stage_kp_perturb executed (the keeper moved 2.0 m along its facing at the release)")
 	tree.paused = false
 	release_ms = PlayTest.gms()
 	lc._say("stage: load + hold + check + pictures %d wall ms" % (Time.get_ticks_msec() - t_load))
@@ -377,6 +454,20 @@ func load_point(point: Dictionary, idx: int, rdir: String) -> String:
 		return "STAGE BAD: " + "; ".join(diffs.slice(0, 12))
 	lc._say("stage: check PASS (%s)" % String(point.get("point_id", "")))
 	return ""
+
+
+## The logger's saved state back in its own types (JSON brings every number back as a float: a count read "3.0" vs
+## "3" would log a phantom change on the first tick).
+static func _ev_restore(saved) -> Dictionary:
+	var out := {}
+	if typeof(saved) != TYPE_DICTIONARY:
+		return out
+	for k in saved:
+		out[k] = saved[k]
+	for k in ["restarts", "cap"]:
+		if out.has(k):
+			out[k] = int(out[k])
+	return out
 
 
 func _restamp(st: Dictionary) -> void:
@@ -449,10 +540,27 @@ func _events_now() -> Dictionary:
 		if k is Creature:
 			d["keeper.state"] = int((k as Creature).state)
 			d["keeper.suspicion"] = snappedf((k as Creature).suspicion, 0.001)
+			# R9: the keeper's movement (held: it must not move a centimetre)
+			d["keeper.pos"] = str(_f3((k as Node3D).global_position).map(func(x): return snappedf(float(x), 0.01)))
 	for p in pt.boot.players:
 		var pl := p as PlayerRig
 		d["p%d.taken" % (pl.index + 1)] = pl.taken_grace > 0.0
 		d["p%d.held" % (pl.index + 1)] = String(pl.held.name) if pl.held != null else ""
+		d["p%d.in_box" % (pl.index + 1)] = pl.in_box
+		# R9: what a held item carries (the ghat's pot: its water) must not change while held
+		if pl.held != null and pl.held.get("litres") != null:
+			d["p%d.held_litres" % (pl.index + 1)] = snappedf(float(pl.held.get("litres")), 0.0001)
+	# R9: the van's coolant, and the inputs the driver holds (a gameplay input must not start or stop in the hold)
+	d["van.coolant"] = snappedf(pt.boot.camper.coolant, 0.0001)
+	var keys: Array = []
+	for kk in GateObs_KEYS():
+		if Input.is_physical_key_pressed(kk):
+			keys.append(int(kk))
+	var pads: Array = []
+	for b in range(JOY_BUTTON_SDL_MAX):
+		if Input.is_joy_button_pressed(0, b as JoyButton):
+			pads.append(b)
+	d["inputs"] = "%s|%s" % [str(keys), str(pads)]
 	d["messages"] = lc._messages.size()
 	return d
 
@@ -489,6 +597,8 @@ func check(st: Dictionary) -> Array:
 		diffs.append("van.engine_on: %s vs %s" % [vd.get("engine_on"), c.engine_on])
 	if bool(vd.get("parking_brake", false)) != c.parking_brake:
 		diffs.append("van.parking_brake: %s vs %s" % [vd.get("parking_brake"), c.parking_brake])
+	if vd.has("cap_blows") and int(vd["cap_blows"]) != c.cap_blows:
+		diffs.append("van.cap_blows: %s vs %s" % [vd["cap_blows"], c.cap_blows])
 	for it in st.get("items", []):
 		if bool(it.get("held", false)) or bool(it.get("stowed", false)):
 			continue
@@ -559,6 +669,8 @@ func pictures(tag: String, rdir: String) -> Array:
 	var dst := rdir + "/%s_views.png" % tag
 	DirAccess.copy_absolute(src, dst)
 	out.append(dst)
+	# R9: the UI overlay texts on screen at this picture (a fresh / staged pair's overlay differences are logged)
+	_json(rdir + "/%s_ui.json" % tag, {"texts": ui_texts()})
 	var pts: Array = []
 	for p in pt.boot.players:
 		pts.append((p as Node3D).global_position)
@@ -579,6 +691,22 @@ func pictures(tag: String, rdir: String) -> Array:
 	var got := await _high_view(mid, maxf(span, 4.0), path)
 	out.append(got)
 	lc._say("stage pictures: %s" % ", ".join(out))
+	return out
+
+
+## Every visible 2D text on screen (labels: prompts, messages, HUD lines), as "<parent>/<node>: text", sorted.
+func ui_texts() -> Array:
+	var out: Array = []
+	var stack: Array = [pt.get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for ch in n.get_children():
+			stack.append(ch)
+		if (n is Label or n is RichTextLabel) and (n as CanvasItem).is_visible_in_tree():
+			var t := String(n.get("text")).strip_edges()
+			if t != "":
+				out.append("%s/%s: %s" % [n.get_parent().name, n.name, t.replace("\n", " | ")])
+	out.sort()
 	return out
 
 
@@ -625,6 +753,12 @@ func step_begin(i: int, rdir: String) -> void:
 		_obs["box0"] = (cw.get("box_events") as Array).size()
 		_obs["sounds0"] = (cw.get("sounds") as Array).size()
 	_obs["coolant0"] = pt.boot.camper.coolant
+	# R9: the step's dispatch (its first `do` begins now) apart from its first PHYSICAL input (the driver's first
+	# send into Input, from the input trace); the keeper's path at matched game ages
+	_obs["dispatch_unix"] = Time.get_unix_time_from_system()
+	_obs["trace0"] = pt.input_trace.size()
+	_obs["kp_path"] = []
+	_obs["kp_next"] = 0.0
 	_obs["dir0"] = int(_dir_rec["calls"])
 	_obs["stale0"] = int(_dir_rec["stale"])
 	var tw = pt.get("_tw")
@@ -656,6 +790,16 @@ func _sample(rec: Dictionary) -> void:
 		var sts: Array = rec["states"]
 		if sts.is_empty() or String(sts[-1][1]) != sn:
 			sts.append([snappedf(t, 0.01), sn])
+		# R9: the keeper's path, one sample at the first tick at / after each 0.25 game s of the step
+		if t >= float(rec["kp_next"]):
+			var kpos := kk.global_position
+			(rec["kp_path"] as Array).append([snappedf(t, 0.001), snappedf(kpos.x, 0.01), snappedf(kpos.z, 0.01),
+				String(cw.get("kp_phase")), int(cw.get("kp_target"))])
+			rec["kp_next"] = float(rec["kp_next"]) + 0.25
+	if not rec.has("first_input") and pt.input_trace.size() > int(rec["trace0"]):
+		var e0: Array = pt.input_trace[int(rec["trace0"])]
+		rec["first_input"] = {"game_s": snappedf((int(e0[0]) - int(rec["g0"])) / 1000.0, 0.001), "seen_unix": Time.get_unix_time_from_system(),
+			"what": "%s:%s=%s" % [str(e0[1]), str(e0[2]), str(e0[3])]}
 	for p in pt.boot.players:
 		var pl := p as PlayerRig
 		var j := pl.index
@@ -684,6 +828,11 @@ func _finish(rec: Dictionary, rdir: String) -> void:
 	out["first_dir"] = _dir_rec["first"].duplicate()
 	out["end_game_s"] = snappedf((PlayTest.gms() - int(rec["g0"])) / 1000.0, 0.01)
 	out["fail"] = lc._fail
+	# B2 (F4): the observer's receipt: done, with the number of event lines the logger wrote in this step (a lost log
+	# and a step with no events are told apart by the compare tool)
+	out["events_n"] = int((lc._ev_n as Dictionary).get(str(int(rec["i"])), 0))
+	out["observer_done"] = true
+	out.erase("kp_next")
 	var tw = pt.get("_tw")
 	out["tw_at_end"] = {"on": bool((tw as Dictionary).get("on", false)), "bad": ((tw as Dictionary).get("bad", []) as Array).duplicate(),
 		"sus_max": float((tw as Dictionary).get("sus_max", 0.0))} if tw is Dictionary else {}

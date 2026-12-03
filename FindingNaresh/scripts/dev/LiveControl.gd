@@ -844,6 +844,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	# v8
 	_walk = walk
 	_ev = {}
+	_ev_n = {}
 	_stuck = {}
 	_elsewhere = []
 	_elsewhere_seen = {}
@@ -884,7 +885,10 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 		"from_point": String(msg.get("from_point", "")), "pid": OS.get_process_id(), "recording": Engine.get_write_movie_path(),
 		"mode": String(msg.get("mode", "")), "no_last_fail": _no_last_fail, "stop_after": int(msg.get("stop_after", -1)),
 		"wide": bool(msg.get("wide", false)), "control": _controls(msg), "plants": Plant.all(), "limits": _limits,
-		"debug_build": OS.is_debug_build()})
+		"debug_build": OS.is_debug_build(),
+		# adoption R9: what the OLD default (no STAGE) would have chosen for this retry, decided by the client under
+		# this run's identity (tools/live.py; checked by tools/method/old_default_check.py)
+		"old_default": msg.get("old_default", null)})
 	for old in ["walk.log", "abort"]:
 		if FileAccess.file_exists(dir + "/" + old):
 			DirAccess.remove_absolute(dir + "/" + old)
@@ -1238,6 +1242,11 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	var fail_to_end := PlayTest.gms() - _fail_g if _fail_g >= 0 else -1
 	_ts(1.0)                         # v8: the walk ends at 1x
 	_walk_running = false
+	# adoption B2: the world at the walk's end, in the stage block's shape (the compare tool's end state of the LAST
+	# step played, which has no next point); taken before any picture or release
+	if _run != "":
+		_json_out("%s/points/%s/end_stage.json" % [dir, _run], {"next_i": i, "failed": _fail != "", "stopped": _stopped,
+			"stage": sv.collect({})})
 	# v8 (spec 5, RULING): the stuck picture FIRST, before the releases: from the side, a temporary camera (no
 	# player moved); how far the mover went since the latch is logged, and named on the picture if > 0.3 m
 	var pictures: Array = []
@@ -1329,6 +1338,8 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 ## after a boil, the engine on / off, each window it leans in at, each held breath (P1 Ctrl, P2 the pad's B) and its
 ## release, the search's phase / restarts and the cap blowing.
 var _ev := {}
+## adoption B2 (F4): event lines written per step index (str) in this run; the step observer's receipt carries it
+var _ev_n := {}
 
 
 func _events_tick() -> void:
@@ -1386,6 +1397,7 @@ func _events_tick() -> void:
 		r["ms"] = ms
 		r["i"] = _cur_i
 		f.store_line(JSON.stringify(r))
+		_ev_n[str(_cur_i)] = int(_ev_n.get(str(_cur_i), 0)) + 1
 	f.close()
 
 

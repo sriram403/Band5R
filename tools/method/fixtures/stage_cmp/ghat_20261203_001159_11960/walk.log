@@ -1,0 +1,22 @@
+stage: held still 30 physics ticks (0.48 game s); gameplay events during the hold: none
+stage pictures: D:/mine/Agentics/T3_Code_Works/FindingNaresh/rs2/appdata/playtest/FindingNaresh/live/points/ghat_20261203_001159_11960/stage_15_views.png, D:/mine/Agentics/T3_Code_Works/FindingNaresh/rs2/appdata/playtest/FindingNaresh/live/points/ghat_20261203_001159_11960/stage_15_side.png
+stage: load + hold + check + pictures 852 wall ms
+stage: check PASS (ghat_20261203_000339_11524/15)
+resumed (STAGED) at 16 P2 pours the water into the radiator from its save point ghat_20261203_000339_11524/15 (Naresh none, creatures [[1718.19055175781, 0.07383342832327, -604.148132324219], [1724.38330078125, 0.07276799529791, -615.764343261719], [1690.0, 6.77914953231812, -1120.0]])
+step 16 P2 pours the water into the radiator (1 s, frame 365)
+  speed: tspeed 2.0 (asked 2.0; engine 2.00x, 120 ticks/s); limit: 10.5 game s (measured: 3 x + 2 s)
+stage: first action of 16 P2 pours the water into the radiator at unix 1796236920.057 (20.2 s after the retry was invoked)
+PASS the water went in (0.0 s)
+step 17 not full yet: P2 back down to the spring with the pot, fills it again (3 s, frame 385)
+  speed: tspeed 2.0 (asked 2.0; engine 2.00x, 120 ticks/s); limit: 57.3 game s (measured: 3 x + 2 s)
+PASS P2 holds a full pot again (0.0 s)
+step 18 P2 pours the water into the radiator (22 s, frame 620)
+  speed: tspeed 2.0 (asked 2.0; engine 2.00x, 120 ticks/s); limit: 10.5 game s (measured: 3 x + 2 s)
+PASS the water went in again, the radiator full (0.0 s)
+step 19 the radiator full again: in, start up, on over the pass (25 s, frame 648)
+  speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: 88.0 game s (measured: 3 x + 2 s)
+PASS over the pass, running, both aboard (0.0 s)
+step 20 stopped past the pass: the marks it left on the van (53 s, frame 2657)
+  speed: tspeed 2.0 (asked 2.0; engine 2.00x, 120 ticks/s); limit: 32.4 game s (measured: 3 x + 2 s)
+PASS the marks are on the van (0.0 s)
+DONE ghat in 63 s

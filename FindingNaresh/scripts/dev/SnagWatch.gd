@@ -24,6 +24,8 @@ var _prev := {}                   ## item instance id -> the last tick's snapsho
 var n := 0                        ## snags recorded in this walk
 var busy := false                 ## a snag's pictures are being rendered (the walk's end waits for it)
 var records: Array = []
+## the last snag's touching bodies and verdict ("Player1,Terrain | player"): the snag smoke's expect reads it
+static var last_touch := ""
 
 
 func _init(live) -> void:
@@ -72,7 +74,9 @@ func _snapshot(it: Carryable) -> Dictionary:
 			q.shape = it.shape_owner_get_shape(oid, si)
 			q.transform = it.global_transform * it.shape_owner_get_transform(oid)
 			q.margin = 0.03
-			q.collision_mask = it.collision_mask
+			# adoption leftover (builder 1's C0 note): EVERY body, not only the item's own mask (the partner P1 was an
+			# engine contact of the snag but the item's mask left players out). Plant snag_query_old: the item's mask.
+			q.collision_mask = it.collision_mask if Plant.on("snag_query_old") else 0xFFFFFFFF
 			q.exclude = ex
 			for h in space.intersect_shape(q, 32):
 				var body: Object = h.get("collider")
@@ -94,7 +98,7 @@ func _snapshot(it: Carryable) -> Dictionary:
 					"path": String((body as Node).get_path()) if body is Node else "", "class": body.get_class() if body != null else "?",
 					"shape": _shape_kind(body, int(h.get("shape", -1))), "point": _v(ri.get("point", Vector3.ZERO)) if not ri.is_empty() else [],
 					"normal": _v(nrm), "against_hold": snappedf(nrm.dot(dir), 0.01) if nrm != Vector3.ZERO else null,
-					"floor_angle_ok": nrm.y >= 0.7})
+					"floor_angle_ok": nrm.y >= 0.7, "player": body is PlayerRig})
 	# the physics engine's own contacts (max_contacts_reported of the item; the game's print names these)
 	var eng: Array = []
 	for b in it.get_colliding_bodies():
@@ -113,7 +117,32 @@ func _snapshot(it: Carryable) -> Dictionary:
 		"engine_contacts": eng, "holder_slides": slides, "step": lc._cur_i}
 
 
-func _verdict(s: Dictionary) -> String:
+## The surface that blocked the way to the hold point. A face the mover could stand on (the floor-angle rule: normal
+## y >= 0.7) is SUPPORT, never a block (C0's tower snag listed the Terrain under the box and read "mixed"); a player is
+## its own kind. -> "piece", "ground", "player", a "+" join of several, or "unknown" (nothing blocks in the snapshot).
+## Plant snag_verdict_old: the old rule (floor faces counted, players as pieces, "mixed").
+static func surface_verdict(s: Dictionary) -> String:
+	if Plant.on("snag_verdict_old"):
+		return _verdict_old(s)
+	var kinds := {}
+	for t in s["touching"]:
+		var ah = t.get("against_hold")
+		if ah == null or float(ah) > BLOCK_DOT or bool(t.get("floor_angle_ok", false)):
+			continue
+		if String(t["shape"]) == "HeightMapShape3D":
+			kinds["ground"] = true
+		elif bool(t.get("player", false)):
+			kinds["player"] = true
+		else:
+			kinds["piece"] = true
+	if kinds.is_empty():
+		return "unknown"
+	var ks: Array = kinds.keys()
+	ks.sort()
+	return "+".join(ks)
+
+
+static func _verdict_old(s: Dictionary) -> String:
 	var piece := false
 	var ground := false
 	for t in s["touching"]:
@@ -171,7 +200,7 @@ func _record(it: Carryable, s: Dictionary, after: float) -> void:
 		var hp: Array = s["holders"][0]["pos"]
 		holder_pos = Vector3(hp[0], hp[1], hp[2])
 	var ip := it.global_position
-	var verdict := _verdict(s)
+	var verdict := SnagWatch.surface_verdict(s)
 	var line := "[carry] %s snagged %.1f m from the hold point %s at %s (holder at %s); touching %s" % [s["item"],
 		float(s["dist_to_hold"]), str(s["hold_point"]), str(s["pos"]), str(holder_pos), str(s["engine_contacts"])]
 	var ex: Array[RID] = []
@@ -188,6 +217,11 @@ func _record(it: Carryable, s: Dictionary, after: float) -> void:
 		"dist_to_hold_after": snappedf(after, 0.001), "pictures": [a, b], "picture_frames": Engine.get_physics_frames() - f0,
 		"paused_for_pictures": true}
 	records.append(rec)
+	var tn: Array = []
+	for t in s["touching"]:
+		tn.append(String(t["body"]))
+	tn.sort()
+	SnagWatch.last_touch = "%s | %s" % [",".join(tn), verdict]
 	var f := FileAccess.open(base + ".json", FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(rec, " ", false))

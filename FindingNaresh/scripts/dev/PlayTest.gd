@@ -4893,7 +4893,11 @@ func shot_side(tag: String, mover_pos: Vector3, blocker_pos: Vector3, heading :=
 		cam_at = c
 		where = String(opt[0])
 		var under := c.y < Landscape.ground(c.x, c.z) + 0.3
-		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(c, look, 0xFFFFFFFF, ex))
+		var rq := PhysicsRayQueryParameters3D.create(c, look, 0xFFFFFFFF, ex)
+		# adoption leftover (C0's snag picture a sat INSIDE the van): a camera spot inside a body is blocked too (a ray
+		# that starts inside a shape reports nothing unless asked). Plant shot_inside_old: the old ray.
+		rq.hit_from_inside = not Plant.on("shot_inside_old")
+		var h := space.intersect_ray(rq)
 		if h.is_empty() and not under:
 			break
 	if nodraw:
@@ -4931,7 +4935,16 @@ func shot_side(tag: String, mover_pos: Vector3, blocker_pos: Vector3, heading :=
 	var back := Image.load_from_file(path)
 	if err != OK or back == null or back.get_width() != 1280 or back.get_height() != 720:
 		return "no picture: %s not written or not decodable (err %d)" % [path, err]
-	log_line("shot_side %s: from the %s at %s" % [path, where, str(_f3v(cam_at))])
+	# adoption leftover: a receipt of what the camera sits inside (nothing, in a good picture)
+	var pq := PhysicsPointQueryParameters3D.new()
+	pq.position = cam_at
+	pq.collision_mask = 0xFFFFFFFF
+	var inside: Array = []
+	for hh in space.intersect_point(pq, 8):
+		var co: Object = hh.get("collider")
+		inside.append(String((co as Node).name) if co is Node else str(co))
+	log_line("shot_side %s: from the %s at %s; camera inside: %s" % [path, where, str(_f3v(cam_at)),
+		"nothing" if inside.is_empty() else ", ".join(inside)])
 	return path
 
 
@@ -8144,6 +8157,110 @@ func tw_arrive_setup() -> void:
 	if camper().parking_brake:
 		await tap(KEY_SPACE)
 	await physics_frames(10)
+
+
+## Adoption B1 (2026-12-03, review R3): the worn-box bench's DECLARED start (tools/live/make_stage_worn.py). The van
+## 115 m up Beach Road (inside the keeper's 130 m wake: it spawns and walks its round, far off in the mist), engine
+## off, handbrake on, both out at its doors; the lay-by stack's top box (TowerBox2) set upright on the ground 1.4 m
+## out from P2, on the side away from P1 (so P2's X wears it: nobody in front to box). Everything after is real input.
+func sw_setup() -> void:
+	var cw := _cw()
+	var road: Route = cw.road
+	var lay_i: int = int(road.nearest(cw.layby.x, cw.layby.z)["index"])
+	var far_i := _cw_road_i(road, cw, lay_i, -cw.road_dir, 115.0)
+	await _cw_both_out()
+	await _cw_van_at(road, far_i)
+	cw.reset(true)
+	await physics_frames(3)
+	await _cw_both_in()
+	await physics_frames(5)
+	await _cw_both_out()
+	await physics_frames(30)
+	var bx: CardboardBox = cw.boxes[2]
+	var away := p2().global_position - p1().global_position
+	away.y = 0.0
+	var at := p2().global_position + away.normalized() * 1.4
+	at.y = p2().global_position.y + 0.03
+	bx.linear_velocity = Vector3.ZERO
+	bx.angular_velocity = Vector3.ZERO
+	bx.global_transform = Transform3D(Basis(Vector3.UP, atan2(away.x, away.z)), at)
+	bx.reset_physics_interpolation()
+	await physics_frames(60)
+
+
+## The bench's box (TowerBox2), its middle (P2 looks there to pick it up).
+func sw_box() -> CardboardBox:
+	return _cw().boxes[2]
+
+
+func sw_box_mid() -> Vector3:
+	return sw_box().global_transform * Vector3(0.0, CardboardBox.SIZE.y * 0.5, 0.0)
+
+
+## Adoption leftover (SnagWatch's verdict): the surface verdict replayed on an archived snag record
+## (tools/method/fixtures/<name>): the check reads it in tools/live/snagsmoke.json's last step.
+func snag_replay(fname: String) -> String:
+	var p := ProjectSettings.globalize_path("res://").path_join("../tools/method/fixtures/" + fname)
+	var d = JSON.parse_string(FileAccess.get_file_as_string(p)) if FileAccess.file_exists(p) else null
+	if typeof(d) != TYPE_DICTIONARY or not d.has("snapshot"):
+		return "no fixture " + p
+	var v := SnagWatch.surface_verdict(d["snapshot"])
+	log_line("snag_replay %s: %s" % [fname, v])
+	return v
+
+
+## The last snag's touching bodies and its verdict (SnagWatch.last_touch), for the snag smoke's expect.
+func snag_last() -> String:
+	return SnagWatch.last_touch
+
+
+## The snag smoke (declared): P1 stood where the held box is about to be moved, so the box ends up pressed into P1.
+func snag_p1_at(at: Vector3) -> void:
+	var p := p1()
+	p.velocity = Vector3.ZERO
+	p.global_position = Vector3(at.x, Landscape.ground(at.x, at.z) + 0.05, at.z)
+	p.reset_physics_interpolation()
+	await physics_frames(10)
+
+
+## (adoption leftover, 2026-12-03) the snag smoke: SnagWatch records a snag at the LET-GO from the last HELD snapshot,
+## so P1 must touch the box while it is still held: P1 stood into P2's held box (10 physics frames of held snapshots
+## touching P1; the game may let go meanwhile), then the box, if still held, moved off by dv so the game lets go.
+func snag_p1_into_box() -> void:
+	var bx := p2().held as Node3D
+	if bx == null:
+		push_error("snag_p1_into_box: P2 holds nothing")
+		return
+	await snag_p1_at(bx.global_position)
+
+
+## (adoption leftover) a still test body on the CREATURE layer (32, the keeper's) stood into P2's held box: the box's
+## own mask (1|2|8|16|64) leaves layer 32 out, so the old snag query (plant snag_query_old) cannot name it; the full
+## mask must. Declared: a stand-in for the keeper (its AI would end the smoke), test only.
+func snag_probe32_into_box() -> void:
+	var bx := p2().held as Node3D
+	if bx == null:
+		push_error("snag_probe32_into_box: P2 holds nothing")
+		return
+	var sb := StaticBody3D.new()
+	sb.name = "CreatureLayerProbe"
+	sb.collision_layer = 32
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(0.3, 0.3, 0.3)
+	cs.shape = sh
+	sb.add_child(cs)
+	boot.world.add_child(sb)
+	sb.global_position = bx.global_position + Vector3(0.0, 0.0, 0.2)
+	await physics_frames(4)
+
+
+func snag_box_off(dv: Vector3) -> void:
+	var bx := p2().held as Node3D
+	if bx != null:
+		bx.global_position += dv
+	await physics_frames(2)
 
 
 ## P2's left trigger on foot = the binoculars / peek (the walk tools read every LT as a pedal: this one refuses seated).

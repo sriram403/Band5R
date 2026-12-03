@@ -56,12 +56,27 @@
    ]
   },
   {
-   "name": "3 (declared) the held box moved 3 m off its hold point: a forced snag",
+   "name": "3 (declared) P1 stood into the held box, then the box moved 3 m off: a forced snag against P1",
    "max": 15,
    "do": [
     {
-     "do": "eval",
-     "expr": "p2().held.set('global_position', p2().held.global_position + Vector3(3.0, 0.3, 0.0))"
+     "do": "call",
+     "fn": "snag_p1_into_box"
+    },
+    {
+     "do": "call",
+     "fn": "snag_probe32_into_box"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "call",
+     "fn": "snag_box_off",
+     "args": [
+      "expr:Vector3(3.0, 0.3, 0.0)"
+     ]
     },
     {
      "do": "wait",
@@ -73,6 +88,33 @@
      "name": "the box let go",
      "expr": "p2().held == null",
      "within": 5
+    },
+    {
+     "name": "the snag's record names P1 among the touching bodies",
+     "expr": "snag_last().find('Player1') >= 0",
+     "within": 5
+    },
+    {
+     "name": "the snag's record names the creature-layer body (the box's own mask leaves layer 32 out)",
+     "expr": "snag_last().find('CreatureLayerProbe') >= 0",
+     "within": 5
+    }
+   ]
+  },
+  {
+   "name": "4 the surface verdict replayed on C0's archived tower snag",
+   "max": 10,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.2
+    }
+   ],
+   "expect": [
+    {
+     "name": "C0's snag: the shell blocks, the ground under it is support",
+     "expr": "snag_replay('snag_c0_tower_9_1.json') == 'piece'",
+     "within": 3
     }
    ]
   }

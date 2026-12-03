@@ -1,0 +1,120 @@
+{
+ "i": 9,
+ "g0": 3949,
+ "sus_max": 1.0,
+ "seen_first_s": 147.38,
+ "states": [
+  [
+   0.0,
+   "WANDER"
+  ],
+  [
+   147.38,
+   "CURIOUS"
+  ],
+  [
+   148.67,
+   "SEARCH"
+  ],
+  [
+   149.25,
+   "TAKE"
+  ],
+  [
+   150.93,
+   "WANDER"
+  ]
+ ],
+ "takes": [
+  "P2"
+ ],
+ "dir_calls": 12774,
+ "dir_stale": 1,
+ "held": [
+  [
+   [
+    0.0,
+    ""
+   ]
+  ],
+  [
+   [
+    0.0,
+    "TowerBox2"
+   ],
+   [
+    83.78,
+    ""
+   ]
+  ]
+ ],
+ "in_box": [
+  [
+   [
+    0.0,
+    false
+   ]
+  ],
+  [
+   [
+    0.0,
+    false
+   ]
+  ]
+ ],
+ "map_open": [
+  [
+   [
+    0.0,
+    false
+   ]
+  ],
+  [
+   [
+    0.0,
+    false
+   ]
+  ]
+ ],
+ "engine": [
+  [
+   0.0,
+   false
+  ]
+ ],
+ "tells": [],
+ "creaks0": 0,
+ "gulls0": 0,
+ "box0": 0,
+ "sounds0": 0,
+ "coolant0": 1.0,
+ "dir0": 0,
+ "stale0": 0,
+ "tw_at_entry": {
+  "on": true,
+  "bad": []
+ },
+ "creaks": 0,
+ "gull_flushes": 0,
+ "box_events": [],
+ "sounds": [],
+ "coolant1": 1.0,
+ "first_dir": {
+  "game_ms_after_release": 17,
+  "stale": false,
+  "phase": "leg"
+ },
+ "end_game_s": 220.08,
+ "fail": "step 10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past took longer than its limit",
+ "tw_at_end": {
+  "on": true,
+  "bad": [
+   "seen: suspicion 0.32 at 151.3 s (leg)",
+   "seen: suspicion 0.32 at 151.4 s (leg)",
+   "seen: suspicion 0.32 at 151.4 s (leg)",
+   "seen: suspicion 0.32 at 151.4 s (leg)",
+   "seen: suspicion 0.32 at 151.4 s (leg)"
+  ],
+  "sus_max": 1.0
+ }
+}

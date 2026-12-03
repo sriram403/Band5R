@@ -26,10 +26,24 @@ steps = [
      "do": [{"do": "eval", "expr": "_cw().boxes[2].set('global_position', p2().hold_point(_cw().boxes[2]))"},
             {"do": "eval", "expr": "p2().pick_up(_cw().boxes[2])"}, wait(1.0)],
      "expect": [{"name": "P2 holds the box", "expr": "tw_holds_box(2)", "within": 5}]},
-    {"name": "3 (declared) the held box moved 3 m off its hold point: a forced snag", "max": 15,
-     "do": [{"do": "eval", "expr": "p2().held.set('global_position', p2().held.global_position + Vector3(3.0, 0.3, 0.0))"},
+    # (adoption leftover, 2026-12-03: P1 stood INTO the held box, then the box moved 3 m off: the snag is recorded at the
+    #  let-go from the last HELD snapshot, which must name P1: the old query used the item's own mask and left players
+    #  out; plant snag_query_old. Run 1 moved the box 3 m in one tick into P1: the held snapshot never saw P1. Run 2: the
+    #  box's own mask includes players (layer 2), so the plant hid nothing there: a still body on the creature layer 32,
+    #  which that mask leaves out, now stands in the box too)
+    {"name": "3 (declared) P1 stood into the held box, then the box moved 3 m off: a forced snag against P1", "max": 15,
+     "do": [{"do": "call", "fn": "snag_p1_into_box"}, {"do": "call", "fn": "snag_probe32_into_box"}, wait(0.2),
+            {"do": "call", "fn": "snag_box_off", "args": ["expr:Vector3(3.0, 0.3, 0.0)"]},
             wait(1.5)],
-     "expect": [{"name": "the box let go", "expr": "p2().held == null", "within": 5}]},
+     "expect": [{"name": "the box let go", "expr": "p2().held == null", "within": 5},
+                {"name": "the snag's record names P1 among the touching bodies", "expr": "snag_last().find('Player1') >= 0", "within": 5},
+                {"name": "the snag's record names the creature-layer body (the box's own mask leaves layer 32 out)",
+                 "expr": "snag_last().find('CreatureLayerProbe') >= 0", "within": 5}]},
+    # (adoption leftover: the surface verdict on C0's real tower snag, archived: Terrain under the box is SUPPORT, the
+    #  loose shell TowerShell7 is the block -> "piece"; the old rule said "mixed"; plant snag_verdict_old)
+    {"name": "4 the surface verdict replayed on C0's archived tower snag", "max": 10,
+     "do": [wait(0.2)],
+     "expect": [{"name": "C0's snag: the shell blocks, the ground under it is support", "expr": "snag_replay('snag_c0_tower_9_1.json') == 'piece'", "within": 3}]},
 ]
 
 walk = {"name": "snagsmoke", "tspeed": 1, "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}], "steps": steps}

@@ -95,6 +95,22 @@ def resume_step(walk: dict, ident: dict):
 RESUME_POINT = ""
 
 
+def old_default_receipt(walk, target, from_point, ident, points=None):
+    """adoption R9: the OLD path's choice for a retry of `target` (no STAGE): (a) the plain default (`play_walk.sh <w>`,
+    walkgate.default_start: a qualified point or fresh) and (b) the explicit `--from <target>` with the same FROM_POINT
+    through the rv1 gate's refusal (walkgate.admit: refused -> the real prefix, fresh). Read-only, no game."""
+    import walkgate
+    points = points or os.path.join(LIVE, "points")
+    d = walkgate.default_start(points, walk, ident)
+    why, k, _prun, _note = walkgate.admit(points, walk, target, from_point, ident)
+    dflt = {"from": d.get("from"), "point": d.get("point", ""), "mode": d.get("mode", ""), "why": d.get("why", "")}
+    expl = {"target": target, "point": from_point, "refused": list(why), "choice": "fresh (refused)" if why else "rv1 gate evaluation"}
+    summ = "plain default: %s; --from '%s' %s: %s" % (
+        "fresh (%s)" % dflt["why"] if dflt["from"] is None else "resume %s (%s)" % (dflt["point"], dflt["mode"]),
+        target, from_point or "(no point)", expl["choice"] + (" [" + "; ".join(why)[:200] + "]" if why else ""))
+    return {"v": 1, "identity": ident, "default": dflt, "explicit": expl, "summary": summ}
+
+
 def gate_identity(walk):
     import tree_id
     import walkgate
@@ -166,6 +182,7 @@ def main() -> int:
         ident = gate_identity(walk)
         explicit = walk_from is not None
         stage_sel = None
+        old_default = None
         if os.environ.get("STAGE") == "1" and walk_from is not None:
             # idea test 2: a STAGED resume: the nearest eligible point at or before the target, its prefix played
             import stagesel
@@ -178,6 +195,10 @@ def main() -> int:
             else:
                 stage_sel = stagesel.select(os.path.join(LIVE, "points"), walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
                 print(stagesel.show(stage_sel), flush=True)
+            # adoption R9 (the review's old-default gap): what the OLD path (no STAGE) would have done with this retry,
+            # decided now under this run's identity; the game keeps it in run.json (tools/method/old_default_check.py)
+            old_default = old_default_receipt(walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
+            print("OLD DEFAULT: %s" % old_default["summary"], flush=True)
             if gate_check_only:
                 return 0
             walk_from = stage_sel["from"]
@@ -267,6 +288,8 @@ def main() -> int:
                 msg["stage_target"] = stage_sel["target"]
                 msg["stage_search"] = stage_sel["search"]
                 msg["no_last_fail"] = True          # the producer's last_fail stays the record
+            if old_default is not None:
+                msg["old_default"] = old_default    # adoption R9: the old path's choice, kept in run.json
         json.dump(msg, f)
     for _ in range(50):
         try:
