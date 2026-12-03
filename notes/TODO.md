@@ -54,12 +54,14 @@ being built and tested), so this always shows where the work is right now.
       rest; no child until the user says.** Update sent (spent ~4 h AI / ~68 game min; left: builder 3 2-3.5 h /
       25-40 game min, reviews ~45 min / 0, tower walk to the step 10-12 stop ~1-1.5 h / 25-35 then the rest + video
       ~1-1.5 h / 25-35, ghat note job ~0.5-1 h / 15-30). Waiting on the user's discussion.
-      **The user (~16:10): (1) the PERSONAL account for both the referee and the builders** (GPT stays on work: Astra
+      **The user (~21:05 PC clock): (1) the PERSONAL account for both the referee and the builders** (GPT stays on work: Astra
       only there); same-account risk -> a timer to the reset when it runs low. When building starts, the referee
       moves to a new thread on personal. (2) Strict vs lighter: asked whether the extra checks ever caught what the
       first didn't. Answer from the result pages + mistake log: YES, 5 times (B5 found the lane-a stop bug; the live
       compare found 2 staged-restore gaps; planting showed 3 checks that couldn't fail: snag query blind to layer 32,
       events plant invisible on one point, stop check on the planted walk); the R9 extras found nothing. Pick: strict.
+      **The user: A (start part A now, strict, personal).** `build_A.md` unchanged except the account line (part A has
+      no R9-like group to trim). Referee moved to a NEW thread on the personal account (~21:10); it starts builder 3.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

@@ -1,3 +1,15 @@
+# LIVE STATUS (2026-12-03 21:10 PC clock): ADOPTION JOB, REFEREE ON THE PERSONAL ACCOUNT = start builder 3 now
+- The user (thread "Adoption job: restart builder 3", ~21:05): (1) the PERSONAL account for BOTH the referee and every
+  Claude builder (GPT stays on work Codex: Astra only there); when the personal window runs low, set a timer to its
+  reset (both would stop at once). (2) Part A strict, as written (the extra checks caught 5 things today; TODO).
+  (3) "A": start builder 3 now. Nothing running. `build_A.md` changed only in its account line.
+- **Next action:** start ONE fresh builder 3 from `notes/adopt/build_A.md` on the PERSONAL account (Opus 5.5 high,
+  fast off), game meter on `adopt` (`extras/referee/game_meter.py <adopt root> extras/referee/meter_adopt_b3b.log`) +
+  a Monitor at 42 / 53 game min; then the rest exactly as the 15:45 status below says (reviews of S..A, builder 4
+  part C with the stop at steps 10-12, the ghat note job). Cost so far unchanged: ~4 h AI, ~68 game min.
+- Where the adoption day went (the user asked): ~2.4 h real work, ~11 h overnight pause, ~1.5 h stuck on the work
+  limit (mistake log, 2026-12-03).
+
 # LIVE STATUS (2026-12-03 15:45 PC clock): ADOPTION JOB, NEW THREAD = restart builder 3 (part A); nothing running
 - Done (detail: `notes/TODO.md` "Right now", ADOPTION JOB item): fix-up 4 in main (`88f5394`); spec + GPT review
   applied (`notes/adopt/adopt_spec.md` §12); the user: U1-U4 all A (role view agreed, part A may be built);

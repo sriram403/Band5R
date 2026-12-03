@@ -1,6 +1,6 @@
 # Task: BUILD part A of the adoption, pathfinding for real (builder 3, a fresh Claude child)
 
-Written by the main thread (referee), 2026-12-03. You are a fresh Claude Opus 5.5 (high), work account. One job, then
+Written by the main thread (referee), 2026-12-03. You are a fresh Claude Opus 5.5 (high), PERSONAL account (the user, 2026-12-03 ~21:05). One job, then
 stop: part A only (A0-A8 + A-close). Part C (the tower walk) is the next builder's job.
 
 ## 0. Read-only / do-not-touch (read this first)
