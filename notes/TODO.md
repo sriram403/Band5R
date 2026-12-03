@@ -93,6 +93,11 @@ being built and tested), so this always shows where the work is right now.
       _unstick`, shared by every creature). 5 / 5 clean; plant `sidestep_no_lift` FAILS, `sidestep_full` FAILS. Open:
       the keeper still stands 1.5 s before each side-step (referee pick: keep as is, a POLISH note; changing it = a
       design change); other creature scenes not run -> added to r2 (r2 now ~15-20 game min, cap 25).
+      **r1b DONE** (~15 min, 5.3 game min; `adopt` `6a23f3d`): round repeatability measured (no-map lap 0.00 %, map
+      lap <= 0.7 %, limit 3 %); plant keeper slowed 5 % on its map only FAILS (5.3 / 4.8 %), clean PASS; new last-bit
+      scene (goal 0.7 m past the map's edge): clean 0.28 m in 5.7 s, `keeper_no_lastbit` 0.63 m short FAILS; reached
+      state counted 28 / 480 ticks. Old rows kept, marked "not reached on the final code" (removal = the user's OK).
+      Next: **r2** (`build_A_r2.md`).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
