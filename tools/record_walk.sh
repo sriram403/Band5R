@@ -20,18 +20,37 @@
 # LANE=b: a second game of this copy (appdata/playtest_b, appdata/videos_b, _shots_b).
 # Godot's Movie Maker writes every frame and the sound to an .avi (the game plays no sound through
 # the speakers meanwhile); ffmpeg then makes a small .mp4 (every frame kept: frame n at n/25 s).
+# The LAST line is always one of (adoption B3, 2026-12-03): WALK END: DONE | FAILED <why> | REFUSED <why> |
+# NOT STARTED <why>. The take OWNS its lane (the lane lock, as play_walk.sh): a busy lane ends at once,
+# "WALK END: REFUSED lane busy", exit 3. Stop it from outside with tools/method/stop_lane.sh.
 cd "$(dirname "$0")/.."
+END=""
+LANE_TOKEN=""
+walk_end() {
+	local rc=$?
+	[ -n "$LANE_TOKEN" ] && python tools/method/lanelock.py release "$LANE_TOKEN"
+	[ "$END_LINE_OFF" = 1 ] && return
+	if [ -z "$END" ]; then
+		case "$rc" in 0) END="DONE" ;; 3|5|6|7) END="REFUSED exit $rc (lines above)" ;; *) END="FAILED exit $rc (lines above)" ;; esac
+	fi
+	echo "WALK END: $END"
+}
+trap walk_end EXIT
 w=${1:?which walk, e.g. ghat}
 shift
 FPS=25
 sfx=${LANE:+_$LANE}
 export LANE WALK_PROFILE=rec25
+wpid=$(cat /proc/$$/winpid 2>/dev/null || echo $$)
+LANE_TOKEN=$(python tools/method/lanelock.py acquire record_walk "$wpid" "$w") || { END="REFUSED lane busy"; LANE_TOKEN=""; exit 3; }
+export LANE_TOKEN
 out="$(pwd -W)/appdata/videos$sfx"
 parts="$out/$w.parts"
 mkdir -p "$out" "$parts"
 # NO_MAKE=1: record tools/live/<w>.json as it is (a hand-edited or planted variant)
-[ -n "$NO_MAKE" ] || python "tools/live/make_$w.py" >/dev/null || exit 1
-python tools/method/godot_guard.py "$LANE" || exit 3
+[ -n "$NO_MAKE" ] || python "tools/live/make_$w.py" >/dev/null || { END="NOT STARTED make_$w.py failed"; exit 1; }
+g=$(python tools/method/godot_guard.py "$LANE") || { echo "$g"; END="REFUSED guard: ${g#REFUSED: }"; END="${END:0:160}"; exit 3; }
+echo "$g"
 export MPG_DATA="$(pwd -W)/appdata/playtest$sfx"
 live="appdata/playtest$sfx/FindingNaresh/live"
 mkdir -p "$live"
@@ -52,7 +71,7 @@ case " $* " in
 esac
 # F9 (fix round): the recorded walk (ghat) is an acceptance run: test-only flags refused before any launch
 if [ "$w" = "ghat" ]; then
-	python tools/method/seal.py record "$parts/seal.json" || exit 3
+	python tools/method/seal.py record "$parts/seal.json" || { END="REFUSED the acceptance seal (lines above)"; exit 3; }
 fi
 if [ -n "$GATE_ONLY" ]; then
 	# the walk up to and including the resumed step only (its end, then stop)
@@ -79,7 +98,7 @@ for i in $(seq 1 90); do
 	grep -m3 "Parse Error\|SCRIPT ERROR" "$runlog" 2>/dev/null && break
 	sleep 2
 done
-grep -q "\[live\] ready" "$runlog" || { echo "the game didn't start"; tools/method/stop_lane.sh "$LANE"; exit 1; }
+grep -q "\[live\] ready" "$runlog" || { echo "the game didn't start"; tools/method/stop_lane.sh "$LANE" --own; END="NOT STARTED the game didn't start"; exit 1; }
 python tools/live.py --walk "$walkjson" "${args[@]}" > "$parts/$tag.client.log" 2>&1 &
 cpid=$!
 # the game plays the walk on its own; follow the client (it prints the walk's lines and the gate's)
@@ -93,7 +112,7 @@ wait $cpid
 crc=$?
 sed -n "$((shown + 1)),\$p" "$parts/$tag.client.log"
 sleep 2                          # a moment after the last step
-tools/method/stop_lane.sh "$LANE"
+tools/method/stop_lane.sh "$LANE" --own
 echo "game lifetime ~$(( $(date +%s) - t0 )) s; $(grep -o 'recorded in [^)]*)' "$runlog" | tail -1)"
 run=$(sed -n 's/^RUN \([^ ]*\) .*/\1/p' "$parts/$tag.client.log" | head -1)
 if [ "$crc" -eq 5 ] || [ "$crc" -eq 6 ] || [ -z "$run" ]; then
@@ -102,6 +121,8 @@ if [ "$crc" -eq 5 ] || [ "$crc" -eq 6 ] || [ -z "$run" ]; then
 	exit 5
 fi
 rdir="$live/points/$run"
+# adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
+python tools/method/evidence.py "$rdir" "$runlog"
 if [ -n "$GATE_ONLY" ]; then
 	rm -f "$parts/$tag.avi"
 	echo "$rdir" >> "$parts/gate_runs"
@@ -123,5 +144,6 @@ fi
 lf="$live/points/${w}_last_fail.json"
 python -c "import json;d=json.load(open('$lf'));print(d['point']);open('$parts/resume_step','w').write(d['step']);open('$parts/gate_step','w').write(d['step'])" > "$parts/resume_point"
 cp "$parts/resume_point" "$parts/gate_point"
+END="FAILED at '$(cat "$parts/resume_step")'"; END="${END:0:200}"
 echo "TAKE FAILED at '$(cat "$parts/resume_step")' (point $(cat "$parts/resume_point")): fix it, then record a FRESH take: tools/record_walk.sh $w --fresh (TESTING_METHOD v7: fresh takes for acceptance; a plain rerun tries the resume gate, which refuses after any game fix)"
 exit 1

@@ -918,3 +918,28 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Results:** clean `v8untilfail_20261203_115114_15800` FAILED on the watch as designed, 16 game ms to the end;
   planted `v8untilfail_20261203_115153_9848` 18 917 game ms; PROVED; the swapped pair NOT PROVED. ~1 game min (meter
   `extras/referee/meter_main_untilfix.log`).
+
+## 2026-12-03 Three test-tool bug fixes ported from `adopt` (branch `toolfix`; bug fixes, proved on toolfix)
+- **Changed** (cherry-picks, each its own commit): (1) adopt `0d7f504` (B3) -> `56db872`: an outside stop
+  (`stop_lane.sh` -> `tools/method/lanestop.py`) writes an abort file, waits up to 25 s, then kills the walk's wrapper
+  tree and game by exact pid; frees the lane lock; `play_walk.sh` / `record_walk.sh` always end on one
+  `WALK END: DONE | FAILED | REFUSED | NOT STARTED` line; `record_walk.sh` now owns its lane lock; `godot_guard` fails
+  closed. (2) adopt `6133318` (B4) -> `2638abf`: a failed walk's picture (`<run>/fail_<i>.png`) and game log
+  (`<run>/game.log`, `<i>.gamelog.txt`) kept in its run folder (`LiveControl` + `tools/method/evidence.py`).
+  (3) adopt `00a4f2e` -> `f33dd42`: `stop_lane.sh a` (lane a by name) now finds lane a's game.
+  Port changes: `play_walk.sh` conflict kept main's lines + the fix (rs2's `WALK_T0` export left out: nothing on main
+  reads it); `stop_lane_check.py` cases 2 and 4 record main's `gateprobe_clean` (`NO_MAKE=1`) instead of adopt's
+  `snagsmoke` (needs puzzle #7 test helpers `_cw` / `tw_holds_box` main lacks). Walk `slcwait` added (from 0d7f504).
+- **Could break:** any script or person reading the old last line of a walk (now `WALK END: ...`); a recording on a
+  lane a play walk holds (now refused at once, exit 3); an outside stop now takes up to 25 s (graceful first);
+  a failed walk's run folder grows by a picture + logs (~1-2 MB a fail).
+- **Results** (toolfix, 13:26-13:37, CPU mean 42 %, peaks 90 %; ~7.5 game min, PC-wide Godot-time 8.3 min):
+  compile clean (0 script errors). `stop_lane_check.sh`: 1 PASS (`slcwait_20261203_133035_9564` stopped gracefully,
+  lane b ended on its own wait), 2 PASS, 3 PASS (`v8untilfail_20261203_132705_7936`), 4 PASS
+  (`gateprobe_clean_20261203_132739_12984`, mp4), 5 PASS (boot stop, kill path after 26 s), 6 PASS
+  (`slcwait_20261203_133205_12120`). Plants: END_LINE_OFF=1 case 2 FAIL; STOP_LANE_OLD=1 case 5 FAIL (lock held);
+  LANE_A_RAW=1 case 6 FAIL (`slcwait_20261203_133240_11848`: "0 pids gone" while game, wrapper, lock ran on: the run
+  adopt never redid after its stale-log fix). `evidence_check.py` play PASS (`v8untilfail_20261203_133401_8300` +
+  `_133427_3292`, run 1 byte-identical after run 2), record PASS (`v8untilfail_20261203_133457_1832`); plants
+  EVIDENCE_OFF=1 / pic / log (play) each FAIL. Log lines: `appdata/method/stop_lane_check.txt`, `evidence_check.txt`.
+  Not run here: STOP_LANE_OLD on case 1, STOP_GRACE=0 on case 1, EVIDENCE_OFF=log on record (all proved on adopt).
