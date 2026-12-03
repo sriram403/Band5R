@@ -23,7 +23,9 @@ being built and tested), so this always shows where the work is right now.
       AMENDMENTS F1-F5, R1-R25** (`cb31a81`; disputes none). **BUILDER 1 STARTED** (S + C0 + B, test tools only;
       fresh Claude Opus 5.5 high, work, fast off; task `notes/adopt/build_S_C0_B.md`; ~2-3.3 h, ~30-45 game min,
       caps 4 h / 48 game min); meter `extras/referee/meter_adopt_b1.log`. U1-U3 asked (my picks A, A, A); needed
-      before builder 2 (part A, the game changes).
+      before builder 2 (part A, the game changes). **The user: "ur picks" -> U1-U4 all A** (keep the faster
+      keeper; full with a stop at steps 10-12; route round a ground bump, carry to POLISH; off the map the keeper
+      keeps chasing). Role view agreed: part A may be built (spec §11).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

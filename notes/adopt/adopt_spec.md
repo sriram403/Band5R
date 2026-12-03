@@ -504,6 +504,11 @@ Running tally: | when | run | lane | game s | process s | CPU mean / max | total
 
 ---
 
+**THE USER'S ANSWERS (2026-12-03, "ur picks"): U1 = A (keep the faster keeper), U2 = A (full, stop and report at
+steps 10-12 passing before 13-18 + the take), U3 = A (route round a ground bump now; the carry question to
+`POLISH.md` with its picture), U4 = A (R22: a target off the mapped ground -> the keeper continues its ordinary
+pursuit). Role view agreed with the R22 changes: part A may be built.**
+
 ## 12. REVIEW AMENDMENTS (binding; the referee, 2026-12-03, from `adopt_review_gpt.md`; disputes: none)
 
 GPT Astra 6.2 (high) reviewed this spec against the code (`notes/adopt/adopt_review_gpt.md`). The referee applies its
