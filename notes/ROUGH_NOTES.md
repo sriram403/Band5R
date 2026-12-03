@@ -1305,3 +1305,71 @@ happened, the fix, and the habit to keep.
   walk.log right after launching; the last run's walk.log still said it, so the capture came before the game existed.
   Fix: the check removes walk.log before the launch. Habit: wait on a file only after removing (or time-stamping) the
   last run's copy.
+- **2026-12-03 (adoption builder 2, snag smoke), `eval` of a helper that awaits.** Assumed: a walk's `eval` runs any
+  PlayTest helper. Reality: `snag_p1_at` has `await` inside: "SCRIPT ERROR: Trying to call an async function without
+  await", the walk FAILED at step 3 (one short run, ~0.3 game min). Fix: `{"do": "call", "fn": ..., "args":
+  ["expr:..."]}` (call awaits and resolves expr: args). Habit: a helper with an await goes through `call`, never `eval`.
+- **2026-12-03 (adoption builder 2), stopping a chain script orphaned the walk it was starting.** I stopped my
+  background "three snag runs" script after run 1's error; run 2's `play_walk.sh` (pid 8912) and its booting game lived
+  on and held lane b's lock (`stop_lane.sh b`: "STILL RUNNING / NOT VERIFIED: the lock is held by live pid 8912").
+  Fix: stopped 8912 by exact pid, `stop_lane.sh b` again: verified. Habit: after stopping a script that launches
+  walks, run `stop_lane.sh <lane>` and read its verified line; a chain of runs stops itself on the first bad run
+  (check the previous run's WALK END before starting the next) instead of being killed from outside.
+- **2026-12-03 (adoption builder 2), a tools edit between a producer and its retry shows up in the retry's receipt.**
+  Assumed: only `game` + `test` matter for a staged retry (true for the selector). Reality: the old path's rv1 gate
+  also compares the `tools` hash, so the old-default receipt of my first worn retry lists "tools hash differs" (I had
+  edited stage_bench.py meanwhile) beside the real refusal reasons. And a `tools/live/` edit (the `test` group) would
+  have made the producer's points ineligible outright. Fix: no tools / walk edit between a producer and its retries
+  (the snag walk fix waited for the ghat retries). Habit: freeze tools + walks while a producer's points are in use.
+- **2026-12-03 (adoption builder 2), UI texts carry Godot's generated node names.** The picture's UI log named labels
+  `@Label@5318`: the numbers differ per game, so every text would read as an overlay difference. Fix: the compare
+  tool drops the number (`@Label@5318` -> `Label`). Habit: never key a cross-run compare on generated names.
+- **2026-12-03 (adoption builder 2), the ghat walk's note step failed once (1 of 2 fresh runs), cause NOT traced.**
+  `ghat_20261203_133919_10064` FAILED step 4 "P1 out: Naresh's note on the milestone" on its 34.5 game s limit: P1
+  walked to the note, aimed at it (`fail_3.png`: the red aim dot on the note, NO "[E]" prompt on screen), pressed E,
+  the note never read. Two games ran then (my lane-b snag smoke; CPU 55-79 %); the rerun alone
+  (`ghat_20261203_134140_*`) passed it. Not chased (not this job; budget). Suspects, most visible first: no prompt =
+  the aim ray missed the note's target at that frame (the look + 0.5 s wait at 2x, under load); the E tap landing in
+  the frame the look turned. Habit: a "flaky" walk step is a measurement question: next time it shows, picture the
+  aim ray at the E press.
+- **2026-12-03 (adoption builder 2), the staged ghat world lost the van's cap-blow count; the new events compare caught it.**
+  Assumed: a ghat point restores everything the step reads (the game save + the puzzle's vars; the stage check PASSED).
+  Reality: the first staged retry of step 16 logged a `cap 0` event the fresh run never had: the point saved
+  `cap_blows` 1 (the test's event state), the game save leaves `Camper.cap_blows` out, so the retry ran with 0 while
+  the ghat's own `_cap_blows_seen` came back as 1 -> a second blow would NOT bring the Problem back (`Ghat.gd:793`,
+  `>` compare). Two controls also misread because of it (dropped = SAME, no-end = DIFFERENT): the clean pair must be
+  SAME before its controls mean anything. Fix: StageV2 saves / restores / checks `van.cap_blows` (plant
+  `stage_no_capblows`); a new producer (the test code changed). Habit: a counter the game save drops is invisible to a
+  pose / hands check; the events compare with the logger restored is what sees it: run it before trusting a point.
+- **2026-12-03 (adoption builder 2), the staged hold let the van's temperature run.** Assumed: "held still" holds
+  everything the step reads. Reality: the hold disables the puzzle and the creatures, not the van (a disabled RigidBody
+  leaves the physics space), so the van cooled 0.17 C over the 0.48 game s hold: both retries logged `cool104` at
+  103.8 where the fresh run read 104.0 (two candidates identical -> a cause, not noise; the 0.1 s logger and the
+  0.35 C/s cooling put it at ~0.5 s = the hold). Fix: the point saves the van's temperature, the release sets it back
+  and checks it (plant `stage_temp_drift`). Habit: list every node that still runs during a hold and what clock it
+  advances (temperature, fuel, timers), not only the ones held.
+- **2026-12-03 (adoption builder 2), a plant that matches the default is invisible on that point.** `stage_ev_fresh`
+  (the logger left empty) read SAME on producer 3's point: there the logger's own default (hot = boiled) equals the
+  saved state; the phantom only shows when the cool-down finished in the step before (producer 2, the rs2 pair). Fix:
+  a direct field-by-field check of the logger's state at the release (the plant FAILS on any point). Habit: before
+  trusting a plant's end-to-end effect, check that this point's state differs from what the plant falls back to.
+- **2026-12-03 (adoption builder 2), my run chain ran both plants after its clean run failed.** Assumed: "stop when a
+  run has no WALK END" was the stop rule I wanted. Reality: the clean snag run FAILED (with a WALK END), so both plant
+  runs went on and proved nothing (~1.4 game min). Fix: a chain's clean run must PASS (`WALK END: DONE`) before any
+  plant run starts. Habit: write the chain's stop rule as the outcome needed, not "it ended".
+- **2026-12-03 (adoption builder 2), the snag smoke's forced snag never showed P1 in its snapshot.** Assumed: P1 placed
+  where the box goes, then the box moved 3 m, puts P1 in the snag tick's query. Reality: SnagWatch records at the
+  LET-GO from the PREVIOUS tick's snapshot (box at its hold point, nothing touching: `snag_2_1.json` dist 0.04,
+  touching []); a one-tick 3 m move never has a held snapshot beside P1 (picture `snag_2_1_a.png`: P1 metres away).
+  Fix: P1 placed INTO the held box first (held snapshots touching P1), then the box moved off. Habit: read when the
+  watcher takes its evidence before writing the move that should feed it.
+- **2026-12-03 (adoption builder 2), the snag query plant hid nothing on players.** Assumed: the old query (the item's
+  own mask) is why players went missing, so a box pushed into P1 makes the plant FAIL. Reality: the box's own mask is
+  1|2|8|16|64, players (2) included: `snag_query_old` run `snagsmoke_20261203_140413_8760` named P1 and PASSED. What
+  that mask leaves out is layer 32, the creature layer (the keeper). Fix: a still test body on layer 32 stood into the
+  box too; the plant now FAILS (`..._140645_18320`). Habit: before writing a plant's scenario, list what the old rule
+  really excludes (read the masks / layers), and aim the scenario at that.
+- **2026-12-03 (adoption builder 2), `json.dump` reformatted the hand-laid manifest.** My add-rows script rewrote all
+  29 rows of `v8_manifest.json` (+294 / -38 lines) to append 13. Caught on `git diff --stat`; restored from git; the
+  script now inserts rows as text before the list closes (+14 / -1). Habit: a file laid out by hand gets a text
+  insert, and `git diff --stat` after any generated write.

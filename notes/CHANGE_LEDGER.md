@@ -1417,3 +1417,75 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   directly, and missing through the selector with its guard off: each refused by the game before the setup, no step
   begun) / PLANT=stage_refuse_old FAIL 13:18:58 (the point loaded, step 10 began; the run was stopped from outside at
   13:19 because the check waited for the step's end: ~1.3 game min lost, see the mistake log). ~2.5 game min.
+
+## 2026-12-03 Adoption B1 (test code): a worn box is staged WORN, on a short bench of its own
+- **Changed:** `StageV2.load_point` picks a point's worn box up and wears it (`enter_box`; plant `stage_no_wear`:
+  picked up, not worn); new walk `tools/live/stage_worn.json` (`make_stage_worn.py`; `PlayTest.sw_setup`: the van 115 m
+  up Beach Road inside the keeper's wake, TowerBox2 beside P2; P2 picks it up, gets under it, lifts it off by real
+  input). Check row adopt/stage_worn (`stage_cmp_check.py same <fresh> <staged> 3 4`).
+- **Could break:** any staged point with a worn box (now worn, before: left in the hands); nothing else reads the
+  bench's PlayTest helpers.
+- **Results:** fresh `stage_worn_20261203_133515_15752`, staged `stage_worn_20261203_133641_15944` stage check PASS,
+  compare SAME (box landing 0.001 m, keeper path 0.0 m over 15 samples, events 0 / 0 with receipts); plant
+  `stage_worn_20261203_133726_17076` STAGE BAD (p2.held / in_box / box / crouching), FAILED before step 4's first input.
+
+## 2026-12-03 Adoption B2 (tools + test code): the compare tool judges by step index, with receipts
+- **Changed:** `tools/method/stage_bench.py` rewritten: outcome lines without the walk-total line (plant env
+  `CMP_TOTAL_OLD=1`); events per step by index, payloads compared in order; a per-step observer receipt
+  (`<i>.stepobs.json` `events_n`, `observer_done`; LiveControl counts `_ev_n` per step); end state from the next point or
+  `<run>/end_stage.json` (new, written by LiveControl at the walk's end); landing, keeper path; MISSING / LOST ->
+  UNRESOLVED, never SAME over a gap. The test event logger's state is saved in the stage block and restored at the
+  release (plant `stage_ev_fresh`). Archived pairs `tools/method/fixtures/stage_cmp/` (`make_stage_cmp.py`). Checks
+  `tools/method/stage_cmp_check.py total | phantom | controls | same` (rows adopt/cmp_total, cmp_events_old,
+  cmp_events, cmp_controls).
+- **Could break:** anything reading the old stage_bench output (only the S1' / S4 notes did); every run folder gets
+  `end_stage.json` and `<i>.stepobs.json` grows a few fields.
+- **Results:** `total` PASS / CMP_TOTAL_OLD=1 FAIL; `phantom` PASS (the old S4-16 pair: cool104 named, UNRESOLVED).
+  Live ghat (after the two restore fixes below): producer `ghat_20261203_135640_3108`, staged step 16
+  `ghat_20261203_140036_17716`: `same ... 15` PASS (events 2 / 2, receipts 2 / 2, SAME), `controls` PASS (clean SAME;
+  dropped / changed DIFFERENT; lost, no receipt, no end UNRESOLVED); plant `stage_ev_fresh` `ghat_20261203_140103_20224`
+  STAGE BAD "event logger state differs from the point (16)" (a field-by-field logger check at the release, added
+  because on this point the empty logger's default equals the saved state: the end-to-end phantom needs a point whose
+  cool-down ended in the step before; on producer 3 the plant read SAME, `ghat_20261203_135345_19924`).
+
+## 2026-12-03 Adoption B2 findings (test code): the van's cap-blow count and temperature in a staged point
+- **Changed:** StageV2 saves `van.cap_blows` and `van.temp` in the stage block; cap_blows is restored at the load and
+  checked (plant `stage_no_capblows`); the temperature, which runs on through the hold (the van is not held), is set
+  back at the release and checked (plant `stage_temp_drift`). Rows adopt/stage_capblows, adopt/stage_temp.
+- **Could break:** points recorded before it (no keys: not restored, not checked, as before; all older points are
+  ineligible anyway, the test code changed). A step that needs the van's temperature to move during the hold (none).
+- **Results:** cap gap found by the B2 compare on `ghat_20261203_134202_1868` vs `ghat_20261203_134737_7576` (a
+  staged-only `cap 0` event; `Ghat.gd:793` would not bring the Problem back on a second blow). Temperature gap found on
+  `ghat_20261203_134924_19012` vs `ghat_20261203_135318_7984` (cool104 at 103.8 vs 104.0; the plant-free
+  `..._135345_19924` read the same 103.8: deterministic). Proved on producer 4: clean `ghat_20261203_140036_17716`
+  ("temperature set back 103.8275 -> 103.9967", check PASS, compare SAME); `stage_temp_drift` `..._140130_20364`
+  STAGE BAD "van.temp at the release"; `stage_no_capblows` `..._140156_10960` STAGE BAD "van.cap_blows: 1.0 vs 0".
+
+## 2026-12-03 Adoption leftovers (test code): the snag hook's verdict and query, the side picture
+- **Changed:** `SnagWatch.surface_verdict` skips floor-angle faces (support) and names the kinds left (ground, player,
+  piece; plant `snag_verdict_old`); the snag query uses the full mask (plant `snag_query_old`: the item's own mask
+  1|2|8|16|64, which leaves the creature layer 32 out); `PlayTest.shot_side`'s placement ray hits from inside (plant
+  `shot_inside_old`) and logs what the camera point is inside. Walk `snagsmoke` step 3 stands P1 and a still body on
+  layer 32 into the held box before the box is moved off; step 4 replays C0's archived snag
+  (`tools/method/fixtures/snag_c0_tower_9_1.json`). Checks: the walk; `tools/method/snag_shot_check.py`. Rows
+  adopt/snag_verdict, snag_query, snag_shot.
+- **Could break:** snag verdicts read before ("mixed" now names the kinds); side pictures placed differently (no
+  longer inside a body).
+- **Results:** clean `snagsmoke_20261203_140538_20220` DONE (touching Player1 + CreatureLayerProbe, C0 -> "piece",
+  both pictures outside); `snag_verdict_old,shot_inside_old` `..._140610_5852` FAILED step 4, its picture a inside
+  the van (`snag_shot_check.py` FAIL "camera inside: Camper"); `snag_query_old` `..._140645_18320` FAILED step 3 (the
+  creature-layer body missing). Earlier rounds: r1 eval of an async helper; r2 the one-tick move never put P1 in a
+  held snapshot; r3 the plant hid nothing (players are in the box's own mask).
+
+## 2026-12-03 Adoption R9 (test + tools code): the review's gaps
+- **Changed:** the stage hold compared with its start EVERY tick (coolant, held litres, keeper pos, hands, box,
+  inputs; plant `stage_hold_blip`); the step observer samples the keeper's path every 0.25 game s and the first
+  physical input apart from the dispatch (plant `stage_kp_perturb`); `tools/live.py old_default_receipt` writes what
+  the OLD path would have chosen into run.json (`tools/method/old_default_check.py`, `--doctor`); every picture
+  writes its on-screen UI texts (`<tag>_ui.json`), the compare reports the overlay difference. Rows
+  adopt/hold_every_tick, kp_path, old_default.
+- **Could break:** a staged hold that really changes something now FAILS where the ends-only compare passed (that is
+  the point); `tools/live.py` STAGE runs print one more line.
+- **Results:** hold plant `stage_worn_20261203_133826_1308` STAGE BAD "van.coolant 1.0 -> 1.1 (hold tick 10)" (ends-only
+  compare: none); kp clean 0.0 m PASS / plant `stage_worn_20261203_133752_17752` 2.005 m FAIL; old_default PASS on the
+  worn and ghat retries, `--doctor` FAIL.
