@@ -1512,5 +1512,6 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   cw_sidestep_short, cw_keeper_off_patch, cw_nav_lifetime), cw_navround (cw_keeper_round_time), the synthetic
   cw_nav_no_engine_errors; tower (A0). NOT run on the final code: cw_round, cw_mist, cw_jump and the other t_cw_*
   (the A-close area pass), see `notes/adopt/adopt_result_A.md`.
-- **Results:** in `notes/adopt/adopt_result_A.md` (11 rows PROVED by prove_cw + A0 by hand; nav_round_wide,
-  keeper_no_lastbit, keeper_offmap_drag without a planted run; runs under appdata/method/prove_cw/).
+- **Results:** in `notes/adopt/adopt_result_A.md` (12 rows PROVED by prove_cw + A0 by hand; keeper_offmap_drag
+  proved 22:02 on the final code; nav_round_wide, keeper_no_lastbit without a planted run; runs under
+  appdata/method/prove_cw/).
