@@ -1,0 +1,80 @@
+{
+ "name": "snagsmoke",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "1 F1 Puzzles: the coast watchtower",
+   "max": 30,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The coast watchtower"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "both on foot at the tower",
+     "expr": "p1().seat == null and p2().seat == null and _cw() != null",
+     "within": 10
+    }
+   ]
+  },
+  {
+   "name": "2 (declared) P2 handed the top box at its hold point, held 1 s",
+   "max": 15,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "_cw().boxes[2].set('global_position', p2().hold_point(_cw().boxes[2]))"
+    },
+    {
+     "do": "eval",
+     "expr": "p2().pick_up(_cw().boxes[2])"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "P2 holds the box",
+     "expr": "tw_holds_box(2)",
+     "within": 5
+    }
+   ]
+  },
+  {
+   "name": "3 (declared) the held box moved 3 m off its hold point: a forced snag",
+   "max": 15,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "p2().held.set('global_position', p2().held.global_position + Vector3(3.0, 0.3, 0.0))"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "the box let go",
+     "expr": "p2().held == null",
+     "within": 5
+    }
+   ]
+  }
+ ]
+}

@@ -102,6 +102,7 @@ var _step_rec: Array = []        ## v8: [i, name, tspeed asked, engine scale, ti
 var _limits := {}                ## v8: {step name: game ms} from the message (measured steps)
 var _allow_logged := {}          ## v8: "<step>|<allow name>" logged once
 var sv                           ## StageV2 (idea test 2)
+var snag: SnagWatch = null       ## adoption C0: a carried item's snag, evidence in the snag tick (SnagWatch.gd)
 var _walk_running := false       ## a watched walk is playing its steps (the step observer stops with it)
 var _first_unix := {}            ## step index -> unix time of its first action (idea test 2's timing, both arms)
 var _stage_info := {}            ## a staged resume's record (end.json "stage")
@@ -1053,6 +1054,8 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	if _fail != "":
 		return await _end_walk(steps, start, from, t0)
 	_watcher(ctx)
+	snag = SnagWatch.new(self)       # adoption C0: every tick, a held item's snapshot; a snag pauses for its pictures
+	snag.run(ctx)
 	var i := start
 	while i < steps.size() and _fail == "":
 		if FileAccess.file_exists(dir + "/abort"):
@@ -1228,6 +1231,10 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	# v8 (spec 5, RULING): the stuck picture FIRST, before the releases: from the side, a temporary camera (no
 	# player moved); how far the mover went since the latch is logged, and named on the picture if > 0.3 m
 	var pictures: Array = []
+	if snag != null:                 # adoption C0: a snag's pictures being rendered finish first
+		var ws := Time.get_ticks_msec()
+		while snag.busy and Time.get_ticks_msec() - ws < 5000:
+			await pt.get_tree().process_frame
 	if not _stuck.is_empty():
 		var w0 := Time.get_ticks_msec()
 		while not bool(_stuck.get("shot_done", false)) and Time.get_ticks_msec() - w0 < 5000:
@@ -1262,7 +1269,8 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	var st_extra := {"step_ms": _step_ms.duplicate(), "step_rec": _step_rec.duplicate(), "pictures": pictures,
 		"picture": pictures[0] if not pictures.is_empty() else "", "plants": Plant.all(), "limits": _limits,
 		"elsewhere": _elsewhere.duplicate(true), "first_action_unix": _first_unix.duplicate(), "stage": _stage_info.duplicate(true),
-		"t0_unix": _t0_unix, "fail_to_end_g_ms": fail_to_end}
+		"t0_unix": _t0_unix, "fail_to_end_g_ms": fail_to_end,
+		"snags": snag.records.map(func(r): return {"snag": r["snag"], "step": r["step"], "verdict": r["verdict"], "line": r["line"], "pictures": r["pictures"]}) if snag != null else []}
 	if not _stuck.is_empty():
 		st_extra["mover"] = String(_stuck["mover"])
 		st_extra["blocker"] = String(_stuck["blocker"])
