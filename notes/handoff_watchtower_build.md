@@ -7,7 +7,9 @@
   into P1 behind B1's fallen wall (a walk-route item for part C).
 - **Builder 3 (part A) DIED at the start** on the WORK account's 5-hour limit (reset 15:10): no commits, no game
   runs, no code left (only builder 1/2's line-ending-only diffs + two `*.times.json` in `adopt`: leave them).
-- **Next action:** start a NEW builder 3 from `notes/adopt/build_A.md` (unchanged; work account per the user, Opus
+- **The user (15:45): the new thread FIRST gives the user a full update (so far / now / next, costs), THEN discusses
+  building the rest with the user; no child starts before that talk.**
+- **Next action (after that talk):** start a NEW builder 3 from `notes/adopt/build_A.md` (unchanged; work account per the user, Opus
   5.5 high, fast off; say the cost first: ~2-3.5 h, 25-40 game min, caps 5 h / 53), a game meter on `adopt`
   (`extras/referee/game_meter.py <adopt root> extras/referee/meter_adopt_b3b.log`) + a Monitor at 42 / 53 game min.
   Then GPT Astra review + fresh Claude audit of S..A (task files to write: like `../dev/notes/idea_tests/
