@@ -1307,3 +1307,14 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
     if the first press missed;
   - step 11: P1 goes round B1's end too, and stands 1.8 m back from the chimney (was stuck on both).
   **Could break:** only walk `tower` (and its recording); **covered by** the walk itself, run fresh to the end.
+
+## 2026-12-02 Idea test 1 (branch `nav1`, not merged): the keeper's opt-in path switch + the nav bench
+- **`scripts/creatures/Creature.gd`:** `var nav_agent: NavigationAgent3D = null`; in `_move` the direction comes from
+  `_nav_dir()` (the agent's next path point) ONLY when `nav_agent` is set; null = today's straight steering, line for
+  line. Two counters added, `unstick_sidesteps` / `unstick_hops`, counted in `_unstick` (read by the bench only).
+  **Could break:** nothing while `nav_agent` is null (nothing in the game sets it); the counters only add.
+  **Covered by:** `t_nav_s4` BASELINE (null agent: reproduced take 2's block on the chimney, 1 side-step) and
+  `tower` ("walks its round of the tower's base" PASS). `tower`'s "stamping the beach" FAIL also fails on g16's exact
+  scripts: older than this change.
+- **`scripts/dev/NavBench.gd` (new) + `t_nav_bake / s1 / s2 / s3 / s4 / s8` in PlayTest:** test code only. Result:
+  `notes/idea_tests/nav_result.md`.

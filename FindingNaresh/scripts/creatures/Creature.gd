@@ -93,6 +93,13 @@ var _detour := Vector3.ZERO
 var _detour_t := 0.0
 var _detour_side := 1.0
 var _detours := 0                     ## sidesteps in a row that didn't free it
+## Idea test 1 (notes/idea_tests/nav_spec.md A6; a trial, off by default): a NavigationAgent3D on a baked map. When
+## set, it steers at the agent's next path point instead of straight at its goal; the goal, the stop radius (on the
+## FINAL goal), the funnels and _unstick stay as they are. null = the straight steering, unchanged. Only the
+## NavBench (test code) sets it.
+var nav_agent: NavigationAgent3D = null
+var unstick_sidesteps := 0            ## every side-step _unstick starts (counted always; the trial reads them)
+var unstick_hops := 0                 ## every hop back _unstick makes (a stuck event the game hides)
 var van_interest := 0.0              ## s left of wanting to be at the van
 ## A puzzle steering it (the ghat's Problem): called while it has nothing
 ## else on its mind; returns {"goal": Vector3, "speed": float, "face":
@@ -767,7 +774,7 @@ func _move(delta: float) -> void:
 			spd = RETURN_DRIFT
 		if _dir_speed > 0.0:
 			spd = _dir_speed
-		v = to.normalized() * spd
+		v = (to if nav_agent == null else _nav_dir(goal, to)).normalized() * spd
 		v = _unstick(v, delta)
 		var want := atan2(-v.x, -v.z) if v.length() > 0.05 else atan2(-to.x, -to.z)
 		if turn_cap > 0.0:
@@ -814,14 +821,26 @@ func _unstick(v: Vector3, delta: float) -> Vector3:
 		# in the shed's crate stack in a long test run, no direction free):
 		# a hop back the way it came, out of it
 		_detours = 0
+		unstick_hops += 1
 		global_position += -v.normalized() * 1.2 + Vector3.UP * 0.2
 		reset_physics_interpolation()
 		return Vector3.ZERO
+	unstick_sidesteps += 1
 	_detour_side = -_detour_side
 	var side := Vector3(-v.z, 0.0, v.x).normalized() * _detour_side
 	_detour = (side + v.normalized() * 0.3).normalized()
 	_detour_t = DETOUR_S
 	return _detour * v.length()
+
+
+## Idea test 1: the direction to the nav agent's next path point (the agent re-plans when the goal moves > 0.5 m).
+## Falls back to the straight line when the agent has nothing to give (at the end of its path).
+func _nav_dir(goal: Vector3, to: Vector3) -> Vector3:
+	if nav_agent.target_position.distance_to(goal) > 0.5:
+		nav_agent.target_position = goal
+	var nx := nav_agent.get_next_path_position() - global_position
+	nx.y = 0.0
+	return nx if nx.length() > 0.05 else to
 
 
 func _flat_dist(p: Vector3) -> float:
