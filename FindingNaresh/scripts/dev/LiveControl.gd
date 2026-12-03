@@ -877,6 +877,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	if DirAccess.dir_exists_absolute(rdir):
 		return {"ok": false, "fail": "points folder %s exists already (a run ID is used once)" % _run, "log": []}
 	DirAccess.make_dir_recursive_absolute(rdir)
+	print("[live] run %s" % _run)   # adoption B4: binds the kept game.log to its run
 	var identity: Dictionary = msg.get("identity", {})
 	_json_out(rdir + "/walk.json", walk)
 	_json_out(rdir + "/run.json", {"run": _run, "walk": _walk_name, "identity": identity, "from": from,
@@ -1263,6 +1264,16 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 		await pt.shot("walk_fail")
 		shot = ProjectSettings.globalize_path(pt.shots_dir + "/test_walk_fail.png")
 		pictures.append(shot)
+		# adoption B4 (2026-12-03): the failure picture KEPT in the run folder (fail_<i>.png); the shared
+		# test_walk_fail.png is overwritten by the next failing run. Plant: EVIDENCE_OFF=1 / pic skips it.
+		var eoff := OS.get_environment("EVIDENCE_OFF")
+		if _run != "" and eoff != "1" and eoff != "pic":
+			var kept := "%s/points/%s/fail_%d.png" % [dir, _run, _fail_i]
+			var cp := DirAccess.copy_absolute(shot, ProjectSettings.globalize_path(kept))
+			if cp == OK:
+				pictures.append(ProjectSettings.globalize_path(kept))
+			else:
+				_say("evidence: the failure picture could not be kept in the run folder (error %d)" % cp)
 	mw.flush(_movers_path())
 	pt.goals.clear()
 	pt.van_goal = {}
