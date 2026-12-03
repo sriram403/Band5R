@@ -81,6 +81,12 @@ being built and tested), so this always shows where the work is right now.
       for main = quit when a scenario never starts. **Rest split into 3 small jobs, in a row** (same copy):
       `notes/adopt/build_A_r1.md` (plants re-proved, ~8-12 game min), `build_A_r2.md` (area pass A-close, ~10-15),
       `build_A_r3.md` (chase clip + teardown error, ~6-10).
+      **r1 DONE ~22:25** (20 min, 7.2 game min; `adopt` `6a1a6ee`): 6 / 6 cw_nav plants re-proved on the final code;
+      the 2 round plants can't fail (fix 2 masks them; fix 1 unreached); NEW: cw_sidestep_short stalls 3 / 5 clean
+      (keeper pinned on the chimney's corner; lead: state carried from the chase). Referee picks (no wait): B
+      (replace, keep the old rows) + the stall first, on a bench. Order now: **r1c** (`build_A_r1c.md`, the corner pin,
+      may change game code) -> **r1b** (`build_A_r1b.md`, a keeper-only round plant + a check reaching fix 1) -> r2 ->
+      r3. Meter baseline before r1c: 52.2 proc.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
