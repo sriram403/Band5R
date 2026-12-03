@@ -70,6 +70,8 @@ tools/method/stop_lane.sh "$LANE" --own
 # autoq (2026-11-17): a FAILED walk qualifies its resume point by itself (new games, child mode); never inside a
 # qualification / probe child (AUTOQ_CHILD=1), never with AUTOQ=0 (staged proofs)
 run=$(grep -m1 "^RUN " "$out" | awk '{print $2}')
+# adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
+[ -n "$run" ] && python tools/method/evidence.py "$live/points/$run" "$runlog"
 res=$(grep -m1 "^RESULT: " "$out")
 refl=$(grep -m1 "^REFUSED" "$out")
 rm -f "$out"

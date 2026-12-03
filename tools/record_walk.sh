@@ -121,6 +121,8 @@ if [ "$crc" -eq 5 ] || [ "$crc" -eq 6 ] || [ -z "$run" ]; then
 	exit 5
 fi
 rdir="$live/points/$run"
+# adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
+python tools/method/evidence.py "$rdir" "$runlog"
 if [ -n "$GATE_ONLY" ]; then
 	rm -f "$parts/$tag.avi"
 	echo "$rdir" >> "$parts/gate_runs"
@@ -142,5 +144,6 @@ fi
 lf="$live/points/${w}_last_fail.json"
 python -c "import json;d=json.load(open('$lf'));print(d['point']);open('$parts/resume_step','w').write(d['step']);open('$parts/gate_step','w').write(d['step'])" > "$parts/resume_point"
 cp "$parts/resume_point" "$parts/gate_point"
+END="FAILED at '$(cat "$parts/resume_step")'"; END="${END:0:200}"
 echo "TAKE FAILED at '$(cat "$parts/resume_step")' (point $(cat "$parts/resume_point")): fix it, then record a FRESH take: tools/record_walk.sh $w --fresh (TESTING_METHOD v7: fresh takes for acceptance; a plain rerun tries the resume gate, which refuses after any game fix)"
 exit 1
