@@ -62,6 +62,11 @@ being built and tested), so this always shows where the work is right now.
       events plant invisible on one point, stop check on the planted walk); the R9 extras found nothing. Pick: strict.
       **The user: A (start part A now, strict, personal).** `build_A.md` unchanged except the account line (part A has
       no R9-like group to trim). Referee moved to a NEW thread on the personal account (~21:10); it starts builder 3.
+      **BUILDER 3 STARTED (2nd try, ~21:20 PC clock)**: fresh Claude Opus 5.5 high, PERSONAL (claudeAgent), fast off;
+      task `notes/adopt/build_A.md`; caps 5 h / 53 game min (stop at 4 h / 42); meter
+      `extras/referee/meter_adopt_b3b.log` + a referee Monitor at 42 / 53 and on a stalled meter. Referee on the same
+      account: if the window runs low, a timer to its reset (or the work account), never idle. Next when A is done:
+      GPT Astra review + fresh Claude audit of S..A (task files to write), then builder 4 (part C).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

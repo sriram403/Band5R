@@ -1,3 +1,10 @@
+# LIVE STATUS (2026-12-03 ~21:20 PC clock): BUILDER 3 RUNNING (part A, personal account)
+- Referee thread on personal started builder 3 from `notes/adopt/build_A.md` (Opus 5.5 high, fast off; caps 5 h / 53
+  game min); meter `extras/referee/meter_adopt_b3b.log` + Monitor at 42 / 53. **Never a second builder on this live
+  one.** If this thread dies: read the builder's thread first. Next: when its result page
+  `../adopt/notes/adopt/adopt_result_A.md` lands, write the GPT review + Claude audit task files for S..A (shape like
+  `../dev/notes/idea_tests/nav_result_review_gpt_task.md` / `nav_result_audit_task.md`), start both, then builder 4.
+
 # LIVE STATUS (2026-12-03 21:10 PC clock): ADOPTION JOB, REFEREE ON THE PERSONAL ACCOUNT = start builder 3 now
 - The user (thread "Adoption job: restart builder 3", ~21:05): (1) the PERSONAL account for BOTH the referee and every
   Claude builder (GPT stays on work Codex: Astra only there); when the personal window runs low, set a timer to its
