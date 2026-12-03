@@ -1449,3 +1449,16 @@ happened, the fix, and the habit to keep.
   `sidestep_no_lift`. Habit: when "identical inputs, different outcome", log what the body TOUCHES each tick (collider,
   normal, depth) before chasing carried state; a probe of test moves in 8 directions (as it stands and lifted a little)
   tells "wedged by a thing" from "caught on the floor" in one run.
+
+- **2026-12-03 (adoption r1b), an arrival bound set by feel let a planted hold pass as an arrival.** Assumed: a goal
+  ~0.5 m past the map's edge and "reached = within 0.4 m" separate the last-bit plant from the clean walk. Reality: the
+  clean keeper stops at 0.29 m (its 0.30 m stop rule); the planted one held 0.42-0.44 m short, jittered, side-stepped
+  and crept to 0.40 m by 9.3 s, so the plant PASSED (run 1). Fix: the goal 0.55-0.95 m past the edge (still under the
+  1.0 m "off the map" rule), reached = 0.35 m (the stop + one tick), and a due time (walk / speed + 1.5 s); run 2:
+  clean 0.28 m in 5.73 s, plant held 0.63 m short, PROVED. Habit: set a check's bound from the game's own rule (here
+  the 0.30 m stop) plus the clean run's spread, and put the planted state's size well past it; also bound the TIME,
+  since a held state can creep.
+- **2026-12-03 (adoption r1b), a plant that acts on both sides of a comparison proves nothing.** The round's check
+  compares the lap with the map against the lap without it, so a slower keeper in both laps would cancel out. The
+  keeper-only plant acts only while the map is bound (`keeper_nav_slow`). Habit: for a relative check, ask which side
+  a plant moves before running it.

@@ -144,8 +144,14 @@ ROWS = {
     "sidestep_no_lift": ("cw_nav", ["cw_sidestep_short"]),
     "nav_leak": ("cw_nav", ["cw_nav_lifetime", "cw_nav_no_engine_errors"]),
     "nav_query_early": ("cw_nav", ["cw_nav_no_engine_errors"]),
+    # r1 (2026-12-03): NOT reached on the final code (fix 2 masks fix 1 on the round; the keeper ignores the margin):
+    # kept, not removed (removing a planted control needs the user's OK)
     "nav_round_wide": ("cw_navround", ["cw_keeper_round_time"]),
     "keeper_no_lastbit": ("cw_navround", ["cw_keeper_round_time"]),
+    # r1b: the round's time check gets a keeper-only plant that must exceed its 3 % (5 % slower on its map), and
+    # fix 1 its own scene (a goal 0.6 m beyond the map's edge). "<plant>@<tag>": the same plant on another row.
+    "keeper_nav_slow": ("cw_navround", ["cw_keeper_round_time"]),
+    "keeper_no_lastbit@lastbit": ("cw_lastbit", ["cw_keeper_last_bit"]),
     "keeper_no_offpatch": ("cw_nav", ["cw_keeper_off_patch"]),
     "keeper_offmap_drag": ("cw_navround", ["cw_keeper_round_time"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
@@ -158,7 +164,7 @@ ROWS = {
 def run(scen, plant):
     lane = os.environ.get("LANE", "")
     env = dict(os.environ)
-    env["ARGS"] = ("--method-fixture=%s" % plant) if plant else ""
+    env["ARGS"] = ("--method-fixture=%s" % plant.split("@")[0]) if plant else ""
     env["NO_CHECK"] = env.get("NO_CHECK", "")
     t0 = time.time()
     out = subprocess.run(["sh", "tools/run_test.sh", scen], cwd=ROOT, env=env, capture_output=True, text=True,

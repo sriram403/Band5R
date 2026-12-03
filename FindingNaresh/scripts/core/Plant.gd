@@ -182,9 +182,12 @@ extends RefCounted
 ##   nav_tight       A3 (test code): the player's routed profile radius 0.30, less than the body (the path grazes)
 ##   keeper_no_nav   A4: the keeper's agent never set (today's straight steering)
 ##   keeper_wrong_map A4 (F2): the keeper's agent bound to another map (the player's, else the world's default)
-##   nav_round_wide  A4: the keeper's profile radius 2.0
+##   nav_round_wide  A4: the keeper's profile radius 2.0 (r1: NOT reached on the final code, kept: the keeper ignores
+##                   the margin by design; removing it needs the user's OK)
 ##   keeper_no_lastbit A4: the keeper holds at its map's nearest point when its route is used up (no last bit
-##                   straight): its round stalls at K4, 0.6 m inside the patch's edge margin (found 2026-12-03)
+##                   straight): its round stalls at K4, 0.6 m inside the patch's edge margin (found 2026-12-03).
+##                   r1: the round no longer reaches it (fix 2 masks it); r1b: its own scene cw_lastbit catches it
+##   keeper_nav_slow A4 (r1b): the keeper 5 % slower while its map is bound (keeper only; the round's time check)
 ##   keeper_offmap_drag A4: the keeper standing off its map is steered onto it by the agent (not its ordinary way):
 ##                   dragged sideways into the tower's slanted leg on its K3 -> K4 leg (found 2026-12-03)
 ##   keeper_no_offpatch A4 (U4): a target off the mapped patch -> the keeper stops at the map's edge (not chosen)

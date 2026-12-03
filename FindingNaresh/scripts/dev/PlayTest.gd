@@ -7265,6 +7265,144 @@ func t_cw_navround() -> void:
 	_ts_set(1.0)
 
 
+## A4 fix 1 (r1b, 2026-12-03): the keeper, ON its map, walks to a goal 0.55-0.95 m beyond the map's edge (the patch's
+## border margin, open ground, a clear line picked by rays), as its round's corner K4 did in r8. Its route ends at the
+## map's nearest point, short of the goal: the last bit must go straight. Declared setup (never claimed as proven): the
+## Puzzles jump, a fresh spawn with its agent bound, the keeper placed 8 m inside the edge, passive, its director
+## replaced by one fixed goal at its round's speed. Everything after is the game's own steering.
+## The state the plant breaks is counted per tick: route used up + goal not reached + the keeper on its map.
+## Plant keeper_no_lastbit: it holds at the map's edge and never gets there.
+func t_cw_lastbit() -> void:
+	_cw_speed_on()
+	var cw := _cw()
+	await _cw_jump()
+	await wait(1.0)
+	cw.reset(true)
+	await physics_frames(2)
+	cw.spawn()
+	var w0 := GameClock._ms
+	while cw.nav_agent == null and GameClock._ms - w0 < 3000:
+		await get_tree().physics_frame
+	var cr := cw.creature
+	var np := cw.nav_patch()
+	var map: RID = cr.nav_map
+	if cw.nav_agent == null or not map.is_valid():
+		check(false, "cw_keeper_last_bit: the keeper's agent bound to its map (it never was: the scene cannot run)")
+		return
+	var c := np.centre
+	var base := cw.layby - c
+	base.y = 0.0
+	base = base.normalized()
+	var space := cr.get_world_3d().direct_space_state
+	var pick := {}
+	var tried: Array[String] = []
+	for ang: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 80.0, -80.0, 100.0, -100.0, 120.0, -120.0]:
+		var d := base.rotated(Vector3.UP, deg_to_rad(ang))
+		var t_edge := np.half / maxf(absf(d.x), absf(d.z))
+		var out := c + d * (t_edge + 2.0)
+		out.y = Landscape.ground(out.x, out.z)
+		var e := NavigationServer3D.map_get_closest_point(map, out)        # the map's edge on this line
+		# run 1 (0.47 m beyond): the planted hold sat at 0.42-0.44 m, too near the clean stop (0.29): far enough that
+		# a hold can't pass for an arrival, still under NAV_OFF (1.0: beyond it the goal counts as off the map)
+		var g := e + d * 0.85
+		g.y = Landscape.ground(g.x, g.z)
+		var cg := NavigationServer3D.map_get_closest_point(map, g)
+		var g_gap := NavBench._flat(cg, g)
+		var ks := e - d * 8.0
+		ks.y = Landscape.ground(ks.x, ks.z)
+		var k_gap := NavBench._flat(NavigationServer3D.map_get_closest_point(map, ks), ks)
+		var clear := g_gap >= 0.55 and g_gap < 0.95 and absf(cg.y - g.y) < 2.0 and k_gap < 0.2
+		var side := Vector3(-d.z, 0, d.x)
+		if clear:
+			for h: float in [0.4, 1.2]:
+				for s: float in [-0.45, 0.0, 0.45]:
+					var a: Vector3 = ks + side * s + Vector3.UP * h
+					var b: Vector3 = g + d * 1.0 + side * s + Vector3.UP * h
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, [cr.get_rid()])).is_empty():
+						clear = false
+		tried.append("%+.0f deg goal gap %.2f keeper gap %.2f %s" % [ang, g_gap, k_gap, "ok" if clear else "no"])
+		if clear:
+			pick = {"g": g, "ks": ks, "e": e, "g_gap": g_gap, "ang": ang}
+			break
+	log_line("cw lastbit: lines tried: %s" % ", ".join(tried))
+	if pick.is_empty():
+		check(false, "cw_keeper_last_bit: no clear line to a goal in the map's edge margin found (the scene cannot run)")
+		return
+	var g: Vector3 = pick["g"]
+	var ks: Vector3 = pick["ks"]
+	var old_dir: Callable = cr.director
+	cr.global_position = ks + Vector3(0, 0.05, 0)
+	var to := g - ks
+	cr.rotation.y = atan2(-to.x, -to.z)
+	cr.velocity = Vector3.ZERO
+	cr.reset_physics_interpolation()
+	cr.dormant = false
+	cr.passive = true
+	cr.target = null
+	cr.suspicion = 0.0
+	cr.state = Creature.State.WANDER
+	cr.set("_noticed_t", 99.0)
+	cr.director = func() -> Dictionary: return {"goal": g, "speed": CoastWatch.KEEPER_SPEED}
+	log_line("cw lastbit: line %+.0f deg; the keeper at %s (on its map), the goal %s, %.2f m beyond the map's edge %s; %.2f m to walk" % [
+		float(pick["ang"]), _f3v(ks), _f3v(g), float(pick["g_gap"]), _f3v(pick["e"]), NavBench._flat(ks, g)])
+	var g0 := GameClock._ms
+	var held := 0                     # ticks: route used up, goal not reached, the keeper on its map (the plant's state)
+	var reached_ms := -1
+	var min_d := INF
+	var off_goal_seen := false
+	var trace: Array[String] = []
+	var tr_ms := -1000
+	var still_ms := 0
+	var still_max := 0
+	var held_run := 0
+	var last := cr.global_position
+	# its walk at its round's speed + 1.5 s (the clean run 1: 8.6 m in 5.52 s; the planted hold crept to 0.40 m by 9.3 s)
+	var due_ms := int((NavBench._flat(ks, g) / CoastWatch.KEEPER_SPEED + 1.5) * 1000.0)
+	while GameClock._ms - g0 < 15000:
+		await get_tree().physics_frame
+		if cr.nav_agent == null:
+			break
+		var dg := NavBench._flat(cr.global_position, g)
+		min_d = minf(min_d, dg)
+		var fin := cr.nav_agent.is_navigation_finished()
+		var own_gap := NavBench._flat(NavigationServer3D.map_get_closest_point(map, cr.global_position), cr.global_position)
+		off_goal_seen = off_goal_seen or cr.nav_off_goal
+		if fin and dg > 0.35 and own_gap <= Creature.NAV_OFF:
+			held += 1
+			held_run += 1
+		else:
+			held_run = 0
+		var moved := NavBench._flat(cr.global_position, last)
+		last = cr.global_position
+		if moved < 0.002 and dg > 0.35:
+			still_ms += int(1000.0 / Engine.physics_ticks_per_second)
+			still_max = maxi(still_max, still_ms)
+		else:
+			still_ms = 0
+		if GameClock._ms - tr_ms >= 500:
+			tr_ms = GameClock._ms
+			trace.append("%.1f:d%.2f %s%s own%.2f v%.2f" % [(GameClock._ms - g0) / 1000.0, dg, "F" if fin else "-", "O" if cr.nav_off_goal else "-",
+				own_gap, Vector2(cr.velocity.x, cr.velocity.z).length()])
+		if reached_ms < 0 and dg <= 0.35:
+			reached_ms = GameClock._ms - g0
+		if reached_ms >= 0 and GameClock._ms - g0 > reached_ms + 1000:
+			break
+		if reached_ms < 0 and (still_ms >= 4000 or held_run * 1000 >= 4000 * Engine.physics_ticks_per_second):
+			break                         # held short 4 s: the plant's picture, no need to wait out the deadline
+	var end_d := NavBench._flat(cr.global_position, g)
+	var cp_end := NavigationServer3D.map_get_closest_point(map, cr.global_position)
+	log_line("cw lastbit: trace every 0.5 s (t:distance finished/off-goal own-map-gap speed): %s" % " ".join(trace))
+	log_line("cw lastbit: reached %s (%.2f s), at the end %.2f m from the goal (closest %.2f), %.2f m off its map, held-state ticks %d, longest stand-still short of it %.2f s, goal flagged off the map %s" % [
+		reached_ms >= 0, reached_ms / 1000.0, end_d, min_d, NavBench._flat(cp_end, cr.global_position), held, still_max / 1000.0, off_goal_seen])
+	await shot_side("cw_lastbit_end", cr.global_position, g, Vector3.FORWARD, "", "the keeper and its goal beyond the map's edge")
+	check(reached_ms >= 0 and reached_ms <= due_ms and held > 0 and not off_goal_seen and end_d <= 0.35,
+		"cw_keeper_last_bit: on its map, its route used up %.2f m short (held-state ticks %d > 0), the keeper walks the last bit straight to a goal %.2f m beyond the map's edge: reached %s in %.2f s (<= %.2f), ends %.2f m from it (<= 0.35), goal on the map's route %s" % [
+		float(pick["g_gap"]), held, float(pick["g_gap"]), reached_ms >= 0, reached_ms / 1000.0, due_ms / 1000.0, end_d, not off_goal_seen])
+	cr.director = old_dir
+	cw.reset()
+	_ts_set(1.0)
+
+
 func t_tower() -> void:
 	var b: LevelBuilder = boot.builder
 	var cw := get_tree().get_first_node_in_group("coast_watch") as CoastWatch

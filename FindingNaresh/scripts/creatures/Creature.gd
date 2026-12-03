@@ -785,6 +785,8 @@ func _move(delta: float) -> void:
 			spd = RETURN_DRIFT
 		if _dir_speed > 0.0:
 			spd = _dir_speed
+		if nav_agent != null and Plant.on("keeper_nav_slow"):
+			spd *= 0.95                  # planted (A4 r1b): 5 % slower while its map is bound (only the keeper has one)
 		v = (to if nav_agent == null else _nav_dir(goal, to)).normalized() * spd
 		v = _unstick(v, delta)
 		var want := atan2(-v.x, -v.z) if v.length() > 0.05 else atan2(-to.x, -to.z)

@@ -1529,3 +1529,18 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Covered by:** cw_nav (cw_sidestep_short 5 / 5 clean; plants sidestep_no_lift and sidestep_full PROVED). NOT run:
   the other keeper / creature scenes (the ghat's creature scenes, cw_round, the gyms): the A-close / area pass.
 - **Results:** `notes/adopt/adopt_result_A.md` section r1c.
+
+## 2026-12-03 Adoption r1b (plant + test code): the round's keeper-only plant and a check for the last bit
+- **Changed (game, plant-guarded only):** `creatures/Creature.gd _move`: plant `keeper_nav_slow` (5 % slower while the
+  keeper's map is bound). `core/Plant.gd`: documented; nav_round_wide / keeper_no_lastbit marked "not reached on the
+  final code (r1)".
+- **Changed (test):** `PlayTest`: new scene `t_cw_lastbit` (check `cw_keeper_last_bit`: the keeper on its map walks to
+  a goal 0.55-0.95 m past the patch's edge and must reach it; counts route-finished + short + on-map ticks).
+  `tools/method/prove_cw.py`: rows keeper_nav_slow (cw_navround) and `keeper_no_lastbit@lastbit` (cw_lastbit); a row
+  key `<plant>@<tag>` passes only `<plant>` to the game. Old rows kept.
+- **Could break:** nothing in play (the new line acts only with the plant on). The new scene replaces the keeper's
+  director for its walk and puts it back; it depends on a clear line from the patch towards the lay-by (it fails
+  loudly "no clear line" if a change to the area blocks all 13 tried).
+- **Covered by:** prove_cw: keeper_nav_slow PROVED (clean `cw_navround__clean__1796318051.log`), keeper_no_lastbit@lastbit
+  PROVED (clean `cw_lastbit__clean__1796317975.log`).
+- **Results:** `notes/adopt/adopt_result_A.md` section r1b.

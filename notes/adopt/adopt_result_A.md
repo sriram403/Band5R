@@ -4,7 +4,8 @@ Builder: builder 3, Claude Opus 5.5 (high), PERSONAL account. Start 21:10, end ~
 adopt; part A's work is commit `fa529ca`, and this page + the last plant's proof are the next commit. No push or merge.
 Stopped by the user's order (the referee, 21:58): finish the off-map steering's plant, stop, hand over.
 
-**Status per row (detail below):** DONE A0, A1, A2, A3, A5, A6, A8 · PARTLY A4 · NOT STARTED A7, A-close.
+**Status per row (detail below):** DONE A0, A1, A2, A3, A5, A6, A8 · PARTLY A4 (r1b: patrol round DONE; the chase
+clip left) · NOT STARTED A7, A-close.
 
 **Game minutes counted:** **44.7 proc min** (every game added up: 41.6 in `appdata/cpu/session_a.tsv` to 21:55 + 3.1
 in `session_a2.tsv` 21:58-22:02), **28.1 wall min with a game running** (25.0 + 3.1). CPU mean 33 % / max 96 % (first
@@ -30,7 +31,7 @@ No adopt game is running now (checked 22:03: 0 Godot processes; 11780 / 16216 we
 | A4 moving chase (R14) | DONE except the clip | cw_keeper_chase_moving: P2 walks off with the real stick (7.3 m), caught 2.48 s, 0 side-steps, min gap 0.51 m, LOS at the catch | keeper_no_nav (min gap 0.05 m) | r16 (final code, 21:54, lane a seg log): PASS |
 | A4 target off the map (U4) | DONE | cw_keeper_off_patch: caught 11.6 m outside, goal flagged off-map, 0 s stand-still, still bound | keeper_no_offpatch (stops at the edge 7.8 s) `cw_nav__keeper_no_offpatch__1796314710.log` | `cw_nav__clean__adoptA_r12.log`; r16 |
 | A4 lifetime (R17) | DONE | cw_nav_lifetime (reset, respawn, departure, scene exit all free) | nav_leak `cw_nav__nav_leak__1796313776.log` | r12, r16 |
-| A4 patrol round (R15) | **PARTLY** (r1: the check is proved able to fail; 2 of its 3 plants can't reach it) | cw_keeper_round_time: K4 / K1 with map vs without, same start, <= 3 %: **10.47 / 10.45 s (0.2 %), 45.25 / 45.07 s (0.4 %)** | **keeper_offmap_drag PROVED 22:02**: stopped against the tower leg at 7.5 s, 1 side-step, K4 59.2 % / K1 13.5 % late `cw_navround__keeper_offmap_drag__1796315428.log`. **r1: nav_round_wide NOT PROVED (PASS 0.0 / 0.7 %), keeper_no_lastbit NOT PROVED (PASS 0.2 / 0.4 %, identical to clean)**: the final steering never reaches either plant's state on this round (r1 section) | `cw_navround__clean__1796315331.log` (final code) |
+| A4 patrol round (R15) | **DONE (r1b)**: a keeper-only plant past the tolerance PROVED (keeper_nav_slow, K4 5.3 % / K1 4.8 % late, FAIL; fresh clean PASS on the r1c code); fix 1 has its own check cw_keeper_last_bit PROVED by keeper_no_lastbit (r1b section). The two r1 rows stay, marked "not reached on the final code" | cw_keeper_round_time: K4 / K1 with map vs without, same start, <= 3 %: **10.47 / 10.45 s (0.2 %), 45.25 / 45.07 s (0.4 %)** | **keeper_offmap_drag PROVED 22:02**: stopped against the tower leg at 7.5 s, 1 side-step, K4 59.2 % / K1 13.5 % late `cw_navround__keeper_offmap_drag__1796315428.log`. **r1: nav_round_wide NOT PROVED (PASS 0.0 / 0.7 %), keeper_no_lastbit NOT PROVED (PASS 0.2 / 0.4 %, identical to clean)**: the final steering never reaches either plant's state on this round (r1 section) | `cw_navround__clean__1796315331.log` (final code) |
 | A4 cw_nav plants on the final code | **DONE (r1, 22:11-22:14)** | the cw_nav rows above | all 6 PROVED again on the final code: keeper_wrong_map, keeper_no_nav, sidestep_full, nav_leak, nav_query_early, keeper_no_offpatch (r1 section) | fresh clean `cw_nav__clean__1796316026.log`: every cw_nav check PASS. **New: cw_sidestep_short failed as a side effect in 3 of those planted runs** (open bug below) |
 | A5 last bit | **DONE** | cw_nav_no_path (S8 boat top refused, 0 game ms, no input) + cw_nav_lastbit (goal 0.43 m off the chimney, path ends 0.18 m short, walked straight, ARRIVED) | nav_lastbit_any (Log x13 + Boat x152, STUCK) / nav_lastbit_off (SHORT) | `nav_lastbit__clean__1796313900.log` |
 | A6 engine errors | **DONE** | cw_nav_no_engine_errors (every navigation ERROR line + next line, to exit) | nav_query_early `cw_nav__nav_query_early__1796313816.log`; nav_leak | every clean nav run: 0 |
@@ -293,3 +294,88 @@ What the numbers say (bench 2, a pass and a pin in one game):
 - No engine-level fix (Jolt physics, a trimesh terrain, a smaller cell) tried: out of scope for a small job.
 - The bench's "recovered" rule (closer to P2 by 0.5 m after the side-step) can call a pinned round "OK" (bench 1
   rounds 3-4); the real check also needs excursion and a side-step, so it is not fooled; the bench line is.
+
+## r1b (round plant + last-bit check)
+
+Builder: r1b child, Claude Opus 5.5 (high), PERSONAL account. Task `main/notes/adopt/build_A_r1b.md` (the referee's
+pick B on r1's finding). **22:37-22:52 (PC clock, 2026-12-03), ~15 min builder time.** CPU sampler
+`adopt/appdata/cpu/session_r1b.tsv` (22:40:45-22:47:31, stopped; 0 Godot processes left, checked). **Game minutes:
+5.3 (6 games, one at a time, 316 s wall with a game alive incl. boot), CPU mean 39 % / max 68 % while a game ran.**
+Every run watched every 7-8 s (step, arrivals, errors); every run kept the compile check (no NO_CHECK).
+
+### Item 1: a keeper-only round plant past the tolerance (cw_keeper_round_time)
+**Repeatability first** (the five round logs on disk, the check's own numbers, same start phase):
+
+| Run | K4 nav / off / off again | K1 nav / off / off again | nav vs off | off vs off again |
+|---|---|---|---|---|
+| r1 clean (pre-r1c code) `cw_navround__clean__1796315331.log` | 10.47 / 10.45 / 10.45 s | 45.25 / 45.07 / 45.07 s | 0.2 / 0.4 % | 0.00 % |
+| **r1b fresh clean (r1c code)** `cw_navround__clean__1796318051.log` | 10.47 / 10.45 / 10.45 s | 45.25 / 45.07 / 45.07 s | 0.2 / 0.4 % | 0.00 % |
+| r1 nav_round_wide (immune) | 10.45 / 10.45 / 10.45 s | 45.40 / 45.07 / 45.07 s | 0.0 / 0.7 % | 0.00 % |
+| r1 keeper_no_lastbit (not reached) | 10.47 / 10.45 / 10.45 s | 45.25 / 45.07 / 45.07 s | 0.2 / 0.4 % | 0.00 % |
+
+- The lap without the map is bit-for-bit repeatable (10.45 / 45.07 s in 8 laps over 4 games, 0.00 %); the lap with
+  the map lands 0.0-0.7 % off it (worst K1 0.7 %). **The 3 % tolerance sits 2.3 points above the worst clean lap;** a
+  plant must move the nav lap more than 3 % to count (the review: "must exceed the threshold").
+- Why a plant on BOTH laps can't work: the check compares the nav lap with the off lap, so a slower keeper in both
+  cancels out. The plant must act only while the map is bound.
+- **Plant `keeper_nav_slow`** (`Creature.gd _move`, one plant-guarded line): `spd *= 0.95` while `nav_agent != null`.
+  Only the keeper ever has an agent (CoastWatch binds it), so no other creature changes; the shared speed table is not
+  touched. It models the bug class the check exists for: the map-bound steering costing the round time.
+
+| Run | cw_keeper_round_time | log |
+|---|---|---|
+| clean (fresh, r1c code) | **PASS** (K4 0.2 %, K1 0.4 %) | `cw_navround__clean__1796318051.log` (94 s wall) |
+| **keeper_nav_slow** | **FAIL: K4 nav 11.00 / off 10.45 s (5.3 %), K1 47.23 / 45.07 s (4.8 %)**: **PROVED**, no other FAIL | `cw_navround__keeper_nav_slow__1796318145.log` (95 s wall) |
+
+Margin: the plant shows 5.3 % against a 3 % bound and a 0.7 % clean worst. A 4 % slow-down would sit near the edge
+(about 3.5-4 % on the clock, as the corner wait at K4 dilutes K1); not tried.
+
+### Item 2: a check that reaches fix 1 (route used up -> the last bit straight): new scene `cw_lastbit`
+**Where:** NOT beside the chimney (the task's example), by the numbers: a hole's margin is the keeper's profile
+radius 0.40 m, its body 0.30 m, and a walk stops 0.30 m from its goal. A goal the body can reach beside a wall is at
+most 0.40 - 0.30 = 0.10 m inside the margin, under the 0.30 m stop: the keeper "arrives" there with or without the last
+bit (not measured in a game; arithmetic from `NavPatch.KEEPER_R`, `Creature.BODY_R`, `_move`'s stop). A chase can't show
+it either (`CATCH` 1.5 m takes P2 from the map's edge). The real case is r8's: a walk goal past the **patch's edge**
+(K4 sat 0.6 m beyond it), under `NAV_OFF` 1.0 m so it is not flagged off the map. So the scene does that.
+
+`t_cw_lastbit` (PlayTest.gd), declared setup (never claimed as proven): the Puzzles jump, a fresh spawn, wait for the
+agent bound; a line out of the patch towards the lay-by picked by rays (clear at 0.4 / 1.2 m, +-0.45 m side); the map's
+edge on it found with the map's own nearest point; the goal 0.85 m past that edge (accepted when its map gap is
+0.55-0.95 m); the keeper placed 8 m inside the edge, on its map (gap < 0.2 m), passive, its director replaced by that
+one goal at its round's speed (1.5 m/s). Then only the game's steering. Per tick: distance to the goal, agent finished,
+goal flagged off the map, the keeper's own map gap; **the plant's state counted**: route finished + goal > 0.35 m + the
+keeper on its map (gap <= 1.0). Check: reached (<= 0.35 m) within walk / speed + 1.5 s, ends <= 0.35 m, the state
+counted > 0, the goal not flagged off the map. A hold of 4 s in that state ends the run early.
+
+| Run | goal past the edge | result | held-state ticks | log |
+|---|---|---|---|---|
+| run 1 clean (goal 0.6 m out, bound 0.4 m) | 0.47 m | PASS, reached 0.29 m in 5.52 s | 20 | `cw_lastbit__clean__1796317845.log` |
+| run 1 plant | 0.47 m | **PASS (wrongly)**: held at 0.42-0.44 m, one side-step from the jitter, crept to 0.40 m by 9.3 s, inside the loose 0.4 m bound | 277 | `cw_lastbit__keeper_no_lastbit@lastbit__1796317875.log` |
+| **run 2 clean** (goal 0.85 m out, bound 0.35 m + a due time) | 0.66 m | **PASS**: reached 0.28 m in 5.73 s (due 7.40), ended 0.40 m off its map, not flagged | 28 | `cw_lastbit__clean__1796317975.log` (30 s wall) |
+| **run 2 keeper_no_lastbit** | 0.66 m | **FAIL**: never reached, held 0.59-0.63 m short, 0.04 m off its map, 4 s in the state: **PROVED**, no other FAIL | 480 | `cw_lastbit__keeper_no_lastbit@lastbit__1796318005.log` (34 s wall) |
+
+So the state the plant breaks is reached in both runs (28 ticks clean: the route used up, then the last bit; 480 ticks
+planted: stuck in it). Run 1's lesson is in the mistake log. The prove script gained the row alias
+`keeper_no_lastbit@lastbit` (`prove_cw.py`: `<plant>@<tag>` runs plant `<plant>` on another row), so the old row stays.
+
+### Rows in `tools/method/prove_cw.py` now
+| Row | Scene | Check | Status |
+|---|---|---|---|
+| keeper_offmap_drag | cw_navround | cw_keeper_round_time | PROVED (builder 3, 22:02) |
+| **keeper_nav_slow** (new) | cw_navround | cw_keeper_round_time | **PROVED** (r1b, 22:47) |
+| **keeper_no_lastbit@lastbit** (new) | cw_lastbit | cw_keeper_last_bit | **PROVED** (r1b, 22:43) |
+| nav_round_wide | cw_navround | cw_keeper_round_time | not reached on the final code (r1), kept (removing needs the user's OK) |
+| keeper_no_lastbit | cw_navround | cw_keeper_round_time | not reached on the final code (r1), kept; the same plant is proved on its own scene above |
+
+### Pictures (looked at)
+| File | what I saw | judged |
+|---|---|---|
+| `adopt/FindingNaresh/_shots/test_cw_lastbit_end.png` (run 2 plant) | the keeper upright on open grass, feet on the ground, trees far behind, nothing between it and the goal | OK: the hold is on open ground, not a blocker |
+The round runs took no picture (the scene shoots only when a lap stops or misses a corner).
+
+### Not tested / open
+- The clean `cw_lastbit` picture was overwritten by the planted run (same file name); the clean trace (reached 0.28 m)
+  is the evidence.
+- The chimney-margin case was reasoned, not run (above).
+- One clean run of each scene only (the round: identical to r1's clean to 0.01 s; cw_lastbit: two cleans, 5.52 / 5.73
+  s with different goals). The A-close area pass and the chase clip are still open (hand-over items 3-5).
