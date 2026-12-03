@@ -98,6 +98,16 @@ var _detours := 0                     ## sidesteps in a row that didn't free it
 ## FINAL goal), the funnels and _unstick stay as they are. null = the straight steering, unchanged. Only the
 ## NavBench (test code) sets it.
 var nav_agent: NavigationAgent3D = null
+## adoption A4 (U4 = A): the map the agent routes on. A goal off that mapped ground (the deck, a player beyond the
+## patch) is chased the ordinary way (straight, the funnels, _unstick), as before; perception is unchanged.
+var nav_map := RID()
+var nav_off_goal := false             ## the current goal lies off the map (> NAV_OFF m from it)
+const NAV_OFF := 1.0
+## adoption A8 (set by its owner, e.g. the coast keeper; -1 = as before: the speed it was going at): a side-step's
+## pace and its longest run (m) before it re-aims
+var sidestep_speed := -1.0
+var sidestep_max := INF
+var sidestep_log: Array = []          ## each side-step: {"at": Vector3, "ms": game ms} (tests measure the excursion)
 var unstick_sidesteps := 0            ## every side-step _unstick starts (counted always; the trial reads them)
 var unstick_hops := 0                 ## every hop back _unstick makes (a stuck event the game hides)
 var van_interest := 0.0              ## s left of wanting to be at the van
@@ -805,7 +815,7 @@ func _move(delta: float) -> void:
 func _unstick(v: Vector3, delta: float) -> Vector3:
 	if _detour_t > 0.0:
 		_detour_t -= delta
-		return _detour * v.length()
+		return _detour * (v.length() if sidestep_speed <= 0.0 else sidestep_speed)
 	if _stuck_mark == Vector3.INF or global_position.distance_to(_stuck_mark) > 0.4:
 		_stuck_mark = global_position
 		_stuck_t = 0.0
@@ -830,14 +840,52 @@ func _unstick(v: Vector3, delta: float) -> Vector3:
 	var side := Vector3(-v.z, 0.0, v.x).normalized() * _detour_side
 	_detour = (side + v.normalized() * 0.3).normalized()
 	_detour_t = DETOUR_S
+	sidestep_log.append({"at": global_position, "ms": GameClock._ms})
+	if sidestep_speed > 0.0:
+		_detour_t = minf(DETOUR_S, sidestep_max / sidestep_speed)
+		return _detour * sidestep_speed
 	return _detour * v.length()
 
 
 ## Idea test 1: the direction to the nav agent's next path point (the agent re-plans when the goal moves > 0.5 m).
 ## Falls back to the straight line when the agent has nothing to give (at the end of its path).
+var _nav_was_off := false             ## the keeper stood off its map last tick (adoption A4): re-route when back on
+
+
 func _nav_dir(goal: Vector3, to: Vector3) -> Vector3:
 	if nav_agent.target_position.distance_to(goal) > 0.5:
 		nav_agent.target_position = goal
+		# adoption A4 (U4): a goal off the mapped ground -> the ordinary pursuit (straight), as before
+		if nav_map.is_valid():
+			var cp := NavigationServer3D.map_get_closest_point(nav_map, goal)
+			nav_off_goal = Vector2(cp.x - goal.x, cp.z - goal.z).length() > NAV_OFF or absf(cp.y - goal.y) > 2.0
+	if nav_off_goal:
+		if Plant.on("keeper_no_offpatch"):
+			# planted (A4): it stops at the map's edge (the pick the user turned down, U4)
+			if nav_agent.is_navigation_finished():
+				return Vector3.ZERO
+			var nx0 := nav_agent.get_next_path_position() - global_position
+			nx0.y = 0.0
+			return nx0
+		return to
+	# the keeper ITSELF off the mapped ground (its round's K3 / K4 side runs past the patch's edge): its ordinary
+	# steering until it is back on the map. Without it the agent drags it sideways onto the map first, through the
+	# tower's slanted leg (measured: a 1.5 s stop + a side-step, its first leg 59 % late; cw_keeper_round_time)
+	if nav_map.is_valid() and not Plant.on("keeper_offmap_drag"):
+		var cs := NavigationServer3D.map_get_closest_point(nav_map, global_position)
+		if Vector2(cs.x - global_position.x, cs.z - global_position.z).length() > NAV_OFF:
+			_nav_was_off = true
+			return to
+		if _nav_was_off:
+			# back on the map: a new route from HERE (the old one began where it stood off the map, behind it: it
+			# walked 5 m back to that route's first point, measured)
+			_nav_was_off = false
+			nav_agent.target_position = goal
+	# the route used up but the goal not reached (a goal in the map's edge margin, e.g. corner K4 0.6 m off the patch's
+	# border): the last bit straight, as the ordinary pursuit always did (U4; the walk helpers' last-bit rule, A5).
+	# Without it the agent holds at the map's nearest point and the round stalls there (cw_keeper_round_time).
+	if nav_agent.is_navigation_finished() and not Plant.on("keeper_no_lastbit"):
+		return to
 	var nx := nav_agent.get_next_path_position() - global_position
 	nx.y = 0.0
 	return nx if nx.length() > 0.05 else to

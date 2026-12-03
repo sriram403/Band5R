@@ -131,6 +131,21 @@ ROWS = {
     "tower_keys_kb": ("cw_texts", ["cw_texts_keys"]),
     # job 3: the head above the box (the avatar had no crouch pose)
     "box_head_out": ("cw_partner", ["cw_box_head_hidden"]),
+    # adoption part A (notes/adopt/adopt_spec.md §5 + §12; the result page notes/adopt/adopt_result_A.md)
+    "shell_in_chimney": ("cw_place", ["cw_shells_clear"]),
+    "nav_no_trees": ("nav_bake", ["cw_nav_trees_in"]),
+    "nav_tight": ("nav_clear", ["cw_nav_clear"]),
+    "nav_lastbit_any": ("nav_lastbit", ["cw_nav_no_path"]),
+    "nav_lastbit_off": ("nav_lastbit", ["cw_nav_lastbit"]),
+    "keeper_wrong_map": ("cw_nav", ["cw_keeper_map"]),
+    "keeper_no_nav": ("cw_nav", ["cw_keeper_map", "cw_keeper_chase_moving"]),
+    "sidestep_full": ("cw_nav", ["cw_sidestep_short"]),
+    "nav_leak": ("cw_nav", ["cw_nav_lifetime", "cw_nav_no_engine_errors"]),
+    "nav_query_early": ("cw_nav", ["cw_nav_no_engine_errors"]),
+    "nav_round_wide": ("cw_navround", ["cw_keeper_round_time"]),
+    "keeper_no_lastbit": ("cw_navround", ["cw_keeper_round_time"]),
+    "keeper_no_offpatch": ("cw_nav", ["cw_keeper_off_patch"]),
+    "keeper_offmap_drag": ("cw_navround", ["cw_keeper_round_time"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
     # 67.0 s, head_inward (60 deg in on its legs) 63.0 s, round_small (front leg 12 m before the ramp's foot) 31.5 s,
     # fov_wide with two loops 62.75 s, all >= 11.6 s needed: from the round's front half the ramp's own slab hides a
@@ -164,7 +179,29 @@ def verdicts(text):
         if v.get(cid) != "FAIL":
             v[cid] = m.group(1)
     errors = len(re.findall(r"SCRIPT ERROR", text))
+    # adoption A6: cw_nav_no_engine_errors is judged on the WHOLE process output through its exit (engine lines are
+    # not test lines): any ERROR naming navigation, a map query before sync, or leaked RIDs (the message's detail can
+    # sit on the next line, so each ERROR is read with its following line)
+    if "[nav] patch parsed" in text:
+        bad = nav_engine_errors(text)
+        v["cw_nav_no_engine_errors"] = "FAIL" if bad else "PASS"
+        if bad:
+            print("  engine errors: %s" % bad[:4])
     return v, errors
+
+
+NAV_ERR = re.compile(r"navigation|NavMap|NavRegion|map query|map synchroni[sz]ation|RID allocations|leaked at exit", re.I)
+
+
+def nav_engine_errors(text):
+    lines = text.splitlines()
+    out = []
+    for i, l in enumerate(lines):
+        if l.startswith("ERROR") or l.startswith("WARNING: ObjectDB") or "leaked at exit" in l:
+            both = l + " " + (lines[i + 1] if i + 1 < len(lines) else "")
+            if NAV_ERR.search(both):
+                out.append(both.strip()[:200])
+    return out
 
 
 def main(argv):

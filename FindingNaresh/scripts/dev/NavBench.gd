@@ -64,6 +64,13 @@ func run(which: String) -> void:
 	match which:
 		"bake":
 			await _case_bake()
+			await _case_trees()
+		"calib":
+			await _case_calib()
+		"clear":
+			await _case_clear()
+		"lastbit":
+			await _case_lastbit()
 		"s1":
 			await _case_s1()
 		"s2":
@@ -126,11 +133,14 @@ func _piece(nm: String) -> Dictionary:
 func _rect_gap(pc: Dictionary, w: Vector3) -> float:
 	if pc.is_empty():
 		return INF
-	var nd := pc["node"] as Node3D
-	var sz: Vector3 = pc["size"]
-	var l := nd.global_transform.affine_inverse() * w
-	var dx := maxf(absf(l.x) - sz.x * 0.5, 0.0)
-	var dz := maxf(absf(l.z) - sz.z * 0.5, 0.0)
+	# the piece's real ground footprint (a lying log by its length axis: CoastWatch.piece_foot)
+	var ft := CoastWatch.piece_foot(pc)
+	if ft.is_empty():
+		return INF
+	var off := w - (ft["o"] as Vector3)
+	off.y = 0.0
+	var dx := maxf(absf(off.dot(ft["ax"] as Vector3)) - float(ft["hx"]), 0.0)
+	var dz := maxf(absf(off.dot(ft["az"] as Vector3)) - float(ft["hz"]), 0.0)
 	return Vector2(dx, dz).length()
 
 
@@ -143,7 +153,39 @@ func _barrel_gap(w: Vector3) -> float:
 
 # --- the bake --------------------------------------------------------------------------------------------------------
 
+## adoption A2 / A6: the bench now uses the GAME's bake (NavPatch via CoastWatch.nav_patch(): the same parse, the
+## scatter trunks in, loose boxes out, ready = changed + probe, freed on reset). The player profile (0.45) is `map`.
+## The idea-test-1 bake below stays as `_bake_old` for the record (not called).
+var np: NavPatch = null
+
+
 func _bake() -> void:
+	np = await t.nav_player_patch()
+	if np == null:
+		navmesh = null
+		return
+	centre = np.centre
+	patch = np.patch
+	map = np.map_of("player")
+	navmesh = np.navmesh_of("player")
+	var pr: Dictionary = np.profiles["player"]
+	info = {"parse_ms": np.parse_ms, "bake_ms": pr["bake_ms"], "sync_ms": pr["sync_ms"], "faces": np.faces,
+		"polygons": navmesh.get_polygon_count(), "static_bodies": np.static_bodies, "scatter": np.scatter.size(),
+		"radius": pr["radius"]}
+	t.log_line("nav bake (NavPatch): parse %.1f ms (%d faces, %d static bodies, %d scatter shapes), player bake %.1f ms, %d polygons, ready in %.1f ms" % [
+		np.parse_ms, np.faces, np.static_bodies, np.scatter.size(), float(pr["bake_ms"]), navmesh.get_polygon_count(), float(pr["sync_ms"])])
+
+
+## The keeper's profile on the same patch, ready.
+func keeper_map() -> RID:
+	np.profile("keeper", NavPatch.KEEPER_R)
+	var w0 := GameClock._ms
+	while not np.ready("keeper") and GameClock._ms - w0 < 3000:
+		await t.get_tree().physics_frame
+	return np.map_of("keeper") if np.ready("keeper") else RID()
+
+
+func _bake_old() -> void:
 	var cw := t._cw()
 	var b1: Vector3 = cw.spots["B1"]["centre"]
 	var b3: Vector3 = cw.spots["B3"]["centre"]
@@ -588,6 +630,248 @@ func _case_bake() -> void:
 	await top_view("bake_chimney", ch, 14.0, [], [], [])
 
 
+## ---- adoption part A cases (the real walk helpers; checks named cw_nav_* for tools/method/prove_cw.py) ------------
+
+## A2: every scatter trunk in the patch, found INDEPENDENTLY (a physics query of the live shapes, not NavPatch's own
+## walk), has no map within (its radius + the profile's radius - 0.05) of its centre at walkable height, for both
+## profiles; a nearby walkable control (r + R + 1.2 m out, 8 ways) is on the map for at least one trunk, so an empty
+## or disconnected map cannot pass; and the count is >= 1. Plant nav_no_trees (the scatter skipped) -> FAIL.
+func _case_trees() -> void:
+	var space := t.get_tree().get_first_node_in_group("world_root").get_viewport().find_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bxs := BoxShape3D.new()
+	bxs.size = Vector3(patch.size.x + 4.0, patch.size.y, patch.size.z + 4.0)
+	q.shape = bxs
+	q.transform = Transform3D(Basis(), patch.get_center())
+	q.collision_mask = 1
+	var hits := space.intersect_shape(q, 4096)
+	var trunks: Array = []
+	var seen := {}
+	for h in hits:
+		var col = h["collider"]
+		if not (col is StaticBody3D) or not String((col as Node).name).begins_with("Tile"):
+			continue
+		var sb := col as StaticBody3D
+		var si := int(h["shape"])
+		var ow := sb.shape_find_owner(si)
+		var key := "%d/%d" % [sb.get_instance_id(), ow]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var sh := sb.shape_owner_get_shape(ow, 0)
+		if not (sh is CylinderShape3D):
+			continue
+		var o := (sb.global_transform * sb.shape_owner_get_transform(ow)).origin
+		var rr := (sh as CylinderShape3D).radius
+		# edge overlap by the trunk's actual extent
+		if o.x + rr < patch.position.x or o.x - rr > patch.end.x or o.z + rr < patch.position.z or o.z - rr > patch.end.z:
+			continue
+		trunks.append({"pos": o, "r": rr, "tile": String(sb.name)})
+	await keeper_map()
+	var ok := trunks.size() >= 1
+	var lines: Array[String] = []
+	var controls := {"player": 0, "keeper": 0}
+	for tr in trunks:
+		var o: Vector3 = tr["pos"]
+		var g := Landscape.ground(o.x, o.z)
+		var at := Vector3(o.x, g, o.z)
+		var parts: Array[String] = []
+		for prof in ["player", "keeper"]:
+			var rad := float(np.profiles[prof]["radius"])
+			var cp := np.closest(prof, at)
+			var dd := _flat(cp, o)
+			var need := float(tr["r"]) + rad - 0.05
+			if dd < need:
+				ok = false
+			var ctl := 0
+			for k in 8:
+				var a := TAU * k / 8.0
+				var c := o + Vector3(cos(a), 0, sin(a)) * (float(tr["r"]) + rad + 1.2)
+				c.y = Landscape.ground(c.x, c.z)
+				var cc := np.closest(prof, c)
+				if _flat(cc, c) < 0.3 and absf(cc.y - c.y) < 0.6:
+					ctl += 1
+			if ctl > 0:
+				controls[prof] = int(controls[prof]) + 1
+			parts.append("%s map %.2f m off (need >= %.2f)%s, controls %d/8" % [prof, dd, need, "" if dd >= need else " FAIL", ctl])
+		lines.append("%s r %.2f at (%.1f, %.1f): %s" % [tr["tile"], float(tr["r"]), o.x, o.z, "; ".join(parts)])
+	for l in lines:
+		t.log_line("nav trees: " + l)
+	ok = ok and int(controls["player"]) >= 1 and int(controls["keeper"]) >= 1
+	_row({"case": "trees", "trunks": trunks.size(), "lines": lines, "controls": controls, "navpatch_scatter": np.scatter.size()})
+	t.check(ok, "cw_nav_trees_in: %d scatter trunk(s) in the patch (a live physics query), each with no map within its radius + the profile's - 0.05 for both profiles; walkable controls player %d / keeper %d trunks (>= 1 each)" % [
+		trunks.size(), int(controls["player"]), int(controls["keeper"])])
+	await top_view("bake_patch", centre, HALF * 2.0, [], [], [])
+	if not trunks.is_empty():
+		var o0: Vector3 = trunks[0]["pos"]
+		await top_view("bake_trunk", o0, 10.0, [], [], [o0])
+
+
+## A3 calibration (testing §1: the judge on the reference first): S1 and S3's ten frozen pairs with the REAL P1 routed
+## helper and the player profile (0.45): every leg ARRIVED with 0 contacts expected; any contact gets its picture.
+func _case_calib() -> void:
+	var pairs: Array = []
+	var s1: Dictionary = cases.get("s1", {})
+	pairs.append({"why": "S1 open ground", "a": s1["a"], "b": s1["b"]})
+	for pr in cases.get("s3", []):
+		pairs.append(pr)
+	var clean := 0
+	var rows: Array[String] = []
+	for k in pairs.size():
+		var pr: Dictionary = pairs[k]
+		var a := _v(pr["a"])
+		var b := _v(pr["b"])
+		a.y = Landscape.ground(a.x, a.z)
+		b.y = Landscape.ground(b.x, b.z)
+		await t.place_player(t.p1(), a + Vector3(0, 0.05, 0), atan2(-(b - a).x, -(b - a).z))
+		await t.wait(0.3)
+		var r := await t.nav_walk_to(t.p1(), b, "calib %d" % k, 0.5, maxf(20.0, _flat(a, b) / 4.3 * 3.0 + 5.0))
+		var good := String(r["verdict"]) == "ARRIVED"
+		if good:
+			clean += 1
+		rows.append("%d %s: %s, contacts %d, loose %d, last_bit %.2f" % [k, pr.get("why", ""), r["verdict"], (r["contacts"] as Array).size(),
+			(r["loose"] as Array).size(), float(r["last_bit"])])
+		_row({"case": "calib", "pair": k, "why": pr.get("why", ""), "verdict": r["verdict"], "contacts": _eps(r["contacts"]),
+			"loose": _eps(r["loose"]), "last_bit": _r(float(r["last_bit"])), "time_s": _r(float(r["time_s"]) if r.has("time_s") else -1.0)})
+		if not good:
+			await top_view("calib_%d" % k, (a + b) * 0.5, maxf(14.0, _flat(a, b) + 6.0), Array(r.get("path", [])).map(func(v): return _a(v)), [], [a, b])
+	for l in rows:
+		t.log_line("nav calib: " + l)
+	t.check(clean == pairs.size(), "cw_nav_calib: the reference legs (S1 + S3's ten frozen pairs) with the real routed helper and the 0.45 profile: %d / %d ARRIVED with 0 contacts" % [clean, pairs.size()])
+
+
+func _eps(a: Array) -> Array:
+	return a.map(func(e): return {"body": e["body"], "ticks": e["ticks"], "point": _a(e["point"]), "normal": _a(e["normal"]),
+		"tick0": e["tick0"], "tick1": e["tick1"], "ms0": e["ms0"], "ms1": e["ms1"]})
+
+
+## A3: S2 chained: leg A (step 11's end -> the shell stand) then leg B FROM LEG A'S REAL END (-> the throw stand), the
+## real P1 routed helper, crouched; then P2's real routed pad helper on its own leg; then P2 carrying the box (handed
+## at its hold point: declared) back round. Plant nav_tight (player profile 0.30 < the body 0.34) -> ARRIVED WITH
+## CONTACT.
+func _case_clear() -> void:
+	var s2: Dictionary = cases.get("s2", {})
+	await _place_s2_scene()
+	var stand := t.tw_shell_stand()
+	var throw := t.tw_throw_stand()
+	var sh := t._tw_shell()
+	t.log_line("nav clear: shell %s at %s, stand %s, throw stand %s" % [sh.name if sh else "none", _s(t.tw_shell_at()), _s(stand), _s(throw)])
+	t.key(KEY_CTRL, true)
+	await t.physics_frames(6)
+	var ra := await t.nav_walk_to(t.p1(), stand, "s2 leg A", float(s2.get("arrive", 0.4)), 15.0)
+	var rb := await t.nav_walk_to(t.p1(), throw, "s2 leg B", 0.5, 15.0)
+	t.key(KEY_CTRL, false)
+	await t.physics_frames(6)
+	for r in [ra, rb]:
+		_row({"case": "clear", "leg": r["what"], "verdict": r["verdict"], "contacts": _eps(r["contacts"]), "loose": _eps(r["loose"]),
+			"last_bit": _r(float(r.get("last_bit", 0.0))), "time_s": _r(float(r.get("time_s", -1.0))), "start": _a(r["start"]),
+			"end": _a(r.get("end", Vector3.ZERO)), "shot": r.get("shot", "")})
+	await top_view("clear_p1", (stand + throw) * 0.5, 14.0, Array(rb.get("path", [])).map(func(v): return _a(v)), [], [stand, throw])
+	t.check(String(ra["verdict"]) == "ARRIVED" and String(rb["verdict"]) == "ARRIVED",
+		"cw_nav_clear: P1's real routed helper, leg A then leg B from A's real end, crouched: %s / %s (contacts %d / %d, loose %d / %d)" % [
+		ra["verdict"], rb["verdict"], (ra["contacts"] as Array).size(), (rb["contacts"] as Array).size(), (ra["loose"] as Array).size(), (rb["loose"] as Array).size()])
+	# P2, its real routed pad helper: its step-12 spot -> beside the throw stand (round the chimney's side)
+	var p2 := t.p2()
+	var p2_goal := throw + (throw - stand).normalized().cross(Vector3.UP) * 1.5
+	p2_goal.y = Landscape.ground(p2_goal.x, p2_goal.z)
+	var rc := await t.nav_walk_to(p2, p2_goal, "s2 P2 pad", 0.6, 15.0, true)
+	_row({"case": "clear", "leg": "P2 pad", "verdict": rc["verdict"], "contacts": _eps(rc["contacts"]), "loose": _eps(rc["loose"])})
+	t.check(String(rc["verdict"]) == "ARRIVED", "cw_nav_clear_p2: P2's real routed pad helper round the chimney's side: %s (contacts %d, loose %d)" % [
+		rc["verdict"], (rc["contacts"] as Array).size(), (rc["loose"] as Array).size()])
+	# P2 carries the box back to its step-12 spot (a clean control: an item held out in front on a routed leg)
+	var bx: CardboardBox = null
+	for b in t._cw().boxes:
+		if is_instance_valid(b) and String(b.name) == "TowerBox2":
+			bx = b
+	if bx != null:
+		if bx.stowed_in != null:
+			bx.unstow()
+		bx.global_position = p2.hold_point(bx)
+		bx.linear_velocity = Vector3.ZERO
+		p2.pick_up(bx)
+		await t.wait(1.0)
+		var back := _v(s2["p2"])
+		var rd := await t.nav_walk_to(p2, back, "s2 P2 carry", 0.6, 15.0, true)
+		_row({"case": "clear", "leg": "P2 carry", "verdict": rd["verdict"], "contacts": _eps(rd["contacts"]), "loose": _eps(rd["loose"]),
+			"item_lost": rd["item_lost"]})
+		await top_view("clear_p2", (p2_goal + back) * 0.5, 14.0, Array(rd.get("path", [])).map(func(v): return _a(v)), [], [p2_goal, back])
+		t.check(String(rd["verdict"]) == "ARRIVED" and not bool(rd["item_lost"]) and p2.held == bx,
+			"cw_nav_carry: P2 carrying the box on a routed leg round the chimney: %s, box still held %s (contacts %d)" % [
+			rd["verdict"], p2.held == bx, (rd["contacts"] as Array).size()])
+		t.log_line("nav clear: before the drop")
+		if p2.held != null:
+			p2.drop_held()
+		await t.wait(0.5)
+		t.log_line("nav clear: 0.5 s after the drop")
+
+
+## A5: S8 (the boat top: on the map, its own island) refused by the real helper before any input, timed from BEFORE
+## the query; a reachable near-edge goal (inside the map's margin by the chimney) needs the straight finish.
+## Plants: nav_lastbit_any (the finish at any distance: S8 walks) / nav_lastbit_off (no finish: the near goal SHORT).
+func _case_lastbit() -> void:
+	var s8: Dictionary = cases.get("s8", {})
+	var a := _v(s8["a"])
+	var b := _v(s8["b"])
+	a.y = Landscape.ground(a.x, a.z)
+	await t.place_player(t.p1(), a + Vector3(0, 0.05, 0), 0.0)
+	await t.wait(0.4)
+	var m0 := t.p1().global_position
+	var r := await t.nav_walk_to(t.p1(), b, "s8 boat top", 0.4, 10.0)
+	var w_after := Input.is_physical_key_pressed(KEY_W)
+	await t.wait(0.5)
+	var moved := _flat(t.p1().global_position, m0)
+	t.key(KEY_W, false)
+	_row({"case": "lastbit", "leg": "s8", "verdict": r["verdict"], "refuse_ms": r.get("refuse_ms", -1.0), "refuse_game_ms": r.get("refuse_game_ms", -1),
+		"moved": _r(moved), "path_end_gap": _r(float(r.get("path_end_gap", INF)))})
+	t.check(String(r["verdict"]) == "NO PATH" and int(r.get("refuse_game_ms", 99)) == 0 and moved < 0.05 and not w_after,
+		"cw_nav_no_path: the boat top refused by the real helper in the query's own tick (%s ms wall, %s game ms from before the query), no input, %.2f m moved" % [
+		str(r.get("refuse_ms", "-")), str(r.get("refuse_game_ms", "-")), moved])
+	# the near-edge goal: off the chimney's open face, inside the map's margin. The live player map (the bench's own
+	# handle was freed with the last patch: every query on it answered nothing)
+	np = await t.nav_player_patch()
+	var chp := _piece("Chimney")
+	var nd := chp["node"] as Node3D
+	var sz: Vector3 = chp["size"]
+	var pick := {}
+	for ax in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var nw: Vector3 = nd.global_transform.basis * ax
+		nw.y = 0.0
+		nw = nw.normalized()
+		var face: Vector3 = nd.global_position + nw * (absf(ax.x) * sz.x * 0.5 + absf(ax.z) * sz.z * 0.5)
+		# the map's edge sits ~0.6 m off a face (the 0.45 profile radius is ceiled to the 0.2 m cell); the body (0.34 m)
+		# can still stand 0.36 m off it: goals in that band are reachable only by the straight finish
+		var d := 0.44
+		var seen: Array = []
+		while d >= 0.355:
+			var g := face + nw * d
+			g.y = Landscape.ground(g.x, g.z)
+			var st := face + nw * 4.5
+			st.y = Landscape.ground(st.x, st.z)
+			var cg := _flat(np.closest("player", g), g)
+			var pth := np.path("player", st, g)
+			var eg := _flat(pth[pth.size() - 1], g) if pth.size() > 0 else INF
+			seen.append("%.2f:%.2f/%.2f" % [d, cg, eg])
+			if cg >= 0.18 and eg >= 0.18 and eg <= 0.65 and _flat(np.closest("player", st), st) < 0.2:
+				pick = {"goal": g, "start": st, "d": d, "gap": eg}
+				break
+			d -= 0.01
+		t.log_line("nav lastbit: face %s, d:closest/path-end gaps %s" % [str(ax), str(seen)])
+		if not pick.is_empty():
+			break
+	if pick.is_empty():
+		t.check(false, "cw_nav_lastbit: a near-edge goal by the chimney (0.36-0.44 m off a face, 0.18-0.65 m off the map) exists")
+		return
+	await t.place_player(t.p1(), (pick["start"] as Vector3) + Vector3(0, 0.05, 0), 0.0)
+	await t.wait(0.3)
+	var r2 := await t.nav_walk_to(t.p1(), pick["goal"], "near edge", 0.15, 10.0)
+	_row({"case": "lastbit", "leg": "near edge", "verdict": r2["verdict"], "d": pick["d"], "gap": _r(float(pick["gap"])),
+		"last_bit": _r(float(r2.get("last_bit", 0.0))), "contacts": _eps(r2["contacts"])})
+	await top_view("lastbit_near", pick["goal"], 8.0, Array(r2.get("path", [])).map(func(v): return _a(v)), [], [pick["start"], pick["goal"]])
+	t.check(String(r2["verdict"]) == "ARRIVED" and float(r2.get("last_bit", 0.0)) > 0.05,
+		"cw_nav_lastbit: a reachable goal %.2f m off the chimney's face (the path ends %.2f m short) reached by the straight finish: %s, last_bit %.2f, contacts %d" % [
+		float(pick["d"]), float(pick["gap"]), r2["verdict"], float(r2.get("last_bit", 0.0)), (r2["contacts"] as Array).size()])
+
+
 func _case_s1() -> void:
 	var s1: Dictionary = cases.get("s1", {})
 	if s1.is_empty():
@@ -788,7 +1072,7 @@ func _case_s4() -> void:
 			agent.height = HEIGHT
 			agent.avoidance_enabled = false
 			cr.add_child(agent)
-			agent.set_navigation_map(map)
+			agent.set_navigation_map(await keeper_map())
 		cr.nav_agent = agent
 		var ks := _v(s4["keeper"])
 		cr.global_position = ks + Vector3(0, 0.05, 0)
@@ -992,6 +1276,19 @@ func top_view(tag: String, at: Vector3, size: float, pth: Array, trail: Array, e
 			im.surface_set_color(Color(1, 0.9, 0.1, 1))
 			im.surface_add_vertex(Vector3(w1.x, nd.global_position.y + sz.y * 0.5 + 0.3, w1.z))
 			im.surface_add_vertex(Vector3(w2.x, nd.global_position.y + sz.y * 0.5 + 0.3, w2.z))
+	# adoption A2: the scatter trunks / rocks NavPatch put in (orange circles, their real radius)
+	if np != null:
+		for s in np.scatter:
+			var o: Vector3 = s["pos"]
+			if not box.has_point(o):
+				continue
+			var rr := float(s["r"])
+			for k in 16:
+				var a1 := TAU * k / 16.0
+				var a2 := TAU * (k + 1) / 16.0
+				im.surface_set_color(Color(1, 0.5, 0.0, 1) if s["kind"] == "trunk" else Color(0.8, 0.8, 0.8, 1))
+				im.surface_add_vertex(Vector3(o.x + cos(a1) * rr, Landscape.ground(o.x, o.z) + 0.4, o.z + sin(a1) * rr))
+				im.surface_add_vertex(Vector3(o.x + cos(a2) * rr, Landscape.ground(o.x, o.z) + 0.4, o.z + sin(a2) * rr))
 	im.surface_end()
 	var mi := MeshInstance3D.new()
 	mi.mesh = im

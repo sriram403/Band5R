@@ -176,6 +176,23 @@ extends RefCounted
 ##   bino_label_low  (job 3, general): the binoculars' zoom label sits on the HUD's controls line (split screen)
 ##   note_missing    L10: no note from Naresh at the lay-by
 ##   tower_keys_kb   L10: the watchtower's texts name keyboard keys only
+## Adoption part A (notes/adopt/adopt_spec.md §5 + §12; proved by tools/method/prove_cw.py, each plant alone):
+##   shell_in_chimney A1: the shells' push out of solid pieces skipped (TowerShell4 back inside the chimney)
+##   nav_no_trees    A2: NavPatch skips the scatter tile shapes (trunks and rocks out of the map)
+##   nav_tight       A3 (test code): the player's routed profile radius 0.30, less than the body (the path grazes)
+##   keeper_no_nav   A4: the keeper's agent never set (today's straight steering)
+##   keeper_wrong_map A4 (F2): the keeper's agent bound to another map (the player's, else the world's default)
+##   nav_round_wide  A4: the keeper's profile radius 2.0
+##   keeper_no_lastbit A4: the keeper holds at its map's nearest point when its route is used up (no last bit
+##                   straight): its round stalls at K4, 0.6 m inside the patch's edge margin (found 2026-12-03)
+##   keeper_offmap_drag A4: the keeper standing off its map is steered onto it by the agent (not its ordinary way):
+##                   dragged sideways into the tower's slanted leg on its K3 -> K4 leg (found 2026-12-03)
+##   keeper_no_offpatch A4 (U4): a target off the mapped patch -> the keeper stops at the map's edge (not chosen)
+##   nav_lastbit_any A5 (test code): a routed walk's straight finish at any distance (an unreachable goal walked at)
+##   nav_lastbit_off A5 (test code): no straight finish (a goal inside the map's margin is never reached)
+##   nav_query_early A6: NavPatch queries a map before the engine says it changed (an engine error)
+##   nav_leak        A6: NavPatch.free_all frees nothing (maps and regions leak)
+##   sidestep_full   A8: the keeper's side-step at the speed it was going (TAKE: ~11 m flung)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

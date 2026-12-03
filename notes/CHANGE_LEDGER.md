@@ -1489,3 +1489,28 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Results:** hold plant `stage_worn_20261203_133826_1308` STAGE BAD "van.coolant 1.0 -> 1.1 (hold tick 10)" (ends-only
   compare: none); kp clean 0.0 m PASS / plant `stage_worn_20261203_133752_17752` 2.005 m FAIL; old_default PASS on the
   worn and ghat retries, `--doctor` FAIL.
+
+## 2026-12-03 Adoption part A (GAME + test code): pathfinding for real (builder 3)
+- **Changed (game):** `world/NavPatch.gd` (new): one parse per keeper lifetime round the B1/B3 midpoint (52 x 52 m:
+  static layer-1 bodies, a terrain cut, the scatter tiles' trunks / rocks from their live shapes), profiles baked on
+  demand (keeper 0.40, player 0.45), ready = map_changed seen + a probe answered, `free_all`. `CoastWatch.gd`: shells
+  pushed >= 0.6 m out of every piece (`shell_clear_of_pieces`, no extra random draw), `piece_foot` (a lying log by its
+  length axis), the keeper's agent bound to the keeper map once ready (`nav_start` / `_nav_tick`), released on reset,
+  departure, gone and `_exit_tree`; the keeper's side-step at 1.3 m/s, at most 1.5 m. `Creature.gd`: `_nav_dir` -
+  a goal > 1 m off the map -> straight (U4); the keeper itself > 1 m off its map -> straight, re-routed when back on;
+  the route used up -> the last bit straight; the side-step speed / length / log.
+- **Changed (test):** `PlayTest`: t_tower's A0 check (the L9 pin rule), the routed helper `nav_walk_to` (verdicts
+  incl. ARRIVED WITH CONTACT, contacts per tick by the floor-angle rule, last bit, refusal timed before the query,
+  `p2_pad()` for a pad walk), `t_cw_nav` (map RID, moving chase, side-step, off-patch, lifetime incl. scene exit),
+  `t_cw_navround`, `cw_shells_clear` (`_cw_shells_check`); NavBench bake / calib / clear / lastbit cases on the game's
+  NavPatch, `_rect_gap` via `piece_foot`; LiveControl walk `"route": "nav"`; prove_cw rows; Plant docs.
+- **Could break:** every keeper scene (its steering now goes through the agent inside the patch: cw_round's sight,
+  ramp funnel, speed, corner checks; box carry), any shell-using walk step (TowerShell1 / 4 moved: nav_cases s2's
+  frozen shell stand may differ), anything reading `_rect_gap` (log pieces now measured along their length).
+- **Covered by:** cw_place (cw_shells_clear), nav_bake (cw_nav_trees_in), nav_calib, nav_clear (cw_nav_clear,
+  _p2, _carry), nav_lastbit (cw_nav_no_path, cw_nav_lastbit), cw_nav (cw_keeper_map, cw_keeper_chase_moving,
+  cw_sidestep_short, cw_keeper_off_patch, cw_nav_lifetime), cw_navround (cw_keeper_round_time), the synthetic
+  cw_nav_no_engine_errors; tower (A0). NOT run on the final code: cw_round, cw_mist, cw_jump and the other t_cw_*
+  (the A-close area pass), see `notes/adopt/adopt_result_A.md`.
+- **Results:** in `notes/adopt/adopt_result_A.md` (11 rows PROVED by prove_cw + A0 by hand; nav_round_wide,
+  keeper_no_lastbit, keeper_offmap_drag without a planted run; runs under appdata/method/prove_cw/).

@@ -495,6 +495,16 @@ func _build_dressing() -> void:
 			sh_at.append(c + Vector3(_rand(-2.0, 2.0), 0, _rand(-2.0, 2.0)))
 	sh_at.append(lp(36, 26))
 	sh_at.append(lp(18, 40))
+	# adoption A1 (level): a spot drawn inside a solid piece (idea test 1: TowerShell4 lay INSIDE the chimney's block)
+	# is pushed out to that piece's nearest edge + SHELL_CLEAR. No extra random draw, so every other placement of the
+	# puzzle stays exactly where it was. Planted `shell_in_chimney`: the push skipped (the old spots).
+	if not Plant.on("shell_in_chimney"):
+		for k in sh_at.size():
+			var was: Vector3 = sh_at[k]
+			sh_at[k] = shell_clear_of_pieces(sh_at[k])
+			if _flat(was, sh_at[k]) > 0.001:
+				print("[cw] TowerShell%d moved %.2f m out of a solid piece: (%.2f, %.2f) -> (%.2f, %.2f)" % [k, _flat(was, sh_at[k]),
+					was.x, was.z, sh_at[k].x, sh_at[k].z])
 	for k in sh_at.size():
 		var s := _shell()
 		# each its own name (job 4: ten "Shell"s under one parent became "@RigidBody3D@<n>": a save matched none of
@@ -516,6 +526,75 @@ func _build_dressing() -> void:
 			s.freeze = true
 		shells.append(s)
 		shell_laid.append(s.position)     # this node sits at the world's origin: local = world (tests)
+
+
+const SHELL_CLEAR := 0.6      ## a shell lies at least this far outside every solid piece's footprint (A1)
+
+
+## `w` pushed out of every placed piece's footprint (rotated) grown by SHELL_CLEAR, to the nearest edge; a few passes
+## in case one push lands in a neighbour. Built while this node and the world sit at the origin (local = world).
+func shell_clear_of_pieces(w: Vector3) -> Vector3:
+	var at := w
+	for _pass in 4:
+		var moved := false
+		for pc in pieces:
+			var ft := piece_foot(pc)
+			if ft.is_empty():
+				continue
+			var o: Vector3 = ft["o"]
+			var bx: Vector3 = ft["ax"]
+			var bz: Vector3 = ft["az"]
+			var off := at - o
+			off.y = 0.0
+			var lx := off.dot(bx)
+			var lz := off.dot(bz)
+			var hx := float(ft["hx"]) + SHELL_CLEAR
+			var hz := float(ft["hz"]) + SHELL_CLEAR
+			if absf(lx) >= hx or absf(lz) >= hz:
+				continue
+			if hx - absf(lx) < hz - absf(lz):
+				lx = (1.0 if lx >= 0.0 else -1.0) * (hx + 0.01)
+			else:
+				lz = (1.0 if lz >= 0.0 else -1.0) * (hz + 0.01)
+			at = o + bx * lx + bz * lz
+			moved = true
+		if not moved:
+			break
+	at.y = w.y
+	return at
+
+
+## A piece's footprint on the ground: centre, two flat unit axes, half sizes. A box stands upright (its own x / z).
+## A lying cylinder (a log: "cyl_r") is rolled onto its side, so its LENGTH runs along its own y axis (Build.solid_cyl
+## makes the length on y) while its "size" lists the length as z: read it by its real axis, or the log is measured
+## crosswise (adoption A1: a shell 0 m from a log passed the push-out).
+static func piece_foot(pc: Dictionary) -> Dictionary:
+	var nd := pc.get("node") as Node3D
+	if nd == null or not is_instance_valid(nd):
+		return {}
+	var sz: Vector3 = pc["size"]
+	var xf := nd.global_transform if nd.is_inside_tree() else nd.transform
+	var ax := xf.basis.x
+	var az := xf.basis.z
+	var hx := sz.x * 0.5
+	var hz := sz.z * 0.5
+	if pc.has("cyl_r"):
+		ax = xf.basis.y
+		hx = sz.z * 0.5
+		hz = float(pc["cyl_r"])
+		ax.y = 0.0
+		ax = ax.normalized()
+		az = Vector3(-ax.z, 0.0, ax.x)
+	else:
+		ax.y = 0.0
+		az.y = 0.0
+		ax = ax.normalized()
+		az = az.normalized()
+	return {"o": xf.origin, "ax": ax, "az": az, "hx": hx, "hz": hz}
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _shell() -> Carryable:
@@ -1059,6 +1138,7 @@ func _physics_process(delta: float) -> void:
 	_deck_tick(delta)
 	_leave_tick(delta)
 	_bed_tick()
+	_nav_tick()
 	_check_t -= delta
 	if _check_t > 0.0:
 		return
@@ -1135,6 +1215,14 @@ func spawn() -> void:
 	if not Plant.on("no_ramp_funnel"):
 		_funnel = _ramp_funnel()
 		Creature.funnels.append(_funnel)
+	# adoption A8 (keeper only, never the shared creature speed): a side-step is a person stepping aside, at its round's
+	# walking pace, ~1.5 m at most (idea test 1: at TAKE speed it was flung ~11 m in 1.6 s). Planted `sidestep_full`.
+	if not Plant.on("sidestep_full"):
+		creature.sidestep_speed = SIDESTEP_SPEED
+		creature.sidestep_max = SIDESTEP_MAX
+	# adoption A4: the keeper routes round the chimney, the hut wall and the trees on its own map (radius 0.40); the
+	# agent is bound only once that map is READY (until then today's straight steering: no query before the sync)
+	nav_start()
 	print("[cw] keeper spawned at K3, heading K%d" % (kp_target + 1))
 	var st = get_tree().current_scene.get("story")
 	if st != null and not st.flags.has("tower_seen"):
@@ -1143,6 +1231,79 @@ func spawn() -> void:
 			var p := n as PlayerRig
 			if p.global_position.distance_to(tower_xf.origin) < WAKE + 40.0:
 				p.say(first_line(), 11.0)
+
+
+## --- adoption A4: the keeper's navigation (NavPatch, game code) ------------------------------------------------
+const NAV_HALF := 26.0                 ## the patch: 52 x 52 m round the middle of B1 and B3 (idea test 1's, measured)
+const SIDESTEP_SPEED := 1.3            ## A8: its round's walking pace
+const SIDESTEP_MAX := 1.5              ## A8: m, at most, then it re-aims
+var nav: NavPatch = null               ## parsed once per keeper lifetime; the player profile is baked on demand (tests)
+var nav_agent: NavigationAgent3D = null
+var nav_events: Array = []             ## "start", "bound <map>", "released <why>" (tests read them)
+
+
+## The patch round the tower (parsed on first use; ~20-40 ms).
+func nav_patch() -> NavPatch:
+	if nav == null:
+		var b1: Vector3 = spots["B1"]["centre"]
+		var b3: Vector3 = spots["B3"]["centre"]
+		nav = NavPatch.make(get_tree().get_first_node_in_group("world_root"), (b1 + b3) * 0.5, NAV_HALF)
+	return nav
+
+
+func nav_start() -> void:
+	if Plant.on("keeper_no_nav"):
+		nav_events.append("start skipped (planted keeper_no_nav)")
+		return
+	var np := nav_patch()
+	np.profile("keeper", 2.0 if Plant.on("nav_round_wide") else NavPatch.KEEPER_R)
+	nav_events.append("start")
+
+
+## Each physics tick until bound: once the keeper's map is ready, its agent (radius 0.40, no avoidance) is made, BOUND
+## to that map (F2: parenting alone leaves it on the world's default map) and handed to the creature.
+func _nav_tick() -> void:
+	if nav == null or nav_agent != null or creature == null or not is_instance_valid(creature) or kp_phase == "leave":
+		return
+	if not nav.profiles.has("keeper") or not nav.ready("keeper"):
+		return
+	var ag := NavigationAgent3D.new()
+	ag.name = "KeeperNavAgent"
+	ag.radius = NavPatch.KEEPER_R
+	ag.height = NavPatch.HEIGHT
+	ag.avoidance_enabled = false
+	ag.path_desired_distance = 0.5
+	ag.target_desired_distance = 0.3
+	creature.add_child(ag)
+	if Plant.on("keeper_wrong_map"):
+		ag.set_navigation_map(nav.map_of("player") if nav.profiles.has("player") else get_world_3d().navigation_map)
+	else:
+		ag.set_navigation_map(nav.map_of("keeper"))
+	ag.target_position = creature.global_position
+	nav_agent = ag
+	creature.nav_agent = ag
+	creature.nav_map = nav.map_of("keeper")
+	nav_events.append("bound")
+	print("[cw] keeper's agent bound to its map (radius %.2f), %.1f ms after the bake" % [NavPatch.KEEPER_R, float(nav.profiles["keeper"]["sync_ms"])])
+
+
+## The agent off the keeper and every map / region freed: reset, the departure, the keeper gone, the scene's exit.
+func nav_release(why: String) -> void:
+	if creature != null and is_instance_valid(creature):
+		creature.nav_agent = null
+		creature.nav_map = RID()
+	if nav_agent != null and is_instance_valid(nav_agent):
+		nav_agent.queue_free()
+	nav_agent = null
+	if nav != null:
+		nav.free_all()
+		nav = null
+		nav_events.append("released %s" % why)
+		print("[cw] keeper's navigation released (%s)" % why)
+
+
+func _exit_tree() -> void:
+	nav_release("exit")
 
 
 ## F1 (Puzzles, or a story jump to the tower or before): the creature gone
@@ -1182,6 +1343,7 @@ func reset(keep_story := false) -> void:
 	for m in get_tree().get_nodes_in_group("tower_map"):
 		m.queue_free()
 	mist_hold = -1.0
+	nav_release("reset")
 	if creature != null and is_instance_valid(creature):
 		creature.queue_free()
 	creature = null
@@ -2119,6 +2281,8 @@ func _keeper_leave() -> void:
 	leave_dir = leave_dir.normalized()
 	leave_walked = 0.0
 	_fade_t = 0.0
+	# its walk into the mist leaves the mapped ground: off the map for good (the agent and its map freed)
+	nav_release("departure")
 	if not _funnel.is_empty():
 		Creature.funnels.erase(_funnel)
 		_funnel = {}
@@ -2135,6 +2299,7 @@ func _leave_tick(dt: float) -> void:
 		(g as GeometryInstance3D).transparency = a
 	if leave_walked >= LEAVE_GONE_AT:
 		print("[cw] the keeper is gone into the mist (%.0f m off)" % leave_walked)
+		nav_release("gone")
 		creature.queue_free()
 		creature = null
 		kp_phase = "gone"

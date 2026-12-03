@@ -418,6 +418,17 @@ func _do(c: Dictionary) -> Dictionary:
 			var to := _v3(c.get("to"))
 			if to == Vector3.INF:
 				r["ok"] = false
+			elif String(c.get("route", "")) == "nav":
+				# adoption A3 / A5 (opt-in): routed on the player's map round the tower; no side-steps; a contact, a stall
+				# or no path ends the step (the leg's verdict and contacts in the reply and the walk log)
+				var two := int(c.get("who", 1)) == 2
+				var nr: Dictionary = await pt.nav_walk_to(pt.p2() if two else pt.p1(), to, "live walk to %s" % str(_f3(to)),
+					float(c.get("arrive", 0.8)), float(c.get("max", 40.0)), two)
+				r["ok"] = String(nr["verdict"]) == "ARRIVED"
+				r["nav"] = {"verdict": nr["verdict"], "contacts": (nr["contacts"] as Array).size(), "loose": (nr["loose"] as Array).size(),
+					"last_bit": nr.get("last_bit", 0.0), "end_gap": nr.get("end_gap", -1.0)}
+				if not r["ok"]:
+					r["error"] = "routed walk: %s" % nr["verdict"]
 			elif int(c.get("who", 1)) == 2:
 				r["ok"] = await pt.pad_walk_to(pt.p2(), to, float(c.get("arrive", 0.8)), float(c.get("max", 40.0)))
 			else:

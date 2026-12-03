@@ -6742,6 +6742,451 @@ func t_nav_s8() -> void:
 	await _nav().run("s8")
 
 
+## adoption part A (notes/adopt/adopt_spec.md §5, §12): the bake with trees, the reference legs, the chained clear
+## legs, the last bit; and (below) the keeper on its map.
+func t_nav_calib() -> void:
+	await _nav().run("calib")
+
+
+func t_nav_clear() -> void:
+	await _nav().run("clear")
+
+
+func t_nav_lastbit() -> void:
+	await _nav().run("lastbit")
+
+
+## A4 / A6 / A8: the keeper on its map in the GAME (CoastWatch binds it). Declared setup (never claimed as proven):
+## the Puzzles jump, the keeper dormant, P1 60 m off behind it, P2 and the keeper where take 2 had them (nav_cases s4),
+## TAKE on P2 set by code. Everything after is the game's own steering and P2's real stick input.
+## Planted runs end at their own check (each plant's check is listed in tools/method/prove_cw.py).
+func t_cw_nav() -> void:
+	_cw_speed_on()
+	var nb := _nav()
+	nb._load_cases()
+	await nb._setup_world()
+	var cw := _cw()
+	var cr := cw.creature
+	# --- cw_keeper_map: the agent bound to the KEEPER's map (F2: RID equality), once that map is ready
+	var w0 := GameClock._ms
+	while cw.nav_agent == null and GameClock._ms - w0 < 3000:
+		await get_tree().physics_frame
+	var bound_ms := GameClock._ms - w0
+	var kmap := cw.nav.map_of("keeper") if cw.nav != null else RID()
+	var amap := cw.nav_agent.get_navigation_map() if cw.nav_agent != null else RID()
+	log_line("cw nav: agent %s, its map %s, the keeper map %s, ready %s, %d game ms after the setup; events %s" % [cw.nav_agent != null,
+		str(amap), str(kmap), cw.nav.ready("keeper") if cw.nav != null else false, bound_ms, str(cw.nav_events)])
+	check(cw.nav_agent != null and kmap.is_valid() and amap == kmap and cw.nav.ready("keeper"),
+		"cw_keeper_map: the keeper's agent is bound to the keeper-profile map (RID equality) once that map answers")
+	if _cw_stop_for(["keeper_wrong_map"]):
+		return
+	# --- cw_keeper_chase_moving
+	var s4: Dictionary = nb.cases.get("s4", {})
+	var res := await _cw_chase(nb, s4, true, "chase")
+	check(res["caught"] and int(res["sidesteps"]) == 0 and int(res["hops"]) == 0 and float(res["min_gap"]) >= 0.2 and res["los"] \
+			and float(res["p2_moved"]) >= 1.0 and float(res["t"]) <= 4.0,
+		"cw_keeper_chase_moving: P2 walking away round the chimney (real stick, %.1f m moved) is caught in %.2f s (<= 4), side-steps %d, hops %d, min gap to the chimney %.2f m (>= 0.2), line of sight at the catch %s" % [
+		float(res["p2_moved"]), float(res["t"]), int(res["sidesteps"]), int(res["hops"]), float(res["min_gap"]), res["los"]])
+	if _cw_stop_for(["keeper_no_nav"]):
+		return
+	# --- cw_sidestep_short (A8): declared: the keeper's agent taken off (today's straight steering) so it meets the
+	# chimney's corner as in take 2; P2 stands still behind it
+	var res2 := await _cw_chase(nb, s4, false, "sidestep")
+	check(int(res2["sidesteps"]) >= 1 and float(res2["excursion"]) <= 2.0 and res2["recovered"],
+		"cw_sidestep_short: a real side-step (%d) carries the keeper %.2f m (<= 2.0) at %.2f m/s, then it re-aims and goes on (%s)" % [
+		int(res2["sidesteps"]), float(res2["excursion"]), float(res2["step_speed"]), res2["recovered_txt"]])
+	if _cw_stop_for(["sidestep_full"]):
+		return
+	# --- cw_keeper_off_patch (A4, U4: the user's answer): P2 walks out across the mapped patch's edge (real stick);
+	# the keeper, its map bound, keeps its ordinary pursuit out there (its goal flagged off the map) and takes P2
+	var off := await _cw_off_patch()
+	check(off["caught"] and off["flagged"] and float(off["p2_out"]) >= 2.0 and float(off["stall_s"]) < 1.0 and off["still_bound"],
+		"cw_keeper_off_patch: P2 walking out across the map's edge (caught %.1f m outside it) is still taken: caught %s in %.2f s, the goal flagged off the map %s, longest stand-still %.2f s (< 1), the agent still bound %s" % [
+		float(off["p2_out"]), off["caught"], float(off["t"]), off["flagged"], float(off["stall_s"]), off["still_bound"]])
+	if _cw_stop_for(["keeper_no_offpatch"]):
+		return
+	# --- cw_nav_lifetime (A6 / R17): reset frees, a respawn binds a new map, the departure frees
+	var old := cw.nav.map_of("keeper") if cw.nav != null else RID()
+	cw.reset()
+	await physics_frames(3)
+	var after_reset := cw.nav == null and not NavigationServer3D.get_maps().has(old)
+	cw.spawn()
+	w0 = GameClock._ms
+	while cw.nav_agent == null and GameClock._ms - w0 < 3000:
+		await get_tree().physics_frame
+	var new_map := cw.nav.map_of("keeper") if cw.nav != null else RID()
+	var rebound := cw.nav_agent != null and new_map.is_valid() and new_map != old and cw.nav_agent.get_navigation_map() == new_map
+	cw._keeper_leave()
+	await physics_frames(3)
+	var after_leave := cw.nav == null and cw.creature != null and cw.creature.nav_agent == null and not NavigationServer3D.get_maps().has(new_map)
+	log_line("cw nav lifetime: after reset freed %s; respawn bound a new map %s; after the departure freed %s; maps now %d; events %s" % [
+		after_reset, rebound, after_leave, NavigationServer3D.get_maps().size(), str(cw.nav_events)])
+	# the scene exit (A4 "scene exit"): the coast watch taken out of the tree for real (its _exit_tree), then put back
+	cw.reset()
+	cw.spawn()
+	w0 = GameClock._ms
+	while cw.nav_agent == null and GameClock._ms - w0 < 3000:
+		await get_tree().physics_frame
+	var ex_map := cw.nav.map_of("keeper") if cw.nav != null else RID()
+	var par := cw.get_parent()
+	var idx := cw.get_index()
+	par.remove_child(cw)
+	await physics_frames(3)
+	var after_exit := ex_map.is_valid() and cw.nav == null and not NavigationServer3D.get_maps().has(ex_map)
+	par.add_child(cw)
+	par.move_child(cw, idx)
+	await physics_frames(2)
+	log_line("cw nav lifetime: after reset freed %s; respawn bound a new map %s; after the departure freed %s; out of the tree freed %s; maps now %d; events %s" % [
+		after_reset, rebound, after_leave, after_exit, NavigationServer3D.get_maps().size(), str(cw.nav_events)])
+	check(after_reset and rebound and after_leave and after_exit,
+		"cw_nav_lifetime: reset frees the keeper's map, a respawn binds a new one, its departure frees that, and leaving the scene frees it (no map left behind)")
+	cw.reset()
+	_ts_set(1.0)
+
+
+## A4 (U4): the patch's edge on the lay-by side (open ground, a clear line picked by rays): P2 starts 1.5 m inside,
+## walks out with the real stick (pad); the keeper, its map bound, starts 10 m behind in TAKE.
+func _cw_off_patch() -> Dictionary:
+	var cw := _cw()
+	var cr := cw.creature
+	var p2 := p2()
+	var np := cw.nav_patch()
+	var c := np.centre
+	var base := cw.layby - c
+	base.y = 0.0
+	base = base.normalized()
+	var space := cr.get_world_3d().direct_space_state
+	var pick := {}
+	for ang: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 80.0, -80.0]:
+		var d := base.rotated(Vector3.UP, deg_to_rad(ang))
+		var t_edge := np.half / maxf(absf(d.x), absf(d.z))
+		var ks := c + d * (t_edge - 11.5)
+		var ps := c + d * (t_edge - 1.5)
+		var pg := c + d * (t_edge + 14.0)
+		var clear := true
+		var side := Vector3(-d.z, 0, d.x)
+		for h: float in [0.4, 1.2]:
+			for s: float in [-0.5, 0.0, 0.5]:
+				var a: Vector3 = ks + side * s
+				var b: Vector3 = pg + side * s
+				a.y = Landscape.ground(a.x, a.z) + h
+				b.y = Landscape.ground(b.x, b.z) + h
+				if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty():
+					clear = false
+		if clear:
+			pick = {"d": d, "ks": ks, "ps": ps, "pg": pg, "edge": c + d * t_edge, "ang": ang}
+			break
+	if pick.is_empty():
+		log_line("cw off patch: no clear line out of the patch found")
+		return {"caught": false, "flagged": false, "p2_out": 0.0, "stall_s": INF, "still_bound": false, "t": 0.0}
+	await p2_pad()
+	await place_player(p1(), cw.layby + Vector3(0, 0.3, 0), 0.0)
+	var ps: Vector3 = pick["ps"]
+	ps.y = Landscape.ground(ps.x, ps.z)
+	await place_player(p2, ps + Vector3(0, 0.05, 0), 0.0)
+	p2.taken_grace = 0.0
+	p2.taken_hold = 0.0
+	p2.whiteout = 0.0
+	cr.nav_agent = cw.nav_agent
+	var ks: Vector3 = pick["ks"]
+	ks.y = Landscape.ground(ks.x, ks.z)
+	cr.global_position = ks + Vector3(0, 0.05, 0)
+	var to := ps - ks
+	cr.rotation.y = atan2(-to.x, -to.z)
+	cr.velocity = Vector3.ZERO
+	cr.reset_physics_interpolation()
+	cr.dormant = false
+	cr.passive = false
+	cr.target = p2
+	cr.suspicion = 1.0
+	cr.last_noticed = p2.global_position
+	cr.state = Creature.State.TAKE
+	cr.set("_lost_t", 0.0)
+	var caught := [false]
+	var cb := func(pl: PlayerRig) -> void:
+		if pl == p2:
+			caught[0] = true
+	cr.took.connect(cb)
+	var walker := {}
+	_cw_off_walk(p2, pick["pg"], walker)
+	var g0 := GameClock._ms
+	var flagged := false
+	var stall := 0.0
+	var stall_max := 0.0
+	var last := cr.global_position
+	var d: Vector3 = pick["d"]
+	var edge: Vector3 = pick["edge"]
+	var p2_out := 0.0
+	while GameClock._ms - g0 < 10000:
+		await get_tree().physics_frame
+		if cr.nav_off_goal:
+			flagged = true
+		var mv := NavBench._flat(cr.global_position, last)
+		last = cr.global_position
+		stall = stall + 1.0 / 60.0 if mv < 0.01 else 0.0
+		stall_max = maxf(stall_max, stall)
+		if caught[0] or p2.taken_grace > 0.0:
+			p2_out = (p2.global_position - edge).dot(d)
+			break
+	var el := (GameClock._ms - g0) / 1000.0
+	cr.took.disconnect(cb)
+	walk_gen += 1
+	await physics_frames(3)
+	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	var still_bound := cr.nav_agent != null and cw.nav_agent != null and cw.nav_agent.get_navigation_map() == cw.nav.map_of("keeper")
+	var res := {"caught": caught[0] or p2.taken_grace > 0.0, "flagged": flagged, "p2_out": p2_out, "stall_s": stall_max,
+		"still_bound": still_bound, "t": el}
+	log_line("cw off patch: the line %+.0f deg off the lay-by's, edge %s; caught %s in %.2f s, P2 %.1f m outside the edge, goal flagged off the map %s, longest stand-still %.2f s, still bound %s, P2's walk %s" % [
+		float(pick["ang"]), _f3v(edge), res["caught"], el, p2_out, flagged, stall_max, still_bound, str(walker.get("ok", "-"))])
+	await shot_side("cw_off_patch_end", cr.global_position, p2.global_position, Vector3.FORWARD, "", "the keeper takes P2 outside the map")
+	cr.dormant = true
+	cr.state = Creature.State.WANDER
+	cr.target = null
+	var w0 := GameClock._ms
+	while not get_tree().get_nodes_in_group("taken").is_empty() and GameClock._ms - w0 < 10000:
+		await wait(0.25)
+	p2.taken_grace = 0.0
+	p2.taken_hold = 0.0
+	p2.whiteout = 0.0
+	return res
+
+
+func _cw_off_walk(p2: PlayerRig, g: Vector3, out: Dictionary) -> void:
+	out["ok"] = await pad_walk_to(p2, g, 0.6, 9.0)
+
+
+## One keeper chase from take 2's spots. nav = the game's own agent bound (else declared: the agent taken off).
+## Returns the facts; P2 walks away round the chimney with its real routed pad helper when nav (the moving chase),
+## stands still otherwise (the side-step).
+func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictionary:
+	var cw := _cw()
+	var cr := cw.creature
+	var p2 := p2()
+	await nb._place_s2_scene()
+	var far := cw.tower_xf.origin + (cw.layby - cw.tower_xf.origin).normalized() * 60.0
+	far.y = Landscape.ground(far.x, far.z)
+	await place_player(p1(), far + Vector3(0, 0.3, 0), 0.0)
+	await place_player(p2, NavBench._v(s4["p2"]) + Vector3(0, 0.05, 0), float(s4.get("p2_yaw", 0.0)))
+	p2.taken_grace = 0.0
+	p2.taken_hold = 0.0
+	p2.whiteout = 0.0
+	cr.nav_agent = cw.nav_agent if nav else null
+	var ks := NavBench._v(s4["keeper"])
+	cr.global_position = ks + Vector3(0, 0.05, 0)
+	var to := p2.global_position - ks
+	cr.rotation.y = atan2(-to.x, -to.z)
+	cr.velocity = Vector3.ZERO
+	cr.reset_physics_interpolation()
+	cr.dormant = false
+	cr.target = p2
+	cr.suspicion = 1.0
+	cr.last_noticed = p2.global_position
+	cr.state = Creature.State.TAKE
+	cr.set("_lost_t", 0.0)
+	var side0 := cr.unstick_sidesteps
+	var hop0 := cr.unstick_hops
+	var log0 := cr.sidestep_log.size()
+	var caught := [false]
+	var cb := func(pl: PlayerRig) -> void:
+		if pl == p2:
+			caught[0] = true
+	cr.took.connect(cb)
+	var chp := nb._piece("Chimney")
+	var p2_0 := p2.global_position
+	var walker := {}
+	if nav:
+		await p2_pad()                    # P2 on a (pretend) controller, as every pad walk: the stick only moves a PAD player
+		p2_0 = p2.global_position
+		# away from the keeper and round the chimney's side (P2's real routed pad helper, not awaited: it walks while
+		# the keeper chases)
+		var away := (p2_0 - ks)
+		away.y = 0.0
+		var g := p2_0 + away.normalized() * 6.0 + away.normalized().cross(Vector3.UP) * 3.0
+		g.y = Landscape.ground(g.x, g.z)
+		walker["goal"] = g
+		_cw_chase_walk(p2, g, walker)
+	var g0 := GameClock._ms
+	log_line("cw %s: starts at drawn frame %d (for the clip's cut)" % [tag, Engine.get_frames_drawn()])
+	var min_gap := INF
+	var los := false
+	var p2_at_catch := p2.global_position
+	var trail: Array = []
+	var frames := 0
+	var shots: Array[String] = []
+	var excursion := 0.0
+	var on_at := Vector3.INF
+	var on_ms := 0
+	var step_d := 0.0
+	var step_ms := 0
+	var recovered := false
+	var rec_txt := "no side-step"
+	var step_done := false
+	var step_end_ms := -1
+	while GameClock._ms - g0 < 8000:
+		await get_tree().physics_frame
+		frames += 1
+		var q := cr.global_position
+		if trail.is_empty() or NavBench._flat(q, NavBench._v(trail[-1])) > 0.25:
+			trail.append(NavBench._a(q))
+		min_gap = minf(min_gap, nb._rect_gap(chp, q) - Creature.BODY_R)
+		if cr.sidestep_log.size() > log0 and on_at == Vector3.INF:
+			on_at = (cr.sidestep_log[log0] as Dictionary)["at"]
+			on_ms = int((cr.sidestep_log[log0] as Dictionary)["ms"])
+		# the excursion: only while the side-step itself lasts (its detour timer runs), the onset frame included;
+		# after it the keeper is back at its chase speed and that is not the side-step
+		if on_at != Vector3.INF and not step_done and (cr._detour_t > 0.0 or GameClock._ms - on_ms <= 20):
+			var dd := NavBench._flat(q, on_at)
+			if dd > excursion:
+				excursion = dd
+				step_d = dd
+				step_ms = GameClock._ms - on_ms
+		elif on_at != Vector3.INF and not step_done:
+			step_done = true
+			step_end_ms = GameClock._ms - on_ms
+		if nav and frames % 12 == 0 and shots.size() < 8:
+			shots.append(await shot_side("cw_chase_%s_%d" % [tag, shots.size()], q, p2.global_position, Vector3.FORWARD, "",
+				"%s: %.2f s, keeper %s, P2 %.1f m moved" % [tag, (GameClock._ms - g0) / 1000.0, Creature.State.keys()[cr.state],
+				NavBench._flat(p2.global_position, p2_0)]))
+		if caught[0] or p2.taken_grace > 0.0:
+			p2_at_catch = p2.global_position
+			var space := cr.get_world_3d().direct_space_state
+			var rq := PhysicsRayQueryParameters3D.create(q + Vector3.UP * 1.8, p2_at_catch + Vector3.UP * 1.0, 1)
+			var hit := space.intersect_ray(rq)
+			los = hit.is_empty()
+			if not los:
+				log_line("cw %s: at the catch the line of sight hits %s" % [tag, (hit["collider"] as Node).name])
+			if on_at != Vector3.INF:
+				recovered = true
+				rec_txt = "caught P2 %.2f s after the side-step" % [(GameClock._ms - on_ms) / 1000.0]
+			break
+		if on_at != Vector3.INF and not recovered and GameClock._ms - on_ms > int(Creature.DETOUR_S * 1000.0) + 500:
+			# re-aimed: after its side-step it heads for P2 again (closer than it was at the side-step's end)
+			if q.distance_to(p2.global_position) < on_at.distance_to(p2.global_position) - 0.5:
+				recovered = true
+				rec_txt = "back on P2 %.2f s after the side-step" % [(GameClock._ms - on_ms) / 1000.0]
+		if not nav and on_at != Vector3.INF and recovered:
+			break
+	var el := (GameClock._ms - g0) / 1000.0
+	log_line("cw %s: ends at drawn frame %d" % [tag, Engine.get_frames_drawn()])
+	cr.took.disconnect(cb)
+	walk_gen += 1                     # P2's helper stops
+	await physics_frames(3)
+	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	var res := {"caught": caught[0] or p2.taken_grace > 0.0, "t": el, "sidesteps": cr.unstick_sidesteps - side0, "hops": cr.unstick_hops - hop0,
+		"min_gap": min_gap, "los": los, "p2_moved": NavBench._flat(p2_at_catch, p2_0), "excursion": excursion,
+		"step_speed": step_d / maxf(step_ms / 1000.0, 0.001), "recovered": recovered, "recovered_txt": rec_txt, "shots": shots}
+	log_line("cw %s (%s): caught %s in %.2f s, side-steps %d, hops %d, min gap %.2f m, LOS %s, P2 moved %.2f m (goal %s, walk %s), side-step excursion %.2f m in %d ms (the side-step lasted %d ms), %s; trail %s" % [
+		tag, "nav" if nav else "agent off (declared)", res["caught"], el, int(res["sidesteps"]), int(res["hops"]), min_gap, los, float(res["p2_moved"]),
+		str(walker.get("goal", "-")), str(walker.get("walk", "-")), excursion, step_ms, step_end_ms, rec_txt, str(trail)])
+	await shot_side("cw_%s_end" % tag, cr.global_position, p2.global_position, Vector3.FORWARD, "", "%s: the end" % tag)
+	nb.np = cw.nav_patch()
+	nb.navmesh = nb.np.navmesh_of("keeper") if nb.np.profiles.has("keeper") else null
+	if nb.navmesh != null:
+		await nb.top_view("cw_%s" % tag, (ks + p2_0) * 0.5, 16.0, Array(cw.nav_agent.get_current_navigation_path()).map(func(v): return NavBench._a(v)) if nav and cw.nav_agent != null else [],
+			trail, [ks, p2_0])
+	# put back: asleep, the white-out waited out, P2's grace cleared (declared, as the bench)
+	cr.dormant = true
+	cr.state = Creature.State.WANDER
+	cr.target = null
+	var w0 := GameClock._ms
+	while not get_tree().get_nodes_in_group("taken").is_empty() and GameClock._ms - w0 < 10000:
+		await wait(0.25)
+	p2.taken_grace = 0.0
+	p2.taken_hold = 0.0
+	p2.whiteout = 0.0
+	return res
+
+
+func _cw_chase_walk(p2: PlayerRig, g: Vector3, out: Dictionary) -> void:
+	var r: Dictionary = await nav_walk_to(p2, g, "P2 away from the keeper", 0.6, 8.0, true)
+	out["walk"] = r["verdict"]
+
+
+## A4 patrol (R15): the keeper's round from its spawn (K3, heading K4) with its map, then the same from the same
+## starting phase without it (declared: the agent released at spawn), twice (repeatability): the arrival times at its
+## first two corners must match within 3 % (the round runs over open ground: the map must not change it).
+## Plant nav_round_wide: the keeper's profile radius 2.0.
+func t_cw_navround() -> void:
+	_cw_speed_on()
+	var cw := _cw()
+	await _cw_jump()
+	await wait(1.0)
+	var laps: Array = []
+	for mode in ["nav", "off", "off2"]:
+		cw.reset(true)
+		await physics_frames(2)
+		cw.spawn()
+		if mode != "nav":
+			cw.nav_release("test: the round without its map (declared)")
+		var cr := cw.creature
+		cr.passive = true                    # its round only: nobody to see (P1 / P2 are at the lay-by, 60+ m off)
+		var g0 := GameClock._ms
+		var arr: Array = []
+		var last_phase := cw.kp_phase
+		var bound_ms := -1
+		var trace: Array[String] = []
+		var tr_ms := -1000
+		var s0 := cr.unstick_sidesteps
+		var h0 := cr.unstick_hops
+		var stop_seen := false
+		while arr.size() < 2 and GameClock._ms - g0 < 60000:
+			await get_tree().physics_frame
+			if bound_ms < 0 and cr.nav_agent != null:
+				bound_ms = GameClock._ms - g0
+			if arr.is_empty() and not stop_seen and cw.kp_phase == "leg" and GameClock._ms - g0 > 1000 and Vector2(cr.velocity.x, cr.velocity.z).length() < 0.05:
+				stop_seen = true
+				var hit_txt := "nothing"
+				for ci in cr.get_slide_collision_count():
+					var col := cr.get_slide_collision(ci)
+					var cn := col.get_collider() as Node
+					hit_txt = "%s (%s, layer %s) at %s normal %s" % [cn.name if cn != null else "?", cn.get_class() if cn != null else "?",
+						str(cn.get("collision_layer")) if cn != null else "?", _f3v(col.get_position()), _f3v(col.get_normal())]
+				log_line("cw navround %s: the keeper stopped on its leg at %s (%.1f s): touching %s; next path point %s" % [mode, _f3v(cr.global_position),
+					(GameClock._ms - g0) / 1000.0, hit_txt, _f3v(cr.nav_agent.get_next_path_position()) if cr.nav_agent != null else "-"])
+				await shot_side("cw_navround_%s_stop" % mode, cr.global_position, cw.corners[cw.kp_target], Vector3.FORWARD, "", "%s: the keeper stopped" % mode)
+			if arr.is_empty() and GameClock._ms - tr_ms >= 500:
+				tr_ms = GameClock._ms
+				trace.append("%.1f:%s d%.2f %s%s v%.2f" % [(GameClock._ms - g0) / 1000.0, cw.kp_phase, NavBench._flat(cr.global_position, cw.corners[cw.kp_target]),
+					("F" if cr.nav_agent != null and cr.nav_agent.is_navigation_finished() else "-"), ("O" if cr.nav_off_goal else "-"),
+					Vector2(cr.velocity.x, cr.velocity.z).length()])
+			if cw.kp_phase == "corner" and last_phase != "corner":
+				var k := cw.kp_target
+				arr.append({"corner": k + 1, "t": (GameClock._ms - g0) / 1000.0, "off": NavBench._flat(cr.global_position, cw.corners[k]), "off_map": cr.nav_off_goal})
+			last_phase = cw.kp_phase
+		var kt: Vector3 = cw.corners[cw.kp_target]
+		var gap_txt := "-"
+		if cr.nav_map.is_valid():
+			var cpk := NavigationServer3D.map_get_closest_point(cr.nav_map, kt)
+			gap_txt = "%.2f m (the corner's nearest map point %s)" % [NavBench._flat(cpk, kt), _f3v(cpk)]
+		log_line("cw navround %s: at the end the keeper at %s, phase %s, heading K%d %.2f m off, off-map goal %s, map gap %s, agent finished %s, next %s" % [
+			mode, _f3v(cr.global_position), cw.kp_phase, cw.kp_target + 1, NavBench._flat(cr.global_position, kt), cr.nav_off_goal, gap_txt,
+			cr.nav_agent.is_navigation_finished() if cr.nav_agent != null else "-", _f3v(cr.nav_agent.get_next_path_position()) if cr.nav_agent != null else "-"])
+		log_line("cw navround %s: side-steps %d, hops %d; first leg every 0.5 s (t:phase distance-to-corner finished/off speed): %s" % [
+			mode, cr.unstick_sidesteps - s0, cr.unstick_hops - h0, " ".join(trace)])
+		if arr.size() < 2:
+			await shot_side("cw_navround_%s_end" % mode, cr.global_position, kt, Vector3.FORWARD, "", "%s: the keeper and K%d" % [mode, cw.kp_target + 1])
+		laps.append({"mode": mode, "arr": arr, "bound_ms": bound_ms})
+		log_line("cw navround %s: corner arrivals %s (agent bound at %d ms)" % [mode, str(arr), bound_ms])
+	var ok := true
+	var parts: Array[String] = []
+	var ref: Array = laps[1]["arr"]
+	var spread := 0.0
+	for k in 2:
+		var tn := float(laps[0]["arr"][k]["t"]) if laps[0]["arr"].size() > k else INF
+		var tf := float(ref[k]["t"]) if ref.size() > k else INF
+		var tf2 := float(laps[2]["arr"][k]["t"]) if laps[2]["arr"].size() > k else INF
+		spread = maxf(spread, absf(tf2 - tf) / maxf(tf, 0.001))
+		var dev := absf(tn - tf) / maxf(tf, 0.001)
+		if not (dev <= 0.03):
+			ok = false
+		parts.append("K%s nav %.2f s / off %.2f s / off again %.2f s (%.1f %%)" % [str(ref[k]["corner"]) if ref.size() > k else "?", tn, tf, tf2, dev * 100.0])
+	log_line("cw navround: %s; off vs off again: %.2f %%" % [", ".join(parts), spread * 100.0])
+	check(ok, "cw_keeper_round_time: its round with its map matches the round without it within 3 %% at its first two corners (%s; repeatability %.2f %%)" % [
+		", ".join(parts), spread * 100.0])
+	cw.reset()
+	_ts_set(1.0)
+
+
 func t_tower() -> void:
 	var b: LevelBuilder = boot.builder
 	var cw := get_tree().get_first_node_in_group("coast_watch") as CoastWatch
@@ -6815,9 +7260,22 @@ func t_tower() -> void:
 	ms.add_stamp("napin", Vector2(tower.x, tower.z))                        # a stamp somewhere else doesn't count
 	await wait(0.6)
 	check(st.current()["id"] == "stamp_beach", "a stamp elsewhere doesn't count")
+	# adoption A0 (2026-12-03): this check said "stamping the beach: done; the nav points there" (last PASS 2026-10-01).
+	# Since #7 job 3 (L9) a pin counts only with BOTH players on the deck, the lighthouse found through the other
+	# player's binoculars, within 50 m of it on the sand (CoastWatch.pin_why; proved by t_cw_pin's rows). P1 is up
+	# alone here, so the game rightly refuses it "one up": the old assertion was stale TEST code, not a game break.
+	# Now: the stamp elsewhere goes back off the map, then a beach stamp with one up is refused "one up" and the
+	# story stays (plant `pin_old_rule`, the October rule, makes it FAIL).
+	var w0 := GameClock._ms
+	while not ms.stamps.is_empty() and GameClock._ms - w0 < 3000:
+		await wait(0.1)
+	var ev0 := cw.pin_events.size()
 	ms.add_stamp("napin", Vector2(beach.x + 40.0, beach.z - 30.0))
 	await wait(0.6)
-	check(st.current()["id"] == "to_beach", "stamping the beach: done; the nav points there")
+	var evs := cw.pin_events.slice(ev0)
+	log_line("tower: beach stamp with P1 alone: events %s, story '%s'" % [str(evs), st.current()["id"]])
+	check(st.current()["id"] == "stamp_beach" and evs.size() > 0 and String(evs[0]).begins_with("judged one up"),
+		"stamping the beach with only P1 on the deck: refused 'one up', the story stays (L9; the full pin rule is t_cw_pin's)")
 	cr.passive = false
 	cw.reset()
 	ms.stamps.clear()
@@ -7157,6 +7615,9 @@ func t_cw_place() -> void:
 	log_line("cw boxes: %d on the ground, top %s, stacked %s" % [on_ground.size(), top_b != null, stacked])
 	check(stacked, "cw_boxes_stacked: three boxes, two touching on the ground, one resting on them")
 	# a planted run ends at its target check (review #14): the static plants stop here
+	if Plant.on("shell_in_chimney") and cw.creature != null:
+		cw.creature.passive = true
+		await _cw_shells_check(cw, p1())
 	if not Plant.all().is_empty() and not (Plant.on("cover_low") or Plant.on("peek_blocked")):
 		_ts_set(1.0)
 		return
@@ -7301,8 +7762,59 @@ func t_cw_place() -> void:
 	await wait(0.4)
 	await look_at_point(p, Vector3(lh.x, lamp_y - 6.0, lh.z))
 	await shot("cw_place_deck_lighthouse")
+	await _cw_shells_check(cw, p)
 	cr.passive = false
 	_ts_set(1.0)
+
+
+## cw_shells_clear (adoption A1, R11: shells and their real pick-up stands only): every shell lies >= 0.5 m outside
+## every solid piece's footprint (rotated; a lying log by its length) and flat on the ground; the one the walk uses
+## (nearest B3's hide, TowerShell4, moved out of the chimney) is reached by P1's routed walk to its stand and picked up
+## with E, looked at from a standing player's height first. Plant shell_in_chimney (the push skipped) -> FAIL (its
+## planted run comes here before the static plants' stop).
+func _cw_shells_check(cw: CoastWatch, p: PlayerRig) -> void:
+	var nbs := _nav()
+	var worst := INF
+	var worst_txt := ""
+	var flat_bad: Array[String] = []
+	for sh_n in cw.shells:
+		if not is_instance_valid(sh_n):
+			continue
+		var sp3: Vector3 = (sh_n as Node3D).global_position
+		for pc in cw.pieces:
+			var nd := pc["node"] as Node3D
+			if nd == null or not is_instance_valid(nd):
+				continue
+			var gp := nbs._rect_gap(pc, sp3)
+			if gp < worst:
+				worst = gp
+				worst_txt = "%s %.2f m from %s" % [sh_n.name, gp, nd.name]
+		var gy := Landscape.ground(sp3.x, sp3.z)
+		if absf(sp3.y - gy - 0.025) > 0.06:
+			flat_bad.append("%s %.2f m off the ground" % [sh_n.name, sp3.y - gy])
+	var shl := _tw_shell()
+	var stand := tw_shell_stand()
+	await place_player(p, stand + (stand - shl.global_position).normalized() * 4.0 + Vector3(0, 0.3, 0), 0.0)
+	await wait(0.4)
+	var rw := await nav_walk_to(p, stand, "the shell stand", 0.4, 12.0)
+	await wait(0.3)                       # settled, then as the walk's step 12: look, 0.3 s, E
+	await look_at_point(p, shl.global_position)
+	await shot("cw_shell_closeup")
+	await look_at_point(p, shl.global_position)
+	await wait(0.3)
+	var aim: Object = p.ray.get_collider() if p.ray != null else null
+	log_line("cw shells: before E the aim ray is on %s (P1 at %s, crouched %s)" % [aim.name if aim is Node else str(aim),
+		_f3v(p.global_position), str(p.get("crouched"))])
+	await tap(KEY_E)
+	await wait(0.4)
+	var picked := p.held == shl
+	log_line("cw shells: the nearest piece to any shell: %s; not flat: %s; %s at %s, stand %s, routed walk %s (contacts %d), picked up %s" % [
+		worst_txt, str(flat_bad), shl.name, _f3v(shl.global_position), _f3v(stand), rw["verdict"], (rw["contacts"] as Array).size(), picked])
+	check(worst >= 0.5 and flat_bad.is_empty() and picked and String(rw["verdict"]).begins_with("ARRIVED"),
+		"cw_shells_clear: every shell >= 0.5 m outside every solid piece (nearest: %s), flat on the ground; %s picked up with E from its stand (routed walk %s)" % [
+		worst_txt, shl.name, rw["verdict"]])
+	if p.held != null:
+		p.drop_held()
 
 
 ## The keeper calmed where it stands (its round goes on: the director stays), nobody taken.
@@ -12649,6 +13161,190 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 		Vector2(target.x - p.global_position.x, target.z - p.global_position.z).length()])
 	await shot("walk_stuck_" + what.replace(" ", "_"))
 	return false
+
+
+## ---- adoption A3 / A5: the ROUTED walk (opt-in; nothing else changes) -----------------------------------------
+## The same steering as walk_to / pad_walk_to (the yaw set at the aim point, W or the left stick held: real inputs),
+## only the AIM changes: the next point of a path on the player's map round the coast tower (CoastWatch.nav_patch(),
+## profile "player", radius 0.45; parsed once per tower lifetime, this profile baked on the first routed walk).
+## - A5: a path ending <= arrive + 0.5 m from the goal: the last bit is walked straight to the true goal (logged);
+##   further: refused before ANY input, verdict NO PATH (timed from before the query).
+## - A3: every physics tick, each slide collision that is not walkable support (the mover's own floor-angle rule) is
+##   a contact: a static piece / the ground's wall faces -> "contact"; a loose item (Carryable layer) -> "loose"; the
+##   player's own held / worn item is ignored. Contacts merge into episodes (collider, shape, point, normal, ticks).
+##   A leg that arrives with any "contact" is "ARRIVED WITH CONTACT" (a FAIL for a routed leg); a side picture is taken
+##   at the first contact. No side-steps on a routed leg: a stall (< 0.3 m in 1.5 s) is STUCK.
+## Plants: nav_tight (the player profile radius 0.30, less than the body: the path grazes), nav_lastbit_any (the
+## last bit walked straight at any distance), nav_lastbit_off (never: the path's end is the end).
+const NAV_WP_R := 0.3
+var nav_legs: Array = []          ## every routed leg's result (tests read them)
+
+
+func nav_player_radius() -> float:
+	return 0.30 if Plant.on("nav_tight") else NavPatch.PLAYER_R
+
+
+## The tower's patch with the player's profile READY (waits for the map to sync; 3 s game deadline). null on failure.
+func nav_player_patch() -> NavPatch:
+	var cw := _cw()
+	if cw == null:
+		return null
+	var np := cw.nav_patch()
+	np.profile("player", nav_player_radius())
+	var w0 := GameClock._ms
+	while not np.ready("player") and GameClock._ms - w0 < 3000:
+		await get_tree().physics_frame
+	return np if np.ready("player") else null
+
+
+func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s := 25.0, pad := false) -> Dictionary:
+	var t_us := Time.get_ticks_usec()
+	var g_q := GameClock._ms
+	var r := {"what": what, "who": p.index + 1, "goal": target, "start": p.global_position, "arrive": arrive, "pad": pad,
+		"contacts": [], "loose": [], "last_bit": 0.0, "inputs": 0, "verdict": "NO PATH"}
+	if pad and p.index == 1:
+		await p2_pad()                    # the stick moves only a PAD player (InputDevice.move); as every pad walk
+		r["start"] = p.global_position
+	var np: NavPatch = await nav_player_patch()
+	if np == null:
+		r["verdict"] = "NO MAP"
+		log_line("NAV WALK %s: NO MAP (the player profile never got ready)" % what)
+		nav_legs.append(r)
+		return r
+	g_q = GameClock._ms
+	t_us = Time.get_ticks_usec()
+	var pth := np.path("player", p.global_position, target)
+	var end_gap := Vector2(pth[pth.size() - 1].x - target.x, pth[pth.size() - 1].z - target.z).length() if pth.size() > 0 else INF
+	r["path"] = Array(pth)
+	r["path_end_gap"] = end_gap
+	var lim := arrive + 0.5
+	if Plant.on("nav_lastbit_any"):
+		lim = INF
+	if pth.size() < 2 and end_gap > arrive or end_gap > lim:
+		r["refuse_ms"] = (Time.get_ticks_usec() - t_us) / 1000.0
+		r["refuse_game_ms"] = GameClock._ms - g_q
+		r["moved"] = 0.0
+		log_line("NAV WALK %s: NO PATH: the path ends %.2f m short (%d points); refused in %.2f ms, no input sent" % [what,
+			end_gap, pth.size(), float(r["refuse_ms"])])
+		nav_legs.append(r)
+		return r
+	if end_gap > 0.05 and not Plant.on("nav_lastbit_off"):
+		pth.append(target)
+		r["last_bit"] = end_gap
+		log_line("NAV WALK %s: last_bit %.2f (the path's end is off the map's margin; walked straight)" % [what, end_gap])
+	var gk := goal_set("p%d" % (p.index + 1), target, arrive, "routed " + what)
+	var gen := walk_gen
+	var t := 0.0
+	var mark := p.global_position
+	var mark_t := 0.0
+	var i := 1
+	var tick := 0
+	var eps := {}                 # collider id -> open episode
+	var shot_done := false
+	var floor_ang := p.floor_max_angle + 0.01
+	var own: Array = []
+	if p.held != null:
+		own.append(p.held)
+	if p.box != null:
+		own.append(p.box)
+	var held0 := p.held
+	r["verdict"] = "TIMEOUT"
+	if pad:
+		pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+	else:
+		key(KEY_W, true)
+	r["inputs"] = 1
+	while t < max_s and gen == walk_gen:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		tick += 1
+		var pos := p.global_position
+		# contacts from this tick's move (after physics)
+		var seen := {}
+		for k in p.get_slide_collision_count():
+			var c := p.get_slide_collision(k)
+			var n := c.get_normal()
+			if n.angle_to(p.up_direction) <= floor_ang:
+				continue          # walkable support (the mover's own floor rule)
+			var col := c.get_collider()
+			if col == null or col in own:
+				continue
+			var kind := "loose" if (col is CollisionObject3D and ((col as CollisionObject3D).collision_layer & Carryable.LAYER) != 0) or col is RigidBody3D else "contact"
+			var cid := (col as Object).get_instance_id()
+			seen[cid] = true
+			if not eps.has(cid):
+				var nm := String((col as Node).name) if col is Node else str(col)
+				eps[cid] = {"body": nm, "kind": kind, "shape": c.get_collider_shape_index(), "point": c.get_position(),
+					"normal": n, "from": pos, "to": pos, "tick0": tick, "tick1": tick, "ms0": GameClock._ms, "ms1": GameClock._ms, "ticks": 1}
+				log_line("NAV WALK %s: %s with %s (shape %d) at (%.2f, %.2f, %.2f), normal (%.2f, %.2f, %.2f), tick %d, %.2f s" % [
+					what, kind, nm, c.get_collider_shape_index(), c.get_position().x, c.get_position().y, c.get_position().z,
+					n.x, n.y, n.z, tick, t])
+				if kind == "contact" and not shot_done:
+					shot_done = true
+					r["shot"] = await shot_side("navwalk_contact_" + what.replace(" ", "_"), pos, c.get_position(),
+						Vector3(-sin(p.yaw), 0, -cos(p.yaw)), "", "routed %s: first contact with %s" % [what, nm])
+			else:
+				eps[cid]["to"] = pos
+				eps[cid]["tick1"] = tick
+				eps[cid]["ms1"] = GameClock._ms
+				eps[cid]["ticks"] = int(eps[cid]["ticks"]) + 1
+		for cid in eps.keys():
+			if not seen.has(cid) and not eps[cid].has("closed"):
+				eps[cid]["closed"] = true
+		var d := target - pos
+		d.y = 0.0
+		if d.length() < arrive:
+			r["verdict"] = "ARRIVED"
+			break
+		while i < pth.size() - 1 and Vector2(pth[i].x - pos.x, pth[i].z - pos.z).length() < NAV_WP_R:
+			i += 1
+		if i == pth.size() - 1 and Vector2(pth[i].x - pos.x, pth[i].z - pos.z).length() < 0.12:
+			r["verdict"] = "SHORT"      # at the path's end, the goal not reached (the last bit not walked)
+			break
+		var aim := pth[i] - pos
+		aim.y = 0.0
+		if aim.length() > 0.01:
+			p.yaw = atan2(-aim.x, -aim.z)
+			p.rotation.y = p.yaw
+		if pad:
+			pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+		elif not Input.is_physical_key_pressed(KEY_W):
+			key(KEY_W, true)
+		if t - mark_t > 1.5:
+			if pos.distance_to(mark) < 0.3:
+				r["verdict"] = "STUCK"
+				break
+			mark = pos
+			mark_t = t
+	if pad:
+		pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	else:
+		key(KEY_W, false)
+	goal_clear(gk)
+	var all_eps: Array = eps.values()
+	for e in all_eps:
+		e.erase("closed")
+		if e["kind"] == "contact":
+			(r["contacts"] as Array).append(e)
+		else:
+			(r["loose"] as Array).append(e)
+	if r["verdict"] == "ARRIVED" and not (r["contacts"] as Array).is_empty():
+		r["verdict"] = "ARRIVED WITH CONTACT"
+	r["time_s"] = t
+	r["end"] = p.global_position
+	r["end_gap"] = Vector2(target.x - p.global_position.x, target.z - p.global_position.z).length()
+	r["item_lost"] = held0 != null and p.held != held0
+	var ctxt: Array[String] = []
+	for e in r["contacts"]:
+		ctxt.append("%s x%d at (%.2f, %.2f), %.2f-%.2f s" % [e["body"], int(e["ticks"]), (e["point"] as Vector3).x, (e["point"] as Vector3).z,
+			(float(e["ms0"]) - g_q) / 1000.0, (float(e["ms1"]) - g_q) / 1000.0])
+	var ltxt: Array[String] = []
+	for e in r["loose"]:
+		ltxt.append("%s x%d" % [e["body"], int(e["ticks"])])
+	log_line("NAV WALK %s: %s in %.2f s, end %.2f m from the goal, path %d points, last_bit %.2f; contacts [%s]; loose [%s]; held item lost %s" % [
+		what, r["verdict"], t, float(r["end_gap"]), pth.size(), float(r["last_bit"]), "; ".join(ctxt), "; ".join(ltxt), r["item_lost"]])
+	nav_legs.append(r)
+	return r
 
 
 ## Look at a point from where the player stands (no moving).

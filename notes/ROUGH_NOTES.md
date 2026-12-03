@@ -1373,3 +1373,56 @@ happened, the fix, and the habit to keep.
   29 rows of `v8_manifest.json` (+294 / -38 lines) to append 13. Caught on `git diff --stat`; restored from git; the
   script now inserts rows as text before the list closes (+14 / -1). Habit: a file laid out by hand gets a text
   insert, and `git diff --stat` after any generated write.
+- **2026-12-03 (adoption builder 3), the A0 tower FAIL was the test, not the game.** Assumed: t_tower's "stamping the
+  beach: done" was a game regression. Reality: the L9 pin rule (job 3) needs both players up + a sighting; the old
+  check stamped with P1 alone. Fix: the check now asks for the refusal ("judged one up"); plant `pin_old_rule` FAILS it.
+  Habit: a long-standing check that fails after a rule change: read the rule's own change first.
+- **2026-12-03 (adoption builder 3), P2's routed pad walk sent the stick and P2 stood still (0.00 m).** Assumed: a pad
+  axis event moves P2. Reality: `InputDevice.move()` reads the stick only for a PAD device, and in a test run P2 is on
+  the keyboard until `p2_pad()` makes it a pretend controller. Fix: the routed helper calls `p2_pad()` itself when
+  pad = true (the chase then moved P2 7.2 / 6.4 m). Habit: a helper that sends one input kind sets up the device that
+  input needs, inside the helper, not in each caller.
+- **2026-12-03 (adoption builder 3), the side-step measure counted the chase after it.** Assumed: the side-step lasts
+  DETOUR_S (1.6 s), so measure the excursion over that window. Reality: my own change shortens it to max / speed
+  (1.15 s); the window then held 0.45 s of TAKE speed: 3.45 m "at 2.11 m/s", a false FAIL. Fix: measure only while the
+  creature's detour timer runs (1.52 m at 1.32 m/s, the side-step 1167 ms). Habit: a window measured by a constant
+  that the change itself alters must read the live state instead.
+- **2026-12-03 (adoption builder 3), the last-bit search held a freed map.** Assumed: NavBench's `np` is the live
+  player map in every case. Reality: the scenario's setup reset the keeper, which frees the whole patch (both
+  profiles); `np` still pointed at the old one, so every query answered nothing (all gaps INF) and "no near-edge goal"
+  looked like geometry. A first fix moved the search band (0.40-0.60 -> 0.36-0.44 m off the face, since the 0.45 radius
+  is ceiled to 0.6 by the 0.2 m cell) before the INF log showed the real cause. Fix: the case takes
+  `t.nav_player_patch()` first. Habit: a handle to something with a lifetime (a map, a RID) is fetched where it is
+  used, and a search that finds nothing logs what it saw before the band is changed.
+- **2026-12-03 (adoption builder 3), `CLEAN=<log>` reuse ran a fresh clean instead.** prove_cw.py reuses a clean log
+  only when its file name starts `<scenario>__clean__`; mine was `r3_cwnav.log`. Cost: one extra clean cw_nav (~1
+  game min). Habit: read the reuse condition, not only the usage line.
+- **2026-12-03 (adoption builder 3), 9 engine errors `p_elem->_root` (self_list.h) at nav_clear's end.** Seen once,
+  between the carry leg's drop and the next scenario's start; gone in the rerun once the case waits 0.5 s after the
+  drop (r5). The same error was seen 2026-11-17 when a tree change ran inside a physics tick. Not proved which: a
+  teardown race with a box mid-release is the likeliest; logged in the result page as seen-once.
+- **2026-12-03 (adoption builder 3), a lying log was measured crosswise by both the push-out and its check.** Assumed:
+  a piece's `size` x / z is its ground footprint along its own x / z. Reality: the logs under the boat are cylinders
+  rolled 90 deg (Build.solid_cyl puts the length on y), and their size lists the length as z; my push-out (game) and
+  the test's `_rect_gap` read the same wrong axes, so TowerShell1 was "moved out" and still lay 0 m from a Log. The
+  clean run's check caught it only because its rect gap read local z as the VERTICAL. Fix: one footprint function
+  (`CoastWatch.piece_foot`: a "cyl_r" piece by its y axis) used by both. Habit: a check that uses the same helper
+  as the code it checks shares its bugs; for a rotated shape, look at how it was rotated, not at its size.
+- **2026-12-03 (adoption builder 3), the shell pick-up "failed" after a picture between the look and E.** The walk's
+  step 12 does look, 0.3 s, E; my check did look, a picture, E at once: P1 not picked. The aim dot sat above the shell
+  in the close-up. Fix: settle, look, picture, look again, 0.3 s, E; the aim ray's target logged before E. Habit:
+  a check that copies a walk's action copies its timing too.
+- **2026-12-03 (adoption builder 3), NO_CHECK=1 after an edit left two games idle for 5+ min.** Assumed: skipping
+  the compile check saves time once a file compiled. Reality: I had just added untyped loop values (a parse error);
+  Boot.gd failed to compile, the rig never quit, and two games (lanes a / b, 21:44) sat idle until the referee saw
+  them on the meter (pids 11780 / 16216, stopped by exact pid). Cost: ~10 of the 53 game minutes. Fix: the compile
+  check on the first run after every edit; NO_CHECK only for a second lane started after the first one compiled.
+  Habit: a speed-up that skips a guard is for unchanged code only; also: never edit a script while a prove sequence
+  of the same scenario still has planted runs to start (they load the half-edited file).
+- **2026-12-03 (adoption builder 3), the keeper's map made its round 59 % late on one leg.** Assumed: on open ground
+  the map changes nothing. Reality (trace every 0.5 s + a picture at the stop): K3 and K4 lie on the far side of the
+  52 m patch's edge; standing off the map, the agent first dragged the keeper sideways onto the map, into the
+  tower's slanted leg (a 1.5 s stop, a side-step, 6.2 s lost); and K4 itself sits 0.6 m inside the edge margin, so
+  the agent held 0.54 m short forever (the corner needs 0.35). Fix (game): the keeper off its map steers its ordinary
+  way; a route used up -> the last bit straight. Habit: a timing check against the old behaviour (here the 3 % round
+  check) is what finds where a new system's edges are; log a trace and take a picture at the first stop.
