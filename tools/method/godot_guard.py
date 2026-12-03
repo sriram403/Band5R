@@ -17,9 +17,14 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 def processes():
     ps = ("Get-CimInstance Win32_Process -Filter \"Name like 'Godot%'\" | "
           "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
-    out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
-                         capture_output=True, text=True, errors="replace").stdout
-    lines = [ln.strip("\r") for ln in out.splitlines() if ln.strip()]
+    r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
+                       capture_output=True, text=True, errors="replace")
+    if r.returncode != 0 and not os.environ.get("GUARD_INJECT"):
+        # adoption B3 (2026-12-03): a failed query is never "no game" (fail closed: the launch is refused, a stop
+        # is not verified)
+        print("REFUSED: the process query failed (rc %d): %s" % (r.returncode, r.stderr.strip()[:200]))
+        sys.exit(3)
+    lines = [ln.strip("\r") for ln in r.stdout.splitlines() if ln.strip()]
     inj = os.environ.get("GUARD_INJECT", "")
     if inj:
         lines += [ln for ln in inj.replace("\\t", "\t").replace("\\n", "\n").splitlines() if ln.strip()]
