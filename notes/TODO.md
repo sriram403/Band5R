@@ -12,6 +12,9 @@ being built and tested), so this always shows where the work is right now.
       swapped pair NOT PROVED); ledger entry; ~1 game min (meter `extras/referee/meter_main_untilfix.log`).
       Next: (1) one plan for the rest from a fresh Claude child (work account) -> GPT Astra review -> referee ->
       builder in its own copy -> GPT + fresh Claude result reviews -> report per part.
+      (1) **PLANNER STARTED ~11:58 (PC clock)**, fresh Claude Opus 5.5 high, WORK account, fast off; task
+      `notes/adopt/plan_task.md` (`41a05e6`) -> `notes/adopt/adopt_spec.md`; ~45 min, no games. Next: GPT Astra
+      6.2 high (work Codex, Standard) review task `notes/adopt/review_task.md` -> `adopt_review_gpt.md`.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
