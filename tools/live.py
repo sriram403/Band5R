@@ -165,14 +165,26 @@ def main() -> int:
         # the save points were there). --fresh starts over; --from picks a step.
         ident = gate_identity(walk)
         explicit = walk_from is not None
-        if walk_from is None and not fresh:
+        stage_sel = None
+        if os.environ.get("STAGE") == "1" and walk_from is not None:
+            # idea test 2: a STAGED resume: the nearest eligible point at or before the target, its prefix played
+            import stagesel
+            stage_sel = stagesel.select(os.path.join(LIVE, "points"), walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
+            print(stagesel.show(stage_sel), flush=True)
+            if gate_check_only:
+                return 0
+            walk_from = stage_sel["from"]
+            explicit = False
+        if walk_from is None and not fresh and stage_sel is None:
             walk_from = resume_step(walk, ident)
         point_id = (os.environ.get("FROM_POINT", "") if explicit else "") if walk_from else ""
+        if stage_sel is not None:
+            point_id = stage_sel["point"]
         if walk_from and not point_id:
             point_id = RESUME_POINT
         run_id = "%s_%s_%d" % (walk.get("name", "walk"), time.strftime("%Y%m%d_%H%M%S"), os.getpid())
         k, prun, repair, l3_on = -1, "", False, True
-        if walk_from:
+        if walk_from and stage_sel is None:
             # T4 v2: refuse an unusable point BEFORE any input is sent
             why, k, prun, probe_note = walkgate.admit(os.path.join(LIVE, "points"), walk, walk_from, point_id, ident,
                                                       probe=os.environ.get("GATE_PROBE") == "1")
@@ -239,6 +251,15 @@ def main() -> int:
             # v8 (spec 6): the measured steps' limits travel in the MESSAGE, never in the walk (no point voided)
             import steptimes
             msg["limits"] = steptimes.limits(walk)
+            # idea test 2: when the retry was invoked (both arms), the producer's pictures, the staged resume
+            msg["t0_unix"] = float(os.environ.get("WALK_T0") or time.time())
+            if os.environ.get("STAGE_SHOTS"):
+                msg["stage_shots"] = [int(x) for x in os.environ["STAGE_SHOTS"].split(",") if x.strip()]
+            if stage_sel is not None and walk_from:
+                msg["stage"] = True
+                msg["stage_target"] = stage_sel["target"]
+                msg["stage_search"] = stage_sel["search"]
+                msg["no_last_fail"] = True          # the producer's last_fail stays the record
         json.dump(msg, f)
     for _ in range(50):
         try:
@@ -252,7 +273,7 @@ def main() -> int:
     gate_state = {}
     if walk is not None:
         print("RUN %s (points: %s)" % (run_id, os.path.join(LIVE, "points", run_id)), flush=True)
-        if walk_from:
+        if walk_from and stage_sel is None:
             gate_state = {"k": k, "prun": prun, "rrun": os.path.join(LIVE, "points", run_id), "l2": False, "l3": False,
                           "l2f": False, "repair": repair, "l3_on": l3_on}
     end_seen = None
