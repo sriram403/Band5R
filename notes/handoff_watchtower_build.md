@@ -1,4 +1,22 @@
-# LIVE STATUS (2026-12-03 ~12:00 PC clock): ADOPTION JOB RUNNING (this thread)
+# LIVE STATUS (2026-12-03 15:45 PC clock): ADOPTION JOB, NEW THREAD = restart builder 3 (part A); nothing running
+- Done (detail: `notes/TODO.md` "Right now", ADOPTION JOB item): fix-up 4 in main (`88f5394`); spec + GPT review
+  applied (`notes/adopt/adopt_spec.md` §12); the user: U1-U4 all A (role view agreed, part A may be built);
+  builder 1 (S, C0, B3, B4, B5) and builder 2 (B1, B2, R9, snag verdict) done in `../adopt` (branch `adopt`, last
+  `cbc2d2f`), result pages `../adopt/notes/adopt/adopt_result_S_C0_B.md`, `adopt_result_B_rest.md`; three tool bug
+  fixes ported, proved and merged into main (`d539710`, pushed). C0: step 10 fails 2 / 2, cause = P2 carries the box
+  into P1 behind B1's fallen wall (a walk-route item for part C).
+- **Builder 3 (part A) DIED at the start** on the WORK account's 5-hour limit (reset 15:10): no commits, no game
+  runs, no code left (only builder 1/2's line-ending-only diffs + two `*.times.json` in `adopt`: leave them).
+- **Next action:** start a NEW builder 3 from `notes/adopt/build_A.md` (unchanged; work account per the user, Opus
+  5.5 high, fast off; say the cost first: ~2-3.5 h, 25-40 game min, caps 5 h / 53), a game meter on `adopt`
+  (`extras/referee/game_meter.py <adopt root> extras/referee/meter_adopt_b3b.log`) + a Monitor at 42 / 53 game min.
+  Then GPT Astra review + fresh Claude audit of S..A (task files to write: like `../dev/notes/idea_tests/
+  nav_result_review_gpt_task.md` / `nav_result_audit_task.md`), then builder 4 (part C, the tower walk: task file to
+  write from spec §6 + R21 + the C0 finding; stop and report when steps 10-12 pass, U2), then reviews, the report.
+- Open small job: the ghat walk's note step failed 1 / 4 fresh runs (no "[E]" prompt), untraced: after part A.
+- Cost so far: ~4 h work-account Claude/GPT time, ~68 game min.
+
+# LIVE STATUS (2026-12-03 ~12:00 PC clock): ADOPTION JOB RUNNING (superseded above)
 - Fix-up 4 DONE and pushed (`88f5394`: a FAIL ends a walk's `until` wait; check `v8fix/until_fail` PROVED).
 - Spec done + GPT review applied (spec §12, `cb31a81`). **Builder 1 RUNNING** (parts S + C0 + B: the `adopt` copy,
   a 2nd fresh tower run, the resume fix-ups; task `notes/adopt/build_S_C0_B.md`; result

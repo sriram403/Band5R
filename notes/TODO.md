@@ -48,7 +48,8 @@ being built and tested), so this always shows where the work is right now.
       after part A (a check that fails on it first); (2) the shot_side inside-a-hull fix reaches main with `adopt`
       (its proof needs the tower helpers main lacks; only the snag hook has shown it). **BUILDER 3 STARTED ~14:07**
       (part A, the game changes; task `notes/adopt/build_A.md`; caps 5 h / 53 game min; meter
-      `meter_adopt_b3.log`).
+      `meter_adopt_b3.log`). **DIED AT ONCE on the work account's 5-hour limit (reset 15:10): no commits, no runs.**
+      The user (15:41): new thread -> it restarts builder 3 from the same task file (handoff LIVE STATUS 15:45).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
