@@ -1102,3 +1102,11 @@ happened, the fix, and the habit to keep.
 - **2026-12-03 (tool-fix port), a walk ported between branches can need test helpers the target lacks:** adopt's
   `snagsmoke` calls `_cw()` / `tw_holds_box()` (puzzle #7 PlayTest helpers not on main). Habit: before porting a
   check, grep every helper its walks call in the target branch; swap to a walk the target has.
+- **2026-12-03 (adoption job), the work account's 5-hour limit stopped the builder AND the referee at once; ~1.5 h
+  idle (14:10 -> 15:41).** Assumed: if a child hits the limit, the main thread switches it to the other account
+  (project-memory §0). Reality: the referee ran on the same work account, so its own turns failed too (14:11, 14:40,
+  0.6 s each); nobody was left to switch, and the job sat until the user came back after the reset. Where the
+  adoption day went (thread + meters): started 00:36, the user stopped it 9 s in; resumed 11:48 ("continue");
+  real work 11:48 -> 14:10 = ~2.4 h (fix-up 4 ~5 min, plan 8 min, GPT review 7 min, builder 1 77 min, port 14 min
+  + builder 2 47 min side by side); then 1.5 h on the limit. Habit: never put the referee and its builder on the
+  same account's window when the builder is long; or set a timer to the reset before the window runs low.
