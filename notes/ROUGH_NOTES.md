@@ -1504,3 +1504,10 @@ happened, the fix, and the habit to keep.
   only.
 - **2026-12-04 (adoption F2), `sed -i` again.** I typed `sed -i` to change one string; the guard blocked it. Habit:
   Edit for every file change, even one word.
+- **2026-12-04 (adoption C1), a routed carry still meets the PARTNER.** Assumed: the old hand leg to the stub's end
+  point worked in C0 (step 9 passed twice), so routing the same leg would too. Reality: P1 waits at that end of the
+  stub, on P2's line; the box pressed into P1 for 56 ticks (producer 1, `tower_20261204_171131_21128`). The hand walk
+  had no contact check, so the same touch passed unseen before. The map knows pieces, never the partner. Fix: P2 goes
+  by a point 3.5 m behind P1 first (test side). Habit: for every carry leg, put the partner's wait spot on the drawing
+  and check the straight line to the first point, not only the pieces; a leg that "always passed" by hand proves
+  nothing about contact.

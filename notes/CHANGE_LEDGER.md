@@ -1605,3 +1605,26 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   - Clean on the final code: nav_held, cw_place, cw_nav and nav_lastbit all PASS. nav_clear: cw_nav_clear and
     cw_nav_clear_p2 PASS; cw_nav_carry FAILS (above).
 - **Results:** `notes/adopt/adopt_result_A.md` section F2.
+
+## 2026-12-04 Adoption C1 (test code): the tower walk's legs 9-12 routed; a "carry" profile for P2's box legs
+- **Changed (test only):**
+  - `PlayTest.nav_walk_to` takes a profile: "player" (the body, as before) or "carry". `nav_carry_radius` measures the
+    carry profile once from the game's own `hold_point`: 0.45 + the box's reach in front of the body = **1.58 m**
+    (hold point 1.00 m ahead, 0.42 m right; box half depth 0.47; body 0.34). `nav_profile_patch` bakes any profile
+    on the tower patch (its own map). New verdict `NO ITEM` (a carry leg with nothing held).
+  - `LiveControl` walk: `"profile": "carry"` (opt-in).
+  - `NavBench._case_clear`: cw_nav_carry routes on the carry profile.
+  - Plant `carry_profile_off` (a carry leg on the body profile); prove_cw row `carry_profile_off` (nav_clear).
+  - `tools/live/make_tower.py` (+ tower.json): steps 9-12's on-foot legs routed (`nav()`), P2's box legs on the carry
+    profile; at B1, P1 and P2 swap sides (C0: P2 carried the box into P1); step 11, P1 goes by a point behind P2.
+- **Could break:**
+  - The stealth timing on steps 9-12 (routed legs differ in length from the hand ones; P1 / P2 swapped at B1).
+  - A 1.58 m carry radius erodes narrow gaps: a carry goal near cover may lie off its map (NO PATH, or the last bit
+    walked straight within arrive + 0.5 m).
+  - Steps 4-8, 13-18 unchanged (hand legs): outside the patch, van clearance, the ramp / deck.
+- **Covered by:** prove_cw carry_profile_off: PROVED (`nav_clear__carry_profile_off__1796384381.log`: the box hits
+  P1 x15 ticks and the Barrel x25 ticks; clean `nav_clear__clean__1796384333.log`: 0 contacts, every nav_clear check
+  PASS). The fresh producer runs: producer 1 FAILED step 9 (the box pressed into P1 at the stub's end: fixed in
+  `1615b1e`, P2 goes behind P1 first); producer 2 `tower_20261204_171608_12344` PASSED step 9 on routed legs and
+  FAILED step 10 (the box, held on the ground by the crouched P2, swept two loose shells on P2's B1 stand). Detail in
+  `notes/adopt/adopt_result_C.md` C1.
