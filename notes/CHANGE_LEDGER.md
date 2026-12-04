@@ -1562,3 +1562,19 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Covered by:** the clean cw_nav 14:08 (`cw_nav__clean__1796373401.log`, 6 / 6 PASS); the recorded run (every check
   PASS). Clip: `appdata/videos/keeper_chase_round_chimney_r3.mp4`.
 - **Results:** `notes/adopt/adopt_result_A.md` section r3 (also the parked `p_elem` engine errors).
+
+## 2026-12-04 Adoption F1 (test code): the held / worn box's contacts count; no unwatched ticks
+- **Changed (test only):** `PlayTest.nav_walk_to`: observation moved to a per-physics-tick callback (`_nav_obs_tick`),
+  which also queries the held item and worn box (`_nav_item_contacts`). New episode per re-contact (`_nav_ep`).
+  Pictures render in the background (`shot_side_bg`). New verdicts (HELD CONTACT / HELD OBSTRUCTED / LOOSE CONTACT /
+  UNWATCHED / ITEM LOST); ticks observed vs elapsed logged. `_cw_chase`: pictures no longer pause the loop, ticks logged;
+  check `cw_chase_every_tick`. The shell stand needs exact ARRIVED. `LiveControl._do` walk route nav: richer reply.
+  New scene `nav_held` (NavBench `_case_held`): 5 checks. Plants `box_contact_ignored`, `observe_skip_on_shot`;
+  prove_cw rows (3).
+- **Could break:** every routed leg that used to pass with a loose touch, a box scrape or a lost tick now FAILS (a live
+  step needs exact ARRIVED). The tower walk's carry legs are the ones at risk (the tower's ramp carry scrapes: see the
+  result page). cw_nav_carry, cw_nav_clear(_p2), cw_shells_clear, cw_keeper_chase_moving re-run clean: PASS.
+- **Covered by:** prove_cw box_contact_ignored, observe_skip_on_shot, observe_skip_on_shot@chase, nav_tight,
+  shell_in_chimney: all PROVED. Final clean `appdata/method/prove_cw/nav_clear+nav_held__clean__f1_final.log`.
+  The obstruction rule has no planted control (not proved able to fail).
+- **Results:** `notes/adopt/adopt_result_A.md` section F1.

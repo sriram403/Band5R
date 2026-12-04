@@ -6756,6 +6756,11 @@ func t_nav_lastbit() -> void:
 	await _nav().run("lastbit")
 
 
+## F1 (notes/adopt/build_F1.md): the live routed step's controls for the held / worn box and the unwatched ticks
+func t_nav_held() -> void:
+	await _nav().run("held")
+
+
 ## A4 / A6 / A8: the keeper on its map in the GAME (CoastWatch binds it). Declared setup (never claimed as proven):
 ## the Puzzles jump, the keeper dormant, P1 60 m off behind it, P2 and the keeper where take 2 had them (nav_cases s4),
 ## TAKE on P2 set by code. Everything after is the game's own steering and P2's real stick input.
@@ -6787,7 +6792,11 @@ func t_cw_nav() -> void:
 			and float(res["p2_moved"]) >= 1.0 and float(res["t"]) <= 4.0,
 		"cw_keeper_chase_moving: P2 walking away round the chimney (real stick, %.1f m moved) is caught in %.2f s (<= 4), side-steps %d, hops %d, min gap to the chimney %.2f m (>= 0.2), line of sight at the catch %s" % [
 		float(res["p2_moved"]), float(res["t"]), int(res["sidesteps"]), int(res["hops"]), float(res["min_gap"]), res["los"]])
-	if _cw_stop_for(["keeper_no_nav"]):
+	# F1: no unwatched ticks: the chase's gap / sight observed on every physics tick while its pictures rendered
+	check(int(res["ticks_observed"]) == int(res["ticks_elapsed"]) and int(res["shots_n"]) >= 2,
+		"cw_chase_every_tick: the moving chase observed every physics tick while %d side pictures were taken: %d / %d ticks" % [
+		int(res["shots_n"]), int(res["ticks_observed"]), int(res["ticks_elapsed"])])
+	if _cw_stop_for(["keeper_no_nav", "observe_skip_on_shot"]):
 		return
 	# --- cw_sidestep_short (A8): declared: the keeper's agent taken off (today's straight steering) so it meets the
 	# chimney's corner as in take 2; P2 stands still behind it
@@ -7091,6 +7100,9 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 	var rec_txt := "no side-step"
 	var step_done := false
 	var step_end_ms := -1
+	var shot_out := {}
+	var shot_n := 0
+	var pf0 := Engine.get_physics_frames()
 	while GameClock._ms - g0 < 8000:
 		await get_tree().physics_frame
 		frames += 1
@@ -7151,10 +7163,16 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 		elif on_at != Vector3.INF and not step_done:
 			step_done = true
 			step_end_ms = GameClock._ms - on_ms
-		if nav and frames % 12 == 0 and shots.size() < 8:
-			shots.append(await shot_side("cw_chase_%s_%d" % [tag, shots.size()], q, p2.global_position, Vector3.FORWARD, "",
-				"%s: %.2f s, keeper %s, P2 %.1f m moved" % [tag, (GameClock._ms - g0) / 1000.0, Creature.State.keys()[cr.state],
-				NavBench._flat(p2.global_position, p2_0)]))
+		if nav and frames % 12 == 0 and shot_n < 8:
+			# F1: the picture renders in the background (the gap and sight are measured on every tick meanwhile);
+			# plant observe_skip_on_shot: the old pause (awaited here while physics goes on)
+			var cap := "%s: %.2f s, keeper %s, P2 %.1f m moved" % [tag, (GameClock._ms - g0) / 1000.0, Creature.State.keys()[cr.state],
+				NavBench._flat(p2.global_position, p2_0)]
+			if Plant.on("observe_skip_on_shot"):
+				shot_out[str(shot_n)] = await shot_side("cw_chase_%s_%d" % [tag, shot_n], q, p2.global_position, Vector3.FORWARD, "", cap)
+			else:
+				shot_side_bg(shot_out, str(shot_n), "cw_chase_%s_%d" % [tag, shot_n], q, p2.global_position, Vector3.FORWARD, cap)
+			shot_n += 1
 		if caught[0] or p2.taken_grace > 0.0:
 			p2_at_catch = p2.global_position
 			var space := cr.get_world_3d().direct_space_state
@@ -7175,7 +7193,14 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 		if not nav and on_at != Vector3.INF and recovered:
 			break
 	var el := (GameClock._ms - g0) / 1000.0
-	log_line("cw %s: ends at drawn frame %d" % [tag, Engine.get_frames_drawn()])
+	var pf_el := Engine.get_physics_frames() - pf0
+	log_line("cw %s: ends at drawn frame %d; ticks observed %d / elapsed %d%s" % [tag, Engine.get_frames_drawn(), frames, pf_el,
+		"" if frames == pf_el else " (UNWATCHED TICKS)"])
+	var w_bg := GameClock._ms
+	while _bg_shots > 0 and GameClock._ms - w_bg < 3000:
+		await get_tree().physics_frame
+	for k in shot_n:
+		shots.append(String(shot_out.get(str(k), "no picture: not written in time")))
 	if clip_cam != null:
 		await wait(1.0)                   # a second after the catch on the clip
 		clip_cam.queue_free()
@@ -7187,7 +7212,8 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
 	var res := {"caught": caught[0] or p2.taken_grace > 0.0, "t": el, "sidesteps": cr.unstick_sidesteps - side0, "hops": cr.unstick_hops - hop0,
 		"min_gap": min_gap, "los": los, "p2_moved": NavBench._flat(p2_at_catch, p2_0), "excursion": excursion,
-		"step_speed": step_d / maxf(step_ms / 1000.0, 0.001), "recovered": recovered, "recovered_txt": rec_txt, "shots": shots}
+		"step_speed": step_d / maxf(step_ms / 1000.0, 0.001), "recovered": recovered, "recovered_txt": rec_txt, "shots": shots,
+		"ticks_observed": frames, "ticks_elapsed": pf_el, "shots_n": shot_n}
 	log_line("cw %s (%s): caught %s in %.2f s, side-steps %d, hops %d, min gap %.2f m, LOS %s, P2 moved %.2f m (goal %s, walk %s), side-step excursion %.2f m in %d ms (the side-step lasted %d ms), %s; trail %s" % [
 		tag, "nav" if nav else "agent off (declared)", res["caught"], el, int(res["sidesteps"]), int(res["hops"]), min_gap, los, float(res["p2_moved"]),
 		str(walker.get("goal", "-")), str(walker.get("walk", "-")), excursion, step_ms, step_end_ms, rec_txt, str(trail)])
@@ -7213,6 +7239,7 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 func _cw_chase_walk(p2: PlayerRig, g: Vector3, out: Dictionary) -> void:
 	var r: Dictionary = await nav_walk_to(p2, g, "P2 away from the keeper", 0.6, 8.0, true)
 	out["walk"] = r["verdict"]
+	out["ticks"] = [int(r.get("ticks_observed", -1)), int(r.get("ticks_elapsed", -2))]
 
 
 ## A4 patrol (R15): the keeper's round from its spawn (K3, heading K4) with its map, then the same from the same
@@ -8061,7 +8088,7 @@ func _cw_shells_check(cw: CoastWatch, p: PlayerRig) -> void:
 	var picked := p.held == shl
 	log_line("cw shells: the nearest piece to any shell: %s; not flat: %s; %s at %s, stand %s, routed walk %s (contacts %d), picked up %s" % [
 		worst_txt, str(flat_bad), shl.name, _f3v(shl.global_position), _f3v(stand), rw["verdict"], (rw["contacts"] as Array).size(), picked])
-	check(worst >= 0.5 and flat_bad.is_empty() and picked and String(rw["verdict"]).begins_with("ARRIVED"),
+	check(worst >= 0.5 and flat_bad.is_empty() and picked and String(rw["verdict"]) == "ARRIVED",
 		"cw_shells_clear: every shell >= 0.5 m outside every solid piece (nearest: %s), flat on the ground; %s picked up with E from its stand (routed walk %s)" % [
 		worst_txt, shl.name, rw["verdict"]])
 	if p.held != null:
@@ -13421,10 +13448,19 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 ## - A5: a path ending <= arrive + 0.5 m from the goal: the last bit is walked straight to the true goal (logged);
 ##   further: refused before ANY input, verdict NO PATH (timed from before the query).
 ## - A3: every physics tick, each slide collision that is not walkable support (the mover's own floor-angle rule) is
-##   a contact: a static piece / the ground's wall faces -> "contact"; a loose item (Carryable layer) -> "loose"; the
-##   player's own held / worn item is ignored. Contacts merge into episodes (collider, shape, point, normal, ticks).
+##   a contact: a static piece / the ground's wall faces -> "contact"; a loose item (Carryable layer) -> "loose".
 ##   A leg that arrives with any "contact" is "ARRIVED WITH CONTACT" (a FAIL for a routed leg); a side picture is taken
 ##   at the first contact. No side-steps on a routed leg: a stall (< 0.3 m in 1.5 s) is STUCK.
+## - F1 (notes/adopt/build_F1.md): the observation runs in its own per-physics-tick callback (_nav_obs_tick), never
+##   suspended by a picture (pictures render in the background: shot_side_bg); it logs ticks observed vs elapsed (a
+##   leg with an unwatched tick is "ARRIVED UNWATCHED"). The player's HELD item and WORN box are observed too: a shape
+##   query of the item's own shapes each tick (margin 3 cm; the holder(s) and the item excluded; support faces left out
+##   by the same floor-angle rule): a static piece -> "contact", the partner -> "partner", a loose item -> "loose";
+##   any of them on the held / worn body = "ARRIVED WITH HELD CONTACT". The held item farther than HOLD_OBSTRUCT_M
+##   from its hold point for HOLD_OBSTRUCT_TICKS ticks = "ARRIVED HELD OBSTRUCTED"; the item gone from the hands (or
+##   the box off) mid-leg = "ITEM LOST" (the leg stops that tick). A player's loose contact = "ARRIVED WITH LOOSE
+##   CONTACT". Every re-contact after a tick apart is a NEW episode (src, body, shape, first point / normal, ticks).
+##   Only exact "ARRIVED" passes a live step (LiveControl).
 ## Plants: nav_tight (the player profile radius 0.30, less than the body: the path grazes), nav_lastbit_any (the
 ## last bit walked straight at any distance), nav_lastbit_off (never: the path's end is the end).
 const NAV_WP_R := 0.3
@@ -13489,15 +13525,13 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 	var mark := p.global_position
 	var mark_t := 0.0
 	var i := 1
-	var tick := 0
-	var eps := {}                 # collider id -> open episode
-	var shot_done := false
-	var floor_ang := p.floor_max_angle + 0.01
-	var own: Array = []
-	if p.held != null:
-		own.append(p.held)
-	if p.box != null:
-		own.append(p.box)
+	# F1: the observer's state; _nav_obs_tick reads and writes it every physics tick (this loop only steers)
+	var f0 := Engine.get_physics_frames()
+	var o := {"p": p, "what": what, "f0": f0, "last": f0, "observed": 0, "open": {}, "eps": [], "support": {},
+		"floor_ang": p.floor_max_angle + 0.01, "held0": p.held, "box0": p.box, "lost_tick": -1, "lost_txt": "",
+		"gap_max": 0.0, "gap_run": 0, "obstructed_tick": -1, "hold": false, "shot_req": {}, "shot_started": false, "r": r}
+	var obs := func() -> void: _nav_obs_tick(o)
+	get_tree().physics_frame.connect(obs)
 	var held0 := p.held
 	r["verdict"] = "TIMEOUT"
 	if pad:
@@ -13508,40 +13542,17 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 	while t < max_s and gen == walk_gen:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
-		tick += 1
+		if int(o["lost_tick"]) >= 0:
+			r["verdict"] = "ITEM LOST"
+			break
+		# plant observe_skip_on_shot (the old pause): the first contact's picture awaited HERE, the observer held meanwhile
+		if Plant.on("observe_skip_on_shot") and not (o["shot_req"] as Dictionary).is_empty() and not bool(o["shot_started"]):
+			o["shot_started"] = true
+			o["hold"] = true
+			var sr: Dictionary = o["shot_req"]
+			r["shot"] = await shot_side(String(sr["tag"]), sr["pos"], sr["point"], sr["heading"], "", String(sr["caption"]))
+			o["hold"] = false
 		var pos := p.global_position
-		# contacts from this tick's move (after physics)
-		var seen := {}
-		for k in p.get_slide_collision_count():
-			var c := p.get_slide_collision(k)
-			var n := c.get_normal()
-			if n.angle_to(p.up_direction) <= floor_ang:
-				continue          # walkable support (the mover's own floor rule)
-			var col := c.get_collider()
-			if col == null or col in own:
-				continue
-			var kind := "loose" if (col is CollisionObject3D and ((col as CollisionObject3D).collision_layer & Carryable.LAYER) != 0) or col is RigidBody3D else "contact"
-			var cid := (col as Object).get_instance_id()
-			seen[cid] = true
-			if not eps.has(cid):
-				var nm := String((col as Node).name) if col is Node else str(col)
-				eps[cid] = {"body": nm, "kind": kind, "shape": c.get_collider_shape_index(), "point": c.get_position(),
-					"normal": n, "from": pos, "to": pos, "tick0": tick, "tick1": tick, "ms0": GameClock._ms, "ms1": GameClock._ms, "ticks": 1}
-				log_line("NAV WALK %s: %s with %s (shape %d) at (%.2f, %.2f, %.2f), normal (%.2f, %.2f, %.2f), tick %d, %.2f s" % [
-					what, kind, nm, c.get_collider_shape_index(), c.get_position().x, c.get_position().y, c.get_position().z,
-					n.x, n.y, n.z, tick, t])
-				if kind == "contact" and not shot_done:
-					shot_done = true
-					r["shot"] = await shot_side("navwalk_contact_" + what.replace(" ", "_"), pos, c.get_position(),
-						Vector3(-sin(p.yaw), 0, -cos(p.yaw)), "", "routed %s: first contact with %s" % [what, nm])
-			else:
-				eps[cid]["to"] = pos
-				eps[cid]["tick1"] = tick
-				eps[cid]["ms1"] = GameClock._ms
-				eps[cid]["ticks"] = int(eps[cid]["ticks"]) + 1
-		for cid in eps.keys():
-			if not seen.has(cid) and not eps[cid].has("closed"):
-				eps[cid]["closed"] = true
 		var d := target - pos
 		d.y = 0.0
 		if d.length() < arrive:
@@ -13567,24 +13578,50 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 				break
 			mark = pos
 			mark_t = t
+	# the tick the loop stopped in: observed once if its callback has not run yet (the signal's order), then off
+	if int(o["last"]) != Engine.get_physics_frames():
+		_nav_obs_tick(o)
+	get_tree().physics_frame.disconnect(obs)
+	var elapsed := Engine.get_physics_frames() - f0
 	if pad:
 		pad_axis(JOY_AXIS_LEFT_Y, 0.0)
 	else:
 		key(KEY_W, false)
 	goal_clear(gk)
-	var all_eps: Array = eps.values()
-	for e in all_eps:
-		e.erase("closed")
-		if e["kind"] == "contact":
-			(r["contacts"] as Array).append(e)
-		else:
+	# a background picture (it never held the observation): its file, 3 game s at most
+	var w_s := GameClock._ms
+	while bool(o["shot_started"]) and not r.has("shot") and GameClock._ms - w_s < 3000:
+		await get_tree().physics_frame
+	var held_c: Array = []
+	for e in o["eps"]:
+		if String(e["src"]) != "player":
+			held_c.append(e)
+		elif e["kind"] == "loose":
 			(r["loose"] as Array).append(e)
-	if r["verdict"] == "ARRIVED" and not (r["contacts"] as Array).is_empty():
-		r["verdict"] = "ARRIVED WITH CONTACT"
+		else:
+			(r["contacts"] as Array).append(e)
+	r["held_contacts"] = held_c
+	r["episodes"] = (o["eps"] as Array).size()
+	r["ticks_observed"] = int(o["observed"])
+	r["ticks_elapsed"] = elapsed
+	r["hold_gap_max"] = float(o["gap_max"])
+	r["support"] = o["support"]                # held / worn support ticks per body (left out by the floor-angle rule)
+	r["obstructed"] = int(o["obstructed_tick"]) >= 0
+	r["item_lost"] = int(o["lost_tick"]) >= 0 or (held0 != null and p.held != held0)
+	if r["verdict"] == "ARRIVED":
+		if not held_c.is_empty():
+			r["verdict"] = "ARRIVED WITH HELD CONTACT"
+		elif bool(r["obstructed"]):
+			r["verdict"] = "ARRIVED HELD OBSTRUCTED"
+		elif not (r["contacts"] as Array).is_empty():
+			r["verdict"] = "ARRIVED WITH CONTACT"
+		elif not (r["loose"] as Array).is_empty():
+			r["verdict"] = "ARRIVED WITH LOOSE CONTACT"
+		elif int(r["ticks_observed"]) != elapsed:
+			r["verdict"] = "ARRIVED UNWATCHED"
 	r["time_s"] = t
 	r["end"] = p.global_position
 	r["end_gap"] = Vector2(target.x - p.global_position.x, target.z - p.global_position.z).length()
-	r["item_lost"] = held0 != null and p.held != held0
 	var ctxt: Array[String] = []
 	for e in r["contacts"]:
 		ctxt.append("%s x%d at (%.2f, %.2f), %.2f-%.2f s" % [e["body"], int(e["ticks"]), (e["point"] as Vector3).x, (e["point"] as Vector3).z,
@@ -13592,10 +13629,183 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 	var ltxt: Array[String] = []
 	for e in r["loose"]:
 		ltxt.append("%s x%d" % [e["body"], int(e["ticks"])])
+	var htxt: Array[String] = []
+	for e in held_c:
+		htxt.append("%s %s %s x%d ticks %d-%d" % [e["src"], e["kind"], e["body"], int(e["ticks"]), int(e["tick0"]), int(e["tick1"])])
 	log_line("NAV WALK %s: %s in %.2f s, end %.2f m from the goal, path %d points, last_bit %.2f; contacts [%s]; loose [%s]; held item lost %s" % [
 		what, r["verdict"], t, float(r["end_gap"]), pth.size(), float(r["last_bit"]), "; ".join(ctxt), "; ".join(ltxt), r["item_lost"]])
+	log_line("NAV WALK %s: held / worn [%s]; episodes %d; hold gap max %.2f m (far and not closing: %d ticks at most), obstructed %s; support %s; ticks observed %d / elapsed %d%s" % [
+		what, "; ".join(htxt), int(r["episodes"]), float(r["hold_gap_max"]), int(o.get("gap_run_max", 0)), r["obstructed"], str(o["support"]), int(r["ticks_observed"]),
+		elapsed, "" if int(r["ticks_observed"]) == elapsed else " (UNWATCHED TICKS)"])
 	nav_legs.append(r)
 	return r
+
+
+## F1: a held item farther than this from its hold point for HOLD_OBSTRUCT_TICKS ticks in a row is obstructed (a clean
+## carry lags ~0.3 m at walking pace: Carryable's 14 /s pull, 0.33 m measured on the brush leg; a quick turn swings it
+## further for a few ticks; the game lets go at 2.4 m)
+const HOLD_OBSTRUCT_M := 0.9
+const HOLD_OBSTRUCT_TICKS := 15
+
+
+static func _nav_loose(col: Object) -> bool:
+	return (col is CollisionObject3D and ((col as CollisionObject3D).collision_layer & Carryable.LAYER) != 0) or col is RigidBody3D
+
+
+## F1: one physics tick of a routed leg's observation (connected to physics_frame: it runs while the leg's loop waits
+## for anything, a picture included). Plant observe_skip_on_shot holds it while the loop awaits its picture.
+func _nav_obs_tick(o: Dictionary) -> void:
+	var f := Engine.get_physics_frames()
+	if int(o["last"]) == f or bool(o["hold"]):
+		return
+	o["last"] = f
+	o["observed"] = int(o["observed"]) + 1
+	var p: PlayerRig = o["p"]
+	if not is_instance_valid(p):
+		return
+	var tick := f - int(o["f0"])
+	var pos := p.global_position
+	var seen := {}
+	var own: Array = []
+	for it in [o["held0"], o["box0"]]:
+		if it != null and is_instance_valid(it):
+			own.append(it)
+	# the player's own slide collisions (its last move)
+	for k in p.get_slide_collision_count():
+		var c := p.get_slide_collision(k)
+		var n := c.get_normal()
+		if n.angle_to(p.up_direction) <= float(o["floor_ang"]):
+			continue          # walkable support (the mover's own floor rule)
+		var col := c.get_collider()
+		if col == null or col in own:
+			continue
+		_nav_ep(o, seen, "player", col, c.get_collider_shape_index(), "loose" if _nav_loose(col) else "contact", c.get_position(), n, pos, tick)
+	# F1: the held item and the worn box, their own shapes (plant box_contact_ignored: not looked at)
+	if not Plant.on("box_contact_ignored"):
+		if p.held != null and p.held == o["held0"]:
+			_nav_item_contacts(o, seen, p.held, "held", pos, tick)
+		if p.box != null and p.box == o["box0"]:
+			_nav_item_contacts(o, seen, p.box, "worn", pos, tick)
+	# an episode not touched this tick is closed: touching it again starts a new one
+	var open: Dictionary = o["open"]
+	for key in open.keys():
+		if not seen.has(key):
+			open.erase(key)
+	# the held item: its lag behind the hold point, and losing it
+	var h0 = o["held0"]
+	if h0 != null:
+		if p.held != h0 or not is_instance_valid(h0):
+			if int(o["lost_tick"]) < 0:
+				o["lost_tick"] = tick
+				o["lost_txt"] = "the held item out of P%d's hands at tick %d" % [p.index + 1, tick]
+				log_line("NAV WALK %s: ITEM LOST: %s" % [o["what"], o["lost_txt"]])
+		else:
+			var gap := (p.hold_point(h0) - (h0 as Node3D).global_position).length()
+			o["gap_max"] = maxf(float(o["gap_max"]), gap)
+			# obstructed = far AND not closing in (>= 1 cm a tick): a box swinging round after a quick turn closes in
+			# fast (the clean s2 carry: 2.14 m after the test's instant ~180 deg turn, never touching anything)
+			var closing := gap < float(o.get("gap_prev", INF)) - 0.01
+			o["gap_prev"] = gap
+			o["gap_run"] = int(o["gap_run"]) + 1 if gap > HOLD_OBSTRUCT_M and not closing else 0
+			o["gap_run_max"] = maxi(int(o.get("gap_run_max", 0)), int(o["gap_run"]))
+			if int(o["gap_run"]) >= HOLD_OBSTRUCT_TICKS and int(o["obstructed_tick"]) < 0:
+				o["obstructed_tick"] = tick
+				log_line("NAV WALK %s: HELD OBSTRUCTED: %.2f m from its hold point, not closing in, for %d ticks (tick %d)" % [o["what"], gap,
+					HOLD_OBSTRUCT_TICKS, tick])
+	var b0 = o["box0"]
+	if b0 != null and p.box != b0 and int(o["lost_tick"]) < 0:
+		o["lost_tick"] = tick
+		o["lost_txt"] = "the worn box off P%d at tick %d" % [p.index + 1, tick]
+		log_line("NAV WALK %s: ITEM LOST: %s" % [o["what"], o["lost_txt"]])
+
+
+## F1: every body touching a held / worn item this tick (a shape query per collision shape, margin 3 cm, the holders
+## and the item excluded); each body's own rest contact (the other hits excluded) gives its point and normal; a face
+## the mover could stand on is support (counted, never a contact).
+func _nav_item_contacts(o: Dictionary, seen: Dictionary, it: Carryable, src: String, pos: Vector3, tick: int) -> void:
+	var p: PlayerRig = o["p"]
+	var space := it.get_world_3d().direct_space_state
+	var ex: Array[RID] = [it.get_rid(), p.get_rid()]
+	for h in it.holders:
+		if is_instance_valid(h) and (h as CollisionObject3D).get_rid() != p.get_rid():
+			ex.append((h as CollisionObject3D).get_rid())
+	var sup: Dictionary = o["support"]
+	for oid in it.get_shape_owners():
+		for si in it.shape_owner_get_shape_count(oid):
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = it.shape_owner_get_shape(oid, si)
+			q.transform = it.global_transform * it.shape_owner_get_transform(oid)
+			q.margin = 0.03
+			q.collision_mask = 0xFFFFFFFF
+			q.exclude = ex
+			var hits := space.intersect_shape(q, 16)
+			for h in hits:
+				var body: Object = h.get("collider")
+				if body == null:
+					continue
+				var only: Array[RID] = ex.duplicate()
+				for h2 in hits:
+					if h2.get("rid") != h.get("rid"):
+						only.append(h2.get("rid"))
+				q.exclude = only
+				var ri := space.get_rest_info(q)
+				q.exclude = ex
+				var nrm: Vector3 = ri.get("normal", Vector3.ZERO)
+				var at: Vector3 = ri.get("point", (it as Node3D).global_position)
+				var nm := String((body as Node).name) if body is Node else str(body)
+				var support := nrm != Vector3.ZERO and nrm.angle_to(Vector3.UP) <= float(o["floor_ang"])
+				if nrm == Vector3.ZERO and nm == "Terrain":
+					support = true
+				if support:
+					var sk := "%s %s" % [src, nm]
+					sup[sk] = int(sup.get(sk, 0)) + 1
+					continue
+				var kind := "partner" if body is PlayerRig else ("loose" if _nav_loose(body) else "contact")
+				_nav_ep(o, seen, src, body, int(h.get("shape", -1)), kind, at, nrm, pos, tick)
+
+
+## F1: one contact this tick: the open episode of (src, body, shape) goes on, or a NEW episode starts (a re-contact).
+## The first contact that is not the player's own loose touch asks for the leg's picture (rendered in the background).
+func _nav_ep(o: Dictionary, seen: Dictionary, src: String, col: Object, shape: int, kind: String, at: Vector3, n: Vector3,
+		pos: Vector3, tick: int) -> void:
+	var key := "%s:%d:%d" % [src, col.get_instance_id(), shape]
+	seen[key] = true
+	var open: Dictionary = o["open"]
+	if open.has(key):
+		var e0: Dictionary = open[key]
+		e0["to"] = pos
+		e0["tick1"] = tick
+		e0["ms1"] = GameClock._ms
+		e0["ticks"] = int(e0["ticks"]) + 1
+		return
+	var nm := String((col as Node).name) if col is Node else str(col)
+	var e := {"src": src, "body": nm, "kind": kind, "shape": shape, "point": at, "normal": n, "from": pos, "to": pos,
+		"tick0": tick, "tick1": tick, "ms0": GameClock._ms, "ms1": GameClock._ms, "ticks": 1}
+	open[key] = e
+	(o["eps"] as Array).append(e)
+	log_line("NAV WALK %s: %s %s with %s (shape %d) at (%.2f, %.2f, %.2f), normal (%.2f, %.2f, %.2f), tick %d, episode %d" % [
+		o["what"], src, kind, nm, shape, at.x, at.y, at.z, n.x, n.y, n.z, tick, (o["eps"] as Array).size()])
+	if (src != "player" or kind != "loose") and (o["shot_req"] as Dictionary).is_empty():
+		var p: PlayerRig = o["p"]
+		var sr := {"tag": "navwalk_contact_" + String(o["what"]).replace(" ", "_"), "pos": pos, "point": at,
+			"heading": Vector3(-sin(p.yaw), 0, -cos(p.yaw)), "caption": "routed %s: first %s %s contact with %s" % [o["what"], src, kind, nm]}
+		o["shot_req"] = sr
+		if not Plant.on("observe_skip_on_shot"):
+			o["shot_started"] = true
+			shot_side_bg(o["r"], "shot", String(sr["tag"]), pos, at, sr["heading"], String(sr["caption"]))
+
+
+## F1: a side picture that never suspends the caller's per-tick work: started, not awaited; its file goes into
+## out[key] when written. _bg_shots counts the pictures still rendering.
+var _bg_shots := 0
+
+
+func shot_side_bg(out: Dictionary, key: String, tag: String, mover_pos: Vector3, blocker_pos: Vector3, heading := Vector3.FORWARD,
+		caption := "") -> void:
+	_bg_shots += 1
+	var path := await shot_side(tag, mover_pos, blocker_pos, heading, "", caption)
+	out[key] = path
+	_bg_shots -= 1
 
 
 ## Look at a point from where the player stands (no moving).

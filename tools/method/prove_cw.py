@@ -153,6 +153,10 @@ ROWS = {
     "keeper_nav_slow": ("cw_navround", ["cw_keeper_round_time"]),
     "keeper_no_lastbit@lastbit": ("cw_lastbit", ["cw_keeper_last_bit"]),
     "keeper_no_offpatch": ("cw_nav", ["cw_keeper_off_patch"]),
+    # F1 (notes/adopt/build_F1.md): the held / worn box's contacts on a live routed step, and no unwatched ticks
+    "box_contact_ignored": ("nav_held", ["cw_nav_held_brush"]),
+    "observe_skip_on_shot": ("nav_held", ["cw_nav_every_tick"]),
+    "observe_skip_on_shot@chase": ("cw_nav", ["cw_chase_every_tick"]),
     "keeper_offmap_drag": ("cw_navround", ["cw_keeper_round_time"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
     # 67.0 s, head_inward (60 deg in on its legs) 63.0 s, round_small (front leg 12 m before the ramp's foot) 31.5 s,

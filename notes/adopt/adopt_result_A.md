@@ -524,3 +524,95 @@ PARKED for polish. So item 2 stopped there, and its probe code and the check / p
   (Movie Maker's exit; the clean non-recorded runs don't have it). Under the existing engine-error rule a recorded run
   would therefore FAIL `cw_nav_no_engine_errors`. Not chased; recording only.
 - r2's cw_map clean receipt carries the 8 errors (parked with the rest).
+
+## F1 (held-item contacts, no unwatched ticks)
+
+Task `main/notes/adopt/build_F1.md` (GPT finding 2 + audit fixes 1 and 2). Test code only, tower scenes only.
+
+### What changed (file + function)
+- `PlayTest.nav_walk_to`: the leg's loop only steers now; observation moved to a per-physics-tick callback; exact
+  verdicts: `ARRIVED` / `ARRIVED WITH HELD CONTACT` / `ARRIVED HELD OBSTRUCTED` / `ARRIVED WITH CONTACT` /
+  `ARRIVED WITH LOOSE CONTACT` / `ARRIVED UNWATCHED` / `ITEM LOST` (stops the leg that tick) / STUCK / SHORT / TIMEOUT.
+  Logs ticks observed / elapsed, episodes, hold gap, support ticks per body.
+- `PlayTest._nav_obs_tick` (new): connected to `physics_frame`, so it runs while the loop awaits anything. It reads the
+  player's slides, the HELD item and WORN box (`_nav_item_contacts`), item loss, and obstruction (> 0.9 m from the hold
+  point AND not closing in by 1 cm a tick, 15 ticks).
+- `PlayTest._nav_item_contacts` (new): a shape query of the item's own shapes (margin 3 cm, holders and item
+  excluded). For each body, its own rest contact gives the point and normal. Floor-angle faces count as support (logged,
+  never a fail). Kinds: contact / partner / loose.
+- `PlayTest._nav_ep` (new): episodes keyed (src, body, shape). An episode not touched in a tick closes, so a
+  re-contact is a NEW episode. The first non-loose contact asks for a picture, rendered in the background.
+- `PlayTest.shot_side_bg` (new): starts `shot_side` without awaiting it (`_bg_shots` counts the ones in flight).
+- `PlayTest._cw_chase`: its 8 side pictures go through `shot_side_bg` (no pause); logs ticks observed / elapsed and
+  waits for the pictures after the loop. `_cw_chase_walk` keeps P2's leg ticks.
+- `PlayTest.t_cw_nav`: new check `cw_chase_every_tick`; planted `observe_skip_on_shot` runs end there.
+- `PlayTest.t_cw_place` (shell stand): `== "ARRIVED"` instead of `begins_with("ARRIVED")`.
+- `PlayTest.t_nav_held` + `NavBench._case_held` (+ `_brush_line`, `_slope_leg`, `_ramp_leg`, `_hand`, `_tower_box`,
+  `_ticks_eq`), new scene `nav_held`. Every leg goes through `LiveControl._do({"do": "walk", "route": "nav"})`, the
+  entry a walk step uses. Checks: `cw_nav_held_brush`, `cw_nav_held_loose`, `cw_nav_held_repeat`, `cw_nav_held_clean`,
+  `cw_nav_every_tick`.
+- `LiveControl._do` "walk" route nav: the reply carries held bodies, episodes by body, item lost, obstructed, hold gap,
+  support, ticks [observed, elapsed]. `ok` was already exact ARRIVED.
+- `core/Plant.gd`: `box_contact_ignored`, `observe_skip_on_shot` (documented; both act in test code only).
+- `tools/method/prove_cw.py`: rows `box_contact_ignored` (nav_held), `observe_skip_on_shot` (nav_held),
+  `observe_skip_on_shot@chase` (cw_nav).
+
+### Proofs (prove_cw, each plant alone; logs in `appdata/method/prove_cw/`)
+| Plant | Check | Planted | Clean | Why it failed |
+|---|---|---|---|---|
+| box_contact_ignored | cw_nav_held_brush | FAIL `nav_held__box_contact_ignored__1796375104` | PASS `nav_held__clean__1796375063` | the box's chimney contact never counted (the old observer) |
+| observe_skip_on_shot | cw_nav_every_tick | FAIL `nav_held__observe_skip_on_shot__1796375145` (brush 99 / 102 ticks) | PASS same clean | the first-contact picture paused the observer 3 ticks |
+| observe_skip_on_shot@chase | cw_chase_every_tick | FAIL `cw_nav__observe_skip_on_shot@chase__1796375311` (68 / 143 ticks) | PASS `cw_nav__clean__1796375266` (137 / 137, 8 pictures) | the chase pictures awaited in the loop: half the chase unwatched, as the review measured |
+| nav_tight (chimney proof, kept) | cw_nav_clear | FAIL `nav_clear__nav_tight__1796375465` | PASS `nav_clear__clean__1796375424` | the 0.30 profile grazes the chimney |
+| shell_in_chimney (exact ARRIVED now) | cw_shells_clear | FAIL `cw_place__shell_in_chimney__1796375394` | PASS `cw_place__clean__1796375351` (the stand walk: exact ARRIVED) | - |
+
+These logs were taken before the last two test edits (the obstruction rule's "not closing" condition and breaking the
+live controller's reference loop). Those edits touch neither plant's lines. Final clean receipt on the final code:
+`nav_clear+nav_held__clean__f1_final.log`, every check PASS (cw_nav_clear, cw_nav_clear_p2, cw_nav_carry, the five
+nav_held checks), and no leak line.
+
+### The controls (all through the live entry; final clean run)
+- **Box-only brush** (P2 carrying, 0.70 m off the fallen chimney's face, the chimney on P2's right): `ARRIVED WITH HELD
+  CONTACT`, ok false. The box hits the chimney's end (tick 21), then rides along its top (57 support ticks: left out by
+  the floor-angle rule, logged). The player had 0 contacts. Ticks 102 / 102. Picture `_shots/test_navwalk_contact_live_
+  walk_to_[1372.3,_27.7,_-103.7].png` (looked at: box against the chimney's end, P2 clear).
+- **Loose blocker** (P1 on S1's open line, TowerBox1 on it): `ARRIVED WITH LOOSE CONTACT`, ok false, 3 episodes.
+- **Repeat contact** (same leg): 3 separate episodes with TowerBox1 (ticks 54, 98, 131: pushed ahead, caught up with,
+  pushed again). One leg serves both controls.
+- **Clean carry + turn + slope:** P2 starts turned 70 deg off and carries up the steepest clear ground line in the patch
+  (0.92 m up over 9 m). Result: exact `ARRIVED`, 0 box contacts, item kept, hold gap max 1.20 m (the swing after the
+  instant turn). Ticks 128 / 128. The end picture shows P2's view filled by the held box (weak as a picture).
+- **The tower's ramp was tried first as the clean leg and is NOT clean (a real finding for C):** carried from beside the
+  ramp's foot onto it (60 deg turn, 2.3 m up), the box scrapes the ramp body `@StaticBody3D@2997` (shape 7). The normal
+  is 54 deg from up, so not support. Two episodes, ticks 67-86 and 94-147; the box is hidden inside the ramp's side in
+  the first-contact picture. The box is held 0.42 m right and is 0.95 m wide, so its right edge sits ~0.9 m out, at
+  the edge of the 1.8 m ramp. Kept in `nav_held` as a logged FINDING line (not a check).
+- **cw_nav_carry** (the old clean control round the chimney) still PASSES with the box observed: 0 contacts, 153 / 153
+  ticks. But its hold gap reaches **2.14 m** after the test's instant ~180 deg turn (the game lets go at 2.4 m). That
+  turn is F2's job (turning by input).
+- **The chase:** P2's routed leg 93 / 93 ticks; the chase 137 / 137 with 8 pictures. Caught in 2.28 s, min gap 0.51 m
+  (now measured on every tick; the old 0.51 was measured on about half).
+
+### Game minutes, CPU
+- Runs (game process wall): nav_held x5 (~45-58 s each, the last one together with nav_clear), prove nav_held 3 x 41 s,
+  prove cw_nav 45 + 32 s, prove cw_place 43 + 30 s, prove nav_clear 41 + 40 s: **~10 game min** (cap 15). One game at
+  a time, adopt lane a only.
+- CPU: not sampled during the runs (my miss). Idle right after: 1-11 %.
+- Builder time ~50 min.
+
+### Changes from the task and why
+- The clean "ramp" control is a ground slope (0.92 m over 9 m, the steepest clear line in the patch). The tower's ramp
+  scrapes the box (finding above). My pick; the other option is to make the ramp leg clean by design in C.
+- "Obstructed" = more than 0.9 m from the hold point and not closing in, for 15 ticks. The first version (0.9 m for 6
+  ticks, then 15) flagged the clean s2 carry: the box was swinging round after the instant turn and touched nothing.
+  **This rule has no planted control of its own** (the job's two plants don't cover it): not proved able to fail.
+- The loose-blocker and repeat-contact controls are one leg (3 episodes on the same box). The worn box is observed by
+  the same query, but no leg wears one: not exercised.
+- A fail found on the way and fixed: the new scene's own `LiveControl.new()` leaked 10 objects at exit (its ResumeV1 /
+  StageV2 hold it back), which failed `cw_nav_no_engine_errors`. The scene now breaks the loop. `PlayTest` line ~5455
+  makes a LiveControl the same way: not a tower scene, not touched.
+
+### Parked (not hunted)
+- The held box riding on top of a piece counts as "support" under the floor-angle rule (57 ticks on the chimney top in
+  the brush leg). The task keeps that rule; the brush still fails on its first side contact.
+- The instant-turn swing (2.14 m, near the 2.4 m snag) on cw_nav_carry: F2.

@@ -198,6 +198,11 @@ extends RefCounted
 ##   sidestep_full   A8: the keeper's side-step at the speed it was going (TAKE: ~11 m flung)
 ##   sidestep_no_lift A8 (r1c): a side-step starts where the keeper stands (no 3 cm lift): caught on the height-map
 ##                   ground beside the chimney it can't move at all (pinned 3 / 5, found 2026-12-03)
+## Adoption F1 (notes/adopt/build_F1.md; test code, proved by prove_cw.py rows nav_held / cw_nav):
+##   box_contact_ignored F1: a routed leg reads the player's own slide collisions only (the held / worn box's
+##                   contacts not counted: the old observer)
+##   observe_skip_on_shot F1: a picture taken inside the observation loop suspends it while physics goes on (the old
+##                   pause: the routed leg's first-contact picture and the chase's 8 side pictures awaited in the loop)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

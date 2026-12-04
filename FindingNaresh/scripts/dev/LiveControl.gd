@@ -425,7 +425,19 @@ func _do(c: Dictionary) -> Dictionary:
 				var nr: Dictionary = await pt.nav_walk_to(pt.p2() if two else pt.p1(), to, "live walk to %s" % str(_f3(to)),
 					float(c.get("arrive", 0.8)), float(c.get("max", 40.0)), two)
 				r["ok"] = String(nr["verdict"]) == "ARRIVED"
+				# F1: the held / worn box's contacts, the episodes, the item kept, the ticks observed vs elapsed in the reply
+				var hb: Array = []
+				var eps: Dictionary = {}
+				for e in nr.get("held_contacts", []):
+					hb.append("%s:%s:%s" % [e["src"], e["kind"], e["body"]])
+				for e in (nr["contacts"] as Array) + (nr["loose"] as Array) + (nr.get("held_contacts", []) as Array):
+					var ek := "%s:%s" % [e["src"], e["body"]]
+					eps[ek] = int(eps.get(ek, 0)) + 1
 				r["nav"] = {"verdict": nr["verdict"], "contacts": (nr["contacts"] as Array).size(), "loose": (nr["loose"] as Array).size(),
+					"held": hb.size(), "held_bodies": hb, "episodes_by_body": eps, "item_lost": nr.get("item_lost", false),
+					"obstructed": nr.get("obstructed", false), "hold_gap_max": snappedf(float(nr.get("hold_gap_max", 0.0)), 0.01),
+					"support": nr.get("support", {}),
+					"ticks": [int(nr.get("ticks_observed", -1)), int(nr.get("ticks_elapsed", -2))],
 					"last_bit": nr.get("last_bit", 0.0), "end_gap": nr.get("end_gap", -1.0)}
 				if not r["ok"]:
 					r["error"] = "routed walk: %s" % nr["verdict"]

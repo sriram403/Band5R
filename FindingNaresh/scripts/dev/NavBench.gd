@@ -69,6 +69,8 @@ func run(which: String) -> void:
 			await _case_calib()
 		"clear":
 			await _case_clear()
+		"held":
+			await _case_held()
 		"lastbit":
 			await _case_lastbit()
 		"s1":
@@ -803,6 +805,294 @@ func _case_clear() -> void:
 			p2.drop_held()
 		await t.wait(0.5)
 		t.log_line("nav clear: 0.5 s after the drop")
+
+
+## F1 (notes/adopt/build_F1.md): the LIVE routed step (LiveControl._do "walk" with "route": "nav", the entry a walk
+## step uses) with the held / worn box observed every tick. Declared setup (never claimed as proven): the players and a
+## loose box placed by code, the box handed at P2's hold point (as cw_nav_carry). The controls:
+##  1 a box-only brush: P2 carrying, a straight line 0.70 m off the chimney's face with the chimney on P2's right (the
+##    body clears it by 0.36 m; the box, held 0.42 m to the right and 0.95 m wide, overlaps the face by ~0.2 m): the
+##    step FAILS on the box's own contact with the chimney (plant box_contact_ignored: never counted)
+##  2 a loose blocker: P1 on S1's open line with a loose box on it: the step FAILS (loose), and every re-contact with
+##    that box (pushed ahead, caught up with) is its own episode: >= 2 episodes
+##  3 a clean carry + turn + ramp: P2 carrying from beside the ramp's foot, turning onto it and up: exact ARRIVED
+## Every leg: ticks observed == elapsed (plant observe_skip_on_shot: the first contact's picture pauses the observer).
+func _case_held() -> void:
+	var cw := t._cw()
+	var lc := LiveControl.new(t)
+	var p2 := t.p2()
+	var np2 := await t.nav_player_patch()      # the player's map ready BEFORE a loose box moves (loose boxes are never in it)
+	var far := cw.tower_xf.origin + (cw.layby - cw.tower_xf.origin).normalized() * 60.0
+	far.y = Landscape.ground(far.x, far.z)
+	await t.place_player(t.p1(), far + Vector3(0, 0.3, 0), 0.0)
+	await t.place_player(p2, far + Vector3(3.0, 0.3, 0), 0.0)
+	var bx := _tower_box("TowerBox2")
+	var ticks: Array[String] = []
+	var ticks_ok := true
+	# --- 1: the box-only brush
+	var br := _brush_line(np2)
+	if br.is_empty() or bx == null:
+		t.check(false, "cw_nav_held_brush: a clear line along the chimney's face found, and TowerBox2 (%s)" % [bx != null])
+	else:
+		var a: Vector3 = br["a"]
+		var b: Vector3 = br["b"]
+		var dir: Vector3 = br["dir"]
+		await t.place_player(p2, a + Vector3(0, 0.05, 0), atan2(-dir.x, -dir.z))
+		await t.wait(0.3)
+		await _hand(p2, bx)
+		var r1: Dictionary = await lc._do({"do": "walk", "who": 2, "route": "nav", "to": _a(b), "arrive": 0.6, "max": 15.0})
+		var n1: Dictionary = r1.get("nav", {})
+		var chim := false
+		for s in n1.get("held_bodies", []):
+			if String(s).begins_with("held:contact:Chimney"):
+				chim = true
+		t.log_line("nav held: brush reply %s" % str(r1))
+		_row({"case": "held", "leg": "brush", "reply": r1})
+		t.check(not bool(r1.get("ok", true)) and chim and int(n1.get("contacts", -1)) == 0,
+			"cw_nav_held_brush: P2 carrying the box 0.70 m off the chimney's face (the body clear, the box over the face): the live step FAILS on the box's own contact: ok %s, %s, box contacts %s, the player's contacts %d" % [
+			r1.get("ok"), n1.get("verdict", "-"), str(n1.get("held_bodies", [])), int(n1.get("contacts", -1))])
+		ticks.append("brush %s" % str(n1.get("ticks", [])))
+		ticks_ok = ticks_ok and _ticks_eq(n1)
+		if p2.held != null:
+			p2.drop_held()
+		await t.wait(0.3)
+	# --- 2: a loose blocker on P1's open line (S1), its re-contacts each an episode
+	var s1: Dictionary = cases.get("s1", {})
+	var lb := _tower_box("TowerBox1")
+	if s1.is_empty() or lb == null:
+		t.check(false, "cw_nav_held_loose: S1 and TowerBox1 found")
+	else:
+		var la := _v(s1["a"])
+		var lz := _v(s1["b"])
+		la.y = Landscape.ground(la.x, la.z)
+		lz.y = Landscape.ground(lz.x, lz.z)
+		await t.place_player(p2, far + Vector3(3.0, 0.3, 0), 0.0)
+		if lb.stowed_in != null:
+			lb.unstow()
+		var mid := la.lerp(lz, 0.5)
+		mid.y = Landscape.ground(mid.x, mid.z) + 0.03
+		var yaw := atan2(-(lz - la).x, -(lz - la).z)
+		lb.global_transform = Transform3D(Basis(Vector3.UP, yaw), mid)
+		lb.linear_velocity = Vector3.ZERO
+		lb.angular_velocity = Vector3.ZERO
+		lb.reset_physics_interpolation()
+		await t.place_player(t.p1(), la + Vector3(0, 0.05, 0), yaw)
+		await t.wait(0.5)
+		var r2: Dictionary = await lc._do({"do": "walk", "who": 1, "route": "nav", "to": _a(lz), "arrive": 0.5, "max": 20.0})
+		var n2: Dictionary = r2.get("nav", {})
+		var eps: Dictionary = n2.get("episodes_by_body", {})
+		var n_box := int(eps.get("player:TowerBox1", 0))
+		t.log_line("nav held: loose reply %s; TowerBox1 now %s" % [str(r2), _s(lb.global_position)])
+		_row({"case": "held", "leg": "loose", "reply": r2})
+		t.check(not bool(r2.get("ok", true)) and int(n2.get("loose", 0)) >= 1,
+			"cw_nav_held_loose: a loose box on P1's open line: the live step FAILS (%s, loose episodes %d)" % [n2.get("verdict", "-"), int(n2.get("loose", 0))])
+		t.check(n_box >= 2, "cw_nav_held_repeat: each re-contact with the same loose box is its own episode: %d episodes with TowerBox1 (>= 2)" % n_box)
+		ticks.append("loose %s" % str(n2.get("ticks", [])))
+		ticks_ok = ticks_ok and _ticks_eq(n2)
+		await t.place_player(t.p1(), far + Vector3(0, 0.3, 0), 0.0)
+	# --- 3: the clean carry + turn + slope. (Run 1 tried the tower's ramp: carried up it from beside its foot, the box,
+	# held 0.42 m right and 0.95 m wide, scrapes the ramp's side for ~1.2 s: a REAL scrape, kept below as a logged
+	# finding for part C, not a check.) The clean control: up a ground slope (>= 1 m up), starting turned 70 deg off.
+	var sl := _slope_leg(np2)
+	if sl.is_empty() or bx == null:
+		t.check(false, "cw_nav_held_clean: a clear uphill line (>= 0.5 m up over 9 m) on the player's map found")
+	else:
+		var st: Vector3 = sl["start"]
+		var go: Vector3 = sl["goal"]
+		var hd := go - st
+		hd.y = 0.0
+		var yaw0 := atan2(-hd.x, -hd.z) + deg_to_rad(70.0)
+		await t.place_player(p2, st + Vector3(0, 0.05, 0), yaw0)
+		await t.wait(0.3)
+		await _hand(p2, bx)
+		var r3: Dictionary = await lc._do({"do": "walk", "who": 2, "route": "nav", "to": _a(go), "arrive": 0.6, "max": 20.0})
+		var n3: Dictionary = r3.get("nav", {})
+		t.log_line("nav held: clean carry reply %s; P2 at %s, holds %s" % [str(r3), _s(p2.global_position),
+			p2.held.name if p2.held != null else "nothing"])
+		_row({"case": "held", "leg": "clean carry", "reply": r3})
+		await t.shot("nav_held_clean_end")
+		t.check(bool(r3.get("ok", false)) and String(n3.get("verdict", "")) == "ARRIVED" and int(n3.get("held", -1)) == 0 \
+				and not bool(n3.get("item_lost", true)) and p2.held == bx,
+			"cw_nav_held_clean: P2 carrying the box, turning 70 deg and up a ground slope (%.1f m up over %.1f m): the live step %s, box contacts %d, item kept %s, hold gap max %.2f m" % [
+			go.y - st.y, _flat(st, go), n3.get("verdict", "-"), int(n3.get("held", -1)), p2.held == bx, float(n3.get("hold_gap_max", -1.0))])
+		ticks.append("clean %s" % str(n3.get("ticks", [])))
+		ticks_ok = ticks_ok and _ticks_eq(n3)
+	# the tower ramp carry: a logged finding (not a check)
+	var rp := _ramp_leg(np2)
+	if not rp.is_empty() and bx != null:
+		var st2: Vector3 = rp["start"]
+		var foot: Vector3 = rp["foot"]
+		await t.place_player(p2, st2 + Vector3(0, 0.05, 0), atan2(-(foot - st2).x, -(foot - st2).z))
+		await t.wait(0.3)
+		await _hand(p2, bx)
+		var r4: Dictionary = await lc._do({"do": "walk", "who": 2, "route": "nav", "to": _a(rp["goal"]), "arrive": 0.6, "max": 20.0})
+		t.log_line("nav held: FINDING (not a check): the box carried up the tower's ramp from beside its foot (turn %.0f deg): %s" % [
+			float(rp["turn"]), str(r4.get("nav", {}))])
+	if p2.held != null:
+		p2.drop_held()
+	# the live controller's helpers hold it back (ResumeV1 / StageV2 .lc): break the cycle or they leak at exit
+	# (run 4: "10 ObjectDB instances were leaked at exit" failed cw_nav_no_engine_errors)
+	lc.rv = null
+	lc.sv = null
+	lc.mw = null
+	t.check(ticks_ok and ticks.size() == 3, "cw_nav_every_tick: every live routed leg observed every physics tick (observed / elapsed): %s" % ", ".join(ticks))
+
+
+func _ticks_eq(n: Dictionary) -> bool:
+	var tk: Array = n.get("ticks", [])
+	return tk.size() == 2 and int(tk[0]) == int(tk[1]) and int(tk[0]) > 0
+
+
+func _tower_box(nm: String) -> CardboardBox:
+	for b in t._cw().boxes:
+		if is_instance_valid(b) and String(b.name) == nm:
+			return b
+	return null
+
+
+## Declared (as cw_nav_carry): the box put at P2's hold point and picked up by code.
+func _hand(p: PlayerRig, b: CardboardBox) -> void:
+	if p.held != null:
+		p.drop_held()
+	if b.stowed_in != null:
+		b.unstow()
+	b.global_position = p.hold_point(b)
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	p.pick_up(b)
+	await t.wait(1.0)
+
+
+## F1 control 1's line: along a chimney face, 0.70 m off it, the chimney on the walker's right, 2.5 m before and 2 m
+## past the face; clear of anything but the chimney and the ground (a 1.6 m wide, 1.8 m tall box swept along it), both
+## ends on the player's map.
+func _brush_line(np2: NavPatch) -> Dictionary:
+	var chp := _piece("Chimney")
+	if chp.is_empty() or np2 == null:
+		return {}
+	var nd := chp["node"] as Node3D
+	var sz: Vector3 = chp["size"]
+	var space := nd.get_world_3d().direct_space_state
+	for ax in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var nw: Vector3 = nd.global_transform.basis * ax
+		nw.y = 0.0
+		nw = nw.normalized()
+		var half_out: float = absf(ax.x) * sz.x * 0.5 + absf(ax.z) * sz.z * 0.5
+		var half_len: float = absf(ax.z) * sz.x * 0.5 + absf(ax.x) * sz.z * 0.5
+		var face: Vector3 = nd.global_position + nw * half_out
+		var dir := nw.cross(Vector3.UP).normalized()
+		var a := face + nw * 0.7 - dir * (half_len + 2.5)
+		var b := face + nw * 0.7 + dir * (half_len + 2.0)
+		a.y = Landscape.ground(a.x, a.z)
+		b.y = Landscape.ground(b.x, b.z)
+		var bad: Array[String] = []
+		var n := int(a.distance_to(b) / 0.5)
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(1.6, 1.8, 0.5)
+		for k in n + 1:
+			var w := a.lerp(b, float(k) / float(n)) - nw * 0.1
+			w.y = Landscape.ground(w.x, w.z) + 1.1
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = bs
+			q.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), w)
+			for h in space.intersect_shape(q, 8):
+				var hn := String((h["collider"] as Node).name) if h["collider"] is Node else "?"
+				if not hn.begins_with("Chimney") and hn != "Terrain" and not bad.has(hn):
+					bad.append(hn)
+		var on_a := _flat(np2.closest("player", a), a)
+		var on_b := _flat(np2.closest("player", b), b)
+		t.log_line("nav held: brush face %s: face half length %.2f, line %s -> %s, in the way %s, off the map %.2f / %.2f m" % [
+			str(ax), half_len, _s(a), _s(b), str(bad), on_a, on_b])
+		if bad.is_empty() and half_len >= 0.4 and on_a < 0.25 and on_b < 0.25:
+			return {"a": a, "b": b, "dir": dir, "face": face, "nw": nw}
+	return {}
+
+
+## F1 control 3: the steepest clear uphill line in the patch: starts every 6 m within 18 m of the patch's middle, 8
+## ways, 9 m long, >= 1 m up; both ends on the player's map, the path ending at the goal and no longer than 1.15 x the
+## line; nothing but the ground in a 2.0 m wide, 1.7 m tall box swept along it (shifted 0.3 m right: the held box).
+func _slope_leg(np2: NavPatch) -> Dictionary:
+	if np2 == null:
+		return {}
+	var space := t.p2().get_world_3d().direct_space_state
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(2.0, 1.7, 0.5)
+	var best := {}
+	var tried := 0
+	var top := -INF
+	for i in range(-3, 4):
+		for j in range(-3, 4):
+			var st := np2.centre + Vector3(i * 6.0, 0, j * 6.0)
+			st.y = Landscape.ground(st.x, st.z)
+			if _flat(np2.closest("player", st), st) > 0.2:
+				continue
+			for k in 8:
+				var dir := Vector3(cos(k * PI / 4.0), 0, sin(k * PI / 4.0))
+				var go := st + dir * 9.0
+				go.y = Landscape.ground(go.x, go.z)
+				var gain := go.y - st.y
+				top = maxf(top, gain)
+				if gain < 0.5 or (not best.is_empty() and gain <= float(best["gain"])):
+					continue
+				tried += 1
+				if _flat(np2.closest("player", go), go) > 0.2:
+					continue
+				var pth := np2.path("player", st, go)
+				if pth.size() < 2 or _flat(pth[pth.size() - 1], go) > 0.3:
+					continue
+				var plen := 0.0
+				for m in range(1, pth.size()):
+					plen += _flat(pth[m - 1], pth[m])
+				if plen > 9.0 * 1.15:
+					continue
+				var clear := true
+				var right := dir.cross(Vector3.UP)
+				for m in 19:
+					var w := st.lerp(go, m / 18.0) + right * 0.3
+					w.y = Landscape.ground(w.x, w.z) + 1.15
+					var q := PhysicsShapeQueryParameters3D.new()
+					q.shape = bs
+					q.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), w)
+					for h in space.intersect_shape(q, 8):
+						var hn := String((h["collider"] as Node).name) if h["collider"] is Node else "?"
+						if hn != "Terrain":
+							clear = false
+					if not clear:
+						break
+				if clear:
+					best = {"start": st, "goal": go, "gain": gain}
+	t.log_line("nav held: slope leg: the steepest 9 m line in the patch %.2f m up; %d lines >= 0.5 m tried, picked %s" % [top, tried, "none" if best.is_empty() else "%s -> %s, %.2f m up" % [
+		_s(best["start"]), _s(best["goal"]), float(best["gain"])]])
+	return best
+
+
+## F1 control 3's leg: from 3.5 m beside the ramp's foot (and 2 m beyond it) to 18 % of the way up the ramp; the side
+## whose start is on the player's map and whose path ends at the goal; the turn = the angle between the first heading
+## (start -> foot) and the ramp's way up.
+func _ramp_leg(np2: NavPatch) -> Dictionary:
+	var cw := t._cw()
+	if np2 == null:
+		return {}
+	var foot := cw.ramp_point(1.0)
+	var goal := cw.ramp_point(0.82)
+	var upw := goal - foot
+	upw.y = 0.0
+	upw = upw.normalized()
+	var side := upw.cross(Vector3.UP).normalized()
+	for s in [1.0, -1.0]:
+		var st: Vector3 = foot - upw * 2.0 + side * 3.5 * s
+		st.y = Landscape.ground(st.x, st.z)
+		var pth := np2.path("player", st, goal)
+		var eg := _flat(pth[pth.size() - 1], goal) if pth.size() > 0 else INF
+		var on_s := _flat(np2.closest("player", st), st)
+		var h0 := foot - st
+		h0.y = 0.0
+		var turn := rad_to_deg(h0.normalized().angle_to(upw))
+		t.log_line("nav held: ramp leg side %+.0f: start %s, foot %s, goal %s (%.1f m up), path %d points ending %.2f m off, start off the map %.2f m, turn %.0f deg" % [
+			s, _s(st), _s(foot), _s(goal), goal.y - st.y, pth.size(), eg, on_s, turn])
+		if pth.size() >= 2 and eg < 0.3 and on_s < 0.25:
+			return {"start": st, "goal": goal, "foot": foot, "turn": turn}
+	return {}
 
 
 ## A5: S8 (the boat top: on the map, its own island) refused by the real helper before any input, timed from BEFORE

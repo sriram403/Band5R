@@ -1475,3 +1475,16 @@ happened, the fix, and the habit to keep.
   the engine line's own words (add / remove / which file) and bracket the steps with markers before picking a lead.
   Also: an engine-error check that matches only one subsystem's words misses the rest (this line named none).
   Parked for polish by the user's rule (2026-12-04: an error that stops no feature and fails no check waits).
+- **2026-12-04 (adoption F1), a "clean" control chosen on paper was not clean.** Assumed: carrying the box up the
+  tower's ramp is a clean carry + turn + ramp. Reality: the box (held 0.42 m right, 0.95 m wide) scrapes the ramp's side
+  for ~1.2 s, and the first-contact picture shows it inside the ramp. Fix: the clean control is a ground slope; the
+  ramp carry is kept as a logged finding for C. Habit: run a new "clean" control once and look at its picture before
+  calling it clean. A new observer's first job is to find what the old one hid.
+- **2026-12-04 (adoption F1), a new test object leaked at exit.** Assumed: `LiveControl.new(pt)` in a scene is free
+  to drop. Reality: its ResumeV1 / StageV2 hold it back (a RefCounted loop), and 10 objects leaked at exit, which
+  failed `cw_nav_no_engine_errors` in every run of the new scene. Fix: null `rv` / `sv` / `mw` at the scene's end.
+  Habit: a test that builds a controller object frees its helpers, and the first clean run is read for engine lines.
+- **2026-12-04 (adoption F1), "far from the hold point" is not "obstructed".** Assumed: a held box more than 0.9 m from
+  its hold point for 15 ticks is blocked. Reality: the clean s2 carry swings it 2.14 m after the test's instant 180 deg
+  turn, touching nothing. Fix: far AND not closing in. Habit: a lag rule separates "moving towards the target" from
+  "stuck", the same as the stuck-by-progress rule.
