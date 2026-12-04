@@ -361,6 +361,10 @@ func load_point(point: Dictionary, idx: int, rdir: String) -> String:
 		pt.pad_axis(int(a) as JoyAxis, float(ax[a]))
 	for m in ins.get("mouse", []):
 		pt.mouse_button(int(m) as MouseButton, true)
+	# adoption C2 (the first staged load of a CROUCHED point, tower point 6): parse_input_event is buffered until the
+	# next frame, so the hold's first snapshot read no keys and tick 0 read CTRL + B: "gameplay events during the hold"
+	# for the restore's own presses. Apply them now, before the snapshot (no game time passes)
+	Input.flush_buffered_events()
 	# 7. clocks and sounds: the declared stamps (above) and rv1's (the problem's item, items, the van's cap, frame
 	# stamps, the hearing queue + its serial), reused as is
 	lc.rv.apply_clock(point, [])

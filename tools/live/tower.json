@@ -435,7 +435,7 @@
     {
      "do": "walk",
      "who": 2,
-     "to": "expr:tw_hide('B1', -0.9, 1.8)",
+     "to": "expr:tw_hide('B1', -0.9, 3.3)",
      "arrive": 0.6,
      "max": 30,
      "route": "nav",
@@ -506,7 +506,7 @@
    "expect": [
     {
      "name": "both at B1, never seen",
-     "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 1.8), 1.8) and tw_holds_box(2) and tw_clean()",
+     "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 3.3), 1.8) and tw_holds_box(2) and tw_clean()",
      "within": 195
     }
    ]
