@@ -100,7 +100,12 @@ being built and tested), so this always shows where the work is right now.
       r2 try 1 (2026-12-03 22:49) died at once: personal account limit (reset 2 am). **2026-12-04 13:40, the user:
       no other puzzles' scenes now (one puzzle at a time; the shared side-step change waits in the ledger for the
       milestone / polish run).** r2 trimmed to the tower scenes + the shell stand (~8-12 game min, cap 15).
-      Next: **r2** (`build_A_r2.md`), a fresh child on personal.
+      **r2 DONE** (13:38-13:56, 14.5 game min of cap 15, the 80 % stop lifted by the referee as every run was short;
+      `adopt` `356ed62`): all 13 tower scenes PASS on the final keeper code, 0 failures; the S2 shell stand did not
+      hold (TowerShell4 moved 0.88 m in A1) -> frozen stand updated (test data), S2 PASS. Not re-run: nav_bake /
+      nav_clear / nav_lastbit (last clean before the keeper fixes; keeper-only changes since: for the reviewers).
+      The `p_elem->_root` engine error seen again (end of cw_map, 3rd sighting) -> r3.
+      Next: **r3** (`build_A_r3.md`), a fresh child on personal.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

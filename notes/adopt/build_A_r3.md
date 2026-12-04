@@ -18,8 +18,8 @@ Read `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\notes\adopt\adopt_resul
    Look in `tools/` for an existing recorder first (`tools/record_walk.sh` records walks); reuse before writing one.
    Watch the clip yourself (a frame grid), judge it as a player would (does the keeper read as chasing, round the
    chimney, no sliding / popping), and save it under `appdata/videos/` with a name that says what it is.
-2. **The `p_elem->_root` (self_list.h) engine errors at a scenario's END** (seen twice, 9 / 8 lines; not a navigation
-   line): find the cause from the teardown order (the nav patch's free order is the lead). Reproduce first (a few
+2. **The `p_elem->_root` (self_list.h) engine errors at a scenario's END** (seen 3 times, 9 / 8 / 8 lines; the 3rd at the
+   end of cw_map in r2, so it is not cw_nav-only; not a navigation line): find the cause from the teardown order (the nav patch's free order is the lead). Reproduce first (a few
    cw_nav runs, count them); fix if it is in our code and small; then make the engine-error check also catch it, with
    a plant that FAILS it. Not reproducible in ~3 runs -> write that down with the counts and stop (no hunting).
 
