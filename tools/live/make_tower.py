@@ -156,8 +156,12 @@ steps = [
      "expect": [{"name": "both at B3, P2's box left there, never seen", "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and " + CLEAN, "within": 155}]},
     {"name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls", "max": 140,
      # C1: both legs routed; the shell stand follows the shell's new spot (A1: pushed clear of every piece)
-     "do": [nav(1, "expr:tw_shell_stand()", 0.4, 15)] + look(1, "expr:tw_shell_at()", 0.3) + [{"do": "tap", "key": "E"}, wait(0.4),
-            until("tw_at_k3()", 120), nav(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
+     # Neon Job 3: pitch P1 level after shell pickup (prevents held shell dipping into Terrain) and step back out to
+     # the open left side behind B3 (prevents squeezing past the Barrel at 25 fps) before creeping to tw_throw_stand.
+     "do": [nav(1, "expr:tw_shell_stand()", 0.4, 15)] + look(1, "expr:tw_shell_at()", 0.3) + [{"do": "tap", "key": "E"}, wait(0.4)]
+           + look(1, "expr:tw_hide('B3', -0.9, 1.8) + Vector3(0, 1.0, 0)", 0.3)
+           + [nav(1, "expr:tw_hide('B3', -0.9, 1.8)", 0.5, 15),
+              until("tw_at_k3()", 120), nav(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
      "expect": [{"name": "the gulls flushed, it didn't hear", "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and " + CLEAN, "within": 135}]},
     {"name": "13 P1 walks to the ramp's foot and up to the deck", "max": 40,
      # Neon Job 1: P1 stands up here (was still crouched from step 9, crawling up the ramp in 25 s so by step 14

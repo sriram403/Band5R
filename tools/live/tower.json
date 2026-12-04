@@ -696,6 +696,23 @@
      "s": 0.4
     },
     {
+     "do": "look",
+     "who": 1,
+     "at": "expr:tw_hide('B3', -0.9, 1.8) + Vector3(0, 1.0, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('B3', -0.9, 1.8)",
+     "arrive": 0.5,
+     "max": 15,
+     "route": "nav"
+    },
+    {
      "do": "until",
      "expr": "tw_at_k3()",
      "max": 120
