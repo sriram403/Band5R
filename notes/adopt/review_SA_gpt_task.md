@@ -19,6 +19,17 @@ pathfinding for real: the shell placement fix, tree trunks in the map, contact =
 map, the last-bit rule, engine errors, the stealth line, the keeper's side-step). You reviewed the plan before; your
 review's "Build and proof decisions" rows were the builders' acceptance text, word for word.
 
+## 1b. Added 2026-12-04 (before you start)
+- Part A was finished by five more small fresh Claude jobs, each from its own task file
+  (`...\main\notes\adopt\build_A_r1.md`, `build_A_r1c.md`, `build_A_r1b.md`, `build_A_r2.md`, `build_A_r3.md`); their
+  results are the sections r1, r1c, r1b, r2, r3 at the end of `adopt_result_A.md`. Judge them too.
+- The chase clip: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\keeper_chase_round_chimney_r3.mp4`
+  (3.3 s). Look at its frames if you can; say if you could not.
+- Two user rules from today (they bind your calls): (1) **one puzzle at a time**: other puzzles' scenes are not
+  re-run now; a shared change waits in the change ledger for the milestone / polish run; (2) **make it work first,
+  polish later**: an error that does not stop a feature working or fail a check is PARKED in `...\main\notes\POLISH.md`
+  ("Parked errors"), not fixed now. A parked error is not NOT MET by itself; DO say if one you see is in fact blocking.
+
 ## 2. Read, in order
 1. The spec and its binding amendments: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\main\notes\adopt\adopt_spec.md`
    (§5 part A, §9 the result template, §11 the user's answers U1-U4 all A, §12 F1-F5 / R1-R22); your own plan review

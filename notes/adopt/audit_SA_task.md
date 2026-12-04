@@ -17,6 +17,19 @@ Three fresh Claude builders worked in turn in the copy `D:\mine\Agentics\T3_Code
 (Godot pathfinding for the test bot and the tower keeper, in the GAME code). Their acceptance text: the rows of the
 GPT plan review (`...\main\notes\adopt\adopt_review_gpt.md`, "Build and proof decisions"), word for word.
 
+## 1b. Added 2026-12-04 (before you start)
+- Part A was finished by five more small fresh Claude jobs, each from its own task file
+  (`...\main\notes\adopt\build_A_r1.md`, `build_A_r1c.md`, `build_A_r1b.md`, `build_A_r2.md`, `build_A_r3.md`); their
+  results are the sections r1, r1c, r1b, r2, r3 at the end of `adopt_result_A.md`. Audit them too.
+- The chase clip: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\keeper_chase_round_chimney_r3.mp4`
+  (3.3 s): look at its frames (a frame grid) as a player would.
+- Two user rules from today (they bind your calls): (1) **one puzzle at a time**: other puzzles' scenes are not
+  re-run now; a shared change waits in the change ledger for the milestone / polish run; (2) **make it work first,
+  polish later**: an error that does not stop a feature working or fail a check is PARKED in `...\main\notes\POLISH.md`
+  ("Parked errors"), not fixed now. A parked error is not NOT MET by itself; DO say if one you see is in fact blocking.
+- The referee lifted r2's 80 % stop (every run was short; finish to the 15 cap) and stopped r3's error hunt (rule 2):
+  not a builder's rule break.
+
 ## 2. Evidence (not anyone's summary: check it yourself)
 - Spec + binding amendments: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\main\notes\adopt\adopt_spec.md` (§5, §9,
   §11 with the user's answers, §12); the plan review above; the tasks `...\main\notes\adopt\build_S_C0_B.md`,

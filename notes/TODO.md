@@ -105,7 +105,11 @@ being built and tested), so this always shows where the work is right now.
       hold (TowerShell4 moved 0.88 m in A1) -> frozen stand updated (test data), S2 PASS. Not re-run: nav_bake /
       nav_clear / nav_lastbit (last clean before the keeper fixes; keeper-only changes since: for the reviewers).
       The `p_elem->_root` engine error seen again (end of cw_map, 3rd sighting) -> r3.
-      Next: **r3** (`build_A_r3.md`), a fresh child on personal.
+      **r3 DONE** (~19 min, ~6 game min; `adopt` `99e6f5e`): chase clip
+      `adopt/appdata/videos/keeper_chase_round_chimney_r3.mp4` (3.3 s, keeper rounds the chimney's end, catches P2 at
+      ~2.25 s, no pops; still a glide, block-out). The `p_elem` error reproduced 4 / 5 planted, 0 clean, first unpause
+      only -> PARKED (the user's new rule: make it work first, polish later; `notes/POLISH.md` "Parked errors").
+      **PART A DONE.** Next: the GPT Astra review + the fresh Claude audit of S..A in parallel (no game minutes).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
