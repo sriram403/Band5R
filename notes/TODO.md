@@ -123,7 +123,8 @@ being built and tested), so this always shows where the work is right now.
       the partner / a loose item, obstructed, dropped = FAIL; exact ARRIVED); pictures no longer pause measuring
       (chase 137 / 137 ticks); 3 plants FAIL, clean PASS; controls pass. Finding for C: the box scrapes the ramp's side
       ~1.2 s when carried up it (in `build_C1.md`). The "obstructed" rule's plant moved to F2 (needs real turning).
-      Next: **F2** (`build_F2.md`).
+      **F2** (`build_F2.md`) started ~15:00; stopped mid-job on the personal 5-hour limit (reset 16:10; seen 16:45);
+      told to carry on 16:45 with its uncommitted edits (1.5 game min so far).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
