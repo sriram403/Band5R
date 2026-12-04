@@ -1545,3 +1545,20 @@ happened, the fix, and the habit to keep.
   grazed it for 8 ticks. Fix (for Job 3): look level after shell pickup and route out via the open left side of B3
   before heading to `tw_throw_stand()`. Habit: after any ground pickup (`look` down + `E`), pitch level before walking
   a contact-checked nav leg, and don't route out of a tight prop pocket when an open waypoint sits 1 m away.
+- **2026-12-04 (Neon Job 3), pitching level toward a wall jams a held item into it.** Assumed: after picking up the
+  shell in step 12, `look(1, "expr:tw_throw_stand() + Vector3(0, 1.0, 0)")` would keep the shell clear while stepping
+  out to `tw_hide('B3', -0.9, 1.8)`. Reality: `tw_throw_stand()` lies straight through the red B3 Chimney face 0.9 m in
+  front of P1, so `look` pointed P1 directly into the Chimney and dragged the held shell across it (`held contact
+  Chimney x37 ticks`, `tower_20261204_231433_14416`). Fix: `look` toward the *first exit waypoint* (`tw_hide('B3', -0.9,
+  1.8) + Vector3(0, 1.0, 0)`) instead (`ed9002a`); `tower_20261204_231839_8568` passed steps 11-18 with 0 contacts.
+  Habit: when pitching level after a pickup beside cover, aim at the immediate open exit waypoint, never the next
+  destination behind the cover.
+- **2026-12-04 (Neon Job 3), `_pad_walk_to_raw` 180-deg yaw snap snags freshly picked-up boxes (`tw_box_up`).** Assumed:
+  waiting 3 physics frames after `pad_tap(X)` then calling `_tw_walk(pl, _tw_box_hide)` cleanly carries the box back to
+  B1. Reality: in fresh 25 fps take `tower_20261204_232258_5284` step 9, `_pad_walk_to_raw` set `q.yaw = atan2(-d.x,
+  -d.z)` in a single physics tick (180 deg turn while the box still rested on the grass behind P2), jumping `hold_point`
+  to 2.4 m from the box (`> SNAG_DISTANCE`) and immediately triggering `Carryable` snag drop. Fix: wait 0.35 s for the
+  box to lift into `hold_point` and turn smoothly with real right-stick input (`look_turn_step` + `look_input_release`)
+  before `_tw_walk` (`2552af8`); verified clean in `tower_20261204_233320_20592`. Habit: never call an instant-yaw walk
+  helper (`walk_to` / `pad_walk_to`) immediately after picking up a heavy `Carryable` facing away from the destination;
+  let it settle and turn smoothly first.

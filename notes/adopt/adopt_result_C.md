@@ -261,3 +261,78 @@ CONTACT` — held shell clipped Terrain while P1 stayed pitched straight down af
 
 ### Not done (deferred to next job per 1-retry cap)
 - Fresh end-to-end `tower.mp4` + `tower_puzzle_only.mp4` + full grids/stills + MM:SS table + 3x step maxes in `make_tower.py`.
+
+## Neon Job 3 (step 12 fix verified staged 11-18; fresh take caught & fixed step 9 `tw_box_up` snag)
+
+Builder: Gemini 4 Neon (high), a fresh builder child (task `main/notes/neon_trial/job3_step12_and_record.md`). Start
+23:12:15, end ~23:39 (PC clock, 2026-12-04; ~27 wall min). Branch `adopt` only, commits `ed9002a` (step 12 fix in
+`make_tower.py` + `tower.json`), `2552af8` (`tw_box_up` smooth turn in `PlayTest.gd`), + the notes commit below. No
+game code changed; no push or merge.
+
+**In one line:** fixed step 12 and proved **steps 11-18 PASS end-to-end staged** (`tower_20261204_231839_8568`,
+`WALK END: DONE`, 0 contacts, 0 held contacts, gulls flushed 0.2 m off, both pins 0.0 m off); then started the ONE
+fresh 25 fps recorded take (`tower_20261204_232258_5284`), where watched monitoring caught a rare pre-existing test
+bug at the end of step 9 (`tw_box_up` snapping yaw 180 deg in 1 tick via `_pad_walk_to_raw`, snagging the cardboard
+box at 2.4 m from `hold_point` on Terrain). Stopped lane `a` immediately, fixed `tw_box_up` (`2552af8`), proved step 9
+PASSES cleanly staged (`tower_20261204_233320_20592`), and stopped per the 1-fresh-take / 80%-cap rule rather than
+burning a second 10-min recording over budget.
+
+### Step 1-2: Step 12 fix & staged verification (steps 11-18 `WALK END: DONE`)
+- **Staged Run 1** (`tower_20261204_231433_14416`, from `tower_20261204_225725_15648/10`, 35 game s):
+  - Pitching level with `look(1, "expr:tw_throw_stand() + Vector3(0, 1.0, 0)", 0.3)` eliminated `held Terrain` (0 ticks),
+    but looking at `tw_throw_stand()` pointed P1 straight `+X` into the red Chimney face right in front of P1 before
+    turning out (`held contact Chimney x37 ticks 13-49`; verified in `test_navwalk_contact_live_walk_to_[1367.4,_27.8,_-107.7].png`).
+- **Fix (`ed9002a`, `make_tower.py` + `tower.json`):** look level toward the open left exit instead:
+  `look(1, "expr:tw_hide('B3', -0.9, 1.8) + Vector3(0, 1.0, 0)", 0.3)`, then step out to `tw_hide('B3', -0.9, 1.8)`
+  before `until("tw_at_k3()", 120)` -> `nav(1, "expr:tw_throw_stand()", 0.5, 15)`.
+- **Staged Run 2** (`tower_20261204_231705_8524`, 30 game s): hit a 1-tick inverted `Terrain` normal
+  `(-0.00, -1.00, -0.05)` at exact grid seam `x=1360.00` during step 11 (`test_navwalk_contact_live_walk_to_[1365.6,_27.8,_-107.5].png`
+  shows P1 walking across completely open flat grass). Parked in `notes/POLISH.md`.
+- **Staged Run 3** (`tower_20261204_231839_8568`, from `225725/10`, **197 game s, `WALK END: DONE`, `RESULT: ok`**):
+  - Step 11: 30 s PASS | Step 12: 21 s PASS (all 3 nav legs: `tw_shell_stand` 1.47 s, `tw_hide('B3', -0.9, 1.8)` 0.70 s,
+    `tw_throw_stand` 4.57 s 14-point open-left route; **0 contacts, 0 held contacts, 0 Terrain support**, gulls flushed
+    0.2 m off, unseen)
+  - Step 13: 12 s PASS | Step 14: 15 s PASS | Step 15: 8 s PASS (pin 0.0 m off) | Step 16: 2 s PASS (pin 0.0 m off)
+  - Step 17: 45 s PASS (keeper gone at 60 m) | Step 18: 63 s PASS (`both back in the van`, `to_beach`).
+
+### Step 3: Fresh 25 fps recorded take (`tower_20261204_232258_5284`) -> step 9 `tw_box_up` snag caught & fixed
+- Command: `AUTOQ=0 tools/record_walk.sh tower --fresh`, watched every 15 s.
+- **Steps 1-8 PASSED cleanly** (4, 17, 1, 9, 23, 11, 23, 17 s; keeper spawned naturally at K3, 0 `van_mode`, 0 alerts).
+- **Step 9:** all 4 routed nav legs (3 carry legs for P2 + 1 player leg for P1) PASSED with **0 contacts, 0 held
+  contacts, hold gap max <= 0.38 m**. At the very end of step 9 (`p2_box_up()`), watched log caught:
+  `[carry] cardboard box snagged 2.4 m from the hold point (1352.7, 26.71, -90.89) at (1350.42, 26.92, -91.67) (holder at (1351.70, 26.51, -91.21)); touching [&"Terrain"]`.
+  Confirmed P2 walked back empty-handed and stalled on `tw_holds_box(2)`; stopped lane `a` immediately (~215 game s
+  spent instead of burning the 195 s expect timeout).
+- **Root cause (`PlayTest.gd`, `tw_box_up()` + `_pad_walk_to_raw()`):** `tw_box_up` waited only 3 physics frames
+  (50 ms) after pressing `X` to grab the box, then immediately called `_tw_walk(pl, _tw_box_hide, ...)`, which calls
+  `_pad_walk_to_raw` -> `q.yaw = atan2(-d.x, -d.z)` — **teleporting P2's yaw 180 degrees in 1 physics tick**. The hold
+  point jumped from `-1.1 m` in front of P2 to `+1.05 m` behind P2 (`2.4 m > SNAG_DISTANCE`), so `Carryable` dropped
+  the box as snagged (confirmed visually in `appdata/videos/tower_grids/step9_snag_strip.jpg`, frames 3-5).
+- **Fix (`2552af8`, test-only in `PlayTest.gd` `tw_box_up()`):** after picking up the box (`pl.held != null`), wait
+  `0.35 s` for the box to lift into `hold_point`, then turn smoothly toward `_tw_box_hide` using real right-stick input
+  (`look_turn_step(pl, want_yaw, 0.0)` + `look_input_release(pl)`) before calling `_tw_walk`.
+- **Staged verify (`tower_20261204_233320_20592`, from `tower_20261204_232258_5284/6`, 147 game s):**
+  - Steps 7, 8, and 9 ALL PASSED cleanly (`PASS both at B1, never seen (0.0 s)`, 0 snags, 0 contacts, 0 held contacts).
+  - Stopped lane `a` cleanly at step 10 start (0 s into step 10) to save game minutes.
+
+### Pictures looked at
+- `FindingNaresh/_shots/test_navwalk_contact_live_walk_to_[1367.4,_27.8,_-107.7].png`: crouched P1 facing straight `+X`
+  into the red B3 Chimney wall holding the white shell against it (`tw_throw_stand()` look aimed through the Chimney).
+- `FindingNaresh/_shots/test_navwalk_contact_live_walk_to_[1365.6,_27.8,_-107.5].png`: crouched P1 walking across
+  completely flat open grass at `x=1360.00` (confirms 1-tick inverted `Terrain` normal `-1.00` seam flake).
+- `appdata/videos/tower_grids/step9_snag_strip.jpg`: frames 3-5 show P2 grabbing the box behind B1, then instantly
+  snapping 180 deg back toward B1 with the box dropped behind P2, then sitting frozen empty-handed.
+
+### Running tally (Job 3, adopt lane a, watched every 15 s; CPU via `Win32_Processor.LoadPercentage`)
+| when | run | lane | game s | CPU samples (%) | total game min |
+|---|---|---|---|---|---|
+| 23:14:33-23:15:34 | Staged 1 `tower_20261204_231433_14416` (from `225725/10`; 11 PASS, 12 FAIL Chimney look) | a | 35 | 23, 21 (mean 22 / max 23) | 0.58 |
+| 23:17:05-23:18:01 | Staged 2 `tower_20261204_231705_8524` (from `225725/10`; 11 FAIL 1-tick terrain seam) | a | 30 | 43 (mean 43 / max 43) | 1.08 |
+| 23:18:39-23:22:22 | Staged 3 `tower_20261204_231839_8568` (from `225725/10`; **11-18 PASS, DONE**) | a | 197 | 25, 49, 51, 43, 52, 49 (mean 45 / max 52) | 4.37 |
+| 23:22:58-23:28:48 | Fresh 1 `tower_20261204_232258_5284` (25 fps rec; 1-8 PASS, stopped step 9 `tw_box_up` snag) | a | ~215 | 37, 34, 28, 21, 22, 56, 45, 30 (mean 34 / max 56) | 7.95 |
+| 23:33:20-23:36:33 | Staged 4 `tower_20261204_233320_20592` (from `232258/6`; **7-9 PASS**, stopped at step 10) | a | 147 | 34, 46, 65, 57 (mean 51 / max 65) | **10.40** |
+
+**Game minutes: 10.40** (cap 22; 80% = 17.6 — a second 9.6-min fresh take would hit 20.0 game min / ~43 wall min, past 80%). **Wall minutes: ~27** (cap 45).
+
+### Not done (ready for fresh Job 4 child)
+- ONE fresh end-to-end 25 fps recorded take (`AUTOQ=0 tools/record_walk.sh tower --fresh`) from clean `HEAD` (`2552af8` + notes commit), plus `tower_puzzle_only.mp4` trim, full frame grids & 4 key stills inspection, MM:SS step table, and 3x step maxes in `make_tower.py`. All 18 steps are now verified across `232258` (1-8), `233320` (7-9), `225725` (1-11), and `231839` (11-18).

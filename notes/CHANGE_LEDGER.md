@@ -1666,3 +1666,20 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   `tower_20261204_225725_15648`: steps 1-11 PASS cleanly (keeper spawned naturally in step 2, no `van_mode`, 0
   contacts, stealth unseen); FAILED at step 12 (`tw_throw_stand`: held shell clipped Terrain while pitched down + P1
   grazed B3 Barrel). Stopped per 1-retry cap; detail in `notes/adopt/adopt_result_C.md` Neon Job 2.
+
+## 2026-12-04 Neon Job 3 (test code): step 12 look+exit fix + `tw_box_up` smooth turn fix
+- **Changed (test code only; no game code):**
+  - Commit `ed9002a`: `tools/live/make_tower.py` + `tools/live/tower.json` (step 12): after shell pickup (`tap E`),
+    pitch P1 level facing the open left exit (`look(1, "expr:tw_hide('B3', -0.9, 1.8) + Vector3(0, 1.0, 0)", 0.3)`) and
+    step out to `tw_hide('B3', -0.9, 1.8)` before `until("tw_at_k3()", 120)` -> `nav(1, "expr:tw_throw_stand()", 0.5, 15)`.
+    Eliminates both the `held Terrain` dip and the B3 Barrel graze at 25 fps.
+  - Commit `2552af8`: `FindingNaresh/scripts/dev/PlayTest.gd` (`tw_box_up`): after grabbing the set-down box, wait 0.35 s
+    for the box to lift into `hold_point` and turn smoothly toward `_tw_box_hide` via `look_turn_step` +
+    `look_input_release` before calling `_tw_walk`. Prevents `_pad_walk_to_raw`'s 1-tick 180-deg yaw snap from placing
+    `hold_point` 2.4 m behind the box (`> SNAG_DISTANCE`) and dropping it on Terrain (`tower_20261204_232258_5284` step 9).
+- **Could break:** nothing outside the `tower` walk (`tw_box_up` is only used at the end of step 9; now strictly
+  smoother and uses real right-stick turning).
+- **Covered by:** Staged tower walks in `adopt`: `tower_20261204_231839_8568` (steps 11-18 PASS, `WALK END: DONE`,
+  step 12 0 contacts / 0 held contacts / gulls flushed 0.2 m off, pins 0.0 m off) and `tower_20261204_233320_20592`
+  (steps 7-9 PASS cleanly after `tw_box_up` fix, 0 snags, 0 contacts). Fresh end-to-end 25 fps recording deferred to
+  Job 4 per 1-fresh-take / 80%-cap rule. Detail in `notes/adopt/adopt_result_C.md` Neon Job 3.

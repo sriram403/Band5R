@@ -77,3 +77,7 @@ each puzzle's changes (asked, proposed, agreed) are in
   - Held light item (`TowerShell4`) dips into Terrain when a crouched player looks steeply down at the grass while
     walking (`Job 2 Retry 1 tower_20261204_225725_15648`, tick 23-26) — walk will look level after pickup; game-side
     pitch clamp on crouched `hold_point` parked for polish.
+  - Rare 1-tick inverted `Terrain` contact normal `(-0.00, -1.00, -0.05)` on completely flat open grass at exact grid
+    seam `x=1360.00` during step 11 (`Job 3 Staged 2 tower_20261204_231705_8524`, `test_navwalk_contact_live_walk_to_[1365.6,_27.8,_-107.5].png`)
+    — non-reproducing on adjacent runs (`225725`, `231433`, `231839`); parked for polish (terrain seam / floor-normal
+    classification in `NavBench` / `PlayTest`).
