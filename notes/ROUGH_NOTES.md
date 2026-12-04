@@ -1468,3 +1468,10 @@ happened, the fix, and the habit to keep.
   the last two one at a time against the cap; all 13 fitted. Habit: before a pass, add up each scene's last known wall
   time (the per-scene table in `adopt_result_A.md` r2) instead of a round number, and queue the long scenes first in
   separate lanes.
+- **2026-12-04 (adoption r3), an error's lead came from where it sat in the log, not from what the line said.**
+  Assumed (builder 3's lead): the `p_elem->_root` errors at a scene's end come from the nav patch's free order. Reality:
+  the line says `add` (something added to a list twice), and markers put it at the first UNPAUSE of the end-of-scene pad
+  unplug; the nav patch is freed later, at exit. Fix: marker lines around each teardown step, one run. Habit: read
+  the engine line's own words (add / remove / which file) and bracket the steps with markers before picking a lead.
+  Also: an engine-error check that matches only one subsystem's words misses the rest (this line named none).
+  Parked for polish by the user's rule (2026-12-04: an error that stops no feature and fails no check waits).

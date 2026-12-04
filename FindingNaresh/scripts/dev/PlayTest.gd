@@ -7043,6 +7043,32 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 		g.y = Landscape.ground(g.x, g.z)
 		walker["goal"] = g
 		_cw_chase_walk(p2, g, walker)
+	# r3 (the chase clip, test only): while a movie is recorded, P1's half (P1 parked 60 m off) shows a watcher's
+	# camera, high and to the side, following the keeper / P2 midpoint; nothing else changes
+	var clip_cam: Camera3D = null
+	var clip_prev: Camera3D = null
+	if nav and _recording():
+		var tgt: Vector3 = walker.get("goal", p2_0)
+		var ax := Vector3(tgt.x - ks.x, 0, tgt.z - ks.z).normalized()
+		var sd := Vector3(-ax.z, 0, ax.x)
+		var mid0 := (ks + tgt) * 0.5
+		var spc := cr.get_world_3d().direct_space_state
+		var at := mid0 + sd * 9.0 + Vector3.UP * 7.0
+		for o in [sd * 9.0, -sd * 9.0, sd * 6.0 - ax * 6.0, -sd * 6.0 + ax * 6.0]:
+			var c: Vector3 = mid0 + o + Vector3.UP * 7.0
+			if spc.intersect_ray(PhysicsRayQueryParameters3D.create(c, mid0 + Vector3.UP * 1.0)).is_empty():
+				at = c
+				break
+		var vp: SubViewport = boot.viewports[0]
+		clip_prev = vp.get_camera_3d()
+		clip_cam = Camera3D.new()
+		clip_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		clip_cam.fov = 55.0
+		vp.add_child(clip_cam)
+		clip_cam.global_transform = Transform3D(Basis.looking_at(mid0 + Vector3.UP * 0.8 - at, Vector3.UP), at)
+		clip_cam.current = true
+		log_line("cw %s: clip camera at %s looking at %s" % [tag, _f3v(at), _f3v(mid0)])
+		await physics_frames(2)
 	var g0 := GameClock._ms
 	log_line("cw %s: starts at drawn frame %d (for the clip's cut)" % [tag, Engine.get_frames_drawn()])
 	if _cw_trace:
@@ -7069,6 +7095,10 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 		await get_tree().physics_frame
 		frames += 1
 		var q := cr.global_position
+		if clip_cam != null:
+			var cm := (q + p2.global_position) * 0.5 + Vector3.UP * 0.8
+			var cur := clip_cam.global_position - clip_cam.global_basis.z * clip_cam.global_position.distance_to(cm)
+			clip_cam.global_transform = Transform3D(Basis.looking_at(cur.lerp(cm, 0.15) - clip_cam.global_position, Vector3.UP), clip_cam.global_position)
 		if trail.is_empty() or NavBench._flat(q, NavBench._v(trail[-1])) > 0.25:
 			trail.append(NavBench._a(q))
 		min_gap = minf(min_gap, nb._rect_gap(chp, q) - Creature.BODY_R)
@@ -7146,6 +7176,11 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 			break
 	var el := (GameClock._ms - g0) / 1000.0
 	log_line("cw %s: ends at drawn frame %d" % [tag, Engine.get_frames_drawn()])
+	if clip_cam != null:
+		await wait(1.0)                   # a second after the catch on the clip
+		clip_cam.queue_free()
+		if clip_prev != null:
+			clip_prev.current = true
 	cr.took.disconnect(cb)
 	walk_gen += 1                     # P2's helper stops
 	await physics_frames(3)

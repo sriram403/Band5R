@@ -1553,3 +1553,12 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   numbers are not comparable with new S2 runs).
 - **Covered by:** `nav_s2` clean r2 (S2A / S2B NAV ARRIVED, PASS). The same job ran the tower area pass (A-close): all
   13 tower scenes clean, 0 FAIL (`notes/adopt/adopt_result_A.md` section r2).
+
+## 2026-12-04 Adoption r3 (test code): a watcher camera for the chase clip
+- **Changed (test only):** `PlayTest._cw_chase`: while a movie is recorded (`_recording()`), P1's half shows a camera 7 m
+  up beside the chase, panning with the keeper / P2, held 1 s after the catch, then P1's camera back. Nothing else.
+- **Could break:** nothing in a normal run (the branch needs Movie Maker). A recorded cw_nav gets 1 s more after the
+  chase (the hold).
+- **Covered by:** the clean cw_nav 14:08 (`cw_nav__clean__1796373401.log`, 6 / 6 PASS); the recorded run (every check
+  PASS). Clip: `appdata/videos/keeper_chase_round_chimney_r3.mp4`.
+- **Results:** `notes/adopt/adopt_result_A.md` section r3 (also the parked `p_elem` engine errors).

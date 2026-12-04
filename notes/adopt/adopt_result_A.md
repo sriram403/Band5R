@@ -4,8 +4,8 @@ Builder: builder 3, Claude Opus 5.5 (high), PERSONAL account. Start 21:10, end ~
 adopt; part A's work is commit `fa529ca`, and this page + the last plant's proof are the next commit. No push or merge.
 Stopped by the user's order (the referee, 21:58): finish the off-map steering's plant, stop, hand over.
 
-**Status per row (detail below):** DONE A0, A1, A2, A3, A5, A6, A8, A-close (r2) · PARTLY A4 (r1b: patrol round
-DONE; the chase clip left) · NOT STARTED A7.
+**Status per row (detail below):** DONE A0, A1, A2, A3, A4 (r3: the chase clip recorded), A5, A6, A8, A-close (r2)
+· NOT STARTED A7. The `p_elem->_root` engine errors: PARKED for polish (r3, the referee's order).
 
 **Game minutes counted:** **44.7 proc min** (every game added up: 41.6 in `appdata/cpu/session_a.tsv` to 21:55 + 3.1
 in `session_a2.tsv` 21:58-22:02), **28.1 wall min with a game running** (25.0 + 3.1). CPU mean 33 % / max 96 % (first
@@ -28,7 +28,7 @@ No adopt game is running now (checked 22:03: 0 Godot processes; 11780 / 16216 we
 | A2 trunks in the bake | **DONE** | cw_nav_trees_in (2 trunks, both profiles clear, 8-way walkable controls); cw_nav_calib 11 / 11 (no plant: a calibration) | nav_no_trees `nav_bake__nav_no_trees__1796313792.log` | `nav_bake__clean__1796313762.log`; calib r1 |
 | A3 clearance = FAIL on contact | **DONE** (cw_nav_clear proved; cw_nav_clear_p2 / cw_nav_carry pass clean but have no plant of their own) | cw_nav_clear, cw_nav_clear_p2 (P2 pad), cw_nav_carry (P2 holding TowerBox2) | nav_tight: ARRIVED WITH CONTACT, Chimney x8 `nav_clear__nav_tight__1796313861.log` | `nav_clear__clean__1796313820.log` |
 | A4 map bound (F2) | DONE | cw_keeper_map | keeper_wrong_map `cw_nav__keeper_wrong_map__1796313673.log`; keeper_no_nav `..._1796313700.log` | `cw_nav__clean__1796313633.log` |
-| A4 moving chase (R14) | DONE except the clip | cw_keeper_chase_moving: P2 walks off with the real stick (7.3 m), caught 2.48 s, 0 side-steps, min gap 0.51 m, LOS at the catch | keeper_no_nav (min gap 0.05 m) | r16 (final code, 21:54, lane a seg log): PASS |
+| A4 moving chase (R14) | **DONE (r3: clip `adopt/appdata/videos/keeper_chase_round_chimney_r3.mp4`, watched)** | cw_keeper_chase_moving: P2 walks off with the real stick (7.3 m), caught 2.48 s, 0 side-steps, min gap 0.51 m, LOS at the catch | keeper_no_nav (min gap 0.05 m) | r16 (final code, 21:54, lane a seg log): PASS |
 | A4 target off the map (U4) | DONE | cw_keeper_off_patch: caught 11.6 m outside, goal flagged off-map, 0 s stand-still, still bound | keeper_no_offpatch (stops at the edge 7.8 s) `cw_nav__keeper_no_offpatch__1796314710.log` | `cw_nav__clean__adoptA_r12.log`; r16 |
 | A4 lifetime (R17) | DONE | cw_nav_lifetime (reset, respawn, departure, scene exit all free) | nav_leak `cw_nav__nav_leak__1796313776.log` | r12, r16 |
 | A4 patrol round (R15) | **DONE (r1b)**: a keeper-only plant past the tolerance PROVED (keeper_nav_slow, K4 5.3 % / K1 4.8 % late, FAIL; fresh clean PASS on the r1c code); fix 1 has its own check cw_keeper_last_bit PROVED by keeper_no_lastbit (r1b section). The two r1 rows stay, marked "not reached on the final code" | cw_keeper_round_time: K4 / K1 with map vs without, same start, <= 3 %: **10.47 / 10.45 s (0.2 %), 45.25 / 45.07 s (0.4 %)** | **keeper_offmap_drag PROVED 22:02**: stopped against the tower leg at 7.5 s, 1 side-step, K4 59.2 % / K1 13.5 % late `cw_navround__keeper_offmap_drag__1796315428.log`. **r1: nav_round_wide NOT PROVED (PASS 0.0 / 0.7 %), keeper_no_lastbit NOT PROVED (PASS 0.2 / 0.4 %, identical to clean)**: the final steering never reaches either plant's state on this round (r1 section) | `cw_navround__clean__1796315331.log` (final code) |
@@ -95,9 +95,10 @@ Every walk leg: **UNRESOLVED** (no walk was run; the bench legs run with the kee
   deadline for "the scenario never started". ~10 proc min lost. **Lead / tool fix for main:** the play-test rig should
   quit (and say why) when the scenario hasn't logged its first line within N s of boot; until then, never NO_CHECK the
   first run after an edit.
-- `p_elem->_root` (self_list.h) engine errors, 9 / 8 lines at a scenario's END: seen twice (nav_clear r4; the
-  keeper_no_offpatch planted run). Not reproduced, not explained, not matched by the nav engine-error check (it is not
-  a navigation line). Lead: something freed while still in a list during teardown (the nav patch's free order?).
+- **PARKED for polish (r3, the referee's order 2026-12-04: an error that stops no feature and fails no check waits
+  for polish):** `p_elem->_root` (self_list.h) engine errors, 8 lines at a scenario's END. r3 reproduced it in 4 of 5 runs
+  with the keeper_no_offpatch plant (the 5th's probe cleared it first); it prints at the first UNPAUSE of the end-of-scene pad unplug (not the nav free order),
+  a second pause / unpause is clean. Details in the r3 section.
 - `nav_cases.json`'s frozen S2 shell stand may no longer hold (TowerShell4 moved with A1); not run.
 - **FIXED in r1c (GAME change, see "r1c" below): the cause was the keeper caught on the height-map ground, not
   state carried from the chase; the 2.37 s lead was a coincidence (clean runs after the fix caught at 2.33-2.38 s and
@@ -140,7 +141,7 @@ in `Creature.gd _nav_dir`; the plants already PROVED above; the clean round on t
 2. **A4 cw_nav plants on the final code (PARTLY):** `python tools/method/prove_cw.py cw_nav` (every cw_nav row:
    keeper_wrong_map, keeper_no_nav, sidestep_full, nav_leak, nav_query_early, keeper_no_offpatch). ~0.6 game min each.
    Files: `PlayTest.gd` (`t_cw_nav`, `_cw_chase`, `_cw_off_patch`), `Creature.gd`.
-3. **A4 chase clip (R14, NOT STARTED):** record cw_nav's chase. The log line `cw chase: starts / ends at drawn frame
+3. **A4 chase clip (R14, DONE in r3):** record cw_nav's chase. The log line `cw chase: starts / ends at drawn frame
    %d` gives the cut. I did not find or use a recorder for a scenario (only `tools/record_walk.sh <walk>` for walks):
    check `tools/` before writing one.
 4. **A-close (DONE in r2, section r2 below):** the clean runs of every cw_* scene on the final keeper code, cw_round first (sight,
@@ -449,3 +450,77 @@ ERROR / the failures line. The first run (cw_round) kept the compile check; the 
   camera in cw_leave while the van is moved ("possibly benign", engine text); no check affected. Not chased.
 - nav_bake / nav_clear / nav_lastbit not re-run (above). The A4 chase clip and A7 stealth: not in this job.
 - Every scene ran once (R20: one clean pass); a PASS means the checked parts held on this run.
+
+## r3 (chase clip, teardown error)
+
+Builder: r3 child, Claude Opus 5.5 (high), PERSONAL account. Task `main/notes/adopt/build_A_r3.md`. **13:53-14:12 (PC
+clock, 2026-12-04), ~19 min builder time.** CPU sampler `adopt/appdata/cpu/session_r3.tsv` (13:55:22-14:08:48,
+stopped; 0 Godot processes left, checked). **Game minutes: ~6.0** (5.8 on the sampler + ~0.2 for the last compile check
+after it stopped), one game at a time, **CPU mean 42 % / max 94 %** while a game ran. Every run watched (a log watcher
+on PASS / FAIL / SCRIPT ERROR / the error line, plus a tail every few s); every run after an edit kept the compile check.
+Mid-job the referee passed on the user's new rule (2026-12-04): an error that stops no feature and fails no check is
+PARKED for polish. So item 2 stopped there, and its probe code and the check / plant I had added are reverted.
+
+### Item 1: the chase clip (R14, the animator's role): DONE
+- **Clip:** `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\keeper_chase_round_chimney_r3.mp4`
+  (1600x900, 25 fps, 83 frames = 3.3 s, no sound).
+- **Recorder:** no new tool. `tools/run_test.sh` already takes engine arguments (`ENGINE_ARGS`), so Godot's Movie Maker
+  recorded cw_nav (the same `--write-movie ... --fixed-fps 25` and 1600x900 as `tools/record_walk.sh`), at 1x
+  (`ARGS=--test-speed=1`): `ENGINE_ARGS="--write-movie <abs>/appdata/videos/r3_chase_raw.avi --fixed-fps 25"
+  ARGS="--test-speed=1" tools/run_test.sh cw_nav`. Every check PASSED in that run (chase caught in 2.25 s, min gap
+  0.51 m, 0 side-steps). Cut with ffmpeg from the log's `cw chase: starts at drawn frame 84` / `ends at drawn frame
+  140`, + 1 s held on the catch: movie frames 84-166 (the movie frame matched the drawn frame within ~2 frames, checked
+  on the frame where the camera switches). Raw .avi deleted.
+- **Test code (one change, `PlayTest._cw_chase`):** while a movie is recorded (`_recording()`), P1's half of the screen
+  (P1 is parked 60 m away) shows a watcher's camera 7 m up and ~9 m to the side (the first side with a clear ray),
+  panning with the keeper / P2 midpoint; it holds 1 s after the catch, then gives P1's camera back. Off in every normal
+  run (the clean cw_nav at 14:08 ran this code: 6 / 6 PASS).
+- **What I saw (frame grids, every 0.32 s, then every 2nd frame through the turn; looked at as a player):**
+  - 0.0 s: left, from above and to the side: the fallen chimney (red block), P2 (blue) beside it, the keeper (dark
+    post, eye beam lit) beyond it. Right: P2's own view, the chimney in front.
+  - 0.3-1.5 s: P2 walks off towards the boat. The keeper comes round the chimney's END (it does not cut through or
+    scrape it) and heads straight for P2. The camera pans smoothly.
+  - 1.5-2.25 s: the keeper closes on P2 by the boat. The catch is at ~2.25 s, and P2's half fades to white (taken)
+    from ~2.4 s. The left half holds on the two of them for the last second.
+  - Frame by frame (0.08 s steps) through the turn, the keeper moves evenly from frame to frame: no jumps, no pops, no
+    snapping round the corner. It reads clearly as chasing P2 round the chimney.
+  - **Not good / for polish:** the keeper is still a block-out (a dark post with no legs or walk cycle), so it glides;
+    that's the model, not the steering. P1's tutorial card covers the top ~10 % of the left half. The eye beam points
+    over P2 towards the boat rather than at P2 (seen from above; not measured).
+  - The 0.7 m gaps every 4th point in the logged trail are the test's own side pictures: each takes 2 drawn frames, so
+    ~5 physics ticks go unlogged. The video has no jump there.
+
+### Item 2: the `p_elem->_root` engine errors: reproduced, located, PARKED for polish (the referee's order)
+| Run | how | `p_elem` lines | where |
+|---|---|---|---|
+| recording (clean cw_nav, Movie Maker) | clean | 0 | - |
+| rep 1 | plant keeper_no_offpatch | **8** | at the end-of-scene pad unplug: after "unpause", before "done" |
+| rep 2 | the same + pause probe (bound, bound again, nav released, 1x) | **8** | first unpause only; the 2nd cycle (agent still bound), the nav-released one and the 1x one: 0 |
+| rep 3 | the same, the first cycle with every physics object kept running | **8** | the first cycle still: **not the physics objects** |
+| rep 4 | the same, the whole tree kept running, one node class paused per cycle | **0** in every cycle and at the end | the holding itself cleared the state silently |
+| prove (14:08) | clean cw_nav, then the plant | clean 0 / plant **8** | the plant's end |
+
+- **Reproduced with the plant in 4 of my 5 planted runs (rep 1-3 + the prove run; rep 4's probe cleared the state
+  before any unpause could show it), 6 / 7 counting the 2 older planted runs; 0 in every clean cw_nav** (this recording, the 14:08 clean, r1c's 5 cleans, 22 older cw_nav logs: errors only in the 2 planted ones).
+  The other sightings: r2's cw_map clean (8) and builder 3's nav_clear r4 (9, its log no longer on disk).
+- **Where:** `add (self_list.h:46)` means an item was added to an engine list it was already in. It prints at the first
+  UNPAUSE of the end-of-scene pad unplug (`PlayTest._unplug_test_pad`: the pad out pauses the game, then it is
+  unpaused), **not at the nav free** (the old lead: the patch is freed later, at exit). A second pause / unpause in the
+  same state is clean, so it is a one-time leftover state, cleared at the first unpause. It is not the physics objects
+  (rep 3). Which node type holds the leftover is not found.
+- **Why the engine-error check missed it:** `prove_cw.py nav_engine_errors` matches only navigation words (navigation,
+  NavMap, map query, RIDs leaked...); this line names none. (A pattern for it caught all 6 logs with it and passed every
+  clean cw_nav, offline. **Reverted with the row**, by the referee's order: no new check / plant now.)
+- **Does it stop anything?** No check failed with it except the plant's own; the game carries on. A real player
+  unplugging a pad (or pausing) in the same state would hit the same pause path: not tried.
+- **Reverted:** the probe code, the unplug marker lines, the pattern and the row `keeper_no_offpatch@engine` (its
+  PROVED line stays in `appdata/method/prove_cw.txt` 14:08; the row is no longer in `prove_cw.py`).
+- Logs: `adopt/appdata/r3_rep1.log` ... `r3_rep4.log`, `r3_rec_run.log`, `r3_prove.log`;
+  `appdata/method/prove_cw/cw_nav__clean__1796373401.log` (clean) and `cw_nav__keeper_no_offpatch@engine__1796373448.log`.
+
+### Not tested / open
+- The clip shows the chase from one side only (P2's own view is the other half); no view from the keeper's height.
+- **Found on the way: the recorded run ends with "52 ObjectDB instances leaked at exit" + "6 resources still in use"**
+  (Movie Maker's exit; the clean non-recorded runs don't have it). Under the existing engine-error rule a recorded run
+  would therefore FAIL `cw_nav_no_engine_errors`. Not chased; recording only.
+- r2's cw_map clean receipt carries the 8 errors (parked with the rest).
