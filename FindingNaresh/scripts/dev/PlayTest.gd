@@ -9324,6 +9324,21 @@ func tw_box_up(pl: PlayerRig) -> void:
 			break
 		log_line("tw_box_up: the press missed the box, again")
 	if _tw_box_hide != Vector3.INF:
+		# Neon Job 3: let the heavy box lift into hold_point and turn smoothly by real right-stick input toward
+		# _tw_box_hide BEFORE _tw_walk; _pad_walk_to_raw snaps yaw 180 deg in 1 tick, putting hold_point 2.4 m from
+		# the box on the ground and triggering Carryable's snag drop (seen in tower_20261204_232258_5284 step 9).
+		if pl.held != null:
+			await wait(0.35)
+			var back_d := _tw_box_hide - pl.global_position
+			back_d.y = 0.0
+			if back_d.length() > 0.2:
+				var want_yaw := atan2(-back_d.x, -back_d.z)
+				for _tk in 120:
+					if absf(look_turn_step(pl, want_yaw, 0.0)) < 0.12:
+						break
+					await get_tree().physics_frame
+				look_input_release(pl)
+				await physics_frames(2)
 		await _tw_walk(pl, _tw_box_hide, "back to the cover", 0.5, 15.0)
 
 
