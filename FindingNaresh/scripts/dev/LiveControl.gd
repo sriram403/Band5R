@@ -413,7 +413,15 @@ func _do(c: Dictionary) -> Dictionary:
 			var at := _v3(c.get("at"))
 			r["ok"] = at != Vector3.INF
 			if r["ok"]:
-				await pt.look_at_point(_who(c), at)
+				if String(c.get("by", "")) == "input":
+					# F2 (opt-in, the tower walk's looks): turned by the player's own mouse / right stick, watched
+					var lt: Dictionary = await pt.look_at_input(_who(c), at)
+					r["ok"] = bool(lt["ok"]) and bool(lt["aimed"])
+					r["look"] = lt
+					if not r["ok"]:
+						r["error"] = "look by input: %s" % str(lt)
+				else:
+					await pt.look_at_point(_who(c), at)
 		"walk":
 			var to := _v3(c.get("to"))
 			if to == Vector3.INF:
@@ -438,7 +446,7 @@ func _do(c: Dictionary) -> Dictionary:
 					"obstructed": nr.get("obstructed", false), "hold_gap_max": snappedf(float(nr.get("hold_gap_max", 0.0)), 0.01),
 					"support": nr.get("support", {}),
 					"ticks": [int(nr.get("ticks_observed", -1)), int(nr.get("ticks_elapsed", -2))],
-					"last_bit": nr.get("last_bit", 0.0), "end_gap": nr.get("end_gap", -1.0)}
+					"last_bit": nr.get("last_bit", 0.0), "end_gap": nr.get("end_gap", -1.0), "turn": nr.get("turn", {})}
 				if not r["ok"]:
 					r["error"] = "routed walk: %s" % nr["verdict"]
 			elif int(c.get("who", 1)) == 2:

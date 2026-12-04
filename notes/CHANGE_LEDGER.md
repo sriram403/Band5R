@@ -1578,3 +1578,30 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   shell_in_chimney: all PROVED. Final clean `appdata/method/prove_cw/nav_clear+nav_held__clean__f1_final.log`.
   The obstruction rule has no planted control (not proved able to fail).
 - **Results:** `notes/adopt/adopt_result_A.md` section F1.
+
+## 2026-12-04 Adoption F2 (test code): the test players turn only by their own look input
+- **Changed (test only):**
+  - `PlayTest`: new `look_turn_step` (mouse moves for the keyboard player, the right stick for a pad player, <= 180
+    deg/s), a per-tick turn watch (`_turn_watch` / `_turn_obs`: every yaw change explained by input in flight), and
+    `look_at_input`.
+  - `nav_walk_to` steers through them (W only within 35 deg of the aim; the stall clock pauses while turning in place)
+    and has a new verdict `ARRIVED TURNED BY CODE`.
+  - The shell aim (cw_place) by mouse, new check `cw_shell_aim_input`.
+  - The chase starts P2 facing out (declared).
+  - `NavBench._hand`: the box picked up by look + interact from the ground in front (was: put in the hands). It also
+    serves cw_nav_carry.
+  - `nav_held`: the tower ramp carry is now the obstruction control (`cw_nav_held_obstruct`), plus `cw_nav_turn_input`.
+  - `LiveControl`: "look" `"by": "input"` (opt-in), and `turn` in the nav walk reply.
+  - Plants `instant_turn`, `box_obstruct_ignored`; 3 prove_cw rows.
+- **Could break:**
+  - Every routed leg now turns at a person's rate: legs are slower (the A3 leg B took 7.3 s), and a leg that turns
+    sharply stands still while it turns.
+  - **cw_nav_carry now FAILS:** the box brushes the Barrel (the old instant turn swung it clear by luck). Lead for C:
+    a box-wide route for carry legs.
+  - The chase is a different start: P2 faces out.
+- **Covered by:**
+  - prove_cw instant_turn, instant_turn@shell and box_obstruct_ignored: PROVED.
+  - The stale plants keeper_wrong_map, keeper_no_nav (x2), nav_leak and nav_query_early: PROVED.
+  - Clean on the final code: nav_held, cw_place, cw_nav and nav_lastbit all PASS. nav_clear: cw_nav_clear and
+    cw_nav_clear_p2 PASS; cw_nav_carry FAILS (above).
+- **Results:** `notes/adopt/adopt_result_A.md` section F2.

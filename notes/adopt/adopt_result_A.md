@@ -616,3 +616,124 @@ nav_held checks), and no leak line.
 - The held box riding on top of a piece counts as "support" under the floor-angle rule (57 ticks on the chimney top in
   the brush leg). The task keeps that rule; the brush still fails on its first side contact.
 - The instant-turn swing (2.14 m, near the 2.4 m snag) on cw_nav_carry: F2.
+
+## F2 (turning by input, stale plants)
+
+Task `main/notes/adopt/build_F2.md` (GPT finding 1, the audit's "re-run" item, F1's unplanted obstruction rule). Test
+code only, tower scenes only. Evidence folder: `appdata/adopt_f2/` (run logs, chain outputs, CPU samples).
+
+### What changed (file + function)
+- `PlayTest.look_turn_step` (new): one tick of turning a player by ITS OWN look input. Keyboard player: mouse moves
+  (one at a time, the next once the last has landed, <= 3 deg each). Pad player: the right stick (rate = error x 10 /s,
+  capped at 180 deg/s and at the stick's real top rate, 2.9 rad/s; dead zone and squared response inverted). Plant
+  `instant_turn`: the old direct yaw / pitch write.
+- `PlayTest._turn_watch` / `_turn_obs` / `_turn_summary` (new): a per-tick watch of the yaw. Every change must be
+  explained by input in flight. A mouse landing must equal the oldest moves in flight, summed in order (they can land
+  one per drawn frame). The stick must be held, or let go within 3 drawn frames, and the change must stay within its
+  rate over the last drawn frame. No tick may turn more than max(9 deg, 180 deg/s x the last frame's time x 1.25).
+- `PlayTest.look_at_input` (new): look at a point by input, watched (the shell aim, the box pickup).
+- `PlayTest.look_input_release` (new): lets go of the stick after a turn.
+- `PlayTest.nav_walk_to`: steering by `look_turn_step` (was: yaw written every tick). W / the left stick held only while
+  the aim is within 35 deg (`WALK_CONE`); a sharp turn is made standing. The stall clock pauses while turning in
+  place. Each leg runs the turn watch and returns `turn`; new verdict `ARRIVED TURNED BY CODE`. Its log line says
+  "turned by input".
+- `PlayTest._nav_obs_tick`: runs the turn watch each tick. The obstruction rule is skipped under plant
+  `box_obstruct_ignored`.
+- `PlayTest._cw_shells_check` (cw_place): the aim at the shell is now `look_at_input` (was: `look_at_point` twice).
+  New check `cw_shell_aim_input`. The planted path now also runs for `instant_turn`.
+- `PlayTest._cw_chase` (cw_nav): declared setup: P2 starts facing its way out (the first point of its routed path,
+  set by code before the keeper wakes). The walk itself turns by the stick.
+- `LiveControl._do`: "walk" route nav replies with `turn`. "look" with `"by": "input"` (opt-in) uses `look_at_input`
+  and fails the step on a turn not from input.
+- `NavBench._hand`: the box is set upright on the ground 1.3 m in front of the player (declared). The player looks at it
+  by its own stick / mouse and presses interact (pad X / E). It returns whether the box is in the hands. The same
+  helper now serves `cw_nav_carry` (`_case_clear`), which used to put the box in P2's hands in code.
+- `NavBench._case_held`: P2 on the pad from the start. Leg 4 (the tower ramp carry, F1's logged finding) is now the
+  obstruction control, `cw_nav_held_obstruct`. New check `cw_nav_turn_input` covers 4 legs + 3 pickups.
+  `cw_nav_every_tick` now covers 4 legs.
+- `core/Plant.gd`: `instant_turn`, `box_obstruct_ignored` (documented).
+- `tools/method/prove_cw.py`: rows `instant_turn` (nav_held), `instant_turn@shell` (cw_place), `box_obstruct_ignored`
+  (nav_held).
+
+### The turn check and the obstruction plant (prove_cw; logs in `appdata/method/prove_cw/`)
+| Plant | Check | Planted | Clean | Why it failed |
+|---|---|---|---|---|
+| instant_turn | cw_nav_turn_input | FAIL `nav_held__instant_turn__1796383069` | PASS `nav_held__clean__f2_r3` | 0 inputs sent and every turn unexplained: brush 101, clean carry 69.5 deg in ONE tick. The clean carry fails too (box lag 1.01 m against 0.30 m by input) |
+| instant_turn@shell | cw_shell_aim_input | FAIL `cw_place__instant_turn@shell__1796383664` | PASS `cw_place__clean__1796383620` | the shell aim written, not moused; cw_shells_clear fails too (the stand walk TURNED BY CODE) |
+| box_obstruct_ignored | cw_nav_held_obstruct | FAIL `nav_held__box_obstruct_ignored__1796383116` | PASS `nav_held__clean__f2_r3` | the box caught on the ramp's side, never flagged |
+
+`nav_held__clean__f2_r3` was taken before the last watch fix: mouse landings matched move by move, the stick limit
+scaled by frame time. That fix only widens what counts as explained. The planted runs send no input at all, so they
+fail either way. The final clean on the final code is `appdata/adopt_f2/chain2_seg_1.log` (nav_held part): every
+nav_held check PASSES, including cw_nav_turn_input (4 legs, 3 pickups, 0 turns not from input).
+
+Clean numbers, final code:
+- **Clean carry:** the 70 deg turn takes 39 stick moves, at most 4.9 deg a tick. The box lags 0.30 m at most, against
+  1.20 m with the instant turn.
+- **Pickups:** 3 / 3 by the pad's X, after a look-down by stick (about 0.5 s each).
+- **Ramp carry:** the box is held back on the ramp's side, 1.22 to 1.84 m from the hands, flagged OBSTRUCTED. This
+  held in 5 / 5 clean runs.
+
+### The re-run controls (on the new turning, once, clean)
+- **A3 chain** (`cw_nav_clear`, P1 crouched, mouse): leg A ARRIVED (160 deg turned by 56 mouse moves), leg B ARRIVED
+  in 7.28 s (328 deg, 118 moves), 0 contacts, 0 turns not from input. Run: `appdata/adopt_f2/nav_clear_clean2.log`.
+  The first try (`chain2_seg_1.log`) was STUCK at 1.52 s on leg B: the stall rule counted a standing 132 deg turn.
+  It now pauses while turning in place.
+- **P2's routed pad leg** (`cw_nav_clear_p2`): ARRIVED, 154 deg by stick, 0 contacts.
+- **cw_nav_carry: FAILS, a real result.** P2's box brushes the **Barrel** for 25 ticks (tick 140, at (1369.4, 28.2,
+  -104.4)), the same spot in both runs. P2's body never touches anything. The picture
+  `_shots/test_navwalk_contact_s2_P2_carry.png` shows the box pressed against the barrel beside the chimney, P2 clear
+  (looked at). With the old instant turn the box swung 2.14 m out and missed the barrel by luck. The player's map
+  routes the BODY (radius 0.45). The box is held 0.42 m to the right and is 0.95 m wide, so it reaches ~0.9 m out on
+  that side. **Lead for C:** a carry leg needs a box-wide route (a carry profile, or a goal set wider of clutter on the
+  box's side). The ramp scrape is the same kind of finding.
+- **A5 near-edge finish** (`cw_nav_lastbit`): ARRIVED, last bit 0.18 m, 0 contacts. `cw_nav_no_path`: refused in its
+  own tick. Both PASS (`chain2_seg_1.log`).
+- **Shell stand** (cw_place clean `1796383620`): the routed walk is exact ARRIVED, every turn by mouse (228 deg, 77
+  moves). The aim at the shell is by mouse (19 moves, 683 ms), then picked up with E. The picture `_shots/test_cw_shell_
+  closeup.png` (looked at): the shell under the crosshair, "[E] Pick up shell", the chimney clear on the left.
+- **The moving chase** (cw_nav clean `1796383543`): P2 walks off by stick, 6.95 m. The walk is exact ARRIVED, and the
+  keeper catches P2 in 2.37 s, min gap 0.51 m, line of sight true. Every chase check PASSES. The first try on the new
+  turning (clean `1796383241`) started P2 facing the keeper: the ~180 deg stick turn (~1.1 s at the pad's real top
+  rate) let the keeper catch it after 2.1 m. That still passed the check, but it was no longer a moving chase. Hence
+  the declared facing-out start.
+
+### The stale plants (the audit's item 4), one run each
+| Plant | Checks | Planted (FAIL) | Clean |
+|---|---|---|---|
+| keeper_wrong_map | cw_keeper_map | `cw_nav__keeper_wrong_map__1796383288` | `cw_nav__clean__1796383241` |
+| keeper_no_nav | cw_keeper_map, cw_keeper_chase_moving | `cw_nav__keeper_no_nav__1796383315`; again on the facing-out chase `cw_nav__keeper_no_nav__1796383587` (gap 0.02 m) | `1796383241`; `1796383543` |
+| nav_leak | cw_nav_lifetime, cw_nav_no_engine_errors | `cw_nav__nav_leak__1796383352` | `cw_nav__clean__1796383241` |
+| nav_query_early | cw_nav_no_engine_errors | `cw_nav__nav_query_early__1796383399` | `cw_nav__clean__1796383241` |
+
+All PROVED, with no other FAILs. A fresh clean was run (not reused), because this job's test code changed the chase.
+`nav_round_wide` / `keeper_no_lastbit`: not run, not removed (the user's OK is pending).
+
+### Game minutes, CPU
+- **Runs (process wall, one game at a time, adopt lane a):**
+  - nav_held x3: 1.2-1.3 min each
+  - chain 1: nav_held plants 46 + 47 s; cw_place clean + plant ~60 s; cw_nav clean + 4 plants ~3.4 min; its last step
+    stopped by exact pid after ~20 s
+  - chain 2: cw_nav 44 + 33 s; cw_place 44 + 30 s; nav_clear + nav_lastbit + nav_held 1.7 min
+  - nav_clear 0.75 min
+  - **~15.5 game min** (cap 18). The referee's meter on adopt is the real number.
+- **CPU** (`appdata/adopt_f2/cpu*.tsv`, a sample every 1.5 s): mean 20 % (runs 1-2) and 35 % (runs 3 on), peaks
+  82-85 % at compile / load. At most 1 game.
+- Builder time ~75 min of work (one usage-limit stop in between).
+
+### Changes from the task and why
+- **The obstruction control is the tower's ramp carry, not a new leg.** A scatter trunk was tried first (run 2): the
+  trunks are thick and round (r 0.48 / 0.57), the box slid off, 0.57 m at most. The ramp side held the box back in
+  every run. It is also the real case C meets at step 10.
+- **The stall rule pauses while turning in place.** With turning by input, a standing 130-330 deg turn takes 1-2 s.
+- **The chase starts P2 facing out** (declared). Turning by the stick ate the chase's first second.
+- **"look" by input is opt-in** (`"by": "input"`), so other puzzles' walks are untouched. C's tower walk should use it.
+
+### Not tested
+- A worn box on a routed leg (as in F1).
+- The mouse path at very low frame rates (the cap scales with the frame time; not stressed).
+- Mouse vs stick sensitivity other than 1.0.
+- `look` by input from the live walk file (no tower walk step uses it yet).
+
+### Parked (not hunted)
+- The hint card covers the top of P1's view in the shell close-up (already parked).

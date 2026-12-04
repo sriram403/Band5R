@@ -7014,6 +7014,25 @@ func _cw_chase(nb: NavBench, s4: Dictionary, nav: bool, tag: String) -> Dictiona
 	far.y = Landscape.ground(far.x, far.z)
 	await place_player(p1(), far + Vector3(0, 0.3, 0), 0.0)
 	await place_player(p2, NavBench._v(s4["p2"]) + Vector3(0, 0.05, 0), float(s4.get("p2_yaw", 0.0)))
+	if nav:
+		# F2, declared setup (code): P2 starts facing its way out (the first point of its routed path), before the keeper
+		# wakes. The old chase had P2 turn ~180 deg instantly in its first tick; by the stick (2.9 rad/s at most, the
+		# pad's real top rate) that turn alone took ~1.1 s and the keeper caught P2 after 2.1 m (F2 run, 16:51)
+		var ks0 := NavBench._v(s4["keeper"])
+		var aw := p2.global_position - ks0
+		aw.y = 0.0
+		var g0 := p2.global_position + aw.normalized() * 6.0 + aw.normalized().cross(Vector3.UP) * 3.0
+		var np0 := await nav_player_patch()
+		if np0 != null:
+			var pth0 := np0.path("player", p2.global_position, g0)
+			var k0 := 1
+			while k0 < pth0.size() - 1 and Vector2(pth0[k0].x - p2.global_position.x, pth0[k0].z - p2.global_position.z).length() < 0.6:
+				k0 += 1
+			if pth0.size() >= 2:
+				var d0 := pth0[k0] - p2.global_position
+				p2.yaw = atan2(-d0.x, -d0.z)
+				p2.rotation.y = p2.yaw
+				log_line("cw chase: declared setup (F2): P2 starts facing its way out, yaw %.2f (towards %s)" % [p2.yaw, _f3v(pth0[k0])])
 	p2.taken_grace = 0.0
 	p2.taken_hold = 0.0
 	p2.whiteout = 0.0
@@ -7893,7 +7912,7 @@ func t_cw_place() -> void:
 	log_line("cw boxes: %d on the ground, top %s, stacked %s" % [on_ground.size(), top_b != null, stacked])
 	check(stacked, "cw_boxes_stacked: three boxes, two touching on the ground, one resting on them")
 	# a planted run ends at its target check (review #14): the static plants stop here
-	if Plant.on("shell_in_chimney") and cw.creature != null:
+	if (Plant.on("shell_in_chimney") or Plant.on("instant_turn")) and cw.creature != null:
 		cw.creature.passive = true
 		await _cw_shells_check(cw, p1())
 	if not Plant.all().is_empty() and not (Plant.on("cover_low") or Plant.on("peek_blocked")):
@@ -8076,10 +8095,14 @@ func _cw_shells_check(cw: CoastWatch, p: PlayerRig) -> void:
 	await wait(0.4)
 	var rw := await nav_walk_to(p, stand, "the shell stand", 0.4, 12.0)
 	await wait(0.3)                       # settled, then as the walk's step 12: look, 0.3 s, E
-	await look_at_point(p, shl.global_position)
+	# F2: the aim by P1's own mouse (was: yaw / pitch written)
+	var aim_t := await look_at_input(p, shl.global_position)
 	await shot("cw_shell_closeup")
-	await look_at_point(p, shl.global_position)
 	await wait(0.3)
+	check(bool(aim_t["ok"]) and bool(aim_t["aimed"]) and int(aim_t["sends"]) > 0,
+		"cw_shell_aim_input: P1 aims at the shell by its own mouse only: aimed %s in %d ms, %d mouse moves, turned %.1f deg (max %.2f deg a tick), %d turns not from input, %d over the cap%s" % [
+		aim_t["aimed"], int(aim_t["ms"]), int(aim_t["sends"]), float(aim_t["total_deg"]), float(aim_t["max_deg"]), int(aim_t["unexplained"]),
+		int(aim_t["over_cap"]), (": " + String(aim_t["first_bad"])) if String(aim_t["first_bad"]) != "" else ""])
 	var aim: Object = p.ray.get_collider() if p.ray != null else null
 	log_line("cw shells: before E the aim ray is on %s (P1 at %s, crouched %s)" % [aim.name if aim is Node else str(aim),
 		_f3v(p.global_position), str(p.get("crouched"))])
@@ -13450,7 +13473,8 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 ## - A3: every physics tick, each slide collision that is not walkable support (the mover's own floor-angle rule) is
 ##   a contact: a static piece / the ground's wall faces -> "contact"; a loose item (Carryable layer) -> "loose".
 ##   A leg that arrives with any "contact" is "ARRIVED WITH CONTACT" (a FAIL for a routed leg); a side picture is taken
-##   at the first contact. No side-steps on a routed leg: a stall (< 0.3 m in 1.5 s) is STUCK.
+##   at the first contact. No side-steps on a routed leg: a stall (< 0.3 m in 1.5 s while walking; F2: not while turning
+##   in place) is STUCK. F2: turned by look input only (look_turn_step), walking on only within WALK_CONE of the aim.
 ## - F1 (notes/adopt/build_F1.md): the observation runs in its own per-physics-tick callback (_nav_obs_tick), never
 ##   suspended by a picture (pictures render in the background: shot_side_bg); it logs ticks observed vs elapsed (a
 ##   leg with an unwatched tick is "ARRIVED UNWATCHED"). The player's HELD item and WORN box are observed too: a shape
@@ -13530,6 +13554,8 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 	var o := {"p": p, "what": what, "f0": f0, "last": f0, "observed": 0, "open": {}, "eps": [], "support": {},
 		"floor_ang": p.floor_max_angle + 0.01, "held0": p.held, "box0": p.box, "lost_tick": -1, "lost_txt": "",
 		"gap_max": 0.0, "gap_run": 0, "obstructed_tick": -1, "hold": false, "shot_req": {}, "shot_started": false, "r": r}
+	o["tw"] = _turn_watch(p)              # F2: every facing change explained by a look input
+	var s0 := int(_look_state(p)["sends"])
 	var obs := func() -> void: _nav_obs_tick(o)
 	get_tree().physics_frame.connect(obs)
 	var held0 := p.held
@@ -13565,14 +13591,23 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 			break
 		var aim := pth[i] - pos
 		aim.y = 0.0
+		# F2: turned by the player's own look input (mouse / right stick, <= LOOK_TURN_MAX a tick); walking on only
+		# while the aim is within WALK_CONE of the view (a sharp turn is made standing, as a person would)
+		var err := 0.0
 		if aim.length() > 0.01:
-			p.yaw = atan2(-aim.x, -aim.z)
-			p.rotation.y = p.yaw
+			err = look_turn_step(p, atan2(-aim.x, -aim.z))
+		var go := absf(err) < WALK_CONE
 		if pad:
-			pad_axis(JOY_AXIS_LEFT_Y, -1.0)
-		elif not Input.is_physical_key_pressed(KEY_W):
-			key(KEY_W, true)
-		if t - mark_t > 1.5:
+			pad_axis(JOY_AXIS_LEFT_Y, -1.0 if go else 0.0)
+		elif go != Input.is_physical_key_pressed(KEY_W):
+			key(KEY_W, go)
+			r["inputs"] = int(r["inputs"]) + 1
+		if not go:
+			# F2: turning in place (a sharp turn made standing) is not a stall: the stall clock starts again when the
+			# player walks on (the leg's own max_s still bounds it)
+			mark = pos
+			mark_t = t
+		elif t - mark_t > 1.5:
 			if pos.distance_to(mark) < 0.3:
 				r["verdict"] = "STUCK"
 				break
@@ -13587,6 +13622,14 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 		pad_axis(JOY_AXIS_LEFT_Y, 0.0)
 	else:
 		key(KEY_W, false)
+	# F2: the stick let go; the turn watch goes on 3 more ticks (a last look move landing is still checked)
+	look_input_release(p)
+	var tw: Dictionary = o["tw"]
+	for _k in 3:
+		await get_tree().physics_frame
+		_turn_obs(tw)
+	tw["sends"] = int(_look_state(p)["sends"]) - s0
+	r["turn"] = _turn_summary(tw)
 	goal_clear(gk)
 	# a background picture (it never held the observation): its file, 3 game s at most
 	var w_s := GameClock._ms
@@ -13619,6 +13662,8 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 			r["verdict"] = "ARRIVED WITH LOOSE CONTACT"
 		elif int(r["ticks_observed"]) != elapsed:
 			r["verdict"] = "ARRIVED UNWATCHED"
+		elif not bool(r["turn"]["ok"]):
+			r["verdict"] = "ARRIVED TURNED BY CODE"
 	r["time_s"] = t
 	r["end"] = p.global_position
 	r["end_gap"] = Vector2(target.x - p.global_position.x, target.z - p.global_position.z).length()
@@ -13637,6 +13682,7 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 	log_line("NAV WALK %s: held / worn [%s]; episodes %d; hold gap max %.2f m (far and not closing: %d ticks at most), obstructed %s; support %s; ticks observed %d / elapsed %d%s" % [
 		what, "; ".join(htxt), int(r["episodes"]), float(r["hold_gap_max"]), int(o.get("gap_run_max", 0)), r["obstructed"], str(o["support"]), int(r["ticks_observed"]),
 		elapsed, "" if int(r["ticks_observed"]) == elapsed else " (UNWATCHED TICKS)"])
+	log_line("NAV WALK %s: turned by input: %s" % [what, str(r["turn"])])
 	nav_legs.append(r)
 	return r
 
@@ -13663,6 +13709,8 @@ func _nav_obs_tick(o: Dictionary) -> void:
 	var p: PlayerRig = o["p"]
 	if not is_instance_valid(p):
 		return
+	if o.has("tw"):
+		_turn_obs(o["tw"])               # F2: the facing changed only by a look input
 	var tick := f - int(o["f0"])
 	var pos := p.global_position
 	var seen := {}
@@ -13708,7 +13756,8 @@ func _nav_obs_tick(o: Dictionary) -> void:
 			o["gap_prev"] = gap
 			o["gap_run"] = int(o["gap_run"]) + 1 if gap > HOLD_OBSTRUCT_M and not closing else 0
 			o["gap_run_max"] = maxi(int(o.get("gap_run_max", 0)), int(o["gap_run"]))
-			if int(o["gap_run"]) >= HOLD_OBSTRUCT_TICKS and int(o["obstructed_tick"]) < 0:
+			# plant box_obstruct_ignored (F2): the rule never fires
+			if int(o["gap_run"]) >= HOLD_OBSTRUCT_TICKS and int(o["obstructed_tick"]) < 0 and not Plant.on("box_obstruct_ignored"):
 				o["obstructed_tick"] = tick
 				log_line("NAV WALK %s: HELD OBSTRUCTED: %.2f m from its hold point, not closing in, for %d ticks (tick %d)" % [o["what"], gap,
 					HOLD_OBSTRUCT_TICKS, tick])
@@ -13806,6 +13855,186 @@ func shot_side_bg(out: Dictionary, key: String, tag: String, mover_pos: Vector3,
 	var path := await shot_side(tag, mover_pos, blocker_pos, heading, "", caption)
 	out[key] = path
 	_bg_shots -= 1
+
+
+## ---- F2 (notes/adopt/build_F2.md): turning by the player's own look input ----------------------------------------
+## The routed walk (nav_walk_to), the shell aim and the box pickup (look_at_input) turn a player ONLY through its look
+## input: mouse moves for the keyboard player (InputDevice.look: 0.0022 rad a pixel x sensitivity, applied per drawn
+## frame), the right stick for a pad player (squared response, 2.9 rad/s x sensitivity at full tilt), at most
+## LOOK_TURN_MAX a physics tick (180 deg/s, a quick human turn: the NavBench follower's cap). A turn watch (_turn_obs)
+## reads the yaw every physics tick: each change must be explained by an input in flight (a mouse move landing: its
+## exact amount; the stick held in the last 2 ticks: within its rate), and no tick may turn more than TURN_TICK_CAP
+## (what the input gives with drawn frames >= 20 fps). Plant instant_turn: the old direct facing (no input sent).
+const LOOK_TURN_MAX := deg_to_rad(3.0)
+const TURN_TICK_CAP := deg_to_rad(9.0)
+const LOOK_PAD_GAIN := 10.0          ## pad: the turn rate asked = the error x this (1 / s), capped at 180 deg/s
+const WALK_CONE := deg_to_rad(35.0)  ## the routed walk walks on only while its aim is within this of the view
+var _look_st := {}                   ## per player index: mouse yaw turn pending (rad), the stick held, sends
+
+
+func _look_state(p: PlayerRig) -> Dictionary:
+	if not _look_st.has(p.index):
+		_look_st[p.index] = {"pend": 0.0, "q": [], "pend_f": -100, "seen": Vector2(INF, INF), "stick": Vector2.ZERO, "stick_f": -100, "sends": 0}
+	return _look_st[p.index]
+
+
+## One physics tick of turning `p` toward want_yaw (and want_pitch unless NAN) by its own look input. Returns the yaw
+## error left (rad, signed).
+func look_turn_step(p: PlayerRig, want_yaw: float, want_pitch := NAN) -> float:
+	var ey := angle_difference(p.yaw, want_yaw)
+	var wp := want_pitch if is_nan(want_pitch) else clampf(want_pitch, -PlayerRig.PITCH_LIMIT + 0.01, PlayerRig.PITCH_LIMIT - 0.01)
+	var ep := 0.0 if is_nan(wp) else wp - p.pitch
+	if Plant.on("instant_turn"):
+		p.yaw = want_yaw
+		p.rotation.y = want_yaw
+		if not is_nan(wp):
+			p.pitch = wp
+		return 0.0
+	var st := _look_state(p)
+	var f := Engine.get_physics_frames()
+	var k := p.dev.look_sensitivity * p.slow() / maxf(p.zoom, 0.01)
+	if p.dev.kind == InputDevice.Kind.PAD:
+		var full := 2.9 * k                       # rad / s at full tilt
+		var rmax := minf(full, LOOK_TURN_MAX * 60.0)
+		var ry := clampf(ey * LOOK_PAD_GAIN, -rmax, rmax) if absf(ey) > 0.004 else 0.0
+		var rp := clampf(ep * LOOK_PAD_GAIN, -rmax, rmax) if absf(ep) > 0.004 else 0.0
+		# yaw -= e.x |e.x| full dt (pitch likewise, invert_y flips it): e.x = -sign(ry) sqrt(|ry| / full)
+		var e := Vector2(-signf(ry) * sqrt(absf(ry) / full), -signf(rp) * sqrt(absf(rp) / full))
+		if p.dev.invert_y:
+			e.y = -e.y
+		var raw := Vector2.ZERO
+		if e.length() > 0.0:
+			raw = e.normalized() * (InputDevice.DEADZONE + minf(e.length(), 1.0) * (1.0 - InputDevice.DEADZONE))
+		if raw != st["stick"]:
+			pad_axis(JOY_AXIS_RIGHT_X, raw.x)
+			pad_axis(JOY_AXIS_RIGHT_Y, raw.y)
+			if raw == Vector2.ZERO:
+				st["stick_off_pf"] = Engine.get_process_frames()     # let go now: its last look may land in the next frames
+			st["stick"] = raw
+			st["sends"] = int(st["sends"]) + 1
+		if raw != Vector2.ZERO:
+			st["stick_f"] = f
+		return ey
+	# the mouse: one move at a time; the next once the last has landed (the look applies per drawn frame) or 4 ticks on
+	var now := Vector2(p.yaw, p.pitch)
+	if now != st["seen"] or f - int(st["pend_f"]) > 4:
+		var ty := clampf(ey, -LOOK_TURN_MAX, LOOK_TURN_MAX)
+		var tp := clampf(ep, -LOOK_TURN_MAX, LOOK_TURN_MAX)
+		if absf(ty) > 0.002 or absf(tp) > 0.002:
+			var kp := 0.0022 * k
+			mouse(Vector2(-ty / kp, -tp / kp * (-1.0 if p.dev.invert_y else 1.0)))
+			(st["q"] as Array).append(ty)          # each move's yaw, in order: they may land one per drawn frame
+			st["pend"] = float(st["pend"]) + ty
+			st["pend_f"] = f
+			st["seen"] = now
+			st["sends"] = int(st["sends"]) + 1
+	return ey
+
+
+## The right stick let go (a pad player) after a turn.
+func look_input_release(p: PlayerRig) -> void:
+	var st := _look_state(p)
+	if st["stick"] != Vector2.ZERO:
+		pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+		pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+		st["stick_off_pf"] = Engine.get_process_frames()
+		st["stick"] = Vector2.ZERO
+		st["sends"] = int(st["sends"]) + 1
+
+
+func _turn_watch(p: PlayerRig) -> Dictionary:
+	var st := _look_state(p)
+	if Engine.get_physics_frames() - int(st["pend_f"]) > 10:
+		st["q"] = []                               # nothing in flight from an earlier turn
+		st["pend"] = 0.0
+	return {"p": p, "yaw": p.yaw, "f": Engine.get_physics_frames(), "ticks": 0, "turned": 0, "sum": 0.0, "max": 0.0,
+		"unexplained": 0, "over": 0, "first_bad": "", "sends": 0}
+
+
+## One physics tick of a turn watch: the yaw's change since the last tick, explained by an input or counted.
+func _turn_obs(w: Dictionary) -> void:
+	var p: PlayerRig = w["p"]
+	var f := Engine.get_physics_frames()
+	if not is_instance_valid(p) or int(w["f"]) == f:
+		return
+	w["f"] = f
+	w["ticks"] = int(w["ticks"]) + 1
+	var dy := angle_difference(float(w["yaw"]), p.yaw)
+	w["yaw"] = p.yaw
+	if absf(dy) < 1e-5:
+		return
+	w["turned"] = int(w["turned"]) + 1
+	w["sum"] = float(w["sum"]) + absf(dy)
+	w["max"] = maxf(float(w["max"]), absf(dy))
+	var st := _look_state(p)
+	var why := ""
+	# a mouse landing: the oldest moves in flight, in order, summed, match this change exactly (one or more per frame)
+	var q: Array = st["q"]
+	var cum := 0.0
+	var landed := -1
+	for j in q.size():
+		cum += float(q[j])
+		if absf(dy - cum) < 2e-3:
+			landed = j
+			break
+	# the stick: at most its rate over the last drawn frame (a long frame, e.g. while a picture renders, lands at once)
+	var stick_max := LOOK_TURN_MAX * 60.0 * maxf(0.1, get_process_delta_time()) * 1.25
+	if landed >= 0:
+		st["q"] = q.slice(landed + 1)
+		st["pend"] = 0.0
+		for v in st["q"]:
+			st["pend"] = float(st["pend"]) + float(v)
+	elif (st["stick"] != Vector2.ZERO or Engine.get_process_frames() - int(st.get("stick_off_pf", -100)) <= 3) \
+			and absf(dy) <= stick_max:
+		pass                                       # the stick held, or let go within 3 drawn frames (its look lands per frame)
+	else:
+		w["unexplained"] = int(w["unexplained"]) + 1
+		why = "%.2f deg with no look input in flight (mouse pending %.2f deg, stick held %d ticks ago, let go %d drawn frames ago)" % [
+			rad_to_deg(dy), rad_to_deg(float(st["pend"])), f - int(st["stick_f"]), Engine.get_process_frames() - int(st.get("stick_off_pf", -100))]
+	# the most the input gives in one tick: 180 deg/s over the last drawn frame (one frame's look lands at once), at
+	# least TURN_TICK_CAP (9 deg)
+	var cap := maxf(TURN_TICK_CAP, LOOK_TURN_MAX * 60.0 * get_process_delta_time() * 1.25)
+	if absf(dy) > cap:
+		w["over"] = int(w["over"]) + 1
+		why += (" " if why != "" else "") + "%.2f deg in one tick (cap %.1f)" % [rad_to_deg(dy), rad_to_deg(cap)]
+	if why != "" and String(w["first_bad"]) == "":
+		w["first_bad"] = "tick %d: %s" % [int(w["ticks"]), why]
+
+
+func _turn_summary(w: Dictionary) -> Dictionary:
+	return {"ok": int(w["unexplained"]) == 0 and int(w["over"]) == 0, "ticks": int(w["ticks"]), "turned": int(w["turned"]),
+		"total_deg": snappedf(rad_to_deg(float(w["sum"])), 0.1), "max_deg": snappedf(rad_to_deg(float(w["max"])), 0.01),
+		"unexplained": int(w["unexplained"]), "over_cap": int(w["over"]), "sends": int(w["sends"]), "first_bad": w["first_bad"]}
+
+
+## F2: look at a point from where the player stands, by the player's own look input (the shell aim, the box pickup;
+## LiveControl "look" with "by": "input"); done when within 0.7 deg (yaw and pitch) 3 ticks running, or after max_s.
+## Returns the turn watch's summary (+ "aimed", "ms").
+func look_at_input(p: PlayerRig, target: Vector3, max_s := 3.0) -> Dictionary:
+	var w := _turn_watch(p)
+	var s0 := int(_look_state(p)["sends"])
+	var cb := func() -> void: _turn_obs(w)
+	get_tree().physics_frame.connect(cb)
+	var g0 := GameClock._ms
+	var near := 0
+	while GameClock._ms - g0 < max_s * 1000.0:
+		await get_tree().physics_frame
+		var d := target - p.head.global_position
+		var wp := atan2(d.y, Vector2(d.x, d.z).length())
+		var ey := look_turn_step(p, atan2(-d.x, -d.z), wp)
+		near = near + 1 if absf(ey) < 0.012 and absf(wp - p.pitch) < 0.012 else 0
+		if near >= 3:
+			break
+	look_input_release(p)
+	for _k in 3:
+		await get_tree().physics_frame          # a last move lands, watched
+	get_tree().physics_frame.disconnect(cb)
+	w["sends"] = int(_look_state(p)["sends"]) - s0
+	var s := _turn_summary(w)
+	s["aimed"] = near >= 3
+	s["ms"] = GameClock._ms - g0
+	log_line("LOOK BY INPUT P%d at %s: %s" % [p.index + 1, _f3v(target), str(s)])
+	return s
 
 
 ## Look at a point from where the player stands (no moving).

@@ -786,12 +786,8 @@ func _case_clear() -> void:
 		if is_instance_valid(b) and String(b.name) == "TowerBox2":
 			bx = b
 	if bx != null:
-		if bx.stowed_in != null:
-			bx.unstow()
-		bx.global_position = p2.hold_point(bx)
-		bx.linear_velocity = Vector3.ZERO
-		p2.pick_up(bx)
-		await t.wait(1.0)
+		# F2: picked up by P2's own input (the box set on the ground in front of it: declared), was: put in its hands
+		await _hand(p2, bx)
 		var back := _v(s2["p2"])
 		var rd := await t.nav_walk_to(p2, back, "s2 P2 carry", 0.6, 15.0, true)
 		_row({"case": "clear", "leg": "P2 carry", "verdict": rd["verdict"], "contacts": _eps(rd["contacts"]), "loose": _eps(rd["loose"]),
@@ -809,18 +805,24 @@ func _case_clear() -> void:
 
 ## F1 (notes/adopt/build_F1.md): the LIVE routed step (LiveControl._do "walk" with "route": "nav", the entry a walk
 ## step uses) with the held / worn box observed every tick. Declared setup (never claimed as proven): the players and a
-## loose box placed by code, the box handed at P2's hold point (as cw_nav_carry). The controls:
+## loose box placed by code; F2: the box set on the ground in front of P2 (code), then picked up by P2's own input
+## (look by stick, the pad's X: _hand). The controls:
 ##  1 a box-only brush: P2 carrying, a straight line 0.70 m off the chimney's face with the chimney on P2's right (the
 ##    body clears it by 0.36 m; the box, held 0.42 m to the right and 0.95 m wide, overlaps the face by ~0.2 m): the
 ##    step FAILS on the box's own contact with the chimney (plant box_contact_ignored: never counted)
 ##  2 a loose blocker: P1 on S1's open line with a loose box on it: the step FAILS (loose), and every re-contact with
 ##    that box (pushed ahead, caught up with) is its own episode: >= 2 episodes
 ##  3 a clean carry + turn + ramp: P2 carrying from beside the ramp's foot, turning onto it and up: exact ARRIVED
+##    (F1 run 1 found the tower ramp scrapes; the clean leg became a ground slope, 70 deg turn first)
+##  4 (F2) the tower ramp carry: the box caught on the ramp's side, flagged OBSTRUCTED (plant box_obstruct_ignored)
 ## Every leg: ticks observed == elapsed (plant observe_skip_on_shot: the first contact's picture pauses the observer).
+## F2: every leg and pickup turns the player only by its look input (cw_nav_turn_input; plant instant_turn).
 func _case_held() -> void:
 	var cw := t._cw()
 	var lc := LiveControl.new(t)
 	var p2 := t.p2()
+	await t.p2_pad()                           # F2: P2 is the pad player from the start (the pickups use its X button)
+	hand_turns.clear()
 	var np2 := await t.nav_player_patch()      # the player's map ready BEFORE a loose box moves (loose boxes are never in it)
 	var far := cw.tower_xf.origin + (cw.layby - cw.tower_xf.origin).normalized() * 60.0
 	far.y = Landscape.ground(far.x, far.z)
@@ -829,6 +831,7 @@ func _case_held() -> void:
 	var bx := _tower_box("TowerBox2")
 	var ticks: Array[String] = []
 	var ticks_ok := true
+	var leg_turns: Array = []                  # F2: each live leg's turn watch [leg, summary]
 	# --- 1: the box-only brush
 	var br := _brush_line(np2)
 	if br.is_empty() or bx == null:
@@ -852,6 +855,7 @@ func _case_held() -> void:
 			"cw_nav_held_brush: P2 carrying the box 0.70 m off the chimney's face (the body clear, the box over the face): the live step FAILS on the box's own contact: ok %s, %s, box contacts %s, the player's contacts %d" % [
 			r1.get("ok"), n1.get("verdict", "-"), str(n1.get("held_bodies", [])), int(n1.get("contacts", -1))])
 		ticks.append("brush %s" % str(n1.get("ticks", [])))
+		leg_turns.append(["brush", n1.get("turn", {})])
 		ticks_ok = ticks_ok and _ticks_eq(n1)
 		if p2.held != null:
 			p2.drop_held()
@@ -888,6 +892,7 @@ func _case_held() -> void:
 			"cw_nav_held_loose: a loose box on P1's open line: the live step FAILS (%s, loose episodes %d)" % [n2.get("verdict", "-"), int(n2.get("loose", 0))])
 		t.check(n_box >= 2, "cw_nav_held_repeat: each re-contact with the same loose box is its own episode: %d episodes with TowerBox1 (>= 2)" % n_box)
 		ticks.append("loose %s" % str(n2.get("ticks", [])))
+		leg_turns.append(["loose", n2.get("turn", {})])
 		ticks_ok = ticks_ok and _ticks_eq(n2)
 		await t.place_player(t.p1(), far + Vector3(0, 0.3, 0), 0.0)
 	# --- 3: the clean carry + turn + slope. (Run 1 tried the tower's ramp: carried up it from beside its foot, the box,
@@ -916,18 +921,33 @@ func _case_held() -> void:
 			"cw_nav_held_clean: P2 carrying the box, turning 70 deg and up a ground slope (%.1f m up over %.1f m): the live step %s, box contacts %d, item kept %s, hold gap max %.2f m" % [
 			go.y - st.y, _flat(st, go), n3.get("verdict", "-"), int(n3.get("held", -1)), p2.held == bx, float(n3.get("hold_gap_max", -1.0))])
 		ticks.append("clean %s" % str(n3.get("ticks", [])))
+		leg_turns.append(["clean", n3.get("turn", {})])
 		ticks_ok = ticks_ok and _ticks_eq(n3)
-	# the tower ramp carry: a logged finding (not a check)
+	# --- 4: the tower ramp carry (F1: a logged finding, the box scrapes the ramp's side). F2: with the turn made by the
+	# stick it is also the held box OBSTRUCTED control: the box caught on the ramp's side, held back far from the hands
+	# and not closing in (run 2: 1.58 m, run 3: 1.22 m, both flagged; plant box_obstruct_ignored: never flagged). A scatter
+	# trunk was tried first (F2 run 3): the box slid off its round side, 0.57 m at most, never held back.
 	var rp := _ramp_leg(np2)
-	if not rp.is_empty() and bx != null:
+	if rp.is_empty() or bx == null:
+		t.check(false, "cw_nav_held_obstruct: the tower ramp's carry leg found, and TowerBox2 (%s)" % [bx != null])
+	else:
 		var st2: Vector3 = rp["start"]
 		var foot: Vector3 = rp["foot"]
 		await t.place_player(p2, st2 + Vector3(0, 0.05, 0), atan2(-(foot - st2).x, -(foot - st2).z))
 		await t.wait(0.3)
-		await _hand(p2, bx)
+		var got := await _hand(p2, bx)
 		var r4: Dictionary = await lc._do({"do": "walk", "who": 2, "route": "nav", "to": _a(rp["goal"]), "arrive": 0.6, "max": 20.0})
-		t.log_line("nav held: FINDING (not a check): the box carried up the tower's ramp from beside its foot (turn %.0f deg): %s" % [
-			float(rp["turn"]), str(r4.get("nav", {}))])
+		var n4: Dictionary = r4.get("nav", {})
+		t.log_line("nav held: FINDING (C's step 10 risk): the box carried up the tower's ramp from beside its foot (turn %.0f deg): %s" % [
+			float(rp["turn"]), str(n4)])
+		_row({"case": "held", "leg": "ramp obstruct", "reply": r4})
+		t.check(got and bool(n4.get("obstructed", false)) and not bool(r4.get("ok", true)),
+			"cw_nav_held_obstruct: P2 carrying the box up the tower's ramp from beside its foot (turn %.0f deg): the box caught on the ramp's side, held back far from the hands and not closing in: obstructed %s, the step %s (%s), hold gap max %.2f m, item lost %s, picked up by input %s" % [
+			float(rp["turn"]), n4.get("obstructed", false), "FAILS" if not bool(r4.get("ok", true)) else "passes", n4.get("verdict", "-"),
+			float(n4.get("hold_gap_max", -1.0)), n4.get("item_lost", "-"), got])
+		ticks.append("ramp %s" % str(n4.get("ticks", [])))
+		ticks_ok = ticks_ok and _ticks_eq(n4)
+		leg_turns.append(["ramp", n4.get("turn", {})])
 	if p2.held != null:
 		p2.drop_held()
 	# the live controller's helpers hold it back (ResumeV1 / StageV2 .lc): break the cycle or they leak at exit
@@ -935,7 +955,26 @@ func _case_held() -> void:
 	lc.rv = null
 	lc.sv = null
 	lc.mw = null
-	t.check(ticks_ok and ticks.size() == 3, "cw_nav_every_tick: every live routed leg observed every physics tick (observed / elapsed): %s" % ", ".join(ticks))
+	t.check(ticks_ok and ticks.size() == 4, "cw_nav_every_tick: every live routed leg observed every physics tick (observed / elapsed): %s" % ", ".join(ticks))
+	# F2: the facing changed only by look input, on every live leg and every pickup look; the clean carry's 70 deg turn
+	# and the pickups' look-downs made by input (plant instant_turn: the yaw written, no input)
+	var tt: Array[String] = []
+	var turn_ok := leg_turns.size() == 4 and hand_turns.size() == 3     # legs: brush, loose, clean, ramp; pickups: all but loose
+	var clean_deg := 0.0
+	for lt in leg_turns + hand_turns.map(func(h): return [h.get("what", "pickup"), h]):
+		var s: Dictionary = lt[1]
+		var ok := not s.is_empty() and bool(s.get("ok", false))
+		turn_ok = turn_ok and ok
+		if String(lt[0]) == "clean":
+			clean_deg = float(s.get("total_deg", 0.0))
+		tt.append("%s: %s %.1f deg, max %.2f a tick, %d sends, %d not from input, %d over cap%s" % [lt[0], "ok" if ok else "BAD",
+			float(s.get("total_deg", -1.0)), float(s.get("max_deg", -1.0)), int(s.get("sends", -1)), int(s.get("unexplained", -1)),
+			int(s.get("over_cap", -1)), (" (" + String(s.get("first_bad", "")) + ")") if String(s.get("first_bad", "")) != "" else ""])
+	for h in hand_turns:
+		turn_ok = turn_ok and bool(h.get("picked", false)) and bool(h.get("aimed", false))
+	turn_ok = turn_ok and clean_deg >= 55.0
+	t.check(turn_ok, "cw_nav_turn_input: every live leg and pickup turned the player only by its own look input (<= %.0f deg a tick, every change explained by a mouse move or the stick), the clean carry's turn %.0f deg (>= 55), %d / 3 pickups by input: %s" % [
+		rad_to_deg(PlayTest.TURN_TICK_CAP), clean_deg, hand_turns.filter(func(h): return bool(h.get("picked", false))).size(), "; ".join(tt)])
 
 
 func _ticks_eq(n: Dictionary) -> bool:
@@ -950,17 +989,38 @@ func _tower_box(nm: String) -> CardboardBox:
 	return null
 
 
-## Declared (as cw_nav_carry): the box put at P2's hold point and picked up by code.
-func _hand(p: PlayerRig, b: CardboardBox) -> void:
+## F2: the box picked up by the player's own input from a declared reachable start. Declared (code): the box set
+## upright on the ground 1.3 m in front of the player, square to its view, settled 0.6 s. Real input: the player looks
+## at it by its own mouse / right stick (look_at_input, watched) and presses interact (E, or a pad player's X).
+## The look's turn watch goes into hand_turns (cw_nav_turn_input). Returns true when the box is in the hands.
+var hand_turns: Array = []
+
+
+func _hand(p: PlayerRig, b: CardboardBox) -> bool:
 	if p.held != null:
 		p.drop_held()
 	if b.stowed_in != null:
 		b.unstow()
-	b.global_position = p.hold_point(b)
+	var fwd := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
+	var at := p.global_position + fwd * 1.3
+	at.y = Landscape.ground(at.x, at.z) + 0.02
+	b.global_transform = Transform3D(Basis(Vector3.UP, p.yaw), at)
 	b.linear_velocity = Vector3.ZERO
 	b.angular_velocity = Vector3.ZERO
-	p.pick_up(b)
+	b.reset_physics_interpolation()
+	await t.wait(0.6)
+	var lt: Dictionary = await t.look_at_input(p, b.global_position + Vector3.UP * CardboardBox.SIZE.y * 0.5)
+	if p.dev.kind == InputDevice.Kind.PAD:
+		await t.pad_tap(JOY_BUTTON_X)
+	else:
+		await t.tap(KEY_E)
 	await t.wait(1.0)
+	lt["what"] = "P%d picks up %s" % [p.index + 1, b.name]
+	lt["picked"] = p.held == b
+	hand_turns.append(lt)
+	t.log_line("nav held: P%d picked up %s by input (%s): %s" % [p.index + 1, b.name, "pad X" if p.dev.kind == InputDevice.Kind.PAD else "E",
+		p.held == b])
+	return p.held == b
 
 
 ## F1 control 1's line: along a chimney face, 0.70 m off it, the chimney on the walker's right, 2.5 m before and 2 m

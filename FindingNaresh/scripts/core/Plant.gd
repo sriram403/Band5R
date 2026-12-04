@@ -203,6 +203,10 @@ extends RefCounted
 ##                   contacts not counted: the old observer)
 ##   observe_skip_on_shot F1: a picture taken inside the observation loop suspends it while physics goes on (the old
 ##                   pause: the routed leg's first-contact picture and the chase's 8 side pictures awaited in the loop)
+## Adoption F2 (notes/adopt/build_F2.md; test code, proved by prove_cw.py rows nav_held / cw_place):
+##   instant_turn    F2: the test's players face their aim directly (yaw / pitch written every tick: the old routed
+##                   walk, shell aim and look), no look input sent
+##   box_obstruct_ignored F2: a routed leg never flags the held box as obstructed (far from the hands, not closing in)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

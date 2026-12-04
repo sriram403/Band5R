@@ -1488,3 +1488,19 @@ happened, the fix, and the habit to keep.
   its hold point for 15 ticks is blocked. Reality: the clean s2 carry swings it 2.14 m after the test's instant 180 deg
   turn, touching nothing. Fix: far AND not closing in. Habit: a lag rule separates "moving towards the target" from
   "stuck", the same as the stuck-by-progress rule.
+- **2026-12-04 (adoption F2), a stick's look lands per DRAWN frame, not per physics tick.** Assumed: a yaw change within
+  2 physics ticks of the right stick being held is explained by it. Reality: the game applies look in `_process` (per
+  drawn frame), and my bookkeeping stamped the stick's last HELD tick, not its release, so its last small turns (0.05-
+  0.4 deg) came 3-4 drawn frames later and counted as "not from input" (run 2: 6 on the clean carry). Fix: stamp the
+  release in drawn frames (`stick_off_pf`); explained while held or within 3 drawn frames of the release. Habit: an
+  input-to-effect watch counts in the clock the effect runs on (here drawn frames), and stamps the input's END.
+- **2026-12-04 (adoption F2), a round trunk does not hold a box.** Assumed: a scatter trunk beside the line would catch
+  the carried box's front face and hold it back. Reality: the trunks are thick (r 0.48 / 0.57) and round; the box slid
+  off, 0.57 m behind at most (run 2). The tower's own ramp side held it back in every run (1.58 / 1.22 / 1.24 m). Fix:
+  the ramp carry is the "obstructed" control. Habit: a control for "caught" needs a flat or square edge; look for the
+  real case first (here it was already in the scene as a logged finding).
+- **2026-12-04 (adoption F2), I edited a scene file while its game was loading.** Comment lines only in NavBench.gd
+  (no code changed), during run 3's compile / load. Habit: no edits to game or test scripts while a run is going; notes
+  only.
+- **2026-12-04 (adoption F2), `sed -i` again.** I typed `sed -i` to change one string; the guard blocked it. Habit:
+  Edit for every file change, even one word.
