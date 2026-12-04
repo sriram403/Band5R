@@ -57,3 +57,16 @@ each puzzle's changes (asked, proposed, agreed) are in
       Seen with the tower keeper at the chimney's corner. Lifting it the moment it snags would remove the pause, but
       it would then slide round with no side-step (a change to how creatures look when blocked). Talk it through at
       the polish phase. Files: `scripts/creatures/Creature.gd` (`_unstick`).
+
+## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
+
+Errors and oddities seen while building that did NOT stop a feature working or fail a check. Drill into them here
+at the polish stage, if still needed. Each: what, where seen, what is known.
+
+- [ ] **Engine error `p_elem->_root` (self_list.h), 8-9 lines at a test's end** (adoption, tower; seen 4+ times:
+      cw_nav, cw_map). Known (r3): reproduced with the `keeper_no_offpatch` plant (the keeper chased off its map),
+      on the first unpause only; a second pause / unpause is clean. Inside the engine's physics lists, not a
+      navigation line; the engine-error check's pattern is navigation-only, so it does not catch it. Details:
+      `adopt` `notes/adopt/adopt_result_A.md` r3.
+- [ ] **The ghat walk's note step: no "[E]" prompt in 1 of 4 fresh test-bot runs** (adoption job). Fix only if it
+      shows up in the user's own testing (also in `notes/TODO.md`, Polish stage).

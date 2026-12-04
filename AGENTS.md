@@ -26,14 +26,19 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 - **Never wait for an answer (the user, 2026-11-10).** A design choice that comes up while
   building: build your recommended pick, note it, tell the user in a line ("my pick, say if you
   want the other"), keep going. Stop and wait only for merges and deletes; **a merge into main is pushed at once if the repo has a GitHub remote; no remote: ask first (set one up, then push)** (the user, 2026-11-17).
-- **Fix what you see (the user, 2026-10-20).** An issue found while working
+- **Make it work first, polish later (the user, 2026-12-04; narrows the two rules below).** Like training a big
+  model to see that the task CAN be learned before shrinking it: first get the idea working at full scale. Fix now
+  only what stops a feature working or fails its checks. Any other error or oddity (engine warnings, a rare flake,
+  a small look issue) goes on the polish list (`notes/POLISH.md`, "Parked errors") with where it was seen, and is
+  drilled into at the polish stage, if still needed. Never spend game minutes hunting a non-blocking error.
+- **Fix what you see (the user, 2026-10-20).** An issue that BLOCKS the work
   is fixed then and there; never offer "record / carry on as is" as an
   option. Questions are for real choices only.
 - **Debug with pictures (the user, 2026-10-20).** Stuck or wrong: take a
   shot of that moment from an angle that shows it, solve from what you see;
   logs only support it.
 - **The check list grows, never fixed (the user, 2026-11-09).** Every issue
-  found (building, a watched run, the video, the user's play) gets its own
+  fixed (building, a watched run, the video, the user's play) gets its own
   check that FAILS on it: plant the bug back (`core/Plant.gd`), run the clean
   game, add it to the manifest and `notes/CHANGE_LEDGER.md`. Remove a check
   only with the user's OK (FINAL.md port step 8).
