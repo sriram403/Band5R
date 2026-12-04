@@ -3,7 +3,7 @@
 ## C1 (walk routed, fresh producer)
 
 Builder: Claude Opus 5.5 (high), PERSONAL account, a fresh child (task `main/notes/adopt/build_C1.md`). Start ~16:40,
-end ~17:30 (PC clock, 2026-12-04). Branch adopt, commits `bf5b6bd` (the routed legs + the carry profile), `1615b1e`
+end ~17:23 (PC clock, 2026-12-04). Branch adopt, commits `bf5b6bd` (the routed legs + the carry profile), `1615b1e`
 (step 9's carry goes behind P1 first), + the notes commit with this page. No push or merge.
 
 **In one line:** the walk now passes step 9 on routed legs (4 / 4 exact ARRIVED, no contact) and fails at **step 10**
