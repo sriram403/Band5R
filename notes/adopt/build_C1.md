@@ -29,13 +29,18 @@ user's answers (U2, U3: all A); `D:\mine\Agentics\T3_Code_Works\FindingNaresh\ad
    rides at the ramp's edge), and the live step now FAILS on that. If a walk leg carries the box on the ramp: route
    it along the ramp's middle (test side) first; if the ramp is too narrow for a carried box at all, that is a GAME
    (level) question: report it with a picture, do not widen the ramp yourself.
+   **F2's finding (2026-12-04):** with turning by real input (F2), the carried box brushes a barrel on the routed
+   carry the same way every run (the old instant turn swung it clear by luck), so the carried-box clear-route check
+   now FAILS. Fix it in C1 first, test side: a "carrying" route profile for P2's box legs (radius = the player's 0.45
+   m + the box's reach in front, measured from `hold_point`; spec §6 C2 step 2). That check PASSES clean after it.
 2. **One fresh producer run** with part A in: `STAGE_SHOTS=9,10,11 AUTOQ=0 tools/play_walk.sh tower --fresh`
    (~7.5-15 game min). Watched. On a FAIL: the evidence is in the run folder (B4); look at the pictures of that moment
    and say game vs test with evidence. Do NOT start fix retries (that is C2), except: a typo-level test mistake in
    your own C1 edit may be fixed and the producer run again ONCE.
 
 ## 2. Budget
-~30-45 min builder time, **~10-15 game min (all games added up); hard cap 20 game min / 1 h.** Tally per run. The
+~40-60 min builder time, **~12-18 game min (all games added up); hard cap 22 game min / 1.25 h.** Walks are slower
+since F2 (turning by input): note the producer's time per step. Tally per run. The
 referee runs a game meter on `adopt`.
 
 ## 3. Report

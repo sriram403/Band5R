@@ -125,6 +125,11 @@ being built and tested), so this always shows where the work is right now.
       ~1.2 s when carried up it (in `build_C1.md`). The "obstructed" rule's plant moved to F2 (needs real turning).
       **F2** (`build_F2.md`) started ~15:00; stopped mid-job on the personal 5-hour limit (reset 16:10; seen 16:45);
       told to carry on 16:45 with its uncommitted edits (1.5 game min so far).
+      **F2 DONE** (~75 min, ~15.5 game min; `adopt` `9e32616`): test players turn only by input at a person's rate
+      (plant `instant_turn` FAILS on walks, pickups, shell aim); "box obstructed" plant FAILS on the ramp carry; the 4
+      stale plants FAIL; clean set passes except the carried-box clear-route check: the box brushes a barrel every
+      run now (the old instant turn swung it clear) -> C1 fixes it first (a carrying route profile). P2 starts the
+      chase facing away (builder's pick). Next: **C1** (`build_C1.md`), part C cap ~60 game min.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
