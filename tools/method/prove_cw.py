@@ -144,10 +144,8 @@ ROWS = {
     "sidestep_no_lift": ("cw_nav", ["cw_sidestep_short"]),
     "nav_leak": ("cw_nav", ["cw_nav_lifetime", "cw_nav_no_engine_errors"]),
     "nav_query_early": ("cw_nav", ["cw_nav_no_engine_errors"]),
-    # r1 (2026-12-03): NOT reached on the final code (fix 2 masks fix 1 on the round; the keeper ignores the margin):
-    # kept, not removed (removing a planted control needs the user's OK)
-    "nav_round_wide": ("cw_navround", ["cw_keeper_round_time"]),
-    "keeper_no_lastbit": ("cw_navround", ["cw_keeper_round_time"]),
+    # r1 (2026-12-03): nav_round_wide and keeper_no_lastbit (cw_navround) retired with the user's OK (Option A, 2026-12-04):
+    # unreachable on the final code (fix 2 masks fix 1 on the round; the keeper ignores the margin).
     # r1b: the round's time check gets a keeper-only plant that must exceed its 3 % (5 % slower on its map), and
     # fix 1 its own scene (a goal 0.6 m beyond the map's edge). "<plant>@<tag>": the same plant on another row.
     "keeper_nav_slow": ("cw_navround", ["cw_keeper_round_time"]),

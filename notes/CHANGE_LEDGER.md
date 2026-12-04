@@ -1651,3 +1651,12 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Covered by:** Staged tower walk in `adopt`: `tower_20261204_175325_21136` (steps 7-12 PASS, stealth unseen),
   `tower_20261204_223901_9732` (steps 13-17 PASS, `tw_pencil_to` 0.0 m off), `tower_20261204_224451_21172` (step 18
   PASS from point 17, `WALK END: DONE`, 64 s, 0 sidesteps). Detail in `notes/adopt/adopt_result_C.md` Neon Job 1.
+
+## 2026-12-04 Neon Job 2 (test code): retire 2 unreachable patrol checks in `prove_cw.py`
+- **Changed (test code only; user OK = Option A, 2026-12-04 22:25 IST):**
+  - `tools/method/prove_cw.py`: removed the 2 unreachable `cw_navround` rows (`nav_round_wide` and `keeper_no_lastbit`)
+    that could no longer fail on the final code, with a comment noting user approval. Kept `keeper_no_lastbit@lastbit`
+    (`cw_lastbit`); `Plant.gd` and `Creature.gd` untouched.
+- **Could break:** nothing (neither row was reachable; `keeper_nav_slow` covers `cw_keeper_round_time` and
+  `keeper_no_lastbit@lastbit` covers `cw_keeper_last_bit`).
+- **Covered by:** syntax/import check on `tools/method/prove_cw.py`.
