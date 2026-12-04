@@ -112,6 +112,13 @@ being built and tested), so this always shows where the work is right now.
       **PART A DONE.** Next: the GPT Astra review + the fresh Claude audit of S..A in parallel (no game minutes;
       started 14:25). Part C task C1 written (`notes/adopt/build_C1.md`: route the walk + one fresh producer run;
       C2 = the step 10-12 retries, written from C1's result); C1 starts once the review findings are applied.
+      **Reviews DONE (~14:50):** GPT `notes/adopt/result_SA_review_gpt.md` and the audit `result_SA_audit.md` both:
+      ready for C AFTER test fixes. Referee merge: **F1** (`build_F1.md`: the held box's contacts count + no unwatched
+      ticks during pictures; both reviews) then **F2** (`build_F2.md`: turning by real input, GPT 1; re-run the 4
+      plants proved before r1c, the audit). Deferred: staged-comparison gaps (GPT 3: C's staged retries are speed
+      only, the proof is the fresh recorded take); frame-rate verdict (GPT 7) -> POLISH parked; porting tool fixes to
+      main (GPT 8) at merge. Part C cap: ~60 game min for the part (the audit: per-job caps stopped the part's cap
+      binding; A used ~85 of 53). Asked the user: retire the 2 round plants that can't fail (pick A).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

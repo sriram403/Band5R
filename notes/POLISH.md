@@ -68,6 +68,9 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
       on the first unpause only; a second pause / unpause is clean. Inside the engine's physics lists, not a
       navigation line; the engine-error check's pattern is navigation-only, so it does not catch it. Details:
       `adopt` `notes/adopt/adopt_result_A.md` r3.
+- [ ] **The tower view's frame-rate verdict** (spec adopt §7 / §10 named one; no threshold or verdict measured yet;
+      r2's cw_place gives 1,041 drawn frames in 18.8 wall s). GPT review finding 7, parked by the referee (make it
+      work first): measure the tower view with both nav profiles at the polish stage.
 - [ ] **A recorded (movie) run ends with an "objects leaked at exit" warning** that normal runs don't print (adoption
       r3, the keeper chase clip). Under the engine-error rule a recorded run would fail that check. Not chased.
 - [ ] **The ghat walk's note step: no "[E]" prompt in 1 of 4 fresh test-bot runs** (adoption job). Fix only if it
