@@ -8963,9 +8963,12 @@ func tw_arrive_setup() -> void:
 	var far_i := _cw_road_i(road, cw, lay_i, -cw.road_dir, 150.0)
 	await _cw_both_out()
 	await _cw_van_at(road, far_i)
+	# Neon Job 2: seat both in the van at 150 m BEFORE resetting CoastWatch; otherwise at 25 fps Movie Maker,
+	# _check_t can expire during the 3-frame wait while players are still on foot at the lay-by (90 m < 130 m WAKE),
+	# spawning the keeper early so tap(KEY_X) triggers van_mode.
+	await _cw_both_in()
 	cw.reset(true)
 	await physics_frames(3)
-	await _cw_both_in()
 	await tap(KEY_X)
 	if camper().parking_brake:
 		await tap(KEY_SPACE)
