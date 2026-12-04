@@ -25,6 +25,9 @@ audit's "re-run" item in `...\main\notes\adopt\result_SA_audit.md`, and the F1 s
    declared reachable start. A plant `instant_turn` (the old direct facing back) must FAIL a check you add that the
    facing only ever changes by input (e.g. a per-tick turn larger than the input can give, or a facing write outside
    the input path, counted). Clean PASS.
+   F1 left one rule unplanted: "the held box obstructed" (now "far from the hands and not closing in") had no plant
+   because the old instant 180-degree turn swung the box 2.14 m out. Once turning is by input, give it a plant that
+   FAILS (`box_obstruct_ignored`) and a clean PASS.
 2. **Re-run what this changes, once, clean:** the short controls that use these helpers (the A3 chain, the A5 near-
    edge finish, the moving chase in cw_nav, the shell stand) on the new turning.
 3. **The stale plants (the audit):** the 4 plants last proved before r1c's game change, one run each (FAIL for their

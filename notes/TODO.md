@@ -119,6 +119,11 @@ being built and tested), so this always shows where the work is right now.
       only, the proof is the fresh recorded take); frame-rate verdict (GPT 7) -> POLISH parked; porting tool fixes to
       main (GPT 8) at merge. Part C cap: ~60 game min for the part (the audit: per-job caps stopped the part's cap
       binding; A used ~85 of 53). Asked the user: retire the 2 round plants that can't fail (pick A).
+      **F1 DONE** (~50 min, ~10 game min; `adopt` `c63cff0`): the held box watched every tick (contact with a wall /
+      the partner / a loose item, obstructed, dropped = FAIL; exact ARRIVED); pictures no longer pause measuring
+      (chase 137 / 137 ticks); 3 plants FAIL, clean PASS; controls pass. Finding for C: the box scrapes the ramp's side
+      ~1.2 s when carried up it (in `build_C1.md`). The "obstructed" rule's plant moved to F2 (needs real turning).
+      Next: **F2** (`build_F2.md`).
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

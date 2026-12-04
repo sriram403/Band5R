@@ -25,6 +25,10 @@ user's answers (U2, U3: all A); `D:\mine\Agentics\T3_Code_Works\FindingNaresh\ad
    routed leg serves the same interaction. Step 12's stand follows the shell's new spot (A1). In the step-10 leg,
    look at where P1 stands while P2 carries the box: P1 must not be on P2's carrying line (move P1's wait stand, test
    side, if it is; say so). List every leg changed (old -> new, one line each).
+   **F1's finding (2026-12-04):** carrying the box up the tower's ramp scrapes the ramp's side for ~1.2 s (the box
+   rides at the ramp's edge), and the live step now FAILS on that. If a walk leg carries the box on the ramp: route
+   it along the ramp's middle (test side) first; if the ramp is too narrow for a carried box at all, that is a GAME
+   (level) question: report it with a picture, do not widen the ramp yourself.
 2. **One fresh producer run** with part A in: `STAGE_SHOTS=9,10,11 AUTOQ=0 tools/play_walk.sh tower --fresh`
    (~7.5-15 game min). Watched. On a FAIL: the evidence is in the run folder (B4); look at the pictures of that moment
    and say game vs test with evidence. Do NOT start fix retries (that is C2), except: a typo-level test mistake in
