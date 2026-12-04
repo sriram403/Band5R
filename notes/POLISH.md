@@ -68,6 +68,10 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
       on the first unpause only; a second pause / unpause is clean. Inside the engine's physics lists, not a
       navigation line; the engine-error check's pattern is navigation-only, so it does not catch it. Details:
       `adopt` `notes/adopt/adopt_result_A.md` r3.
+- [ ] **A crouched player's held box rides on the ground** (adoption C1, tower step 10: `held Terrain` on 539 / 539
+      ticks; it sweeps loose shells). A game question: should a crouched carrier's box ride clear of the ground?
+      Referee's pick: not now (make it work first); the walk works round it test-side. Picture:
+      `adopt/FindingNaresh/_shots/test_navwalk_contact_live_walk_to_[1366.2,_27.8,_-106.0].png`.
 - [ ] **The tower view's frame-rate verdict** (spec adopt §7 / §10 named one; no threshold or verdict measured yet;
       r2's cw_place gives 1,041 drawn frames in 18.8 wall s). GPT review finding 7, parked by the referee (make it
       work first): measure the tower view with both nav profiles at the polish stage.
