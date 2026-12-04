@@ -430,8 +430,9 @@ func _do(c: Dictionary) -> Dictionary:
 				# adoption A3 / A5 (opt-in): routed on the player's map round the tower; no side-steps; a contact, a stall
 				# or no path ends the step (the leg's verdict and contacts in the reply and the walk log)
 				var two := int(c.get("who", 1)) == 2
+				# C1: "profile": "carry" routes a box carry wide enough for the box held out in front (nav_carry_radius)
 				var nr: Dictionary = await pt.nav_walk_to(pt.p2() if two else pt.p1(), to, "live walk to %s" % str(_f3(to)),
-					float(c.get("arrive", 0.8)), float(c.get("max", 40.0)), two)
+					float(c.get("arrive", 0.8)), float(c.get("max", 40.0)), two, String(c.get("profile", "player")))
 				r["ok"] = String(nr["verdict"]) == "ARRIVED"
 				# F1: the held / worn box's contacts, the episodes, the item kept, the ticks observed vs elapsed in the reply
 				var hb: Array = []

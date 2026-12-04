@@ -207,6 +207,9 @@ extends RefCounted
 ##   instant_turn    F2: the test's players face their aim directly (yaw / pitch written every tick: the old routed
 ##                   walk, shell aim and look), no look input sent
 ##   box_obstruct_ignored F2: a routed leg never flags the held box as obstructed (far from the hands, not closing in)
+## Adoption C1 (notes/adopt/build_C1.md; test code, proved by prove_cw.py row nav_clear):
+##   carry_profile_off C1: a routed leg asked for the "carry" profile routes on the player's body profile instead (the
+##                   old carry: the box, held out right in front, brushes the barrel by the chimney)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

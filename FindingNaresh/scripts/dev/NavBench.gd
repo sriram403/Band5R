@@ -789,13 +789,16 @@ func _case_clear() -> void:
 		# F2: picked up by P2's own input (the box set on the ground in front of it: declared), was: put in its hands
 		await _hand(p2, bx)
 		var back := _v(s2["p2"])
-		var rd := await t.nav_walk_to(p2, back, "s2 P2 carry", 0.6, 15.0, true)
+		# C1: the carry routed on the "carry" profile (the box's reach in front); F2 saw the player profile's route brush
+		# the barrel with the box every run (plant carry_profile_off brings that back)
+		var rd := await t.nav_walk_to(p2, back, "s2 P2 carry", 0.6, 15.0, true, "carry")
 		_row({"case": "clear", "leg": "P2 carry", "verdict": rd["verdict"], "contacts": _eps(rd["contacts"]), "loose": _eps(rd["loose"]),
 			"item_lost": rd["item_lost"]})
 		await top_view("clear_p2", (p2_goal + back) * 0.5, 14.0, Array(rd.get("path", [])).map(func(v): return _a(v)), [], [p2_goal, back])
 		t.check(String(rd["verdict"]) == "ARRIVED" and not bool(rd["item_lost"]) and p2.held == bx,
-			"cw_nav_carry: P2 carrying the box on a routed leg round the chimney: %s, box still held %s (contacts %d)" % [
-			rd["verdict"], p2.held == bx, (rd["contacts"] as Array).size()])
+			"cw_nav_carry: P2 carrying the box on a routed leg round the chimney: %s, box still held %s (contacts %d, held contacts %d; profile %s r %.2f)" % [
+			rd["verdict"], p2.held == bx, (rd["contacts"] as Array).size(), (rd.get("held_contacts", []) as Array).size(), rd.get("profile", "?"),
+			float(rd.get("radius", -1.0))])
 		t.log_line("nav clear: before the drop")
 		if p2.held != null:
 			p2.drop_held()

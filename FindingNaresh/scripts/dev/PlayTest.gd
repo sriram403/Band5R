@@ -13497,34 +13497,92 @@ func nav_player_radius() -> float:
 
 ## The tower's patch with the player's profile READY (waits for the map to sync; 3 s game deadline). null on failure.
 func nav_player_patch() -> NavPatch:
+	return await nav_profile_patch("player", nav_player_radius())
+
+
+## Any profile of the tower's patch, READY (baked once per tower lifetime on its own map; 3 s game deadline).
+func nav_profile_patch(prof: String, radius: float) -> NavPatch:
 	var cw := _cw()
 	if cw == null:
 		return null
 	var np := cw.nav_patch()
-	np.profile("player", nav_player_radius())
+	np.profile(prof, radius)
 	var w0 := GameClock._ms
-	while not np.ready("player") and GameClock._ms - w0 < 3000:
+	while not np.ready(prof) and GameClock._ms - w0 < 3000:
 		await get_tree().physics_frame
-	return np if np.ready("player") else null
+	return np if np.ready(prof) else null
 
 
-func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s := 25.0, pad := false) -> Dictionary:
+## C1 (notes/adopt/build_C1.md; spec §6 C2 step 2; F2's finding: the carried box brushed the barrel on a routed carry
+## that only kept the BODY clear): the "carry" profile for a player holding a box out in front. Radius = the player's
+## PLAYER_R + the box's reach in front of the body, measured from the game's own hold_point: the hold point's forward
+## offset (the head's pitch taken out) + the head's own offset from the body's middle + the box's half depth - the
+## body's radius. Measured on the first carry leg (the profile is baked once per tower lifetime); logged.
+var nav_carry_r := -1.0
+var nav_carry_txt := ""
+
+
+func nav_carry_radius(p: PlayerRig) -> float:
+	if nav_carry_r > 0.0:
+		return nav_carry_r
+	var it := p.held as Carryable
+	if it == null or p.head == null:
+		return -1.0
+	var xf := p.head.global_transform
+	var fwd := -xf.basis.z
+	var right := xf.basis.x
+	var v := p.hold_point(it) - xf.origin
+	var rr := v.dot(right)
+	var w := v - right * rr               # = fwd * F + DOWN * sag: only fwd has a flat part
+	var fh := Vector2(fwd.x, fwd.z).length()
+	var f := Vector2(w.x, w.z).length() / maxf(fh, 0.2)
+	var flat := Vector2(fwd.x, fwd.z).normalized()
+	var head_off := Vector2(xf.origin.x - p.global_position.x, xf.origin.z - p.global_position.z).dot(flat)
+	var half_d := CardboardBox.SIZE.z * 0.5 if it is CardboardBox else 0.3
+	var body_r := p._capsule.radius if p._capsule != null else 0.34
+	var reach := f + head_off + half_d - body_r
+	nav_carry_r = NavPatch.PLAYER_R + reach
+	nav_carry_txt = "carry radius %.2f = player %.2f + reach %.2f (hold point %.2f ahead, %.2f right; head %.2f ahead; box half depth %.2f; body %.2f)" % [
+		nav_carry_r, NavPatch.PLAYER_R, reach, f, rr, head_off, half_d, body_r]
+	log_line("NAV %s" % nav_carry_txt)
+	return nav_carry_r
+
+
+## `prof` (C1): "player" (the body) or "carry" (the box held out in front: nav_carry_radius). Plant carry_profile_off:
+## a carry leg routes on the player's profile (the old carry).
+func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max_s := 25.0, pad := false, prof := "player") -> Dictionary:
 	var t_us := Time.get_ticks_usec()
 	var g_q := GameClock._ms
 	var r := {"what": what, "who": p.index + 1, "goal": target, "start": p.global_position, "arrive": arrive, "pad": pad,
-		"contacts": [], "loose": [], "last_bit": 0.0, "inputs": 0, "verdict": "NO PATH"}
+		"contacts": [], "loose": [], "last_bit": 0.0, "inputs": 0, "verdict": "NO PATH", "profile": prof}
 	if pad and p.index == 1:
 		await p2_pad()                    # the stick moves only a PAD player (InputDevice.move); as every pad walk
 		r["start"] = p.global_position
-	var np: NavPatch = await nav_player_patch()
+	var np: NavPatch = null
+	if prof == "carry" and not Plant.on("carry_profile_off"):
+		var cr := nav_carry_radius(p)
+		if cr <= 0.0:
+			r["verdict"] = "NO ITEM"
+			log_line("NAV WALK %s: NO ITEM (a carry leg with nothing held); refused, no input sent" % what)
+			nav_legs.append(r)
+			return r
+		r["radius"] = cr
+		np = await nav_profile_patch("carry", cr)
+	else:
+		if prof == "carry":
+			log_line("NAV WALK %s: (planted carry_profile_off) the carry leg routed on the player's profile" % what)
+		prof = "player"
+		r["profile"] = prof
+		r["radius"] = nav_player_radius()
+		np = await nav_player_patch()
 	if np == null:
 		r["verdict"] = "NO MAP"
-		log_line("NAV WALK %s: NO MAP (the player profile never got ready)" % what)
+		log_line("NAV WALK %s: NO MAP (the %s profile never got ready)" % [what, prof])
 		nav_legs.append(r)
 		return r
 	g_q = GameClock._ms
 	t_us = Time.get_ticks_usec()
-	var pth := np.path("player", p.global_position, target)
+	var pth := np.path(prof, p.global_position, target)
 	var end_gap := Vector2(pth[pth.size() - 1].x - target.x, pth[pth.size() - 1].z - target.z).length() if pth.size() > 0 else INF
 	r["path"] = Array(pth)
 	r["path_end_gap"] = end_gap
@@ -13677,8 +13735,9 @@ func nav_walk_to(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, max
 	var htxt: Array[String] = []
 	for e in held_c:
 		htxt.append("%s %s %s x%d ticks %d-%d" % [e["src"], e["kind"], e["body"], int(e["ticks"]), int(e["tick0"]), int(e["tick1"])])
-	log_line("NAV WALK %s: %s in %.2f s, end %.2f m from the goal, path %d points, last_bit %.2f; contacts [%s]; loose [%s]; held item lost %s" % [
-		what, r["verdict"], t, float(r["end_gap"]), pth.size(), float(r["last_bit"]), "; ".join(ctxt), "; ".join(ltxt), r["item_lost"]])
+	log_line("NAV WALK %s: %s in %.2f s, end %.2f m from the goal, path %d points, last_bit %.2f; contacts [%s]; loose [%s]; held item lost %s; profile %s r %.2f" % [
+		what, r["verdict"], t, float(r["end_gap"]), pth.size(), float(r["last_bit"]), "; ".join(ctxt), "; ".join(ltxt), r["item_lost"],
+		prof, float(r["radius"])])
 	log_line("NAV WALK %s: held / worn [%s]; episodes %d; hold gap max %.2f m (far and not closing: %d ticks at most), obstructed %s; support %s; ticks observed %d / elapsed %d%s" % [
 		what, "; ".join(htxt), int(r["episodes"]), float(r["hold_gap_max"]), int(o.get("gap_run_max", 0)), r["obstructed"], str(o["support"]), int(r["ticks_observed"]),
 		elapsed, "" if int(r["ticks_observed"]) == elapsed else " (UNWATCHED TICKS)"])

@@ -419,14 +419,18 @@
      "who": 2,
      "to": "expr:tw_round_end('H2', 'B1')",
      "arrive": 0.6,
-     "max": 15
+     "max": 20,
+     "route": "nav",
+     "profile": "carry"
     },
     {
      "do": "walk",
      "who": 2,
-     "to": "expr:tw_hide('B1', 0.9, 1.8)",
+     "to": "expr:tw_hide('B1', -0.9, 1.8)",
      "arrive": 0.6,
-     "max": 25
+     "max": 30,
+     "route": "nav",
+     "profile": "carry"
     },
     {
      "do": "call",
@@ -473,9 +477,10 @@
     {
      "do": "walk",
      "who": 1,
-     "to": "expr:tw_hide('B1', -0.9)",
+     "to": "expr:tw_hide('B1', 0.9)",
      "arrive": 0.6,
-     "max": 25
+     "max": 25,
+     "route": "nav"
     },
     {
      "do": "call",
@@ -492,7 +497,7 @@
    "expect": [
     {
      "name": "both at B1, never seen",
-     "expr": "tw_near(1, tw_hide('B1', -0.9), 1.8) and tw_near(2, tw_hide('B1', 0.9, 1.8), 1.8) and tw_holds_box(2) and tw_clean()",
+     "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 1.8), 1.8) and tw_holds_box(2) and tw_clean()",
      "within": 195
     }
    ]
@@ -536,16 +541,11 @@
     {
      "do": "walk",
      "who": 2,
-     "to": "expr:tw_round_end('B1', 'B3')",
-     "arrive": 0.6,
-     "max": 15
-    },
-    {
-     "do": "walk",
-     "who": 2,
      "to": "expr:tw_hide('B3', 0.6, 1.8)",
      "arrive": 0.6,
-     "max": 25
+     "max": 30,
+     "route": "nav",
+     "profile": "carry"
     },
     {
      "do": "wait",
@@ -635,16 +635,18 @@
     {
      "do": "walk",
      "who": 1,
-     "to": "expr:tw_round_end('B1', 'B3')",
+     "to": "expr:tw_hide('B3', 0.0, 3.5)",
      "arrive": 0.6,
-     "max": 15
+     "max": 30,
+     "route": "nav"
     },
     {
      "do": "walk",
      "who": 1,
      "to": "expr:tw_hide('B3', -0.9, 1.8)",
      "arrive": 0.6,
-     "max": 25
+     "max": 20,
+     "route": "nav"
     }
    ],
    "expect": [
@@ -664,7 +666,8 @@
      "who": 1,
      "to": "expr:tw_shell_stand()",
      "arrive": 0.4,
-     "max": 15
+     "max": 15,
+     "route": "nav"
     },
     {
      "do": "look",
@@ -693,7 +696,8 @@
      "who": 1,
      "to": "expr:tw_throw_stand()",
      "arrive": 0.5,
-     "max": 15
+     "max": 15,
+     "route": "nav"
     },
     {
      "do": "call",

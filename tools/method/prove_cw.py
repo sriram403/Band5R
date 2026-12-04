@@ -162,6 +162,8 @@ ROWS = {
     "instant_turn": ("nav_held", ["cw_nav_turn_input"]),
     "instant_turn@shell": ("cw_place", ["cw_shell_aim_input"]),
     "box_obstruct_ignored": ("nav_held", ["cw_nav_held_obstruct"]),
+    # C1 (notes/adopt/build_C1.md): P2's box legs route on the "carry" profile (the box's reach in front)
+    "carry_profile_off": ("nav_clear", ["cw_nav_carry"]),
     # cw_ramp_window has NO proving plant (job 2, uncertified): measured windows with the keeper mutated: reversed
     # 67.0 s, head_inward (60 deg in on its legs) 63.0 s, round_small (front leg 12 m before the ramp's foot) 31.5 s,
     # fov_wide with two loops 62.75 s, all >= 11.6 s needed: from the round's front half the ramp's own slab hides a

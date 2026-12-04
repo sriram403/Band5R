@@ -34,6 +34,17 @@ def walk(who, to, arrive=0.6, mx=40):
     return {"do": "walk", "who": who, "to": to, "arrive": arrive, "max": mx}
 
 
+def nav(who, to, arrive=0.6, mx=40, carry=False):
+    """C1 (notes/adopt/build_C1.md): a leg routed on the tower patch's map (only exact ARRIVED passes: a contact, a
+    stall or no path ends the step). carry=True: P2 holding the box, routed on the "carry" profile (the box's reach in
+    front, measured from the game's hold point; F2 saw the body-wide route brush the barrel with the box)."""
+    w = walk(who, to, arrive, mx)
+    w["route"] = "nav"
+    if carry:
+        w["profile"] = "carry"
+    return w
+
+
 def call(fn, *args):
     return {"do": "call", "fn": fn, "args": list(args)}
 
@@ -117,23 +128,31 @@ steps = [
      "expect": [{"name": "P2 holds a box at H2", "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and " + CLEAN, "within": 75}]},
     {"name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go", "max": 200,
      # (walk run 5: the box P2 holds out in front caught the wall stub's end: round the end first)
+     # C1: both legs routed; P2's on the carry profile. P2 still goes by the stub's end point first: P1 waits at that end
+     # of the stub (H2's B1 side), so the end point keeps the box off the PARTNER, not a piece. At B1 the two swap sides
+     # (C0: P2 carried the box into P1 behind B1's wall on step 10: P1 stood on B3's side, on P2's line): P2 (box) on
+     # B1's B3 side, P1 on the H2 side, where it arrives without passing P2
      "do": crouch_both() + [until("tw_far_side_early()", 150)] + p1_go_cue()
-           + [walk(2, "expr:tw_round_end('H2', 'B1')", 0.6, 15), walk(2, "expr:tw_hide('B1', 0.9, 1.8)", 0.6, 25)] + p2_go_cue() + [walk(1, "expr:tw_hide('B1', -0.9)", 0.6, 25)] + p2_box_up(),
-     "expect": [{"name": "both at B1, never seen", "expr": "tw_near(1, tw_hide('B1', -0.9), 1.8) and tw_near(2, tw_hide('B1', 0.9, 1.8), 1.8) and tw_holds_box(2) and " + CLEAN, "within": 195}]},
+           + [nav(2, "expr:tw_round_end('H2', 'B1')", 0.6, 20, True), nav(2, "expr:tw_hide('B1', -0.9, 1.8)", 0.6, 30, True)] + p2_go_cue() + [nav(1, "expr:tw_hide('B1', 0.9)", 0.6, 25)] + p2_box_up(),
+     "expect": [{"name": "both at B1, never seen", "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 1.8), 1.8) and tw_holds_box(2) and " + CLEAN, "within": 195}]},
     {"name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past", "max": 220,
-     "do": [until("tw_far_side_early()", 150)] + p1_go_cue() + [walk(2, "expr:tw_round_end('B1', 'B3')", 0.6, 15),
-            walk(2, "expr:tw_hide('B3', 0.6, 1.8)", 0.6, 25), wait(0.3), pad("X"), wait(0.5),
+     # C1: one routed carry leg (was: B1's end point by hand, then the stand); P1 is on B1's other side now (step 9)
+     "do": [until("tw_far_side_early()", 150)] + p1_go_cue() + [nav(2, "expr:tw_hide('B3', 0.6, 1.8)", 0.6, 30, True),
+            wait(0.3), pad("X"), wait(0.5),
             until("tw_passed_b3()", 150)],
      "expect": [{"name": "it walked past P2's box and never knew", "expr": "p2().in_box and tw_passed_b3() and " + CLEAN, "within": 215}]},
     {"name": "11 behind it now: P2 lifts the box off and sets it down; P1 comes on to the chimney on P2's go", "max": 160,
      # (walk run 8: P1 went straight from behind B1, stuck on B1's own end, and then 1 m short against the chimney
      #  block: round B1's end first, and 1.8 m back from the chimney like P2)
-     "do": [pad("X"), wait(0.5), until("tw_far_side_early()", 120)] + p2_go_cue() + [walk(1, "expr:tw_round_end('B1', 'B3')", 0.6, 15),
-                                                                                    walk(1, "expr:tw_hide('B3', -0.9, 1.8)", 0.6, 25)],
+     # C1: routed (was: B1's end point by hand). P2 waits on B3's B1 side, on P1's straight line to its stand: P1
+     # goes by a point 1.4 m behind P2 first (the partner, not a piece), then on to its stand
+     "do": [pad("X"), wait(0.5), until("tw_far_side_early()", 120)] + p2_go_cue() + [nav(1, "expr:tw_hide('B3', 0.0, 3.5)", 0.6, 30),
+                                                                                    nav(1, "expr:tw_hide('B3', -0.9, 1.8)", 0.6, 20)],
      "expect": [{"name": "both at B3, P2's box left there, never seen", "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and " + CLEAN, "within": 155}]},
     {"name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls", "max": 140,
-     "do": [walk(1, "expr:tw_shell_stand()", 0.4, 15)] + look(1, "expr:tw_shell_at()", 0.3) + [{"do": "tap", "key": "E"}, wait(0.4),
-            until("tw_at_k3()", 120), walk(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
+     # C1: both legs routed; the shell stand follows the shell's new spot (A1: pushed clear of every piece)
+     "do": [nav(1, "expr:tw_shell_stand()", 0.4, 15)] + look(1, "expr:tw_shell_at()", 0.3) + [{"do": "tap", "key": "E"}, wait(0.4),
+            until("tw_at_k3()", 120), nav(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
      "expect": [{"name": "the gulls flushed, it didn't hear", "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and " + CLEAN, "within": 135}]},
     {"name": "13 P1 walks to the ramp's foot and up to the deck", "max": 40,
      "do": [walk(1, "expr:tw_ramp_foot()", 0.7, 15), walk(1, "expr:tw_deck(0.0, 0.0)", 0.7, 25)],
