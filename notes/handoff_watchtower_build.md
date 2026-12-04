@@ -1,3 +1,8 @@
+# LIVE STATUS (2026-12-04 ~18:20 PC clock): NEON TRIAL, the tower handed to Gemini 4 Neon
+- The user, in the brainstorm thread: let Gemini 4 Neon (Antigravity, high) finish the tower walk on its own, building
+  with its own Neon children; Claude writes no game code in this trial, only answers Neon's questions; GPT review
+  optional. Neon's live status: `notes/neon_trial/handoff_neon.md` (read that, not this stack, while the trial runs).
+
 # LIVE STATUS (2026-12-04 ~18:05 PC clock): EVERYTHING STOPPED; NEW THREAD = BRAINSTORM "why so slow"
 - The user: "stop whatever you're doing, let's talk about why it's taken so long in a brainstorming session in a new
   thread". C2 cancelled, its two games stopped; no game, no child running. Facts: `notes/adopt/brainstorm_time_facts.md`.

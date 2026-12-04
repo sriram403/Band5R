@@ -6,6 +6,11 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **NEON TRIAL: the tower walk handed to Gemini 4 Neon (the user, 2026-12-04 ~18:15).** Neon (Antigravity,
+      high) owns the job in its own thread, builds with its own Neon children; Claude writes no game / test code,
+      only gives opinions when Neon asks; GPT review optional (drop if slow). Goal: steps 1-18 pass + one clean
+      video. Hand-over + live status: `notes/neon_trial/handoff_neon.md`. The brainstorm "why so slow" paused
+      (facts: `notes/adopt/brainstorm_time_facts.md`).
 - [~] **ADOPTION JOB: pathfinding + staged resume (2026-12-03, new thread; the user: "A, do this in a new thread").**
       (0) **Fix-up 4 into main ON ITS OWN, DONE:** a FAIL now ends a walk's `until` wait (branch `untilfix`);
       plant `until_ignores_fail`, check `v8fix/until_fail` PROVED (clean 16 game ms to the end, planted 18.9 s;

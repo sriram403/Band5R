@@ -115,6 +115,11 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   a GPT task file names skills to LOAD BY NAME, never the library path `D:\mine\Agentics\Skills\...` (the work
   account's file forbids reading the library folder itself). (Try 1 stopped because this exception wasn't written here
   yet and its task pointed at the library path; the personal Codex has no Astra.)
+- **Neon trial (the user, 2026-12-04 ~18:15): the tower puzzle (#7) is handed to Gemini 4 Neon (Antigravity, high)**
+  in its own thread: Neon referees and its own Neon children build (game + test code). **Claude writes no game or
+  test code in this trial**; it only answers Neon's "how would you build / fix this" questions. GPT reviews only if
+  Neon asks and it's worth the time (the user: drop it if slow). The two rules here ("Claude plans and builds",
+  "One Claude plan") are suspended for #7 while the trial runs. Hand-over: `notes/neon_trial/handoff_neon.md`.
 - **One Claude plan, GPT reviews it; the main thread referees (the user, 2026-12-01; replaces "both plan blind",
   2026-11-24).** A design before a build gets ONE spec from a fresh Claude child; GPT reviews it; the main thread
   merges by applying the review's exact changes (disputes to the user) and writes no spec of its own; a fresh Claude
