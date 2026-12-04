@@ -97,7 +97,10 @@ being built and tested), so this always shows where the work is right now.
       lap <= 0.7 %, limit 3 %); plant keeper slowed 5 % on its map only FAILS (5.3 / 4.8 %), clean PASS; new last-bit
       scene (goal 0.7 m past the map's edge): clean 0.28 m in 5.7 s, `keeper_no_lastbit` 0.63 m short FAILS; reached
       state counted 28 / 480 ticks. Old rows kept, marked "not reached on the final code" (removal = the user's OK).
-      Next: **r2** (`build_A_r2.md`).
+      r2 try 1 (2026-12-03 22:49) died at once: personal account limit (reset 2 am). **2026-12-04 13:40, the user:
+      no other puzzles' scenes now (one puzzle at a time; the shared side-step change waits in the ledger for the
+      milestone / polish run).** r2 trimmed to the tower scenes + the shell stand (~8-12 game min, cap 15).
+      Next: **r2** (`build_A_r2.md`), a fresh child on personal.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

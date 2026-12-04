@@ -251,6 +251,11 @@ is careful not to repeat them on the next. Models don't learn while they work
 disagrees with what you assumed.** Each entry: what I assumed, what really
 happened, the fix, and the habit to keep.
 
+- **Assumed** (2026-12-03, referee) a game change shared by every creature (r1c's side-step lift) meant re-running
+  every other puzzle's creature scenes now. **Reality:** the user (2026-12-04): one puzzle at a time; other puzzles
+  are checked at the milestone / polish run; re-running them now wastes game minutes and context. **Fix:** r2 trimmed
+  to the tower scenes; the risk stays written in the change ledger. **Habit:** a shared change -> ledger line ("could
+  break X"), test only the puzzle being worked on; never widen a job to other puzzles.
 - **Assumed** (2026-12-02 ~9:20 PM) a GPT reviewer can always load skills by name, as the round-3 reviewer did an
   hour earlier. **Reality:** the H1 spec reviewer said its session had no by-name skill loader and STOPPED (the task
   said "load first"), ~10 min lost. **Fix:** a new reviewer from the same task file, now saying "load them if your
