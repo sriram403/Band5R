@@ -181,3 +181,83 @@ and the Job 1 commit below. No game code changed; test / walk fixes only. No pus
 ### Not tested
 - Fresh end-to-end run from step 1 (`tools/record_walk.sh tower --fresh`) — deferred to Job 2 as instructed.
 - Other puzzles / scenes (tower only).
+
+## Neon Job 2 (retire 2 patrol checks + fresh 25 fps recorded take — stopped at step 12 per 1-retry cap)
+
+Builder: Gemini 4 Neon (high), a fresh builder child (task `main/notes/neon_trial/job2_fresh_record.md`). Start 22:51,
+end ~23:13 (PC clock, 2026-12-04; ~22 wall min). Branch `adopt` only, commits `64468c5` (retire 2 unreachable patrol
+rows in `prove_cw.py`), `ad2936d` (`tw_arrive_setup` 25 fps fix in `PlayTest.gd`), + the notes commit below. No game
+code changed; no push or merge.
+
+**In one line:** retired the 2 unreachable `cw_navround` rows (`64468c5`), caught and fixed a 25 fps setup race in
+`tw_arrive_setup` (`ad2936d`), and got **steps 1-11 PASSING fresh end-to-end at 25 fps Movie Maker** (0 contacts, 0
+held contacts, stealth unseen, 408 game s), then **FAILED on step 12** (`tw_throw_stand` nav leg: `ARRIVED WITH HELD
+CONTACT` — held shell clipped Terrain while P1 stayed pitched straight down after pickup, plus P1 grazed the B3
+`Barrel`). Stopped per the task's 1-fresh-retry cap and reported with pictures and logs.
+
+### Step 1: Retired 2 unreachable patrol checks (user OK = Option A, 2026-12-04 22:25 IST)
+- `tools/method/prove_cw.py` (commit `64468c5`): removed `"nav_round_wide"` and `"keeper_no_lastbit"` (`cw_navround`
+  rows) with a comment noting user approval. Kept `"keeper_no_lastbit@lastbit"` (`cw_lastbit`); `Plant.gd` and
+  `Creature.gd` untouched. `py_compile` clean.
+
+### Step 2: Fresh 25 fps recorded takes (2 runs: 1 aborted + 1 retry)
+
+#### Run 1 (aborted at step 4, 25 fps setup race found & fixed)
+- Run: `tower_20261204_225305_9672` (`AUTOQ=0 tools/record_walk.sh tower --fresh`, watched every 15 s).
+- What happened: watched log caught `[test] tw tracker: ["seen: suspicion 1.00 at 48.2 s (leg)"]` and `[taken] P2` at
+  step 4; stopped lane `a` immediately (`tools/method/stop_lane.sh a --own`, ~48 game s / ~2 wall min spent).
+- Root cause (`PlayTest.gd`, `tw_arrive_setup()`): it called `_cw_both_out()` (leaving P1 and P2 on foot at the lay-by,
+  90 m < 130 m `WAKE`), teleported only the van to 150 m, then called `cw.reset(true)` + `await physics_frames(3)`
+  **before** `_cw_both_in()`. At 25 fps Movie Maker, `CoastWatch._check_t` expired during those 3 frames while the
+  players were still standing at the lay-by, spawning the keeper early so `tap(KEY_X)` immediately triggered `van_mode`
+  and drew the keeper down to the lay-by!
+- Fix (test-only, commit `ad2936d`): call `await _cw_both_in()` **before** `cw.reset(true)` in `tw_arrive_setup()` so
+  both players and the van are at 150 m (> 130 m `WAKE`) when the puzzle resets. Verified in Retry 1: keeper spawned
+  naturally in step 2 with zero `van_mode`.
+
+#### Retry 1 (`tower_20261204_225725_15648`: steps 1-11 PASS, step 12 FAIL)
+- Command: `AUTOQ=0 tools/record_walk.sh tower --fresh`, watched every 15 s (0 alerts through step 11).
+- Measured step times (fresh at 25 fps Movie Maker, game s; start -> next start):
+  - Step 1: 4 s (0->4) | Step 2: 17 s (4->21) | Step 3: 1 s (21->22) | Step 4: 9 s (22->31) | Step 5: 23 s (31->54)
+  - Step 6: 11 s (54->65) | Step 7: 24 s (65->89) | Step 8: 16 s (89->105) | Step 9: 105 s (105->210)
+  - Step 10: 165 s (210->375) | Step 11: 33 s (375->408) | Step 12: FAILED at 428 s.
+- All routed nav legs in steps 9-11 + step 12's shell pickup (`tw_shell_stand`) passed with **0 contacts, 0 held
+  contacts, 0 unexplained turns**, stealth unseen (`sus_max 0.00`).
+- **Step 12 FAIL** (`11.gamelog.txt`): on `nav(1, "expr:tw_throw_stand()", 0.5, 15)` (`[1376.3, 27.7, -105.3]`):
+  - `ARRIVED WITH HELD CONTACT in 9.85 s, end 0.39 m from the goal, path 7 points, last_bit 0.00`
+  - **Contact 1 (held Terrain x4 ticks, ticks 23-26):** `held contact with Terrain (shape 0) at (1368.09, 27.75, -104.81),
+    normal (0.00, -1.00, -0.03)`. Look at `test_walk_fail.png`: after `look(1, "expr:tw_shell_at()", 0.3)` + `tap E`,
+    step 12 never pitches P1's camera back up from the ground, so P1 walks crouched staring straight into the grass and
+    drags the held shell (`TowerShell4`) through the ground.
+  - **Contact 2 (player Barrel x8 ticks, ticks 71-78):** `player contact with Barrel (shape 0) at (1368.77, 28.46, -104.38)`
+    (x3) and `(1368.77, 28.46, -104.35)` (x5). Look at `test_navwalk_contact_live_walk_to_[1376.3,_27.7,_-105.3].png`:
+    `tw_shell_stand()` sits in the tight pocket between the B3 chimney block and the brown `Barrel`; at 25 fps turning
+    rate, `nav_walk_to` chose the 7-point route squeezing right past the Barrel (in `175325` at 60 fps it took the
+    16-point route around the open left side of the chimney).
+- **Game or test:** **test / walk** (pure `make_tower.py` fix, 0 game code needed):
+  1. After `tap E` in step 12, pitch P1 back up (`look(1, "expr:tw_throw_stand()", 0.3)`) so P1 isn't staring at the
+     grass while holding the shell.
+  2. Route out of the shell pocket via the open left side of B3 (`nav(1, "expr:tw_hide('B3', -1.8, 1.8)", 0.6, 15)` or
+     `tw_hide('B3', -0.9, 1.8)`) before `nav(1, "expr:tw_throw_stand()", 0.5, 15)` so P1 doesn't squeeze past the Barrel.
+- **Partial artifacts saved:** `appdata/videos/tower.parts/part1.mp4` (435.76 s, steps 1-11 PASS), point
+  `appdata/playtest/FindingNaresh/live/points/tower_20261204_225725_15648/11.json` (+ `game.log`, `11.gamelog.txt`,
+  `fail_11.png`).
+
+### Pictures looked at
+- `FindingNaresh/_shots/test_navwalk_contact_live_walk_to_[1376.3,_27.7,_-105.3].png`: crouched P1 (yellow) wedged in the
+  tight pocket between the red B3 chimney block and the brown Barrel, white shell (`TowerShell4`) touching the grass
+  right beside P1's feet; P2 (blue) well clear in the foreground.
+- `FindingNaresh/_shots/test_walk_fail.png` (also `tower_20261204_225725_15648/fail_11.png`): P1's left half is staring
+  straight down into grass holding `Shell [E] Drop [LMB] Throw`; P2's right half shows B3 chimney, gulls perched on the
+  ramp rail, and clear grass.
+
+### Running tally (Job 2, adopt lane a, watched every 15 s; CPU via `Win32_Processor.LoadPercentage`)
+| when | run | lane | game s | CPU samples (%) | total game min |
+|---|---|---|---|---|---|
+| 22:53:05-22:54:50 | Fresh 1 `tower_20261204_225305_9672` (aborted step 4: `tw_arrive_setup` race) | a | 48 | 38, 27, 15 (mean 27 / max 38) | 0.80 |
+| 22:57:25-23:08:19 | Retry 1 `tower_20261204_225725_15648` (steps 1-11 PASS, step 12 FAIL) | a | 428 | 21, 31, 18, 30, 37, 17, 7, 14, 20, 32, 34, 20, 25, 30, 31, 28, 35 (mean 25 / max 37; ffmpeg 100) | **7.93** |
+
+**Game minutes: 7.93** (cap 25). **Wall minutes: ~22** (cap 50).
+
+### Not done (deferred to next job per 1-retry cap)
+- Fresh end-to-end `tower.mp4` + `tower_puzzle_only.mp4` + full grids/stills + MM:SS table + 3x step maxes in `make_tower.py`.

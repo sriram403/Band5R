@@ -1652,11 +1652,17 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   `tower_20261204_223901_9732` (steps 13-17 PASS, `tw_pencil_to` 0.0 m off), `tower_20261204_224451_21172` (step 18
   PASS from point 17, `WALK END: DONE`, 64 s, 0 sidesteps). Detail in `notes/adopt/adopt_result_C.md` Neon Job 1.
 
-## 2026-12-04 Neon Job 2 (test code): retire 2 unreachable patrol checks in `prove_cw.py`
-- **Changed (test code only; user OK = Option A, 2026-12-04 22:25 IST):**
-  - `tools/method/prove_cw.py`: removed the 2 unreachable `cw_navround` rows (`nav_round_wide` and `keeper_no_lastbit`)
-    that could no longer fail on the final code, with a comment noting user approval. Kept `keeper_no_lastbit@lastbit`
-    (`cw_lastbit`); `Plant.gd` and `Creature.gd` untouched.
-- **Could break:** nothing (neither row was reachable; `keeper_nav_slow` covers `cw_keeper_round_time` and
-  `keeper_no_lastbit@lastbit` covers `cw_keeper_last_bit`).
-- **Covered by:** syntax/import check on `tools/method/prove_cw.py`.
+## 2026-12-04 Neon Job 2 (test code): retire 2 unreachable patrol checks + `tw_arrive_setup` 25 fps fix
+- **Changed (test code only; no game code):**
+  - Commit `64468c5`: `tools/method/prove_cw.py`: removed the 2 unreachable `cw_navround` rows (`nav_round_wide` and
+    `keeper_no_lastbit`, user OK = Option A, 2026-12-04 22:25 IST), keeping `keeper_no_lastbit@lastbit` (`cw_lastbit`);
+    `Plant.gd` and `Creature.gd` untouched.
+  - Commit `ad2936d`: `FindingNaresh/scripts/dev/PlayTest.gd` (`tw_arrive_setup`): seat both players in the van at 150 m
+    (`await _cw_both_in()`) **before** `cw.reset(true)`. At 25 fps Movie Maker, `CoastWatch._check_t` expired during
+    the 3-frame wait while players still stood on foot at the lay-by (90 m < 130 m `WAKE`), spawning the keeper early
+    so `tap(KEY_X)` triggered `van_mode` and failed step 4 (`tower_20261204_225305_9672`).
+- **Could break:** nothing outside `tower` walk's declared step-1 setup (now strictly safer at any FPS).
+- **Covered by:** `py_compile` on `tools/method/prove_cw.py`; fresh 25 fps Movie Maker take
+  `tower_20261204_225725_15648`: steps 1-11 PASS cleanly (keeper spawned naturally in step 2, no `van_mode`, 0
+  contacts, stealth unseen); FAILED at step 12 (`tw_throw_stand`: held shell clipped Terrain while pitched down + P1
+  grazed B3 Barrel). Stopped per 1-retry cap; detail in `notes/adopt/adopt_result_C.md` Neon Job 2.

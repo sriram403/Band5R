@@ -63,3 +63,17 @@ each puzzle's changes (asked, proposed, agreed) are in
   the map appears falling at the box pile, not where they were taken, so it can read as "out of nowhere". At the
   polish stage: the keeper is seen carrying the map to the pile (the spec's first version) or dropping it there.
   Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
+
+- **Parked errors (tower walk, Neon trial, 2026-12-04):**
+  - `TowerCreature` chasing a spotted player toward the ramp foot got stuck on the green wooden sign post
+    (`@StaticBody3D@2997` at `[1380.8, 28.1, -114.2]`, Job 1 Run 1 `tower_20261204_222610_20660`) — clean walk stays
+    unseen; polish later.
+  - Step 15 zooms the paper map to 6.0x around `(0.5, 0.5)` before moving the pencil to Bessi, so the pin lands off the
+    zoomed viewport (`Job 1 Run 3 fail_15.png`) — cosmetic polish if the zoomed view should track the pencil/Bessi.
+  - P1's camera stays pitched up (`+52 deg`, facing the green roof underside) after climbing the ramp until step 15/17
+    moves look (`Job 1 Runs 1-2 test_walk_fail.png`) — cosmetic polish.
+  - Godot exit leaks (`12-55 ObjectDB instances were leaked at exit`, `5-6 resources still in use at exit`) and
+    `Realtime Skies` radiance size / `NavPatch` GPU mesh parsing warnings — pre-existing, non-blocking.
+  - Held light item (`TowerShell4`) dips into Terrain when a crouched player looks steeply down at the grass while
+    walking (`Job 2 Retry 1 tower_20261204_225725_15648`, tick 23-26) — walk will look level after pickup; game-side
+    pitch clamp on crouched `hold_point` parked for polish.

@@ -1530,3 +1530,18 @@ happened, the fix, and the habit to keep.
   crossed straight through the H1 lobster pots (Run 5). Fix: climb/descend on the ramp centerline (`tw_deck(0.0, 2.2)`
   via `tw_deck(0.0, 0.0)` to clear the deck bench) and return via `B3 -> B1 -> H2 -> van_side(-2.6, -5.4)`. Habit:
   narrow passages (ramps, openings) get a centerline entry/exit waypoint, and return legs reuse the proven clear corridor.
+- **2026-12-04 (Neon Job 2), `tw_arrive_setup` reset the puzzle while players still stood inside `WAKE` (25 fps race).**
+  Assumed: `cw.reset(true)` followed 3 physics frames later by `_cw_both_in()` keeps the keeper unspawned until step 2
+  (it worked at 60+ fps in `171608`). Reality: at 25 fps Movie Maker (`tower_20261204_225305_9672`), `CoastWatch._check_t`
+  hit 0 during those 3 frames while P1 and P2 were still on foot at the lay-by (90 m < 130 m `WAKE`), spawning the
+  keeper early so `tap(KEY_X)` started `van_mode` and drew the keeper down to the van (taking P2 at step 4). Fix:
+  `await _cw_both_in()` BEFORE `cw.reset(true)` (`ad2936d`), so players and van are all 150 m away at reset. Habit:
+  move every wake-triggering actor out of a trigger radius BEFORE calling `reset()`, never after.
+- **2026-12-04 (Neon Job 2), step 12 carried a shell while staring straight down at the ground in the B3 Barrel pocket.**
+  Assumed: step 12's routed leg `tw_shell_stand() -> tw_throw_stand()` would repeat `175325`'s clean 16-point route at
+  25 fps. Reality: in `tower_20261204_225725_15648`, (1) step 12 never pitched P1's camera back up after
+  `look(1, "expr:tw_shell_at()")` + `tap E`, so crouched P1 walked staring into the grass and dipped `TowerShell4` into
+  Terrain for 4 ticks; (2) from the tight chimney/Barrel corner, `nav_walk_to` took a 7-point route past the Barrel and
+  grazed it for 8 ticks. Fix (for Job 3): look level after shell pickup and route out via the open left side of B3
+  before heading to `tw_throw_stand()`. Habit: after any ground pickup (`look` down + `E`), pitch level before walking
+  a contact-checked nav leg, and don't route out of a tight prop pocket when an open waypoint sits 1 m away.
