@@ -109,7 +109,9 @@ being built and tested), so this always shows where the work is right now.
       `adopt/appdata/videos/keeper_chase_round_chimney_r3.mp4` (3.3 s, keeper rounds the chimney's end, catches P2 at
       ~2.25 s, no pops; still a glide, block-out). The `p_elem` error reproduced 4 / 5 planted, 0 clean, first unpause
       only -> PARKED (the user's new rule: make it work first, polish later; `notes/POLISH.md` "Parked errors").
-      **PART A DONE.** Next: the GPT Astra review + the fresh Claude audit of S..A in parallel (no game minutes).
+      **PART A DONE.** Next: the GPT Astra review + the fresh Claude audit of S..A in parallel (no game minutes;
+      started 14:25). Part C task C1 written (`notes/adopt/build_C1.md`: route the walk + one fresh producer run;
+      C2 = the step 10-12 retries, written from C1's result); C1 starts once the review findings are applied.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;
