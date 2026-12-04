@@ -115,3 +115,69 @@ Running tally (sampler `appdata/adopt_c1/cpu.tsv`, every ~2.5 s; one game at a t
 - Mistake log: `notes/ROUGH_NOTES.md` "2026-12-04 (adoption C1), a routed carry still meets the PARTNER".
 - Ledger: `notes/CHANGE_LEDGER.md` "2026-12-04 Adoption C1".
 - Tool fixes for main: none.
+
+## Neon Job 1 (steps 13-18 staged, make it work first)
+
+Builder: Gemini 4 Neon (high), a fresh builder child (task `main/notes/neon_trial/job1_steps13_18.md`). Start 22:24,
+end ~22:48 (PC clock, 2026-12-04; ~24 wall min). Branch `adopt` only, commits `9b1c51f` (C2 edits committed cleanly)
+and the Job 1 commit below. No game code changed; test / walk fixes only. No push, merge, or fresh recording (Job 2).
+
+**In one line:** steps 13-18 all PASS staged (`WALK END: DONE`, `RESULT: ok`, 0 game edits, 5.85 total game min across
+6 short staged runs), completing the full 18-step staged chain (`171608` 1-6 -> `175325` 7-12 -> `223901` 13-17 ->
+`224451` 18).
+
+### Already-passed prefix (steps 7-12, stealth resolved)
+- Cancelled C2 run `tower_20261204_175325_21136` (resumed staged from `171608/6` with `StageV2.gd`
+  `Input.flush_buffered_events()` and P2's B1 stand moved 1.5 m back to `tw_hide('B1', -0.9, 3.3)` — committed in
+  `9b1c51f`) passed steps **7, 8, 9, 10, 11, and 12** cleanly (0 contacts, 0 held contacts, stealth **RESOLVED**: unseen
+  through step 12 with `sus_max 0.00`, gulls flushed cleanly). Left eligible point `tower_20261204_175325_21136/12`.
+
+### Steps 13-18 staged results
+| Step | Result | Passing run | Measured s | Changed (test / game) | Retries |
+|---|---|---|---|---|---|
+| 13 P1 to ramp foot and up to deck | PASS | `tower_20261204_223901_9732` | 13 s | Test (`make_tower.py`): P1 stands up (`up CTRL`) at step 13 start (was crouched, taking 25 s and pushing step 14 into K4->K1) | 0 (passed in Run 1 too, sped up for step 14) |
+| 14 P2 follows up ramp once P1 is off | PASS | `tower_20261204_223901_9732` | 14 s | Test (`make_tower.py`): P2 stands up (`pad_up B`), climbs centerline to `tw_deck(0.0, 2.2)` before `tw_deck(1.2, 0.8)` (avoids right handrail), `wait(0.3)` settle for eligible point 14 | 2 (Run 1 seen by keeper; Run 2 handrail) |
+| 15 (1x) P2 sights lighthouse; P1 miss pin | PASS | `tower_20261204_223901_9732` | 8 s | Test (`PlayTest.gd`): `tw_pencil_to` waits on `process_frame` (0.0 m off) | 0 |
+| 16 (1x) P1 pins sand by lighthouse | PASS | `tower_20261204_223901_9732` | 2 s | Test (`PlayTest.gd`): `tw_pencil_to` waits on `process_frame` x2 + cap 120 + final settle (was `physics_frames(2)`, piling mouse deltas and overshooting ~50 m into the sea) | 1 (Run 3 overshot to `(1864, 251)` miss) |
+| 17 P1 closes map; watch keeper leave | PASS | `tower_20261204_223901_9732` | 46 s | None | 0 |
+| 18 Both down ramp and back in van | PASS | `tower_20261204_224451_21172` | 63 s | Test (`make_tower.py`): route off deck via `tw_deck(0.0, 0.0)` -> `tw_deck(0.0, 2.2)` -> `tw_ramp_foot()` (clears bench), then `B3 -> B1 -> H2 -> van_side(-2.6, -5.4)` -> door (clears Tile30 trees and H1 lobster pots) | 2 (Run 4 Tile30 tree; Run 5 H1 lobster pots) |
+
+### Full 18-step measured times (for Job 2 fresh take planning)
+- Steps 1-6 (`tower_20261204_171608_12344`): 1: 6 s, 2: 17 s, 3: 1 s, 4: 9 s, 5: 23 s, 6: 11 s (**67 s**).
+- Steps 7-12 (`tower_20261204_175325_21136`): 7: 24 s, 8: 16 s, 9: 105 s, 10: 165 s, 11: 30 s, 12: 22 s (**362 s**).
+- Steps 13-18 (`223901` 13-17 + `224451` 18): 13: 13 s, 14: 14 s, 15: 8 s, 16: 2 s, 17: 46 s, 18: 63 s (**146 s**).
+- **Expected fresh walk duration:** ~575 s (~9.6 game min; ~10-10.5 wall min with startup + recording).
+
+### Pictures looked at
+- `appdata/playtest/FindingNaresh/live/points/tower_20261204_222610_20660/stuck_13_creature_TowerCreature.png` + `FindingNaresh/_shots/test_walk_fail.png`: keeper in `TAKE` state caught on the green wooden sign post (`@StaticBody3D@2997`) beside the ramp foot while chasing spotted standing P2; P2 mid-ramp, P1 crouched on deck facing roof corner.
+- `appdata/playtest/FindingNaresh/live/points/tower_20261204_223256_17632/stuck_13_P2.png` + `test_walk_fail.png`: P2 standing halfway up the ramp pressed squarely into the right handrail (`tw_deck(1.2, 0.8)` pulled off centerline).
+- `appdata/playtest/FindingNaresh/live/points/tower_20261204_223442_3660/fail_15.png`: P1's map zoomed 6.0x showing Rose Valley contours (zoomed before moving cursor to Bessi); P2 looking over deck rail with white lighthouse visible ahead.
+- `appdata/playtest/FindingNaresh/live/points/tower_20261204_223901_9732/stuck_17_P1.png` + `test_walk_fail.png`: P1 stopped nose-first against a dark tree trunk (`Tile30` at `(1334.4, -80.0)`), with open grass and B1 wall visible to the left.
+- `appdata/playtest/FindingNaresh/live/points/tower_20261204_224228_6040/stuck_17_P1.png` + `test_walk_fail.png`: P1 wedged behind the H1 lobster pots at `(1311.5, -60.8)` trying to cut straight from `tw_h1_out(1, 1.0)` through the pots to the van's front on the road shoulder; clear lane visible from H2 directly onto the road shoulder beside the van.
+
+### Parked (non-blocking, polish later)
+- `TowerCreature` chasing a spotted player toward the ramp foot got stuck on the green wooden sign post (`@StaticBody3D@2997` at `[1380.8, 28.1, -114.2]`, Run 1) — clean walk stays unseen, parked for polish.
+- Step 15 zooms the paper map to 6.0x around `(0.5, 0.5)` before moving the pencil to Bessi, so the pin lands accurately off the zoomed viewport (`fail_15.png`) — cosmetic polish if the user wants the zoomed view centered on Bessi in the video.
+- Godot exit leaks (`12 ObjectDB instances were leaked at exit`, `5 resources still in use at exit`) and `Realtime Skies` radiance size / `NavPatch` GPU mesh parsing warnings — pre-existing, non-blocking, parked.
+- P1's camera stays pitched up (`+52 deg`, facing the green roof underside) after climbing the ramp until step 15/17 moves look (`test_walk_fail.png` Runs 1-2) — cosmetic polish.
+
+### Running tally (Job 1, adopt lane a, watched every 10 s; CPU sampled via `Win32_Processor.LoadPercentage` on each check)
+| when | run | lane | game s | CPU samples (%) | total game min |
+|---|---|---|---|---|---|
+| 22:26:10-22:26:51 | Run 1 `tower_20261204_222610_20660` (from `175325/12`; 13 PASS, 14 FAIL seen) | a | 34 | 20, 46 (mean 33 / max 46) | 0.57 |
+| 22:32:56-22:33:28 | Run 2 `tower_20261204_223256_17632` (from `175325/12`; 13 PASS, 14 FAIL rail) | a | 27 | 40, 24 (mean 32 / max 40) | 1.02 |
+| 22:34:42-22:35:51 | Run 3 `tower_20261204_223442_3660` (from `175325/12`; 13-15 PASS, 16 FAIL miss) | a | 63 | 36, 48 (mean 42 / max 48) | 2.07 |
+| 22:39:01-22:41:05 | Run 4 `tower_20261204_223901_9732` (from `175325/12`; 13-17 PASS, 18 FAIL tree) | a | 119 | 55, 57, 40, 51 (mean 51 / max 57) | 4.05 |
+| 22:42:28-22:43:19 | Run 5 `tower_20261204_224228_6040` (from `223901/17`; 18 FAIL lobster pots) | a | 44 | 53, 49 (mean 51 / max 53) | 4.78 |
+| 22:44:51-22:46:01 | Run 6 `tower_20261204_224451_21172` (from `223901/17`; **18 PASS, DONE**) | a | 64 | 37, 48, 25 (mean 37 / max 48) | **5.85** |
+
+**Game minutes: 5.85** (cap 20). **Wall minutes: ~24** (cap 50).
+
+### Eligible staged points left (verified with `--gate-check`)
+- `tower_20261204_175325_21136/12` (step 13 start — 0 steps back)
+- `tower_20261204_223901_9732/14` (step 15 start — both on deck, settled)
+- `tower_20261204_223901_9732/17` (step 18 start — keeper gone, both on deck)
+
+### Not tested
+- Fresh end-to-end run from step 1 (`tools/record_walk.sh tower --fresh`) — deferred to Job 2 as instructed.
+- Other puzzles / scenes (tower only).

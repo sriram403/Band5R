@@ -1511,3 +1511,22 @@ happened, the fix, and the habit to keep.
   by a point 3.5 m behind P1 first (test side). Habit: for every carry leg, put the partner's wait spot on the drawing
   and check the straight line to the first point, not only the pieces; a leg that "always passed" by hand proves
   nothing about contact.
+- **2026-12-04 (Neon Job 1), `tw_pencil_to` waited on physics ticks for a `_process`-driven cursor.** Assumed:
+  `await physics_frames(2)` lets `mouse(px)` move the paper-map pencil before the next closed-loop read. Reality:
+  `PlayerRig._process` consumes `dev.cursor_delta()` on drawn frames (`process_frame`), so whenever FPS dipped below
+  30, multiple `mouse(px)` deltas piled up in `_mouse_delta` and fired at once, oscillating ~50 m past the lighthouse
+  and pinning the sea (`(1864, 251): miss`, Run 3 `tower_20261204_223442_3660`). Fix: wait on `process_frame` (x2 per
+  step + final settle frame) and cap 120 in `PlayTest.tw_pencil_to` (Run 4 landed 0.0 m off on both pins). Habit: a
+  closed-loop input helper must await the exact clock (`process_frame` vs `physics_frame`) that consumes the input.
+- **2026-12-04 (Neon Job 1), P1 stayed crouched up the tower ramp.** Assumed: step 13's `walk(1, ...)` climbed at full
+  walk speed because `stand_both()` was at step 14. Reality: CTRL stayed held from step 9, so P1 crawled at 2.1 m/s
+  (25 s instead of 13 s); by step 14 the keeper had already turned down K4->K1 facing B3 and spotted P2 leaving cover
+  (Run 1 `tower_20261204_222610_20660`). Fix: P1 releases `CTRL` at step 13 start while P2 stays crouched behind B3
+  until step 14. Habit: check held-input state (`inputs.keys` / `pad`) when timing a step after a stealth crouch.
+- **2026-12-04 (Neon Job 1), off-centerline ramp target and blind return lines hit rails, trees, and pots.** Assumed:
+  walking from `tw_ramp_foot()` straight to `tw_deck(1.2, 0.8)` climbs the ramp, and `tw_ramp_foot() -> tw_door`
+  returns cleanly. Reality: aiming 1.2 m right of the 1.8 m ramp's centerline drove P2 into the right handrail halfway
+  up (Run 2); returning straight from the ramp foot hit a `Tile30` tree (Run 4); detouring via `tw_h1_out(1, 1.0)`
+  crossed straight through the H1 lobster pots (Run 5). Fix: climb/descend on the ramp centerline (`tw_deck(0.0, 2.2)`
+  via `tw_deck(0.0, 0.0)` to clear the deck bench) and return via `B3 -> B1 -> H2 -> van_side(-2.6, -5.4)`. Habit:
+  narrow passages (ramps, openings) get a centerline entry/exit waypoint, and return legs reuse the proven clear corridor.

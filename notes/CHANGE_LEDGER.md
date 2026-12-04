@@ -1628,3 +1628,26 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   `1615b1e`, P2 goes behind P1 first); producer 2 `tower_20261204_171608_12344` PASSED step 9 on routed legs and
   FAILED step 10 (the box, held on the ground by the crouched P2, swept two loose shells on P2's B1 stand). Detail in
   `notes/adopt/adopt_result_C.md` C1.
+
+## 2026-12-04 Neon Job 1 (test code): C2 edits committed + tower walk steps 13-18 staged to DONE
+- **Changed (test / dev code only, no game code):**
+  - Commit `9b1c51f` (proven C2 edits): `FindingNaresh/scripts/dev/StageV2.gd` (`Input.flush_buffered_events()` before
+    the staged hold snapshot so crouched-point restores apply held keys cleanly) and `tools/live/make_tower.py` (+
+    `tower.json`: P2's B1 stand moved 1.5 m back to `tw_hide('B1', -0.9, 3.3)` to clear the two loose shells).
+  - `FindingNaresh/scripts/dev/PlayTest.gd` (`tw_pencil_to`): wait on `get_tree().process_frame` (x2 per step + cap 120
+    + final settle frame) instead of `physics_frames(2)`, matching `PlayerRig._process`'s consumption of
+    `dev.cursor_delta()` so zoomed map cursor moves converge to 0.0 m instead of overshooting ~50 m.
+  - `tools/live/make_tower.py` (+ `tower.json`):
+    - Step 13: P1 releases `CTRL` at step start so P1 climbs standing (~13 s vs 25 s crouched), leaving P2 crouched
+      behind B3 until step 14 so the keeper hasn't turned down K4->K1 yet.
+    - Step 14: P2 releases `B`, climbs straight up the ramp centerline to `tw_deck(0.0, 2.2)` before stepping to
+      `tw_deck(1.2, 0.8)` (avoids the right handrail), plus `wait(0.3)` settle so point 14 is eligible.
+    - Step 18: both route clear of the deck bench via `tw_deck(0.0, 0.0)` -> `tw_deck(0.0, 2.2)` -> `tw_ramp_foot()`,
+      then return along the clear open corridor `B3 -> B1 -> H2 -> van_side(-2.6, -5.4)` -> doors (clearing Tile30
+      trees and the H1 lobster pots).
+- **Could break:**
+  - Any walk relying on `tw_pencil_to` (only `tower` uses it; now strictly more accurate, 0.0 m error).
+  - Fresh timing on steps 13-18 when played end-to-end from step 1 (to be verified in Job 2's fresh recorded take).
+- **Covered by:** Staged tower walk in `adopt`: `tower_20261204_175325_21136` (steps 7-12 PASS, stealth unseen),
+  `tower_20261204_223901_9732` (steps 13-17 PASS, `tw_pencil_to` 0.0 m off), `tower_20261204_224451_21172` (step 18
+  PASS from point 17, `WALK END: DONE`, 64 s, 0 sidesteps). Detail in `notes/adopt/adopt_result_C.md` Neon Job 1.

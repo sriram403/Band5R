@@ -9418,19 +9418,23 @@ func tw_zoom_in(pl: PlayerRig) -> void:
 
 
 ## The pencil moved with the real mouse (closed loop: a push, a look where it went, the next push).
+## Neon Job 1: cursor_delta() is consumed in PlayerRig._process (drawn frame), not _physics_process; waiting on
+## physics_frames(2) piled up mouse deltas at low FPS and made the loop overshoot by ~50 m. Wait on process_frame.
 func tw_pencil_to(pl: PlayerRig, w: Vector2) -> void:
 	var pm := pl.paper_map
 	if pm == null:
 		return
 	var goal := _cw_map_u(w)
-	for k in 40:
+	for k in 120:
 		var du := goal - pm.cursor
 		if du.length() < 0.00015:
 			break
 		var r: Rect2 = pm.paper_rect()
 		var px := Vector2(du.x * r.size.x, du.y * r.size.y) * pm.zoom
 		mouse(px.limit_length(60.0))
-		await physics_frames(2)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	await get_tree().process_frame
 	log_line("tw pencil: at %s, wanted %s (%.1f m off)" % [pm.cursor_world(), w, pm.cursor_world().distance_to(w)])
 
 

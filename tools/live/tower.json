@@ -733,6 +733,14 @@
    "max": 40,
    "do": [
     {
+     "do": "up",
+     "key": "CTRL"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
      "do": "walk",
      "who": 1,
      "to": "expr:tw_ramp_foot()",
@@ -760,16 +768,12 @@
    "max": 60,
    "do": [
     {
-     "do": "up",
-     "key": "CTRL"
-    },
-    {
      "do": "pad_up",
      "btn": "B"
     },
     {
      "do": "wait",
-     "s": 0.4
+     "s": 0.3
     },
     {
      "do": "walk",
@@ -781,9 +785,20 @@
     {
      "do": "walk",
      "who": 2,
-     "to": "expr:tw_deck(1.2, 0.8)",
+     "to": "expr:tw_deck(0.0, 2.2)",
      "arrive": 0.7,
      "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_deck(1.2, 0.8)",
+     "arrive": 0.7,
+     "max": 10
+    },
+    {
+     "do": "wait",
+     "s": 0.3
     }
    ],
    "expect": [
@@ -943,6 +958,20 @@
     {
      "do": "walk",
      "who": 1,
+     "to": "expr:tw_deck(0.0, 0.0)",
+     "arrive": 0.6,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_deck(0.0, 2.2)",
+     "arrive": 0.6,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 1,
      "to": "expr:tw_ramp_foot()",
      "arrive": 0.8,
      "max": 30
@@ -950,9 +979,37 @@
     {
      "do": "walk",
      "who": 1,
+     "to": "expr:tw_hide('B3', 0.0, 3.5)",
+     "arrive": 1.0,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('B1', 0.9, 3.5)",
+     "arrive": 1.0,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:tw_hide('H2', 0.9, 3.5)",
+     "arrive": 1.0,
+     "max": 20
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:van_side(-2.6, -5.4)",
+     "arrive": 1.0,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 1,
      "to": "expr:tw_door('driver')",
      "arrive": 0.5,
-     "max": 60
+     "max": 15
     },
     {
      "do": "look",
@@ -974,6 +1031,20 @@
     {
      "do": "walk",
      "who": 2,
+     "to": "expr:tw_deck(0.0, 0.0)",
+     "arrive": 0.6,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_deck(0.0, 2.2)",
+     "arrive": 0.6,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 2,
      "to": "expr:tw_ramp_foot()",
      "arrive": 0.8,
      "max": 30
@@ -981,9 +1052,30 @@
     {
      "do": "walk",
      "who": 2,
+     "to": "expr:tw_hide('B3', 0.0, 3.5)",
+     "arrive": 1.0,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('B1', 0.9, 3.5)",
+     "arrive": 1.0,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:tw_hide('H2', 0.9, 3.5)",
+     "arrive": 1.0,
+     "max": 20
+    },
+    {
+     "do": "walk",
+     "who": 2,
      "to": "expr:van_side(-2.6, -5.4)",
-     "arrive": 0.8,
-     "max": 60
+     "arrive": 1.0,
+     "max": 25
     },
     {
      "do": "walk",

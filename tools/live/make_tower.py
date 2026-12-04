@@ -160,10 +160,15 @@ steps = [
             until("tw_at_k3()", 120), nav(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
      "expect": [{"name": "the gulls flushed, it didn't hear", "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and " + CLEAN, "within": 135}]},
     {"name": "13 P1 walks to the ramp's foot and up to the deck", "max": 40,
-     "do": [walk(1, "expr:tw_ramp_foot()", 0.7, 15), walk(1, "expr:tw_deck(0.0, 0.0)", 0.7, 25)],
+     # Neon Job 1: P1 stands up here (was still crouched from step 9, crawling up the ramp in 25 s so by step 14
+     # the keeper had already turned down K4->K1 and spotted P2 leaving B3). P2 stays crouched behind B3 meanwhile.
+     "do": [{"do": "up", "key": "CTRL"}, wait(0.3), walk(1, "expr:tw_ramp_foot()", 0.7, 15), walk(1, "expr:tw_deck(0.0, 0.0)", 0.7, 25)],
      "expect": [{"name": "P1 on the deck, never seen, no creak", "expr": "tw_on_deck(1) and " + CLEAN, "within": 35}]},
     {"name": "14 P2 follows up the ramp once P1 is off it", "max": 60,
-     "do": stand_both() + [walk(2, "expr:tw_ramp_foot()", 0.7, 20), walk(2, "expr:tw_deck(1.2, 0.8)", 0.7, 25)],
+     # Neon Job 1: walk straight up the ramp centerline (x=0, top at z=2.6) before stepping aside on the deck;
+     # aiming straight for tw_deck(1.2, 0.8) from the foot drifted P2 into the right handrail halfway up.
+     "do": [{"do": "pad_up", "btn": "B"}, wait(0.3), walk(2, "expr:tw_ramp_foot()", 0.7, 20),
+            walk(2, "expr:tw_deck(0.0, 2.2)", 0.7, 25), walk(2, "expr:tw_deck(1.2, 0.8)", 0.7, 10), wait(0.3)],
      "expect": [{"name": "both on the deck, never seen, no creak, P1 never with a box", "expr": "tw_on_deck(1) and tw_on_deck(2) and " + CLEAN, "within": 55}]},
     {"name": "15 (1x) P2 finds the lighthouse through the binoculars; P1 opens the map, zooms in, and pins it 120 m off: a miss", "max": 40,
      "do": [call("tw_sight", "p2"), {"do": "tap", "key": "M"}, wait(0.6), call("tw_zoom_in", "p1"),
@@ -179,9 +184,18 @@ steps = [
             call("tw_watch_leave", 80.0)],
      "expect": [{"name": "it's gone, it took nobody", "expr": "_cw().creature == null and " + CLEAN, "within": 85}]},
     {"name": "18 both down the ramp and back in the van", "max": 120,
-     "do": [walk(1, "expr:tw_ramp_foot()", 0.8, 30), walk(1, "expr:tw_door('driver')", 0.5, 60)] + look(1, "expr:tw_door_at('driver')", 0.3)
+     # Neon Job 1: route clear of the deck bench (-1.6, 1.6) to the ramp top (0, 2.2), then back along the proven
+     # clear open corridor (B3 -> B1 -> H2 -> van_side) clear of Tile30 trees and the H1 lobster pots.
+     "do": [walk(1, "expr:tw_deck(0.0, 0.0)", 0.6, 10), walk(1, "expr:tw_deck(0.0, 2.2)", 0.6, 10),
+            walk(1, "expr:tw_ramp_foot()", 0.8, 30), walk(1, "expr:tw_hide('B3', 0.0, 3.5)", 1.0, 15),
+            walk(1, "expr:tw_hide('B1', 0.9, 3.5)", 1.0, 15), walk(1, "expr:tw_hide('H2', 0.9, 3.5)", 1.0, 20),
+            walk(1, "expr:van_side(-2.6, -5.4)", 1.0, 25),
+            walk(1, "expr:tw_door('driver')", 0.5, 15)] + look(1, "expr:tw_door_at('driver')", 0.3)
            + [{"do": "tap", "key": "E"}, wait(0.6),
-              walk(2, "expr:tw_ramp_foot()", 0.8, 30), walk(2, "expr:van_side(-2.6, -5.4)", 0.8, 60),
+              walk(2, "expr:tw_deck(0.0, 0.0)", 0.6, 10), walk(2, "expr:tw_deck(0.0, 2.2)", 0.6, 10),
+              walk(2, "expr:tw_ramp_foot()", 0.8, 30), walk(2, "expr:tw_hide('B3', 0.0, 3.5)", 1.0, 15),
+              walk(2, "expr:tw_hide('B1', 0.9, 3.5)", 1.0, 15), walk(2, "expr:tw_hide('H2', 0.9, 3.5)", 1.0, 20),
+              walk(2, "expr:van_side(-2.6, -5.4)", 1.0, 25),
               walk(2, "expr:van_side(2.6, -5.4)", 0.8, 15), walk(2, "expr:tw_door('passenger')", 0.5, 15)] + look(2, "expr:tw_door_at('passenger')", 0.3)
            + [pad("X"), wait(0.8)],
      "expect": [{"name": "both back in the van", "expr": "p1().seat != null and p2().seat != null and tw_p1_never_box()", "within": 115}]},
