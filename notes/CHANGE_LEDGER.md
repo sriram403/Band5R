@@ -1544,3 +1544,12 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Covered by:** prove_cw: keeper_nav_slow PROVED (clean `cw_navround__clean__1796318051.log`), keeper_no_lastbit@lastbit
   PROVED (clean `cw_lastbit__clean__1796317975.log`).
 - **Results:** `notes/adopt/adopt_result_A.md` section r1b.
+
+## 2026-12-04 Adoption r2 (test data): NavBench S2's frozen shell stand re-frozen
+- **Changed (test data only):** `notes/idea_tests/nav_cases.json` `s2.shell_stand` (1368.66, -105.72) -> (1367.79,
+  -105.56): A1 moved TowerShell4 0.88 m out of the chimney, so the frozen stand no longer matched the game's
+  `tw_shell_stand()` and NavBench S2 refused to run. Old value kept as `shell_stand_was`.
+- **Could break:** nothing in play. S2's legs now start / end 0.88 m from where idea test 1 measured them (its old
+  numbers are not comparable with new S2 runs).
+- **Covered by:** `nav_s2` clean r2 (S2A / S2B NAV ARRIVED, PASS). The same job ran the tower area pass (A-close): all
+  13 tower scenes clean, 0 FAIL (`notes/adopt/adopt_result_A.md` section r2).

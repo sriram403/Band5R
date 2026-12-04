@@ -1462,3 +1462,9 @@ happened, the fix, and the habit to keep.
   compares the lap with the map against the lap without it, so a slower keeper in both laps would cancel out. The
   keeper-only plant acts only while the map is bound (`keeper_nav_slow`). Habit: for a relative check, ask which side
   a plant moves before running it.
+- **2026-12-04 (adoption r2), the area pass cost ~45 % more game time than the spec said.** Assumed (spec A-close):
+  the 13 tower scenes ~10 game min. Reality: 14.5 game min (13 scenes + S2, two lanes, the compile check counted);
+  cw_round and cw_leave alone are ~3.3 min each (two-lap trace; the van drive). Fix: stopped the queues at 12.5 and ran
+  the last two one at a time against the cap; all 13 fitted. Habit: before a pass, add up each scene's last known wall
+  time (the per-scene table in `adopt_result_A.md` r2) instead of a round number, and queue the long scenes first in
+  separate lanes.

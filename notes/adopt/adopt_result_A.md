@@ -4,8 +4,8 @@ Builder: builder 3, Claude Opus 5.5 (high), PERSONAL account. Start 21:10, end ~
 adopt; part A's work is commit `fa529ca`, and this page + the last plant's proof are the next commit. No push or merge.
 Stopped by the user's order (the referee, 21:58): finish the off-map steering's plant, stop, hand over.
 
-**Status per row (detail below):** DONE A0, A1, A2, A3, A5, A6, A8 · PARTLY A4 (r1b: patrol round DONE; the chase
-clip left) · NOT STARTED A7, A-close.
+**Status per row (detail below):** DONE A0, A1, A2, A3, A5, A6, A8, A-close (r2) · PARTLY A4 (r1b: patrol round
+DONE; the chase clip left) · NOT STARTED A7.
 
 **Game minutes counted:** **44.7 proc min** (every game added up: 41.6 in `appdata/cpu/session_a.tsv` to 21:55 + 3.1
 in `session_a2.tsv` 21:58-22:02), **28.1 wall min with a game running** (25.0 + 3.1). CPU mean 33 % / max 96 % (first
@@ -37,7 +37,7 @@ No adopt game is running now (checked 22:03: 0 Godot processes; 11780 / 16216 we
 | A6 engine errors | **DONE** | cw_nav_no_engine_errors (every navigation ERROR line + next line, to exit) | nav_query_early `cw_nav__nav_query_early__1796313816.log`; nav_leak | every clean nav run: 0 |
 | A7 stealth line | **NOT STARTED** (UNRESOLVED) | reporting field | - | - |
 | A8 side-step | **DONE** | cw_sidestep_short: 1.52 m in 1150 ms at 1.32 m/s, caught P2 1.70 s later | sidestep_full: 11.32 m at 7.07 m/s `cw_nav__sidestep_full__1796313735.log` | r12, r16 |
-| A-close tower area pass | **NOT STARTED** | t_cw_* at their speeds on the final keeper code | - | - |
+| A-close tower area pass | **DONE (r2, 2026-12-04)**: all 13 tower scenes clean on the final code (r1c + r1b), 0 FAIL; nav_cases S2 shell stand re-frozen (test data) and S2 run PASS; the nav scenes' clean receipts reused (R20) | t_cw_* + t_tower at their own speeds (2x), every prove_cw row id PASS | (plants proved before; R20: none re-run) | `appdata/method/prove_cw/<scene>__clean__r2.log` (r2 section) |
 
 Run logs without a folder are under `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\method\prove_cw\`;
 the prove summary lines are in `adopt\appdata\method\prove_cw.txt`.
@@ -143,7 +143,7 @@ in `Creature.gd _nav_dir`; the plants already PROVED above; the clean round on t
 3. **A4 chase clip (R14, NOT STARTED):** record cw_nav's chase. The log line `cw chase: starts / ends at drawn frame
    %d` gives the cut. I did not find or use a recorder for a scenario (only `tools/record_walk.sh <walk>` for walks):
    check `tools/` before writing one.
-4. **A-close (NOT STARTED):** the clean runs of every cw_* scene on the final keeper code, cw_round first (sight,
+4. **A-close (DONE in r2, section r2 below):** the clean runs of every cw_* scene on the final keeper code, cw_round first (sight,
    ramp funnel, speed, corners are the most at risk from the steering change), then cw_jump, cw_place, cw_mist and
    the box / L8 / L9 scenes: `python tools/method/prove_cw.py <scene>` runs clean + plants; for the clean run only,
    use the scene's own play-test run. Also check `nav_cases.json` S2 (shell stand).
@@ -379,3 +379,73 @@ The round runs took no picture (the scene shoots only when a lap stops or misses
 - The chimney-margin case was reasoned, not run (above).
 - One clean run of each scene only (the round: identical to r1's clean to 0.01 s; cw_lastbit: two cleans, 5.52 / 5.73
   s with different goals). The A-close area pass and the chase clip are still open (hand-over items 3-5).
+
+## r2 (tower area pass, A-close)
+
+Builder: r2 child, Claude Opus 5.5 (high), PERSONAL account. Task `main/notes/adopt/build_A_r2.md`. **13:38-13:56 (PC
+clock, 2026-12-04), ~18 min builder time.** No game or test code changed; one test-data edit (S2 below). CPU sampler
+`adopt/appdata/cpu/session_r2.tsv` (13:42:38-13:51:21, stopped; 0 Godot processes left, checked 13:51:21). **Game
+minutes: 14.5 (every game added up, sampler: interval x Godot processes, the first run's compile check included), 8.5
+wall min with a game running, two lanes; CPU mean 55 % / max 91 % while a game ran.** The referee lifted the 80 % stop
+at 13:49 (cap 15 kept); I stopped both queues at 12.5 min and started the last two scenes one at a time against the cap.
+Every run watched every ~3 s (its last check line, the raw tail, errors) plus a log watcher on FAIL / SCRIPT ERROR /
+ERROR / the failures line. The first run (cw_round) kept the compile check; the rest `NO_CHECK=1` on the same code.
+
+### Per scene: one clean run each, final keeper code (r1c lift + r1b plant lines), lanes a + b
+| Scene | Verdict | checks PASS / FAIL | wall s (game) | CPU mean / max | lane | log (`adopt/appdata/method/prove_cw/`) |
+|---|---|---|---|---|---|---|
+| **cw_round** (first) | **PASS** | 11 / 0: sight (seen at once, sight from the head), ramp funnel (both sides, max 0.35 m off the middle), speed 1.50 m/s, corners 9 stops 7.0 s each within 0.3 m, sweep, never back, deck unseen, blind behind, ramp window | 199 (incl. ~10 s compile) | 54 / 91 % | a | `cw_round__clean__r2.log` |
+| cw_jump | PASS | 4 / 0 | 29 | 61 / 91 % | b | `cw_jump__clean__r2.log` |
+| cw_place | PASS | 11 / 0 (cw_shells_clear incl.: TowerShell4 picked up from its stand) | 39 | 68 / 91 % | b | `cw_place__clean__r2.log` |
+| cw_mist | PASS | 6 / 0 | 45 | 50 / 73 % | b | `cw_mist__clean__r2.log` |
+| cw_boxes (L4) | PASS | 6 / 0 | 52 | 62 / 76 % | b | `cw_boxes__clean__r2.log` |
+| cw_partner (L7) | PASS | 3 / 0 | 40 | 66 / 88 % | b | `cw_partner__clean__r2.log` |
+| cw_leave (L8) | PASS | 10 / 0 | 197 | 58 / 88 % | a | `cw_leave__clean__r2.log` |
+| cw_pin (L9) | PASS | 15 / 0 | 58 | 59 / 87 % | a | `cw_pin__clean__r2.log` |
+| cw_edges | PASS | 4 / 0 | 35 | 54 / 70 % | b | `cw_edges__clean__r2.log` |
+| cw_texts (L10) | PASS | 3 / 0 | 23 | 54 / 73 % | b | `cw_texts__clean__r2.log` |
+| cw_sounds_ramp (L6) | PASS | 11 / 0 | 75 | 62 / 88 % | b | `cw_sounds_ramp__clean__r2.log` |
+| cw_map (L5) | PASS | 8 / 0 (8 `p_elem->_root` engine ERROR lines after `[rig] end`, see below) | 31 | 52 / 73 % | b | `cw_map__clean__r2.log` |
+| tower (t_tower, the old scene; A0's fix) | PASS | 10 / 0 | 41 | 46 / 73 % | a | `tower__clean__r2.log` |
+| nav_s2 (the S2 check below) | PASS | 2 / 0 | 41 | 52 / 70 % | b | `nav_s2__clean__r2.log` |
+
+- **Completeness:** every check id that a `prove_cw.py` row names for these 12 cw scenes logged PASS in its r2 run
+  (cw_round 11, cw_place 11, cw_leave 10, cw_pin 10, cw_sounds_ramp 10, cw_map 7, cw_boxes 6, cw_mist 6, cw_jump 4,
+  cw_edges 4, cw_texts 3, cw_partner 2; script: every row id vs the log's PASS lines). 0 SCRIPT ERROR in all 14 runs.
+- Two games ran at once for most of the pass (CPU above); every check is a PASS, so nothing needed a rerun alone.
+- **Reused clean receipts (R20, not re-run):** cw_nav (r1c clean 1-5, `cw_nav__clean__r1c_2..5.log` +
+  `cw_nav__clean__1796317192.log`), cw_navround (`cw_navround__clean__1796318051.log`, r1b, on the r1c code),
+  cw_lastbit (`cw_lastbit__clean__1796317975.log`, r1b). These are the final keeper code. **nav_bake / nav_clear /
+  nav_lastbit:** last clean receipts are builder 3's (21:3x, before the keeper fixes and r1c's lift); not re-run. They
+  move the players (routed helpers) and the bake, not the keeper; the later changes are in `Creature.gd` only. Reasoned,
+  not run on the final code.
+- **Plants:** none re-run (R20; all proved before on these scenes).
+
+### nav_cases.json S2 (the frozen shell stand): did NOT hold -> re-frozen (test data only)
+- Frozen `s2.shell_stand` was (1368.66, 27.77, -105.72) from idea test 1. A1 pushes TowerShell4 0.88 m out of the
+  chimney ((1369.29, -105.22) -> (1368.43, -105.07)), so the game's own `tw_shell_stand()` is now (1367.79, 27.77,
+  -105.56) (builder 3's `nav_clear__clean__1796313820.log` line 72): 0.88 m off. NavBench `_case_s2` refuses past
+  0.05 m ("the shell stand matches the frozen one"), so S2 could not run.
+- **Fix (test data, `adopt/notes/idea_tests/nav_cases.json`):** `shell_stand` -> [1367.79, 27.77, -105.56]; the old
+  value kept as `shell_stand_was`, the `shell` note says where A1 moved it. No other S2 field changed (P1 / P2 / box,
+  leg B's throw stand come from the game).
+- **Proof:** `nav_s2__clean__r2.log`: the stand matched (no refusal), S2A NAV ARRIVED 1.3 s (0.38 m, 0 stalls,
+  touched nothing), S2B NAV ARRIVED 5.0 s (path 10.4 m round the chimney, 0 stalls, min gap 0.41 m, touched nothing),
+  both PASS. (The BASELINE leg B still sticks on the chimney first, 3.05 s, gap 0.01 m: the idea test's old helper, as
+  intended.)
+
+### Pictures (looked at)
+| File | what I saw | judged |
+|---|---|---|
+| `adopt/FindingNaresh/_shots/test_cw_round_sweep_from_b1.png` | from behind B1, peeking: the keeper small and dark between the tower legs, mid-sweep | OK |
+| `adopt/FindingNaresh/_shots/test_cw_shell_closeup.png` (cw_place) | the shell flat on the ground clear of the chimney and the barrel, "[E] Pick up shell" | OK |
+| `adopt/appdata/playtest_b/FindingNaresh/nav/shots/s2b_nav_top.png` | S2 leg B from the new stand round the chimney's map hole to the throw stand; trail on the route, inside the map | OK |
+| `adopt/FindingNaresh/_shots/test_tower_peek.png` | peeking round the wall: the keeper's glowing eyes at the cover's edge, the tower beyond, the hint card readable | OK |
+
+### Not tested / open
+- **`p_elem->_root` (self_list.h) engine errors, 8 lines after cw_map's `[rig] end`** (teardown; no check failed).
+  Builder 3's open lead (seen twice before); now a third time, in a scene with no nav plant. Still unexplained.
+- A `[Physics interpolation] Interpolated Camera3D triggered from outside physics process` WARNING for the van's mirror
+  camera in cw_leave while the van is moved ("possibly benign", engine text); no check affected. Not chased.
+- nav_bake / nav_clear / nav_lastbit not re-run (above). The A4 chase clip and A7 stealth: not in this job.
+- Every scene ran once (R20: one clean pass); a PASS means the checked parts held on this run.

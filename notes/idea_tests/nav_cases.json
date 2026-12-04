@@ -9,8 +9,9 @@
   "box": {"name": "TowerBox2", "pos": [1363.701, 28.33, -109.128], "quat": [0.699, -0.695, -0.133, 0.104]},
   "arrive": 0.4,
   "max_s": 15.0,
-  "shell": "the shell nearest B3's hide (_tw_shell), TowerShell4 at (1369.29, 27.79, -105.22) in take 2 and in the bench",
-  "shell_stand": [1368.66, 27.77, -105.72],
+  "shell": "the shell nearest B3's hide (_tw_shell), TowerShell4 at (1369.29, 27.79, -105.22) in take 2 and in the bench; since adoption A1 the game pushes it 0.88 m out of the chimney to (1368.43, 27.79, -105.07)",
+  "shell_stand": [1367.79, 27.77, -105.56],
+  "shell_stand_was": "[1368.66, 27.77, -105.72] (idea test 1, before A1); re-frozen 2026-12-04 (adoption r2) from the game's own tw_shell_stand() in nav_clear__clean__1796313820.log (test data only)",
   "leg_b": "take 2's log: after leg A (to the shell stand) the walk went on to tw_throw_stand() (arrive 0.5, max 15) and stuck on the chimney '7.5 m short' at (1368.81, 27.76, -104.98), then side-stepped round to (1375.9, -105.2), was seen and taken: leg B starts at the shell stand (declared; the walk had arrived within 0.4 m of it) and goes to the throw stand"
  },
  "s1": {
