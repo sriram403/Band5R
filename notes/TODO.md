@@ -44,8 +44,8 @@ being built and tested), so this always shows where the work is right now.
       `..\adopt\notes\adopt\adopt_result_B_rest.md`): B1 worn-box start, B2 compare tool (6 controls exact), R9 review
       gaps, snag verdict (floor = support; full mask), side picture not from inside a hull: all PROVED. Found + fixed
       two ghat restore gaps (the van's cap-blow count not restored; the hold kept the van cooling). Open: (1) the ghat
-      walk's note step failed 1 / 4 fresh runs, no "[E]" prompt on screen, cause not traced -> its own small job
-      after part A (a check that fails on it first); (2) the shot_side inside-a-hull fix reaches main with `adopt`
+      walk's note step failed 1 / 4 fresh runs, no "[E]" prompt on screen, cause not traced -> **PARKED (the user,
+      2026-12-04): not now; fix it only if it shows up in the user's own testing** (Polish stage list below); (2) the shot_side inside-a-hull fix reaches main with `adopt`
       (its proof needs the tower helpers main lacks; only the snag hook has shown it). **BUILDER 3 STARTED ~14:07**
       (part A, the game changes; task `notes/adopt/build_A.md`; caps 5 h / 53 game min; meter
       `meter_adopt_b3.log`). **DIED AT ONCE on the work account's 5-hour limit (reset 15:10): no commits, no runs.**
@@ -2197,3 +2197,6 @@ test before each push.
 - [ ] Show each asset (van, trees, grass, flowers, clouds, landmarks, Five Roses,
       beach...) for approval, then replace the block-outs one by one
 - [ ] Lighting, sky and weather looks
+- [ ] **Parked, only if it happens in the user's testing (the user, 2026-12-04):** the ghat walk's note step failed 1
+      of 4 fresh test-bot runs (no "[E]" prompt on screen; seen in the adoption job, cause not traced). If the user hits
+      a missing read prompt at a ghat note while playing: a check that fails on it first, then the fix.

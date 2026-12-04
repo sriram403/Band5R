@@ -34,7 +34,8 @@
   Then GPT Astra review + fresh Claude audit of S..A (task files to write: like `../dev/notes/idea_tests/
   nav_result_review_gpt_task.md` / `nav_result_audit_task.md`), then builder 4 (part C, the tower walk: task file to
   write from spec §6 + R21 + the C0 finding; stop and report when steps 10-12 pass, U2), then reviews, the report.
-- Open small job: the ghat walk's note step failed 1 / 4 fresh runs (no "[E]" prompt), untraced: after part A.
+- PARKED (the user, 2026-12-04): the ghat walk's note step failed 1 / 4 fresh runs (no "[E]" prompt), untraced: fix
+  only if it happens in the user's own testing (TODO.md, Polish stage). Not a job of the adoption referee.
 - Cost so far: ~4 h work-account Claude/GPT time, ~68 game min.
 
 # LIVE STATUS (2026-12-03 ~12:00 PC clock): ADOPTION JOB RUNNING (superseded above)
