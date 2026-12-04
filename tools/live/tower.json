@@ -417,6 +417,15 @@
     {
      "do": "walk",
      "who": 2,
+     "to": "expr:tw_hide('H2', -0.9, 3.5)",
+     "arrive": 0.6,
+     "max": 20,
+     "route": "nav",
+     "profile": "carry"
+    },
+    {
+     "do": "walk",
+     "who": 2,
      "to": "expr:tw_round_end('H2', 'B1')",
      "arrive": 0.6,
      "max": 20,

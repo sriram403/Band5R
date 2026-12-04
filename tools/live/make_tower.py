@@ -128,12 +128,14 @@ steps = [
      "expect": [{"name": "P2 holds a box at H2", "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and " + CLEAN, "within": 75}]},
     {"name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go", "max": 200,
      # (walk run 5: the box P2 holds out in front caught the wall stub's end: round the end first)
-     # C1: both legs routed; P2's on the carry profile. P2 still goes by the stub's end point first: P1 waits at that end
-     # of the stub (H2's B1 side), so the end point keeps the box off the PARTNER, not a piece. At B1 the two swap sides
-     # (C0: P2 carried the box into P1 behind B1's wall on step 10: P1 stood on B3's side, on P2's line): P2 (box) on
-     # B1's B3 side, P1 on the H2 side, where it arrives without passing P2
+     # C1: the legs routed; P2's on the carry profile. P1 waits at the stub's B1-side end, on P2's straight line to the
+     # end point (C1 producer 1: the box pressed into P1 for 56 ticks there): P2 goes by a point 3.5 m behind P1 first,
+     # then the stub's end point (both keep the box off the PARTNER, not a piece). At B1 the two swap sides (C0: P2
+     # carried the box into P1 behind B1's wall on step 10: P1 stood on B3's side, on P2's line): P2 (box) on B1's B3
+     # side, P1 on the H2 side, where it arrives without passing P2
      "do": crouch_both() + [until("tw_far_side_early()", 150)] + p1_go_cue()
-           + [nav(2, "expr:tw_round_end('H2', 'B1')", 0.6, 20, True), nav(2, "expr:tw_hide('B1', -0.9, 1.8)", 0.6, 30, True)] + p2_go_cue() + [nav(1, "expr:tw_hide('B1', 0.9)", 0.6, 25)] + p2_box_up(),
+           + [nav(2, "expr:tw_hide('H2', -0.9, 3.5)", 0.6, 20, True), nav(2, "expr:tw_round_end('H2', 'B1')", 0.6, 20, True),
+              nav(2, "expr:tw_hide('B1', -0.9, 1.8)", 0.6, 30, True)] + p2_go_cue() + [nav(1, "expr:tw_hide('B1', 0.9)", 0.6, 25)] + p2_box_up(),
      "expect": [{"name": "both at B1, never seen", "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 1.8), 1.8) and tw_holds_box(2) and " + CLEAN, "within": 195}]},
     {"name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past", "max": 220,
      # C1: one routed carry leg (was: B1's end point by hand, then the stand); P1 is on B1's other side now (step 9)
