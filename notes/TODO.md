@@ -136,6 +136,9 @@ being built and tested), so this always shows where the work is right now.
       **The user asked why so slow (~17:55); referee offered A = "make it work first" for the rest (no stop at step
       12, no new proof work except for game fixes; ~2 h, ~8 pm) / B = the old plan (~10 pm); started as A (pick).**
       Next: **C2** (`build_C2.md`, steps 10-18 staged, cap 28 game min), then C3 (the fresh recorded take + video).
+      **~18:05 STOPPED by the user** ("stop whatever you're doing ... brainstorming session in a new thread"): C2
+      cancelled (~7 game min, uncommitted edits left in `adopt`), games stopped. Next: the brainstorm thread, facts in
+      `notes/adopt/brainstorm_time_facts.md`.
 - [x] **IDEA TEST 1, Godot pathfinding at the tower chimney (2026-12-02 ~10:50 PM, new thread; the user: "A, continue
       now").** (1) GPT's review applied by the referee as REVIEW AMENDMENTS A1-A10 at the end of
       `../dev/notes/idea_tests/nav_spec.md` (dev `40e904d`; GPT's 3 code corrections checked in the code: right;

@@ -1,3 +1,9 @@
+# LIVE STATUS (2026-12-04 ~18:05 PC clock): EVERYTHING STOPPED; NEW THREAD = BRAINSTORM "why so slow"
+- The user: "stop whatever you're doing, let's talk about why it's taken so long in a brainstorming session in a new
+  thread". C2 cancelled, its two games stopped; no game, no child running. Facts: `notes/adopt/brainstorm_time_facts.md`.
+- Since the last status: part A done (r2, r3), reviews done, fix jobs F1 / F2 done, C1 done (steps 1-9 pass, step 10
+  fails). New rules today: one puzzle at a time; make it work first, polish later (CLAUDE.md).
+
 # LIVE STATUS (2026-12-03 ~21:20 PC clock): BUILDER 3 RUNNING (part A, personal account)
 - Referee thread on personal started builder 3 from `notes/adopt/build_A.md` (Opus 5.5 high, fast off; caps 5 h / 53
   game min); meter `extras/referee/meter_adopt_b3b.log` + Monitor at 42 / 53. **Never a second builder on this live
