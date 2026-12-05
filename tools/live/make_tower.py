@@ -91,42 +91,42 @@ CLEAN = "tw_clean()"         # the whole-walk tracker: never seen, no creak, nob
 
 
 steps = [
-    {"name": "1 F1 Puzzles: the coast watchtower; (declared) the van back up the road (150 m from the tower), both in, engine on", "max": 30,
+    {"name": "1 F1 Puzzles: the coast watchtower; (declared) the van back up the road (150 m from the tower), both in, engine on", "max": 15,
      "do": [{"do": "menu", "tab": "Puzzles", "row": "The coast watchtower"}, wait(1.0), call("tw_arrive_setup"), wait(1.0)],
      "expect": [{"name": "both in, engine on, up the road", "expr": "p1().seat != null and p2().seat != null and camper().engine_on and tw_van_to_layby() > 50.0", "within": 10}]},
-    {"name": "2 drive in down Beach Road and STOP at the lay-by; engine off", "max": 90,
+    {"name": "2 drive in down Beach Road and STOP at the lay-by; engine off", "max": 55,
      "do": [{"do": "drive", "road": "beach_road", "to": "expr:_cw().layby", "kmh": 30, "max": 70}, wait(0.6),
             {"do": "tap", "key": "X"}, wait(0.8)],
-     "expect": [{"name": "parked at the lay-by, engine off, the keeper on its round, nothing coming", "expr": "tw_van_to_layby() < 8.0 and camper().linear_velocity.length() < 0.5 and not camper().engine_on and _cw().creature != null and not _cw().van_mode", "within": 85}]},
+     "expect": [{"name": "parked at the lay-by, engine off, the keeper on its round, nothing coming", "expr": "tw_van_to_layby() < 8.0 and camper().linear_velocity.length() < 0.5 and not camper().engine_on and _cw().creature != null and not _cw().van_mode", "within": 50}]},
     {"name": "3 both out on the tower side", "max": 15,
      "do": [{"do": "tap", "key": "E"}, wait(0.5), pad("X"), wait(1.0)],
      "expect": [{"name": "both on foot", "expr": "p1().seat == null and p2().seat == null and " + CLEAN, "within": 10}]},
-    {"name": "4 P1 reads Naresh's note on the fence post (E)", "max": 40,
+    {"name": "4 P1 reads Naresh's note on the fence post (E)", "max": 30,
      "do": [walk(1, "expr:tw_note_stand()", 0.4, 25)] + look(1, "expr:tw_note_at()", 0.4) + [{"do": "tap", "key": "E"}, wait(6.0)],
-     "expect": [{"name": "the note read", "expr": "note_read('tower') and " + CLEAN, "within": 35}]},
-    {"name": "5 both crouch behind the lobster pots; P2 watches it through the binoculars (LT) till it stops at a corner and looks out", "max": 140,
+     "expect": [{"name": "the note read", "expr": "note_read('tower') and " + CLEAN, "within": 25}]},
+    {"name": "5 both crouch behind the lobster pots; P2 watches it through the binoculars (LT) till it stops at a corner and looks out", "max": 70,
      # (P2 got out of the passenger door, on the van's far side: round its front first; walk 4 met the hull)
      "do": [walk(1, "expr:tw_hide('H1', -0.9)", 0.5, 25), walk(2, "expr:van_side(2.6, -5.4)", 0.8, 15),
             walk(2, "expr:van_side(-2.6, -5.4)", 0.8, 15), walk(2, "expr:tw_hide('H1', 0.9)", 0.5, 25)]
            + crouch_both() + look(1, "expr:tw_kp_eye()", 0.2) + look(2, "expr:tw_kp_eye()", 0.2)
            + [lt(1.0), call("tw_track_keeper", "p2", 130.0)],
-     "expect": [{"name": "P2 looking, it at a corner", "expr": "_cw().kp_phase == 'corner' and " + CLEAN, "within": 135}]},
-    {"name": "6 (1x) P2's view pans slowly across it and its beams in the mist", "max": 20,
+     "expect": [{"name": "P2 looking, it at a corner", "expr": "_cw().kp_phase == 'corner' and " + CLEAN, "within": 65}]},
+    {"name": "6 (1x) P2's view pans slowly across it and its beams in the mist", "max": 35,
      "do": [call("tw_pan", "p2", 10.0), lt(0.0), wait(0.3)],
-     "expect": [{"name": "the beams showing", "expr": "_cw().creature.beam_alpha() > 0.0 and " + CLEAN, "within": 15}]},
-    {"name": "7 both stand and walk on to the broken wall stub (open, safe ground)", "max": 50,
+     "expect": [{"name": "the beams showing", "expr": "_cw().creature.beam_alpha() > 0.0 and " + CLEAN, "within": 30}]},
+    {"name": "7 both stand and walk on to the broken wall stub (open, safe ground)", "max": 70,
      # (walk runs 1-4 + a bench, job 4: straight on from H1 both met the lobster pots and scattered the box stack; P2
     # crouches in the pocket between the van's side and the pots: it leaves the way it came in, along the van; P1 backs
     # off the pots; both then pass the stack's far side, 3-4 m clear of it)
      "do": stand_both() + [walk(1, "expr:tw_h1_out(0, 1.0)", 0.6, 15), walk(2, "expr:van_side(-2.6, -5.4)", 0.8, 15),
                            walk(1, "expr:tw_h1_out(1, 1.0)", 0.6, 20), walk(2, "expr:tw_h1_out(1, -1.0)", 0.6, 25),
                            walk(1, "expr:tw_hide('H2', -0.9)", 0.6, 40), walk(2, "expr:tw_hide('H2', 0.9)", 0.6, 40)],
-     "expect": [{"name": "both at H2, never seen", "expr": "tw_near(1, tw_hide('H2', -0.9), 1.5) and tw_near(2, tw_hide('H2', 0.9), 1.5) and " + CLEAN, "within": 45}]},
-    {"name": "8 P2 walks back to the box stack, takes a box, comes back to H2", "max": 80,
+     "expect": [{"name": "both at H2, never seen", "expr": "tw_near(1, tw_hide('H2', -0.9), 1.5) and tw_near(2, tw_hide('H2', 0.9), 1.5) and " + CLEAN, "within": 65}]},
+    {"name": "8 P2 walks back to the box stack, takes a box, comes back to H2", "max": 55,
      "do": [walk(2, "expr:tw_stack_stand()", 0.5, 40)] + look(2, "expr:tw_stack_top()", 0.4) + [pad("X"), wait(0.6),
             walk(2, "expr:tw_hide('H2', 0.9, 1.8)", 0.6, 40)],
-     "expect": [{"name": "P2 holds a box at H2", "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and " + CLEAN, "within": 75}]},
-    {"name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go", "max": 200,
+     "expect": [{"name": "P2 holds a box at H2", "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and " + CLEAN, "within": 50}]},
+    {"name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go", "max": 315,
      # (walk run 5: the box P2 holds out in front caught the wall stub's end: round the end first)
      # C1: the legs routed; P2's on the carry profile. P1 waits at the stub's B1-side end, on P2's straight line to the
      # end point (C1 producer 1: the box pressed into P1 for 56 ticks there): P2 goes by a point 3.5 m behind P1 first,
@@ -139,22 +139,22 @@ steps = [
      "do": crouch_both() + [until("tw_far_side_early()", 150)] + p1_go_cue()
            + [nav(2, "expr:tw_hide('H2', -0.9, 3.5)", 0.6, 20, True), nav(2, "expr:tw_round_end('H2', 'B1')", 0.6, 20, True),
               nav(2, "expr:tw_hide('B1', -0.9, 3.3)", 0.6, 30, True)] + p2_go_cue() + [nav(1, "expr:tw_hide('B1', 0.9)", 0.6, 25)] + p2_box_up(),
-     "expect": [{"name": "both at B1, never seen", "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 3.3), 1.8) and tw_holds_box(2) and " + CLEAN, "within": 195}]},
-    {"name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past", "max": 220,
+     "expect": [{"name": "both at B1, never seen", "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 3.3), 1.8) and tw_holds_box(2) and " + CLEAN, "within": 310}]},
+    {"name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past", "max": 495,
      # C1: one routed carry leg (was: B1's end point by hand, then the stand); P1 is on B1's other side now (step 9)
      "do": [until("tw_far_side_early()", 150)] + p1_go_cue() + [nav(2, "expr:tw_hide('B3', 0.6, 1.8)", 0.6, 30, True),
             wait(0.3), pad("X"), wait(0.5),
             until("tw_passed_b3()", 150)],
-     "expect": [{"name": "it walked past P2's box and never knew", "expr": "p2().in_box and tw_passed_b3() and " + CLEAN, "within": 215}]},
-    {"name": "11 behind it now: P2 lifts the box off and sets it down; P1 comes on to the chimney on P2's go", "max": 160,
+     "expect": [{"name": "it walked past P2's box and never knew", "expr": "p2().in_box and tw_passed_b3() and " + CLEAN, "within": 490}]},
+    {"name": "11 behind it now: P2 lifts the box off and sets it down; P1 comes on to the chimney on P2's go", "max": 100,
      # (walk run 8: P1 went straight from behind B1, stuck on B1's own end, and then 1 m short against the chimney
      #  block: round B1's end first, and 1.8 m back from the chimney like P2)
      # C1: routed (was: B1's end point by hand). P2 waits on B3's B1 side, on P1's straight line to its stand: P1
      # goes by a point 1.4 m behind P2 first (the partner, not a piece), then on to its stand
      "do": [pad("X"), wait(0.5), until("tw_far_side_early()", 120)] + p2_go_cue() + [nav(1, "expr:tw_hide('B3', 0.0, 3.5)", 0.6, 30),
                                                                                     nav(1, "expr:tw_hide('B3', -0.9, 1.8)", 0.6, 20)],
-     "expect": [{"name": "both at B3, P2's box left there, never seen", "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and " + CLEAN, "within": 155}]},
-    {"name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls", "max": 140,
+     "expect": [{"name": "both at B3, P2's box left there, never seen", "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and " + CLEAN, "within": 95}]},
+    {"name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls", "max": 65,
      # C1: both legs routed; the shell stand follows the shell's new spot (A1: pushed clear of every piece)
      # Neon Job 3: pitch P1 level after shell pickup (prevents held shell dipping into Terrain) and step back out to
      # the open left side behind B3 (prevents squeezing past the Barrel at 25 fps) before creeping to tw_throw_stand.
@@ -162,32 +162,32 @@ steps = [
            + look(1, "expr:tw_hide('B3', -0.9, 1.8) + Vector3(0, 1.0, 0)", 0.3)
            + [nav(1, "expr:tw_hide('B3', -0.9, 1.8)", 0.5, 15),
               until("tw_at_k3()", 120), nav(1, "expr:tw_throw_stand()", 0.5, 15), call("tw_throw_gulls", "p1"), wait(1.0)],
-     "expect": [{"name": "the gulls flushed, it didn't hear", "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and " + CLEAN, "within": 135}]},
+     "expect": [{"name": "the gulls flushed, it didn't hear", "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and " + CLEAN, "within": 60}]},
     {"name": "13 P1 walks to the ramp's foot and up to the deck", "max": 40,
      # Neon Job 1: P1 stands up here (was still crouched from step 9, crawling up the ramp in 25 s so by step 14
      # the keeper had already turned down K4->K1 and spotted P2 leaving B3). P2 stays crouched behind B3 meanwhile.
      "do": [{"do": "up", "key": "CTRL"}, wait(0.3), walk(1, "expr:tw_ramp_foot()", 0.7, 15), walk(1, "expr:tw_deck(0.0, 0.0)", 0.7, 25)],
      "expect": [{"name": "P1 on the deck, never seen, no creak", "expr": "tw_on_deck(1) and " + CLEAN, "within": 35}]},
-    {"name": "14 P2 follows up the ramp once P1 is off it", "max": 60,
+    {"name": "14 P2 follows up the ramp once P1 is off it", "max": 45,
      # Neon Job 1: walk straight up the ramp centerline (x=0, top at z=2.6) before stepping aside on the deck;
      # aiming straight for tw_deck(1.2, 0.8) from the foot drifted P2 into the right handrail halfway up.
      "do": [{"do": "pad_up", "btn": "B"}, wait(0.3), walk(2, "expr:tw_ramp_foot()", 0.7, 20),
             walk(2, "expr:tw_deck(0.0, 2.2)", 0.7, 25), walk(2, "expr:tw_deck(1.2, 0.8)", 0.7, 10), wait(0.3)],
-     "expect": [{"name": "both on the deck, never seen, no creak, P1 never with a box", "expr": "tw_on_deck(1) and tw_on_deck(2) and " + CLEAN, "within": 55}]},
-    {"name": "15 (1x) P2 finds the lighthouse through the binoculars; P1 opens the map, zooms in, and pins it 120 m off: a miss", "max": 40,
+     "expect": [{"name": "both on the deck, never seen, no creak, P1 never with a box", "expr": "tw_on_deck(1) and tw_on_deck(2) and " + CLEAN, "within": 40}]},
+    {"name": "15 (1x) P2 finds the lighthouse through the binoculars; P1 opens the map, zooms in, and pins it 120 m off: a miss", "max": 25,
      "do": [call("tw_sight", "p2"), {"do": "tap", "key": "M"}, wait(0.6), call("tw_zoom_in", "p1"),
             call("tw_pencil_to", "p1", "expr:tw_pin_miss()"), {"do": "mouse", "btn": "left", "down": True}, wait(0.1),
             {"do": "mouse", "btn": "left", "down": False}, wait(1.6)],
-     "expect": [{"name": "the pin came out with the line", "expr": "tw_miss_seen() and boot.story.current()['id'] == 'stamp_beach'", "within": 30}]},
-    {"name": "16 (1x) P1 moves the pencil to the sand by the lighthouse and pins it", "max": 30,
+     "expect": [{"name": "the pin came out with the line", "expr": "tw_miss_seen() and boot.story.current()['id'] == 'stamp_beach'", "within": 20}]},
+    {"name": "16 (1x) P1 moves the pencil to the sand by the lighthouse and pins it", "max": 15,
      "do": [call("tw_pencil_to", "p1", "expr:tw_pin_good()"), {"do": "mouse", "btn": "left", "down": True}, wait(0.1),
             {"do": "mouse", "btn": "left", "down": False}, wait(1.5)],
-     "expect": [{"name": "the pin stuck: tower_done, on to the beach", "expr": "boot.story.flags.has('tower_done') and boot.story.current()['id'] == 'to_beach'", "within": 25}]},
-    {"name": "17 P1 closes the map; both watch from the rail as it walks off into the mist", "max": 90,
+     "expect": [{"name": "the pin stuck: tower_done, on to the beach", "expr": "boot.story.flags.has('tower_done') and boot.story.current()['id'] == 'to_beach'", "within": 10}]},
+    {"name": "17 P1 closes the map; both watch from the rail as it walks off into the mist", "max": 140,
      "do": [{"do": "tap", "key": "M"}, wait(0.5), walk(1, "expr:tw_rail_sea(-0.8)", 0.4, 10), walk(2, "expr:tw_rail_sea(0.8)", 0.4, 10),
             call("tw_watch_leave", 80.0)],
-     "expect": [{"name": "it's gone, it took nobody", "expr": "_cw().creature == null and " + CLEAN, "within": 85}]},
-    {"name": "18 both down the ramp and back in the van", "max": 120,
+     "expect": [{"name": "it's gone, it took nobody", "expr": "_cw().creature == null and " + CLEAN, "within": 135}]},
+    {"name": "18 both down the ramp and back in the van", "max": 190,
      # Neon Job 1: route clear of the deck bench (-1.6, 1.6) to the ramp top (0, 2.2), then back along the proven
      # clear open corridor (B3 -> B1 -> H2 -> van_side) clear of Tile30 trees and the H1 lobster pots.
      "do": [walk(1, "expr:tw_deck(0.0, 0.0)", 0.6, 10), walk(1, "expr:tw_deck(0.0, 2.2)", 0.6, 10),
@@ -202,7 +202,7 @@ steps = [
               walk(2, "expr:van_side(-2.6, -5.4)", 1.0, 25),
               walk(2, "expr:van_side(2.6, -5.4)", 0.8, 15), walk(2, "expr:tw_door('passenger')", 0.5, 15)] + look(2, "expr:tw_door_at('passenger')", 0.3)
            + [pad("X"), wait(0.8)],
-     "expect": [{"name": "both back in the van", "expr": "p1().seat != null and p2().seat != null and tw_p1_never_box()", "within": 115}]},
+     "expect": [{"name": "both back in the van", "expr": "p1().seat != null and p2().seat != null and tw_p1_never_box()", "within": 185}]},
 ]
 
 # Test speed (v8): the whole walk at 1x (job 4): almost every step calls a tw_* helper, and a helper runs at 2x only

@@ -10,7 +10,7 @@
  "steps": [
   {
    "name": "1 F1 Puzzles: the coast watchtower; (declared) the van back up the road (150 m from the tower), both in, engine on",
-   "max": 30,
+   "max": 15,
    "do": [
     {
      "do": "menu",
@@ -41,7 +41,7 @@
   },
   {
    "name": "2 drive in down Beach Road and STOP at the lay-by; engine off",
-   "max": 90,
+   "max": 55,
    "do": [
     {
      "do": "drive",
@@ -67,7 +67,7 @@
     {
      "name": "parked at the lay-by, engine off, the keeper on its round, nothing coming",
      "expr": "tw_van_to_layby() < 8.0 and camper().linear_velocity.length() < 0.5 and not camper().engine_on and _cw().creature != null and not _cw().van_mode",
-     "within": 85
+     "within": 50
     }
    ]
   },
@@ -102,7 +102,7 @@
   },
   {
    "name": "4 P1 reads Naresh's note on the fence post (E)",
-   "max": 40,
+   "max": 30,
    "do": [
     {
      "do": "walk",
@@ -133,13 +133,13 @@
     {
      "name": "the note read",
      "expr": "note_read('tower') and tw_clean()",
-     "within": 35
+     "within": 25
     }
    ]
   },
   {
    "name": "5 both crouch behind the lobster pots; P2 watches it through the binoculars (LT) till it stops at a corner and looks out",
-   "max": 140,
+   "max": 70,
    "do": [
     {
      "do": "walk",
@@ -219,13 +219,13 @@
     {
      "name": "P2 looking, it at a corner",
      "expr": "_cw().kp_phase == 'corner' and tw_clean()",
-     "within": 135
+     "within": 65
     }
    ]
   },
   {
    "name": "6 (1x) P2's view pans slowly across it and its beams in the mist",
-   "max": 20,
+   "max": 35,
    "do": [
     {
      "do": "call",
@@ -251,13 +251,13 @@
     {
      "name": "the beams showing",
      "expr": "_cw().creature.beam_alpha() > 0.0 and tw_clean()",
-     "within": 15
+     "within": 30
     }
    ]
   },
   {
    "name": "7 both stand and walk on to the broken wall stub (open, safe ground)",
-   "max": 50,
+   "max": 70,
    "do": [
     {
      "do": "up",
@@ -318,13 +318,13 @@
     {
      "name": "both at H2, never seen",
      "expr": "tw_near(1, tw_hide('H2', -0.9), 1.5) and tw_near(2, tw_hide('H2', 0.9), 1.5) and tw_clean()",
-     "within": 45
+     "within": 65
     }
    ]
   },
   {
    "name": "8 P2 walks back to the box stack, takes a box, comes back to H2",
-   "max": 80,
+   "max": 55,
    "do": [
     {
      "do": "walk",
@@ -362,13 +362,13 @@
     {
      "name": "P2 holds a box at H2",
      "expr": "tw_holds_box(2) and tw_near(2, tw_hide('H2', 0.9, 1.8), 1.6) and tw_clean()",
-     "within": 75
+     "within": 50
     }
    ]
   },
   {
    "name": "9 hop 1 to the fallen hut wall: P1 peeks and says go when it's round the far side; P2 (with the box) goes, then P1 on P2's go",
-   "max": 200,
+   "max": 315,
    "do": [
     {
      "do": "down",
@@ -507,13 +507,13 @@
     {
      "name": "both at B1, never seen",
      "expr": "tw_near(1, tw_hide('B1', 0.9), 1.8) and tw_near(2, tw_hide('B1', -0.9, 3.3), 1.8) and tw_holds_box(2) and tw_clean()",
-     "within": 195
+     "within": 310
     }
    ]
   },
   {
    "name": "10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past",
-   "max": 220,
+   "max": 495,
    "do": [
     {
      "do": "until",
@@ -578,13 +578,13 @@
     {
      "name": "it walked past P2's box and never knew",
      "expr": "p2().in_box and tw_passed_b3() and tw_clean()",
-     "within": 215
+     "within": 490
     }
    ]
   },
   {
    "name": "11 behind it now: P2 lifts the box off and sets it down; P1 comes on to the chimney on P2's go",
-   "max": 160,
+   "max": 100,
    "do": [
     {
      "do": "pad_tap",
@@ -662,13 +662,13 @@
     {
      "name": "both at B3, P2's box left there, never seen",
      "expr": "tw_near(1, tw_hide('B3', -0.9, 1.8), 1.8) and tw_near(2, tw_hide('B3', 0.6, 1.8), 1.8) and p2().held == null and not p2().in_box and tw_clean()",
-     "within": 155
+     "within": 95
     }
    ]
   },
   {
    "name": "12 P1 picks up a shell, and when it stops at the far front corner creeps ~8 m closer and throws it among the gulls",
-   "max": 140,
+   "max": 65,
    "do": [
     {
      "do": "walk",
@@ -741,7 +741,7 @@
     {
      "name": "the gulls flushed, it didn't hear",
      "expr": "_cw().gull_state != 'rail' and _cw().creature.suspicion < 0.2 and tw_clean()",
-     "within": 135
+     "within": 60
     }
    ]
   },
@@ -782,7 +782,7 @@
   },
   {
    "name": "14 P2 follows up the ramp once P1 is off it",
-   "max": 60,
+   "max": 45,
    "do": [
     {
      "do": "pad_up",
@@ -822,13 +822,13 @@
     {
      "name": "both on the deck, never seen, no creak, P1 never with a box",
      "expr": "tw_on_deck(1) and tw_on_deck(2) and tw_clean()",
-     "within": 55
+     "within": 40
     }
    ]
   },
   {
    "name": "15 (1x) P2 finds the lighthouse through the binoculars; P1 opens the map, zooms in, and pins it 120 m off: a miss",
-   "max": 40,
+   "max": 25,
    "do": [
     {
      "do": "call",
@@ -883,13 +883,13 @@
     {
      "name": "the pin came out with the line",
      "expr": "tw_miss_seen() and boot.story.current()['id'] == 'stamp_beach'",
-     "within": 30
+     "within": 20
     }
    ]
   },
   {
    "name": "16 (1x) P1 moves the pencil to the sand by the lighthouse and pins it",
-   "max": 30,
+   "max": 15,
    "do": [
     {
      "do": "call",
@@ -922,13 +922,13 @@
     {
      "name": "the pin stuck: tower_done, on to the beach",
      "expr": "boot.story.flags.has('tower_done') and boot.story.current()['id'] == 'to_beach'",
-     "within": 25
+     "within": 10
     }
    ]
   },
   {
    "name": "17 P1 closes the map; both watch from the rail as it walks off into the mist",
-   "max": 90,
+   "max": 140,
    "do": [
     {
      "do": "tap",
@@ -964,13 +964,13 @@
     {
      "name": "it's gone, it took nobody",
      "expr": "_cw().creature == null and tw_clean()",
-     "within": 85
+     "within": 135
     }
    ]
   },
   {
    "name": "18 both down the ramp and back in the van",
-   "max": 120,
+   "max": 190,
    "do": [
     {
      "do": "walk",
@@ -1130,7 +1130,7 @@
     {
      "name": "both back in the van",
      "expr": "p1().seat != null and p2().seat != null and tw_p1_never_box()",
-     "within": 115
+     "within": 185
     }
    ]
   }

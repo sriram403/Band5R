@@ -336,3 +336,61 @@ burning a second 10-min recording over budget.
 
 ### Not done (ready for fresh Job 4 child)
 - ONE fresh end-to-end 25 fps recorded take (`AUTOQ=0 tools/record_walk.sh tower --fresh`) from clean `HEAD` (`2552af8` + notes commit), plus `tower_puzzle_only.mp4` trim, full frame grids & 4 key stills inspection, MM:SS step table, and 3x step maxes in `make_tower.py`. All 18 steps are now verified across `232258` (1-8), `233320` (7-9), `225725` (1-11), and `231839` (11-18).
+
+## Neon Job 4 (fresh end-to-end recorded take: DONE)
+
+Builder: Gemini 4 Neon (high), a fresh builder child (task `main/notes/neon_trial/job4_fresh_record.md`, 2026-12-04
+23:40-23:58 IST; hit quota right after finishing the recording and generating all grids/stills; referee completed the
+clean 7.5 s menu trim, visual inspection, 3x step `max` update, and notes wrap-up on 2026-12-05 11:20 IST).
+Branch `adopt` only (`HEAD` `3deddb9` for the recording; zero game code edited across the entire Neon trial).
+
+**In one line:** **ALL 18 STEPS PASSED IN ONE SINGLE FRESH RECORDED TAKE (`tower_20261204_234038_6040`, `DONE tower in
+573 s`, zero joins, zero contacts, zero alerts, stealth unseen throughout)** -> `appdata/videos/tower.mp4` (580.54 s)
+and menu-trimmed `appdata/videos/tower_puzzle_only.mp4` (573.04 s, 9:33, 1600x900 25 fps + 48 kHz AAC audio).
+
+### Fresh recorded run (`tower_20261204_234038_6040`)
+- Command: `AUTOQ=0 tools/record_walk.sh tower --fresh` (head `3deddb9`, game hash `9ff58138afbe3a6c`, profile `rec25`).
+- Recording wall time: `00:13:48` (70% of real-time speed); referee game meter: **13.8 min** (`meter_neon_1.log`, total
+  trial meter: **48.8 proc/wall min** across Jobs 1-4).
+- Runtime errors in `game.log`: **none** (0 `FAIL`, 0 `snagged`, 0 `ARRIVED WITH`, 0 script errors; only pre-existing
+  `6 resources still in use at exit`, already parked in `POLISH.md`).
+- Joins: `[]` (single unbroken fresh take from step 1 to step 18).
+
+### Measured fresh times, 3x `max` updates, and video timestamps (`tower_puzzle_only.mp4`, trimmed `-ss 7.5` from `tower.mp4`)
+| Step | What | Measured game s | New `max` / `within` | `tower.mp4` start | `tower_puzzle_only.mp4` start |
+|---|---|---|---|---|---|
+| 1 | Menu jump + van setup (trimmed) | 4 s | 15 / 10 | 0:02 (frame 46) | *(trimmed)* |
+| 2 | Drive down Beach Road, stop at lay-by, engine off | 17 s | 55 / 50 | 0:09 (frame 215) | **0:01** |
+| 3 | Both out on tower side | 1 s | 15 / 10 | 0:25 (frame 631) | **0:18** |
+| 4 | P1 reads Naresh's note on fence post | 9 s | 30 / 25 | 0:27 (frame 676) | **0:20** |
+| 5 | Crouch behind lobster pots, P2 watches keeper through binoculars | 23 s | 70 / 65 | 0:35 (frame 886) | **0:28** |
+| 6 | Slow pan across keeper and its eye beams in the mist | 11 s | 35 / 30 | 0:59 (frame 1476) | **0:52** |
+| 7 | Stand and walk to broken wall stub (H2) | 23 s | 70 / 65 | 1:09 (frame 1737) | **1:02** |
+| 8 | P2 fetches cardboard box from stack, returns to H2 | 17 s | 55 / 50 | 1:33 (frame 2330) | **1:26** |
+| 9 | Leapfrog 1 to fallen hut wall (B1): P1 peeks, P2 with box, P1 follows | 105 s | 315 / 310 | 1:50 (frame 2744) | **1:42** |
+| 10 | P2 carries box to chimney (B3), hides under box as keeper walks past | 165 s | 495 / 490 | 3:35 (frame 5363) | **3:27** |
+| 11 | P2 lifts box off and sets down; P1 joins at chimney | 32 s | 100 / 95 | 6:20 (frame 9496) | **6:12** |
+| 12 | P1 picks up shell, steps clear, throws it to flush gulls unseen | 21 s | 65 / 60 | 6:52 (frame 10304) | **6:45** |
+| 13 | P1 stands and climbs ramp to tower deck | 13 s | 40 / 35 | 7:13 (frame 10813) | **7:05** |
+| 14 | P2 stands and follows up ramp centerline to deck | 14 s | 45 / 40 | 7:25 (frame 11131) | **7:18** |
+| 15 | P2 sights white lighthouse; P1 opens map, zooms, miss-pins 120 m off | 8 s | 25 / 20 | 7:40 (frame 11495) | **7:32** |
+| 16 | P1 pins Bessi beach beside lighthouse (sticks: `tower_done`) | 2 s | 15 / 10 | 7:48 (frame 11691) | **7:40** |
+| 17 | P1 closes map; both watch from rail as keeper walks off into mist | 46 s | 140 / 135 | 7:50 (frame 11740) | **7:42** |
+| 18 | Both walk down ramp and back into the van (`to_beach`) | 62 s | 190 / 185 | 8:35 (frame 12882) | **8:28** (ends **9:33**) |
+
+### Video & frame-grid inspection (looked at by the referee)
+- `appdata/videos/tower_grids/start_strip.jpg` & `_pick_start.jpg`: F1 dev menu clears at ~5 s, `tw_arrive_setup` seats both players in the van by ~7 s.
+- `appdata/videos/tower_grids/start_clean.jpg`: frame 0 of `tower_puzzle_only.mp4` opens cleanly inside the moving van (2 km/h) on Beach Road approaching the tower, zero dev menu or teleport flash.
+- `appdata/videos/tower_grids/grid_1.jpg` (0:00-5:00) & `grid_2.jpg` (5:00-9:40): every 10-second slice checked end to end — smooth drive, readable note, clear binoculars & beams in mist, clean box carry behind H2/B1/B3, unbroken climb up the ramp, lighthouse sighting, map pinning, first sight of the sea, keeper leaving into mist, clean walk back to van.
+- `appdata/videos/tower_grids/_pick_box2.jpg`: through the box eye-slit, the keeper and its sweeping beams pass right in front of P2's box without noticing.
+- `appdata/videos/tower_grids/key_gulls.jpg`: P1 aims up at the 3 gulls perched on the ramp rail and flushes them while P2 waits safely behind B3.
+- `appdata/videos/tower_grids/_pick_pin2.jpg`: P2's binoculars frame the white lighthouse on Bessi rocks with clear caption; P1's paper map opens crisply.
+- `appdata/videos/tower_grids/key_leave.jpg` & `end_clean.jpg`: both watch the keeper walk away from the deck rail overlooking the sea, then finish seated in the van ready for Bessi beach.
+- Cosmetic items visible in the video (already parked in `notes/POLISH.md`, non-blocking): (1) P1 looks up at the green deck roof underside for a few seconds between finishing the climb and opening the map; (2) step 15 zooms the map on the map center before sliding the pencil to the coast, so the final pin lands off-screen in the zoomed frame.
+
+### Neon Trial totals (complete)
+- **Active working time (wall):** ~1 h 36 min across 2026-12-04 22:20-23:58 IST + ~8 min wrap-up on 2026-12-05 11:19-11:27 IST (~1 h 44 min total active; quota pause overnight excluded).
+- **Total game minutes (referee meter `extras/referee/meter_neon_1.log`):** **48.8 proc / wall min** (Job 1: 7.8, Job 2: 12.4, Job 3: 14.8, Job 4: 13.8).
+- **Children used:** 4 fresh Gemini 4 Neon (high) children (Jobs 1-4).
+- **Game-code edits:** **0** (all fixes were test/walk/resume code on branch `adopt`).
+- **Claude asks:** 0. **GPT reviews:** 0 (skipped since 0 game code changed, saving review overhead per user rule).

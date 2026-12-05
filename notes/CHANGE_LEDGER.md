@@ -1683,3 +1683,14 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   step 12 0 contacts / 0 held contacts / gulls flushed 0.2 m off, pins 0.0 m off) and `tower_20261204_233320_20592`
   (steps 7-9 PASS cleanly after `tw_box_up` fix, 0 snags, 0 contacts). Fresh end-to-end 25 fps recording deferred to
   Job 4 per 1-fresh-take / 80%-cap rule. Detail in `notes/adopt/adopt_result_C.md` Neon Job 3.
+
+## 2026-12-05 Neon Job 4 (fresh end-to-end recorded proof + 3x step maxes)
+- **Changed (test config only; no game code):**
+  - `tools/live/make_tower.py` + `tools/live/tower.json`: updated each step's `max` / `within` to ~3x its measured
+    game-time from the passing fresh 25 fps recorded take `tower_20261204_234038_6040` (15 s floor for tiny steps).
+- **Could break:** nothing (actions and expect conditions unchanged; ceilings tightened/adjusted from measured fresh
+  timings).
+- **Covered by:** Fresh unbroken 25 fps recorded take `tower_20261204_234038_6040` (`AUTOQ=0 tools/record_walk.sh tower
+  --fresh`, head `3deddb9`): **all 18 steps PASS (`DONE tower in 573 s`, 0 joins, 0 contacts, 0 alerts, 0 runtime
+  errors)** -> `appdata/videos/tower.mp4` (580.54 s) and menu-trimmed `appdata/videos/tower_puzzle_only.mp4` (573.04 s,
+  9:33), every frame grid and key still inspected. Detail in `notes/adopt/adopt_result_C.md` Neon Job 4.
