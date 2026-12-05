@@ -92,7 +92,7 @@ func _host(delta: float) -> void:
 		"board":
 			# settled on its wheels first (it is dropped from 0.9 m up): a still van, so the baseline probe below times
 			# the throttle and not the last of the bounce
-			if t > 2.0 and c.linear_velocity.length() < 0.05:
+			if t > 2.0 and (c.freeze or c.linear_velocity.length() < 0.05):     # frozen: its velocity reads stale
 				c.parking_brake = false
 				if not c.engine_on:
 					c.toggle_engine()
@@ -116,7 +116,7 @@ func _host(delta: float) -> void:
 			if c.linear_velocity.length() < 0.5:
 				dev.s_brake = 0.0
 				c.parking_brake = true
-			if c.linear_velocity.length() < 0.05 and t > 1.0:
+			if (c.freeze or c.linear_velocity.length() < 0.05) and t > 1.0:
 				dev.release()
 				_swap_seats()
 				_go("p2drive")

@@ -1649,3 +1649,39 @@ happened, the fix, and the habit to keep.
 - **2026-12-05, this PC has no ffmpeg and no Python** (notes from the other PC assume both). Videos here: save frames
   from the game, then play them through Godot's own Movie Maker (`--write-movie x.avi`, MJPEG); analysis in GDScript
   run with `-s`.
+- **2026-12-05 (online co-op prediction), a switched-off node's bodies leave the physics.** Assumed: the joiner's
+  world being off (process mode DISABLED) still leaves its floors and walls solid. Reality: Godot's default
+  `disable_mode` (REMOVE) takes every body of a disabled node out of the space: a predicted Player 2 would walk on
+  nothing. Fix: `NetCoop._keep_collision` (static bodies and players KEEP_ACTIVE, rigid bodies MAKE_STATIC, areas
+  left out so no trigger runs game logic). Habit: switching a subtree off to "only draw it" also switches its
+  collision off: say which bodies must stay.
+- **2026-12-05, repeating the last input when none came put the host a step AHEAD.** Assumed: the host reusing the
+  last packet on a tick with none is harmless (it was, before prediction). Reality: with the joiner predicting, every
+  such tick was one extra 7 cm step on the host: 34 corrections in one 0 ms run. Fix: Player 2 on foot waits that tick
+  (`PlayerRig.net_hold`); behind by more than 3 packets, the host walks an extra step (`host_extra_step`). Habit: with
+  prediction the host must apply exactly the client's steps, one each, never invent one.
+- **2026-12-05, input packets do get lost on localhost.** Assumed: unreliable packets between two windows on one PC
+  all arrive. Reality: a step number now and then never reached the host (unreliable_ordered drops an older packet
+  that arrives after a newer one): the host one step behind, a 7 cm correction each time (38 in one walk). Fix: each
+  packet carries the 2 steps before it (`INPUT_REDUNDANCY`): 0 corrections. Habit: an input stream that a prediction
+  relies on is sent with redundancy, never one copy per step.
+- **2026-12-05, `linear_velocity +=` on a VehicleBody3D sank it.** Assumed: nudging a body's velocity from
+  `_physics_process` adds to it. Reality: the node's `linear_velocity` is the value read at the start of the tick;
+  writing it back wiped that tick's suspension push (applied after the read), so the joiner's van sank 36 cm onto its
+  belly and stuck with the throttle floored. A tiny teleport each tick was harmless (tested on its own). Fix: velocity
+  corrections as impulses (`apply_central_impulse`, `apply_torque_impulse`), height / pitch / roll left to the
+  suspension. Also: a van coming back from MAKE_STATIC is asleep and `engine_force` wakes nothing (`can_sleep` off
+  while predicting). Habit: correct a vehicle with impulses on the ground plane; test a correction with it switched
+  off first (`--vannocorr` showed the bare prediction within 3 cm of the host).
+- **2026-12-05, seated players' capsules fought the live van on the joiner.** The joiner set seats from snapshots
+  without turning the capsule off (PlayerRig.enter_seat does): once the van was a live body it tumbled (60-250 deg
+  errors). Fix: `_set_seat` disables the Collider. Habit: code that copies a state change (seat) must copy all of it.
+- **2026-12-05, the probes timed drift, not reactions.** The van rolled at ~0.3 m/s into P2's throttle (the brake
+  phase ended under 0.5 m/s), and after the board teleport it hung frozen 0.9 m up until the drive began, then dropped:
+  "2 cm" read 65-85 ms before any input could act; P1's teleport read as a 1 ms walk. Fix: stop fully (handbrake),
+  settle after the teleport (`snap_visuals`), probe P1 0.5 s after its teleport. Habit: a latency probe starts from a
+  thing at rest, and a baseline (the host's own player) runs through the same probe.
+- **2026-12-05, "under 150 ms to see the van move" at 10 cm is the van's own physics.** From standstill the van needs
+  ~150-200 ms to move 10 cm with no network at all (7000 N on 2150 kg, plus the vehicle's one-tick force lag); walking
+  needs ~40 ms. So the targets are read at 2 cm (the first visible move), next to the host's own player on the same
+  probe; 10 cm stays in the table to compare with the first numbers.
