@@ -16,7 +16,7 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net"]
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
 ## Stealth gym: a creature at STEALTH_EYE facing the players' side (+Z), cover
 ## pieces between, the players' lane 30 m out.
@@ -110,6 +110,8 @@ func build() -> Node3D:
 		_creature_gym()
 	if gym == "naresh":
 		_naresh_gym()
+	if gym == "net":
+		_net_gym()
 	if gym == "photo":
 		_photo_gym()
 	if gym == "storm":
@@ -682,6 +684,46 @@ func _ghat_gym() -> Node3D:
 		pos.y = _h(pos.x, pos.z) + 0.25
 		player_spawns.append(Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), pos))
 	return world
+
+
+## The online co-op test gym (`--net=host|join`, scripts/net/NetCoop.gd): the base yard plus one two-person job, a
+## wall behind the players' spawn with a heavy shutter in it. One holds the shutter's handle (it rolls up while held,
+## drops when let go), the other walks through. Copied from the Naresh gym's shutter, handle on the spawn side.
+const NET_WALL_Z := 52.0
+const NET_GAP_X := -7.0
+
+func _net_gym() -> void:
+	var stone := ToonMat.make(C_STONE)
+	var steel := ToonMat.make(Color(0.55, 0.58, 0.62))
+	var z := NET_WALL_Z
+	var wall := StaticBody3D.new()
+	wall.name = "NetWall"
+	for span in [[-22.0, NET_GAP_X - 1.5], [NET_GAP_X + 1.5, 8.0]]:
+		var sz := Vector3(float(span[1]) - float(span[0]), 2.6, 0.4)
+		var at := Vector3((float(span[0]) + float(span[1])) * 0.5, 1.3, z)
+		wall.add_child(Build.box(sz, stone, at, Vector3.ZERO, "Wall"))
+		wall.add_child(_box_shape(sz, Transform3D(Basis(), at)))
+	var lat := Vector3(NET_GAP_X, 2.45, z)
+	wall.add_child(Build.box(Vector3(3.0, 0.3, 0.4), stone, lat, Vector3.ZERO, "Lintel"))
+	wall.add_child(_box_shape(Vector3(3.0, 0.3, 0.4), Transform3D(Basis(), lat)))
+	world.add_child(wall)
+	var shutter := _gym_gate("NetShutter", Vector3(NET_GAP_X, 0, z), Vector3(2.9, 2.3, 0.12), steel)
+	var handle := Workable.new()
+	handle.name = "NetShutterHandle"
+	handle.kind = "hold"
+	handle.label = "shutter"
+	handle.verb = "hold up"
+	handle.work_s = 1.2
+	handle.close_s = 0.8
+	handle.stand = Vector3(0, 0, -0.9)
+	handle.add_child(Build.box(Vector3(0.5, 0.12, 0.12), ToonMat.make(Color(0.9, 0.7, 0.2)), Vector3.ZERO, Vector3.ZERO, "Grip"))
+	handle.add_child(_box_shape(Vector3(0.6, 0.4, 0.4), Transform3D.IDENTITY))
+	handle.position = Vector3(NET_GAP_X + 2.1, 1.1, z - 0.35)
+	handle.on_amount = func(a: float): shutter.position.y = a * 2.2
+	world.add_child(handle)
+	poi["net_handle"] = handle.position
+	poi["net_gap"] = Vector3(NET_GAP_X, 0, z)
+	world.add_child(Build.label3d("SHUTTER: one holds, one walks through", Vector3(NET_GAP_X, 3.2, z - 0.3), Vector3(0, 180, 0), 0.45, Color(1, 0.95, 0.7)))
 
 
 ## A gate panel that slides up out of a doorway (its collider goes with it).

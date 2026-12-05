@@ -78,6 +78,13 @@ func _ready() -> void:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--gym"):
 				gym = a.get_slice("=", 1) if a.contains("=") else "base"
+	# online co-op test (scripts/net/NetCoop.gd): its own small map unless a gym was named
+	var net_mode := NetCoop.wanted()
+	if net_mode != "" and gym == "":
+		gym = "net"
+	if OS.get_cmdline_user_args().has("--nettest"):
+		testing = true                 # scripted: never grab the mouse
+		PlayTest.send_window_behind()
 	var has_playtest := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
@@ -163,6 +170,11 @@ func _ready() -> void:
 	if not testing and not shot_mode:
 		settings.apply_graphics(self)
 		settings.apply_display()
+	if net_mode != "":
+		var net := NetCoop.new()
+		net.name = "NetCoop"
+		net.boot = self
+		add_child(net)
 
 
 # --- world ---------------------------------------------------------------------
