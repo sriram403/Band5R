@@ -75,6 +75,11 @@ var _epoch := -1
 var local_dev: InputDevice
 var _press_count := {}
 var _in_seq := 0
+## Every input packet also carries the steps before it: a lost one (unreliable, and an older packet arriving after a
+## newer one is dropped) left the host one step behind my prediction, a 7 cm correction each time (2026-12-05: 38 in
+## one walk at 0 ms lag, each right after a step number the host never got).
+const INPUT_REDUNDANCY := 3
+var _sent: Array = []
 var starved := 0                     ## frames drawn with no newer snapshot to move towards
 var _role_was := ["", ""]
 var view_delay_ms := 0.0             ## how old what I see is (one-way delay + INTERP_S), from the clocks
@@ -345,10 +350,11 @@ func _flush() -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func rx_input(p: Dictionary) -> void:
-	_bytes_in += var_to_bytes([p]).size()
+func rx_input(ps: Array) -> void:
+	_bytes_in += var_to_bytes([ps]).size()
 	if remote != null:
-		remote.feed(p)
+		for p in ps:
+			remote.feed(p)          # the ones it already has are skipped
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -369,7 +375,7 @@ func rx_snap(s: Dictionary) -> void:
 			_auth = s["a"]
 			_auth_new = true
 		if s.has("v"):
-			_van_on_snap(s["v"])
+			_van_on_snap(s)
 	while _snaps.size() > 40:
 		_snaps.pop_front()
 
@@ -401,6 +407,7 @@ func _physics_process(delta: float) -> void:
 		if _snap_acc >= 1.0 / SNAP_HZ - 0.0001:
 			_snap_acc = fmod(_snap_acc, 1.0 / SNAP_HZ)
 			send(&"rx_snap", [_build_snap()])
+		_van_q = remote.applied_q            # the van's state in the NEXT tick is after this tick's forces
 		_log_t += delta
 		if _log_t >= 1.0 / 60.0:
 			_log_t = 0.0
@@ -409,6 +416,7 @@ func _physics_process(delta: float) -> void:
 		var rec := NetTickInput.record(local_dev, my_yaw)
 		_send_input()
 		_predict_tick(rec, delta)
+		_van_tick(rec, delta)
 
 
 func _process(delta: float) -> void:
@@ -467,7 +475,7 @@ func _build_snap() -> Dictionary:
 	var walking := _p2_walking(p2)
 	var a := [remote.applied_q, p2.global_position, p2.velocity, p2._plan_vel, p2._shove, p2.crouching, p2.eye_height, walking]
 	return {"t": sim_now(), "q": _snap_seq, "p": ps, "c": c.global_transform, "kmh": c.linear_velocity.length() * 3.6,
-		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_auth()}
+		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_snap_part()}
 
 
 ## Called from RemoteInput.poll at the start of each physics tick, before the players move.
@@ -529,8 +537,11 @@ func _send_input() -> void:
 		if d.just_pressed(a):
 			_press_count[a] = int(_press_count.get(a, 0)) + 1
 	_in_seq += 1
-	send(&"rx_input", [{"q": _in_seq, "m": d.move(), "th": d.throttle(), "br": d.brake(), "st": d.steer(),
-		"h": held, "pc": _press_count.duplicate(), "y": my_yaw, "p": my_pitch, "sy": my_seat_yaw, "e": _epoch}])
+	_sent.append({"q": _in_seq, "m": d.move(), "th": d.throttle(), "br": d.brake(), "st": d.steer(),
+		"h": held, "pc": _press_count.duplicate(), "y": my_yaw, "p": my_pitch, "sy": my_seat_yaw, "e": _epoch})
+	while _sent.size() > INPUT_REDUNDANCY:
+		_sent.pop_front()
+	send(&"rx_input", [_sent.duplicate()])
 
 
 func _local_look(delta: float) -> void:
@@ -613,7 +624,7 @@ func _apply_snaps() -> void:
 			p.global_position = (pa[0] as Vector3).lerp(pb[0], k)
 			p.rotation.y = lerp_angle(float(pa[1]), float(pb[1]), k) if i != me else my_yaw
 		else:
-			p.global_transform = p.seat.global_transform
+			p.global_transform = p.seat.get_global_transform_interpolated() if van_predicting else p.seat.global_transform
 		if not (i == me and predicting and p.seat == null):
 			p.eye_height = lerpf(float(pa[4]), float(pb[4]), k)
 			p.crouching = p.eye_height < PlayerRig.STAND_HEIGHT - 0.3
@@ -627,6 +638,8 @@ func _apply_snaps() -> void:
 
 
 func _set_seat(p: PlayerRig, role: String) -> void:
+	# seated, the body's capsule is off (as PlayerRig.enter_seat does): inside the van it would fight a live van
+	(p.get_node("Collider") as CollisionShape3D).disabled = role != ""
 	if role == "":
 		p.seat = null
 		p.vehicle = null
@@ -782,10 +795,11 @@ func _log_join() -> void:
 	if _snaps.is_empty() or _log == null:
 		return
 	var c := boot.camper
+	var cv := c.get_global_transform_interpolated().origin      # where it is DRAWN (predicted: between ticks)
 	var a: Workable = works[0] if not works.is_empty() else null
 	var p1: Vector3 = boot.players[0].global_position
 	var p2: Vector3 = p2_body_view()          # where Player 2 is DRAWN on this screen
-	_log.store_line("%.4f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%d" % [now(), phase, c.global_position.x, c.global_position.z,
+	_log.store_line("%.4f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%d" % [now(), phase, cv.x, cv.z,
 		p1.x, p1.z, p2.x, p2.z, a.amount if a else 0.0, starved, rtt_ms, (1 if predicting else 0) + (2 if van_predicting else 0)])
 
 
@@ -855,10 +869,178 @@ var van_predicting := false
 ## experiment, option b: the host's van drawn ahead by the measured delay, for the driver only) or "interp" (as before).
 var van_mode := "predict"
 
+## Option (a), chosen 2026-12-05 by measurement (option b, `extrap`, still waited for the input's round trip: 305 ms to
+## 10 cm at 200 ms lag, and it wobbled a parked van). While Player 2 drives, the joining game runs the van itself: its
+## body is live in the physics again and gets the same pedal forces as on the host (Camper.drive_forces) from Player
+## 2's own controls, each tick. The host sends the van's state after Player 2's step `ack` (velocities here, the
+## transform is the snapshot's "c"); the joiner compares it with its own record of that step and eases the difference
+## into its van over a few ticks (moving its record along too, so the next comparison is fair). A big difference
+## snaps. No replay: a VehicleBody3D can't be stepped on its own.
+const VAN_BLEND := 0.15              ## of the difference taken each tick (~0.1 s to mostly gone)
+const VAN_SNAP_M := 2.5
+const VAN_SNAP_RAD := 0.35
+var _van_q := 0                      ## host: the step whose forces the van's state now follows
+var _van_auth: Array = []            ## joiner: [v, transform] from the newest snapshot ([] = Player 2 isn't driving)
+var _van_new := false
+var _van_hist: Array = []            ## {q, xf, lv, av, st}: my van after step q, oldest first
+var _van_err := {}                   ## {p, r, lv, av}: the difference still being eased in
+var _van_pb := -1                    ## the host's parking brake as last seen (-1 none yet)
+var van_corr_n := 0
+var van_corr_snaps := 0
+var van_corr_max := 0.0
+var van_corr_sum := 0.0
 
-func _van_auth() -> Array:
-	return []
+
+## Host: the van's velocities and pedal state for the joiner to correct from, only while Player 2 drives.
+func _van_snap_part() -> Array:
+	var c := boot.camper
+	if boot.players[1].seat_role != "driver":
+		return []
+	return [_van_q, c.linear_velocity, c.angular_velocity, c.parking_brake, c.freeze, c._steer]
 
 
-func _van_on_snap(_v: Array) -> void:
-	pass
+func _van_on_snap(s: Dictionary) -> void:
+	var v: Array = s["v"]
+	_van_auth = [] if v.is_empty() else [v, s["c"]]
+	_van_new = not v.is_empty()
+
+
+func _van_tick(rec: Dictionary, delta: float) -> void:
+	var c := boot.camper
+	var driving := not _snaps.is_empty() and String(_snaps[-1][1]["p"][me][5]) == "driver"
+	var want := van_mode == "predict" and driving and not _van_auth.is_empty()
+	if want and not van_predicting:
+		_van_start()
+	elif not want and van_predicting and not driving:
+		_van_stop()
+	if not van_predicting:
+		return
+	if _van_new:
+		_van_new = false
+		_van_reconcile()
+	_van_ease()
+	_van_hist.append({"q": _in_seq - 1, "xf": c.global_transform, "lv": c.linear_velocity, "av": c.angular_velocity})
+	while _van_hist.size() > 240:
+		_van_hist.pop_front()
+	var v: Array = _van_auth[0]
+	if int(v[3]) != _van_pb:
+		_van_pb = int(v[3])
+		c.parking_brake = bool(v[3])     # the host changed it (a handbrake press, or drive-away): follow
+	var still := float(rec["th"]) < 0.01 and float(rec["br"]) < 0.01
+	c.freeze = bool(v[4]) and still      # parked on the host and no pedal here
+	c.drive_forces(delta, float(rec["th"]), float(rec["br"]), float(rec["st"]))
+
+func _van_start() -> void:
+	var c := boot.camper
+	var v: Array = _van_auth[0]
+	c.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE      # a live body again (its scripts stay off)
+	c.freeze = false
+	# it comes back asleep from being a still shape, and setting engine_force wakes nothing: it sat with the throttle
+	# floored (2026-12-05)
+	c.can_sleep = false
+	c.sleeping = false
+	c.global_transform = _van_auth[1]
+	c.linear_velocity = v[1]
+	c.angular_velocity = v[2]
+	c._steer = float(v[5])
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # drawn between its own ticks
+	c.reset_physics_interpolation()
+	_van_hist.clear()
+	_van_err = {}
+	_van_new = false
+	_van_pb = -1
+	van_predicting = true
+	_note("van prediction on (Player 2 drives)")
+	_corr_line("van_start", -1.0, 0.0, true, 0)
+
+
+func _van_stop() -> void:
+	var c := boot.camper
+	van_predicting = false
+	c.engine_force = 0.0
+	c.can_sleep = true
+	c.disable_mode = CollisionObject3D.DISABLE_MODE_MAKE_STATIC
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	_van_hist.clear()
+	_van_err = {}
+	_note("van prediction off")
+
+
+## The host's van after step `ack` against mine after the same step: the difference becomes `_van_err`.
+func _van_reconcile() -> void:
+	var v: Array = _van_auth[0]
+	var hx: Transform3D = _van_auth[1]
+	var ack := int(v[0])
+	while not _van_hist.is_empty() and int(_van_hist[0]["q"]) < ack:
+		_van_hist.pop_front()
+	if _van_hist.is_empty() or int(_van_hist[0]["q"]) != ack:
+		return
+	var h: Dictionary = _van_hist[0]
+	var mx: Transform3D = h["xf"]
+	# On the ground plane only: where it is, which way it points, how fast it goes and turns. Height, pitch and roll
+	# are the suspension's, and both games ride the same ground: nudging them every tick fought the springs (the
+	# first try shook the joiner's van to several m/s of bounce, 2026-12-05).
+	var e_p: Vector3 = hx.origin - mx.origin
+	var size := e_p.length()
+	var e_r: Quaternion = (hx.basis.get_rotation_quaternion() * mx.basis.get_rotation_quaternion().inverse()).normalized()
+	var big := size > VAN_SNAP_M or e_r.get_angle() > VAN_SNAP_RAD
+	var yaw_err := wrapf(hx.basis.get_euler().y - mx.basis.get_euler().y, -PI, PI)
+	var e_lv: Vector3 = (v[1] as Vector3) - (h["lv"] as Vector3)
+	var e_av: Vector3 = (v[2] as Vector3) - (h["av"] as Vector3)
+	if not big:
+		e_p.y = 0.0
+		e_r = Quaternion(Vector3.UP, yaw_err)
+		e_lv.y = 0.0
+		e_av = Vector3(0.0, e_av.y, 0.0)
+	_van_err = {"p": e_p, "r": e_r, "lv": e_lv, "av": e_av}
+	size = e_p.length()
+	var snapped := big
+	if size > AGREE_M:
+		van_corr_n += 1
+		van_corr_max = maxf(van_corr_max, size)
+		van_corr_sum += size
+	if snapped:
+		van_corr_snaps += 1
+		_van_shift(e_p, e_r, _van_err["lv"], _van_err["av"])
+		_van_err = {}
+		boot.camper.reset_physics_interpolation()
+	_corr_line("van", size, rad_to_deg(e_r.get_angle()), snapped, _van_hist.size())
+
+
+## Ease a part of the remaining difference into my van (and my record of it) this tick.
+func _van_ease() -> void:
+	if _van_err.is_empty():
+		return
+	var f := VAN_BLEND
+	var dp: Vector3 = _van_err["p"] * f
+	var dr: Quaternion = Quaternion.IDENTITY.slerp(_van_err["r"], f)
+	var dlv: Vector3 = _van_err["lv"] * f
+	var dav: Vector3 = _van_err["av"] * f
+	_van_err["p"] = _van_err["p"] - dp
+	_van_err["r"] = Quaternion.IDENTITY.slerp(_van_err["r"], 1.0 - f)
+	_van_err["lv"] = _van_err["lv"] - dlv
+	_van_err["av"] = _van_err["av"] - dav
+	_van_shift(dp, dr, dlv, dav)
+	if (_van_err["p"] as Vector3).length() < 0.0005 and (_van_err["lv"] as Vector3).length() < 0.001:
+		_van_err = {}
+
+
+func _van_shift(dp: Vector3, dr: Quaternion, dlv: Vector3, dav: Vector3) -> void:
+	var c := boot.camper
+	var b := Basis(dr)
+	var xf := c.global_transform
+	c.global_transform = Transform3D(b * xf.basis, xf.origin + dp)
+	# as impulses: setting linear_velocity / angular_velocity writes back the value read at the start of the tick,
+	# which wiped out that tick's suspension push (applied after it was read) and the van sank 36 cm onto its belly
+	# (2026-12-05)
+	if dlv != Vector3.ZERO:
+		c.apply_central_impulse(dlv * c.mass)
+	if dav != Vector3.ZERO:
+		var st := PhysicsServer3D.body_get_direct_state(c.get_rid())
+		if st != null:
+			c.apply_torque_impulse(st.inverse_inertia_tensor.inverse() * dav)
+	for h in _van_hist:
+		var hx: Transform3D = h["xf"]
+		h["xf"] = Transform3D(b * hx.basis, hx.origin + dp)
+		h["lv"] = (h["lv"] as Vector3) + dlv
+		h["av"] = (h["av"] as Vector3) + dav

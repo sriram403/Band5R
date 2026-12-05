@@ -90,7 +90,9 @@ func _host(delta: float) -> void:
 				_board()
 				_go("board")
 		"board":
-			if t > 2.0:
+			# settled on its wheels first (it is dropped from 0.9 m up): a still van, so the baseline probe below times
+			# the throttle and not the last of the bounce
+			if t > 2.0 and c.linear_velocity.length() < 0.05:
 				c.parking_brake = false
 				if not c.engine_on:
 					c.toggle_engine()
@@ -108,7 +110,13 @@ func _host(delta: float) -> void:
 		"brake":
 			dev.s_throttle = 0.0
 			dev.s_brake = 1.0
-			if c.linear_velocity.length() < 0.5 and t > 1.0:
+			# fully stopped before the swap (it was < 0.5 m/s: the van then rolled on at ~0.3 m/s into P2's throttle, which
+			# the 2 cm probe read as a reaction before any could arrive). Held S at a crawl is reverse: the handbrake
+			# finishes the stop.
+			if c.linear_velocity.length() < 0.5:
+				dev.s_brake = 0.0
+				c.parking_brake = true
+			if c.linear_velocity.length() < 0.05 and t > 1.0:
 				dev.release()
 				_swap_seats()
 				_go("p2drive")
@@ -164,7 +172,9 @@ func _board() -> void:
 	c.linear_velocity = Vector3.ZERO
 	c.angular_velocity = Vector3.ZERO
 	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), r.point(i) + Vector3.UP * 0.9)
-	c.reset_physics_interpolation()
+	# awake and unfrozen while it settles (a frozen van hung 0.9 m up until the drive began, then dropped: the
+	# baseline probe timed the drop, 65 ms)
+	c.snap_visuals()
 	boot.players[0].enter_seat(c, c.seat_nodes["driver"], "driver")
 	boot.players[1].enter_seat(c, c.seat_nodes["passenger"], "passenger")
 	_lap_start_i = i

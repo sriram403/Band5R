@@ -5,6 +5,17 @@ extends SceneTree
 ##   tools/run_game.sh --headless -s res://scripts/net/NetAnalyze.gd -- <lag ms> [<lag ms> ...]
 ## Per lag: how far behind the joiner's picture of the van is (in ms and metres at speed), how smooth it moves
 ## frame to frame, how often there was no newer snapshot to move to, and the shutter's delay.
+## Since the prediction (2026-12-05) also: input to screen (results_<side>_lag<N>.txt), the corrections the joiner
+## made to its predicted Player 2 and van (corr_lag<N>.csv), how smooth Player 2 walks and the van drives on P2's
+## screen, and CHECK lines that fail the run (exit code 1) if the prediction stops working.
+
+## The checks: each would fail without the prediction (before it, 2026-12-05: P2 moved on its own screen 144 / 256 /
+## 375 ms after the key at 0 / 100 / 200 ms lag, to 10 cm; the van 236 / 322 / 378 ms).
+const WALK_FIRST_MS := 50.0      ## P2 forward -> its view moves 2 cm, every lag
+const VAN_FIRST_MS := 150.0      ## P2 throttle -> the van moves 2 cm on P2's screen, every lag
+const CORR_MAX_M := 0.05         ## no blended (unsnapped) foot correction bigger than this
+const UNEVEN_MAX := 3.0          ## % of walking frames more than 25 % off a smooth step
+var failed := false
 
 var host: Array = []     ## [t, phase, vx, vz, kmh, p1x, p1z, p2x, p2z, shutter]
 var join: Array = []
@@ -14,11 +25,12 @@ func _init() -> void:
 	var out := ""
 	for a in OS.get_cmdline_user_args():
 		out += _one(int(a)) + "\n"
+	out += "OVERALL: %s\n" % ("FAIL" if failed else "PASS")
 	print(out)
 	var f := FileAccess.open("user://net/summary.txt", FileAccess.WRITE)
 	f.store_string(out)
 	f.close()
-	quit()
+	quit(1 if failed else 0)
 
 
 func _read(path: String) -> Array:
@@ -147,7 +159,8 @@ func _one(lag: int) -> String:
 	s += "  van motion: %d frames while driving, %.1f %% uneven (step >25 %% off smooth), %d frames with no movement\n" % [
 		frames, 100.0 * rough / maxf(steps_ratio.size(), 1), dup]
 	s += "  shutter on P2's screen: %.0f ms behind (median of %d frames)\n" % [_median(sh_delays), sh_delays.size()]
-	s += "  last starved count (frames with no newer snapshot): %d of %d drawn" % [int(join[-1][9]), join.size()]
+	s += "  last starved count (frames with no newer snapshot): %d of %d drawn\n" % [int(join[-1][9]), join.size()]
+	s += _prediction(lag)
 	return s
 
 
@@ -188,3 +201,130 @@ func _host_at_one(t: float, col: int) -> float:
 			hi = m
 	var k := (t - float(host[lo][0])) / maxf(float(host[hi][0]) - float(host[lo][0]), 1e-6)
 	return lerpf(host[lo][col], host[hi][col], k)
+
+
+# --- the prediction (2026-12-05) -------------------------------------------------------------
+
+func _probes(path: String) -> Dictionary:
+	var out := {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return out
+	while not f.eof_reached():
+		var c := f.get_line().split(",")
+		if c.size() >= 3 and c[0] == "probe":
+			out[",".join(c.slice(1, c.size() - 1))] = float(c[c.size() - 1])     # names hold commas
+		elif c.size() >= 2:
+			out[c[0]] = c
+	return out
+
+
+func _check(ok: bool, what: String) -> String:
+	if not ok:
+		failed = true
+	return "  CHECK %s: %s\n" % ["PASS" if ok else "FAIL", what]
+
+
+func _prediction(lag: int) -> String:
+	var jp := _probes("user://net/results_join_lag%d.txt" % lag)
+	var hp := _probes("user://net/results_host_lag%d.txt" % lag)
+	var s := "  input to screen, ms (2 cm = the first visible move; 10 cm = the measure of the first numbers):\n"
+	var rows := [["P2 forward, on P2's screen", jp, "walk first 2 cm (P2 presses forward)", "walk (P2 presses forward)"],
+		["P1 forward, host, no network", hp, "walk first 2 cm (P1 presses forward, host, local)", "walk (P1 presses forward, host, local)"],
+		["P2 throttle, van on P2's screen", jp, "drive first 2 cm (P2 presses the throttle)", "drive (P2 presses the throttle)"],
+		["P1 throttle 0.8, host, no network", hp, "drive first 2 cm (P1 presses the throttle, host, local)", "drive (P1 presses the throttle, host, local)"]]
+	for r in rows:
+		var d: Dictionary = r[1]
+		s += "    %-36s 2 cm %5s   10 cm %5s\n" % [r[0], _ms(d, r[2]), _ms(d, r[3])]
+	if hp.has("host_input"):
+		var h: PackedStringArray = hp["host_input"]
+		s += "  host input queue: %s ticks starved (P2 waited a tick), %s steps doubled, %s dropped\n" % [h[2], h[4], h[6]]
+	# corrections
+	var foot: Array = []
+	var foot_snaps := 0
+	var foot_big := 0
+	var van: Array = []
+	var van_snaps := 0
+	var f := FileAccess.open("user://net/corr_lag%d.csv" % lag, FileAccess.READ)
+	if f != null:
+		f.get_line()
+		while not f.eof_reached():
+			var c := f.get_line().split(",")
+			if c.size() < 7:
+				continue
+			if c[2] == "foot":
+				var sh := float(c[4])
+				if int(c[5]) == 1:
+					foot_snaps += 1
+				elif sh > 0.001:
+					foot.append(sh)
+					if sh > CORR_MAX_M:
+						foot_big += 1
+			elif c[2] == "van":
+				if int(c[5]) == 1:
+					van_snaps += 1
+				elif float(c[3]) > 0.002:
+					van.append(float(c[3]))
+	var fmax: float = _pct(foot.duplicate(), 1.0) if not foot.is_empty() else 0.0
+	var fmed: float = _median(foot.duplicate()) if not foot.is_empty() else 0.0
+	var vmax: float = _pct(van.duplicate(), 1.0) if not van.is_empty() else 0.0
+	var vmed: float = _median(van.duplicate()) if not van.is_empty() else 0.0
+	s += "  P2 on foot, corrections over 1 mm: %d blended (median %.1f cm, max %.1f cm, %d over %.0f cm), %d snapped (teleports, seats)\n" % [
+		foot.size(), 100.0 * fmed, 100.0 * fmax, foot_big, 100.0 * CORR_MAX_M, foot_snaps]
+	s += "  the van while P2 drives: %d snapshots off by over 2 mm (median %.1f cm, max %.1f cm), %d snapped\n" % [
+		van.size(), 100.0 * vmed, 100.0 * vmax, van_snaps]
+	# smoothness on P2's screen: P2 walking (cols 6, 7) and the van while P2 drives (cols 2, 3)
+	var w := _uneven(["walk"], 6, 1.0)
+	var v := _uneven(["p2drive"], 2, 1.0)
+	s += "  P2 walking, on P2's screen: %d frames, %.1f %% uneven (step >25 %% off its neighbours), %d steps backwards\n" % [w[0], w[1], w[2]]
+	s += "  the van while P2 drives, on P2's screen: %d frames, %.1f %% uneven, %d steps backwards\n" % [v[0], v[1], v[2]]
+	s += _check(_num(jp, "walk first 2 cm (P2 presses forward)") < WALK_FIRST_MS,
+		"P2 forward -> P2's view moves within %.0f ms (got %s)" % [WALK_FIRST_MS, _ms(jp, "walk first 2 cm (P2 presses forward)")])
+	s += _check(_num(jp, "drive first 2 cm (P2 presses the throttle)") < VAN_FIRST_MS,
+		"P2 throttle -> the van moves on P2's screen within %.0f ms (got %s)" % [VAN_FIRST_MS, _ms(jp, "drive first 2 cm (P2 presses the throttle)")])
+	s += _check(foot_big == 0, "no blended foot correction over %.0f cm (max %.1f cm)" % [100.0 * CORR_MAX_M, 100.0 * fmax])
+	s += _check(w[0] > 100 and w[1] < UNEVEN_MAX and w[2] == 0,
+		"P2 walks smoothly on its own screen (%.1f %% uneven of %d frames, under %.0f %%; %d backwards)" % [w[1], w[0], UNEVEN_MAX, w[2]])
+	return s
+
+
+func _num(d: Dictionary, k: String) -> float:
+	return float(d[k]) if d.has(k) and typeof(d[k]) == TYPE_FLOAT else 1e9
+
+
+func _ms(d: Dictionary, k: String) -> String:
+	return "%.0f" % float(d[k]) if d.has(k) and typeof(d[k]) == TYPE_FLOAT else "-"
+
+
+## Frame-to-frame steps of a drawn position in the given phases: [frames, % uneven, steps backwards]. A step is uneven
+## when its speed is more than 25 % off the median of the 8 steps round it (where those move faster than `min_speed`
+## m/s); backwards when it goes against the way the steps round it go (a rubber band).
+func _uneven(phases: Array, col: int, min_speed: float) -> Array:
+	var pts: Array = []     # [t, Vector2]
+	for j in join:
+		if phases.has(j[1]):
+			pts.append([float(j[0]), Vector2(j[col], j[col + 1])])
+	var vel: Array = []     # Vector2 per step
+	for i in range(1, pts.size()):
+		var dt: float = float(pts[i][0]) - float(pts[i - 1][0])
+		vel.append(((pts[i][1] as Vector2) - (pts[i - 1][1] as Vector2)) / maxf(dt, 1e-4))
+	var n := 0
+	var rough := 0
+	var back := 0
+	for i in range(4, vel.size() - 4):
+		var sp: Array = []
+		var dir := Vector2.ZERO
+		for k in range(i - 4, i + 5):
+			if k != i:
+				sp.append((vel[k] as Vector2).length())
+				dir += vel[k]
+		var med := _median(sp)
+		if med < min_speed:
+			continue
+		n += 1
+		var mv: Vector2 = vel[i]
+		if absf(mv.length() / med - 1.0) > 0.25:
+			rough += 1
+		if mv.dot(dir) < 0.0:
+			back += 1
+	return [n, 100.0 * rough / maxf(n, 1), back]
