@@ -6,12 +6,14 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **NEON TRIAL: the tower walk handed to Gemini 4 Neon (the user, 2026-12-04 ~18:15).** Neon (Antigravity,
-      high) owns the job in its own thread, builds with its own Neon children; Claude writes no game / test code,
-      only gives opinions when Neon asks; GPT review optional (drop if slow). Goal: steps 1-18 pass + one clean
-      video. Hand-over + live status: `notes/neon_trial/handoff_neon.md`. The brainstorm "why so slow" paused
-      (facts: `notes/adopt/brainstorm_time_facts.md`).
-- [~] **ADOPTION JOB: pathfinding + staged resume (2026-12-03, new thread; the user: "A, do this in a new thread").**
+- [x] **NEON TRIAL: the tower walk finished by Gemini 4 Neon, merged into `main` and pushed (2026-12-05, user OK = A).**
+      All 18 steps passed in one unbroken fresh 25 fps recorded take (`tower_20261204_234038_6040`, `DONE` in 573 s,
+      0 contacts, 0 alerts, stealth unseen); clean menu-trimmed video `adopt/appdata/videos/tower_puzzle_only.mp4`
+      (9:33) inspected end to end and approved by the user (A). 0 game-code edits, 4 fresh Neon children, ~1 h 46 min
+      active wall time, 48.8 meter game min, 0 Claude asks, 0 GPT reviews; 2 unreachable patrol rows retired per user
+      OK. Merged `adopt` (including `g16`) into `main` (`d36227d`), compile clean (0 errors), pushed to GitHub.
+      Full scorecard: `notes/neon_trial/handoff_neon.md`, `notes/adopt/adopt_result_C.md`.
+- [x] **ADOPTION JOB: pathfinding + staged resume (merged into `main` via `adopt` `d36227d`, 2026-12-05).**
       (0) **Fix-up 4 into main ON ITS OWN, DONE:** a FAIL now ends a walk's `until` wait (branch `untilfix`);
       plant `until_ignores_fail`, check `v8fix/until_fail` PROVED (clean 16 game ms to the end, planted 18.9 s;
       swapped pair NOT PROVED); ledger entry; ~1 game min (meter `extras/referee/meter_main_untilfix.log`).

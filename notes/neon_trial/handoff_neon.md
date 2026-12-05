@@ -107,7 +107,7 @@ parked, and what you'd do differently.
   - Clean user video (no dev menu): `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\tower_puzzle_only.mp4` (9:33)
   - Raw full take: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\tower.mp4` (9:41)
   - Full frame grids & key stills: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\tower_grids\`
-- Next action: waiting on the user to watch the video and decide whether to merge `adopt` into `g16`/`main` or polish any parked items first.
+- Next action: **MERGED & PUSHED (2026-12-05 13:08 IST, user OK = A).** `adopt` merged into `main` (`d36227d`, compile check clean with 0 script errors), notes updated, pushed to `origin/main`. Ready for the next puzzle or polish pass.
 - Final honest trial scorecard:
   - Active wall time: **~1 h 46 min**
   - Total game minutes (referee meter `extras\referee\meter_neon_1.log`): **48.8 proc / wall min** (Job 1: 7.8, Job 2: 12.4, Job 3: 14.8, Job 4: 13.8)
