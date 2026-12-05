@@ -9,7 +9,13 @@ extends Node
 ##   - sends its controls every physics tick (RemoteInput on the host reads them like a local pad);
 ##   - looks around at once on its own screen (the look angles go to the host as absolute values);
 ##   - runs no simulation of its own (its world is switched off) and shows the host's snapshots (30 a second),
-##     drawn INTERP_S behind the newest one so motion is smooth between them.
+##     drawn INTERP_S behind the newest one so motion is smooth between them;
+##   - EXCEPT Player 2's own body on foot (prediction, 2026-12-05): it walks at once on this screen with the same
+##     movement code as the host's (PlayerRig._walk, `net_predict`), one numbered step per physics tick. The host
+##     uses the same steps one per tick (RemoteInput's queue) and sends back which step its Player 2 is after, with
+##     where it is. The joiner restarts from there and replays its later steps (`_reconcile`): a small difference is
+##     blended out on the camera over ~0.1 s, a big one (a teleport, a seat) snaps;
+##   - and the van while Player 2 drives it (see `_van_*`).
 ## `--lag=<ms>` adds a fake round trip (half each way, with a little jitter) to every packet, both sides.
 ## `--nettest` makes both games play a fixed script (scripts/net/NetScript.gd) and log what each one shows.
 ##
@@ -73,6 +79,24 @@ var starved := 0                     ## frames drawn with no newer snapshot to m
 var _role_was := ["", ""]
 var view_delay_ms := 0.0             ## how old what I see is (one-way delay + INTERP_S), from the clocks
 
+# joiner: Player 2's own body, predicted (see the header)
+const SNAP_M := 1.0                  ## a correction bigger than this snaps instead of blending
+const BLEND_S := 0.1                 ## a small correction fades out on the camera with this time constant
+const AGREE_M := 0.002               ## the host's state this close to my step's: nothing to correct
+var predicting := false
+var _hist: Array = []                ## {q, rec, s}: my recorded steps (s = my state after it), oldest first
+var _auth: Array = []                ## Player 2 as the host has it in the newest snapshot (see _build_snap "a")
+var _auth_new := false
+var _tick_dev := NetTickInput.new()
+var _p2_prev := Vector3.ZERO         ## predicted body at the last two ticks (the camera draws between them)
+var _p2_cur := Vector3.ZERO
+var _p2_off := Vector3.ZERO          ## correction still being blended out on the camera
+var corr_n := 0                      ## corrections (the host disagreed by more than AGREE_M)
+var corr_snaps := 0
+var corr_max := 0.0
+var _corr_log: FileAccess
+var _results: FileAccess
+
 var label: Label
 var _log: FileAccess
 var _log_t := 0.0
@@ -120,6 +144,8 @@ func _ready() -> void:
 			test_mode = true
 		elif a == "--netcapture":
 			capture = true
+		elif a.begins_with("--vanmode="):
+			van_mode = a.substr(10)
 	jitter_ms = lag_ms * 0.1
 	me = 0 if is_host else 1
 	_list_things()
@@ -129,10 +155,13 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(LOG_DIR))
 	var tag := "%s_lag%d" % ["host" if is_host else "join", int(lag_ms)]
 	_log = FileAccess.open("%s/%s.csv" % [LOG_DIR, tag], FileAccess.WRITE)
+	_results = FileAccess.open("%s/results_%s.txt" % [LOG_DIR, tag], FileAccess.WRITE)
 	if is_host:
 		_log.store_line("wall,phase,van_x,van_z,van_kmh,p1_x,p1_z,p2_x,p2_z,shutter")
 	else:
-		_log.store_line("wall,phase,van_x,van_z,p1_x,p1_z,p2_x,p2_z,shutter,starved,rtt")
+		_log.store_line("wall,phase,van_x,van_z,p1_x,p1_z,p2_x,p2_z,shutter,starved,rtt,predicting")
+		_corr_log = FileAccess.open("%s/corr_lag%d.csv" % [LOG_DIR, int(lag_ms)], FileAccess.WRITE)
+		_corr_log.store_line("wall,phase,what,err_at_tick,shift,snapped,replayed")
 	if capture:
 		_frames_dir = "%s/frames_%s" % [LOG_DIR, tag]
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_frames_dir))
@@ -144,6 +173,7 @@ func _ready() -> void:
 		boot.world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed per drawn frame here
 		if boot.story != null:
 			boot.story.process_mode = Node.PROCESS_MODE_DISABLED
+		_keep_collision(boot.world)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_gone)
 	multiplayer.connected_to_server.connect(func(): _on_peer_connected(1))
@@ -186,6 +216,13 @@ func _note(s: String) -> void:
 	print("[net] %s" % s)
 
 
+## A line for NetAnalyze (user://net/results_<side>_lag<N>.txt).
+func result_line(s: String) -> void:
+	if _results != null:
+		_results.store_line(s)
+		_results.flush()
+
+
 # --- setup -------------------------------------------------------------------------
 
 func _list_things() -> void:
@@ -206,6 +243,19 @@ func _walk(n: Node, out: Array) -> void:
 		if c is RigidBody3D or c is Workable or c is VehicleWheel3D:
 			out.append(c)
 		_walk(c, out)
+
+
+## The joiner's world is switched off, and a switched-off body leaves the physics (Godot's default): the predicted
+## Player 2 would fall through the floor. Walls, floors and players stay solid (KEEP_ACTIVE: no scripts run, they
+## only collide); loose items and the van become still, solid shapes where the snapshots put them (MAKE_STATIC).
+## Areas stay out: a trigger firing here would run game logic on a game that must simulate nothing.
+func _keep_collision(n: Node) -> void:
+	for c in n.get_children():
+		if c is RigidBody3D:
+			(c as CollisionObject3D).disable_mode = CollisionObject3D.DISABLE_MODE_MAKE_STATIC
+		elif c is StaticBody3D or c is CharacterBody3D:
+			(c as CollisionObject3D).disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		_keep_collision(c)
 
 
 func _setup_devices() -> void:
@@ -315,6 +365,11 @@ func rx_snap(s: Dictionary) -> void:
 		_offset -= 0.0005                   # drift slowly, so a lasting change of delay is followed
 	if _snaps.is_empty() or t > float(_snaps[-1][0]):
 		_snaps.append([t, s])
+		if s.has("a"):
+			_auth = s["a"]
+			_auth_new = true
+		if s.has("v"):
+			_van_on_snap(s["v"])
 	while _snaps.size() > 40:
 		_snaps.pop_front()
 
@@ -351,7 +406,9 @@ func _physics_process(delta: float) -> void:
 			_log_t = 0.0
 			_log_host()
 	else:
+		var rec := NetTickInput.record(local_dev, my_yaw)
 		_send_input()
+		_predict_tick(rec, delta)
 
 
 func _process(delta: float) -> void:
@@ -371,6 +428,9 @@ func _process(delta: float) -> void:
 		_rate_t = 0.0
 	if not is_host:
 		_local_look(delta)
+		_p2_off *= exp(-delta / BLEND_S)
+		if _p2_off.length() < 0.0005:
+			_p2_off = Vector3.ZERO
 		_apply_snaps()
 		_place_camera()
 		_log_join()
@@ -402,21 +462,44 @@ func _build_snap() -> Dictionary:
 	var wk := []
 	for w in works:
 		wk.append((w as Workable).amount)
+	var p2: PlayerRig = boot.players[1]
+	# Player 2 as the host has it after the joiner's step `applied_q` (this tick's): the joiner corrects from it
+	var walking := _p2_walking(p2)
+	var a := [remote.applied_q, p2.global_position, p2.velocity, p2._plan_vel, p2._shove, p2.crouching, p2.eye_height, walking]
 	return {"t": sim_now(), "q": _snap_seq, "p": ps, "c": c.global_transform, "kmh": c.linear_velocity.length() * 3.6,
-		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase}
+		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_auth()}
 
 
 ## Called from RemoteInput.poll at the start of each physics tick, before the players move.
-func host_apply_look(p: Dictionary) -> void:
+func host_apply_look(p: Dictionary) -> bool:
 	var p2: PlayerRig = boot.players[1]
+	# no new step from the joiner this tick: Player 2 on foot waits for it (see RemoteInput)
+	p2.net_hold = remote.starved and _p2_walking(p2)
 	if p2.seat != _p2_seat:
 		_p2_seat = p2.seat
 		bump_epoch()                    # the host sat them down / got them out: its view wins until the joiner adopts it
 	if p.is_empty() or int(p.get("e", -9)) != host_epoch:
-		return
+		return false
 	p2.yaw = float(p["y"])
 	p2.pitch = float(p["p"])
 	p2._seat_yaw = float(p["sy"])
+	return true
+
+
+## RemoteInput fell behind: walk one of its queued steps now, before this tick's own (the same _walk the tick runs).
+## False when Player 2 isn't simply walking (then the step is dropped).
+func host_extra_step() -> bool:
+	var p2: PlayerRig = boot.players[1]
+	if not _p2_walking(p2) or p2.net_hold:
+		return false
+	p2.rotation.y = p2.yaw
+	p2._walk(get_physics_process_delta_time())
+	return true
+
+
+func _p2_walking(p2: PlayerRig) -> bool:
+	return p2.seat == null and p2.knocked_t <= 0.0 and p2.taken_hold <= 0.0 and not p2.swimming \
+		and p2.ladder == null and not p2.journal_open and not p2.map_open and not p2.plan_open
 
 
 ## The host moved Player 2's view itself (a teleport, a seat): joiner packets from before it are ignored.
@@ -495,10 +578,19 @@ func _apply_snaps() -> void:
 		my_pitch = float(sb["p"][1][2])
 		my_seat_yaw = float(sb["p"][1][3])
 	var c := boot.camper
-	c.global_transform = _lerp_xf(sa["c"], sb["c"], k)
 	c.engine_on = bool(sb["eng"])
-	for i in mini(wheels.size(), (sb["cw"] as Array).size()):
-		(wheels[i] as Node3D).transform = _lerp_xf(sa["cw"][i], sb["cw"][i], k)
+	if not van_predicting:
+		c.global_transform = _lerp_xf(sa["c"], sb["c"], k)
+		for i in mini(wheels.size(), (sb["cw"] as Array).size()):
+			(wheels[i] as Node3D).transform = _lerp_xf(sa["cw"][i], sb["cw"][i], k)
+		if van_mode == "extrap" and _snaps.size() >= 2 and String(_snaps[-1][1]["p"][me][5]) == "driver":
+			# option (b): the newest two snapshots carried forward to the host's time when my input of NOW reaches
+			# it: my clock + offset (= host clock - one way) + the ping (one way back, one way out)
+			var s0: Array = _snaps[-2]
+			var s1: Array = _snaps[-1]
+			var te := now() + _offset + maxf(rtt_ms, 0.0) * 0.001       # offset already takes off one way
+			var kx := (te - float(s0[0])) / maxf(float(s1[0]) - float(s0[0]), 0.0001)
+			c.global_transform = (s0[1]["c"] as Transform3D).interpolate_with(s1[1]["c"], kx)
 	for i in mini(bodies.size(), (sb["b"] as Array).size()):
 		if is_instance_valid(bodies[i]):
 			(bodies[i] as Node3D).global_transform = _lerp_xf(sa["b"][i], sb["b"][i], k)
@@ -510,19 +602,23 @@ func _apply_snaps() -> void:
 		var p: PlayerRig = boot.players[i]
 		var pa: Array = sa["p"][i]
 		var pb: Array = sb["p"][i]
-		var role: String = pb[5]
+		# my own seat follows the NEWEST snapshot (my body is predicted on foot, not drawn from the past)
+		var role: String = pb[5] if i != me else String(_snaps[-1][1]["p"][i][5])
 		if role != _role_was[i]:
 			_set_seat(p, role)
 			_role_was[i] = role
-		if p.seat == null:
+		if i == me and predicting and p.seat == null:
+			pass                            # placed by the prediction (_predict_tick); the camera blends it
+		elif p.seat == null:
 			p.global_position = (pa[0] as Vector3).lerp(pb[0], k)
 			p.rotation.y = lerp_angle(float(pa[1]), float(pb[1]), k) if i != me else my_yaw
 		else:
 			p.global_transform = p.seat.global_transform
-		p.eye_height = lerpf(float(pa[4]), float(pb[4]), k)
-		p.crouching = p.eye_height < PlayerRig.STAND_HEIGHT - 0.3
-		if p.seat == null:
-			p._pose_avatar(1.0)
+		if not (i == me and predicting and p.seat == null):
+			p.eye_height = lerpf(float(pa[4]), float(pb[4]), k)
+			p.crouching = p.eye_height < PlayerRig.STAND_HEIGHT - 0.3
+			if p.seat == null:
+				p._pose_avatar(1.0)
 		p.flashlight.visible = bool(pb[7])
 		p.beam.visible = bool(pb[7])
 		if i == me and p.prompt_text != String(pb[6]):
@@ -553,11 +649,133 @@ func _place_camera() -> void:
 		return
 	var xf: Transform3D
 	if p.seat != null:
-		xf = p.seat.global_transform * Transform3D(Basis.from_euler(Vector3(my_pitch, my_seat_yaw, 0)), Vector3(0, PlayerRig.SEATED_EYE, 0))
+		var sx: Transform3D = p.seat.global_transform
+		if van_predicting:
+			sx = p.seat.get_global_transform_interpolated()
+		xf = sx * Transform3D(Basis.from_euler(Vector3(my_pitch, my_seat_yaw, 0)), Vector3(0, PlayerRig.SEATED_EYE, 0))
 	else:
-		xf = Transform3D(Basis.from_euler(Vector3(my_pitch, my_yaw, 0)), p.global_position + Vector3(0, p.eye_height, 0))
+		xf = Transform3D(Basis.from_euler(Vector3(my_pitch, my_yaw, 0)), p2_body_view() + Vector3(0, p.eye_height, 0))
 	p.cam.global_transform = xf
 	p.cam.fov = p.base_fov
+
+
+## Where Player 2's body is drawn on this screen: predicted, between the last two physics ticks, plus whatever
+## correction is still being blended out; otherwise where the snapshots put it.
+func p2_body_view() -> Vector3:
+	if predicting and boot.players[1].seat == null:
+		return _p2_prev.lerp(_p2_cur, Engine.get_physics_interpolation_fraction()) + _p2_off
+	return boot.players[1].global_position
+
+
+# --- joiner: Player 2's own body, predicted -----------------------------------------------
+
+## Each physics tick: correct from the host's newest state if one came in, then take this tick's step.
+func _predict_tick(rec: Dictionary, delta: float) -> void:
+	if _auth_new:
+		_auth_new = false
+		_reconcile(delta)
+	if _snaps.is_empty():
+		return
+	_hist.append({"q": _in_seq, "rec": rec, "s": []})
+	while _hist.size() > 240:
+		_hist.pop_front()
+	if not predicting:
+		return
+	var p2: PlayerRig = boot.players[1]
+	_p2_prev = _p2_cur
+	_pred_step(rec, delta)
+	_hist[-1]["s"] = _state(p2)
+	_p2_cur = p2.global_position
+
+
+## One step of Player 2 on foot from a recorded tick: the host's own movement code (PlayerRig._walk), side effects off.
+func _pred_step(rec: Dictionary, delta: float) -> void:
+	var p2: PlayerRig = boot.players[1]
+	_tick_dev.rec = rec
+	p2.dev = _tick_dev
+	p2.net_predict = true
+	p2.yaw = float(rec["y"])
+	p2.rotation.y = p2.yaw
+	p2._walk(delta)
+	p2.dev = local_dev
+
+
+func _state(p: PlayerRig) -> Array:
+	return [p.global_position, p.velocity, p._plan_vel, p._shove, p.crouching, p.eye_height]
+
+
+## Put Player 2 in the host's state (`_auth` layout: [q, pos, vel, plan_vel, shove, crouching, eye]).
+func _set_state(p: PlayerRig, a: Array) -> void:
+	p.global_position = a[1]
+	p.velocity = a[2]
+	p._plan_vel = a[3]
+	p._shove = a[4]
+	if p.crouching != bool(a[5]):
+		p.crouching = bool(a[5])
+		p._capsule.height = PlayerRig.CROUCH_HEIGHT if p.crouching else PlayerRig.STAND_HEIGHT
+		(p.get_node("Collider") as CollisionShape3D).position.y = p._capsule.height * 0.5
+	p.eye_height = float(a[6])
+
+
+## The host's state of Player 2 after my step `a[0]` came in: if my own record of that step agrees, nothing to do;
+## else restart from the host's state and replay my later steps (the same inputs), then blend or snap the camera.
+func _reconcile(delta: float) -> void:
+	var a := _auth
+	var p2: PlayerRig = boot.players[1]
+	var hq := int(a[0])
+	while not _hist.is_empty() and int(_hist[0]["q"]) < hq:
+		_hist.pop_front()
+	if not bool(a[7]):
+		if predicting:
+			predicting = false
+			p2.net_predict = false
+			_note("prediction off (the host has Player 2 seated / busy)")
+		return
+	if p2.seat != null:
+		_set_seat(p2, "")
+		_role_was[me] = ""
+	var err := -1.0
+	if predicting and not _hist.is_empty() and int(_hist[0]["q"]) == hq and not (_hist[0]["s"] as Array).is_empty():
+		err = (_hist[0]["s"][0] as Vector3).distance_to(a[1])
+		if err < AGREE_M:
+			return
+	var before := _p2_cur
+	_set_state(p2, a)
+	var n := 0
+	for e in _hist:
+		if int(e["q"]) == hq:
+			e["s"] = _state(p2)
+		elif int(e["q"]) > hq:
+			_pred_step(e["rec"], delta)
+			e["s"] = _state(p2)
+			n += 1
+	var now_at := p2.global_position
+	if not predicting:
+		predicting = true
+		_p2_prev = now_at
+		_p2_cur = now_at
+		_p2_off = Vector3.ZERO
+		_note("prediction on (replayed %d steps)" % n)
+		_corr_line("start", err, 0.0, true, n)
+		return
+	var shift := before - now_at
+	var snapped := shift.length() > SNAP_M
+	corr_n += 1
+	corr_max = maxf(corr_max, shift.length())
+	if snapped:
+		corr_snaps += 1
+		_p2_off = Vector3.ZERO
+		_p2_prev = now_at
+	else:
+		_p2_off += shift
+		_p2_prev -= shift
+	_p2_cur = now_at
+	_corr_line("foot", err, shift.length(), snapped, n)
+
+
+func _corr_line(what: String, err: float, shift: float, snapped: bool, n: int) -> void:
+	if _corr_log != null:
+		_corr_log.store_line("%.4f,%s,%s,%.4f,%.4f,%d,%d" % [now(), phase, what, err, shift, 1 if snapped else 0, n])
 
 
 func _log_join() -> void:
@@ -566,25 +784,27 @@ func _log_join() -> void:
 	var c := boot.camper
 	var a: Workable = works[0] if not works.is_empty() else null
 	var p1: Vector3 = boot.players[0].global_position
-	var p2: Vector3 = boot.players[1].global_position
-	_log.store_line("%.4f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f" % [now(), phase, c.global_position.x, c.global_position.z,
-		p1.x, p1.z, p2.x, p2.z, a.amount if a else 0.0, starved, rtt_ms])
+	var p2: Vector3 = p2_body_view()          # where Player 2 is DRAWN on this screen
+	_log.store_line("%.4f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%d" % [now(), phase, c.global_position.x, c.global_position.z,
+		p1.x, p1.z, p2.x, p2.z, a.amount if a else 0.0, starved, rtt_ms, (1 if predicting else 0) + (2 if van_predicting else 0)])
 
 
 # --- measuring ------------------------------------------------------------------------
 
-## Time from now until `what` (a Callable returning a Vector3) moves more than 10 cm on THIS screen.
-func probe(name: String, what: Callable) -> void:
-	_probe[name] = {"t": now(), "from": what.call(), "what": what}
+## Time from now until `what` (a Callable returning a Vector3) moves more than `dist` m on THIS screen (10 cm: the
+## first numbers, 2026-12-05; 2 cm: the first visible move). Written to results_<side>_lag<N>.txt for NetAnalyze.
+func probe(name: String, what: Callable, dist := 0.10) -> void:
+	_probe[name] = {"t": now(), "from": what.call(), "what": what, "dist": dist}
 
 
 func _check_probes() -> void:
 	for n in _probe.keys():
 		var pr: Dictionary = _probe[n]
 		var at: Vector3 = (pr["what"] as Callable).call()
-		if at.distance_to(pr["from"]) > 0.10:
+		if at.distance_to(pr["from"]) > float(pr["dist"]):
 			var ms := (now() - float(pr["t"])) * 1000.0
 			_note("RESULT input_to_screen %s = %d ms (fake round trip %d)" % [n, int(ms), int(lag_ms)])
+			result_line("probe,%s,%.1f" % [n, ms])
 			_probe.erase(n)
 		elif now() - float(pr["t"]) > 5.0:
 			_note("RESULT input_to_screen %s = none in 5 s" % n)
@@ -616,7 +836,29 @@ func _grab_frame() -> void:
 
 
 func close_log() -> void:
+	if is_host and remote != null:
+		result_line("host_input,starved,%d,doubled,%d,dropped,%d" % [remote.repeats, remote.doubled, remote.dropped])
+	elif not is_host:
+		result_line("corrections,%d,snaps,%d,max,%.4f" % [corr_n, corr_snaps, corr_max])
+	if _corr_log != null:
+		_corr_log.flush()
 	if _log != null:
 		_log.flush()
 		_log.close()
 		_log = null
+
+
+# --- the van while Player 2 drives it ------------------------------------------------------
+
+var van_predicting := false
+## How the van is drawn while Player 2 drives it: "predict" (the default, `_van_*`), "extrap" (the 2026-12-05
+## experiment, option b: the host's van drawn ahead by the measured delay, for the driver only) or "interp" (as before).
+var van_mode := "predict"
+
+
+func _van_auth() -> Array:
+	return []
+
+
+func _van_on_snap(_v: Array) -> void:
+	pass

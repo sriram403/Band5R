@@ -21,6 +21,7 @@ var _lap_m := 0.0
 var _passed := false
 var _quit_t := -1.0
 var _seen_ph := ""
+var _p1_probed := false
 
 
 func _ready() -> void:
@@ -46,7 +47,12 @@ func _physics_process(delta: float) -> void:
 		_join(delta)
 
 
+## Short runs while building (`--netuntil=<phase>`: that phase becomes "done"; `--netlap=<s>`: the lap ends after
+## that many seconds). The full script is the default and the only one that counts as a pass.
 func _go(p: String) -> void:
+	for a in OS.get_cmdline_user_args():
+		if a == "--netuntil=" + p:
+			p = "done"
 	ph = p
 	t = 0.0
 	net.phase = p
@@ -70,7 +76,14 @@ func _host(delta: float) -> void:
 				_place(p2, Vector3(-8, 0.25, 40), 0.0)
 				_go("walk")
 		"walk":
-			dev.s_move = Vector2(0, 1) if t < 3.0 else (Vector2(-1, 0) if t < 5.0 else Vector2.ZERO)
+			if t >= 0.5 and not _p1_probed:
+				# the baseline: P1 on its own game, no network (what "no delay" looks like on the same probe); from
+				# 0.5 s in, once the camera has followed the teleport above (from t = 0 the jump itself read as 1 ms)
+				_p1_probed = true
+				var cam1 := func(): return boot.players[0].cam.global_position
+				net.probe("walk (P1 presses forward, host, local)", cam1)
+				net.probe("walk first 2 cm (P1 presses forward, host, local)", cam1, 0.02)
+			dev.s_move = Vector2.ZERO if t < 0.5 else Vector2(0, 1) if t < 3.0 else (Vector2(-1, 0) if t < 5.0 else Vector2.ZERO)
 			dev.s_look = Vector2(0.6, 0) if t > 5.0 else Vector2.ZERO
 			if t > 9.0:
 				dev.release()
@@ -82,9 +95,13 @@ func _host(delta: float) -> void:
 				if not c.engine_on:
 					c.toggle_engine()
 				_go("drive")
+				# the van's own baseline: P1 floors it on the host, no network (throttle 0.8 here, P2's is 1.0)
+				var van1 := func(): return c.get_global_transform_interpolated().origin
+				net.probe("drive (P1 presses the throttle, host, local)", van1)
+				net.probe("drive first 2 cm (P1 presses the throttle, host, local)", van1, 0.02)
 		"drive":
 			_drive_lap(delta)
-			if _lap_m > 2.0 * boot.builder.route.point_count() * 0.97 or t > 110.0:
+			if _lap_m > 2.0 * boot.builder.route.point_count() * 0.97 or t > 110.0 or t > _lap_cap():
 				dev.release()
 				net._note("RESULT lap %.0f m in %.1f s" % [_lap_m, t])
 				_go("brake")
@@ -225,7 +242,10 @@ func _join(delta: float) -> void:
 		dev.release()
 		net._note("sees phase %s" % p_ph)
 		if p_ph == "walk":
-			net.probe("walk (P2 presses forward)", func(): return boot.players[1].global_position)
+			# what P2 SEES: its camera (the first probe read the body: the same thing before the prediction)
+			var cam2 := func(): return boot.players[1].cam.global_position
+			net.probe("walk (P2 presses forward)", cam2)
+			net.probe("walk first 2 cm (P2 presses forward)", cam2, 0.02)
 		if p_ph == "done":
 			pass
 	t += delta
@@ -240,7 +260,9 @@ func _join(delta: float) -> void:
 		"p2drive":
 			if p2.seat_role == "driver":
 				if dev.s_throttle == 0.0 and t > 1.5 and t < 2.0:
-					net.probe("drive (P2 presses the throttle)", func(): return boot.camper.global_position)
+					var van := func(): return boot.camper.get_global_transform_interpolated().origin
+					net.probe("drive (P2 presses the throttle)", van)
+					net.probe("drive first 2 cm (P2 presses the throttle)", van, 0.02)
 				dev.s_throttle = 1.0 if t > 1.5 and t < 6.5 else 0.0
 				dev.s_brake = 1.0 if t >= 6.5 else 0.0
 		"shutter":
@@ -268,3 +290,10 @@ func _finish() -> void:
 	net._note("RESULT script finished; starved frames %d" % net.starved)
 	net.close_log()
 	_quit_t = 1.5
+
+
+func _lap_cap() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--netlap="):
+			return float(a.substr(9))
+	return 1e9

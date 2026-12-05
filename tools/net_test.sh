@@ -3,6 +3,8 @@
 # playing a fixed script (scripts/net/NetScript.gd): walk, a lap in the van, P2 drives, the shutter.
 #   tools/net_test.sh 100            fake round trip 100 ms (0 = none)
 #   CAPTURE=1 tools/net_test.sh 100  also save both windows as frames (for the video: tools/net_video.sh)
+#   NETARGS="--netuntil=board" ...   extra game arguments to both (short runs while building: --netuntil=<phase>,
+#                                    --netlap=<s>; the van mode: --vanmode=predict|extrap|interp)
 #   SHOW=1 ...                       windows in front (default: behind your windows, keyboard left alone)
 # Logs: appdata/nettest/host_<lag>.log, join_<lag>.log; the games' CSVs in appdata/nettest/FindingNaresh/net/.
 # To play it yourself instead (no script): two shells,
@@ -26,10 +28,10 @@ if [ -z "$SHOW" ]; then
 fi
 HL="$MPG_DATA/host_$LAG.log"
 JL="$MPG_DATA/join_$LAG.log"
-tools/run_game.sh --resolution 800x450 --position 0,40 -- --net=host --nettest --lag=$LAG $EXTRA > "$HL" 2>&1 &
+tools/run_game.sh --resolution 800x450 --position 0,40 -- --net=host --nettest --lag=$LAG $EXTRA $NETARGS > "$HL" 2>&1 &
 HP=$!
 sleep 3
-tools/run_game.sh --resolution 800x450 --position 806,40 -- --net=join --nettest --lag=$LAG $EXTRA > "$JL" 2>&1 &
+tools/run_game.sh --resolution 800x450 --position 806,40 -- --net=join --nettest --lag=$LAG $EXTRA $NETARGS > "$JL" 2>&1 &
 JP=$!
 echo "host pid $HP, joiner pid $JP (logs $HL, $JL)"
 wait $HP $JP
