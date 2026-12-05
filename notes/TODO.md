@@ -14,8 +14,14 @@ being built and tested), so this always shows where the work is right now.
       P2's screen 98 / 148 / 198 ms behind (1.3 / 2.0 / 2.6 m at 48 km/h), 1.7-1.9 % uneven frames, 0 starved;
       P2's own key to moving on P2's screen 144 / 256 / 375 ms, throttle to the van moving 236 / 322 / 378 ms;
       ~33 KB/s host to joiner. The user chose Steam friend invites (GodotSteam, Spacewar 480) for later: the seam is
-      `NetCoop._make_peer()`. Not done: Steam, own-movement prediction, everything outside the snapshot (sounds,
+      `NetCoop._make_peer()`. Not done: Steam, everything outside the snapshot (sounds,
       speedometer, mirrors, Naresh, creatures, story, saves, menus). Ledger entry 2026-12-05.
+  - [~] **No input delay for P2 (2026-12-05, same branch): built, checks pass at 0 / 100 ms; waits for the user's look
+        at `appdata/videos/net_test_lag200_predicted.avi`.** P2's PC moves P2 at once (prediction, host corrects) on
+        foot and runs the van itself while P2 drives (option a; option b measured 202 ms / wobbly at 100 ms).
+        P2 forward -> moves on P2's screen 13 ms at 0 / 100 / 200 ms lag (was 144 / 256 / 375 to 10 cm, now 40);
+        throttle -> van moves 104-112 ms (P1 locally 122). Corrections: 0 on foot, van under 1.2 cm. Passenger view
+        unchanged. Plant-back `--nopredict` fails the checks. Parked: `notes/ONLINE_FUTURE.md`.
 - [x] **NEON TRIAL: the tower walk finished by Gemini 4 Neon, merged into `main` and pushed (2026-12-05, user OK = A).**
       All 18 steps passed in one unbroken fresh 25 fps recorded take (`tower_20261204_234038_6040`, `DONE` in 573 s,
       0 contacts, 0 alerts, stealth unseen); clean menu-trimmed video `adopt/appdata/videos/tower_puzzle_only.mp4`

@@ -1754,3 +1754,30 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Could break:** nothing without the flags (Boot's two additions are skipped). With them: anything not in the
   snapshot is not seen by the joiner (see the test's report: speedometer, mirrors, sounds, Naresh, creatures...).
 - **Covered by:** `tools/net_test.sh 0|100|200` + NetAnalyze (no checks in the manifest: an experiment, not a feature).
+
+## 2026-12-05 Online co-op: no input delay for Player 2 (same branch `pc/2026-12-05-online-coop-test`; not merged, not pushed)
+- **Changed:**
+  - `net/NetCoop.gd`: the joining game predicts its own Player 2. **On foot:** each tick's input is numbered and kept;
+    the joiner runs the host's own movement code (`PlayerRig._walk`, side effects off) at once; the host sends back
+    the last step it applied with P2's state; the joiner replays from there and blends a small difference out over
+    0.1 s (over 1 m: snaps). **Driving (option a):** the joiner's van is a live body while P2 drives, run by the
+    same `Camper.drive_forces` from P2's input, pulled toward the host's van on the ground plane with impulses (big
+    errors snap). Passenger and P1-driving views unchanged (snapshots, 100 ms behind). Inputs carry the 2 steps
+    before them (lost packets). `--nopredict` = the old build (the plant-back), `--vanmode=extrap` = option b.
+    Joiner's switched-off world keeps its collision (`_keep_collision`); seated players' capsules off on the joiner.
+  - `net/RemoteInput.gd`: a queue, one input per host tick; none came: P2 on foot waits that tick (`net_hold`);
+    more than 3 waiting: an extra step.
+  - `net/TickInput.gd` (new): one recorded tick of input as an InputDevice.
+  - `player/PlayerRig.gd`: `net_predict` (skip side effects in `_walk`), `net_hold` (skip the tick). Both default off.
+  - `vehicle/Camper.gd`: steering / engine / brake moved out of `_physics_process` into `drive_forces()` (same code).
+  - `net/NetScript.gd`, `net/NetAnalyze.gd`: probes at 2 cm (first visible move) and 10 cm, the host's own P1 through
+    the same probes, correction logs, host-local smoothness baseline; CHECK lines, exit 1 on a fail.
+  - `tools/net_test.sh` (`NETARGS=`), `tools/net_video.sh` (`NAME=`, focus guard).
+- **Could break:** without `--net=` nothing (the new PlayerRig flags stay off; `drive_forces` is the same code moved).
+  With it: anything that changes P2's walk outside `_walk` (carried-item speed, shoves from others) shows as a
+  correction; the map / journal / plan open, swimming, ladders turn prediction off (drawn from snapshots as before).
+  The snapshot is ~1444 bytes, over ENet's 1392 (one warning; parked).
+- **Covered by:** `tools/net_test.sh 0|100` + NetAnalyze CHECKs (P2 forward -> view moves < 50 ms; throttle -> van
+  moves < 150 ms; no blended foot correction > 5 cm; P2 walks as smoothly as P1 locally, 0 steps backwards). Plant-back:
+  `NETARGS="--netuntil=toshutter --netlap=6 --nopredict" tools/net_test.sh 100` -> both latency CHECKs FAIL (220 / 341
+  ms). Split-screen unchanged: `GYM=base tools/run_test.sh enter,swap`, `tools/run_test.sh look`.
