@@ -13,7 +13,8 @@ Wi-Fi. Everything below is for a future build, not now.
 - Handle lost or out-of-order messages (only tested on one PC so far).
 - A warning on screen when the lag is too high.
 - Let the player with the better internet host (host choice, or a hint about who should host).
-- Predict the van fully on P2's screen when P2 drives (only if the simpler forward-guess isn't enough).
+- (Done 2026-12-05: P2's PC now runs the van itself while P2 drives.)
+- The host's update message is slightly over the size limit for one packet (1444 vs 1392 bytes): fine on one PC, check on real Wi-Fi.
 
 ## Parked: small faults seen in the first test (2026-12-05)
 - P2's hints show controller buttons ("[X]") even on a keyboard ("[E]"): the hint text is worded on the host.
