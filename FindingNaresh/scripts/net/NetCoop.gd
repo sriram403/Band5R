@@ -100,6 +100,8 @@ var corr_n := 0                      ## corrections (the host disagreed by more 
 var corr_snaps := 0
 var corr_max := 0.0
 var _corr_log: FileAccess
+## host: P1 where it is DRAWN each frame while walking (between ticks, wall clock): the local smoothness baseline
+var _view_log: FileAccess
 var _results: FileAccess
 
 var label: Label
@@ -151,6 +153,9 @@ func _ready() -> void:
 			capture = true
 		elif a.begins_with("--vanmode="):
 			van_mode = a.substr(10)
+		elif a == "--nopredict":
+			no_predict = true
+			van_mode = "interp"
 	jitter_ms = lag_ms * 0.1
 	me = 0 if is_host else 1
 	_list_things()
@@ -163,6 +168,8 @@ func _ready() -> void:
 	_results = FileAccess.open("%s/results_%s.txt" % [LOG_DIR, tag], FileAccess.WRITE)
 	if is_host:
 		_log.store_line("wall,phase,van_x,van_z,van_kmh,p1_x,p1_z,p2_x,p2_z,shutter")
+		_view_log = FileAccess.open("%s/hostview_lag%d.csv" % [LOG_DIR, int(lag_ms)], FileAccess.WRITE)
+		_view_log.store_line("wall,phase,p1_x,p1_z")
 	else:
 		_log.store_line("wall,phase,van_x,van_z,p1_x,p1_z,p2_x,p2_z,shutter,starved,rtt,predicting")
 		_corr_log = FileAccess.open("%s/corr_lag%d.csv" % [LOG_DIR, int(lag_ms)], FileAccess.WRITE)
@@ -442,6 +449,9 @@ func _process(delta: float) -> void:
 		_apply_snaps()
 		_place_camera()
 		_log_join()
+	elif _view_log != null and phase == "walk":
+		var v1: Vector3 = boot.players[0].get_global_transform_interpolated().origin
+		_view_log.store_line("%.4f,%s,%.3f,%.3f" % [now(), phase, v1.x, v1.z])
 	_check_probes()
 	_update_label()
 	if capture:
@@ -684,6 +694,8 @@ func p2_body_view() -> Vector3:
 
 ## Each physics tick: correct from the host's newest state if one came in, then take this tick's step.
 func _predict_tick(rec: Dictionary, delta: float) -> void:
+	if no_predict:
+		return
 	if _auth_new:
 		_auth_new = false
 		_reconcile(delta)
@@ -795,7 +807,9 @@ func _log_join() -> void:
 	if _snaps.is_empty() or _log == null:
 		return
 	var c := boot.camper
-	var cv := c.get_global_transform_interpolated().origin      # where it is DRAWN (predicted: between ticks)
+	# where it is DRAWN: predicted, between its own ticks; else placed per frame (interpolation off here, and the
+	# interpolated transform can hold a stale value from before it was switched off)
+	var cv := c.get_global_transform_interpolated().origin if van_predicting else c.global_position
 	var a: Workable = works[0] if not works.is_empty() else null
 	var p1: Vector3 = boot.players[0].global_position
 	var p2: Vector3 = p2_body_view()          # where Player 2 is DRAWN on this screen
@@ -856,6 +870,8 @@ func close_log() -> void:
 		result_line("corrections,%d,snaps,%d,max,%.4f" % [corr_n, corr_snaps, corr_max])
 	if _corr_log != null:
 		_corr_log.flush()
+	if _view_log != null:
+		_view_log.flush()
 	if _log != null:
 		_log.flush()
 		_log.close()
@@ -868,6 +884,9 @@ var van_predicting := false
 ## How the van is drawn while Player 2 drives it: "predict" (the default, `_van_*`), "extrap" (the 2026-12-05
 ## experiment, option b: the host's van drawn ahead by the measured delay, for the driver only) or "interp" (as before).
 var van_mode := "predict"
+## `--nopredict`: the build before the prediction (Player 2 drawn from snapshots on foot and driving), the plant-back
+## for the NetAnalyze checks: with it they must FAIL.
+var no_predict := false
 
 ## Option (a), chosen 2026-12-05 by measurement (option b, `extrap`, still waited for the input's round trip: 305 ms to
 ## 10 cm at 200 ms lag, and it wobbled a parked van). While Player 2 drives, the joining game runs the van itself: its

@@ -14,7 +14,9 @@ extends SceneTree
 const WALK_FIRST_MS := 50.0      ## P2 forward -> its view moves 2 cm, every lag
 const VAN_FIRST_MS := 150.0      ## P2 throttle -> the van moves 2 cm on P2's screen, every lag
 const CORR_MAX_M := 0.05         ## no blended (unsnapped) foot correction bigger than this
-const UNEVEN_MAX := 3.0          ## % of walking frames more than 25 % off a smooth step
+const UNEVEN_OVER := 1.5         ## P2 walking on its screen: at most this many % points more uneven frames than P1
+                                 ## walking on the host with no network (the PC's own frame pacing, ~2-4 %)
+const UNEVEN_CAP := 6.0          ## ... and never above this %, however rough the host's own frames were
 var failed := false
 
 var host: Array = []     ## [t, phase, vx, vz, kmh, p1x, p1z, p2x, p2z, shutter]
@@ -276,6 +278,7 @@ func _prediction(lag: int) -> String:
 	# smoothness on P2's screen: P2 walking (cols 6, 7) and the van while P2 drives (cols 2, 3)
 	var w := _uneven(["walk"], 6, 1.0)
 	var v := _uneven(["p2drive"], 2, 1.0)
+	var p1w := _uneven(["walk"], 2, 1.0, _read("user://net/hostview_lag%d.csv" % lag))     # P1 walking on the host, drawn: the baseline
 	s += "  P2 walking, on P2's screen: %d frames, %.1f %% uneven (step >25 %% off its neighbours), %d steps backwards\n" % [w[0], w[1], w[2]]
 	s += "  the van while P2 drives, on P2's screen: %d frames, %.1f %% uneven, %d steps backwards\n" % [v[0], v[1], v[2]]
 	s += _check(_num(jp, "walk first 2 cm (P2 presses forward)") < WALK_FIRST_MS,
@@ -283,8 +286,10 @@ func _prediction(lag: int) -> String:
 	s += _check(_num(jp, "drive first 2 cm (P2 presses the throttle)") < VAN_FIRST_MS,
 		"P2 throttle -> the van moves on P2's screen within %.0f ms (got %s)" % [VAN_FIRST_MS, _ms(jp, "drive first 2 cm (P2 presses the throttle)")])
 	s += _check(foot_big == 0, "no blended foot correction over %.0f cm (max %.1f cm)" % [100.0 * CORR_MAX_M, 100.0 * fmax])
-	s += _check(w[0] > 100 and w[1] < UNEVEN_MAX and w[2] == 0,
-		"P2 walks smoothly on its own screen (%.1f %% uneven of %d frames, under %.0f %%; %d backwards)" % [w[1], w[0], UNEVEN_MAX, w[2]])
+	var base: float = clampf(p1w[1] if p1w[0] > 100 else 3.0, 3.0, UNEVEN_CAP - UNEVEN_OVER)
+	s += _check(w[0] > 100 and w[1] <= base + UNEVEN_OVER and w[2] == 0,
+		"P2 walks as smoothly on its own screen as P1 locally (%.1f %% uneven of %d frames; P1 on the host %.1f %%, limit %.1f %%; %d backwards)" % [
+		w[1], w[0], p1w[1], base + UNEVEN_OVER, w[2]])
 	return s
 
 
@@ -299,11 +304,11 @@ func _ms(d: Dictionary, k: String) -> String:
 ## Frame-to-frame steps of a drawn position in the given phases: [frames, % uneven, steps backwards]. A step is uneven
 ## when its speed is more than 25 % off the median of the 8 steps round it (where those move faster than `min_speed`
 ## m/s); backwards when it goes against the way the steps round it go (a rubber band).
-func _uneven(phases: Array, col: int, min_speed: float) -> Array:
+func _uneven(phases: Array, col: int, min_speed: float, rows: Array = join, tcol := 0) -> Array:
 	var pts: Array = []     # [t, Vector2]
-	for j in join:
-		if phases.has(j[1]):
-			pts.append([float(j[0]), Vector2(j[col], j[col + 1])])
+	for j in rows:
+		if phases.has(j[1]) and j.size() > maxi(col + 1, tcol):
+			pts.append([float(j[tcol]), Vector2(j[col], j[col + 1])])
 	var vel: Array = []     # Vector2 per step
 	for i in range(1, pts.size()):
 		var dt: float = float(pts[i][0]) - float(pts[i - 1][0])

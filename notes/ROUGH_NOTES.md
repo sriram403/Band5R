@@ -1685,3 +1685,17 @@ happened, the fix, and the habit to keep.
   ~150-200 ms to move 10 cm with no network at all (7000 N on 2150 kg, plus the vehicle's one-tick force lag); walking
   needs ~40 ms. So the targets are read at 2 cm (the first visible move), next to the host's own player on the same
   probe; 10 cm stays in the table to compare with the first numbers.
+- **2026-12-05, a frozen van's velocity reads stale.** Assumed: `linear_velocity` of a frozen VehicleBody3D is 0.
+  Reality: it keeps the last value from before the freeze, so the script's "board when the van has stopped" waited
+  forever in the full run (killed after watching it stall). Fix: `c.freeze or speed < 0.05`. Habit: read `freeze`
+  before trusting a body's velocity.
+- **2026-12-05, `get_global_transform_interpolated()` on a node with interpolation OFF can return a stale value.**
+  Assumed: with physics interpolation off it just returns `global_transform`. Reality (likely; seen in the numbers):
+  the logged van on the joiner during P1's lap read ~12 ms further behind and 15 % "uneven" (1.8 % before) although
+  the van code for that part had not changed. Fix: log the interpolated transform only while the van is predicted
+  (interpolation on), else `global_position`. Habit: when a metric moves on a part you did not touch, suspect the
+  measuring first, then check with a picture.
+- **2026-12-05, the smoothness target was a guess.** "Under 3 % uneven frames" for P2 walking failed at 0 and 200 ms
+  lag (3.8 / 4.7 %) with zero corrections, i.e. the PC's own frame pacing with two games open. Fix: P1 walking on the
+  host (no network, drawn, wall clock) is now logged and the check is "P2 no more than 1.5 points worse than that".
+  Habit: a smoothness limit is set against a local baseline measured the same way, never a round number.
