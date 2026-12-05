@@ -1640,3 +1640,12 @@ happened, the fix, and the habit to keep.
   before `_tw_walk` (`2552af8`); verified clean in `tower_20261204_233320_20592`. Habit: never call an instant-yaw walk
   helper (`walk_to` / `pad_walk_to`) immediately after picking up a heavy `Carryable` facing away from the destination;
   let it settle and turn smoothly first.
+- **2026-12-05 (online co-op test), snapshots stamped with the PC clock made the joiner's van jerky.** Assumed: the
+  host's wall-clock time when a snapshot is built is the time it shows. Reality: physics ticks run in bursts (two or
+  three back to back in one drawn frame at 144 fps), so ticks 16 ms apart in the game were stamped ~1 ms apart; the
+  joiner, interpolating on those stamps, drew 8.3 % of its frames uneven (step >25 % off a smooth one). Fix: stamp
+  with the simulation clock (first tick's PC time + ticks / 60, `NetCoop.sim_now`): 1.9 %. Habit: anything that
+  replays simulation states (net snapshots, recordings) is timed by the simulation's own clock, never the PC's.
+- **2026-12-05, this PC has no ffmpeg and no Python** (notes from the other PC assume both). Videos here: save frames
+  from the game, then play them through Godot's own Movie Maker (`--write-movie x.avi`, MJPEG); analysis in GDScript
+  run with `-s`.

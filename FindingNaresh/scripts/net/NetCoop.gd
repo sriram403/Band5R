@@ -228,6 +228,8 @@ func _setup_devices() -> void:
 		boot.kbm_owner = 1
 		local_dev = d
 	_p2_seat = boot.players[1].seat
+	for i in boot.huds.size():
+		boot.huds[i]._who.text = "P%d  %s" % [i + 1, "online, this PC" if i == me else "online, the other PC"]
 
 
 func _setup_view() -> void:
@@ -246,9 +248,18 @@ func _build_label() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	add_child(layer)
+	# bottom middle, clear of the HUD (its title top left, speed bottom left, hints bottom right); canvas is 1600x900
 	label = Label.new()
-	label.position = Vector2(12, 74)       # under the HUD's own title lines
-	label.add_theme_font_size_override("font_size", 15)
+	label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	label.offset_bottom = -96
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.55)
+	bg.set_content_margin_all(8)
+	label.add_theme_stylebox_override("normal", bg)
+	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", Color(1, 0.95, 0.6))
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	label.add_theme_constant_override("outline_size", 5)
@@ -485,6 +496,7 @@ func _apply_snaps() -> void:
 		my_seat_yaw = float(sb["p"][1][3])
 	var c := boot.camper
 	c.global_transform = _lerp_xf(sa["c"], sb["c"], k)
+	c.engine_on = bool(sb["eng"])
 	for i in mini(wheels.size(), (sb["cw"] as Array).size()):
 		(wheels[i] as Node3D).transform = _lerp_xf(sa["cw"][i], sb["cw"][i], k)
 	for i in mini(bodies.size(), (sb["b"] as Array).size()):

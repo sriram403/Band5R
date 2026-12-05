@@ -1736,3 +1736,21 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   (only the mouse sensitivity did).
 - **Covered by:** `look` (title menu has Settings; pause -> Settings -> Low / High / Custom applied to the views,
   sun and environment; ESC back lands on Settings; quit confirm at its new index; settings file restored).
+
+## 2026-12-05 Online co-op TEST (branch `pc/2026-12-05-online-coop-test`, from the settings branch; not merged)
+- **Changed:**
+  - `net/NetCoop.gd` (new): online play behind `-- --net=host` / `-- --net=join[=<ip>]` (port 24565). The host runs
+    the game; the joiner sends its controls every physics tick (`net/RemoteInput.gd` feeds them to the host's Player
+    2), looks round at once on its own screen, simulates nothing (its world is switched off) and draws the host's
+    snapshots (30 a second: players, van + wheels, loose items, the shutter) 100 ms behind the newest, smoothed.
+    `--lag=<ms>` fakes a round trip. **The seam for Steam later:** `NetCoop._make_peer()` is the only code that
+    knows the connection is ENet; a GodotSteam lobby peer replaces just that function.
+  - `net/NetScript.gd`, `net/ScriptInput.gd`: `--nettest`, both games play a fixed script (walk, a lap with P2
+    riding, P2 drives, the shutter). `net/NetAnalyze.gd`, `net/NetVideo.gd`: compare the two games' logs; join their
+    frames into a video with Godot's Movie Maker (no ffmpeg / Python on this PC).
+  - `world/GymBuilder.gd`: gym `net` = base + a wall with a held shutter behind the spawn.
+  - `core/Boot.gd`: only when `--net=` is given: gym `net` by default, adds NetCoop; `--nettest` = no mouse grab.
+  - `tools/net_test.sh <lag>` (two windows, CAPTURE=1 for frames), `tools/net_video.sh <lag>`.
+- **Could break:** nothing without the flags (Boot's two additions are skipped). With them: anything not in the
+  snapshot is not seen by the joiner (see the test's report: speedometer, mirrors, sounds, Naresh, creatures...).
+- **Covered by:** `tools/net_test.sh 0|100|200` + NetAnalyze (no checks in the manifest: an experiment, not a feature).

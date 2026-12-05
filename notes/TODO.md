@@ -6,6 +6,16 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **ONLINE CO-OP TEST (2026-12-05, branch `pc/2026-12-05-online-coop-test`, NOT merged, NOT pushed): built and
+      measured; waits for the user's look at the video** (`appdata/videos/net_test_lag200.avi`). Two windows on this
+      PC over localhost (ENet), the host runs the game, the joiner sends controls and draws the host's snapshots.
+      All three runs (fake round trip 0 / 100 / 200 ms) passed the whole script: walk, a 972 m lap with P2 riding,
+      P2 drives, P2 holds the shutter while P1 walks through, shutter drops after. Measured (NetAnalyze): the van on
+      P2's screen 98 / 148 / 198 ms behind (1.3 / 2.0 / 2.6 m at 48 km/h), 1.7-1.9 % uneven frames, 0 starved;
+      P2's own key to moving on P2's screen 144 / 256 / 375 ms, throttle to the van moving 236 / 322 / 378 ms;
+      ~33 KB/s host to joiner. The user chose Steam friend invites (GodotSteam, Spacewar 480) for later: the seam is
+      `NetCoop._make_peer()`. Not done: Steam, own-movement prediction, everything outside the snapshot (sounds,
+      speedometer, mirrors, Naresh, creatures, story, saves, menus). Ledger entry 2026-12-05.
 - [x] **NEON TRIAL: the tower walk finished by Gemini 4 Neon, merged into `main` and pushed (2026-12-05, user OK = A).**
       All 18 steps passed in one unbroken fresh 25 fps recorded take (`tower_20261204_234038_6040`, `DONE` in 573 s,
       0 contacts, 0 alerts, stealth unseen); clean menu-trimmed video `adopt/appdata/videos/tower_puzzle_only.mp4`
