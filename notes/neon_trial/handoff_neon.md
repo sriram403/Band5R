@@ -95,5 +95,24 @@ Steps 1-18 pass in one fresh run, one clean recorded video watched by you (frame
 per step and what to judge. Then report: time and game minutes spent, what you changed (test vs game vs level), what's
 parked, and what you'd do differently.
 
-# LIVE STATUS (2026-12-04 ~18:20): handed to Neon; nothing running
-- Next action: load skills, read §2, look at the step-10 pictures, decide the first small job, start it.
+# LIVE STATUS (2026-12-05 11:27 IST): DONE — all 18 steps PASS in one fresh take + clean recorded video delivered
+- Trial start: 2026-12-04 22:20 IST. Active work: 22:20-23:58 IST (~98 min) + 2026-12-05 11:19-11:27 IST (~8 min) = **~1 h 46 min active wall time** (overnight quota pause 23:58->11:19 excluded).
+- Skills loaded: project-memory, game-dev, testing-and-verification, first-principles-solving, me.
+- Completed:
+  - **Job 1** (`notes\neon_trial\job1_steps13_18.md`, Gemini 4 Neon high, 24 wall min, 7.8 meter game min): committed C2 edits (`9b1c51f`), fixed steps 13/14/15/16/18 test blockers (`62f7e47`), proved steps 13-18 PASS staged (`WALK END: DONE`).
+  - **Job 2** (`notes\neon_trial\job2_fresh_record.md`, Gemini 4 Neon high, 19 wall min, 12.4 meter game min): retired 2 unreachable patrol checks (`64468c5`, user OK = A), fixed 25-fps `tw_arrive_setup` race (`ad2936d`), passed steps 1-11 fresh at 25 fps, diagnosed step 12 pitch + Barrel contact.
+  - **Job 3** (`notes\neon_trial\job3_step12_and_record.md`, Gemini 4 Neon high, 26 wall min, 14.8 meter game min): fixed step 12 look + exit (`ed9002a`) and verified 11-18 PASS staged (`WALK END: DONE`); fresh take caught & fixed `tw_box_up` 180-deg turn snap (`2552af8`, verified step 9 PASS staged, `3deddb9`).
+  - **Job 4** (`notes\neon_trial\job4_fresh_record.md`, Gemini 4 Neon high, 18 wall min, 13.8 meter game min + referee wrap-up 8 min): **fresh unbroken 25 fps recorded take `tower_20261204_234038_6040` PASSED all 18 steps (`DONE tower in 573 s`, 0 joins, 0 contacts, 0 alerts, 0 runtime errors)**. Built & visually inspected all frame grids (`grid_1.jpg`, `grid_2.jpg`, `start_strip.jpg`, `_pick_box2.jpg`, `key_gulls.jpg`, `_pick_pin2.jpg`, `key_leave.jpg`, `end_clean.jpg`, `start_clean.jpg`). Trimmed opening 7.5 s F1 dev menu into `adopt\appdata\videos\tower_puzzle_only.mp4` (9:33, 51.8 MB). Updated step `max` limits to ~3x measured in `make_tower.py`.
+- Final deliverables (branch `adopt`, no merge into `main`, no push, no deletes):
+  - Clean user video (no dev menu): `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\tower_puzzle_only.mp4` (9:33)
+  - Raw full take: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\tower.mp4` (9:41)
+  - Full frame grids & key stills: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\adopt\appdata\videos\tower_grids\`
+- Next action: waiting on the user to watch the video and decide whether to merge `adopt` into `g16`/`main` or polish any parked items first.
+- Final honest trial scorecard:
+  - Active wall time: **~1 h 46 min**
+  - Total game minutes (referee meter `extras\referee\meter_neon_1.log`): **48.8 proc / wall min** (Job 1: 7.8, Job 2: 12.4, Job 3: 14.8, Job 4: 13.8)
+  - Children used: **4** fresh Gemini 4 Neon (high) builders (Jobs 1-4)
+  - Changes: **test/walk code only (0 game-code changes, 0 level changes)**; 2 unreachable patrol checks retired per user OK
+  - Claude asks: **0** (never got stuck enough to need a second opinion)
+  - GPT reviews: **0** (skipped per user rule since 0 game code changed, saving review cycles)
+  - What we'd do differently: (1) check `make_tower.py` camera pitch after every ground-pickup look and smooth-turn every box pickup helper up front; (2) test a 30-second 25-fps clip early to catch FPS-sensitive setup waits before running full takes.
