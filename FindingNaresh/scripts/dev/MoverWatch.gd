@@ -88,8 +88,11 @@ func goal_of(key: String, node, kind: String) -> Dictionary:
 			if cr.dormant or cr.scared_t > 0.0 or cr.goal_now == Vector3.ZERO:
 				return {}
 			var stop := 0.3 if cr.state != Creature.State.CURIOUS else (Creature.BOX_STARE if cr._box_notice else 1.5)
+			# the instance in the goal's id (job 4, the watchtower walk): a creature freed and spawned again under the
+			# same name (CoastWatch.reset + spawn) carried the old one's best distance, so the new one, back at its
+			# start, read as "no progress for 6 s" (a false stuck, 2 runs of 2)
 			return {"aim": cr.goal_now, "to": cr.goal_now, "arrive": stop, "by": Creature.State.keys()[cr.state],
-				"id": "%s#goal" % key, "owned": false}
+				"id": "%s#goal#%d" % [key, cr.get_instance_id()], "owned": false}
 	return {}
 
 

@@ -66,6 +66,8 @@ extends RefCounted
 const MoverWatch := preload("res://scripts/dev/MoverWatch.gd")
 const GateObs := preload("res://scripts/dev/GateObs.gd")
 const ResumeV1 := preload("res://scripts/dev/ResumeV1.gd")
+## idea test 2 (2026-12-02): the staged resume ("load still, then trigger"); a point's `stage` block, the step observer
+const StageV2 := preload("res://scripts/dev/StageV2.gd")
 ## helpers that drive the van (refused above 1x: drives stay 1x, the user) and the helpers reviewed as safe at 2x
 const DRIVE_FNS := ["drive_until", "van_to", "seat_p1_driver", "mz_pad_drive", "ramp_drive_off", "t_drive", "auto_drive"]
 const REVIEWED_2X := ["place_player", "_to_tarp_corner", "_to_door", "walk_breath_bot", "go_to"]
@@ -99,11 +101,18 @@ var _step_ms: Array = []         ## v8: [i, name, game ms] of every completed st
 var _step_rec: Array = []        ## v8: [i, name, tspeed asked, engine scale, ticks/s, game ms, wall ms] (end.json)
 var _limits := {}                ## v8: {step name: game ms} from the message (measured steps)
 var _allow_logged := {}          ## v8: "<step>|<allow name>" logged once
+var sv                           ## StageV2 (idea test 2)
+var snag: SnagWatch = null       ## adoption C0: a carried item's snag, evidence in the snag tick (SnagWatch.gd)
+var _walk_running := false       ## a watched walk is playing its steps (the step observer stops with it)
+var _first_unix := {}            ## step index -> unix time of its first action (idea test 2's timing, both arms)
+var _stage_info := {}            ## a staged resume's record (end.json "stage")
+var _t0_unix := 0.0              ## when the retry / run was invoked (tools/play_walk.sh's WALK_T0), unix s
 
 
 func _init(test: PlayTest) -> void:
 	pt = test
 	rv = ResumeV1.new(self)
+	sv = StageV2.new(self)
 	mw = MoverWatch.new(test)
 
 
@@ -404,11 +413,43 @@ func _do(c: Dictionary) -> Dictionary:
 			var at := _v3(c.get("at"))
 			r["ok"] = at != Vector3.INF
 			if r["ok"]:
-				await pt.look_at_point(_who(c), at)
+				if String(c.get("by", "")) == "input":
+					# F2 (opt-in, the tower walk's looks): turned by the player's own mouse / right stick, watched
+					var lt: Dictionary = await pt.look_at_input(_who(c), at)
+					r["ok"] = bool(lt["ok"]) and bool(lt["aimed"])
+					r["look"] = lt
+					if not r["ok"]:
+						r["error"] = "look by input: %s" % str(lt)
+				else:
+					await pt.look_at_point(_who(c), at)
 		"walk":
 			var to := _v3(c.get("to"))
 			if to == Vector3.INF:
 				r["ok"] = false
+			elif String(c.get("route", "")) == "nav":
+				# adoption A3 / A5 (opt-in): routed on the player's map round the tower; no side-steps; a contact, a stall
+				# or no path ends the step (the leg's verdict and contacts in the reply and the walk log)
+				var two := int(c.get("who", 1)) == 2
+				# C1: "profile": "carry" routes a box carry wide enough for the box held out in front (nav_carry_radius)
+				var nr: Dictionary = await pt.nav_walk_to(pt.p2() if two else pt.p1(), to, "live walk to %s" % str(_f3(to)),
+					float(c.get("arrive", 0.8)), float(c.get("max", 40.0)), two, String(c.get("profile", "player")))
+				r["ok"] = String(nr["verdict"]) == "ARRIVED"
+				# F1: the held / worn box's contacts, the episodes, the item kept, the ticks observed vs elapsed in the reply
+				var hb: Array = []
+				var eps: Dictionary = {}
+				for e in nr.get("held_contacts", []):
+					hb.append("%s:%s:%s" % [e["src"], e["kind"], e["body"]])
+				for e in (nr["contacts"] as Array) + (nr["loose"] as Array) + (nr.get("held_contacts", []) as Array):
+					var ek := "%s:%s" % [e["src"], e["body"]]
+					eps[ek] = int(eps.get(ek, 0)) + 1
+				r["nav"] = {"verdict": nr["verdict"], "contacts": (nr["contacts"] as Array).size(), "loose": (nr["loose"] as Array).size(),
+					"held": hb.size(), "held_bodies": hb, "episodes_by_body": eps, "item_lost": nr.get("item_lost", false),
+					"obstructed": nr.get("obstructed", false), "hold_gap_max": snappedf(float(nr.get("hold_gap_max", 0.0)), 0.01),
+					"support": nr.get("support", {}),
+					"ticks": [int(nr.get("ticks_observed", -1)), int(nr.get("ticks_elapsed", -2))],
+					"last_bit": nr.get("last_bit", 0.0), "end_gap": nr.get("end_gap", -1.0), "turn": nr.get("turn", {})}
+				if not r["ok"]:
+					r["error"] = "routed walk: %s" % nr["verdict"]
 			elif int(c.get("who", 1)) == 2:
 				r["ok"] = await pt.pad_walk_to(pt.p2(), to, float(c.get("arrive", 0.8)), float(c.get("max", 40.0)))
 			else:
@@ -835,6 +876,7 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	# v8
 	_walk = walk
 	_ev = {}
+	_ev_n = {}
 	_stuck = {}
 	_elsewhere = []
 	_elsewhere_seen = {}
@@ -842,6 +884,10 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 	_step_rec.clear()
 	_allow_logged.clear()
 	_limits = msg.get("limits", {}) if msg.get("limits", {}) is Dictionary else {}
+	_walk_running = true
+	_first_unix = {}
+	_stage_info = {}
+	_t0_unix = float(msg.get("t0_unix", 0.0))
 	mw = MoverWatch.new(pt)
 	pt.goals.clear()
 	pt.van_goal = {}
@@ -871,7 +917,10 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 		"from_point": String(msg.get("from_point", "")), "pid": OS.get_process_id(), "recording": Engine.get_write_movie_path(),
 		"mode": String(msg.get("mode", "")), "no_last_fail": _no_last_fail, "stop_after": int(msg.get("stop_after", -1)),
 		"wide": bool(msg.get("wide", false)), "control": _controls(msg), "plants": Plant.all(), "limits": _limits,
-		"debug_build": OS.is_debug_build()})
+		"debug_build": OS.is_debug_build(),
+		# adoption R9: what the OLD default (no STAGE) would have chosen for this retry, decided by the client under
+		# this run's identity (tools/live.py; checked by tools/method/old_default_check.py)
+		"old_default": msg.get("old_default", null)})
 	for old in ["walk.log", "abort"]:
 		if FileAccess.file_exists(dir + "/" + old):
 			DirAccess.remove_absolute(dir + "/" + old)
@@ -887,6 +936,15 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 			return {"ok": false, "fail": "no step named " + from, "log": []}
 	var t0 := pt.clk()
 	var ctx := {"watches": [], "passed": {}, "allow": [], "running": true}
+	# adoption B5: a STAGED resume's point is judged BEFORE the setup (no world change, no input yet); the game does
+	# not trust the client's selector (a direct send, STAGE_DIRECT=1, bypasses it)
+	if start > 0 and bool(msg.get("stage", false)):
+		var sp := "%s/points/%s.json" % [dir, String(msg.get("from_point", ""))]
+		var spoint = JSON.parse_string(FileAccess.get_file_as_string(sp)) if FileAccess.file_exists(sp) else null
+		var elig: String = StageV2.eligibility(spoint) if typeof(spoint) == TYPE_DICTIONARY else "point %s unreadable" % sp
+		if elig != "":
+			print("[stage] REFUSED before setup: %s" % elig)
+			return {"ok": false, "fail": "stage: REFUSED before setup (no world change, no input): " + elig, "log": []}
 	for c in walk.get("setup", []):
 		await _do(c)
 	var gate := {}
@@ -936,95 +994,114 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 				nz.leader = pt.boot.players[li] if li >= 0 else null
 				nz.go_point = Vector3(float(ln["go"][0]), float(ln["go"][1]), float(ln["go"][2]))
 				nz.state = st0
-		# resume fix v1 (2026-11-17): what the restore above still lost (bodies' stored speeds and freeze,
-		# van / item / player vars, players' full pose, Problem's children, clocks as ages, hearing)
-		var drop: Array = msg.get("drop", [])
-		var rv1 := String(point.get("resume_v", "")) == ResumeV1.VERSION
-		if rv1:
-			rv.restore(point, drop)
-			gate["seed"] = int(point.get("rng_seed", 0))
-			if not drop.is_empty():
-				_say("gate control (TEST ONLY): restore without %s" % str(drop))
-		# the paused hold (GPT audit #1): no game time passes between the restore and the step's first
-		# action, as in the fresh run (h1's 1 s running settle and the running verdict wait are gone)
-		var tree := pt.get_tree()
-		var hold0 := [Time.get_ticks_msec(), Engine.get_physics_frames(), PlayTest.gms()]
-		if rv1:
-			tree.paused = true
-			await tree.process_frame
-			await tree.process_frame
-			rv.apply_clock(point, drop)
-		# T4 v2 layer 2: observe NOW, before any game time passes (rv1: after 2 paused frames for deferred work)
-		_json_out("%s/%d.restored.obs.json" % [rdir, start], GateObs.observe(pt, {"test.@open_watches": "[]", "test.@needs": "[]"}))
-		if _wide:
-			_json_out("%s/%d.restored.wide.json" % [rdir, start], GateObs.wide(pt))
-		_say("gate: restored observation written (%s)" % String(gate["point"]))
-		var pert: Dictionary = msg.get("perturb", {})
-		if not rv1:
-			# test-only control (T4 v2 layer 3): move an actor AFTER the immediate observation
-			if not pert.is_empty() and String(pert.get("what", "")) == "van":
-				pt.camper().global_position += Vector3(float(pert.get("dx", 0.0)), 0, 0)
-				_say("gate control: van moved %.2f m after the immediate observation" % float(pert.get("dx", 0.0)))
-			await pt.wait(1.0)
-		# the client's layer 1+2 verdict before the step's first input (rv1: still paused)
-		var v = await _gate_verdict(String(gate["l2"]))
-		if typeof(v) == TYPE_DICTIONARY and String(v.get("verdict", "")) != "SAME" and bool(msg.get("l2_continue", false)):
-			# test-only control (GATE_L2_CONTINUE): go on past a layer 1+2 DIFFERENT so layer 3 can be shown live;
-			# the receipt keeps the DIFFERENT (such a run never counts as a resume)
-			_say("gate control (TEST ONLY): layer 1+2 %s, continuing to show layer 3" % String(v.get("verdict", "")))
-		elif typeof(v) != TYPE_DICTIONARY or String(v.get("verdict", "")) != "SAME":
-			_failed("gate: %s before any input (%s)" % ["no layer 1+2 verdict in 30 s" if typeof(v) != TYPE_DICTIONARY else "layer 1+2 " + String(v.get("verdict", "?")),
-				"" if typeof(v) != TYPE_DICTIONARY else String(v.get("why", "")).substr(0, 200)], "gate", "layer1+2")
-		else:
-			_say("gate: layer 1+2 SAME (%s)" % String(gate["point"]))
-		if rv1 and _fail == "":
-			# the final pre-input check (GPT audit #1): the world as it will start the step must still equal the point
-			rv.apply_clock(point, drop)
-			var fobs := GateObs.observe(pt, {"test.@open_watches": "[]", "test.@needs": "[]"})
-			_json_out("%s/%d.final.obs.json" % [rdir, start], fobs)
-			var vf = await _gate_verdict("%s/%d.l2f.json" % [rdir, start])
-			if typeof(vf) != TYPE_DICTIONARY or String(vf.get("verdict", "")) != "SAME":
-				if not bool(msg.get("l2_continue", false)):
-					_failed("gate: final pre-input check %s (%s)" % ["missing" if typeof(vf) != TYPE_DICTIONARY else String(vf.get("verdict", "?")),
-						"" if typeof(vf) != TYPE_DICTIONARY else String(vf.get("why", "")).substr(0, 200)], "gate", "final")
+		var staged := bool(msg.get("stage", false))
+		if staged:
+			# idea test 2: the STAGED resume (StageV2): the declared puzzle + hands + van + inputs + clocks, a still hold,
+			# the stage check and pictures, then the step triggers itself. No rv1 gate, no exactness layers (D1).
+			_stage_info = {"point": pid, "target": String(msg.get("stage_target", from)), "search": msg.get("stage_search", []),
+				"t0_unix": float(msg.get("t0_unix", 0.0))}
+			if not point.has("stage"):
+				_failed("stage: point %s has no stage record (an older point: ineligible)" % pid, "stage", "record")
 			else:
-				_say("gate: final pre-input check SAME (%s)" % String(gate["point"]))
-			rv.apply_clock(point, drop)
-			# the release check (GPT results audit #3): no await from here to the step's first input, so compare
-			# NOW, in this tick, with the observation the client approved (clock / frame stamps re-applied from the
-			# point, so they are left out); anything else that moved during the wait for the verdict fails it
-			var rel := GateObs.observe(pt, {"test.@open_watches": "[]", "test.@needs": "[]"})
-			_json_out("%s/%d.release.obs.json" % [rdir, start], rel)
-			if _fail == "" and fobs.has("fields"):
-				var moved: Array = []
-				for k in rel["fields"]:
-					if _rx_stamps.search(String(k)) == null and String(rel["fields"][k]) != String(fobs["fields"].get(k, "<absent>")):
-						moved.append(String(k))
-				for k in fobs["fields"]:
-					if not rel["fields"].has(k):
-						moved.append(String(k) + " (gone)")
-				if not moved.is_empty() and not bool(msg.get("l2_continue", false)):
-					_failed("gate: release check: changed while waiting for the verdict: %s" % ", ".join(moved.slice(0, 8)), "gate", "release")
-				elif moved.is_empty():
-					_say("gate: release check SAME (%s)" % String(gate["point"]))
-			# test-only control (layer 3): move an actor after the release check, just before the step
-			if not pert.is_empty() and String(pert.get("what", "")) == "van":
-				pt.camper().global_position += Vector3(float(pert.get("dx", 0.0)), 0, 0)
-				_say("gate control: van moved %.2f m after the release check" % float(pert.get("dx", 0.0)))
-		if rv1:
-			tree.paused = false
-			# (v8: game ms is the GameClock now, which stands still while paused: +0 = no game time passed held)
-			_say("gate: held paused %d wall ms; physics frames +%d, game ms +%d while held" % [Time.get_ticks_msec() - int(hold0[0]),
-				Engine.get_physics_frames() - int(hold0[1]), PlayTest.gms() - int(hold0[2])])
-		# no Naresh in some puzzles (#6): the old line read his state and died on it
-		var nz2: Naresh = pt.boot.naresh
-		var nar := "none" if nz2 == null or not is_instance_valid(nz2) else "%s %s" % [Naresh.State.keys()[nz2.state], _f3(nz2.global_position)]
-		var gh2 := pt.get_tree().get_first_node_in_group("ghat") as Ghat
-		_say("resumed at %s from its save point (Naresh %s, creatures %s%s)" % [from, nar, str(was.slice(0, 2)),
-			"" if gh2 == null else ", ghat phase '%s', Problem %s" % [gh2.phase, "out" if gh2.problem != null else "none"]])
+				var bad: String = await sv.load_point(point, start, rdir)
+				if bad != "":
+					_failed("stage: %s" % bad, "stage", "check")
+			gate["seed"] = int(point.get("rng_seed", 0))
+			var nz3: Naresh = pt.boot.naresh
+			_say("resumed (STAGED) at %s from its save point %s (Naresh %s, creatures %s)" % [from, pid,
+				"none" if nz3 == null or not is_instance_valid(nz3) else Naresh.State.keys()[nz3.state], str(was.slice(0, 3))])
+		else:
+			# resume fix v1 (2026-11-17): what the restore above still lost (bodies' stored speeds and freeze,
+			# van / item / player vars, players' full pose, Problem's children, clocks as ages, hearing)
+			var drop: Array = msg.get("drop", [])
+			var rv1 := String(point.get("resume_v", "")) == ResumeV1.VERSION
+			if rv1:
+				rv.restore(point, drop)
+				gate["seed"] = int(point.get("rng_seed", 0))
+				if not drop.is_empty():
+					_say("gate control (TEST ONLY): restore without %s" % str(drop))
+			# the paused hold (GPT audit #1): no game time passes between the restore and the step's first
+			# action, as in the fresh run (h1's 1 s running settle and the running verdict wait are gone)
+			var tree := pt.get_tree()
+			var hold0 := [Time.get_ticks_msec(), Engine.get_physics_frames(), PlayTest.gms()]
+			if rv1:
+				tree.paused = true
+				await tree.process_frame
+				await tree.process_frame
+				rv.apply_clock(point, drop)
+			# T4 v2 layer 2: observe NOW, before any game time passes (rv1: after 2 paused frames for deferred work)
+			_json_out("%s/%d.restored.obs.json" % [rdir, start], GateObs.observe(pt, {"test.@open_watches": "[]", "test.@needs": "[]"}))
+			if _wide:
+				_json_out("%s/%d.restored.wide.json" % [rdir, start], GateObs.wide(pt))
+			_say("gate: restored observation written (%s)" % String(gate["point"]))
+			var pert: Dictionary = msg.get("perturb", {})
+			if not rv1:
+				# test-only control (T4 v2 layer 3): move an actor AFTER the immediate observation
+				if not pert.is_empty() and String(pert.get("what", "")) == "van":
+					pt.camper().global_position += Vector3(float(pert.get("dx", 0.0)), 0, 0)
+					_say("gate control: van moved %.2f m after the immediate observation" % float(pert.get("dx", 0.0)))
+				await pt.wait(1.0)
+			# the client's layer 1+2 verdict before the step's first input (rv1: still paused)
+			var v = await _gate_verdict(String(gate["l2"]))
+			if typeof(v) == TYPE_DICTIONARY and String(v.get("verdict", "")) != "SAME" and bool(msg.get("l2_continue", false)):
+				# test-only control (GATE_L2_CONTINUE): go on past a layer 1+2 DIFFERENT so layer 3 can be shown live;
+				# the receipt keeps the DIFFERENT (such a run never counts as a resume)
+				_say("gate control (TEST ONLY): layer 1+2 %s, continuing to show layer 3" % String(v.get("verdict", "")))
+			elif typeof(v) != TYPE_DICTIONARY or String(v.get("verdict", "")) != "SAME":
+				_failed("gate: %s before any input (%s)" % ["no layer 1+2 verdict in 30 s" if typeof(v) != TYPE_DICTIONARY else "layer 1+2 " + String(v.get("verdict", "?")),
+					"" if typeof(v) != TYPE_DICTIONARY else String(v.get("why", "")).substr(0, 200)], "gate", "layer1+2")
+			else:
+				_say("gate: layer 1+2 SAME (%s)" % String(gate["point"]))
+			if rv1 and _fail == "":
+				# the final pre-input check (GPT audit #1): the world as it will start the step must still equal the point
+				rv.apply_clock(point, drop)
+				var fobs := GateObs.observe(pt, {"test.@open_watches": "[]", "test.@needs": "[]"})
+				_json_out("%s/%d.final.obs.json" % [rdir, start], fobs)
+				var vf = await _gate_verdict("%s/%d.l2f.json" % [rdir, start])
+				if typeof(vf) != TYPE_DICTIONARY or String(vf.get("verdict", "")) != "SAME":
+					if not bool(msg.get("l2_continue", false)):
+						_failed("gate: final pre-input check %s (%s)" % ["missing" if typeof(vf) != TYPE_DICTIONARY else String(vf.get("verdict", "?")),
+							"" if typeof(vf) != TYPE_DICTIONARY else String(vf.get("why", "")).substr(0, 200)], "gate", "final")
+				else:
+					_say("gate: final pre-input check SAME (%s)" % String(gate["point"]))
+				rv.apply_clock(point, drop)
+				# the release check (GPT results audit #3): no await from here to the step's first input, so compare
+				# NOW, in this tick, with the observation the client approved (clock / frame stamps re-applied from the
+				# point, so they are left out); anything else that moved during the wait for the verdict fails it
+				var rel := GateObs.observe(pt, {"test.@open_watches": "[]", "test.@needs": "[]"})
+				_json_out("%s/%d.release.obs.json" % [rdir, start], rel)
+				if _fail == "" and fobs.has("fields"):
+					var moved: Array = []
+					for k in rel["fields"]:
+						if _rx_stamps.search(String(k)) == null and String(rel["fields"][k]) != String(fobs["fields"].get(k, "<absent>")):
+							moved.append(String(k))
+					for k in fobs["fields"]:
+						if not rel["fields"].has(k):
+							moved.append(String(k) + " (gone)")
+					if not moved.is_empty() and not bool(msg.get("l2_continue", false)):
+						_failed("gate: release check: changed while waiting for the verdict: %s" % ", ".join(moved.slice(0, 8)), "gate", "release")
+					elif moved.is_empty():
+						_say("gate: release check SAME (%s)" % String(gate["point"]))
+				# test-only control (layer 3): move an actor after the release check, just before the step
+				if not pert.is_empty() and String(pert.get("what", "")) == "van":
+					pt.camper().global_position += Vector3(float(pert.get("dx", 0.0)), 0, 0)
+					_say("gate control: van moved %.2f m after the release check" % float(pert.get("dx", 0.0)))
+			if rv1:
+				tree.paused = false
+				# (v8: game ms is the GameClock now, which stands still while paused: +0 = no game time passed held)
+				_say("gate: held paused %d wall ms; physics frames +%d, game ms +%d while held" % [Time.get_ticks_msec() - int(hold0[0]),
+					Engine.get_physics_frames() - int(hold0[1]), PlayTest.gms() - int(hold0[2])])
+			# no Naresh in some puzzles (#6): the old line read his state and died on it
+			var nz2: Naresh = pt.boot.naresh
+			var nar := "none" if nz2 == null or not is_instance_valid(nz2) else "%s %s" % [Naresh.State.keys()[nz2.state], _f3(nz2.global_position)]
+			var gh2 := pt.get_tree().get_first_node_in_group("ghat") as Ghat
+			_say("resumed at %s from its save point (Naresh %s, creatures %s%s)" % [from, nar, str(was.slice(0, 2)),
+				"" if gh2 == null else ", ghat phase '%s', Problem %s" % [gh2.phase, "out" if gh2.problem != null else "none"]])
 	if _fail != "":
 		return await _end_walk(steps, start, from, t0)
 	_watcher(ctx)
+	snag = SnagWatch.new(self)       # adoption C0: every tick, a held item's snapshot; a snag pauses for its pictures
+	snag.run(ctx)
 	var i := start
 	while i < steps.size() and _fail == "":
 		if FileAccess.file_exists(dir + "/abort"):
@@ -1072,7 +1149,15 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 				"go": [nz.go_point.x, nz.go_point.y, nz.go_point.z]}
 		# v8 (GPT audit #9): the game clock's stamp is REQUIRED (no fall-back to the PC clock)
 		rv.collect(point, int(obs0["meta"]["stamp_ms"]), int(obs0["meta"]["physics_frames"]))
+		# idea test 2: the stage block (same tick), with its refusal reasons judged on the live objects
+		point["stage"] = sv.collect(obs0)
 		_json_out("%s/%d.json" % [rdir, i], point)
+		# idea test 2 (3.3): the producer's pictures at its points (STAGE_SHOTS), paused: no game time passes for them
+		var shots_at: Array = (msg.get("stage_shots", []) as Array).map(func(x): return int(x))   # JSON numbers come as floats
+		if i in shots_at and not (i == start and bool(msg.get("stage", false))):
+			pt.get_tree().paused = true
+			await sv.pictures("point_%d" % i, rdir)
+			pt.get_tree().paused = false
 		# v8 (spec_tspeed T2): the step's speed, right after its point, before any needs wait, sample or action
 		var tsv: Array = _step_ts(st)
 		_ts(float(tsv[0]))
@@ -1125,6 +1210,12 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 		# seed-v1 (resume fix): the global RNG from the same seed right before the step's first action, in the
 		# fresh run (its own point's seed) and in a resume (the restored point's seed)
 		seed(int(gate["seed"]) if i == start and gate.has("seed") else int(point.get("rng_seed", 0)))
+		# idea test 2: the step-local observer (both arms, R4) and the first action's time
+		sv.step_begin(i, rdir)
+		_first_unix[str(i)] = Time.get_unix_time_from_system()
+		if i == start and not _stage_info.is_empty():
+			_say("stage: first action of %s at unix %.3f (%.1f s after the retry was invoked)" % [nm, float(_first_unix[str(i)]),
+				float(_first_unix[str(i)]) - float(_stage_info.get("t0_unix", 0.0))])
 		for c in st.get("do", []):
 			if _fail != "":
 				break
@@ -1182,9 +1273,19 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	# 2026-12-03: game ms from the first FAIL to here, before the pictures (v8fix/until_fail: a FAIL ends the walk at once)
 	var fail_to_end := PlayTest.gms() - _fail_g if _fail_g >= 0 else -1
 	_ts(1.0)                         # v8: the walk ends at 1x
+	_walk_running = false
+	# adoption B2: the world at the walk's end, in the stage block's shape (the compare tool's end state of the LAST
+	# step played, which has no next point); taken before any picture or release
+	if _run != "":
+		_json_out("%s/points/%s/end_stage.json" % [dir, _run], {"next_i": i, "failed": _fail != "", "stopped": _stopped,
+			"stage": sv.collect({})})
 	# v8 (spec 5, RULING): the stuck picture FIRST, before the releases: from the side, a temporary camera (no
 	# player moved); how far the mover went since the latch is logged, and named on the picture if > 0.3 m
 	var pictures: Array = []
+	if snag != null:                 # adoption C0: a snag's pictures being rendered finish first
+		var ws := Time.get_ticks_msec()
+		while snag.busy and Time.get_ticks_msec() - ws < 5000:
+			await pt.get_tree().process_frame
 	if not _stuck.is_empty():
 		var w0 := Time.get_ticks_msec()
 		while not bool(_stuck.get("shot_done", false)) and Time.get_ticks_msec() - w0 < 5000:
@@ -1228,7 +1329,9 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 	pt.van_goal = {}
 	var st_extra := {"step_ms": _step_ms.duplicate(), "step_rec": _step_rec.duplicate(), "pictures": pictures,
 		"picture": pictures[0] if not pictures.is_empty() else "", "plants": Plant.all(), "limits": _limits,
-		"elsewhere": _elsewhere.duplicate(true), "fail_to_end_g_ms": fail_to_end}
+		"elsewhere": _elsewhere.duplicate(true), "first_action_unix": _first_unix.duplicate(), "stage": _stage_info.duplicate(true),
+		"t0_unix": _t0_unix, "fail_to_end_g_ms": fail_to_end,
+		"snags": snag.records.map(func(r): return {"snag": r["snag"], "step": r["step"], "verdict": r["verdict"], "line": r["line"], "pictures": r["pictures"]}) if snag != null else []}
 	if not _stuck.is_empty():
 		st_extra["mover"] = String(_stuck["mover"])
 		st_extra["blocker"] = String(_stuck["blocker"])
@@ -1267,6 +1370,8 @@ func _end_walk(steps: Array, i: int, from: String, t0: Vector2i) -> Dictionary:
 ## after a boil, the engine on / off, each window it leans in at, each held breath (P1 Ctrl, P2 the pad's B) and its
 ## release, the search's phase / restarts and the cap blowing.
 var _ev := {}
+## adoption B2 (F4): event lines written per step index (str) in this run; the step observer's receipt carries it
+var _ev_n := {}
 
 
 func _events_tick() -> void:
@@ -1324,6 +1429,7 @@ func _events_tick() -> void:
 		r["ms"] = ms
 		r["i"] = _cur_i
 		f.store_line(JSON.stringify(r))
+		_ev_n[str(_cur_i)] = int(_ev_n.get(str(_cur_i), 0)) + 1
 	f.close()
 
 

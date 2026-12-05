@@ -1,0 +1,83 @@
+{
+ "i": 15,
+ "g0": 4299,
+ "sus_max": 0.0,
+ "seen_first_s": -1.0,
+ "states": [],
+ "takes": [],
+ "dir_calls": 0,
+ "dir_stale": 0,
+ "held": [
+  [
+   [
+    0.0,
+    ""
+   ]
+  ],
+  [
+   [
+    0.0,
+    "GhatPot2"
+   ]
+  ]
+ ],
+ "in_box": [
+  [
+   [
+    0.0,
+    false
+   ]
+  ],
+  [
+   [
+    0.0,
+    false
+   ]
+  ]
+ ],
+ "map_open": [
+  [
+   [
+    0.0,
+    false
+   ]
+  ],
+  [
+   [
+    0.0,
+    false
+   ]
+  ]
+ ],
+ "engine": [
+  [
+   0.0,
+   false
+  ]
+ ],
+ "tells": [],
+ "creaks0": 0,
+ "gulls0": 0,
+ "box0": 0,
+ "sounds0": 0,
+ "coolant0": 0.05,
+ "dir0": 0,
+ "stale0": 0,
+ "tw_at_entry": {
+  "on": false,
+  "bad": []
+ },
+ "creaks": 0,
+ "gull_flushes": 0,
+ "box_events": [],
+ "sounds": [],
+ "coolant1": 0.675,
+ "first_dir": {},
+ "end_game_s": 2.82,
+ "fail": "",
+ "tw_at_end": {
+  "on": false,
+  "bad": [],
+  "sus_max": 0.0
+ }
+}

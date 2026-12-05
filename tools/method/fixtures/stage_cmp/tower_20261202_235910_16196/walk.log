@@ -1,0 +1,13 @@
+stage: held still 30 physics ticks (0.48 game s); gameplay events during the hold: none
+stage pictures: D:/mine/Agentics/T3_Code_Works/FindingNaresh/rs2/appdata/playtest/FindingNaresh/live/points/tower_20261202_235910_16196/stage_9_views.png, D:/mine/Agentics/T3_Code_Works/FindingNaresh/rs2/appdata/playtest/FindingNaresh/live/points/tower_20261202_235910_16196/stage_9_side.png
+stage: the tower tracker carried from the point (bad [], sus_max 0.00) and started before the first action
+stage: load + hold + check + pictures 887 wall ms
+stage: check PASS (tower_20261202_234143_10920/9)
+resumed (STAGED) at 10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past from its save point tower_20261202_234143_10920/9 (Naresh none, creatures [[1709.23596191406, 0.07383342832327, -603.578918457031], [1734.78002929688, 0.07206184417009, -615.189147949219], [1690.0, 6.77914953231812, -1120.0]])
+step 10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past (1 s, frame 416)
+  speed: tspeed 1.0 (asked 1.0; engine 1.00x, 60 ticks/s); limit: unmeasured (max 220 s)
+stage: first action of 10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past at unix 1796236151.727 (19.7 s after the retry was invoked)
+FAIL step 10 P2 alone on to the chimney while it is round the far side; there, under the box, keeping still while it walks the road-side leg past took longer than its limit
+inputs held at the failure picture: []; presses dropped by the gate so far: 0
+LOOK FIRST: D:/mine/Agentics/T3_Code_Works/FindingNaresh/rs2/FindingNaresh/_shots/test_walk_fail.png
+FAILED tower in 221 s

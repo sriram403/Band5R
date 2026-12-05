@@ -53,7 +53,8 @@ func _ready() -> void:
 	player.leave_box(false)     # the box stays behind where you were
 	player.ladder = null
 	var partner := _partner()
-	both = partner != null and partner.taken_grace > 0.0 and partner.global_position.distance_to(from) > 30.0
+	both = partner != null and partner.taken_grace > 0.0 and partner.global_position.distance_to(from) > 30.0 \
+		and not Plant.on("both_wake_far")
 	_choose_drop()
 	_wisp(from + Vector3.UP * 1.0)
 	if not both and partner != null:
@@ -80,6 +81,11 @@ func _choose_drop() -> void:
 		near = "the van"
 		return
 	var pts: Array = boot.builder.drop_points if boot != null and boot.get("builder") != null else []
+	if Plant.on("drop_inside") and boot != null and boot.get("builder") != null and boot.builder.poi.has("coast_tower"):
+		# planted (#7 cw_drop_point): you wake at the tower itself, inside its round
+		to = boot.builder.poi["coast_tower"] + Vector3(6, 0, 6)
+		near = "the watchtower"
+		return
 	var best := {}
 	var best_d := INF
 	for d in pts:
@@ -160,6 +166,15 @@ func _move_player() -> void:
 			partner.velocity = Vector3.ZERO
 			partner.reset_physics_interpolation()
 			partner.say("Everything goes white... You are back at the van. Something has been at it: it smells of fuel.", 6.0)
+			# the partner's own take may still be running (taken a moment before you): it wakes them at the van too,
+			# with the van's text, not "by the pass" (found by #7's both-taken picture, job 2, 2026-12-01)
+			if not Plant.on("both_text_stale"):
+				for n in get_tree().get_nodes_in_group("taken"):
+					var other := n as Taken
+					if other != self and other.player == partner and not other._cancelled:
+						other.both = true
+						other.near = "the van"
+						other.to = partner.global_position
 			camper.fuel_leak = maxf(camper.fuel_leak, Camper.CREATURE_LEAK)
 			camper.attack.leak_left = VanAttack.TAKEN_LEAK_S
 

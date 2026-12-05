@@ -29,6 +29,8 @@ walk_end() {
 	echo "WALK END: $END"
 }
 trap walk_end EXIT
+# idea test 2: when this retry / run was invoked (unix s): the game logs each step's first action against it
+export WALK_T0=${WALK_T0:-$(date +%s.%N)}
 w=${1:?which walk, e.g. ghat}
 shift
 sfx=${LANE:+_$LANE}

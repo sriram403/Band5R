@@ -32,6 +32,10 @@ const BOX_RISE := 1.0 / 1.5       ## per second while it watches a box move
 const BOX_CAP := 0.65             ## a moving box makes it curious, never more
 const BOX_STARE := 4.5            ## m; it walks up to a box that moved this close, and stares
 const SOUND_CAP := 0.9            ## sounds alone make it search, only sight makes it take
+## #7 the watchtower (review #6): the ramp's creak and the gulls' screech carry 25-30 m but are plain sounds (one step:
+## the first never sends it searching); a shell's click makes it stop and look, never walk over ("a helper only")
+const EVENT_STEP := {"creak": 0.25, "gulls": 0.25, "shell": 0.25}
+const EVENT_CAP := {"shell": 0.29}
 const GIVE_UP := 10.0             ## s after losing sight of the one it chases
 const ATTEND := 2.5               ## s it stops and stares towards anything it noticed
 const SIGHT_HZ := 10.0
@@ -83,12 +87,30 @@ var goal_now := Vector3.ZERO          ## where it's heading this frame (the live
 ## so the shed side never cleared (the decoy test, 2026-10-03).
 const STUCK_S := 1.5
 const DETOUR_S := 1.6
+const SNAG_LIFT := 0.03                ## a side-step starts this far up (off a ground snag: r1c)
 var _stuck_mark := Vector3.INF
 var _stuck_t := 0.0
 var _detour := Vector3.ZERO
 var _detour_t := 0.0
 var _detour_side := 1.0
 var _detours := 0                     ## sidesteps in a row that didn't free it
+## Idea test 1 (notes/idea_tests/nav_spec.md A6; a trial, off by default): a NavigationAgent3D on a baked map. When
+## set, it steers at the agent's next path point instead of straight at its goal; the goal, the stop radius (on the
+## FINAL goal), the funnels and _unstick stay as they are. null = the straight steering, unchanged. Only the
+## NavBench (test code) sets it.
+var nav_agent: NavigationAgent3D = null
+## adoption A4 (U4 = A): the map the agent routes on. A goal off that mapped ground (the deck, a player beyond the
+## patch) is chased the ordinary way (straight, the funnels, _unstick), as before; perception is unchanged.
+var nav_map := RID()
+var nav_off_goal := false             ## the current goal lies off the map (> NAV_OFF m from it)
+const NAV_OFF := 1.0
+## adoption A8 (set by its owner, e.g. the coast keeper; -1 = as before: the speed it was going at): a side-step's
+## pace and its longest run (m) before it re-aims
+var sidestep_speed := -1.0
+var sidestep_max := INF
+var sidestep_log: Array = []          ## each side-step: {"at": Vector3, "ms": game ms} (tests measure the excursion)
+var unstick_sidesteps := 0            ## every side-step _unstick starts (counted always; the trial reads them)
+var unstick_hops := 0                 ## every hop back _unstick makes (a stuck event the game hides)
 var van_interest := 0.0              ## s left of wanting to be at the van
 ## A puzzle steering it (the ghat's Problem): called while it has nothing
 ## else on its mind; returns {"goal": Vector3, "speed": float, "face":
@@ -104,6 +126,20 @@ var look_point := Vector3.INF        ## the head turns to this (within reach of 
 var show_interest := -1.0            ## 0..1, eyes and whine follow this when >= 0 (else suspicion)
 var face_rate := 2.5                 ## how fast it turns to a director's "face" point
 var turn_cap := 0.0                  ## deg/s at most while turning to "face" (0 = no cap)
+## #7, the watchtower's keeper (CoastWatch); all off by default, so no other creature changes:
+var sight_head := false              ## its field of view is centred on its head (head_forward), not its body
+var sight_up_deg := INF              ## someone more than this above its eyes' horizontal isn't seen
+## #7 (job 3): false = the engine and the horn don't draw it to the van (the watchtower's keeper: its puzzle decides
+## when the van matters, spec L8); a horn is then an ordinary noise
+var hears_van := true
+var head_yaw := NAN                  ## a puzzle turns the head itself (rad from the body; NAN: look_point)
+var fov_deg := FOV_DEG               ## its field of view
+var skin_color := Color(0.16, 0.17, 0.2, 0.82)
+## #7 L4: someone it catches in a box: called instead of taking them (the keeper lifts the box off and carries it)
+var box_catch: Callable
+var carrying := false                ## its arms forward, holding something (the keeper's box)
+var carry_at := Vector3.INF          ## (its own frame) the middle of what it holds: the hands reach for it
+var _arms: Array[Node3D] = []
 var _rig: Node3D                     ## everything you see, hinged at the feet
 var _head: Node3D
 var _lean := 0.0
@@ -152,13 +188,19 @@ func _build() -> void:
 	_rig.name = "Rig"
 	add_child(_rig)
 	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.16, 0.17, 0.2, 0.82)
+	skin.albedo_color = skin_color
 	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	skin.roughness = 1.0
 	_rig.add_child(Build.cyl(0.2, HEIGHT - 0.5, skin, Vector3(0, (HEIGHT - 0.5) * 0.5, 0), Vector3.ZERO, 8, "Body"))
 	_rig.add_child(Build.box(Vector3(0.9, 0.08, 0.1), skin, Vector3(0, HEIGHT - 0.75, 0), Vector3(0, 0, 8), "Shoulders"))
 	for sx in [-0.42, 0.42]:
-		_rig.add_child(Build.cyl(0.05, 1.5, skin, Vector3(sx, HEIGHT - 1.5, 0), Vector3(0, 0, sx * 6.0), 6, "Arm"))
+		# hinged at the shoulder (the same arm as before: its middle 0.75 m below), so it can hold things out (#7)
+		var sh := Node3D.new()
+		sh.name = "Shoulder"
+		sh.position = Vector3(sx, HEIGHT - 0.75, 0)
+		_rig.add_child(sh)
+		sh.add_child(Build.cyl(0.05, 1.5, skin, Vector3(0, -0.75, 0), Vector3(0, 0, sx * 6.0), 6, "Arm"))
+		_arms.append(sh)
 	# the head turns on its own neck (eyes and glow with it)
 	_head = Node3D.new()
 	_head.name = "HeadPivot"
@@ -201,11 +243,143 @@ func _build() -> void:
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		halo.position = Vector3(sx, 0.15, -0.22)
 		_head.add_child(halo)
+	if beams:
+		_add_beams()
 	_hum = NoiseLoop.new()
 	_hum.kind = NoiseLoop.Kind.HUM
 	_hum.volume_db = -4.0
 	_hum.position = Vector3(0, HEIGHT - 0.4, 0)
 	add_child(_hum)
+
+
+## #7 L3: two faint beams from its eyes, along where its head looks, seen in the sea mist (spec L3): a cone 0.03 m at
+## the eye to 1.0 m at its end, 14 m long, unshaded, added light, fading out along its length; no collision, no
+## shadow, on layer 1 (both players). Strength 0.10 x the mist x (0.5 + 0.5 x how lit its eyes are).
+const BEAM_LEN := 14.0
+const BEAM_STRENGTH := 0.35
+const BEAM_SHADER := "shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 col = vec3(0.62, 0.86, 1.0);
+uniform float strength = 0.0;
+uniform float half_len = 7.0;
+uniform float soft_m = 1.5;
+uniform float path_cap = 1.0;
+uniform bool hard = false;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+varying float along;
+varying vec3 axis_v;
+void vertex() {
+	along = clamp((VERTEX.y + half_len) / (2.0 * half_len), 0.0, 1.0);
+	axis_v = (MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+}
+void fragment() {
+	// job 4 (the main thread's look at job 3's pictures): seen from the side the cone read as a pale slab with hard
+	// straight edges across the tree trunks. Now it glows like lit mist: as bright as the length of beam the eye
+	// looks through (a round beam's chord ~ ndv / sin^2 of the angle to its axis, capped), so its sides fade to
+	// nothing (no silhouette line) and seen end-on it still glows; and it fades out within soft_m of anything behind
+	// it (no cut line where it meets the ground or a trunk).
+	float ndv = abs(dot(NORMAL, VIEW));
+	float s = max(length(cross(VIEW, normalize(axis_v))), 0.02);
+	// q = how near the beam's middle this pixel is, from any angle (1 on the axis, 0 at its silhouette); the glow
+	// falls off as (1 - x^2)^2 across it (no step at the edge) and grows with the slant length looked through (1/s)
+	// (the slant factor capped at path_cap = 2: at 6 a beam pointed near the camera saturated into a flat slab with
+	// hard edges, seen in the gulls picture)
+	float q = clamp(ndv / s, 0.0, 1.0);
+	float path = q * q * q * q * min(1.0 / s, path_cap);
+	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	vec4 sp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+	sp.xyz /= sp.w;
+	float soft = clamp((VERTEX.z - sp.z) / soft_m, 0.0, 1.0);
+	ALBEDO = col;
+	// and it fades out within ~6 m of the eye looking at it: the keeper looking at you from 16 m put its beam's wide
+	// end right by your face as a pale band across the view (the gulls picture, job 4)
+	float near_fade = smoothstep(1.5, 6.0, -VERTEX.z);
+	// brightest at its eyes and gone well before its end (along^2.5): seen from the side at eye height, an evenly
+	// lit beam read as a long pale band across the trees (the gulls picture), not as eyes glowing in the mist
+	float fall = pow(max(along, 1e-4), 2.5);
+	ALPHA = clamp(strength * fall * path * soft * near_fade, 0.0, 1.0);
+	if (hard) {
+		ALPHA = strength * along * sqrt(ndv);   // planted beam_hard: job 2's beams
+	}
+}
+"
+var beams := false
+var beam_mist := 0.0
+var _beams: Array[MeshInstance3D] = []
+var _beam_mat: ShaderMaterial
+var _beams_shown := true
+
+
+func _add_beams() -> void:
+	var sh := Shader.new()
+	sh.code = BEAM_SHADER
+	_beam_mat = ShaderMaterial.new()
+	_beam_mat.shader = sh
+	_beam_mat.set_shader_parameter("half_len", BEAM_LEN * 0.5)
+	_beam_mat.set_shader_parameter("hard", Plant.on("beam_hard"))
+	if Plant.on("beam_slab"):
+		_beam_mat.set_shader_parameter("path_cap", 6.0)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.03
+	cone.bottom_radius = 1.0
+	cone.height = BEAM_LEN
+	cone.radial_segments = 12
+	cone.rings = 1
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var on_body := Plant.on("beams_body")
+	for sx in [-0.07, 0.07]:
+		var m := MeshInstance3D.new()
+		m.name = "EyeBeam"
+		m.mesh = cone
+		m.material_override = _beam_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# the cone's narrow top (+Y) at the eye, its length out along -Z (where the head looks)
+		var eye := Vector3(sx, 0.15, -0.16)
+		if on_body:
+			eye += _head.position          # planted: fixed to the body, not the head
+		m.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), eye + Vector3(0, 0, -BEAM_LEN * 0.5))
+		(_rig if on_body else _head).add_child(m)
+		_beams.append(m)
+		if Plant.on("beam_collide"):
+			var body := StaticBody3D.new()
+			body.name = "BeamBody"
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.5
+			cyl.height = BEAM_LEN
+			cs.shape = cyl
+			body.add_child(cs)
+			m.add_child(body)
+		if Plant.on("beam_zfight"):
+			# planted: the beam solid, and a second solid beam a hair off it (the two fight for the same pixels)
+			var m2 := MeshInstance3D.new()
+			m2.name = "EyeBeamTwin"
+			m2.mesh = cone
+			var mat2 := StandardMaterial3D.new()
+			mat2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat2.albedo_color = Color(1.0, 0.55, 0.2)
+			m2.material_override = mat2
+			m2.transform = Transform3D(Basis(Vector3.UP, 0.0004), Vector3(0.0003, 0.0, 0.0))
+			m.add_child(m2)
+			var mat1 := StandardMaterial3D.new()
+			mat1.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat1.albedo_color = Color(0.62, 0.86, 1.0)
+			m.material_override = mat1
+
+
+## The beams' strength now (tests read it): 0 with no mist.
+func beam_alpha() -> float:
+	if _beam_mat == null or not _beams_shown:
+		return 0.0
+	return float(_beam_mat.get_shader_parameter("strength"))
+
+
+## Tests: the beams off / on at the same pose (beam-on vs beam-off pictures).
+func set_beams_shown(on: bool) -> void:
+	_beams_shown = on
+	for m in _beams:
+		m.visible = on
 
 
 ## Back to nothing on its mind, as at the start (a story jump or load puts
@@ -342,7 +516,7 @@ func _look(dt: float) -> void:
 	seen_now.clear()
 	box_moved = false
 	var eye := global_position + Vector3.UP * (HEIGHT - 0.27)
-	var fwd := -global_transform.basis.z
+	var fwd := head_forward() if sight_head else -global_transform.basis.z
 	var space := get_world_3d().direct_space_state
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
@@ -354,14 +528,18 @@ func _look(dt: float) -> void:
 		# a box is a box, but a box that moves gets looked at from as far as
 		# it would see you standing ("that box moved")
 		var box_reach := 0.0
-		if p.in_box and Vector2(p.velocity.x, p.velocity.z).length() >= 0.3:
+		if p.in_box and Vector2(p.velocity.x, p.velocity.z).length() >= 0.3 and not Plant.on("box_ignored"):
 			box_reach = minf(float(PlayerRig.SIGHT_STAND[clampi(light, 0, 2)]), sight_cap)
 		if d > maxf(maxf(reach, box_reach), CLOSE_SENSE):
 			continue
 		if d > CLOSE_SENSE:
 			var flat := Vector3(to.x, 0, to.z).normalized()
-			if rad_to_deg(fwd.angle_to(flat)) > FOV_DEG * 0.5:
+			if rad_to_deg(fwd.angle_to(flat)) > fov_deg * 0.5:
 				continue
+			if sight_up_deg < 90.0:
+				var mid := p.global_position + Vector3.UP * (p.eye_height * 0.55)
+				if rad_to_deg(atan2(mid.y - eye.y, Vector2(mid.x - eye.x, mid.z - eye.z).length())) > sight_up_deg:
+					continue
 			# the head ray follows the head: peeking puts it out past the cover
 			if not _line_clear(space, eye, p, p.head.global_position + Vector3.UP * 0.1) \
 					and not _line_clear(space, eye, p, p.global_position + Vector3.UP * (p.eye_height * 0.55)):
@@ -435,9 +613,10 @@ func _listen() -> void:
 		if pos.distance_to(global_position) <= float(s["radius"]):
 			# the engine running only draws it to the van; the horn does both
 			if s["what"] == "engine":
-				_want_van()
+				if hears_van:
+					_want_van()
 				continue
-			if s["what"] == "horn":
+			if s["what"] == "horn" and hears_van:
 				_want_van()
 				continue
 			# a door or the tarp: it looks at the van's side, not into its middle
@@ -451,9 +630,19 @@ func _listen() -> void:
 			if s["what"] == "item":
 				_item_ms = int(s["t"])
 				_item_at = pos
-			if suspicion < SOUND_CAP and not bounce:
-				var step := LURE_STEP if float(s["radius"]) >= Hearing.ITEM_LANDS else SOUND_STEP
-				suspicion = minf(SOUND_CAP, suspicion + step)
+			var step := LURE_STEP if float(s["radius"]) >= Hearing.ITEM_LANDS else SOUND_STEP
+			var cap := SOUND_CAP
+			var what := String(s["what"])
+			if EVENT_STEP.has(what):
+				# #7 (review #6): the watchtower's sounds each raise it one set step, whatever their radius; a shell
+				# stops it and turns it to look, never more (planted `shell_lure`: a shell is a lure like a thrown can)
+				step = EVENT_STEP[what]
+				cap = EVENT_CAP.get(what, SOUND_CAP)
+				if what == "shell" and Plant.on("shell_lure"):
+					step = LURE_STEP
+					cap = SOUND_CAP
+			if suspicion < cap and not bounce:
+				suspicion = minf(cap, suspicion + step)
 			_notice(pos)
 
 
@@ -550,8 +739,11 @@ func _move(delta: float) -> void:
 				state = State.WANDER
 				suspicion = 0.2
 				target = null
-				took.emit(p)
-				Taken.take(p, self)
+				if p.in_box and box_catch.is_valid() and not Plant.on("box_caught_takes"):
+					box_catch.call(p)           # #7: the keeper lifts the box off you instead of taking you
+				else:
+					took.emit(p)
+					Taken.take(p, self)
 	_dir_speed = -1.0
 	var face := Vector3.INF
 	if director.is_valid() and state == State.WANDER and _noticed_t >= ATTEND:
@@ -560,10 +752,28 @@ func _move(delta: float) -> void:
 			goal = dd["goal"]
 			_dir_speed = float(dd.get("speed", -1.0))
 			face = dd.get("face", Vector3.INF)
+	elif not is_nan(head_yaw):
+		head_yaw = 0.0                   # its own business (a noise, a chase): the head looks where the body does
 	for f in funnels:
 		var box: AABB = f["box"]
 		if box.has_point(goal) and not box.has_point(global_position):
-			goal = f["entry"]
+			var en0: Vector3 = f["entry"]
+			var gnd := Landscape.ground(global_position.x, global_position.z)
+			if f.has("approach") and global_position.y > gnd + 0.6 and not Plant.on("stuck_at_entry"):
+				continue        # up on the ramp already: on up it (job 3: at its entry its feet were still under the
+				                # box, so it was sent to the entry it stood on, for ever)
+			goal = en0
+			# #7: a funnel with an "approach" (the watchtower's ramp): off the ramp's line it goes to the ramp's
+			# foot first, then straight up the middle (not through the rails from the side)
+			if f.has("approach"):
+				var ap: Vector3 = f["approach"]
+				var en: Vector3 = f["entry"]
+				var me := Vector3(global_position.x, 0, global_position.z)
+				var on := Geometry3D.get_closest_point_to_segment(me, Vector3(ap.x, 0, ap.z), Vector3(en.x, 0, en.z))
+				if me.distance_to(on) > 0.6:
+					# round the ramp's side, never under the deck and the ramp (job 3: from the front it walked under
+					# them and stuck where the ramp comes down)
+					goal = (f["route"] as Callable).call(global_position) if f.has("route") else ap
 	goal_now = goal
 	var to := goal - global_position
 	to.y = 0.0
@@ -575,7 +785,9 @@ func _move(delta: float) -> void:
 			spd = RETURN_DRIFT
 		if _dir_speed > 0.0:
 			spd = _dir_speed
-		v = to.normalized() * spd
+		if nav_agent != null and Plant.on("keeper_nav_slow"):
+			spd *= 0.95                  # planted (A4 r1b): 5 % slower while its map is bound (only the keeper has one)
+		v = (to if nav_agent == null else _nav_dir(goal, to)).normalized() * spd
 		v = _unstick(v, delta)
 		var want := atan2(-v.x, -v.z) if v.length() > 0.05 else atan2(-to.x, -to.z)
 		if turn_cap > 0.0:
@@ -606,7 +818,7 @@ func _move(delta: float) -> void:
 func _unstick(v: Vector3, delta: float) -> Vector3:
 	if _detour_t > 0.0:
 		_detour_t -= delta
-		return _detour * v.length()
+		return _detour * (v.length() if sidestep_speed <= 0.0 else sidestep_speed)
 	if _stuck_mark == Vector3.INF or global_position.distance_to(_stuck_mark) > 0.4:
 		_stuck_mark = global_position
 		_stuck_t = 0.0
@@ -622,14 +834,70 @@ func _unstick(v: Vector3, delta: float) -> Vector3:
 		# in the shed's crate stack in a long test run, no direction free):
 		# a hop back the way it came, out of it
 		_detours = 0
+		unstick_hops += 1
 		global_position += -v.normalized() * 1.2 + Vector3.UP * 0.2
 		reset_physics_interpolation()
 		return Vector3.ZERO
+	unstick_sidesteps += 1
+	# r1c (2026-12-03): stood still, the capsule can sit caught on the height-map ground itself (Godot physics; 0.1 mm
+	# deep, a flat-floor contact blocking 6-8 of 8 directions at zero travel, which ones changing with 0.01 mm of pose):
+	# then no side-step moves it (pinned 3 of 5 runs beside the chimney, cw_sidestep_short). Lifted 5 mm every direction
+	# was free (measured): the side-step starts 3 cm up and the floor snap sets it down. Planted `sidestep_no_lift`.
+	if is_on_floor() and not Plant.on("sidestep_no_lift"):
+		global_position.y += SNAG_LIFT
 	_detour_side = -_detour_side
 	var side := Vector3(-v.z, 0.0, v.x).normalized() * _detour_side
 	_detour = (side + v.normalized() * 0.3).normalized()
 	_detour_t = DETOUR_S
+	sidestep_log.append({"at": global_position, "ms": GameClock._ms})
+	if sidestep_speed > 0.0:
+		_detour_t = minf(DETOUR_S, sidestep_max / sidestep_speed)
+		return _detour * sidestep_speed
 	return _detour * v.length()
+
+
+## Idea test 1: the direction to the nav agent's next path point (the agent re-plans when the goal moves > 0.5 m).
+## Falls back to the straight line when the agent has nothing to give (at the end of its path).
+var _nav_was_off := false             ## the keeper stood off its map last tick (adoption A4): re-route when back on
+
+
+func _nav_dir(goal: Vector3, to: Vector3) -> Vector3:
+	if nav_agent.target_position.distance_to(goal) > 0.5:
+		nav_agent.target_position = goal
+		# adoption A4 (U4): a goal off the mapped ground -> the ordinary pursuit (straight), as before
+		if nav_map.is_valid():
+			var cp := NavigationServer3D.map_get_closest_point(nav_map, goal)
+			nav_off_goal = Vector2(cp.x - goal.x, cp.z - goal.z).length() > NAV_OFF or absf(cp.y - goal.y) > 2.0
+	if nav_off_goal:
+		if Plant.on("keeper_no_offpatch"):
+			# planted (A4): it stops at the map's edge (the pick the user turned down, U4)
+			if nav_agent.is_navigation_finished():
+				return Vector3.ZERO
+			var nx0 := nav_agent.get_next_path_position() - global_position
+			nx0.y = 0.0
+			return nx0
+		return to
+	# the keeper ITSELF off the mapped ground (its round's K3 / K4 side runs past the patch's edge): its ordinary
+	# steering until it is back on the map. Without it the agent drags it sideways onto the map first, through the
+	# tower's slanted leg (measured: a 1.5 s stop + a side-step, its first leg 59 % late; cw_keeper_round_time)
+	if nav_map.is_valid() and not Plant.on("keeper_offmap_drag"):
+		var cs := NavigationServer3D.map_get_closest_point(nav_map, global_position)
+		if Vector2(cs.x - global_position.x, cs.z - global_position.z).length() > NAV_OFF:
+			_nav_was_off = true
+			return to
+		if _nav_was_off:
+			# back on the map: a new route from HERE (the old one began where it stood off the map, behind it: it
+			# walked 5 m back to that route's first point, measured)
+			_nav_was_off = false
+			nav_agent.target_position = goal
+	# the route used up but the goal not reached (a goal in the map's edge margin, e.g. corner K4 0.6 m off the patch's
+	# border): the last bit straight, as the ordinary pursuit always did (U4; the walk helpers' last-bit rule, A5).
+	# Without it the agent holds at the map's nearest point and the round stalls there (cw_keeper_round_time).
+	if nav_agent.is_navigation_finished() and not Plant.on("keeper_no_lastbit"):
+		return to
+	var nx := nav_agent.get_next_path_position() - global_position
+	nx.y = 0.0
+	return nx if nx.length() > 0.05 else to
 
 
 func _flat_dist(p: Vector3) -> float:
@@ -645,8 +913,22 @@ func _show(delta: float) -> void:
 	_glow_mat.albedo_color.a = lerpf(0.35, 1.0, level)
 	_hum.target = 0.35 + level * 0.65
 	_hum.pitch = 1.0 + level * 1.6
+	if _beam_mat != null:
+		# measured 2026-12-01 (job 2, beams on / off at 51 m): the spec's 0.10 added < 2 % light, invisible in the
+		# picture; 0.35 makes a soft beam you can see
+		_beam_mat.set_shader_parameter("strength", 0.0 if Plant.on("beams_off") else BEAM_STRENGTH * beam_mist * (0.5 + 0.5 * level))
 	if _rig == null:
 		return
+	# arms out in front, 70 deg, while it holds something (the keeper's box); hanging otherwise. With `carry_at` (job 3:
+	# the box hung 1 m short of its hands, floating) the hands reach for that point (its own frame), down to a box on
+	# the ground as it lifts it, splayed 2 deg so they sit on the box's sides
+	var arm_x := deg_to_rad(70.0) if carrying else 0.0
+	if carrying and carry_at != Vector3.INF:
+		var sh_y := HEIGHT - 0.75
+		arm_x = clampf(atan2(-carry_at.z, sh_y - carry_at.y), 0.0, deg_to_rad(110.0))
+	for a in _arms:
+		a.rotation.x = lerpf(a.rotation.x, arm_x, 1.0 - exp(-delta * 6.0))
+		a.rotation.z = lerpf(a.rotation.z, signf(a.position.x) * deg_to_rad(2.0) if carrying else 0.0, 1.0 - exp(-delta * 6.0))
 	var k := 1.0 - exp(-delta * 3.0)
 	_lean = lerpf(_lean, 1.0 if pose == "lean" else 0.0, k)
 	_crouch = lerpf(_crouch, 1.0 if pose == "crouch" else 0.0, k)
@@ -662,7 +944,10 @@ func _show(delta: float) -> void:
 		yaw = clampf(atan2(-lp.x, -lp.z), deg_to_rad(-110.0), deg_to_rad(110.0))
 		var flat := Vector2(lp.x, lp.z).length()
 		pitch += clampf(atan2(lp.y - (HEIGHT - 0.3), maxf(flat, 0.3)), -0.7, 0.5)
-	_head.rotation.y = lerp_angle(_head.rotation.y, yaw, 1.0 - exp(-delta * 5.0))
+	if not is_nan(head_yaw):
+		_head.rotation.y = head_yaw              # a puzzle turns it (the keeper's sweep), exactly
+	else:
+		_head.rotation.y = lerp_angle(_head.rotation.y, yaw, 1.0 - exp(-delta * 5.0))
 	_head.rotation.x = lerpf(_head.rotation.x, pitch, 1.0 - exp(-delta * 4.0))
 	# crouched down at something, it sniffs
 	if pose == "crouch" and _crouch > 0.7:
@@ -673,6 +958,33 @@ func _show(delta: float) -> void:
 			Sfx.play3d("sniff", _head.global_position, -2.0)
 	else:
 		_sniff_t = 0.4
+
+
+## Could it see someone standing still at `feet` right now? Its real sight rules (range for standing, the field of
+## view from its head or body, the up limit, a clear line to the head or the body), for a point with nobody there:
+## the #7 probes (the ramp's safe window, the deck) ask this.
+func sees_standing_at(feet: Vector3) -> bool:
+	var eye := global_position + Vector3.UP * (HEIGHT - 0.27)
+	var to := feet - global_position
+	var d := to.length()
+	var reach := minf(float(PlayerRig.SIGHT_STAND[clampi(light, 0, 2)]), sight_cap)
+	if d > maxf(reach, CLOSE_SENSE):
+		return false
+	if d <= CLOSE_SENSE:
+		return true
+	var fwd := head_forward() if sight_head else -global_transform.basis.z
+	if rad_to_deg(fwd.angle_to(Vector3(to.x, 0, to.z).normalized())) > fov_deg * 0.5:
+		return false
+	var head := feet + Vector3.UP * (PlayerRig.STAND_HEIGHT - 0.06)
+	var mid := feet + Vector3.UP * ((PlayerRig.STAND_HEIGHT - 0.16) * 0.55)
+	if sight_up_deg < 90.0 and rad_to_deg(atan2(mid.y - eye.y, Vector2(mid.x - eye.x, mid.z - eye.z).length())) > sight_up_deg:
+		return false
+	var space := get_world_3d().direct_space_state
+	for t in [head, mid]:
+		var q := PhysicsRayQueryParameters3D.create(eye, t, 1 | 8 | Carryable.LAYER, [get_rid()])
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
 
 
 ## Where its eyes are (tests and the puzzles read it).

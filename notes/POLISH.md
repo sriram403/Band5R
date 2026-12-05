@@ -57,6 +57,15 @@ each puzzle's changes (asked, proposed, agreed) are in
       Seen with the tower keeper at the chimney's corner. Lifting it the moment it snags would remove the pause, but
       it would then slide round with no side-step (a change to how creatures look when blocked). Talk it through at
       the polish phase. Files: `scripts/creatures/Creature.gd` (`_unstick`).
+- [ ] **#7 the coast watchtower: the hides' look (main thread, 2026-12-01, from job 1's pictures; the user: look waits
+      for the polish stage).** From the lay-by and H2: the fallen hut wall reads as a flat grey board with a window drawn
+      on (a billboard), the rowing boat as a dark red box, the low cover as a grey block, the rocks as small lumps. They
+      work as cover; make them read as what they are (a broken wall with rubble and a jagged top, a clinker boat on logs,
+      real rock clumps). Shots: `FindingNaresh/_shots/test_cw_place_layby.png`, `test_cw_place_h2.png`.
+- [ ] **#7 the coast watchtower: where the map turns up (the user: A, 2026-12-01).** When the map's carrier is taken,
+      the map appears falling at the box pile, not where they were taken, so it can read as "out of nowhere". At the
+      polish stage: the keeper is seen carrying the map to the pile (the spec's first version) or dropping it there.
+      Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
@@ -67,7 +76,7 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
       cw_nav, cw_map). Known (r3): reproduced with the `keeper_no_offpatch` plant (the keeper chased off its map),
       on the first unpause only; a second pause / unpause is clean. Inside the engine's physics lists, not a
       navigation line; the engine-error check's pattern is navigation-only, so it does not catch it. Details:
-      `adopt` `notes/adopt/adopt_result_A.md` r3.
+      `notes/adopt/adopt_result_A.md` r3.
 - [ ] **A crouched player's held box rides on the ground** (adoption C1, tower step 10: `held Terrain` on 539 / 539
       ticks; it sweeps loose shells). A game question: should a crouched carrier's box ride clear of the ground?
       Referee's pick: not now (make it work first); the walk works round it test-side. Picture:
@@ -79,3 +88,20 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
       r3, the keeper chase clip). Under the engine-error rule a recorded run would fail that check. Not chased.
 - [ ] **The ghat walk's note step: no "[E]" prompt in 1 of 4 fresh test-bot runs** (adoption job). Fix only if it
       shows up in the user's own testing (also in `notes/TODO.md`, Polish stage).
+- [ ] **Parked errors (tower walk, Neon trial, 2026-12-04):**
+  - `TowerCreature` chasing a spotted player toward the ramp foot got stuck on the green wooden sign post
+    (`@StaticBody3D@2997` at `[1380.8, 28.1, -114.2]`, Job 1 Run 1 `tower_20261204_222610_20660`) — clean walk stays
+    unseen; polish later.
+  - Step 15 zooms the paper map to 6.0x around `(0.5, 0.5)` before moving the pencil to Bessi, so the pin lands off the
+    zoomed viewport (`Job 1 Run 3 fail_15.png`) — cosmetic polish if the zoomed view should track the pencil/Bessi.
+  - P1's camera stays pitched up (`+52 deg`, facing the green roof underside) after climbing the ramp until step 15/17
+    moves look (`Job 1 Runs 1-2 test_walk_fail.png`) — cosmetic polish.
+  - Godot exit leaks (`12-55 ObjectDB instances were leaked at exit`, `5-6 resources still in use at exit`) and
+    `Realtime Skies` radiance size / `NavPatch` GPU mesh parsing warnings — pre-existing, non-blocking.
+  - Held light item (`TowerShell4`) dips into Terrain when a crouched player looks steeply down at the grass while
+    walking (`Job 2 Retry 1 tower_20261204_225725_15648`, tick 23-26) — walk looks level after pickup; game-side
+    pitch clamp on crouched `hold_point` parked for polish.
+  - Rare 1-tick inverted `Terrain` contact normal `(-0.00, -1.00, -0.05)` on completely flat open grass at exact grid
+    seam `x=1360.00` during step 11 (`Job 3 Staged 2 tower_20261204_231705_8524`, `test_navwalk_contact_live_walk_to_[1365.6,_27.8,_-107.5].png`)
+    — non-reproducing on adjacent runs (`225725`, `231433`, `231839`); parked for polish (terrain seam / floor-normal
+    classification in `NavBench` / `PlayTest`).

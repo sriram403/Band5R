@@ -236,7 +236,17 @@ func _in_clearing(x: float, z: float) -> bool:
 	for cl in CLEARINGS:
 		if (Vector2(x, z) - (cl[0] as Vector2)).length() < float(cl[1]):
 			return true
-	return in_view_lane(x, z)
+	return in_view_lane(x, z) or in_tower_lane(x, z)
+
+
+## #7: a lane felled from the coast watchtower towards the lighthouse (measured 2026-12-01: a pine 40 m off hid it
+## from the deck), 9 m each side, as far as the trees could reach the deck's line (420 m).
+static func in_tower_lane(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	var a := Vector2(COAST_TOWER.x, COAST_TOWER.z)
+	if p.distance_to(a) > 420.0 or Plant.on("no_tower_lane"):
+		return false
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, Bessi.LIGHTHOUSE)) < 9.0
 
 
 ## #4: the patrol's view lanes, cut through the trees on the ridge from the

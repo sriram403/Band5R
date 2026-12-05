@@ -32,9 +32,6 @@ import lanestop  # noqa: E402
 BASH = r"C:\Program Files\Git\usr\bin\bash.exe"
 OUT = os.path.join(ROOT, "appdata", "method", "stop_lane_check.txt")
 TMP = os.path.join(ROOT, "appdata", "tmp")
-# a short recording that ends DONE (cases 2 and 4). Port to main (2026-12-03): adopt used walk `snagsmoke`, which needs
-# puzzle #7 test helpers main lacks; main's own `gateprobe_clean` (2 steps, ~10 game s, no make file: NO_MAKE=1)
-REC_DONE = "NO_MAKE=1 tools/record_walk.sh gateprobe_clean --fresh"
 
 
 def start(cmd, env_extra, log):
@@ -147,7 +144,7 @@ def case2():
         return ["could not hold the lane for the test: %s" % h], rec
     try:
         for name, cmd in (("play_walk", "AUTOQ=0 tools/play_walk.sh v8untilfail --fresh"),
-                          ("record_walk", REC_DONE)):
+                          ("record_walk", "tools/record_walk.sh snagsmoke --fresh")):
             log = os.path.join(TMP, "slc2_%s.out" % name)
             t0 = time.time()
             p, f = start(cmd, {"LANE": ""}, log)
@@ -171,7 +168,7 @@ def case2():
     fake = "99999\t%s\\tools\\godot\\Godot_v4.7.1-stable_win64.exe --path %s/FindingNaresh -- --playtest=live --lane= " % (
         ROOT, ROOT.replace("\\", "/"))
     for name, cmd in (("play_walk", "AUTOQ=0 tools/play_walk.sh v8untilfail --fresh"),
-                      ("record_walk", REC_DONE)):
+                      ("record_walk", "tools/record_walk.sh snagsmoke --fresh")):
         log = os.path.join(TMP, "slc2g_%s.out" % name)
         t0 = time.time()
         p, f = start(cmd, {"LANE": "", "GUARD_INJECT": fake}, log)
@@ -270,9 +267,9 @@ def case5():
 def case4():
     why = []
     log = os.path.join(TMP, "slc4.out")
-    mp4 = os.path.join(ROOT, "appdata", "videos", "gateprobe_clean.mp4")
+    mp4 = os.path.join(ROOT, "appdata", "videos", "snagsmoke.mp4")
     t_start = time.time()
-    p, f = start(REC_DONE, {"LANE": ""}, log)
+    p, f = start("tools/record_walk.sh snagsmoke --fresh", {"LANE": ""}, log)
     rc = p.wait(timeout=400)
     f.close()
     ll = last_line(log)

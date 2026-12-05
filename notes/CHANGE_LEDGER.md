@@ -908,6 +908,432 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - **Results:** clean PASS (longest grab < 50 ms, 1 sample; both lanes 0 failures); planted `focus_grab` FAIL (4.7 s).
   Not run: a walk / recording launch with the guard; pop-in-front never reproduced in 5 runs.
 
+## 2026-12-01 #7 the coast watchtower, L0 the menu jump (branch `g16`, build job 1; spec `notes/watchtower/spec.md`)
+- **Changed:** `LevelBuilder._coast_watch`: new poi `coast_layby` (the beach_road sample on the pass side of
+  `coast_road_stop` closest to 90 m from the tower; measured world (1310.0, -55.5), local (89.7, 7.9), sample 130) and
+  `coast_layby_fwd` (down the road towards the tower). `DevMenu.PUZZLES` row 7 -> `coast_layby`; `play_puzzle`'s new
+  `_tower_jump`: the van there facing down the road, engine off, handbrake on, lights off; both out on its tower side
+  (measured: the van's LEFT side) at two spots along it, facing the tower; P2 binoculars, P1 the map + napin, no pin;
+  the mood set to 0.62 (measured: the curve left it at 1.0 at the lay-by). `Story.to_tower` done at 100 / 100 m.
+  New scenario `t_cw_jump` (2x) and the proof tool `tools/method/prove_cw.py`.
+- **Could break:** `t_puzzle_resets` (row 7's place), `t_teleports`, D13 `way_out` (the 100 m radii; `coast_road_stop`
+  unchanged), anything reading PUZZLES[6][2].
+- **Checks / plants:** cw_jump_place + cw_jump_calm / `jump_at_tower`; cw_jump_kit / `jump_no_kit`; cw_jump_mood
+  (found building) / `jump_bright`. **Results:** clean 4 / 4 PASS; all 3 plants PROVED (`appdata/method/prove_cw.txt`,
+  lane b, ~30 s wall a run at 2x). Pictures looked at: `_shots/test_cw_jump_view_tower.png` (the tower 90 m off, the
+  keeper small under the ramp, the old grey blocks and THE SEA showing on the horizon: L1's job),
+  `test_cw_jump_view_van.png` (P1 beside the van's tower-side doors).
+
+## 2026-12-01 #7 the coast watchtower, L1 the place (branch `g16`, build job 1)
+- **Changed:** `CoastWatch` rewritten for the place: the old grey blocks, box row and sign gone. A lay-by fence (4
+  uneven posts, one leaning, sagging wire), the FREE BOXES card on its own post (post behind the card), three boxes
+  stacked 2 + 1 askew. Six hiding spots (review #3), each sat on the ground's slope: H1 lobster pots 5.4 m from the
+  van's door, H2 a wall stub + leaning guard post (safe ground, 37 m from the round), B1 the fallen hut wall (boarded
+  window; the hide near its tower end so a side peek clears it), then way B: B3 the chimney + barrel, way A: A1 the
+  upturned boat on two logs, A3 three half-sunk rocks. Dressing: dune grass, two lone rocks, net poles + heap, an oar,
+  roof tiles, a fish crate, 10 shells (Carryable "shell"). Terrain: a dune ridge (mounds, `CoastWatch.dune_mounds`)
+  wrapping the sea side, and a low dune bank 36 m off Beach Road's sea side 95-340 m out; casuarina clumps on both,
+  never taller than the deck's view of the sea; dune scrub (one multimesh, ~460 bushes) on both verges of Beach Road
+  55-300 m out and a patch in front of the tower. A view lane felled from the tower to the lighthouse
+  (`LevelLayout.in_tower_lane`, 9 m each side, 420 m): a scatter pine hid it from the deck. `Landscape.scatter_pines /
+  scatter_blobs` keep the scattered crowns for sight probes. New scenario `t_cw_place` (2x).
+- **Could break:** the terrain near the tower and down Beach Road (new mounds: the road's own heights were sampled
+  with them; ~40 m clearance kept); D13 `way_out` (drives past), the E walks (the drive to Bessi past the scrub);
+  `t_tower` (its old covers / patrol are gone: rewritten in L2); `perf` (+~200 meshes, + one multimesh); trees in the
+  tower lane gone (the relay lane rule unchanged).
+- **Checks / plants:** cw_sea_hidden / no_dunes; cw_deck_view / belt_tall (calibrated 32 m: the spec's 22 m never
+  blocked a line), no_tower_lane (new); cw_spots_hide / cover_low; cw_spots_peek / peek_blocked; cw_first_spot /
+  first_far; cw_spacing / spot_on_round; cw_grounded / float_boat; cw_not_rows / rows; cw_sign_readable /
+  sign_post_front; cw_boxes_stacked / boxes_row. cw_place_shots looked at.
+- **Changed from the spec (measured):** six hides not nine (review #3); `cw_sea_hidden` excludes lines that run
+  straight down Beach Road towards Bessi (>= 20 m within 7 m of a road, < 3 m up: nothing beside a road can hide
+  them; 8 such lines) - a question for the user; `cw_deck_view` aims at the promenade's two ends (its middle is behind
+  trees by the beach, 650-690 m out), so 14 targets not 15.
+
+## 2026-12-01 #7 the coast watchtower, L2 the keeper's round (branch `g16`, build job 1)
+- **Changed:** `Creature`: new options, all off by default (`sight_head`, `sight_up_deg`, `head_yaw`, `fov_deg`,
+  `skin_color`), `sees_standing_at(feet)` (its real sight rules for a probe point), a funnel may carry an
+  "approach" (off the ramp's line it goes to the foot first, then up the middle), and with a director its head
+  looks straight ahead whenever the director isn't steering. `CoastWatch`: the keeper (darker, keeps its post, day
+  sight, 60 deg/s turns, FOV from the head, sight up to 24 deg) on the director `_keeper_round`: K3 -> K4 -> K1 -> K2
+  -> K3 at 1.5 m/s, a 7 s corner (sweep out 90 deg at 30 deg/s, hold 1 s, back, turn on at 60 deg/s, never through
+  the way it came); busy -> back to the nearest corner; a ramp funnel while it exists; it wakes only at to_tower /
+  tower / stamp_beach before `tower_done`. The build code reads LOCAL transforms (global reads at build time gave
+  the origin: every casuarina had sat at (0, 0, 0) for the L1 probes). The box stack + sign moved off H1's line to
+  the tower. `t_tower` (QUICK_WORLD smoke) rewritten over the new rules (jump, round, seen in the open, hidden
+  behind B1, peek seen, up the ramp, the old beach pin until L9). New scenario `t_cw_round` (2x, ~5 game min).
+- **Measured:** loop 104.1 s; corners 7.0 s within 0.3 m; leg speed 1.50 m/s; sweep 90 deg; closest look back 89.0
+  deg off -dA (the next leg runs ~1 deg off dB: it stops 0.3 m short of the corner); climb (P1 walking, W) 9.6 s;
+  safe window 67.25 s (need 11.6 s); the deck's lowest point in its sight is 25.0 deg up.
+- **Changed from the spec:** `sight_up_deg` 24 not 35 (at 35 the deck's back corners showed 118 times a round from
+  the far ends of the side legs, 25-28 deg up); cw_never_back allows 1.5 deg at the turn's end (review #5,
+  inclusive endpoints); plant `fov_wide` 340 deg (250 can't see 0 / +-30 deg behind).
+- **Could break:** every creature (the new options default off; the director head reset only applies when a puzzle
+  set `head_yaw`); funnels with an "approach" only; `t_tower` in the smoke; the decoy test (funnels).
+- **Checks / plants (NOT yet proved: game minutes ran out):** cw_spawn_story / spawn_any_story; cw_seen_open /
+  keeper_blind; cw_ramp_chase / no_ramp_funnel; cw_sight_head / sight_body; cw_blind_behind / fov_wide; cw_speed /
+  keeper_fast; cw_round_corners / no_corner_stop; cw_sweep / no_sweep; cw_never_back / looks_back; cw_deck_unseen /
+  sees_up; cw_ramp_window / round_reversed (may need calibrating: 67 s window vs 11.6 s needed). Rows are in
+  `tools/method/prove_cw.py`. Results: clean `t_cw_round` 0 failures (12 checks), clean `t_cw_place` 0 failures.
+
+## 2026-12-01 #7 build job 2, step 0: job 1's proofs (branch `g16`; `notes/watchtower/job2_report.md`)
+- **Results (lane b, `appdata/method/prove_cw.txt`):** L1 `cw_place` clean PASS (no "!is_inside_tree" errors
+  left), 12 / 12 plants PROVED (`belt_tall` too). L2 `cw_round` clean PASS, 11 / 12 rows PROVED: spawn_any_story,
+  keeper_blind, no_ramp_funnel, sight_body, fov_wide, keeper_fast, no_corner_stop, no_sweep, looks_back, sees_up,
+  round_reversed (now on cw_round_corners). **cw_ramp_window: NO proving plant (uncertified).**
+- **Changed (test code only, + plant-only game lines):** `t_cw_round` never reads a plant (it had flipped its
+  expected corner order and next leg when `round_reversed` was on, so the plant could never be caught); the trace is
+  two loops in planted runs too; no loop measured -> no cw_ramp_window line (was a FAIL on a "0.0 s" window never
+  measured: the first "PROVED" of round_reversed was that); the B1 sweep picture faces the cover, peeks, then waits
+  for a clear line from the player's own head (it had shown only the wall). `prove_cw.py`: CLEAN=<log> reuses a clean
+  run of the same test code. New plants `head_inward`, `round_small` (in `CoastWatch`, plant-guarded only).
+- **Measured, the ramp's safe window under each keeper mutation:** clean 67.25 s; reversed 67.0; head 60 deg in on
+  its legs 63.0; front leg 12 m before the ramp's foot 31.5; 340 deg field of view 62.75 (need 11.6). From the
+  round's front half the ramp's own slab hides a climber, so the window is long by geometry. Next try (job 3): a
+  climb-side plant (a slowed ramp).
+- **Could break:** nothing outside the #7 tests (plant lines are off without --method-fixture).
+- **Pictures looked at:** `_shots/test_cw_round_sweep_from_h2.png` (the keeper mid-sweep by the legs, 59 m, a small
+  dark figure), `test_cw_round_sweep_from_b1.png` (peeking past the wall's end, the keeper mid-sweep 47 m off).
+
+## 2026-12-01 #7 the coast watchtower, L3 mist + eye beams (branch `g16`, build job 2)
+- **Changed:** `Mood.mist` (0..1): fog begin -> 25 m, end -> 1100 m, density -> 0.70, colour -> (0.74, 0.78, 0.82),
+  height fog at SEA_Y + 15 with density 0.035 x mist (thicker near the water); in the shared and per-player
+  environments; `_extras` redraws on a change. `CoastWatch._update_mist` sets it every tick from the nearest
+  player: 1 within 300 m of the tower, 0 from 500 m, 0 once `tower_done`; `mist_hold` (tests). `Creature.beams`
+  (off by default; the keeper only): two cones on the head (0.03 -> 1.0 m, 14 m), unshaded, added light, fog off,
+  no collision / shadow, strength `BEAM_STRENGTH` 0.35 x mist x (0.5 + 0.5 x eye level), fading along the length.
+  The creature's arms now hang from a shoulder pivot (same look; L4 lifts them). New scenario `t_cw_mist` (2x;
+  the readable, lighthouse and clip parts 1x; ~25 game s).
+- **Changed from the spec (measured, pictures):** beam strength 0.35 not 0.10 (at 0.10, 51 m from H2, the beams
+  added < 2 % light: 556 pixels > 0.015 and nothing visible in the picture); fog end 1100 not 1000 and height fog
+  0.035 not 0.05 (the lighthouse's contrast through binoculars was 0.49 of the clear day, need 0.5; now 0.56);
+  binoculars at their real 8x (the game's ZOOM_MAX); cw_keeper_readable counts pixels > 0.05 brighter (>= 150 from
+  H2, >= 30 from H1) beams on vs off at one pose (review #11), not a hue count (the pale mist itself has that hue);
+  **cw_mist_clip is a picture check only** (the whole-view flicker score read 0.0234 clean and 0.0231 with the
+  planted solid twin beam, which shows as a solid orange beam: no verdict line; 30 frames in `_shots/cw_clip`).
+- **Could break:** every place's fog (mist must be 0 away from the tower: checked at Bessi, 0.00, fog end 1188);
+  any creature (beams default off; the arm pivot is the same mesh in the same place); `t_mood`.
+- **Checks / plants (lane b, `appdata/method/prove_cw.txt`):** cw_beams_follow_head / beams_body PROVED;
+  cw_beams_no_block / beam_collide PROVED; cw_keeper_readable / beams_off PROVED; cw_lighthouse_mist / mist_thick
+  PROVED; cw_mist_clip / beam_zfight: picture check (looked at, no plant row).
+- **Pictures looked at:** `test_cw_mist_beams_on_h2.png` vs `_off_h2` (51 m: a pale cone from its head shows where
+  it looks; off: nothing), `test_cw_mist_lighthouse_on/off.png` (8x from the deck: the white tower reads in both;
+  the sea paler in the mist), `test_cw_clip_clean_grid.png` (12 consecutive frames at 1x: the beam steady, no
+  speckle), `test_cw_clip_zfight_grid.png` (the plant: a solid orange beam), `test_cw_box_pile.png` (the beam
+  at close range). The mist itself is faint near the tower (it shows at 200 m+): for the polish stage.
+
+## 2026-12-01 #7 the coast watchtower, L4 boxes + the keeper's pile (branch `g16`, build job 2)
+- **Changed:** `Creature.box_catch` (Callable, unset for every other creature): a keeper that reaches someone in a
+  box calls it instead of `Taken.take` (`took` is now emitted only for real takes). `Creature.carrying`: arms out
+  70 deg from new shoulder pivots. `CoastWatch.box_catch`: the box comes off (`leave_box(false)`, no grace), is
+  stowed in a slot on the keeper and lifted from where it sat to chest height over 1 s (phase "lift"), carried at
+  1.5 m/s to the pile P = local (-2.0, -3.6) (phase "carry", `passive`: deaf and blind), put down tumbled at the
+  first free one of four uneven places round P, then back to the nearest corner. `pile` (by identity), `deliveries`,
+  `removals`, `box_events`; `_watch_pile` counts a box taken back when it is held, worn or moved > 2 m off.
+  `reset()` puts the three boxes back on their stack transforms (from worn / held / carried too), empties the pile.
+  Plants in `PlayerRig.sight_range` (box_seen_far), `Creature._look` (box_ignored), `Creature._move`
+  (box_caught_takes). New scenario `t_cw_boxes` (2x, ~68 game s; the keeper called to its leg, declared).
+- **Results:** clean 6 / 6 PASS (`appdata/method/job2_runs/cw_boxes_clean3.log`): still in a box 4 m off its leg,
+  suspicion 0.00; a box moved 20 m ahead -> it stares from 4.52 m; two catches: lifted, never taken, carried 15 m
+  in 12.9 s, put down 0.14 m from P, back on its round after 13.5 s (route deadline 20.8 s); while carrying, P2
+  standing 10 m in front neither seen nor taken, seen again after; pile by name 2 / 2, after P2 took TowerBox2 back
+  1 / 1; three boxes after the catches, a reset and save + load. **Plants NOT yet proved** (game minutes):
+  box_seen_far, box_ignored, box_caught_takes, carry_sees, box_dropped_where_caught, box_spawn_new (rows in
+  `prove_cw.py`).
+- **Pictures looked at:** `test_cw_box_lift.png` (the box rising in front of the keeper, its beam on; P1's view
+  still fading out of the box view: by design, 0.25 s), `test_cw_box_pile.png` (two boxes on the ground by the
+  front legs, the keeper beside them).
+- **Could break:** every creature's take (unchanged unless `box_catch` is set: only the keeper); the arm pivots
+  (same mesh, same place); `reset()` on a story jump (boxes restacked); saves (boxes are ordinary carryables).
+
+## 2026-12-01 #7 the coast watchtower, L5 the map falls on the pile (branch `g16`, build job 2)
+- **Changed:** `CoastWatch._on_took` (the keeper's `took`, deferred): the map holder taken at `tower` /
+  `stamp_beach` -> `MapState.holder = -2` and a `TowerMap` (new `scripts/world/TowerMap.gd`: a folded sheet that
+  flutters down 1.4 m onto the ground at the pile, then "Pick up the map", E / X) - no carry animation (review #13).
+  -1 is the desk at P2's only (review #9): `HouseInterior` gives the map out only at -1; `MapState.who_has_it(-2)` =
+  "The map fell at the foot of the watchtower, on its pile."; `reset()` gives a map on the pile back to P1 and
+  removes the pickup; `SaveGame.apply` calls `coast_watch.match_story` (a holder -2 save remakes the pickup; the full
+  mid-puzzle load rule is edge case 6, job 3). Plants in `Taken` (both_wake_far, drop_inside).
+- **Bug found (the both-taken picture) and fixed:** `Taken`, both taken in quick succession: the partner taken a
+  moment earlier was moved to the van, but their own take sequence still said "You wake up on the ground by the
+  pass" (and could have moved them on to the pass). Now the second take turns the partner's running take into the
+  van's too. New check cw_both_texts + plant both_text_stale.
+- **Results:** clean 9 / 9 PASS (`job2_runs/cw_map_clean3.log`): the map 0.78 m from P, on the ground; woke 343 m
+  away, 337 m from the tower; both texts; the desk offers nothing while it lies there; P2 (pad X) picks it up and
+  opens it (D-Down); taken on the lower ramp -> on the pile, P1 (E) picks it up; both taken -> both 2.7 m from the
+  van, leak 0 -> 1, the map stays on the pile; both told "by the van". **Plants, all PROVED (lane b):**
+  cw_map_drops / map_goes_with; cw_drop_point / drop_inside; cw_map_text / map_text_desk; cw_map_one_owner /
+  map_desk_too; cw_map_pickup / map_pickup_dead; cw_both_taken / both_wake_far; cw_both_texts / both_text_stale.
+  Not proved: cw_map_drops_ramp has no plant of its own (map_goes_with stops the run before it).
+- **Could break:** `t_map`, `t_save` (holder -2 kept by to_dict / from_dict), the desk at P2's (`t_opening`),
+  every two-player take (`t_taken`, `stealth`).
+
+## 2026-12-01 #7 the coast watchtower, L7 box your partner (branch `g16`, build job 2)
+- **Changed:** `PlayerRig._box_partner_target` / `box_partner`: holding a box, your partner within 2.3 m and 40 deg
+  of your aim, on the floor, hands empty, not in a box, not seated / on a ladder / taken / knocked: the prompt
+  "[E / X]  Put the box over P2" and the press puts it over them (`wear`, as if they got under it); they lift it off
+  with their own button and hold it. Plant box_partner_off. New scenario `t_cw_partner` (2x, ~35 game s).
+- **Changed from the spec (measured):** reach 2.3 m, not 1.6: the held box itself keeps the partner 1.89-1.90 m
+  away, so 1.6 m never reached anyone in front of you.
+- **Results:** clean 2 / 2 PASS (`job2_runs/cw_partner_clean5.log`): P1 (E) boxes P2, P2 (X) lifts it off; P2 (X)
+  boxes P1, P1 (E) lifts it off; no prompt when P2 holds a shell, is in a box or is seated; P2 boxed by P1 stays
+  hidden 4 m off the keeper's leg (suspicion 0.00). Plants: cw_box_partner / box_partner_off PROVED;
+  cw_box_partner_hides / box_seen_far not run yet (it is the L4 row's plant too).
+- **Picture looked at:** `test_cw_partner_boxed.png`: P2's head shows above the box in P1's view, 4 physics frames
+  after boxing (the crouch may still be easing in) - to check (job 3).
+- **Could break:** carrying a box near your partner (E now boxes them instead of you): `t_carry`, the hiding tests.
+
+## 2026-12-01 #7 build job 3, step 0: job 2's open items (branch `g16`; `notes/watchtower/job3_report.md`)
+- **0a, the L4 plants: 6 / 6 PROVED** (lane b, job 2's clean log reused): box_seen_far, box_ignored, box_caught_takes,
+  carry_sees, box_dropped_where_caught, box_spawn_new (`appdata/method/prove_cw.txt`, 18:02-18:07).
+- **0c, the head above the box (bug, general):** the player's avatar had NO crouch pose: crouched or boxed it stood
+  upright, head top 1.58 m, the box 1.12 m (the picture job 2 looked at came from the box_partner_off planted run in
+  lane b: P1 under the box). **Changed:** `PlayerRig.CROUCH_POSE` + `_pose_avatar` (each step on foot): crouched the
+  avatar squats (head top 1.02 m), easing over 0.2 s; under a box it snaps at once; the avatar's head (lunge code)
+  follows the blend. Plant `box_head_out` (the avatar never squats). New check `cw_box_head_hidden` in `t_cw_partner`
+  (`_cw_box_press_watch`): the real button (E / X), both ways round, the avatar's world top vs the box's top at 0.1,
+  0.5 and 2 s, a picture from the partner's eyes each time.
+  **box_head_out PROVED** (lane b: planted, the avatar's top 1.58 m, 0.46 m above the box at all six samples; the
+  planted picture shows the whole head above the box).
+- **0d, the carried box floated:** the box sat at the keeper's chest (CARRY_AT z -0.45) with its 1.5 m arms reaching
+  1.4 m ahead. **Changed:** `CoastWatch.CARRY_AT` (0, 0.78, -1.41) = where the hands end with the arms 70 deg out;
+  `Creature.carry_at`: the arms reach for the held box (down to it on the ground as it lifts, splayed 2 deg onto its
+  sides); the carry walks until the BOX is over the pile and sets it down there (it would have jumped 1.4 m back).
+  **A picture check only** (`test_cw_box_carry.png`, P1 crouched 7 m off its side + P2 in front; no plant row).
+- **Results:** clean `cw_partner` 3 / 3, `cw_boxes` 6 / 6 (`appdata/method/job3_runs/cw_partner_boxes_clean1.log`):
+  avatar top 1.02 m, box top 1.12 m at all six samples; catches still put down within 1.5 m, back on the round in time.
+- **Pictures looked at:** `test_cw_partner_boxed_p2_0_1.png` / `_p1_2_0.png` (the partner sees a plain box, no head;
+  from inside, your own view out); `test_cw_box_carry.png` (side: the arm from its shoulder to the box held out in
+  front; front: the box before it, P1 squatting); `test_cw_box_lift.png` (the box rising in front of it).
+- **Could break:** every view of a crouched partner (they now squat: any picture check of a crouched player), seated
+  pose (skipped while seated; `_set_seated_pose(false)` restores standing, the blend takes over next step), the
+  keeper's carry route (the box is now 1.4 m ahead of its body: it stops ~1.4 m sooner); `t_carry`, `stealth`,
+  `t_cw_boxes`, `t_cw_partner`.
+
+## 2026-12-01 #7 build job 3 (second builder): 0b and L6 the creak, the gulls, the shell (branch `g16`)
+- **0b `cw_ramp_window`: uncertified; the user's OK 2026-12-02 (A): kept as a recorded MEASUREMENT ("measured,
+  uncertified"), not a proved check; no more time on a plant.** The one climb-side try (`ramp_slow`: the ramp at a
+  crouch's pace) measured a 18.9 s climb against a 67.25 s window (need 22.7 s): the check stays green. Nothing
+  realistic shortens a 67 s window enough; the plant stays in `Plant.gd`, the row NOT PROVED.
+- **L6 changed (game):** kept the stopped builder's code (creak every 1 s while both stand on the ramp, heard 30 m;
+  gulls on the road-side rail flush at 6 m / 3 m crouched / a box moving or a thrown thing within 4 m, screech
+  heard 25 m (measured: the front leg >= 30.3 m off, the back leg <= 16.3 m), fly back 60 s later; a shell's click
+  12 m; `Creature.EVENT_STEP` 0.25 per creak / gulls / shell, a shell capped at 0.29). Found and fixed while testing:
+  (1) **the keeper walked UNDER the deck and ramp** to reach the ramp's foot from the front and stuck where the ramp
+  comes down: `CoastWatch._ramp_route` (funnel "route"): out to 4.5 m beside it, along to behind the foot, then the
+  foot; (2) **at the ramp's entry it stood still for ever** (its feet under the funnel box, so it was sent to the point
+  it stood on): `Creature._move` lets it on up once its feet are 0.6 m over the ground; (3) (tried and REMOVED: a
+  "look up at a noise from above" exception to the 24 deg limit; its plant showed it isn't needed: from the ramp's
+  foot it sees the lower of two creaking players anyway); (4) **a thrown thing hit its own thrower** as it left the
+  hand (general: `Carryable.throw_from` passes through the thrower for 0.3 s; `Carryable.self_hits` counts it); (5) **a shell flew parallel to the crosshair** from the hand and missed a
+  partner 3 m off: a shell now flies from the hand to the point under the crosshair (as the snowball does); (6) **a
+  shell clicked while being picked up** (no click while held); (7) **shells rolled and crept** (a sphere collider on a
+  slope by B1 rolled ~50 s, clicking; with a flat box three still crept 0.4-0.8 m and never slept: a 0.2 kg body on
+  the terrain in GodotPhysics): laid shells are set out frozen, flat on the ground's tilt, until picked up; a throw
+  always unfreezes (`Carryable.throw_from`).
+- **Checks (t_cw_sounds_ramp, 2x, ~107 game s):** cw_hear_margins, cw_creak, cw_creak_seen, cw_creak_single,
+  cw_gulls_flush, cw_shells_still (new), cw_gulls_triggers, cw_shell_look, cw_shell_hits, cw_gulls_return,
+  cw_shell_shots (picture). Clean 11 / 11 PASS, 0 engine errors (`appdata/method/prove_cw/cw_sounds_ramp__clean__job3.log`).
+- **Plants (lane b), 12 PROVED:** creak_off, creak_single, gulls_silent, gulls_far, gulls_tame, shell_lure,
+  shell_dull, gulls_pop, and the new under_ramp, stuck_at_entry (cw_creak_seen), shell_rolls (cw_shells_still),
+  shell_from_hand (cw_shell_hits). **NOT PROVED: throw_hits_self** (cw_shell_hits counts any thrown thing hitting
+  its thrower over the scenario: the self-hit shows only when the held shell is still swinging through the body
+  after a quick turn; seen in 1 of 2 planted runs). Results: `appdata/method/prove_cw.txt`; the current clean log
+  `appdata/method/prove_cw/cw_sounds_ramp__clean__1796144203.log` (11 / 11).
+- **Pictures looked at:** `test_cw_gulls_rail.png` (three gulls perched on the rail, from the ramp's foot and from
+  P2 below: on the rail, not floating); `test_cw_gulls_flush.png` (taken 3 s into the flush: specks over the trees,
+  flying off to the sea); `test_cw_creak_seen.png` (P2 on the ramp looking down: the keeper at the foot, its beam
+  up the ramp, the gulls on the rail between).
+- **Could break:** every creature's look-up (only the keeper has a limit: others INF), every funnel with an
+  "approach" (only the ramp's), every thrown item (passes through its thrower for 0.3 s: `decoy`, `snowball`
+  (has its own), the ghat's jug, `t_carry`), shells (frozen until picked up: saves restore them unfrozen),
+  `t_cw_round` (rerun clean after the creature changes: 0 failures, 338.7 game s), `t_cw_boxes`.
+
+## 2026-12-01 #7 build job 3 (second builder): L8 leaving before the pin brings the keeper to the van (branch `g16`)
+- **Changed:** `CoastWatch` arms the encounter when the keeper appears (the van within 130 m with the engine on OR
+  off, or someone on foot: review #2; was: a parked van only). Van mode (`_van_tick`, `_van_goal`) starts on (a) the
+  engine off -> on; (b) the van, engine on, driven > 10 m from where it first came to rest; (c) moving > 1.5 m/s within
+  45 m inside its head's view, or within 15 m; (d) engine on, never stopped, past the departure line on Beach Road (past
+  the tower and > 70 m off it). In van mode it walks to the van and round it at 1.6 m/s, still sees and takes anyone on
+  foot, the van heats and leaks (`VanAttack.creature_interested`), and 25 s after the engine goes off it walks back to
+  the nearest corner; leash 150 m from the tower. A good pin ends it (L9). New `Creature.hears_van` (default true;
+  the keeper false): the spec's premise "a director creature has no van senses" wasn't true for hearing (an engine
+  within 40-60 m put it in the plain creature's van state, outside L8's rules); the ghat's Problem keeps it.
+- **Measured / changed from the spec:** driven off with it interested at 35 km/h the van boils dry in ~20 s (~180-270
+  m), long before 300 m (the ghat's heat rule), so `cw_no_drive_away` checks the van keeps heating while > 60 m from
+  the keeper until it boils dry, and the 150 m leash got its own case (`cw_leash`, a running van left 200 m off).
+  Driving past the tower, a keeper on its road-side leg sees the van 45 m off first (c): the drive-through case puts
+  it on its back leg as it wakes (declared) so (d) is tested alone.
+- **Checks (t_cw_leave, 2x, drives 1x, ~274 game s): clean 10 / 10 PASS, 0 errors**
+  (`appdata/method/prove_cw/cw_leave__clean__job3.log`): engine start -> van mode 0.18 s, the keeper walking in, the
+  extra leak 4.0 L/min; switched off: over 24.9 s later, heat off 0.02 s after, back on its round 25.0 s after
+  (allowed 36); a quiet arrival (woke while both were in, 30 s idling): nothing; driven on 10 m: (b); rolled in: (c) at
+  14.9 m; drive-through: (d), +33.8 deg while > 60 m off, boiled dry; leash 149.7 m; a good pin: interest off in 0.02
+  s, it leaves; after the pin, the engine and a 50 m drive: nothing.
+- **Plants PROVED (lane b):** leave_free, keeper_keeps_van, trigger_on_idle, drive_free, van_unseen. **NOT RUN:**
+  drive_through_free, arm_parked_only, heat_near_only, no_leash, pin_no_release, leave_after_pin (each planted run
+  needs ~4 game min: the game-minute budget).
+- **Could break:** the keeper now wakes for a van driving past at the to_tower / tower steps (spawn rule); `t_cw_jump`,
+  `t_cw_round`, `way_out` (D13 drive past the tower: the keeper now appears and, on a drive past, comes: by design);
+  every creature's engine / horn hearing (unchanged unless `hears_van` false: only the keeper).
+
+## 2026-12-01 #7 build job 3 (second builder): L9 the pin near the lighthouse, the keeper walks off
+- **Changed:** `CoastWatch._deck_tick` / `_deck_reveal` (the first time anyone stands on the deck: Beach Road, the
+  Bessi loop, the Coast Road from the loop north to z -250 and "roses" go on the map; never the lighthouse or the
+  beach), the binocular sighting (binoculars up on the deck, the lamp within 3 deg for 0.5 s: `sighted_by`), the pin
+  judge (`pin_why`: both on the deck, found by the OTHER one, within 50 m of the lighthouse AND on the printed sand;
+  else the pin stays 1 s and comes out with a line; only that pin: a stale timer never takes out a later good one),
+  `_pin_good` (flag `tower_done`), `_keeper_leave` / `_leave_tick` (passive, walks to the sea at 1.3 m/s, fades from
+  40 m over 6 s, gone at 60 m, the funnel removed), the mist eases out over 20 s. `Story`: stamp_beach done =
+  `tower_done`, its text / hint (L9 wording); to_beach also done on foot within 120 m of the lighthouse.
+- **General fix found in a picture:** the binoculars' zoom label sat on top of the HUD's controls line in a
+  split-screen half (`BinocularView` label 130 px up, was 18). Check `cw_bino_label`, plant `bino_label_low`.
+- **Measured:** the side-by-side sheet is 748 px; R_PIN 50 m = 9.4 px at 1x, 56.1 px at 6x; the sand (BEACH_W 50 m)
+  the same; at z 290 the rule gives 1875 / 1855 yes, 1854 / 1920 (sea) no.
+- **Checks (t_cw_pin, 2x, ~72 game s):** cw_deck_reveal, cw_pin_both, cw_pin_unseen (new), cw_bino_label (new),
+  cw_sighting (new), cw_pin_rule (new), cw_pin_miss, cw_pin_readable, cw_pin_near, cw_pin_stale (new), cw_walk_off,
+  cw_to_beach_lighthouse, cw_map_zoom_pad, cw_pin_swapped (new, both ways round, both devices), cw_pin_shots. Clean
+  15 / 15 after the label fix (`appdata/method/prove_cw/cw_pin__clean__1796145427.log`; at 100 px it still
+  overlapped by 8 px). **Plants, 11 PROVED:** lighthouse_on_map, pin_one, pin_unseen, pin_in_sea, pin_any, pin_tiny,
+  pin_old_rule, keeper_stays, to_beach_old, pad_no_zoom, bino_label_low.
+- **Pictures looked at:** `test_cw_pin_bino.png` (P2 through the binoculars: the white lighthouse on its rocks, its
+  beam; P1's half shows the "find it first" line), `test_cw_pin_map.png` (P1's map at 6x: the pin on the sand strip by
+  the water; the shot was one frame stale, now taken 4 frames later), `test_cw_walk_off.png` (taken after it had
+  faded: nothing to see; now taken at 25 m out).
+- **Could break:** `t_map` (the deck reveal adds roads), `t_puzzle_resets` / any test stamping `beach` (stamp_beach is
+  now the watchtower's flag), `t_beach`, `t_photo`, the E walks (to_beach also by the lighthouse), every binocular
+  view (the label moved).
+
+## 2026-12-01 #7 build job 3 (second builder): L10 sound, Naresh's note, the texts
+- **Changed:** Naresh's note (`NareshNote` id "tower") on the road side of the fence post nearest the van; the
+  keeper's first line, the tower hint and the stamp_beach text / hint (spec wording; keys "(keyboard / pad)" as every
+  text in the game: the existing key scan rejects keyboard-only text, so not per-device glyphs); the deck's wind and
+  surf (`NoiseLoop` WIND + WATER over the deck, heard within 25 m; new `NoiseLoop.max_distance`, default 50 as before;
+  silent unless someone is within 35 m); "[cw] sound <name> at <pos>" for creak, gulls, shell, the box lift (pickup)
+  and the map drop (paper_close).
+- **Checks (t_cw_texts, 2x, 9 game s): clean 3 / 3 PASS:** cw_note (walked to with W, read with E, in the journal, the
+  box fits P1's half), cw_sounds_logged (creak 2, gulls / shell / lift / map 1 each; the bed 37.4 m from the ramp's
+  foot, 1.1 m from the deck), cw_texts_keys (5 texts, none keyboard-only). **Plants PROVED:** note_missing,
+  creak_silent, tower_keys_kb.
+- **Picture looked at:** `test_cw_note.png` (the note pinned to the post by a red pin, the wire behind, "[E] Read
+  Naresh's note", the text box readable).
+- **Not done:** the recorded sounds heard / one muted (review #11): job 4's recording.
+- **Could break:** `t_hud_text` (new texts), the journal's notes page (a new note), `t_story` texts.
+
+## 2026-12-01 #7 build job 4: 0c the keeper's eye beams glow softly (no hard-edged slabs)
+- **Found:** the "hard-edged mist slabs" in job 3's `test_cw_gulls_flush.png` were the eye beams seen from the side
+  (gone with the beams off at the same pose; the fog has no edges).
+- **Changed:** `Creature.BEAM_SHADER`: brightness = the length of lit mist looked through (a (1 - x^2)^2 profile
+  across the beam, x 1/sin of the angle to its axis, capped 6), fading within 1.5 m of anything behind it (depth);
+  no `pow` of 0 (a NaN white disc seen once). New plant `beam_hard` (job 2's shader) and check `cw_beam_soft`
+  (t_cw_mist: side-on from 10 m, beams on vs off, the upper edge's climb to half its light / the beam's height:
+  clean 0.143, planted 0.053, rule >= 0.09). **PROVED** (`prove_cw.txt` 23:22).
+- **Also measured:** `cw_keeper_readable` H2 1908 px (was 1976), H1 432 px (was 316): still reads from the hides.
+- **Pictures looked at:** `test_cw_mist_beams_on_h1.png` (from the road: a soft glow from its eyes),
+  `..._h2.png` (a soft shaft), `test_cw_mist_beam_side_on.png` (a glow fading into the trees, no straight edge);
+  hard vs soft side by side `_shots/j4_hard_vs_soft.png`.
+- **Could break:** every creature with `beams` (only the keeper); `cw_mist_clip` (frames looked at again in the
+  recording).
+- **Then (the gulls picture retaken: the slabs were STILL there):** a switch-off probe at that pose (beams off /
+  keeper off / mist off / every CoastWatch piece off) showed the beams again; the keeper, turned to the gulls, had its
+  beam at the players' eye height 13 m off, side-on: an evenly lit 14 m band across the trees. Now the glow falls as
+  along^2.5 (bright at the eyes, gone well before the end), the slant factor is capped at 1 (2 and 6 still made a
+  bright slab end-on), and it fades within 1.5-6 m of the camera. New check `cw_beam_endon` (9 m in front, 11 deg off
+  its axis: the light it adds, 98th percentile, clean 0.35, <= 0.55) + plant `beam_slab` (cap 6: 0.82). Both
+  `beam_hard` and `beam_slab` **PROVED** again on the final shader (00:00 / 00:01). Readability now H2 600 px (>= 150),
+  H1 124 px (>= 30). New picture `test_cw_mist_deck_keeper.png` (from the deck rail: a thin soft shaft). The gulls
+  picture now: a faint glow fading at the left, no band.
+
+## 2026-12-02 #7 build job 4: 0d throw_hits_self found its condition, PROVED twice
+- **The condition (logged where the thrown shell left from, in the thrower's frame):** the mouse turn lands at the
+  next DRAWN frame; at 2x there are two physics ticks to a drawn frame, so a click one tick after a quick turn came
+  sometimes BEFORE the turn (shell still in front: a self-hit impossible) and sometimes after (the shell 0.95 m behind
+  the thrower: the planted self-hit). A 3-frame flick carried the shell round the thrower's side (1 m out: no hit).
+- **Changed:** `Carryable.throw_from` logs `last_throw_rel` ("[carry] ... thrown from ... in the thrower's frame");
+  `cw_shell_hits` got a 4th throw, "a quick turn": a real 180 deg mouse flick, the click in the tick the turn has
+  landed in; it must be reached (the shell leaves from behind P1, in line with the body) or the check fails.
+- **Proved:** clean `cw_sounds_ramp__clean__job4.log` 11 / 11 (the shell left from (-0.42, 0.80, 0.95), 0 self-hits);
+  `throw_hits_self` PROVED 23:34 and 23:35 (self-hits 1, first hit "P1 hit_soft" both times). Note: the first planted
+  run also failed cw_gulls_triggers / cw_shell_look (other throws hit their thrower in that run), the second didn't:
+  those throws' frame phase is uncontrolled, so they are not counted for this plant.
+- **Could break:** nothing in play (a log line per throw).
+
+## 2026-12-02 #7 build job 4: 0a / 0b pictures, the 6 L8 rows, the edge cases 3 / 6 / 7 / 9
+- **0a:** `test_cw_pin_bino.png` retaken on a clean cw_pin: the zoom label sits clear above P2's controls line (the
+  22:55 picture came from the `bino_label_low` proof in the same lane). **0b:** `test_cw_walk_off.png` now taken from
+  the deck rail on the keeper's side (P1 had looked into the deck floor) + P2 below: it walks off; new
+  `test_cw_walk_off_fade.png` at 47 m (faded, the mist gone with it).
+- **L8 rows PROVED (lane b, reusing `cw_leave__clean__job3.log`):** drive_through_free, arm_parked_only,
+  heat_near_only, no_leash, pin_no_release, leave_after_pin (00:09-00:23). Other FAILs listed in prove_cw.txt (e.g.
+  heat_near_only also fails cw_leave_engine): not counted.
+- **Edge cases (new scenario `t_cw_edges`, 2x, 30.5 game s, clean 4 / 4):**
+  - 9 `cw_naresh_absent`: no Naresh at the jump; a dev-spawned one 10 m off for 12 s never draws it (plant
+    `keeper_follows_naresh`: keeps_post off -> drawn). Note: the round's director already sets its goal; keeps_post is
+    the second guard (its `naresh_drawn` flag is what the plant flips).
+  - 3 `cw_ramp_box`: a box laid mid-ramp by the side rail; P1 walks up past it (real W) to the deck; it stays on the
+    ramp (plant `box_wide`, 1.7 m: P1 can't pass). The on-ramp rule is the box's middle within 1.2 m of the slope
+    over the ramp's footprint (CoastWatch.on_ramp's 0.5 m read a tilted box as off it once).
+  - 7 `cw_reset_jump`: box on the pile, map dropped there, gulls flushed, note read, tower_done -> a Puzzles jump:
+    all back (plant `reset_keeps_pile`). **Changed:** `CoastWatch.reset(keep_story := false)` now clears tower_done and
+    the journal's "tower" note on a jump.
+  - 6 `cw_load_back_road` (review #9): saved on the deck at stamp_beach with the van driven 417 m off, a box on the
+    pile, the map dropped: the load puts the story at tower, the van parked at the lay-by, both on foot beside it on
+    its tower side, keeper gone, 3 boxes on the stack, the map with P1, no pin; after a good pin it stays on the deck;
+    at the ghat step nothing moves (plant `load_keeps_deck`). **Changed:** `CoastWatch.adjust_save` (called from
+    `SaveGame.collect` when not raw, like the ghat's: a walk's raw save points never do it) and `CoastWatch.after_load`
+    (end of `SaveGame.apply`: `reset(true)` when the save was adjusted).
+  - All 4 plants **PROVED** twice-over (first round on the old ramp rule, then again on the fixed one, 00:33-00:35).
+  - Not done: a save DURING the keeper's carry (review #9's list); the carry isn't saved and reset() puts boxes back,
+    so it is covered by the same path but not run.
+- **Could break:** `t_save` (a non-raw save now changes at tower / stamp_beach only), `t_cw_boxes` cw_three_boxes
+  (save + load: now a road reset; still 3 boxes), every Puzzles / story jump to the tower or before (tower_done and
+  the note cleared), `t_puzzle_resets`.
+
+## 2026-12-02 #7 build job 4 (second builder): step 2-3, the lane guard and walk `tower` (test code only)
+- **`tools/method/godot_guard.py`:** a game's lane is also read from run_test's `--progress=.../appdata/playtest_<x>/`
+  (a `LANE=b tools/run_test.sh` game was read as lane a and refused a lane-a walk).
+  **Could break:** any lane check (walks, method_run, run_test); **covered by** the guard run by hand with a lane-b
+  run_test game alive (lane a ok, lane b refused).
+- **Walk `tower` (`tools/live/make_tower.py`, `tower.json`, PlayTest `tw_*`), no game code changed:**
+  - step 7: P1 backs 2.2 m off the pots, P2 leaves along the van, both pass the box stack's far side (`tw_h1_out`);
+    runs 1-4 stuck on the pots or scattered the stack (bench-proved, top-down pictures);
+  - step 8: `tw_stack_top` aims at the top box's middle (was origin + 0.5 m: no prompt), `tw_stack_stand` on the
+    tower side (P2 had walked through the stack);
+  - steps 9-10: P2 with the box goes round the end of the cover first (`tw_round_end`): the box held out in front
+    caught the wall stub's end (`[carry] ... snagged ... WallStub`);
+  - `tw_box_up` / `tw_box_down`: P2 walks with the pad's stick (`_tw_walk` -> `pad_walk_to`; `walk_to` presses W,
+    P1's key: P2 never moved), stands on its own side of the box, and the set-down is aimed at the ground 1.5 m off
+    (it had flown ~6.7 m); the pick-up aims at the box's middle (a box on its side was missed) and presses once more
+    if the first press missed;
+  - step 11: P1 goes round B1's end too, and stands 1.8 m back from the chimney (was stuck on both).
+  **Could break:** only walk `tower` (and its recording); **covered by** the walk itself, run fresh to the end.
+
+## 2026-12-02 Idea test 1 (branch `nav1`, not merged): the keeper's opt-in path switch + the nav bench
+- **`scripts/creatures/Creature.gd`:** `var nav_agent: NavigationAgent3D = null`; in `_move` the direction comes from
+  `_nav_dir()` (the agent's next path point) ONLY when `nav_agent` is set; null = today's straight steering, line for
+  line. Two counters added, `unstick_sidesteps` / `unstick_hops`, counted in `_unstick` (read by the bench only).
+  **Could break:** nothing while `nav_agent` is null (nothing in the game sets it); the counters only add.
+  **Covered by:** `t_nav_s4` BASELINE (null agent: reproduced take 2's block on the chimney, 1 side-step) and
+  `tower` ("walks its round of the tower's base" PASS). `tower`'s "stamping the beach" FAIL also fails on g16's exact
+  scripts: older than this change.
+- **`scripts/dev/NavBench.gd` (new) + `t_nav_bake / s1 / s2 / s3 / s4 / s8` in PlayTest:** test code only. Result:
+  `notes/idea_tests/nav_result.md`.
+
+## 2026-12-03 idea test 2 (branch `rs2`, test code only): a STAGED resume, and a FAIL ends an `until` wait
+- **What changed:** `scripts/dev/StageV2.gd` (new) + `LiveControl.gd` wiring: every point carries a `stage` block
+  (declared puzzle vars, the creature, held continuous inputs from the driver's send log, hands / box / crouch / map,
+  movers' speeds, stamps as ages, refusal reasons judged live); `STAGE=1` on a `--from` retry loads the nearest
+  eligible point (`tools/method/stagesel.py`), holds the creatures + the active puzzle 30 ticks, checks the start,
+  takes pictures, then plays the step. A step observer in both arms (`<i>.stepobs.json`); compare
+  `tools/method/stage_bench.py`; bench walk `tools/live/stage_bench*.json`. Plants (test side): `stage_no_hold`,
+  `stage_stale_stamp`. Also `LiveControl.gd` `"until"`: the wait ends at once on a FAIL raised meanwhile (it idled to
+  its max, up to 150 s, with the inputs cut; pre-existing, also in `main`).
+- **Could break:** non-staged resumes (rv1 / autoq: their gate is now armed only when no stage is selected); every
+  walk's `until` after a FAIL (ends sooner; the FAIL text, picture and verdict are unchanged). No game code.
+- **Covered by:** `notes/idea_tests/resume_result.md` (S1', S3, S4-16, S5, S1b, both plants PROVED); the `until`
+  change by the stale-stamp plant take 2 (ended 1 s after its FAIL). NOT covered: an rv1 / autoq resume run on this
+  branch after the change (none run).
+
 ## 2026-12-03 A FAIL ends a walk's `until` wait (branch `untilfix`; a bug fix, found by idea test 2's stale plant on `rs2`)
 - **Changed:** `LiveControl._do` "until": the wait loop also ends when `_fail` is set (a watch, a limit, a stuck mover).
   Before, the run idled to the wait's max (up to 150 s) with the inputs cut while the world went on (~80 s in idea test
@@ -943,3 +1369,353 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   `_133427_3292`, run 1 byte-identical after run 2), record PASS (`v8untilfail_20261203_133457_1832`); plants
   EVIDENCE_OFF=1 / pic / log (play) each FAIL. Log lines: `appdata/method/stop_lane_check.txt`, `evidence_check.txt`.
   Not run here: STOP_LANE_OLD on case 1, STOP_GRACE=0 on case 1, EVIDENCE_OFF=log on record (all proved on adopt).
+
+## 2026-12-03 Adoption S (branch `adopt` from `g16`; test code only): nav1 + rs2 merged, main's until fix taken
+- **Changed:** merged `nav1` (34ca2e9, clean) and `rs2` (333f6a2; this ledger and ROUGH_NOTES kept both sides);
+  cherry-picked main 88f5394 as 820565b (LiveControl's `until` loop = main's line; end.json keeps both `stage` /
+  `first_action_unix` and `t0_unix` / `fail_to_end_g_ms`). New `tools/method/stagesel_check.py` (7534c90): the stage
+  selector picks `<run>/<i>` for the producer's own identity, goes FRESH ("game code") on every point when the game
+  hash changes, and the real caller (`live.py --gate-check`, STAGE=1) gives the expected pick / fresh.
+- **Could break:** walks that use nav1's opt-in keeper steering (off by default); the staged resume (rs2) on adopt's
+  changed game identity (rs2's points no longer match: caller FRESH, as it should).
+- **Results:** compile clean; `v8fix/until_fail` PROVED on adopt; cw_place baseline 0 failures; stagesel_check PASS
+  (rs2 producer: positive PICK /9, negative FRESH 9 points, caller fresh; C0 producer: caller "STAGE from '10 P2
+  alone...' point /9, 0 steps before"). ~2 game min.
+
+## 2026-12-03 Adoption C0 (test code only): the snag hook, and is the tower step-10 snag one cause? (56e21d4, d4b4ef8)
+- **Changed:** new `FindingNaresh/scripts/dev/SnagWatch.gd`, started by LiveControl after its watcher: every physics
+  tick a snapshot of each held carryable (pose, velocity, holders and hold point, every body touching it with contact
+  point / normal / "against the hold", engine contacts); the tick a held item comes loose from >= 2.0 m it pauses the
+  world, takes two side pictures `snag_<i>_<n>_a/b.png`, writes `snag_<i>_<n>.json` (verdict piece / ground / mixed /
+  unknown) and says `SNAG ...`; end.json `snags`. `_end_walk` waits <= 5 s for a busy hook. Smoke walk `snagsmoke`
+  (`tools/live/make_snagsmoke.py`).
+- **Could break:** every walk that carries an item (the hook only reads and pauses for its pictures; a paused world
+  costs no game time); end.json readers (a new key).
+- **Results:** smoke: SNAG recorded with both pictures (picture a sat inside the van: shot_side cannot see a hull it
+  starts in; noted). Tower fresh run `tower_20261203_122346_13116` FAILED at step 10 on its limit after the snag at
+  ~84 s into the step, near B1; compared with idea test 2's take: spots 3.25 m apart, blockers differ (Terrain only vs
+  P1 + loose shell TowerShell7): not one fixed piece. Verdict flaw noted (floor face counted). ~8.7 game min.
+
+## 2026-12-03 Adoption B3 (TOOL BUG FIX, commit 0d7f504, for main): an external stop ends the wrapper; one WALK END line
+- **Changed:** new `tools/method/lanestop.py` (a stop captures the lane's whole tree: game pids from the finder +
+  instance.json, the owning wrapper's tree; external stop = abort file, 25 s grace, then fresh capture and bottom-up
+  kill of exact pids, child sweep, stale lock removed; verified twice by creation time); `stop_lane.sh` calls it
+  (`--own` from the wrappers; plant `STOP_LANE_OLD=1`); `godot_guard.py` refuses when the process query fails;
+  `play_walk.sh` and `record_walk.sh` end on ONE line `WALK END: DONE | FAILED <why> | REFUSED <why> | NOT STARTED
+  <why>` (plant `END_LINE_OFF=1`), record_walk owns the lane lock. Checks `tools/method/stop_lane_check.sh 1-5`
+  (manifest rows adopt/stop_midwalk, stop_boot, walk_end_refused, walk_end_ordinary).
+- **Could break:** anything that parsed the wrappers' old last lines; scripts that called `stop_lane.sh` with no
+  args (still lane a, external mode); a second recording on a busy lane (now refused at once).
+- **Results:** case 2 PASS 12:41:07 / plant FAIL 12:41:09; case 1 PASS 12:45:46 (graceful) and 13:00 (STOP_GRACE=0
+  kill path) / plant FAIL 12:47:59; case 5 PASS 12:55:03 / plant FAIL 12:56:33; case 3 PASS 12:57:16; case 4 PASS
+  12:58:04. For main: cherry-pick 0d7f504 (cases 2 and 4 use walk `snagsmoke` from 56e21d4: take its two walk files
+  too, or swap the walk; main's play_walk.sh lacks rs2's WALK_T0 lines: expect a conflict there). Prove on main first.
+
+## 2026-12-03 Adoption B4 (TOOL BUG FIX, commit 6133318, for main): a failed walk's evidence kept in its run folder
+- **Changed:** LiveControl copies the failure picture to `<run>/fail_<i>.png` and prints `[live] run <id>`;
+  `tools/method/evidence.py` (called by play_walk.sh and record_walk.sh after the game exited) keeps
+  `<run>/game.log` and `<run>/<i>.gamelog.txt` (the failed step's lines), never overwriting; a failed recording ends
+  `WALK END: FAILED at '<step>'`. Check `tools/method/evidence_check.py play|record` (row adopt/evidence_kept).
+- **Could break:** nothing reads the new files yet; a run folder gets ~3 kB of log and a ~0.6 MB picture per failure.
+- **Results:** play PASS 13:05:16 (two runs, the first run's three files byte-identical after the second), record
+  PASS 13:08:36; plants EVIDENCE_OFF=1 / pic / log (play) and log (record) each FAIL. ~3 game min (7 short runs).
+  For main: cherry-pick 6133318 after 0d7f504 (it edits the same wrapper lines). Prove on main first.
+
+## 2026-12-03 Adoption (TOOL BUG FIX, commit 00a4f2e, for main): `stop_lane.sh a` was blind to lane a
+- **Changed:** `godot_guard.norm_lane` ("a" is the default lane: `--lane=` empty, appdata/playtest; plant
+  `LANE_A_RAW=1`), used by godot_guard's main and lanestop's stop / state. Check `stop_lane_check.sh 6` (row
+  adopt/stop_lane_a).
+- **Could break:** a launcher that really passes `--lane=a` for a separate lane (none found: lane b is the only other).
+- **Results:** found when the B5 check's own `stop_lane.sh a --own` said "game gone (verified: 0 pids)" and the game
+  (pid 12580) ran on (stopped by exact pid). Clean PASS 13:16:37; plant FAIL 13:17:29 (wrapper bash + lock survived;
+  that run also captured too early through a stale walk.log, fixed after, not re-run: the B cap). The OLD stop script
+  had the same blind spot (lane_sentinel.sh documents `stop_lane.sh a`): a likely cause of idea test 2's 4-minute
+  orphan, not proven. For main: cherry-pick after 0d7f504.
+
+## 2026-12-03 Adoption B5 (test code, commit d2b58a9): a stage record without a valid, empty refusal list is never staged
+- **Changed:** `stagesel.refusal()` (plant `SEL_OLD=1`); `StageV2.eligibility()` asked by LiveControl BEFORE the walk's
+  setup and again by `load_point` (plant `stage_refuse_old`); `tools/live.py` `STAGE_DIRECT=1` (test only: past the
+  selector). Check `tools/method/stage_elig_check.py offline|live` (row adopt/stage_refuse_missing).
+- **Could break:** any staged resume from a point recorded before rs2's stage block had `refuse` (refused, as it
+  should be); the staged path now reads the point file twice (before setup and at the restore).
+- **Results:** offline PASS 13:13:50 / SEL_OLD=1 FAIL; live PASS 13:14:23 (missing / non-empty / bad type sent
+  directly, and missing through the selector with its guard off: each refused by the game before the setup, no step
+  begun) / PLANT=stage_refuse_old FAIL 13:18:58 (the point loaded, step 10 began; the run was stopped from outside at
+  13:19 because the check waited for the step's end: ~1.3 game min lost, see the mistake log). ~2.5 game min.
+
+## 2026-12-03 Adoption B1 (test code): a worn box is staged WORN, on a short bench of its own
+- **Changed:** `StageV2.load_point` picks a point's worn box up and wears it (`enter_box`; plant `stage_no_wear`:
+  picked up, not worn); new walk `tools/live/stage_worn.json` (`make_stage_worn.py`; `PlayTest.sw_setup`: the van 115 m
+  up Beach Road inside the keeper's wake, TowerBox2 beside P2; P2 picks it up, gets under it, lifts it off by real
+  input). Check row adopt/stage_worn (`stage_cmp_check.py same <fresh> <staged> 3 4`).
+- **Could break:** any staged point with a worn box (now worn, before: left in the hands); nothing else reads the
+  bench's PlayTest helpers.
+- **Results:** fresh `stage_worn_20261203_133515_15752`, staged `stage_worn_20261203_133641_15944` stage check PASS,
+  compare SAME (box landing 0.001 m, keeper path 0.0 m over 15 samples, events 0 / 0 with receipts); plant
+  `stage_worn_20261203_133726_17076` STAGE BAD (p2.held / in_box / box / crouching), FAILED before step 4's first input.
+
+## 2026-12-03 Adoption B2 (tools + test code): the compare tool judges by step index, with receipts
+- **Changed:** `tools/method/stage_bench.py` rewritten: outcome lines without the walk-total line (plant env
+  `CMP_TOTAL_OLD=1`); events per step by index, payloads compared in order; a per-step observer receipt
+  (`<i>.stepobs.json` `events_n`, `observer_done`; LiveControl counts `_ev_n` per step); end state from the next point or
+  `<run>/end_stage.json` (new, written by LiveControl at the walk's end); landing, keeper path; MISSING / LOST ->
+  UNRESOLVED, never SAME over a gap. The test event logger's state is saved in the stage block and restored at the
+  release (plant `stage_ev_fresh`). Archived pairs `tools/method/fixtures/stage_cmp/` (`make_stage_cmp.py`). Checks
+  `tools/method/stage_cmp_check.py total | phantom | controls | same` (rows adopt/cmp_total, cmp_events_old,
+  cmp_events, cmp_controls).
+- **Could break:** anything reading the old stage_bench output (only the S1' / S4 notes did); every run folder gets
+  `end_stage.json` and `<i>.stepobs.json` grows a few fields.
+- **Results:** `total` PASS / CMP_TOTAL_OLD=1 FAIL; `phantom` PASS (the old S4-16 pair: cool104 named, UNRESOLVED).
+  Live ghat (after the two restore fixes below): producer `ghat_20261203_135640_3108`, staged step 16
+  `ghat_20261203_140036_17716`: `same ... 15` PASS (events 2 / 2, receipts 2 / 2, SAME), `controls` PASS (clean SAME;
+  dropped / changed DIFFERENT; lost, no receipt, no end UNRESOLVED); plant `stage_ev_fresh` `ghat_20261203_140103_20224`
+  STAGE BAD "event logger state differs from the point (16)" (a field-by-field logger check at the release, added
+  because on this point the empty logger's default equals the saved state: the end-to-end phantom needs a point whose
+  cool-down ended in the step before; on producer 3 the plant read SAME, `ghat_20261203_135345_19924`).
+
+## 2026-12-03 Adoption B2 findings (test code): the van's cap-blow count and temperature in a staged point
+- **Changed:** StageV2 saves `van.cap_blows` and `van.temp` in the stage block; cap_blows is restored at the load and
+  checked (plant `stage_no_capblows`); the temperature, which runs on through the hold (the van is not held), is set
+  back at the release and checked (plant `stage_temp_drift`). Rows adopt/stage_capblows, adopt/stage_temp.
+- **Could break:** points recorded before it (no keys: not restored, not checked, as before; all older points are
+  ineligible anyway, the test code changed). A step that needs the van's temperature to move during the hold (none).
+- **Results:** cap gap found by the B2 compare on `ghat_20261203_134202_1868` vs `ghat_20261203_134737_7576` (a
+  staged-only `cap 0` event; `Ghat.gd:793` would not bring the Problem back on a second blow). Temperature gap found on
+  `ghat_20261203_134924_19012` vs `ghat_20261203_135318_7984` (cool104 at 103.8 vs 104.0; the plant-free
+  `..._135345_19924` read the same 103.8: deterministic). Proved on producer 4: clean `ghat_20261203_140036_17716`
+  ("temperature set back 103.8275 -> 103.9967", check PASS, compare SAME); `stage_temp_drift` `..._140130_20364`
+  STAGE BAD "van.temp at the release"; `stage_no_capblows` `..._140156_10960` STAGE BAD "van.cap_blows: 1.0 vs 0".
+
+## 2026-12-03 Adoption leftovers (test code): the snag hook's verdict and query, the side picture
+- **Changed:** `SnagWatch.surface_verdict` skips floor-angle faces (support) and names the kinds left (ground, player,
+  piece; plant `snag_verdict_old`); the snag query uses the full mask (plant `snag_query_old`: the item's own mask
+  1|2|8|16|64, which leaves the creature layer 32 out); `PlayTest.shot_side`'s placement ray hits from inside (plant
+  `shot_inside_old`) and logs what the camera point is inside. Walk `snagsmoke` step 3 stands P1 and a still body on
+  layer 32 into the held box before the box is moved off; step 4 replays C0's archived snag
+  (`tools/method/fixtures/snag_c0_tower_9_1.json`). Checks: the walk; `tools/method/snag_shot_check.py`. Rows
+  adopt/snag_verdict, snag_query, snag_shot.
+- **Could break:** snag verdicts read before ("mixed" now names the kinds); side pictures placed differently (no
+  longer inside a body).
+- **Results:** clean `snagsmoke_20261203_140538_20220` DONE (touching Player1 + CreatureLayerProbe, C0 -> "piece",
+  both pictures outside); `snag_verdict_old,shot_inside_old` `..._140610_5852` FAILED step 4, its picture a inside
+  the van (`snag_shot_check.py` FAIL "camera inside: Camper"); `snag_query_old` `..._140645_18320` FAILED step 3 (the
+  creature-layer body missing). Earlier rounds: r1 eval of an async helper; r2 the one-tick move never put P1 in a
+  held snapshot; r3 the plant hid nothing (players are in the box's own mask).
+
+## 2026-12-03 Adoption R9 (test + tools code): the review's gaps
+- **Changed:** the stage hold compared with its start EVERY tick (coolant, held litres, keeper pos, hands, box,
+  inputs; plant `stage_hold_blip`); the step observer samples the keeper's path every 0.25 game s and the first
+  physical input apart from the dispatch (plant `stage_kp_perturb`); `tools/live.py old_default_receipt` writes what
+  the OLD path would have chosen into run.json (`tools/method/old_default_check.py`, `--doctor`); every picture
+  writes its on-screen UI texts (`<tag>_ui.json`), the compare reports the overlay difference. Rows
+  adopt/hold_every_tick, kp_path, old_default.
+- **Could break:** a staged hold that really changes something now FAILS where the ends-only compare passed (that is
+  the point); `tools/live.py` STAGE runs print one more line.
+- **Results:** hold plant `stage_worn_20261203_133826_1308` STAGE BAD "van.coolant 1.0 -> 1.1 (hold tick 10)" (ends-only
+  compare: none); kp clean 0.0 m PASS / plant `stage_worn_20261203_133752_17752` 2.005 m FAIL; old_default PASS on the
+  worn and ghat retries, `--doctor` FAIL.
+
+## 2026-12-03 Adoption part A (GAME + test code): pathfinding for real (builder 3)
+- **Changed (game):** `world/NavPatch.gd` (new): one parse per keeper lifetime round the B1/B3 midpoint (52 x 52 m:
+  static layer-1 bodies, a terrain cut, the scatter tiles' trunks / rocks from their live shapes), profiles baked on
+  demand (keeper 0.40, player 0.45), ready = map_changed seen + a probe answered, `free_all`. `CoastWatch.gd`: shells
+  pushed >= 0.6 m out of every piece (`shell_clear_of_pieces`, no extra random draw), `piece_foot` (a lying log by its
+  length axis), the keeper's agent bound to the keeper map once ready (`nav_start` / `_nav_tick`), released on reset,
+  departure, gone and `_exit_tree`; the keeper's side-step at 1.3 m/s, at most 1.5 m. `Creature.gd`: `_nav_dir` -
+  a goal > 1 m off the map -> straight (U4); the keeper itself > 1 m off its map -> straight, re-routed when back on;
+  the route used up -> the last bit straight; the side-step speed / length / log.
+- **Changed (test):** `PlayTest`: t_tower's A0 check (the L9 pin rule), the routed helper `nav_walk_to` (verdicts
+  incl. ARRIVED WITH CONTACT, contacts per tick by the floor-angle rule, last bit, refusal timed before the query,
+  `p2_pad()` for a pad walk), `t_cw_nav` (map RID, moving chase, side-step, off-patch, lifetime incl. scene exit),
+  `t_cw_navround`, `cw_shells_clear` (`_cw_shells_check`); NavBench bake / calib / clear / lastbit cases on the game's
+  NavPatch, `_rect_gap` via `piece_foot`; LiveControl walk `"route": "nav"`; prove_cw rows; Plant docs.
+- **Could break:** every keeper scene (its steering now goes through the agent inside the patch: cw_round's sight,
+  ramp funnel, speed, corner checks; box carry), any shell-using walk step (TowerShell1 / 4 moved: nav_cases s2's
+  frozen shell stand may differ), anything reading `_rect_gap` (log pieces now measured along their length).
+- **Covered by:** cw_place (cw_shells_clear), nav_bake (cw_nav_trees_in), nav_calib, nav_clear (cw_nav_clear,
+  _p2, _carry), nav_lastbit (cw_nav_no_path, cw_nav_lastbit), cw_nav (cw_keeper_map, cw_keeper_chase_moving,
+  cw_sidestep_short, cw_keeper_off_patch, cw_nav_lifetime), cw_navround (cw_keeper_round_time), the synthetic
+  cw_nav_no_engine_errors; tower (A0). NOT run on the final code: cw_round, cw_mist, cw_jump and the other t_cw_*
+  (the A-close area pass), see `notes/adopt/adopt_result_A.md`.
+- **Results:** in `notes/adopt/adopt_result_A.md` (12 rows PROVED by prove_cw + A0 by hand; keeper_offmap_drag
+  proved 22:02 on the final code; nav_round_wide, keeper_no_lastbit without a planted run; runs under
+  appdata/method/prove_cw/).
+
+## 2026-12-03 Adoption r1c (GAME + test code): the keeper's side-step lifts it off a ground snag
+- **Changed (game):** `creatures/Creature.gd` `_unstick`: a side-step starts `SNAG_LIFT` (0.03 m) up when on the floor
+  (stood still, the capsule could sit caught on the height-map ground: no side-step moved it). `core/Plant.gd`: plant
+  `sidestep_no_lift` (documented; read in `_unstick`).
+- **Changed (test):** `PlayTest`: `t_cw_sidestep_bench` (the chase + side-step pair N rounds, `--bench-rounds=N`; a
+  measuring bench, no check) and an off-by-default per-tick trace + 8-direction test-move probe in `_cw_chase`
+  (`_cw_trace`, `_cw_motion`). `tools/method/prove_cw.py`: row sidestep_no_lift -> cw_sidestep_short.
+- **Could break:** anything measuring the keeper's height right at a side-step's start (3 cm for one tick, the floor
+  snap sets it down); any creature's side-step (every Creature uses `_unstick`: the ghat's creature, the coast keeper,
+  the gyms) - a side-step under a low overhang; the hop count (fewer hops if side-steps now free more often).
+- **Covered by:** cw_nav (cw_sidestep_short 5 / 5 clean; plants sidestep_no_lift and sidestep_full PROVED). NOT run:
+  the other keeper / creature scenes (the ghat's creature scenes, cw_round, the gyms): the A-close / area pass.
+- **Results:** `notes/adopt/adopt_result_A.md` section r1c.
+
+## 2026-12-03 Adoption r1b (plant + test code): the round's keeper-only plant and a check for the last bit
+- **Changed (game, plant-guarded only):** `creatures/Creature.gd _move`: plant `keeper_nav_slow` (5 % slower while the
+  keeper's map is bound). `core/Plant.gd`: documented; nav_round_wide / keeper_no_lastbit marked "not reached on the
+  final code (r1)".
+- **Changed (test):** `PlayTest`: new scene `t_cw_lastbit` (check `cw_keeper_last_bit`: the keeper on its map walks to
+  a goal 0.55-0.95 m past the patch's edge and must reach it; counts route-finished + short + on-map ticks).
+  `tools/method/prove_cw.py`: rows keeper_nav_slow (cw_navround) and `keeper_no_lastbit@lastbit` (cw_lastbit); a row
+  key `<plant>@<tag>` passes only `<plant>` to the game. Old rows kept.
+- **Could break:** nothing in play (the new line acts only with the plant on). The new scene replaces the keeper's
+  director for its walk and puts it back; it depends on a clear line from the patch towards the lay-by (it fails
+  loudly "no clear line" if a change to the area blocks all 13 tried).
+- **Covered by:** prove_cw: keeper_nav_slow PROVED (clean `cw_navround__clean__1796318051.log`), keeper_no_lastbit@lastbit
+  PROVED (clean `cw_lastbit__clean__1796317975.log`).
+- **Results:** `notes/adopt/adopt_result_A.md` section r1b.
+
+## 2026-12-04 Adoption r2 (test data): NavBench S2's frozen shell stand re-frozen
+- **Changed (test data only):** `notes/idea_tests/nav_cases.json` `s2.shell_stand` (1368.66, -105.72) -> (1367.79,
+  -105.56): A1 moved TowerShell4 0.88 m out of the chimney, so the frozen stand no longer matched the game's
+  `tw_shell_stand()` and NavBench S2 refused to run. Old value kept as `shell_stand_was`.
+- **Could break:** nothing in play. S2's legs now start / end 0.88 m from where idea test 1 measured them (its old
+  numbers are not comparable with new S2 runs).
+- **Covered by:** `nav_s2` clean r2 (S2A / S2B NAV ARRIVED, PASS). The same job ran the tower area pass (A-close): all
+  13 tower scenes clean, 0 FAIL (`notes/adopt/adopt_result_A.md` section r2).
+
+## 2026-12-04 Adoption r3 (test code): a watcher camera for the chase clip
+- **Changed (test only):** `PlayTest._cw_chase`: while a movie is recorded (`_recording()`), P1's half shows a camera 7 m
+  up beside the chase, panning with the keeper / P2, held 1 s after the catch, then P1's camera back. Nothing else.
+- **Could break:** nothing in a normal run (the branch needs Movie Maker). A recorded cw_nav gets 1 s more after the
+  chase (the hold).
+- **Covered by:** the clean cw_nav 14:08 (`cw_nav__clean__1796373401.log`, 6 / 6 PASS); the recorded run (every check
+  PASS). Clip: `appdata/videos/keeper_chase_round_chimney_r3.mp4`.
+- **Results:** `notes/adopt/adopt_result_A.md` section r3 (also the parked `p_elem` engine errors).
+
+## 2026-12-04 Adoption F1 (test code): the held / worn box's contacts count; no unwatched ticks
+- **Changed (test only):** `PlayTest.nav_walk_to`: observation moved to a per-physics-tick callback (`_nav_obs_tick`),
+  which also queries the held item and worn box (`_nav_item_contacts`). New episode per re-contact (`_nav_ep`).
+  Pictures render in the background (`shot_side_bg`). New verdicts (HELD CONTACT / HELD OBSTRUCTED / LOOSE CONTACT /
+  UNWATCHED / ITEM LOST); ticks observed vs elapsed logged. `_cw_chase`: pictures no longer pause the loop, ticks logged;
+  check `cw_chase_every_tick`. The shell stand needs exact ARRIVED. `LiveControl._do` walk route nav: richer reply.
+  New scene `nav_held` (NavBench `_case_held`): 5 checks. Plants `box_contact_ignored`, `observe_skip_on_shot`;
+  prove_cw rows (3).
+- **Could break:** every routed leg that used to pass with a loose touch, a box scrape or a lost tick now FAILS (a live
+  step needs exact ARRIVED). The tower walk's carry legs are the ones at risk (the tower's ramp carry scrapes: see the
+  result page). cw_nav_carry, cw_nav_clear(_p2), cw_shells_clear, cw_keeper_chase_moving re-run clean: PASS.
+- **Covered by:** prove_cw box_contact_ignored, observe_skip_on_shot, observe_skip_on_shot@chase, nav_tight,
+  shell_in_chimney: all PROVED. Final clean `appdata/method/prove_cw/nav_clear+nav_held__clean__f1_final.log`.
+  The obstruction rule has no planted control (not proved able to fail).
+- **Results:** `notes/adopt/adopt_result_A.md` section F1.
+
+## 2026-12-04 Adoption F2 (test code): the test players turn only by their own look input
+- **Changed (test only):**
+  - `PlayTest`: new `look_turn_step` (mouse moves for the keyboard player, the right stick for a pad player, <= 180
+    deg/s), a per-tick turn watch (`_turn_watch` / `_turn_obs`: every yaw change explained by input in flight), and
+    `look_at_input`.
+  - `nav_walk_to` steers through them (W only within 35 deg of the aim; the stall clock pauses while turning in place)
+    and has a new verdict `ARRIVED TURNED BY CODE`.
+  - The shell aim (cw_place) by mouse, new check `cw_shell_aim_input`.
+  - The chase starts P2 facing out (declared).
+  - `NavBench._hand`: the box picked up by look + interact from the ground in front (was: put in the hands). It also
+    serves cw_nav_carry.
+  - `nav_held`: the tower ramp carry is now the obstruction control (`cw_nav_held_obstruct`), plus `cw_nav_turn_input`.
+  - `LiveControl`: "look" `"by": "input"` (opt-in), and `turn` in the nav walk reply.
+  - Plants `instant_turn`, `box_obstruct_ignored`; 3 prove_cw rows.
+- **Could break:**
+  - Every routed leg now turns at a person's rate: legs are slower (the A3 leg B took 7.3 s), and a leg that turns
+    sharply stands still while it turns.
+  - **cw_nav_carry now FAILS:** the box brushes the Barrel (the old instant turn swung it clear by luck). Lead for C:
+    a box-wide route for carry legs.
+  - The chase is a different start: P2 faces out.
+- **Covered by:**
+  - prove_cw instant_turn, instant_turn@shell and box_obstruct_ignored: PROVED.
+  - The stale plants keeper_wrong_map, keeper_no_nav (x2), nav_leak and nav_query_early: PROVED.
+  - Clean on the final code: nav_held, cw_place, cw_nav and nav_lastbit all PASS. nav_clear: cw_nav_clear and
+    cw_nav_clear_p2 PASS; cw_nav_carry FAILS (above).
+- **Results:** `notes/adopt/adopt_result_A.md` section F2.
+
+## 2026-12-04 Adoption C1 (test code): the tower walk's legs 9-12 routed; a "carry" profile for P2's box legs
+- **Changed (test only):**
+  - `PlayTest.nav_walk_to` takes a profile: "player" (the body, as before) or "carry". `nav_carry_radius` measures the
+    carry profile once from the game's own `hold_point`: 0.45 + the box's reach in front of the body = **1.58 m**
+    (hold point 1.00 m ahead, 0.42 m right; box half depth 0.47; body 0.34). `nav_profile_patch` bakes any profile
+    on the tower patch (its own map). New verdict `NO ITEM` (a carry leg with nothing held).
+  - `LiveControl` walk: `"profile": "carry"` (opt-in).
+  - `NavBench._case_clear`: cw_nav_carry routes on the carry profile.
+  - Plant `carry_profile_off` (a carry leg on the body profile); prove_cw row `carry_profile_off` (nav_clear).
+  - `tools/live/make_tower.py` (+ tower.json): steps 9-12's on-foot legs routed (`nav()`), P2's box legs on the carry
+    profile; at B1, P1 and P2 swap sides (C0: P2 carried the box into P1); step 11, P1 goes by a point behind P2.
+- **Could break:**
+  - The stealth timing on steps 9-12 (routed legs differ in length from the hand ones; P1 / P2 swapped at B1).
+  - A 1.58 m carry radius erodes narrow gaps: a carry goal near cover may lie off its map (NO PATH, or the last bit
+    walked straight within arrive + 0.5 m).
+  - Steps 4-8, 13-18 unchanged (hand legs): outside the patch, van clearance, the ramp / deck.
+- **Covered by:** prove_cw carry_profile_off: PROVED (`nav_clear__carry_profile_off__1796384381.log`: the box hits
+  P1 x15 ticks and the Barrel x25 ticks; clean `nav_clear__clean__1796384333.log`: 0 contacts, every nav_clear check
+  PASS). The fresh producer runs: producer 1 FAILED step 9 (the box pressed into P1 at the stub's end: fixed in
+  `1615b1e`, P2 goes behind P1 first); producer 2 `tower_20261204_171608_12344` PASSED step 9 on routed legs and
+  FAILED step 10 (the box, held on the ground by the crouched P2, swept two loose shells on P2's B1 stand). Detail in
+  `notes/adopt/adopt_result_C.md` C1.
+
+## 2026-12-04 Neon Job 1 (test code): C2 edits committed + tower walk steps 13-18 staged to DONE
+- **Changed (test / dev code only, no game code):**
+  - Commit `9b1c51f` (proven C2 edits): `FindingNaresh/scripts/dev/StageV2.gd` (`Input.flush_buffered_events()` before
+    the staged hold snapshot so crouched-point restores apply held keys cleanly) and `tools/live/make_tower.py` (+
+    `tower.json`: P2's B1 stand moved 1.5 m back to `tw_hide('B1', -0.9, 3.3)` to clear the two loose shells).
+  - `FindingNaresh/scripts/dev/PlayTest.gd` (`tw_pencil_to`): wait on `get_tree().process_frame` (x2 per step + cap 120
+    + final settle frame) instead of `physics_frames(2)`, matching `PlayerRig._process`'s consumption of
+    `dev.cursor_delta()` so zoomed map cursor moves converge to 0.0 m instead of overshooting ~50 m.
+  - `tools/live/make_tower.py` (+ `tower.json`):
+    - Step 13: P1 releases `CTRL` at step start so P1 climbs standing (~13 s vs 25 s crouched), leaving P2 crouched
+      behind B3 until step 14 so the keeper hasn't turned down K4->K1 yet.
+    - Step 14: P2 releases `B`, climbs straight up the ramp centerline to `tw_deck(0.0, 2.2)` before stepping to
+      `tw_deck(1.2, 0.8)` (avoids the right handrail), plus `wait(0.3)` settle so point 14 is eligible.
+    - Step 18: both route clear of the deck bench via `tw_deck(0.0, 0.0)` -> `tw_deck(0.0, 2.2)` -> `tw_ramp_foot()`,
+      then return along the clear open corridor `B3 -> B1 -> H2 -> van_side(-2.6, -5.4)` -> doors (clearing Tile30
+      trees and the H1 lobster pots).
+- **Could break:**
+  - Any walk relying on `tw_pencil_to` (only `tower` uses it; now strictly more accurate, 0.0 m error).
+  - Fresh timing on steps 13-18 when played end-to-end from step 1 (to be verified in Job 2's fresh recorded take).
+- **Covered by:** Staged tower walk in `adopt`: `tower_20261204_175325_21136` (steps 7-12 PASS, stealth unseen),
+  `tower_20261204_223901_9732` (steps 13-17 PASS, `tw_pencil_to` 0.0 m off), `tower_20261204_224451_21172` (step 18
+  PASS from point 17, `WALK END: DONE`, 64 s, 0 sidesteps). Detail in `notes/adopt/adopt_result_C.md` Neon Job 1.
+
+## 2026-12-04 Neon Job 2 (test code): retire 2 unreachable patrol checks + `tw_arrive_setup` 25 fps fix
+- **Changed (test code only; no game code):**
+  - Commit `64468c5`: `tools/method/prove_cw.py`: removed the 2 unreachable `cw_navround` rows (`nav_round_wide` and
+    `keeper_no_lastbit`, user OK = Option A, 2026-12-04 22:25 IST), keeping `keeper_no_lastbit@lastbit` (`cw_lastbit`);
+    `Plant.gd` and `Creature.gd` untouched.
+  - Commit `ad2936d`: `FindingNaresh/scripts/dev/PlayTest.gd` (`tw_arrive_setup`): seat both players in the van at 150 m
+    (`await _cw_both_in()`) **before** `cw.reset(true)`. At 25 fps Movie Maker, `CoastWatch._check_t` expired during
+    the 3-frame wait while players still stood on foot at the lay-by (90 m < 130 m `WAKE`), spawning the keeper early
+    so `tap(KEY_X)` triggered `van_mode` and failed step 4 (`tower_20261204_225305_9672`).
+- **Could break:** nothing outside `tower` walk's declared step-1 setup (now strictly safer at any FPS).
+- **Covered by:** `py_compile` on `tools/method/prove_cw.py`; fresh 25 fps Movie Maker take
+  `tower_20261204_225725_15648`: steps 1-11 PASS cleanly (keeper spawned naturally in step 2, no `van_mode`, 0
+  contacts, stealth unseen); FAILED at step 12 (`tw_throw_stand`: held shell clipped Terrain while pitched down + P1
+  grazed B3 Barrel). Stopped per 1-retry cap; detail in `notes/adopt/adopt_result_C.md` Neon Job 2.
+
+## 2026-12-04 Neon Job 3 (test code): step 12 look+exit fix + `tw_box_up` smooth turn fix
+- **Changed (test code only; no game code):**
+  - Commit `ed9002a`: `tools/live/make_tower.py` + `tools/live/tower.json` (step 12): after shell pickup (`tap E`),
+    pitch P1 level facing the open left exit (`look(1, "expr:tw_hide('B3', -0.9, 1.8) + Vector3(0, 1.0, 0)", 0.3)`) and
+    step out to `tw_hide('B3', -0.9, 1.8)` before `until("tw_at_k3()", 120)` -> `nav(1, "expr:tw_throw_stand()", 0.5, 15)`.
+    Eliminates both the `held Terrain` dip and the B3 Barrel graze at 25 fps.
+  - Commit `2552af8`: `FindingNaresh/scripts/dev/PlayTest.gd` (`tw_box_up`): after grabbing the set-down box, wait 0.35 s
+    for the box to lift into `hold_point` and turn smoothly toward `_tw_box_hide` via `look_turn_step` +
+    `look_input_release` before calling `_tw_walk`. Prevents `_pad_walk_to_raw`'s 1-tick 180-deg yaw snap from placing
+    `hold_point` 2.4 m behind the box (`> SNAG_DISTANCE`) and dropping it on Terrain (`tower_20261204_232258_5284` step 9).
+- **Could break:** nothing outside the `tower` walk (`tw_box_up` is only used at the end of step 9; now strictly
+  smoother and uses real right-stick turning).
+- **Covered by:** Staged tower walks in `adopt`: `tower_20261204_231839_8568` (steps 11-18 PASS, `WALK END: DONE`,
+  step 12 0 contacts / 0 held contacts / gulls flushed 0.2 m off, pins 0.0 m off) and `tower_20261204_233320_20592`
+  (steps 7-9 PASS cleanly after `tw_box_up` fix, 0 snags, 0 contacts). Fresh end-to-end 25 fps recording deferred to
+  Job 4 per 1-fresh-take / 80%-cap rule. Detail in `notes/adopt/adopt_result_C.md` Neon Job 3.
+
+## 2026-12-05 Neon Job 4 (fresh end-to-end recorded proof + 3x step maxes)
+- **Changed (test config only; no game code):**
+  - `tools/live/make_tower.py` + `tools/live/tower.json`: updated each step's `max` / `within` to ~3x its measured
+    game-time from the passing fresh 25 fps recorded take `tower_20261204_234038_6040` (15 s floor for tiny steps).
+- **Could break:** nothing (actions and expect conditions unchanged; ceilings tightened/adjusted from measured fresh
+  timings).
+- **Covered by:** Fresh unbroken 25 fps recorded take `tower_20261204_234038_6040` (`AUTOQ=0 tools/record_walk.sh tower
+  --fresh`, head `3deddb9`): **all 18 steps PASS (`DONE tower in 573 s`, 0 joins, 0 contacts, 0 alerts, 0 runtime
+  errors)** -> `appdata/videos/tower.mp4` (580.54 s) and menu-trimmed `appdata/videos/tower_puzzle_only.mp4` (573.04 s,
+  9:33), every frame grid and key still inspected. Detail in `notes/adopt/adopt_result_C.md` Neon Job 4.

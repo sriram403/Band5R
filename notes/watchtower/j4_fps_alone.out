@@ -1,0 +1,102 @@
+==== segment 1: world | beach,mast ====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
+
+[PlayTest] window behind in 641 ms
+[World] roads 511 ms
+WARNING: Realtime Skies can only use a radiance size of 256. Radiance size will be set to 256 internally.
+   at: set_radiance_size (servers/rendering/renderer_rd/environment/sky.cpp:594)
+   GDScript backtrace (most recent call first):
+       [0] _environment (res://scripts/world/LevelBuilder.gd:306)
+       [1] build (res://scripts/world/LevelBuilder.gd:40)
+       [2] _ready (res://scripts/core/Boot.gd:90)
+[World] terrain 2099 ms
+[World] road meshes 238 ms
+[World] undergrowth: 53364 trees, 35663 links
+[World] undergrowth 1241 ms
+[World] scatter 3236 ms
+[ramp] the hut's floor is 0.14 m above the ground at the door
+[World] coast_layby world (1310.0, -55.5), local (89.7, 7.9), 90.0 m from the tower (road sample 130, pass side step -1)
+[cw] ramp foot local z (Fz) 31.74 (poi 33.24), its ground 0.00 m above the tower's base
+[cw] dune scrub: 458 bushes
+[cw] sound bed (wind, surf) at (1395.0, 44.20244, -85.0), heard within 25 m
+[cw] placed 28 pieces, 6 spots, 636 trees, 10 shells
+[World] landmarks 694 ms
+[Boot] world built in 9005 ms
+[Boot] user data: D:/mine/Agentics/T3_Code_Works/FindingNaresh/dev/appdata/playtest/FindingNaresh
+[test] adapter=NVIDIA GeForce RTX 3060  refresh=144Hz  window=(1600, 900) at (160, 77)  pads=[]
+[test] route length 802 m, 401 samples
+[rig] plan: beach,mast
+[test] ---- beach ----
+[test] mem: video 478 MB, textures 263 MB, static 474 MB, objects 80216
+[rig] start: beach
+[test] PASS  Bessi beach is built
+[test] PASS  at the coast watchtower the nav works ("NAV / no pin")
+[test] nav in Bessi showed: ["NO SIGNAL\nsearching...", "", "NO SIGNAL"]
+[test] PASS  in Bessi the nav loses its signal ("NO SIGNAL", flickering)
+[test] shot test_beach_arrival.png
+[test] PASS  at the beach the mood falls to dusk (target 0.40)
+[test] PASS  the stalls and lamps have their lights (30)
+[test] PASS  a radio plays in one stall
+[test] PASS  you can hear it standing at its stall
+[test] shot test_beach_radio_stall.png
+[test] shot test_beach_promenade.png
+[test] PASS  you can walk 60 m along the promenade
+[test] PASS  and step up onto it from the sand without jumping
+[test] photo spot: spire at 3.84 deg up, lamp 4.20 deg up, 0.00 deg apart sideways; memorial 130 m, lighthouse 333 m
+[test] PASS  from the photo spot the lighthouse's lamp stands just over the memorial's spire
+[test] memorial column at (1884.221, 4.073144, 491.6793), spot (1870.94, 0.521587, 620.5812), tip (1884.221, 10.67314, 491.6793), lamp (1905.0, 26.36005, 290.0)
+[test] PASS  nothing solid between the photo spot and the lamp
+[test] shot test_beach_photo_view.png
+[test] shot test_beach_photo_off.png
+[test] fps on the promenade at dusk, both views: 143
+[test] PASS  the lit promenade at dusk keeps the frame rate (143 fps)
+[test] shot test_beach_dusk_split.png
+[rig] end: beach
+[test] time beach 29.2 s
+[speed] beach: game 28.9 s in wall 29.2 s = 0.99x; frames drawn 3198 over 1734 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[test] ---- mast ----
+[test] mem: video 492 MB, textures 268 MB, static 496 MB, objects 80287
+[rig] start: mast
+[test] PASS  the mast: three dishes, three cranks, a generator, the screen
+[naresh] - -> FOLLOW (job '' step 0)
+[test] mast at (-600.0, 55.55206, -1300.0); the road below 232 m off; targets 428 / 1065 / 2309 m
+[test] PASS  F1 jump: at the foot of the mast, the generator off
+[test] shot test_mast_foot.png
+[test] PASS  at the generator: '[E]  Hold to pull the pull cord'
+[test] PASS  the cord alone: it coughs and dies (someone must hold the choke)
+[test] PASS  the choke held, the cord pulled: the generator roars into life
+[test] PASS  far off, three red beacons blink on
+[test] PASS  and its noise brings two of them
+[test] PASS  up the ladder onto the platform, 20 m up
+[test] shot test_mast_view_tunnel.png
+[test] shot test_mast_view_tower.png
+[test] PASS  T on the far beacon: 'the tunnel mouth'
+[test] PASS  at the desk: '[E]  Hold to turn the dish 1 crank'
+[test] dish 1 turns 7.7 deg/s
+[test] PASS  holding its crank turns dish 1
+[test] PASS  on its beacon, let go: dish 1 locks, its lamp green
+[test] shot test_mast_screen.png
+[naresh] FOLLOW -> JOB (job 'hold' step 0)
+[naresh] hold step 0 (target DishCrank2, holding -)
+[naresh] hold step 1 (target DishCrank2, holding -)
+[test] PASS  Naresh on dish 2: he turns it the wrong way (-16 deg)
+[naresh] hold step 0 (target DishCrank2, holding -)
+[naresh] hold step 1 (target DishCrank2, holding -)
+[test] PASS  told again: 'The OTHER way.' (16 deg)
+[naresh] JOB -> WAIT (job '' step 0)
+[test] PASS  he brings it round; let go on the beacon, dish 2 locks
+WARNING: [Physics interpolation] Interpolated Camera3D triggered from outside physics process: "/root/Main/World/DishControls/@SubViewport@4623/@Camera3D@4624" (possibly benign).
+   at: _notification (scene/3d/camera_3d.cpp:218)
+[test] PASS  the third locks: the mast hums, the clouds break over the West Road
+[test] PASS  on to Naresh's home
+[test] fps by the dish screen, both views: 128 (without the screen 140)
+[test] PASS  the dish screen keeps the frame rate (128 fps)
+[rig] end: mast
+[test] time mast 100.4 s
+[speed] mast: game 100.3 s in wall 100.4 s = 1.00x; frames drawn 13883 over 6018 physics frames (pictures 0, nodraw re-arms 0, nodraw false)
+[rig] quit: failures=0
+[test] window ended at (160, 77)
+[test] ==== 0 failure(s) ====
+==== RUN 'beach,mast': 1 segment(s), 2 scenario(s), 0 failure(s) ====
+FPS EXIT 0

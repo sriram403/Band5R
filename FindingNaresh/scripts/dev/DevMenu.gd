@@ -28,7 +28,7 @@ const PUZZLES := [
 	["The lookout boards", "choose_road", "lookout", "Optional (Ridge Track): pictures on the landmarks, the patrol's riddles, snowballs, the dials."],
 	["The ramp jump", "bridge", "", "Not a puzzle: the old ramp at the gap. 60 km/h from the run-up, a bang, your wheel through the far hut's shutter. In with the crate and a leg-up; new nuts in the toolbox; the jack. You start in the van at the run-up."],
 	["The ghat pace notes", "ghat", "", "Fog on the hairpins, the notes on the swung nav, the glimpse, the first attack. You start in the van at J3."],
-	["The coast watchtower", "tower", "coast_tower", "Sneak past the creature, climb the ramp, stamp the beach."],
+	["The coast watchtower", "tower", "coast_layby", "Sneak past the keeper on its round, climb the ramp, pin the lighthouse. You start at the lay-by by the van."],
 	["The photo", "photo", "", "Only P2 has the photo: find where it was taken."],
 	["The Five Roses", "photo", "photo_spot", "Stand on the photo spot facing the memorial: the roses rise. Open them in travel order."],
 	["The store shutter", "batteries", "", "Naresh holds the shutter; the box takes two."],
@@ -905,10 +905,14 @@ func play_puzzle(k: int) -> String:
 		run("van_seat")
 		for p in boot.players:
 			(p as PlayerRig).has_binoculars = true
+	elif e[1] == "tower" and not Plant.on("jump_at_tower"):
+		_tower_jump()
 	elif String(e[2]) != "":
-		teleport_to(String(e[2]))
+		# planted (jump_at_tower, cw_jump_place): the tower's old placement, at the tower's middle
+		var place := "coast_tower" if e[1] == "tower" else String(e[2])
+		teleport_to(place)
 		if st.index_of(e[1]) < st.index_of("photo"):
-			var at: Vector3 = boot.builder.poi[e[2]]
+			var at: Vector3 = boot.builder.poi[place]
 			van_to(van_spot(at + Vector3(-18, 0, 6)), 0.0)
 			boot.camper.repair_all()
 	if String(e[2]) == "maze_gate":
@@ -961,8 +965,55 @@ func play_puzzle(k: int) -> String:
 		# the way out is bright (a jump back from the dark return)
 		var mood := get_tree().get_first_node_in_group("mood") as Mood
 		if mood != null:
-			mood.set_now(1.0)
+			# #7 (spec L0, measured 2026-12-01): at the lay-by (90 m out) the curve never reaches the tower's 0.62
+			# by itself (it stayed 1.0): the jump sets it (plant jump_bright keeps it 1.0)
+			mood.set_now(0.62 if e[1] == "tower" and not Plant.on("jump_bright") else 1.0)
 	return "%d. %s: reset, the story at its step, you're there." % [k + 1, where]
+
+
+## #7 (spec L0, review #15): the van parked in the lay-by ~90 m from the tower, facing down the road towards it,
+## engine off, handbrake on; both out on its TOWER side at two spots along it, facing the tower; P2 the
+## binoculars, P1 the map with the napin (one pair: the jobs split). Out of the keeper's round.
+func _tower_jump() -> void:
+	var poi: Dictionary = boot.builder.poi
+	var lay: Vector3 = poi["coast_layby"]
+	var fw: Vector3 = poi["coast_layby_fwd"]
+	var tower: Vector3 = poi["coast_tower"]
+	van_to(lay, atan2(-fw.x, -fw.z))
+	var c: Camper = boot.camper
+	c.repair_all()
+	c.engine_on = false
+	c.parking_brake = true
+	c.set_headlights(false)
+	var vx := c.global_transform
+	var to_t := tower - vx.origin
+	var s := 1.0 if vx.basis.x.dot(to_t) > 0.0 else -1.0
+	print("[cw] jump: the van's tower-facing side is local %s x (%s)" % ["+" if s > 0.0 else "-", "right" if s > 0.0 else "left"])
+	var taken: Array[Vector3] = []
+	var along := [-1.2, 1.6]
+	for i in boot.players.size():
+		var p: PlayerRig = boot.players[i]
+		if p.seat != null:
+			p.exit_vehicle()
+		var spot := safe_spot(vx * Vector3(s * 3.2, 0, float(along[mini(i, 1)])), taken)
+		taken.append(spot)
+		p.global_position = spot
+		var d := tower - spot
+		p.yaw = atan2(-d.x, -d.z)
+		p.rotation.y = p.yaw
+		p.pitch = 0.0
+		p.velocity = Vector3.ZERO
+		p._plan_vel = Vector2.ZERO
+		p.reset_physics_interpolation()
+	if not Plant.on("jump_no_kit"):
+		for i in boot.players.size():
+			(boot.players[i] as PlayerRig).has_binoculars = i == 1
+		boot.map_state.holder = 0
+		boot.map_state.napin = true
+		boot.map_state.stamps.clear()
+	var cw := get_tree().get_first_node_in_group("coast_watch")
+	if cw != null:
+		cw.reset()
 
 
 func _place_name(key: String) -> String:

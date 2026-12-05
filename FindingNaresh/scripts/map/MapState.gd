@@ -196,6 +196,9 @@ func lose_napin() -> void:
 
 ## "P2 has the map" / "The map is on the desk at P2's" for player `i`.
 func who_has_it(i: int) -> String:
+	# -2: fallen on the watchtower keeper's pile (#7 L5); -1 only is the desk at P2's (review #9)
+	if holder == -2 and not Plant.on("map_text_desk"):
+		return CoastWatch.MAP_AT_PILE
 	if holder < 0:
 		return "The map is on the desk upstairs at P2's house."
 	if Plant.on("keys_kb_only"):

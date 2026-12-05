@@ -126,6 +126,10 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 	var gh := boot.get_tree().get_first_node_in_group("ghat") as Ghat
 	if gh != null and not raw:
 		gh.adjust_save(out)
+	# #7: a save in the middle of the watchtower puzzle loads back at the road (spec edge case 6)
+	var cw := boot.get_tree().get_first_node_in_group("coast_watch")
+	if cw != null and not raw:
+		cw.adjust_save(out)
 	return out
 
 
@@ -198,6 +202,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	boot.get_tree().call_group("radio_mast", "match_story")         # F7: the generator, the dishes
 	boot.get_tree().call_group("homecoming", "match_story")         # F8: he's home or not
 	boot.get_tree().call_group("ghat", "match_story")               # #6: Problem only mid-encounter
+	boot.get_tree().call_group("coast_watch", "match_story")        # #7: a map lying on the keeper's pile
 	boot.map_state.from_dict(d.get("map", {}))
 	var station := boot.get_tree().get_first_node_in_group("cooling_station") as CoolingStation
 	if station and d.has("station"):
@@ -294,6 +299,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	elif boot.gym == "" and boot.naresh != null and is_instance_valid(boot.naresh):
 		boot.naresh.queue_free()
 		boot.naresh = null
+	# #7 (job 4): after everything is back, a mid-puzzle watchtower save resets the puzzle itself (CoastWatch.after_load)
+	boot.get_tree().call_group("coast_watch", "after_load", d)
 
 
 static func _make_item(e: Dictionary) -> Carryable:

@@ -241,6 +241,40 @@ func _build() -> void:
 	_mesh_root.add_child(Build.box(Vector3(0.18, 0.62, 0.18), ToonMat.make(Color(0.24, 0.28, 0.36), 0.018), Vector3(0.13, 0.16, 0), Vector3.ZERO, "LegR"))
 	for m in _mesh_root.get_children():
 		_pose_stand[m.name] = (m as Node3D).transform
+	for nm in CROUCH_POSE:
+		var cp: Array = CROUCH_POSE[nm]
+		_pose_crouch[nm] = Transform3D(Basis.from_euler((cp[1] as Vector3) * (PI / 180.0)).scaled(cp[2]), cp[0])
+
+
+## Crouched (and under a box) the avatar squats, leaning forward. Before (job 3, 2026-12-01) it stood upright whatever
+## you did: a boxed player's head stuck out of the box's top (1.58 m vs the box's 1.12) and a crouched one looked
+## standing to the partner. Head top crouched: 1.02 m.
+const CROUCH_POSE := {
+	"Torso": [Vector3(0, 0.45, -0.02), Vector3(-12, 0, 0), Vector3(1.0, 0.62, 1.0)],
+	"Head": [Vector3(0, 0.80, -0.08), Vector3(0, 0, 0), Vector3(1.0, 1.0, 1.0)],
+	"ArmL": [Vector3(-0.30, 0.42, -0.14), Vector3(-35, 0, 0), Vector3(1.0, 0.8, 1.0)],
+	"ArmR": [Vector3(0.30, 0.42, -0.14), Vector3(-35, 0, 0), Vector3(1.0, 0.8, 1.0)],
+	"LegL": [Vector3(-0.13, 0.20, -0.10), Vector3(70, 0, 0), Vector3(1.0, 0.85, 1.0)],
+	"LegR": [Vector3(0.13, 0.20, -0.10), Vector3(70, 0, 0), Vector3(1.0, 0.85, 1.0)],
+}
+var _pose_crouch := {}
+var _crouch_k := 0.0                    ## 0 standing .. 1 squatting: the avatar your partner sees
+
+
+## Each step on foot: the avatar eases into / out of the squat (0.2 s); a box put over you snaps it at once, so
+## nothing of you shows above the box even for a frame.
+func _pose_avatar(delta: float) -> void:
+	if seat != null or _mesh_root == null or _pose_crouch.is_empty():
+		return
+	var want := 1.0 if crouching and not Plant.on("box_head_out") else 0.0
+	if in_box and want > 0.0:
+		_crouch_k = 1.0
+	else:
+		_crouch_k = move_toward(_crouch_k, want, delta / 0.2)
+	for m in _mesh_root.get_children():
+		var n := m as Node3D
+		if _pose_stand.has(n.name) and _pose_crouch.has(n.name):
+			n.transform = (_pose_stand[n.name] as Transform3D).interpolate_with(_pose_crouch[n.name], _crouch_k)
 
 
 ## Seated, the standing avatar poked through the roof: fold it into the seat,
@@ -425,7 +459,10 @@ func _process(delta: float) -> void:
 		var origin := get_global_transform_interpolated().origin + Basis(Vector3.UP, yaw) * (Vector3(0, eye_height - lunge * 0.3 + rear * 0.3, -lunge + rear) + peek_offset + shake) + bob_offset
 		var av_head := _mesh_root.get_node_or_null("Head") as Node3D
 		if av_head != null and _pose_stand.has("Head") and seat == null and knocked_t <= 0.0:
-			av_head.position = (_pose_stand["Head"] as Transform3D).origin + Vector3(0, -lunge * 0.3, -lunge * 1.4 + rear * 1.2)
+			var head0 := (_pose_stand["Head"] as Transform3D).origin
+			if _pose_crouch.has("Head"):
+				head0 = head0.lerp((_pose_crouch["Head"] as Transform3D).origin, _crouch_k)
+			av_head.position = head0 + Vector3(0, -lunge * 0.3, -lunge * 1.4 + rear * 1.2)
 		xf = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0)), origin)
 	var b := xf.basis.rotated(xf.basis.z.normalized(), cam_roll)
 	if sway != Vector2.ZERO:
@@ -489,6 +526,7 @@ func _walk(delta: float) -> void:
 		_capsule.height = CROUCH_HEIGHT if crouching else STAND_HEIGHT
 		var cs := get_node("Collider") as CollisionShape3D
 		cs.position.y = _capsule.height * 0.5
+	_pose_avatar(delta)
 
 	var target_eye: float = (CROUCH_HEIGHT if crouching else STAND_HEIGHT) - 0.16
 	eye_height = lerp(eye_height, target_eye, 1.0 - pow(0.001, delta))
@@ -529,6 +567,11 @@ func _walk(delta: float) -> void:
 		speed = SPRINT
 	if held != null:
 		speed *= held.speed_factor()
+	if Plant.on("ramp_slow"):
+		# planted (#7 job 3, cw_ramp_window): the watchtower's ramp only lets you climb at a crouch's pace
+		var cwr = get_tree().get_first_node_in_group("coast_watch")
+		if cwr != null and cwr.on_ramp(global_position):
+			speed = minf(speed, CROUCH)
 	speed *= f
 	if Plant.on("walk_frames"):
 		speed /= Engine.time_scale     # test speed plant: a walk paced per frame, not per second
@@ -1016,6 +1059,44 @@ func leave_box(hold := true) -> void:
 		pick_up(b)
 
 
+## #7 S1, box your partner (spec L7): holding a box, your partner right in front of you (within 1.6 m, in your
+## aim), on their feet with empty hands, not in a box, not taken, not seated or on a ladder.
+## measured 2026-12-01 (job 2): the held box itself (0.95 m) keeps a partner 1.9 m off, so the spec's 1.6 m never
+## reached anyone standing in front of you; 2.3 m
+const BOX_PARTNER_REACH := 2.3
+
+
+func _box_partner_target() -> PlayerRig:
+	if not held is CardboardBox or seat != null or in_box or Plant.on("box_partner_off"):
+		return null
+	for n in get_tree().get_nodes_in_group("player"):
+		var q := n as PlayerRig
+		if q == self or q.seat != null or q.ladder != null or q.held != null or q.in_box or not q.is_on_floor() \
+				or q.taken_grace > 0.0 or not q.visible or q.knocked_t > 0.0:
+			continue
+		var to := q.global_position - global_position
+		to.y = 0.0
+		var aim := -head.global_transform.basis.z
+		aim.y = 0.0
+		if to.length() < BOX_PARTNER_REACH and aim.length() > 0.01 and aim.angle_to(to) < deg_to_rad(40.0):
+			return q
+	return null
+
+
+## Put the box you hold over your partner: they are under it, crouched, as if they had got under it themselves.
+func box_partner(q: PlayerRig) -> void:
+	var b := held as CardboardBox
+	if b == null or q == null:
+		return
+	drop_held()
+	q.box = b
+	q.in_box = true
+	b.wear(q, q._box_slot)
+	Sfx.play3d("drop", q.global_position + Vector3.UP * 0.5, -10.0)
+	q.say("P%d put a box over you. [%s] lifts it off." % [index + 1, q.dev.glyph("interact")], 3.0)
+	print("[box] P%d put %s over P%d" % [index + 1, b.name, q.index + 1])
+
+
 func _scan_box() -> void:
 	var text := "[%s]  Lift the box off" % dev.glyph("interact")
 	if text != prompt_text:
@@ -1086,7 +1167,7 @@ func sight_range(light: int) -> float:
 	var planar := Vector2(velocity.x, velocity.z).length()
 	var r: float = SIGHT_STAND[light]
 	if in_box:
-		r = 3.0 if planar < 0.3 else 6.0
+		r = (10.0 if Plant.on("box_seen_far") else 3.0) if planar < 0.3 else 6.0
 	elif crouching and not peeking:
 		r *= 0.5
 	elif planar > WALK + 0.5:
@@ -1385,7 +1466,7 @@ func _map_controls() -> void:
 	elif dev.just_pressed("map_remove"):
 		if paper_map.remove_stamp():
 			Sfx.play3d("page", head.global_position, -6.0)
-	if dev.just_pressed("map_zoom_in"):
+	if dev.just_pressed("map_zoom_in") and not (Plant.on("pad_no_zoom") and index == 1):   # planted: P2's pad can't
 		paper_map.zoom_by(1.5)
 	elif dev.just_pressed("map_zoom_out"):
 		paper_map.zoom_by(1.0 / 1.5)
@@ -1481,6 +1562,9 @@ func _scan_holding() -> void:
 			text = "%s     [%s]  Drop     [%s]  Fire a flare" % [held.label().capitalize(), dev.glyph("interact"), dev.glyph("throw")]
 		if held is CardboardBox:
 			text = "Cardboard box     [%s]  Get under it     [%s]  Throw" % [dev.glyph("interact"), dev.glyph("throw")]
+			var bq := _box_partner_target()
+			if bq != null:
+				text = "[%s]  Put the box over P%d     [%s]  Throw" % [dev.glyph("interact"), bq.index + 1, dev.glyph("throw")]
 		if held is BatteryPack:
 			text = "[%s]  Fit the batteries in your torch     [%s]  Drop" % [dev.glyph("flashlight"), dev.glyph("interact")]
 	if text != prompt_text:
@@ -1496,7 +1580,11 @@ func _scan_holding() -> void:
 			_using = ctx
 			(ctx.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), true)
 		elif held is CardboardBox:
-			enter_box()
+			var bq2 := _box_partner_target()
+			if bq2 != null:
+				box_partner(bq2)
+			else:
+				enter_box()
 		else:
 			drop_held()
 		return

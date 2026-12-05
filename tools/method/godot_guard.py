@@ -36,9 +36,12 @@ def games(lines):
 
 
 def lane_of(cmdline):
-    """A game's lane from its command line: --lane=<x> (walks), else --shots-dir=..._shots_<x> (method_run lane b)."""
+    """A game's lane from its command line: --lane=<x> (walks), else --shots-dir=..._shots_<x> (method_run lane b),
+    else --progress=.../appdata/playtest_<x>/... (run_test.sh with LANE=b names its lane only there: job 4, 2026-12-02,
+    a lane-b scenario run was read as lane a and refused a lane-a walk)."""
     import re
-    m = re.search(r"--lane=(\w*)", cmdline) or re.search(r"--shots-dir=\S*_shots_(\w+)", cmdline)
+    m = (re.search(r"--lane=(\w*)", cmdline) or re.search(r"--shots-dir=\S*_shots_(\w+)", cmdline)
+         or re.search(r"--progress=\S*/appdata/playtest_(\w+)/", cmdline.replace("\\", "/")))
     return m.group(1) if m else ""
 
 

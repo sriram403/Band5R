@@ -73,6 +73,143 @@ extends RefCounted
 ##   focus_grab      (test code) no keyboard guard at launch (tools/run_game.sh skips tools/focus_guard.ps1): the
 ##                   window keeps the keyboard ~5 s (walks / recordings: for good), and the hand-back searches only
 ##                   below this window, so it can pick another test game; caught by tools/method/focus_check.sh
+## #7, the coast watchtower (notes/watchtower/spec.md; proved by tools/method/prove_cw.py, each plant alone):
+##   jump_at_tower   L0: the Puzzles jump's old placement (both at the tower's middle, the van at its ramp)
+##   jump_no_kit     L0: the jump skips the kit (P2's binoculars, P1's map and napin)
+##   jump_bright     L0 (found building, cw_jump_mood): the jump leaves the mood at 1.0 (the lay-by never reaches 0.62)
+##   no_dunes        L1: the dune ridge and the casuarina belt not built (the sea shows from the ground)
+##   belt_tall       L1: the belt's trees 32 m tall (they block the deck's view; 22 m, the spec's, never did)
+##   no_tower_lane   L1 (found in the deck picture): no lane felled to the lighthouse (a pine hides it from the deck)
+##   no_corner_stop  L2: the keeper walks through its corners (no stop, no look out)
+##   no_sweep        L2: at a corner its head stays with its body (no sweep)
+##   looks_back      L2: the corner sweep swings 150 deg round to the way it came
+##   sight_body      L2: its field of view from its body, not its head (as before)
+##   fov_wide        L2: a 340 deg field of view (calibrated: the spec's 250 deg can't see 0 / +-30 deg behind)
+##   sees_up         L2: no 35 deg limit looking up
+##   round_reversed  L2: the round walked the other way (K1 -> K4 -> K3 -> K2); caught by cw_round_corners (job 2: the
+##                   ramp's window stays as long, the round being symmetric about the ramp)
+##   head_inward     L2 (job 2, tried for cw_ramp_window): on its legs its head looks 60 deg in at the tower; the
+##                   window stayed 63 s (the ramp's slab hides anyone on it from the front): not a window plant
+##   round_small     L2 (job 2, tried for cw_ramp_window): the round's front leg 12 m before the ramp's foot; the window
+##                   still 31.5 s (need 11.6): not enough. cw_ramp_window has no proving plant yet (uncertified)
+##   keeper_blind    L2: it sees nothing (sight 0)
+##   keeper_fast     L2: it walks its legs at 3.0 m/s
+##   spawn_any_story L2: it wakes at any story step (the old rule)
+##   no_ramp_funnel  L2: no funnel on the ramp (a chase goes straight at you through the rails)
+##   cover_low       L1: every hiding spot's cover half as tall
+##   peek_blocked    L1: every cover 2.5 m tall and 1 m wider (no peeking past it)
+##   first_far       L1: H1 15 m from the van
+##   spot_on_round   L1: B3 moved onto the road-side line of the round
+##   float_boat      L1: the upturned boat 0.5 m above its logs
+##   rows            L1: the old four grey blocks back, in a line at even spacing
+##   sign_post_front L1: the sign's post in front of its card (crosses "take one")
+##   boxes_row       L1: the three boxes in a row on the ground, not stacked
+##   mist_thick      L3: the mist's fog ends at 300 m (the lighthouse gone from the deck)
+##   beams_body      L3: the eye beams fixed to its body, not its head
+##   beams_off       L3: the beams never show (strength 0)
+##   beam_collide    L3: a collision body inside each beam
+##   beam_zfight     L3: each beam solid with a second solid beam a hair off it (z-fighting)
+##   beam_hard       L3 (job 4, found in job 3's gulls picture): the beams as job 2 made them: bright to their very
+##                   silhouette and cut off where they meet the ground or a trunk (pale slabs with hard straight edges)
+##   box_wide        edge 3 (job 4): every cardboard box 1.7 m wide (a box left on the 1.8 m ramp blocks it)
+##   load_keeps_deck edge 6 (job 4): a mid-puzzle save loads where it was made (on the deck, the van far off)
+##   reset_keeps_pile edge 7 (job 4): a jump back to the tower leaves the boxes where they were (on its pile)
+##   keeper_follows_naresh edge 9 (job 4): the keeper doesn't keep its post (a Naresh near it draws it off its round)
+##   beam_slab       L3 (job 4, my own slip on the way, seen in the gulls picture): the beams' slant glow capped at 6,
+##                   so a beam pointed near you saturates into a flat bright slab
+##   box_seen_far    L4 / L7: a still box seen from 10 m (not 3)
+##   box_ignored     L4: a box moving in its view is not seen
+##   box_caught_takes L4: caught in a box you are taken (the old rule), the box left where you were
+##   carry_sees      L4: carrying a box it still sees and takes
+##   box_spawn_new   L4: a caught box is replaced by a new one at the stack (four boxes)
+##   box_dropped_where_caught L4: it leaves the box where it caught you (but counts it as piled)
+##   map_goes_with   L5: taken with the map, the map stays yours (nothing falls)
+##   map_pickup_dead L5: the fallen map has no "Pick up the map"
+##   map_text_desk   L5: the fallen map's text says it is on the desk at P2's
+##   map_desk_too    L5 (review #9): the desk at P2's gives out the map while it lies on the pile (two maps)
+##   both_wake_far   L5: both taken, you still wake at the drop points (the both-rule off)
+##   drop_inside     L5: taken by the tower you wake at the tower itself
+##   box_partner_off L7: no "Put the box over P2" (box your partner gone)
+##   both_text_stale L5 (found in the both-taken picture, job 2): the partner taken a moment earlier is moved to the van
+##                   but their own take still says "You wake up on the ground by the pass"
+##   box_head_out    L7 (found in the partner picture, job 3): the avatar never squats, so a boxed player's head shows
+##                   above the box (and a crouched one looks standing)
+##   ramp_slow       L2 (job 3, the one climb-side try for cw_ramp_window): the ramp lets you climb only at a
+##                   crouch's pace
+##   creak_off       L6: two on the ramp never creak
+##   creak_single    L6: the ramp creaks for one player too
+##   creak_silent    L10: the creak is heard by the keeper but plays no sound (and logs none)
+##   gulls_silent    L6: the gulls flush without a sound the keeper can hear
+##   gulls_far       L6: their screech carries 200 m (heard from the front leg)
+##   gulls_pop       L6: they come back by appearing on the rail, no flight
+##   gulls_tame      L6: only someone standing near scares them (no crouched, box or thrown-thing flush)
+##   shell_lure      L6: a shell counts as a lure (0.35: it walks over to look)
+##   shell_dull      L6: a thrown shell sounds the same on the partner, the van and the ground
+##   throw_hits_self L6 (job 3, general): a thrown thing hits its own thrower as it leaves the hand ("Ow! A shell.")
+##   shell_from_hand L6 (job 3): a shell flies parallel to the crosshair from the hand (it passes beside a partner 3 m
+##                   off instead of hitting them)
+##   under_ramp      L6 (job 3): the way to the ramp's foot goes straight, under the deck and the ramp (it sticks)
+##   shell_rolls     L6 (job 3): the shells are little balls: one laid on a slope rolls away, clicking
+##   stuck_at_entry  L6 (job 3): a chase up the ramp stops at the ramp's entry point (its feet under the funnel box)
+##   leave_free      L8: starting the engine before the pin brings nothing
+##   drive_free      L8: driving off from where the van stood (engine on since arrival) brings nothing
+##   van_unseen      L8: a van moving close by / in its view goes unseen
+##   drive_through_free L8 (review #2): driving on past the tower without stopping brings nothing
+##   arm_parked_only L8 (review #2, the old rule): only a parked van (engine off) wakes the keeper, so a drive-through
+##                   never meets it
+##   trigger_on_idle L8: an idling engine after arrival brings it (arriving quietly is punished)
+##   keeper_keeps_van L8: switched off, it never loses interest
+##   heat_near_only  L8: the van only heats while it is within 60 m (drive away and it's over)
+##   no_leash        L8: it follows a running van anywhere (no 150 m leash)
+##   pin_no_release  L8 / L9: a good pin doesn't end van mode
+##   leave_after_pin L8 / L9: after a good pin, starting the van still brings it
+##   pin_old_rule    L9: the old rule: any pin within 300 m of Bessi beach counts
+##   pin_any         L9: any pin counts
+##   pin_one         L9: one player on the deck is enough
+##   pin_unseen      L9 (review #7): nobody has to find the lighthouse through the binoculars first
+##   pin_in_sea      L9 (review #1): a pin in the sea near the lighthouse counts
+##   pin_tiny        L9: the good pin's circle is 5 m (unreadable on the map)
+##   lighthouse_on_map L9: the deck puts the lighthouse on the map
+##   keeper_stays    L9: after the pin it stays on its round
+##   to_beach_old    L9: 'to_beach' is not done by the lighthouse
+##   pad_no_zoom     L9: P2's pad doesn't zoom the map
+##   bino_label_low  (job 3, general): the binoculars' zoom label sits on the HUD's controls line (split screen)
+##   note_missing    L10: no note from Naresh at the lay-by
+##   tower_keys_kb   L10: the watchtower's texts name keyboard keys only
+## Adoption part A (notes/adopt/adopt_spec.md §5 + §12; proved by tools/method/prove_cw.py, each plant alone):
+##   shell_in_chimney A1: the shells' push out of solid pieces skipped (TowerShell4 back inside the chimney)
+##   nav_no_trees    A2: NavPatch skips the scatter tile shapes (trunks and rocks out of the map)
+##   nav_tight       A3 (test code): the player's routed profile radius 0.30, less than the body (the path grazes)
+##   keeper_no_nav   A4: the keeper's agent never set (today's straight steering)
+##   keeper_wrong_map A4 (F2): the keeper's agent bound to another map (the player's, else the world's default)
+##   nav_round_wide  A4: the keeper's profile radius 2.0 (r1: NOT reached on the final code, kept: the keeper ignores
+##                   the margin by design; removing it needs the user's OK)
+##   keeper_no_lastbit A4: the keeper holds at its map's nearest point when its route is used up (no last bit
+##                   straight): its round stalls at K4, 0.6 m inside the patch's edge margin (found 2026-12-03).
+##                   r1: the round no longer reaches it (fix 2 masks it); r1b: its own scene cw_lastbit catches it
+##   keeper_nav_slow A4 (r1b): the keeper 5 % slower while its map is bound (keeper only; the round's time check)
+##   keeper_offmap_drag A4: the keeper standing off its map is steered onto it by the agent (not its ordinary way):
+##                   dragged sideways into the tower's slanted leg on its K3 -> K4 leg (found 2026-12-03)
+##   keeper_no_offpatch A4 (U4): a target off the mapped patch -> the keeper stops at the map's edge (not chosen)
+##   nav_lastbit_any A5 (test code): a routed walk's straight finish at any distance (an unreachable goal walked at)
+##   nav_lastbit_off A5 (test code): no straight finish (a goal inside the map's margin is never reached)
+##   nav_query_early A6: NavPatch queries a map before the engine says it changed (an engine error)
+##   nav_leak        A6: NavPatch.free_all frees nothing (maps and regions leak)
+##   sidestep_full   A8: the keeper's side-step at the speed it was going (TAKE: ~11 m flung)
+##   sidestep_no_lift A8 (r1c): a side-step starts where the keeper stands (no 3 cm lift): caught on the height-map
+##                   ground beside the chimney it can't move at all (pinned 3 / 5, found 2026-12-03)
+## Adoption F1 (notes/adopt/build_F1.md; test code, proved by prove_cw.py rows nav_held / cw_nav):
+##   box_contact_ignored F1: a routed leg reads the player's own slide collisions only (the held / worn box's
+##                   contacts not counted: the old observer)
+##   observe_skip_on_shot F1: a picture taken inside the observation loop suspends it while physics goes on (the old
+##                   pause: the routed leg's first-contact picture and the chase's 8 side pictures awaited in the loop)
+## Adoption F2 (notes/adopt/build_F2.md; test code, proved by prove_cw.py rows nav_held / cw_place):
+##   instant_turn    F2: the test's players face their aim directly (yaw / pitch written every tick: the old routed
+##                   walk, shell aim and look), no look input sent
+##   box_obstruct_ignored F2: a routed leg never flags the held box as obstructed (far from the hands, not closing in)
+## Adoption C1 (notes/adopt/build_C1.md; test code, proved by prove_cw.py row nav_clear):
+##   carry_profile_off C1: a routed leg asked for the "carry" profile routes on the player's body profile instead (the
+##                   old carry: the box, held out right in front, brushes the barrel by the chimney)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 
