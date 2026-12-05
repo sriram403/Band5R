@@ -1699,3 +1699,7 @@ happened, the fix, and the habit to keep.
   lag (3.8 / 4.7 %) with zero corrections, i.e. the PC's own frame pacing with two games open. Fix: P1 walking on the
   host (no network, drawn, wall clock) is now logged and the check is "P2 no more than 1.5 points worse than that".
   Habit: a smoothness limit is set against a local baseline measured the same way, never a round number.
+- **2026-12-05, the frame-saving (CAPTURE=1) run is not a measuring run.** Saving every frame made the host's own P1
+  17.8 % uneven (3-5 % normally) and bunched the joiner's input packets: 3 doubled / 5 dropped host steps, and the
+  predicted van drifted up to 25 cm (eased out) at 200 ms lag, against 1.2 cm in the plain 200 ms run. Habit: take the
+  numbers from plain runs; the capture run is for the picture only.
