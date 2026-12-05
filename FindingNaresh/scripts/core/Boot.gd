@@ -40,11 +40,11 @@ var keep_holding := true
 var layout: int = Layout.SIDE_BY_SIDE
 var views: Array[SubViewportContainer] = []
 
-const SETTINGS_PATH := "user://settings.cfg"
 const SENS_STEPS := [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1, 2.5]
 var mouse_sens := 1.0
+var settings := GameSettings.new()   ## the Settings menu's values (user://settings.cfg)
 var map_state: MapState
-## Menu shown on the overlay: "title", "load", "pause", "quit_confirm" or "".
+## Menu shown on the overlay: "title", "load", "settings", "pause", "quit_confirm" or "".
 var menu := "title"
 var menu_sel := 0
 var menu_from := "title"          ## where "Back" in the load list returns to
@@ -159,6 +159,10 @@ func _ready() -> void:
 			var pt := PlayTest.new()
 			pt.boot = self
 			add_child(pt)
+	# the player's graphics and window choices; tests and captures keep the defaults
+	if not testing and not shot_mode:
+		settings.apply_graphics(self)
+		settings.apply_display()
 
 
 # --- world ---------------------------------------------------------------------
@@ -240,9 +244,8 @@ func _apply_kbm_owner() -> void:
 
 
 func _load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
-		mouse_sens = float(cfg.get_value("input", "mouse_sensitivity", 1.0))
+	settings.load_file()
+	mouse_sens = settings.mouse_sens
 
 
 func _step_sensitivity(dir: int) -> void:
@@ -252,11 +255,10 @@ func _step_sensitivity(dir: int) -> void:
 			idx = k
 	mouse_sens = SENS_STEPS[clampi(idx + dir, 0, SENS_STEPS.size() - 1)]
 	_apply_kbm_owner()
-	var cfg := ConfigFile.new()
-	cfg.set_value("input", "mouse_sensitivity", mouse_sens)
-	cfg.save(SETTINGS_PATH)
-	if paused:
-		_show_pause()
+	settings.mouse_sens = mouse_sens
+	settings.save()
+	if paused or menu == "settings":
+		_refresh_overlay()
 
 
 func _on_joy_changed(device: int, connected: bool) -> void:
@@ -380,6 +382,9 @@ func _refresh_overlay() -> void:
 		"load":
 			overlay_text.text = "[center][font_size=30]LOAD A JOURNAL ENTRY[/font_size]\n\n%s\n%s  ·  ESC back[/center]" % [menu_txt, nav]
 			return
+		"settings":
+			overlay_text.text = "[center][font_size=30]SETTINGS[/font_size]\n\n%s\n[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]A/D or Left/Right[/color] change  ·  [color=#9fd8ff]ESC[/color] back  ·  pad: D-pad, B back\n\n[color=#aaaaaa]Low preset: for playing while another program (such as a local AI model) is using the graphics card.\nSettings are saved as you change them.[/color][/center]" % menu_txt
+			return
 		"quit_confirm":
 			overlay_text.text = "[center][font_size=26]Quit without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
 			return
@@ -452,9 +457,14 @@ func _begin() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			return ["New game", "Load game", "Quit"]
+			return ["New game", "Load game", "Settings", "Quit"]
 		"pause":
-			return ["Resume", "Load game", "Quit"]
+			return ["Resume", "Load game", "Settings", "Quit"]
+		"settings":
+			var out := []
+			for r in _settings_rows():
+				out.append("%s:   [lb] %s [rb]" % r if r[1] != "" else r[0])
+			return out
 		"load":
 			var out := []
 			for i in SaveGame.SLOTS:
@@ -482,16 +492,23 @@ func _menu_accept() -> void:
 			match item_i:
 				0: _begin()
 				1: _open_menu("load", "title")
-				2: get_tree().quit()
+				2: _open_menu("settings", "title")
+				3: get_tree().quit()
 		"pause":
 			match item_i:
 				0: _toggle_pause()
 				1: _open_menu("load", "pause")
-				2:
+				2: _open_menu("settings", "pause")
+				3:
 					if is_dirty():
 						_open_menu("quit_confirm", "pause")
 					else:
 						get_tree().quit()
+		"settings":
+			if item_i >= _settings_rows().size() - 1:
+				_menu_back()
+			else:
+				_settings_adjust(item_i, 1)
 		"load":
 			if item_i >= SaveGame.SLOTS:
 				_menu_back()
@@ -507,8 +524,16 @@ func _menu_accept() -> void:
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm":
-			_open_menu(menu_from, "title")
+		"load", "quit_confirm", "settings":
+			var back_to := menu_from
+			var came_from := menu
+			_open_menu(back_to, "title")
+			# land on the entry we came from (Settings / Load), not the top
+			var items := _menu_items()
+			for i in items.size():
+				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game"):
+					menu_sel = i
+			_refresh_overlay()
 		"pause":
 			_toggle_pause()
 
@@ -517,6 +542,52 @@ func _open_menu(m: String, from: String) -> void:
 	menu = m
 	menu_from = from
 	menu_sel = 0
+	_refresh_overlay()
+
+
+## The Settings menu: [label, value shown]; the last row is "Back".
+func _settings_rows() -> Array:
+	var s := settings
+	return [
+		["Graphics preset", s.preset_name()],
+		["Edge smoothing", GameSettings.AA_NAMES[s.anti_aliasing]],
+		["Shadows", GameSettings.SHADOW_NAMES[s.shadows]],
+		["Ambient shading", "On" if s.ambient_shading else "Off"],
+		["Frame rate", GameSettings.FPS_NAMES[s.frame_limit]],
+		["Fullscreen", "On" if s.fullscreen else "Off"],
+		["Mouse sensitivity", "%.2f" % mouse_sens],
+		["Back", ""],
+	]
+
+
+## Change one Settings row by one step (dir -1 / +1), apply it and save.
+func _settings_adjust(row: int, dir: int) -> void:
+	var s := settings
+	match row:
+		0:
+			var n := GameSettings.PRESETS.size()
+			var cur := s.preset()
+			s.set_preset(wrapi(cur + dir, 0, n) if cur < n else (0 if dir > 0 else n - 1))
+		1:
+			s.anti_aliasing = wrapi(s.anti_aliasing + dir, 0, GameSettings.AA_NAMES.size())
+		2:
+			s.shadows = wrapi(s.shadows + dir, 0, GameSettings.SHADOW_NAMES.size())
+		3:
+			s.ambient_shading = not s.ambient_shading
+		4:
+			s.frame_limit = wrapi(s.frame_limit + dir, 0, GameSettings.FPS_NAMES.size())
+		5:
+			s.fullscreen = not s.fullscreen
+		6:
+			_step_sensitivity(dir)
+			return
+		_:
+			return
+	Sfx.play_ui("ui_move")
+	s.save()
+	s.apply_graphics(self)
+	if not testing:                  # play-tests keep their fixed frame rate and window
+		s.apply_display()
 	_refresh_overlay()
 
 
@@ -575,12 +646,26 @@ func _input(event: InputEvent) -> void:
 				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E:
 					_menu_accept()
 					return
+				KEY_LEFT, KEY_A:
+					if menu == "settings":
+						_settings_adjust(menu_sel, -1)
+						return
+				KEY_RIGHT, KEY_D:
+					if menu == "settings":
+						_settings_adjust(menu_sel, 1)
+						return
 		elif event is InputEventJoypadButton:
 			match (event as InputEventJoypadButton).button_index:
 				JOY_BUTTON_DPAD_UP:
 					_menu_move(-1)
 				JOY_BUTTON_DPAD_DOWN:
 					_menu_move(1)
+				JOY_BUTTON_DPAD_LEFT:
+					if menu == "settings":
+						_settings_adjust(menu_sel, -1)
+				JOY_BUTTON_DPAD_RIGHT:
+					if menu == "settings":
+						_settings_adjust(menu_sel, 1)
 				JOY_BUTTON_A, JOY_BUTTON_START:
 					if menu == "pause" and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START:
 						_toggle_pause()
@@ -610,8 +695,13 @@ func _input(event: InputEvent) -> void:
 			KEY_F11:
 				var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
+				if not testing:
+					settings.fullscreen = not fs
+					settings.save()
+					if menu == "settings":
+						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm"]:
+				if menu in ["load", "quit_confirm", "settings"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass

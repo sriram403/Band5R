@@ -1719,3 +1719,20 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   --fresh`, head `3deddb9`): **all 18 steps PASS (`DONE tower in 573 s`, 0 joins, 0 contacts, 0 alerts, 0 runtime
   errors)** -> `appdata/videos/tower.mp4` (580.54 s) and menu-trimmed `appdata/videos/tower_puzzle_only.mp4` (573.04 s,
   9:33), every frame grid and key still inspected. Detail in `notes/adopt/adopt_result_C.md` Neon Job 4.
+
+## 2026-12-05 Settings menu + graphics presets (branch `pc/2026-12-05-settings-menu`, not merged)
+- **Changed:**
+  - `core/GameSettings.gd` (new): the player's settings in `user://settings.cfg` (mouse sensitivity moved here;
+    the old key is read as before). Graphics: edge smoothing (4x MSAA / 2x MSAA / FXAA / off on the players' views),
+    shadows (high = 4 splits to 220 m / low = 2 splits to 120 m / off), ambient shading (SSAO on / off); presets
+    High (= the old look), Balanced, Low (graphics card shared). Display: frame rate (V-Sync / 60 / unlimited),
+    fullscreen (F11 now remembered).
+  - `core/Boot.gd`: "Settings" on the title and pause menus (A/D, Left/Right or D-pad change a row); saved settings
+    applied at start, **never in play-tests or `--shot`** (tests keep the default look and their frame rate).
+  - Why: measured on an RTX 4070 SUPER with a local AI model holding ~10 of its 12 GB: 16-18 fps outdoors; the
+    players' 4x MSAA alone cost ~9 ms a frame (81 -> 296 fps with it off), SSAO ~3 ms, sun shadows ~1 ms. With the
+    card free the default look runs 140-400 fps, so High stays the default.
+- **Could break:** the title / pause menu indexes (Quit moved from 2 to 3); anything that saved `settings.cfg`
+  (only the mouse sensitivity did).
+- **Covered by:** `look` (title menu has Settings; pause -> Settings -> Low / High / Custom applied to the views,
+  sun and environment; ESC back lands on Settings; quit confirm at its new index; settings file restored).
