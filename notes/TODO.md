@@ -6,6 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **#8 The photo (Bessi beach): handed to a new Gemini 4 Neon (high) thread (the user: A, A, 2026-12-05 13:14 IST).**
+      Hand-over + LIVE STATUS: `notes/handoff_photo.md`. Three-gate order: inspect built Bessi beach / photo -> Gate 1
+      proposal (10/10, repeats, S-ideas, A/B questions) -> Gate 2 role view -> Gate 3 build + fresh recorded walk.
 - [x] **NEON TRIAL: the tower walk finished by Gemini 4 Neon, merged into `main` and pushed (2026-12-05, user OK = A).**
       All 18 steps passed in one unbroken fresh 25 fps recorded take (`tower_20261204_234038_6040`, `DONE` in 573 s,
       0 contacts, 0 alerts, stealth unseen); clean menu-trimmed video `adopt/appdata/videos/tower_puzzle_only.mp4`
