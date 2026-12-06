@@ -1703,3 +1703,13 @@ happened, the fix, and the habit to keep.
   17.8 % uneven (3-5 % normally) and bunched the joiner's input packets: 3 doubled / 5 dropped host steps, and the
   predicted van drifted up to 25 cm (eased out) at 200 ms lag, against 1.2 cm in the plain 200 ms run. Habit: take the
   numbers from plain runs; the capture run is for the picture only.
+
+- **2026-12-06, switching branches in one checkout.** Assumed: checking out another branch and back leaves the game
+  runnable. Reality: running the game on the settings-menu branch rebuilt Godot's class list without the online
+  classes; back on the online branch Boot.gd failed ("NetCoop not declared"). Fix: `tools/run_game.sh --headless
+  --import` rebuilds the list. Habit: after a branch switch that adds or removes `class_name` scripts, run the import
+  once before launching.
+- **2026-12-06, menu mouse.** Assumed: RichTextLabel `[url]` links give menu hover / click for free. Reality: no
+  `meta_hover_started` / `meta_clicked` from injected mouse events (couldn't prove they work, so not relied on).
+  Fix: Boot works out the entry under the mouse from the line positions (`_menu_entry_at`); checked with injected
+  events (hover finds every entry, click opens Settings, click / right-click step a value, Back returns).
