@@ -385,7 +385,7 @@ func _refresh_overlay() -> void:
 		if menu == "load" and i < SaveGame.SLOTS and not SaveGame.exists(i):
 			label = "[color=#777777]%s[/color]" % label
 		menu_txt += ("[color=#ffcf6b]>  %s  <[/color]" if sel else "%s") % label + "\n"
-	var nav := "[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]Enter[/color] select  ·  pad: D-pad + A"
+	var nav := "[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]Enter[/color] select  ·  mouse: point + click  ·  pad: D-pad + A"
 	match menu:
 		"pause":
 			var note := "[color=#ffcf6b]%s[/color]\n\n" % pause_note if pause_note != "" else ""
@@ -395,7 +395,7 @@ func _refresh_overlay() -> void:
 			overlay_text.text = "[center][font_size=30]LOAD A JOURNAL ENTRY[/font_size]\n\n%s\n%s  ·  ESC back[/center]" % [menu_txt, nav]
 			return
 		"settings":
-			overlay_text.text = "[center][font_size=30]SETTINGS[/font_size]\n\n%s\n[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]A/D or Left/Right[/color] change  ·  [color=#9fd8ff]ESC[/color] back  ·  pad: D-pad, B back\n\n[color=#aaaaaa]Low preset: for playing while another program (such as a local AI model) is using the graphics card.\nSettings are saved as you change them.[/color][/center]" % menu_txt
+			overlay_text.text = "[center][font_size=30]SETTINGS[/font_size]\n\n%s\n[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]A/D or Left/Right[/color] change  ·  [color=#9fd8ff]ESC[/color] back  ·  mouse: click / right-click or wheel  ·  pad: D-pad, B back\n\n[color=#aaaaaa]Low preset: for playing while another program (such as a local AI model) is using the graphics card.\nSettings are saved as you change them.[/color][/center]" % menu_txt
 			return
 		"quit_confirm":
 			overlay_text.text = "[center][font_size=26]Quit without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
@@ -633,6 +633,73 @@ func _any_pad_start() -> bool:
 	return false
 
 
+## Mouse in a menu (the user, 2026-12-06): pointing selects an entry; left click picks it. On a Settings row a
+## left click / wheel up steps the value forward, a right click / wheel down steps it back.
+func _menu_mouse(event: InputEvent) -> void:
+	var i := _menu_entry_at((event as InputEventMouse).position)
+	var n_settings := _settings_rows().size() - 1          # the Settings rows that hold a value (not "Back")
+	if event is InputEventMouseMotion:
+		if i >= 0 and i != menu_sel:
+			menu_sel = i
+			Sfx.play_ui("ui_move")
+			_refresh_overlay()
+		return
+	var b := event as InputEventMouseButton
+	if not b.pressed:
+		return
+	var step := 0
+	match b.button_index:
+		MOUSE_BUTTON_LEFT:
+			step = 1
+		MOUSE_BUTTON_RIGHT:
+			step = -1
+		MOUSE_BUTTON_WHEEL_UP:
+			step = 1
+		MOUSE_BUTTON_WHEEL_DOWN:
+			step = -1
+	if b.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if menu == "settings" and menu_sel < n_settings:
+			_settings_adjust(menu_sel, step)
+		else:
+			_menu_move(-step)
+		return
+	if i < 0 or step == 0:
+		return
+	menu_sel = i
+	if menu == "settings" and i < n_settings:
+		_settings_adjust(i, step)
+	elif step > 0:
+		_menu_accept()
+
+
+## Which menu entry is under a point on the screen, or -1. The entries are one line each in the overlay text,
+## so: find the first entry's line, then each entry's line runs to the next line's top.
+func _menu_entry_at(p: Vector2) -> int:
+	var r := overlay_text.get_global_rect()
+	if not r.has_point(p):
+		return -1
+	var items := _menu_items()
+	if items.is_empty():
+		return -1
+	var tags := RegEx.create_from_string("\\[/?[a-z_]+(=[^\\]]*)?\\]")
+	var first_plain: String = tags.sub(str(items[0]).replace("[lb]", "[").replace("[rb]", "]"), "", true)
+	var at := overlay_text.get_parsed_text().find(first_plain)
+	if at < 0:
+		return -1
+	var first := overlay_text.get_character_line(at)
+	var y := p.y - r.position.y
+	var count := overlay_text.get_line_count()
+	for i in items.size():
+		var line := first + i
+		if line >= count:
+			break
+		var top := float(overlay_text.get_line_offset(line))
+		var bottom := float(overlay_text.get_line_offset(line + 1)) if line + 1 < count else top + 30.0
+		if y >= top and y < bottom:
+			return i
+	return -1
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and started and not paused:
 		for d in devices:
@@ -644,6 +711,12 @@ func _input(event: InputEvent) -> void:
 	if started and not paused:
 		for d in devices:
 			d.feed_event(event)
+
+	# menus with the mouse: point at an entry to select it, click to pick it
+	if menu != "" and overlay.visible and (event is InputEventMouseMotion or event is InputEventMouseButton) \
+			and not (dev_menu != null and dev_menu.visible):
+		_menu_mouse(event)
+		return
 
 	# menus (title, pause, load) with keyboard or any controller
 	if menu != "" and event.is_pressed() and not event.is_echo():
