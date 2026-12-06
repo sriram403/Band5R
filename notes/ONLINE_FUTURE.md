@@ -19,6 +19,9 @@ Wi-Fi. Everything below is for a future build, not now.
 ## Parked: small faults seen in the first test (2026-12-05)
 - P2's hints show controller buttons ("[X]") even on a keyboard ("[E]"): the hint text is worded on the host.
 - P2's speedometer reads 0, the mirrors are blank, no sound on P2's PC.
+- P2's HUD speed (km/h) and the fuel / heat / coolant bars don't update live while P2 rides as passenger: the
+  host doesn't send them (seen in the live test, 2026-12-06). About 15 min to fix. The user first decides whether
+  this HUD readout is needed at all.
 
 ## Parked: the rest of the game online (estimate 4-8 weeks)
 - Send the state of every system to the joined PC: puzzles, carried items, the van's gauges and damage, Naresh,
