@@ -64,7 +64,7 @@ Catalog of the rest: `D:\mine\Agentics\Skills\README.md`.
 - **No merge into `main`, no push, no deletes without the user's OK** (bug fixes on `main` pushed when solved; merges into `main` pushed at once once approved). Commit by file name (`git add -- <files>`).
 - **Nothing on C:.** Keep `TODO.md`, `ROUGH_NOTES.md`, `CHANGE_LEDGER.md`, `POLISH.md`, and this file's LIVE STATUS current.
 
-# LIVE STATUS (2026-12-08 18:10 IST): Gate 3 COMPLETE — ALL 5 JOBS DONE (`e3f790c` on `../photo` branch `g17`); video sent to user; WAITING for user OK to merge & push
+# LIVE STATUS (2026-12-08 23:02 IST): CLOSED — Puzzle #8 APPROVED, MERGED into `main` (PR #7 `32591bd`), local `main` synced & compile-clean, `../photo` removed; handed off to Puzzle #9 (`notes/handoff_roses.md`)
 - Gate 3 total time: **~1 h 42 min** wall time (`16:25 -> 18:07 IST`), 5 fresh Gemini 4 Neon (high) children (Job 1: 21 min `fd65eff`, Job 2: 22 min `c4175e2`, Job 3: 11 min `72afa33`, Job 4: 21 min `5b0f96d`, Job 5: 19 min `e3f790c`), 0 Claude asks, 0 GPT reviews, 0 script errors.
 - Half-hour report log:
   - **16:56 IST:** Job 1 done (`fd65eff`, 21 min, visually verified); Job 2 actively building (sound effects + phone/camera/van charger edits written, entering test & screenshot pass); next half hour: verify Job 2 shots & launch Job 3 (buried sand button + puzzle logic + flash dazzle). Next report due **17:26 IST**.

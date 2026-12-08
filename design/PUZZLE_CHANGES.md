@@ -1908,7 +1908,7 @@ Not right:
 
 ---
 
-## 8. The photo (Bessi beach): *built* (2026-12-08, `../photo` branch `g17` `e3f790c`, awaiting user video review)
+## 8. The photo (Bessi beach): *approved, merged and pushed* (2026-12-08, PR #7 `32591bd`, Gemini 4 Neon high)
 
 ### What the beat asks (`BEAT_CHART.md` 24:00, `design/BESSI.md`)
 Arrive at an empty, dusk Bessi beach (warm stall lights on, a radio playing softly, nav signal lost); find where Naresh's last photo ("me and him at Bessi!") was taken; finding it rolls low white smoke in off the sea to raise the Five Roses (#9, kept separate — #8 hands cleanly into #9).
