@@ -1416,6 +1416,23 @@ func _photo_story(delta: float) -> void:
 	if st == null or st.index_of("photo") < 0 or photo == null:
 		return
 	var on_photo: bool = st.current()["id"] == "photo"
+	# Initialize P2's battery to 16% (4 snaps) once when #8 starts; never overwrite on save/load reload.
+	if on_photo and not st.flags.has("photo_spot") and not st.flags.has("photo_battery_init"):
+		st.flags["photo_battery_init"] = true
+		var boot := get_tree().current_scene
+		if boot != null and boot.get("players") != null and boot.players.size() > 1:
+			var p2: PlayerRig = boot.players[1]
+			p2.phone_battery = 0.16
+			p2._dead_beeped = false
+	# Once #8 is solved, restore battery to 100% permanently so the fun camera never runs dry later.
+	if st.flags.has("photo_spot") and not st.flags.has("photo_battery_restored"):
+		st.flags["photo_battery_restored"] = true
+		for n in get_tree().get_nodes_in_group("player"):
+			var pl := n as PlayerRig
+			pl.phone_battery = 1.0
+			pl._dead_beeped = false
+			if pl.phone_charging:
+				pl.cancel_phone_charging(false)
 	if st.flags.has("photo_sent"):
 		if st.photo_texture == null and not _taking:
 			_take_photo(st, false)
@@ -1439,6 +1456,12 @@ func _photo_story(delta: float) -> void:
 			(n as PlayerRig).say("This is it. The lighthouse right behind the spire, the mast coming out of the kiosk roof. He stood exactly here.", 7.0)
 
 
+## Hook stub called whenever a player snaps a photo during #8 (wired up in Job 3).
+func on_camera_snap(p: PlayerRig, _tex: Texture2D) -> void:
+	print("[photo_snap] P%d snapped at %s yaw=%.1f battery=%d%%" % [
+		p.index + 1, p.global_position, rad_to_deg(p.yaw), roundi(p.phone_battery * 100.0)])
+
+
 func on_spot(p: PlayerRig) -> bool:
 	if not photo.aligned(p.global_position):
 		return false
@@ -1450,24 +1473,52 @@ func on_spot(p: PlayerRig) -> bool:
 
 ## Take the picture: Naresh stands at `naresh_photo_spot` facing the camera,
 ## with empty space beside him as if leaving room for an invisible friend.
+## Temporarily hides the van, every player, and every active TagMarker so
+## nothing can ever photobomb Naresh's memory photo.
 func _take_photo(st: Story, send: bool) -> void:
 	_taking = true
+	var hidden: Array = []
+	var hide_node := func(n: Node) -> void:
+		if n != null and is_instance_valid(n) and n is Node3D:
+			var n3 := n as Node3D
+			for pair in hidden:
+				if pair[0] == n3:
+					return
+			hidden.append([n3, n3.visible])
+			n3.visible = false
+	var boot := get_tree().current_scene
+	if boot != null and boot.get("camper") != null:
+		hide_node.call(boot.camper)
+	for c in get_tree().get_nodes_in_group("camper"):
+		hide_node.call(c)
+	for p in get_tree().get_nodes_in_group("player"):
+		hide_node.call(p)
+	for m in TagMarker.live.values():
+		hide_node.call(m)
+	var root := get_tree().get_first_node_in_group("world_root") as Node3D
+	if root != null:
+		for child in root.get_children():
+			if child is TagMarker:
+				hide_node.call(child)
 	var fig := Naresh.make_figure()
 	fig.name = "PhotoNaresh"
-	var root := get_tree().get_first_node_in_group("world_root") as Node3D
 	root.add_child(fig)
 	var at := _naresh_spot + Vector3(0, 0.04, 0)
 	var to_cam := Vector3(photo_xf.origin.x - at.x, 0, photo_xf.origin.z - at.z).normalized()
 	fig.global_transform = Transform3D(Basis.looking_at(to_cam, Vector3.UP), at)
 	var tex := await PhotoCamera.take(self, photo_xf, Vector2i(640, 480), PHOTO_FOV)
-	fig.queue_free()
+	for pair in hidden:
+		var n3 = pair[0]
+		if n3 != null and is_instance_valid(n3):
+			(n3 as Node3D).visible = bool(pair[1])
+	if is_instance_valid(fig):
+		fig.queue_free()
 	st.photo_texture = tex
 	_taking = false
 	if send and not st.flags.has("photo_sent"):
 		st.flags["photo_sent"] = true
 		st._send_phone(1, "Naresh's mother", "His last message to me, the day he went quiet. I'm sending it on to you.\n\"me and him at Bessi!\"", true)
 		st._send_phone(0, "Naresh's mother", "I've sent his last photo to P2. It's all I have. He's alone in it. Where is he?")
-		var boot := get_tree().current_scene
 		if boot != null and boot.get("players") != null:
 			boot.players[1].say("Your phone buzzes: a photo from Naresh's mother. (%s)" % boot.players[1].dev.glyph("phone"), 5.0)
 			boot.players[0].say("P2's phone buzzes. Naresh's mother has sent them his photo.", 5.0)

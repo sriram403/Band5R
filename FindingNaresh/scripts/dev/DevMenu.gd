@@ -1015,7 +1015,15 @@ func _photo_jump() -> void:
 		p.velocity = Vector3.ZERO
 		p._plan_vel = Vector2.ZERO
 		p.has_binoculars = true
+		p.set_phone_open(false)
+		p.cancel_phone_charging(false)
+		p.photo_gallery.clear()
+		p.gallery_index = 0
+		p.phone_battery = 0.16 if i == 1 else 1.0
+		p._dead_beeped = false
 		p.reset_physics_interpolation()
+	boot.story.flags["photo_battery_init"] = true
+	boot.story.flags.erase("photo_battery_restored")
 	var mood := get_tree().get_first_node_in_group("mood") as Mood
 	if mood != null:
 		mood.set_now(0.4)

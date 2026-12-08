@@ -289,7 +289,7 @@ func jump_to(i: int) -> void:
 ## Bessi and on (E, F3): a jump to one of these sets the flags of every step before it.
 const BESSI_STEPS := ["photo", "roses", "naresh", "look_around", "batteries", "drum", "storm", "end_e",
 	"village", "fuel", "drive_on", "stalled", "end_f3", "salt_pans", "end_f4", "swing", "end_f5", "tunnel", "end_f6", "mast", "end_f7", "drive_home", "the_end"]
-const BESSI_FLAGS := ["photo_spot", "roses_up", "roses_open", "naresh_met", "packing", "packed",
+const BESSI_FLAGS := ["photo_spot", "photo_battery_init", "photo_battery_restored", "roses_up", "roses_open", "naresh_met", "packing", "packed",
 	"n1_slip", "batteries_got", "n2_wrong_done", "drum_free", "storm_on",
 	"fuel_low", "key_got", "shed_open", "mistake_done", "stalled", "stall_fixed",
 	"pans_seen", "pans_crossed", "swing_locked", "swing_waved", "gate_through",

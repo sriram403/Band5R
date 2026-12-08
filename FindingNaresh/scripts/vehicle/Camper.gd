@@ -69,6 +69,8 @@ var nav_override: Callable              ## returns text to show instead (the gha
 var nav_signal_lost := false           ## Bessi: no signal (the screen flickers "NO SIGNAL")
 var _nav: Node3D
 var _nav_t := 0.0                  ## 0 = middle, 1 = aside (animated)
+var _charger_areas: Array[Area3D] = []
+var _charger_led: MeshInstance3D
 var _mirrors: Array[SubViewport] = []
 var _mirror_turn := 0
 var _mirror_frame := 0
@@ -429,6 +431,48 @@ func _build_interior() -> void:
 	navlabel.outline_size = 0
 	nav.add_child(navlabel)
 	_needles["nav_label"] = navlabel
+
+	# Dashboard 12V USB phone charger socket + coiled cable (Bessi #8, Job 2).
+	# Lives under Interior (not a direct Area3D child of _body_root) so seated
+	# players can also aim at it; side cab areas activate only when battery < 35%.
+	var charger := Node3D.new()
+	charger.name = "PhoneCharger"
+	charger.position = Vector3(0.0, 1.56, -2.42)
+	g.add_child(charger)
+	var usb_dark := ToonMat.make(Color(0.12, 0.13, 0.15), 0.008)
+	var usb_metal := ToonMat.make(Color(0.68, 0.70, 0.74), 0.008, 0.4)
+	charger.add_child(Build.cyl(0.028, 0.05, usb_metal, Vector3(0.0, 0.0, -0.02), Vector3(90, 0, 0), 10, "SocketRim"))
+	charger.add_child(Build.cyl(0.022, 0.06, usb_dark, Vector3(0.0, 0.0, 0.015), Vector3(90, 0, 0), 10, "PlugBody"))
+	_charger_led = Build.sphere(0.009, ToonMat.flat(Color(0.24, 0.95, 0.44)), Vector3(0.0, 0.018, 0.045), Vector3.ONE, "ChargerLED")
+	charger.add_child(_charger_led)
+	# Small coiled black USB cord resting on the dash beside the socket
+	var cord := TorusMesh.new()
+	cord.inner_radius = 0.032
+	cord.outer_radius = 0.046
+	cord.rings = 14
+	cord.ring_segments = 6
+	charger.add_child(Build.node(cord, usb_dark, Transform3D(Basis(), Vector3(0.11, 0.01, 0.04)), "UsbCord"))
+	var wire_fn := func(a: Area3D) -> void:
+		a.set_meta("phone_charger", true)
+		a.set_meta("tag_name", "the van charger")
+		a.set_meta("prompt_fn", func(p) -> String:
+			if p.phone_battery < 0.35 and not p.phone_charging:
+				return "Plug phone into van charger (10s)"
+			return "")
+		a.set_meta("callback", func(p):
+			if p.phone_battery < 0.35 and not p.phone_charging:
+				p.start_phone_charging(self))
+	var dash_area := Build.interact_area(Vector3(0.65, 0.55, 0.65), Vector3(0.0, 0.04, 0.08), "", func(_p): pass, "PhoneChargerDash")
+	wire_fn.call(dash_area)
+	charger.add_child(dash_area)
+	for side_i in [-1.0, 1.0]:
+		var side_area := Build.interact_area(Vector3(0.85, 1.40, 0.90),
+			Vector3(side_i * 1.38, -0.06, -0.52), "", func(_p): pass,
+			"PhoneChargerSideL" if side_i < 0.0 else "PhoneChargerSideR")
+		wire_fn.call(side_area)
+		side_area.collision_layer = 0
+		charger.add_child(side_area)
+		_charger_areas.append(side_area)
 
 	# seats
 	for s in [-1.0, 1.0]:
@@ -1056,7 +1100,7 @@ func _physics_process(delta: float) -> void:
 			toggle_engine()
 		if dev.just_pressed("headlights"):
 			set_headlights(not headlights_on)
-		if dev.just_pressed("swap_seat"):
+		if dev.just_pressed("swap_seat") and not driver.phone_open:
 			swap_roles()
 			return
 		if dev.just_pressed("nav_swing") and not driver.map_open:
@@ -1070,8 +1114,8 @@ func _physics_process(delta: float) -> void:
 			set_headlights(not headlights_on)
 		if pdev.just_pressed("nav_swing") and not passenger.map_open:
 			swing_nav()
-		# LB turns the binoculars' zoom while they are up
-		if pdev.just_pressed("swap_seat") and passenger.zoom < 1.2:
+		# LB turns the binoculars' zoom while they are up (and gallery/photo zoom while phone is open)
+		if pdev.just_pressed("swap_seat") and passenger.zoom < 1.2 and not passenger.phone_open:
 			swap_roles()
 			return
 
@@ -1121,6 +1165,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_condition(delta, speed, throttle_in)
 	_update_visuals(delta, speed, fwd_speed)
+	_update_phone_charger()
 	_check_pedestrians(speed)
 	if attack != null:
 		attack.tick(delta, speed, throttle_in)
@@ -1561,6 +1606,36 @@ func _update_nav_screen(delta: float) -> void:
 
 
 # --- systems -------------------------------------------------------------------
+
+## World position of the dashboard phone charger socket (used for charging distance check).
+func phone_charger_anchor() -> Vector3:
+	return _body_root.global_transform * Vector3(0.0, 1.56, -2.42)
+
+
+## Enable cab-side charger reach areas only when at least one player needs a charge (< 35%).
+func _update_phone_charger() -> void:
+	if _charger_areas.is_empty():
+		return
+	var need := false
+	var active_charging := false
+	for n in get_tree().get_nodes_in_group("player"):
+		var pl := n as PlayerRig
+		if pl != null:
+			if pl.phone_battery < 0.35 and not pl.phone_charging:
+				need = true
+			if pl.phone_charging:
+				active_charging = true
+	var want_layer := 4 if need else 0
+	for a in _charger_areas:
+		if a.collision_layer != want_layer:
+			a.collision_layer = want_layer
+	if _charger_led != null:
+		var pulse := active_charging and fmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.4
+		var col := Color(0.98, 0.82, 0.22) if pulse else (Color(0.24, 0.95, 0.44) if battery > 0.02 else Color(0.25, 0.25, 0.28))
+		var mat := _charger_led.material_override as StandardMaterial3D
+		if mat == null or mat.albedo_color != col:
+			_charger_led.material_override = ToonMat.flat(col)
+
 
 func set_parking_brake(on: bool) -> void:
 	if on == parking_brake:

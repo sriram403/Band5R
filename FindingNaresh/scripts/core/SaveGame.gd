@@ -68,6 +68,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 	for p in boot.players:
 		players.append({"pos": _v(p.global_position), "yaw": p.yaw, "pitch": p.pitch,
 			"torch_seconds": p.flashlight_seconds, "torch_on": p.flashlight.visible, "binoculars": p.has_binoculars,
+			"phone_battery": p.phone_battery,
 			"seat": p.seat_role if p.seat != null else ""})
 	var stowed := {}
 	for i in c.storage_slots.size():
@@ -281,6 +282,10 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		p.pitch = float(e.get("pitch", 0.0))
 		p.flashlight_seconds = float(e.get("torch_seconds", p.flashlight_seconds))
 		p.has_binoculars = bool(e.get("binoculars", p.has_binoculars))
+		p.phone_battery = float(e.get("phone_battery", 1.0))
+		p._dead_beeped = p.phone_battery <= 0.001
+		p.set_phone_open(false)
+		p.cancel_phone_charging(false)
 		p.flashlight.visible = bool(e.get("torch_on", false)) and p.flashlight_seconds > 0.0
 		p.beam.visible = p.flashlight.visible
 		p.velocity = Vector3.ZERO

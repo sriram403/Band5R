@@ -74,7 +74,31 @@ var plan_open := false
 var _plan_t := 0.0                     ## s since the plan was opened
 var _plan_vel := Vector2.ZERO          ## intended horizontal velocity (see _walk)
 var journal_open := false              ## reading the van's travel journal
-var phone_open := false                ## read-only opening texts
+var phone_open := false                ## handset open (messages / photo zoom / camera / gallery)
+var phone_mode := "messages"           ## "messages" | "zoom" | "camera" | "gallery"
+var phone_zoom := 1.0                  ## 1.0..3.0 zoom inside Photo Zoom overlay
+var phone_battery := 1.0               ## 0..1; starts at 0.16 (4 snaps) for P2 during #8
+var photo_gallery: Array[ImageTexture] = []   ## recent snaps (up to 6, newest first)
+var gallery_index := 0
+var phone_review_tex: Texture2D = null ## side-by-side snap review texture (non-null while showing)
+var phone_review_t := 0.0              ## s left before side-by-side auto-dismisses
+var phone_charging := false            ## plugged into the van dashboard charger
+var phone_charge_left := 0.0           ## s remaining on the 10 s van charge
+var _charge_van: Node3D = null
+var _shutter_cd := 0.0
+var _snapping := false
+var _dead_beeped := false
+var _camera_flash_light: OmniLight3D = null
+var _camera_flash_t := 0.0
+const PHONE_SNAP_COST := 0.04
+const PHONE_SCREEN_DRAIN := 0.0005
+const PHONE_CHARGE_S := 10.0
+const PHONE_CHARGE_RANGE := 4.0
+const PHONE_CHARGE_TARGET := 0.20
+const PHONE_REVIEW_S := 5.0
+const PHONE_SHUTTER_CD := 0.6
+const PHONE_FLASH_S := 0.22
+const PHONE_GALLERY_MAX := 6
 var journal_sel := 0
 var journal_confirm := false
 var journal_note := ""
@@ -227,6 +251,17 @@ func _build() -> void:
 	ray.collision_mask = 1 | 4 | 8 | Carryable.LAYER
 	head.add_child(ray)
 
+	# Brief world flash light pulse when snapping a phone photo (extended in Job 3)
+	_camera_flash_light = OmniLight3D.new()
+	_camera_flash_light.name = "CameraFlashLight"
+	_camera_flash_light.light_color = Color(1.0, 0.98, 0.92)
+	_camera_flash_light.light_energy = 0.0
+	_camera_flash_light.omni_range = 14.0
+	_camera_flash_light.shadow_enabled = false
+	_camera_flash_light.position = Vector3(0.0, 0.0, -0.35)
+	_camera_flash_light.visible = false
+	head.add_child(_camera_flash_light)
+
 	# A small visible avatar so the other player can see you in their view.
 	_mesh_root = Node3D.new()
 	_mesh_root.name = "Avatar"
@@ -334,11 +369,20 @@ func _physics_process(delta: float) -> void:
 	if dev == null:
 		return
 	if dev.just_pressed("phone"):
-		phone_open = not phone_open
-		if phone_open:
-			var st := get_tree().get_first_node_in_group("story") as Story
-			if st != null:
-				st.mark_phone_read(index)
+		set_phone_open(not phone_open)
+	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
+		phone_mode = "messages"
+		phone_review_tex = null
+		phone_review_t = 0.0
+		phone_zoom = 1.0
+	_shutter_cd = maxf(0.0, _shutter_cd - delta)
+	if _camera_flash_t > 0.0:
+		_camera_flash_t = maxf(0.0, _camera_flash_t - delta)
+		if _camera_flash_light != null:
+			_camera_flash_light.visible = _camera_flash_t > 0.001
+			_camera_flash_light.light_energy = 7.5 * clampf(_camera_flash_t / PHONE_FLASH_S, 0.0, 1.0)
+	_update_phone_charging(delta)
+	_update_phone_battery(delta)
 	if flashlight.visible:
 		flashlight_seconds = maxf(0.0, flashlight_seconds - delta)
 		if flashlight_seconds <= 0.0:
@@ -407,6 +451,8 @@ func _physics_process(delta: float) -> void:
 		_plan_controls(get_physics_process_delta_time())
 	elif map_open:
 		_map_controls()
+	elif phone_open:
+		_phone_controls(delta)
 	else:
 		_scan()
 		if dev.just_pressed("tag") and can_tag():
@@ -418,9 +464,9 @@ func _physics_process(delta: float) -> void:
 				zoom_level = minf(zoom_level + 1.0, ZOOM_MAX)
 			elif dev.just_pressed("zoom_out"):
 				zoom_level = maxf(zoom_level - 1.0, ZOOM_MIN)
-		# no head-butt with the binoculars at your eyes (on the pad RB is the zoom then)
+		# no head-butt with the binoculars at your eyes or phone open (on the pad RB is zoom)
 		if seat == null and ladder == null and held == null and not was_holding and not in_box and not looking \
-				and zoom < 1.2 and dev.just_pressed("throw"):
+				and not phone_open and zoom < 1.2 and dev.just_pressed("throw"):
 			headbutt()
 	_command_controls(delta)
 	if seat != null and not map_open and dev.just_pressed("journal") and _van_parked():
@@ -561,7 +607,7 @@ func _walk(delta: float) -> void:
 
 	var speed := WALK
 	var heavy_load := held != null and held.heaviness() > 0.4
-	if crouching:
+	if crouching or phone_open:
 		speed = CROUCH
 	elif dev.held("sprint") and mv.y > 0.1 and not heavy_load:
 		speed = SPRINT
@@ -660,6 +706,8 @@ func knock(impulse: Vector3, van: PhysicsBody3D = null) -> void:
 	ladder = null
 	drop_held()
 	set_map_open(false)
+	set_phone_open(false)
+	cancel_phone_charging(false)
 	journal_open = false
 	if van != null:
 		_knock_van = van
@@ -1122,7 +1170,7 @@ const PEEK_COVER := 1.3      ## m; cover must be this close in front of you
 func _update_peek(delta: float) -> void:
 	var want := Vector3.ZERO
 	peeking = false
-	if crouching and not in_box and held == null and not map_open and knocked_t <= 0.0 and dev.held("zoom"):
+	if crouching and not in_box and held == null and not map_open and not phone_open and knocked_t <= 0.0 and dev.held("zoom"):
 		want = _peek_offset()
 		peeking = want != Vector3.ZERO
 	_peek_side = want
@@ -1427,6 +1475,283 @@ func _push_controls(delta: float) -> void:
 	vehicle.push_out(other, self)
 
 
+# --- phone, camera, gallery, battery & van charger (Bessi #8, Job 2) -------------
+
+func is_photo_puzzle_active() -> bool:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	return st != null and String(st.current().get("id", "")) == "photo" and not st.flags.has("photo_spot")
+
+
+func phone_battery_active() -> bool:
+	return is_photo_puzzle_active() and index == 1
+
+
+func phone_is_dead() -> bool:
+	return phone_battery_active() and phone_battery <= 0.001
+
+
+func phone_shots_left() -> int:
+	if phone_battery <= 0.001:
+		return 0
+	return maxi(1, ceili((phone_battery - 0.0005) / PHONE_SNAP_COST))
+
+
+func can_use_camera() -> bool:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st == null:
+		return false
+	if st.flags.has("photo_spot"):
+		return true
+	return String(st.current().get("id", "")) == "photo" and index == 1
+
+
+func has_story_photo(st: Story = null) -> bool:
+	var s := st if st != null else get_tree().get_first_node_in_group("story") as Story
+	if s == null or s.photo_texture == null:
+		return false
+	for m in s.phone_threads[index]:
+		if m.get("photo", false):
+			return true
+	return false
+
+
+func set_phone_open(open: bool) -> void:
+	if open and phone_charging:
+		say("Phone is plugged into the van charger (%ds left)." % maxi(1, ceili(phone_charge_left)), 2.5)
+		return
+	phone_open = open
+	phone_mode = "messages"
+	phone_zoom = 1.0
+	phone_review_tex = null
+	phone_review_t = 0.0
+	if open:
+		if map_open:
+			set_map_open(false)
+		if plan_open:
+			set_plan_open(false)
+		if prompt_text != "":
+			prompt_text = ""
+			prompt_changed.emit("")
+		var st := get_tree().get_first_node_in_group("story") as Story
+		if st != null:
+			st.mark_phone_read(index)
+		if phone_is_dead() and not _dead_beeped:
+			_trigger_phone_dead()
+
+
+func _trigger_phone_dead() -> void:
+	_dead_beeped = true
+	phone_review_tex = null
+	phone_review_t = 0.0
+	if phone_mode != "messages":
+		phone_mode = "messages"
+	Sfx.play_ui("phone_dead", -3.0)
+	print("[photo_sfx] phone_dead P%d" % (index + 1))
+
+
+func _update_phone_battery(delta: float) -> void:
+	if not phone_battery_active():
+		return
+	if phone_open and phone_battery > 0.0:
+		phone_battery = maxf(0.0, phone_battery - PHONE_SCREEN_DRAIN * delta)
+	if phone_battery <= 0.001 and not _dead_beeped:
+		_trigger_phone_dead()
+
+
+func start_phone_charging(van: Node3D) -> void:
+	if phone_charging or phone_battery >= 0.35:
+		return
+	set_phone_open(false)
+	phone_charging = true
+	phone_charge_left = PHONE_CHARGE_S
+	_charge_van = van
+	Sfx.play3d("charger_plug", head.global_position, -2.0, 0.04)
+	Sfx.play_ui("charger_plug", -4.0)
+	print("[photo_sfx] charger_plug P%d" % (index + 1))
+	say("Plugged phone into van charger (10s). Stay close to the van.", 3.5)
+
+
+func cancel_phone_charging(announce := true) -> void:
+	if not phone_charging:
+		return
+	phone_charging = false
+	phone_charge_left = 0.0
+	_charge_van = null
+	if announce:
+		say("Unplugged from van charger.", 3.0)
+
+
+func _update_phone_charging(delta: float) -> void:
+	if not phone_charging:
+		return
+	if _charge_van == null or not is_instance_valid(_charge_van):
+		cancel_phone_charging(true)
+		return
+	var anchor: Vector3 = _charge_van.phone_charger_anchor() if _charge_van.has_method("phone_charger_anchor") else _charge_van.global_position
+	var dist := minf(global_position.distance_to(anchor), global_position.distance_to(_charge_van.global_position))
+	if seat == null and dist > PHONE_CHARGE_RANGE:
+		cancel_phone_charging(true)
+		return
+	phone_charge_left = maxf(0.0, phone_charge_left - delta)
+	if phone_charge_left <= 0.0:
+		phone_charging = false
+		_charge_van = null
+		phone_battery = maxf(phone_battery, PHONE_CHARGE_TARGET)
+		_dead_beeped = false
+		Sfx.play_ui("charger_plug", -2.0)
+		print("[photo_sfx] charger_done P%d battery=%.2f" % [index + 1, phone_battery])
+		say("Phone charged (20% — 5 shots).", 4.5)
+
+
+func _scan_phone_charger() -> Node:
+	var target: Node = null
+	var text := ""
+	if phone_battery < 0.35 and not phone_charging and ray.is_colliding():
+		var col := ray.get_collider()
+		var node := _find_interactable(col)
+		if node != null and node.get_meta("phone_charger", false):
+			var label: String = (node.get_meta("prompt_fn") as Callable).call(self) if node.has_meta("prompt_fn") else node.get_meta("prompt", "")
+			if label != "":
+				target = node
+				text = "[%s]  %s" % [dev.glyph("interact"), label]
+	if text != prompt_text:
+		prompt_text = text
+		prompt_changed.emit(text)
+	current_target = target
+	return target
+
+
+func _phone_controls(delta: float) -> void:
+	# Allow plugging into the van charger while the dead-battery screen is open;
+	# while the phone is alive (Messages / Zoom / Camera / Gallery), E/X always operates the phone.
+	if phone_is_dead():
+		var charger := _scan_phone_charger()
+		if charger != null and dev.just_pressed("interact"):
+			var cb: Callable = charger.get_meta("callback", Callable())
+			if cb.is_valid():
+				cb.call(self)
+			return
+	elif prompt_text != "" or current_target != null:
+		prompt_text = ""
+		current_target = null
+		prompt_changed.emit("")
+
+	# Side-by-side review overlay auto-dismisses after 5s or on interact / zoom
+	if phone_review_tex != null:
+		phone_review_t -= delta
+		if phone_review_t <= 0.0 or dev.just_pressed("interact"):
+			phone_review_tex = null
+			phone_review_t = 0.0
+			return
+		if dev.just_pressed("zoom"):
+			phone_review_tex = null
+			phone_review_t = 0.0
+		else:
+			return
+
+	# Dead battery blocks photo zoom, camera, and gallery until charged at the van
+	if phone_is_dead():
+		if phone_mode != "messages":
+			phone_mode = "messages"
+		if dev.just_pressed("interact") or dev.just_pressed("zoom"):
+			Sfx.play_ui("phone_dead", -4.0)
+			print("[photo_sfx] phone_dead P%d" % (index + 1))
+		return
+
+	var st := get_tree().get_first_node_in_group("story") as Story
+	match phone_mode:
+		"messages":
+			if dev.just_pressed("interact") and has_story_photo(st):
+				phone_mode = "zoom"
+				phone_zoom = 1.0
+				Sfx.play_ui("ui_move", -8.0)
+			elif dev.just_pressed("zoom") and can_use_camera():
+				phone_mode = "camera"
+				Sfx.play_ui("ui_move", -8.0)
+		"zoom":
+			if dev.just_pressed("zoom_in"):
+				phone_zoom = minf(3.0, snappedf(phone_zoom + 0.3, 0.1))
+			elif dev.just_pressed("zoom_out"):
+				phone_zoom = maxf(1.0, snappedf(phone_zoom - 0.3, 0.1))
+			elif dev.just_pressed("interact"):
+				phone_mode = "messages"
+				Sfx.play_ui("ui_back", -8.0)
+			elif dev.just_pressed("zoom"):
+				phone_mode = "camera" if can_use_camera() else "messages"
+				Sfx.play_ui("ui_move", -8.0)
+		"camera":
+			if dev.just_pressed("interact"):
+				take_camera_photo()
+			elif dev.just_pressed("zoom"):
+				if not photo_gallery.is_empty():
+					phone_mode = "gallery"
+					gallery_index = 0
+				else:
+					phone_mode = "messages"
+				Sfx.play_ui("ui_move", -8.0)
+		"gallery":
+			if photo_gallery.is_empty():
+				phone_mode = "messages"
+				return
+			gallery_index = clampi(gallery_index, 0, photo_gallery.size() - 1)
+			if dev.just_pressed("zoom_in"):
+				gallery_index = wrapi(gallery_index + 1, 0, photo_gallery.size())
+				Sfx.play_ui("tick", -8.0)
+			elif dev.just_pressed("zoom_out"):
+				gallery_index = wrapi(gallery_index - 1, 0, photo_gallery.size())
+				Sfx.play_ui("tick", -8.0)
+			elif dev.just_pressed("zoom") or dev.just_pressed("interact"):
+				phone_mode = "messages"
+				Sfx.play_ui("ui_move", -8.0)
+
+
+func take_camera_photo() -> void:
+	if _shutter_cd > 0.0 or _snapping or cam == null:
+		return
+	if phone_is_dead():
+		Sfx.play_ui("phone_dead", -4.0)
+		print("[photo_sfx] phone_dead P%d" % (index + 1))
+		return
+	_snapping = true
+	_shutter_cd = PHONE_SHUTTER_CD
+	Sfx.play_ui("camera_shutter", -2.0)
+	Sfx.play3d("camera_shutter", head.global_position, -4.0, 0.04)
+	print("[photo_sfx] camera_shutter P%d" % (index + 1))
+
+	var tex := await PhotoCamera.take(self, cam.global_transform, Vector2i(640, 480), cam.fov, cull_mask_for(index))
+
+	# Brief bright white flash pulse on HUD + brief world flash light pulse (0.22 s)
+	_camera_flash_t = PHONE_FLASH_S
+	if _camera_flash_light != null:
+		_camera_flash_light.visible = true
+		_camera_flash_light.light_energy = 7.5
+	var boot := get_tree().current_scene
+	if boot != null and boot.get("huds") != null and index < boot.huds.size():
+		boot.huds[index].camera_flash(PHONE_FLASH_S)
+
+	if tex != null:
+		photo_gallery.push_front(tex)
+		while photo_gallery.size() > PHONE_GALLERY_MAX:
+			photo_gallery.pop_back()
+		gallery_index = 0
+
+	var puzzle_on := is_photo_puzzle_active()
+	if puzzle_on:
+		if phone_battery_active():
+			phone_battery = clampf(phone_battery - PHONE_SNAP_COST, 0.0, 1.0)
+		var bessi := get_tree().get_first_node_in_group("bessi") as Bessi
+		if bessi != null:
+			bessi.on_camera_snap(self, tex)
+		if phone_is_dead():
+			_trigger_phone_dead()
+		elif tex != null:
+			phone_review_tex = tex
+			phone_review_t = PHONE_REVIEW_S
+	elif tex != null:
+		say("Photo saved to gallery (%d / %d)." % [photo_gallery.size(), PHONE_GALLERY_MAX], 2.5)
+	_snapping = false
+
+
 # --- paper map -----------------------------------------------------------------
 
 ## The map can be read on foot, or in the van while it is stopped.
@@ -1687,6 +2012,8 @@ func fall_in_water(water_y: float, bank: Vector3) -> void:
 	ladder = null
 	drop_held()
 	set_map_open(false)
+	set_phone_open(false)
+	cancel_phone_charging(false)
 	journal_open = false
 	knocked_t = 0.0
 	cam_roll = 0.0

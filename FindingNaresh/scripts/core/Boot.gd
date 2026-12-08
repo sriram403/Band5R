@@ -630,7 +630,7 @@ func _esc_dismiss() -> bool:
 		return false
 	var p: PlayerRig = players[kbm_owner]
 	if p.phone_open:
-		p.phone_open = false
+		p.set_phone_open(false)
 		return true
 	if p.journal_open:
 		p.journal_open = false
