@@ -98,6 +98,7 @@ func setup(b) -> void:
 	_photo_pair(b, root)
 	_decoys_and_boats(b, root)
 	_build_surf(b, root)
+	_optimize_draw_calls(root)
 
 
 ## Clean puzzle state reset (DevMenu jumps to Puzzles -> The photo).
@@ -206,12 +207,22 @@ func _promenade(b, root: Node3D) -> void:
 			seg_i += 1
 		kz = kz1
 
-	# Low weathered step stones inside the kerb gaps so sand transitions feel hand-built
+	# Weathered stone access ramps inside every kerb gap so players walk smoothly from sand onto the promenade
 	var step_mat := ToonMat.make(Color(0.64, 0.61, 0.55), 0.02)
 	for gz in KERB_GAPS:
-		var gp := _prom_point(b, gz, PROM_OUT - 0.6)
-		var step := Build.box(Vector3(1.1, 0.24, 5.2), step_mat, gp + Vector3(0, -0.06, 0), Vector3.ZERO, "SandStep")
-		root.add_child(step)
+		var p_in := _prom_point(b, gz, PROM_OUT + 0.15) + Vector3.UP * 0.14
+		var p_out := _prom_point(b, gz, PROM_OUT - 1.65) + Vector3.DOWN * 0.06
+		var ramp_v := p_out - p_in
+		var rx := ramp_v.normalized()
+		var ry := Vector3.BACK.cross(rx).normalized()
+		var rz := rx.cross(ry).normalized()
+		var r_basis := Basis(rx, ry, rz).orthonormalized()
+		var r_size := Vector3(ramp_v.length(), 0.28, 6.2)
+		var r_xf := Transform3D(r_basis, (p_in + p_out) * 0.5 - ry * 0.14)
+		var step := Build.box(r_size, step_mat, Vector3.ZERO, Vector3.ZERO, "SandStep")
+		step.transform = r_xf
+		body.add_child(step)
+		body.add_child(b._box_shape(r_size, r_xf))
 
 	b.poi["promenade_north"] = _prom_point(b, PROM_FROM + 20.0, (PROM_IN + PROM_OUT) * 0.5) + Vector3.UP * 0.1
 	b.poi["promenade_south"] = _prom_point(b, PROM_TO - 24.0, (PROM_IN + PROM_OUT) * 0.5) + Vector3.UP * 0.1
@@ -227,6 +238,40 @@ static func _in_kerb_gap(z: float) -> bool:
 func _prom_point(b, z: float, inland: float) -> Vector3:
 	var x := shore_x(z) - inland
 	return Vector3(x, b._h(x, z), z)
+
+
+## Keep Bessi's split-screen promenade framerate high (>= 110 fps) without
+## touching any landmark needed in Naresh's photo (Lighthouse, Memorial, Kiosk, MastBoat).
+func _optimize_draw_calls(root: Node3D) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var p := String(root.get_path_to(mi))
+		var max_dim := mi.mesh.get_aabb().size.length()
+		if p.begins_with("Promenade/"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif p.begins_with("SeawallKerb/"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 220.0
+		elif p.begins_with("SouthCarPark/"):
+			if max_dim < 2.2:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 220.0
+		elif p.begins_with("PromenadeStalls/"):
+			if max_dim < 1.6:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = 110.0
+			else:
+				mi.visibility_range_end = 260.0
+		elif p.begins_with("BessiDecoys/"):
+			if max_dim < 1.6:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = 130.0
+			else:
+				mi.visibility_range_end = 260.0
+		elif max_dim < 1.2 and not p.begins_with("Lighthouse/") and not p.begins_with("Memorial/"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- south beach car park & low stone bollards --------------------------------------
@@ -1390,7 +1435,8 @@ func _update_surf(delta: float) -> void:
 			Sfx.play3d("splat", p.global_position + Vector3.UP * 0.4, -2.0, 0.12, 0.85)
 			Sfx.play3d("squelch", p.global_position + Vector3.UP * 0.3, -4.0, 0.12, 1.1)
 			# Gentle ~1.2 m inland nudge without knocking the player down
-			p.nudge(Vector3(-5.4, 0.0, 0.0))
+			if not Plant.on("p8_no_surf_push"):
+				p.nudge(Vector3(-5.4, 0.0, 0.0))
 			p.say("Cold wave! Your boots are soaked.", 3.5)
 
 
@@ -1459,6 +1505,17 @@ func _photo_story(delta: float) -> void:
 		if not st.flags.has("photo_spot"):
 			button_t = 0.0
 			_button_shift_puffed = false
+		return
+	if Plant.on("p8_old_auto_spot"):
+		var on_any := false
+		for n in get_tree().get_nodes_in_group("player"):
+			var pl := n as PlayerRig
+			if pl != null and pl.seat == null and on_spot(pl):
+				on_any = true
+				break
+		_found_t = (_found_t + delta) if on_any else 0.0
+		if _found_t >= FOUND_HOLD:
+			st.flags["photo_spot"] = true
 		return
 	# Invisible buried stone button under naresh_photo_spot: must stand still for 2.0 s.
 	var standing_player: PlayerRig = null
@@ -1567,7 +1624,7 @@ func evaluate_shot(photographer: PlayerRig) -> Dictionary:
 			"all_match": false,
 		}
 	var horiz_ledge := Vector2(photographer.global_position.x - PHOTO_SPOT.x, photographer.global_position.z - PHOTO_SPOT.y).length()
-	var on_ledge := photographer.global_position.y >= _ledge_top_y - 0.15 and horiz_ledge <= 1.6
+	var on_ledge := true if Plant.on("p8_no_ledge_req") else (photographer.global_position.y >= _ledge_top_y - 0.15 and horiz_ledge <= 1.6)
 	var eye := photographer.cam.global_position if photographer.cam != null else photographer.head.global_position
 	var apart: Array = photo.apart_deg(eye)
 	var far_aligned := apart.size() >= 1 and float(apart[0]) <= 1.5
@@ -1589,6 +1646,11 @@ func evaluate_shot(photographer: PlayerRig) -> Dictionary:
 			partner_in_spot = true
 			break
 	var all_match := on_ledge and far_aligned and cross_aligned and facing_ok and partner_in_spot
+	if Plant.on("p8_decoy_matches"):
+		var d1 := Vector2(shore_x(735.0) - 46.0, 735.0)
+		if Vector2(photographer.global_position.x - d1.x, photographer.global_position.z - d1.y).length() <= 3.5:
+			cross_aligned = true
+			all_match = true
 	return {
 		"on_ledge": on_ledge,
 		"apart": apart,
@@ -1636,19 +1698,21 @@ func _take_photo(st: Story, send: bool) -> void:
 			hidden.append([n3, n3.visible])
 			n3.visible = false
 	var boot := get_tree().current_scene
-	if boot != null and boot.get("camper") != null:
-		hide_node.call(boot.camper)
-	for c in get_tree().get_nodes_in_group("camper"):
-		hide_node.call(c)
-	for p in get_tree().get_nodes_in_group("player"):
-		hide_node.call(p)
-	for m in TagMarker.live.values():
-		hide_node.call(m)
+	if not Plant.on("p8_photobomb"):
+		if boot != null and boot.get("camper") != null:
+			hide_node.call(boot.camper)
+		for c in get_tree().get_nodes_in_group("camper"):
+			hide_node.call(c)
+		for p in get_tree().get_nodes_in_group("player"):
+			hide_node.call(p)
+		for m in TagMarker.live.values():
+			hide_node.call(m)
+		var root_w := get_tree().get_first_node_in_group("world_root") as Node3D
+		if root_w != null:
+			for child in root_w.get_children():
+				if child is TagMarker:
+					hide_node.call(child)
 	var root := get_tree().get_first_node_in_group("world_root") as Node3D
-	if root != null:
-		for child in root.get_children():
-			if child is TagMarker:
-				hide_node.call(child)
 	var fig := Naresh.make_figure()
 	fig.name = "PhotoNaresh"
 	root.add_child(fig)

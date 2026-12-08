@@ -1719,3 +1719,48 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   --fresh`, head `3deddb9`): **all 18 steps PASS (`DONE tower in 573 s`, 0 joins, 0 contacts, 0 alerts, 0 runtime
   errors)** -> `appdata/videos/tower.mp4` (580.54 s) and menu-trimmed `appdata/videos/tower_puzzle_only.mp4` (573.04 s,
   9:33), every frame grid and key still inspected. Detail in `notes/adopt/adopt_result_C.md` Neon Job 4.
+
+## 2026-12-08 #8 The photo (Bessi beach rebuild, Jobs 1-4, branch `g17`: `fd65eff`, `c4175e2`, `72afa33` + Job 4 checks/plants)
+- **What changed:**
+  - **Job 1 (`fd65eff`) — Bessi world & arrival:** `Bessi.gd`, `DevMenu.gd`, `LevelLayout.gd`, `LevelScatter.gd`,
+    `LevelPlaces.gd`, `Naresh.gd`, `PlayerRig.gd`. South car park (`bessi_carpark` / `bessi_van_park`) with stone
+    bollards + flanking boulders/shrubs, ~565 m lived-in promenade with seawall kerb & sand-access gaps, 11 stalls
+    incl. Radio Chai Stall (`NareshNote`), camera stone ledge (`0.72 m` + step stone), upgraded 3-tier memorial,
+    fixed lighthouse with proud red bands (`+0.07 m`) derived from ledge eye height, TRUE teal kiosk + fallen
+    signboard + open-hull Boat `"07"`, 2 look-alike decoy spots (`"ICE / SODA"` / Boat `"14"`, `"SHELLS / BALLOONS"`
+    / Boat `"03"`), rolling evening surf + inland nudge + wet footprints, and `DevMenu._photo_jump()`.
+  - **Job 2 (`c4175e2`) — Clean photo capture, Phone UI, Camera & Battery/Charger:** `Bessi.gd`, `PhotoCamera.gd`,
+    `PlayerRig.gd`, `PhonePanel.gd`, `PlayerHUD.gd`, `Camper.gd`, `SaveGame.gd`, `Story.gd`, `DevMenu.gd`, `Boot.gd`,
+    `Sfx.gd`, `tools/gen/photo_sounds.py`, `FindingNaresh/audio/{camera_shutter,phone_dead,charger_plug}.wav`.
+    Un-photobombed `Bessi._take_photo()` hiding van/players/tags, split-screen-safe `PhonePanel` (Messages, Dead
+    Battery, `1x..3x` Photo Zoom, Camera Viewfinder, pure-visual Side-by-Side Review, 6-photo Gallery), slow-walk
+    cap (`CROUCH`) while phone is open, P2 `16%` battery (`4%`/snap) + 10 s van dashboard/cab-side charger (`20%` /
+    5 shots), `SaveGame` battery persistence, and procedural photo SFX.
+  - **Job 3 (`72afa33`) — Buried stone button, Alignment eval & Fun camera moves:** `Bessi.gd`, `PlayerRig.gd`,
+    `PlayerHUD.gd`, `Story.gd`, `DevMenu.gd`, `Sfx.gd`, `tools/gen/photo_sounds.py`,
+    `FindingNaresh/audio/{stone_button_click,sea_rumble_far}.wav`. Replaced legacy 1.2 s solo auto-trigger with
+    invisible buried stone button at `naresh_photo_spot` (`2.0 s` stand-still -> click SFX, sand puff burst, jolt,
+    battery restored `100%`, P1 camera unlock, `Roses` smoke hand-off), added `evaluate_shot()`, partner Flash
+    Dazzle (`2.0 s`), Naresh photo reactions, and creature flash lure (`45 m`).
+  - **Job 4 — Checks, 10 planted bugs & legacy regression fixes:** `Plant.gd` + 1-line plant hooks in `DevMenu.gd`,
+    `Bessi.gd`, `PhonePanel.gd`, `PlayerRig.gd`, `SaveGame.gd` (`p8_van_on_prom`, `p8_photobomb`, `p8_no_ledge_req`,
+    `p8_decoy_matches`, `p8_phone_overlap`, `p8_no_battery_drain`, `p8_reload_resets_bat`, `p8_old_auto_spot`,
+    `p8_no_dazzle`, `p8_no_surf_push`); `PlayTest.gd` (`t_photo8_world`, `t_photo8_mech`, updated legacy `t_photo`
+    trigger to buried button); `tools/test_plan.sh` (`set:bessi`); `tools/method/prove_photo8.py`; plus two legacy
+    `beach` fixes caught during regression (`Bessi.gd`: sloped stone access ramps at `KERB_GAPS` so players walk up
+    from sand without jumping + `_optimize_draw_calls()` shadow/distance culling; `LevelPlaces.gd`: shared casuarina
+    materials -> dusk split-screen FPS restored `94 -> 125-136 fps`).
+- **What it could break (our guess):**
+  - Any script or walk expecting `photo_spot` to fire by standing solo on `photo_spot` for `1.2 s` instead of standing
+    still on `naresh_photo_spot` for `2.0 s` (legacy `t_photo` updated; `t_roses` sets `photo_spot` directly).
+  - `DevMenu.PUZZLES` row 9 (`"The Five Roses"`) still opens at `"photo"` / `photo_spot` with the old description
+    (parked for polish; `#9` gameplay itself untouched).
+  - `Bessi._optimize_draw_calls()` sets `visibility_range_end` (`110–260 m`) on small promenade/car-park props while
+    keeping `Lighthouse`, `Memorial`, `Kiosk`, `MastBoat` uncapped so Naresh's photo and distant landmarks stay intact.
+- **Covered by:**
+  - Compile check: `Godot --headless --import --quit` — 0 script errors, 0 parse errors.
+  - `python tools/method/prove_photo8.py` (2 lanes): clean `photo8_world` (5/5 PASS, 33.0 s wall) & `photo8_mech`
+    (5/5 PASS, 60.5 s wall), **10 / 10 planted bugs PROVED** (each failing ONLY its exact named check, 0 script
+    errors, 5m11s wall).
+  - Legacy regression `tools/run_test.sh beach,photo,roses`: **3 / 3 scenarios PASS, 0 failures, 0 script errors**
+    (`beach` 29.1 s / 125 fps, `photo` 14.4 s, `roses` 43.6 s). Detail in `notes/photo/job4_result.md`.

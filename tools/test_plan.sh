@@ -59,7 +59,7 @@ test_plan() {
 		echo "|quick" ;;
 	set:bessi)
 		echo "photo|photo_gym"
-		echo "|beach,photo,roses,evidence,bessi_jumps,shutter,boat,storm,storm_road,step_jumps"
+		echo "|beach,photo,photo8_world,photo8_mech,roses,evidence,bessi_jumps,shutter,boat,storm,storm_road,step_jumps"
 		echo "|bessi_save" ;;
 	set:return)
 		echo "storm|storm_gym"

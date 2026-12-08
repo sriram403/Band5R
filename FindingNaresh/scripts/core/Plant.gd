@@ -210,6 +210,17 @@ extends RefCounted
 ## Adoption C1 (notes/adopt/build_C1.md; test code, proved by prove_cw.py row nav_clear):
 ##   carry_profile_off C1: a routed leg asked for the "carry" profile routes on the player's body profile instead (the
 ##                   old carry: the box, held out right in front, brushes the barrel by the chimney)
+## #8, "The photo" at Bessi beach (notes/photo/job4_checks_and_plants.md; proved by tools/method/prove_photo8.py):
+##   p8_van_on_prom    DevMenu._photo_jump() parks the van on the promenade near photo_spot instead of bessi_van_park
+##   p8_photobomb      Bessi._take_photo() skips hiding the camper van, players and tags before PhotoCamera.take()
+##   p8_no_ledge_req   Bessi.evaluate_shot() ignores the ledge height check (on_ledge = true always)
+##   p8_decoy_matches  Bessi.evaluate_shot() accepts Decoy 1 / ignores cross_aligned (decoy looks like a match)
+##   p8_phone_overlap  PhonePanel._update_handset() reverts handset position.y to 60.0 (overlaps top _note banner)
+##   p8_no_battery_drain PlayerRig.take_camera_photo() skips deducting 0.04 battery on snaps during #8
+##   p8_reload_resets_bat SaveGame.apply() resets P2's phone_battery to 0.16 instead of restoring saved battery
+##   p8_old_auto_spot  Bessi._photo_story() restores old solo 1.2 s auto-trigger on photo_spot (ignores buried button)
+##   p8_no_dazzle      PlayerRig._trigger_camera_fun_effects() skips apply_flash_dazzle(2.0)
+##   p8_no_surf_push   Bessi._update_surf() skips pushing the wading player inland (nudge)
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

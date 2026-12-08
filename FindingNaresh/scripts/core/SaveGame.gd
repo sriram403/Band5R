@@ -282,7 +282,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		p.pitch = float(e.get("pitch", 0.0))
 		p.flashlight_seconds = float(e.get("torch_seconds", p.flashlight_seconds))
 		p.has_binoculars = bool(e.get("binoculars", p.has_binoculars))
-		p.phone_battery = float(e.get("phone_battery", 1.0))
+		p.phone_battery = 0.16 if (Plant.on("p8_reload_resets_bat") and i == 1) else float(e.get("phone_battery", 1.0))
 		p._dead_beeped = p.phone_battery <= 0.001
 		p.set_phone_open(false)
 		p.cancel_phone_charging(false)

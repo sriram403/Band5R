@@ -1750,7 +1750,7 @@ func take_camera_photo() -> void:
 
 	var puzzle_on := is_photo_puzzle_active()
 	if puzzle_on:
-		if phone_battery_active():
+		if phone_battery_active() and not Plant.on("p8_no_battery_drain"):
 			phone_battery = clampf(phone_battery - PHONE_SNAP_COST, 0.0, 1.0)
 		var bessi := get_tree().get_first_node_in_group("bessi") as Bessi
 		if bessi != null:
@@ -1797,7 +1797,8 @@ func _trigger_camera_fun_effects() -> void:
 		var rq := PhysicsRayQueryParameters3D.create(cam_pos, q_eye, 1, [get_rid(), q.get_rid()])
 		if not space.intersect_ray(rq).is_empty():
 			continue
-		q.apply_flash_dazzle(FLASH_DAZZLE_S)
+		if not Plant.on("p8_no_dazzle"):
+			q.apply_flash_dazzle(FLASH_DAZZLE_S)
 		q.say("Ow! Camera flash!", 2.5)
 		print("[photo_fun] flash_dazzle P%d -> P%d" % [index + 1, q.index + 1])
 

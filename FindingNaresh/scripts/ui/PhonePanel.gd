@@ -652,7 +652,7 @@ func _update_handset(story: Story, batt_pct: int) -> void:
 	var h := clampf(avail_h, 300.0, 565.0)
 	var w := clampf(h * 0.60, 290.0, minf(360.0, size.x - 36.0))
 	_phone.size = Vector2(w, h)
-	_phone.position = Vector2(size.x - w - maxf(20.0, size.x * 0.03), top_y + (avail_h - h) * 0.5)
+	_phone.position = Vector2(size.x - w - maxf(20.0, size.x * 0.03), 60.0 if Plant.on("p8_phone_overlap") else (top_y + (avail_h - h) * 0.5))
 
 	var dead := player.phone_is_dead()
 	var show_batt := player.phone_battery_active() or player.can_use_camera() or player.phone_battery < 0.999

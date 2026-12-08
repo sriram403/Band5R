@@ -169,7 +169,11 @@ func _beach() -> void:
 	var root := Node3D.new()
 	root.name = "BessiBeach"
 	world.add_child(root)
-	var casu_cols := [Color(0.24, 0.38, 0.26), Color(0.28, 0.42, 0.28), Color(0.21, 0.34, 0.25)]
+	var casu_mats: Array[Material] = [
+		ToonMat.make(Color(0.24, 0.38, 0.26), 0.03),
+		ToonMat.make(Color(0.28, 0.42, 0.28), 0.03),
+		ToonMat.make(Color(0.21, 0.34, 0.25), 0.03),
+	]
 	var trunk := ToonMat.make(C_TRUNK)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261208
@@ -210,10 +214,12 @@ func _beach() -> void:
 			tree.rotation_degrees = Vector3(lean_x, rng.randf_range(0.0, 360.0), lean_z)
 			var th := 4.8 * h_scale
 			tree.add_child(Build.cyl(0.22 * r_scale, th + 0.6, trunk, Vector3(0, th * 0.5 - 0.3, 0), Vector3.ZERO, 6, "Trunk"))
-			var cmat := ToonMat.make(casu_cols[rng.randi() % casu_cols.size()], 0.03)
+			var cmat: Material = casu_mats[rng.randi() % casu_mats.size()]
 			tree.add_child(Build.cone(1.55 * r_scale, 8.2 * h_scale, cmat, Vector3(0, th + 3.2 * h_scale, 0), Vector3.ZERO, 7, "Crown"))
 			# second wispy tier for natural casuarina silhouette
-			tree.add_child(Build.cone(1.15 * r_scale, 5.2 * h_scale, cmat, Vector3(0.15, th + 5.6 * h_scale, -0.1), Vector3(0, 28, 0), 7, "CrownTop"))
+			var ctop := Build.cone(1.15 * r_scale, 5.2 * h_scale, cmat, Vector3(0.15, th + 5.6 * h_scale, -0.1), Vector3(0, 28, 0), 7, "CrownTop")
+			ctop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tree.add_child(ctop)
 			root.add_child(tree)
 	# the memorial, the promenade, the lights and the lighthouse: world/Bessi.gd (E2/E3)
 	var bp0 := Vector3(Landscape.coast_inland(0.0, 620.0) - 48.0, 0, 620.0)
