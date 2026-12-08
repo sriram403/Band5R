@@ -163,43 +163,60 @@ func _roadworks() -> void:
 	poi["roadworks_nails"] = p
 
 
-## Bessi beach (greybox): a promenade of stalls behind the sand, boats drawn
-## up, a line of casuarinas and the memorial. Milestone E builds it properly.
+## Bessi beach: irregular coastal casuarina clumps behind the promenade
+## (stalls, lamps, boats, car park, bollards, memorial, lighthouse, surf: world/Bessi.gd).
 func _beach() -> void:
 	var root := Node3D.new()
 	root.name = "BessiBeach"
 	world.add_child(root)
-	var stall_cols := [Color(0.90, 0.35, 0.30), Color(0.95, 0.80, 0.30), Color(0.35, 0.60, 0.85), Color(0.40, 0.75, 0.45)]
-	var casu := ToonMat.make(Color(0.26, 0.40, 0.28), 0.03)
+	var casu_cols := [Color(0.24, 0.38, 0.26), Color(0.28, 0.42, 0.28), Color(0.21, 0.34, 0.25)]
 	var trunk := ToonMat.make(C_TRUNK)
-	var k := 0
-	for z in range(330, 960, 45):
-		var shore := Landscape.coast_inland(0.0, float(z))       # the waterline's x here
-		var inland := Vector3(-1, 0, 0)
-		# stalls on the promenade edge, lamp posts between
-		var sp := Vector3(shore - 58.0, 0, float(z))
-		sp.y = _h(sp.x, sp.z)
-		var stall := Build.solid_box(Vector3(3.0, 2.4, 2.4), ToonMat.make(stall_cols[k % stall_cols.size()]), sp + Vector3(0, 1.2, 0), Vector3.ZERO, "Stall%d" % k)
-		root.add_child(stall)
-		root.add_child(Build.box(Vector3(3.6, 0.15, 3.0), ToonMat.make(Color(0.95, 0.92, 0.84)), sp + Vector3(0.3, 2.55, 0), Vector3(0, 0, -8), "Awning"))
-		var lp := sp + Vector3(0, 0, 22.0)
-		root.add_child(Build.cyl(0.08, 4.5, ToonMat.make(C_STEEL), lp + Vector3(0, 2.25, 0), Vector3.ZERO, 6, "Lamp"))
-		root.add_child(Build.sphere(0.3, ToonMat.make(Color(1.0, 0.92, 0.70), 0.0, 0.5, Color(1.0, 0.85, 0.5)), lp + Vector3(0, 4.6, 0), Vector3.ONE, "LampGlow"))
-		# boats drawn up on the sand
-		if k % 2 == 0:
-			var bp := Vector3(shore - 14.0, 0, float(z) + 10.0)
-			bp.y = _h(bp.x, bp.z)
-			var boat := Build.box(Vector3(1.8, 0.8, 6.0), ToonMat.make(Color(0.25, 0.45, 0.70) if k % 4 == 0 else Color(0.85, 0.40, 0.25)), bp + Vector3(0, 0.4, 0), Vector3(0, 20.0 * (k % 3 - 1), 0), "Boat%d" % k)
-			root.add_child(boat)
-		# casuarinas behind the promenade
-		for c in 2:
-			var cp := Vector3(shore - 80.0 - c * 14.0, 0, float(z) + c * 20.0)
-			cp.y = _h(cp.x, cp.z)
-			root.add_child(Build.cyl(0.25, 5.0, trunk, cp + Vector3(0, 2.5, 0), Vector3.ZERO, 6, "CasuarinaTrunk"))
-			root.add_child(Build.cone(1.6, 9.0, casu, cp + Vector3(0, 8.5, 0), Vector3.ZERO, 7, "Casuarina"))
-		k += 1
-	# the memorial, the promenade, the lights and the lighthouse: world/Bessi.gd (E2)
-	var bp0 := Vector3(Landscape.coast_inland(0.0, 600.0) - 30.0, 0, 600.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261208
+	# Natural clumps behind the promenade (never straight rows, clear of road loop,
+	# ROSE_CENTRE dune path, and the south car park + approach).
+	var clump_specs := [
+		[338.0, 72.0, 4], [385.0, 84.0, 5], [435.0, 76.0, 4],
+		[485.0, 86.0, 3], [540.0, 72.0, 4], [595.0, 78.0, 3],
+		[655.0, 72.0, 4], [728.0, 74.0, 4], [785.0, 72.0, 5],
+		[892.0, 68.0, 5],
+	]
+	for spec in clump_specs:
+		var cz: float = float(spec[0])
+		var base_in: float = float(spec[1])
+		var count: int = int(spec[2])
+		var shore := Landscape.coast_inland(0.0, cz)
+		var cx := shore - base_in
+		for j in count:
+			var tx := cx + rng.randf_range(-9.0, 8.0)
+			var tz := cz + rng.randf_range(-14.0, 14.0)
+			# Keep road, roses dune, car park and approach clear
+			if Landscape.road_distance(tx, tz) < 11.0:
+				continue
+			if Vector2(tx - ROSE_CENTRE.x, tz - ROSE_CENTRE.z).length() < 68.0:
+				continue
+			if Vector2(tx - BESSI_CARPARK.x, tz - BESSI_CARPARK.z).length() < 26.0:
+				continue
+			if Vector2(tx, tz).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(tx, tz), Vector2(1816.0, 730.0), Vector2(1840.0, 848.0))) < 14.0:
+				continue
+			var cp := Vector3(tx, _h(tx, tz), tz)
+			var h_scale := rng.randf_range(0.75, 1.32)
+			var r_scale := rng.randf_range(0.80, 1.25)
+			var lean_x := rng.randf_range(-6.0, 6.0)
+			var lean_z := rng.randf_range(-5.0, 7.0) # gentle coastal wind lean
+			var tree := Node3D.new()
+			tree.name = "Casuarina"
+			tree.position = cp
+			tree.rotation_degrees = Vector3(lean_x, rng.randf_range(0.0, 360.0), lean_z)
+			var th := 4.8 * h_scale
+			tree.add_child(Build.cyl(0.22 * r_scale, th + 0.6, trunk, Vector3(0, th * 0.5 - 0.3, 0), Vector3.ZERO, 6, "Trunk"))
+			var cmat := ToonMat.make(casu_cols[rng.randi() % casu_cols.size()], 0.03)
+			tree.add_child(Build.cone(1.55 * r_scale, 8.2 * h_scale, cmat, Vector3(0, th + 3.2 * h_scale, 0), Vector3.ZERO, 7, "Crown"))
+			# second wispy tier for natural casuarina silhouette
+			tree.add_child(Build.cone(1.15 * r_scale, 5.2 * h_scale, cmat, Vector3(0.15, th + 5.6 * h_scale, -0.1), Vector3(0, 28, 0), 7, "CrownTop"))
+			root.add_child(tree)
+	# the memorial, the promenade, the lights and the lighthouse: world/Bessi.gd (E2/E3)
+	var bp0 := Vector3(Landscape.coast_inland(0.0, 620.0) - 48.0, 0, 620.0)
 	bp0.y = _h(bp0.x, bp0.z)
 	poi["beach"] = bp0
 

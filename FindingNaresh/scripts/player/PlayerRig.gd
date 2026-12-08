@@ -645,6 +645,11 @@ func _seated(_delta: float) -> void:
 
 ## Hit by the van: thrown along `impulse`, tumbling, then back on your feet
 ## after a moment that grows with the hit.
+## Gentle horizontal push (e.g. evening surf wave nudge) without knocking down.
+func nudge(vel: Vector3) -> void:
+	_shove = Vector3(vel.x, 0.0, vel.z)
+
+
 func knock(impulse: Vector3, van: PhysicsBody3D = null) -> void:
 	if seat != null or knocked_t > 0.0:
 		return
