@@ -105,3 +105,9 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
     seam `x=1360.00` during step 11 (`Job 3 Staged 2 tower_20261204_231705_8524`, `test_navwalk_contact_live_walk_to_[1365.6,_27.8,_-107.5].png`)
     — non-reproducing on adjacent runs (`225725`, `231433`, `231839`); parked for polish (terrain seam / floor-normal
     classification in `NavBench` / `PlayTest`).
+- [ ] **Parked polish items (#8 The photo at Bessi beach, 2026-12-08, `g17`):**
+  - Optional gravel spur texture strip between the SE Bessi asphalt loop and the south car park west entrance (currently flat, cleared grass).
+  - Optional pan-while-zoomed on the zoomed Naresh photo in `PhonePanel.gd` (currently zooms cleanly 1.0x–3.0x from center).
+  - Optional small exterior cab-door icon/cord detail for the van dashboard USB phone charger (currently visible on center dash inside cab).
+  - Optional saucer mesh under the teacup next to Naresh's note on the Radio Chai Stall counter.
+  - `DevMenu.PUZZLES` row 9 (`"The Five Roses"`) legacy blurb still says "Stand on the photo spot facing the memorial" (left untouched so `#9` stayed cleanly out of `#8`'s scope).
