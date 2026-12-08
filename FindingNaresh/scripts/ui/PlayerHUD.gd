@@ -376,6 +376,20 @@ func _process(delta: float) -> void:
 		var ca := 0.92 * clampf(_cam_flash_t / maxf(_cam_flash_len, 0.01), 0.0, 1.0)
 		_cam_flash.color.a = ca
 		_cam_flash.visible = ca > 0.005
+	if player.flash_dazzle_t > 0.001:
+		if _flash_dazzle == null:
+			_flash_dazzle = ColorRect.new()
+			_flash_dazzle.name = "FlashDazzle"
+			_flash_dazzle.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_flash_dazzle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_flash_dazzle.color = Color(1.0, 0.99, 0.95, 0.0)
+			add_child(_flash_dazzle)
+		var da := 0.90 * clampf(player.flash_dazzle_t / maxf(player._flash_dazzle_len, 0.01), 0.0, 1.0)
+		_flash_dazzle.color = Color(1.0, 0.99, 0.95, da)
+		_flash_dazzle.visible = da > 0.005
+	elif _flash_dazzle != null and _flash_dazzle.visible:
+		_flash_dazzle.color.a = 0.0
+		_flash_dazzle.visible = false
 	_update_charge_ui()
 	var charger_aim: bool = player.current_target != null and is_instance_valid(player.current_target) and player.current_target.get_meta("phone_charger", false)
 	_prompt.visible = (not player.phone_open or charger_aim) and not player.phone_charging and _prompt.text != ""
@@ -515,6 +529,8 @@ func steam_flash(seconds: float) -> void:
 var _cam_flash: ColorRect
 var _cam_flash_t := 0.0
 var _cam_flash_len := 0.22
+## #8 Job 3: partner camera flash dazzle overlay (fades from 0.90 to 0.0 over 2.0 s).
+var _flash_dazzle: ColorRect
 func camera_flash(seconds := 0.22) -> void:
 	if _cam_flash == null:
 		_cam_flash = ColorRect.new()

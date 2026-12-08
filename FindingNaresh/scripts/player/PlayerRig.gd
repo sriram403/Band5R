@@ -90,6 +90,16 @@ var _snapping := false
 var _dead_beeped := false
 var _camera_flash_light: OmniLight3D = null
 var _camera_flash_t := 0.0
+var flash_dazzle_t := 0.0                ## s left of partner camera flash dazzle (fades over 2.0 s)
+var _flash_dazzle_len := 2.0
+const FLASH_DAZZLE_S := 2.0
+const NARESH_SNAP_LINES := [
+	"Hey! Warn me before you flash!",
+	"Wait — did I blink? Take another!",
+	"Cheese! My friend's making a face right behind me.",
+]
+static var _naresh_snap_ms := -99999
+static var _naresh_snap_idx := 0
 const PHONE_SNAP_COST := 0.04
 const PHONE_SCREEN_DRAIN := 0.0005
 const PHONE_CHARGE_S := 10.0
@@ -376,6 +386,7 @@ func _physics_process(delta: float) -> void:
 		phone_review_t = 0.0
 		phone_zoom = 1.0
 	_shutter_cd = maxf(0.0, _shutter_cd - delta)
+	flash_dazzle_t = maxf(0.0, flash_dazzle_t - delta)
 	if _camera_flash_t > 0.0:
 		_camera_flash_t = maxf(0.0, _camera_flash_t - delta)
 		if _camera_flash_light != null:
@@ -1729,6 +1740,8 @@ func take_camera_photo() -> void:
 	if boot != null and boot.get("huds") != null and index < boot.huds.size():
 		boot.huds[index].camera_flash(PHONE_FLASH_S)
 
+	_trigger_camera_fun_effects()
+
 	if tex != null:
 		photo_gallery.push_front(tex)
 		while photo_gallery.size() > PHONE_GALLERY_MAX:
@@ -1750,6 +1763,72 @@ func take_camera_photo() -> void:
 	elif tex != null:
 		say("Photo saved to gallery (%d / %d)." % [photo_gallery.size(), PHONE_GALLERY_MAX], 2.5)
 	_snapping = false
+
+
+## Partner camera flash dazzle (separate from the photographer's brief 0.22 s shutter flash).
+func apply_flash_dazzle(seconds := FLASH_DAZZLE_S) -> void:
+	flash_dazzle_t = maxf(flash_dazzle_t, seconds)
+	_flash_dazzle_len = maxf(seconds, 0.01)
+
+
+## Permanent phone camera fun move (S1): partner flash dazzle, Naresh reaction, creature lure.
+func _trigger_camera_fun_effects() -> void:
+	if cam == null:
+		return
+	var cam_pos := cam.global_position
+	var cam_fwd := -cam.global_transform.basis.z.normalized()
+	var space := get_world_3d().direct_space_state
+
+	# 1. Partner Flash Dazzle (<= 10 m, in camera cone <= 35 deg, partner facing <= 85 deg, clear LOS)
+	for n in get_tree().get_nodes_in_group("player"):
+		var q := n as PlayerRig
+		if q == null or q == self or not q.visible or q.in_box:
+			continue
+		var q_eye := q.head.global_position
+		var to_q := q_eye - cam_pos
+		var dist := to_q.length()
+		if dist > 10.0 or dist < 0.05:
+			continue
+		if rad_to_deg(cam_fwd.angle_to(to_q / dist)) > 35.0:
+			continue
+		var q_fwd := -q.head.global_transform.basis.z.normalized()
+		if rad_to_deg(q_fwd.angle_to(-to_q / dist)) > 85.0:
+			continue
+		var rq := PhysicsRayQueryParameters3D.create(cam_pos, q_eye, 1, [get_rid(), q.get_rid()])
+		if not space.intersect_ray(rq).is_empty():
+			continue
+		q.apply_flash_dazzle(FLASH_DAZZLE_S)
+		q.say("Ow! Camera flash!", 2.5)
+		print("[photo_fun] flash_dazzle P%d -> P%d" % [index + 1, q.index + 1])
+
+	# 2. Naresh Reaction (<= 12 m, in camera cone <= 38 deg, 4.0 s cooldown)
+	var boot := get_tree().current_scene
+	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+	if nz != null and is_instance_valid(nz) and nz.visible:
+		var nz_eye := nz.global_position + Vector3.UP * 1.45
+		var to_nz := nz_eye - cam_pos
+		var nz_dist := to_nz.length()
+		if nz_dist <= 12.0 and nz_dist > 0.05 and rad_to_deg(cam_fwd.angle_to(to_nz / nz_dist)) <= 38.0:
+			var now_ms := GameClock.ms()
+			if now_ms < _naresh_snap_ms or now_ms - _naresh_snap_ms >= 4000:
+				_naresh_snap_ms = now_ms
+				var line: String = NARESH_SNAP_LINES[_naresh_snap_idx % NARESH_SNAP_LINES.size()]
+				_naresh_snap_idx += 1
+				nz.say(line)
+				print("[photo_fun] naresh_snap P%d" % (index + 1))
+
+	# 3. Creature Attention Lure (any active creature within 45 m hears the bright flash)
+	var lured := false
+	for n in get_tree().get_nodes_in_group("creature"):
+		var cr := n as Creature
+		if cr == null or not is_instance_valid(cr) or not cr.visible or cr.dormant or cr.passive:
+			continue
+		if cr.global_position.distance_to(global_position) <= 45.0:
+			lured = true
+			break
+	if lured:
+		Hearing.emit(global_position, 45.0, "camera_flash")
+		print("[photo_fun] creature_flash P%d" % (index + 1))
 
 
 # --- paper map -----------------------------------------------------------------

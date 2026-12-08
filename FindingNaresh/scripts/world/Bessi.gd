@@ -31,10 +31,13 @@ const PHOTO_DIR2 := Vector2(0.80, -0.60)
 const KIOSK_AT := 17.0                       ## m from PHOTO_SPOT
 const MAST_AT := 43.0                        ## m from PHOTO_SPOT (boat "07" at z~599, 15 m clear of BOAT_Z=585)
 const MAST_H := 8.5                          ## m mast height above hull deck
-const FOUND_HOLD := 1.2                      ## s on the spot, looking along the photo
+const FOUND_HOLD := 1.2                      ## legacy constant (button replaces auto-trigger)
 const FACE_DEG := 35.0                       ## ...within this of the memorial
 const PHOTO_DELAY := 6.0                     ## s after the photo objective starts, it arrives
 const PHOTO_FOV := 58.0                      ## vertical degrees: both pairs and Naresh in frame
+const BUTTON_RADIUS := 1.5                   ## horizontal m around naresh_photo_spot
+const BUTTON_HOLD_S := 2.0                   ## s standing still on the buried stone button
+const BUTTON_MAX_SPEED := 1.2                ## m/s horizontal: walking/sprinting past won't fire it
 
 ## Rolling evening surf (S3)
 const SURF_FROM := 320.0
@@ -61,6 +64,11 @@ var _ledge_top_y := 0.0
 var _found_t := 0.0
 var _photo_t := -1.0
 var _taking := false
+var button_t := 0.0                          ## live hold timer on buried stone button (tests read)
+var button_clicked := false
+var button_who := -1                         ## player index who clicked the buried stone button
+var last_snap_eval := {}                     ## diagnostic dict of last snap during #8 (tests read)
+var _button_shift_puffed := false
 
 # Surf runtime state
 var _surf_mat: ShaderMaterial
@@ -97,6 +105,11 @@ func reset() -> void:
 	_found_t = 0.0
 	_photo_t = -1.0
 	_taking = false
+	button_t = 0.0
+	button_clicked = false
+	button_who = -1
+	last_snap_eval = {}
+	_button_shift_puffed = false
 	_surf_cd.clear()
 	_surf_wet.clear()
 	_surf_last_print.clear()
@@ -1442,24 +1455,160 @@ func _photo_story(delta: float) -> void:
 		_photo_t -= delta
 		if _photo_t <= 0.0 and not _taking:
 			_take_photo(st, true)
-	if not on_photo or st.flags.has("photo_spot"):
+	if not on_photo or st.flags.has("photo_spot") or not st.flags.has("photo_sent"):
+		if not st.flags.has("photo_spot"):
+			button_t = 0.0
+			_button_shift_puffed = false
 		return
-	var here := false
+	# Invisible buried stone button under naresh_photo_spot: must stand still for 2.0 s.
+	var standing_player: PlayerRig = null
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
-		if p.seat == null and on_spot(p):
-			here = true
-	_found_t = _found_t + delta if here else 0.0
-	if _found_t >= FOUND_HOLD:
-		st.flags["photo_spot"] = true
-		for n in get_tree().get_nodes_in_group("player"):
-			(n as PlayerRig).say("This is it. The lighthouse right behind the spire, the mast coming out of the kiosk roof. He stood exactly here.", 7.0)
+		if p == null or p.seat != null:
+			continue
+		var hdist := Vector2(p.global_position.x - _naresh_spot.x, p.global_position.z - _naresh_spot.z).length()
+		var hspd := Vector2(p.velocity.x, p.velocity.z).length()
+		if hdist <= BUTTON_RADIUS and hspd <= BUTTON_MAX_SPEED:
+			standing_player = p
+			break
+	if standing_player != null:
+		var prev_t := button_t
+		button_t += delta
+		if prev_t < 0.6 and button_t >= 0.6 and not _button_shift_puffed:
+			_button_shift_puffed = true
+			_spawn_sand_puff(Vector3(standing_player.global_position.x, _naresh_spot.y + 0.05, standing_player.global_position.z), false)
+		if button_t >= BUTTON_HOLD_S:
+			button_clicked = true
+			button_who = standing_player.index
+			st.flags["photo_spot"] = true
+			st.flags["photo_battery_restored"] = true
+			Sfx.play3d("stone_button_click", _naresh_spot + Vector3.UP * 0.2, 4.0, 0.03)
+			Sfx.play_ui("stone_button_click", -5.0)
+			print("[photo_sfx] stone_button_click P%d" % (standing_player.index + 1))
+			_spawn_sand_puff(Vector3(standing_player.global_position.x, _naresh_spot.y + 0.08, standing_player.global_position.z), true)
+			for n2 in get_tree().get_nodes_in_group("player"):
+				var pl := n2 as PlayerRig
+				if pl == null:
+					continue
+				pl.phone_battery = 1.0
+				pl._dead_beeped = false
+				if pl.phone_charging:
+					pl.cancel_phone_charging(false)
+				if pl.global_position.distance_to(_naresh_spot) <= 20.0:
+					pl.jolt()
+				pl.say("CLUNK! Something just clicked beneath the sand right where Naresh stood... there's a hidden button buried under here.", 7.0)
+	else:
+		button_t = 0.0
+		_button_shift_puffed = false
 
 
-## Hook stub called whenever a player snaps a photo during #8 (wired up in Job 3).
+## Spawn a warm tan sand dust puff burst around the standing player's boots.
+## `full_burst = false` emits a subtle shift puff at 0.6 s; `true` emits the full 2.0 s click burst.
+func _spawn_sand_puff(at: Vector3, full_burst: bool) -> void:
+	var root := get_tree().get_first_node_in_group("world_root") as Node3D
+	if root == null:
+		return
+	var p := CPUParticles3D.new()
+	p.name = "SandButtonPuff" if full_burst else "SandShiftPuff"
+	p.one_shot = true
+	p.emitting = true
+	p.amount = 44 if full_burst else 10
+	p.lifetime = 1.6 if full_burst else 0.75
+	p.explosiveness = 0.88 if full_burst else 0.90
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = 0.56 if full_burst else 0.34
+	p.emission_ring_inner_radius = 0.20 if full_burst else 0.12
+	p.emission_ring_height = 0.06
+	p.direction = Vector3.UP
+	p.spread = 48.0 if full_burst else 55.0
+	p.initial_velocity_min = 0.95 if full_burst else 0.25
+	p.initial_velocity_max = 1.75 if full_burst else 0.55
+	p.gravity = Vector3(0, -1.5, 0)
+	p.damping_min = 1.5
+	p.damping_max = 2.6
+	p.scale_amount_min = 0.65 if full_burst else 0.30
+	p.scale_amount_max = 1.40 if full_burst else 0.58
+	var sm := SphereMesh.new()
+	sm.radius = 0.14
+	sm.height = 0.28
+	sm.radial_segments = 8
+	sm.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.86, 0.76, 0.58, 0.84 if full_burst else 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	sm.material = mat
+	p.mesh = sm
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.98, 0.92, 0.95))
+	ramp.add_point(0.55, Color(0.95, 0.90, 0.80, 0.75))
+	ramp.set_color(1, Color(0.90, 0.84, 0.72, 0.0))
+	p.color_ramp = ramp
+	root.add_child(p)
+	p.global_position = at
+	var tw := p.create_tween()
+	tw.tween_interval(3.0 if full_burst else 2.0)
+	tw.tween_callback(p.queue_free)
+
+
+## Clean, deterministic shot evaluation for diagnostics & tests (never outputs directional hints to players).
+func evaluate_shot(photographer: PlayerRig) -> Dictionary:
+	if photographer == null or photo == null:
+		return {
+			"on_ledge": false,
+			"apart": [999.0, 999.0],
+			"far_aligned": false,
+			"cross_aligned": false,
+			"facing_deg": 180.0,
+			"facing_ok": false,
+			"partner_in_spot": false,
+			"all_match": false,
+		}
+	var horiz_ledge := Vector2(photographer.global_position.x - PHOTO_SPOT.x, photographer.global_position.z - PHOTO_SPOT.y).length()
+	var on_ledge := photographer.global_position.y >= _ledge_top_y - 0.15 and horiz_ledge <= 1.6
+	var eye := photographer.cam.global_position if photographer.cam != null else photographer.head.global_position
+	var apart: Array = photo.apart_deg(eye)
+	var far_aligned := apart.size() >= 1 and float(apart[0]) <= 1.5
+	var cross_aligned := apart.size() >= 2 and float(apart[1]) <= 2.5
+	var look_v := -photographer.cam.global_transform.basis.z if photographer.cam != null else Vector3(-sin(photographer.yaw), 0.0, -cos(photographer.yaw))
+	look_v.y = 0.0
+	if look_v.length_squared() < 1e-6:
+		look_v = Vector3(-sin(photographer.yaw), 0.0, -cos(photographer.yaw))
+	var ref_v := -photo_xf.basis.z
+	ref_v.y = 0.0
+	var facing_deg := rad_to_deg(look_v.normalized().angle_to(ref_v.normalized()))
+	var facing_ok := facing_deg <= 22.0
+	var partner_in_spot := false
+	for n in get_tree().get_nodes_in_group("player"):
+		var q := n as PlayerRig
+		if q == null or q == photographer or q.seat != null:
+			continue
+		if Vector2(q.global_position.x - _naresh_spot.x, q.global_position.z - _naresh_spot.z).length() <= BUTTON_RADIUS:
+			partner_in_spot = true
+			break
+	var all_match := on_ledge and far_aligned and cross_aligned and facing_ok and partner_in_spot
+	return {
+		"on_ledge": on_ledge,
+		"apart": apart,
+		"far_aligned": far_aligned,
+		"cross_aligned": cross_aligned,
+		"facing_deg": facing_deg,
+		"facing_ok": facing_ok,
+		"partner_in_spot": partner_in_spot,
+		"all_match": all_match,
+	}
+
+
+## Called whenever a player snaps a photo during #8: logs diagnostics & subtle distant sea rumble.
 func on_camera_snap(p: PlayerRig, _tex: Texture2D) -> void:
-	print("[photo_snap] P%d snapped at %s yaw=%.1f battery=%d%%" % [
-		p.index + 1, p.global_position, rad_to_deg(p.yaw), roundi(p.phone_battery * 100.0)])
+	last_snap_eval = evaluate_shot(p)
+	print("[bessi_snap] %s" % str(last_snap_eval))
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st != null and String(st.current().get("id", "")) == "photo" and not st.flags.has("photo_spot"):
+		Sfx.play_ui("sea_rumble_far", -14.0)
+		print("[photo_sfx] sea_rumble_far P%d" % (p.index + 1))
 
 
 func on_spot(p: PlayerRig) -> bool:

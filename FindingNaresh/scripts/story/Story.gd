@@ -130,7 +130,7 @@ func setup(b: Node) -> void:
 			"done": func(): return _near_on_foot("beach", 90.0) or _near_on_foot("photo_spot", 60.0) \
 				or (_near_on_foot("lighthouse", 120.0) and not Plant.on("to_beach_old"))},
 		{"id": "photo", "text": "Find where Naresh's photo was taken",
-			"hint": "Only P2 has the photo (their phone, P / D-pad right). In it, things line up: something tall right behind something else, a mast over a roof. P2 describes it; the other looks around (binoculars, tags). Then walk until it all lines up, and look the way the photo does.",
+			"hint": "Only P2 has the photo (P / D-Right) — press E / X to zoom in and RMB / LT for the camera. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
 			"done": func(): return flags.has("photo_spot")},
 		{"id": "roses", "text": "The Five Roses: open them in the order you travelled",
 			"hint": "Each rose has a carving at its foot: a windmill, a water drop, a bridge, a wave, a star. Touch them (E / X) in the order the journey went. Where did it start? The last one is here.",

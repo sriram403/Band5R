@@ -1021,7 +1021,11 @@ func _photo_jump() -> void:
 		p.gallery_index = 0
 		p.phone_battery = 0.16 if i == 1 else 1.0
 		p._dead_beeped = false
+		p.flash_dazzle_t = 0.0
 		p.reset_physics_interpolation()
+	boot.story.flags.erase("photo_sent")
+	boot.story.flags.erase("photo_spot")
+	boot.story.photo_texture = null
 	boot.story.flags["photo_battery_init"] = true
 	boot.story.flags.erase("photo_battery_restored")
 	var mood := get_tree().get_first_node_in_group("mood") as Mood

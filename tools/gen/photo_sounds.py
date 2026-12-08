@@ -1,8 +1,10 @@
-"""Puzzle #8 ("The photo") phone, camera & van charger sounds, made here (no samples).
+"""Puzzle #8 ("The photo") phone, camera, van charger & hidden button sounds, made here (no samples).
 
-  camera_shutter.wav  crisp mechanical shutter click + faint capacitor tick
-  phone_dead.wav      short descending two-tone low-battery chime
-  charger_plug.wav    crisp plug-in click + gentle confirmation chime
+  camera_shutter.wav     crisp mechanical shutter click + faint capacitor tick
+  phone_dead.wav         short descending two-tone low-battery chime
+  charger_plug.wav       crisp plug-in click + gentle confirmation chime
+  stone_button_click.wav deep heavy buried stone mechanical clunk + sand shift
+  sea_rumble_far.wav     subtle distant low sea/earth rumble foreshadowing
 
 Run: python tools/gen/photo_sounds.py  (writes FindingNaresh/audio/)
 """
@@ -102,7 +104,73 @@ def charger_plug() -> np.ndarray:
     return x
 
 
+def _lowpass(x: np.ndarray, cutoff_hz: float) -> np.ndarray:
+    rc = 1.0 / (2.0 * np.pi * cutoff_hz)
+    dt = 1.0 / RATE
+    alpha = dt / (rc + dt)
+    out = np.empty_like(x)
+    acc = 0.0
+    for i in range(len(x)):
+        acc += alpha * (x[i] - acc)
+        out[i] = acc
+    return out
+
+
+def stone_button_click() -> np.ndarray:
+    rng = np.random.default_rng(803)
+    tt = t(0.78)
+    # 1. Brief sand crunch/shift right as the buried plate gives way (0.00..0.14 s)
+    grit = _lowpass(rng.standard_normal(len(tt)), 950.0)
+    e_grit = np.exp(-tt * 14.0) * (1.0 - np.exp(-tt * 90.0))
+    sand = grit * e_grit * 0.28
+
+    # 2. Heavy stone-on-stone mechanical drop/clunk at t = 0.04 s
+    d1 = tt - 0.04
+    on1 = d1 >= 0.0
+    d1c = np.where(on1, d1, 0.0)
+    f_thump = 115.0 * np.exp(-d1c * 8.0) + 52.0
+    ph1 = 2 * np.pi * np.cumsum(np.where(on1, f_thump, 0.0)) / RATE
+    e1 = np.where(on1, (1.0 - np.exp(-d1c * 320.0)) * np.exp(-d1c * 9.0), 0.0)
+    thump = (np.sin(ph1) + 0.45 * np.sin(2.0 * ph1 + 0.4)) * e1 * 0.95
+
+    # 3. Sharp stone latch click transient at t = 0.055 s
+    d2 = tt - 0.055
+    on2 = d2 >= 0.0
+    d2c = np.where(on2, d2, 0.0)
+    n2 = _lowpass(rng.standard_normal(len(tt)), 1800.0)
+    e2 = np.where(on2, np.exp(-d2c * 65.0), 0.0)
+    latch = (n2 * 0.8 + np.sin(2 * np.pi * 340.0 * d2c) * 0.55 + np.sin(2 * np.pi * 620.0 * d2c) * 0.30) * e2 * 0.85
+
+    # 4. Second settled stone lock thud at t = 0.16 s + deep subterranean resonance tail
+    d3 = tt - 0.16
+    on3 = d3 >= 0.0
+    d3c = np.where(on3, d3, 0.0)
+    e3 = np.where(on3, (1.0 - np.exp(-d3c * 180.0)) * np.exp(-d3c * 5.2), 0.0)
+    lock = (np.sin(2 * np.pi * 68.0 * d3c) * 0.7 + np.sin(2 * np.pi * 134.0 * d3c) * 0.25) * e3 * 0.72
+
+    x = sand + thump + latch + lock
+    x *= np.minimum(1.0, (0.78 - tt) * 20.0)
+    return x
+
+
+def sea_rumble_far() -> np.ndarray:
+    rng = np.random.default_rng(804)
+    tt = t(1.85)
+    # Very low, distant rolling sea/earth rumble (double-filtered noise + gentle 52 Hz swell)
+    noise = rng.standard_normal(len(tt))
+    low = _lowpass(_lowpass(noise, 110.0), 85.0)
+    low = low / (np.max(np.abs(low)) + 1e-9)
+    swell = np.sin(2 * np.pi * 48.0 * tt) * 0.22 + np.sin(2 * np.pi * 71.0 * tt + 0.8) * 0.14
+    mod = 0.65 + 0.35 * np.sin(2 * np.pi * 0.75 * tt - 0.6)
+    env = (1.0 - np.exp(-tt * 3.8)) * np.exp(-np.maximum(0.0, tt - 0.45) * 2.1)
+    x = (low * 0.75 + swell) * mod * env
+    x *= np.minimum(1.0, (1.85 - tt) * 12.0)
+    return x
+
+
 if __name__ == "__main__":
     write("camera_shutter.wav", camera_shutter())
     write("phone_dead.wav", phone_dead())
     write("charger_plug.wav", charger_plug())
+    write("stone_button_click.wav", stone_button_click())
+    write("sea_rumble_far.wav", sea_rumble_far())

@@ -25,6 +25,7 @@ const FAMILIES := {
 	"sniff": "sniff_", "gasp": "gasp_",
 	# made here (tools/gen/photo_sounds.py): Bessi beach camera & phone
 	"camera_shutter": "camera_shutter", "phone_dead": "phone_dead", "charger_plug": "charger_plug",
+	"stone_button_click": "stone_button_click", "sea_rumble_far": "sea_rumble_far",
 }
 
 static var _cache := {}
