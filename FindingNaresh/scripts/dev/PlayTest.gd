@@ -783,7 +783,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -18336,6 +18336,7 @@ func t_photo() -> void:
 	st.flags.erase("photo_sent")
 	st.flags.erase("photo_spot")
 	st.photo_texture = null
+	bessi.reset()
 	st.jump_to(st.index_of("to_beach"))
 	mood.set_now(0.4)
 	await place_player(p, poi["beach"] + Vector3(0, 0.3, 0), 0.0)
@@ -18378,13 +18379,15 @@ func t_photo() -> void:
 	await tap(KEY_T)
 	var tagm := TagMarker.of(p.index)
 	check(tagm != null and tagm.thing.contains("mast"), "the mast can be tagged (\"%s\")" % (tagm.thing if tagm else "-"))
-	# on the spot, looking at the memorial: found
-	await look_at_point(p, tip)
-	var found := await until(func() -> bool: return st.flags.has("photo_spot"), 3.0)
-	check(found, "on the spot, looking along the photo: found")
+	# standing still on Naresh's spot clicks the buried stone button (2.0 s)
+	await place_player(p, poi["naresh_photo_spot"] + Vector3(0, 0.1, 0), 0.0)
+	await look_at_point(p, spot)
+	var found := await until(func() -> bool: return st.flags.has("photo_spot"), 3.5)
+	check(found and bessi.button_clicked, "standing on Naresh's spot clicks the buried stone button: found")
 	await wait(0.5)
 	check(st.current()["id"] == "roses", "and the story moves on")
-	check(boot.huds[0]._note.visible and boot.huds[0]._note_text.text.contains("He stood exactly here"), "'He stood exactly here.'")
+	check(boot.huds[0]._note.visible and boot.huds[0]._note_text.text.contains("CLUNK!"), "'CLUNK! Something just clicked beneath the sand...'")
+	await place_player(p, spot + Vector3(0, 0.3, 0), 0.0)
 	await look_at_point(p, (tip + poi["mast_top"]) * 0.5)
 	await shot("photo_found_view")
 	# a load: the story comes back as saved; the picture is taken again (it
@@ -18395,6 +18398,423 @@ func t_photo() -> void:
 	var again := await until(func() -> bool: return st.photo_texture != null, 3.0)
 	check((headless or again) and st.phone_threads[1].size() == texts and st.current()["id"] == "roses",
 		"after a load the photo is back on P2's phone, the texts not sent twice")
+	mood.set_now(0.62)
+
+
+## Helper for #8 ("The photo") scenarios: invoke Puzzles -> The photo cleanly.
+func _p8_jump() -> void:
+	var k := -1
+	for i in DevMenu.PUZZLES.size():
+		if String(DevMenu.PUZZLES[i][0]) == "The photo":
+			k = i
+			break
+	if k >= 0:
+		boot.dev_menu.play_puzzle(k)
+	else:
+		boot.dev_menu.run("jump", boot.story.index_of("photo"))
+	await physics_frames(6)
+
+
+func _p8_pad_tap(b: JoyButton, hold_s := 0.07) -> void:
+	pad_button(b, true)
+	await wait(hold_s)
+	pad_button(b, false)
+	await wait(0.10)
+
+
+func _p8_pad_trigger_tap(axis: JoyAxis, hold_s := 0.08) -> void:
+	pad_axis(axis, 1.0)
+	await wait(hold_s)
+	pad_axis(axis, 0.0)
+	await wait(0.12)
+
+
+func _p8_img_mad(a: Image, b: Image) -> float:
+	if a == null or b == null or a.get_size() != b.get_size():
+		return 255.0
+	var w := a.get_width()
+	var h := a.get_height()
+	var total := 0.0
+	var n := 0
+	for y in range(0, h, 4):
+		for x in range(0, w, 4):
+			var ca := a.get_pixel(x, y)
+			var cb := b.get_pixel(x, y)
+			total += (absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b)) / 3.0
+			n += 1
+	return (total / maxf(float(n), 1.0)) * 255.0
+
+
+## #8 ("The photo") world checks: jump/carpark/bollards, clean un-photobombed photo,
+## camera ledge height + proud lighthouse bands, decoy rejection + S4 clues, surf push.
+## `tools/run_test.sh photo8_world`
+func t_photo8_world() -> void:
+	var st: Story = boot.story
+	var poi: Dictionary = boot.builder.poi
+	var bessi := get_tree().get_first_node_in_group("bessi") as Bessi
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	var c := camper()
+	var p := p1()
+	var q := p2()
+	if bessi == null or mood == null:
+		check(false, "p8_jump_carpark: bessi or mood missing")
+		return
+
+	# 1. p8_jump_carpark: Puzzles -> The photo jump + bollard van-block check
+	await _p8_jump()
+	await wait(0.4)
+	var spot: Vector3 = poi["photo_spot"]
+	var arr: Vector3 = poi["bessi_arrival"]
+	var van_dist0 := Vector2(c.global_position.x - spot.x, c.global_position.z - spot.z).length()
+	var mood_ok := absf(mood.value - 0.4) <= 0.05
+	var arr_ok := p.seat == null and q.seat == null \
+		and Vector2(p.global_position.x - arr.x, p.global_position.z - arr.z).length() < 3.0 \
+		and Vector2(q.global_position.x - arr.x, q.global_position.z - arr.z).length() < 3.0 \
+		and absf(p.global_position.z - q.global_position.z) < 0.8
+	# Full-throttle van drive into the stone bollards
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(false)
+	await hold_physics(KEY_W, 3.5)
+	await wait(0.4)
+	var van_dist1 := Vector2(c.global_position.x - spot.x, c.global_position.z - spot.z).length()
+	var blocked_inside := van_dist1 > 180.0 and c.global_position.z >= 841.0 and c.global_position.x < 1854.6 and c.global_transform.basis.y.y > 0.7
+	if c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(true)
+	p.force_exit = true
+	await physics_frames(4)
+	log_line("p8_jump_carpark: mood=%.2f van_dist0=%.1f van_dist1=%.1f van_pos=%s arr_ok=%s blocked=%s" % [
+		mood.value, van_dist0, van_dist1, c.global_position, arr_ok, blocked_inside])
+	check(mood_ok and van_dist0 > 180.0 and arr_ok and blocked_inside,
+		"p8_jump_carpark: mood=%.2f van_dist=%.1f m (>180) arrival=%s blocked_inside=%s" % [mood.value, van_dist0, arr_ok, blocked_inside])
+
+	# 2. p8_clean_photo: un-photobombed Naresh photo recapture with van + P1 directly in front
+	await until(func() -> bool: return st.flags.has("photo_sent") and not bessi._taking, Bessi.PHOTO_DELAY + 4.0)
+	boot.dev_menu.van_to(poi["bessi_van_park"], Bessi.VAN_PARK_YAW)
+	await place_player(p, arr + Vector3(-1.1, 0.2, 0.0), 0.0)
+	await place_player(q, arr + Vector3(1.1, 0.2, 0.0), 0.0)
+	await physics_frames(4)
+	await bessi._take_photo(st, false)
+	var base_img: Image = st.photo_texture.get_image().duplicate() if st.photo_texture != null else null
+	# Park van + P1 directly in front of photo_spot along photo_xf forward ray
+	var fwd := -bessi.photo_xf.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var van_bomb: Vector3 = bessi.photo_xf.origin + fwd * 6.0
+	boot.dev_menu.van_to(van_bomb, atan2(-fwd.x, -fwd.z) + PI * 0.5)
+	var p1_bomb: Vector3 = bessi.photo_xf.origin + fwd * 2.8
+	p1_bomb.y = Landscape.ground(p1_bomb.x, p1_bomb.z) + 0.25
+	await place_player(p, p1_bomb, atan2(fwd.x, fwd.z))
+	await physics_frames(4)
+	await bessi._take_photo(st, false)
+	var test_img: Image = st.photo_texture.get_image() if st.photo_texture != null else null
+	var restored := c.visible and p.visible and q.visible
+	var mad := 0.0 if headless else _p8_img_mad(base_img, test_img)
+	boot.dev_menu.van_to(poi["bessi_van_park"], Bessi.VAN_PARK_YAW)
+	await physics_frames(3)
+	log_line("p8_clean_photo: restored=%s mad=%.3f" % [restored, mad])
+	check(restored and (headless or mad < 1.0),
+		"p8_clean_photo: hidden nodes restored=%s pixel_mad=%.3f (<1.0)" % [restored, mad])
+
+	# 3. p8_ledge_height: ledge vs flat ground evaluate_shot + proud lighthouse red bands
+	await place_player(p, poi["naresh_photo_spot"] + Vector3(0, 0.1, 0), 0.0)
+	await look_at_point(p, spot)
+	var look_tgt: Vector3 = bessi.photo_xf.origin - bessi.photo_xf.basis.z * 25.0
+	await place_player(q, poi["photo_ledge"] + Vector3(0, 0.15, 0), 0.0)
+	await look_at_point(q, look_tgt)
+	await physics_frames(5)
+	var ev_ledge: Dictionary = bessi.evaluate_shot(q)
+	var g_pos := Vector3(Bessi.PHOTO_SPOT.x, Landscape.ground(Bessi.PHOTO_SPOT.x, Bessi.PHOTO_SPOT.y + 1.55) + 0.25, Bessi.PHOTO_SPOT.y + 1.55)
+	await place_player(q, g_pos, 0.0)
+	await look_at_point(q, look_tgt)
+	await physics_frames(5)
+	var ev_ground: Dictionary = bessi.evaluate_shot(q)
+	# Verify lighthouse red bands sit proud of tapered tower radius
+	var lh_rock := boot.world.find_child("LighthouseRock", true, false) as Node3D
+	var bands_ok := false
+	var band_n := 0
+	if lh_rock != null:
+		var t_mi := lh_rock.get_node_or_null("Tower") as MeshInstance3D
+		if t_mi != null and t_mi.mesh is CylinderMesh:
+			var tm := t_mi.mesh as CylinderMesh
+			bands_ok = true
+			for ch in lh_rock.get_children():
+				if ch != t_mi and ch is MeshInstance3D and (ch as MeshInstance3D).mesh is CylinderMesh:
+					var bm := (ch as MeshInstance3D).mesh as CylinderMesh
+					var cy := (ch as Node3D).position.y
+					if cy <= 1.0 or cy >= tm.height - 1.0 or bm.bottom_radius <= 1.0:
+						continue
+					var f_mid := cy / maxf(tm.height, 0.01)
+					var half_f := (bm.height / maxf(tm.height, 0.01)) * 0.5
+					var r_bot := lerpf(tm.bottom_radius, tm.top_radius, f_mid - half_f)
+					var r_top := lerpf(tm.bottom_radius, tm.top_radius, f_mid + half_f)
+					band_n += 1
+					if bm.bottom_radius <= r_bot + 0.01 or bm.top_radius <= r_top + 0.01:
+						bands_ok = false
+			if band_n < 2:
+				bands_ok = false
+	var ledge_ok: bool = bool(ev_ledge.get("on_ledge", false)) and bool(ev_ledge.get("all_match", false))
+	var ground_ok: bool = (not bool(ev_ground.get("on_ledge", true))) and (not bool(ev_ground.get("all_match", true)))
+	log_line("p8_ledge_height: ev_ledge=%s ev_ground=%s bands=%d proud=%s" % [str(ev_ledge), str(ev_ground), band_n, bands_ok])
+	check(ledge_ok and ground_ok and bands_ok,
+		"p8_ledge_height: on_ledge=%s ground_rejected=%s bands_proud=%s (%d bands)" % [ledge_ok, ground_ok, bands_ok, band_n])
+
+	# 4. p8_decoys_clues: Decoy 1 rejected + TRUE fallen signboard, Boat 07, Radio Chai note
+	await place_player(q, poi["decoy1_spot"] + Vector3(0, 0.2, 0), 0.0)
+	await look_at_point(q, poi["decoy1_kiosk"] + Vector3(0, 2.4, 0))
+	await physics_frames(4)
+	var ev_decoy: Dictionary = bessi.evaluate_shot(q)
+	var decoy_ok := not bool(ev_decoy.get("all_match", true))
+	# Fallen signboard beside TRUE kiosk
+	var fallen_area := boot.world.find_child("FallenSignArea", true, false) as Area3D
+	var fallen_ok := false
+	if fallen_area != null:
+		await face_point(p, fallen_area.global_position, 1.4)
+		await wait(0.2)
+		var pr1 := p.prompt_text
+		await tap(KEY_E)
+		await wait(0.2)
+		fallen_ok = pr1.to_lower().contains("fallen sign") and boot.huds[0]._note_text.text.contains("SUNSET CHAI")
+	# Boat 07 interact
+	var mast_boat := boot.world.find_child("MastBoat", true, false) as Node3D
+	var boat_area := mast_boat.get_node_or_null("BoatArea") as Area3D if mast_boat != null else null
+	var boat_ok := false
+	if boat_area != null:
+		await face_point(p, boat_area.global_position, 2.3)
+		await wait(0.2)
+		var pr2 := p.prompt_text
+		await tap(KEY_E)
+		await wait(0.2)
+		boat_ok = pr2.contains("07") and boot.huds[0]._note_text.text.contains("Boat 07")
+	# Radio Chai Stall NareshNote interact
+	var radio_note := boot.world.find_child("NareshNote_bessi_radio_chai", true, false) as Node3D
+	var note_ok := false
+	if radio_note != null:
+		await place_player(p, poi["radio_stall"] + Vector3(0, 0.15, 0), 0.0)
+		await look_at_point(p, radio_note.global_position)
+		await wait(0.2)
+		var pr3 := p.prompt_text
+		await tap(KEY_E)
+		await wait(0.2)
+		note_ok = pr3.to_lower().contains("note") and boot.huds[0]._note_text.text.contains("lighthouse lamp")
+	log_line("p8_decoys_clues: decoy=%s fallen=%s boat07=%s radio_note=%s" % [decoy_ok, fallen_ok, boat_ok, note_ok])
+	check(decoy_ok and fallen_ok and boat_ok and note_ok,
+		"p8_decoys_clues: decoy_rejected=%s fallen=%s boat07=%s radio_note=%s" % [decoy_ok, fallen_ok, boat_ok, note_ok])
+
+	# 5. p8_surf_splash: advancing surf wave triggers splash and nudges player inland >= 0.8 m
+	bessi._surf_cd.erase(p)
+	bessi._surf_wet.erase(p)
+	var wz := 615.0
+	var wx := Bessi.shore_x(wz) + 3.33
+	var start_x := wx - 2.0
+	var surf_p := Vector3(start_x, Landscape.ground(start_x, wz) + 0.2, wz)
+	await place_player(p, surf_p, PI * 0.5)
+	var x0 := p.global_position.x
+	var splashed := await until(func() -> bool: return float(bessi._surf_wet.get(p, 0.0)) > 0.0, 9.0)
+	if splashed:
+		await wait(0.9)
+	var moved_inland := x0 - p.global_position.x
+	log_line("p8_surf_splash: splashed=%s x0=%.2f x1=%.2f moved_inland=%.2f" % [splashed, x0, p.global_position.x, moved_inland])
+	check(splashed and moved_inland >= 0.8,
+		"p8_surf_splash: splashed=%s moved_inland=%.2f m (>=0.8)" % [splashed, moved_inland])
+	mood.set_now(0.62)
+
+
+## #8 ("The photo") mechanics checks: split-screen phone UI/zoom/walk-cap, battery drain
+## & 10s van charger, SaveGame battery persistence, buried stone button -> Five Roses,
+## and post-#8 camera flash dazzle. `tools/run_test.sh photo8_mech`
+func t_photo8_mech() -> void:
+	var st: Story = boot.story
+	var poi: Dictionary = boot.builder.poi
+	var bessi := get_tree().get_first_node_in_group("bessi") as Bessi
+	var ro := get_tree().get_first_node_in_group("roses") as Roses
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	var c := camper()
+	var p := p1()
+	var q := p2()
+	if bessi == null or ro == null:
+		check(false, "p8_phone_ui_zoom: bessi or roses missing")
+		return
+
+	boot._on_joy_changed(0, true)
+	boot._set_layout(Boot.Layout.SIDE_BY_SIDE)
+	await _p8_jump()
+	var sent := await until(func() -> bool: return st.flags.has("photo_sent") and (headless or st.photo_texture != null), Bessi.PHOTO_DELAY + 5.0)
+
+	# 1. p8_phone_ui_zoom: split-screen handset below _note, prompt hidden, speed capped, zoom 2.2x, P1 locked
+	var p1_no_cam := not p.can_use_camera()
+	var hud2: PlayerHUD = boot.huds[1]
+	var pp: PhonePanel = hud2.phone_panel
+	q.say("Notice banner active for phone overlap verification.", 5.0)
+	await wait(0.25)
+	await _p8_pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	await wait(0.25)
+	var note_bot := hud2._note.position.y + hud2._note.size.y
+	var phone_y := pp._phone.position.y
+	var no_overlap := sent and q.phone_open and hud2._note.visible and pp._phone.visible and phone_y >= note_bot
+	var prompt_hidden := not hud2._prompt.visible
+	# Hold L3 sprint + forward stick while phone is open
+	pad_button(JOY_BUTTON_LEFT_STICK, true)
+	pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+	var max_spd := 0.0
+	for _i in 45:
+		await get_tree().physics_frame
+		max_spd = maxf(max_spd, planar_speed(q))
+	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	pad_button(JOY_BUTTON_LEFT_STICK, false)
+	await wait(0.15)
+	var speed_capped := max_spd > 0.6 and max_spd <= PlayerRig.CROUCH + 0.15
+	# Zoom photo to 2.2x (X -> zoom, 4x RB)
+	await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.12)
+	for _z in 4:
+		await _p8_pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	var zoom_ok := q.phone_mode == "zoom" and absf(q.phone_zoom - 2.2) < 0.05
+	log_line("p8_phone_ui_zoom: no_overlap=%s (phone_y=%.1f note_bot=%.1f) prompt_hidden=%s max_spd=%.2f zoom=%.1fx p1_no_cam=%s" % [
+		no_overlap, phone_y, note_bot, prompt_hidden, max_spd, q.phone_zoom, p1_no_cam])
+	check(no_overlap and prompt_hidden and speed_capped and zoom_ok and p1_no_cam,
+		"p8_phone_ui_zoom: no_overlap=%s (y=%.1f>=%.1f) prompt_hidden=%s max_spd=%.2f zoom=%.1fx p1_no_cam=%s" % [
+			no_overlap, phone_y, note_bot, prompt_hidden, max_spd, q.phone_zoom, p1_no_cam])
+
+	# 2. p8_battery_charger: 0.16 -> 0.12 + pure-visual review -> 3 more snaps -> 0.00 dead -> 10.5s van charge -> 0.20 -> snap works
+	var bat_start_ok := absf(q.phone_battery - 0.16) < 0.008
+	await _p8_pad_trigger_tap(JOY_AXIS_TRIGGER_LEFT)   # zoom -> camera
+	await wait(0.12)
+	await _p8_pad_tap(JOY_BUTTON_X)                    # snap 1
+	await wait(0.35)
+	var bat1 := q.phone_battery
+	var bat1_ok := absf(bat1 - 0.12) < 0.008
+	var rev_labels: Array[String] = []
+	for lbl in pp._review_panel.find_children("*", "Label", true, false):
+		rev_labels.append((lbl as Label).text)
+	var rev_joined := " | ".join(rev_labels)
+	var rev_lo := rev_joined.to_lower()
+	var no_dir_hint := (not rev_lo.contains("closer")) and (not rev_lo.contains("higher")) \
+		and (not rev_lo.contains("step ")) and (not rev_lo.contains("move ")) and (not rev_lo.contains("turn "))
+	var review_ok := (headless or (pp._review_panel.visible and q.phone_review_tex != null)) \
+		and rev_joined.contains("YOUR PHOTO") and rev_joined.contains("NARESH'S PHOTO") and no_dir_hint
+	# Dismiss review and take snaps 2, 3, 4
+	await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.45)
+	for _s in 3:
+		await _p8_pad_tap(JOY_BUTTON_X)
+		await wait(0.35)
+		if q.phone_review_tex != null:
+			await _p8_pad_tap(JOY_BUTTON_X)
+		await wait(0.45)
+	var dead_ok := q.phone_is_dead() and q.phone_battery <= 0.002
+	var gal_dead := q.photo_gallery.size()
+	await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.3)
+	var blocked_dead := q.photo_gallery.size() == gal_dead
+	# Walk/stand by van charger, plug in, wait 10.5 s -> 0.20 (5 shots) -> snap works
+	var side_area := c.find_child("PhoneChargerSideL", true, false) as Area3D
+	var charge_started := false
+	if side_area != null:
+		var stand_at := side_area.global_position - c.global_transform.basis.x * 1.15
+		stand_at.y = Landscape.ground(stand_at.x, stand_at.z) + 0.15
+		await place_player(q, stand_at, 0.0)
+		await look_at_point(q, side_area.global_position)
+		await wait(0.25)
+		await _p8_pad_tap(JOY_BUTTON_X)
+		await wait(0.2)
+		charge_started = q.phone_charging
+	await wait(10.5)
+	var recharged_ok := (not q.phone_charging) and absf(q.phone_battery - 0.20) < 0.006 and q.phone_shots_left() == 5
+	# Re-open phone -> camera -> snap works again (0.20 -> 0.16)
+	await _p8_pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	await wait(0.15)
+	await _p8_pad_trigger_tap(JOY_AXIS_TRIGGER_LEFT)
+	await wait(0.15)
+	var gal_before := q.photo_gallery.size()
+	await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.35)
+	var post_snap_ok := (headless or q.photo_gallery.size() > gal_before) and absf(q.phone_battery - 0.16) < 0.008
+	if q.phone_review_tex != null:
+		await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.45)
+	log_line("p8_battery_charger: start=%s bat1=%.3f rev=%s dead=%s blk=%s chg=%s rechg=%s (%.3f) post_snap=%s" % [
+		bat_start_ok, bat1, review_ok, dead_ok, blocked_dead, charge_started, recharged_ok, q.phone_battery, post_snap_ok])
+	check(bat_start_ok and bat1_ok and review_ok and dead_ok and blocked_dead and charge_started and recharged_ok and post_snap_ok,
+		"p8_battery_charger: start=%s snap1=%.2f rev=%s dead=%s blocked=%s chg=%s rechg=%s post_snap=%s" % [
+			bat_start_ok, bat1, review_ok, dead_ok, blocked_dead, charge_started, recharged_ok, post_snap_ok])
+
+	# 3. p8_save_battery: drop one more snap (~0.12 so it differs from initial 0.16) then SaveGame collect+apply
+	if q.phone_mode == "camera" and not q.phone_is_dead():
+		await _p8_pad_tap(JOY_BUTTON_X)
+		await wait(0.35)
+		if q.phone_review_tex != null:
+			await _p8_pad_tap(JOY_BUTTON_X)
+		await wait(0.2)
+	q.set_phone_open(false)
+	await physics_frames(3)
+	var saved_bat := q.phone_battery
+	var save_d := SaveGame.collect(boot)
+	q.phone_battery = 0.77
+	SaveGame.apply(boot, save_d)
+	await wait(0.3)
+	var bat_diff := absf(q.phone_battery - saved_bat)
+	log_line("p8_save_battery: saved=%.4f restored=%.4f diff=%.4f" % [saved_bat, q.phone_battery, bat_diff])
+	check(bat_diff < 0.005,
+		"p8_save_battery: saved=%.4f restored=%.4f diff=%.4f (<0.005)" % [saved_bat, q.phone_battery, bat_diff])
+
+	# 4. p8_buried_button: solo ledge 2.3s no trigger, P1 run across no trigger, P1 stand 2.2s clicks -> roses smoke
+	await place_player(p, poi["bessi_arrival"] + Vector3(-1.0, 0.2, 0.0), 0.0)
+	await place_player(q, poi["photo_ledge"] + Vector3(0, 0.15, 0), 0.0)
+	await look_at_point(q, poi["memorial_spire"])
+	await wait(2.3)
+	var solo_no_trig := not st.flags.has("photo_spot")
+	# P1 sprints straight across naresh_photo_spot (< 1.0 s inside radius)
+	var ns: Vector3 = poi["naresh_photo_spot"]
+	await place_player(p, ns + Vector3(0, 0.2, 3.6), 0.0)
+	await look_at_point(p, ns + Vector3(0, 1.0, -4.0))
+	key(KEY_SHIFT, true)
+	key(KEY_W, true)
+	await wait(1.1)
+	key(KEY_W, false)
+	key(KEY_SHIFT, false)
+	await wait(0.2)
+	var run_no_trig := not st.flags.has("photo_spot")
+	# P1 stands still on naresh_photo_spot for 2.2 s
+	await place_player(p, ns + Vector3(0, 0.1, 0), 0.0)
+	await wait(2.2)
+	var clicked_ok := bessi.button_clicked and st.flags.has("photo_spot")
+	var bat_restored := absf(q.phone_battery - 1.0) < 0.01 and absf(p.phone_battery - 1.0) < 0.01
+	var p1_unlocked := p.can_use_camera()
+	var on_roses := await until(func() -> bool: return st.current()["id"] == "roses", 1.5)
+	var roses_smoke := await until(func() -> bool: return ro.phase == "smoke", 8.0)
+	log_line("p8_buried_button: solo_no=%s run_no=%s clicked=%s bat1=%s p1_cam=%s roses=%s smoke=%s" % [
+		solo_no_trig, run_no_trig, clicked_ok, bat_restored, p1_unlocked, on_roses, roses_smoke])
+	check(solo_no_trig and run_no_trig and clicked_ok and bat_restored and p1_unlocked and on_roses and roses_smoke,
+		"p8_buried_button: solo_no=%s run_no=%s clicked=%s bat_100=%s p1_cam=%s roses=%s smoke=%s" % [
+			solo_no_trig, run_no_trig, clicked_ok, bat_restored, p1_unlocked, on_roses, roses_smoke])
+
+	# 5. p8_flash_dazzle: P1 opens camera facing P2 (2.5 m) and snaps -> P2 dazzled + gallery increments
+	var f_base: Vector3 = poi["bessi_arrival"]
+	await place_player(p, f_base + Vector3(0, 0.15, 0), 0.0)
+	await place_player(q, f_base + Vector3(0, 0.15, -2.5), PI)
+	await look_at_point(p, q.head.global_position)
+	await look_at_point(q, p.head.global_position)
+	q.flash_dazzle_t = 0.0
+	await wait(0.15)
+	var p1_gal0 := p.photo_gallery.size()
+	await tap(KEY_P)
+	await wait(0.15)
+	mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await wait(0.08)
+	mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await wait(0.15)
+	await tap(KEY_E)
+	await wait(0.35)
+	var dazzle_val := q.flash_dazzle_t
+	var p1_gal1 := p.photo_gallery.size()
+	await tap(KEY_P)
+	await wait(0.1)
+	log_line("p8_flash_dazzle: p2_dazzle=%.2f p1_gallery=%d->%d" % [dazzle_val, p1_gal0, p1_gal1])
+	check(dazzle_val > 1.2 and (headless or p1_gal1 == p1_gal0 + 1),
+		"p8_flash_dazzle: p2_dazzle=%.2f (>1.2) gallery=%d->%d" % [dazzle_val, p1_gal0, p1_gal1])
 	mood.set_now(0.62)
 
 

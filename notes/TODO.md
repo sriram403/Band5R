@@ -6,6 +6,14 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] **#8 The photo (Bessi beach): BUILT & PROVED in `../photo` (`g17` `e3f790c`, 2026-12-08 18:10 IST, ~1 h 42 min across 5 fresh Neon jobs); video sent for user OK before merge & push.**
+      Gate 1 + Gate 2 agreed ("all recs" + hidden buried stone button under Naresh's spot: invisible, 2 s stand -> click
+      + sand puff -> raises roses; beam timing dropped). Hand-over + LIVE STATUS: `notes/handoff_photo.md`.
+      - [x] Job 1 (`notes/photo/job1_beach_layout.md`, `fd65eff`, ~21 min): lived-in beach layout, car park + bollards (verified blocking van), decoys, lighthouse fix, surf splash, jump arrival.
+      - [x] Job 2 (`notes/photo/job2_phone_camera_battery.md`, `c4175e2`, ~22 min): clean Naresh photo capture, phone UI overlap fix, photo zoom, viewfinder, side-by-side review, gallery, battery + 10 s van charger.
+      - [x] Job 3 (`notes/photo/job3_button_logic_fun.md`, `72afa33`, ~11 min): invisible buried stone button (2 s click + sand puff -> roses), alignment eval, flash dazzle + Naresh/creature hooks, hints.
+      - [x] Job 4 (`notes/photo/job4_checks_and_plants.md`, `5b0f96d`, ~21 min): 10/10 planted-bug proofs PROVED + legacy `beach,photo,roses` 3/3 PASS (fixed kerb ramps + 125-136 fps).
+      - [x] Job 5 (`notes/photo/job5_walk_and_video.md`, `e3f790c`, ~19 min): clean real-input co-op walk + unbroken 25 fps recorded video `../photo/appdata/videos/photo_puzzle_only.mp4` (`02:05`), all 6 frame grids inspected. Waiting for user OK to merge & push.
 - [x] **NEON TRIAL: the tower walk finished by Gemini 4 Neon, merged into `main` and pushed (2026-12-05, user OK = A).**
       All 18 steps passed in one unbroken fresh 25 fps recorded take (`tower_20261204_234038_6040`, `DONE` in 573 s,
       0 contacts, 0 alerts, stealth unseen); clean menu-trimmed video `adopt/appdata/videos/tower_puzzle_only.mp4`

@@ -140,6 +140,7 @@ const SALT_PANS := Vector3(1690, 0, -1120)
 const RADIO_MAST := Vector3(-600, 0, -1300)
 const NARESH_HOME := Vector3(-1605, 0, -950)
 const END_TOWER := Vector3(-1300, 0, 900)
+const BESSI_CARPARK := Vector3(1843, 0, 856)     ## south beach car park beside the promenade
 
 ## Flat pads under buildings (centre, flat radius, blend distance).
 const PADS := [
@@ -153,6 +154,7 @@ const PADS := [
 	{"pos": FISHING_VILLAGE, "radius": 30.0, "blend": 12.0},
 	{"pos": SALT_PANS, "radius": 42.0, "blend": 12.0},
 	{"pos": WINDMILL, "radius": 9.0, "blend": 10.0},   # level under the four legs (puzzle #2)
+	{"pos": BESSI_CARPARK, "radius": 15.0, "blend": 8.0},   # south beach car park (#8)
 ]
 
 ## Places kept clear of scattered trees (centre, radius).

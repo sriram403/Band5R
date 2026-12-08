@@ -110,46 +110,58 @@ func _scatter() -> void:
 				for f in 5:
 					var fx := x + rng.randf_range(-2.5, 2.5)
 					var fz := z + rng.randf_range(-2.5, 2.5)
-					flowers.append(_xf(Vector3(fx, _h(fx, fz) + 0.18, fz), 0.0, Vector3.ONE * rng.randf_range(0.8, 1.3)))
-					flower_cols.append(col)
+					var fs := rng.randf_range(0.8, 1.3)
+					if not _in_bessi_carpark(fx, fz):
+						flowers.append(_xf(Vector3(fx, _h(fx, fz) + 0.18, fz), 0.0, Vector3.ONE * fs))
+						flower_cols.append(col)
 			continue
 
+		var skip_cp := _in_bessi_carpark(x, z)
 		var y := lerpf(lerpf(g_h[gk], g_h[gk + 1], tx), lerpf(g_h[gk + gn], g_h[gk + gn + 1], tx), tz) if inside else _h(x, z)
 		if kind < 0.46:
 			var s := rng.randf_range(0.85, 1.5)
 			var yaw := rng.randf_range(0, TAU)
-			trunks.append(_xf(Vector3(x, y + 1.5 * s, z), yaw, Vector3(s, s, s)))
-			pines.append(_xf(Vector3(x, y + 5.4 * s, z), yaw, Vector3(s, s, s)))
-			pine_cols.append(C_LEAF_A.lerp(C_LEAF_C, rng.randf()))
-			_tile_shape(bodies, colliders, x, z, _cylinder(0.55 * s, 6.0 * s), Vector3(x, y + 3.0, z))
-			tree_pts.append(Vector3(x, y, z))
+			var pcol := C_LEAF_A.lerp(C_LEAF_C, rng.randf())
+			if not skip_cp:
+				trunks.append(_xf(Vector3(x, y + 1.5 * s, z), yaw, Vector3(s, s, s)))
+				pines.append(_xf(Vector3(x, y + 5.4 * s, z), yaw, Vector3(s, s, s)))
+				pine_cols.append(pcol)
+				_tile_shape(bodies, colliders, x, z, _cylinder(0.55 * s, 6.0 * s), Vector3(x, y + 3.0, z))
+				tree_pts.append(Vector3(x, y, z))
 		elif kind < 0.80:
 			var s2 := rng.randf_range(0.9, 1.7)
 			var yaw2 := rng.randf_range(0, TAU)
-			trunks.append(_xf(Vector3(x, y + 1.6 * s2, z), yaw2, Vector3(s2, s2, s2)))
-			blobs.append(_xf(Vector3(x, y + 4.2 * s2, z), yaw2, Vector3(s2, s2 * 0.85, s2)))
-			blob_cols.append(C_LEAF_B.lerp(C_LEAF_A, rng.randf()))
-			_tile_shape(bodies, colliders, x, z, _cylinder(0.6 * s2, 6.0 * s2), Vector3(x, y + 3.0, z))
-			tree_pts.append(Vector3(x, y, z))
+			var bcol := C_LEAF_B.lerp(C_LEAF_A, rng.randf())
+			if not skip_cp:
+				trunks.append(_xf(Vector3(x, y + 1.6 * s2, z), yaw2, Vector3(s2, s2, s2)))
+				blobs.append(_xf(Vector3(x, y + 4.2 * s2, z), yaw2, Vector3(s2, s2 * 0.85, s2)))
+				blob_cols.append(bcol)
+				_tile_shape(bodies, colliders, x, z, _cylinder(0.6 * s2, 6.0 * s2), Vector3(x, y + 3.0, z))
+				tree_pts.append(Vector3(x, y, z))
 		elif kind < 0.90:
 			var s3 := rng.randf_range(0.5, 2.4)
 			var ryaw := rng.randf_range(0, TAU)
 			var rys := rng.randf_range(0.5, 0.9)
 			var rzs := rng.randf_range(0.8, 1.2)
-			rocks.append(_xf(Vector3(x, y + s3 * 0.25, z), ryaw, Vector3(s3, s3 * rys, s3 * rzs)))
-			rock_cols.append(C_ROCK.lightened(rng.randf_range(-0.12, 0.12)))
-			# A sphere rather than a box: the capsule can ride up over the low
-			# ones instead of catching on a vertical edge.
-			if s3 > 0.8:
-				var sph := SphereShape3D.new()
-				sph.radius = s3 * 0.72
-				# top of the sphere matches the top of the (squashed) rock
-				_tile_shape(bodies, colliders, x, z, sph, Vector3(x, y + s3 * 0.25 + s3 * rys - sph.radius, z))
+			var rcol := C_ROCK.lightened(rng.randf_range(-0.12, 0.12))
+			if not skip_cp:
+				rocks.append(_xf(Vector3(x, y + s3 * 0.25, z), ryaw, Vector3(s3, s3 * rys, s3 * rzs)))
+				rock_cols.append(rcol)
+				# A sphere rather than a box: the capsule can ride up over the low
+				# ones instead of catching on a vertical edge.
+				if s3 > 0.8:
+					var sph := SphereShape3D.new()
+					sph.radius = s3 * 0.72
+					# top of the sphere matches the top of the (squashed) rock
+					_tile_shape(bodies, colliders, x, z, sph, Vector3(x, y + s3 * 0.25 + s3 * rys - sph.radius, z))
 		else:
 			var s4 := rng.randf_range(0.7, 1.6)
-			bushes.append(_xf(Vector3(x, y + 0.35 * s4, z), rng.randf_range(0, TAU),
-				Vector3(s4, s4 * 0.8, s4)))
-			bush_cols.append(C_LEAF_C.lerp(C_LEAF_B, rng.randf()))
+			var byaw := rng.randf_range(0, TAU)
+			var bscol := C_LEAF_C.lerp(C_LEAF_B, rng.randf())
+			if not skip_cp:
+				bushes.append(_xf(Vector3(x, y + 0.35 * s4, z), byaw,
+					Vector3(s4, s4 * 0.8, s4)))
+				bush_cols.append(bscol)
 
 	var logs: Array[Transform3D] = []
 	var t_under := Time.get_ticks_msec()
@@ -222,6 +234,18 @@ func _scatter() -> void:
 	world.add_child(_tiled("Reeds", reed_mesh, ToonMat.make(Color(0.46, 0.58, 0.28), 0.0), reeds, [], 450.0))
 	world.add_child(_tiled("Wildflowers", flower_mesh, ToonMat.make(Color.WHITE, 0.0), flowers, flower_cols, 350.0, false))
 	world.add_child(colliders)
+
+
+## Keep the Bessi south car park and its road-loop approach clear of scattered
+## trees/rocks without shifting the scatter RNG anywhere else on the map.
+static func _in_bessi_carpark(x: float, z: float) -> bool:
+	if x < 1790.0 or x > 1910.0 or z < 715.0 or z > 910.0:
+		return false
+	var p := Vector2(x, z)
+	if p.distance_to(Vector2(BESSI_CARPARK.x, BESSI_CARPARK.z)) < 32.0:
+		return true
+	# clean driveable corridor from the SE Bessi road loop down into the car park
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(1816.0, 730.0), Vector2(1840.0, 848.0))) < 15.0
 
 
 ## Woods a van can't drive through (the user, 2026-10-07). Where trees stand

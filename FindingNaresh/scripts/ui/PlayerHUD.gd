@@ -31,6 +31,7 @@ var _note: PanelContainer
 var _note_text: RichTextLabel
 var _note_time := 0.0
 var map_view: PaperMap
+var phone_panel: PhonePanel
 var _objective: Label
 var _objective_hint: Label
 var wheel: CommandWheel
@@ -207,6 +208,7 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	var phone := PhonePanel.new()
 	phone.player = p
 	add_child(phone)
+	phone_panel = phone
 
 	# what Naresh says, as a subtitle over the bottom of the view
 	_speech = _label(19, Color(0.72, 1.0, 0.72))
@@ -369,6 +371,30 @@ func _process(delta: float) -> void:
 	if _flash != null:
 		_flash_t = maxf(0.0, _flash_t - delta)
 		_flash.color.a = 0.95 * clampf(_flash_t / maxf(_flash_len, 0.01), 0.0, 1.0)
+	if _cam_flash != null:
+		_cam_flash_t = maxf(0.0, _cam_flash_t - delta)
+		var ca := 0.92 * clampf(_cam_flash_t / maxf(_cam_flash_len, 0.01), 0.0, 1.0)
+		_cam_flash.color.a = ca
+		_cam_flash.visible = ca > 0.005
+	if player.flash_dazzle_t > 0.001:
+		if _flash_dazzle == null:
+			_flash_dazzle = ColorRect.new()
+			_flash_dazzle.name = "FlashDazzle"
+			_flash_dazzle.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_flash_dazzle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_flash_dazzle.color = Color(1.0, 0.99, 0.95, 0.0)
+			add_child(_flash_dazzle)
+		var da := 0.90 * clampf(player.flash_dazzle_t / maxf(player._flash_dazzle_len, 0.01), 0.0, 1.0)
+		_flash_dazzle.color = Color(1.0, 0.99, 0.95, da)
+		_flash_dazzle.visible = da > 0.005
+	elif _flash_dazzle != null and _flash_dazzle.visible:
+		_flash_dazzle.color.a = 0.0
+		_flash_dazzle.visible = false
+	_update_charge_ui()
+	var charger_aim: bool = player.current_target != null and is_instance_valid(player.current_target) and player.current_target.get_meta("phone_charger", false)
+	_prompt.visible = (not player.phone_open or charger_aim) and not player.phone_charging and _prompt.text != ""
+	var phone_full := player.phone_open and (player.phone_mode != "messages" or player.phone_review_tex != null)
+	_crosshair.visible = not phone_full and not player.map_open and not player.plan_open and not player.journal_open
 	var seated := player.seat != null
 	_update_hint(delta, seated)
 	_gauges.visible = seated
@@ -406,7 +432,7 @@ func _process(delta: float) -> void:
 		_warn.text = w
 	else:
 		_warn.text = ""
-		_role.text = "on foot" + ("  ·  sprinting" if player.dev and player.dev.held("sprint") else "")
+		_role.text = "on foot" + ("  ·  sprinting" if player.dev and player.dev.held("sprint") and not player.phone_open else "")
 	if player.dev and not player.dev.active and not player.dev.kept.is_empty():
 		_role.text += "  ·  HOLDING %s (TAB back to let go)" % player.dev.kept_text()
 	# solo, one view at a time: the one you play says what the other's keeping held
@@ -497,6 +523,73 @@ func steam_flash(seconds: float) -> void:
 		add_child(_flash)
 	_flash_t = seconds
 	_flash_len = seconds
+
+
+## #8 Job 2: brief white camera shutter flash pulse fading over `seconds`.
+var _cam_flash: ColorRect
+var _cam_flash_t := 0.0
+var _cam_flash_len := 0.22
+## #8 Job 3: partner camera flash dazzle overlay (fades from 0.90 to 0.0 over 2.0 s).
+var _flash_dazzle: ColorRect
+func camera_flash(seconds := 0.22) -> void:
+	if _cam_flash == null:
+		_cam_flash = ColorRect.new()
+		_cam_flash.name = "CameraFlash"
+		_cam_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_cam_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cam_flash.color = Color(1.0, 0.99, 0.96, 0.0)
+		add_child(_cam_flash)
+	_cam_flash.visible = true
+	_cam_flash_t = seconds
+	_cam_flash_len = seconds
+
+
+## #8 Job 2: van dashboard phone charger 10 s progress bar.
+var _charge_panel: PanelContainer
+var _charge_lbl: Label
+var _charge_fill: ColorRect
+func _update_charge_ui() -> void:
+	if not player.phone_charging:
+		if _charge_panel != null:
+			_charge_panel.visible = false
+		return
+	if _charge_panel == null:
+		_charge_panel = PanelContainer.new()
+		_charge_panel.name = "PhoneChargePanel"
+		_charge_panel.set_anchors_preset(Control.PRESET_CENTER)
+		_charge_panel.offset_left = -180
+		_charge_panel.offset_right = 180
+		_charge_panel.offset_top = 48
+		_charge_panel.offset_bottom = 110
+		_charge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.06, 0.08, 0.10, 0.88)
+		sb.border_color = Color(0.32, 0.84, 0.48, 0.90)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(10)
+		_charge_panel.add_theme_stylebox_override("panel", sb)
+		add_child(_charge_panel)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 6)
+		_charge_panel.add_child(vb)
+		_charge_lbl = _label(17, Color(0.76, 0.98, 0.80))
+		_charge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(_charge_lbl)
+		var back := ColorRect.new()
+		back.color = Color(0.18, 0.20, 0.22, 0.95)
+		back.custom_minimum_size = Vector2(320, 10)
+		vb.add_child(back)
+		_charge_fill = ColorRect.new()
+		_charge_fill.color = Color(0.34, 0.88, 0.48)
+		_charge_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+		back.add_child(_charge_fill)
+	_charge_panel.visible = true
+	var secs_left := maxi(1, ceili(player.phone_charge_left))
+	_charge_lbl.text = "Charging phone in van... %ds" % secs_left
+	var frac := clampf(1.0 - player.phone_charge_left / PlayerRig.PHONE_CHARGE_S, 0.0, 1.0)
+	_charge_fill.anchor_right = frac
+	_charge_fill.offset_right = 0
 
 
 ## #6 S3: the hold-your-breath bar under the middle of the view.

@@ -89,11 +89,14 @@ const PLACES := [
 		["coast_tower_deck", "Coast watchtower deck", "The first sight of the sea."],
 	]],
 	["Bessi and the coast", [
+		["bessi_arrival", "Bessi south arrival", "South promenade beside the car park and bollards."],
+		["bessi_carpark", "Bessi south car park", "Paved car park with low stone bollards."],
 		["beach", "Bessi beach", "Milestone E."],
 		["roses", "The Five Roses", "The plaza on the dune."],
 		["memorial", "The memorial", "On the sand, its spire in line with the lighthouse."],
 		["promenade_north", "The promenade", "The stalls, lit and empty; a radio in one of them."],
-		["radio_stall", "The radio stall", "The one playing softly."],
+		["radio_stall", "The radio stall", "The Radio Chai Stall with Naresh's note."],
+		["photo_ledge", "Camera stone ledge", "The weathered stone perch at the photo spot."],
 		["photo_spot", "The photo spot (E3)", "Where Naresh's photo was taken: the lamp just over the spire."],
 		["fishing_village", "Fishing village", "The coast road north."],
 		["net_shed", "The net shed", "In the fishing village."],
@@ -685,7 +688,7 @@ func run(action: String, arg = null) -> void:
 ## by (for the storm, at the start of the coast road, ready to go).
 ## [poi, what the note calls it]
 const STEP_PLACES := {
-	"photo": ["beach", "the beach"],
+	"photo": ["bessi_arrival", "the south promenade beside the parked van"],
 	"roses": ["photo_spot", "the photo spot"],
 	"naresh": ["roses", "the Five Roses"],
 	"look_around": ["camp", "his camp"],
@@ -772,6 +775,9 @@ func go_to_step(id: String) -> String:
 		van_to(road.point(i0), atan2(-road.forward(i0).x, -road.forward(i0).z))
 		c.repair_all()
 		at = c.global_transform * Vector3(-3.2, 0, -1.0)
+	elif id == "photo":
+		_photo_jump()
+		return String(spec[1])
 	elif id == "mast":
 		var road_at: Vector3 = poi["mast_road"]
 		van_to(van_spot(road_at), 0.0)
@@ -961,6 +967,16 @@ func play_puzzle(k: int) -> String:
 		st.flags["leak_started"] = true
 		st.flags.erase("leak_fixed")
 		boot.camper.coolant_leak = true
+	if e[0] == "The photo":
+		st.flags.erase("photo_sent")
+		st.flags.erase("photo_spot")
+		st.photo_texture = null
+		var bessi := get_tree().get_first_node_in_group("bessi") as Bessi
+		if bessi != null:
+			bessi.reset()
+		var ro := get_tree().get_first_node_in_group("roses") as Roses
+		if ro != null:
+			ro.reset()
 	if st.index_of(e[1]) < st.index_of("photo"):
 		# the way out is bright (a jump back from the dark return)
 		var mood := get_tree().get_first_node_in_group("mood") as Mood
@@ -969,6 +985,63 @@ func play_puzzle(k: int) -> String:
 			# by itself (it stayed 1.0): the jump sets it (plant jump_bright keeps it 1.0)
 			mood.set_now(0.62 if e[1] == "tower" and not Plant.on("jump_bright") else 1.0)
 	return "%d. %s: reset, the story at its step, you're there." % [k + 1, where]
+
+
+## #8 (The photo): park the van cleanly in the south car park, drop both players
+## side by side on foot at bessi_arrival facing north up the promenade, set dusk
+## immediately, hand over binoculars & map+napin, and reset Bessi & Roses.
+func _photo_jump() -> void:
+	var poi: Dictionary = boot.builder.poi
+	var c: Camper = boot.camper
+	var van_at: Vector3 = poi["photo_spot"] + Vector3(-4.0, 0.0, 6.0) if Plant.on("p8_van_on_prom") else poi.get("bessi_van_park", poi["beach"] + Vector3(-18, 0, 6))
+	van_to(van_at, Bessi.VAN_PARK_YAW)
+	c.repair_all()
+	c.engine_on = false
+	c.parking_brake = true
+	c.set_headlights(false)
+	var arr: Vector3 = poi.get("bessi_arrival", poi["beach"])
+	var taken: Array[Vector3] = []
+	var offsets := [-1.1, 1.1]
+	for i in boot.players.size():
+		var p: PlayerRig = boot.players[i]
+		if p.seat != null:
+			p.exit_vehicle()
+		var spot := safe_spot(arr + Vector3(float(offsets[mini(i, 1)]), 0.0, 0.0), taken)
+		taken.append(spot)
+		p.global_position = spot
+		p.yaw = 0.0      # facing north (-Z) along the promenade, side by side
+		p.rotation.y = p.yaw
+		p.pitch = 0.0
+		p.velocity = Vector3.ZERO
+		p._plan_vel = Vector2.ZERO
+		p.has_binoculars = true
+		p.set_phone_open(false)
+		p.cancel_phone_charging(false)
+		p.photo_gallery.clear()
+		p.gallery_index = 0
+		p.phone_battery = 0.16 if i == 1 else 1.0
+		p._dead_beeped = false
+		p.flash_dazzle_t = 0.0
+		p.reset_physics_interpolation()
+	boot.story.flags.erase("photo_sent")
+	boot.story.flags.erase("photo_spot")
+	boot.story.photo_texture = null
+	boot.story.flags["photo_battery_init"] = true
+	boot.story.flags.erase("photo_battery_restored")
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood != null:
+		mood.set_now(0.4)
+	var ms: MapState = boot.map_state
+	if ms != null:
+		if ms.holder < 0:
+			ms.holder = 1
+		ms.find_napin()
+	var bessi := get_tree().get_first_node_in_group("bessi") as Bessi
+	if bessi != null:
+		bessi.reset()
+	var ro := get_tree().get_first_node_in_group("roses") as Roses
+	if ro != null:
+		ro.reset()
 
 
 ## #7 (spec L0, review #15): the van parked in the lay-by ~90 m from the tower, facing down the road towards it,

@@ -1,0 +1,32 @@
+{
+ "01_arrive_and_zoom": {
+  "date": "2026-12-08",
+  "game_s": 13.15,
+  "hash": "4c4c7c0f75493d22",
+  "run": "photo_20261208_175607_17700"
+ },
+ "02_radio_stall_note": {
+  "date": "2026-12-08",
+  "game_s": 18.001,
+  "hash": "25199d9cb6cfef42",
+  "run": "photo_20261208_175607_17700"
+ },
+ "03_walk_north_and_scout_clues": {
+  "date": "2026-12-08",
+  "game_s": 66.0,
+  "hash": "fb745ee4342a3362",
+  "run": "photo_20261208_175607_17700"
+ },
+ "04_ledge_viewfinder_and_pose": {
+  "date": "2026-12-08",
+  "game_s": 10.466,
+  "hash": "04baf643836a55f6",
+  "run": "photo_20261208_175607_17700"
+ },
+ "05_match_snap_button_and_smoke": {
+  "date": "2026-12-08",
+  "game_s": 13.284,
+  "hash": "5899f9a08af9632c",
+  "run": "photo_20261208_175607_17700"
+ }
+}
