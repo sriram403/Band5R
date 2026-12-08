@@ -1764,3 +1764,10 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
     errors, 5m11s wall).
   - Legacy regression `tools/run_test.sh beach,photo,roses`: **3 / 3 scenarios PASS, 0 failures, 0 script errors**
     (`beach` 29.1 s / 125 fps, `photo` 14.4 s, `roses` 43.6 s). Detail in `notes/photo/job4_result.md`.
+  - **Job 5 — Clean real-input co-op walkthrough & unbroken 25 fps video:** `tools/live/make_photo.py` ->
+    `tools/live/photo.json` + `tools/live/photo.times.json` (5 steps, split-screen KBM + Gamepad 0, zero teleports
+    after `Puzzles -> The photo`). Watched trial `tools/play_walk.sh photo --fresh` passed 5/5 in 121 game s (0
+    script errors, `all_match: true`); unbroken 25 fps Movie Maker take `tools/record_walk.sh photo --fresh` passed
+    5/5 -> `appdata/videos/photo.mp4` (129.88 s) and menu-trimmed `appdata/videos/photo_puzzle_only.mp4` (124.88 s,
+    `02:05`, H.264 1600x900 @ 25 fps + AAC 48 kHz stereo). All 6 frame grids (`photo_grid_full.jpg` through
+    `photo_grid_05_snap_clunk_4fps.jpg`) inspected visually. Detail in `notes/photo/job5_result.md`.

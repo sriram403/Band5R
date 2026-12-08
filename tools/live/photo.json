@@ -1,0 +1,760 @@
+{
+ "name": "photo",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "01_arrive_and_zoom",
+   "tspeed": 1,
+   "max": 40,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The photo"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.world.find_child('PromenadeSign', true, false).global_position + Vector3(0, 1.72, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.9
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "poi:bessi_van_park"
+    },
+    {
+     "do": "wait",
+     "s": 0.9
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": [
+      1869.0,
+      2.8,
+      790.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": [
+      1872.0,
+      2.8,
+      790.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.flags.has('photo_sent') and boot.story.photo_texture != null",
+     "max": 12.0
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RIGHT"
+    },
+    {
+     "do": "wait",
+     "s": 1.8
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RB"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RB"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RB"
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RIGHT"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "photo arrived and inspected cleanly",
+     "expr": "boot.story.current()['id'] == 'photo' and boot.story.flags.has('photo_sent') and not p2().phone_open and p2().phone_battery > 0.14",
+     "within": 35
+    }
+   ]
+  },
+  {
+   "name": "02_radio_stall_note",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1868.8,
+      0.0,
+      830.0
+     ],
+     "arrive": 0.9,
+     "max": 18
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1868.8,
+      0.0,
+      805.0
+     ],
+     "arrive": 0.8,
+     "max": 18
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "poi:radio_stall",
+     "arrive": 0.5,
+     "max": 12
+    },
+    {
+     "do": "pad_down",
+     "btn": "L3"
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1871.5,
+      0.0,
+      830.0
+     ],
+     "arrive": 0.9,
+     "max": 18
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1871.5,
+      0.0,
+      805.0
+     ],
+     "arrive": 0.8,
+     "max": 18
+    },
+    {
+     "do": "pad_up",
+     "btn": "L3"
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:boot.world.find_child('NareshNote_bessi_radio_chai', true, false).global_position + Vector3(0, 0.4, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.world.find_child('NareshNote_bessi_radio_chai', true, false).global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2.8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": [
+      1874.0,
+      2.8,
+      760.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    }
+   ],
+   "expect": [
+    {
+     "name": "Naresh's radio stall note read",
+     "expr": "note_read('bessi_radio_chai')",
+     "within": 40
+    }
+   ]
+  },
+  {
+   "name": "03_walk_north_and_scout_clues",
+   "tspeed": 2,
+   "max": 120,
+   "do": [
+    {
+     "do": "pad_down",
+     "btn": "L3"
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1876.5,
+      0.0,
+      750.0
+     ],
+     "arrive": 1.2,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1880.5,
+      0.0,
+      700.0
+     ],
+     "arrive": 1.2,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1876.5,
+      0.0,
+      660.0
+     ],
+     "arrive": 1.2,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1874.5,
+      0.0,
+      633.0
+     ],
+     "arrive": 1.0,
+     "max": 20
+    },
+    {
+     "do": "pad_up",
+     "btn": "L3"
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1874.8,
+      0.0,
+      625.0
+     ],
+     "arrive": 0.6,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "poi:photo_ledge"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1871.0,
+      0.0,
+      802.0
+     ],
+     "arrive": 1.0,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1876.5,
+      0.0,
+      750.0
+     ],
+     "arrive": 1.2,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1880.5,
+      0.0,
+      700.0
+     ],
+     "arrive": 1.2,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1876.5,
+      0.0,
+      660.0
+     ],
+     "arrive": 1.2,
+     "max": 25
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1875.5,
+      0.0,
+      633.0
+     ],
+     "arrive": 0.9,
+     "max": 20
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1882.5,
+      0.0,
+      633.0
+     ],
+     "arrive": 0.8,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1891.6,
+      0.0,
+      618.4
+     ],
+     "arrive": 0.5,
+     "max": 22
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.world.find_child('FallenSignArea', true, false).global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": [
+      1909.2,
+      2.2,
+      598.4
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1909.2,
+      0.0,
+      598.4
+     ],
+     "arrive": 0.6,
+     "max": 25
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.world.find_child('MastBoat', true, false).get_node('BoatArea').global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.8
+    },
+    {
+     "do": "tap",
+     "key": "T"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": [
+      1893.0,
+      2.2,
+      608.5
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    }
+   ],
+   "expect": [
+    {
+     "name": "P2 at ledge approach, P1 at Boat 07",
+     "expr": "p1().global_position.distance_to(boot.builder.poi['mast_boat']) < 5.0 and p2().global_position.distance_to(boot.builder.poi['photo_ledge']) < 5.0",
+     "within": 115
+    }
+   ]
+  },
+  {
+   "name": "04_ledge_viewfinder_and_pose",
+   "tspeed": 1,
+   "max": 60,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1875.55,
+      0.0,
+      625.0
+     ],
+     "arrive": 0.25,
+     "max": 10
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:boot.builder.poi['photo_ledge'] + Vector3(1.5, 0.9, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": -0.6
+    },
+    {
+     "do": "pad_tap",
+     "btn": "A"
+    },
+    {
+     "do": "wait",
+     "s": 0.32
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": 0.0
+    },
+    {
+     "do": "wait",
+     "s": 0.18
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": -0.6
+    },
+    {
+     "do": "pad_tap",
+     "btn": "A"
+    },
+    {
+     "do": "wait",
+     "s": 0.32
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": 0.0
+    },
+    {
+     "do": "wait",
+     "s": 0.22
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "poi:photo_ledge",
+     "arrive": 0.3,
+     "max": 8
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi').photo_xf.origin - get_tree().get_first_node_in_group('bessi').photo_xf.basis.z * 35.0"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RIGHT"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LT",
+     "v": 1.0
+    },
+    {
+     "do": "wait",
+     "s": 0.15
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LT",
+     "v": 0.0
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi').photo_xf.origin - get_tree().get_first_node_in_group('bessi').photo_xf.basis.z * 35.0"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1893.0,
+      0.0,
+      608.5
+     ],
+     "arrive": 0.9,
+     "max": 18
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1882.2,
+      0.0,
+      620.0
+     ],
+     "arrive": 0.45,
+     "max": 15
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "poi:photo_ledge"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "P2 perched on ledge with aligned viewfinder, P1 staged for pose",
+     "expr": "p2().phone_open and p2().phone_mode == 'camera' and get_tree().get_first_node_in_group('bessi').evaluate_shot(p2())['on_ledge'] and get_tree().get_first_node_in_group('bessi').evaluate_shot(p2())['far_aligned'] and get_tree().get_first_node_in_group('bessi').evaluate_shot(p2())['cross_aligned'] and get_tree().get_first_node_in_group('bessi').evaluate_shot(p2())['facing_ok'] and not get_tree().get_first_node_in_group('bessi').button_clicked",
+     "within": 55
+    }
+   ]
+  },
+  {
+   "name": "05_match_snap_button_and_smoke",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "poi:naresh_photo_spot",
+     "arrive": 0.35,
+     "max": 10
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:p2().head.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.15
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "RIGHT"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi').button_clicked and boot.story.flags.has('photo_spot')",
+     "max": 4.5
+    },
+    {
+     "do": "wait",
+     "s": 2.2
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses')._sea_at + Vector3(0, 3.0, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses')._sea_at + Vector3(0, 3.0, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('roses').phase in ['smoke', 'rising', 'up']",
+     "max": 12.0
+    },
+    {
+     "do": "wait",
+     "s": 4.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "match snapped, buried button clicked, Five Roses smoke rolling in",
+     "expr": "boot.story.flags.has('photo_spot') and get_tree().get_first_node_in_group('bessi').button_clicked and get_tree().get_first_node_in_group('bessi').last_snap_eval.get('all_match', false) and boot.story.current()['id'] == 'roses' and get_tree().get_first_node_in_group('roses').phase in ['smoke', 'rising', 'up'] and p2().photo_gallery.size() >= 1",
+     "within": 40
+    }
+   ]
+  }
+ ]
+}
