@@ -48,6 +48,8 @@ const KEYS := {
 	"tag": KEY_T,
 	# the driver's horn (heard 150 m away, by everything)
 	"horn": KEY_Q,
+	# on-foot partner call-out / whistle (heard 32 m away, Naresh waves back)
+	"whistle": KEY_Q,
 	# give Naresh a job (hold for the wheel): on foot or from the passenger seat
 	"command": KEY_V,
 }
@@ -65,7 +67,7 @@ const BUTTONS := {
 	"map": JOY_BUTTON_DPAD_DOWN, "throw": JOY_BUTTON_RIGHT_SHOULDER, "swap_seat": JOY_BUTTON_LEFT_SHOULDER,
 	"handbrake": JOY_BUTTON_B, "ignition": JOY_BUTTON_DPAD_UP,
 	"headlights": JOY_BUTTON_DPAD_LEFT, "hint": JOY_BUTTON_RIGHT_STICK,
-	"recover": JOY_BUTTON_BACK, "horn": JOY_BUTTON_LEFT_STICK,
+	"recover": JOY_BUTTON_BACK, "horn": JOY_BUTTON_LEFT_STICK, "whistle": JOY_BUTTON_LEFT_STICK,
 	"map_place": JOY_BUTTON_A, "map_remove": JOY_BUTTON_X,
 	"map_next": JOY_BUTTON_RIGHT_SHOULDER, "map_prev": JOY_BUTTON_LEFT_SHOULDER,
 	"map_zoom_in": JOY_BUTTON_Y, "map_zoom_out": JOY_BUTTON_B,
@@ -139,6 +141,7 @@ func glyph(action: String) -> String:
 			"zoom_in": return "RB"
 			"zoom_out": return "LB"
 			"horn": return "L3"
+			"whistle": return "L3"
 			"command": return "D-Up"
 			"fwd": return "Stick up"
 			"back": return "Stick down"
@@ -169,6 +172,7 @@ func glyph(action: String) -> String:
 		"tag": return "T"
 		"zoom": return "RMB"
 		"horn": return "Q"
+		"whistle": return "Q"
 		"command": return "V"
 		"fwd": return "W"
 		"back": return "S"

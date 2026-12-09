@@ -22,6 +22,12 @@ const ORDER := ["windmill", "water", "ramp", "wave", "star"]       ## the way yo
 ## Which carving each rose (ring slot 0-4, round the plaza) has: not in order
 ## round the ring, so it's the journey that tells you, not the layout.
 const SLOT_SYMBOL := ["ramp", "star", "windmill", "wave", "water"]
+const CRUSTED_SYMBOLS := ["ramp", "wave"]          ## two non-first carvings packed with coastal dune sand
+const BRUSH_S := 1.5                               ## s holding E / X to brush sand off a crusted carving
+const SEAL_RADIUS := 2.35                          ## m horizontal radius of each floor pressure seal
+const STEP_OFF_GRACE := 0.25                       ## s grace before stepping off the live seal resets the roses
+const HOLD_MAX_S := 22.0                           ## s max hold before the smoke surge throws the holder clear
+const HOLD_WARN_S := 16.0                          ## s hold time when urgent warning pulsing & boot mist begin
 const SINK := 48.0                 ## m below the plaza while sunk
 const SMOKE_S := 7.5               ## s of smoke rolling in before they rise
 const AFTER_PHOTO := 6.0           ## s after the photo spot is found before the smoke comes
@@ -60,6 +66,15 @@ var _channel_mats: Array[StandardMaterial3D] = []
 var _medallion_ring_mat: StandardMaterial3D
 var _bowl_heart: Node3D
 var _bowl_light: OmniLight3D
+var live_slot := -1                       ## currently held rose slot waiting for partner to wake the next
+var hold_t := 0.0                         ## s the current live_slot has been held
+var _step_off_t := 0.0                    ## s nobody has stood on live_slot's seal
+var _warned_hold := false                 ## true once the 16 s warning rumble & note have fired
+var _warn_puff_t := 0.0                   ## cooldown for boot-level warning mist puffs
+var brush_progress: Dictionary = {}       ## slot k -> s brushed (0..BRUSH_S), exposed for tests
+var _brush_frame: Dictionary = {}         ## slot k -> last physics frame hold_fn ran
+var _brush_sfx_t: Dictionary = {}         ## slot k -> cooldown between sand_brush scrapes
+var _sand_crusts: Dictionary = {}         ## slot k -> SandCrust Node3D covering a crusted carving
 static var _cloud_tex: ImageTexture = null
 
 
@@ -110,7 +125,7 @@ func _carving(b, k: int) -> StaticBody3D:
 	body.position = at
 	body.basis = Basis.looking_at(-to_c, Vector3.UP)     # the face (+Z) towards the centre
 	var frame_stone := ToonMat.make(Color(0.22, 0.21, 0.24), 0.022)
-	var face_stone := ToonMat.make(Color(0.47, 0.45, 0.42), 0.012)
+	var face_stone := ToonMat.make(Color(0.64, 0.61, 0.56), 0.012)
 	var cap_stone := ToonMat.make(Color(0.28, 0.27, 0.29), 0.02)
 	# Stepped coastal stone stele: foot, main body, top cap, and recessed lighter-slate panel
 	body.add_child(Build.box(Vector3(2.14, 0.28, 0.50), frame_stone, Vector3(0, 0.14, 0), Vector3.ZERO, "SteleFoot"))
@@ -120,19 +135,169 @@ func _carving(b, k: int) -> StaticBody3D:
 	var cs: CollisionShape3D = b._box_shape(Vector3(1.95, 2.35, 0.52), Transform3D(Basis(), Vector3(0, 1.18, 0)))
 	cs.name = "CarvingShape"
 	body.add_child(cs)
-	var glyph := _symbol(String(SLOT_SYMBOL[k]))
+	var sym := String(SLOT_SYMBOL[k])
+	var glyph := _symbol(sym)
 	glyph.position = Vector3(0, 1.22, 0.215)
 	body.add_child(glyph)
-	body.set_meta("tag_name", "the %s carving" % _symbol_name(String(SLOT_SYMBOL[k])))
+	if sym in CRUSTED_SYMBOLS:
+		var crust := _build_sand_crust(k)
+		crust.position = Vector3(0, 1.22, 0.22)
+		body.add_child(crust)
+		_sand_crusts[k] = crust
+	body.set_meta("tag_name", "the %s carving" % _symbol_name(sym))
 	body.set_meta("prompt", "Touch the carving")
 	body.set_meta("prompt_fn", func(_p) -> String:
 		if phase != "up" or open_amount[k] > 0.5:
 			return ""
+		if is_crusted(k):
+			var prog := float(brush_progress.get(k, 0.0))
+			if prog > 0.05:
+				return "Brushing sand... %d%%" % clampi(int(round(prog / BRUSH_S * 100.0)), 1, 99)
+			return "Hold E / X to brush sand off"
+		if _player_on_seal(k) == null:
+			return "Stand on the stone seal"
 		return "Touch the carving")
 	body.set_meta("callback", func(p): touch(k, p))
+	body.set_meta("hold_fn", func(p, dt: float): _brush(k, p, dt))
 	var root := (roses[k] as Node3D).get_parent()
 	root.add_child(body)
 	return body
+
+
+## Wind-blown coastal dune sand packed across a crusted carving panel so its symbol
+## is hidden until brushed clean (Q2).
+func _build_sand_crust(k: int) -> Node3D:
+	var crust := Node3D.new()
+	crust.name = "SandCrust"
+	var sand_main := ToonMat.make(Color(0.82, 0.74, 0.56), 0.012)
+	var sand_dark := ToonMat.make(Color(0.73, 0.64, 0.47), 0.012)
+	var sand_light := ToonMat.make(Color(0.88, 0.81, 0.64), 0.010)
+	# Core packed sand blanket fully covering the 1.56 x 1.56 relief panel
+	var core := Build.box(Vector3(1.58, 1.54, 0.13), sand_main, Vector3(0.0, -0.01, 0.055), Vector3.ZERO, "SandBlanket")
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crust.add_child(core)
+	# Organic wind-sculpted dune drifts & crusted ridges across the stone face
+	var drifts := [
+		[Vector3(-0.34, 0.28, 0.095), Vector3(0.78, 0.56, 0.11), Vector3(0, 0, -9.0), sand_light],
+		[Vector3(0.30, -0.14, 0.105), Vector3(0.84, 0.62, 0.12), Vector3(0, 0, 7.0), sand_main],
+		[Vector3(-0.18, -0.44, 0.115), Vector3(1.18, 0.44, 0.13), Vector3(0, 0, -4.0), sand_dark],
+		[Vector3(0.24, 0.46, 0.090), Vector3(0.76, 0.42, 0.10), Vector3(0, 0, 11.0), sand_dark],
+		[Vector3(-0.42, -0.10, 0.098), Vector3(0.62, 0.52, 0.11), Vector3(0, 0, 5.0), sand_light],
+		[Vector3(0.02, 0.06, 0.112), Vector3(0.92, 0.58, 0.11), Vector3(0, 0, -6.0), sand_main],
+	]
+	for di in drifts.size():
+		var d: Array = drifts[di]
+		var pos: Vector3 = d[0]
+		if k % 2 == 1:
+			pos.x = -pos.x
+		var sp := Build.sphere(0.5, d[3], pos, d[1], "Drift%d" % di)
+		sp.rotation_degrees = d[2]
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crust.add_child(sp)
+	# Heaped sand ledge drifted along the lower stone sill
+	var sill := Build.box(Vector3(1.74, 0.22, 0.22), sand_dark, Vector3(0.0, -0.74, 0.09), Vector3(8.0, 0.0, 0.0), "SandSill")
+	sill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crust.add_child(sill)
+	return crust
+
+
+## True if carving slot `k` is currently hidden under wind-blown coastal dune sand.
+func is_crusted(k: int) -> bool:
+	if k < 0 or k >= SLOT_SYMBOL.size():
+		return false
+	var sym := String(SLOT_SYMBOL[k])
+	if not (sym in CRUSTED_SYMBOLS):
+		return false
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st != null and st.flags.has("rose_brushed_" + sym):
+		return false
+	return true
+
+
+func _sync_crusts(st: Story) -> void:
+	for k in _sand_crusts.keys():
+		var crust := _sand_crusts[k] as Node3D
+		if crust == null or not is_instance_valid(crust):
+			continue
+		var sym := String(SLOT_SYMBOL[k])
+		var brushed := st != null and st.flags.has("rose_brushed_" + sym)
+		crust.visible = not brushed
+		if brushed:
+			crust.scale = Vector3.ONE
+			brush_progress.erase(k)
+
+
+func _brush(k: int, p: PlayerRig, dt: float) -> void:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if phase != "up" or st == null or not is_crusted(k):
+		return
+	_brush_frame[k] = Engine.get_physics_frames()
+	var prog := float(brush_progress.get(k, 0.0)) + dt
+	brush_progress[k] = prog
+	var frac := clampf(prog / BRUSH_S, 0.0, 1.0)
+	var crust := _sand_crusts.get(k) as Node3D
+	if crust != null and is_instance_valid(crust):
+		crust.scale = Vector3(1.0, 1.0, lerpf(1.0, 0.28, frac))
+	var sfx_cd := float(_brush_sfx_t.get(k, 0.0)) - dt
+	if sfx_cd <= 0.0:
+		_brush_sfx_t[k] = 0.42
+		var c := carvings[k] as Node3D
+		var face_pos := c.global_position + c.global_transform.basis.z * 0.35 + Vector3.UP * 1.22
+		Sfx.play3d("sand_brush", face_pos, 1.5, 0.08)
+		_sand_puff(face_pos, 10)
+	else:
+		_brush_sfx_t[k] = sfx_cd
+	if prog >= BRUSH_S:
+		var sym := String(SLOT_SYMBOL[k])
+		st.flags["rose_brushed_" + sym] = true
+		brush_progress.erase(k)
+		_brush_frame.erase(k)
+		_brush_sfx_t.erase(k)
+		if crust != null and is_instance_valid(crust):
+			crust.visible = false
+			crust.scale = Vector3.ONE
+		var c2 := carvings[k] as Node3D
+		var face_pos2 := c2.global_position + c2.global_transform.basis.z * 0.35 + Vector3.UP * 1.22
+		_sand_puff(face_pos2, 22)
+		Sfx.play3d("sand_brush", face_pos2, 2.0, 0.05)
+		Sfx.play3d("ui_ok", face_pos2, -2.0, 0.03)
+		p.say("You brush the packed dune sand off the stone, uncovering the carving.", 3.5)
+
+
+func _sand_puff(at: Vector3, count := 14) -> void:
+	var root := get_tree().get_first_node_in_group("world_root")
+	if root == null:
+		return
+	var pt := CPUParticles3D.new()
+	pt.one_shot = true
+	pt.emitting = true
+	pt.amount = count
+	pt.lifetime = 0.55
+	pt.explosiveness = 0.88
+	pt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pt.direction = Vector3(0.0, 0.25, 0.0)
+	pt.spread = 140.0
+	pt.initial_velocity_min = 0.7
+	pt.initial_velocity_max = 2.1
+	pt.gravity = Vector3(0.0, -3.8, 0.0)
+	pt.damping_min = 1.6
+	pt.damping_max = 2.8
+	pt.scale_amount_min = 0.40
+	pt.scale_amount_max = 0.90
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	sm.radial_segments = 6
+	sm.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.84, 0.76, 0.58, 0.58)
+	sm.material = mat
+	pt.mesh = sm
+	root.add_child(pt)
+	pt.global_position = at
+	pt.finished.connect(pt.queue_free)
 
 
 static func _symbol_name(s: String) -> String:
@@ -143,8 +308,8 @@ static func _symbol_name(s: String) -> String:
 func _symbol(s: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Symbol_" + s
-	var relief := ToonMat.make(Color(0.16, 0.15, 0.18), 0.008)
-	var accent := ToonMat.make(Color(0.24, 0.22, 0.25), 0.006)
+	var relief := ToonMat.make(Color(0.11, 0.10, 0.13), 0.008)
+	var accent := ToonMat.make(Color(0.20, 0.18, 0.21), 0.006)
 	match s:
 		"windmill":
 			# Tapered stone tower + circular hub + 4 bold crossed blades + base plinth
@@ -466,7 +631,7 @@ func begin() -> void:
 	phase = "smoke"
 	_t = 0.0
 	# A low billowing bank of white sea-smoke rolling in off the water onto the dune (~7.5 s)
-	_smoke_roll = _smoke(95, 9.0, Vector3(14.0, 1.0, 56.0), 0.28, 4.5, 7.5)
+	_smoke_roll = _smoke(56, 7.5, Vector3(14.0, 1.0, 52.0), 0.30, 4.0, 6.2)
 	_smoke_roll.global_position = _sea_at + Vector3(0, 1.4, 0)
 	_smoke_roll.direction = (Vector3(centre.x, _sea_at.y + 1.5, centre.z) - _sea_at).normalized()
 	_smoke_roll.spread = 8.0
@@ -570,6 +735,19 @@ func reset() -> void:
 	_t = 0.0
 	_bloom_t = 0.0
 	_wait_t = -1.0
+	live_slot = -1
+	hold_t = 0.0
+	_step_off_t = 0.0
+	_warned_hold = false
+	_warn_puff_t = 0.0
+	brush_progress.clear()
+	_brush_frame.clear()
+	_brush_sfx_t.clear()
+	for k in _sand_crusts.keys():
+		var cr := _sand_crusts[k] as Node3D
+		if cr != null and is_instance_valid(cr):
+			cr.visible = true
+			cr.scale = Vector3.ONE
 	for k in open_amount.size():
 		open_amount[k] = 0.0
 		set_seal_state(k, "idle")
@@ -645,6 +823,7 @@ func match_story() -> void:
 	var st := get_tree().get_first_node_in_group("story") as Story
 	if boot == null or st == null:
 		return
+	_sync_crusts(st)
 	var nz: Naresh = boot.naresh
 	if not st.flags.has("roses_open"):
 		# before the fifth opens there's no Naresh in the world
@@ -701,15 +880,40 @@ func rise_now() -> void:
 	_pool(true)
 
 
+## Mid-puzzle save/load (Q7): if saved while roses are up and < 5 open, reset open roses &
+## live floor seal cleanly back to 0 while preserving brushed sand-crust carvings.
+func after_load(st: Story) -> void:
+	if st == null:
+		return
+	if st.flags.has("roses_up") and int(st.flags.get("roses_open", 0)) < 5:
+		st.flags["roses_open"] = 0
+		live_slot = -1
+		hold_t = 0.0
+		_step_off_t = 0.0
+		_warned_hold = false
+		_warn_puff_t = 0.0
+		brush_progress.clear()
+		_brush_frame.clear()
+		_brush_sfx_t.clear()
+		phase = "up"
+		_set_sunk(false)
+		_pool(true)
+		for k in open_amount.size():
+			open_amount[k] = 0.0
+			set_seal_state(k, "idle")
+		_show_open(1.0)
+	_sync_crusts(st)
+
+
 ## Height-stratified white sea-smoke:
 ##  1) Thick swirling ground blanket hugging plaza & east trail (y = 0..5.5 m)
 ##  2) Softer wispy mist ribbons drifting around lower-mid dark stone stems (y = 5..15 m)
 ## Keeps towering dark stone stems & deep crimson blooms (25..35 m) unmistakably visible
-## through the smoke on BOTH near and far sides of the 44 m ring.
+## through the smoke on BOTH near and far sides of the 44 m ring, lean on fill-rate.
 func _pool(on: bool) -> void:
 	if on:
 		if _smoke_pool == null:
-			_smoke_pool = _smoke(85, 8.5, Vector3(29.0, 0.8, 29.0), 0.24, 4.2, 6.8)
+			_smoke_pool = _smoke(44, 8.5, Vector3(26.0, 0.7, 26.0), 0.28, 3.8, 5.8)
 			_smoke_pool.global_position = centre + Vector3(0, 2.2, 0)
 			_smoke_pool.direction = Vector3(-1.0, 0.04, 0.2).normalized()
 			_smoke_pool.spread = 180.0
@@ -720,7 +924,7 @@ func _pool(on: bool) -> void:
 		else:
 			_smoke_pool.emitting = true
 		if _smoke_wisps == null:
-			_smoke_wisps = _smoke(32, 9.0, Vector3(25.0, 2.0, 25.0), 0.13, 3.5, 5.8)
+			_smoke_wisps = _smoke(16, 9.0, Vector3(23.0, 1.8, 23.0), 0.14, 3.2, 5.0)
 			_smoke_wisps.global_position = centre + Vector3(0, 9.0, 0)
 			_smoke_wisps.direction = Vector3(-1.0, 0.05, 0.15).normalized()
 			_smoke_wisps.spread = 180.0
@@ -743,7 +947,7 @@ func _pool(on: bool) -> void:
 func _set_reveal_mist() -> void:
 	_pool(false)
 	if _smoke_ring == null:
-		_smoke_ring = _smoke(52, 8.0, Vector3.ONE, 0.18, 2.4, 4.0)
+		_smoke_ring = _smoke(34, 8.0, Vector3.ONE, 0.20, 2.2, 3.6)
 		_smoke_ring.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 		_smoke_ring.emission_ring_axis = Vector3.UP
 		_smoke_ring.emission_ring_radius = 32.0
@@ -782,6 +986,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if phase == "sunk" and st.flags.has("roses_up"):
 		rise_now()
+		_sync_crusts(st)
 		for k in int(st.flags.get("roses_open", 0)):
 			var slot := SLOT_SYMBOL.find(ORDER[k])
 			open_amount[slot] = 1.0
@@ -806,7 +1011,7 @@ func _physics_process(delta: float) -> void:
 					_smoke_roll.emitting = false
 					var roll_ref := _smoke_roll
 					var tw_r := roll_ref.create_tween()
-					tw_r.tween_interval(9.5)
+					tw_r.tween_interval(6.0)
 					tw_r.tween_callback(func():
 						if is_instance_valid(roll_ref):
 							roll_ref.queue_free())
@@ -828,49 +1033,179 @@ func _physics_process(delta: float) -> void:
 			if _t >= RISE_S:
 				phase = "up"
 				st.flags["roses_up"] = true
+				_sync_crusts(st)
 				for n in get_tree().get_nodes_in_group("player"):
 					(n as PlayerRig).say("Out of the smoke: five stone roses, taller than houses, in a ring on the dune. Each has a carving at its foot.", 7.0)
+		"up":
+			_sync_crusts(st)
+			_tick_brushing(delta)
+			_tick_mist_relay(delta, st)
 	_show_open(delta)
 	if phase == "done" or (phase == "up" and int(st.flags.get("roses_open", 0)) >= 5):
 		_bring_bloom_down(delta, st)
 
 
-# --- the order puzzle -------------------------------------------------------------------
+# --- the step-and-hold mist relay & order puzzle ----------------------------------------
+
+## First on-foot, non-knocked player standing within SEAL_RADIUS of seal `k`.
+func _player_on_seal(k: int) -> PlayerRig:
+	if k < 0 or k >= seal_positions.size():
+		return null
+	var sp := seal_positions[k]
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null or p.seat != null or p.knocked_t > 0.0 or p.taken_hold > 0.0:
+			continue
+		if Vector2(p.global_position.x - sp.x, p.global_position.z - sp.z).length() <= SEAL_RADIUS:
+			return p
+	return null
+
+
+func _tick_brushing(delta: float) -> void:
+	if brush_progress.is_empty():
+		return
+	var cur_f := Engine.get_physics_frames()
+	for k in brush_progress.keys().duplicate():
+		if cur_f - int(_brush_frame.get(k, -10)) > 2:
+			var np := maxf(0.0, float(brush_progress[k]) - delta * 0.65)
+			if np <= 0.0:
+				brush_progress.erase(k)
+				_brush_frame.erase(k)
+			else:
+				brush_progress[k] = np
+			var crust := _sand_crusts.get(k) as Node3D
+			if crust != null and is_instance_valid(crust) and crust.visible:
+				crust.scale = Vector3(1.0, 1.0, lerpf(1.0, 0.28, clampf(np / BRUSH_S, 0.0, 1.0)))
+
+
+func _close_all_roses(st: Story) -> void:
+	st.flags["roses_open"] = 0
+	live_slot = -1
+	hold_t = 0.0
+	_step_off_t = 0.0
+	_warned_hold = false
+	_warn_puff_t = 0.0
+	for si in seals.size():
+		set_seal_state(si, "idle")
+
+
+func _smoke_burst(at: Vector3, count := 34, spread := 62.0, spd_min := 2.4, spd_max := 5.5, box := Vector3(1.2, 0.5, 1.2)) -> void:
+	var puff := _smoke(count, 2.2, box, 0.52, 2.2, 4.4)
+	puff.global_position = at
+	puff.initial_velocity_min = spd_min
+	puff.initial_velocity_max = spd_max
+	puff.direction = Vector3.UP
+	puff.spread = spread
+	var tw := puff.create_tween()
+	tw.tween_interval(0.9)
+	tw.tween_property(puff, "emitting", false, 0.0)
+	tw.tween_interval(2.6)
+	tw.tween_callback(puff.queue_free)
+
+
+func _tick_mist_relay(delta: float, st: Story) -> void:
+	if live_slot < 0:
+		return
+	var holder := _player_on_seal(live_slot)
+	if holder == null:
+		_step_off_t += delta
+		if _step_off_t >= STEP_OFF_GRACE:
+			var old_k := live_slot
+			_close_all_roses(st)
+			if old_k >= 0 and old_k < seal_positions.size():
+				Sfx.play3d("stone_button_click", seal_positions[old_k] + Vector3.UP * 0.4, 2.0)
+			for n2 in get_tree().get_nodes_in_group("player"):
+				(n2 as PlayerRig).say("The stone seal sprang up — the roses fold shut.", 4.0)
+		return
+	_step_off_t = 0.0
+	hold_t += delta
+	if hold_t >= HOLD_MAX_S:
+		var sp := seal_positions[live_slot]
+		var carv_pos := (carvings[live_slot] as Node3D).global_position
+		_close_all_roses(st)
+		Sfx.play3d("rose_boom", sp + Vector3.UP * 0.6, 5.0, 0.04)
+		_smoke_burst(sp + Vector3.UP * 0.35, 32, 60.0, 2.6, 5.4, Vector3(1.1, 0.3, 1.1))
+		var out_dir := holder.global_position - carv_pos
+		out_dir.y = 0.0
+		if out_dir.length() < 0.2:
+			out_dir = centre - carv_pos
+			out_dir.y = 0.0
+		out_dir = out_dir.normalized() if out_dir.length() > 0.01 else Vector3.FORWARD
+		holder.knock(out_dir * 5.6 + Vector3.UP * 2.5)
+		holder.apply_smoke_whiteout(1.6)
+		for n2 in get_tree().get_nodes_in_group("player"):
+			(n2 as PlayerRig).say("The smoke surges out from under the seal and throws you clear — the roses fold shut.", 4.5)
+		return
+	if hold_t >= HOLD_WARN_S:
+		if _seal_states[live_slot] != "warning":
+			set_seal_state(live_slot, "warning")
+		if not _warned_hold:
+			_warned_hold = true
+			Sfx.play3d("sea_rumble_far", seal_positions[live_slot] + Vector3.UP * 0.5, 4.0, 0.05)
+			holder.say("The stone seal trembles — thick mist surges around your boots!", 4.0)
+		_warn_puff_t -= delta
+		if _warn_puff_t <= 0.0:
+			_warn_puff_t = 0.65
+			_smoke_burst(seal_positions[live_slot] + Vector3.UP * 0.25, 10, 85.0, 0.8, 1.8, Vector3(0.95, 0.15, 0.95))
+
 
 ## Someone touches rose k's carving.
 func touch(k: int, p: PlayerRig) -> void:
 	var st := get_tree().get_first_node_in_group("story") as Story
 	if phase != "up" or st == null:
 		return
+	if is_crusted(k):
+		return
 	var n := int(st.flags.get("roses_open", 0))
 	if n >= 5 or open_amount[k] > 0.5:
 		return
+	if _player_on_seal(k) == null:
+		p.say("Step onto the stone seal in front of the carving.", 3.5)
+		Sfx.play3d("click", (carvings[k] as Node3D).global_position + Vector3.UP, -4.0)
+		return
 	if SLOT_SYMBOL[k] == ORDER[n]:
+		if live_slot >= 0 and live_slot != k:
+			set_seal_state(live_slot, "locked")
 		st.flags["roses_open"] = n + 1
-		set_seal_state(k, "locked")
 		Sfx.play3d("bong", (carvings[k] as Node3D).global_position + Vector3.UP * 2.0, 2.0)
 		opened.emit(k)
 		if n + 1 < 5:
-			p.say("The %s. The rose above it opens, petal by petal." % _symbol_name(String(SLOT_SYMBOL[k])), 4.0)
+			live_slot = k
+			hold_t = 0.0
+			_step_off_t = 0.0
+			_warned_hold = false
+			_warn_puff_t = 0.0
+			set_seal_state(k, "held")
+			p.say("The %s. Hold the stone seal down — the rose above it opens, petal by petal." % _symbol_name(String(SLOT_SYMBOL[k])), 4.5)
+		else:
+			live_slot = -1
+			hold_t = 0.0
+			_step_off_t = 0.0
+			_warned_hold = false
+			_warn_puff_t = 0.0
+			for si in seals.size():
+				set_seal_state(si, "locked")
 	else:
-		# wrong: the smoke surges and they all close
-		st.flags["roses_open"] = 0
-		for si in seals.size():
-			set_seal_state(si, "idle")
-		Sfx.play3d("bang", centre + Vector3.UP * 3.0, 6.0)
-		var puff := _smoke(55, 2.4, Vector3(24, 1.8, 24), 0.52, 4.0, 7.5)
-		puff.global_position = centre + Vector3(0, 1.2, 0)
-		puff.initial_velocity_min = 2.5
-		puff.initial_velocity_max = 5.5
-		puff.direction = Vector3.UP
-		puff.spread = 65.0
-		var tw := puff.create_tween()
-		tw.tween_interval(1.1)
-		tw.tween_property(puff, "emitting", false, 0.0)
-		tw.tween_interval(2.8)
-		tw.tween_callback(puff.queue_free)
+		# wrong: deep stone boom, dramatic white smoke blast, knock-back & whiteout; brushed carvings stay clean
+		_close_all_roses(st)
+		var origin := (carvings[k] as Node3D).global_position + Vector3.UP * 1.2
+		Sfx.play3d("rose_boom", origin, 6.0, 0.04)
+		Sfx.play3d("bang", centre + Vector3.UP * 3.0, 4.0)
+		_smoke_burst(origin, 40, 70.0, 3.0, 6.2, Vector3(1.8, 0.9, 1.8))
 		for n2 in get_tree().get_nodes_in_group("player"):
-			(n2 as PlayerRig).say("The smoke surges up round your feet with a boom, and the roses close again.", 4.0)
+			var pl := n2 as PlayerRig
+			if pl == null:
+				continue
+			if pl.seat == null and pl.taken_hold <= 0.0 and Vector2(pl.global_position.x - centre.x, pl.global_position.z - centre.z).length() <= 34.0:
+				var out_dir := pl.global_position - origin
+				out_dir.y = 0.0
+				if out_dir.length() < 0.2:
+					out_dir = centre - origin
+					out_dir.y = 0.0
+				out_dir = out_dir.normalized() if out_dir.length() > 0.01 else Vector3.FORWARD
+				pl.knock(out_dir * 6.5 + Vector3.UP * 2.8)
+				pl.apply_smoke_whiteout(2.0)
+			pl.say("A stone boom shakes the dune! White smoke blasts you back and the roses slam shut.", 4.5)
 
 
 ## Opening (or closing after a wrong one): each rose's crimson petals unfold radially,
@@ -891,9 +1226,9 @@ func _show_open(delta: float) -> void:
 			var cmat := _channel_mats[k]
 			cmat.albedo_color = Color(0.24, 0.10, 0.12).lerp(Color(0.95, 0.10, 0.15), amt)
 			cmat.emission_energy_multiplier = lerpf(0.05, 2.35, amt)
-		# Keep seal visuals in sync with open/closed unless externally held/warning
+		# Keep seal visuals in sync with target open state unless currently held/warning
 		if _seal_states[k] in ["idle", "locked"]:
-			var target_state := "locked" if amt > 0.5 else "idle"
+			var target_state := "locked" if want > 0.5 else "idle"
 			if _seal_states[k] != target_state:
 				set_seal_state(k, target_state)
 		var bloom := (roses[k] as Node3D).get_node_or_null("Bloom")

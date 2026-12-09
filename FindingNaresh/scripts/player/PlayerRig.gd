@@ -133,6 +133,13 @@ var taken_hold := 0.0                  ## s left frozen while being taken (Taken
 var whiteout := 0.0                    ## 0..1 white over this player's view
 const WHITE_FADE := Color(0.97, 0.97, 1.0)
 var fade_color := WHITE_FADE           ## the colour `whiteout` fades to (a pit: black)
+var _smoke_white_t := 0.0              ## s left of brief smoke whiteout (decays without clobbering Taken)
+var _smoke_white_len := 2.0
+var whistle_cd := 0.0                  ## s until next whistle call-out
+var last_whistle_ms := -1
+var whistle_count := 0
+const WHISTLE_CD := 1.6
+const WHISTLE_HEAR := 32.0
 var straw_t := 0.0                     ## s of straw left on your view (out of the maze's drain)
 var in_box := false                    ## hiding under the cardboard box
 var box: CardboardBox = null           ## the box you are in
@@ -387,6 +394,11 @@ func _physics_process(delta: float) -> void:
 		phone_zoom = 1.0
 	_shutter_cd = maxf(0.0, _shutter_cd - delta)
 	flash_dazzle_t = maxf(0.0, flash_dazzle_t - delta)
+	whistle_cd = maxf(0.0, whistle_cd - delta)
+	if _smoke_white_t > 0.0:
+		_smoke_white_t = maxf(0.0, _smoke_white_t - delta)
+		if taken_hold <= 0.0:
+			whiteout = 0.92 * clampf(_smoke_white_t / maxf(_smoke_white_len, 0.01), 0.0, 1.0)
 	if _camera_flash_t > 0.0:
 		_camera_flash_t = maxf(0.0, _camera_flash_t - delta)
 		if _camera_flash_light != null:
@@ -479,6 +491,12 @@ func _physics_process(delta: float) -> void:
 		if seat == null and ladder == null and held == null and not was_holding and not in_box and not looking \
 				and not phone_open and zoom < 1.2 and dev.just_pressed("throw"):
 			headbutt()
+		# on-foot whistle / partner call-out (Q on keyboard; L3 when standing still on pad)
+		if seat == null and ladder == null and not in_box and not wheel_open \
+				and whistle_cd <= 0.0 and dev.just_pressed("whistle"):
+			var pad_still := dev.kind != InputDevice.Kind.PAD or (dev.move().length() < 0.25 and Vector2(velocity.x, velocity.z).length() < 0.9)
+			if pad_still:
+				do_whistle()
 	_command_controls(delta)
 	if seat != null and not map_open and dev.just_pressed("journal") and _van_parked():
 		_open_journal()
@@ -1771,6 +1789,96 @@ func apply_flash_dazzle(seconds := FLASH_DAZZLE_S) -> void:
 	_flash_dazzle_len = maxf(seconds, 0.01)
 
 
+## Brief white smoke whiteout (e.g. Five Roses boom / surge), decays cleanly without fighting Taken.
+func apply_smoke_whiteout(seconds := 2.0) -> void:
+	fade_color = WHITE_FADE
+	_smoke_white_t = maxf(_smoke_white_t, seconds)
+	_smoke_white_len = maxf(seconds, 0.01)
+	if taken_hold <= 0.0:
+		whiteout = maxf(whiteout, 0.92)
+
+
+## Permanent fun mechanic (S2): on-foot whistle / call-out with 3D ripple, partner direction,
+## Naresh wave-back, watchtower gull flush, and creature hearing (32 m).
+func do_whistle() -> void:
+	whistle_cd = WHISTLE_CD
+	last_whistle_ms = GameClock.ms()
+	whistle_count += 1
+	var head_pos := head.global_position
+	Sfx.play3d("whistle", head_pos, 3.0, 0.04)
+
+	# Expanding translucent 3D sound ring at head height (0.4 m -> 6.0 m over 1.1 s)
+	var root := get_tree().get_first_node_in_group("world_root")
+	if root != null:
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.88
+		tor.outer_radius = 1.0
+		tor.rings = 28
+		tor.ring_segments = 8
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mat.albedo_color = Color(0.92, 0.96, 1.0, 0.72)
+		tor.material = mat
+		var ring := MeshInstance3D.new()
+		ring.name = "WhistleRipple"
+		ring.mesh = tor
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.add_to_group("whistle_ripple")
+		root.add_child(ring)
+		ring.global_position = head_pos
+		ring.scale = Vector3(0.4, 0.12, 0.4)
+		var tw := ring.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(ring, "scale", Vector3(6.0, 0.12, 6.0), 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.chain().tween_callback(ring.queue_free)
+
+	# Partner directional callout when > 8.0 m away
+	for n in get_tree().get_nodes_in_group("player"):
+		var q := n as PlayerRig
+		if q == null or q == self:
+			continue
+		var dist := global_position.distance_to(q.global_position)
+		if dist > 8.0:
+			var to_me := global_position - q.global_position
+			to_me.y = 0.0
+			var q_fwd := -q.global_transform.basis.z
+			q_fwd.y = 0.0
+			q_fwd = q_fwd.normalized() if q_fwd.length() > 0.01 else Vector3.FORWARD
+			var q_right := q.global_transform.basis.x
+			q_right.y = 0.0
+			q_right = q_right.normalized() if q_right.length() > 0.01 else Vector3.RIGHT
+			var dn := to_me.normalized() if to_me.length() > 0.01 else q_fwd
+			var f_dot := q_fwd.dot(dn)
+			var r_dot := q_right.dot(dn)
+			var dir_txt := "ahead"
+			if f_dot >= 0.5:
+				dir_txt = "ahead"
+			elif f_dot <= -0.5:
+				dir_txt = "behind you"
+			elif r_dot > 0.0:
+				dir_txt = "to your right"
+			else:
+				dir_txt = "to your left"
+			q.say("Partner whistled — %s (%d m)" % [dir_txt, int(round(dist))], 3.5)
+
+	# Naresh turns, waves and calls back within 50 m
+	var boot := get_tree().current_scene
+	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+	if nz != null and is_instance_valid(nz) and not nz.sitting and global_position.distance_to(nz.global_position) <= 50.0:
+		nz.react_whistle(self)
+
+	# Watchtower gulls flush if within 55 m
+	var cw := get_tree().get_first_node_in_group("coast_watch") as CoastWatch
+	if cw != null:
+		cw.flush_gulls_from_whistle(self)
+
+	# Creatures hear it within 32 m
+	Hearing.emit(global_position, WHISTLE_HEAR, "whistle")
+
+
 ## Permanent phone camera fun move (S1): partner flash dazzle, Naresh reaction, creature lure.
 func _trigger_camera_fun_effects() -> void:
 	if cam == null:
@@ -1802,21 +1910,16 @@ func _trigger_camera_fun_effects() -> void:
 		q.say("Ow! Camera flash!", 2.5)
 		print("[photo_fun] flash_dazzle P%d -> P%d" % [index + 1, q.index + 1])
 
-	# 2. Naresh Reaction (<= 12 m, in camera cone <= 38 deg, 4.0 s cooldown)
+	# 2. Naresh Camera Pose Reaction (<= 16 m, not sitting, roughly inside camera frame)
 	var boot := get_tree().current_scene
 	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
-	if nz != null and is_instance_valid(nz) and nz.visible:
+	if nz != null and is_instance_valid(nz) and nz.visible and not nz.sitting:
 		var nz_eye := nz.global_position + Vector3.UP * 1.45
 		var to_nz := nz_eye - cam_pos
 		var nz_dist := to_nz.length()
-		if nz_dist <= 12.0 and nz_dist > 0.05 and rad_to_deg(cam_fwd.angle_to(to_nz / nz_dist)) <= 38.0:
-			var now_ms := GameClock.ms()
-			if now_ms < _naresh_snap_ms or now_ms - _naresh_snap_ms >= 4000:
-				_naresh_snap_ms = now_ms
-				var line: String = NARESH_SNAP_LINES[_naresh_snap_idx % NARESH_SNAP_LINES.size()]
-				_naresh_snap_idx += 1
-				nz.say(line)
-				print("[photo_fun] naresh_snap P%d" % (index + 1))
+		if nz_dist <= 16.0 and nz_dist > 0.05 and cam_fwd.dot(to_nz / nz_dist) > 0.65:
+			nz.react_camera_pose(self)
+			print("[photo_fun] naresh_snap P%d" % (index + 1))
 
 	# 3. Creature Attention Lure (any active creature within 45 m hears the bright flash)
 	var lured := false

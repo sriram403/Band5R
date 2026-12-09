@@ -18819,19 +18819,24 @@ func t_photo8_mech() -> void:
 
 
 ## E4, the Five Roses: sunk until the photo spot is found; the smoke rolls
-## in and they rise; a wrong carving resets them; in travel order (windmill,
-## water, ramp, wave, star) they open; the fifth comes down with Naresh in
-## it, who gets up when you come close. `tools/run_test.sh roses`
+## in and they rise; two carvings start sand-crusted (hold E / X to brush);
+## must stand on the floor pressure seal and hold leapfrog co-op before the 22 s
+## smoke surge; wrong order blasts & tumbles while keeping brushed carvings clean;
+## 5th rose opens into crimson bowl with Naresh; whistle & camera pose; Q7 save/load.
+## `tools/run_test.sh roses`
 func t_roses() -> void:
 	var st: Story = boot.story
 	var poi: Dictionary = boot.builder.poi
 	var ro := get_tree().get_first_node_in_group("roses") as Roses
 	var mood := get_tree().get_first_node_in_group("mood") as Mood
 	var p := p1()
+	var q := p2()
 	check(ro != null and st.index_of("roses") > 0, "the roses and their story step are there")
 	if ro == null:
 		return
-	for f in ["photo_spot", "roses_up", "roses_open", "naresh_met"]:
+	await p2_pad()
+	boot._set_layout(Boot.Layout.SOLO)
+	for f in ["photo_spot", "roses_up", "roses_open", "rose_brushed_ramp", "rose_brushed_wave", "naresh_met"]:
 		st.flags.erase(f)
 	ro.reset()        # the photo test before this one sets them off
 	if boot.naresh != null and is_instance_valid(boot.naresh) and boot.gym == "":
@@ -18845,64 +18850,142 @@ func t_roses() -> void:
 	var watch: Vector3 = ro.centre + (poi["photo_spot"] - ro.centre).normalized() * 40.0
 	watch.y = Landscape.ground(watch.x, watch.z) + 0.3
 	await place_player(p, watch, 0.0)
+	await place_player(q, watch + Vector3(3.0, 0.0, 3.0), 0.0)
 	await look_at_point(p, ro.centre + Vector3.UP * 12.0)
 	st.flags["photo_spot"] = true
 	await physics_frames(10)
 	check(ro.phase == "sunk", "not straight away: the finding is read first")
 	var smoke := await until(func() -> bool: return ro.phase == "smoke", Roses.AFTER_PHOTO + 2.0)
 	check(smoke and st.current()["id"] == "roses" and boot.huds[0]._note_text.text.contains("smoke"), "a few seconds later the smoke comes (\"Out at sea...\"), the objective is the roses")
-	# turn round to the sea: the bank rolling in
-	await look_at_point(p, ro._sea_at + Vector3.UP * 4.0)
-	await wait(5.0)
-	await shot("roses_smoke")
-	await wait(4.0)
-	await shot("roses_smoke_near")
+	check(st.objective_text(0) == "Wake the Five Roses", "objective text is mysterious ('Wake the Five Roses')")
 	await look_at_point(p, ro.centre + Vector3.UP * 12.0)
 	var up := await until(func() -> bool: return ro.phase == "up", Roses.SMOKE_S + Roses.RISE_S + 3.0)
 	check(up and r0.visible and absf(r0.position.y - float(ro._up_y[0])) < 0.05, "out of the smoke the five rise")
 	await wait(1.0)
 	await shot("roses_up")
-	# close-up of the driftwood entrance post + Naresh's note by the east dune steps
-	if poi.has("roses_entry_note"):
-		var np: Vector3 = poi["roses_entry_note"]
-		var entry_out := (np - ro.centre)
-		entry_out.y = 0.0
-		entry_out = entry_out.normalized()
-		await face_point(p, np, 1.35, entry_out)
-		await shot("roses_entry_note")
-	# close-up of the pure-stone ramp carving + recessed floor pressure seal in front of it
+
+	# 1. Sand-crusted carvings ("ramp" and "wave"): verify crusted, close-up shot, brush clean with held E
 	var ramp_k := Roses.SLOT_SYMBOL.find("ramp")
+	var wave_k := Roses.SLOT_SYMBOL.find("wave")
+	var wind_k := Roses.SLOT_SYMBOL.find("windmill")
+	var star_k := Roses.SLOT_SYMBOL.find("star")
+	check(ro.is_crusted(ramp_k) and ro.is_crusted(wave_k) and not ro.is_crusted(wind_k),
+		"ramp & wave carvings start sand-crusted while windmill starts clean")
 	var ramp_c := ro.carvings[ramp_k] as Node3D
-	var to_rc := (ro.centre - ramp_c.global_position)
+	var to_rc := ro.centre - ramp_c.global_position
 	to_rc.y = 0.0
 	to_rc = to_rc.normalized()
-	await face_point(p, ramp_c.global_position + Vector3.UP * 0.95, 3.6, to_rc)
+	await face_point(p, ramp_c.global_position + Vector3.UP * 1.15, 3.2, to_rc)
+	await shot("roses_ramp_crusted")
+	await face_point(p, ramp_c.global_position + Vector3.UP * 1.2, 2.0, to_rc)
+	log_line("at crusted ramp carving: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("Hold E / X to brush sand off"), "crusted carving offers 'Hold E / X to brush sand off'")
+	key(KEY_E, true)
+	await wait(0.6)
+	var mid_prompt := p.prompt_text
+	var mid_prog := float(ro.brush_progress.get(ramp_k, 0.0))
+	await wait(1.15)
+	key(KEY_E, false)
+	await wait(0.2)
+	check(mid_prog > 0.2 and mid_prompt.contains("Brushing sand") and not ro.is_crusted(ramp_k) and st.flags.has("rose_brushed_ramp"),
+		"holding E (~1.5 s) brushes ramp carving clean (mid=%.2f prompt='%s')" % [mid_prog, mid_prompt])
+	await face_point(p, ramp_c.global_position + Vector3.UP * 1.05, 3.2, to_rc)
+	await wait(0.75)
 	await shot("roses_ramp_carving")
-	# the carvings: a wrong first one closes everything
-	var star_k := Roses.SLOT_SYMBOL.find("star")
+	# Also brush "wave" clean
+	var wave_c := ro.carvings[wave_k] as Node3D
+	var to_wc := ro.centre - wave_c.global_position
+	to_wc.y = 0.0
+	to_wc = to_wc.normalized()
+	await face_point(p, wave_c.global_position + Vector3.UP * 1.2, 2.0, to_wc)
+	key(KEY_E, true)
+	await wait(1.75)
+	key(KEY_E, false)
+	await wait(0.2)
+	check(not ro.is_crusted(wave_k) and st.flags.has("rose_brushed_wave"), "wave carving brushed clean")
+
+	# 2. Off-seal check -> "Stand on the stone seal"; then wrong-order touch on seal -> boom, knock, whiteout, brushed stay clean
 	var star_c := ro.carvings[star_k] as Node3D
-	await face_point(p, star_c.global_position + Vector3.UP * 1.2, 1.8, (ro.centre - star_c.global_position).normalized())
-	log_line("at the star carving: '%s'" % p.prompt_text)
-	check(p.prompt_text.contains("Touch the carving"), "a carving offers 'Touch the carving'")
+	var to_sc := ro.centre - star_c.global_position
+	to_sc.y = 0.0
+	to_sc = to_sc.normalized()
+	var sc_side := Vector3(-to_sc.z, 0.0, to_sc.x)
+	var off_seal_pos := star_c.global_position + to_sc * 0.55 + sc_side * 2.25
+	off_seal_pos.y = Landscape.ground(off_seal_pos.x, off_seal_pos.z) + 0.15
+	await place_player(p, off_seal_pos, 0.0)
+	await look_at_point(p, star_c.global_position + Vector3.UP * 1.2)
+	await wait(0.15)
+	log_line("off-seal at star carving: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("Stand on the stone seal"), "aiming from off the seal prompts 'Stand on the stone seal'")
 	await tap(KEY_E)
-	await wait(0.3)
-	check(int(st.flags.get("roses_open", 0)) == 0 and boot.huds[0]._note_text.text.contains("close again"), "the star first: the smoke surges and nothing opens")
-	# the right order
+	await wait(0.2)
+	check(p.knocked_t <= 0.0 and boot.huds[0]._note_text.text.contains("stone seal"), "tapping off-seal tells player to step onto the stone seal")
+	# Now step ONTO star's seal and touch wrong order -> stone boom, knock-back, whiteout, brushed carvings STAY clean
+	await face_point(p, star_c.global_position + Vector3.UP * 1.2, 1.9, to_sc)
+	log_line("on-seal at star carving: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("Touch the carving"), "standing on the seal prompts 'Touch the carving'")
+	await tap(KEY_E)
+	await wait(0.12)
+	var wrong_knocked := p.knocked_t > 0.0
+	var wrong_white := p.whiteout > 0.05
+	var wrong_msg: bool = String(boot.huds[0]._note_text.text).contains("slam shut")
+	check(wrong_knocked and wrong_white and wrong_msg and int(st.flags.get("roses_open", 0)) == 0 \
+		and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k),
+		"wrong order: stone boom knocks player (knock=%s white=%.2f), closes roses, brushed carvings stay clean" % [wrong_knocked, p.whiteout])
+	await until(func() -> bool: return p.knocked_t <= 0.0 and p.whiteout <= 0.05, 5.0)
+	await wait(0.2)
+
+	# 3. Mist Relay step-off reset: wake windmill on seal, step off > 0.35 s -> roses fold shut, brushed stay clean
+	var wind_c := ro.carvings[wind_k] as Node3D
+	var to_wind := ro.centre - wind_c.global_position
+	to_wind.y = 0.0
+	to_wind = to_wind.normalized()
+	await face_point(p, wind_c.global_position + Vector3.UP * 1.2, 1.9, to_wind)
+	await tap(KEY_E)
+	await wait(0.25)
+	check(int(st.flags.get("roses_open", 0)) == 1 and ro.live_slot == wind_k and ro._seal_states[wind_k] == "held",
+		"waking windmill sets roses_open=1, live_slot=windmill, seal='held'")
+	await place_player(p, ro.centre + Vector3(0, 0.2, 0), 0.0)
+	await wait(0.45)
+	check(int(st.flags.get("roses_open", 0)) == 0 and ro.live_slot == -1 and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k),
+		"stepping off live seal (>0.35 s) folds roses shut while keeping brushed carvings clean")
+
+	# 4. 22 s hold timeout warning (>16 s) & smoke-surge pop (22 s)
+	await face_point(p, wind_c.global_position + Vector3.UP * 1.2, 1.9, to_wind)
+	await tap(KEY_E)
+	await wait(0.2)
+	var warned := await until(func() -> bool: return ro._seal_states[wind_k] == "warning", 18.0)
+	check(warned and ro.hold_t >= Roses.HOLD_WARN_S, "holding seal past 16 s enters 'warning' state (hold_t=%.1f)" % ro.hold_t)
+	var popped := await until(func() -> bool: return ro.live_slot == -1 and p.knocked_t > 0.0, 8.0)
+	check(popped and int(st.flags.get("roses_open", 0)) == 0 and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k),
+		"at 22 s smoke surge pops holder off seal and closes roses while keeping brushed carvings clean")
+	await until(func() -> bool: return p.knocked_t <= 0.0 and p.whiteout <= 0.05, 5.0)
+	await wait(0.2)
+
+	# 5. Full 2-player Mist Relay leapfrog (P1 & P2 alternating seals across all 5 carvings)
 	for i in 5:
 		var sym: String = Roses.ORDER[i]
 		var k := Roses.SLOT_SYMBOL.find(sym)
 		var c := ro.carvings[k] as Node3D
-		await face_point(p, c.global_position + Vector3.UP * 1.2, 1.8, (ro.centre - c.global_position).normalized())
-		await tap(KEY_E)
-		await wait(0.3)
-		check(int(st.flags.get("roses_open", 0)) == i + 1, "the %s opens its rose (%d of 5)" % [sym, i + 1])
-		if i == 1:
-			await wait(Roses.OPEN_S)
-			await look_at_point(p, (ro.roses[k] as Node3D).global_position + Vector3.UP * 30.0)
-			await shot("roses_one_open")
+		var to_ci := ro.centre - c.global_position
+		to_ci.y = 0.0
+		to_ci = to_ci.normalized()
+		var actor: PlayerRig = p if i % 2 == 0 else q
+		var prev_live := ro.live_slot
+		await face_point(actor, c.global_position + Vector3.UP * 1.2, 1.9, to_ci)
+		if actor == p:
+			await tap(KEY_E)
+		else:
+			await _p8_pad_tap(JOY_BUTTON_X)
+		await wait(0.25)
+		var prev_locked := prev_live < 0 or ro._seal_states[prev_live] == "locked"
+		check(int(st.flags.get("roses_open", 0)) == i + 1 and prev_locked,
+			"Mist Relay leapfrog %d/5 (%s by P%d, previous seal locked=%s)" % [i + 1, sym, actor.index + 1, prev_locked])
+	check(ro.live_slot == -1, "all 5 roses locked (live_slot=-1)")
 	await wait(Roses.OPEN_S)
 	check(ro.open_amount.all(func(a): return a > 0.99), "all five are open")
-	# the fifth comes down with him in it
+
+	# 6. Fifth rose lowers into sky-open crimson bowl with Naresh -> meet Naresh
 	await place_player(p, watch, 0.0)
 	await look_at_point(p, ro.naresh_seat + Vector3.UP * 2.0)
 	var down := await until(func() -> bool: return ro.phase == "done", Roses.BLOOM_DOWN_S + 2.0)
@@ -18917,16 +19000,81 @@ func t_roses() -> void:
 	near.y = Landscape.ground(near.x, near.z) + 0.3
 	await place_player(p, near + Vector3(0, 0.5, 0), 0.0)
 	await look_at_point(p, ro.naresh_seat + Vector3.UP * 0.8)
-	await shot("roses_naresh_near")
 	var met := await until(func() -> bool: return st.flags.has("naresh_met"), 3.0)
 	await physics_frames(5)
 	check(met and not nz.sitting and nz.said_since("You came!", 0) and nz.leader == p, "close up he gets down: 'You came! He said you would.' and follows")
-	# the story checks its steps four times a second
 	var moved_on := await until(func() -> bool: return st.current()["id"] == "look_around", 1.5)
 	check(moved_on, "and the story moves on")
-	await wait(2.0)
-	await look_at_point(p, nz.global_position + Vector3.UP * 1.2)
-	await shot("roses_naresh_met")
+
+	# 7. Whistle (Q): WhistleRipple, Hearing 32 m, partner directional callout, Naresh waves & calls back
+	var p_whistle := ro.centre + Vector3(0.0, 0.2, 0.0)
+	var q_far := ro.centre + Vector3(14.0, 0.2, 0.0)
+	await place_player(p, p_whistle, 0.0)
+	await place_player(q, q_far, 0.0)
+	nz.command(p, "wait")
+	nz.global_position = ro.centre + Vector3(0.0, 0.2, -9.0)
+	nz.reset_physics_interpolation()
+	await physics_frames(4)
+	var h_before := Hearing.last_id()
+	var w_before := p.whistle_count
+	var nr_before := nz.last_whistle_react_ms
+	await tap(KEY_Q)
+	await wait(0.15)
+	var ripple_ok := not get_tree().get_nodes_in_group("whistle_ripple").is_empty()
+	var heard_whistle := false
+	for ev_h in Hearing.since(h_before):
+		if String(ev_h["what"]) == "whistle" and absf(float(ev_h["radius"]) - 32.0) < 0.5:
+			heard_whistle = true
+	var partner_callout: bool = String(boot.huds[1]._note_text.text).contains("Partner whistled")
+	var naresh_waved := nz.last_whistle_react_ms > nr_before and nz.last_whistle_react_ms >= 0
+	log_line("whistle: count=%d->%d ripple=%s heard32=%s callout=%s ('%s') naresh_waved=%s" % [
+		w_before, p.whistle_count, ripple_ok, heard_whistle, partner_callout, boot.huds[1]._note_text.text, naresh_waved])
+	check(p.whistle_count == w_before + 1 and ripple_ok and heard_whistle and partner_callout and naresh_waved,
+		"whistle (Q): ripple=%s hearing32=%s partner_callout=%s naresh_wave=%s" % [ripple_ok, heard_whistle, partner_callout, naresh_waved])
+
+	# 8. Naresh Camera Pose (S3): P1 stands ~5 m in front of Naresh, opens camera (P -> RMB) and snaps (E)
+	await wait(0.3)
+	nz.global_position = ro.centre + Vector3(0.0, 0.2, -4.8)
+	nz.reset_physics_interpolation()
+	await place_player(p, ro.centre + Vector3(0.0, 0.2, 0.2), 0.0)
+	await look_at_point(p, nz.global_position + Vector3.UP * 1.25)
+	await wait(0.2)
+	var pose_before := nz.last_pose_ms
+	await tap(KEY_P)
+	await wait(0.15)
+	mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await wait(0.08)
+	mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await wait(0.15)
+	await tap(KEY_E)
+	await wait(0.45)
+	var posed_ok := nz.last_pose_ms > pose_before and nz.pose_t > 2.0 and nz.said_since("Get both of us!", 0)
+	await tap(KEY_P)      # close phone so Naresh's pose reads cleanly in the screenshot
+	await wait(0.25)
+	await look_at_point(p, nz.global_position + Vector3.UP * 1.05)
+	await shot("roses_naresh_pose")
+	check(posed_ok, "Naresh camera pose: says 'Get both of us!' and holds arm-out lean pose (pose_t=%.2f)" % nz.pose_t)
+
+	# 9. Mid-puzzle Save/Load (Q7): saved with roses_up=true, roses_open=2, ramp & wave brushed -> loads roses_open=0, live_slot=-1, brushed stay clean
+	ro.reset()
+	st.flags["photo_spot"] = true
+	st.flags["roses_up"] = true
+	st.flags["roses_open"] = 2
+	st.flags["rose_brushed_ramp"] = true
+	st.flags["rose_brushed_wave"] = true
+	st.flags.erase("naresh_met")
+	ro.rise_now()
+	ro._sync_crusts(st)
+	await physics_frames(4)
+	var save_d := SaveGame.collect(boot)
+	SaveGame.apply(boot, save_d)
+	await physics_frames(6)
+	var q7_ok := st.flags.has("roses_up") and int(st.flags.get("roses_open", -1)) == 0 \
+		and ro.live_slot == -1 and ro.phase == "up" \
+		and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k)
+	log_line("q7 save/load: roses_up=%s roses_open=%d live_slot=%d phase=%s ramp_crusted=%s wave_crusted=%s" % [
+		st.flags.has("roses_up"), int(st.flags.get("roses_open", -1)), ro.live_slot, ro.phase, ro.is_crusted(ramp_k), ro.is_crusted(wave_k)])
+	check(q7_ok, "Q7 mid-puzzle save/load: roses_open resets to 0 & live_slot=-1 while brushed carvings stay clean")
 	mood.set_now(0.62)
 
 

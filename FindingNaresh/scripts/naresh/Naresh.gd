@@ -70,6 +70,15 @@ var taken_near := ""              ## where he was left, while TAKEN
 var knocked_t := 0.0
 var sitting := false              ## cross-legged in the fifth rose, waiting (E4)
 var commands_given := 0           ## every command counts (the boat: told again, E6)
+var last_whistle_react_ms := -1   ## #9 S2: last time he waved back at a whistle
+var last_pose_ms := -1            ## #9 S3: last time he struck a camera pose
+var pose_t := 0.0                 ## s remaining in camera pose ("Get both of us!")
+var _pose_target := Vector3.ZERO
+var _wave_t := 0.0                ## s remaining in whistle wave-back
+var _wave_target := Vector3.ZERO
+var _whistle_line_idx := 0
+var _social_active := false
+const WHISTLE_LINES := ["Over here!", "Right here!", "I hear you!"]
 ## What he said and did, for tests: [{"t": msec, "text": ...}], [{"id", "good", "tele", "start"}]
 var lines: Array = []
 var acts_log: Array = []
@@ -387,7 +396,10 @@ func _physics_process(delta: float) -> void:
 		State.IDLE, State.WAIT:
 			_stand(delta)
 		State.FOLLOW:
-			_follow(delta)
+			if pose_t > 0.0:
+				_stand(delta)
+			else:
+				_follow(delta)
 		State.GO:
 			if _walk_to(go_point, WALK, 0.8, delta):
 				state = State.WAIT
@@ -396,6 +408,7 @@ func _physics_process(delta: float) -> void:
 			_do_job(delta)
 		State.ACT:
 			_do_act(delta)
+	_update_social_pose(delta)
 	_random_acts(delta)
 
 
@@ -764,6 +777,10 @@ func _follow_bench() -> void:
 
 ## The players' seated pose (PlayerRig.SEATED_POSE), hips on the bench.
 func _set_seated_pose(on: bool) -> void:
+	pose_t = 0.0
+	_wave_t = 0.0
+	_social_active = false
+	_mesh_root.position = Vector3.ZERO
 	for m in _mesh_root.get_children():
 		var nd := m as Node3D
 		if on and PlayerRig.SEATED_POSE.has(nd.name):
@@ -815,6 +832,104 @@ func stand_from_seat(p: PlayerRig) -> void:
 	state = State.FOLLOW
 	acts_on = true
 	act_t = randf_range(act_gap.x, act_gap.y)
+
+
+# --- social reactions: whistle wave-back (S2) & camera pose (S3) --------------------
+
+## #9 S2: turns toward the whistler, waves his right arm overhead, and calls back.
+func react_whistle(whistler: PlayerRig) -> void:
+	if sitting or state in [State.SEATED, State.KNOCKED]:
+		return
+	last_whistle_react_ms = GameClock.ms()
+	_wave_t = 1.8
+	_wave_target = whistler.global_position
+	var line: String = WHISTLE_LINES[_whistle_line_idx % WHISTLE_LINES.size()]
+	_whistle_line_idx += 1
+	say(line, true)
+
+
+## #9 S3: steps/leans playfully to the side leaving an empty friend-sized spot,
+## drapes an arm out over thin air, holds for 4.5 s, and says "Get both of us!".
+func react_camera_pose(photographer: PlayerRig) -> void:
+	if sitting or state in [State.SEATED, State.KNOCKED, State.TAKEN]:
+		return
+	last_pose_ms = GameClock.ms()
+	pose_t = 4.5
+	_pose_target = photographer.global_position
+	_wave_t = 0.0
+	var d := _pose_target - global_position
+	if Vector2(d.x, d.z).length() > 0.05:
+		yaw = atan2(-d.x, -d.z)
+		rotation.y = yaw
+	say("Get both of us!")
+
+
+func _update_social_pose(delta: float) -> void:
+	if _mesh_root == null or state in [State.SEATED, State.KNOCKED]:
+		return
+	if pose_t > 0.0:
+		pose_t = maxf(0.0, pose_t - delta)
+		_social_active = true
+		_face(_pose_target, delta * 2.0)
+		var k := 1.0 - exp(-delta * 10.0)
+		# Step/lean playfully ~0.55 m to his left (-X), leaving an open spot beside him on +X
+		_mesh_root.position = _mesh_root.position.lerp(Vector3(-0.55, 0.0, 0.0), k)
+		var arm_r := _mesh_root.get_node_or_null("ArmR") as Node3D
+		var arm_l := _mesh_root.get_node_or_null("ArmL") as Node3D
+		var torso := _mesh_root.get_node_or_null("Torso") as Node3D
+		var head_n := _mesh_root.get_node_or_null("Head") as Node3D
+		var cap_n := _mesh_root.get_node_or_null("Cap") as Node3D
+		if torso != null and _pose_stand.has("Torso"):
+			var t0: Transform3D = _pose_stand["Torso"]
+			torso.position = torso.position.lerp(t0.origin + Vector3(-0.04, 0.0, 0.0), k)
+			torso.rotation_degrees = torso.rotation_degrees.lerp(Vector3(0.0, 0.0, 7.0), k)
+		if head_n != null and _pose_stand.has("Head"):
+			var h0: Transform3D = _pose_stand["Head"]
+			head_n.position = head_n.position.lerp(h0.origin + Vector3(-0.08, 0.0, -0.02), k)
+			head_n.rotation_degrees = head_n.rotation_degrees.lerp(Vector3(0.0, 0.0, -8.0), k)
+		if cap_n != null and _pose_stand.has("Cap"):
+			var c0: Transform3D = _pose_stand["Cap"]
+			cap_n.position = cap_n.position.lerp(c0.origin + Vector3(-0.05, -0.01, -0.02), k)
+			cap_n.rotation_degrees = cap_n.rotation_degrees.lerp(Vector3(0.0, 0.0, -8.0), k)
+		# Right arm stretched straight out across the empty friend-sized space (+X), flush at shoulder
+		if arm_r != null:
+			arm_r.position = arm_r.position.lerp(Vector3(0.62, 1.07, -0.05), k)
+			arm_r.rotation_degrees = arm_r.rotation_degrees.lerp(Vector3(0.0, 0.0, 85.0), k)
+			arm_r.scale = arm_r.scale.lerp(Vector3(1.0, 1.24, 1.0), k)
+		# Left arm jaunty on hip
+		if arm_l != null:
+			arm_l.position = arm_l.position.lerp(Vector3(-0.42, 0.80, -0.04), k)
+			arm_l.rotation_degrees = arm_l.rotation_degrees.lerp(Vector3(0.0, 0.0, -22.0), k)
+		return
+	if _wave_t > 0.0:
+		_wave_t = maxf(0.0, _wave_t - delta)
+		_social_active = true
+		_face(_wave_target, delta * 1.6)
+		var arm_r := _mesh_root.get_node_or_null("ArmR") as Node3D
+		if arm_r != null:
+			var ang_deg := 148.0 + 24.0 * sin(_wave_t * 11.5)
+			var rad := deg_to_rad(ang_deg)
+			arm_r.position = Vector3(0.32 + sin(rad) * 0.36, 1.12 - cos(rad) * 0.36, -0.06)
+			arm_r.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
+		return
+	if _social_active:
+		var k2 := 1.0 - exp(-delta * 10.0)
+		_mesh_root.position = _mesh_root.position.lerp(Vector3.ZERO, k2)
+		var done := _mesh_root.position.length() < 0.01
+		for m in _mesh_root.get_children():
+			var nd := m as Node3D
+			if _pose_stand.has(nd.name):
+				var t0: Transform3D = _pose_stand[nd.name]
+				nd.transform = nd.transform.interpolate_with(t0, k2)
+				if nd.position.distance_to(t0.origin) > 0.01:
+					done = false
+		if done:
+			_mesh_root.position = Vector3.ZERO
+			for m in _mesh_root.get_children():
+				var nd := m as Node3D
+				if _pose_stand.has(nd.name):
+					nd.transform = _pose_stand[nd.name]
+			_social_active = false
 
 
 # --- holding things (the Carryable interface, like a player's) --------------------

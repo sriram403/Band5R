@@ -132,8 +132,8 @@ func setup(b: Node) -> void:
 		{"id": "photo", "text": "Find where Naresh's photo was taken",
 			"hint": "Only P2 has the photo (P / D-Right) — press E / X to zoom in and RMB / LT for the camera. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
 			"done": func(): return flags.has("photo_spot")},
-		{"id": "roses", "text": "The Five Roses: open them in the order you travelled",
-			"hint": "Each rose has a carving at its foot: a windmill, a water drop, a ramp, a wave, a star. Touch them (E / X) in the order the journey went. Where did it start? The last one is here.",
+		{"id": "roses", "text": "Wake the Five Roses",
+			"hint": "\"Five stops from our road here, carved in stone. Brush the sand off with E / X, stand on a stone seal to wake it, and keep it held down while your partner catches the next before the mist surges. Lost in the smoke? Tag a stone (T / RT) or whistle (Q / L3).\"",
 			"done": func(): return int(flags.get("roses_open", 0)) >= 5},
 		{"id": "naresh", "text": "Someone is sitting in the fifth rose",
 			"hint": "Go up to it.",
@@ -289,7 +289,7 @@ func jump_to(i: int) -> void:
 ## Bessi and on (E, F3): a jump to one of these sets the flags of every step before it.
 const BESSI_STEPS := ["photo", "roses", "naresh", "look_around", "batteries", "drum", "storm", "end_e",
 	"village", "fuel", "drive_on", "stalled", "end_f3", "salt_pans", "end_f4", "swing", "end_f5", "tunnel", "end_f6", "mast", "end_f7", "drive_home", "the_end"]
-const BESSI_FLAGS := ["photo_spot", "photo_battery_init", "photo_battery_restored", "roses_up", "roses_open", "naresh_met", "packing", "packed",
+const BESSI_FLAGS := ["photo_spot", "photo_battery_init", "photo_battery_restored", "roses_up", "roses_open", "rose_brushed_ramp", "rose_brushed_wave", "naresh_met", "packing", "packed",
 	"n1_slip", "batteries_got", "n2_wrong_done", "drum_free", "storm_on",
 	"fuel_low", "key_got", "shed_open", "mistake_done", "stalled", "stall_fixed",
 	"pans_seen", "pans_crossed", "swing_locked", "swing_waved", "gate_through",
@@ -317,6 +317,8 @@ func _bessi_state_for(id: String) -> void:
 	if k >= 2:                  # the roses up and all open: the bloom comes down
 		flags["roses_up"] = true
 		flags["roses_open"] = 5
+		flags["rose_brushed_ramp"] = true
+		flags["rose_brushed_wave"] = true
 	if k >= 3:
 		flags["naresh_met"] = true
 	if k >= 4:
