@@ -1771,3 +1771,56 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
     5/5 -> `appdata/videos/photo.mp4` (129.88 s) and menu-trimmed `appdata/videos/photo_puzzle_only.mp4` (124.88 s,
     `02:05`, H.264 1600x900 @ 25 fps + AAC 48 kHz stereo). All 6 frame grids (`photo_grid_full.jpg` through
     `photo_grid_05_snap_clunk_4fps.jpg`) inspected visually. Detail in `notes/photo/job5_result.md`.
+
+## 2026-12-09 #9 The Five Roses (Bessi beach rebuild, Jobs 1-4, branch `g18-neon`: `fec934d`, `8fb969f`, `8705eee`, `a0508b2`)
+- **What changed:**
+  - **Step 1 (`fec934d`) — World, Stone-and-Red Roses in Smoke, Carvings, Fifth Rose Bowl, Camp & DevMenu Row 9:**
+    `LevelLandmarks.gd`, `LevelScatter.gd`, `LevelPlaces.gd`, `Landscape.gd`, `Roses.gd`, `Evidence.gd`, `DevMenu.gd`,
+    `Story.gd`, `PlayTest.gd`. Cleared ~10 m half-width sandy corridor from `PHOTO_SPOT` to `ROSE_CENTRE` (zero RNG
+    shift elsewhere on the 4 km map); coastal dune plaza with weathered cracked stone rim, east walkable steps,
+    driftwood entrance post + Naresh note (`roses_entry`); dark weathered stone stems, thorns, leaves, stepped
+    plinths & deep crimson sculpted blooms looming visibly through height-stratified swirling white sea-smoke (easing
+    to an ankle-high outer ring on reveal); pure-stone carvings (`windmill -> water -> ramp -> wave -> star`,
+    unmistakable ramp-over-broken-bridge relief, zero text labels), recessed circular floor pressure seals, central
+    compass medallion & glowing crimson stone floor channels; flush ground-level sky-open crimson 5th-rose bowl with
+    Naresh seated at eye height; upgraded camp (blue sleeping bag, used + spotless mugs, translucent wrapped green
+    spare with `"NEW Rs 1499"` tag, mathematically connected 3-leg tripod camera with blinking red 10 s timer lamp,
+    ruled & red-crossed open notebook, lantern, off-to-the-side `PackDuffel`); realistic left-right footprint trail;
+    and fixed `DevMenu` row 9 (`_roses_jump`).
+  - **Step 2 (`8fb969f`) — Mist Relay Co-op, Sand-Crusted Carvings, Whistle, Naresh Camera Pose & Save/Load:**
+    `Roses.gd`, `PlayerRig.gd`, `Naresh.gd`, `InputDevice.gd`, `SaveGame.gd`, `Story.gd`, `PlayerHUD.gd`,
+    `CoastWatch.gd`, `Sfx.gd`, `PlayTest.gd`, `tools/gen/roses_sounds.py`,
+    `FindingNaresh/audio/{whistle_call,sand_brush,rose_boom}.wav`. Two sand-crusted carvings (`ramp`, `wave`, hold
+    `E / X` 1.5 s to brush clean, stay clean across resets & reloads); step-and-hold Mist Relay leapfrogging across
+    stone floor seals, 0.25 s step-off grace, 22 s hold timer (warning pulse + boot mist last 6 s -> smoke-surge pop),
+    wrong-order stone boom + smoke blast + harmless knock-back + 2 s whiteout; mysterious `"Wake the Five Roses"`
+    objective & Naresh-voice hint naming `E / X`, `T / RT`, `Q / L3`; Q7 mid-puzzle reload (`Roses.after_load`);
+    permanent on-foot Whistle (`Q` / standing `L3`, two-note WAV, `WhistleRipple`, partner directional callout > 8 m,
+    Naresh turn/wave/callback <= 50 m, watchtower gull flush, `Hearing.emit` 32 m); and Naresh's `"Get both of us!"`
+    outstretched-arm camera pose reaction.
+  - **Job 3 (`8705eee`) — 12 Focused Checks & 12/12 Planted-Bug Proofs:** `Plant.gd` + 1-line plant hooks in
+    `DevMenu.gd`, `LevelScatter.gd`, `LevelPlaces.gd`, `Roses.gd`, `Evidence.gd`, `PlayerRig.gd`, `Naresh.gd`
+    (`r9_jump_wrong_spot`, `r9_corridor_blocked`, `r9_old_bridge_order`, `r9_fifth_rose_blob`,
+    `r9_camp_packing_blocks`, `r9_no_sand_crust`, `r9_no_seal_req`, `r9_no_hold_timeout`, `r9_no_wrong_blast`,
+    `r9_reload_drops_brush`, `r9_no_whistle_hear`, `r9_no_naresh_pose`); `PlayTest.gd` (`t_roses9_world`,
+    `t_roses9_mech`); `tools/method/prove_roses9.py`.
+  - **Job 4 (`a0508b2`) — Clean Real-Input Co-op Walkthrough, Hidden Camp Collider Fix & Unbroken 25 fps Video:**
+    `tools/live/make_roses.py` -> `tools/live/roses.json` + `tools/live/roses.times.json`; `Evidence.gd` real-game bug
+    fix caught during real-input walk (hidden camp `StaticBody3D` colliders stayed active while `camp_root.visible ==
+    false`, blocking P1 on the `star` floor seal, and flat floor `bag`/`notebook` blocked Naresh on his walk to
+    `PackDuffel`: fixed with `_set_camp_visible(show)` + `collision_layer = 4` on `bag`/`notebook`).
+- **What it could break (our guess):**
+  - Any older script or walk expecting `"bridge"` in `Roses.ORDER` / `SLOT_SYMBOL` or expecting single-tap solo rose
+    opening without standing on floor seals or brushing `ramp`/`wave` sand first (`t_roses`, `t_evidence`,
+    `t_bessi_jumps` all updated).
+  - Pressing `Q` on foot (map/phone/journal closed) or `L3` while standing still now whistles (emits 32 m `Hearing`
+    event and flushes watchtower gulls within 55 m); `Q` in van (horn) and `L3` while moving (sprint) are unchanged.
+- **Covered by:**
+  - Compile check: `Godot --headless --path FindingNaresh --quit` — 0 script errors.
+  - `python tools/method/prove_roses9.py` (2 lanes): clean `roses9_world` (5/5 PASS) & `roses9_mech` (7/7 PASS),
+    **12 / 12 planted bugs PROVED** (0 script errors).
+  - Solo suite checks: `roses,evidence,bessi_jumps` (**50/50 PASS**, 95–103 fps) & `photo8_world,photo8_mech,shutter,boat`
+    (**28/28 PASS**, 0 regressions).
+  - Unbroken fresh 25 fps recorded walkthrough `tools/record_walk.sh roses --fresh` (`roses_20261209_204949_18920`,
+    5/5 steps PASS, 0 joins, 0 script errors) -> `appdata/videos/roses_puzzle_only.mp4` (`01:58.6`, 1600x900 @ 25 fps
+    H.264 + AAC 48 kHz stereo); all 5 contact-sheet frame grids inspected visually. Detail in `notes/roses_neon/job4_result.md`.

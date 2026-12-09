@@ -1640,3 +1640,12 @@ happened, the fix, and the habit to keep.
   before `_tw_walk` (`2552af8`); verified clean in `tower_20261204_233320_20592`. Habit: never call an instant-yaw walk
   helper (`walk_to` / `pad_walk_to`) immediately after picking up a heavy `Carryable` facing away from the destination;
   let it settle and turn smoothly first.
+- **2026-12-09 (#9 The Five Roses, Neon Job 4), hidden camp `StaticBody3D` colliders stayed solid while `camp_root.visible == false`.**
+  Assumed: setting `camp_root.visible = false` before the 5th rose lowers keeps the `star` floor seal clear for
+  players walking onto it (scripted tests used `place_player` so they never walked across the hidden camp!). Reality:
+  during the real-input co-op walk, P1 collided with invisible camp `StaticBody3D` shapes while approaching the `star`
+  floor seal, and flat floor items (`bag`, `notebook`) blocked Naresh walking to `PackDuffel`. Fix: toggle every camp
+  `CollisionShape3D.disabled` alongside `camp_root.visible` in `Evidence._set_camp_visible(show)` and put flat floor
+  interactables (`bag`, `notebook`) on interact-only layer `4` (`a0508b2`). Habit: hiding a `Node3D` in Godot never
+  disables child `StaticBody3D` colliders — always disable shapes alongside `visible = false`, and always prove walkable
+  layouts with a real-input walk, never only `place_player`.

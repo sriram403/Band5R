@@ -6,10 +6,13 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **#9 The Five Roses (Bessi beach): handed to a new Gemini 4 Neon (high) thread (the user: 2A, 2026-12-08 23:00 IST).**
-      Hand-over + LIVE STATUS: `notes/handoff_roses.md`. Three-gate order: inspect built Roses + Evidence (`Roses.gd`,
-      `Evidence.gd`, `DevMenu` row 9) -> Gate 1 proposal (10/10, repeats, S-ideas, A/B questions) -> Gate 2 role view ->
-      Gate 3 build in dedicated worktree (`../roses`, `g18`) + fresh recorded walk.
+- [~] **#9 The Five Roses (Bessi beach): BUILT & PROVED on `roses_neon` (`g18-neon`, Gemini 4 Neon high, 2026-12-09) — WAITING FOR USER REVIEW OF VIDEO & PLAY-TEST BEFORE PR/MERGE.**
+      User picked Neon after side-by-side A/B vs Claude Opus 5.5 (`../roses`, `g18`). All 4 fresh Neon jobs done in
+      ~1 h 19 min active time (Step 1: 22 min `fec934d`, Step 2: 18 min `8fb969f`, Job 3: 17 min `8705eee` — 12/12
+      planted-bug proofs PROVED, 0 regressions on `roses,evidence,bessi_jumps` + `photo8_world,photo8_mech,shutter,boat`,
+      Job 4: 22 min `a0508b2` — unbroken fresh 25 fps recorded co-op walk `roses_puzzle_only.mp4` `01:58`, 5/5 steps PASS,
+      0 joins, 0 script errors, real-walk fix for hidden camp colliders). Launcher: `roses_neon/Play.bat`.
+      Hand-over + LIVE STATUS: `notes/handoff_roses.md`.
 - [x] **#8 The photo (Bessi beach): APPROVED, MERGED into `main` (PR #7 `32591bd`) and pushed (2026-12-08, Gemini 4 Neon high).**
       User play-tested `"all good on puzzle 8"`, merged PR #7, local `main` synced & compile-clean, `../photo` worktree
       removed per user OK. Built in ~1 h 42 min across 5 fresh Neon jobs: lived-in ~565 m beach, south car park + bollards,
