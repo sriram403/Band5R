@@ -18820,7 +18820,7 @@ func t_photo8_mech() -> void:
 
 ## E4, the Five Roses: sunk until the photo spot is found; the smoke rolls
 ## in and they rise; a wrong carving resets them; in travel order (windmill,
-## water, bridge, wave, star) they open; the fifth comes down with Naresh in
+## water, ramp, wave, star) they open; the fifth comes down with Naresh in
 ## it, who gets up when you come close. `tools/run_test.sh roses`
 func t_roses() -> void:
 	var st: Story = boot.story
@@ -18862,6 +18862,22 @@ func t_roses() -> void:
 	check(up and r0.visible and absf(r0.position.y - float(ro._up_y[0])) < 0.05, "out of the smoke the five rise")
 	await wait(1.0)
 	await shot("roses_up")
+	# close-up of the driftwood entrance post + Naresh's note by the east dune steps
+	if poi.has("roses_entry_note"):
+		var np: Vector3 = poi["roses_entry_note"]
+		var entry_out := (np - ro.centre)
+		entry_out.y = 0.0
+		entry_out = entry_out.normalized()
+		await face_point(p, np, 1.35, entry_out)
+		await shot("roses_entry_note")
+	# close-up of the pure-stone ramp carving + recessed floor pressure seal in front of it
+	var ramp_k := Roses.SLOT_SYMBOL.find("ramp")
+	var ramp_c := ro.carvings[ramp_k] as Node3D
+	var to_rc := (ro.centre - ramp_c.global_position)
+	to_rc.y = 0.0
+	to_rc = to_rc.normalized()
+	await face_point(p, ramp_c.global_position + Vector3.UP * 0.95, 3.6, to_rc)
+	await shot("roses_ramp_carving")
 	# the carvings: a wrong first one closes everything
 	var star_k := Roses.SLOT_SYMBOL.find("star")
 	var star_c := ro.carvings[star_k] as Node3D
@@ -18937,7 +18953,8 @@ func t_evidence() -> void:
 		var g := Vector2(ev.print_points[i].x - ev.print_points[i - 1].x, ev.print_points[i].z - ev.print_points[i - 1].z).length()
 		if g < 0.4 or g > 1.3:
 			gaps_ok = false
-	check(Vector2(first.x - poi["photo_spot"].x, first.z - poi["photo_spot"].z).length() < 2.0 and Vector2(last.x - ev.camp.x, last.z - ev.camp.z).length() < 2.0 and gaps_ok,
+	var start_p: Vector3 = poi.get("naresh_photo_spot", poi["photo_spot"])
+	check(Vector2(first.x - start_p.x, first.z - start_p.z).length() < 2.0 and Vector2(last.x - ev.camp.x, last.z - ev.camp.z).length() < 2.0 and gaps_ok,
 		"one set of footprints, a step apart, from the photo spot to the camp")
 	# the rose done, Naresh just met (as E4 leaves it)
 	for f in ["photo_spot", "roses_up", "roses_open", "naresh_met", "packing", "packed"]:

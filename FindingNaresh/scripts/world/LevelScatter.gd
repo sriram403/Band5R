@@ -111,12 +111,12 @@ func _scatter() -> void:
 					var fx := x + rng.randf_range(-2.5, 2.5)
 					var fz := z + rng.randf_range(-2.5, 2.5)
 					var fs := rng.randf_range(0.8, 1.3)
-					if not _in_bessi_carpark(fx, fz):
+					if not _in_bessi_carpark(fx, fz) and not _in_roses_corridor(fx, fz):
 						flowers.append(_xf(Vector3(fx, _h(fx, fz) + 0.18, fz), 0.0, Vector3.ONE * fs))
 						flower_cols.append(col)
 			continue
 
-		var skip_cp := _in_bessi_carpark(x, z)
+		var skip_cp := _in_bessi_carpark(x, z) or _in_roses_corridor(x, z)
 		var y := lerpf(lerpf(g_h[gk], g_h[gk + 1], tx), lerpf(g_h[gk + gn], g_h[gk + gn + 1], tx), tz) if inside else _h(x, z)
 		if kind < 0.46:
 			var s := rng.randf_range(0.85, 1.5)
@@ -246,6 +246,19 @@ static func _in_bessi_carpark(x: float, z: float) -> bool:
 		return true
 	# clean driveable corridor from the SE Bessi road loop down into the car park
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(1816.0, 730.0), Vector2(1840.0, 848.0))) < 15.0
+
+
+## Keep Naresh's sandy footprint corridor from Bessi's photo spot up to the
+## Five Roses east steps & dune plaza clear of scattered trees/rocks without
+## shifting the scatter RNG anywhere else on the 4 km map.
+static func _in_roses_corridor(x: float, z: float) -> bool:
+	if x < 1705.0 or x > 1898.0 or z < 605.0 or z > 668.0:
+		return false
+	var p := Vector2(x, z)
+	var entry := Vector2(ROSE_CENTRE.x + 31.0, ROSE_CENTRE.z + 7.2)
+	if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Bessi.PHOTO_SPOT, Vector2(ROSE_CENTRE.x, ROSE_CENTRE.z))) < 12.0:
+		return true
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, Bessi.PHOTO_SPOT, entry)) < 12.0
 
 
 ## Woods a van can't drive through (the user, 2026-10-07). Where trees stand

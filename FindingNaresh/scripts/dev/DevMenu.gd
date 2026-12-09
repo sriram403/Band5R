@@ -30,7 +30,7 @@ const PUZZLES := [
 	["The ghat pace notes", "ghat", "", "Fog on the hairpins, the notes on the swung nav, the glimpse, the first attack. You start in the van at J3."],
 	["The coast watchtower", "tower", "coast_layby", "Sneak past the keeper on its round, climb the ramp, pin the lighthouse. You start at the lay-by by the van."],
 	["The photo", "photo", "", "Only P2 has the photo: find where it was taken."],
-	["The Five Roses", "photo", "photo_spot", "Stand on the photo spot facing the memorial: the roses rise. Open them in travel order."],
+	["The Five Roses", "roses", "", "Sea-smoke rolls in and the five stone roses rise on the dune. Hold the previous seal while your partner opens the next in travel order."],
 	["The store shutter", "batteries", "", "Naresh holds the shutter; the box takes two."],
 	["The upturned boat", "drum", "", "Three push at once; he goes the wrong way first."],
 	["The fishing village (the decoy)", "village", "", "Naresh as bait on the jetty; the roof key; his refuel mistake."],
@@ -92,6 +92,7 @@ const PLACES := [
 		["bessi_arrival", "Bessi south arrival", "South promenade beside the car park and bollards."],
 		["bessi_carpark", "Bessi south car park", "Paved car park with low stone bollards."],
 		["beach", "Bessi beach", "Milestone E."],
+		["roses_entry", "The Five Roses entrance", "East dune steps and Naresh's note on the driftwood post."],
 		["roses", "The Five Roses", "The plaza on the dune."],
 		["memorial", "The memorial", "On the sand, its spire in line with the lighthouse."],
 		["promenade_north", "The promenade", "The stalls, lit and empty; a radio in one of them."],
@@ -689,7 +690,7 @@ func run(action: String, arg = null) -> void:
 ## [poi, what the note calls it]
 const STEP_PLACES := {
 	"photo": ["bessi_arrival", "the south promenade beside the parked van"],
-	"roses": ["photo_spot", "the photo spot"],
+	"roses": ["roses_entry", "the dune steps by the Five Roses"],
 	"naresh": ["roses", "the Five Roses"],
 	"look_around": ["camp", "his camp"],
 	"batteries": ["store_door", "the store"],
@@ -777,6 +778,9 @@ func go_to_step(id: String) -> String:
 		at = c.global_transform * Vector3(-3.2, 0, -1.0)
 	elif id == "photo":
 		_photo_jump()
+		return String(spec[1])
+	elif id == "roses":
+		_roses_jump()
 		return String(spec[1])
 	elif id == "mast":
 		var road_at: Vector3 = poi["mast_road"]
@@ -1042,6 +1046,67 @@ func _photo_jump() -> void:
 	var ro := get_tree().get_first_node_in_group("roses") as Roses
 	if ro != null:
 		ro.reset()
+
+
+## #9 (The Five Roses): park the van safely in the south car park, drop both
+## players side by side on foot at the east dune steps facing the plaza, set dusk
+## immediately, hand over binoculars, full phone battery & map+napin, reset Roses
+## & Evidence, and kick off the ~15 s sea-smoke roll & Five Roses rise right away.
+func _roses_jump() -> void:
+	var poi: Dictionary = boot.builder.poi
+	var c: Camper = boot.camper
+	var van_at: Vector3 = poi.get("bessi_van_park", poi["beach"] + Vector3(-18, 0, 6))
+	van_to(van_at, Bessi.VAN_PARK_YAW)
+	c.repair_all()
+	c.engine_on = false
+	c.parking_brake = true
+	c.set_headlights(false)
+	var centre: Vector3 = poi.get("roses", LevelBuilder.ROSE_CENTRE)
+	var entry: Vector3 = poi.get("roses_entry", centre + Vector3(31.0, 0.0, 7.0))
+	var to_plaza := Vector3(centre.x - entry.x, 0.0, centre.z - entry.z).normalized()
+	var right := Vector3(-to_plaza.z, 0.0, to_plaza.x)
+	var taken: Array[Vector3] = []
+	var offsets := [-1.1, 1.1]
+	for i in boot.players.size():
+		var p: PlayerRig = boot.players[i]
+		if p.seat != null:
+			p.exit_vehicle()
+		var spot := safe_spot(entry + right * float(offsets[mini(i, 1)]), taken)
+		taken.append(spot)
+		p.global_position = spot
+		var d := centre - spot
+		p.yaw = atan2(-d.x, -d.z)
+		p.rotation.y = p.yaw
+		p.pitch = 0.0
+		p.velocity = Vector3.ZERO
+		p._plan_vel = Vector2.ZERO
+		p.has_binoculars = true
+		p.set_phone_open(false)
+		p.cancel_phone_charging(false)
+		p.phone_battery = 1.0
+		p._dead_beeped = false
+		p.flash_dazzle_t = 0.0
+		p.reset_physics_interpolation()
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood != null:
+		mood.set_now(0.4)
+	var ms: MapState = boot.map_state
+	if ms != null:
+		if ms.holder < 0:
+			ms.holder = 1
+		ms.find_napin()
+	var st: Story = boot.story
+	for f in ["roses_up", "roses_open", "naresh_met", "packing", "packed"]:
+		st.flags.erase(f)
+	st.flags["photo_spot"] = true
+	st.flags["photo_sent"] = true
+	var ev := get_tree().get_first_node_in_group("evidence") as Evidence
+	if ev != null:
+		ev.reset()
+	var ro := get_tree().get_first_node_in_group("roses") as Roses
+	if ro != null:
+		ro.reset()
+		ro._wait_t = 0.2
 
 
 ## #7 (spec L0, review #15): the van parked in the lay-by ~90 m from the tower, facing down the road towards it,

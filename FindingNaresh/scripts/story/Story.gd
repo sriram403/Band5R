@@ -133,7 +133,7 @@ func setup(b: Node) -> void:
 			"hint": "Only P2 has the photo (P / D-Right) — press E / X to zoom in and RMB / LT for the camera. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
 			"done": func(): return flags.has("photo_spot")},
 		{"id": "roses", "text": "The Five Roses: open them in the order you travelled",
-			"hint": "Each rose has a carving at its foot: a windmill, a water drop, a bridge, a wave, a star. Touch them (E / X) in the order the journey went. Where did it start? The last one is here.",
+			"hint": "Each rose has a carving at its foot: a windmill, a water drop, a ramp, a wave, a star. Touch them (E / X) in the order the journey went. Where did it start? The last one is here.",
 			"done": func(): return int(flags.get("roses_open", 0)) >= 5},
 		{"id": "naresh", "text": "Someone is sitting in the fifth rose",
 			"hint": "Go up to it.",
