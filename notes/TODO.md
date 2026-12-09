@@ -6,7 +6,11 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [ ] **Next: #10 The store shutter (N1) / #11 The upturned boat (N2) at Bessi beach (`BessiTasks.gd`).** Ready to start Gate 1 proposal in a fresh thread when the user says go.
+- [~] **#10 The store shutter (N1, Bessi beach): handed to a fresh Gemini 4 Neon (high) thread (the user: A, 2026-12-09 21:29 IST).**
+      Hand-over + LIVE STATUS: `notes/handoff_shutter.md`. Three-gate order: inspect built store shutter
+      (`BessiTasks.gd`, `DevMenu` row 10, `t_shutter`) -> Gate 1 proposal (10/10, repeats, S-ideas, A/B questions) ->
+      Gate 2 role view -> Gate 3 build in dedicated worktree on D: (`../shutter`, `g19`) + planted-bug proofs + fresh
+      recorded walk.
 - [x] **#9 The Five Roses (Bessi beach): APPROVED, MERGED into `main` and pushed (2026-12-09, Gemini 4 Neon high).**
       User picked Neon after side-by-side A/B vs Claude Opus 5.5 (`../roses`, `g18`), watched the `01:58` unbroken video
       and play-tested (`"all good, ur pics"`). Built in ~1 h 19 min across 4 fresh Neon jobs: cleared sandy footprint
