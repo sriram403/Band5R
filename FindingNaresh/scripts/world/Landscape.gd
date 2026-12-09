@@ -812,6 +812,17 @@ static func _ground_color(x: float, z: float, y: float, slope: float, dist_to_ro
 	if inland < BEACH_W + 30.0:
 		c = c.lerp(SAND.lightened(0.12), 1.0 - smoothstep(BEACH_W - 10.0, BEACH_W + 30.0, inland))
 		c = c.lerp(SAND.darkened(0.18), 1.0 - smoothstep(-2.0, 6.0, inland))
+	# coastal sand-dune hill around the Five Roses and the sandy footprint corridor to the beach
+	if x > 1620.0 and x < 1905.0 and z > 540.0 and z < 740.0:
+		var p2 := Vector2(x, z)
+		var dune_c := Vector2(1720.0, 640.0)
+		var dune_w := 1.0 - smoothstep(48.0, 92.0, p2.distance_to(dune_c))
+		var path_d := p2.distance_to(Geometry2D.get_closest_point_to_segment(p2, Vector2(1877.4, 625.0), dune_c))
+		var path_w := 1.0 - smoothstep(10.0, 22.0, path_d)
+		var sand_w := maxf(dune_w * 0.92, path_w * 0.95)
+		if sand_w > 0.001:
+			var dune_col := SAND.lerp(SAND.lightened(0.12), patch * 0.8 + 0.15)
+			c = c.lerp(dune_col, sand_w)
 	# river banks: mud down by the water, sand on the shelf above
 	if dist_to_river < RIVER_HALF + RIVER_BANK + 4.0:
 		c = c.lerp(SAND, 1.0 - smoothstep(RIVER_HALF, RIVER_HALF + RIVER_BANK + 4.0, dist_to_river))

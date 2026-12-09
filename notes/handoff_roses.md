@@ -61,5 +61,8 @@ Catalog of the rest: `D:\mine\Agentics\Skills\README.md`.
 - **No merge into `main`, no push, no deletes without user OK** (PRs or approved merges pushed cleanly with `Co-Authored-By`). Commit by file name (`git add -- <files>`).
 - **Nothing on C:.** Keep `TODO.md`, `ROUGH_NOTES.md`, `CHANGE_LEDGER.md`, `POLISH.md`, and this file's LIVE STATUS current.
 
-# LIVE STATUS (2026-12-08 23:02 IST): handed off to new Gemini 4 Neon (high) thread for Puzzle #9 ("The Five Roses"); nothing running
-- Next action: load the 5 skills in §1, read §2's notes + `Roses.gd` / `Evidence.gd` / `DevMenu.gd` row 9, run one short watched live inspection of what's already built for "The Five Roses" + Evidence, and present Gate 1 (the 10 / 10 proposal) to the user.
+# LIVE STATUS (2026-12-09 21:13 IST): CLOSED — Puzzle #9 APPROVED ("all good, ur pics"), MERGED into `main` (`g18-neon`) and pushed; `../roses` & `../roses_neon` removed
+- Chosen build (user picked `neon` after Steps 1–2 A/B vs Claude Opus 5.5 high in `..\roses`): merged from `g18-neon` into `main` and pushed to `origin/main` as `sriram403`.
+- Total active build time across 4 fresh Gemini 4 Neon (high) jobs: **~1 h 19 min** (Step 1: 22 min `fec934d`, Step 2: 18 min `8fb969f`, Job 3: 17 min `8705eee`, Job 4: 22 min `a0508b2`).
+- Verification: 0 SCRIPT ERRORs (re-verified on `main`); **12/12 planted-bug proofs PROVED** (`tools/method/prove_roses9.py`); `roses,evidence,bessi_jumps` **50/50 PASS** (95–103 fps solo); `photo8_world,photo8_mech,shutter,boat` **28/28 PASS** (0 regressions); unbroken fresh 25 fps recorded walk `roses_puzzle_only.mp4` (`01:58.6`, 5/5 steps PASS, 0 joins, all 5 contact-sheet grids inspected).
+- Next action: ready for Puzzle #10 ("The store shutter" / N1 at Bessi beach, `BessiTasks.gd`) in a fresh thread whenever the user is ready.

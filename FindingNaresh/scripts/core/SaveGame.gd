@@ -306,6 +306,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		boot.naresh = null
 	# #7 (job 4): after everything is back, a mid-puzzle watchtower save resets the puzzle itself (CoastWatch.after_load)
 	boot.get_tree().call_group("coast_watch", "after_load", d)
+	# #9 (Q7): a mid-puzzle Five Roses save resets open roses & live seal while preserving brushed sand carvings
+	boot.get_tree().call_group("roses", "after_load", boot.story)
 
 
 static func _make_item(e: Dictionary) -> Carryable:

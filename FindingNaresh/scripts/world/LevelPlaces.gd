@@ -203,6 +203,14 @@ func _beach() -> void:
 				continue
 			if Vector2(tx, tz).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(tx, tz), Vector2(1816.0, 730.0), Vector2(1840.0, 848.0))) < 14.0:
 				continue
+			# Keep Naresh's footprint corridor from photo spot to the Five Roses east steps clear
+			if not Plant.on("r9_corridor_blocked"):
+				var tp2 := Vector2(tx, tz)
+				var r_entry := Vector2(ROSE_CENTRE.x + 31.0, ROSE_CENTRE.z + 7.2)
+				if tp2.distance_to(Geometry2D.get_closest_point_to_segment(tp2, Bessi.PHOTO_SPOT, Vector2(ROSE_CENTRE.x, ROSE_CENTRE.z))) < 12.5:
+					continue
+				if tp2.distance_to(Geometry2D.get_closest_point_to_segment(tp2, Bessi.PHOTO_SPOT, r_entry)) < 12.5:
+					continue
 			var cp := Vector3(tx, _h(tx, tz), tz)
 			var h_scale := rng.randf_range(0.75, 1.32)
 			var r_scale := rng.randf_range(0.80, 1.25)

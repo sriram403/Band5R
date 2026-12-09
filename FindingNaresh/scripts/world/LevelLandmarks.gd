@@ -1054,7 +1054,9 @@ func _swim_out(road: Route, samples: Array, out: Vector3, fallback: int) -> Vect
 	return at
 
 
-## The destination silhouette: five giant rose monuments on the central hill.
+## The destination silhouette: five giant stone-and-crimson rose monuments on the
+## coastal sand-dune hill, with a weathered cracked stone plaza, east dune steps,
+## driftwood entrance post with Naresh's note, and coastal rocks & sea-grass.
 func _five_roses(at: Vector3) -> void:
 	var root := Node3D.new()
 	root.name = "FiveRoses"
@@ -1067,11 +1069,161 @@ func _five_roses(at: Vector3) -> void:
 	# player's capsule rolls straight over.
 	const PLAZA_R := 30.0
 	const PLAZA_TOP := 0.08
+	const ENTRY_ANGLE := 0.244346       # +14 deg (east-southeast, centered between star & windmill roses)
 	var solid := StaticBody3D.new()
 	solid.name = "RosesSolid"
 	root.add_child(solid)
-	root.add_child(Build.cyl(PLAZA_R, 0.6, ToonMat.make(C_STONE, 0.03), centre + Vector3(0, PLAZA_TOP - 0.3, 0), Vector3.ZERO, 40, "Plaza"))
+	var plaza_mat := ToonMat.make(Color(0.45, 0.43, 0.41), 0.025)
+	var plaza_mi := Build.cyl(PLAZA_R, 0.6, plaza_mat, centre + Vector3(0, PLAZA_TOP - 0.3, 0), Vector3.ZERO, 40, "Plaza")
+	plaza_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(plaza_mi)
 	solid.add_child(_cyl_shape(centre + Vector3(0, PLAZA_TOP - 0.3, 0), PLAZA_R, 0.6))
+
+	# Weathered cracked coastal stone paving overlays & dark fissure lines (flush, no shadows)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261209
+	var slab_mats: Array[Material] = [
+		ToonMat.make(Color(0.39, 0.37, 0.36), 0.0),
+		ToonMat.make(Color(0.51, 0.48, 0.45), 0.0),
+		ToonMat.make(Color(0.42, 0.41, 0.39), 0.0),
+	]
+	var crack_mat := ToonMat.flat(Color(0.18, 0.17, 0.18))
+	for si in 20:
+		var sa := TAU * float(si) / 20.0 + rng.randf_range(-0.12, 0.12)
+		var sr := rng.randf_range(6.5, 25.5)
+		var sw := rng.randf_range(2.4, 5.2)
+		var sd := rng.randf_range(2.0, 4.4)
+		var slab := Build.box(Vector3(sw, 0.012, sd), slab_mats[si % slab_mats.size()],
+			centre + Vector3(cos(sa) * sr, PLAZA_TOP + 0.002, sin(sa) * sr),
+			Vector3(0, rng.randf_range(0.0, 180.0), 0), "PlazaSlab%d" % si)
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slab.visibility_range_end = 150.0
+		root.add_child(slab)
+	for ci in 14:
+		var ca := TAU * float(ci) / 14.0 + rng.randf_range(-0.18, 0.18)
+		var cr := rng.randf_range(5.0, 26.0)
+		var clen := rng.randf_range(2.2, 5.8)
+		var crack := Build.box(Vector3(clen, 0.010, rng.randf_range(0.05, 0.10)), crack_mat,
+			centre + Vector3(cos(ca) * cr, PLAZA_TOP + 0.005, sin(ca) * cr),
+			Vector3(0, rng.randf_range(0.0, 180.0), 0), "PlazaCrack%d" % ci)
+		crack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crack.visibility_range_end = 120.0
+		root.add_child(crack)
+
+	# Segmented weathered stone rim curbing around the perimeter (wide open entrance on east side)
+	var kerb_mats: Array[Material] = [
+		ToonMat.make(Color(0.32, 0.31, 0.32), 0.016),
+		ToonMat.make(Color(0.38, 0.36, 0.35), 0.016),
+	]
+	const RIM_SEGS := 32
+	for ri in RIM_SEGS:
+		var ra := TAU * float(ri) / float(RIM_SEGS)
+		if absf(wrapf(ra - ENTRY_ANGLE, -PI, PI)) < deg_to_rad(13.5):
+			continue
+		var r_pos := centre + Vector3(cos(ra) * (PLAZA_R - 0.55), PLAZA_TOP + 0.06 + rng.randf_range(-0.02, 0.03), sin(ra) * (PLAZA_R - 0.55))
+		var seg_len := TAU * (PLAZA_R - 0.55) / float(RIM_SEGS) - 0.22
+		var kerb := Build.box(Vector3(0.88, 0.34, seg_len), kerb_mats[ri % 2], r_pos,
+			Vector3(rng.randf_range(-1.5, 1.5), -rad_to_deg(ra), rng.randf_range(-1.5, 1.5)), "PlazaRim%d" % ri)
+		kerb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kerb.visibility_range_end = 180.0
+		root.add_child(kerb)
+
+	# Weathered stone steps on the east / beach-facing side descending cleanly onto the sandy trail
+	var entry_dir := Vector3(cos(ENTRY_ANGLE), 0.0, sin(ENTRY_ANGLE)).normalized()
+	var steps_node := Node3D.new()
+	steps_node.name = "EastSteps"
+	steps_node.position = centre + entry_dir * (PLAZA_R - 0.35)
+	steps_node.basis = Basis.looking_at(entry_dir, Vector3.UP)     # -Z outward toward beach, +Z inward to plaza
+	root.add_child(steps_node)
+	var foot_world := centre + entry_dir * (PLAZA_R + 5.2)
+	var y_top := centre.y + PLAZA_TOP
+	var y_bot := _h(foot_world.x, foot_world.z) - 0.05
+	var step_count := 5
+	var total_run := 5.4
+	var step_d := total_run / float(step_count)
+	var step_mat := ToonMat.make(Color(0.42, 0.40, 0.38), 0.018)
+	var cheek_mat := ToonMat.make(Color(0.30, 0.29, 0.30), 0.018)
+	for si in step_count:
+		var u := (float(si) + 0.5) / float(step_count)
+		var sy := lerpf(y_top - 0.04, y_bot + 0.05, u) - steps_node.position.y
+		var sz := -float(si + 1) * step_d + step_d * 0.5
+		var step_w := 7.6 + float(si) * 0.22
+		var st_mi := Build.box(Vector3(step_w, 0.42, step_d + 0.14), step_mat, Vector3(0, sy - 0.16, sz), Vector3.ZERO, "Step%d" % si)
+		st_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		steps_node.add_child(st_mi)
+	# Smooth walkable ramp collider under the steps so players never snag on stair lips
+	var ramp_rise := y_top - y_bot
+	var ramp_len := sqrt(total_run * total_run + ramp_rise * ramp_rise) + 0.5
+	var ramp_ang := atan2(ramp_rise, total_run)
+	var ramp_local := Transform3D(Basis(Vector3.RIGHT, -ramp_ang), Vector3(0, (y_top + y_bot) * 0.5 - steps_node.position.y - 0.12, -total_run * 0.5))
+	solid.add_child(_box_shape(Vector3(8.2, 0.24, ramp_len), steps_node.transform * ramp_local))
+	# Low weathered stone cheek walls flanking the east steps
+	for sx in [-4.35, 4.35]:
+		var cheek := Build.box(Vector3(0.62, 0.72, total_run + 0.6), cheek_mat,
+			Vector3(sx, (y_top + y_bot) * 0.5 - steps_node.position.y + 0.14, -total_run * 0.5),
+			Vector3(-rad_to_deg(ramp_ang) * 0.65, 0, 0), "StepCheek")
+		cheek.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		steps_node.add_child(cheek)
+	var entry_spot := centre + entry_dir * (PLAZA_R + 2.2)
+	entry_spot.y = lerpf(y_top, y_bot, 2.55 / total_run) + 0.10
+	poi["roses_entry"] = entry_spot
+
+	# Driftwood entrance post + Naresh's note beside the north cheek of the east steps
+	var post_world := steps_node.transform * Vector3(-4.85, 0.0, -1.6)
+	post_world.y = _h(post_world.x, post_world.z)
+	var post := Node3D.new()
+	post.name = "DriftwoodPost"
+	post.position = post_world
+	# +Z faces outward (+entry_dir) toward arriving players
+	post.basis = Basis.looking_at(-entry_dir, Vector3.UP)
+	root.add_child(post)
+	var drift_mat := ToonMat.make(Color(0.46, 0.41, 0.34), 0.016)
+	post.add_child(Build.cyl(0.10, 2.15, drift_mat, Vector3(0, 0.92, 0), Vector3(0.0, 0, -3.5), 8, "Post"))
+	post.add_child(Build.box(Vector3(0.58, 0.44, 0.06), drift_mat, Vector3(0, 1.38, 0.11), Vector3(0, 0, -2.5), "Board"))
+	post.add_child(Build.sphere(0.32, cheek_mat, Vector3(-0.18, 0.10, 0.12), Vector3(1.2, 0.65, 1.0), "BaseRock1"))
+	post.add_child(Build.sphere(0.24, cheek_mat, Vector3(0.22, 0.08, -0.08), Vector3(1.1, 0.6, 1.2), "BaseRock2"))
+	var note_text := "Five stops on our road here. One stone won't stay lit unless someone holds the last one down till the next catches — good thing he's with me. - N"
+	NareshNote.make(post, "roses_entry", Vector3(0.0, 1.38, 0.155), 0.0, note_text)
+	poi["roses_entry_note"] = post.transform * Vector3(0.0, 1.38, 0.17)
+
+	# Irregular natural coastal boulder clumps (half-sunk) & sea-grass tufts around the outer rim
+	var rock_mats: Array[Material] = [
+		ToonMat.make(Color(0.34, 0.33, 0.34), 0.02),
+		ToonMat.make(Color(0.44, 0.42, 0.40), 0.02),
+	]
+	var grass_mats: Array[Material] = [
+		ToonMat.make(Color(0.32, 0.43, 0.24), 0.0),
+		ToonMat.make(Color(0.48, 0.47, 0.26), 0.0),
+	]
+	for cl in 14:
+		var ca := TAU * float(cl) / 14.0 + rng.randf_range(-0.16, 0.16)
+		if absf(wrapf(ca - ENTRY_ANGLE, -PI, PI)) < deg_to_rad(23.0):
+			continue
+		var cr := PLAZA_R + rng.randf_range(1.4, 4.6)
+		var cx := centre.x + cos(ca) * cr
+		var cz := centre.z + sin(ca) * cr
+		var rocks_n := rng.randi_range(2, 4)
+		for rk in rocks_n:
+			var rx := cx + rng.randf_range(-1.6, 1.6)
+			var rz := cz + rng.randf_range(-1.6, 1.6)
+			var ry := _h(rx, rz)
+			var rr := rng.randf_range(0.45, 1.25)
+			var b_mi := Build.sphere(rr, rock_mats[(cl + rk) % 2], Vector3(rx, ry + rr * 0.22, rz),
+				Vector3(rng.randf_range(0.9, 1.4), rng.randf_range(0.55, 0.85), rng.randf_range(0.85, 1.3)), "RimBoulder")
+			b_mi.rotation_degrees.y = rng.randf_range(0.0, 360.0)
+			b_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			b_mi.visibility_range_end = 150.0
+			root.add_child(b_mi)
+		for gi in rng.randi_range(3, 5):
+			var gx := cx + rng.randf_range(-2.2, 2.2)
+			var gz := cz + rng.randf_range(-2.2, 2.2)
+			var gy := _h(gx, gz)
+			var gh := rng.randf_range(0.55, 1.05)
+			var tuft := Build.cone(rng.randf_range(0.14, 0.26), gh, grass_mats[(cl + gi) % 2],
+				Vector3(gx, gy + gh * 0.42, gz), Vector3(rng.randf_range(-16, 16), rng.randf_range(0, 360), rng.randf_range(-16, 16)), 5, "SeaGrass")
+			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tuft.visibility_range_end = 110.0
+			root.add_child(tuft)
 
 	var rose_nodes: Array = []
 	var rose_bodies: Array = []
@@ -1087,8 +1239,10 @@ func _five_roses(at: Vector3) -> void:
 		var rb := StaticBody3D.new()
 		rb.name = "RoseBody%d" % k
 		rb.position = p
-		rb.add_child(_cyl_shape(Vector3(0, 0.5 * sc, 0), 1.6 * sc, 1.0 * sc))
-		var stem := _cyl_shape(Vector3(0, 6.6 * sc, 0), 0.42 * sc, 12.0 * sc)
+		var base_shape := _cyl_shape(Vector3(0, 0.5 * sc, 0), 1.65 * sc, 1.05 * sc)
+		base_shape.name = "BaseShape"
+		rb.add_child(base_shape)
+		var stem := _cyl_shape(Vector3(0, 6.6 * sc, 0), 0.45 * sc, 12.0 * sc)
 		stem.name = "StemShape"
 		rb.add_child(stem)
 		root.add_child(rb)
@@ -1124,37 +1278,163 @@ func _rose_monument(pos: Vector3, scale: float, yaw: float) -> Node3D:
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * scale
 
-	var green := ToonMat.make(Color(0.28, 0.48, 0.26), 0.03)
-	n.add_child(Build.cyl(1.6, 1.0, ToonMat.make(C_STONE, 0.03), Vector3(0, 0.5, 0), Vector3.ZERO, 14, "Base"))
-	n.add_child(Build.cyl(0.42, 12.0, green, Vector3(0, 6.6, 0), Vector3.ZERO, 10, "Stem"))
-	for s in [-1.0, 1.0]:
-		var leaf := Build.sphere(1.0, green, Vector3(s * 1.5, 5.4, 0), Vector3(1.6, 0.25, 0.8), "Leaf")
-		leaf.rotation_degrees = Vector3(0, 0, s * 22.0)
-		n.add_child(leaf)
-	# the bloom on its own node: it opens (E4), and the fifth comes down
+	# High-contrast dark weathered charcoal-slate stone for plinth, stem, thorns, leaves & calyx
+	var stone_dark := ToonMat.make(Color(0.19, 0.18, 0.21), 0.032)
+	var stone_mid := ToonMat.make(Color(0.24, 0.22, 0.26), 0.032)
+	var stone_top := ToonMat.make(Color(0.28, 0.26, 0.29), 0.028)
+	var stone_thorn := ToonMat.make(Color(0.16, 0.15, 0.18), 0.024)
+
+	# Stepped octagonal dark stone plinth (retracted cleanly when 5th rose lowers)
+	var base := Node3D.new()
+	base.name = "Base"
+	n.add_child(base)
+	base.add_child(Build.cyl(1.78, 0.42, stone_dark, Vector3(0, 0.21, 0), Vector3.ZERO, 8, "Tier0"))
+	base.add_child(Build.cyl(1.46, 0.38, stone_mid, Vector3(0, 0.61, 0), Vector3(0, 22.5, 0), 8, "Tier1"))
+	base.add_child(Build.cyl(1.12, 0.28, stone_top, Vector3(0, 0.94, 0), Vector3.ZERO, 8, "Tier2"))
+
+	# Tapered dark weathered stone stem
+	var stem_mesh := CylinderMesh.new()
+	stem_mesh.bottom_radius = 0.50
+	stem_mesh.top_radius = 0.36
+	stem_mesh.height = 12.0
+	stem_mesh.radial_segments = 10
+	stem_mesh.rings = 1
+	n.add_child(Build.node(stem_mesh, stone_mid, Transform3D(Basis(), Vector3(0, 6.6, 0)), "Stem"))
+
+	# Sharp sculpted stone thorns spiralling up the stem
+	for ti in 8:
+		var ta := float(ti) * 1.95
+		var ty := 2.2 + float(ti) * 1.18
+		var r_stem := lerpf(0.49, 0.37, (ty - 0.6) / 12.0)
+		var th_holder := Node3D.new()
+		th_holder.name = "Thorn%d" % ti
+		th_holder.position = Vector3(cos(ta) * r_stem, ty, sin(ta) * r_stem)
+		th_holder.basis = Basis.looking_at(Vector3(cos(ta), 0.0, sin(ta)), Vector3.UP)
+		var thorn := Build.cone(0.20, 0.78, stone_thorn, Vector3(0, 0.16, -0.28), Vector3(-62.0, 0.0, 0.0), 6, "Spike")
+		thorn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		th_holder.add_child(thorn)
+		n.add_child(th_holder)
+
+	# Sculpted dark-stone leaves along the stem (lean mesh, no shadow cast for high FPS)
+	var leaf_mat := ToonMat.make(Color(0.29, 0.28, 0.32), 0.024)
+	var leaf_mesh := SphereMesh.new()
+	leaf_mesh.radius = 1.0
+	leaf_mesh.height = 2.0
+	leaf_mesh.radial_segments = 10
+	leaf_mesh.rings = 5
+	var leaf_specs := [
+		[4.4, 0.35, 1.0],
+		[5.2, 3.45, -1.0],
+		[7.9, 1.85, 1.0],
+		[8.7, 5.05, -1.0],
+	]
+	for li in leaf_specs.size():
+		var ls: Array = leaf_specs[li]
+		var ly: float = float(ls[0])
+		var la: float = float(ls[1])
+		var lh := Node3D.new()
+		lh.name = "Leaf%d" % li
+		lh.position = Vector3(cos(la) * 0.42, ly, sin(la) * 0.42)
+		lh.basis = Basis.looking_at(Vector3(cos(la), 0.0, sin(la)), Vector3.UP)
+		var stalk := Build.cyl(0.075, 0.72, stone_dark, Vector3(0, 0.18, -0.28), Vector3(-56.0, 0.0, 0.0), 6, "Stalk")
+		stalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lh.add_child(stalk)
+		var blade := Build.node(leaf_mesh, leaf_mat, Transform3D(Basis.from_euler(Vector3(deg_to_rad(-28.0), 0.0, 0.0)).scaled(Vector3(0.52, 0.13, 1.18)), Vector3(0, 0.56, -1.18)), "Blade")
+		blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lh.add_child(blade)
+		n.add_child(lh)
+
+	# Sculpted deep-crimson bloom centered at local (0, 12.2, 0) with per-rose materials
+	# so each bloom visibly looms through swirling white sea-smoke and glows brighter as it opens.
 	var bloom := Node3D.new()
 	bloom.name = "Bloom"
+	bloom.position = Vector3(0, 12.2, 0)
 	n.add_child(bloom)
+
+	# Dark-stone calyx / sepals cradling the base of the crimson bloom
+	var calyx := Node3D.new()
+	calyx.name = "Calyx"
+	bloom.add_child(calyx)
+	var cup := Build.node(leaf_mesh, stone_dark, Transform3D(Basis.from_scale(Vector3(1.08, 0.62, 1.08)), Vector3(0, -0.22, 0)), "Cup")
+	cup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	calyx.add_child(cup)
+	for ci in 5:
+		var ca := TAU * float(ci) / 5.0 + 0.3
+		var ch := Node3D.new()
+		ch.position = Vector3(cos(ca) * 0.72, -0.15, sin(ca) * 0.72)
+		ch.basis = Basis.looking_at(Vector3(cos(ca), 0.0, sin(ca)), Vector3.UP)
+		var sep := Build.cone(0.36, 1.65, stone_mid, Vector3(0, 0.25, -0.58), Vector3(-64.0, 0.0, 0.0), 6, "Sepal")
+		sep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ch.add_child(sep)
+		calyx.add_child(ch)
+
+	# Three per-rose crimson petal materials with subtle eerie crimson self-glow even when closed
+	var petal_mats: Array[StandardMaterial3D] = []
+	var mat_specs := [
+		[Color(0.56, 0.04, 0.07), Color(0.62, 0.04, 0.06), 0.72, 0.032],
+		[Color(0.76, 0.06, 0.10), Color(0.78, 0.05, 0.09), 0.92, 0.028],
+		[Color(0.92, 0.11, 0.16), Color(0.92, 0.10, 0.14), 1.15, 0.022],
+	]
+	for ms in mat_specs:
+		var pm := ToonMat.make(ms[0], float(ms[3]), 0.85, ms[1]).duplicate() as StandardMaterial3D
+		pm.emission_energy_multiplier = float(ms[2])
+		petal_mats.append(pm)
+	bloom.set_meta("petal_mats", petal_mats)
+	bloom.set_meta("base_y", 12.2)
+
+	# Shared lean sculpted petal mesh (4x fewer triangles, crisp silhouette, high FPS)
+	var petal_mesh := SphereMesh.new()
+	petal_mesh.radius = 1.0
+	petal_mesh.height = 2.0
+	petal_mesh.radial_segments = 10
+	petal_mesh.rings = 5
+
+	# Radially-oriented overlapping crimson petals:
+	# holder's -Z points radially outward, +Y points up, +X is tangential.
+	# Rotating pivot by -tilt_deg around X folds +Y radially OUTWARD toward -Z!
+	# Bowl angles (72..82 deg) form a lush ~0.55..0.70 m high rim so Naresh is clearly visible!
 	var rings := [
-		{"count": 8, "radius": 3.4, "y": 12.4, "len": 5.4, "tilt": 62.0, "col": C_ROSE_DEEP},
-		{"count": 7, "radius": 2.4, "y": 13.4, "len": 4.4, "tilt": 42.0, "col": C_ROSE},
-		{"count": 5, "radius": 1.3, "y": 14.2, "len": 3.2, "tilt": 22.0, "col": C_ROSE.lightened(0.14)},
+		{"count": 10, "r0": 1.05, "r_bowl": 2.95, "y0": 0.00, "y_bowl": 0.08, "len": 3.85, "w": 1.85, "t0": 24.0, "t_open": 62.0, "t_bowl": 78.0, "mat": petal_mats[0], "phase": 0.0},
+		{"count": 8,  "r0": 0.72, "r_bowl": 2.55, "y0": 0.42, "y_bowl": 0.10, "len": 3.30, "w": 1.62, "t0": 15.0, "t_open": 48.0, "t_bowl": 72.0, "mat": petal_mats[1], "phase": 0.35},
+		{"count": 6,  "r0": 0.42, "r_bowl": 2.25, "y0": 0.80, "y_bowl": 0.04, "len": 2.55, "w": 1.42, "t0": 8.0,  "t_open": 32.0, "t_bowl": 82.0, "mat": petal_mats[2], "phase": 0.72},
 	]
 	for ring in rings:
-		var mat := ToonMat.make(ring["col"], 0.035)
-		for k in int(ring["count"]):
-			var a := TAU * float(k) / float(ring["count"]) + float(ring["y"])
-			var petal := Build.sphere(1.0, mat, Vector3.ZERO, Vector3(1.15, 0.42, 1.55), "Petal")
+		var cnt: int = int(ring["count"])
+		var r0: float = float(ring["r0"])
+		var y0: float = float(ring["y0"])
+		var plen: float = float(ring["len"])
+		var pw: float = float(ring["w"])
+		var t0: float = float(ring["t0"])
+		for pk in cnt:
+			var a := TAU * float(pk) / float(cnt) + float(ring["phase"])
+			var dir := Vector3(cos(a), 0.0, sin(a))
 			var holder := Node3D.new()
-			holder.position = Vector3(cos(a) * ring["radius"], ring["y"], sin(a) * ring["radius"])
-			holder.rotation_degrees = Vector3(0, -rad_to_deg(a), 0)
-			petal.rotation_degrees = Vector3(float(ring["tilt"]), 0, 0)
-			petal.position = Vector3(0, 0, -float(ring["len"]) * 0.28)
-			petal.scale = Vector3(1.0, 1.0, float(ring["len"]) / 3.0)
-			holder.add_child(petal)
-			holder.set_meta("tilt", float(ring["tilt"]))
+			holder.name = "PetalHolder"
+			holder.position = Vector3(dir.x * r0, y0, dir.z * r0)
+			holder.basis = Basis.looking_at(dir, Vector3.UP)
+			var pivot := Node3D.new()
+			pivot.name = "Pivot"
+			pivot.rotation_degrees = Vector3(-t0, 0.0, 0.0)
+			var petal := Build.node(petal_mesh, ring["mat"], Transform3D(Basis.from_scale(Vector3(pw * 0.55, plen * 0.52, 0.28)), Vector3(0, plen * 0.48, 0)), "Petal")
+			petal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivot.add_child(petal)
+			holder.add_child(pivot)
+			holder.set_meta("dir", dir)
+			holder.set_meta("r0", r0)
+			holder.set_meta("r_bowl", float(ring["r_bowl"]))
+			holder.set_meta("y0", y0)
+			holder.set_meta("y_bowl", float(ring["y_bowl"]))
+			holder.set_meta("t0", t0)
+			holder.set_meta("t_open", float(ring["t_open"]))
+			holder.set_meta("t_bowl", float(ring["t_bowl"]))
 			bloom.add_child(holder)
-	bloom.add_child(Build.sphere(1.15, ToonMat.make(Color(0.95, 0.78, 0.32), 0.03, 0.6, Color(0.35, 0.22, 0.05)), Vector3(0, 14.4, 0), Vector3.ONE, "Core"))
+
+	# Glowing inner crimson-gold heart bud (shrinks cleanly away when 5th rose lowers into the bowl)
+	var core_mat := ToonMat.make(Color(0.95, 0.25, 0.20), 0.02, 0.55, Color(0.95, 0.22, 0.14)).duplicate() as StandardMaterial3D
+	core_mat.emission_energy_multiplier = 1.4
+	var core_mi := Build.node(petal_mesh, core_mat, Transform3D(Basis.from_scale(Vector3(0.95, 1.10, 0.95)), Vector3(0, 1.35, 0)), "Core")
+	core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bloom.add_child(core_mi)
 	return n
 
 

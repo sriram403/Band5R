@@ -110,4 +110,7 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
   - Optional pan-while-zoomed on the zoomed Naresh photo in `PhonePanel.gd` (currently zooms cleanly 1.0x–3.0x from center).
   - Optional small exterior cab-door icon/cord detail for the van dashboard USB phone charger (currently visible on center dash inside cab).
   - Optional saucer mesh under the teacup next to Naresh's note on the Radio Chai Stall counter.
-  - `DevMenu.PUZZLES` row 9 (`"The Five Roses"`) legacy blurb still says "Stand on the photo spot facing the memorial" (left untouched so `#9` stayed cleanly out of `#8`'s scope).
+  - [x] `DevMenu.PUZZLES` row 9 (`"The Five Roses"`) legacy blurb fixed in `#9` (`g18-neon`, 2026-12-09).
+- [ ] **Parked polish items (#9 The Five Roses at Bessi beach, 2026-12-09, `g18-neon`):**
+  - Suppress Naresh's generic `GO` arrival line (`"Here?"`) when he finishes walking autonomously to his packing duffel (`PackDuffel`), before `"All packed!"` (`scripts/naresh/Naresh.gd` / `Evidence.gd`).
+  - Optionally clear any active world-inspection note banner the instant a player opens the phone camera viewfinder so the 8 s notebook toast doesn't linger ~0.5 s at the top of the viewfinder (`scripts/player/PlayerRig.gd`).

@@ -1911,6 +1911,20 @@ func _gull_flush(why: String) -> void:
 	print("[cw] gulls flushed: %s" % why)
 
 
+## #9 S2: a nearby player whistle flushes the perched watchtower gulls.
+func flush_gulls_from_whistle(p: PlayerRig) -> bool:
+	if gulls.is_empty() or gull_state != "rail":
+		return false
+	var mid := gull_mid()
+	if mid == Vector3.INF:
+		return false
+	var d := p.global_position.distance_to(mid)
+	if d > 55.0:
+		return false
+	_gull_flush("P%d whistled %.1f m off" % [p.index + 1, d])
+	return true
+
+
 func _creak_tick(dt: float) -> void:
 	var on := 0
 	for n in get_tree().get_nodes_in_group("player"):

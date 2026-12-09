@@ -1,0 +1,820 @@
+{
+ "name": "roses",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "01_arrive_note_and_rise",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The Five Roses"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:boot.world.find_child('EastSteps', true, false).transform * Vector3(-1.8, 0.0, 2.5)",
+     "arrive": 0.7,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(0.0, 12.0, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.find_child('EastSteps', true, false).transform * Vector3(-1.2, 0.0, -6.2)",
+     "arrive": 0.7,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.find_child('DriftwoodPost', true, false).global_position + boot.world.find_child('DriftwoodPost', true, false).global_transform.basis.z * 1.55",
+     "arrive": 0.5,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "poi:roses_entry_note"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2.4
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.find_child('EastSteps', true, false).transform * Vector3(-1.2, 0.0, -6.2)",
+     "arrive": 0.7,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.find_child('EastSteps', true, false).transform * Vector3(1.6, 0.0, 2.5)",
+     "arrive": 0.7,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(0.0, 12.0, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(0.0, 12.0, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('roses').phase == 'up'",
+     "max": 24.0
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "entrance note read and all five roses risen through sea-smoke",
+     "expr": "note_read('roses_entry') and get_tree().get_first_node_in_group('roses').phase == 'up' and boot.story.flags.has('roses_up')",
+     "within": 40
+    }
+   ]
+  },
+  {
+   "name": "02_brush_sand_and_relay_1_2",
+   "tspeed": 1,
+   "max": 75,
+   "do": [
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(5.0, 0.0, -5.0)",
+     "arrive": 1.0,
+     "max": 14
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[0]",
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[0].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.75
+    },
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(4.0, 0.0, 6.0)",
+     "arrive": 1.2,
+     "max": 18
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[3]",
+     "arrive": 0.45,
+     "max": 20
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[3].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1.75
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(5.5, 0.0, 4.0)",
+     "arrive": 1.0,
+     "max": 14
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[2]",
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[2].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.2
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[4]",
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[4].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1.2
+    }
+   ],
+   "expect": [
+    {
+     "name": "both sand-crusted carvings brushed and Roses 1 & 2 awakened via Mist Relay",
+     "expr": "int(boot.story.flags.get('roses_open', 0)) == 2 and boot.story.flags.has('rose_brushed_ramp') and boot.story.flags.has('rose_brushed_wave') and get_tree().get_first_node_in_group('roses').live_slot == 4",
+     "within": 70
+    }
+   ]
+  },
+  {
+   "name": "03_whistle_and_relay_3_4_5",
+   "tspeed": 1,
+   "max": 75,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(5.0, 0.0, 6.0)",
+     "arrive": 0.9,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(-8.0, 2.2, -3.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "tap",
+     "key": "Q"
+    },
+    {
+     "do": "wait",
+     "s": 0.85
+    },
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[0]",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[0]",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[0].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.1
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[3]",
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[3].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1.1
+    },
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[1]",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').seal_positions[1]",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').carvings[1].global_position + Vector3(0, 1.22, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(8.2, 0.0, -2.6)",
+     "arrive": 0.7,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').naresh_seat + Vector3(0, 1.4, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(-3.5, 0.0, 4.5)",
+     "arrive": 0.9,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').naresh_seat + Vector3(0, 1.4, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('roses').phase == 'done'",
+     "max": 14.0
+    },
+    {
+     "do": "wait",
+     "s": 1.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "all 5 roses opened, 5th rose bowl lowered, Naresh seated cross-legged",
+     "expr": "get_tree().get_first_node_in_group('roses').phase == 'done' and int(boot.story.flags.get('roses_open', 0)) == 5 and boot.naresh != null and boot.naresh.sitting and p1().whistle_count >= 1",
+     "within": 70
+    }
+   ]
+  },
+  {
+   "name": "04_meet_naresh_and_camp",
+   "tspeed": 1,
+   "max": 75,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(-5.2, 0.0, -4.8)",
+     "arrive": 0.8,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').naresh_seat + Vector3(0, 1.1, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(2.5, 0.0, -2.0)",
+     "arrive": 0.7,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(2.4, 0.0, 1.2)",
+     "arrive": 0.7,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(1.5, 0.0, 2.6)",
+     "arrive": 0.6,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('roses').naresh_seat + Vector3(0, 1.15, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.flags.has('naresh_met')",
+     "max": 5.0
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.flags.has('packing')",
+     "max": 8.0
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(2.35, 0.0, -1.35)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').camp_root.get_node('Evidence_camera').global_position + Vector3(0, 0.95, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(0.3, 1.1, -0.8)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(0.95, 0.0, -1.75)",
+     "arrive": 0.4,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').camp_root.get_node('Evidence_spare').global_position + Vector3(0, 0.25, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(-0.3, 1.2, -2.5)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(-0.45, 0.0, -2.55)",
+     "arrive": 0.4,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').camp_root.get_node('Evidence_notebook').global_position + Vector3(0, 0.16, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2.6
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.flags.has('packed')",
+     "max": 8.0
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    }
+   ],
+   "expect": [
+    {
+     "name": "Naresh met, 3 camp items inspected, Naresh finished packing",
+     "expr": "boot.story.flags.has('naresh_met') and boot.story.flags.has('packed') and boot.story.flags.has('seen_spare') and boot.story.flags.has('seen_camera') and boot.story.flags.has('seen_notebook') and boot.story.current()['id'] == 'batteries'",
+     "within": 70
+    }
+   ]
+  },
+  {
+   "name": "05_camera_pose_and_footprints",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(2.2, 0.0, -5.8)",
+     "arrive": 0.5,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1.15, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "until",
+     "expr": "p1().global_position.distance_to(boot.naresh.global_position) < 6.2",
+     "max": 5.0
+    },
+    {
+     "do": "tap",
+     "key": "P"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "mouse",
+     "btn": "right",
+     "down": true
+    },
+    {
+     "do": "wait",
+     "s": 0.12
+    },
+    {
+     "do": "mouse",
+     "btn": "right",
+     "down": false
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1.15, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.85
+    },
+    {
+     "do": "tap",
+     "key": "P"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1.10, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1.10, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "wait",
+     "s": 2.4
+    },
+    {
+     "do": "down",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('evidence').camp_root.transform * Vector3(-3.0, 0.0, -6.5)",
+     "arrive": 1.0,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.find_child('EastSteps', true, false).transform * Vector3(0.4, 0.0, 2.0)",
+     "arrive": 0.9,
+     "max": 14
+    },
+    {
+     "do": "up",
+     "key": "SHIFT"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "poi:roses_entry",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').print_points[int(get_tree().get_first_node_in_group('evidence').print_points.size() * 0.36)] + Vector3(0, 0.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:boot.world.find_child('EastSteps', true, false).transform * Vector3(-1.4, 0.0, 1.4)",
+     "arrive": 0.7,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('evidence').print_points[int(get_tree().get_first_node_in_group('evidence').print_points.size() * 0.36)] + Vector3(0, 0.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "wait",
+     "s": 2.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Naresh camera pose triggered, photo saved, clean ending at east steps",
+     "expr": "boot.naresh.last_pose_ms > 0 and p1().photo_gallery.size() >= 1",
+     "within": 40
+    }
+   ]
+  }
+ ]
+}
