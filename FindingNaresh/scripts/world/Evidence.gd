@@ -52,7 +52,7 @@ func setup(b) -> void:
 	camp_root.basis = Basis.looking_at(to_c, Vector3.UP)
 	b.world.add_child(camp_root)
 	_camp(b)
-	camp_root.visible = false
+	_set_camp_visible(false)
 	var start: Vector3 = b.poi.get("naresh_photo_spot", b.poi["photo_spot"])
 	_footprints(b, start, camp)
 
@@ -231,6 +231,9 @@ func _thing(b, id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Evidence_" + id
 	body.position = at
+	# Flat ground items (sleeping bag, open notebook) stay interactable on layer 4 without blocking Naresh/players
+	if id in ["bag", "notebook"]:
+		body.collision_layer = 4
 	var spec: Array = _spec(id)
 	body.set_meta("tag_name", spec[1])
 	body.set_meta("prompt", "Look at " + String(spec[1]))
@@ -439,6 +442,15 @@ func reset() -> void:
 	match_story()
 
 
+func _set_camp_visible(show: bool) -> void:
+	camp_root.visible = show
+	for ch in camp_root.get_children():
+		if ch is StaticBody3D:
+			for sh in ch.get_children():
+				if sh is CollisionShape3D:
+					(sh as CollisionShape3D).disabled = not show
+
+
 func _physics_process(delta: float) -> void:
 	# Blink the camera's red 10 s self-timer lamp while camp is visible
 	if camp_root != null and camp_root.visible and _timer_lamp_mat != null:
@@ -451,7 +463,9 @@ func _physics_process(delta: float) -> void:
 	var ro := get_tree().get_first_node_in_group("roses") as Roses
 	if st == null or ro == null:
 		return
-	camp_root.visible = ro.phase in ["done", "sinking", "gone"] and st.flags.has("roses_open")
+	var show_camp: bool = ro.phase in ["done", "sinking", "gone"] and st.flags.has("roses_open")
+	if camp_root.visible != show_camp:
+		_set_camp_visible(show_camp)
 	var boot := get_tree().current_scene
 	var nz: Naresh = boot.naresh if boot != null else null
 	if not st.flags.has("naresh_met") or nz == null or not is_instance_valid(nz):

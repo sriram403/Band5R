@@ -1,0 +1,32 @@
+{
+ "01_arrive_note_and_rise": {
+  "date": "2026-12-09",
+  "game_s": 16.883,
+  "hash": "35114f89624d785f",
+  "run": "roses_20261209_204628_17264"
+ },
+ "02_brush_sand_and_relay_1_2": {
+  "date": "2026-12-09",
+  "game_s": 32.917,
+  "hash": "db3890fd851a10c3",
+  "run": "roses_20261209_204628_17264"
+ },
+ "03_whistle_and_relay_3_4_5": {
+  "date": "2026-12-09",
+  "game_s": 23.717,
+  "hash": "083cc61de9b265b9",
+  "run": "roses_20261209_204628_17264"
+ },
+ "04_meet_naresh_and_camp": {
+  "date": "2026-12-09",
+  "game_s": 22.683,
+  "hash": "2c3edd94f90c9d8d",
+  "run": "roses_20261209_204628_17264"
+ },
+ "05_camera_pose_and_footprints": {
+  "date": "2026-12-09",
+  "game_s": 18.45,
+  "hash": "50cac53a693a225a",
+  "run": "roses_20261209_204628_17264"
+ }
+}
