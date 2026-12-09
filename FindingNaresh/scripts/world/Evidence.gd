@@ -208,7 +208,7 @@ func _camp(b) -> void:
 
 	# 6) Visible rolled backpack / duffel prop ~3.8 m off to the side for Naresh's packing spot
 	#    (keeps Naresh well away from the notebook and player camera sightline!)
-	var pack_local := Vector3(3.65, 0.0, 1.35)
+	var pack_local := Vector3(-0.18, 0.0, -1.05) if Plant.on("r9_camp_packing_blocks") else Vector3(3.65, 0.0, 1.35)
 	var duffel := Node3D.new()
 	duffel.name = "PackDuffel"
 	duffel.position = pack_local

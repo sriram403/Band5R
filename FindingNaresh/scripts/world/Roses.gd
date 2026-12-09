@@ -203,6 +203,8 @@ func _build_sand_crust(k: int) -> Node3D:
 
 ## True if carving slot `k` is currently hidden under wind-blown coastal dune sand.
 func is_crusted(k: int) -> bool:
+	if Plant.on("r9_no_sand_crust"):
+		return false
 	if k < 0 or k >= SLOT_SYMBOL.size():
 		return false
 	var sym := String(SLOT_SYMBOL[k])
@@ -220,7 +222,7 @@ func _sync_crusts(st: Story) -> void:
 		if crust == null or not is_instance_valid(crust):
 			continue
 		var sym := String(SLOT_SYMBOL[k])
-		var brushed := st != null and st.flags.has("rose_brushed_" + sym)
+		var brushed := Plant.on("r9_no_sand_crust") or (st != null and st.flags.has("rose_brushed_" + sym))
 		crust.visible = not brushed
 		if brushed:
 			crust.scale = Vector3.ONE
@@ -328,6 +330,11 @@ func _symbol(s: String) -> Node3D:
 			]), 0.07), relief, Transform3D.IDENTITY, "Tip"))
 			n.add_child(Build.box(Vector3(0.86, 0.06, 0.05), accent, Vector3(0, -0.56, 0.015), Vector3.ZERO, "Ripple"))
 		"ramp":
+			if Plant.on("r9_old_bridge_order"):
+				n.add_child(Build.box(Vector3(1.16, 0.14, 0.07), relief, Vector3(0, 0.10, 0.02), Vector3.ZERO, "OldBridgeDeck"))
+				n.add_child(Build.box(Vector3(0.16, 0.56, 0.07), relief, Vector3(-0.36, -0.22, 0.02), Vector3.ZERO, "OldPierL"))
+				n.add_child(Build.box(Vector3(0.16, 0.56, 0.07), relief, Vector3(0.36, -0.22, 0.02), Vector3.ZERO, "OldPierR"))
+				return n
 			# Unmistakable pure-stone relief: broken bridge abutments on left & right with
 			# a clear open river gap, an angled launch ramp rising from the left deck, and
 			# a stone jump-arc leaping across the gap onto the far deck. ZERO text labels.
@@ -746,7 +753,7 @@ func reset() -> void:
 	for k in _sand_crusts.keys():
 		var cr := _sand_crusts[k] as Node3D
 		if cr != null and is_instance_valid(cr):
-			cr.visible = true
+			cr.visible = not Plant.on("r9_no_sand_crust")
 			cr.scale = Vector3.ONE
 	for k in open_amount.size():
 		open_amount[k] = 0.0
@@ -902,6 +909,9 @@ func after_load(st: Story) -> void:
 			open_amount[k] = 0.0
 			set_seal_state(k, "idle")
 		_show_open(1.0)
+	if Plant.on("r9_reload_drops_brush"):
+		st.flags.erase("rose_brushed_ramp")
+		st.flags.erase("rose_brushed_wave")
 	_sync_crusts(st)
 
 
@@ -1051,6 +1061,8 @@ func _physics_process(delta: float) -> void:
 func _player_on_seal(k: int) -> PlayerRig:
 	if k < 0 or k >= seal_positions.size():
 		return null
+	if Plant.on("r9_no_seal_req"):
+		return get_tree().get_first_node_in_group("player") as PlayerRig
 	var sp := seal_positions[k]
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
@@ -1118,6 +1130,8 @@ func _tick_mist_relay(delta: float, st: Story) -> void:
 				(n2 as PlayerRig).say("The stone seal sprang up — the roses fold shut.", 4.0)
 		return
 	_step_off_t = 0.0
+	if Plant.on("r9_no_hold_timeout"):
+		return
 	hold_t += delta
 	if hold_t >= HOLD_MAX_S:
 		var sp := seal_positions[live_slot]
@@ -1203,8 +1217,9 @@ func touch(k: int, p: PlayerRig) -> void:
 					out_dir = centre - origin
 					out_dir.y = 0.0
 				out_dir = out_dir.normalized() if out_dir.length() > 0.01 else Vector3.FORWARD
-				pl.knock(out_dir * 6.5 + Vector3.UP * 2.8)
-				pl.apply_smoke_whiteout(2.0)
+				if not Plant.on("r9_no_wrong_blast"):
+					pl.knock(out_dir * 6.5 + Vector3.UP * 2.8)
+					pl.apply_smoke_whiteout(2.0)
 			pl.say("A stone boom shakes the dune! White smoke blasts you back and the roses slam shut.", 4.5)
 
 
@@ -1265,8 +1280,12 @@ func _bring_bloom_down(delta: float, st: Story) -> void:
 
 	# Retract plinth, stem, leaves, thorns & carving cleanly into the plaza floor
 	if base != null:
-		base.position.y = -1.35 * k
-		base.visible = k < 0.85
+		if Plant.on("r9_fifth_rose_blob"):
+			base.position.y = 0.0
+			base.visible = true
+		else:
+			base.position.y = -1.35 * k
+			base.visible = k < 0.85
 	stem.scale.y = lerpf(1.0, 0.02, k)
 	stem.position.y = lerpf(6.6, -0.4, k)
 	stem.visible = k < 0.85
@@ -1302,7 +1321,11 @@ func _bring_bloom_down(delta: float, st: Story) -> void:
 		base_shape.disabled = k > 0.35
 
 	# Lower bloom to ground level and unfold smoothly into ONE continuous sky-open crimson bowl
-	bloom.position.y = lerpf(base_y, 0.01, k)
+	if Plant.on("r9_fifth_rose_blob"):
+		bloom.position.y = lerpf(base_y, 6.2, k)
+		naresh_seat = Vector3(r.position.x, centre.y + 2.8, r.position.z)
+	else:
+		bloom.position.y = lerpf(base_y, 0.01, k)
 	bloom.scale = Vector3.ONE * lerpf(1.0, 0.21, k)
 	for h in bloom.get_children():
 		if h.has_meta("r_bowl"):

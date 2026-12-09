@@ -783,7 +783,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses9_world", "roses9_mech", "roses", "evidence", "bessi_jumps", "shutter", "boat", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -18815,6 +18815,464 @@ func t_photo8_mech() -> void:
 	log_line("p8_flash_dazzle: p2_dazzle=%.2f p1_gallery=%d->%d" % [dazzle_val, p1_gal0, p1_gal1])
 	check(dazzle_val > 1.2 and (headless or p1_gal1 == p1_gal0 + 1),
 		"p8_flash_dazzle: p2_dazzle=%.2f (>1.2) gallery=%d->%d" % [dazzle_val, p1_gal0, p1_gal1])
+	mood.set_now(0.62)
+
+
+## #9 ("The Five Roses") world checks: Puzzles jump setup, cleared footprint corridor,
+## pure-stone ramp carving & rose styling, 5th rose low crimson bowl + Naresh seat,
+## and camp props + off-to-the-side packing target. `tools/run_test.sh roses9_world`
+func t_roses9_world() -> void:
+	var st: Story = boot.story
+	var poi: Dictionary = boot.builder.poi
+	var ro := get_tree().get_first_node_in_group("roses") as Roses
+	var ev := get_tree().get_first_node_in_group("evidence") as Evidence
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	var c := camper()
+	var p := p1()
+	var q := p2()
+	if ro == null or ev == null or mood == null:
+		check(false, "r9_jump_setup: roses, evidence or mood missing")
+		return
+
+	# 1. r9_jump_setup: Puzzles -> The Five Roses jump
+	var r9_k := -1
+	for i in DevMenu.PUZZLES.size():
+		if String(DevMenu.PUZZLES[i][0]) == "The Five Roses":
+			r9_k = i
+			break
+	if r9_k >= 0:
+		boot.dev_menu.run("puzzle", r9_k)
+	else:
+		boot.dev_menu.run("jump", st.index_of("roses"))
+	await wait(0.35)
+	var van_park: Vector3 = poi["bessi_van_park"]
+	var entry: Vector3 = poi["roses_entry"]
+	var van_dist := Vector2(c.global_position.x - van_park.x, c.global_position.z - van_park.z).length()
+	var p1_dist := Vector2(p.global_position.x - entry.x, p.global_position.z - entry.z).length()
+	var p2_dist := Vector2(q.global_position.x - entry.x, q.global_position.z - entry.z).length()
+	var kit_ok: bool = p.has_binoculars and q.has_binoculars \
+		and absf(p.phone_battery - 1.0) < 0.01 and absf(q.phone_battery - 1.0) < 0.01 \
+		and boot.map_state != null and bool(boot.map_state.napin)
+	var story_ok: bool = String(st.current()["id"]) == "roses" and st.flags.has("photo_spot") \
+		and ro.phase in ["smoke", "rising", "up"]
+	var jump_ok: bool = van_dist < 6.0 and p1_dist < 6.0 and p2_dist < 6.0 \
+		and p.seat == null and q.seat == null and mood.value <= 0.41 and kit_ok and story_ok
+	log_line("r9_jump_setup: van_d=%.1f p1_d=%.1f p2_d=%.1f mood=%.2f kit=%s phase=%s" % [
+		van_dist, p1_dist, p2_dist, mood.value, kit_ok, ro.phase])
+	check(jump_ok,
+		"r9_jump_setup: van_d=%.1f (<6) p1_d=%.1f p2_d=%.1f mood=%.2f kit=%s story=%s phase=%s" % [
+			van_dist, p1_dist, p2_dist, mood.value, kit_ok, st.current()["id"], ro.phase])
+
+	# 2. r9_corridor_clear: footprint trail from naresh_photo_spot to camp has ZERO trees/rocks within 2.5 m
+	var start_p: Vector3 = poi.get("naresh_photo_spot", poi["photo_spot"])
+	var prints_ok := ev.print_points.size() > 100
+	if prints_ok:
+		var first_pt := ev.print_points[0]
+		var last_pt := ev.print_points[ev.print_points.size() - 1]
+		prints_ok = Vector2(first_pt.x - start_p.x, first_pt.z - start_p.z).length() < 2.0 \
+			and Vector2(last_pt.x - ev.camp.x, last_pt.z - ev.camp.z).length() < 2.0
+	var tree_colliders: Node = boot.world.find_child("TreeColliders", true, false)
+	var beach_root: Node = boot.world.find_child("BessiBeach", true, false)
+	var casuarinas: Array[Vector2] = []
+	if beach_root != null:
+		for ch in beach_root.get_children():
+			if ch is Node3D and String(ch.name).begins_with("Casuarina"):
+				var gp := (ch as Node3D).global_position
+				casuarinas.append(Vector2(gp.x, gp.z))
+	var space := p.get_world_3d().direct_space_state
+	var sph := SphereShape3D.new()
+	sph.radius = 2.5
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = sph
+	sq.collision_mask = 1 | 8
+	var collider_hits := 0
+	var casu_hits := 0
+	for i in range(0, ev.print_points.size(), 3):
+		var pt := ev.print_points[i]
+		# Sample along corridor from beach edge up to the east stone steps (outside plaza stones)
+		if Vector2(pt.x - ro.centre.x, pt.z - ro.centre.z).length() <= 30.5:
+			continue
+		sq.transform = Transform3D(Basis(), pt + Vector3.UP * 1.2)
+		for h in space.intersect_shape(sq, 16):
+			var col = h.get("collider")
+			if col is Node and tree_colliders != null and (col as Node).get_parent() == tree_colliders:
+				collider_hits += 1
+				break
+		var pt2 := Vector2(pt.x, pt.z)
+		for cp2 in casuarinas:
+			if pt2.distance_to(cp2) < 2.5:
+				casu_hits += 1
+				break
+	var total_hits := collider_hits + casu_hits
+	log_line("r9_corridor_clear: prints=%d ok=%s collider_hits=%d casuarina_hits=%d" % [
+		ev.print_points.size(), prints_ok, collider_hits, casu_hits])
+	check(prints_ok and total_hits == 0,
+		"r9_corridor_clear: prints_ok=%s (%d) corridor_hits=%d (tree_col=%d casuarina=%d)" % [
+			prints_ok, ev.print_points.size(), total_hits, collider_hits, casu_hits])
+
+	# 3. r9_ramp_carving: ORDER has ramp (not bridge), angled ramp+arc nodes, 0 Label3D, 5 stone+crimson roses/seals/channels
+	var order_ok := Roses.ORDER.has("ramp") and not Roses.ORDER.has("bridge")
+	var ramp_k := Roses.SLOT_SYMBOL.find("ramp")
+	var ramp_carv: Node3D = ro.carvings[ramp_k] as Node3D if ramp_k >= 0 else null
+	var sym_ramp: Node = ramp_carv.get_node_or_null("Symbol_ramp") if ramp_carv != null else null
+	var ramp_geom_ok := sym_ramp != null \
+		and sym_ramp.get_node_or_null("RampWedge") != null \
+		and sym_ramp.get_node_or_null("Arc0") != null \
+		and sym_ramp.get_node_or_null("Arc1") != null \
+		and sym_ramp.get_node_or_null("Arc2") != null \
+		and sym_ramp.get_node_or_null("ArcTip") != null
+	var label_count := 0
+	for cv in ro.carvings:
+		label_count += (cv as Node).find_children("*", "Label3D", true, false).size()
+	var roses_style_ok := ro.roses.size() == 5 and ro.seals.size() == 5
+	if roses_style_ok:
+		var r_parent := (ro.roses[0] as Node3D).get_parent()
+		if r_parent.get_node_or_null("PlazaMedallion") == null:
+			roses_style_ok = false
+		for k in 5:
+			var rn := ro.roses[k] as Node3D
+			var stem := rn.get_node_or_null("Stem") as MeshInstance3D
+			var bloom := rn.get_node_or_null("Bloom") as Node3D
+			var seal := ro.seals[k] as Node3D
+			var ch := r_parent.get_node_or_null("FloorChannel%d" % k)
+			if stem == null or bloom == null or seal == null or ch == null:
+				roses_style_ok = false
+				break
+			var smat := stem.material_override as StandardMaterial3D
+			if smat == null or smat.albedo_color.get_luminance() >= 0.45:
+				roses_style_ok = false
+				break
+			if not bloom.has_meta("petal_mats") or bloom.get_child_count() < 6:
+				roses_style_ok = false
+				break
+			var pmats: Array = bloom.get_meta("petal_mats")
+			var crimson_ok := false
+			for pm in pmats:
+				if pm is StandardMaterial3D:
+					var ac := (pm as StandardMaterial3D).albedo_color
+					if ac.r > 0.35 and ac.r > ac.g * 2.0:
+						crimson_ok = true
+			if not crimson_ok or seal.get_node_or_null("Bezel") == null or seal.get_node_or_null("Disc") == null:
+				roses_style_ok = false
+				break
+	log_line("r9_ramp_carving: order=%s ramp_geom=%s labels=%d style=%s" % [
+		order_ok, ramp_geom_ok, label_count, roses_style_ok])
+	check(order_ok and ramp_geom_ok and label_count == 0 and roses_style_ok,
+		"r9_ramp_carving: order_ramp=%s ramp_geom=%s labels=%d (0) roses_style=%s" % [
+			order_ok, ramp_geom_ok, label_count, roses_style_ok])
+
+	# 4. r9_fifth_bowl: phase == "done" -> retracted plinth, low naresh_seat, seated Naresh, StemShape disabled, low bowl petals
+	boot.dev_menu.run("jump", st.index_of("naresh"))
+	var down := await until(func() -> bool: return ro.phase == "done" and boot.naresh != null and boot.naresh.sitting, Roses.BLOOM_DOWN_S + 3.5)
+	var star_k := Roses.SLOT_SYMBOL.find("star")
+	var star := ro.roses[star_k] as Node3D
+	var base := star.get_node_or_null("Base") as Node3D
+	var base_retracted := (base == null) or (not base.visible) or (base.position.y < -0.5)
+	var seat_low := ro.naresh_seat.y <= ro.centre.y + 0.6
+	var nz: Naresh = boot.naresh
+	var naresh_seated := down and nz != null and nz.sitting and nz.visible and nz.global_position.distance_to(ro.naresh_seat) < 0.35
+	var stem_shape := (ro.bodies[star_k] as Node).get_node_or_null("StemShape") as CollisionShape3D
+	var stem_disabled := stem_shape != null and stem_shape.disabled
+	var bloom := star.get_node("Bloom") as Node3D
+	var max_petal_y := -1e9
+	for h in bloom.get_children():
+		if h.has_meta("r_bowl"):
+			max_petal_y = maxf(max_petal_y, (h as Node3D).global_position.y)
+	var bowl_low := bloom.global_position.y <= ro.centre.y + 1.5 and max_petal_y > -1e8 and max_petal_y <= ro.centre.y + 2.5
+	log_line("r9_fifth_bowl: down=%s base_ret=%s seat_y=%.2f (plaza=%.2f) seated=%s stem_off=%s bloom_y=%.2f max_petal_y=%.2f" % [
+		down, base_retracted, ro.naresh_seat.y, ro.centre.y, naresh_seated, stem_disabled, bloom.global_position.y, max_petal_y])
+	check(base_retracted and seat_low and naresh_seated and stem_disabled and bowl_low,
+		"r9_fifth_bowl: base_ret=%s seat_low=%s seated=%s stem_off=%s bowl_low=%s (bloom_dy=%.2f petal_dy=%.2f)" % [
+			base_retracted, seat_low, naresh_seated, stem_disabled, bowl_low,
+			bloom.global_position.y - ro.centre.y, max_petal_y - ro.centre.y])
+
+	# 5. r9_camp_props: sleeping bag + 2 mugs, translucent spare + price tag, connected tripod + timer lamp, notebook, lantern, 0 spoilers, packing >= 3 m from notebook
+	boot.dev_menu.run("jump", st.index_of("look_around"))
+	var camp_packing := await until(func() -> bool: return ev.camp_root.visible and st.flags.has("packing"), Evidence.GREET_S + 3.0)
+	var bag_n := ev.camp_root.get_node_or_null("Evidence_bag") as Node3D
+	var bag_ok := bag_n != null and bag_n.get_node_or_null("Bag") != null \
+		and bag_n.get_node_or_null("UsedMug") != null and bag_n.get_node_or_null("CoffeeStain") != null \
+		and bag_n.get_node_or_null("SpotlessMug") != null and bag_n.get_node_or_null("CleanInside") != null
+	var spare_n := ev.camp_root.get_node_or_null("Evidence_spare") as Node3D
+	var spare_ok := false
+	if spare_n != null:
+		var plast := spare_n.get_node_or_null("Plastic") as MeshInstance3D
+		var pmat: StandardMaterial3D = plast.material_override as StandardMaterial3D if plast != null else null
+		var tag_n := spare_n.get_node_or_null("PriceTag")
+		var tag_lbls: Array = tag_n.find_children("*", "Label3D", true, false) if tag_n != null else []
+		var tag_readable := false
+		for tl in tag_lbls:
+			if String((tl as Label3D).text).strip_edges().length() >= 3:
+				tag_readable = true
+		spare_ok = pmat != null and pmat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and tag_readable
+	var cam_n := ev.camp_root.get_node_or_null("Evidence_camera") as Node3D
+	var cam_ok := false
+	if cam_n != null:
+		var collar := cam_n.get_node_or_null("TripodCollar") as Node3D
+		var legs_meet := collar != null
+		if legs_meet:
+			for lk in 3:
+				var leg := cam_n.get_node_or_null("Leg%d" % lk) as MeshInstance3D
+				if leg == null or not (leg.mesh is CylinderMesh):
+					legs_meet = false
+					break
+				var top_end := leg.position + leg.basis.y * ((leg.mesh as CylinderMesh).height * 0.5)
+				if top_end.distance_to(collar.position) > 0.06:
+					legs_meet = false
+					break
+		var lamp := cam_n.get_node_or_null("CameraHead/TimerLamp") as MeshInstance3D
+		var lmat: StandardMaterial3D = lamp.material_override as StandardMaterial3D if lamp != null else null
+		var lamp_ok := lmat != null and lmat.emission.r > 0.5 and lmat.emission_energy_multiplier > 0.1
+		cam_ok = legs_meet and lamp_ok
+	var nb_n := ev.camp_root.get_node_or_null("Evidence_notebook") as Node3D
+	var nb_ok := nb_n != null and nb_n.get_node_or_null("OpenBook/PageL") != null \
+		and nb_n.get_node_or_null("OpenBook/PageR") != null and nb_n.get_node_or_null("OpenBook/RedCross0") != null
+	var lan_n := ev.camp_root.get_node_or_null("Lantern") as Node3D
+	var lan_ok := false
+	if lan_n != null and lan_n.get_node_or_null("Glass") != null:
+		for lch in lan_n.get_children():
+			if lch is OmniLight3D and (lch as OmniLight3D).light_energy > 0.5:
+				lan_ok = true
+	var no_spoilers := true
+	for it in Evidence.ITEMS:
+		var txt := String(it[2]).to_lower()
+		for w in ["friend", "imagin", "alone", "nobody", "no one", "lie"]:
+			if txt.contains(w):
+				no_spoilers = false
+	var nz2: Naresh = boot.naresh
+	var pack_dist := ev.pack_spot.distance_to(nb_n.global_position) if nb_n != null else 0.0
+	var nz_pack_dist := nz2.go_point.distance_to(nb_n.global_position) if (nb_n != null and nz2 != null) else 0.0
+	var pack_clear := camp_packing and pack_dist >= 3.0 and nz_pack_dist >= 3.0
+	log_line("r9_camp_props: bag=%s spare=%s cam=%s nb=%s lan=%s no_spoil=%s pack_d=%.2f nz_d=%.2f" % [
+		bag_ok, spare_ok, cam_ok, nb_ok, lan_ok, no_spoilers, pack_dist, nz_pack_dist])
+	check(bag_ok and spare_ok and cam_ok and nb_ok and lan_ok and no_spoilers and pack_clear,
+		"r9_camp_props: bag=%s spare=%s cam=%s nb=%s lan=%s no_spoil=%s pack_d=%.2f nz_d=%.2f (>=3.0)" % [
+			bag_ok, spare_ok, cam_ok, nb_ok, lan_ok, no_spoilers, pack_dist, nz_pack_dist])
+	mood.set_now(0.62)
+
+
+## #9 ("The Five Roses") mechanics checks: sand-crusted carvings brush, Mist Relay
+## seal + step-off + leapfrog, 22 s hold-surge timeout, wrong-order smoke blast,
+## Q7 mid-puzzle reload, whistle (Q), and Naresh camera pose. `tools/run_test.sh roses9_mech`
+func t_roses9_mech() -> void:
+	var st: Story = boot.story
+	var ro := get_tree().get_first_node_in_group("roses") as Roses
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	var p := p1()
+	var q := p2()
+	if ro == null or mood == null:
+		check(false, "r9_sand_brush: roses or mood missing")
+		return
+
+	await p2_pad()
+	boot._set_layout(Boot.Layout.SOLO)
+	for f in ["photo_spot", "roses_up", "roses_open", "rose_brushed_ramp", "rose_brushed_wave", "naresh_met", "packing", "packed"]:
+		st.flags.erase(f)
+	ro.reset()
+	if boot.naresh != null and is_instance_valid(boot.naresh) and boot.gym == "":
+		boot.naresh.queue_free()
+		boot.naresh = null
+	st.jump_to(st.index_of("roses"))
+	mood.set_now(0.4)
+	st.flags["photo_spot"] = true
+	st.flags["roses_up"] = true
+	ro.rise_now()
+	ro._sync_crusts(st)
+	await physics_frames(4)
+
+	var ramp_k := Roses.SLOT_SYMBOL.find("ramp")
+	var wave_k := Roses.SLOT_SYMBOL.find("wave")
+	var wind_k := Roses.SLOT_SYMBOL.find("windmill")
+	var water_k := Roses.SLOT_SYMBOL.find("water")
+	var star_k := Roses.SLOT_SYMBOL.find("star")
+
+	# 6. r9_sand_brush: ramp & wave start crusted; holding E ~1.6 s brushes each clean
+	var crusted0 := ro.is_crusted(ramp_k) and ro.is_crusted(wave_k) and not ro.is_crusted(wind_k)
+	var ramp_c := ro.carvings[ramp_k] as Node3D
+	var to_rc := Vector3(ro.centre.x - ramp_c.global_position.x, 0.0, ro.centre.z - ramp_c.global_position.z).normalized()
+	await face_point(p, ramp_c.global_position + Vector3.UP * 1.2, 2.0, to_rc)
+	key(KEY_E, true)
+	await wait(1.75)
+	key(KEY_E, false)
+	await wait(0.2)
+	var ramp_clean := (not ro.is_crusted(ramp_k)) and st.flags.has("rose_brushed_ramp")
+	var wave_c := ro.carvings[wave_k] as Node3D
+	var to_wc := Vector3(ro.centre.x - wave_c.global_position.x, 0.0, ro.centre.z - wave_c.global_position.z).normalized()
+	await face_point(p, wave_c.global_position + Vector3.UP * 1.2, 2.0, to_wc)
+	key(KEY_E, true)
+	await wait(1.75)
+	key(KEY_E, false)
+	await wait(0.2)
+	var wave_clean := (not ro.is_crusted(wave_k)) and st.flags.has("rose_brushed_wave")
+	log_line("r9_sand_brush: crusted0=%s ramp_clean=%s wave_clean=%s" % [crusted0, ramp_clean, wave_clean])
+	check(crusted0 and ramp_clean and wave_clean,
+		"r9_sand_brush: crusted0=%s ramp_clean=%s wave_clean=%s" % [crusted0, ramp_clean, wave_clean])
+
+	# 7. r9_mist_relay: off-seal (>3.5 m) rejected, on-seal wakes Rose 1, step-off >0.4 s closes, P1+P2 leapfrog locks Rose 1
+	var wind_c := ro.carvings[wind_k] as Node3D
+	var to_wind := Vector3(ro.centre.x - wind_c.global_position.x, 0.0, ro.centre.z - wind_c.global_position.z).normalized()
+	var off_pos: Vector3 = ro.seal_positions[wind_k] + to_wind * 4.2
+	off_pos.y = Landscape.ground(off_pos.x, off_pos.z) + 0.2
+	await place_player(p, off_pos, 0.0)
+	await place_player(q, ro.centre + Vector3(0.0, 0.2, 0.0), 0.0)
+	await physics_frames(3)
+	ro.touch(wind_k, p)
+	await physics_frames(4)
+	var off_rejected := int(st.flags.get("roses_open", 0)) == 0
+	if not off_rejected:
+		ro._close_all_roses(st)
+		await physics_frames(2)
+	await face_point(p, wind_c.global_position + Vector3.UP * 1.2, 1.9, to_wind)
+	await tap(KEY_E)
+	await wait(0.25)
+	var woke1 := int(st.flags.get("roses_open", 0)) == 1 and ro.live_slot == wind_k
+	await place_player(p, ro.centre + Vector3(0.0, 0.2, 0.0), 0.0)
+	await wait(0.45)
+	var step_off_ok := int(st.flags.get("roses_open", 0)) == 0 and ro.live_slot == -1 \
+		and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k)
+	if int(st.flags.get("roses_open", 0)) != 0:
+		ro._close_all_roses(st)
+		await physics_frames(2)
+	# P1 wakes windmill, P2 wakes water -> windmill locks
+	await face_point(p, wind_c.global_position + Vector3.UP * 1.2, 1.9, to_wind)
+	await tap(KEY_E)
+	await wait(0.2)
+	var water_c := ro.carvings[water_k] as Node3D
+	var to_water := Vector3(ro.centre.x - water_c.global_position.x, 0.0, ro.centre.z - water_c.global_position.z).normalized()
+	await face_point(q, water_c.global_position + Vector3.UP * 1.2, 1.9, to_water)
+	await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.25)
+	var leapfrog_ok := int(st.flags.get("roses_open", 0)) == 2 \
+		and ro._seal_states[wind_k] == "locked" and ro.live_slot == water_k
+	ro._close_all_roses(st)
+	await physics_frames(3)
+	log_line("r9_mist_relay: off_rej=%s woke1=%s step_off=%s leapfrog=%s" % [
+		off_rejected, woke1, step_off_ok, leapfrog_ok])
+	check(off_rejected and woke1 and step_off_ok and leapfrog_ok,
+		"r9_mist_relay: off_rejected=%s woke1=%s step_off=%s leapfrog=%s" % [
+			off_rejected, woke1, step_off_ok, leapfrog_ok])
+
+	# 8. r9_hold_surge: P1 holds windmill seal through 16 s warning -> 22 s smoke-surge pop
+	await place_player(q, ro.centre + Vector3(0.0, 0.2, 0.0), 0.0)
+	await face_point(p, wind_c.global_position + Vector3.UP * 1.2, 1.9, to_wind)
+	await tap(KEY_E)
+	await wait(0.2)
+	var warned := await until(func() -> bool: return ro._seal_states[wind_k] == "warning", 18.0)
+	var warn_t := ro.hold_t
+	var popped := await until(func() -> bool: return ro.live_slot == -1 and p.knocked_t > 0.0, 8.0)
+	var surge_ok := warned and warn_t >= Roses.HOLD_WARN_S and popped \
+		and int(st.flags.get("roses_open", -1)) == 0 and ro.live_slot == -1 \
+		and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k)
+	log_line("r9_hold_surge: warned=%s (t=%.1f) popped=%s open=%d live=%d" % [
+		warned, warn_t, popped, int(st.flags.get("roses_open", -1)), ro.live_slot])
+	check(surge_ok,
+		"r9_hold_surge: warned=%s (t=%.1f) popped=%s open=%d live=%d" % [
+			warned, warn_t, popped, int(st.flags.get("roses_open", -1)), ro.live_slot])
+	await until(func() -> bool: return p.knocked_t <= 0.0 and p.whiteout <= 0.05, 5.0)
+	ro._close_all_roses(st)
+	await wait(0.2)
+
+	# 9. r9_wrong_blast: with Rose 1 open, P2 touches star (wrong order) -> closes, knocks back, whiteout > 0.2, brushed stay clean
+	await face_point(p, wind_c.global_position + Vector3.UP * 1.2, 1.9, to_wind)
+	await tap(KEY_E)
+	await wait(0.25)
+	var star_c := ro.carvings[star_k] as Node3D
+	var to_sc := Vector3(ro.centre.x - star_c.global_position.x, 0.0, ro.centre.z - star_c.global_position.z).normalized()
+	await face_point(q, star_c.global_position + Vector3.UP * 1.2, 1.9, to_sc)
+	await _p8_pad_tap(JOY_BUTTON_X)
+	await wait(0.12)
+	var blast_open0 := int(st.flags.get("roses_open", -1)) == 0
+	var blast_knock := q.knocked_t > 0.0
+	var blast_white := q.whiteout > 0.2
+	var blast_clean := not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k)
+	log_line("r9_wrong_blast: open0=%s knock=%.2f white=%.2f clean=%s" % [
+		blast_open0, q.knocked_t, q.whiteout, blast_clean])
+	check(blast_open0 and blast_knock and blast_white and blast_clean,
+		"r9_wrong_blast: open0=%s knock=%s (%.2f) white=%s (%.2f) brushed_clean=%s" % [
+			blast_open0, blast_knock, q.knocked_t, blast_white, q.whiteout, blast_clean])
+	await until(func() -> bool: return p.knocked_t <= 0.0 and p.whiteout <= 0.05 and q.knocked_t <= 0.0 and q.whiteout <= 0.05, 5.0)
+	await wait(0.2)
+
+	# 10. r9_mid_reload: save with roses_up=true, roses_open=2, ramp & wave brushed -> load resets roses_open=0, live_slot=-1, brushed stay clean
+	ro.reset()
+	st.flags["photo_spot"] = true
+	st.flags["roses_up"] = true
+	st.flags["roses_open"] = 2
+	st.flags["rose_brushed_ramp"] = true
+	st.flags["rose_brushed_wave"] = true
+	st.flags.erase("naresh_met")
+	ro.rise_now()
+	ro._sync_crusts(st)
+	await physics_frames(4)
+	var save_d := SaveGame.collect(boot)
+	SaveGame.apply(boot, save_d)
+	await physics_frames(6)
+	var reload_ok := ro.phase == "up" and int(st.flags.get("roses_open", -1)) == 0 \
+		and ro.live_slot == -1 and not ro.is_crusted(ramp_k) and not ro.is_crusted(wave_k)
+	log_line("r9_mid_reload: phase=%s open=%d live=%d ramp_crusted=%s wave_crusted=%s" % [
+		ro.phase, int(st.flags.get("roses_open", -1)), ro.live_slot, ro.is_crusted(ramp_k), ro.is_crusted(wave_k)])
+	check(reload_ok,
+		"r9_mid_reload: phase=%s open=%d live=%d ramp_clean=%s wave_clean=%s" % [
+			ro.phase, int(st.flags.get("roses_open", -1)), ro.live_slot, not ro.is_crusted(ramp_k), not ro.is_crusted(wave_k)])
+
+	# 11. r9_whistle: P1 whistles (Q) with P2 > 12 m away & Naresh within 25 m
+	var nz: Naresh = boot.naresh
+	if nz == null or not is_instance_valid(nz):
+		nz = Naresh.spawn(boot.world, ro.centre + Vector3(0.0, 0.2, -9.0), 0.0)
+		boot.naresh = nz
+	nz.sitting = false
+	nz.command(p, "wait")
+	nz.global_position = ro.centre + Vector3(0.0, 0.2, -9.0)
+	nz.reset_physics_interpolation()
+	await place_player(p, ro.centre + Vector3(0.0, 0.2, 0.0), 0.0)
+	await place_player(q, ro.centre + Vector3(14.0, 0.2, 0.0), 0.0)
+	p.whistle_cd = 0.0
+	await physics_frames(4)
+	var h_before := Hearing.last_id()
+	var nr_before := nz.last_whistle_react_ms
+	await tap(KEY_Q)
+	await wait(0.15)
+	var ripple_ok := not get_tree().get_nodes_in_group("whistle_ripple").is_empty()
+	var heard_whistle := false
+	for ev_h in Hearing.since(h_before):
+		if String(ev_h["what"]) == "whistle" and float(ev_h["radius"]) >= 30.0:
+			heard_whistle = true
+	var partner_callout: bool = String(boot.huds[1]._note_text.text).contains("Partner whistled")
+	var naresh_waved := nz.last_whistle_react_ms > nr_before and nz.last_whistle_react_ms >= 0
+	log_line("r9_whistle: ripple=%s heard=%s callout=%s naresh=%s" % [
+		ripple_ok, heard_whistle, partner_callout, naresh_waved])
+	check(ripple_ok and heard_whistle and partner_callout and naresh_waved,
+		"r9_whistle: ripple=%s hearing>=30=%s partner_callout=%s naresh_react=%s" % [
+			ripple_ok, heard_whistle, partner_callout, naresh_waved])
+
+	# 12. r9_naresh_pose: P1 snaps photo with Naresh ~5 m ahead -> pose_t > 0, last_pose_ms updated, "Get both of us!"
+	await wait(0.3)
+	nz.global_position = ro.centre + Vector3(0.0, 0.2, -4.8)
+	nz.reset_physics_interpolation()
+	await place_player(p, ro.centre + Vector3(0.0, 0.2, 0.2), 0.0)
+	await look_at_point(p, nz.global_position + Vector3.UP * 1.25)
+	p.phone_battery = 1.0
+	p.set_phone_open(false)
+	st.flags["photo_spot"] = true
+	await wait(0.2)
+	var pose_before := nz.last_pose_ms
+	var t_before := Time.get_ticks_msec()
+	await tap(KEY_P)
+	await wait(0.15)
+	mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await wait(0.08)
+	mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await wait(0.15)
+	await tap(KEY_E)
+	await wait(0.45)
+	var posed_ok := nz.pose_t > 0.0 and nz.last_pose_ms > pose_before and nz.last_pose_ms >= 0 and nz.said_since("Get both of us!", t_before)
+	await tap(KEY_P)
+	await wait(0.15)
+	log_line("r9_naresh_pose: pose_t=%.2f last_pose_ms=%d->%d said=%s" % [
+		nz.pose_t, pose_before, nz.last_pose_ms, nz.said_since("Get both of us!", t_before)])
+	check(posed_ok,
+		"r9_naresh_pose: pose_t=%.2f last_pose_ms=%d->%d said_both=%s" % [
+			nz.pose_t, pose_before, nz.last_pose_ms, nz.said_since("Get both of us!", t_before)])
 	mood.set_now(0.62)
 
 

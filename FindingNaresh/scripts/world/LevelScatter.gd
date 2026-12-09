@@ -252,6 +252,8 @@ static func _in_bessi_carpark(x: float, z: float) -> bool:
 ## Five Roses east steps & dune plaza clear of scattered trees/rocks without
 ## shifting the scatter RNG anywhere else on the 4 km map.
 static func _in_roses_corridor(x: float, z: float) -> bool:
+	if Plant.on("r9_corridor_blocked"):
+		return false
 	if x < 1705.0 or x > 1898.0 or z < 605.0 or z > 668.0:
 		return false
 	var p := Vector2(x, z)

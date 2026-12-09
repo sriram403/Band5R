@@ -221,6 +221,19 @@ extends RefCounted
 ##   p8_old_auto_spot  Bessi._photo_story() restores old solo 1.2 s auto-trigger on photo_spot (ignores buried button)
 ##   p8_no_dazzle      PlayerRig._trigger_camera_fun_effects() skips apply_flash_dazzle(2.0)
 ##   p8_no_surf_push   Bessi._update_surf() skips pushing the wading player inland (nudge)
+## #9, "The Five Roses" at Bessi beach (notes/roses_neon/job3_checks_and_plants.md; proved by tools/method/prove_roses9.py):
+##   r9_jump_wrong_spot     DevMenu._roses_jump() parks the van near photo_spot instead of bessi_van_park
+##   r9_corridor_blocked    LevelScatter._in_roses_corridor() & LevelPlaces._beach() ignore the footprint corridor skip
+##   r9_old_bridge_order    Roses._symbol("ramp") builds the old flat bridge-pier shape with no angled ramp or jump-arc
+##   r9_fifth_rose_blob     Roses._bring_bloom_down() leaves the Base plinth unretracted, bloom high & naresh_seat elevated
+##   r9_camp_packing_blocks Evidence._camp() sets Naresh's packing target right next to Evidence_notebook (< 0.8 m)
+##   r9_no_sand_crust       Roses starts with SandCrust hidden / already clean (no crusted carvings)
+##   r9_no_seal_req         Roses._player_on_seal() bypasses standing-on-seal requirement and step-off reset
+##   r9_no_hold_timeout     Roses._tick_mist_relay() skips the 16 s warning and 22 s hold-surge pop
+##   r9_no_wrong_blast      Roses.touch() skips knock-back and smoke whiteout on wrong-order touch
+##   r9_reload_drops_brush  Roses.after_load() erases rose_brushed_ramp & rose_brushed_wave on mid-puzzle reload
+##   r9_no_whistle_hear     PlayerRig.do_whistle() skips Hearing.emit("whistle") and Naresh.react_whistle()
+##   r9_no_naresh_pose      Naresh.react_camera_pose() returns early (no camera pose or "Get both of us!")
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

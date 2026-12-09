@@ -1865,10 +1865,11 @@ func do_whistle() -> void:
 			q.say("Partner whistled — %s (%d m)" % [dir_txt, int(round(dist))], 3.5)
 
 	# Naresh turns, waves and calls back within 50 m
-	var boot := get_tree().current_scene
-	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
-	if nz != null and is_instance_valid(nz) and not nz.sitting and global_position.distance_to(nz.global_position) <= 50.0:
-		nz.react_whistle(self)
+	if not Plant.on("r9_no_whistle_hear"):
+		var boot := get_tree().current_scene
+		var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+		if nz != null and is_instance_valid(nz) and not nz.sitting and global_position.distance_to(nz.global_position) <= 50.0:
+			nz.react_whistle(self)
 
 	# Watchtower gulls flush if within 55 m
 	var cw := get_tree().get_first_node_in_group("coast_watch") as CoastWatch
@@ -1876,7 +1877,8 @@ func do_whistle() -> void:
 		cw.flush_gulls_from_whistle(self)
 
 	# Creatures hear it within 32 m
-	Hearing.emit(global_position, WHISTLE_HEAR, "whistle")
+	if not Plant.on("r9_no_whistle_hear"):
+		Hearing.emit(global_position, WHISTLE_HEAR, "whistle")
 
 
 ## Permanent phone camera fun move (S1): partner flash dazzle, Naresh reaction, creature lure.

@@ -1055,7 +1055,7 @@ func _photo_jump() -> void:
 func _roses_jump() -> void:
 	var poi: Dictionary = boot.builder.poi
 	var c: Camper = boot.camper
-	var van_at: Vector3 = poi.get("bessi_van_park", poi["beach"] + Vector3(-18, 0, 6))
+	var van_at: Vector3 = poi["photo_spot"] + Vector3(-4.0, 0.0, 6.0) if Plant.on("r9_jump_wrong_spot") else poi.get("bessi_van_park", poi["beach"] + Vector3(-18, 0, 6))
 	van_to(van_at, Bessi.VAN_PARK_YAW)
 	c.repair_all()
 	c.engine_on = false

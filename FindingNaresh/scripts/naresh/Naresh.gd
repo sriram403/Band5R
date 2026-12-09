@@ -851,6 +851,8 @@ func react_whistle(whistler: PlayerRig) -> void:
 ## #9 S3: steps/leans playfully to the side leaving an empty friend-sized spot,
 ## drapes an arm out over thin air, holds for 4.5 s, and says "Get both of us!".
 func react_camera_pose(photographer: PlayerRig) -> void:
+	if Plant.on("r9_no_naresh_pose"):
+		return
 	if sitting or state in [State.SEATED, State.KNOCKED, State.TAKEN]:
 		return
 	last_pose_ms = GameClock.ms()
