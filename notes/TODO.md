@@ -6,13 +6,20 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **#9 The Five Roses (Bessi beach): BUILT & PROVED on `roses_neon` (`g18-neon`, Gemini 4 Neon high, 2026-12-09) — WAITING FOR USER REVIEW OF VIDEO & PLAY-TEST BEFORE PR/MERGE.**
-      User picked Neon after side-by-side A/B vs Claude Opus 5.5 (`../roses`, `g18`). All 4 fresh Neon jobs done in
-      ~1 h 19 min active time (Step 1: 22 min `fec934d`, Step 2: 18 min `8fb969f`, Job 3: 17 min `8705eee` — 12/12
-      planted-bug proofs PROVED, 0 regressions on `roses,evidence,bessi_jumps` + `photo8_world,photo8_mech,shutter,boat`,
-      Job 4: 22 min `a0508b2` — unbroken fresh 25 fps recorded co-op walk `roses_puzzle_only.mp4` `01:58`, 5/5 steps PASS,
-      0 joins, 0 script errors, real-walk fix for hidden camp colliders). Launcher: `roses_neon/Play.bat`.
-      Hand-over + LIVE STATUS: `notes/handoff_roses.md`.
+- [ ] **Next: #10 The store shutter (N1) / #11 The upturned boat (N2) at Bessi beach (`BessiTasks.gd`).** Ready to start Gate 1 proposal in a fresh thread when the user says go.
+- [x] **#9 The Five Roses (Bessi beach): APPROVED, MERGED into `main` and pushed (2026-12-09, Gemini 4 Neon high).**
+      User picked Neon after side-by-side A/B vs Claude Opus 5.5 (`../roses`, `g18`), watched the `01:58` unbroken video
+      and play-tested (`"all good, ur pics"`). Built in ~1 h 19 min across 4 fresh Neon jobs: cleared sandy footprint
+      corridor, coastal dune plaza & east steps, driftwood note, dark weathered stone & glowing crimson roses looming
+      through height-stratified white sea-smoke, 5 pure-stone carvings (`windmill -> water -> ramp -> wave -> star`,
+      zero text), recessed floor pressure seals & glowing stone channels, flush sky-open crimson 5th-rose bowl, upgraded
+      camp (translucent wrapped spare bag with readable `"NEW Rs 1499"` tag, connected 3-leg tripod camera with blinking
+      timer lamp, two mugs, red-crossed notebook, side packing duffel), fixed `DevMenu` row 9, two sand-crusted carvings,
+      Mist Relay leapfrog co-op with 22 s smoke surge & wrong-order blast/whiteout, Q7 mid-puzzle reload, permanent
+      Whistle (`Q / L3`), and Naresh's `"Get both of us!"` camera pose. 12/12 planted-bug proofs PROVED, 0 regressions
+      (`roses,evidence,bessi_jumps` 50/50 PASS, `photo8_world,photo8_mech,shutter,boat` 28/28 PASS), unbroken `01:58`
+      video (`roses_puzzle_only.mp4`), real-walk hidden camp collider bug fixed; `../roses` & `../roses_neon` removed.
+      Records: `notes/handoff_roses.md`, `notes/roses_neon/job4_result.md`, `notes/roses_neon/SCORECARD.md`.
 - [x] **#8 The photo (Bessi beach): APPROVED, MERGED into `main` (PR #7 `32591bd`) and pushed (2026-12-08, Gemini 4 Neon high).**
       User play-tested `"all good on puzzle 8"`, merged PR #7, local `main` synced & compile-clean, `../photo` worktree
       removed per user OK. Built in ~1 h 42 min across 5 fresh Neon jobs: lived-in ~565 m beach, south car park + bollards,
