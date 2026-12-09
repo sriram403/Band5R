@@ -31,7 +31,7 @@ const PUZZLES := [
 	["The coast watchtower", "tower", "coast_layby", "Sneak past the keeper on its round, climb the ramp, pin the lighthouse. You start at the lay-by by the van."],
 	["The photo", "photo", "", "Only P2 has the photo: find where it was taken."],
 	["The Five Roses", "roses", "", "Sea-smoke rolls in and the five stone roses rise on the dune. Hold the previous seal while your partner opens the next in travel order."],
-	["The store shutter", "batteries", "", "Naresh holds the shutter; the box takes two."],
+	["The store shutter", "batteries", "", "Naresh holds the shutter, then slips and shuts you in. Brew him the chai he wants inside Bessi Stores, pass it through the barred window so he lifts the shutter all the way, and haul the heavy battery crate out to the loading bench."],
 	["The upturned boat", "drum", "", "Three push at once; he goes the wrong way first."],
 	["The fishing village (the decoy)", "village", "", "Naresh as bait on the jetty; the roof key; his refuel mistake."],
 	["The salt pans", "salt_pans", "", "Red light, green light with the gantry's watcher."],
@@ -782,6 +782,9 @@ func go_to_step(id: String) -> String:
 	elif id == "roses":
 		_roses_jump()
 		return String(spec[1])
+	elif id == "batteries":
+		_shutter_jump()
+		return String(spec[1])
 	elif id == "mast":
 		var road_at: Vector3 = poi["mast_road"]
 		van_to(van_spot(road_at), 0.0)
@@ -1107,6 +1110,72 @@ func _roses_jump() -> void:
 	if ro != null:
 		ro.reset()
 		ro._wait_t = 0.2
+
+
+## #10 (The store shutter): park the van cleanly in the south car park, place
+## both players side by side on the promenade facing -X straight at Bessi Stores,
+## put Naresh standing beside them following P1, set dusk mood & partial torch
+## batteries (120 s), and reset BessiTasks #10 cleanly.
+func _shutter_jump() -> void:
+	var poi: Dictionary = boot.builder.poi
+	var c: Camper = boot.camper
+	var door: Vector3 = poi.get("store_door", poi.get("store", poi["beach"]))
+	var van_at: Vector3 = van_spot(door + Vector3(-18.0, 0.0, 6.0)) if Plant.on("s10_jump_van_behind") else poi.get("bessi_van_park", poi["beach"] + Vector3(-18, 0, 6))
+	van_to(van_at, 0.0 if Plant.on("s10_jump_van_behind") else Bessi.VAN_PARK_YAW)
+	c.repair_all()
+	c.engine_on = false
+	c.parking_brake = true
+	c.set_headlights(false)
+	var taken: Array[Vector3] = []
+	var offsets := [-1.1, 1.1]
+	for i in boot.players.size():
+		var p: PlayerRig = boot.players[i]
+		if p.seat != null:
+			p.exit_vehicle()
+		if p.held != null:
+			p.drop_held()
+		var spot := safe_spot(door + Vector3(3.4, 0.0, float(offsets[mini(i, 1)])), taken)
+		taken.append(spot)
+		p.global_position = spot
+		p.yaw = PI * 0.5          # facing -X straight at Bessi Stores
+		p.rotation.y = p.yaw
+		p.pitch = 0.0
+		p.velocity = Vector3.ZERO
+		p._plan_vel = Vector2.ZERO
+		p.has_binoculars = true
+		p.set_phone_open(false)
+		p.cancel_phone_charging(false)
+		p.phone_battery = 1.0
+		p._dead_beeped = false
+		p.flash_dazzle_t = 0.0
+		p.flashlight_seconds = 120.0
+		p.reset_physics_interpolation()
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood != null:
+		mood.set_now(0.4)
+	var ms: MapState = boot.map_state
+	if ms != null:
+		if ms.holder < 0:
+			ms.holder = 1
+		ms.find_napin()
+	var st: Story = boot.story
+	st.flags.erase("n1_slip")
+	st.flags.erase("batteries_got")
+	var nz: Naresh = boot.naresh
+	var nz_spot := safe_spot(door + Vector3(2.8, 0.0, 2.3), taken)
+	if nz == null or not is_instance_valid(nz):
+		nz = Naresh.spawn(boot.world, nz_spot, PI * 0.5)
+		boot.naresh = nz
+	if nz.sitting:
+		nz.stand_from_seat(boot.players[0])
+	nz.command(boot.players[0], "wait")
+	nz.global_position = nz_spot
+	nz.rotation.y = PI * 0.5
+	nz.reset_physics_interpolation()
+	nz.command(boot.players[0], "follow")
+	var bt := get_tree().get_first_node_in_group("bessi_tasks") as BessiTasks
+	if bt != null:
+		bt.match_story()
 
 
 ## #7 (spec L0, review #15): the van parked in the lay-by ~90 m from the tower, facing down the road towards it,

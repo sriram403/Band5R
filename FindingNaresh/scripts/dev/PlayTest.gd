@@ -19683,10 +19683,10 @@ func t_shutter() -> void:
 	await shot("shutter_held")
 	# crouch in under it, for real
 	key(KEY_CTRL, true)
-	var inn := await walk_to(p, bt.store.global_position + Vector3(-0.6, 0, 0.5), "under the shutter", 0.6, 10.0)
+	var inn := await walk_to(p, bt.store.global_position + Vector3(-0.6, 0, -1.1), "under the shutter", 0.6, 10.0)
 	key(KEY_CTRL, false)
 	check(inn and bt.inside(p), "P1 crouches in under it")
-	await place_player(q, bt.store.global_position + Vector3(-0.6, 0.3, -0.6), 0.0)
+	await place_player(q, bt.store.global_position + Vector3(-0.6, 0.3, -1.6), 0.0)
 	var slip := await until(func() -> bool: return st.flags.has("n1_slip"), BessiTasks.SLIP_AFTER + 3.0)
 	var down := await until(func() -> bool: return bt.handle.amount <= 0.01, 2.0)
 	check(slip and down and nz.said_since("Oops", 0), "with you both in he lets go: 'Oops! My friend was telling me something...'")
@@ -20075,7 +20075,7 @@ func t_step_jumps() -> void:
 		var place: String = DevMenu.STEP_PLACES[id][0]
 		var here: bool = place == "" or p.global_position.distance_to(poi[place]) < 10.0
 		var with_him: bool = id not in ["look_around", "batteries", "drum", "storm"] or (nz != null and nz.global_position.distance_to(p.global_position) < 6.0 and nz.leader == p)
-		var van_near := c.global_position.distance_to(p.global_position) < 40.0
+		var van_near := c.global_position.distance_to(poi["bessi_van_park"]) < 15.0 if id == "batteries" and poi.has("bessi_van_park") else c.global_position.distance_to(p.global_position) < 40.0
 		log_line("jump to %s: P1 %.1f m from its place, Naresh %s, van %.0f m, note '%s'" % [id, p.global_position.distance_to(poi[place]) if place != "" else 0.0,
 			"%.1f m" % nz.global_position.distance_to(p.global_position) if nz != null else "none", c.global_position.distance_to(p.global_position), dm._note])
 		check(here and with_him and van_near and st.current()["id"] == id, "F1 jump to '%s': you're there%s, the van close by" % [id, ", Naresh with you" if id in ["look_around", "batteries", "drum", "storm"] else ""])
