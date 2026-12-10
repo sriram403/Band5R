@@ -234,6 +234,18 @@ extends RefCounted
 ##   r9_reload_drops_brush  Roses.after_load() erases rose_brushed_ramp & rose_brushed_wave on mid-puzzle reload
 ##   r9_no_whistle_hear     PlayerRig.do_whistle() skips Hearing.emit("whistle") and Naresh.react_whistle()
 ##   r9_no_naresh_pose      Naresh.react_camera_pose() returns early (no camera pose or "Get both of us!")
+## #10, "The store shutter" / "Chai for the Shutter" at Bessi Stores (notes/shutter/job3_result.md; proved by tools/method/prove_shutter10.py):
+##   s10_jump_van_behind    DevMenu._shutter_jump() dumps the van on the hillside behind the store instead of bessi_van_park
+##   s10_pot_leaks_counts   BessiTasks.pot_status_prompt() leaks ingredient names/counts into the pot prompt (violating Q3=B)
+##   s10_no_boilover        BessiTasks._update_stove() fails to boil over & scorch past BOIL_OVER_S (11 s, violating Q2=B)
+##   s10_any_tea_wins       BessiTasks.evaluate_tea() falsely accepts salty/wrong tea as perfect
+##   s10_ignore_boil        BessiTasks.evaluate_tea() falsely accepts raw/unboiled tea as perfect
+##   s10_no_runaway         BessiTasks._finish_taste() skips sending Naresh running away after drinking bad tea
+##   s10_whistle_ignored    BessiTasks.on_player_whistle() ignores whistling while Naresh is in runaway
+##   s10_no_full_lift       BessiTasks._finish_taste() leaves shutter_max_lift stuck at crouch height (1.28 m) after perfect chai
+##   s10_no_bench_finish    BessiTasks._on_bench_interact() & _n1() fail to unpack crate / refill torches on BatteryBench
+##   s10_reload_trapped     BessiTasks._sync_store() skips Q6=A mid-shut-in reload safety reset (leaves players trapped inside)
+##   s10_no_solo_step       PlayerRig._walk() disables solo TAB inactive-partner follow-step during 2-man heavy carry
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

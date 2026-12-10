@@ -562,12 +562,13 @@ func _store(b) -> void:
 	recipe_card.name = "RecipeCard"
 	recipe_card.position = Vector3(0.10, 1.58, 3.55)
 	recipe_card.add_child(Build.box(Vector3(1.64, 0.72, 0.045), wood_dark, Vector3.ZERO, Vector3.ZERO, "RecipeFrame"))
-	recipe_card.add_child(Build.box(Vector3(1.52, 0.60, 0.052), ToonMat.make(Color(0.95, 0.91, 0.80), 0.008), Vector3(0, 0, -0.006), Vector3.ZERO, "RecipePaper"))
+	recipe_card.add_child(Build.box(Vector3(1.52, 0.60, 0.052), ToonMat.make(Color(0.84, 0.78, 0.66), 0.008), Vector3(0, 0, -0.006), Vector3.ZERO, "RecipePaper"))
 	for px in [-0.68, 0.68]:
 		for py in [-0.24, 0.24]:
 			recipe_card.add_child(Build.sphere(0.016, ToonMat.flat(Color(0.80, 0.20, 0.16)), Vector3(px, py, -0.036), Vector3.ONE, "Pin"))
-	var rec_lbl := Build.label3d(RECIPE_TEXT, Vector3(0, 0, -0.042), Vector3(0, 180, 0), 0.054, Color(0.12, 0.08, 0.06))
-	rec_lbl.outline_size = 0
+	var rec_lbl := Build.label3d(RECIPE_TEXT, Vector3(0, 0, -0.042), Vector3(0, 180, 0), 0.054, Color(0.05, 0.04, 0.03))
+	rec_lbl.outline_size = 4
+	rec_lbl.outline_modulate = Color(0.05, 0.04, 0.03)
 	recipe_card.add_child(rec_lbl)
 	recipe_card.add_child(Build.interact_area(Vector3(1.62, 0.78, 0.55), Vector3(0, 0, -0.25), "Read chai recipe card",
 		func(p): p.say(RECIPE_TEXT, 8.0), "RecipeReadArea"))
@@ -835,8 +836,9 @@ func _add_ingredient(b, id: String, label_txt: String, nice_name: String, pos: V
 			lbl_x = 0.109
 			lbl_y = 0.11
 			lbl_sz = 0.044
-	var lbl := Build.label3d(label_txt, Vector3(lbl_x, lbl_y, 0), Vector3(0, 90, 0), lbl_sz, Color(0.10, 0.08, 0.06))
-	lbl.outline_size = 0
+	var lbl := Build.label3d(label_txt, Vector3(lbl_x, lbl_y, 0), Vector3(0, 90, 0), lbl_sz, Color(0.05, 0.04, 0.03))
+	lbl.outline_size = 4
+	lbl.outline_modulate = Color(0.05, 0.04, 0.03)
 	n.add_child(lbl)
 	n.add_child(b._box_shape(Vector3(0.32, 0.36, 0.34), Transform3D(Basis(), Vector3(0.02, 0.18, 0))))
 	store.add_child(n)
@@ -948,20 +950,24 @@ func _pot_total() -> int:
 
 func pot_status_prompt() -> String:
 	# Q3 = B: NEVER list ingredient names or counts — only physical state!
+	var base := "Boiling pot"
 	match tea_boil_state:
 		"empty":
-			return "Boiling pot (empty)"
+			base = "Boiling pot (empty)"
 		"raw":
-			return "Boiling pot (unboiled — turn on the stove)"
+			base = "Boiling pot (unboiled — turn on the stove)"
 		"heating":
-			return "Boiling pot (heating up...)"
+			base = "Boiling pot (heating up...)"
 		"ready":
 			if stove_on:
-				return "Boiling pot (steaming hot! Turn off the stove before it boils over!)"
-			return "Boiling pot (steaming hot — ready to pour!)"
+				base = "Boiling pot (steaming! Turn off stove before boil-over!)"
+			else:
+				base = "Boiling pot (steaming hot — ready to pour!)"
 		"burnt":
-			return "Boiling pot (boiled over — rinse at the sink)"
-	return "Boiling pot"
+			base = "Boiling pot (boiled over — rinse at the sink)"
+	if Plant.on("s10_pot_leaks_counts") and _pot_total() > 0:
+		base += " (water:%d tea:%d)" % [int(pot_counts.get("water", 0)), int(pot_counts.get("tea", 0))]
+	return base
 
 
 func _pot_liquid_color() -> Color:
