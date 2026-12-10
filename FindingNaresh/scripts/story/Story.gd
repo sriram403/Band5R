@@ -142,7 +142,7 @@ func setup(b: Node) -> void:
 			"hint": "His camp is in the fifth rose, on the plaza. Have a look at what's there (E / X).",
 			"done": func(): return flags.has("packed")},
 		{"id": "batteries", "text": "Torch batteries for the dark road: in the store with the heavy shutter",
-			"hint": "The red store on the stall row. The shutter only stays up while someone holds its handle outside, and the box takes two to carry. Ask Naresh (V / D-pad up on the handle: Hold the shutter), then crouch under (Ctrl / B).",
+			"hint": "Bessi Stores on the promenade. Ask Naresh to hold the outside chain pulley (V / D-pad up on the chain: Hold the shutter), then both crouch under (Ctrl / B). When he shuts you in for chai, read the wall recipe card, ask him his taste through the barred window (E / X), boil the pot on the stove — turn it off before it boils over! — and pass a cup through the bars. Bad tea? Whistle (Q / L3) to call him back! Then carry the battery crate out together to the loading bench.",
 			"done": func(): return flags.has("batteries_got")},
 		{"id": "drum", "text": "Fuel for the coast road: the drum under the upturned boat",
 			"hint": "On the sand by the water. It takes three pushing at once from the land side: you two (hold E / X) and Naresh (V / D-pad up on the boat: Work it). Watch which side he goes to.",
@@ -290,7 +290,7 @@ func jump_to(i: int) -> void:
 const BESSI_STEPS := ["photo", "roses", "naresh", "look_around", "batteries", "drum", "storm", "end_e",
 	"village", "fuel", "drive_on", "stalled", "end_f3", "salt_pans", "end_f4", "swing", "end_f5", "tunnel", "end_f6", "mast", "end_f7", "drive_home", "the_end"]
 const BESSI_FLAGS := ["photo_spot", "photo_battery_init", "photo_battery_restored", "roses_up", "roses_open", "rose_brushed_ramp", "rose_brushed_wave", "naresh_met", "packing", "packed",
-	"n1_slip", "batteries_got", "n2_wrong_done", "drum_free", "storm_on",
+	"n1_slip", "n1_tea_done", "batteries_got", "n2_wrong_done", "drum_free", "storm_on",
 	"fuel_low", "key_got", "shed_open", "mistake_done", "stalled", "stall_fixed",
 	"pans_seen", "pans_crossed", "swing_locked", "swing_waved", "gate_through",
 	"gen_running", "dish_1", "dish_2", "dish_3", "mast_done",

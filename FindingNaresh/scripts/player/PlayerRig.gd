@@ -206,6 +206,7 @@ const SWIM := 1.5                     ## m/s
 const WET_S := 40.0
 var _shove := Vector3.ZERO             ## a stagger from being butted, dying away
 var _push_hold := 0.0
+var _coop_side_sign := 0.0             ## solo TAB heavy-carry side offset (+1 right / -1 left) (#10)
 
 
 func _ready() -> void:
@@ -634,6 +635,37 @@ func _walk(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 
+	var solo_step := false
+	var boot := get_tree().current_scene
+	if held != null and held.two_handed and held.holders.size() == 2 \
+			and boot != null and boot.get("devices") != null and boot.devices.size() >= 2 \
+			and boot.devices[1].kind != InputDevice.Kind.PAD and int(boot.get("kbm_owner")) != index \
+			and not Plant.on("s10_no_solo_step"):
+		var other: PlayerRig = null
+		for h in held.holders:
+			if h is PlayerRig and h != self:
+				other = h as PlayerRig
+				break
+		if other != null and other.seat == null:
+			solo_step = true
+			var other_right := Basis(Vector3.UP, other.yaw).x
+			other_right.y = 0.0
+			other_right = other_right.normalized() if other_right.length() > 0.01 else Vector3.RIGHT
+			if absf(_coop_side_sign) < 0.5:
+				var rel := global_position - other.global_position
+				_coop_side_sign = 1.0 if rel.dot(other_right) >= 0.0 else -1.0
+			var goal := other.global_position + other_right * (_coop_side_sign * 0.85)
+			var to_goal := goal - global_position
+			to_goal.y = 0.0
+			yaw = lerp_angle(yaw, other.yaw, clampf(delta * 7.0, 0.0, 1.0))
+			rotation.y = yaw
+			if to_goal.length() > 0.14:
+				dir = to_goal.normalized() * clampf(to_goal.length() / 0.45, 0.25, 1.0)
+			else:
+				dir = Vector3.ZERO
+	else:
+		_coop_side_sign = 0.0
+
 	var speed := WALK
 	var heavy_load := held != null and held.heaviness() > 0.4
 	if crouching or phone_open:
@@ -642,6 +674,8 @@ func _walk(delta: float) -> void:
 		speed = SPRINT
 	if held != null:
 		speed *= held.speed_factor()
+		if solo_step:
+			speed *= 1.15
 	if Plant.on("ramp_slow"):
 		# planted (#7 job 3, cw_ramp_window): the watchtower's ramp only lets you climb at a crouch's pace
 		var cwr = get_tree().get_first_node_in_group("coast_watch")
@@ -1864,8 +1898,14 @@ func do_whistle() -> void:
 				dir_txt = "to your left"
 			q.say("Partner whistled — %s (%d m)" % [dir_txt, int(round(dist))], 3.5)
 
+	# #10 Bessi Stores chai runaway recall (takes priority over generic "Over here!" line)
+	var recall_handled := false
+	var bt := get_tree().get_first_node_in_group("bessi_tasks")
+	if bt != null and bt.has_method("on_player_whistle"):
+		recall_handled = bool(bt.on_player_whistle(self))
+
 	# Naresh turns, waves and calls back within 50 m
-	if not Plant.on("r9_no_whistle_hear"):
+	if not recall_handled and not Plant.on("r9_no_whistle_hear"):
 		var boot := get_tree().current_scene
 		var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
 		if nz != null and is_instance_valid(nz) and not nz.sitting and global_position.distance_to(nz.global_position) <= 50.0:

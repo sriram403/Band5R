@@ -308,6 +308,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	boot.get_tree().call_group("coast_watch", "after_load", d)
 	# #9 (Q7): a mid-puzzle Five Roses save resets open roses & live seal while preserving brushed sand carvings
 	boot.get_tree().call_group("roses", "after_load", boot.story)
+	# #10 (Q6=A): a mid-shut-in save cleanly places players outside Bessi Stores and resets the shut-in
+	boot.get_tree().call_group("bessi_tasks", "after_load", boot.story)
 
 
 static func _make_item(e: Dictionary) -> Carryable:

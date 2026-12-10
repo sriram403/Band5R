@@ -74,6 +74,12 @@ var last_whistle_react_ms := -1   ## #9 S2: last time he waved back at a whistle
 var last_pose_ms := -1            ## #9 S3: last time he struck a camera pose
 var pose_t := 0.0                 ## s remaining in camera pose ("Get both of us!")
 var _pose_target := Vector3.ZERO
+var sip_t := 0.0                  ## s remaining in tea-tasting sip pose (#10)
+var sip_cup: Node3D = null        ## visible ceramic cup held while sipping (#10)
+var _sip_liq_mat: StandardMaterial3D = null
+var _go_quiet := false            ## quiet State.GO (no "Here?" spam)
+var _go_jog := false              ## jog speed during quiet State.GO
+var _hold_quiet := false          ## quiet hold arrival (no "Got it!" spam)
 var _wave_t := 0.0                ## s remaining in whistle wave-back
 var _wave_target := Vector3.ZERO
 var _whistle_line_idx := 0
@@ -128,6 +134,22 @@ func _build() -> void:
 	add_child(_mesh_root)
 	for m in _mesh_root.get_children():
 		_pose_stand[m.name] = (m as Node3D).transform
+	# Small visible ceramic teacup attached to Naresh's right hand (shown only during sip_t > 0)
+	var arm_r := _mesh_root.get_node_or_null("ArmR") as Node3D
+	if arm_r != null:
+		sip_cup = Node3D.new()
+		sip_cup.name = "SipCup"
+		sip_cup.position = Vector3(-0.04, -0.40, 0.0)
+		sip_cup.rotation_degrees = Vector3(-95.0, 0.0, 0.0)
+		var cup_mat := ToonMat.make(Color(0.95, 0.91, 0.82), 0.008)
+		sip_cup.add_child(Build.cyl(0.052, 0.095, cup_mat, Vector3.ZERO, Vector3.ZERO, 10, "CupBody"))
+		sip_cup.add_child(Build.box(Vector3(0.032, 0.05, 0.016), cup_mat, Vector3(0.058, 0.0, 0.0), Vector3.ZERO, "CupHandle"))
+		_sip_liq_mat = StandardMaterial3D.new()
+		_sip_liq_mat.albedo_color = Color(0.66, 0.42, 0.22)
+		_sip_liq_mat.roughness = 0.25
+		sip_cup.add_child(Build.cyl(0.045, 0.014, _sip_liq_mat, Vector3(0.0, 0.042, 0.0), Vector3.ZERO, 10, "CupLiquid"))
+		sip_cup.visible = false
+		arm_r.add_child(sip_cup)
 	_bubble = Build.label3d("", Vector3(0, 2.25, 0), Vector3.ZERO, 0.16, Color(1, 1, 0.92))
 	_bubble.name = "Speech"
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -175,18 +197,18 @@ static func make_figure() -> Node3D:
 
 ## A line over his head, and on the screen of every player who can hear it
 ## (close by, or in the van with him). `shout` reaches everyone.
-func say(text: String, shout := false) -> void:
+func say(text: String, shout := false, secs := 4.5) -> void:
 	lines.append({"t": Time.get_ticks_msec(), "text": text})
 	said.emit(text)
 	_bubble.text = text
 	_bubble.visible = true
-	_bubble_t = 4.0
+	_bubble_t = maxf(4.0, secs)
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
 		var near := p.global_position.distance_to(global_position) < HEAR
 		var together: bool = van != null and p.vehicle == van
 		if shout or near or together:
-			p.hear("Naresh", text)
+			p.hear("Naresh", text, secs)
 
 
 ## True if he said something containing `part` since `since_ms`.
@@ -282,7 +304,13 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		return
 	if state == State.KNOCKED:
 		return
+	var bt := get_tree().get_first_node_in_group("bessi_tasks")
+	if bt != null and bt.has_method("block_naresh_command") and bt.block_naresh_command(self, id, target):
+		return
 	_cancel_act(false)
+	_go_quiet = false
+	_go_jog = false
+	_hold_quiet = false
 	commands_given += 1
 	_snags = 0
 	var was_seated := state == State.SEATED
@@ -346,7 +374,68 @@ func _end_job() -> void:
 	job_target = null
 	_has_target = false
 	job_step = 0
+	_hold_quiet = false
 	_path = PackedVector3Array()
+
+
+## Quiet helpers (#10): end job / walk / hold / follow without chat-spam overlap.
+func release_quietly() -> void:
+	_cancel_act(false)
+	_end_job()
+	_go_quiet = false
+	_go_jog = false
+	leader = null
+	state = State.WAIT
+
+
+func go_quietly(at: Vector3, jog := false) -> void:
+	_cancel_act(false)
+	_end_job()
+	if state == State.SEATED:
+		_get_out()
+	leader = null
+	go_point = at
+	_go_quiet = true
+	_go_jog = jog
+	state = State.GO
+
+
+func start_hold_quietly(w: Workable) -> void:
+	if w == null:
+		return
+	_cancel_act(false)
+	_end_job()
+	if state == State.SEATED:
+		_get_out()
+	_go_quiet = false
+	_go_jog = false
+	_was_following = leader != null
+	job = "hold"
+	job_target = w
+	_has_target = true
+	job_step = 0
+	_hold_quiet = true
+	state = State.JOB
+
+
+func follow_quietly(p: PlayerRig) -> void:
+	_cancel_act(false)
+	_end_job()
+	_go_quiet = false
+	_go_jog = false
+	if state == State.SEATED:
+		_get_out()
+	leader = p
+	state = State.FOLLOW if p != null else State.IDLE
+
+
+func start_sip(duration := 1.5, tea_color := Color(0.66, 0.42, 0.22)) -> void:
+	sip_t = maxf(0.2, duration)
+	_wave_t = 0.0
+	if _sip_liq_mat != null:
+		_sip_liq_mat.albedo_color = tea_color
+	if sip_cup != null:
+		sip_cup.visible = true
 
 
 ## A job is over: back to following whoever he was following, else stand.
@@ -401,9 +490,12 @@ func _physics_process(delta: float) -> void:
 			else:
 				_follow(delta)
 		State.GO:
-			if _walk_to(go_point, WALK, 0.8, delta):
+			if _walk_to(go_point, JOG if _go_jog else WALK, 0.35 if _go_quiet else 0.8, delta):
 				state = State.WAIT
-				say("Here?")
+				if not _go_quiet:
+					say("Here?")
+				_go_quiet = false
+				_go_jog = false
 		State.JOB:
 			_do_job(delta)
 		State.ACT:
@@ -656,7 +748,9 @@ func _job_hold(delta: float) -> void:
 	if job_step == 0:
 		if _walk_to(w.stand_point(), WALK, 0.6, delta):
 			job_step = 1
-			say("Got it! Go on, I've got it.")
+			if not _hold_quiet:
+				say("Got it! Go on, I've got it.")
+			_hold_quiet = false
 		return
 	_face(w.global_position, delta)
 	_move(Vector3.ZERO, delta)
@@ -778,6 +872,9 @@ func _follow_bench() -> void:
 ## The players' seated pose (PlayerRig.SEATED_POSE), hips on the bench.
 func _set_seated_pose(on: bool) -> void:
 	pose_t = 0.0
+	sip_t = 0.0
+	if sip_cup != null:
+		sip_cup.visible = false
 	_wave_t = 0.0
 	_social_active = false
 	_mesh_root.position = Vector3.ZERO
@@ -903,6 +1000,27 @@ func _update_social_pose(delta: float) -> void:
 			arm_l.position = arm_l.position.lerp(Vector3(-0.42, 0.80, -0.04), k)
 			arm_l.rotation_degrees = arm_l.rotation_degrees.lerp(Vector3(0.0, 0.0, -22.0), k)
 		return
+	if sip_t > 0.0:
+		sip_t = maxf(0.0, sip_t - delta)
+		_social_active = true
+		if sip_cup != null:
+			sip_cup.visible = sip_t > 0.01
+		var ks := 1.0 - exp(-delta * 10.0)
+		var arm_r := _mesh_root.get_node_or_null("ArmR") as Node3D
+		var head_n := _mesh_root.get_node_or_null("Head") as Node3D
+		var cap_n := _mesh_root.get_node_or_null("Cap") as Node3D
+		var sip_wave := sin(clampf((1.5 - sip_t) / 1.5, 0.0, 1.0) * PI)
+		if arm_r != null:
+			# Raise right arm forward & up toward his face holding the ceramic cup
+			arm_r.position = arm_r.position.lerp(Vector3(0.18, 1.15 + 0.08 * sip_wave, -0.32), ks)
+			arm_r.rotation_degrees = arm_r.rotation_degrees.lerp(Vector3(106.0 + 14.0 * sip_wave, 18.0, 12.0), ks)
+		if head_n != null and _pose_stand.has("Head"):
+			head_n.rotation_degrees = head_n.rotation_degrees.lerp(Vector3(10.0 * sip_wave, 0.0, 0.0), ks)
+		if cap_n != null and _pose_stand.has("Cap"):
+			cap_n.rotation_degrees = cap_n.rotation_degrees.lerp(Vector3(10.0 * sip_wave, 0.0, 0.0), ks)
+		return
+	if sip_cup != null and sip_cup.visible:
+		sip_cup.visible = false
 	if _wave_t > 0.0:
 		_wave_t = maxf(0.0, _wave_t - delta)
 		_social_active = true
@@ -913,6 +1031,24 @@ func _update_social_pose(delta: float) -> void:
 			var rad := deg_to_rad(ang_deg)
 			arm_r.position = Vector3(0.32 + sin(rad) * 0.36, 1.12 - cos(rad) * 0.36, -0.06)
 			arm_r.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
+		return
+	# Two-handed chain/lever grip pose while actively holding a Workable (#10)
+	if state == State.JOB and job == "hold" and is_instance_valid(job_target) and job_step >= 1:
+		_social_active = true
+		var kh := 1.0 - exp(-delta * 10.0)
+		var arm_l := _mesh_root.get_node_or_null("ArmL") as Node3D
+		var arm_r := _mesh_root.get_node_or_null("ArmR") as Node3D
+		var torso := _mesh_root.get_node_or_null("Torso") as Node3D
+		if arm_l != null:
+			arm_l.position = arm_l.position.lerp(Vector3(-0.22, 1.24, -0.35), kh)
+			arm_l.rotation_degrees = arm_l.rotation_degrees.lerp(Vector3(114.0, -14.0, 0.0), kh)
+		if arm_r != null:
+			arm_r.position = arm_r.position.lerp(Vector3(0.22, 1.20, -0.35), kh)
+			arm_r.rotation_degrees = arm_r.rotation_degrees.lerp(Vector3(108.0, 14.0, 0.0), kh)
+		if torso != null and _pose_stand.has("Torso"):
+			var t0: Transform3D = _pose_stand["Torso"]
+			torso.position = torso.position.lerp(t0.origin + Vector3(0.0, 0.0, 0.03), kh)
+			torso.rotation_degrees = torso.rotation_degrees.lerp(Vector3(-6.0, 0.0, 0.0), kh)
 		return
 	if _social_active:
 		var k2 := 1.0 - exp(-delta * 10.0)

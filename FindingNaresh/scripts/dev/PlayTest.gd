@@ -19657,8 +19657,12 @@ func p2_pad() -> void:
 		await physics_frames(3)
 
 
-## E6 N1, the store: Naresh holds the heavy shutter, you both crouch in; he
-## lets go once (shut in), opens it again; the box takes two, carried out.
+## E6 N1, the store (Puzzle #10 — Chai for the Shutter):
+## Naresh holds the bolted chain to crouch height; both crouch in -> quiet shut-in
+## -> head-butt clang -> bad tea with Salt -> Naresh runs away -> whistle recall
+## -> sink rinse -> boil-over past 11 s -> rinse -> exact chai (any order) boiled
+## -> serve at window -> full-height shutter -> carry crate upright out to bench
+## -> unpack & torches refilled to 600 s -> story advances to drum.
 ## `tools/run_test.sh shutter`
 func t_shutter() -> void:
 	var st: Story = boot.story
@@ -19670,16 +19674,16 @@ func t_shutter() -> void:
 	await wait(0.5)
 	var nz: Naresh = boot.naresh
 	check(bt != null and nz != null and st.current()["id"] == "batteries", "the store step, Naresh along")
+	check(bt.tea_phase == "idle" and bt.handle.amount < 0.01, "shutter starts down & idle")
 	await p2_pad()
 	var door: Vector3 = poi["store_door"]
 	await place_player(p, door + Vector3(2.0, 0.3, 1.0), 0.0)
 	nz.global_position = door + Vector3(3.0, 0.3, -1.0)
 	nz.reset_physics_interpolation()
 	await physics_frames(3)
-	check(bt.handle.amount < 0.01, "the shutter is down")
-	check(await naresh_job(p, bt.handle.global_position, "hold", true), "V on the handle: 'Hold the shutter'")
+	check(await naresh_job(p, bt.handle.global_position, "hold", true), "V on the chain pulley: 'Hold the shutter'")
 	var up := await until(func() -> bool: return bt.handle.amount >= 0.99, 15.0)
-	check(up, "he holds it up (%.2f m)" % bt.shutter.position.y)
+	check(up and absf(bt.shutter.position.y - BessiTasks.SHUTTER_CROUCH) < 0.08, "he holds it at crouch height (%.2f m)" % bt.shutter.position.y)
 	await shot("shutter_held")
 	# crouch in under it, for real
 	key(KEY_CTRL, true)
@@ -19687,15 +19691,78 @@ func t_shutter() -> void:
 	key(KEY_CTRL, false)
 	check(inn and bt.inside(p), "P1 crouches in under it")
 	await place_player(q, bt.store.global_position + Vector3(-0.6, 0.3, -1.6), 0.0)
+	var t_before_slip := Time.get_ticks_msec()
 	var slip := await until(func() -> bool: return st.flags.has("n1_slip"), BessiTasks.SLIP_AFTER + 3.0)
 	var down := await until(func() -> bool: return bt.handle.amount <= 0.01, 2.0)
-	check(slip and down and nz.said_since("Oops", 0), "with you both in he lets go: 'Oops! My friend was telling me something...'")
-	await look_at_point(p, bt.store.global_position + Vector3(2.0, 0.6, 0))
+	check(slip and down and bt.tea_phase == "need_tea" and nz.said_since("proper chai", t_before_slip) and not nz.said_since("I'll wait here", t_before_slip),
+		"quiet shut-in: shutter slams & Naresh asks for proper chai without 'I'll wait here' spam")
+	await look_at_point(p, bt.store.global_position + Vector3(2.0, 1.3, 2.1))
 	await shot("shutter_shut_in")
-	var reopened := await until(func() -> bool: return bt.handle.amount >= 0.99, BessiTasks.SLIP_BACK + 8.0)
-	check(reopened and nz.said_since("Sorry", 0), "then he opens it again: 'Sorry! Sorry. Got it.'")
-	# the box: two to carry it
-	await face_point(p, bt.box.global_position + Vector3.UP * 0.25, 1.1, Vector3(1, 0, 0.6))
+
+	# Head-butt the closed shutter: metallic clang + rattle + cheeky line, stays shut
+	await place_player(p, bt.store.global_position + Vector3(2.1, 0.1, -1.35), -PI * 0.5)
+	await look_at_point(p, bt.shutter.global_position + Vector3(0, 1.2, 0))
+	p.headbutt()
+	await wait(0.45)
+	check(bt.shutter_bangs >= 1 and bt.handle.amount <= 0.01, "head-butt clangs closed shutter (%d bangs) without opening" % bt.shutter_bangs)
+
+	# Wait for Naresh to arrive at outside serving window
+	var at_win := await until(func() -> bool: return nz.global_position.distance_to(poi["store_window_out"]) < 1.8, 10.0)
+	check(at_win, "Naresh walks to outside serving window")
+
+	# Bad tea test (SALT instead of sugar) + Q3=B pot prompt hides counts
+	for id in ["water", "water", "tea", "tea", "milk", "milk", "salt", "salt", "ginger"]:
+		bt.add_ingredient(id, p)
+	var pot_p := bt.pot_status_prompt().to_lower()
+	check(not pot_p.contains("salt") and not pot_p.contains("water") and not pot_p.contains("2"),
+		"Q3=B: pot prompt hides ingredient names/counts ('%s')" % bt.pot_status_prompt())
+	bt.toggle_stove(p)
+	var boiled1 := await until(func() -> bool: return bt.tea_boil_state == "ready", BessiTasks.BOIL_READY_S + 2.5)
+	bt.toggle_stove(p)
+	check(boiled1 and not bt.stove_on and bt.tea_boil_state == "ready", "stove boils bad batch & turning off keeps it ready")
+	bt.pour_cup(p)
+	check(p.held != null and p.held.kind == "tea_cup", "poured cup of tea into P1's hand")
+	bt.serve_tea(p)
+	check(bt.tea_phase == "tasting", "served cup at window -> Naresh tasting")
+	var ran_off := await until(func() -> bool: return bt.tea_phase == "runaway", BessiTasks.TASTE_DELAY_S + 2.0)
+	check(ran_off and bt.bad_tea_count == 1 and bt.last_tea_verdict == "salt", "bad salt tea rejected -> Naresh runs away (%s)" % bt.last_tea_verdict)
+	var moved_away := await until(func() -> bool: return nz.global_position.distance_to(poi["store_window_out"]) > 4.5, 5.0)
+	check(moved_away, "Naresh actually runs off down the promenade")
+
+	# Whistle recall (Q / L3) brings Naresh jogging back to window
+	p.do_whistle()
+	check(bt.whistle_recalls == 1 and bt.tea_phase == "returning", "whistle recalls runaway Naresh")
+	var came_back := await until(func() -> bool: return bt.tea_phase == "need_tea", 14.0)
+	check(came_back, "Naresh jogs back to serving window and waits for next cup")
+
+	# Sink rinse + Boil-over test (Q2=B: past 11 s burns & ruins batch!)
+	bt.rinse_pot(p)
+	check(bt.rinses >= 1 and bt.tea_boil_state == "empty", "sink rinses pot clean")
+	bt.add_ingredient("water", p)
+	bt.toggle_stove(p)
+	var burnt := await until(func() -> bool: return bt.tea_boil_state == "burnt", BessiTasks.BOIL_OVER_S + 2.5)
+	check(burnt and bt.boil_overs == 1 and not bt.stove_on and bt.boil_foam.visible, "Q2=B: stove left on past 11 s boils over & scorches pot")
+	bt.rinse_pot(p)
+	check(bt.tea_boil_state == "empty" and not bt.boil_foam.visible, "rinsed scorched pot clean")
+
+	# Exact chai in NON-standard order (Q1=A: any order works!)
+	for id in ["ginger", "sugar", "milk", "tea", "water", "sugar", "milk", "tea", "water"]:
+		bt.add_ingredient(id, p)
+	bt.toggle_stove(p)
+	var boiled2 := await until(func() -> bool: return bt.tea_boil_state == "ready", BessiTasks.BOIL_READY_S + 2.5)
+	bt.toggle_stove(p)
+	check(boiled2 and bt.tea_boil_state == "ready", "exact chai boiled to steaming ready")
+	bt.pour_cup(p)
+	bt.serve_tea(p)
+	var perfect := await until(func() -> bool: return bt.tea_phase == "done" and st.flags.has("n1_tea_done"), BessiTasks.TASTE_DELAY_S + 2.0)
+	check(perfect and bt.last_tea_verdict == "perfect", "Q1=A: exact chai in any order accepted as perfect")
+	var full_open := await until(func() -> bool: return bt.handle.amount >= 0.99 and bt.shutter.position.y >= 2.15, 12.0)
+	check(full_open, "Naresh hauls shutter all the way up to standing height (%.2f m)" % bt.shutter.position.y)
+
+	# Both players take heavy battery crate & carry it upright out to the outside loading bench
+	await place_player(p, bt.box.global_position + Vector3(0.9, 0.1, 0.45), PI * 0.5)
+	await place_player(q, bt.box.global_position + Vector3(0.9, 0.1, -0.45), PI * 0.5)
+	await face_point(p, bt.box.global_position + Vector3.UP * 0.25, 1.1, Vector3(1, 0, 0.5))
 	await tap(KEY_E)
 	await look_at_point(q, bt.box.global_position + Vector3.UP * 0.25)
 	await physics_frames(3)
@@ -19703,16 +19770,20 @@ func t_shutter() -> void:
 	await physics_frames(4)
 	pad_button(JOY_BUTTON_X, false)
 	await physics_frames(4)
-	check(bt.box.holders.size() == 2, "you both take hold of the box (%d holding)" % bt.box.holders.size())
-	# out under the shutter together, a step at a time
+	check(bt.box.holders.size() == 2, "both players take hold of the heavy battery crate (%d holding)" % bt.box.holders.size())
+	# Walk upright straight out the open doorway, then north to BatteryBench
 	for i in 12:
-		var step := Vector3(0.5, 0, 0)
+		var step := Vector3(0.55, 0, 0)
 		await place_player(p, p.global_position + step + Vector3.UP * 0.05, p.yaw)
 		await place_player(q, q.global_position + step + Vector3.UP * 0.05, q.yaw)
-	var got := await until(func() -> bool: return st.flags.has("batteries_got"), 3.0)
-	check(got and p.flashlight_seconds >= 599.0 and q.flashlight_seconds >= 599.0, "carried out: fresh batteries in both torches")
-	await physics_frames(5)
-	check(st.current()["id"] == "drum", "and the story moves on to the drum")
+	var bench_p: Vector3 = poi["store_bench"]
+	await place_player(p, bench_p + Vector3(1.1, 0.2, 0.5), PI * 0.5)
+	await place_player(q, bench_p + Vector3(1.1, 0.2, -0.5), PI * 0.5)
+	var got := await until(func() -> bool: return st.flags.has("batteries_got"), 4.0)
+	check(got and p.flashlight_seconds >= 599.0 and q.flashlight_seconds >= 599.0 and bt.box.freeze,
+		"unpacked on outside loading bench: fresh batteries (600 s) in both torches")
+	var next_obj := await until(func() -> bool: return st.current()["id"] == "drum", 1.5)
+	check(next_obj, "and the story moves on to the drum")
 	p.drop_held()
 	q.drop_held()
 
@@ -19988,18 +20059,30 @@ func t_bessi_run() -> void:
 		await wait(3.0)
 	await until(func() -> bool: return st.flags.has("packed"), 5.0)
 	beat.call("the evidence")
-	# N1: he holds the shutter, you both go in, the slip, the box out
+	# N1: he holds the shutter, you both go in, shut-in chai deal, full-height lift, crate to bench
 	nz.command(p, "hold", bt.handle)
 	await until(func() -> bool: return bt.handle.amount >= 0.99, 30.0)
-	await place_player(p, bt.store.global_position + Vector3(-0.6, 0.3, 0.5), 0.0)
-	await place_player(q, bt.store.global_position + Vector3(-0.6, 0.3, -0.6), 0.0)
-	await until(func() -> bool: return st.flags.has("n1_slip") and bt.handle.amount >= 0.99, BessiTasks.SLIP_AFTER + BessiTasks.SLIP_BACK + 10.0)
+	await place_player(p, bt.store.global_position + Vector3(-0.6, 0.3, -1.1), 0.0)
+	await place_player(q, bt.store.global_position + Vector3(-0.6, 0.3, -1.6), 0.0)
+	await until(func() -> bool: return st.flags.has("n1_slip") and bt.tea_phase == "need_tea", BessiTasks.SLIP_AFTER + 5.0)
+	await until(func() -> bool: return nz.global_position.distance_to(poi["store_window_out"]) < 2.2, 10.0)
+	for id in ["water", "water", "tea", "tea", "milk", "milk", "sugar", "sugar", "ginger"]:
+		bt.add_ingredient(id, p)
+	bt.toggle_stove(p)
+	await until(func() -> bool: return bt.tea_boil_state == "ready", BessiTasks.BOIL_READY_S + 2.5)
+	bt.toggle_stove(p)
+	bt.pour_cup(p)
+	bt.serve_tea(p)
+	await until(func() -> bool: return bt.tea_phase == "done" and bt.handle.amount >= 0.99, BessiTasks.TASTE_DELAY_S + 14.0)
 	p.pick_up(bt.box)
 	q.pick_up(bt.box)
 	for i in 12:
-		await place_player(p, p.global_position + Vector3(0.5, 0.05, 0), p.yaw)
-		await place_player(q, q.global_position + Vector3(0.5, 0.05, 0), q.yaw)
-	await until(func() -> bool: return st.flags.has("batteries_got"), 3.0)
+		await place_player(p, p.global_position + Vector3(0.55, 0.05, 0), p.yaw)
+		await place_player(q, q.global_position + Vector3(0.55, 0.05, 0), q.yaw)
+	var bench_p: Vector3 = poi["store_bench"]
+	await place_player(p, bench_p + Vector3(1.1, 0.2, 0.5), PI * 0.5)
+	await place_player(q, bench_p + Vector3(1.1, 0.2, -0.5), PI * 0.5)
+	await until(func() -> bool: return st.flags.has("batteries_got"), 4.0)
 	p.drop_held()
 	q.drop_held()
 	check(st.flags.has("batteries_got"), "N1: the batteries")

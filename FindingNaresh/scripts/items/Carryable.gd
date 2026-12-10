@@ -11,6 +11,7 @@ extends RigidBody3D
 
 const LAYER := 16                ## physics layer for carryables
 const SNAG_DISTANCE := 2.4       ## m; further than this from the hold point and the item is let go
+const SNAG_DISTANCE_COOP := 3.2  ## m; wider margin when two players carry a heavy item through doorways (#10)
 
 @export var item_name := "item"
 @export var kind := "misc"       ## "fuel_can", "coolant", "board", ... used by things that accept items
@@ -175,7 +176,8 @@ func _physics_process(delta: float) -> void:
 	yaw /= holders.size()
 
 	var to := target - global_position
-	if to.length() > SNAG_DISTANCE:
+	var snag_lim := SNAG_DISTANCE_COOP if (two_handed and holders.size() >= 2) else SNAG_DISTANCE
+	if to.length() > snag_lim:
 		# snagged on something, or the holder walked off: let go
 		print("[carry] %s snagged %.1f m from the hold point %s at %s (holder at %s); touching %s" % [item_name, to.length(), target, global_position,
 			(holders[0] as Node3D).global_position, str(get_colliding_bodies().map(func(b): return b.name))])
