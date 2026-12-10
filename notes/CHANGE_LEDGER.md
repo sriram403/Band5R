@@ -1932,3 +1932,16 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   moves < 150 ms; no blended foot correction > 5 cm; P2 walks as smoothly as P1 locally, 0 steps backwards). Plant-back:
   `NETARGS="--netuntil=toshutter --netlap=6 --nopredict" tools/net_test.sh 100` -> both latency CHECKs FAIL (220 / 341
   ms). Split-screen unchanged: `GYM=base tools/run_test.sh enter,swap`, `tools/run_test.sh look`.
+
+## 2026-12-10: Adithiya's online co-op test merged into `main` (the user: A)
+
+- **What:** branch `pc/2026-12-05-online-coop-test` (incl. `pc/2026-12-05-settings-menu`) merged: Settings menu with
+  graphics presets + mouse in menus, online co-op over ENet (`scripts/net/`), P2 prediction on foot and in the van.
+  Conflicts: `PlayerRig.gd` (kept #10's `_coop_side_sign` and `net_predict` / `net_hold`), `Camper.gd` (kept the
+  `drive_forces` split, re-added #10's `_update_phone_charger()` in `_physics_process`), notes (both sides).
+- **Could break:** split-screen van tick order (`_update_parked` / `_safety_net` now run after `brake = b`, Adithiya's
+  move); P2 on the host skips its whole tick on `net_hold` (only with `--net=`).
+- **Covered by:** every changed script parses clean; `tools/net_test.sh 100` plays the whole script; NetAnalyze 3/4
+  CHECKs PASS, smoothness fails by a hair (parked in `notes/POLISH.md`).
+- **Undo:** `git revert -m 1 <merge commit>`, or tag `pre-online-coop` = main just before it.
+

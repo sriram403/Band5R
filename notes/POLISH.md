@@ -88,6 +88,14 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
       r3, the keeper chase clip). Under the engine-error rule a recorded run would fail that check. Not chased.
 - [ ] **The ghat walk's note step: no "[E]" prompt in 1 of 4 fresh test-bot runs** (adoption job). Fix only if it
       shows up in the user's own testing (also in `notes/TODO.md`, Polish stage).
+- [ ] **Online co-op test: P2's view a little less smooth after merging into `main` (2026-12-10).** `tools/net_test.sh 100`
+      + NetAnalyze: the smoothness CHECK fails by a hair on merged `main` (P2 walking 9.1 / 6.2 % uneven, limit 6.0 %; the van
+      while P2 drives 26 / 19 % uneven, 7 steps backwards) vs Adithiya's branch alone today 4.7 %, 14 %, 0 back. Frame
+      timing is identical (~140 fps both), so it is motion, not load. Merged onto main after #8 only: 5.9 % (PASS), van
+      10.7 %, 5 back: a gradual nudge from the Bessi puzzles (#8-#10), not one break. Latency checks all pass (P2 13 ms,
+      van 103 ms). Also: the snapshot is 1448 bytes, over ENet's 1392 (already parked in `ONLINE_FUTURE.md`).
+      Next if needed: bisect #9 / #10 (`c126924`, `60d10cd`), ~4 min per run. User chose A: merge now, polish later.
+
 - [ ] **Parked errors (tower walk, Neon trial, 2026-12-04):**
   - `TowerCreature` chasing a spotted player toward the ramp foot got stuck on the green wooden sign post
     (`@StaticBody3D@2997` at `[1380.8, 28.1, -114.2]`, Job 1 Run 1 `tower_20261204_222610_20660`) — clean walk stays
