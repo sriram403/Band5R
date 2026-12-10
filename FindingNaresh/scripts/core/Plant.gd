@@ -246,6 +246,18 @@ extends RefCounted
 ##   s10_no_bench_finish    BessiTasks._on_bench_interact() & _n1() fail to unpack crate / refill torches on BatteryBench
 ##   s10_reload_trapped     BessiTasks._sync_store() skips Q6=A mid-shut-in reload safety reset (leaves players trapped inside)
 ##   s10_no_solo_step       PlayerRig._walk() disables solo TAB inactive-partner follow-step during 2-man heavy carry
+## #11, "The upturned boat" at Bessi beach (notes/boat/job3_result.md; proved by tools/method/prove_boat11.py):
+##   b11_skip_rope          BessiTasks.boat_prep_ready() allows heaving while bow mooring rope is still tied
+##   b11_skip_sand          BessiTasks.boat_prep_ready() allows heaving while wet sand berm is still banked
+##   b11_tuck_unpried       BessiTasks.tuck_roller() allows tucking palm rollers without prying hull rim up first
+##   b11_no_wrong_side      BessiTasks._n2() skips sending Naresh to the seaward (wrong) side on first boat command
+##   b11_no_naresh_splash   BessiTasks._n2() skips splashing Naresh on the sea side during wave surges
+##   b11_ignore_wave        BessiTasks.attempt_heave() accepts dry-sand heaves outside the wave surge window
+##   b11_no_roller_pop      BessiTasks.attempt_heave() skips popping 1 palm roller loose on a dry-sand heave mistake
+##   b11_boat_floats        BessiTasks.attempt_heave() slides hull horizontally at inland y instead of hugging the sloping beach
+##   b11_no_gull_scatter    BessiTasks._finish_boat_launch() skips scattering the 3 perched sea-gulls on Heave 3
+##   b11_no_bowl_hit        FuelDrum._physics_process() skips bowling hits on partner, Naresh, and the van
+##   b11_no_fuel_gate       BessiTasks._n2() / Story / StormFront skip the >= 20 L van-fuelling gate before StormFront starts
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner
 ## run ghat_heat at one driving profile.
 

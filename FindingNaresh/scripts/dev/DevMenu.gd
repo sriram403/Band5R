@@ -1179,6 +1179,8 @@ func _shutter_jump() -> void:
 	var bt := get_tree().get_first_node_in_group("bessi_tasks") as BessiTasks
 	if bt != null:
 		bt.match_story()
+	for h in boot.huds:
+		h.dismiss_note()
 
 
 ## #11 (The upturned boat): park the van cleanly at the paved Bessi loop road
@@ -1251,6 +1253,8 @@ func _boat_jump() -> void:
 	var bt := get_tree().get_first_node_in_group("bessi_tasks") as BessiTasks
 	if bt != null:
 		bt.match_story()
+	for h in boot.huds:
+		h.dismiss_note()
 
 
 ## #7 (spec L0, review #15): the van parked in the lay-by ~90 m from the tower, facing down the road towards it,

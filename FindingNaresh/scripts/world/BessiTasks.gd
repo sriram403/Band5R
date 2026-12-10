@@ -940,6 +940,24 @@ func apply_boat_pose(slide_m: float, pry_deg: float = 0.0) -> void:
 	var pose := boat_pose_at(slide_m, pry_deg)
 	boat.position = pose["pos"]
 	boat_body.rotation = Vector3(float(pose["rot_x"]), 0.0, float(pose["rot_z"]))
+	_update_tucked_rollers_for_slide(slide_m)
+
+
+func _update_tucked_rollers_for_slide(slide_m: float) -> void:
+	if slide_m <= 0.001:
+		return
+	var shift_x := slide_m * 0.425
+	for si in 3:
+		if si < boat_rollers_tucked.size() and boat_rollers_tucked[si] and si < _slot_roller.size():
+			var item: Carryable = _slot_roller[si] as Carryable
+			if item != null and is_instance_valid(item) and item.freeze:
+				var base_sp: Vector3 = roller_slot_pos[si]
+				var rx := base_sp.x + shift_x
+				var rz := base_sp.z
+				var ry := Landscape.ground(rx, rz) + 0.14
+				var slope_rz := atan2(Landscape.ground(rx + 0.9, rz) - Landscape.ground(rx - 0.9, rz), 1.8)
+				item.global_transform = Transform3D(Basis(Vector3.BACK, slope_rz), Vector3(rx, ry, rz))
+				item.reset_physics_interpolation()
 
 
 func _boat(b) -> void:
@@ -1784,7 +1802,10 @@ func _snap_roller_in_slot(slot_idx: int, item: Carryable) -> void:
 		h.drop_held()
 	if item.stowed_in != null:
 		item.unstow()
-	var sp: Vector3 = roller_slot_pos[slot_idx]
+	var base_sp: Vector3 = roller_slot_pos[slot_idx]
+	var rx := base_sp.x + _boat_slide_m * 0.425
+	var rz := base_sp.z
+	var sp := Vector3(rx, Landscape.ground(rx, rz) + 0.14, rz)
 	var slope_rz := atan2(Landscape.ground(sp.x + 0.9, sp.z) - Landscape.ground(sp.x - 0.9, sp.z), 1.8)
 	item.collision_layer = 0
 	item.collision_mask = 0
@@ -2104,17 +2125,18 @@ func _finish_boat_launch(st: Story, nz: Naresh) -> void:
 
 
 func _release_tucked_rollers() -> void:
-	# Unfreeze the 3 tucked rollers cleanly on the flat sand between the drum and the launched boat
-	# (run after the heave-3 slide tween completes so the boat collider never kicks them!)
+	# Unfreeze the 3 tucked rollers cleanly seaward of BoatDrum (>= 1.45 m edge-to-edge
+	# clearance from _drum_at and >= 1.40 m inland of the launched hull) so grabbing or
+	# barrel-rolling BoatDrum inland never bumps or snags on a roller log.
+	var z_offs := [-2.0, -0.35, 2.0]
 	for k in 3:
 		var item: Carryable = _slot_roller[k] as Carryable
 		_slot_roller[k] = null
 		if item == null and k < rollers.size():
 			item = rollers[k]
 		if item != null and is_instance_valid(item) and item.freeze:
-			var z_off := -1.9 + float(k) * 1.9
-			var rx := _boat_base.x + 1.8
-			var rz := _boat_base.z + z_off
+			var rx := _boat_base.x + 2.40
+			var rz := _boat_base.z + float(z_offs[k])
 			item.collision_layer = Carryable.LAYER
 			item.collision_mask = 1 | 2 | 8 | Carryable.LAYER | 64
 			item.freeze = false
