@@ -14,13 +14,30 @@ extends Node
 ## State in the story's flags: "n1_slip", "batteries_got", "n2_wrong_done",
 ## "drum_free".
 
-const STORE_Z := 700.0             ## on the stall row, between two stalls
-const STORE := Vector3(4.0, 2.6, 3.0)   ## outside size: depth (x), height, width (z)
-const SHUTTER_UP := 1.25           ## m it rises: crouch to get under
-const SLIP_AFTER := 2.5            ## s with you both inside before he lets go
-const SLIP_BACK := 4.0             ## s before he opens it again
+const STORE_Z := 700.0                  ## on the stall row, between two stalls (reserved z=686..714)
+const STORE := Vector3(6.5, 3.4, 7.6)   ## outside size: depth (x), height, width (z)
+const SHUTTER_CROUCH := 1.28            ## m it rises when Naresh first holds it (crouch only)
+const SHUTTER_FULL := 2.25              ## m it rises after the right chai (walk out standing)
+const SHUTTER_UP := SHUTTER_CROUCH      ## legacy alias kept for compatibility
+const SLIP_AFTER := 1.8                 ## s with you both inside before he lets go (#10)
+const BOIL_READY_S := 5.0               ## s on the lit stove before chai is steaming hot
+const BOIL_OVER_S := 11.0               ## s on the lit stove before it boils over & burns (Q2=B)
+const TASTE_DELAY_S := 1.4              ## s Naresh sips at the window before judging
 const BOAT_Z := 585.0
-const BOAT_SLIDE := 5.5            ## m it slides towards the sea when pushed off
+const BOAT_SLIDE := 5.5                 ## m it slides towards the sea when pushed off
+
+const RECIPE_TEXT := "BESSI STORES CHAI\n2 Water  ·  2 Assam Tea  ·  2 Milk\nBoil till steaming — turn off before it boils over!\nSugar & spice to customer's taste."
+const IOU_TEXT := "Borrowed the torch batteries — my friend says we'll pay you back after the storm! — N"
+const RECIPE_TARGET := {"water": 2, "tea": 2, "milk": 2, "sugar": 2, "ginger": 1, "salt": 0, "chilli": 0}
+const INGREDIENT_INFO := {
+	"water": {"unit": "measure", "name": "Water", "prompt": "Add 1 measure of Water", "liquid": true},
+	"tea": {"unit": "scoop", "name": "Assam Tea", "prompt": "Add 1 scoop of Assam Tea", "liquid": false},
+	"milk": {"unit": "measure", "name": "Milk", "prompt": "Add 1 measure of Milk", "liquid": true},
+	"sugar": {"unit": "scoop", "name": "Sugar", "prompt": "Add 1 scoop of Sugar", "liquid": false},
+	"salt": {"unit": "scoop", "name": "Salt", "prompt": "Add 1 scoop of Salt", "liquid": false},
+	"ginger": {"unit": "pinch", "name": "Ginger", "prompt": "Add 1 pinch of Ginger", "liquid": false},
+	"chilli": {"unit": "pinch", "name": "Chilli", "prompt": "Add 1 pinch of Chilli", "liquid": false},
+}
 
 var store: Node3D
 var shutter: StaticBody3D
@@ -29,14 +46,55 @@ var box: Carryable
 var boat: Workable
 var boat_body: Node3D
 var drum: FuelDrum
-var inside_box: AABB               ## the store's floor space, in world coordinates
+var inside_box: AABB                    ## the store's floor space, in world coordinates
+var shutter_max_lift := SHUTTER_CROUCH  ## raised to SHUTTER_FULL in Job 2 after right chai
+var tea_window: Area3D
+var tea_stove: StaticBody3D
+var tea_pot: StaticBody3D
+var pot_liquid: MeshInstance3D
+var boil_foam: MeshInstance3D
+var steam_root: Node3D
+var burner_glow: MeshInstance3D
+var tea_cups: StaticBody3D
+var tea_sink: StaticBody3D
+var battery_bench: StaticBody3D
+var recipe_card: Node3D
+var iou_note: NareshNote
+var ingredient_nodes := {}              ## id (String) -> StaticBody3D
+# Chai brewing & puzzle #10 state (readable by tests & Plant hooks)
+var pot_counts := {"water": 0, "tea": 0, "milk": 0, "sugar": 0, "salt": 0, "ginger": 0, "chilli": 0}
+var stove_on := false
+var boil_t := 0.0
+var tea_boil_state := "empty"           ## "empty", "raw", "heating", "ready", "burnt"
+var tea_phase := "idle"                 ## "idle", "need_tea", "tasting", "runaway", "returning", "done"
+var bad_tea_count := 0
+var last_tea_verdict := ""
+var whistle_recalls := 0
+var boil_overs := 0
+var rinses := 0
+var shutter_bangs := 0
+var served_cup: Node3D = null
 var naresh_wrong := false
 var _wrong_at := -1
 var _slip_t := 0.0
-var _back_t := -1.0
+var _taste_t := -1.0
+var _taste_counts := {}
+var _taste_boil := ""
+var _boil_announced := false
+var _steam_puffs: Array[Dictionary] = []
+var _shutter_rattle_t := 0.0
+var _shutter_base_x := 0.0
+var _crate_lid: MeshInstance3D = null
+var _crate_cells: Node3D = null
+var _tea_cups_spawned: Array[Carryable] = []
+var _cup_seq := 0
+var _poi_door := Vector3.ZERO
+var _poi_win_out := Vector3.ZERO
+var _poi_runaway := Vector3.ZERO
 var _boat_base := Vector3.ZERO
 var _drum_at := Vector3.ZERO
 var _box_at := Vector3.ZERO
+var _bench_drop_at := Vector3.ZERO
 var _synced := false
 
 
@@ -46,46 +104,209 @@ func setup(b) -> void:
 	_boat(b)
 
 
-# --- N1, the store --------------------------------------------------------------------
+# --- N1, the store (Bessi Stores) -----------------------------------------------------
 
 func _store(b) -> void:
 	var shore := Bessi.shore_x(STORE_Z)
-	var at := Vector3(shore - 58.0, 0, STORE_Z)
-	at.y = b._h(at.x, at.z)
+	var hx := STORE.x * 0.5             # 3.25
+	var hz := STORE.z * 0.5             # 3.80
+	var front_x := shore - Bessi.PROM_IN # promenade landward edge (shore - 56.0)
+	var store_x := front_x - hx          # store extends inland (-X)
+
+	# Sample terrain across the whole footprint so the tiled concrete floor sits
+	# cleanly above the highest corner (zero bare grass inside, zero floating walls).
+	var max_g := -1e9
+	for sx in [-hx, 0.0, hx]:
+		for sz in [-hz, 0.0, hz]:
+			max_g = maxf(max_g, b._h(store_x + sx, STORE_Z + sz))
+	var prom_door_y: float = b._h(front_x + 1.5, STORE_Z - 1.35) + 0.14
+	var floor_y := maxf(max_g + 0.08, prom_door_y + 0.04)
+	var at := Vector3(store_x, floor_y, STORE_Z)
+
 	store = Node3D.new()
 	store.name = "BatteryStore"
 	store.position = at
 	b.world.add_child(store)
+
+	# Palette: weathered coastal plaster, terracotta dado, timber & dark iron
+	var cream := ToonMat.make(Color(0.89, 0.85, 0.76), 0.016)
+	var dado := ToonMat.make(Color(0.66, 0.34, 0.25), 0.016)
+	var conc := ToonMat.make(Color(0.52, 0.51, 0.48), 0.014)
+	var tile_a := ToonMat.make(Color(0.69, 0.66, 0.61), 0.008)
+	var tile_b := ToonMat.make(Color(0.61, 0.59, 0.54), 0.008)
+	var grout := ToonMat.make(Color(0.42, 0.41, 0.39), 0.008)
+	var wood_dark := ToonMat.make(Color(0.38, 0.25, 0.16), 0.014)
+	var wood_mid := ToonMat.make(Color(0.56, 0.39, 0.24), 0.014)
+	var wood_light := ToonMat.make(Color(0.72, 0.55, 0.36), 0.012)
+	var roof_mat := ToonMat.make(Color(0.48, 0.30, 0.24), 0.016)
+	var iron := ToonMat.make(Color(0.20, 0.22, 0.25), 0.012, 0.45)
+	var steel := ToonMat.make(Color(0.58, 0.61, 0.64), 0.014, 0.40)
+	var steel_bright := ToonMat.make(Color(0.76, 0.79, 0.82), 0.01, 0.32)
+	var brass := ToonMat.make(Color(0.86, 0.68, 0.24), 0.01, 0.35)
+
+	# --- 1. Tiled concrete floor, sunk foundation skirt & threshold ramp ---
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "StoreFloor"
+	store.add_child(floor_body)
+	# Sunk foundation skirt (~1.1 m below floor top so nothing floats on coastal slope)
+	var skirt := Build.box(Vector3(STORE.x + 0.24, 1.10, STORE.z + 0.24), conc, Vector3(0, -0.565, 0), Vector3.ZERO, "FoundationSkirt")
+	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	floor_body.add_child(skirt)
+	# Grout bed slightly recessed below tiles (zero z-fighting)
+	var bed := Build.box(Vector3(STORE.x - 0.04, 0.06, STORE.z - 0.04), grout, Vector3(0, -0.045, 0), Vector3.ZERO, "FloorBed")
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	floor_body.add_child(bed)
+	# Checker concrete tiles flush at y = 0.0 (6 x 7 grid)
+	var cols := 6
+	var rows := 7
+	var tw := (STORE.x - 0.26) / float(cols)
+	var td := (STORE.z - 0.26) / float(rows)
+	for ix in cols:
+		for iz in rows:
+			var tx := -hx + 0.13 + (float(ix) + 0.5) * tw
+			var tz := -hz + 0.13 + (float(iz) + 0.5) * td
+			var tile := Build.box(Vector3(tw - 0.025, 0.02, td - 0.025), tile_a if (ix + iz) % 2 == 0 else tile_b, Vector3(tx, -0.01, tz), Vector3.ZERO, "Tile_%d_%d" % [ix, iz])
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			floor_body.add_child(tile)
+	# Clean flat floor collider with top at exact y = 0.0
+	floor_body.add_child(b._box_shape(Vector3(STORE.x, 0.40, STORE.z), Transform3D(Basis(), Vector3(0, -0.20, 0))))
+
+	# Smooth wide concrete threshold ramp across the shutter doorway & front porch apron
+	var prom_rel_y := prom_door_y - floor_y
+	var ramp_len := 1.65
+	var p_in := Vector3(hx - 0.05, 0.0, 0.0)
+	var p_out := Vector3(hx + ramp_len, minf(prom_rel_y - 0.03, -0.04), 0.0)
+	var rv := p_out - p_in
+	var rx := rv.normalized()
+	var ry := Vector3.BACK.cross(rx).normalized()
+	var rz := rx.cross(ry).normalized()
+	var r_basis := Basis(rx, ry, rz).orthonormalized()
+	var r_size := Vector3(rv.length() + 0.08, 0.45, STORE.z + 0.20)
+	var r_xf := Transform3D(r_basis, (p_in + p_out) * 0.5 - ry * 0.225)
+	var ramp_mesh := Build.box(r_size, conc, Vector3.ZERO, Vector3.ZERO, "ThresholdRamp")
+	ramp_mesh.transform = r_xf
+	ramp_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	floor_body.add_child(ramp_mesh)
+	floor_body.add_child(b._box_shape(r_size, r_xf))
+
+	# --- 2. Thick coastal plaster walls with real shutter & serving-window cutouts ---
 	var walls := StaticBody3D.new()
 	walls.name = "StoreWalls"
 	store.add_child(walls)
-	var paint := ToonMat.make(Color(0.72, 0.30, 0.25), 0.02)
-	var hx := STORE.x * 0.5
-	var hz := STORE.z * 0.5
-	# back, two sides, roof; the front (+x, towards the sea) is the shutter
-	for spec in [[Vector3(0.2, STORE.y, STORE.z), Vector3(-hx, STORE.y * 0.5, 0)],
-			[Vector3(STORE.x, STORE.y, 0.2), Vector3(0, STORE.y * 0.5, -hz)],
-			[Vector3(STORE.x, STORE.y, 0.2), Vector3(0, STORE.y * 0.5, hz)],
-			[Vector3(STORE.x + 0.3, 0.2, STORE.z + 0.3), Vector3(0, STORE.y + 0.1, 0)],
-			[Vector3(0.2, STORE.y - 2.2, STORE.z), Vector3(hx, 2.2 + (STORE.y - 2.2) * 0.5, 0)]]:
-		walls.add_child(Build.box(spec[0], paint, spec[1], Vector3.ZERO, "Wall"))
-		walls.add_child(b._box_shape(spec[0], Transform3D(Basis(), spec[1])))
-	store.add_child(Build.label3d("BESSI STORES\nbatteries · torches · rope", Vector3(hx + 0.15, 2.4, 0), Vector3(0, 90, 0), 0.11, Color(1, 0.95, 0.8)))
-	# the shutter: corrugated steel, 2.9 wide, all the way down to the ground
+	var wt := 0.22
+	var dado_h := 1.15
+	var add_wall := func(sz: Vector3, pos: Vector3, nm: String, split_dado: bool = true) -> void:
+		if split_dado and pos.y - sz.y * 0.5 < dado_h and pos.y + sz.y * 0.5 > dado_h:
+			var y0 := pos.y - sz.y * 0.5
+			var y1 := pos.y + sz.y * 0.5
+			var h_lo := dado_h - y0
+			var h_hi := y1 - dado_h
+			walls.add_child(Build.box(Vector3(sz.x, h_lo, sz.z), dado, Vector3(pos.x, y0 + h_lo * 0.5, pos.z), Vector3.ZERO, nm + "_Lo"))
+			walls.add_child(Build.box(Vector3(sz.x, h_hi, sz.z), cream, Vector3(pos.x, dado_h + h_hi * 0.5, pos.z), Vector3.ZERO, nm + "_Hi"))
+			walls.add_child(Build.box(Vector3(sz.x + 0.03, 0.045, sz.z + 0.03), wood_dark, Vector3(pos.x, dado_h, pos.z), Vector3.ZERO, nm + "_Rail"))
+		else:
+			var mat := dado if (pos.y + sz.y * 0.5 <= dado_h + 0.05) else cream
+			walls.add_child(Build.box(sz, mat, pos, Vector3.ZERO, nm))
+		walls.add_child(b._box_shape(sz, Transform3D(Basis(), pos)))
+
+	# Back wall (-X), North wall (-Z), South wall (+Z)
+	add_wall.call(Vector3(wt, STORE.y, STORE.z), Vector3(-hx + wt * 0.5, STORE.y * 0.5, 0), "BackWall", true)
+	add_wall.call(Vector3(STORE.x, STORE.y, wt), Vector3(0, STORE.y * 0.5, -hz + wt * 0.5), "NorthWall", true)
+	add_wall.call(Vector3(STORE.x, STORE.y, wt), Vector3(0, STORE.y * 0.5, hz - wt * 0.5), "SouthWall", true)
+
+	# Front wall (+X) segmented cleanly around:
+	#   Shutter doorway: z = -2.80 .. +0.10 (width 2.90, height 0 .. 2.35)
+	#   Serving window:  z = +1.35 .. +2.85 (width 1.50, height 1.05 .. 2.15)
+	var fx := hx - wt * 0.5
+	add_wall.call(Vector3(wt, STORE.y, 1.00), Vector3(fx, STORE.y * 0.5, -3.30), "FrontNorthPillar", true)
+	add_wall.call(Vector3(wt, STORE.y - 2.35, 2.90), Vector3(fx, 2.35 + (STORE.y - 2.35) * 0.5, -1.35), "FrontShutterHeader", false)
+	add_wall.call(Vector3(wt, STORE.y, 1.25), Vector3(fx, STORE.y * 0.5, 0.725), "FrontCenterPillar", true)
+	add_wall.call(Vector3(wt, 1.05, 1.50), Vector3(fx, 0.525, 2.10), "FrontWindowBelow", false)
+	add_wall.call(Vector3(wt, STORE.y - 2.15, 1.50), Vector3(fx, 2.15 + (STORE.y - 2.15) * 0.5, 2.10), "FrontWindowHeader", false)
+	add_wall.call(Vector3(wt, STORE.y, 0.95), Vector3(fx, STORE.y * 0.5, 3.325), "FrontSouthPillar", true)
+
+	# Solid roof, timber fascia & overhanging slanted front awning
+	var roof_sz := Vector3(STORE.x + 0.55, 0.24, STORE.z + 0.55)
+	walls.add_child(Build.box(roof_sz, roof_mat, Vector3(0, STORE.y + 0.12, 0), Vector3.ZERO, "Roof"))
+	walls.add_child(b._box_shape(roof_sz, Transform3D(Basis(), Vector3(0, STORE.y + 0.12, 0))))
+	walls.add_child(Build.box(Vector3(STORE.x + 0.62, 0.14, STORE.z + 0.62), wood_dark, Vector3(0, STORE.y + 0.04, 0), Vector3.ZERO, "Fascia"))
+	# Overhanging slanted timber front awning (+X) supported only at extreme front corners
+	var awn := Build.box(Vector3(2.05, 0.11, STORE.z + 0.45), roof_mat, Vector3(hx + 0.95, 3.10, 0), Vector3(0, 0, -11.0), "FrontAwning")
+	walls.add_child(awn)
+	walls.add_child(b._box_shape(Vector3(2.05, 0.14, STORE.z + 0.45), awn.transform))
+	# Awning cross-beam & two corner timber posts (z = +-3.70, well clear of shutter & window)
+	walls.add_child(Build.box(Vector3(0.14, 0.16, STORE.z + 0.15), wood_dark, Vector3(hx + 1.82, 2.84, 0), Vector3.ZERO, "AwningBeam"))
+	for sz_s in [-1.0, 1.0]:
+		var pz: float = float(sz_s) * 3.70
+		var post_bot := minf(prom_rel_y - 0.15, -0.35)
+		var post_h := 2.84 - post_bot
+		walls.add_child(Build.box(Vector3(0.13, post_h, 0.13), wood_dark, Vector3(hx + 1.82, post_bot + post_h * 0.5, pz), Vector3.ZERO, "AwningPost"))
+		walls.add_child(Build.box(Vector3(0.24, 0.24, 0.24), conc, Vector3(hx + 1.82, post_bot + 0.18, pz), Vector3.ZERO, "AwningFoot"))
+		walls.add_child(b._box_shape(Vector3(0.18, post_h, 0.18), Transform3D(Basis(), Vector3(hx + 1.82, post_bot + post_h * 0.5, pz))))
+		# Decorative angled timber rafter brace up high
+		walls.add_child(Build.box(Vector3(0.10, 0.65, 0.10), wood_mid, Vector3(hx + 1.58, 2.66, pz), Vector3(0, 0, 38), "AwningBrace"))
+
+	# Framed painted timber signboard mounted prominently on the front awning fascia
+	var sign_bg := ToonMat.make(Color(0.13, 0.34, 0.38), 0.012)
+	var sign_x := hx + 1.88
+	var sign_y := 2.76
+	var sign_z := -1.10
+	walls.add_child(Build.box(Vector3(0.10, 0.56, 4.10), wood_dark, Vector3(sign_x, sign_y, sign_z), Vector3.ZERO, "SignFrame"))
+	walls.add_child(Build.box(Vector3(0.12, 0.46, 3.96), sign_bg, Vector3(sign_x + 0.01, sign_y, sign_z), Vector3.ZERO, "SignBoard"))
+	store.add_child(Build.label3d("BESSI STORES", Vector3(sign_x + 0.09, sign_y + 0.09, sign_z), Vector3(0, 90, 0), 0.21, Color(1.0, 0.96, 0.84)))
+	store.add_child(Build.label3d("CHAI · TORCHES · BATTERIES", Vector3(sign_x + 0.09, sign_y - 0.12, sign_z), Vector3(0, 90, 0), 0.105, Color(0.98, 0.84, 0.42)))
+
+	# Warm hanging porch bulb + OmniLight3D under the awning
+	var porch_p := Vector3(hx + 0.95, 2.74, 0.50)
+	store.add_child(Build.cyl(0.012, 0.32, iron, porch_p + Vector3(0, 0.20, 0), Vector3.ZERO, 6, "PorchCord"))
+	store.add_child(Build.cone(0.16, 0.10, ToonMat.make(Color(0.16, 0.36, 0.28), 0.01), porch_p + Vector3(0, 0.05, 0), Vector3.ZERO, 10, "PorchShade"))
+	store.add_child(Build.sphere(0.075, ToonMat.make(Color(1.0, 0.94, 0.74), 0.0, 0.4, Color(1.0, 0.86, 0.52)), porch_p, Vector3.ONE, "PorchBulb"))
+	var porch_light := OmniLight3D.new()
+	porch_light.name = "PorchLight"
+	porch_light.light_color = Color(1.0, 0.84, 0.56)
+	porch_light.light_energy = 1.35
+	porch_light.omni_range = 9.0
+	porch_light.position = porch_p + Vector3(0.15, -0.10, 0)
+	store.add_child(porch_light)
+
+	# --- 3. Wide corrugated steel rolling shutter, guide tracks & roller hood ---
+	var sh_z := -1.35
+	var sh_w := 2.86
+	var sh_h := 2.38
+	# Side steel guide tracks bolted to doorway jambs
+	walls.add_child(Build.box(Vector3(0.12, 2.50, 0.08), iron, Vector3(hx + 0.04, 1.25, -2.82), Vector3.ZERO, "ShutterTrackL"))
+	walls.add_child(Build.box(Vector3(0.12, 2.50, 0.08), iron, Vector3(hx + 0.04, 1.25, 0.12), Vector3.ZERO, "ShutterTrackR"))
+	# Upper steel roller drum hood (shutter rolls cleanly up into this box)
+	walls.add_child(Build.box(Vector3(0.36, 0.56, 3.16), iron, Vector3(hx + 0.14, 2.66, sh_z), Vector3.ZERO, "ShutterHood"))
+	walls.add_child(Build.cyl(0.24, 3.04, steel, Vector3(hx + 0.16, 2.64, sh_z), Vector3(90, 0, 0), 12, "ShutterDrum"))
+
 	shutter = StaticBody3D.new()
 	shutter.name = "Shutter"
-	var steel := ToonMat.make(Color(0.55, 0.58, 0.60), 0.02)
-	var sh_size := Vector3(0.1, 2.2, STORE.z - 0.2)
+	shutter.position = Vector3(hx + 0.04, 0.0, sh_z)
 	var look := Node3D.new()
 	look.name = "Look"
 	shutter.add_child(look)
-	look.add_child(Build.box(sh_size, steel, Vector3(0, 1.1, 0), Vector3.ZERO, "Panel"))
-	for k in 6:
-		look.add_child(Build.box(Vector3(0.12, 0.05, STORE.z - 0.2), ToonMat.make(Color(0.45, 0.47, 0.5)), Vector3(0.02, 0.25 + k * 0.35, 0), Vector3.ZERO, "Rib"))
-	shutter.add_child(b._box_shape(sh_size, Transform3D(Basis(), Vector3(0, 1.1, 0))))
-	shutter.position = Vector3(hx + 0.05, 0, 0)
+	look.add_child(Build.box(Vector3(0.08, sh_h, sh_w), steel, Vector3(0, sh_h * 0.5, 0), Vector3.ZERO, "Panel"))
+	var rib_mat := ToonMat.make(Color(0.42, 0.45, 0.48), 0.01)
+	for k in 8:
+		look.add_child(Build.box(Vector3(0.105, 0.045, sh_w - 0.02), rib_mat, Vector3(0.01, 0.22 + float(k) * 0.28, 0), Vector3.ZERO, "Rib%d" % k))
+	# Bottom steel angle bar + red-painted pull lip (does not squash as shutter rolls up)
+	var lip_mat := ToonMat.make(Color(0.76, 0.22, 0.18), 0.01)
+	shutter.add_child(Build.box(Vector3(0.14, 0.09, sh_w + 0.02), lip_mat, Vector3(0.02, 0.045, 0), Vector3.ZERO, "PullLip"))
+	for gz in [-0.65, 0.65]:
+		shutter.add_child(Build.box(Vector3(0.08, 0.04, 0.24), iron, Vector3(0.09, 0.06, gz), Vector3.ZERO, "PullLoop"))
+	var sh_col := CollisionShape3D.new()
+	sh_col.name = "ShutterCol"
+	var sh_col_shape := BoxShape3D.new()
+	sh_col_shape.size = Vector3(0.14, sh_h, sh_w)
+	sh_col.shape = sh_col_shape
+	sh_col.position = Vector3(0, sh_h * 0.5, 0)
+	shutter.add_child(sh_col)
+	_shutter_base_x = shutter.position.x
+	shutter.set_meta("on_headbutt", func(p: PlayerRig): _on_shutter_headbutt(p))
 	store.add_child(shutter)
-	# its handle, outside to one side: whoever holds it can't be inside
+
+	# --- 4. Wall-mounted iron chain-pulley box bolted onto center front pillar ---
 	handle = Workable.new()
 	handle.name = "ShutterHandle"
 	handle.kind = "hold"
@@ -93,46 +314,535 @@ func _store(b) -> void:
 	handle.verb = "hold up"
 	handle.work_s = 1.4
 	handle.close_s = 0.45
-	handle.stand = Vector3(1.0, 0, 0)
-	handle.add_child(Build.box(Vector3(0.12, 0.5, 0.12), ToonMat.make(Color(0.9, 0.7, 0.2)), Vector3.ZERO, Vector3.ZERO, "Grip"))
-	handle.add_child(b._box_shape(Vector3(0.4, 0.7, 0.4), Transform3D.IDENTITY))
-	handle.position = Vector3(hx + 0.4, 1.1, hz + 0.6)
-	# it rolls up into the doorway's top: the bottom edge rises, the rolled
-	# part is out of sight (the collider just rises into the wall above)
+	handle.stand = Vector3(0.84, 0, 0)
+	handle.position = Vector3(hx + 0.08, 1.15, 0.50)
+	# Wall backing plate & steel brackets bolted onto concrete pillar (y_store = 1.90 -> y_rel = +0.75)
+	handle.add_child(Build.box(Vector3(0.06, 0.42, 0.36), iron, Vector3(-0.06, 0.75, 0), Vector3.ZERO, "MountPlate"))
+	for by in [0.60, 0.90]:
+		handle.add_child(Build.box(Vector3(0.16, 0.05, 0.30), iron, Vector3(0.0, by, 0), Vector3.ZERO, "Bracket"))
+	# Cast-iron gearbox housing & sprocket wheel
+	handle.add_child(Build.box(Vector3(0.20, 0.30, 0.26), iron, Vector3(0.08, 0.75, 0), Vector3.ZERO, "Gearbox"))
+	handle.add_child(Build.cyl(0.13, 0.07, steel, Vector3(0.11, 0.75, 0.14), Vector3(90, 0, 0), 12, "Sprocket"))
+	# Hanging vertical metal chain loop (y_store = 0.75..1.90 -> y_rel = -0.40..+0.75)
+	for li in 11:
+		var ly := -0.38 + float(li) * 0.105
+		var rot_a := Vector3(0, 0, 0) if li % 2 == 0 else Vector3(0, 90, 0)
+		handle.add_child(Build.box(Vector3(0.032, 0.075, 0.018), steel_bright, Vector3(0.11, ly, -0.055), rot_a, "ChainL_%d" % li))
+		handle.add_child(Build.box(Vector3(0.032, 0.075, 0.018), steel_bright, Vector3(0.11, ly, 0.055), rot_a, "ChainR_%d" % li))
+	# Bottom loop connector & bright brass/yellow pull-ring grip right at y = 1.15 (y_rel = 0.0)
+	handle.add_child(Build.box(Vector3(0.035, 0.035, 0.14), iron, Vector3(0.11, -0.41, 0), Vector3.ZERO, "ChainLoopBot"))
+	handle.add_child(Build.box(Vector3(0.042, 0.036, 0.17), brass, Vector3(0.12, 0.08, 0), Vector3.ZERO, "PullRingTop"))
+	handle.add_child(Build.box(Vector3(0.042, 0.044, 0.17), brass, Vector3(0.12, -0.08, 0), Vector3.ZERO, "PullRingBot"))
+	handle.add_child(Build.box(Vector3(0.042, 0.16, 0.036), brass, Vector3(0.12, 0.0, -0.072), Vector3.ZERO, "PullRingL"))
+	handle.add_child(Build.box(Vector3(0.042, 0.16, 0.036), brass, Vector3(0.12, 0.0, 0.072), Vector3.ZERO, "PullRingR"))
+	# Clean targeting collider enclosing chain, pull ring & gearbox
+	handle.add_child(b._box_shape(Vector3(0.46, 1.35, 0.46), Transform3D(Basis(), Vector3(0.10, 0.20, 0))))
 	handle.on_amount = func(a: float):
-		var lift := SHUTTER_UP * a
+		var lift := shutter_max_lift * a
 		shutter.position.y = lift
-		look.scale.y = (2.2 - lift) / 2.2
+		look.scale.y = clampf((sh_h - lift) / sh_h, 0.04, 1.0)
+		var rem := maxf(0.14, sh_h - lift)
+		sh_col_shape.size.y = rem
+		sh_col.position.y = rem * 0.5
 	store.add_child(handle)
+
+	# --- 5. Barred serving window (z = +1.35 .. +2.85, y = 1.05 .. 2.15) ---
+	var win_z := 2.10
+	# Timber window surround & inside/outside serving sill ledge
+	walls.add_child(Build.box(Vector3(0.50, 0.06, 1.62), wood_mid, Vector3(fx, 1.04, win_z), Vector3.ZERO, "WindowSill"))
+	walls.add_child(b._box_shape(Vector3(0.50, 0.06, 1.62), Transform3D(Basis(), Vector3(fx, 1.04, win_z))))
+	walls.add_child(Build.box(Vector3(0.28, 0.07, 1.60), wood_dark, Vector3(fx, 2.16, win_z), Vector3.ZERO, "WindowTopTrim"))
+	walls.add_child(Build.box(Vector3(0.26, 1.12, 0.07), wood_dark, Vector3(fx, 1.60, 1.35), Vector3.ZERO, "WindowJambL"))
+	walls.add_child(Build.box(Vector3(0.26, 1.12, 0.07), wood_dark, Vector3(fx, 1.60, 2.85), Vector3.ZERO, "WindowJambR"))
+	# 4 thin dark iron bars with a clean pass-through serving gap at sill level (y = 1.05..1.35)
+	for bi in 4:
+		var bz := 1.59 + float(bi) * 0.34
+		if bi == 1 or bi == 2:
+			walls.add_child(Build.cyl(0.014, 0.80, iron, Vector3(fx + 0.04, 1.76, bz), Vector3.ZERO, 8, "WindowBarMid%d" % bi))
+		else:
+			walls.add_child(Build.cyl(0.014, 1.10, iron, Vector3(fx + 0.04, 1.60, bz), Vector3.ZERO, 8, "WindowBar%d" % bi))
+	# Horizontal crossbar framing the teacup pass-through slot
+	walls.add_child(Build.box(Vector3(0.032, 0.032, 1.48), iron, Vector3(fx + 0.04, 1.36, win_z), Vector3.ZERO, "WindowPassBar"))
+	# Dedicated layer-4 interactable node for serving window (never blocks walking or sight)
+	tea_window = Build.interact_area(Vector3(0.65, 0.95, 1.40), Vector3(fx, 1.50, win_z), "Serving window",
+		func(p): _on_window_talk(p), "TeaWindowServe")
+	tea_window.set_meta("blocked_fn", func() -> String:
+		if tea_phase in ["runaway", "returning"]:
+			return "Naresh ran off! Whistle [Q / L3] to call him back"
+		if tea_phase == "tasting":
+			return "Naresh is tasting it..."
+		return "")
+	tea_window.set_meta("prompt_fn", func(_p) -> String:
+		if tea_phase == "need_tea":
+			return "Ask Naresh for his tea order"
+		return "Serving window")
+	tea_window.set_meta("held_prompt_fn", func(_p, item: Carryable) -> String:
+		if item == null or item.kind != "tea_cup":
+			return ""
+		if tea_phase in ["runaway", "returning"]:
+			return "Naresh ran off! Whistle [Q / L3] to call him back"
+		if tea_phase == "tasting":
+			return "Naresh is tasting it..."
+		if tea_phase == "need_tea":
+			return "Hand cup of tea to Naresh"
+		return "")
+	tea_window.set_meta("held_action", func(p, item: Carryable, _dt: float, first: bool):
+		if first and item != null and item.kind == "tea_cup":
+			serve_tea(p))
+	store.add_child(tea_window)
+
+	# --- 6. Warm dim interior ceiling bulb (readable without torches, torches sharpen labels) ---
+	var bulb_p := Vector3(0.0, 2.90, 0.25)
+	store.add_child(Build.cyl(0.012, 0.50, iron, Vector3(0.0, 3.15, 0.25), Vector3.ZERO, 6, "InteriorCord"))
+	store.add_child(Build.cone(0.18, 0.10, ToonMat.make(Color(0.22, 0.38, 0.34), 0.01), bulb_p + Vector3(0, 0.06, 0), Vector3.ZERO, 10, "InteriorShade"))
+	store.add_child(Build.sphere(0.07, ToonMat.make(Color(1.0, 0.90, 0.65), 0.0, 0.4, Color(1.0, 0.82, 0.48)), bulb_p, Vector3.ONE, "InteriorBulb"))
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.85, 0.6)
-	light.light_energy = 1.0
-	light.omni_range = 4.0
-	light.position = Vector3(0, 2.2, 0)
+	light.name = "InteriorLight"
+	light.light_color = Color(1.0, 0.82, 0.56)
+	light.light_energy = 0.75
+	light.omni_range = 7.5
+	light.position = bulb_p - Vector3(0, 0.14, 0)
 	store.add_child(light)
-	# the box of batteries, at the back: two to carry it
+
+	# --- 7. L-shaped tea counter under the serving window (top at y = 0.90) ---
+	var counter := StaticBody3D.new()
+	counter.name = "TeaCounter"
+	store.add_child(counter)
+	# Main leg against front-south wall: x = +1.70 .. +3.02, z = +0.75 .. +3.55
+	var c_main_sz := Vector3(1.32, 0.84, 2.80)
+	var c_main_p := Vector3(2.36, 0.42, 2.15)
+	counter.add_child(Build.box(c_main_sz, wood_dark, c_main_p, Vector3.ZERO, "CounterBase"))
+	counter.add_child(Build.box(Vector3(1.40, 0.06, 2.88), wood_light, Vector3(2.34, 0.87, 2.15), Vector3.ZERO, "CounterTop"))
+	counter.add_child(b._box_shape(Vector3(1.40, 0.90, 2.88), Transform3D(Basis(), Vector3(2.34, 0.45, 2.15))))
+	# South L-return holding the wash sink: x = +0.92 .. +1.70, z = +2.85 .. +3.55
+	counter.add_child(Build.box(Vector3(0.80, 0.84, 0.70), wood_dark, Vector3(1.32, 0.42, 3.20), Vector3.ZERO, "SinkBase"))
+	counter.add_child(Build.box(Vector3(0.86, 0.06, 0.76), wood_light, Vector3(1.32, 0.87, 3.20), Vector3.ZERO, "SinkTop"))
+	counter.add_child(b._box_shape(Vector3(0.86, 0.90, 0.76), Transform3D(Basis(), Vector3(1.32, 0.45, 3.20))))
+
+	# Gas/kerosene stove (`TeaStove`) with side control deck & red knob
+	tea_stove = StaticBody3D.new()
+	tea_stove.name = "TeaStove"
+	tea_stove.position = Vector3(2.25, 0.90, 1.45)
+	tea_stove.add_child(Build.box(Vector3(0.50, 0.13, 0.68), iron, Vector3(0, 0.065, -0.10), Vector3.ZERO, "StoveBody"))
+	tea_stove.add_child(Build.cyl(0.17, 0.04, ToonMat.make(Color(0.14, 0.15, 0.17)), Vector3(0, 0.14, 0.04), Vector3.ZERO, 14, "BurnerRing"))
+	# 4 cast-iron grate prongs
+	for gi in 4:
+		var ang := float(gi) * PI * 0.5 + PI * 0.25
+		tea_stove.add_child(Build.box(Vector3(0.03, 0.03, 0.14), iron, Vector3(cos(ang) * 0.13, 0.155, 0.04 + sin(ang) * 0.13), Vector3(0, rad_to_deg(-ang), 0), "Grate%d" % gi))
+	# Red control knob facing -X (toward aisle) on the north control deck
+	var knob_mat := ToonMat.make(Color(0.86, 0.18, 0.16), 0.008)
+	tea_stove.add_child(Build.box(Vector3(0.04, 0.08, 0.20), steel, Vector3(-0.25, 0.07, -0.30), Vector3.ZERO, "KnobPlate"))
+	tea_stove.add_child(Build.cyl(0.035, 0.06, knob_mat, Vector3(-0.29, 0.07, -0.30), Vector3(0, 0, 90), 10, "RedKnob"))
+	tea_stove.add_child(Build.cyl(0.018, 0.22, brass, Vector3(-0.18, 0.06, -0.14), Vector3(90, 0, 0), 8, "FuelPipe"))
+	# Glowing burner ring + flame tongues + warm burner OmniLight (visible around pot base when stove ON)
+	var flame_mat := ToonMat.make(Color(1.0, 0.52, 0.12), 0.0, 0.2, Color(1.0, 0.44, 0.06))
+	var flame_tip := ToonMat.make(Color(1.0, 0.82, 0.22), 0.0, 0.2, Color(1.0, 0.72, 0.14))
+	burner_glow = Build.cyl(0.178, 0.024, flame_mat, Vector3(0, 0.152, 0.04), Vector3.ZERO, 16, "BurnerGlow")
+	for fl_i in 10:
+		var fa := float(fl_i) * TAU / 10.0
+		burner_glow.add_child(Build.cone(0.022, 0.052, flame_tip if fl_i % 2 == 0 else flame_mat,
+			Vector3(cos(fa) * 0.162, 0.022, sin(fa) * 0.162), Vector3.ZERO, 6, "Flame%d" % fl_i))
+	var b_light := OmniLight3D.new()
+	b_light.name = "BurnerLight"
+	b_light.light_color = Color(1.0, 0.50, 0.14)
+	b_light.light_energy = 1.0
+	b_light.omni_range = 2.6
+	b_light.position = Vector3(0, 0.08, 0)
+	burner_glow.add_child(b_light)
+	burner_glow.visible = false
+	tea_stove.add_child(burner_glow)
+	# Collider centered on stove base + side knob deck so TeaPot above stays cleanly targetable
+	tea_stove.add_child(b._box_shape(Vector3(0.56, 0.18, 0.36), Transform3D(Basis(), Vector3(-0.04, 0.09, -0.26))))
+	tea_stove.set_meta("prompt", "Turn stove on")
+	tea_stove.set_meta("prompt_fn", func(_p) -> String: return "Turn stove off" if stove_on else "Turn stove on")
+	tea_stove.set_meta("callback", func(p): toggle_stove(p))
+	store.add_child(tea_stove)
+
+	# Stainless steel boiling pot (`TeaPot`) sitting on the stove grate
+	tea_pot = StaticBody3D.new()
+	tea_pot.name = "TeaPot"
+	tea_pot.position = Vector3(2.25, 1.06, 1.49)
+	tea_pot.add_child(Build.cyl(0.155, 0.152, steel_bright, Vector3(0, 0.076, 0), Vector3.ZERO, 16, "PotWall"))
+	tea_pot.add_child(Build.cyl(0.143, 0.008, ToonMat.make(Color(0.20, 0.22, 0.24)), Vector3(0, 0.152, 0), Vector3.ZERO, 16, "PotInside"))
+	# Insulated pot handle sticking toward the aisle (-X / -Z)
+	tea_pot.add_child(Build.box(Vector3(0.20, 0.032, 0.036), iron, Vector3(-0.22, 0.13, -0.02), Vector3(0, 12, -8), "PotHandle"))
+	# Liquid surface disc (sits cleanly ABOVE PotInside inside the silver rim so chai colour gleams!)
+	var liq_mat := StandardMaterial3D.new()
+	liq_mat.albedo_color = Color(0.60, 0.78, 0.88, 1.0)
+	liq_mat.roughness = 0.22
+	pot_liquid = Build.cyl(0.139, 0.012, liq_mat, Vector3(0, 0.158, 0), Vector3.ZERO, 16, "PotLiquid")
+	pot_liquid.visible = false
+	tea_pot.add_child(pot_liquid)
+	# Boil-over foam/scorch crown & spill lobes (hidden by default; revealed on boil-over past 11 s)
+	var foam_mat := ToonMat.make(Color(0.46, 0.28, 0.16), 0.008)
+	var foam_dark := ToonMat.make(Color(0.18, 0.10, 0.06), 0.008)
+	var foam_light := ToonMat.make(Color(0.82, 0.68, 0.50), 0.008)
+	boil_foam = Build.cyl(0.162, 0.048, foam_mat, Vector3(0, 0.166, 0), Vector3.ZERO, 14, "BoilFoam")
+	for fi in 7:
+		var fa := float(fi) * TAU / 7.0 + 0.2
+		var fr := 0.115 + (0.035 if fi % 2 == 0 else 0.012)
+		var f_rad := 0.052 if fi % 2 == 0 else 0.040
+		var fy := 0.022 if fi % 2 == 0 else 0.008
+		boil_foam.add_child(Build.sphere(f_rad, foam_light if fi % 3 == 0 else foam_mat, Vector3(cos(fa) * fr, fy, sin(fa) * fr), Vector3(1.15, 0.72, 1.15), "FoamLobe%d" % fi))
+	boil_foam.add_child(Build.sphere(0.068, foam_dark, Vector3(0.01, 0.025, -0.01), Vector3(1.1, 0.55, 1.1), "FoamCenter"))
+	# Scorched drips down the rim + burnt puddle on the stove deck
+	for di in 4:
+		var da := float(di) * PI * 0.5 + 0.4
+		boil_foam.add_child(Build.cyl(0.024, 0.11, foam_dark, Vector3(cos(da) * 0.156, -0.055, sin(da) * 0.156), Vector3.ZERO, 8, "ScorchDrip%d" % di))
+	boil_foam.add_child(Build.cyl(0.21, 0.012, foam_dark, Vector3(0, -0.155, 0), Vector3.ZERO, 14, "StoveScorchPuddle"))
+	boil_foam.visible = false
+	tea_pot.add_child(boil_foam)
+	# Steam anchor node & deterministic translucent puff pool
+	steam_root = Node3D.new()
+	steam_root.name = "SteamRoot"
+	steam_root.position = Vector3(0, 0.19, 0)
+	tea_pot.add_child(steam_root)
+	_build_steam_pool()
+	tea_pot.add_child(b._box_shape(Vector3(0.36, 0.26, 0.36), Transform3D(Basis(), Vector3(0, 0.12, 0))))
+	tea_pot.set_meta("prompt", "Boiling pot (empty)")
+	tea_pot.set_meta("prompt_fn", func(_p) -> String: return pot_status_prompt())
+	tea_pot.set_meta("callback", func(p): p.say(pot_status_prompt() + ".", 2.5))
+	store.add_child(tea_pot)
+
+	# Clean ceramic chai cups (`TeaCups`) on a small wooden tray beside the stove
+	tea_cups = StaticBody3D.new()
+	tea_cups.name = "TeaCups"
+	tea_cups.position = Vector3(2.25, 0.90, 2.25)
+	tea_cups.add_child(Build.box(Vector3(0.34, 0.025, 0.40), wood_mid, Vector3(0, 0.0125, 0), Vector3.ZERO, "CupTray"))
+	var cup_cream := ToonMat.make(Color(0.95, 0.92, 0.84), 0.008)
+	var cup_clay := ToonMat.make(Color(0.76, 0.42, 0.28), 0.008)
+	var cup_offsets := [Vector3(-0.06, 0.025, -0.09), Vector3(0.06, 0.025, 0.08), Vector3(-0.04, 0.025, 0.09)]
+	for ci in cup_offsets.size():
+		var co: Vector3 = cup_offsets[ci]
+		var cm := cup_cream if ci != 1 else cup_clay
+		tea_cups.add_child(Build.cyl(0.045, 0.085, cm, co + Vector3(0, 0.0425, 0), Vector3.ZERO, 10, "Cup%d" % ci))
+		tea_cups.add_child(Build.box(Vector3(0.03, 0.045, 0.015), cm, co + Vector3(-0.05, 0.045, 0), Vector3.ZERO, "CupHandle%d" % ci))
+	tea_cups.add_child(b._box_shape(Vector3(0.38, 0.18, 0.44), Transform3D(Basis(), Vector3(0, 0.09, 0))))
+	tea_cups.set_meta("prompt", "Tea cups")
+	tea_cups.set_meta("prompt_fn", func(p) -> String:
+		if p != null and p.held != null:
+			return ""
+		if _pot_total() == 0 and tea_boil_state != "burnt":
+			return "Tea cups (pot is empty)"
+		if tea_boil_state == "burnt":
+			return "Pot boiled over — rinse it at the sink first"
+		return "Pour a cup of tea")
+	tea_cups.set_meta("callback", func(p): pour_cup(p))
+	store.add_child(tea_cups)
+
+	# Brass cash tin & Naresh's funny IOU note at window/south end of counter
+	var cash_p := Vector3(2.45, 0.90, 2.92)
+	store.add_child(Build.box(Vector3(0.26, 0.14, 0.18), brass, cash_p + Vector3(0.10, 0.07, 0.18), Vector3(0, -14, 0), "CashTin"))
+	store.add_child(Build.box(Vector3(0.27, 0.025, 0.19), iron, cash_p + Vector3(0.10, 0.145, 0.18), Vector3(0, -14, 0), "CashLid"))
+	iou_note = NareshNote.make(store, "bessi_store_iou", Vector3(2.35, 1.03, 2.90), -90.0, IOU_TEXT)
+	iou_note.name = "StoreIOUNote"
+	iou_note.rotation_degrees = Vector3(-42.0, -90.0, 0.0)
+
+	# Shop wash sink & curved brass tap (`TeaSink`) on the south L-return
+	tea_sink = StaticBody3D.new()
+	tea_sink.name = "TeaSink"
+	tea_sink.position = Vector3(1.35, 0.90, 3.15)
+	tea_sink.add_child(Build.box(Vector3(0.56, 0.05, 0.48), steel_bright, Vector3(0, 0.025, 0), Vector3.ZERO, "SinkRim"))
+	tea_sink.add_child(Build.box(Vector3(0.46, 0.03, 0.38), ToonMat.make(Color(0.32, 0.35, 0.38)), Vector3(0, 0.042, 0), Vector3.ZERO, "SinkBasin"))
+	tea_sink.add_child(Build.cyl(0.035, 0.02, iron, Vector3(0, 0.052, 0), Vector3.ZERO, 8, "Drain"))
+	# Curved brass gooseneck tap rising from back (+Z) of sink
+	tea_sink.add_child(Build.cyl(0.022, 0.24, brass, Vector3(0, 0.15, 0.19), Vector3.ZERO, 8, "TapStem"))
+	tea_sink.add_child(Build.box(Vector3(0.04, 0.04, 0.16), brass, Vector3(0, 0.26, 0.12), Vector3.ZERO, "TapNeck"))
+	tea_sink.add_child(Build.cyl(0.018, 0.07, brass, Vector3(0, 0.23, 0.05), Vector3.ZERO, 8, "TapSpout"))
+	tea_sink.add_child(Build.box(Vector3(0.10, 0.025, 0.025), brass, Vector3(-0.08, 0.10, 0.19), Vector3.ZERO, "TapValve"))
+	tea_sink.add_child(b._box_shape(Vector3(0.60, 0.34, 0.52), Transform3D(Basis(), Vector3(0, 0.17, 0))))
+	tea_sink.set_meta("prompt", "Sink (pot is clean)")
+	tea_sink.set_meta("prompt_fn", func(_p) -> String:
+		return "Sink (pot is clean)" if (_pot_total() == 0 and tea_boil_state == "empty") else "Rinse and empty the pot")
+	tea_sink.set_meta("callback", func(p): rinse_pot(p))
+	store.add_child(tea_sink)
+
+	# --- 8. Weathered Wall Chai Recipe Card (`RecipeCard`) on south wall at eye height ---
+	recipe_card = Node3D.new()
+	recipe_card.name = "RecipeCard"
+	recipe_card.position = Vector3(0.10, 1.58, 3.55)
+	recipe_card.add_child(Build.box(Vector3(1.64, 0.72, 0.045), wood_dark, Vector3.ZERO, Vector3.ZERO, "RecipeFrame"))
+	recipe_card.add_child(Build.box(Vector3(1.52, 0.60, 0.052), ToonMat.make(Color(0.84, 0.78, 0.66), 0.008), Vector3(0, 0, -0.006), Vector3.ZERO, "RecipePaper"))
+	for px in [-0.68, 0.68]:
+		for py in [-0.24, 0.24]:
+			recipe_card.add_child(Build.sphere(0.016, ToonMat.flat(Color(0.80, 0.20, 0.16)), Vector3(px, py, -0.036), Vector3.ONE, "Pin"))
+	var rec_lbl := Build.label3d(RECIPE_TEXT, Vector3(0, 0, -0.042), Vector3(0, 180, 0), 0.054, Color(0.05, 0.04, 0.03))
+	rec_lbl.outline_size = 4
+	rec_lbl.outline_modulate = Color(0.05, 0.04, 0.03)
+	recipe_card.add_child(rec_lbl)
+	recipe_card.add_child(Build.interact_area(Vector3(1.62, 0.78, 0.55), Vector3(0, 0, -0.25), "Read chai recipe card",
+		func(p): p.say(RECIPE_TEXT, 8.0), "RecipeReadArea"))
+	store.add_child(recipe_card)
+
+	# --- 9. Pantry shelves & 7 distinct, clearly labelled ingredient jars/tins ---
+	var shelves := StaticBody3D.new()
+	shelves.name = "PantryShelves"
+	store.add_child(shelves)
+	# 2-tier wooden pantry unit along back-south wall (x = -2.76, z = +0.20 .. +3.45)
+	shelves.add_child(Build.box(Vector3(0.50, 0.06, 3.28), wood_mid, Vector3(-2.76, 0.93, 1.82), Vector3.ZERO, "ShelfLower"))
+	shelves.add_child(Build.box(Vector3(0.46, 0.05, 3.28), wood_mid, Vector3(-2.78, 1.49, 1.82), Vector3.ZERO, "ShelfUpper"))
+	shelves.add_child(Build.box(Vector3(0.46, 0.05, 3.28), wood_dark, Vector3(-2.78, 2.08, 1.82), Vector3.ZERO, "ShelfTop"))
+	# Side uprights at outer edges + recessed back center spine (front stays 100% unobstructed!)
+	for uz in [0.22, 3.42]:
+		shelves.add_child(Build.box(Vector3(0.48, 2.10, 0.07), wood_dark, Vector3(-2.77, 1.05, uz), Vector3.ZERO, "ShelfPost"))
+	shelves.add_child(Build.box(Vector3(0.08, 2.10, 0.08), wood_dark, Vector3(-2.98, 1.05, 1.82), Vector3.ZERO, "ShelfBackSpine"))
+	shelves.add_child(b._box_shape(Vector3(0.52, 0.96, 3.30), Transform3D(Basis(), Vector3(-2.76, 0.48, 1.82))))
+
+	# Build the 7 distinct ingredients (>= 0.68 m spacing on each shelf: zero raycast mis-hits!)
+	ingredient_nodes.clear()
+	_add_ingredient(b, "water", "WATER", "Water Jug", Vector3(-2.74, 0.96, 0.72), "jug",
+		ToonMat.make(Color(0.74, 0.80, 0.86), 0.01, 0.30), ToonMat.make(Color(0.28, 0.56, 0.76), 0.01))
+	_add_ingredient(b, "tea", "ASSAM TEA", "Assam Tea Tin", Vector3(-2.74, 0.96, 1.75), "tin_rect",
+		ToonMat.make(Color(0.76, 0.18, 0.16), 0.012), brass)
+	_add_ingredient(b, "milk", "MILK", "Milk Can", Vector3(-2.74, 0.96, 2.68), "milk_can",
+		steel_bright, ToonMat.make(Color(0.22, 0.46, 0.78), 0.01))
+	# Upper eye-level shelf: Sugar & Salt look-alike pair, Ginger & Chilli look-alike pair
+	_add_ingredient(b, "sugar", "SUGAR", "Sugar Jar", Vector3(-2.74, 1.52, 0.70), "jar",
+		ToonMat.make(Color(0.95, 0.94, 0.90), 0.008), wood_light)
+	_add_ingredient(b, "salt", "SALT", "Salt Jar", Vector3(-2.74, 1.52, 1.38), "jar",
+		ToonMat.make(Color(0.92, 0.92, 0.90), 0.008), ToonMat.make(Color(0.56, 0.58, 0.62), 0.01))
+	_add_ingredient(b, "ginger", "GINGER", "Ginger Tin", Vector3(-2.74, 1.52, 2.22), "spice",
+		ToonMat.make(Color(0.84, 0.62, 0.24), 0.01), brass)
+	_add_ingredient(b, "chilli", "CHILLI", "Chilli Tin", Vector3(-2.74, 1.52, 2.90), "spice",
+		ToonMat.make(Color(0.78, 0.32, 0.20), 0.01), ToonMat.make(Color(0.58, 0.14, 0.12), 0.01))
+
+	# --- 10. Back-north stockroom pallet & upgraded heavy Battery Crate ---
+	var pallet := StaticBody3D.new()
+	pallet.name = "StockPallet"
+	pallet.position = Vector3(-1.90, 0.0, sh_z)
+	for rz_off in [-0.40, 0.0, 0.40]:
+		pallet.add_child(Build.box(Vector3(1.12, 0.08, 0.10), wood_dark, Vector3(0, 0.04, rz_off), Vector3.ZERO, "Runner"))
+	for px_off in [-0.46, -0.23, 0.0, 0.23, 0.46]:
+		pallet.add_child(Build.box(Vector3(0.18, 0.04, 1.00), wood_mid, Vector3(px_off, 0.10, 0), Vector3.ZERO, "DeckBoard"))
+	pallet.add_child(b._box_shape(Vector3(1.14, 0.12, 1.02), Transform3D(Basis(), Vector3(0, 0.06, 0))))
+	store.add_child(pallet)
+
+	# Heavy Battery Crate (`BatteryBox`, Carryable) aligned directly with shutter doorway
 	box = Carryable.new()
 	box.name = "BatteryBox"
 	box.item_name = "box of torch batteries"
 	box.kind = "batteries"
 	box.two_handed = true
 	box.mass = 26.0
-	box.add_child(Build.box(Vector3(0.9, 0.45, 0.6), ToonMat.make(Color(0.95, 0.75, 0.2)), Vector3(0, 0.225, 0), Vector3.ZERO, "Box"))
-	box.add_child(Build.label3d("BATTERIES", Vector3(0, 0.3, 0.31), Vector3.ZERO, 0.12, Color(0.15, 0.1, 0.05)))
+	var crate_sz := Vector3(0.58, 0.46, 0.88) # broad 0.88 m face points +X straight out the doorway!
+	var crate_wood := ToonMat.make(Color(0.68, 0.49, 0.26), 0.012)
+	var hazard_y := ToonMat.make(Color(0.96, 0.78, 0.18), 0.008)
+	var rope_m := ToonMat.make(Color(0.78, 0.68, 0.46), 0.01)
+	box.add_child(Build.box(crate_sz, crate_wood, Vector3(0, 0.23, 0), Vector3.ZERO, "CrateBody"))
+	# Timber reinforcement battens & yellow hazard band
+	box.add_child(Build.box(Vector3(crate_sz.x + 0.03, 0.08, crate_sz.z + 0.03), hazard_y, Vector3(0, 0.09, 0), Vector3.ZERO, "HazardBand"))
+	_crate_lid = Build.box(Vector3(crate_sz.x + 0.02, 0.05, crate_sz.z + 0.02), wood_dark, Vector3(0, 0.435, 0), Vector3.ZERO, "CrateLid")
+	box.add_child(_crate_lid)
+	# Bright yellow/black D-cell torch batteries revealed inside when unpacked on BatteryBench
+	_crate_cells = Node3D.new()
+	_crate_cells.name = "BatteryCells"
+	var cell_dark := ToonMat.make(Color(0.14, 0.16, 0.18), 0.008)
+	var cell_glow := ToonMat.make(Color(0.98, 0.80, 0.14), 0.008, 0.35, Color(0.55, 0.42, 0.06))
+	for ci_x in [-0.14, 0.14]:
+		for ci_z in [-0.26, 0.0, 0.26]:
+			_crate_cells.add_child(Build.cyl(0.062, 0.22, cell_dark, Vector3(ci_x, 0.42, ci_z), Vector3.ZERO, 10, "CellBody"))
+			_crate_cells.add_child(Build.cyl(0.064, 0.085, cell_glow, Vector3(ci_x, 0.47, ci_z), Vector3.ZERO, 10, "CellTop"))
+			_crate_cells.add_child(Build.cyl(0.022, 0.025, brass, Vector3(ci_x, 0.54, ci_z), Vector3.ZERO, 8, "CellNub"))
+	_crate_cells.visible = false
+	box.add_child(_crate_cells)
+	# Dark iron corner brackets
+	for bx_s in [-1.0, 1.0]:
+		for bz_s in [-1.0, 1.0]:
+			box.add_child(Build.box(Vector3(0.08, 0.47, 0.08), iron, Vector3(bx_s * (crate_sz.x * 0.5 - 0.02), 0.235, bz_s * (crate_sz.z * 0.5 - 0.02)), Vector3.ZERO, "Corner"))
+	# Rope side grips on -Z and +Z ends
+	for bz_s in [-1.0, 1.0]:
+		box.add_child(Build.box(Vector3(0.24, 0.045, 0.055), rope_m, Vector3(0, 0.28, bz_s * (crate_sz.z * 0.5 + 0.025)), Vector3.ZERO, "RopeGrip"))
+	# Crisp "TORCH BATTERIES" labels on BOTH +X (facing doorway) and -X faces
+	var lbl_f := Build.label3d("TORCH\nBATTERIES", Vector3(crate_sz.x * 0.5 + 0.022, 0.26, 0), Vector3(0, 90, 0), 0.115, Color(0.14, 0.10, 0.05))
+	lbl_f.outline_size = 10
+	lbl_f.outline_modulate = Color(0.98, 0.92, 0.72)
+	box.add_child(lbl_f)
+	var lbl_b := Build.label3d("TORCH\nBATTERIES", Vector3(-crate_sz.x * 0.5 - 0.022, 0.26, 0), Vector3(0, -90, 0), 0.115, Color(0.14, 0.10, 0.05))
+	lbl_b.outline_size = 10
+	lbl_b.outline_modulate = Color(0.98, 0.92, 0.72)
+	box.add_child(lbl_b)
 	var bcs := CollisionShape3D.new()
 	var bsh := BoxShape3D.new()
-	bsh.size = Vector3(0.9, 0.45, 0.6)
+	bsh.size = crate_sz
 	bcs.shape = bsh
-	bcs.position = Vector3(0, 0.225, 0)
+	bcs.position = Vector3(0, 0.23, 0)
 	box.add_child(bcs)
 	b.world.add_child(box)
-	_box_at = at + Vector3(-hx + 0.8, 0.05, 0)
+	_box_at = at + Vector3(-1.90, 0.13, sh_z)
 	box.position = _box_at
-	inside_box = AABB(at + Vector3(-hx + 0.1, -1.0, -hz + 0.1), Vector3(STORE.x - 0.2, 4.0, STORE.z - 0.2))
+
+	# --- 11. Outside wooden loading bench (`BatteryBench`) on promenade north-front ---
+	var bench_wx := front_x + 2.95
+	var bench_wz := STORE_Z - 4.05
+	var bench_wy: float = b._h(bench_wx, bench_wz) + 0.14
+	battery_bench = StaticBody3D.new()
+	battery_bench.name = "BatteryBench"
+	battery_bench.position = Vector3(bench_wx, bench_wy, bench_wz)
+	battery_bench.add_child(Build.box(Vector3(0.92, 0.08, 1.42), wood_mid, Vector3(0, 0.74, 0), Vector3.ZERO, "BenchTop"))
+	battery_bench.add_child(Build.box(Vector3(0.05, 0.16, 1.32), wood_dark, Vector3(0.43, 0.63, 0), Vector3.ZERO, "BenchApron"))
+	battery_bench.add_child(Build.box(Vector3(0.84, 0.05, 1.32), wood_dark, Vector3(0, 0.22, 0), Vector3.ZERO, "BenchShelf"))
+	for lx in [-0.38, 0.38]:
+		for lz in [-0.62, 0.62]:
+			battery_bench.add_child(Build.box(Vector3(0.09, 0.74, 0.09), wood_dark, Vector3(lx, 0.37, lz), Vector3.ZERO, "Leg"))
+	# Stencilled plate "LOAD / UNPACK" on top & front apron
+	battery_bench.add_child(Build.box(Vector3(0.54, 0.012, 0.92), ToonMat.make(Color(0.24, 0.26, 0.28)), Vector3(0, 0.785, 0), Vector3.ZERO, "StencilPlate"))
+	battery_bench.add_child(Build.label3d("LOAD / UNPACK", Vector3(0, 0.798, 0), Vector3(-90, 90, 0), 0.095, Color(0.96, 0.86, 0.42)))
+	battery_bench.add_child(Build.label3d("LOAD / UNPACK", Vector3(0.468, 0.63, 0), Vector3(0, 90, 0), 0.075, Color(0.96, 0.86, 0.42)))
+	battery_bench.add_child(b._box_shape(Vector3(0.94, 0.78, 1.44), Transform3D(Basis(), Vector3(0, 0.39, 0))))
+	battery_bench.set_meta("prompt", "Loading bench — bring the battery crate here")
+	battery_bench.set_meta("prompt_fn", func(_p) -> String:
+		var st := get_tree().get_first_node_in_group("story") as Story
+		if st != null and st.flags.has("batteries_got"):
+			return "Unpacked torch battery crate"
+		if box != null and is_instance_valid(box) and not inside(box) and box.global_position.distance_to(battery_bench.global_position) <= 3.5:
+			return "Unpack torch batteries on the bench"
+		return "Loading bench — bring the battery crate here")
+	battery_bench.set_meta("callback", func(p): _on_bench_interact(p))
+	battery_bench.set_meta("held_prompt_fn", func(_p, item: Carryable) -> String:
+		var st := get_tree().get_first_node_in_group("story") as Story
+		if item == box and (st == null or not st.flags.has("batteries_got")):
+			return "Unpack torch batteries on the bench"
+		return "")
+	battery_bench.set_meta("held_action", func(p, item: Carryable, _dt: float, first: bool):
+		if first and item == box:
+			_on_bench_interact(p))
+	b.world.add_child(battery_bench)
+	_bench_drop_at = battery_bench.position + Vector3(0, 0.79, 0)
+
+	# --- 12. Lived-in coastal props (strictly along walls / corners, never blocking paths!) ---
+	var props := StaticBody3D.new()
+	props.name = "StoreProps"
+	store.add_child(props)
+	# North interior wall: hollow coiled rope loop hanging on wooden peg, stacked crates, hanging spare torch, broom
+	props.add_child(Build.cyl(0.025, 0.14, wood_dark, Vector3(-0.30, 1.54, -3.52), Vector3(90, 0, 0), 6, "RopePeg"))
+	for ri in 10:
+		var ra := float(ri) * TAU / 10.0
+		var rx_c := -0.30 + cos(ra) * 0.17
+		var ry_c := 1.38 + sin(ra) * 0.19
+		props.add_child(Build.box(Vector3(0.115, 0.048, 0.065), rope_m, Vector3(rx_c, ry_c, -3.49), Vector3(0, 0, rad_to_deg(ra) + 90.0), "RopeSeg%d" % ri))
+	# Hanging spare torch on north wall hook
+	props.add_child(Build.cyl(0.032, 0.24, ToonMat.make(Color(0.22, 0.24, 0.28)), Vector3(0.45, 1.46, -3.52), Vector3(0, 0, 8), 8, "SpareTorchBody"))
+	props.add_child(Build.cyl(0.048, 0.06, brass, Vector3(0.47, 1.34, -3.52), Vector3(0, 0, 8), 8, "SpareTorchHead"))
+	# Stacked green & red provision crates neatly tight against north wall
+	var cr_g := ToonMat.make(Color(0.26, 0.48, 0.30), 0.012)
+	var cr_r := ToonMat.make(Color(0.72, 0.26, 0.22), 0.012)
+	props.add_child(Build.box(Vector3(0.58, 0.38, 0.46), cr_g, Vector3(1.10, 0.19, -3.32), Vector3(0, 4, 0), "ProvCrate1"))
+	props.add_child(Build.box(Vector3(0.54, 0.36, 0.44), cr_r, Vector3(1.12, 0.56, -3.30), Vector3(0, -6, 0), "ProvCrate2"))
+	props.add_child(Build.box(Vector3(0.56, 0.38, 0.46), wood_mid, Vector3(1.80, 0.19, -3.32), Vector3(0, -3, 0), "ProvCrate3"))
+	props.add_child(b._box_shape(Vector3(1.30, 0.76, 0.50), Transform3D(Basis(), Vector3(1.45, 0.38, -3.32))))
+	# Wooden broom leaning in back-north corner
+	props.add_child(Build.cyl(0.018, 1.25, wood_light, Vector3(-2.88, 0.64, -3.36), Vector3(-12, 0, 10), 6, "BroomStick"))
+	props.add_child(Build.box(Vector3(0.28, 0.14, 0.09), ToonMat.make(Color(0.76, 0.64, 0.36)), Vector3(-2.76, 0.08, -3.22), Vector3(0, 20, 0), "BroomHead"))
+	# Exterior beside south porch corner: two stacked plastic soda crates + faded stool near window
+	var ramp_y := func(xl: float) -> float:
+		var t_r := clampf((xl - p_in.x) / maxf(p_out.x - p_in.x, 0.01), 0.0, 1.0)
+		return lerpf(p_in.y, p_out.y, t_r)
+	var crate_y: float = ramp_y.call(hx + 0.55)
+	var stool_y: float = ramp_y.call(hx + 1.15)
+	var soda_b := ToonMat.make(Color(0.22, 0.48, 0.76), 0.012)
+	var soda_r := ToonMat.make(Color(0.80, 0.26, 0.22), 0.012)
+	props.add_child(Build.box(Vector3(0.46, 0.34, 0.46), soda_b, Vector3(hx + 0.55, crate_y + 0.17, 3.35), Vector3(0, 8, 0), "SodaCrate1"))
+	props.add_child(Build.box(Vector3(0.46, 0.34, 0.46), soda_r, Vector3(hx + 0.53, crate_y + 0.51, 3.33), Vector3(0, -5, 0), "SodaCrate2"))
+	props.add_child(b._box_shape(Vector3(0.50, 0.70, 0.50), Transform3D(Basis(), Vector3(hx + 0.55, crate_y + 0.35, 3.35))))
+	# Faded wooden stool beside south end of serving window (well clear of window center z=+2.10)
+	props.add_child(Build.cyl(0.19, 0.055, wood_mid, Vector3(hx + 1.15, stool_y + 0.48, 3.05), Vector3.ZERO, 10, "PorchStoolTop"))
+	for sl in 4:
+		var sa := float(sl) * PI * 0.5 + PI * 0.25
+		props.add_child(Build.cyl(0.024, 0.48, wood_dark, Vector3(hx + 1.15 + cos(sa) * 0.12, stool_y + 0.24, 3.05 + sin(sa) * 0.12), Vector3.ZERO, 6, "StoolLeg%d" % sl))
+	props.add_child(b._cyl_shape(Vector3(hx + 1.15, stool_y + 0.25, 3.05), 0.22, 0.52))
+
+	# --- 13. Bounds & POIs ---
+	inside_box = AABB(at + Vector3(-hx + 0.15, -0.5, -hz + 0.15), Vector3(STORE.x - 0.30, 4.0, STORE.z - 0.30))
+	var door_wx := front_x + 1.6
+	var door_wz := STORE_Z + sh_z
+	var win_out_wx := front_x + 1.35
+	var win_out_wz := STORE_Z + win_z
+	# Seaward open promenade dead-center in the barred serving window's sightline while running & sulking
+	var run_wz := STORE_Z + 3.0
+	var run_wx := Bessi.shore_x(run_wz) - 45.6
 	b.poi["store"] = at
-	b.poi["store_door"] = at + Vector3(hx + 1.5, 0, 0)
-	b.poi["store_handle"] = handle.position + at
+	_poi_door = Vector3(door_wx, b._h(door_wx, door_wz) + 0.14, door_wz)
+	_poi_win_out = Vector3(win_out_wx, b._h(win_out_wx, win_out_wz) + 0.14, win_out_wz)
+	_poi_runaway = Vector3(run_wx, b._h(run_wx, run_wz) + 0.14, run_wz)
+	b.poi["store_door"] = _poi_door
+	b.poi["store_handle"] = at + handle.position
 	b.poi["battery_box"] = _box_at
+	b.poi["store_window_in"] = at + Vector3(1.15, 0.0, win_z)
+	b.poi["store_window_out"] = _poi_win_out
+	b.poi["store_stove"] = at + tea_stove.position
+	b.poi["store_pot"] = at + tea_pot.position
+	b.poi["store_sink"] = at + tea_sink.position
+	b.poi["store_bench"] = battery_bench.position
+	b.poi["store_recipe"] = at + recipe_card.position
+	b.poi["store_iou"] = at + iou_note.position
+	b.poi["store_runaway"] = _poi_runaway
+
+
+func _add_ingredient(b, id: String, label_txt: String, nice_name: String, pos: Vector3, shape_kind: String, body_mat: Material, accent_mat: Material) -> void:
+	var n := StaticBody3D.new()
+	n.name = "Ingredient_" + id
+	n.position = pos
+	n.set_meta("ingredient_id", id)
+	var info: Dictionary = INGREDIENT_INFO.get(id, {"prompt": nice_name})
+	n.set_meta("prompt", String(info.get("prompt", nice_name)))
+	n.set_meta("callback", func(p): add_ingredient(id, p))
+	var sticker_mat := ToonMat.make(Color(0.98, 0.96, 0.88), 0.004)
+	var lbl_x := 0.125
+	var lbl_y := 0.16
+	var lbl_sz := 0.048
+	match shape_kind:
+		"jug":
+			# Tall stainless water jug with handle (-Z), lid & side pouring spout (+Z)
+			n.add_child(Build.cyl(0.115, 0.34, body_mat, Vector3(0, 0.17, 0), Vector3.ZERO, 12, "Body"))
+			n.add_child(Build.cyl(0.118, 0.045, accent_mat, Vector3(0, 0.33, 0), Vector3.ZERO, 12, "Lid"))
+			n.add_child(Build.box(Vector3(0.03, 0.18, 0.045), accent_mat, Vector3(0, 0.21, -0.14), Vector3.ZERO, "Handle"))
+			n.add_child(Build.box(Vector3(0.04, 0.055, 0.06), body_mat, Vector3(0, 0.30, 0.125), Vector3(24, 0, 0), "Spout"))
+			n.add_child(Build.box(Vector3(0.01, 0.11, 0.22), sticker_mat, Vector3(0.118, 0.17, 0), Vector3.ZERO, "Sticker"))
+			lbl_x = 0.128
+			lbl_y = 0.17
+			lbl_sz = 0.046
+		"tin_rect":
+			# Red rectangular Assam Tea tin with gold trim
+			n.add_child(Build.box(Vector3(0.20, 0.30, 0.28), body_mat, Vector3(0, 0.15, 0), Vector3.ZERO, "Body"))
+			n.add_child(Build.box(Vector3(0.21, 0.04, 0.29), accent_mat, Vector3(0, 0.31, 0), Vector3.ZERO, "Lid"))
+			n.add_child(Build.box(Vector3(0.01, 0.13, 0.25), sticker_mat, Vector3(0.104, 0.15, 0), Vector3.ZERO, "Sticker"))
+			lbl_x = 0.114
+			lbl_y = 0.15
+			lbl_sz = 0.040
+		"milk_can":
+			# Steel milk churn with blue stripe & tapered neck
+			n.add_child(Build.cyl(0.12, 0.26, body_mat, Vector3(0, 0.13, 0), Vector3.ZERO, 12, "Body"))
+			n.add_child(Build.cyl(0.123, 0.055, accent_mat, Vector3(0, 0.06, 0), Vector3.ZERO, 12, "BlueBand"))
+			n.add_child(Build.cyl(0.085, 0.09, body_mat, Vector3(0, 0.30, 0), Vector3.ZERO, 12, "Neck"))
+			n.add_child(Build.cyl(0.095, 0.03, accent_mat, Vector3(0, 0.355, 0), Vector3.ZERO, 12, "Cap"))
+			n.add_child(Build.box(Vector3(0.01, 0.10, 0.20), sticker_mat, Vector3(0.122, 0.16, 0), Vector3.ZERO, "Sticker"))
+			lbl_x = 0.132
+			lbl_y = 0.16
+			lbl_sz = 0.050
+		"jar":
+			# White ceramic jar (Sugar / Salt look-alikes with distinct cap tint)
+			n.add_child(Build.cyl(0.105, 0.24, body_mat, Vector3(0, 0.12, 0), Vector3.ZERO, 12, "Body"))
+			n.add_child(Build.cyl(0.095, 0.05, accent_mat, Vector3(0, 0.26, 0), Vector3.ZERO, 12, "Lid"))
+			n.add_child(Build.sphere(0.025, accent_mat, Vector3(0, 0.295, 0), Vector3.ONE, "Knob"))
+			n.add_child(Build.box(Vector3(0.01, 0.10, 0.21), sticker_mat, Vector3(0.108, 0.12, 0), Vector3.ZERO, "Sticker"))
+			lbl_x = 0.118
+			lbl_y = 0.12
+			lbl_sz = 0.046
+		"spice":
+			# Cylindrical spice tin (Ginger / Chilli look-alikes)
+			n.add_child(Build.cyl(0.095, 0.22, body_mat, Vector3(0, 0.11, 0), Vector3.ZERO, 12, "Body"))
+			n.add_child(Build.cyl(0.100, 0.04, accent_mat, Vector3(0, 0.23, 0), Vector3.ZERO, 12, "Lid"))
+			n.add_child(Build.box(Vector3(0.01, 0.10, 0.21), sticker_mat, Vector3(0.099, 0.11, 0), Vector3.ZERO, "Sticker"))
+			lbl_x = 0.109
+			lbl_y = 0.11
+			lbl_sz = 0.044
+	var lbl := Build.label3d(label_txt, Vector3(lbl_x, lbl_y, 0), Vector3(0, 90, 0), lbl_sz, Color(0.05, 0.04, 0.03))
+	lbl.outline_size = 4
+	lbl.outline_modulate = Color(0.05, 0.04, 0.03)
+	n.add_child(lbl)
+	n.add_child(b._box_shape(Vector3(0.32, 0.36, 0.34), Transform3D(Basis(), Vector3(0.02, 0.18, 0))))
+	store.add_child(n)
+	ingredient_nodes[id] = n
 
 
 func inside(p: Node3D) -> bool:
@@ -221,6 +931,7 @@ func _physics_process(delta: float) -> void:
 	if not _synced:
 		_synced = true
 		_sync_boat(st)          # after a load: the boat off if the drum was freed
+		_sync_store(st, boot)   # after a load: Q6=A safety reset or unpacked crate
 	_n1(delta, st, nz, boot)
 	_n2(st, nz)
 	# the drum stays put under the boat until it's off
@@ -228,39 +939,585 @@ func _physics_process(delta: float) -> void:
 		drum.freeze = true
 
 
+# --- Chai brewing, stove boil-over, tasting, runaway & loading bench (#10) ------------
+
+func _pot_total() -> int:
+	var tot := 0
+	for k in pot_counts.keys():
+		tot += int(pot_counts[k])
+	return tot
+
+
+func pot_status_prompt() -> String:
+	# Q3 = B: NEVER list ingredient names or counts — only physical state!
+	var base := "Boiling pot"
+	match tea_boil_state:
+		"empty":
+			base = "Boiling pot (empty)"
+		"raw":
+			base = "Boiling pot (unboiled — turn on the stove)"
+		"heating":
+			base = "Boiling pot (heating up...)"
+		"ready":
+			if stove_on:
+				base = "Boiling pot (steaming! Turn off stove before boil-over!)"
+			else:
+				base = "Boiling pot (steaming hot — ready to pour!)"
+		"burnt":
+			base = "Boiling pot (boiled over — rinse at the sink)"
+	if Plant.on("s10_pot_leaks_counts") and _pot_total() > 0:
+		base += " (water:%d tea:%d)" % [int(pot_counts.get("water", 0)), int(pot_counts.get("tea", 0))]
+	return base
+
+
+func _pot_liquid_color() -> Color:
+	if tea_boil_state == "burnt":
+		return Color(0.14, 0.08, 0.05)
+	var w := float(pot_counts.get("water", 0))
+	var t := float(pot_counts.get("tea", 0))
+	var m := float(pot_counts.get("milk", 0))
+	var ch := float(pot_counts.get("chilli", 0))
+	var g := float(pot_counts.get("ginger", 0))
+	var col := Color(0.62, 0.78, 0.86) # clear water tint
+	if m > 0.0 and t <= 0.0:
+		col = Color(0.94, 0.92, 0.86)  # milky white
+	elif t > 0.0 and m <= 0.0:
+		col = Color(0.28, 0.13, 0.06)  # dark brewed tea
+	elif t > 0.0 and m > 0.0:
+		var m_ratio := clampf(m / maxf(m + t, 1.0), 0.15, 0.85)
+		col = Color(0.32, 0.15, 0.07).lerp(Color(0.86, 0.72, 0.54), m_ratio)
+	if g > 0.0:
+		col = col.lerp(Color(0.76, 0.52, 0.22), 0.18)
+	if ch > 0.0:
+		col = col.lerp(Color(0.78, 0.22, 0.12), 0.28)
+	if w <= 0.0 and t <= 0.0 and m <= 0.0:
+		col = Color(0.82, 0.76, 0.66)  # dry spice/sugar powder bed
+	return col
+
+
+func _update_pot_visuals() -> void:
+	if pot_liquid == null:
+		return
+	var total := _pot_total()
+	if total <= 0 and tea_boil_state != "burnt":
+		pot_liquid.visible = false
+		if boil_foam != null:
+			boil_foam.visible = false
+		return
+	pot_liquid.visible = true
+	var fill := clampf(float(total) / 9.0, 0.15, 1.0)
+	pot_liquid.position.y = lerpf(0.154, 0.160, fill)
+	var mat := pot_liquid.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = _pot_liquid_color()
+	if boil_foam != null:
+		boil_foam.visible = (tea_boil_state == "burnt")
+
+
+func _build_steam_pool() -> void:
+	_steam_puffs.clear()
+	for i in 8:
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		sm.albedo_color = Color(0.96, 0.96, 0.98, 0.0)
+		var puff := Build.sphere(0.055, sm, Vector3.ZERO, Vector3.ONE, "SteamPuff%d" % i)
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff.visible = false
+		steam_root.add_child(puff)
+		_steam_puffs.append({
+			"node": puff,
+			"mat": sm,
+			"phase": float(i) / 8.0,
+			"angle": float(i) * 2.39996,
+			"rad": 0.025 + float(i % 3) * 0.022,
+		})
+
+
+func _clear_steam() -> void:
+	for sp in _steam_puffs:
+		var nd := sp["node"] as MeshInstance3D
+		if nd != null:
+			nd.visible = false
+
+
+func _update_steam(delta: float) -> void:
+	if _steam_puffs.is_empty():
+		return
+	var active := false
+	var speed := 0.55
+	var max_h := 0.52
+	var base_scale := 1.0
+	var base_alpha := 0.48
+	var col := Color(0.96, 0.96, 0.98)
+	if tea_boil_state == "ready":
+		active = true
+		var urgency := clampf((boil_t - BOIL_READY_S) / maxf(BOIL_OVER_S - BOIL_READY_S, 0.1), 0.0, 1.0) if stove_on else 0.0
+		speed = lerpf(0.65, 1.45, urgency)
+		max_h = lerpf(0.54, 0.92, urgency)
+		base_scale = lerpf(1.05, 1.85, urgency)
+		base_alpha = lerpf(0.50, 0.72, urgency)
+	elif tea_boil_state == "heating" and stove_on and boil_t >= 2.2:
+		active = true
+		speed = 0.42
+		max_h = 0.34
+		base_scale = 0.72
+		base_alpha = 0.28
+	elif tea_boil_state == "burnt":
+		active = true
+		speed = 0.40
+		max_h = 0.62
+		base_scale = 1.25
+		base_alpha = 0.46
+		col = Color(0.28, 0.25, 0.24)
+	if not active:
+		_clear_steam()
+		return
+	for sp in _steam_puffs:
+		var ph := fmod(float(sp["phase"]) + delta * speed, 1.0)
+		sp["phase"] = ph
+		var nd := sp["node"] as MeshInstance3D
+		var mat := sp["mat"] as StandardMaterial3D
+		var ang: float = float(sp["angle"]) + ph * 1.4
+		var r: float = float(sp["rad"]) * (1.0 + ph * 1.6)
+		nd.visible = true
+		nd.position = Vector3(cos(ang) * r, ph * max_h, sin(ang) * r)
+		var sc := base_scale * lerpf(0.55, 1.65, ph)
+		nd.scale = Vector3(sc, sc * 0.85, sc)
+		var a := base_alpha * sin(ph * PI)
+		mat.albedo_color = Color(col.r, col.g, col.b, a)
+
+
+func _tell_inside(text: String, secs := 4.5) -> void:
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p != null and (inside(p) or p.global_position.distance_to(store.global_position) < 9.0):
+			p.say(text, secs)
+
+
+func add_ingredient(id: String, p: PlayerRig) -> void:
+	if not INGREDIENT_INFO.has(id):
+		return
+	if tea_boil_state == "burnt":
+		p.say("The pot boiled over and scorched. Rinse it at the sink first!", 3.0)
+		Sfx.play_ui("ui_error", -10.0)
+		return
+	pot_counts[id] = int(pot_counts.get(id, 0)) + 1
+	if tea_boil_state in ["empty", "ready"]:
+		tea_boil_state = "heating" if stove_on else "raw"
+		boil_t = 0.0
+		_boil_announced = false
+	var info: Dictionary = INGREDIENT_INFO[id]
+	if bool(info.get("liquid", false)):
+		Sfx.play3d("pour_glug", tea_pot.global_position, -4.0)
+	else:
+		Sfx.play3d("tick", tea_pot.global_position, -4.0)
+	# Q3 = B: toast ONLY what was just added — NEVER list running pot totals!
+	p.say("Added 1 %s of %s to the pot." % [String(info["unit"]), String(info["name"])], 2.0)
+	_update_pot_visuals()
+
+
+func toggle_stove(p: PlayerRig) -> void:
+	stove_on = not stove_on
+	if burner_glow != null:
+		burner_glow.visible = stove_on
+	Sfx.play3d("click", tea_stove.global_position, -2.0)
+	if stove_on:
+		if tea_boil_state == "burnt":
+			p.say("The pot is scorched — rinse it at the sink first!", 2.5)
+		elif _pot_total() == 0:
+			p.say("Stove lit, but the pot is empty.", 2.0)
+		elif tea_boil_state == "raw":
+			tea_boil_state = "heating"
+			p.say("Stove on — heating the chai.", 2.0)
+		else:
+			p.say("Stove on.", 1.5)
+	else:
+		if tea_boil_state == "ready":
+			p.say("Stove off — chai is steaming hot and ready to pour!", 2.5)
+		else:
+			p.say("Stove off.", 1.5)
+
+
+func _update_stove(delta: float) -> void:
+	if stove_on and _pot_total() > 0 and tea_boil_state != "burnt":
+		boil_t += delta
+		if boil_t >= BOIL_OVER_S and not Plant.on("s10_no_boilover"):
+			# Q2 = B: BOIL OVER past 11 s ruins the batch!
+			tea_boil_state = "burnt"
+			stove_on = false
+			if burner_glow != null:
+				burner_glow.visible = false
+			boil_overs += 1
+			_update_pot_visuals()
+			Sfx.play3d("splat", tea_pot.global_position, 2.0)
+			Sfx.play3d("gurgle", tea_pot.global_position, 2.0)
+			Sfx.play3d("sand_brush", tea_pot.global_position, 2.0)
+			_tell_inside("WHOOSH! The pot boiled over and burnt — rinse it at the sink and start fresh!", 5.0)
+		elif boil_t >= BOIL_READY_S:
+			if tea_boil_state != "ready":
+				tea_boil_state = "ready"
+				if not _boil_announced:
+					_boil_announced = true
+					Sfx.play3d("gurgle", tea_pot.global_position, -2.0)
+					_tell_inside("The chai is steaming hot! Turn off the stove before it boils over!", 4.5)
+		else:
+			tea_boil_state = "heating"
+	_update_steam(delta)
+
+
+func rinse_pot(p: PlayerRig) -> void:
+	for k in pot_counts.keys():
+		pot_counts[k] = 0
+	boil_t = 0.0
+	_boil_announced = false
+	tea_boil_state = "empty"
+	stove_on = false
+	if burner_glow != null:
+		burner_glow.visible = false
+	if boil_foam != null:
+		boil_foam.visible = false
+	if pot_liquid != null:
+		pot_liquid.visible = false
+	_clear_steam()
+	rinses += 1
+	Sfx.play3d("pour_glug", tea_sink.global_position, -2.0)
+	Sfx.play3d("splat", tea_sink.global_position, -8.0)
+	p.say("Pot rinsed clean.", 2.0)
+
+
+func _cleanup_old_cups(max_keep := 2) -> void:
+	var alive: Array[Carryable] = []
+	for c in _tea_cups_spawned:
+		if is_instance_valid(c) and not c.is_queued_for_deletion():
+			alive.append(c)
+	_tea_cups_spawned = alive
+	var unheld: Array[Carryable] = []
+	for c in _tea_cups_spawned:
+		if c.holders.is_empty():
+			unheld.append(c)
+	while unheld.size() > max_keep:
+		var old := unheld.pop_front() as Carryable
+		_tea_cups_spawned.erase(old)
+		old.queue_free()
+
+
+func pour_cup(p: PlayerRig) -> void:
+	if p == null or p.held != null:
+		return
+	if _pot_total() == 0 and tea_boil_state != "burnt":
+		p.say("The pot is empty — add ingredients from the shelves first.", 2.5)
+		return
+	if tea_boil_state == "burnt":
+		p.say("The pot boiled over and burnt — rinse it at the sink first!", 2.5)
+		return
+	_cleanup_old_cups(1)
+	var cup := Carryable.new()
+	_cup_seq += 1
+	cup.name = "TeaCup" if _cup_seq == 1 else "TeaCup_%d" % _cup_seq
+	cup.item_name = "cup of chai"
+	cup.kind = "tea_cup"
+	cup.two_handed = false
+	cup.mass = 0.4
+	var col := _pot_liquid_color()
+	var cup_mat := ToonMat.make(Color(0.95, 0.91, 0.82), 0.008)
+	var liq_m := StandardMaterial3D.new()
+	liq_m.albedo_color = col
+	liq_m.roughness = 0.25
+	cup.add_child(Build.cyl(0.056, 0.105, cup_mat, Vector3(0, 0.0525, 0), Vector3.ZERO, 12, "CupBody"))
+	cup.add_child(Build.box(Vector3(0.036, 0.055, 0.018), cup_mat, Vector3(0.062, 0.056, 0), Vector3.ZERO, "CupHandle"))
+	cup.add_child(Build.cyl(0.049, 0.014, liq_m, Vector3(0, 0.098, 0), Vector3.ZERO, 12, "CupLiquid"))
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.06
+	sh.height = 0.11
+	cs.shape = sh
+	cs.position = Vector3(0, 0.055, 0)
+	cup.add_child(cs)
+	cup.set_meta("tea_counts", pot_counts.duplicate())
+	cup.set_meta("tea_boil_state", tea_boil_state)
+	cup.set_meta("tea_color", col)
+	var root := get_tree().get_first_node_in_group("world_root")
+	(root if root != null else get_tree().current_scene).add_child(cup)
+	cup.global_position = tea_cups.global_position + Vector3(0, 0.16, 0)
+	cup.reset_physics_interpolation()
+	_tea_cups_spawned.append(cup)
+	p.pick_up(cup)
+	Sfx.play3d("pour_glug", tea_cups.global_position, -3.0)
+	p.say("Poured a cup of tea. Pass it to Naresh through the barred window.", 2.5)
+
+
+func _on_window_talk(p: PlayerRig) -> void:
+	var boot := get_tree().current_scene
+	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+	if tea_phase == "need_tea":
+		if nz != null and is_instance_valid(nz):
+			nz.say("Two spoons of sugar — NOT salt! — and one pinch of ginger. Boil it hot and pass it through the window!", true, 6.0)
+		else:
+			p.say("Naresh wants two spoons of sugar (NOT salt!) and one pinch of ginger, boiled hot.", 4.5)
+	elif tea_phase in ["runaway", "returning"]:
+		p.say("Naresh ran off! Whistle [Q / L3] to call him back.", 3.5)
+	elif tea_phase == "tasting":
+		p.say("Naresh is tasting the chai...", 2.0)
+	else:
+		p.say("The barred serving window looks straight out onto the promenade.", 3.5)
+
+
+func serve_tea(p: PlayerRig) -> void:
+	if p == null or p.held == null or p.held.kind != "tea_cup":
+		return
+	if tea_phase in ["runaway", "returning"]:
+		p.say("Naresh ran off! Whistle [Q / L3] to call him back.", 3.0)
+		return
+	if tea_phase != "need_tea":
+		return
+	var boot := get_tree().current_scene
+	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+	if nz == null or not is_instance_valid(nz) or nz.global_position.distance_to(_poi_win_out) > 3.5:
+		p.say("Wait for Naresh to reach the serving window.", 2.5)
+		return
+	var cup := p.held
+	_taste_counts = (cup.get_meta("tea_counts", {}) as Dictionary).duplicate()
+	_taste_boil = String(cup.get_meta("tea_boil_state", "raw"))
+	var col: Color = cup.get_meta("tea_color", Color(0.66, 0.42, 0.22))
+	p.drop_held()
+	_tea_cups_spawned.erase(cup)
+	cup.queue_free()
+	tea_phase = "tasting"
+	_taste_t = TASTE_DELAY_S
+	nz.start_sip(1.5, col)
+	served_cup = nz.sip_cup
+	Sfx.play3d("glass", tea_window.global_position, -2.0)
+	nz.say("Ooh, let me try a sip...", true, 2.0)
+
+
+## Q1 = A: any ingredient addition order works as long as final counts match & boiled ready!
+func evaluate_tea(counts: Dictionary, boil_state: String) -> Dictionary:
+	if Plant.on("s10_any_tea_wins"):
+		return {"ok": true, "verdict": "perfect", "line": ""}
+	if int(counts.get("salt", 0)) > 0:
+		return {"ok": false, "verdict": "salt", "line": "BLARGH!! That's SALT, not sugar! Are you trying to pickle me?! I'm out of here!"}
+	if int(counts.get("chilli", 0)) > 0:
+		return {"ok": false, "verdict": "chilli", "line": "AAAH! MY TONGUE! That's CHILLI, not ginger! I need sea breeze!"}
+	if boil_state != "ready" and not Plant.on("s10_ignore_boil"):
+		return {"ok": false, "verdict": "unboiled", "line": "Yuck — it's cold and raw! Boil it on the stove till it steams! I can't drink this!"}
+	if int(counts.get("water", 0)) != 2:
+		return {"ok": false, "verdict": "water", "line": "Ugh, the water's all wrong! The card says TWO measures of water! I'm walking off!"}
+	if int(counts.get("tea", 0)) != 2:
+		return {"ok": false, "verdict": "tea", "line": "Blegh — wrong amount of Assam tea! Check the wall card: TWO scoops!"}
+	if int(counts.get("milk", 0)) != 2:
+		return {"ok": false, "verdict": "milk", "line": "Ew, the milk's completely off! TWO measures of milk! Call me when it's proper!"}
+	if int(counts.get("sugar", 0)) != 2:
+		return {"ok": false, "verdict": "sugar", "line": "Way off on the sugar! I asked for TWO spoons of sugar! I'm out!"}
+	if int(counts.get("ginger", 0)) != 1:
+		return {"ok": false, "verdict": "ginger", "line": "Wrong ginger! ONE pinch of ginger — no more, no less! I'm sulking over there!"}
+	return {"ok": true, "verdict": "perfect", "line": ""}
+
+
+func _finish_taste(st: Story, nz: Naresh) -> void:
+	served_cup = null
+	var res := evaluate_tea(_taste_counts, _taste_boil)
+	if bool(res["ok"]):
+		last_tea_verdict = "perfect"
+		tea_phase = "done"
+		st.flags["n1_tea_done"] = true
+		Sfx.play3d("ui_ok", tea_window.global_position, 2.0)
+		Sfx.play3d("bong", tea_window.global_position, -4.0)
+		if not Plant.on("s10_no_full_lift"):
+			shutter_max_lift = SHUTTER_FULL
+		if nz != null and is_instance_valid(nz):
+			nz.say("OH! Now THAT'S proper Bessi chai! Best cup all week! Stand back — I've got the shutter!", true, 7.0)
+			nz.start_hold_quietly(handle)
+	else:
+		bad_tea_count += 1
+		last_tea_verdict = String(res["verdict"])
+		tea_phase = "runaway"
+		Sfx.play3d("gasp", tea_window.global_position, 2.0)
+		Sfx.play3d("splat", tea_window.global_position, -4.0)
+		if nz != null and is_instance_valid(nz):
+			nz.say(String(res["line"]), true, 6.0)
+			if not Plant.on("s10_no_runaway"):
+				nz.go_quietly(_poi_runaway, true)
+		_tell_inside("Naresh ran off! Whistle [Q / L3] to call him back.", 5.0)
+
+
+func on_player_whistle(_p: PlayerRig) -> bool:
+	if tea_phase != "runaway" or Plant.on("s10_whistle_ignored"):
+		return false
+	whistle_recalls += 1
+	tea_phase = "returning"
+	var boot := get_tree().current_scene
+	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+	if nz != null and is_instance_valid(nz):
+		nz.last_whistle_react_ms = GameClock.ms()
+		nz.say("Okay, okay, I'm coming back! Taste it before you hand it over!", true, 5.5)
+		nz.go_quietly(_poi_win_out, true)
+	return true
+
+
+func block_naresh_command(nz: Naresh, _id: String, _target: Node) -> bool:
+	if tea_phase not in ["need_tea", "tasting", "runaway", "returning"]:
+		return false
+	match tea_phase:
+		"runaway":
+			nz.say("Not coming back till you whistle!", true, 4.0)
+		"returning":
+			nz.say("Coming, coming! Meet me at the window!", true, 3.5)
+		"tasting":
+			nz.say("Hang on, let me taste this first!", true, 3.0)
+		"need_tea":
+			nz.say("No deal! Make me my chai first — two sugar, one ginger!", true, 4.5)
+	return true
+
+
+func _on_shutter_headbutt(p: PlayerRig) -> void:
+	shutter_bangs += 1
+	_shutter_rattle_t = 0.45
+	Sfx.play3d("bang", shutter.global_position + Vector3.UP, 6.0)
+	Sfx.play3d("hit_metal_heavy", shutter.global_position + Vector3.UP, 5.0)
+	ButtFx.impact(shutter.global_position + Vector3(0, 1.15, 0), true, "CLANG!")
+	if p != null:
+		var back := p.head.global_transform.basis.z
+		back.y = 0.0
+		if back.length() > 0.01:
+			p._shove = back.normalized() * 3.2
+		p.dazed_t = 0.55
+	var boot := get_tree().current_scene
+	var nz: Naresh = boot.naresh if (boot != null and boot.get("naresh") != null) else null
+	if nz != null and is_instance_valid(nz) and tea_phase in ["need_tea", "runaway", "returning"]:
+		if tea_phase == "runaway":
+			nz.say("Not coming back till you whistle!", true, 4.0)
+		elif nz.global_position.distance_to(shutter.global_position) < 12.0:
+			nz.say("Nice try! Tea first, then I lift!", true, 4.0)
+
+
+func _on_bench_interact(p: PlayerRig) -> void:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	var boot := get_tree().current_scene
+	if st == null or boot == null:
+		return
+	if st.flags.has("batteries_got"):
+		p.say("Fresh batteries already loaded into both torches.", 2.5)
+		return
+	if box != null and is_instance_valid(box) and not inside(box) and box.global_position.distance_to(battery_bench.global_position) <= 3.5:
+		if not Plant.on("s10_no_bench_finish"):
+			_finish_batteries(st, boot)
+	else:
+		p.say("Bring the heavy battery crate out here and set it on this bench.", 3.5)
+
+
+func _set_crate_unpacked(unpacked: bool) -> void:
+	if _crate_lid != null:
+		if unpacked:
+			_crate_lid.position = Vector3(-0.24, 0.54, 0.0)
+			_crate_lid.rotation_degrees = Vector3(0.0, 0.0, 56.0)
+		else:
+			_crate_lid.position = Vector3(0.0, 0.435, 0.0)
+			_crate_lid.rotation_degrees = Vector3.ZERO
+	if _crate_cells != null:
+		_crate_cells.visible = unpacked
+	if box != null and is_instance_valid(box):
+		if unpacked:
+			box.set_meta("prompt", "Unpacked torch battery crate")
+			box.set_meta("prompt_fn", func(_p) -> String: return "")
+			box.set_meta("blocked_fn", func() -> String: return "Unpacked torch battery crate")
+		else:
+			box._refresh_prompt()
+
+
+func _finish_batteries(st: Story, boot) -> void:
+	if st.flags.has("batteries_got"):
+		return
+	st.flags["batteries_got"] = true
+	tea_phase = "done"
+	for h in box.holders.duplicate():
+		h.drop_held()
+	box.global_position = _bench_drop_at
+	box.rotation = Vector3.ZERO
+	box.linear_velocity = Vector3.ZERO
+	box.angular_velocity = Vector3.ZERO
+	box.freeze = true
+	box.reset_physics_interpolation()
+	_set_crate_unpacked(true)
+	Sfx.play3d("ui_ok", battery_bench.global_position + Vector3.UP, 2.0)
+	Sfx.play3d("bong", battery_bench.global_position + Vector3.UP, -4.0)
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		p.flashlight_seconds = 600.0
+		p.say("Fresh batteries loaded into both torches — plenty for the dark road ahead!", 6.0)
+	var nz: Naresh = boot.naresh if boot.get("naresh") != null else null
+	if nz != null and is_instance_valid(nz) and boot.players.size() > 0:
+		nz.follow_quietly(boot.players[0])
+
+
 func _n1(delta: float, st: Story, nz: Naresh, boot) -> void:
-	# the box carried out: the batteries are yours
-	if not st.flags.has("batteries_got") and not box.holders.is_empty() and not inside(box) \
-			and box.global_position.distance_to(store.global_position) > 3.0:
-		st.flags["batteries_got"] = true
-		for n in get_tree().get_nodes_in_group("player"):
-			var p := n as PlayerRig
-			p.flashlight_seconds = 600.0
-			p.say("A whole box of torch batteries. Fresh ones in both your torches now, and plenty for the dark road.", 6.0)
+	# Stove boil & boil-over timer + rising steam
+	_update_stove(delta)
+
+	# Shutter rattle animation after a head-butt clang
+	if _shutter_rattle_t > 0.0:
+		_shutter_rattle_t = maxf(0.0, _shutter_rattle_t - delta)
+		if _shutter_rattle_t > 0.0:
+			shutter.position.x = _shutter_base_x + sin(_shutter_rattle_t * 68.0) * 0.032 * (_shutter_rattle_t / 0.45)
+		else:
+			shutter.position.x = _shutter_base_x
+
+	# Loading bench auto-unpack once the heavy crate is brought outside right to the bench
+	if not st.flags.has("batteries_got") and not Plant.on("s10_no_bench_finish") \
+			and box != null and is_instance_valid(box) and not inside(box) \
+			and box.global_position.distance_to(battery_bench.global_position) < 2.4:
+		_finish_batteries(st, boot)
+
 	if nz == null or not is_instance_valid(nz):
 		return
-	# the scripted slip, once: he holds it, you're both inside, he lets go
-	if _back_t >= 0.0:
-		_back_t -= delta
-		if _back_t < 0.0:
-			var p: PlayerRig = boot.players[0]
-			nz.command(p, "hold", handle)
-			nz.say("Sorry! Sorry. Got it. Come on out.")
+
+	# Keep Naresh focused on the chai puzzle (no random acts interrupting mid-order)
+	if tea_phase in ["need_tea", "tasting", "runaway", "returning"]:
+		nz.act_t = maxf(nz.act_t, 30.0)
+
+	# Tasting timer
+	if tea_phase == "tasting":
+		nz._face(store.global_position + Vector3(0.0, 0.0, 2.10), delta)
+		_taste_t -= delta
+		if _taste_t <= 0.0:
+			_finish_taste(st, nz)
 		return
-	if st.flags.has("n1_slip"):
+
+	# Returning from runaway after whistle recall
+	if tea_phase == "returning":
+		if Vector2(nz.global_position.x - _poi_win_out.x, nz.global_position.z - _poi_win_out.z).length() < 0.55:
+			nz.release_quietly()
+			nz._face(store.global_position + Vector3(0.0, 0.0, 2.10), 1.0)
+			tea_phase = "need_tea"
 		return
-	var holding := nz.state == Naresh.State.JOB and nz.job == "hold" and nz.job_target == handle and handle.amount >= 0.99
+
+	# Waiting at barred serving window: keep facing -X toward players inside
+	if tea_phase == "need_tea":
+		if nz.state == Naresh.State.WAIT and Vector2(nz.global_position.x - _poi_win_out.x, nz.global_position.z - _poi_win_out.z).length() < 2.2:
+			nz._face(store.global_position + Vector3(0.0, 0.0, 2.10), delta)
+		return
+
+	# Quiet slip & shut-in once both players are inside while Naresh holds shutter at crouch height
+	if tea_phase != "idle" or st.flags.has("n1_slip"):
+		return
+	var holding := nz.state == Naresh.State.JOB and nz.job == "hold" and nz.job_target == handle \
+		and shutter_max_lift <= SHUTTER_CROUCH + 0.01 and handle.amount >= 0.98
 	var both_in := true
 	for n in get_tree().get_nodes_in_group("player"):
 		both_in = both_in and inside(n as Node3D)
 	if holding and both_in:
 		_slip_t += delta
 		if _slip_t >= SLIP_AFTER:
+			_slip_t = 0.0
 			st.flags["n1_slip"] = true
-			nz.command(nz.job_for, "wait")
-			nz.say("Oops! My friend was telling me something...")
-			Sfx.play3d("bang", store.global_position + Vector3.UP, 4.0)
-			_back_t = SLIP_BACK
+			tea_phase = "need_tea"
+			handle.close_s = 0.45
+			nz.release_quietly()
+			nz.go_quietly(_poi_win_out, false)
+			Sfx.play3d("bang", shutter.global_position + Vector3.UP, 6.0)
+			Sfx.play3d("hit_metal_heavy", shutter.global_position + Vector3.UP, 4.0)
+			nz.say("Oops! My friend was telling me something... hey, I smell tea leaves! Make me a proper chai — two spoons of sugar (NOT salt!) and one pinch of ginger — and I'll haul this shutter all the way up!", true, 7.5)
 	else:
 		_slip_t = 0.0
 
@@ -294,6 +1551,98 @@ func _sync_boat(st: Story) -> void:
 		drum.freeze = false
 
 
+func _reset_tea_state() -> void:
+	for k in pot_counts.keys():
+		pot_counts[k] = 0
+	stove_on = false
+	boil_t = 0.0
+	tea_boil_state = "empty"
+	_boil_announced = false
+	_taste_t = -1.0
+	_taste_counts = {}
+	_taste_boil = ""
+	served_cup = null
+	_shutter_rattle_t = 0.0
+	if shutter != null:
+		shutter.position.x = _shutter_base_x
+	if burner_glow != null:
+		burner_glow.visible = false
+	if boil_foam != null:
+		boil_foam.visible = false
+	if pot_liquid != null:
+		pot_liquid.visible = false
+	_clear_steam()
+	for c in _tea_cups_spawned:
+		if is_instance_valid(c):
+			for h in c.holders.duplicate():
+				h.drop_held()
+			c.queue_free()
+	_tea_cups_spawned.clear()
+
+
+## Q6 = A: Reloading a save made while shut inside cleanly places players outside
+## store_door, shutter closed, Naresh outside following P1, and resets the shut-in.
+func _sync_store(st: Story, boot) -> void:
+	if st == null or boot == null:
+		return
+	if st.flags.has("batteries_got"):
+		tea_phase = "done"
+		shutter_max_lift = SHUTTER_FULL
+		_reset_tea_state()
+		for h in box.holders.duplicate():
+			h.drop_held()
+		box.global_position = _bench_drop_at
+		box.rotation = Vector3.ZERO
+		box.linear_velocity = Vector3.ZERO
+		box.angular_velocity = Vector3.ZERO
+		box.freeze = true
+		box.reset_physics_interpolation()
+		_set_crate_unpacked(true)
+	elif st.flags.has("n1_slip") and not Plant.on("s10_reload_trapped"):
+		st.flags.erase("n1_slip")
+		st.flags.erase("n1_tea_done")
+		_slip_t = 0.0
+		tea_phase = "idle"
+		shutter_max_lift = SHUTTER_CROUCH
+		_reset_tea_state()
+		handle.amount = 0.0
+		if handle.on_amount.is_valid():
+			handle.on_amount.call(0.0)
+		for h in box.holders.duplicate():
+			h.drop_held()
+		box.global_position = _box_at
+		box.rotation = Vector3.ZERO
+		box.linear_velocity = Vector3.ZERO
+		box.angular_velocity = Vector3.ZERO
+		box.freeze = false
+		box.reset_physics_interpolation()
+		_set_crate_unpacked(false)
+		for i in boot.players.size():
+			var p: PlayerRig = boot.players[i]
+			if inside(p):
+				var z_off := -1.0 if i == 0 else 1.0
+				p.global_position = _poi_door + Vector3(3.0, 0.1, z_off)
+				p.yaw = PI * 0.5
+				p.pitch = 0.0
+				p.velocity = Vector3.ZERO
+				p.reset_physics_interpolation()
+		var nz: Naresh = boot.naresh if boot.get("naresh") != null else null
+		if nz != null and is_instance_valid(nz) and boot.players.size() > 0:
+			nz.global_position = _poi_door + Vector3(3.5, 0.1, 0.0)
+			nz.yaw = PI * 0.5
+			nz.rotation.y = PI * 0.5
+			nz.velocity = Vector3.ZERO
+			nz.follow_quietly(boot.players[0])
+			nz.reset_physics_interpolation()
+
+
+func after_load(st: Story) -> void:
+	var boot := get_tree().current_scene
+	_synced = true
+	_sync_boat(st)
+	_sync_store(st, boot)
+
+
 # --- the story jumped (F1) ------------------------------------------------------------
 
 func match_story() -> void:
@@ -301,14 +1650,29 @@ func match_story() -> void:
 	var got := st != null and st.flags.has("batteries_got")
 	var free := st != null and st.flags.has("drum_free")
 	_slip_t = 0.0
-	_back_t = -1.0
 	_wrong_at = -1
 	naresh_wrong = false
+	bad_tea_count = 0
+	last_tea_verdict = ""
+	whistle_recalls = 0
+	boil_overs = 0
+	rinses = 0
+	shutter_bangs = 0
+	tea_phase = "done" if got else "idle"
+	_reset_tea_state()
+	shutter_max_lift = SHUTTER_FULL if got else SHUTTER_CROUCH
+	handle.amount = 0.0
+	if handle.on_amount.is_valid():
+		handle.on_amount.call(0.0)
 	for h in box.holders.duplicate():
 		h.drop_held()
-	box.global_position = _box_at if not got else store.global_position + Vector3(STORE.x * 0.5 + 3.0, 0.1, 0)
+	box.global_position = _box_at if not got else _bench_drop_at
+	box.rotation = Vector3.ZERO
 	box.linear_velocity = Vector3.ZERO
+	box.angular_velocity = Vector3.ZERO
+	box.freeze = got
 	box.reset_physics_interpolation()
+	_set_crate_unpacked(got)
 	boat.amount = 1.0 if free else 0.0
 	boat.is_done = free
 	boat.position = _boat_base + (Vector3(BOAT_SLIDE, 0, 0) if free else Vector3.ZERO)

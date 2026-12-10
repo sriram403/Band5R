@@ -6,11 +6,16 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **#10 The store shutter (N1, Bessi beach): handed to a fresh Gemini 4 Neon (high) thread (the user: A, 2026-12-09 21:29 IST).**
-      Hand-over + LIVE STATUS: `notes/handoff_shutter.md`. Three-gate order: inspect built store shutter
-      (`BessiTasks.gd`, `DevMenu` row 10, `t_shutter`) -> Gate 1 proposal (10/10, repeats, S-ideas, A/B questions) ->
-      Gate 2 role view -> Gate 3 build in dedicated worktree on D: (`../shutter`, `g19`) + planted-bug proofs + fresh
-      recorded walk.
+- [~] **#10 The store shutter / Chai for the Shutter (N1, Bessi beach): BUILT, PROVED (11/11) & RECORDED on `..\shutter` (branch `g19`, 2026-12-10, Gemini 4 Neon high) — waiting on user video review & play-test before merge/push.**
+      4 fresh Neon jobs (~1 h 35 min active): lived-in Bessi Stores (`6.5x3.4x7.6 m`, tiled floor, bolted chain pulley,
+      barred serving window, tea counter/stove/pot/cups/sink, wall recipe card, IOU note, 7 crisp labelled jars incl. Salt
+      & Chilli decoys, front-labelled Battery Crate, outside `LOAD / UNPACK` bench, south car park van jump), full any-order
+      chai brewing with hidden pot counts, 5 s boil / 11 s boil-over foam & sink rinse, bad-tea runaway dead-center through
+      window & whistle recall, perfect chai full-height (`2.25 m`) shutter lift, solo heavy-carry partner step-along, outside
+      bench unpack (6 gleaming yellow D-cells, 600 s torches, `#11` hand-off), and Q6=A mid-shut-in reload safety.
+      11/11 planted-bug proofs PROVED, 8/8 Bessi regression suite PASS (`photo8_world/mech`, `roses9_world/mech`,
+      `bessi_jumps`, `shutter`, `boat`, `step_jumps`), unbroken `01:12` video (`appdata/videos/shutter10_puzzle_only.mp4`).
+      Records: `notes/handoff_shutter.md`, `notes/shutter/job1..4_result.md`.
 - [x] **#9 The Five Roses (Bessi beach): APPROVED, MERGED into `main` and pushed (2026-12-09, Gemini 4 Neon high).**
       User picked Neon after side-by-side A/B vs Claude Opus 5.5 (`../roses`, `g18`), watched the `01:58` unbroken video
       and play-tested (`"all good, ur pics"`). Built in ~1 h 19 min across 4 fresh Neon jobs: cleared sandy footprint

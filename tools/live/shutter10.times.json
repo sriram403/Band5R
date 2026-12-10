@@ -1,0 +1,38 @@
+{
+ "01_arrive_and_hold": {
+  "date": "2026-12-10",
+  "game_s": 9.284,
+  "hash": "f0d68b0abf20f854",
+  "run": "shutter10_20261210_121629_2544"
+ },
+ "02_crouch_in_and_shut_in": {
+  "date": "2026-12-10",
+  "game_s": 8.967,
+  "hash": "82d074aa4583f792",
+  "run": "shutter10_20261210_121629_2544"
+ },
+ "03_coop_chai_brewing": {
+  "date": "2026-12-10",
+  "game_s": 20.899,
+  "hash": "a1a91950d882d1f5",
+  "run": "shutter10_20261210_121629_2544"
+ },
+ "04_boil_chai_on_stove": {
+  "date": "2026-12-10",
+  "game_s": 8.134,
+  "hash": "15add880865d84ad",
+  "run": "shutter10_20261210_121629_2544"
+ },
+ "05_pour_serve_and_full_lift": {
+  "date": "2026-12-10",
+  "game_s": 8.15,
+  "hash": "e457996df31f5d17",
+  "run": "shutter10_20261210_121629_2544"
+ },
+ "06_coop_carry_out_and_unpack": {
+  "date": "2026-12-10",
+  "game_s": 14.2,
+  "hash": "8e64a6a7d558f0bc",
+  "run": "shutter10_20261210_121629_2544"
+ }
+}
