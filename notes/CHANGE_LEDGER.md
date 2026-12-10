@@ -1824,3 +1824,49 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   - Unbroken fresh 25 fps recorded walkthrough `tools/record_walk.sh roses --fresh` (`roses_20261209_204949_18920`,
     5/5 steps PASS, 0 joins, 0 script errors) -> `appdata/videos/roses_puzzle_only.mp4` (`01:58.6`, 1600x900 @ 25 fps
     H.264 + AAC 48 kHz stereo); all 5 contact-sheet frame grids inspected visually. Detail in `notes/roses_neon/job4_result.md`.
+
+## 2026-12-10 #10 The store shutter / Chai for the Shutter (Bessi beach rebuild, Jobs 1-4, branch `g19`: `306f489`, `ae18835`, `3c07622`, `aa7179c`)
+- **What changed:**
+  - **Job 1 (`306f489`) — Lived-in Bessi Stores, Bolted Chain Pulley, Chai Kitchen Props & Fixed Arrival Jump:**
+    `BessiTasks.gd`, `DevMenu.gd`, `PlayTest.gd`. Replaced bare `4x3 m` red greybox & floating yellow stick at `STORE_Z = 700.0`
+    with spacious lived-in **Bessi Stores** (`6.5 x 3.4 x 7.6 m`, tiled concrete floor + threshold ramp, weathered coastal
+    plaster, awning + warm porch bulb, framed `"BESSI STORES · CHAI · TORCHES · BATTERIES"` fascia sign, wide rolling shutter
+    with upper roller hood & dynamic `SHUTTER_CROUCH = 1.28 m` / `SHUTTER_FULL = 2.25 m`, wall-mounted iron chain-pulley box
+    + hanging chain + hollow brass ring, barred front serving window with pass-through slot, L-shaped tea counter with
+    `TeaStove`, `TeaPot`, `TeaCups`, `TeaSink`, cash tin + `StoreIOUNote`, south-wall framed `RecipeCard`, 2-tier pantry shelves
+    with 7 distinct labelled containers (`water`, `tea`, `milk`, `sugar`, `salt`, `ginger`, `chilli`), upgraded front-labelled
+    `BatteryBox` on `StockPallet`, outside `LOAD / UNPACK` `BatteryBench`). Added `DevMenu._shutter_jump()` (van cleanly in
+    `bessi_van_park`, players side-by-side facing store, Naresh nearby, dusk mood `0.4`, partial `120 s` torches). Kept `#11`
+    (`UpturnedBoat` / `BoatDrum`) 100% untouched.
+  - **Job 2 (`ae18835`) — Chai Brewing, Boil-Over Stove, Naresh Runaway & Whistle Recall, Full-Height Carry & Save/Load:**
+    `BessiTasks.gd`, `Naresh.gd`, `Carryable.gd`, `PlayerRig.gd`, `Story.gd`, `SaveGame.gd`, `PlayTest.gd`. Implemented
+    two-handed raised chain-grip pose & window `SipCup` pose on `Naresh`, quiet shut-in (zero `"I'll wait here"` spam),
+    closed-shutter head-butt clang/rattle (nothing opens shutter other than right chai), any-order exact chai recipe
+    (`2 Water, 2 Assam Tea, 2 Milk, 2 Sugar, 1 Ginger`, avoiding `Salt` & `Chilli`, Q1=A), physical-only `TeaPot` prompts
+    hiding counts (Q3=B), glowing `TeaStove` with `5 s` steaming ready window & `11 s` boil-over foam/scorch requiring `TeaSink`
+    rinse (Q2=B), ceramic `TeaCup` pour & barred-window serve -> specific priority taste clues -> bad-tea runaway dead-center
+    through barred window -> whistle (`Q / L3`) recall -> perfect chai full-height (`2.25 m`) shutter haul, `SNAG_DISTANCE_COOP = 3.2`
+    + solo TAB inactive-partner step-along during 2-man heavy carry, outside `BatteryBench` crate unpack (propped lid + 6 gleaming
+    yellow D-cells, both torches refilled to `600 s`, `#11` hand-off), and Q6=A mid-shut-in reload safety (`after_load`).
+  - **Job 3 (`3c07622`) — 11 Focused Checks, 11/11 Planted-Bug Proofs, Split-Screen UI Polish & Zero Bessi Regressions:**
+    `Plant.gd`, `BessiTasks.gd`, `PlayTest.gd`, `tools/test_plan.sh`, `tools/method/prove_shutter10.py`. Registered & proved all
+    11 plants (`s10_jump_van_behind`, `s10_pot_leaks_counts`, `s10_no_boilover`, `s10_any_tea_wins`, `s10_ignore_boil`,
+    `s10_no_runaway`, `s10_whistle_ignored`, `s10_no_full_lift`, `s10_no_bench_finish`, `s10_reload_trapped`, `s10_no_solo_step`);
+    shortened steaming boil-over prompt for 800 px split panes & darkened parchment/ink contrast under torchlight.
+  - **Job 4 (`aa7179c`) — Full Real-Input Split-Screen Co-op Clean Walk & Unbroken 25 fps Recorded Video:**
+    `tools/live/make_shutter10.py`, `tools/live/shutter10.json`, `tools/live/shutter10.times.json`. 100% real keyboard + pad
+    inputs (`407` sent, `0` dropped, zero teleports, clean run), trimmed cleanly at `5.72 s` (`0` F1 menu frames).
+- **What it could break (our guess):**
+  - Any older script expecting `#10` (`batteries`) to auto-reopen the shutter after 4 s without serving tea, or expecting the
+    van parked behind the store instead of `bessi_van_park` (`t_shutter`, `t_step_jumps`, and Bessi journey N1 block all updated).
+  - Solo one-keyboard two-handed heavy carries now auto-step the inactive partner side-by-side (`PlayerRig._walk`); gamepad
+    two-player mode remains 100% manual (`boat` and `shutter` verified green).
+- **Covered by:**
+  - Compile check: `tools/run_game.sh --headless --import` — 0 script errors.
+  - `python tools/method/prove_shutter10.py` (2 lanes): clean `shutter10_world` (4/4 PASS) & `shutter10_mech` (10/10 PASS),
+    **11 / 11 planted bugs PROVED** (0 script errors).
+  - Full Bessi regression suite: `photo8_world,photo8_mech,roses9_world,roses9_mech,bessi_jumps,shutter,boat,step_jumps` —
+    **8 / 8 PASS, 0 failures, 0 script errors**.
+  - Unbroken fresh 25 fps recorded walkthrough `tools/record_walk.sh shutter10 --fresh` (6/6 steps PASS, 0 joins) ->
+    `appdata/videos/shutter10_puzzle_only.mp4` (`01:12`, 1600x900 @ 25 fps H.264 + AAC 48 kHz); `shutter10_first_frame.jpg` and
+    full 5x5 `shutter10_grid.jpg` inspected visually. Detail in `notes/shutter/job1..4_result.md`.
