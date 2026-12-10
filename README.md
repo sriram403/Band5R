@@ -46,7 +46,12 @@ See `FUTURE.md` for ideas planned after the demo.
 ## Running it
 
 Double-click **`Play.bat`**. The world takes several seconds to generate. The title menu
-offers **New game / Load game / Quit** (W/S or arrows + Enter; D-pad + A on a pad).
+offers **New game / Load game / Settings / Quit** (W/S or arrows + Enter; D-pad + A on a pad).
+
+**Settings** (title or pause menu; A/D or Left/Right change a row, saved at once): graphics
+preset (High / Balanced / Low), edge smoothing, shadows, ambient shading, frame rate,
+fullscreen and mouse sensitivity. Use **Low** when another program, such as a local AI
+model, is using most of the graphics card: it keeps the game smooth while sharing it.
 
 There is no export/`.exe` build yet; that comes with the finished demo.
 

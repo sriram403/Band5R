@@ -1262,7 +1262,7 @@ func t_look() -> void:
 	boot._refresh_overlay()
 	boot.overlay.visible = true
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Load game", "Quit"], "the title menu offers New game / Load game / Quit")
+	check(boot._menu_items() == ["New game", "Load game", "Settings", "Quit"], "the title menu offers New game / Load game / Settings / Quit")
 	await shot("title")
 	boot.menu = ""
 	boot.overlay.visible = false
@@ -1275,8 +1275,44 @@ func t_look() -> void:
 	check(boot.menu == "load" and boot._menu_items().size() == SaveGame.SLOTS + 1, "Load game lists the three journal slots")
 	await tap(KEY_ESCAPE)
 	check(boot.menu == "pause", "ESC goes back from the load list")
-	boot.story.flags["test_progress"] = true
+	# Settings: the Low preset takes the players' views off MSAA, shadows to 2 splits, SSAO off;
+	# ESC comes back to the pause menu on "Settings". The file on disk is left as it was.
+	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
+	var had_cfg := FileAccess.file_exists(GameSettings.PATH)
+	var old := [boot.settings.anti_aliasing, boot.settings.shadows, boot.settings.ambient_shading, boot.settings.fullscreen]
 	boot.menu_sel = 2
+	boot._menu_accept()
+	check(boot.menu == "settings" and boot._menu_items()[-1] == "Back", "Settings opens from the pause menu")
+	await shot("settings")
+	boot.settings.set_preset(0)
+	boot._settings_adjust(0, 1)
+	boot._settings_adjust(0, 1)
+	var set_sun := boot.world.get_node_or_null("Sun") as DirectionalLight3D
+	var set_env := (boot.world.get_node_or_null("Environment") as WorldEnvironment).environment
+	check(boot.settings.preset_name().begins_with("Low") and boot.viewports[0].msaa_3d == Viewport.MSAA_DISABLED \
+		and boot.viewports[0].screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA and not set_env.ssao_enabled \
+		and set_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "the Low preset turns MSAA, SSAO and far shadows down")
+	boot._settings_adjust(0, 1)
+	check(boot.settings.preset_name() == "High" and boot.viewports[0].msaa_3d == Viewport.MSAA_4X and set_env.ssao_enabled, "High puts them back")
+	boot._settings_adjust(1, 1)
+	check(boot.settings.preset_name() == "Balanced" and boot.viewports[0].msaa_3d == Viewport.MSAA_2X, "High with 2x MSAA is Balanced")
+	boot._settings_adjust(3, 1)
+	check(boot.settings.preset_name() == "Custom" and not set_env.ssao_enabled, "a mix no preset has shows as Custom")
+	await tap(KEY_ESCAPE)
+	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Settings", "ESC goes back from Settings to the pause menu")
+	GameSettings.new().apply_graphics(boot)        # tests run on the default look
+	boot.settings.anti_aliasing = old[0]
+	boot.settings.shadows = old[1]
+	boot.settings.ambient_shading = old[2]
+	boot.settings.fullscreen = old[3]
+	if had_cfg:
+		var f := FileAccess.open(GameSettings.PATH, FileAccess.WRITE)
+		f.store_string(cfg_before)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
+	boot.story.flags["test_progress"] = true
+	boot.menu_sel = 3
 	boot._menu_accept()
 	check(boot.menu == "quit_confirm", "quitting with unsaved progress asks first")
 	await tap(KEY_ESCAPE)

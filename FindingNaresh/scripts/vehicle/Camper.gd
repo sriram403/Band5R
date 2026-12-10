@@ -1119,6 +1119,23 @@ func _physics_process(delta: float) -> void:
 			swap_roles()
 			return
 
+	drive_forces(delta, throttle_in, brake_in, steer_in)
+	_update_parked(delta, speed)
+	_safety_net(delta)
+
+	_update_condition(delta, speed, throttle_in)
+	_update_visuals(delta, speed, fwd_speed)
+	_update_phone_charger()
+	_check_pedestrians(speed)
+	if attack != null:
+		attack.tick(delta, speed, throttle_in)
+
+
+## Steering, engine and brakes from the pedals: the part of the tick that moves the van. Also run on its own by the
+## online co-op test's joining game (net/NetCoop.gd) to predict the van while its Player 2 drives.
+func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: float) -> void:
+	var speed := linear_velocity.length()
+	var fwd_speed := -global_transform.basis.z.dot(linear_velocity)
 	# steering: less lock the faster you go, springs back to centre
 	var lock: float = lerp(STEER_MAX, STEER_MIN, clampf(speed / 24.0, 0.0, 1.0))
 	var target := steer_in * lock
@@ -1159,16 +1176,7 @@ func _physics_process(delta: float) -> void:
 		set_parking_brake(false)
 	if parking_brake:
 		b = maxf(b, HANDBRAKE_FORCE)
-	_update_parked(delta, speed)
-	_safety_net(delta)
 	brake = b
-
-	_update_condition(delta, speed, throttle_in)
-	_update_visuals(delta, speed, fwd_speed)
-	_update_phone_charger()
-	_check_pedestrians(speed)
-	if attack != null:
-		attack.tick(delta, speed, throttle_in)
 
 
 func _update_condition(delta: float, speed: float, throttle_in: float) -> void:

@@ -1649,3 +1649,77 @@ happened, the fix, and the habit to keep.
   interactables (`bag`, `notebook`) on interact-only layer `4` (`a0508b2`). Habit: hiding a `Node3D` in Godot never
   disables child `StaticBody3D` colliders — always disable shapes alongside `visible = false`, and always prove walkable
   layouts with a real-input walk, never only `place_player`.
+
+- **2026-12-05 (online co-op test), snapshots stamped with the PC clock made the joiner's van jerky.** Assumed: the
+  host's wall-clock time when a snapshot is built is the time it shows. Reality: physics ticks run in bursts (two or
+  three back to back in one drawn frame at 144 fps), so ticks 16 ms apart in the game were stamped ~1 ms apart; the
+  joiner, interpolating on those stamps, drew 8.3 % of its frames uneven (step >25 % off a smooth one). Fix: stamp
+  with the simulation clock (first tick's PC time + ticks / 60, `NetCoop.sim_now`): 1.9 %. Habit: anything that
+  replays simulation states (net snapshots, recordings) is timed by the simulation's own clock, never the PC's.
+- **2026-12-05, this PC has no ffmpeg and no Python** (notes from the other PC assume both). Videos here: save frames
+  from the game, then play them through Godot's own Movie Maker (`--write-movie x.avi`, MJPEG); analysis in GDScript
+  run with `-s`.
+- **2026-12-05 (online co-op prediction), a switched-off node's bodies leave the physics.** Assumed: the joiner's
+  world being off (process mode DISABLED) still leaves its floors and walls solid. Reality: Godot's default
+  `disable_mode` (REMOVE) takes every body of a disabled node out of the space: a predicted Player 2 would walk on
+  nothing. Fix: `NetCoop._keep_collision` (static bodies and players KEEP_ACTIVE, rigid bodies MAKE_STATIC, areas
+  left out so no trigger runs game logic). Habit: switching a subtree off to "only draw it" also switches its
+  collision off: say which bodies must stay.
+- **2026-12-05, repeating the last input when none came put the host a step AHEAD.** Assumed: the host reusing the
+  last packet on a tick with none is harmless (it was, before prediction). Reality: with the joiner predicting, every
+  such tick was one extra 7 cm step on the host: 34 corrections in one 0 ms run. Fix: Player 2 on foot waits that tick
+  (`PlayerRig.net_hold`); behind by more than 3 packets, the host walks an extra step (`host_extra_step`). Habit: with
+  prediction the host must apply exactly the client's steps, one each, never invent one.
+- **2026-12-05, input packets do get lost on localhost.** Assumed: unreliable packets between two windows on one PC
+  all arrive. Reality: a step number now and then never reached the host (unreliable_ordered drops an older packet
+  that arrives after a newer one): the host one step behind, a 7 cm correction each time (38 in one walk). Fix: each
+  packet carries the 2 steps before it (`INPUT_REDUNDANCY`): 0 corrections. Habit: an input stream that a prediction
+  relies on is sent with redundancy, never one copy per step.
+- **2026-12-05, `linear_velocity +=` on a VehicleBody3D sank it.** Assumed: nudging a body's velocity from
+  `_physics_process` adds to it. Reality: the node's `linear_velocity` is the value read at the start of the tick;
+  writing it back wiped that tick's suspension push (applied after the read), so the joiner's van sank 36 cm onto its
+  belly and stuck with the throttle floored. A tiny teleport each tick was harmless (tested on its own). Fix: velocity
+  corrections as impulses (`apply_central_impulse`, `apply_torque_impulse`), height / pitch / roll left to the
+  suspension. Also: a van coming back from MAKE_STATIC is asleep and `engine_force` wakes nothing (`can_sleep` off
+  while predicting). Habit: correct a vehicle with impulses on the ground plane; test a correction with it switched
+  off first (`--vannocorr` showed the bare prediction within 3 cm of the host).
+- **2026-12-05, seated players' capsules fought the live van on the joiner.** The joiner set seats from snapshots
+  without turning the capsule off (PlayerRig.enter_seat does): once the van was a live body it tumbled (60-250 deg
+  errors). Fix: `_set_seat` disables the Collider. Habit: code that copies a state change (seat) must copy all of it.
+- **2026-12-05, the probes timed drift, not reactions.** The van rolled at ~0.3 m/s into P2's throttle (the brake
+  phase ended under 0.5 m/s), and after the board teleport it hung frozen 0.9 m up until the drive began, then dropped:
+  "2 cm" read 65-85 ms before any input could act; P1's teleport read as a 1 ms walk. Fix: stop fully (handbrake),
+  settle after the teleport (`snap_visuals`), probe P1 0.5 s after its teleport. Habit: a latency probe starts from a
+  thing at rest, and a baseline (the host's own player) runs through the same probe.
+- **2026-12-05, "under 150 ms to see the van move" at 10 cm is the van's own physics.** From standstill the van needs
+  ~150-200 ms to move 10 cm with no network at all (7000 N on 2150 kg, plus the vehicle's one-tick force lag); walking
+  needs ~40 ms. So the targets are read at 2 cm (the first visible move), next to the host's own player on the same
+  probe; 10 cm stays in the table to compare with the first numbers.
+- **2026-12-05, a frozen van's velocity reads stale.** Assumed: `linear_velocity` of a frozen VehicleBody3D is 0.
+  Reality: it keeps the last value from before the freeze, so the script's "board when the van has stopped" waited
+  forever in the full run (killed after watching it stall). Fix: `c.freeze or speed < 0.05`. Habit: read `freeze`
+  before trusting a body's velocity.
+- **2026-12-05, `get_global_transform_interpolated()` on a node with interpolation OFF can return a stale value.**
+  Assumed: with physics interpolation off it just returns `global_transform`. Reality (likely; seen in the numbers):
+  the logged van on the joiner during P1's lap read ~12 ms further behind and 15 % "uneven" (1.8 % before) although
+  the van code for that part had not changed. Fix: log the interpolated transform only while the van is predicted
+  (interpolation on), else `global_position`. Habit: when a metric moves on a part you did not touch, suspect the
+  measuring first, then check with a picture.
+- **2026-12-05, the smoothness target was a guess.** "Under 3 % uneven frames" for P2 walking failed at 0 and 200 ms
+  lag (3.8 / 4.7 %) with zero corrections, i.e. the PC's own frame pacing with two games open. Fix: P1 walking on the
+  host (no network, drawn, wall clock) is now logged and the check is "P2 no more than 1.5 points worse than that".
+  Habit: a smoothness limit is set against a local baseline measured the same way, never a round number.
+- **2026-12-05, the frame-saving (CAPTURE=1) run is not a measuring run.** Saving every frame made the host's own P1
+  17.8 % uneven (3-5 % normally) and bunched the joiner's input packets: 3 doubled / 5 dropped host steps, and the
+  predicted van drifted up to 25 cm (eased out) at 200 ms lag, against 1.2 cm in the plain 200 ms run. Habit: take the
+  numbers from plain runs; the capture run is for the picture only.
+
+- **2026-12-06, switching branches in one checkout.** Assumed: checking out another branch and back leaves the game
+  runnable. Reality: running the game on the settings-menu branch rebuilt Godot's class list without the online
+  classes; back on the online branch Boot.gd failed ("NetCoop not declared"). Fix: `tools/run_game.sh --headless
+  --import` rebuilds the list. Habit: after a branch switch that adds or removes `class_name` scripts, run the import
+  once before launching.
+- **2026-12-06, menu mouse.** Assumed: RichTextLabel `[url]` links give menu hover / click for free. Reality: no
+  `meta_hover_started` / `meta_clicked` from injected mouse events (couldn't prove they work, so not relied on).
+  Fix: Boot works out the entry under the mouse from the line positions (`_menu_entry_at`); checked with injected
+  events (hover finds every entry, click opens Settings, click / right-click step a value, Back returns).

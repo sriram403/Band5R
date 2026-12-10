@@ -207,6 +207,13 @@ const WET_S := 40.0
 var _shove := Vector3.ZERO             ## a stagger from being butted, dying away
 var _push_hold := 0.0
 var _coop_side_sign := 0.0             ## solo TAB heavy-carry side offset (+1 right / -1 left) (#10)
+## Online co-op test (net/NetCoop.gd), the joining game only: this rig is Player 2's PREDICTED body. `_walk` then
+## only moves it (the same movement code as the host's), with no sounds, noises, pushes, boosts or toggles: the
+## host does those, and a correction from the host may replay the same tick several times.
+var net_predict := false
+## The host side of the same test: no new step from the joining Player 2 this tick, so this rig skips the tick
+## (stands where it is) instead of walking the old step twice (see net/RemoteInput.gd).
+var net_hold := false
 
 
 func _ready() -> void:
@@ -384,7 +391,7 @@ func recolor(c: Color) -> void:
 # --- frame ---------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if dev == null:
+	if dev == null or net_hold:
 		return
 	if dev.just_pressed("phone"):
 		set_phone_open(not phone_open)
@@ -615,7 +622,7 @@ func _walk(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * f * f * delta
 	elif dev.just_pressed("jump") and not map_open and not plan_open and not in_box:
-		var lp := _legup_partner()
+		var lp := _legup_partner() if not net_predict else null
 		if lp != null:
 			# off their back: higher still if they're crouched on something (a
 			# crate): you step up on it first, then on them
@@ -695,6 +702,8 @@ func _walk(delta: float) -> void:
 	velocity.z = _plan_vel.y + _shove.z
 	_shove = _shove.move_toward(Vector3.ZERO, 12.0 * delta)
 	move_and_slide()
+	if net_predict:
+		return
 	# Walking into loose items nudges them along instead of stopping dead.
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)

@@ -1870,3 +1870,65 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   - Unbroken fresh 25 fps recorded walkthrough `tools/record_walk.sh shutter10 --fresh` (6/6 steps PASS, 0 joins) ->
     `appdata/videos/shutter10_puzzle_only.mp4` (`01:12`, 1600x900 @ 25 fps H.264 + AAC 48 kHz); `shutter10_first_frame.jpg` and
     full 5x5 `shutter10_grid.jpg` inspected visually. Detail in `notes/shutter/job1..4_result.md`.
+
+## 2026-12-05 Settings menu + graphics presets (branch `pc/2026-12-05-settings-menu`, not merged)
+- **Changed:**
+  - `core/GameSettings.gd` (new): the player's settings in `user://settings.cfg` (mouse sensitivity moved here;
+    the old key is read as before). Graphics: edge smoothing (4x MSAA / 2x MSAA / FXAA / off on the players' views),
+    shadows (high = 4 splits to 220 m / low = 2 splits to 120 m / off), ambient shading (SSAO on / off); presets
+    High (= the old look), Balanced, Low (graphics card shared). Display: frame rate (V-Sync / 60 / unlimited),
+    fullscreen (F11 now remembered).
+  - `core/Boot.gd`: "Settings" on the title and pause menus (A/D, Left/Right or D-pad change a row); saved settings
+    applied at start, **never in play-tests or `--shot`** (tests keep the default look and their frame rate).
+  - Why: measured on an RTX 4070 SUPER with a local AI model holding ~10 of its 12 GB: 16-18 fps outdoors; the
+    players' 4x MSAA alone cost ~9 ms a frame (81 -> 296 fps with it off), SSAO ~3 ms, sun shadows ~1 ms. With the
+    card free the default look runs 140-400 fps, so High stays the default.
+- **Could break:** the title / pause menu indexes (Quit moved from 2 to 3); anything that saved `settings.cfg`
+  (only the mouse sensitivity did).
+- **Covered by:** `look` (title menu has Settings; pause -> Settings -> Low / High / Custom applied to the views,
+  sun and environment; ESC back lands on Settings; quit confirm at its new index; settings file restored).
+
+## 2026-12-05 Online co-op TEST (branch `pc/2026-12-05-online-coop-test`, from the settings branch; not merged)
+- **Changed:**
+  - `net/NetCoop.gd` (new): online play behind `-- --net=host` / `-- --net=join[=<ip>]` (port 24565). The host runs
+    the game; the joiner sends its controls every physics tick (`net/RemoteInput.gd` feeds them to the host's Player
+    2), looks round at once on its own screen, simulates nothing (its world is switched off) and draws the host's
+    snapshots (30 a second: players, van + wheels, loose items, the shutter) 100 ms behind the newest, smoothed.
+    `--lag=<ms>` fakes a round trip. **The seam for Steam later:** `NetCoop._make_peer()` is the only code that
+    knows the connection is ENet; a GodotSteam lobby peer replaces just that function.
+  - `net/NetScript.gd`, `net/ScriptInput.gd`: `--nettest`, both games play a fixed script (walk, a lap with P2
+    riding, P2 drives, the shutter). `net/NetAnalyze.gd`, `net/NetVideo.gd`: compare the two games' logs; join their
+    frames into a video with Godot's Movie Maker (no ffmpeg / Python on this PC).
+  - `world/GymBuilder.gd`: gym `net` = base + a wall with a held shutter behind the spawn.
+  - `core/Boot.gd`: only when `--net=` is given: gym `net` by default, adds NetCoop; `--nettest` = no mouse grab.
+  - `tools/net_test.sh <lag>` (two windows, CAPTURE=1 for frames), `tools/net_video.sh <lag>`.
+- **Could break:** nothing without the flags (Boot's two additions are skipped). With them: anything not in the
+  snapshot is not seen by the joiner (see the test's report: speedometer, mirrors, sounds, Naresh, creatures...).
+- **Covered by:** `tools/net_test.sh 0|100|200` + NetAnalyze (no checks in the manifest: an experiment, not a feature).
+
+## 2026-12-05 Online co-op: no input delay for Player 2 (same branch `pc/2026-12-05-online-coop-test`; not merged, not pushed)
+- **Changed:**
+  - `net/NetCoop.gd`: the joining game predicts its own Player 2. **On foot:** each tick's input is numbered and kept;
+    the joiner runs the host's own movement code (`PlayerRig._walk`, side effects off) at once; the host sends back
+    the last step it applied with P2's state; the joiner replays from there and blends a small difference out over
+    0.1 s (over 1 m: snaps). **Driving (option a):** the joiner's van is a live body while P2 drives, run by the
+    same `Camper.drive_forces` from P2's input, pulled toward the host's van on the ground plane with impulses (big
+    errors snap). Passenger and P1-driving views unchanged (snapshots, 100 ms behind). Inputs carry the 2 steps
+    before them (lost packets). `--nopredict` = the old build (the plant-back), `--vanmode=extrap` = option b.
+    Joiner's switched-off world keeps its collision (`_keep_collision`); seated players' capsules off on the joiner.
+  - `net/RemoteInput.gd`: a queue, one input per host tick; none came: P2 on foot waits that tick (`net_hold`);
+    more than 3 waiting: an extra step.
+  - `net/TickInput.gd` (new): one recorded tick of input as an InputDevice.
+  - `player/PlayerRig.gd`: `net_predict` (skip side effects in `_walk`), `net_hold` (skip the tick). Both default off.
+  - `vehicle/Camper.gd`: steering / engine / brake moved out of `_physics_process` into `drive_forces()` (same code).
+  - `net/NetScript.gd`, `net/NetAnalyze.gd`: probes at 2 cm (first visible move) and 10 cm, the host's own P1 through
+    the same probes, correction logs, host-local smoothness baseline; CHECK lines, exit 1 on a fail.
+  - `tools/net_test.sh` (`NETARGS=`), `tools/net_video.sh` (`NAME=`, focus guard).
+- **Could break:** without `--net=` nothing (the new PlayerRig flags stay off; `drive_forces` is the same code moved).
+  With it: anything that changes P2's walk outside `_walk` (carried-item speed, shoves from others) shows as a
+  correction; the map / journal / plan open, swimming, ladders turn prediction off (drawn from snapshots as before).
+  The snapshot is ~1444 bytes, over ENet's 1392 (one warning; parked).
+- **Covered by:** `tools/net_test.sh 0|100` + NetAnalyze CHECKs (P2 forward -> view moves < 50 ms; throttle -> van
+  moves < 150 ms; no blended foot correction > 5 cm; P2 walks as smoothly as P1 locally, 0 steps backwards). Plant-back:
+  `NETARGS="--netuntil=toshutter --netlap=6 --nopredict" tools/net_test.sh 100` -> both latency CHECKs FAIL (220 / 341
+  ms). Split-screen unchanged: `GYM=base tools/run_test.sh enter,swap`, `tools/run_test.sh look`.
