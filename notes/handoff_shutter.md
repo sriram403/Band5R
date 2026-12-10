@@ -62,9 +62,7 @@ Catalog of the rest: `D:\mine\Agentics\Skills\README.md`.
 - **No merge into `main`, no push, no deletes without user OK** (commit by exact file name `git add -- <files>` with `Co-Authored-By: Gemini 4 Neon <noreply@google.com>`).
 - **Nothing on C:.** Keep `TODO.md`, `ROUGH_NOTES.md`, `CHANGE_LEDGER.md`, `POLISH.md`, and this file's LIVE STATUS current.
 
-# LIVE STATUS (2026-12-10 12:27 IST): BUILT, PROVED (11/11) & RECORDED (`01:12` unbroken clean video) in `..\shutter` (`g19`); nothing running; WAITING on user review & play-test before merge/push
-- Total active Gate 3 time across 4 fresh Gemini 4 Neon (high) jobs: ~1 h 35 min (Job 1 `306f489` ~22 min, Job 2 `ae18835` ~23 min, Job 3 `3c07622` ~22 min, Job 4 `aa7179c` ~20 min + referee reviews).
-- Proofs: 11/11 planted bugs PROVED (`tools/method/prove_shutter10.py`), 8/8 full Bessi regression suite PASS (`photo8_world/mech`, `roses9_world/mech`, `bessi_jumps`, `shutter`, `boat`, `step_jumps`), 0 script errors.
-- Clean video (F1 menu trimmed, verified via `shutter10_first_frame.jpg` + full 5x5 `shutter10_grid.jpg`): `D:\mine\Agentics\T3_Code_Works\FindingNaresh\shutter\appdata\videos\shutter10_puzzle_only.mp4` (`01:12`, 1600x900 @ 25 fps, 100% real inputs, 0 teleports).
-- Play-test launcher: `D:\mine\Agentics\T3_Code_Works\FindingNaresh\shutter\Play.bat` -> `F1 -> Puzzles -> 10. The store shutter`.
-- Next action: wait for user's review/play-test -> apply any tweaks OR merge `g19` into `main`, push to `sriram403/Band5R.git` (switching `gh` to `sriram403` and back to `sriram-lexbolt`), remove `..\shutter` if approved, and hand off Puzzle #11 ("The upturned boat").
+# LIVE STATUS (2026-12-10 12:36 IST): APPROVED, MERGED into `main` (`60d10cd`) & PUSHED; `..\shutter` removed; handed off to Puzzle #11 ("The upturned boat", `notes/handoff_boat.md`)
+- User picked A (2026-12-10 12:34 IST) after watching the `01:12` video and play-testing.
+- Final merge commit: `60d10cd` (0 script errors on `main`), pushed to `origin/main`, temporary worktree `..\shutter` & branch `g19` deleted cleanly.
+- Next puzzle: **#11 The upturned boat (N2, Bessi beach)** -> `notes/handoff_boat.md`.

@@ -2000,7 +2000,7 @@ Accepted: full 10 / 10 "Recreate the Shot", low phone battery (~3–4 snaps + ~1
 
 ---
 
-## 10. The store shutter (Bessi beach): *built (`..\shutter`, branch `g19`, 2026-12-10, Gemini 4 Neon high) — awaiting user review*
+## 10. The store shutter (Bessi beach): *approved, merged and pushed* (`60d10cd`, 2026-12-10, Gemini 4 Neon high)
 
 ### What the beat asks (`BEAT_CHART.md` 29:00, `design/BESSI.md`, `design/PUZZLES.md` N1)
 Naresh's first teaching puzzle on the beach right after he finishes packing at the Five Roses (#9): get the heavy box of torch batteries for the dark road ahead out of Bessi Stores, whose heavy corrugated shutter only stays up while held outside. Teaches Naresh's command wheel (`V / D-Up`) and his unreliable, well-meaning personality (distracted by his imaginary "friend") in a safe, funny beach setting before the storm and creatures make him dangerous on the return trip. Hands cleanly into #11 (the upturned boat).
