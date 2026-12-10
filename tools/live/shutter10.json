@@ -1,0 +1,908 @@
+{
+ "name": "shutter10",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "01_arrive_and_hold",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The store shutter"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(3.5, 2.65, -1.1)"
+    },
+    {
+     "do": "wait",
+     "s": 1.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(3.4, 1.4, 0.5)"
+    },
+    {
+     "do": "wait",
+     "s": 1.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(6.0, 0.0, -1.75)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').handle.global_position + Vector3(0.10, 0.10, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "job",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').handle.global_position + Vector3(0.10, 0.10, 0)",
+     "job": "hold"
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').handle.global_position + Vector3(0.10, 0.35, -0.40)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(3.3, 1.35, -0.45)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').handle.amount >= 0.99",
+     "max": 18.0
+    },
+    {
+     "do": "wait",
+     "s": 1.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Naresh holding chain pulley with shutter at crouch height",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').handle.amount >= 0.99 and get_tree().get_first_node_in_group('bessi_tasks').shutter.position.y >= 1.20 and get_tree().get_first_node_in_group('bessi_tasks').shutter.position.y <= 1.40",
+     "within": 40
+    }
+   ]
+  },
+  {
+   "name": "02_crouch_in_and_shut_in",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(5.35, 0.0, -0.85)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(5.35, 0.0, -1.8)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-2.5, 0.95, -1.8)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-2.5, 0.95, -0.85)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "down",
+     "key": "CTRL"
+    },
+    {
+     "do": "pad_down",
+     "btn": "B"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": -1.0
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').inside(p1()) and get_tree().get_first_node_in_group('bessi_tasks').inside(p2()) and p1().global_position.x < get_tree().get_first_node_in_group('bessi_tasks').store.global_position.x + 1.0 and p2().global_position.x < get_tree().get_first_node_in_group('bessi_tasks').store.global_position.x + 1.0",
+     "max": 8.0
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": 0.0
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "up",
+     "key": "CTRL"
+    },
+    {
+     "do": "pad_up",
+     "btn": "B"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').box.global_position + Vector3(0, 0.35, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(3.3, 1.35, -1.25)"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.flags.has('n1_slip') and get_tree().get_first_node_in_group('bessi_tasks').handle.amount <= 0.02",
+     "max": 8.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_window.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_window.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "until",
+     "expr": "boot.naresh.global_position.distance_to(boot.builder.poi['store_window_out']) < 1.2",
+     "max": 10.0
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "both crouched inside, shutter slammed shut, Naresh at barred window",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').inside(p1()) and get_tree().get_first_node_in_group('bessi_tasks').inside(p2()) and boot.story.flags.has('n1_slip') and get_tree().get_first_node_in_group('bessi_tasks').tea_phase == 'need_tea' and get_tree().get_first_node_in_group('bessi_tasks').handle.amount <= 0.02 and not p1().crouching and not p2().crouching",
+     "within": 40
+    }
+   ]
+  },
+  {
+   "name": "03_coop_chai_brewing",
+   "tspeed": 1,
+   "max": 85,
+   "do": [
+    {
+     "do": "tap",
+     "key": "F"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(0.1, 0.0, 2.25)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(1.05, 0.0, 2.4)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').recipe_card.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').iou_note.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 2.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_window.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "pad_tap",
+     "btn": "Y"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.55, 0.0, 0.72)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['water'].global_position + Vector3(0.08, 0.17, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.55, 0.0, 1.75)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.55, 0.0, 0.7)",
+     "arrive": 0.35,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['tea'].global_position + Vector3(0.08, 0.15, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['sugar'].global_position + Vector3(0.08, 0.12, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.65
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['salt'].global_position + Vector3(0.08, 0.12, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.55, 0.0, 2.68)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['milk'].global_position + Vector3(0.08, 0.16, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(0.95, 0.0, 1.25)",
+     "arrive": 0.35,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.55, 0.0, 2.22)",
+     "arrive": 0.35,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['ginger'].global_position + Vector3(0.08, 0.11, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.65
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').ingredient_nodes['chilli'].global_position + Vector3(0.08, 0.11, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.75
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(0.75, 0.0, 1.9)",
+     "arrive": 0.35,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_pot.global_position + Vector3(0, 0.18, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_stove.global_position + Vector3(-0.04, 0.09, -0.26)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    }
+   ],
+   "expect": [
+    {
+     "name": "exact chai recipe split across P1 & P2 in pot (2W, 2T, 2M, 2S, 1G, 0 salt/chilli)",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').pot_counts['water'] == 2 and get_tree().get_first_node_in_group('bessi_tasks').pot_counts['tea'] == 2 and get_tree().get_first_node_in_group('bessi_tasks').pot_counts['milk'] == 2 and get_tree().get_first_node_in_group('bessi_tasks').pot_counts['sugar'] == 2 and get_tree().get_first_node_in_group('bessi_tasks').pot_counts['ginger'] == 1 and get_tree().get_first_node_in_group('bessi_tasks').pot_counts['salt'] == 0 and get_tree().get_first_node_in_group('bessi_tasks').pot_counts['chilli'] == 0 and get_tree().get_first_node_in_group('bessi_tasks').tea_boil_state == 'raw' and p1().flashlight.visible and p2().flashlight.visible",
+     "within": 80
+    }
+   ]
+  },
+  {
+   "name": "04_boil_chai_on_stove",
+   "tspeed": 1,
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_pot.global_position + Vector3(0, 0.15, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_pot.global_position + Vector3(0, 0.18, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').tea_boil_state == 'ready'",
+     "max": 8.0
+    },
+    {
+     "do": "wait",
+     "s": 1.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_stove.global_position + Vector3(-0.04, 0.09, -0.26)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.1
+    }
+   ],
+   "expect": [
+    {
+     "name": "chai boiled steaming hot and stove turned off cleanly before boil-over",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').tea_boil_state == 'ready' and not get_tree().get_first_node_in_group('bessi_tasks').stove_on and get_tree().get_first_node_in_group('bessi_tasks').boil_overs == 0",
+     "within": 30
+    }
+   ]
+  },
+  {
+   "name": "05_pour_serve_and_full_lift",
+   "tspeed": 1,
+   "max": 50,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(0.45, 0.0, 1.25)",
+     "arrive": 0.35,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(1.1, 0.0, 2.25)",
+     "arrive": 0.35,
+     "max": 10
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_window.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_cups.global_position + Vector3(0, 0.08, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.9
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').tea_window.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').tea_phase == 'tasting'",
+     "max": 3.0
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').tea_phase == 'done' and boot.story.flags.has('n1_tea_done')",
+     "max": 5.0
+    },
+    {
+     "do": "wait",
+     "s": 1.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(3.3, 1.75, -1.25)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(3.3, 1.75, -1.1)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').handle.amount >= 0.99 and get_tree().get_first_node_in_group('bessi_tasks').shutter.position.y >= 2.15",
+     "max": 16.0
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "perfect chai served, Naresh cheered & hauled shutter to full standing height",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').tea_phase == 'done' and get_tree().get_first_node_in_group('bessi_tasks').last_tea_verdict == 'perfect' and boot.story.flags.has('n1_tea_done') and get_tree().get_first_node_in_group('bessi_tasks').handle.amount >= 0.99 and get_tree().get_first_node_in_group('bessi_tasks').shutter.position.y >= 2.15",
+     "within": 45
+    }
+   ]
+  },
+  {
+   "name": "06_coop_carry_out_and_unpack",
+   "tspeed": 1,
+   "max": 60,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-0.4, 0.0, -2.15)",
+     "arrive": 0.4,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.9, 0.0, -2.15)",
+     "arrive": 0.3,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-0.4, 0.0, -0.55)",
+     "arrive": 0.4,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(-1.9, 0.0, -0.55)",
+     "arrive": 0.3,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').box.global_position + Vector3(0, 0.25, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').box.global_position + Vector3(0, 0.25, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').box.holders.size() == 2",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(12.0, 1.35, -2.15)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(12.0, 1.35, -0.55)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": -1.0
+    },
+    {
+     "do": "until",
+     "expr": "p1().global_position.x >= get_tree().get_first_node_in_group('bessi_tasks').store.global_position.x + 7.15 and p2().global_position.x >= get_tree().get_first_node_in_group('bessi_tasks').store.global_position.x + 7.15",
+     "max": 14.0
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": 0.0
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(7.2, 1.25, -12.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(7.2, 1.25, -12.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": -1.0
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.flags.has('batteries_got')",
+     "max": 10.0
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "pad_axis",
+     "axis": "LY",
+     "v": 0.0
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(7.55, 0.0, -4.55)",
+     "arrive": 0.35,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').store.global_position + Vector3(7.9, 0.0, -3.2)",
+     "arrive": 0.35,
+     "max": 10
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').battery_bench.global_position + Vector3(0, 0.95, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').battery_bench.global_position + Vector3(0, 0.95, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "until",
+     "expr": "boot.story.current()['id'] == 'drum'",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 3.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "battery crate carried upright out & unpacked on bench, torches refilled (~600 s), story -> drum",
+     "expr": "boot.story.flags.has('batteries_got') and get_tree().get_first_node_in_group('bessi_tasks').box.freeze and p1().flashlight_seconds >= 580.0 and p2().flashlight_seconds >= 580.0 and boot.story.current()['id'] == 'drum'",
+     "within": 55
+    }
+   ]
+  }
+ ]
+}
