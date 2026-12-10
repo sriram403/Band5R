@@ -25,6 +25,7 @@ const BOIL_OVER_S := 11.0               ## s on the lit stove before it boils ov
 const TASTE_DELAY_S := 1.4              ## s Naresh sips at the window before judging
 const BOAT_Z := 585.0
 const BOAT_SLIDE := 5.5                 ## m it slides towards the sea when pushed off
+const BOAT_REST_TILT_DEG := -20.0       ## deg initial landward-lifted tilt over the drum
 
 const RECIPE_TEXT := "BESSI STORES CHAI\n2 Water  ·  2 Assam Tea  ·  2 Milk\nBoil till steaming — turn off before it boils over!\nSugar & spice to customer's taste."
 const IOU_TEXT := "Borrowed the torch batteries — my friend says we'll pay you back after the storm! — N"
@@ -46,6 +47,26 @@ var box: Carryable
 var boat: Workable
 var boat_body: Node3D
 var drum: FuelDrum
+# Puzzle #11 ("The upturned boat") coastal haul-out props (exposed for Job 2 & tests)
+var mooring_post: StaticBody3D
+var bow_rope: StaticBody3D
+var bow_rope_taut: Node3D
+var bow_rope_loose: Node3D
+var sand_berm: StaticBody3D
+var pry_beam: StaticBody3D
+var pry_pivot: Node3D
+var pry_wedge: MeshInstance3D
+var rollers: Array[Carryable] = []
+var roller_slots: Array[Node3D] = []
+var roller_slot_pos: Array[Vector3] = []
+var boat_note: NareshNote
+var gull_piling: StaticBody3D
+var boat_gulls: Array[Node3D] = []
+var _roller_spawns: Array[Transform3D] = []
+var _gull_spawns: Array[Transform3D] = []
+var _boat_slide_m := 0.0
+var _boat_pry_deg := 0.0
+var _boat_tween: Tween = null
 var inside_box: AABB                    ## the store's floor space, in world coordinates
 var shutter_max_lift := SHUTTER_CROUCH  ## raised to SHUTTER_FULL in Job 2 after right chai
 var tea_window: Area3D
@@ -849,19 +870,59 @@ func inside(p: Node3D) -> bool:
 	return inside_box.has_point(p.global_position + Vector3.UP * 0.5)
 
 
-# --- N2, the boat ---------------------------------------------------------------------
+# --- N2, the boat (Puzzle #11: "The upturned boat") -----------------------------------
+
+## Real terrain-hugging pose for the upturned boat at `slide_m` m seaward of
+## `_boat_base`, with optional `pry_deg` extra tilt lifting the landward (-X) rim.
+## Keeps the seaward (+X) gunwale anchored in the sand at rest and eases the full
+## hull smoothly onto the real sloping sand as it slides seaward (zero floating).
+func boat_pose_at(slide_m: float, pry_deg: float = 0.0) -> Dictionary:
+	var bx := _boat_base.x + slide_m
+	var bz := _boat_base.z
+	var h_c := Landscape.ground(bx, bz)
+	var h_w := Landscape.ground(bx - 1.0, bz)
+	var h_e := Landscape.ground(bx + 1.0, bz)
+	var h_n := Landscape.ground(bx, bz - 2.4)
+	var h_s := Landscape.ground(bx, bz + 2.4)
+	var slope_rz := atan2(h_e - h_w, 2.0)
+	var pitch_rx := atan2(h_n - h_s, 4.8)
+	var frac := clampf(slide_m / BOAT_SLIDE, 0.0, 1.0)
+	var rest_rz := deg_to_rad(BOAT_REST_TILT_DEG - pry_deg)
+	var rz := lerpf(rest_rz, slope_rz, frac)
+	var y_flat := minf(h_c, minf((h_w + h_e) * 0.5, (h_n + h_s) * 0.5)) - 0.05
+	var y := y_flat + 1.05 * (sin(slope_rz) - sin(rz))
+	return {
+		"pos": Vector3(bx, y, bz),
+		"rot_z": rz,
+		"rot_x": pitch_rx,
+		"slope_z": slope_rz,
+	}
+
+
+func apply_boat_pose(slide_m: float, pry_deg: float = 0.0) -> void:
+	_boat_slide_m = slide_m
+	_boat_pry_deg = pry_deg
+	var pose := boat_pose_at(slide_m, pry_deg)
+	boat.position = pose["pos"]
+	boat_body.rotation = Vector3(float(pose["rot_x"]), 0.0, float(pose["rot_z"]))
+
 
 func _boat(b) -> void:
 	var shore := Bessi.shore_x(BOAT_Z)
-	_boat_base = Vector3(shore - 12.0, 0, BOAT_Z)
+	_boat_base = Vector3(shore - 12.0, 0.0, BOAT_Z)
 	_boat_base.y = b._h(_boat_base.x, _boat_base.z)
-	# the drum first, on the sand; the boat lies over it, one side propped on it
+
+	# 40 L blue fuel drum on the sand, positioned so it clearly peeks out under the
+	# raised landward (-X) rim of Boat "12" from player eye height
 	drum = FuelDrum.create_drum()
 	drum.name = "BoatDrum"
 	b.world.add_child(drum)
-	_drum_at = _boat_base + Vector3(0.3, 0.05, 0)
+	var drum_x := _boat_base.x - 0.40
+	var drum_z := _boat_base.z + 0.15
+	_drum_at = Vector3(drum_x, b._h(drum_x, drum_z) + 0.02, drum_z)
 	drum.position = _drum_at
 	drum.freeze = true
+
 	boat = Workable.new()
 	boat.name = "UpturnedBoat"
 	boat.kind = "work"
@@ -877,37 +938,539 @@ func _boat(b) -> void:
 		return boat.global_transform * Vector3(2.9 if (who is Naresh and naresh_wrong) else -2.7, 0, 1.2 if who is Naresh else 0.0)
 	boat.helps = func(who) -> bool:
 		return not (who is Naresh and naresh_wrong)
+
 	boat_body = Node3D.new()
 	boat_body.name = "Hull"
 	boat.add_child(boat_body)
-	var hull := ToonMat.make(Color(0.25, 0.45, 0.70), 0.02)
-	boat_body.add_child(Build.box(Vector3(2.0, 0.9, 6.0), hull, Vector3(0, 0.45, 0), Vector3.ZERO, "Hull"))
-	boat_body.add_child(Build.box(Vector3(0.2, 0.2, 6.2), ToonMat.make(Color(0.85, 0.40, 0.25)), Vector3(0, 0.95, 0), Vector3.ZERO, "Keel"))
-	boat_body.rotation.z = deg_to_rad(-14.0)     # one side up on the drum
-	# upright, round the tilted hull: a tilted box reached down into where
-	# Naresh stood on the far side and wedged him fast
-	boat.add_child(b._box_shape(Vector3(2.3, 1.3, 6.0), Transform3D(Basis(), Vector3(0, 0.65, 0))))
-	boat.position = _boat_base
-	# while three push it rocks where it is (so nobody loses their grip on a
-	# hull sliding away); when it gives, it slides off down the sand in one go
+	_build_upturned_hull(boat_body)
+
+	# Upright box collider around the tilted hull: blocks grabbing the drum early
+	# and keeps Naresh from getting wedged on the seaward side
+	boat.add_child(b._box_shape(Vector3(2.3, 1.35, 6.0), Transform3D(Basis(), Vector3(0, 0.65, 0))))
+	b.world.add_child(boat)
+	apply_boat_pose(0.0, 0.0)
+
+	# while three push it rocks where it is; when it gives, it slides smoothly down the sloping sand
 	boat.on_amount = func(a: float):
 		if boat.is_done:
 			return
-		boat_body.rotation.x = sin(Time.get_ticks_msec() * 0.03) * 0.03 * a
+		var pose := boat_pose_at(_boat_slide_m, _boat_pry_deg)
+		boat_body.rotation.x = float(pose["rot_x"]) + sin(Time.get_ticks_msec() * 0.03) * 0.03 * a
 	boat.finished.connect(_slide_off)
 	boat.finished.connect(_drum_free)
-	b.world.add_child(boat)
+
+	# Coastal haul-out props (strictly inside z = 574.0..591.5, x = 1894.0..1916.0)
+	var prop_root := Node3D.new()
+	prop_root.name = "BoatHaulOutProps"
+	b.world.add_child(prop_root)
+	_build_boat_props(b, prop_root)
+	_build_boat_layby(b, prop_root)
+
 	b.poi["boat"] = _boat_base
 	b.poi["boat_push"] = _boat_base + Vector3(-2.6, 0, 0)
 	b.poi["drum"] = _drum_at
 
 
+## Shaped upturned wooden fishing boat "12" matching #8's coastal boat craft:
+## hollow interior with dark wooden ribs/thwarts, weathered blue hull planks,
+## pale cream gunwale stripe, dark timber keel & rub-rails, tapered bow/stern,
+## bow iron mooring ring, crisp painted "12" bow numbers, and draped stern net.
+func _build_upturned_hull(root: Node3D) -> void:
+	var hull_m := ToonMat.make(Color(0.24, 0.44, 0.68), 0.018)
+	var hull_low := ToonMat.make(Color(0.20, 0.37, 0.58), 0.018)
+	var trim_m := ToonMat.make(Color(0.90, 0.88, 0.81), 0.015)
+	var keel_m := ToonMat.make(Color(0.28, 0.19, 0.13), 0.014)
+	var rib_m := ToonMat.make(Color(0.36, 0.25, 0.16), 0.012)
+	var iron_m := ToonMat.make(Color(0.22, 0.23, 0.25), 0.01, 0.45)
+	var net_m := ToonMat.make(Color(0.18, 0.33, 0.25), 0.014)
+	var net_dark := ToonMat.make(Color(0.13, 0.25, 0.19), 0.012)
+	var cork_m := ToonMat.make(Color(0.84, 0.44, 0.22), 0.008)
+
+	# Midship hollow side walls (z = -1.65..+1.75) + cream gunwale trim along bottom rim
+	for sx in [-1.0, 1.0]:
+		root.add_child(Build.box(Vector3(0.14, 0.54, 3.45), hull_m, Vector3(sx * 0.99, 0.28, 0.05), Vector3.ZERO, "HullSide"))
+		root.add_child(Build.box(Vector3(0.20, 0.14, 3.55), trim_m, Vector3(sx * 1.01, 0.05, 0.05), Vector3.ZERO, "Gunwale"))
+		# Sloped upper bilge plank curving inward toward the upturned bottom
+		root.add_child(Build.box(Vector3(0.42, 0.20, 3.48), hull_low, Vector3(sx * 0.78, 0.64, 0.05), Vector3(0, 0, sx * 28.0), "BilgeStrake"))
+		# Longitudinal dark timber rub-rails along the upturned bottom
+		root.add_child(Build.box(Vector3(0.08, 0.07, 4.10), keel_m, Vector3(sx * 0.56, 0.82, 0.0), Vector3.ZERO, "RubRail"))
+
+	# Upturned bottom planks & crown
+	root.add_child(Build.box(Vector3(1.36, 0.16, 3.55), hull_low, Vector3(0, 0.78, 0.05), Vector3.ZERO, "BottomPlanks"))
+	root.add_child(Build.box(Vector3(0.88, 0.12, 3.65), hull_low, Vector3(0, 0.87, 0.02), Vector3.ZERO, "BottomCrown"))
+	# Dark timber keel beam along the spine
+	root.add_child(Build.box(Vector3(0.14, 0.14, 5.75), keel_m, Vector3(0, 0.93, -0.04), Vector3.ZERO, "Keel"))
+
+	# Recessed dark wooden inner ribs & cross-thwarts peeking under the raised side
+	# (kept clear of z = +0.15 where BoatDrum sits!)
+	for rz in [-1.30, -0.60, 0.85, 1.50]:
+		root.add_child(Build.box(Vector3(1.86, 0.07, 0.09), rib_m, Vector3(0, 0.68, rz), Vector3.ZERO, "InnerRibTop"))
+		for sx in [-1.0, 1.0]:
+			root.add_child(Build.box(Vector3(0.08, 0.52, 0.09), rib_m, Vector3(sx * 0.88, 0.36, rz), Vector3.ZERO, "InnerRibSide"))
+	for tz in [-1.15, 1.20]:
+		root.add_child(Build.box(Vector3(1.82, 0.07, 0.28), rib_m, Vector3(0, 0.24, tz), Vector3.ZERO, "InnerThwart"))
+
+	# Tapered bow (-Z): angled side flanks, fore-bottom, pointed prow, dark stem post & mooring ring
+	for sx in [-1.0, 1.0]:
+		root.add_child(Build.box(Vector3(0.14, 0.54, 1.28), hull_m, Vector3(sx * 0.72, 0.28, -2.14), Vector3(0, sx * 21.0, 0), "BowSide"))
+		root.add_child(Build.box(Vector3(0.19, 0.14, 1.32), trim_m, Vector3(sx * 0.74, 0.05, -2.14), Vector3(0, sx * 21.0, 0), "BowGunwale"))
+	root.add_child(Build.box(Vector3(1.36, 0.22, 1.20), hull_low, Vector3(0, 0.72, -2.05), Vector3(-5.0, 0, 0), "BowBottom"))
+	root.add_child(Build.box(Vector3(0.76, 0.68, 0.88), hull_m, Vector3(0, 0.36, -2.68), Vector3(-6.0, 0, 0), "Prow"))
+	root.add_child(Build.box(Vector3(0.82, 0.14, 0.90), trim_m, Vector3(0, 0.06, -2.68), Vector3(-6.0, 0, 0), "ProwTrim"))
+	root.add_child(Build.box(Vector3(0.16, 0.78, 0.22), keel_m, Vector3(0, 0.44, -3.02), Vector3(14.0, 0, 0), "StemPost"))
+	# Iron bow mooring ring at local (0, 0.22, -3.12)
+	var bow_ring := TorusMesh.new()
+	bow_ring.inner_radius = 0.045
+	bow_ring.outer_radius = 0.075
+	bow_ring.rings = 10
+	bow_ring.ring_segments = 6
+	root.add_child(Build.node(bow_ring, iron_m, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.22, -3.14)), "BowMooringRing"))
+
+	# Crisp painted "12" bow numbers on both flanks (proud of hull planks, readable from both sides)
+	root.add_child(Build.label3d("12", Vector3(-0.83, 0.36, -2.16), Vector3(0, -111.0, 0), 0.36, Color(0.98, 0.96, 0.88)))
+	root.add_child(Build.label3d("12", Vector3(0.83, 0.36, -2.16), Vector3(0, 111.0, 0), 0.36, Color(0.98, 0.96, 0.88)))
+
+	# Tapered stern (+Z) & transom
+	for sx in [-1.0, 1.0]:
+		root.add_child(Build.box(Vector3(0.14, 0.54, 1.18), hull_m, Vector3(sx * 0.84, 0.28, 2.28), Vector3(0, -sx * 12.0, 0), "SternSide"))
+		root.add_child(Build.box(Vector3(0.19, 0.14, 1.22), trim_m, Vector3(sx * 0.86, 0.05, 2.28), Vector3(0, -sx * 12.0, 0), "SternGunwale"))
+	root.add_child(Build.box(Vector3(1.56, 0.22, 1.16), hull_low, Vector3(0, 0.74, 2.26), Vector3(4.0, 0, 0), "SternBottom"))
+	root.add_child(Build.box(Vector3(1.56, 0.74, 0.16), hull_m, Vector3(0, 0.38, 2.86), Vector3(6.0, 0, 0), "Transom"))
+	root.add_child(Build.box(Vector3(1.64, 0.14, 0.19), trim_m, Vector3(0, 0.06, 2.86), Vector3(6.0, 0, 0), "TransomTrim"))
+
+	# Weathered dark-green fishing net draped organically across the stern corner (+Z/+X)
+	root.add_child(Build.box(Vector3(1.05, 0.10, 1.25), net_m, Vector3(0.32, 0.88, 2.20), Vector3(6.0, 14.0, -10.0), "NetTop"))
+	root.add_child(Build.box(Vector3(0.14, 0.68, 1.15), net_dark, Vector3(0.96, 0.42, 2.24), Vector3(4.0, -10.0, 8.0), "NetSideDrape"))
+	root.add_child(Build.box(Vector3(0.92, 0.56, 0.14), net_dark, Vector3(0.36, 0.44, 2.95), Vector3(10.0, 0.0, 0.0), "NetSternDrape"))
+	for fi in 4:
+		var fz := 1.75 + float(fi) * 0.34
+		root.add_child(Build.sphere(0.055, cork_m, Vector3(1.02, 0.14 + fmod(float(fi) * 0.07, 0.14), fz), Vector3(1.0, 0.8, 1.2), "NetFloat%d" % fi))
+
+
+func _build_boat_props(b, root: Node3D) -> void:
+	var iron_rust := ToonMat.make(Color(0.46, 0.26, 0.17), 0.015, 0.55)
+	var iron_dark := ToonMat.make(Color(0.24, 0.22, 0.21), 0.012, 0.50)
+	var hemp_m := ToonMat.make(Color(0.69, 0.57, 0.37), 0.01)
+	var wet_sand := ToonMat.make(Color(0.55, 0.49, 0.38), 0.008)
+	var wet_sand_b := ToonMat.make(Color(0.51, 0.45, 0.35), 0.008)
+	var drift_m := ToonMat.make(Color(0.56, 0.46, 0.34), 0.014)
+	var wood_dark := ToonMat.make(Color(0.36, 0.24, 0.15), 0.014)
+	var wood_mid := ToonMat.make(Color(0.54, 0.38, 0.24), 0.014)
+	var rock_m := ToonMat.make(Color(0.48, 0.47, 0.44), 0.02)
+	var red_band := ToonMat.make(Color(0.80, 0.22, 0.18), 0.01)
+	var shell_m := ToonMat.make(Color(0.90, 0.86, 0.78), 0.008)
+	var galv_m := ToonMat.make(Color(0.58, 0.61, 0.63), 0.012, 0.42)
+
+	# --- 1. Beach mooring post & bow rope (taut initially, coiled loose hidden for Job 2) ---
+	var mp := Vector3(_boat_base.x - 0.4, 0.0, _boat_base.z - 4.6)
+	mp.y = b._h(mp.x, mp.z)
+	mooring_post = StaticBody3D.new()
+	mooring_post.name = "BoatMooringPost"
+	mooring_post.position = mp
+	mooring_post.set_meta("tag_name", "the beach mooring post")
+	mooring_post.add_child(Build.cyl(0.095, 1.35, iron_rust, Vector3(0, 0.25, 0), Vector3(0, 0, -4.0), 10, "PostShaft"))
+	mooring_post.add_child(Build.cyl(0.115, 0.08, iron_dark, Vector3(0, 0.90, 0), Vector3(0, 0, -4.0), 10, "PostCap"))
+	mooring_post.add_child(Build.dome(0.24, rock_m, Vector3(0, -0.09, 0), Vector3(1.12, 0.65, 1.12), "PostCollar"))
+	var post_ring := TorusMesh.new()
+	post_ring.inner_radius = 0.045
+	post_ring.outer_radius = 0.072
+	post_ring.rings = 10
+	post_ring.ring_segments = 6
+	mooring_post.add_child(Build.node(post_ring, iron_dark, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.02, 0.56, 0.08)), "EyeRing"))
+	mooring_post.add_child(b._cyl_shape(Vector3(0, 0.46, 0), 0.14, 1.0))
+	root.add_child(mooring_post)
+
+	bow_rope = StaticBody3D.new()
+	bow_rope.name = "BoatBowRope"
+	bow_rope.position = mp
+	bow_rope.set_meta("tag_name", "the bow mooring rope")
+	root.add_child(bow_rope)
+
+	# Taut rope directly linking mooring post eye-ring to boat bow mooring ring
+	bow_rope_taut = Node3D.new()
+	bow_rope_taut.name = "BowRopeTaut"
+	bow_rope.add_child(bow_rope_taut)
+	var knot_tor := TorusMesh.new()
+	knot_tor.inner_radius = 0.085
+	knot_tor.outer_radius = 0.135
+	knot_tor.rings = 12
+	knot_tor.ring_segments = 6
+	bow_rope_taut.add_child(Build.node(knot_tor, hemp_m, Transform3D(Basis(), Vector3(0, 0.56, 0)), "PostKnot0"))
+	bow_rope_taut.add_child(Build.node(knot_tor, hemp_m, Transform3D(Basis(), Vector3(0, 0.62, 0)), "PostKnot1"))
+	var post_anchor := mp + Vector3(0.02, 0.56, 0.09)
+	var bow_ring_world := boat.transform * (boat_body.transform * Vector3(0.0, 0.22, -3.14))
+	var r_vec := bow_ring_world - post_anchor
+	var r_len := maxf(0.2, r_vec.length())
+	var r_mid := (post_anchor + bow_ring_world) * 0.5 - mp
+	var r_dir := r_vec.normalized()
+	var r_right := Vector3.UP.cross(r_dir).normalized()
+	if r_right.length() < 0.01:
+		r_right = Vector3.RIGHT
+	var r_fwd := r_dir.cross(r_right).normalized()
+	var r_basis := Basis(r_right, r_dir, r_fwd).orthonormalized()
+	var rope_mi := Build.cyl(0.028, r_len, hemp_m, Vector3.ZERO, Vector3.ZERO, 8, "TautLine")
+	rope_mi.transform = Transform3D(r_basis, r_mid)
+	bow_rope_taut.add_child(rope_mi)
+
+	# Coiled loose rope on sand beside post (hidden initially; Job 2 swaps taut -> loose)
+	bow_rope_loose = Node3D.new()
+	bow_rope_loose.name = "BowRopeLoose"
+	bow_rope_loose.visible = false
+	bow_rope.add_child(bow_rope_loose)
+	for ri in 3:
+		var lt := TorusMesh.new()
+		lt.inner_radius = 0.16 + float(ri) * 0.04
+		lt.outer_radius = 0.21 + float(ri) * 0.04
+		lt.rings = 14
+		lt.ring_segments = 6
+		bow_rope_loose.add_child(Build.node(lt, hemp_m, Transform3D(Basis(), Vector3(-0.36, 0.04 + float(ri) * 0.03, 0.26)), "LooseCoil%d" % ri))
+	bow_rope_loose.add_child(Build.cyl(0.026, 0.65, hemp_m, Vector3(-0.18, 0.03, 0.52), Vector3(90, 32, 0), 6, "LooseTail"))
+
+	var rope_area := Build.interact_area(Vector3(1.1, 1.2, 1.4), Vector3(0.0, 0.55, 0.35), "Untie the bow mooring rope", func(p):
+		p.say("Thick hemp mooring rope, knotted tight to the rusted post.", 4.5), "BowRopeArea")
+	rope_area.set_meta("tag_name", "the bow mooring rope")
+	bow_rope.add_child(rope_area)
+
+	# --- 2. Natural wet sand berm banked along the seaward (+X) hull rim ---
+	var bp := Vector3(_boat_base.x + 1.35, 0.0, _boat_base.z)
+	bp.y = b._h(bp.x, bp.z)
+	sand_berm = StaticBody3D.new()
+	sand_berm.name = "BoatSandBerm"
+	sand_berm.position = bp
+	sand_berm.set_meta("tag_name", "the wet sand berm")
+	var berm_specs := [
+		[Vector3(-0.08, 0.0, -1.85), 0.80, Vector3(0.95, 0.36, 1.10), wet_sand],
+		[Vector3(0.06, 0.0, -0.92), 0.88, Vector3(1.05, 0.42, 1.22), wet_sand_b],
+		[Vector3(-0.04, 0.0, 0.05), 0.92, Vector3(1.02, 0.44, 1.26), wet_sand],
+		[Vector3(0.08, 0.0, 1.02), 0.84, Vector3(1.00, 0.40, 1.16), wet_sand_b],
+		[Vector3(-0.05, 0.0, 1.88), 0.76, Vector3(0.90, 0.34, 1.06), wet_sand],
+	]
+	for bi in berm_specs.size():
+		var sp: Array = berm_specs[bi]
+		var loc: Vector3 = sp[0]
+		var wy: float = b._h(bp.x + loc.x, bp.z + loc.z) - bp.y - 0.10
+		sand_berm.add_child(Build.dome(float(sp[1]), sp[3], Vector3(loc.x, wy, loc.z), sp[2], "BermMound%d" % bi))
+	# Driftwood bits & pale shells embedded on top of the flattened sand berm
+	var stick_specs := [
+		[Vector3(0.22, 0.24, -1.25), Vector3(84, 28, 12), 0.78],
+		[Vector3(0.26, 0.28, 0.48), Vector3(88, -36, -8), 0.90],
+		[Vector3(0.20, 0.22, 1.52), Vector3(82, 48, 10), 0.65],
+	]
+	for si in stick_specs.size():
+		var st: Array = stick_specs[si]
+		sand_berm.add_child(Build.cyl(0.036, float(st[2]), drift_m, st[0], st[1], 6, "BermDrift%d" % si))
+	for sh_p in [Vector3(0.46, 0.16, -0.55), Vector3(0.36, 0.24, 0.12), Vector3(0.50, 0.14, 1.20), Vector3(0.32, 0.20, -1.60)]:
+		sand_berm.add_child(Build.sphere(0.068, shell_m, sh_p, Vector3(1.2, 0.45, 0.9), "BermShell"))
+	# Low snug collider right against seaward hull (leaves x_local = +2.9 wide open for Naresh)
+	sand_berm.add_child(b._box_shape(Vector3(0.95, 0.42, 4.1), Transform3D(Basis(), Vector3(0.0, 0.18, 0.0))))
+	var berm_area := Build.interact_area(Vector3(1.6, 1.1, 4.4), Vector3(0.25, 0.45, 0.0), "Brush away the wet sand berm", func(p):
+		p.say("Heavy wet sand banked right up against the seaward rim.", 4.5), "SandBermArea")
+	berm_area.set_meta("tag_name", "the wet sand berm")
+	sand_berm.add_child(berm_area)
+	root.add_child(sand_berm)
+
+	# --- 3. Pry-beam over beach boulder fulcrum + red-banded chock wedge ---
+	var fx := _boat_base.x - 1.70
+	var fz := _boat_base.z - 1.80
+	var fy: float = b._h(fx, fz)
+	var fulcrum := StaticBody3D.new()
+	fulcrum.name = "PryFulcrum"
+	fulcrum.position = Vector3(fx, fy, fz)
+	fulcrum.add_child(Build.sphere(0.42, rock_m, Vector3(0, 0.18, 0), Vector3(1.15, 0.78, 1.05), "FulcrumRock"))
+	fulcrum.add_child(Build.sphere(0.20, rock_m, Vector3(-0.30, 0.06, 0.25), Vector3(1.1, 0.6, 1.0), "FulcrumStone"))
+	fulcrum.add_child(b._cyl_shape(Vector3(0, 0.22, 0), 0.40, 0.44))
+	root.add_child(fulcrum)
+
+	pry_pivot = Node3D.new()
+	pry_pivot.name = "BoatPryPivot"
+	pry_pivot.position = Vector3(fx, fy + 0.50, fz)
+	pry_pivot.rotation.z = deg_to_rad(-6.5)    # outer (-X) end angled up, inner (+X) tip tucked cleanly under rim
+	root.add_child(pry_pivot)
+
+	pry_beam = StaticBody3D.new()
+	pry_beam.name = "BoatPryBeam"
+	pry_beam.set_meta("tag_name", "the wooden pry-beam")
+	pry_pivot.add_child(pry_beam)
+	# ~2.9 m sturdy driftwood/oar timber: inner tip at +0.92 m (under rim), outer end at -1.98 m
+	pry_beam.add_child(Build.box(Vector3(2.90, 0.11, 0.14), drift_m, Vector3(-0.53, 0.06, 0), Vector3.ZERO, "BeamTimber"))
+	pry_beam.add_child(Build.box(Vector3(0.45, 0.08, 0.22), wood_mid, Vector3(0.76, 0.06, 0), Vector3.ZERO, "BeamBladeTip"))
+	pry_beam.add_child(Build.box(Vector3(0.12, 0.13, 0.16), iron_rust, Vector3(0.0, 0.06, 0), Vector3.ZERO, "FulcrumBand"))
+	pry_beam.add_child(Build.box(Vector3(0.16, 0.12, 0.15), red_band, Vector3(-1.72, 0.06, 0), Vector3.ZERO, "HandleBand"))
+	pry_beam.add_child(b._box_shape(Vector3(2.90, 0.14, 0.18), Transform3D(Basis(), Vector3(-0.53, 0.06, 0))))
+	var pry_area := Build.interact_area(Vector3(1.5, 1.0, 1.0), Vector3(-1.45, 0.20, 0), "Lean on the pry-beam", func(p):
+		p.say("Sturdy driftwood beam over a beach boulder — leaning down would lift the hull rim.", 4.5), "PryBeamArea")
+	pry_area.set_meta("tag_name", "the wooden pry-beam")
+	pry_beam.add_child(pry_area)
+
+	# Chunky red-banded wooden chock wedge resting on the sand beside the fulcrum (for Job 2 solo brace)
+	var wx := fx - 0.18
+	var wz := fz - 0.78
+	var wy: float = b._h(wx, wz)
+	var wedge_mesh := PrismMesh.new()
+	wedge_mesh.size = Vector3(0.36, 0.22, 0.26)
+	wedge_mesh.left_to_right = 0.15
+	pry_wedge = Build.node(wedge_mesh, wood_mid, Transform3D(Basis(Vector3.UP, deg_to_rad(18.0)), Vector3(wx, wy + 0.09, wz)), "BoatPryWedge")
+	pry_wedge.add_child(Build.box(Vector3(0.30, 0.045, 0.272), red_band, Vector3(0.0, -0.055, 0), Vector3.ZERO, "WedgeBand"))
+	root.add_child(pry_wedge)
+
+	# --- 4. Three ringed palm-trunk beach roller logs (Carryable) & 3 underside sand-groove slots ---
+	rollers.clear()
+	_roller_spawns.clear()
+	var roller_specs := [
+		[Vector3(-5.8, 0.0, -4.4), 24.0],     # near the north-inland crate
+		[Vector3(-4.6, 0.0, 4.4), -32.0],     # inland-south on the sand
+		[Vector3(-9.2, 0.0, -7.8), 14.0],     # near the beach kerb access steps (z ~ 577)
+	]
+	for ri in roller_specs.size():
+		var rs: Array = roller_specs[ri]
+		var off: Vector3 = rs[0]
+		var rx := _boat_base.x + off.x
+		var rz := _boat_base.z + off.z
+		var ry: float = b._h(rx, rz) + 0.15
+		var log_item := _make_palm_roller(ri)
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(rs[1]))), Vector3(rx, ry, rz))
+		log_item.transform = xf
+		b.world.add_child(log_item)
+		rollers.append(log_item)
+		_roller_spawns.append(xf)
+
+	roller_slots.clear()
+	roller_slot_pos.clear()
+	var groove_m := ToonMat.flat(Color(0.56, 0.49, 0.37))
+	for si in 3:
+		var sz_rel := -1.8 + float(si) * 1.8
+		var sx := _boat_base.x - 1.05
+		var sz := _boat_base.z + sz_rel
+		var sy: float = b._h(sx, sz)
+		var g_slope := rad_to_deg(atan2(b._h(sx + 0.9, sz) - b._h(sx - 0.3, sz), 1.2))
+		var slot := Node3D.new()
+		slot.name = "BoatRollerSlot_%d" % si
+		slot.position = Vector3(sx, sy, sz)
+		var groove := Build.box(Vector3(1.35, 0.024, 0.36), groove_m, Vector3(0.30, -0.004, 0), Vector3(0, 0, g_slope), "SandGroove")
+		groove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slot.add_child(groove)
+		slot.add_child(Build.box(Vector3(0.14, 0.08, 0.16), wood_mid, Vector3(-0.36, 0.03, 0), Vector3(0, 12, 0), "ChockMarker"))
+		var s_area := Build.interact_area(Vector3(0.75, 0.34, 0.56), Vector3(-0.22, 0.17, 0), "Roller groove (bring a palm roller log)", func(p):
+			p.say("A pressed sand groove under the raised hull rim — a palm roller log would tuck right in here.", 4.5), "RollerSlotArea")
+		s_area.set_meta("tag_name", "the roller groove")
+		slot.add_child(s_area)
+		root.add_child(slot)
+		roller_slots.append(slot)
+		roller_slot_pos.append(Vector3(_boat_base.x - 0.15, b._h(_boat_base.x - 0.15, sz) + 0.14, sz))
+
+	# --- 5. Overturned fisherman's crate + Naresh's haul-out note (S2) + coastal props ---
+	var cx := _boat_base.x - 4.4
+	var cz := _boat_base.z - 3.1
+	var cy: float = b._h(cx, cz)
+	var crate := StaticBody3D.new()
+	crate.name = "BoatFishermanCrate"
+	crate.position = Vector3(cx, cy, cz)
+	crate.rotation_degrees = Vector3(0, -24.0, 0)    # +Z face angled cleanly toward arriving players
+	crate.add_child(Build.box(Vector3(0.86, 0.66, 0.66), wood_mid, Vector3(0, 0.29, 0), Vector3.ZERO, "CrateCore"))
+	for slat_y in [0.10, 0.30, 0.50]:
+		crate.add_child(Build.box(Vector3(0.90, 0.12, 0.70), wood_dark, Vector3(0, slat_y, 0), Vector3.ZERO, "Slat"))
+	for sx in [-0.40, 0.40]:
+		for sz_c in [-0.30, 0.30]:
+			crate.add_child(Build.box(Vector3(0.08, 0.68, 0.08), wood_dark, Vector3(sx, 0.30, sz_c), Vector3.ZERO, "Corner"))
+	crate.add_child(b._box_shape(Vector3(0.90, 0.66, 0.70), Transform3D(Basis(), Vector3(0, 0.31, 0))))
+	root.add_child(crate)
+
+	# Naresh's Haul-Out Note pinned cleanly to the front (+Z) face of the fisherman's crate
+	boat_note = NareshNote.make(crate, "bessi_boat_haul", Vector3(0.0, 0.46, 0.36), 0.0,
+		"Heavy old hull. We untied the bow rope, brushed the wet sand off the seaward side, pried the rim to tuck three palm rollers under, and waited for a big wave to lift her. Don't let anyone push from the sea side! - N")
+
+	# Non-blocking coastal props around the crate: coiled rope, leaned wooden oar, 2 battered buckets, beach stone
+	for ci in 3:
+		var ct := TorusMesh.new()
+		ct.inner_radius = 0.18 + float(ci) * 0.04
+		ct.outer_radius = 0.24 + float(ci) * 0.04
+		ct.rings = 14
+		ct.ring_segments = 6
+		crate.add_child(Build.node(ct, hemp_m, Transform3D(Basis(), Vector3(-0.76, 0.04 + float(ci) * 0.032, 0.22)), "CrateRope%d" % ci))
+	# Weathered wooden oar leaned naturally against the outside north (-Z) wall of the crate
+	var oar := Node3D.new()
+	oar.name = "CrateOar"
+	oar.position = Vector3(-0.10, 0.0, -0.68)
+	oar.rotation_degrees = Vector3(17.0, 6.0, 0.0)
+	oar.add_child(Build.cyl(0.028, 1.95, drift_m, Vector3(0, 0.98, 0), Vector3.ZERO, 8, "OarShaft"))
+	oar.add_child(Build.box(Vector3(0.18, 0.54, 0.03), wood_mid, Vector3(0, 0.28, 0), Vector3.ZERO, "OarBlade"))
+	crate.add_child(oar)
+	# Two battered buckets (one upright, one tipped on its side)
+	crate.add_child(Build.cyl(0.16, 0.32, iron_rust, Vector3(0.76, 0.16, 0.18), Vector3(0, 0, 4.0), 10, "RustedBucket"))
+	crate.add_child(Build.cyl(0.15, 0.30, galv_m, Vector3(0.95, 0.14, -0.26), Vector3(86.0, 38.0, 0), 10, "TippedBucket"))
+	# Half-buried coastal beach stone nearby
+	var sx_r := _boat_base.x - 3.2
+	var sz_r := _boat_base.z + 3.6
+	root.add_child(Build.sphere(0.42, rock_m, Vector3(sx_r, b._h(sx_r, sz_r) + 0.08, sz_r), Vector3(1.25, 0.52, 0.95), "HaulOutBeachStone"))
+
+	# --- 6. Coastal wooden mooring piling + 3 perched low-poly toon sea-gulls (S4) ---
+	var gx := _boat_base.x + 2.8
+	var gz := _boat_base.z - 6.2
+	var gy: float = b._h(gx, gz)
+	gull_piling = StaticBody3D.new()
+	gull_piling.name = "BoatGullPiling"
+	gull_piling.position = Vector3(gx, gy, gz)
+	gull_piling.set_meta("tag_name", "the coastal mooring piling")
+	var pile_m := ToonMat.make(Color(0.38, 0.30, 0.22), 0.016)
+	var moss_m := ToonMat.make(Color(0.24, 0.34, 0.22), 0.014)
+	# Main thick timber piling (top at y = 2.0) + companion piling offset north (-Z) so all 3 gulls silhouette cleanly from arrival
+	gull_piling.add_child(Build.cyl(0.21, 2.60, pile_m, Vector3(0.0, 0.70, 0.0), Vector3(0, 0, 3.0), 10, "MainPiling"))
+	gull_piling.add_child(Build.cyl(0.22, 0.55, moss_m, Vector3(0.0, 0.22, 0.0), Vector3(0, 0, 3.0), 10, "MainMoss"))
+	gull_piling.add_child(Build.cyl(0.16, 2.02, pile_m, Vector3(0.18, 0.41, -0.82), Vector3(-3.0, 0, -4.0), 10, "SidePiling"))
+	gull_piling.add_child(Build.box(Vector3(0.14, 0.10, 0.96), drift_m, Vector3(0.09, 1.12, -0.41), Vector3(0, -12.0, 0), "Crossbar"))
+	for wi in 3:
+		gull_piling.add_child(Build.cyl(0.23, 0.035, hemp_m, Vector3(0.0, 1.10 + float(wi) * 0.045, 0.0), Vector3.ZERO, 10, "RopeWrap%d" % wi))
+	gull_piling.add_child(b._cyl_shape(Vector3(0.08, 0.95, -0.40), 0.58, 2.0))
+	root.add_child(gull_piling)
+
+	boat_gulls.clear()
+	_gull_spawns.clear()
+	var gull_specs := [
+		[Vector3(-0.04, 2.01, 0.0), 155.0],       # on top of main piling looking toward boat
+		[Vector3(0.20, 1.43, -0.84), -75.0],      # on top of north companion piling looking seaward
+		[Vector3(0.09, 1.18, -0.44), 115.0],      # perched on the crossbar rail
+	]
+	for gi in gull_specs.size():
+		var gs: Array = gull_specs[gi]
+		var gull := _make_seagull(gi)
+		var gxf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(gs[1]))), gs[0])
+		gull.transform = gxf
+		gull_piling.add_child(gull)
+		boat_gulls.append(gull)
+		_gull_spawns.append(gxf)
+
+
+func _make_palm_roller(idx: int) -> Carryable:
+	var item := Carryable.new()
+	item.name = "BoatRoller_%d" % idx
+	item.kind = "boat_roller"
+	item.item_name = "palm roller log"
+	item.two_handed = false
+	item.mass = 10.0
+	item.angular_damp = 2.6
+	item.linear_damp = 0.5
+	var bark := ToonMat.make(Color(0.48, 0.34, 0.22), 0.015)
+	var ring_m := ToonMat.make(Color(0.28, 0.19, 0.13), 0.012)
+	var cut_m := ToonMat.make(Color(0.76, 0.62, 0.42), 0.012)
+	# Horizontal palm trunk along local X (length = 2.05 m, radius = 0.14 m)
+	item.add_child(Build.cyl(0.14, 2.05, bark, Vector3.ZERO, Vector3(0, 0, 90), 12, "LogBody"))
+	for k in 7:
+		var lx := -0.84 + float(k) * 0.28
+		item.add_child(Build.cyl(0.145, 0.036, ring_m, Vector3(lx, 0, 0), Vector3(0, 0, 90), 12, "Ring%d" % k))
+	for sx in [-1.0, 1.0]:
+		item.add_child(Build.cyl(0.125, 0.04, cut_m, Vector3(sx * 1.03, 0, 0), Vector3(0, 0, 90), 12, "EndCap"))
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.14
+	sh.height = 2.05
+	cs.shape = sh
+	cs.rotation_degrees = Vector3(0, 0, 90)
+	item.add_child(cs)
+	return item
+
+
+func _make_seagull(idx: int) -> Node3D:
+	var g := Node3D.new()
+	g.name = "BoatGull_%d" % idx
+	var white := ToonMat.make(Color(0.95, 0.96, 0.97), 0.008)
+	var grey := ToonMat.make(Color(0.58, 0.62, 0.67), 0.008)
+	var tip := ToonMat.make(Color(0.16, 0.17, 0.20), 0.006)
+	var beak := ToonMat.make(Color(0.94, 0.72, 0.16), 0.006)
+	var feet := ToonMat.make(Color(0.88, 0.50, 0.18), 0.006)
+	# Legs & feet
+	for sx in [-0.045, 0.045]:
+		g.add_child(Build.cyl(0.010, 0.12, feet, Vector3(sx, 0.06, 0.0), Vector3.ZERO, 6, "Leg"))
+		g.add_child(Build.box(Vector3(0.035, 0.012, 0.06), feet, Vector3(sx, 0.008, -0.015), Vector3.ZERO, "Foot"))
+	# Plump white body + folded grey wings + dark tail tip
+	g.add_child(Build.sphere(0.11, white, Vector3(0, 0.18, 0.02), Vector3(0.85, 0.80, 1.55), "Body"))
+	for sx in [-1.0, 1.0]:
+		var w := Node3D.new()
+		w.name = "WingL" if sx < 0 else "WingR"
+		w.position = Vector3(sx * 0.08, 0.20, 0.02)
+		w.add_child(Build.box(Vector3(0.045, 0.11, 0.28), grey, Vector3(sx * 0.015, -0.01, 0.04), Vector3(-10.0, 0, sx * 8.0), "WingBlade"))
+		g.add_child(w)
+	g.add_child(Build.box(Vector3(0.09, 0.025, 0.14), tip, Vector3(0, 0.16, 0.21), Vector3(-14.0, 0, 0), "TailTip"))
+	# Head, bright yellow beak, tiny dark eyes
+	g.add_child(Build.sphere(0.072, white, Vector3(0, 0.29, -0.10), Vector3(0.92, 0.95, 1.05), "Head"))
+	g.add_child(Build.cone(0.024, 0.095, beak, Vector3(0, 0.28, -0.195), Vector3(-92.0, 0, 0), 6, "Beak"))
+	for sx in [-0.052, 0.052]:
+		g.add_child(Build.sphere(0.012, tip, Vector3(sx, 0.305, -0.135), Vector3.ONE, "Eye"))
+	return g
+
+
+## Boatyard roadside lay-by on the paved Bessi loop road behind the open promenade
+## gap (z = 572..644), facing north toward Coast Road north, with a weathered
+## "BOATYARD / BEACH ACCESS" signpost on the seaward verge.
+func _build_boat_layby(b, root: Node3D) -> void:
+	var loop_road: Route = b.network.road("bessi_loop")
+	if loop_road == null or loop_road.point_count() < 2:
+		return
+	var target_xz := Vector2(1842.0, 588.0)
+	var near := loop_road.nearest(target_xz.x, target_xz.y)
+	var i0 := int(near["index"])
+	if i0 < 0:
+		i0 = 0
+		var best_d := 1e18
+		for i in loop_road.point_count():
+			var q := loop_road.point(i)
+			var dd := Vector2(q.x - target_xz.x, q.z - target_xz.y).length()
+			if dd < best_d:
+				best_d = dd
+				i0 = i
+	var pt := loop_road.point(i0)
+	var fwd := loop_road.forward(i0)
+	fwd.y = 0.0
+	if fwd.length() < 0.01:
+		fwd = Vector3(0, 0, -1)
+	else:
+		fwd = fwd.normalized()
+	# Face north (-Z) toward the Coast Road exit
+	if fwd.z > 0.0:
+		fwd = -fwd
+	var park_yaw := atan2(-fwd.x, -fwd.z)
+	var park_pos := Vector3(pt.x, b._h(pt.x, pt.z) + 0.05, pt.z)
+	b.poi["boat_van_park"] = park_pos
+	b.poi["boat_van_yaw"] = park_yaw
+
+	# Small weathered wooden signpost on the seaward (+X) verge beside the lay-by
+	var sx := pt.x + 5.8
+	var sz := pt.z - 2.6
+	var sy: float = b._h(sx, sz)
+	var post := StaticBody3D.new()
+	post.name = "BoatyardAccessSign"
+	post.position = Vector3(sx, sy, sz)
+	post.rotation_degrees = Vector3(0, -14.0, 0)
+	var wood := ToonMat.make(Color(0.45, 0.33, 0.21), 0.015)
+	var board_m := ToonMat.make(Color(0.21, 0.38, 0.44), 0.015)
+	var frame_m := ToonMat.make(Color(0.84, 0.78, 0.65), 0.012)
+	post.add_child(Build.cyl(0.065, 2.25, wood, Vector3(0, 0.92, -0.78), Vector3.ZERO, 8, "PostL"))
+	post.add_child(Build.cyl(0.065, 2.25, wood, Vector3(0, 0.92, 0.78), Vector3.ZERO, 8, "PostR"))
+	post.add_child(Build.box(Vector3(0.10, 0.78, 1.82), frame_m, Vector3(0, 1.56, 0), Vector3.ZERO, "Frame"))
+	post.add_child(Build.box(Vector3(0.12, 0.68, 1.70), board_m, Vector3(0, 1.56, 0), Vector3.ZERO, "Board"))
+	post.add_child(Build.box(Vector3(0.26, 0.08, 1.94), wood, Vector3(0, 1.99, 0), Vector3(0, 0, -5), "Cap"))
+	post.add_child(b._box_shape(Vector3(0.26, 2.1, 1.88), Transform3D(Basis(), Vector3(0, 1.05, 0))))
+	# Readable from BOTH the paved loop road (-X) and the beach promenade (+X)
+	post.add_child(Build.label3d("BOATYARD\nBEACH ACCESS", Vector3(-0.08, 1.58, 0), Vector3(0, -90, 0), 0.17, Color(0.98, 0.95, 0.82)))
+	post.add_child(Build.label3d("BOATYARD\nBEACH ACCESS", Vector3(0.08, 1.58, 0), Vector3(0, 90, 0), 0.17, Color(0.98, 0.95, 0.82)))
+	root.add_child(post)
+
+
+func _set_roller_slots_active(active: bool) -> void:
+	for slot in roller_slots:
+		if not is_instance_valid(slot):
+			continue
+		var a := slot.get_node_or_null("RollerSlotArea") as Area3D
+		if a != null:
+			a.collision_layer = 4 if active else 0
+			a.monitorable = active
+
+
 func _slide_off() -> void:
-	boat_body.rotation.x = 0.0
-	var tw := boat.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(boat, "position", _boat_base + Vector3(BOAT_SLIDE, 0, 0), 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(boat_body, "rotation:z", 0.0, 2.0)
+	_set_roller_slots_active(false)
+	if _boat_tween != null and _boat_tween.is_running():
+		_boat_tween.kill()
+	_boat_tween = boat.create_tween()
+	_boat_tween.tween_method(func(s: float): apply_boat_pose(s, 0.0), _boat_slide_m, BOAT_SLIDE, 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	Sfx.play3d("hit_wood_heavy", boat.global_position + Vector3.UP, 4.0)
 
 
@@ -1543,10 +2106,12 @@ func _n2(st: Story, nz: Naresh) -> void:
 ## (or the world) put them.
 func _sync_boat(st: Story) -> void:
 	var free := st.flags.has("drum_free")
+	if _boat_tween != null and _boat_tween.is_running():
+		_boat_tween.kill()
 	boat.amount = 1.0 if free else 0.0
 	boat.is_done = free
-	boat.position = _boat_base + (Vector3(BOAT_SLIDE, 0, 0) if free else Vector3.ZERO)
-	boat_body.rotation = Vector3(0, 0, 0.0 if free else deg_to_rad(-14.0))
+	_set_roller_slots_active(not free)
+	apply_boat_pose(BOAT_SLIDE if free else 0.0, 0.0)
 	if free and drum.stowed_in == null:
 		drum.freeze = false
 
@@ -1673,10 +2238,36 @@ func match_story() -> void:
 	box.freeze = got
 	box.reset_physics_interpolation()
 	_set_crate_unpacked(got)
+	if _boat_tween != null and _boat_tween.is_running():
+		_boat_tween.kill()
 	boat.amount = 1.0 if free else 0.0
 	boat.is_done = free
-	boat.position = _boat_base + (Vector3(BOAT_SLIDE, 0, 0) if free else Vector3.ZERO)
-	boat_body.rotation = Vector3(0, 0, 0.0 if free else deg_to_rad(-14.0))
+	_set_roller_slots_active(not free)
+	apply_boat_pose(BOAT_SLIDE if free else 0.0, 0.0)
+	if bow_rope_taut != null:
+		bow_rope_taut.visible = not free
+	if bow_rope_loose != null:
+		bow_rope_loose.visible = free
+	if pry_pivot != null:
+		pry_pivot.rotation.z = deg_to_rad(-6.5)
+	for ri in rollers.size():
+		var log_item: Carryable = rollers[ri]
+		if not is_instance_valid(log_item):
+			continue
+		for h in log_item.holders.duplicate():
+			h.drop_held()
+		if log_item.stowed_in != null:
+			log_item.unstow()
+		log_item.global_transform = _roller_spawns[ri]
+		log_item.linear_velocity = Vector3.ZERO
+		log_item.angular_velocity = Vector3.ZERO
+		log_item.freeze = false
+		log_item.reset_physics_interpolation()
+	for gi in boat_gulls.size():
+		var g: Node3D = boat_gulls[gi]
+		if is_instance_valid(g) and gi < _gull_spawns.size():
+			g.visible = true
+			g.transform = _gull_spawns[gi]
 	for h in drum.holders.duplicate():
 		h.drop_held()
 	if drum.stowed_in != null:

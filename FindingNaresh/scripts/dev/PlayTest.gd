@@ -20610,7 +20610,9 @@ func t_step_jumps() -> void:
 		var place: String = DevMenu.STEP_PLACES[id][0]
 		var here: bool = place == "" or p.global_position.distance_to(poi[place]) < 10.0
 		var with_him: bool = id not in ["look_around", "batteries", "drum", "storm"] or (nz != null and nz.global_position.distance_to(p.global_position) < 6.0 and nz.leader == p)
-		var van_near := c.global_position.distance_to(poi["bessi_van_park"]) < 15.0 if id == "batteries" and poi.has("bessi_van_park") else c.global_position.distance_to(p.global_position) < 40.0
+		var van_near := c.global_position.distance_to(poi["bessi_van_park"]) < 15.0 if id == "batteries" and poi.has("bessi_van_park") \
+			else (c.global_position.distance_to(poi["boat_van_park"]) < 15.0 if id == "drum" and poi.has("boat_van_park") \
+			else c.global_position.distance_to(p.global_position) < 40.0)
 		log_line("jump to %s: P1 %.1f m from its place, Naresh %s, van %.0f m, note '%s'" % [id, p.global_position.distance_to(poi[place]) if place != "" else 0.0,
 			"%.1f m" % nz.global_position.distance_to(p.global_position) if nz != null else "none", c.global_position.distance_to(p.global_position), dm._note])
 		check(here and with_him and van_near and st.current()["id"] == id, "F1 jump to '%s': you're there%s, the van close by" % [id, ", Naresh with you" if id in ["look_around", "batteries", "drum", "storm"] else ""])

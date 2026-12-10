@@ -32,7 +32,7 @@ const PUZZLES := [
 	["The photo", "photo", "", "Only P2 has the photo: find where it was taken."],
 	["The Five Roses", "roses", "", "Sea-smoke rolls in and the five stone roses rise on the dune. Hold the previous seal while your partner opens the next in travel order."],
 	["The store shutter", "batteries", "", "Naresh holds the shutter, then slips and shuts you in. Brew him the chai he wants inside Bessi Stores, pass it through the barred window so he lifts the shutter all the way, and haul the heavy battery crate out to the loading bench."],
-	["The upturned boat", "drum", "", "Three push at once; he goes the wrong way first."],
+	["The upturned boat", "drum", "", "An upturned fishing boat hides a 40 L fuel drum on the sand. Untie the bow rope, brush away the wet sand berm, pry the rim to tuck three palm rollers under, and launch her with Naresh and a rising wave."],
 	["The fishing village (the decoy)", "village", "", "Naresh as bait on the jetty; the roof key; his refuel mistake."],
 	["The salt pans", "salt_pans", "", "Red light, green light with the gantry's watcher."],
 	["The swing bridge", "swing", "", "Two wheels and the held brake; he lets go once."],
@@ -785,6 +785,9 @@ func go_to_step(id: String) -> String:
 	elif id == "batteries":
 		_shutter_jump()
 		return String(spec[1])
+	elif id == "drum":
+		_boat_jump()
+		return String(spec[1])
 	elif id == "mast":
 		var road_at: Vector3 = poi["mast_road"]
 		van_to(van_spot(road_at), 0.0)
@@ -1171,6 +1174,78 @@ func _shutter_jump() -> void:
 	nz.command(boot.players[0], "wait")
 	nz.global_position = nz_spot
 	nz.rotation.y = PI * 0.5
+	nz.reset_physics_interpolation()
+	nz.command(boot.players[0], "follow")
+	var bt := get_tree().get_first_node_in_group("bessi_tasks") as BessiTasks
+	if bt != null:
+		bt.match_story()
+
+
+## #11 (The upturned boat): park the van cleanly at the paved Bessi loop road
+## boatyard lay-by facing north with low fuel (14 L, ~20% of 70 L), place both
+## players side by side on the sand facing +X straight at Boat "12" & its peeking
+## blue drum, put Naresh standing behind them following P1, set dusk mood,
+## binoculars & fresh torches (600 s), and reset BessiTasks cleanly.
+func _boat_jump() -> void:
+	var poi: Dictionary = boot.builder.poi
+	var c: Camper = boot.camper
+	var boat_base: Vector3 = poi.get("boat", poi["beach"])
+	var van_at: Vector3 = poi.get("boat_van_park", poi.get("bessi_van_park", boat_base + Vector3(-60, 0, 0)))
+	var van_yaw: float = float(poi.get("boat_van_yaw", 0.0))
+	van_to(van_at, van_yaw)
+	c.repair_all()
+	c.engine_on = false
+	c.parking_brake = true
+	c.set_headlights(false)
+	c.fuel = 14.0
+	var p_offsets := [Vector3(-5.0, 0.0, -1.2), Vector3(-5.0, 0.0, 1.2)]
+	for i in boot.players.size():
+		var p: PlayerRig = boot.players[i]
+		if p.seat != null:
+			p.exit_vehicle()
+		if p.held != null:
+			p.drop_held()
+		var off: Vector3 = p_offsets[mini(i, 1)]
+		var sx := boat_base.x + off.x
+		var sz := boat_base.z + off.z
+		var spot := Vector3(sx, Landscape.ground(sx, sz) + 0.1, sz)
+		p.global_position = spot
+		p.yaw = -PI * 0.5         # facing +X straight at the upturned boat & peeking drum
+		p.rotation.y = p.yaw
+		p.pitch = 0.0
+		p.velocity = Vector3.ZERO
+		p._plan_vel = Vector2.ZERO
+		p.has_binoculars = true
+		p.set_phone_open(false)
+		p.cancel_phone_charging(false)
+		p.phone_battery = 1.0
+		p._dead_beeped = false
+		p.flash_dazzle_t = 0.0
+		p.flashlight_seconds = 600.0
+		p.reset_physics_interpolation()
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood != null:
+		mood.set_now(0.4)
+	var ms: MapState = boot.map_state
+	if ms != null:
+		if ms.holder < 0:
+			ms.holder = 1
+		ms.find_napin()
+	var st: Story = boot.story
+	st.flags.erase("n2_wrong_done")
+	st.flags.erase("drum_free")
+	var nz: Naresh = boot.naresh
+	var nz_x := boat_base.x - 6.2
+	var nz_z := boat_base.z
+	var nz_spot := Vector3(nz_x, Landscape.ground(nz_x, nz_z) + 0.1, nz_z)
+	if nz == null or not is_instance_valid(nz):
+		nz = Naresh.spawn(boot.world, nz_spot, -PI * 0.5)
+		boot.naresh = nz
+	if nz.sitting:
+		nz.stand_from_seat(boot.players[0])
+	nz.command(boot.players[0], "wait")
+	nz.global_position = nz_spot
+	nz.rotation.y = -PI * 0.5
 	nz.reset_physics_interpolation()
 	nz.command(boot.players[0], "follow")
 	var bt := get_tree().get_first_node_in_group("bessi_tasks") as BessiTasks
