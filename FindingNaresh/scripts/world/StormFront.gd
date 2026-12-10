@@ -10,7 +10,7 @@ extends Node
 ##
 ## State: the story's flag "storm_on".
 
-const AFTER := 6.0                 ## s after the second job before it starts
+const AFTER := 2.0                 ## s after van is fuelled (and batteries + drum done) before storm breaks
 const DIST := 430.0                ## m from the roses towards the ghat pass
 const WIDTH := 1000.0
 const CLOUD_Y := 260.0
@@ -19,11 +19,14 @@ const MOOD := 0.3
 
 var root: Node3D
 var started := false
+var foreshadow_level := 0          ## S3 (#11): 1..3 distant clouds & rumble on each boat heave
 var flashes := 0                   ## tests read these
 var last_flash_ms := -1
 var _t := 0.0
 var _flash_t := 3.0
 var _flash_light: DirectionalLight3D
+var _cloud_mat: StandardMaterial3D
+var _rain_nodes: Array[Node3D] = []
 var _glow_mat: StandardMaterial3D
 var _thunder: AudioStreamPlayer
 var _thunder_in := -1.0
@@ -80,8 +83,9 @@ func setup(b) -> void:
 	st.zone_fn = storm_at
 	b.world.add_child(st)
 	var cloud := StandardMaterial3D.new()
-	cloud.albedo_color = Color(0.10, 0.11, 0.14)
+	cloud.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
 	cloud.roughness = 1.0
+	_cloud_mat = cloud
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for k in 9:
@@ -103,12 +107,14 @@ func setup(b) -> void:
 	g.set_color(1, Color(0.35, 0.37, 0.42, 0.35))
 	grad.gradient = g
 	rain.albedo_texture = grad
+	_rain_nodes.clear()
 	for k in 3:
 		var q := QuadMesh.new()
 		q.size = Vector2(WIDTH * 0.9, CLOUD_Y)
 		var m := Build.node(q, rain, Transform3D(Basis(), Vector3(0, CLOUD_Y * 0.5, -40.0 + k * 40.0)), "Rain")
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
+		_rain_nodes.append(m)
 	# lightning: a glow in the clouds and a flash of light across the land
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -151,7 +157,7 @@ func _physics_process(delta: float) -> void:
 	if not started:
 		if st.flags.has("storm_on"):
 			start(st, false)
-		elif st.flags.has("batteries_got") and st.flags.has("drum_free"):
+		elif st.flags.has("batteries_got") and st.flags.has("drum_free") and (st.flags.has("boat_van_fuelled") or Plant.on("b11_no_fuel_gate")):
 			_t += delta
 			if _t >= AFTER:
 				start(st, true)
@@ -169,12 +175,44 @@ func _physics_process(delta: float) -> void:
 			_thunder.play()
 
 
+## S3 (#11): progressive storm foreshadowing on boat heaves 1..3 — reveals distant
+## gathering storm clouds at low opacity, deepens dusk mood, and rolls distant thunder.
+func foreshadow_step(step: int) -> void:
+	if started or root == null:
+		return
+	foreshadow_level = maxi(foreshadow_level, clampi(step, 1, 3))
+	root.visible = true
+	for r in _rain_nodes:
+		if is_instance_valid(r):
+			r.visible = false
+	if _cloud_mat != null:
+		var alphas := [0.34, 0.56, 0.78]
+		_cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_cloud_mat.albedo_color = Color(0.10, 0.11, 0.14, float(alphas[foreshadow_level - 1]))
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	var targets := [0.37, 0.34, 0.31]
+	var want := float(targets[foreshadow_level - 1])
+	if mood != null and mood.target > want:
+		mood.target = want
+	if _thunder != null and not Sfx.muted:
+		_thunder.volume_db = -12.0 + float(foreshadow_level) * 2.0
+		_thunder.play()
+
+
 ## The storm arrives. `tell`: the first time (not after a load or a jump...
 ## a jump tells it too, so it's seen).
 func start(st: Story, tell: bool) -> void:
 	started = true
 	st.flags["storm_on"] = true
 	root.visible = true
+	if _cloud_mat != null:
+		_cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		_cloud_mat.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
+	for r in _rain_nodes:
+		if is_instance_valid(r):
+			r.visible = true
+	if _thunder != null:
+		_thunder.volume_db = -4.0
 	Creature.on_return = true
 	_blow(true)
 	_flash_t = 1.5
@@ -241,7 +279,16 @@ func match_story() -> void:
 		_blow(false)
 	Creature.on_return = false
 	started = false
+	foreshadow_level = 0
 	at_bridge = false
 	said_north = false
 	_t = 0.0
+	if _cloud_mat != null:
+		_cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		_cloud_mat.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
+	for r in _rain_nodes:
+		if is_instance_valid(r):
+			r.visible = true
+	if _thunder != null:
+		_thunder.volume_db = -4.0
 	root.visible = false

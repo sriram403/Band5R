@@ -1232,8 +1232,8 @@ func _boat_jump() -> void:
 			ms.holder = 1
 		ms.find_napin()
 	var st: Story = boot.story
-	st.flags.erase("n2_wrong_done")
-	st.flags.erase("drum_free")
+	for f in ["boat_rope_untied", "boat_sand_cleared", "boat_rollers_n", "boat_heaves", "boat_van_fuelled", "n2_wrong_done", "drum_free", "storm_on"]:
+		st.flags.erase(f)
 	var nz: Naresh = boot.naresh
 	var nz_x := boat_base.x - 6.2
 	var nz_z := boat_base.z

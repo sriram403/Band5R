@@ -20240,69 +20240,207 @@ func t_shutter10_mech() -> void:
 	mood.set_now(0.62)
 
 
-## E6 N2, the boat: three push at once; Naresh goes round the wrong side
-## until he's told again; off it comes, and the drum under it takes two.
-## `tools/run_test.sh boat`
+## E6 N2 / Puzzle #11, "The upturned boat": Stage 1 prep (bow rope, wet sand berm,
+## wedged pry-beam + 3 palm rollers), Stage 2 Naresh wrong-side splash gag + 3 wave-timed
+## heaves with storm foreshadowing & gull scatter, Stage 3 barrel roll / two-man carry +
+## van fuelling (>= 20 L) -> advances story to "storm". `tools/run_test.sh boat`
 func t_boat() -> void:
 	var st: Story = boot.story
-	var poi: Dictionary = boot.builder.poi
 	var bt := get_tree().get_first_node_in_group("bessi_tasks") as BessiTasks
+	var c := camper()
 	var p := p1()
 	var q := p2()
 	boot.dev_menu.run("jump", st.index_of("drum"))
 	await wait(0.5)
 	var nz: Naresh = boot.naresh
 	await p2_pad()
-	var push: Vector3 = poi["boat_push"]
-	await place_player(p, push + Vector3(0, 0.3, -1.0), 0.0)
-	await place_player(q, push + Vector3(0, 0.3, 1.0), 0.0)
-	nz.global_position = push + Vector3(-3, 0.3, 0)
-	nz.reset_physics_interpolation()
 	check(not bt.boat.is_done and bt.drum.freeze, "the boat lies over the drum")
+	check(not bt.boat_rope_untied and not bt.boat_sand_cleared and bt.boat_rollers_placed == 0, "Stage 1 starts unprepped")
+
+	# Stage 1a: Untie bow mooring rope
+	var rope_p := bt.bow_rope.global_position
+	await place_player(p, rope_p + Vector3(-1.4, 0.25, 0.2), -PI * 0.5)
+	await look_at_point(p, rope_p + Vector3(0.0, 0.55, 0.35))
+	await tap(KEY_E)
+	check(bt.boat_rope_untied and not bt.bow_rope_taut.visible and bt.bow_rope_loose.visible, "Stage 1a: bow mooring rope untied")
+
+	# Stage 1b: Brush away wet sand berm
+	var berm_p := bt.sand_berm.global_position
+	await place_player(p, berm_p + Vector3(1.6, 0.25, 0.0), PI * 0.5)
+	await look_at_point(p, berm_p + Vector3(0.1, 0.35, 0.0))
+	await tap(KEY_E)
+	check(bt.boat_sand_cleared and not bt.sand_berm.visible, "Stage 1b: wet sand berm cleared")
+
+	# Stage 1c: Wedge the pry-beam (solo-friendly prop)
+	var wedge_p := bt.pry_wedge.global_position
+	await place_player(p, wedge_p + Vector3(-1.1, 0.25, -0.5), 0.0)
+	await look_at_point(p, wedge_p + Vector3(0, 0.1, 0))
+	await tap(KEY_E)
+	await wait(0.35)
+	check(bt.boat_pry_wedged and bt.is_boat_pried(), "Stage 1c: wooden wedge props pry-beam and lifts hull rim")
+
+	# Stage 1d: Carry & tuck all 3 palm roller logs into the 3 sand grooves
+	for ri in 3:
+		var roller: Carryable = bt.rollers[ri]
+		var slot_p := bt.roller_slots[ri].global_position
+		var z_shift := 0.75 if ri == 0 else 0.0
+		await place_player(p, slot_p + Vector3(-1.55, 0.25, z_shift), -PI * 0.5)
+		await look_at_point(p, Vector3(bt.boat.global_position.x - 1.0, slot_p.y + 0.45, slot_p.z + z_shift * 0.4))
+		roller.global_position = p.hold_point(roller)
+		roller.linear_velocity = Vector3.ZERO
+		roller.reset_physics_interpolation()
+		p.pick_up(roller)
+		await physics_frames(4)
+		await tap(KEY_E)
+		await physics_frames(5)
+		if ri == 1:
+			# Shot 1: hull tilted up on wedged pry-beam with 2 palm rollers visibly tucked underneath
+			await place_player(p, bt.boat.global_position + Vector3(-4.2, 0.25, 1.3), -PI * 0.5)
+			await look_at_point(p, bt.boat.global_position + Vector3(-1.0, 0.35, -0.7))
+			await physics_frames(4)
+			await shot("job2_01_pried_rollers")
+	log_line("Stage 1d: rollers=%d prep=%s wedged=%s" % [bt.boat_rollers_placed, bt.boat_prep_ready(), bt.boat_pry_wedged])
+	check(bt.boat_rollers_placed == 3 and bt.boat_prep_ready() and not bt.boat_pry_wedged,
+		"Stage 1d: all 3 palm rollers tucked, wedge released, boat prep ready")
+
+	# Stage 2a: Command Naresh to push -> goes to wrong (seaward) side & gets splashed
+	var push := bt.boat.global_position + Vector3(-2.6, 0.0, 0.0)
+	await place_player(p, push + Vector3(0, 0.3, -1.0), -PI * 0.5)
+	await place_player(q, push + Vector3(0, 0.3, 1.0), -PI * 0.5)
+	nz.global_position = push + Vector3(-3.0, 0.3, 0.0)
+	nz.reset_physics_interpolation()
 	var hull_pt := bt.boat.global_position + Vector3(0, 0.7, 0)
 	check(await naresh_job(p, hull_pt, "work", true), "V on the boat: 'Work the boat'")
-	await look_at_point(p, hull_pt)
-	await look_at_point(q, hull_pt)
-	key(KEY_E, true)
-	pad_button(JOY_BUTTON_X, true)
-	await wait(6.0)
-	var far_side := nz.global_position.x > bt.boat.global_position.x + 1.0
-	log_line("pushing with him the wrong way: boat %.2f, hands %d, Naresh at %s (boat %s)" % [bt.boat.amount, bt.boat.hands_last, nz.global_position, bt.boat.global_position])
-	check(bt.naresh_wrong and far_side and bt.boat.amount < 0.01 and nz.said_since("Is it moving", 0),
-		"he goes round the far side and pushes back: 'Is it moving? It's not moving.' and it doesn't budge")
+	var far_reached := await until(func() -> bool: return bt.naresh_wrong and nz.global_position.x > bt.boat.global_position.x + 1.0, 12.0)
+	# Frame Shot 2 from north-seaward beach looking right at Naresh pushing on the sea side in the surging wave
+	await place_player(p, bt.boat.global_position + Vector3(3.6, 0.25, -3.2), 0.0)
+	await look_at_point(p, nz.global_position + Vector3(0, 0.8, 0))
+	var splashed := await until(func() -> bool: return bt.naresh_splashes > 0, 10.0)
+	await look_at_point(p, nz.global_position + Vector3(0, 0.8, 0))
+	await physics_frames(2)
+	await shot("job2_02_naresh_wrong_splash")
+	log_line("wrong side: far=%s, splashes=%d, heaves=%d, Naresh at %s (boat %s)" % [far_reached, bt.naresh_splashes, bt.boat_heaves, nz.global_position, bt.boat.global_position])
+	check(bt.naresh_wrong and far_reached and bt.boat_heaves == 0 and nz.said_since("Is it moving", 0),
+		"Stage 2a: Naresh goes round the sea side and pushes back ('Is it moving? It's not moving.')")
+	check(splashed and nz.said_since("Salty!", 0), "Stage 2a: wave surge splashes Naresh on the sea side")
 	await shot("boat_wrong_way")
-	key(KEY_E, false)
-	await physics_frames(3)
+
+	# Stage 2b: Redirect Naresh to the land side
+	await place_player(p, push + Vector3(0, 0.3, -1.0), -PI * 0.5)
 	check(await naresh_job(p, hull_pt, "work", true), "told again (V on the boat)")
-	await look_at_point(p, hull_pt)
-	await look_at_point(q, hull_pt)
-	key(KEY_E, true)
-	for i in 8:
-		await wait(1.0)
-		log_line("after telling him: wrong %s, told %d (wrong at %d), job '%s' step %d, state %s, at %s, hands %d, boat %.2f" % [bt.naresh_wrong, nz.commands_given, bt._wrong_at, nz.job, nz.job_step, Naresh.State.keys()[nz.state], nz.global_position, bt.boat.hands_last, bt.boat.amount])
-		if bt.boat.is_done:
-			break
-	var off := await until(func() -> bool: return bt.boat.is_done, 12.0)
-	key(KEY_E, false)
-	pad_button(JOY_BUTTON_X, false)
-	await physics_frames(3)
-	check(off and nz.said_since("THAT way", 0), "the right side now ('Oh! THAT way.'), three pushing: off it slides")
-	check(st.flags.has("drum_free") and not bt.drum.freeze, "the drum is free")
-	await wait(1.0)
-	check(st.current()["id"] == "storm", "and the story moves on (the storm next)")
+	var land_ready := await until(func() -> bool: return not bt.naresh_wrong and bt._naresh_pushing_land_side(nz), 14.0)
+	check(land_ready and nz.said_since("THAT way", 0), "Stage 2b: Naresh switches to land side ('Oh! THAT way!')")
+
+	# Stage 2b-dry: Verify Q2=A dry-sand heave mistake pops 1 roller loose, then re-tuck it
+	var dry_ok := await until(func() -> bool: return not bt.boat_wave_surge and bt._heave_cd <= 0.0, 10.0)
+	if dry_ok:
+		var bp0 := bt.boat.global_position
+		await place_player(p, bp0 + Vector3(-2.35, 0.25, -0.9), -PI * 0.5)
+		await place_player(q, bp0 + Vector3(-2.35, 0.25, 0.4), -PI * 0.5)
+		bt.braced_players = [p, q]
+		bt.attempt_heave(p)
+		await physics_frames(5)
+		check(bt.dry_heave_fails >= 1 and bt.boat_rollers_placed == 2, "Stage 2b-dry: heaving on dry sand pops 1 palm roller loose")
+		bt.set_pry_wedged(true, p)
+		await wait(0.3)
+		bt.tuck_roller(2, p, bt.rollers[2])
+		await physics_frames(4)
+		check(bt.boat_rollers_placed == 3 and bt.boat_prep_ready(), "Stage 2b-dry: popped roller re-tucked cleanly")
+
+	# Stage 2c: Perform 3 wave-timed heaves
+	for h in [1, 2, 3]:
+		var bp := bt.boat.global_position
+		var hp := bp + Vector3(-1.0, 0.55, 0.0)
+		await place_player(p, bp + Vector3(-2.35, 0.25, -0.9), -PI * 0.5)
+		await place_player(q, bp + Vector3(-2.35, 0.25, 0.4), -PI * 0.5)
+		await look_at_point(p, hp + Vector3(0, 0, -0.6))
+		await look_at_point(q, hp + Vector3(0, 0, 0.4))
+		var wave_ok := await until(func() -> bool: return bt.boat_wave_surge and bt._heave_cd <= 0.0 and not bt._boat_tween_active, 12.0)
+		check(wave_ok, "heave %d: wave surge window arrived" % h)
+		if not p in bt.braced_players:
+			await tap(KEY_E)
+		if not q in bt.braced_players:
+			pad_button(JOY_BUTTON_X, true)
+			await physics_frames(4)
+			pad_button(JOY_BUTTON_X, false)
+			await physics_frames(4)
+		if bt.boat_heaves < h:
+			await tap(KEY_E)
+		log_line("heave %d diag: p_tgt=%s q_tgt=%s braced=%d hands=%d nz_land=%s surge=%s heaves=%d" % [
+			h, p.current_target.name if p.current_target else "-", q.current_target.name if q.current_target else "-",
+			bt.braced_players.size(), bt.ready_hands(), bt._naresh_pushing_land_side(nz), bt.boat_wave_surge, bt.boat_heaves])
+		if h == 3:
+			# Shot 3: catch boat slid down into shallow surf, blue drum free, AND startled gulls mid-flight!
+			await wait(0.95)
+			await place_player(p, bt.drum.global_position + Vector3(-4.4, 0.25, 2.2), -PI * 0.5)
+			await look_at_point(p, bt.boat.global_position + Vector3(-0.6, 2.0, -2.0))
+			await physics_frames(2)
+			await shot("job2_03_heaved_drum_gulls")
+		var slid := await until(func() -> bool: return bt.boat_heaves >= h and not bt._boat_tween_active, 4.0)
+		check(slid, "heave %d of 3 slid the hull 2 m seaward" % h)
+	check(bt.boat.is_done and st.flags.has("drum_free") and not bt.drum.freeze and bt.gulls_scattered,
+		"Stage 2c: 3 wave heaves launch boat into surf, free 40 L drum & scatter sea-gulls")
 	await look_at_point(p, bt.drum.global_position + Vector3.UP * 0.4)
 	await shot("boat_off")
-	# two to carry it
-	await face_point(p, bt.drum.global_position + Vector3.UP * 0.45, 1.1, Vector3(-1, 0, 0.5))
+
+	# Stage 3a: Two-player lift still works
+	await face_point(p, bt.drum.global_position + Vector3.UP * 0.45, 1.2, Vector3(-1, 0, 0.5))
 	await tap(KEY_E)
-	await face_point(q, bt.drum.global_position + Vector3.UP * 0.45, 1.1, Vector3(-1, 0, -0.5))
+	await face_point(q, bt.drum.global_position + Vector3.UP * 0.45, 1.2, Vector3(-1, 0, -0.5))
 	pad_button(JOY_BUTTON_X, true)
 	await physics_frames(4)
 	pad_button(JOY_BUTTON_X, false)
 	await physics_frames(4)
-	check(bt.drum.holders.size() == 2 and bt.drum.litres > 39.0, "you both lift the full drum (40 L)")
+	check(bt.drum.holders.size() == 2 and bt.drum.litres > 39.0, "Stage 3a: two players lift the full drum (40 L)")
 	p.drop_held()
 	q.drop_held()
+	await physics_frames(8)
+
+	# Stage 3b: Barrel roll / drum bowling (G / RB)
+	var drum_p0 := bt.drum.global_position
+	await place_player(p, drum_p0 + Vector3(1.4, 0.25, 0.0), PI * 0.5)
+	await look_at_point(p, drum_p0 + Vector3(0, 0.4, 0))
+	p.headbutt()
+	var rolled := await until(func() -> bool: return bt.drum.rolling, 1.0)
+	await wait(1.5)
+	var roll_dist := Vector2(bt.drum.global_position.x - drum_p0.x, bt.drum.global_position.z - drum_p0.z).length()
+	log_line("barrel roll: rolling=%s dist=%.2f m" % [rolled, roll_dist])
+	check(rolled and roll_dist >= 3.5, "Stage 3b: G / RB bowls the blue drum smoothly inland (%.1f m)" % roll_dist)
+
+	# Stage 3c: Bowl drum right up to the van's left flank (CLANG!), pour >= 20 L -> StormFront breaks!
+	var sf := get_tree().get_first_node_in_group("storm_front") as StormFront
+	bt.drum.reset_upright()
+	var fill_stand := c.filler_stand()
+	var bowl_start := fill_stand + (-c.global_transform.basis.x * 3.2) + Vector3.UP * 0.05
+	bt.drum.global_position = bowl_start
+	bt.drum.reset_physics_interpolation()
+	await place_player(p, bowl_start + (-c.global_transform.basis.x * 1.4) + Vector3.UP * 0.2, 0.0)
+	await look_at_point(p, c.filler_point() - Vector3(0, 0.7, 0))
+	p.headbutt()
+	var hit_van := await until(func() -> bool: return bt.drum.bowl_hits > 0 and bt.drum.last_bowl_target == "van", 3.0)
+	check(hit_van, "Stage 3c: bowling drum into van rocks it ('CLANG!') and stops beside filler")
+	# Ensure drum is within filler reach and pour >= 20 L
+	bt.drum.global_position = fill_stand + (c.global_transform.basis.z * 0.85) + Vector3.UP * 0.05
+	bt.drum.reset_physics_interpolation()
+	await place_player(p, fill_stand + Vector3.UP * 0.2, 0.0)
+	await look_at_point(p, c.filler_point())
+	var fuel_before := c.fuel
+	key(KEY_E, true)
+	var fuelled := await until(func() -> bool: return bt.boat_van_fuelled, 7.0)
+	key(KEY_E, false)
+	var storm_broke := await until(func() -> bool: return sf != null and sf.started, StormFront.AFTER + 2.5)
+	log_line("van fuelling: fuel %.1f -> %.1f L, poured=%.1f L, step=%s, storm=%s" % [fuel_before, c.fuel, bt.drum_poured_l, st.current()["id"], storm_broke])
+	check(fuelled and c.fuel >= fuel_before + 19.5 and st.current()["id"] == "storm",
+		"Stage 3c: pouring >= 20 L from drum fuels the van and advances story to 'storm'")
+	check(storm_broke and sf.root.visible, "Stage 3d: storm clouds & rain break over the ghat after fuelling")
+	# Shot 4: drum beside van on loop road with black storm clouds breaking over the hills!
+	var sf_dir := (sf.root.global_position - c.global_position)
+	sf_dir.y = 0.0
+	sf_dir = sf_dir.normalized()
+	await place_player(p, c.global_position - sf_dir * 7.5 + Vector3(0, 0.3, 3.0), 0.0)
+	await look_at_point(p, c.global_position + sf_dir * 12.0 + Vector3(0, 4.0, 0))
+	await physics_frames(4)
+	await shot("job2_04_drum_roll_and_storm")
 
 
 ## E7, the storm: both jobs done, and a few seconds later the sky over the way
@@ -20324,6 +20462,7 @@ func t_storm() -> void:
 	await place_player(p, poi["beach"] + Vector3(-10, 0.3, 0), 0.0)
 	await look_at_point(p, sf.root.global_position + Vector3.UP * 150.0)
 	st.flags["drum_free"] = true
+	st.flags["boat_van_fuelled"] = true
 	await physics_frames(10)
 	check(not sf.started, "not at once")
 	var came := await until(func() -> bool: return sf.started, StormFront.AFTER + 2.0)
@@ -20539,31 +20678,33 @@ func t_bessi_run() -> void:
 	q.drop_held()
 	check(st.flags.has("batteries_got"), "N1: the batteries")
 	beat.call("the store")
-	# N2: three push, told twice
+	# N2: Stage 1 prep, Naresh wrong-side + 3 wave-timed heaves, fuel van >= 20 L
 	await p2_pad()
+	bt.untie_bow_rope(p)
+	bt.clear_sand_berm(p)
+	bt.set_pry_wedged(true, p)
+	for ri in 3:
+		bt.tuck_roller(ri, p, bt.rollers[ri])
 	var push: Vector3 = poi["boat_push"]
-	await place_player(p, push + Vector3(0, 0.3, -1.0), 0.0)
-	await place_player(q, push + Vector3(0, 0.3, 1.0), 0.0)
-	var hull := bt.boat.global_position + Vector3(0, 0.7, 0)
+	await place_player(p, push + Vector3(0, 0.3, -1.0), -PI * 0.5)
+	await place_player(q, push + Vector3(0, 0.3, 1.0), -PI * 0.5)
 	nz.global_position = push + Vector3(-3, 0.3, 0)      # he followed you down to the boat
 	nz.reset_physics_interpolation()
 	nz.command(p, "work", bt.boat)
-	await wait(4.0)                                      # round the wrong side first
-	await look_at_point(p, hull)
-	await look_at_point(q, hull)
-	key(KEY_E, true)
-	pad_button(JOY_BUTTON_X, true)
-	await wait(5.0)
+	await until(func() -> bool: return bt.naresh_wrong and nz.global_position.x > bt.boat.global_position.x + 1.0, 10.0)
 	nz.command(p, "work", bt.boat)
-	for i in 12:
-		await wait(2.0)
-		log_line("boat: %.2f, hands %d, wrong %s, Naresh %s '%s' at %s, P1 target %s, P2 target %s" % [bt.boat.amount, bt.boat.hands_last, bt.naresh_wrong,
-			Naresh.State.keys()[nz.state], nz.job, nz.global_position, p.current_target.name if p.current_target else "-", q.current_target.name if q.current_target else "-"])
-		if bt.boat.is_done:
-			break
-	key(KEY_E, false)
-	pad_button(JOY_BUTTON_X, false)
-	check(st.flags.has("drum_free"), "N2: the drum")
+	await until(func() -> bool: return not bt.naresh_wrong and bt._naresh_pushing_land_side(nz), 14.0)
+	for h in [1, 2, 3]:
+		var bp := bt.boat.global_position
+		await place_player(p, bp + Vector3(-2.6, 0.3, -1.0), -PI * 0.5)
+		await place_player(q, bp + Vector3(-2.6, 0.3, 1.0), -PI * 0.5)
+		await until(func() -> bool: return bt.boat_wave_surge and bt._heave_cd <= 0.0 and not bt._boat_tween_active, 12.0)
+		bt.braced_players = [p, q]
+		bt.attempt_heave(p)
+		await until(func() -> bool: return bt.boat_heaves >= h and not bt._boat_tween_active, 4.0)
+	c.pour_fuel(bt.drum, 5.0)
+	await wait(0.5)
+	check(st.flags.has("drum_free") and st.flags.has("boat_van_fuelled"), "N2: the drum freed & van fuelled")
 	beat.call("the boat")
 	# the storm, into the van, north
 	await until(func() -> bool: return sf.started, StormFront.AFTER + 3.0)

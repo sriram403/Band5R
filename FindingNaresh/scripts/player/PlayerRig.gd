@@ -1374,6 +1374,38 @@ func _strike() -> void:
 	_plan_vel += Vector2(flat.x, flat.z) * 2.0
 	var space := get_world_3d().direct_space_state
 	var ex: Array[RID] = [get_rid()]
+	# Permanent fun move (#11 S1): G / RB on any FuelDrum on the ground within 2.8 m rolls/bowls it!
+	var bowl_drum: FuelDrum = null
+	if current_target is FuelDrum:
+		var cd := current_target as FuelDrum
+		if cd.holders.is_empty() and cd.stowed_in == null and not cd.freeze \
+				and head.global_position.distance_to(cd.global_position + Vector3.UP * 0.4) <= 2.9:
+			bowl_drum = cd
+	if bowl_drum == null:
+		for drop in [0.0, 0.45, 0.85]:
+			var b_from: Vector3 = xf.origin + Vector3.DOWN * drop
+			var bq := PhysicsRayQueryParameters3D.create(b_from, b_from + fwd * 2.8, Carryable.LAYER, ex)
+			var bh := space.intersect_ray(bq)
+			if not bh.is_empty() and bh["collider"] is FuelDrum:
+				var fd := bh["collider"] as FuelDrum
+				if fd.holders.is_empty() and fd.stowed_in == null and not fd.freeze:
+					bowl_drum = fd
+					break
+	if bowl_drum == null:
+		for n_c in get_tree().get_nodes_in_group("carryable"):
+			if n_c is FuelDrum:
+				var fd := n_c as FuelDrum
+				if not fd.holders.is_empty() or fd.stowed_in != null or fd.freeze:
+					continue
+				var to_d := (fd.global_position + Vector3.UP * 0.4) - xf.origin
+				if to_d.length() <= 2.8 and to_d.normalized().dot(fwd) >= 0.72:
+					bowl_drum = fd
+					break
+	if bowl_drum != null:
+		cam_roll += 0.04
+		_shake_t = 0.14
+		bowl_drum.bowl_push(self)
+		return
 	var hit := {}
 	# straight ahead, then a little lower (a butt at a chest still lands)
 	for drop in [0.0, 0.4, 0.8]:
@@ -1424,6 +1456,9 @@ func _strike() -> void:
 		(col as PlayerRig).butted(self, flat)
 	elif col is Naresh:
 		var nz := col as Naresh
+		var bt := get_tree().get_first_node_in_group("bessi_tasks")
+		if bt != null and bt.has_method("on_naresh_headbutt") and bt.on_naresh_headbutt(self, nz):
+			return
 		nz.knock(flat * 3.0 + Vector3.UP * 1.5)
 		nz.say(["Oi!", "Really?", "What was that for?", "My head!"][randi() % 4])
 	elif col is Camper:

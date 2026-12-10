@@ -33,17 +33,22 @@ var _last_hands: Array = []
 
 func _ready() -> void:
 	add_to_group("workable")
-	set_meta("prompt", "Use the " + label)
-	set_meta("prompt_fn", func(_p) -> String:
-		if kind == "work" and is_done:
-			return ""
-		if need_hands > 1:
-			return "Hold to %s the %s  (%d of %d on it)" % [verb, label, hands_last, need_hands]
-		return "Hold to %s the %s" % [verb, label])
-	set_meta("blocked_fn", func() -> String:
-		return "The %s is done" % label if kind == "work" and is_done else "")
-	set_meta("callback", func(_p): pass)
-	set_meta("hold_fn", func(p, dt: float): work_by(p, dt))
+	if not has_meta("prompt"):
+		set_meta("prompt", "Use the " + label)
+	if not has_meta("prompt_fn"):
+		set_meta("prompt_fn", func(_p) -> String:
+			if kind == "work" and is_done:
+				return ""
+			if need_hands > 1:
+				return "Hold to %s the %s  (%d of %d on it)" % [verb, label, hands_last, need_hands]
+			return "Hold to %s the %s" % [verb, label])
+	if not has_meta("blocked_fn"):
+		set_meta("blocked_fn", func() -> String:
+			return "The %s is done" % label if kind == "work" and is_done else "")
+	if not has_meta("callback"):
+		set_meta("callback", func(_p): pass)
+	if not has_meta("hold_fn"):
+		set_meta("hold_fn", func(p, dt: float): work_by(p, dt))
 
 
 ## Someone holds or works it for `dt` seconds (call every tick they do).
