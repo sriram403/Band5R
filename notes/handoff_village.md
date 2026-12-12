@@ -1,6 +1,18 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-## Gate 1 approved 2026-12-12. Gate 2 next, no build yet.
+## Gate 2 feedback, 2026-12-12
+
+- Q4 B confirmed. Make the truck the only practical passage with believable
+  geography. Keep the ways of clearing it open. No invisible barriers or action checks.
+- Current work covers local split-screen only, including testing. Preserve existing
+  online work. Online support and checks for #12 wait for polish.
+- New thread requested. First review game-making skills. No build yet.
+  Treat remaining Gate 2 recommendations as proposed until confirmed.
+- First proposed build is the command playground. Players try a real mechanism,
+  queue their own solution, launch it alongside both human jobs, correct a blocked
+  step and resume. Verify both views and the cost of doing the work manually.
+
+## Gate 1 approved 2026-12-12
 
 Read [Naresh](../design/NARESH.md), [sandbox freedom](PRINCIPLES.md) and the
 [approved direction](../design/PUZZLE_CHANGES.md#12-the-fishing-village).

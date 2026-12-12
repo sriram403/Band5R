@@ -9,6 +9,12 @@ milestones. **Remind the user of this list** when all the milestones are done
 (Milestone G), or whenever they ask about it. Add to it whenever the user
 agrees a change "for later". When one is built, tick it and say when.
 
+## Online co-op for #12 (user, 2026-12-12)
+
+- [ ] After local split-screen work, handle online co-op separately at polish.
+      Check shared list editing, winch, crane, rescue, save and reconnect with
+      both players. Preserve shared events and local observations.
+
 ## Travelling with Naresh (user, 2026-12-12)
 
 - [ ] Revisit the whole trip with [Naresh's character notes](../design/NARESH.md),

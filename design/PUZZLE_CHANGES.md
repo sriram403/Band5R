@@ -2191,7 +2191,9 @@ Accepted: full 10 / 10 "Heave on the Wave" (shaped upturned wooden fishing boat 
 
 ## 12. The fishing village
 
-Gate 1 approved 2026-12-12. Gate 2 pending. This replaces R1 in RETURN decision 5,
+Gate 1 approved 2026-12-12. Gate 2 Q4 B and local split-screen scope confirmed.
+Use the harbour edge and rocky slope to make the truck the only practical route.
+Keep alternative ways to move it. Online work and checks wait for polish. This replaces R1 in RETURN decision 5,
 BEAT_CHART and PUZZLES for the next build. Existing checks still cover the old game.
 Reconcile each changed expectation explicitly before retiring any check with approval.
 
