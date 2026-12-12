@@ -243,6 +243,11 @@ read it before starting something similar.**
   van facing the road.
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
+
+- 2026-12-12 #12. A live gym launch without a connected controller opened
+  solo. Use the existing test pad connection before checking both views.
+  Early live requests sent while the world loaded were discarded at ready.
+  Wait for the current launch's live ready line before sending inputs.
 - #12. Assumed an isolated overhead scene proved the command feature. It replaced the
   real cameras, movement and actors. The user rejected it. Verify both real player
   views and one command before expanding tests. A promise in a final reply starts

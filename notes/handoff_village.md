@@ -1,5 +1,18 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Live 2026-12-12, started 4.29 pm IST
+
+Separate ../commands on g22 from 1bd834e. No changes to dev. First job in
+../commands/notes/jobs12/first.md. Do not expand until visual comparison.
+Baseline in main/FindingNaresh/_shots/test_live_{base12,v12,follow12,both12,pad12,together12}.png.
+GYM=naresh bash tools/run_test.sh live. No connected pad. V on Naresh
+opened Follow me / Wait here, then he followed P1. In a fresh game with
+the test pad connected, D-Up opened P2's wheel. P1 strafed and P2 backed
+away together. Naresh moved from (-3,35) to (-6.9,38.9) following P2.
+Both heard him. InputDevice -> PlayerRig wheel -> Naresh.jobs_for ->
+CommandWheel in each PlayerHUD -> Naresh.command -> FOLLOW -> _walk_to.
+The old t_naresh moves P2 away. Keep it for regression only.
+
 **Rejected 2026-12-12.** The local g21 overhead demo is separate from the game.
 Do not merge it or cite its 38 checks as proof of the feature. The promised rebuild
 was never started. Gate 2 stands. Use the existing first-person split screen, player
