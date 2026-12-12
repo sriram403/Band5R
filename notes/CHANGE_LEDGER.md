@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 crane handling, 2026-12-12
+
+Rail travel, braking, wind, swing and cargo selection affect the existing lift.
+handling12 includes all seven lift12 steps, overload, off-centre correction,
+ice relocation and pickup. 21 passed. Plant crane_false_stop failed Coast
+toward the ballast in appdata/handling_plant.log. Nets not independently tried.
+
 ## #12 first crane lift, 2026-12-12
 
 New crane gym, cab control and rear sling on a truck pivoting about the front axle.

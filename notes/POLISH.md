@@ -94,6 +94,9 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- #12 crane gym, lift12 and handling12. Resource warnings on shutdown after
+  successful recordings. Cab post partly covers ballast from the driver's seat.
+
 - 2026-12-12 #12 g22. Beach dusk split screen 21 fps alongside Naresh,
   64 fps alone vs target 110. See commands/appdata/alone12.log. Cause unknown.
   Driving 26.9 alongside, 86.3 alone. No change to the targets.

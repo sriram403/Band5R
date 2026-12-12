@@ -9,7 +9,9 @@ arrival while both players move. No physical pad. Keep the existing views.
 First lift passed 7/7 in lift12_20261212_210543_17376, inspected appdata/lift_grid.jpg.
 First builder ran on personal. User corrected this. All further helpers inherit
 the parent account (here codexWork), GPT 6.3 Astra Medium Standard.
-Next crane handling and alternate cargo, then cab instruments, solo and saves.
+Handling passed all 21 steps, handling12_20261212_211720_15228. Both views
+inspected in appdata/handling_grid_final.jpg. Planted false stop failed coasting.
+Next cab instruments, solo and saves, independent review, smoke and clean take.
 No merge or gameplay push. Stop after crane video and checks for player review.
 
 ## Playground review evidence, superseded by acceptance above

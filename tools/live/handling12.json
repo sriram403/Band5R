@@ -1,0 +1,182 @@
+{"name":"handling12","tspeed":1,
+ "setup":[{"do":"eval","expr":"boot._on_joy_changed(0,true)"}],
+ "steps":[
+  {"name":"Face the cab and the rear sling","max":14,
+   "do":[
+    {"do":"wait","s":0.6},
+    {"do":"look","by":"input","who":2,"at":[-40.35,0.88,-7.92]},
+    {"do":"wait","s":0.6},
+    {"do":"shot","name":"lift12_start"}
+   ],
+   "expect":[{"name":"Face the cab and the rear sling","expr":"boot.gym == \"crane\" and boot.views[0].visible and boot.views[1].visible and nz() != null and nz().planning_enabled and p1().current_target != null and p2().current_target != null","within":2}]},
+  {"name":"Enter the cab","max":14,
+   "do":[
+    {"do":"tap","key":"E"},
+    {"do":"wait","s":0.75},
+    {"do":"shot","name":"lift12_cab"}
+   ],
+   "expect":[{"name":"Enter the cab","expr":"p1().crane == boot.world.get_node(\"HarbourCrane\") and p1().cam.global_position.y > 2.3 and p2().crane == null","within":2}]},
+  {"name":"Partner rigs the rear","max":14,
+   "do":[
+    {"do":"pad_down","btn":"X"},
+    {"do":"wait","s":0.16},
+    {"do":"pad_up","btn":"X"},
+    {"do":"wait","s":0.65},
+    {"do":"shot","name":"lift12_rig"}
+   ],
+   "expect":[{"name":"Partner rigs the rear","expr":"boot.world.get_node(\"HarbourCrane\").rigged and boot.world.get_node(\"HarbourCrane\").get_node(\"FishTruck\").get_node(\"SlingEye\").global_position.y < 0.95","within":2}]},
+  {"name":"Step back and hoist","max":14,
+   "do":[
+    {"do":"pad_axis","axis":"LY","v":1},
+    {"do":"wait","s":0.42},
+    {"do":"pad_axis","axis":"LY","v":0},
+    {"do":"look","by":"input","who":2,"at":[-39.3,1.65,-9]},
+    {"do":"hold","key":"W","s":2.7},
+    {"do":"shot","name":"lift12_up"}
+   ],
+   "expect":[{"name":"Step back and hoist","expr":"boot.world.get_node(\"HarbourCrane\").get_node(\"FishTruck\").get_node(\"SlingEye\").global_position.y > 2.35 and boot.world.get_node(\"HarbourCrane\").get_node(\"FishTruck\").global_position.y == 0.5 and p2().global_position.z > -5.4","within":2}]},
+  {"name":"Release the lever and hold","max":14,
+   "do":[
+    {"do":"wait","s":1.6},
+    {"do":"shot","name":"lift12_held"}
+   ],
+   "expect":[{"name":"Release the lever and hold","expr":"boot.world.get_node(\"HarbourCrane\").lift > 1.59 and boot.world.get_node(\"HarbourCrane\").get_node(\"FishTruck\").get_node(\"SlingEye\").global_position.y > 2.35 and boot.world.get_node(\"HarbourCrane\").lever.rotation.x == 0","within":2}]},
+  {"name":"Lower back onto the yard","max":14,
+   "do":[
+    {"do":"hold","key":"S","s":2.8},
+    {"do":"wait","s":0.6},
+    {"do":"shot","name":"lift12_down"}
+   ],
+   "expect":[{"name":"Lower back onto the yard","expr":"boot.world.get_node(\"HarbourCrane\").lift == 0 and boot.world.get_node(\"HarbourCrane\").get_node(\"FishTruck\").get_node(\"SlingEye\").global_position.y < 0.95 and boot.world.get_node(\"HarbourCrane\").rigged","within":2}]},
+  {"name":"Unclip and leave the cab","max":14,
+   "do":[
+    {"do":"walk","who":2,"to":[-40.45,0,-5.95],"arrive":0.24},
+    {"do":"look","by":"input","who":2,"at":[-40.35,0.88,-7.92]},
+    {"do":"pad_down","btn":"X"},
+    {"do":"wait","s":0.16},
+    {"do":"pad_up","btn":"X"},
+    {"do":"wait","s":0.5},
+    {"do":"tap","key":"E"},
+    {"do":"wait","s":0.7},
+    {"do":"shot","name":"lift12_exit"}
+   ],
+   "expect":[{"name":"Unclip and leave the cab","expr":"not boot.world.get_node(\"HarbourCrane\").rigged and p1().crane == null and p1().is_on_floor() and p1().global_position.z > 2","within":2}]},
+  {"name":"Wind moves the idle hook","max":16,
+   "do":[
+    {"do":"tap","key":"E"},
+    {"do":"look","by":"input","who":1,"at":[-43,1.65,-9]},
+    {"do":"until","expr":"abs(p1().crane.swing) > 0.06 and abs(p1().crane.wind) > 0.12","max":5},
+    {"do":"shot","name":"handling_wind"}
+   ],
+   "expect":[{"name":"Wind moves the idle hook","expr":"p1().crane.travel_speed == 0 and abs(p1().crane.hook.position.x + 0.55) > 0.045","within":1}]},
+  {"name":"Coast toward the ballast","max":16,
+   "do":[
+    {"do":"look","by":"input","who":1,"at":[-46.5,1.65,-9]},
+    {"do":"look","by":"input","who":2,"at":[-46,1.65,-9]},
+    {"do":"hold","key":"A","s":2},
+    {"do":"wait","s":0.3}
+   ],
+   "expect":[{"name":"Coast toward the ballast","expr":"p1().crane.travel_speed < -1 and p1().crane.trolley.position.x < -3.25","within":1}]},
+  {"name":"Bring the sling within reach","max":16,
+   "do":[
+    {"do":"hold","key":"A","s":3},
+    {"do":"walk","who":2,"to":[-47.9,0,-6.36],"arrive":0.18,"max":7},
+    {"do":"look","by":"input","who":2,"at":[-47.9,0.94,-8.31]},
+    {"do":"until","expr":"abs(p1().crane.swing) < 0.45","max":5},
+    {"do":"pad_tap","btn":"X"},
+    {"do":"wait","s":0.45},
+    {"do":"shot","name":"handling_ballast"}
+   ],
+   "expect":[{"name":"Bring the sling within reach","expr":"p1().crane.attached == p1().crane.get_node(\"Ballast\")","within":1}]},
+  {"name":"Overweight ballast stays down","max":16,
+   "do":[
+    {"do":"hold","key":"W","s":1},
+    {"do":"shot","name":"handling_limit"}
+   ],
+   "expect":[{"name":"Overweight ballast stays down","expr":"p1().crane.warning == \"Over 2500 kg\" and p1().crane.lift == 0 and p1().crane.attached.position.y == 0","within":1}]},
+  {"name":"Release ballast and brake over ice","max":16,
+   "do":[
+    {"do":"pad_tap","btn":"X"},
+    {"do":"wait","s":0.35},
+    {"do":"look","by":"input","who":1,"at":[-43,1.65,-9]},
+    {"do":"look","by":"input","who":2,"at":[-43,1.65,-9]},
+    {"do":"hold","key":"D","s":3.32},
+    {"do":"hold","key":"SPACE","s":0.42},
+    {"do":"shot","name":"handling_brake"}
+   ],
+   "expect":[{"name":"Release ballast and brake over ice","expr":"p1().crane.attached == null and abs(p1().crane.trolley.position.x + 2.95) < 0.25 and p1().crane.travel_speed == 0","within":1}]},
+  {"name":"Clip the ice pallet","max":16,
+   "do":[
+    {"do":"walk","who":2,"to":[-42.95,0,-6.36],"arrive":0.18,"max":7},
+    {"do":"look","by":"input","who":2,"at":[-42.95,0.94,-8.31]},
+    {"do":"until","expr":"abs(p1().crane.hook.position.x + 2.95) < 0.45","max":5},
+    {"do":"pad_tap","btn":"X"},
+    {"do":"wait","s":0.6}
+   ],
+   "expect":[{"name":"Clip the ice pallet","expr":"p1().crane.attached == p1().crane.get_node(\"Ice\")","within":1}]},
+  {"name":"Side pull prevents hoisting","max":16,
+   "do":[
+    {"do":"hold","key":"A","s":0.9},
+    {"do":"hold","key":"SPACE","s":0.42},
+    {"do":"hold","key":"W","s":0.7},
+    {"do":"shot","name":"handling_lean"}
+   ],
+   "expect":[{"name":"Side pull prevents hoisting","expr":"p1().crane.warning == \"Move right to centre\" and p1().crane.attached.position.y == 0 and p1().crane.lift == 0","within":1}]},
+  {"name":"Centre and lift the ice","max":16,
+   "do":[
+    {"do":"hold","key":"D","s":0.66},
+    {"do":"hold","key":"SPACE","s":0.42},
+    {"do":"look","by":"input","who":2,"at":[-43.65,1.9,-9]},
+    {"do":"hold","key":"W","s":1.95},
+    {"do":"shot","name":"handling_up"}
+   ],
+   "expect":[{"name":"Centre and lift the ice","expr":"p1().crane.lift > 1.1 and p1().crane.attached.position.y > 1.1 and p1().crane.warning == \"\"","within":1}]},
+  {"name":"Load trails the trolley","max":16,
+   "do":[
+    {"do":"hold","key":"A","s":0.85},
+    {"do":"shot","name":"handling_trailing"}
+   ],
+   "expect":[{"name":"Load trails the trolley","expr":"p1().crane.travel_speed < -1.45 and p1().crane.swing > 0.14 and p1().crane.attached.rotation.z > 0.02","within":1}]},
+  {"name":"Brake and watch the load overshoot","max":16,
+   "do":[
+    {"do":"hold","key":"SPACE","s":0.42},
+    {"do":"until","expr":"p1().crane.swing < -0.14","max":3},
+    {"do":"shot","name":"handling_overshoot"}
+   ],
+   "expect":[{"name":"Brake and watch the load overshoot","expr":"p1().crane.travel_speed == 0 and p1().crane.attached.rotation.z < -0.02 and p1().crane.attached.position.x < -3.55","within":1}]},
+  {"name":"Lower onto a new spot","max":16,
+   "do":[
+    {"do":"wait","s":1.7},
+    {"do":"hold","key":"S","s":2.4},
+    {"do":"wait","s":0.65},
+    {"do":"shot","name":"handling_landed"}
+   ],
+   "expect":[{"name":"Lower onto a new spot","expr":"p1().crane.lift == 0 and p1().crane.attached.position.y == 0 and p1().crane.attached.position.x < -3.5 and p1().crane.attached.rotation.z == 0","within":1}]},
+  {"name":"Unhook where it landed","max":16,
+   "do":[
+    {"do":"look","by":"input","who":2,"at":"expr:p1().crane.attached.get_node(\"SlingEye\").global_position"},
+    {"do":"pad_tap","btn":"X"},
+    {"do":"wait","s":0.75},
+    {"do":"shot","name":"handling_clear"}
+   ],
+   "expect":[{"name":"Unhook where it landed","expr":"not p1().crane.rigged and p1().crane.get_node(\"Ice\").position.x < -3.5 and p1().crane.get_node(\"Nets\").position.x < -6 and nz().planning_enabled","within":1}]},
+  {"name":"Pick up again away from its starting place","max":12,
+   "do":[
+    {"do":"until","expr":"abs(p1().crane.hook.position.x - p1().crane.get_node(\"Ice\").position.x) < 0.5","max":4},
+    {"do":"pad_tap","btn":"X"},
+    {"do":"wait","s":0.45},
+    {"do":"hold","key":"W","s":1.2},
+    {"do":"shot","name":"handling_pickup"}
+   ],
+   "expect":[{"name":"Pick up again away from its starting place","expr":"p1().crane.attached == p1().crane.get_node(\"Ice\") and p1().crane.attached.position.x < -3.5 and p1().crane.attached.position.y > 0.65","within":1}]},
+  {"name":"Set down and release again","max":10,
+   "do":[
+    {"do":"hold","key":"S","s":1.5},
+    {"do":"look","by":"input","who":2,"at":"expr:p1().crane.attached.get_node(\"SlingEye\").global_position"},
+    {"do":"pad_tap","btn":"X"},
+    {"do":"wait","s":0.7},
+    {"do":"shot","name":"handling_done"}
+   ],
+   "expect":[{"name":"Set down and release again","expr":"not p1().crane.rigged and p1().crane.get_node(\"Ice\").position.y == 0 and p1().crane.get_node(\"Ice\").position.x < -3.5","within":1}]}
+ ]
+}
