@@ -5,6 +5,13 @@ on this project. Adapted from Elon Musk's working principles (first-principles
 thinking and "the algorithm", as told in Walter Isaacson's biography) to
 building this game with AI. Each rule has an example from this project.
 
+## Sandbox freedom (user, 2026-12-12)
+
+Across all games, story events can be scripted while the world stays open to invention.
+Decide what must actually be true for progress. Honour any solution that gets there
+under the world's rules. Never require a particular tool, route, helper or action order
+just because it was in the walkthrough. Recheck this during polish.
+
 ## 1. First principles, not analogy
 
 Break a problem down to what is actually true (measured, tested, in the code),

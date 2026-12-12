@@ -2,9 +2,17 @@
 
 ## Latest direction, 2026-12-12
 
-Read [Naresh](../design/NARESH.md) first. The user likes clearing the road with a
-crane or another big machine. Rethink Gate 1 around his character. The command list
-is agreed in principle. The rescue, fuel decisions and puzzle are open. No Gate 2 yet.
+Read [Naresh](../design/NARESH.md) and [sandbox freedom](PRINCIPLES.md) first.
+Gate 1 revision. The user likes the full crane, ground guide, kingfisher, ordered
+commands and the other recommendations. Replace the boat on the road. A large van
+was suggested. Players must figure out a real third job and time it alongside
+the lift. Generator setup alone finishes too soon. Keep shared and private moments.
+The exact obstruction, third job and revised rescue are open. No Gate 2 yet.
+
+Proposal to discuss only. A refrigerated fish truck has a collapsed rear axle.
+Lift the rear while the guide steadies it and Naresh draws a wheeled platform
+under it with a winch. Let any workable route through count. Keep the fuel earned
+in #11. A separate harbour basket could serve a preventable rescue.
 
 Inspection at c310cf0 is complete. See appdata/videos/village12-look.mp4 (village
 from 0:13), appdata/v12inspection.log and appdata/live_run_v12r.log. All 26 checks

@@ -18,6 +18,12 @@ agrees a change "for later". When one is built, tick it and say when.
 - [ ] Watch both players' views. Follow his gaze to a bird, hear the pause before
       his next thought, see a remembered trouble return while he stays oblivious.
       Keep some moments beautiful without a clue, reward or danger attached.
+- [ ] For each co-op puzzle, watch both views separately. Ask each player for a
+      shared memory of Naresh helping and a detail their partner missed. Check
+      that optional jokes stay local and neither player misses essential feedback.
+- [ ] Try the helper's job by hand, then time it alongside both players' work.
+      Can players discover the order without menu spoilers and save time delegating?
+      Try a clever shortcut. If the world allows it, the story must keep up.
 - [ ] Replay interruptions. A clear order should earn trust. A blocked step should
       take one correction without losing the list. Give players time to stop a silly
       plan. Trim repeated lines or delays that turn affection into irritation.

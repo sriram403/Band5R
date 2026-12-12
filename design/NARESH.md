@@ -22,6 +22,21 @@ The inconvenience usually lands on the people around him.
   stand beside him and watch. Show both his gifts and the trouble over the journey.
   Vary the rhythm. A quiet scene can stay quiet.
 
+### Discover the job, then give him the list (user, 2026-12-12)
+
+- Give Naresh a small, understandable problem. Players can inspect the mechanism,
+  try its controls and work out the order themselves. Offer individual actions.
+  Never reveal the solution through a ready-made list or a menu of only correct moves.
+  If players deduce it immediately, let it work. Saved lists should still need the
+  right targets. His own comic suggestions must leave room for players to think.
+- Make his work coincide with two busy human roles. Let players cue his prepared
+  instructions at the right moment. Either human can do the job by leaving their
+  station and returning. The time lost should come from the actual work and travel.
+  Delegating well should be the easiest route. Honour clever alternatives.
+- Plan a contribution both players can see and smaller antics visible naturally
+  from just one position. Give them a shared memory and a reason to ask each other
+  what happened. Keep essential feedback accessible to both. No forced camera cuts.
+
 ### Give him a list, then say when
 
 1. Prepare several specific instructions without starting any of them. Example only,

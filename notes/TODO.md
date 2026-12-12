@@ -7,8 +7,8 @@ being built and tested), so this always shows where the work is right now.
 
 ## Right now
 - [~] #12 The fishing village (R1, the decoy). Gate 1 still open. Read design/NARESH.md first.
-      Rethink the stop around his character and ordered commands. The user likes
-      a crane or other big machine clearing the road. No puzzle or fuel change agreed.
+      Replace the road boat. Let players discover and delegate a third job during
+      the crane lift. Respect sandbox solutions and both players' perspectives.
       See notes/handoff_village.md for existing evidence and limits.
 - [x] #11 The upturned boat, g20, 2026-12-12. Approved, merged and pushed at 953c069.
       See notes/boat/job4_result.md and notes/boat/drum_release_result.md.
