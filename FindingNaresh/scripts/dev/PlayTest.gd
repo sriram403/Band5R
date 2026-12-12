@@ -69,11 +69,9 @@ func _ready() -> void:
 			progress_path = a.substr(11)
 		elif a.begins_with("--shots-dir="):
 			shots_dir = a.substr(12)
-	# Stay out of the way of whatever the user is doing. tools/run_test.sh opens the
-	# window off screen; here it moves on screen but BEHIND every other window,
-	# without taking focus. The user brings it up with its taskbar button to watch;
-	# clicks go through it to whatever is behind. Muted unless it has focus.
-	# Pass --show (after the --) for a plain window in front.
+	# Automated games are isolated. The taskbar viewer receives pictures only.
+	if not headless and not nodraw and OS.has_environment("FN_TEST_DESKTOP"):
+		_viewer = OS.get_environment("FN_SPECTATOR")
 	# Recording (--write-movie) plays no sound through the speakers (the movie
 	# writer's own audio driver), so it isn't muted: the video keeps its sound.
 	if not OS.get_cmdline_user_args().has("--show"):
@@ -223,7 +221,30 @@ static func send_window_behind() -> void:
 	print("[PlayTest] window behind in %d ms" % (Time.get_ticks_msec() - t0))
 
 
+var _viewer := ""
+var _viewer_next := 0
+
+
+func _send_view() -> void:
+	var request := _viewer.path_join("watch")
+	_viewer_next = Time.get_ticks_msec() + 300
+	if not FileAccess.file_exists(request) or Time.get_unix_time_from_system() - FileAccess.get_modified_time(request) > 3:
+		return
+	_viewer_next = Time.get_ticks_msec() + 80
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		return
+	if image.get_width() > 960:
+		image.resize(960, maxi(1, roundi(960.0 * image.get_height() / image.get_width())))
+	var temp := _viewer.path_join("next.jpg")
+	if image.save_jpg(temp, 0.84) == OK:
+		DirAccess.rename_absolute(temp, _viewer.path_join("frame.jpg"))
+
+
 func _process(delta: float) -> void:
+	if not _viewer.is_empty() and Time.get_ticks_msec() >= _viewer_next:
+		_send_view()
 	_frame_times.append(delta)
 	# T1: drawing came back on although the flag read false (P1c: after the world build, after an F1
 	# jump). Seen by the frames-drawn count, never by the flag: switch it off again (one frame), at most
