@@ -2191,7 +2191,7 @@ Accepted: full 10 / 10 "Heave on the Wave" (shaped upturned wooden fishing boat 
 
 ## 12. The fishing village
 
-Gate 1 approved 2026-12-12. Gate 2 Q4 B and local split-screen scope confirmed.
+Gates 1 and 2 approved 2026-12-12. Q4 B, local split-screen only, remaining picks A.
 Use the harbour edge and rocky slope to make the truck the only practical route.
 Keep alternative ways to move it. Online work and checks wait for polish. This replaces R1 in RETURN decision 5,
 BEAT_CHART and PUZZLES for the next build. Existing checks still cover the old game.
@@ -2214,3 +2214,23 @@ Reconcile each changed expectation explicitly before retiring any check with app
   local antics and a helpful moment both players witness. His thoughts draw trouble.
   He may risk himself for a friend. Honour safe instructions. The harbour personnel
   basket offers an optional rescue. If taken, recover him without resetting the lift.
+
+### Gate 2 decisions for #12
+
+- Q1-4. Recoverable physical mistakes, a slower manual solution, roughly 120 by
+  100 m of working harbour, the truck as the only practical passage.
+- Q5-7. Cabin controls and shortcuts. Lift suitably rigged movable objects within
+  capacity. Allow recoverable disruption. Test swing, imbalance, wind and braking.
+- Q8-12. Discover through labels, wear and cable paths. Support a stop condition
+  at a chosen mark and manual stop. Pick real targets, then order actions. One
+  editor at a time, partner watches and can request control. World keeps running.
+- Q13-16. Express thought through behaviour and sincere short lines. Space antics
+  around idle opportunities. Let players disturb or move reasonable everyday props.
+- Q17-20. Persistent wildlife, repeated horn noise can attract danger, real capture
+  and recovery, both human players can use the personnel basket.
+- Q21-22. Solo switching in local split-screen with physically plausible holds.
+  Preserve current orders, machinery and suspended loads across saves.
+- Build the command playground first. Then crane, workshop, harbour, combined
+  operation, character moments and rescue. Check both views and unexpected solutions.
+  Fast checks only where proven equivalent. Use normal speed for physics, timing,
+  discovery, local co-op and the watched, recorded acceptance walk.

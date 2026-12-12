@@ -243,6 +243,11 @@ read it before starting something similar.**
   van facing the road.
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
+- 2026-12-12 #12 Gate 1. A near-empty F1 jump cannot prove the road used
+  the #11 fuel. Started on the post-storm objective just outside the village
+  trigger with a test tank of 70 L. Drove 48 m and saw 1.3 L. FishingVillage
+  caps fuel within 420 m. Compare both sides of the trigger before trusting
+  a jump. No full #11 replay. See appdata/videos/village12-look.mp4.
 
 - 2026-12-12. We assumed players first grab the drum after all three heaves.
   They can reach it after one, when the boat used to pin it again on release.

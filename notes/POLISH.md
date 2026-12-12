@@ -93,6 +93,10 @@ each puzzle's changes (asked, proposed, agreed) are in
       Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
+- 2026-12-12 #12 inspection at c310cf0. During decoy_save reload Boot._input
+  (Boot.gd 716) read visible on a missing overlay 14 times. All 26 checks
+  passed. Empty can snagged once on ShedWalls and Naresh recovered. See
+  appdata/v12inspection.log. Road recording also logged resources in use at exit.
 - 2026-12-12 #11 drumroute repeat. One collision after both ramps left the drum
   3.48 m from the van filler on the second roll. The scripted walk stopped at step 6.
   Earlier two complete runs passed. Revisit aim tolerance at polish. See

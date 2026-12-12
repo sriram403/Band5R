@@ -25,7 +25,7 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   plan -> stop it at once, look, tell the user. Never only read the end.
 - **Never wait for an answer (the user, 2026-11-10).** A design choice that comes up while
   building: build your recommended pick, note it, tell the user in a line ("my pick, say if you
-  want the other"), keep going. Stop and wait only for merges and deletes; **a merge into main is pushed at once if the repo has a GitHub remote; no remote: ask first (set one up, then push)** (the user, 2026-11-17).
+  want the other"), keep going. Stop and wait only for merges and deletes; follow the push rule below.
 - **Make it work first, polish later (the user, 2026-12-04; narrows the two rules below).** Like training a big
   model to see that the task CAN be learned before shrinking it: first get the idea working at full scale. Fix now
   only what stops a feature working or fails its checks. Any other error or oddity (engine warnings, a rare flake,
@@ -60,10 +60,10 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   on their toes (`notes/PRINCIPLES.md` 10, `design/PUZZLE_CHANGES.md`).
 - **Both out of the van, no repeats, fun mechanics (the user,
   2026-10-06).** Every stop needs both players on foot, each with a job.
-  Never repeat a puzzle (how it plays or what it's for); when the user's
-  ask repeats an earlier puzzle or idea, say so and suggest a way round.
-  A challenge can be the thing instead of a puzzle. At least three fun
-  mechanics like the head-butt. Mistakes have real consequences.
+  Reuse enjoyable mechanics with fresh decisions. Flag repeated solutions and
+  suggest alternatives. Keep both players involved during challenges. Allow quiet
+  moments together, harmless mistakes and playful experiments. Keep at least three
+  fun mechanics like the head-butt. Use game-polish when the project reaches polish.
 - **Built for humans (the user, 2026-10-07).** Look at every placed thing
   from where a player stands before showing it: visible, reachable, notes
   readable, nothing floating or sunk, blockers that really block (drive
@@ -96,34 +96,15 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   loop (each run finds something -> fix -> push -> another run): stop and
   tell the user instead of going round again, and offer a `brainstorm-together`
   session (A / B; the user, 2026-12-01). Same when usage drains into tooling.
-- **Bug fixes are pushed as they are solved (the user, 2026-10-14).** A
-  fix to a bug (from a long run, a test, the user's report) is pushed as
-  soon as it is solved and its tests pass: commit, merge into `main`,
-  push; no asking, no holding it for the next feature. New features and
-  puzzle changes still wait for the user's look (rule 2). Every new
-  session starts from a game that is clean as far as we know.
-
-- **Claude plans and builds, GPT reviews (the user, 2026-12-01; was "GPT plans" 2026-11-10).** GPT (Codex)
-  writes no game code, no game test code and **no plans or specs** (weak at planning in the Sol / Astra 6.2 era): it
-  REVIEWS plans and results, and does computer use (playing / testing as a player). A fresh Claude child writes the
-  plan; a fresh Claude builder builds it and reports what it had to change. (AI limit, 2026-12: re-test on newer
-  models.) Skill: `game-dev` §1.6. **The GPT model (the user, 2026-11-24): GPT Astra 6.2, high** (`gpt-6.2-astra`) for every GPT role, **on the Standard tier** (`serviceTier: "default"`; Astra defaults to "priority" = Fast; Fast only when the user asks; Claude children `fastMode: false`; the user, 2026-12-01).
-  **Exception, GPT as the TESTER (the user: A, 2026-11-25 02:04 PM; the experiment in `notes/TODO.md`):** a GPT child
-  whose task file is a TESTER task (first: `notes/speed_research/step9_gpt_test_task.md`) RUNS the game's tests and
-  walks and judges them; it still writes no game code and no test code. **Runs on the work account (the user: A,
-  2026-11-25 03:35 PM)**, the only one with GPT Astra 6.2. GPT has every skill too (linked into `~/.agents/skills`):
-  a GPT task file names skills to LOAD BY NAME, never the library path `D:\mine\Agentics\Skills\...` (the work
-  account's file forbids reading the library folder itself). (Try 1 stopped because this exception wasn't written here
-  yet and its task pointed at the library path; the personal Codex has no Astra.)
-- **Neon trial (the user, 2026-12-04 ~18:15): the tower puzzle (#7) is handed to Gemini 4 Neon (Antigravity, high)**
-  in its own thread: Neon referees and its own Neon children build (game + test code). **Claude writes no game or
-  test code in this trial**; it only answers Neon's "how would you build / fix this" questions. GPT reviews only if
-  Neon asks and it's worth the time (the user: drop it if slow). The two rules here ("Claude plans and builds",
-  "One Claude plan") are suspended for #7 while the trial runs. Hand-over: `notes/neon_trial/handoff_neon.md`.
-- **One Claude plan, GPT reviews it; the main thread referees (the user, 2026-12-01; replaces "both plan blind",
-  2026-11-24).** A design before a build gets ONE spec from a fresh Claude child; GPT reviews it; the main thread
-  merges by applying the review's exact changes (disputes to the user) and writes no spec of its own; a fresh Claude
-  builder builds; the results are reviewed by GPT and a fresh Claude auditor. **Three gates for every new part (the
+- **Pushing (user, 2026-12-12).** Automatically commit and push project notes to the
+  existing remote. Check all outgoing commits first. If a push would also publish code,
+  builds or other unapproved work, ask first. Never force. Work-account gameplay changes
+  and fixes still need push approval. This supersedes earlier automatic code-push rules.
+- **Current game roles (user, 2026-12-12).** Follow game-dev and the model roster in
+  two-model-research. GPT 6.3 Astra plans, builds, tests and reviews. Use fresh GPT
+  children on low or medium, Standard. No Claude or unrequested switches. Preserve
+  the one-plan approach and use a separate fresh reviewer for delegated builds.
+- **Three gates for every new part (the
   user, 2026-12-01, `game-dev` §1.2):** (1) the proposal (10 / 10, repeats, S-ideas, questions) -> accepted -> (2) the
   role view: one section per job title (game designer, level designer, environment artist, ...), each with what we'll
   do + questions with picks + how it's tested, plus the test plan -> agreed -> (3) build. Look pictures wait for the
@@ -165,7 +146,7 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 
 ## The user's rules in short (details in MASTER_PROMPT section 3)
 
-Nothing on C: · one part at a time, the user's test before each push · "let's
+Nothing on C: · one part at a time, the user's test before gameplay pushes · "let's
 discuss" means discuss · notes current at every step · tests stay behind the
 user's windows · lessons written at once · at the end of a milestone,
 suggest a new thread, wait 3 min, then carry on (`project-memory` skill §4).

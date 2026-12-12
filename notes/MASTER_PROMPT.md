@@ -1,5 +1,10 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
+**Current 2026-12-12.** Start #12 with [the handoff](handoff_village.md) and
+[Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
+Follow AGENTS.md for the latest GPT roles and automatic notes-only pushes.
+Older status, model assignments and conflicting push instructions are historical.
+
 You are taking over an in-progress Godot 4.7 game project from a previous session.
 Read this whole file (`notes/MASTER_PROMPT.md`) first, then `DESIGN.md` (the agreed story arc, world, creatures and
 the professional build process with gyms; it supersedes the original spec's plan),
