@@ -5,9 +5,33 @@ Fail closed if Windows cannot create the desktop or the process.
 import ctypes as c
 from ctypes import wintypes as w
 import os
+from pathlib import Path
 import subprocess
 import sys
 import uuid
+
+
+def spectator(args, name):
+    """Only rendered playtests publish pictures. No game input crosses desktops."""
+    if "--nodraw" in args or not any(a.startswith("--playtest") for a in args):
+        return
+    script = Path(__file__).resolve().with_name("spectator.ps1")
+    folder = script.parent.parent / "appdata" / "spectator" / name
+    try:
+        folder.mkdir(parents=True)
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags = subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = 7  # SW_SHOWMINNOACTIVE
+        label = next(a for a in args if a.startswith("--playtest")).partition("=")[2]
+        with (folder / "viewer.log").open("w") as log:
+            subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA",
+                              "-ExecutionPolicy", "Bypass", "-File", str(script), str(folder),
+                              str(os.getpid()), script.parent.parent.name + " / " + (label or "test")[:48]],
+                             startupinfo=startup, creationflags=subprocess.CREATE_NO_WINDOW,
+                             stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        os.environ["FN_SPECTATOR"] = folder.as_posix()
+    except OSError as error:
+        print("[spectator] unavailable:", error, flush=True)
 
 
 class Startup(c.Structure):
@@ -40,6 +64,7 @@ def run(args):
     if not desktop:
         raise c.WinError(c.get_last_error())
     try:
+        spectator(args, name)
         os.environ["FN_TEST_DESKTOP"] = name
         info = Startup(cb=c.sizeof(Startup), desktop=name, flags=subprocess.STARTF_USESTDHANDLES)
         proc = Process()
