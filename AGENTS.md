@@ -110,6 +110,10 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   do + questions with picks + how it's tested, plus the test plan -> agreed -> (3) build. Look pictures wait for the
   polish stage unless asked. A new thread loads every skill it names BEFORE
   any work (the user, 2026-11-24). Skills: `two-model-research` §2, `project-memory` §4.
+- **Every agent handover (user, 2026-12-12).** Follow project-memory section 4.
+  Send FIRST, TASK, SKILLS, READ NEXT, DONE, SCOPE, NOW, STOP and KEY RULES to
+  every new thread, builder, tester and reviewer. Include enabled skill paths in the
+  launch message and read them in full first. Preserve the real player experience.
 - **One subagent per job (the user, 2026-12-01).** Every job handed to a child (a build, a fix round, a re-check,
   an audit) is a NEW child started from its own task file in the notes (the job, absolute paths, rules, budget,
   report shape), like a thread hand-over. Never send a new job to an old child: its context grows with every job.
