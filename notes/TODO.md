@@ -10,7 +10,8 @@ being built and tested), so this always shows where the work is right now.
 - [x] Desktop isolation verified on main and g22. See TESTING_METHOD.md before running older copies.
 
 - [x] Shared 12-step list verified in ../commands, g22. Accepted to continue. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
-- [~] #12 Crane gym in ../commands ready for player review. Workshop after acceptance.
+- [x] #12 Crane gym accepted in ../commands. No merge or gameplay push.
+- [~] #12 Workshop next. Prove the manual winch and wheeled platform first.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.
