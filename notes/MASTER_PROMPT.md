@@ -5,7 +5,7 @@
 
 **Current 2026-12-12.** Start #12 with [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
-The overhead prototype was rejected. The first-person command playground is still outstanding.
+The overhead prototype was rejected. The first-person command playground is in ../commands on g22, awaiting player review.
 Follow AGENTS.md for the latest GPT roles and automatic notes-only pushes.
 Older status, model assignments and conflicting push instructions are historical.
 

@@ -16,6 +16,26 @@ separate Travel needed.
 
 ## E1. Naresh in his test map (the Naresh gym)
 
+### Try the g22 build in ../commands
+
+From spawn look ahead and right, past the van to the three gates.
+The drum and red pin are on the wall between shutter and lever. Both people
+can try the controls with E or X. V or D-Up alone still opens the ordinary wheel.
+
+- L or D-Left starts a list. Aim and tap V or D-Up to add an order. Aim at
+  the ground for Go, a device for its action, Naresh for Wait or Let go.
+- C or LB starts, pauses or resumes. To fix a blocked row, aim at the missing
+  control, add it and resume. The other player requests with L or D-Left,
+  then the editor uses their own L or D-Left to hand over.
+- R or View opens Edit. V or D-Up cycles, C or LB selects. Keyboard arrows
+  select rows or options. Save list remembers actions. Recall needs fresh targets.
+- On foot with empty hands, F6 saves this training session and F7 restores it.
+  It uses its own slot. Human spring controls need hands to stay up.
+- See ../commands/notes/jobs12/checks.md. The video stages the three
+  actors near the wall before using the real controls.
+
+### Original E1 checks
+
 Start `Play.bat`, **New game**, then **F1** (developer menu) → **Gyms** tab →
 **naresh**, Enter. You start in a flat yard with the van, Naresh (green, red
 cap) a few steps in front of you, some cans and crates, a long stone wall with

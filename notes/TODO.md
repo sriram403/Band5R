@@ -9,8 +9,8 @@ being built and tested), so this always shows where the work is right now.
 - [x] Minimized spectator for rendered playtests on main and g22. See TESTING_METHOD.md.
 - [x] Desktop isolation verified on main and g22. See TESTING_METHOD.md before running older copies.
 
-- [~] Real gym baseline verified on keyboard and injected pad. First delayed order in ../commands, g22. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
-- [~] #12 The fishing village. Gate 2 approved 2026-12-12. Start the split-screen command playground.
+- [~] Shared 12-step list verified in ../commands, g22. Player review pending. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
+- [~] #12 The fishing village. Gate 2 approved 2026-12-12. Review the local split-screen command playground before crane work.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.

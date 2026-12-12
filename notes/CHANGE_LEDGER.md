@@ -1,5 +1,30 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 command playground evidence, 2026-12-12
+
+Local g22 in ../commands is ready for player review. Play.bat there, New Game,
+F1 > Gyms > naresh. L / D-Left plans, V / D-Up adds, R / View edits, C / LB
+starts or pauses. F6/F7 use a separate gym checkpoint. No crane, merge or
+gameplay publication before review. Main gameplay, dev and g21 untouched.
+
+The original split-screen comparison passed. Local commits 8850fbc and 529c534.
+In one normal-speed run per method, measured from leaving a station until the
+load was up and both stations were held again, manual took 14.800 s, fresh
+orders 12.700 s and recall with new targets 14.184 s. Saving the template
+before reuse took a separate 2.651 s. The manual run includes trying the
+lock. These are scripted inputs with test pad, not human discovery times.
+
+Original Naresh gym passed 87 checks. Smoke ran 23 scenarios alongside it.
+Driving and dusk beach missed performance targets at 26.9 and 21 fps.
+Isolated retry in appdata/alone12.log passed driving at 86.3 fps, beach
+still missed 110 at 64 fps. Parked for polish. No full run.
+
+Final video in ../commands/appdata/videos_b/orders12.mp4, 40 s.
+orders12_20261212_204633_6560 on lane b passed 11 steps, 233 inputs, zero dropped.
+Inspected both views at 2 s intervals. 00:08 plan, 00:15 blocked, 00:17 handover,
+00:21 parallel jobs, 00:24 save, 00:26 restore, 00:34 raised load.
+See ../commands/notes/jobs12/checks.md for walk names and regression checks.
+
 ## #12 playground, 2026-12-12, local g21 2c0f235
 Standalone yard, input, command queue and machinery. Risks include order loss and cropped feedback. [Manifest](village/checks.md) covers both, including yard_crop. No existing scene, online code or checks changed.
 
