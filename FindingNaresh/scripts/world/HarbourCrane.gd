@@ -31,6 +31,17 @@ var lift := 0.0
 var rigged: bool:
 	get: return attached != null
 var lever := Node3D.new()
+const BUTTONS := ["Left", "Right", "Up", "Down", "Brake", "Wipe", "Horn"]
+var panel := Node3D.new()
+var buttons: Array[MeshInstance3D] = []
+var aimed := ""
+var pressed := ""
+var horn := NoiseLoop.new()
+var wipers_on := false
+var blade := Node3D.new()
+var spray := ShaderMaterial.new()
+var wipe_phase := 0.0
+var wetness := 1.0
 
 var steel := ToonMat.make(Color("283846"))
 var yellow := ToonMat.make(Color("ffb425"))
@@ -72,6 +83,90 @@ func _cab() -> void:
 	add_child(lever)
 	lever.add_child(Build.cyl(0.024, 0.18, white, Vector3(0, 0.09, 0)))
 	lever.add_child(Build.sphere(0.06, red, Vector3(0, 0.18, 0)))
+	_controls()
+	_windscreen()
+
+
+func _controls() -> void:
+	panel.position = Vector3(-0.20, 2.105, -0.78)
+	panel.rotation.x = deg_to_rad(-55)
+	add_child(panel)
+	panel.add_child(Build.box(Vector3(0.91, 0.14, 0.08), steel, Vector3(0, 0, -0.04)))
+	for i in BUTTONS.size():
+		var key := Build.box(Vector3(0.115, 0.10, 0.024), blue, Vector3((i - 3) * 0.128, 0, 0.012))
+		key.name = BUTTONS[i]
+		panel.add_child(key)
+		buttons.append(key)
+		key.add_child(Build.label3d(key.name, Vector3(0, 0, 0.014), Vector3.ZERO, 0.035))
+	horn.kind = NoiseLoop.Kind.HORN
+	horn.volume_db = 2
+	horn.position = Vector3(0, 3.4, -0.75)
+	add_child(horn)
+
+
+func _aim(cam: Camera3D) -> String:
+	var ray := panel.global_transform.affine_inverse() * cam.global_transform
+	var hit = Plane(Vector3.BACK, 0.024).intersects_ray(ray.origin, -ray.basis.z)
+	if hit != null and absf(hit.y) < 0.06:
+		for key in buttons:
+			if absf(hit.x - key.position.x) < 0.064:
+				return key.name
+	return ""
+
+
+func _windscreen() -> void:
+	# Salt spray sits on the front pane. Use the blade's angle and length
+	# in pane metres so even the unswept corners stay wet when looking around.
+	var pane := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.92, 1.22)
+	pane.mesh = quad
+	pane.position = Vector3(0, 2.66, -1.0)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spray.shader = Shader.new()
+	spray.shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float cleared = 0.0;
+uniform float wet = 1.0;
+uniform float unswept = 1.0;
+void fragment() {
+	vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y) * vec2(1.92, 1.22);
+	float angle = atan(p.y, p.x);
+	float film = length(p) < 0.94 ? (angle < cleared ? wet : unswept) : 1.0;
+	vec2 cell = p * vec2(21.0, 17.0);
+	vec3 seed = fract(sin(dot(floor(cell), vec2(41.37, 73.51)) + vec3(1., 2., 3.)) * 4375.5);
+	vec2 d = fract(cell) - 0.2 - seed.xy * 0.6;
+	float r = length(d) / (0.05 + seed.z * 0.13);
+	ALBEDO = mix(vec3(0.035, 0.12, 0.19), vec3(0.86, 0.97, 1.0), smoothstep(-0.06, 0.03, d.y));
+	ALPHA = film * (0.07 + 0.57 * (1.0 - smoothstep(0.72, 1.0, r)));
+}
+"""
+	pane.material_override = spray
+	add_child(pane)
+	blade.position = Vector3(0, 2.05, -1.02)
+	add_child(blade)
+	blade.add_child(Build.box(Vector3(0.48, 0.014, 0.016), steel, Vector3(0.24, 0, 0)))
+	blade.add_child(Build.box(Vector3(0.76, 0.025, 0.015), steel, Vector3(0.56, 0, 0.012)))
+
+
+func _wipe(delta: float) -> void:
+	if wipers_on or wipe_phase > 0:
+		wipe_phase += delta / 1.6
+		if wipe_phase >= 1:
+			wipe_phase = fmod(wipe_phase, 1.0) if wipers_on else 0.0
+		blade.rotation.z = PI * 0.5 * (1.0 - cos(TAU * wipe_phase))
+		if wipe_phase > 0 and wipe_phase < 0.5 and wetness > 0:
+			spray.set_shader_parameter("unswept", wetness)
+			spray.set_shader_parameter("cleared", blade.rotation.z)
+			spray.set_shader_parameter("wet", 0.0)
+		else:
+			wetness = 0
+			spray.set_shader_parameter("cleared", PI)
+			spray.set_shader_parameter("wet", wetness)
+	elif wetness < 1:
+		wetness = minf(1, wetness + delta / 15.0)
+		spray.set_shader_parameter("wet", wetness)
 
 
 func _enter(p: PlayerRig) -> void:
@@ -84,13 +179,28 @@ func _enter(p: PlayerRig) -> void:
 func drive(p: PlayerRig, _delta: float) -> void:
 	if p.dev.just_pressed("interact"):
 		lever.rotation = Vector3.ZERO
+		pressed = ""
+		aimed = ""
+		wipers_on = false
 		driver = null
 		p.set_crane_cab(null, global_transform * Transform3D(Basis(), Vector3(0, 0.08, 2.35)))
 		return
+	aimed = _aim(p.cam)
+	# Latch a button on press so looking back up never changes direction.
+	if p.dev.just_pressed("throw"):
+		pressed = aimed
+	if not p.dev.held("throw"):
+		pressed = ""
+	if p.dev.just_pressed("flashlight") or (p.dev.just_pressed("throw") and pressed == "Wipe"):
+		wipers_on = not wipers_on
 	var state := "Free hook" if not rigged else "%s kg" % attached.get_meta("kg")
 	var controls := "Stick travel / hoist" if p.dev.kind == InputDevice.Kind.PAD else "A/D Travel   W/S Hoist"
-	var text := "%s   %.1f m   %s   [%s] Brake   [%s] Exit" % [
-		warning if warning != "" else state, lift, controls, p.dev.glyph("handbrake"), p.dev.glyph("interact")]
+	var focus := pressed if pressed != "" else aimed
+	if focus != "":
+		controls = "[%s] %s" % [p.dev.glyph("throw"), focus]
+	var text := "%s   %.1f m   %s   [%s] Brake\n[%s] Wiper %s   [%s] Horn   [%s] Exit" % [
+		warning if warning != "" else state, lift, controls, p.dev.glyph("handbrake"),
+		p.dev.glyph("flashlight"), "on" if wipers_on else "off", p.dev.glyph("horn"), p.dev.glyph("interact")]
 	if text != p.prompt_text:
 		p.prompt_text = text
 		p.prompt_changed.emit(text)
@@ -99,9 +209,23 @@ func drive(p: PlayerRig, _delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	var axis := Vector2.ZERO
 	var brake := true
+	var honk := false
 	if driver != null and driver.dev.active:
 		axis = driver.dev.move()
-		brake = driver.dev.held("handbrake")
+		match pressed:
+			"Left": axis.x = -1
+			"Right": axis.x = 1
+			"Up": axis.y = 1
+			"Down": axis.y = -1
+		brake = driver.dev.held("handbrake") or pressed == "Brake"
+		honk = driver.dev.held("horn") or pressed == "Horn"
+	horn.target = 1.0 if honk else 0.0
+	_wipe(delta)
+	var active := [axis.x < 0, axis.x > 0, axis.y > 0, axis.y < 0, brake, wipers_on, honk]
+	for i in buttons.size():
+		var key := buttons[i]
+		key.position.z = 0.003 if active[i] else 0.012
+		key.material_override = yellow if active[i] or key.name == aimed else (red if key.name == "Brake" else blue)
 	lever.rotation = Vector3(-axis.y * 0.55, 0, -axis.x * 0.45)
 	wind_time += delta
 	wind = 0.44 * sin(1.1 * wind_time) + 0.19 * sin(2.3 * wind_time)

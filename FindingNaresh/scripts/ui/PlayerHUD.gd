@@ -312,6 +312,15 @@ func _label(sz: int, col: Color) -> Label:
 
 
 func _on_prompt(text: String) -> void:
+	# Keep crane readings below the load and the ground guide.
+	var cab := player != null and player.crane != null
+	_prompt.anchor_top = 1.0 if cab else 0.5
+	_prompt.anchor_bottom = _prompt.anchor_top
+	_prompt.offset_top = -140 if cab else 40
+	_prompt.offset_bottom = -60 if cab else 72
+	if cab:
+		_prompt.text = text
+		return
 	# items are split by 3+ spaces ("[X]  Start engine     [E]  Get out"): spaces inside an item become
 	# no-break spaces, so a wrapped line never parts a key from its action
 	var items := _rx_items.sub(text.strip_edges(), "\n", true).split("\n")
@@ -524,6 +533,9 @@ func _process(delta: float) -> void:
 		elif camper.fuel / Camper.FUEL_CAPACITY < 0.18:
 			w = "FUEL LOW"
 		_warn.text = w
+	elif player.crane != null and not Plant.on("crane_foot_hud"):
+		_warn.text = ""
+		_role.text = "CRANE"
 	else:
 		_warn.text = ""
 		_role.text = "on foot" + ("  ·  sprinting" if player.dev and player.dev.held("sprint") and not player.phone_open else "")
@@ -579,6 +591,9 @@ func _draw_tag_arrows() -> void:
 
 
 func _update_hint(delta: float, seated: bool) -> void:
+	if player.crane != null and not Plant.on("crane_foot_hud"):
+		_hint.text = ""
+		return
 	var ctx := "foot"
 	if seated:
 		ctx = player.seat_role

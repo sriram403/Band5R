@@ -1,5 +1,11 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 crane cab, 2026-12-12
+
+Working panel, glass, wipers and horn. PlayerHUD suppresses overlapping walking tips.
+Risk to operator inputs and view switching. cab12 passed 17 steps, including both
+operators, panel and shortcuts. Builder verified three horn bursts in the recording.
+
 ## #12 crane handling, 2026-12-12
 
 Rail travel, braking, wind, swing and cargo selection affect the existing lift.

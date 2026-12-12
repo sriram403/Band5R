@@ -11,7 +11,8 @@ First builder ran on personal. User corrected this. All further helpers inherit
 the parent account (here codexWork), GPT 6.3 Astra Medium Standard.
 Handling passed all 21 steps, handling12_20261212_211720_15228. Both views
 inspected in appdata/handling_grid_final.jpg. Planted false stop failed coasting.
-Next cab instruments, solo and saves, independent review, smoke and clean take.
+Cab passed 17 steps cab12_20261212_212950_6084, inspected appdata/cablead12.jpg.
+Next solo and saves, independent review, smoke and clean take.
 No merge or gameplay push. Stop after crane video and checks for player review.
 
 ## Playground review evidence, superseded by acceptance above
