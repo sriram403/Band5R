@@ -1,0 +1,98 @@
+{
+ "name": "snag12",
+ "tspeed": 1,
+ "setup": [
+  {"do":"eval","expr":"boot._on_joy_changed(0,true)"},
+  {"do":"eval","expr":"camper().set_meta('arrival_litres',camper().fuel)"}
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {"do":"menu","tab":"Story","row":"Fish truck"},
+    {"do":"wait","s":1},
+    {"do":"wait","s":1}
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Box cart stops short",
+   "max": 38,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p1","expr:Vector3(1663.4,2.23,-651.8)",0]},
+    {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('CartBay/WinchII').global_position"},
+    {"do":"wait","s":0.2},
+    {"do":"hold","key":"E","s":12.6},
+    {"do":"wait","s":0.3},
+    {"do":"shot","name":"light12"}
+   ],
+   "expect": [
+    {
+     "name": "Box cart stops short",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('CartBay').remaining() > 2.2 and boot.world.get_node('FishingHarbour').get_node('CartBay').remaining() < 2.6 and not boot.world.get_node('FishingHarbour').supported",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Send the box cart home",
+   "max": 38,
+   "do": [
+    {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('CartBay/WinchHome').global_position"},
+    {"do":"wait","s":0.2},
+    {"do":"hold","key":"E","s":12.5},
+    {"do":"wait","s":0.3}
+   ],
+   "expect": [
+    {
+     "name": "Send the box cart home",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('CartBay').winch.amount == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Grounded truck blocks the axle trolley",
+   "max": 38,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p1","expr:Vector3(1669.9,2.23,-651.8)",0]},
+    {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').global_position"},
+    {"do":"wait","s":0.2},
+    {"do":"hold","key":"E","s":12.6},
+    {"do":"wait","s":0.3},
+    {"do":"shot","name":"early12"}
+   ],
+   "expect": [
+    {
+     "name": "Grounded truck blocks the axle trolley",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('Workshop').remaining() > 2.2 and boot.world.get_node('FishingHarbour').get_node('Workshop').remaining() < 2.6 and not boot.world.get_node('FishingHarbour').supported and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift==0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Back up to I",
+   "max": 38,
+   "do": [
+    {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchI').global_position"},
+    {"do":"wait","s":0.2},
+    {"do":"hold","key":"E","s":6.3},
+    {"do":"wait","s":0.3}
+   ],
+   "expect": [
+    {
+     "name": "Back up to I",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('Workshop').get_node('WinchI').is_done and not boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').is_done",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

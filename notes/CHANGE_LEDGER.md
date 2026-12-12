@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 local harbour combined operation, Dec 12, in progress
+
+Check operation12 from F1 with no setup rotating the truck. Keep gap12
+as a separate geometry test. hand12 checks manual winding while the other
+player holds the crane. load12 uses PlayTest.harbour_save_probe for the
+normal journal JSON round trip without spending a rose or touching a slot.
+Risks include stale list targets, a detached load after restore, shortcuts
+through the cart path and a van that still clips a moved truck.
+
 ## #12 local harbour and story route, Dec 12
 
 The basin cuts the coast terrain north of the village. The truck, crane,

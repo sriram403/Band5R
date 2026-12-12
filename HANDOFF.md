@@ -1,3 +1,18 @@
+# Combined operation in progress, Dec 12, 11.10 pm IST
+
+Personal Codex g22. Skills project-memory, testing-and-verification, game-dev,
+me, two-model-research. Gates accepted. Baseline rock12_20261212_231239_5412
+passed on private b, process gone. Fresh medium Standard jobs in notes/jobs12
+transfer12 and orders_world12. Parent owns real-input walks and recording,
+then independent review. Only commands. No merge, push or deletion.
+
+11.18 pm. Pending the builders' completion notices before game launches.
+Parent has prepared operation12 (F1 start through end_f3), hand12 (Tab),
+load12 (journal JSON via PlayTest) and snag12 (wrong and early). Untested.
+First run load12 and operation12 on separate lanes with NO_MAKE=1 AUTOQ=0
+bash tools/play_walk.sh NAME, Git Bash, private desktop only. Then hand12
+and snag12, independent review and fresh operation12 recording. See checks.md.
+
 # Harbour accepted, Dec 12 at 11.10 pm IST. User said "all good" on 1e48259.
 
 Dec 12, 11.08 pm IST. commands/g22. Skills project-memory, testing-and-verification,

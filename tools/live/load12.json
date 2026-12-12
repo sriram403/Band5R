@@ -1,0 +1,181 @@
+{
+ "name": "load12",
+ "tspeed": 1,
+ "setup": [
+  {"do":"eval","expr":"boot._on_joy_changed(0,true)"},
+  {"do":"eval","expr":"camper().set_meta('arrival_litres',camper().fuel)"}
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {"do":"menu","tab":"Story","row":"Fish truck"},
+    {"do":"wait","s":1},
+    {"do":"wait","s":1}
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Queue the axle trolley",
+   "max": 38,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p2","expr:Vector3(1669.9,2.23,-651.8)",0]},
+    {"do":"look","who":2,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').global_position"},
+    {"do":"pad_hold","btn":"LEFT","s":0.16},
+    {"do":"wait","s":0.3},
+    {"do":"pad_hold","btn":"UP","s":0.16},
+    {"do":"wait","s":0.6},
+    {"do":"shot","name":"order12"}
+   ],
+   "expect": [
+    {
+     "name": "Queue the axle trolley",
+     "expr": "nz().plan_steps.size()==1 and nz().plan_steps[0].target==boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII') and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Take the crane",
+   "max": 38,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p1","expr:Vector3(1651.2,2.23,-668)",0]},
+    {"do":"look","who":1,"by":"input","at":[1651.2,3.6,-669.64]},
+    {"do":"tap","key":"E"},
+    {"do":"wait","s":0.6},
+    {"do":"tap","key":"F"},
+    {"do":"look","who":1,"by":"input","at":[1651,3.6,-680]}
+   ],
+   "expect": [
+    {
+     "name": "Take the crane",
+     "expr": "p1().crane == boot.world.get_node('FishingHarbour').get_node('HarbourCrane') and p2().crane == null",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Clip the rear sling",
+   "max": 38,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p2","expr:Vector3(1651,2.23,-677.35)",0]},
+    {"do":"look","who":2,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.get_meta('eyes')[1].global_position"},
+    {"do":"wait","s":0.35},
+    {"do":"pad_hold","btn":"X","s":0.16},
+    {"do":"wait","s":0.4},
+    {"do":"shot","name":"sling12"}
+   ],
+   "expect": [
+    {
+     "name": "Clip the rear sling",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').attached == boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Lift and hold",
+   "max": 38,
+   "do": [
+    {"do":"walk","who":2,"to":[1649.5,2.13,-676.4],"arrive":0.45,"max":16},
+    {"do":"look","who":2,"by":"input","at":[1652,3.7,-680]},
+    {"do":"hold","key":"W","s":2.8},
+    {"do":"wait","s":0.45}
+   ],
+   "expect": [
+    {
+     "name": "Lift and hold",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.25",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Call Naresh",
+   "max": 38,
+   "do": [
+    {"do":"pad_hold","btn":"LB","s":0.16},
+    {"do":"wait","s":0.4}
+   ],
+   "expect": [
+    {
+     "name": "Call Naresh",
+     "expr": "nz().job_target == boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII') and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount > 0.03",
+     "within": 22
+    }
+   ]
+  },
+  {
+   "name": "Pause on the way",
+   "max": 38,
+   "do": [
+    {"do":"pad_hold","btn":"LB","s":0.16},
+    {"do":"wait","s":0.45},
+    {"do":"eval","expr":"boot.set_meta('held_pull',boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount)"},
+    {"do":"eval","expr":"harbour_save_probe(true)"},
+    {"do":"wait","s":0.3}
+   ],
+   "expect": [
+    {
+     "name": "Pause on the way",
+     "expr": "nz().plan_paused and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount > 0 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount < 0.75",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Move both mechanisms",
+   "max": 38,
+   "do": [
+    {"do":"pad_hold","btn":"LB","s":0.16},
+    {"do":"hold","key":"S","s":0.65},
+    {"do":"wait","s":0.3}
+   ],
+   "expect": [
+    {
+     "name": "Move both mechanisms",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift < 1.4 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount > boot.get_meta('held_pull')+0.02",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Reload the suspended truck and paused winch",
+   "max": 38,
+   "do": [
+    {"do":"eval","expr":"harbour_save_probe(false)"},
+    {"do":"wait","s":0.7},
+    {"do":"shot","name":"restored12"}
+   ],
+   "expect": [
+    {
+     "name": "Reload the suspended truck and paused winch",
+     "expr": "nz().plan_paused and nz().job_target == boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII') and abs(boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount-boot.get_meta('held_pull'))<0.0001 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').attached == boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and p1().crane == boot.world.get_node('FishingHarbour').get_node('HarbourCrane') and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.25",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Continue the restored job",
+   "max": 38,
+   "do": [
+    {"do":"pad_hold","btn":"LB","s":0.16},
+    {"do":"wait","s":0.45}
+   ],
+   "expect": [
+    {
+     "name": "Continue the restored job",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').is_done and nz().plan_editor == -1",
+     "within": 22
+    }
+   ]
+  }
+ ]
+}

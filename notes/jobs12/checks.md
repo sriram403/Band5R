@@ -1,5 +1,13 @@
 # Real Naresh gym checks, local g22
 
+## Combined operation, Dec 12, in progress
+
+Baseline rock12_20261212_231239_5412 private b. All four steps passed,
+2130 inputs, zero dropped, verified exit. Before transfer work.
+Required checks in tools/live/operation12.json, load12.json and hand12.json.
+Only operation12 starts entirely from the story jump with real approaches.
+load12 and hand12 may position players for their individual checks.
+
 ## Harbour, normal speed on private desktops, Dec 12
 
 NO_MAKE=1 bash tools/record_walk.sh NAME --fresh (use LANE=b for b only).

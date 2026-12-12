@@ -20989,6 +20989,18 @@ func t_bessi_save() -> void:
 	boot.load_slot(2)
 
 
+## Exercise the journal format without overwriting a slot or reloading the live runner.
+func harbour_save_probe(write: bool) -> bool:
+	if write:
+		set_meta("harbour_json", JSON.stringify(SaveGame.collect(boot)))
+		return true
+	var saved = JSON.parse_string(get_meta("harbour_json", ""))
+	if not saved is Dictionary:
+		return false
+	SaveGame.apply(boot, saved)
+	return true
+
+
 ## F3 saved and loaded: the key taken, the shed open, his mistake armed with
 ## the light can on the rack. `tools/run_test.sh decoy_save` (its own process)
 func t_decoy_save() -> void:

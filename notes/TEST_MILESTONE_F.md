@@ -1,5 +1,15 @@
 # Milestone F: your test checklist
 
+## #12 combined operation, local g22
+
+Start in Story > Fish truck. Keep the initial fuel and the truck across the road.
+Walk to the labelled winch, aim at a specific mark and queue it without starting.
+Enter the crane, attach at the rear with the other player and lift. Signal
+Naresh, watch the platform travel and lower onto it. Guide it from the ground.
+Stop part way and resume. Return to the van and drive beyond the actual truck
+to the salt pans objective. No truck placement in setup.
+Separate checks cover wrong or early attempts, manual solo and saving a lift.
+
 ## #12 harbour layout, local g22, Dec 12
 
 New Game > F1 > Story > Fish truck blocking the coast road. F2 splits,

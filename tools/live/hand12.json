@@ -1,0 +1,119 @@
+{
+ "name": "hand12",
+ "tspeed": 1,
+ "setup": [
+  {"do":"eval","expr":"camper().set_meta('arrival_litres',camper().fuel)"}
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {"do":"menu","tab":"Story","row":"Fish truck"},
+    {"do":"wait","s":1},
+    {"do":"wait","s":1},
+    {"do":"tap","key":"F2"}
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Take the crane",
+   "max": 38,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p2","expr:Vector3(1651.2,2.23,-668)",0]},
+    {"do":"tap","key":"Tab"},
+    {"do":"look","who":2,"by":"input","at":[1651.2,3.6,-669.64]},
+    {"do":"tap","key":"E"},
+    {"do":"wait","s":0.6},
+    {"do":"tap","key":"F"},
+    {"do":"look","who":2,"by":"input","at":[1651,3.6,-680]}
+   ],
+   "expect": [
+    {
+     "name": "Take the crane",
+     "expr": "p2().crane == boot.world.get_node('FishingHarbour').get_node('HarbourCrane') and boot.kbm_owner==1",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Clip the rear sling",
+   "max": 38,
+   "do": [
+    {"do":"tap","key":"Tab"},
+    {"do":"call","fn":"place_player","args":["p1","expr:Vector3(1651,2.23,-677.35)",0]},
+    {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.get_meta('eyes')[1].global_position"},
+    {"do":"tap","key":"E"},
+    {"do":"wait","s":0.4},
+    {"do":"walk","who":1,"to":[1654.5,2.13,-675],"arrive":0.45,"max":16},
+    {"do":"look","who":1,"by":"input","at":[1652,4,-680]}
+   ],
+   "expect": [
+    {
+     "name": "Clip the rear sling",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').attached == boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Lift and hold",
+   "max": 38,
+   "do": [
+    {"do":"tap","key":"Tab"},
+    {"do":"hold","key":"W","s":2.8},
+    {"do":"wait","s":0.3},
+    {"do":"tap","key":"Tab"},
+    {"do":"wait","s":0.5}
+   ],
+   "expect": [
+    {
+     "name": "Lift and hold",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.25",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Leave the load and hand wind",
+   "max": 38,
+   "do": [
+    {"do":"walk","who":1,"to":[1656,2.13,-658],"arrive":0.45,"max":16},
+    {"do":"walk","who":1,"to":[1659,2.13,-651.5],"arrive":0.45,"max":16},
+    {"do":"walk","who":1,"to":[1669.9,2.13,-651.8],"arrive":0.3,"max":16},
+    {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').global_position"},
+    {"do":"hold","key":"E","s":12},
+    {"do":"wait","s":0.3}
+   ],
+   "expect": [
+    {
+     "name": "Leave the load and hand wind",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').is_done and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and nz().job_target != boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII')",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Lower from the other keyboard seat",
+   "max": 38,
+   "do": [
+    {"do":"tap","key":"Tab"},
+    {"do":"hold","key":"S","s":2.9},
+    {"do":"wait","s":0.5}
+   ],
+   "expect": [
+    {
+     "name": "Lower from the other keyboard seat",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift < 1.4 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.01",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}
