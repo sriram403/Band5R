@@ -1,0 +1,141 @@
+{
+ "name": "solo12",
+ "tspeed": 1,
+ "setup": [],
+ "steps": [
+  {
+   "name": "Solo park shutter",
+   "max": 35,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(18.1,0.1,2.1)",
+      0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(22,0.1,4)",
+      0
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "F2"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      18.1,
+      1.1,
+      0.35
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.35
+    },
+    {
+     "do": "tap",
+     "key": "Tab"
+    },
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "shot",
+     "name": "solo12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Solo park shutter",
+     "expr": "boot.kbm_owner == 1 and nz().plan_steps.size() == 1 and boot.world.get_node(\"ShutterHandle\").amount > 0.98",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Solo request and transfer",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "Tab"
+    },
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "Tab"
+    },
+    {
+     "do": "shot",
+     "name": "solo_transfer12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Solo request and transfer",
+     "expr": "boot.kbm_owner == 1 and nz().plan_editor == 1 and nz().plan_steps.size() == 1",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Return control",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "Tab"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Return control",
+     "expr": "nz().plan_editor == -1 and boot.kbm_owner == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

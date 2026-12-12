@@ -1,0 +1,26 @@
+{
+ "A pending point does not send Naresh": {
+  "date": "2026-12-12",
+  "game_s": 1.683,
+  "hash": "c06f149463e9a32b",
+  "run": "first12_20261212_163834_10712"
+ },
+ "Arrives at the original point once": {
+  "date": "2026-12-12",
+  "game_s": 3.817,
+  "hash": "3888de486bb2026b",
+  "run": "first12_20261212_163834_10712"
+ },
+ "Both players see the original gym": {
+  "date": "2026-12-12",
+  "game_s": 1.383,
+  "hash": "e768db8f6ca3f5e8",
+  "run": "first12_20261212_163834_10712"
+ },
+ "Separate launch while both players move": {
+  "date": "2026-12-12",
+  "game_s": 1.183,
+  "hash": "c6f0728344f51b5d",
+  "run": "first12_20261212_163834_10712"
+ }
+}

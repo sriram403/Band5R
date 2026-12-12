@@ -1,0 +1,388 @@
+{
+ "name": "edit12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p1",
+    "expr:Vector3(18.1,0.1,2.1)",
+    0
+   ]
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p2",
+    "expr:Vector3(22,0.1,4)",
+    0
+   ]
+  },
+  {
+   "do": "eval",
+   "expr": "nz().set(\"global_position\",Vector3(17,0.1,6))"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Save a list and recall without targets",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "shot",
+     "name": "template12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Save a list and recall without targets",
+     "expr": "nz().plan_steps.size() == 1 and nz().plan_steps[0].needs_target and not nz().plan_running",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Choose another target",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20.92,
+      1.15,
+      0.65
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Choose another target",
+     "expr": "nz().plan_steps.size() == 1 and nz().plan_steps[0].target == boot.world.get_node(\"LockPin\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Replace survives a reload",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "Up"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    },
+    {
+     "do": "tap",
+     "key": "F6"
+    },
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "F7"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Replace survives a reload",
+     "expr": "nz().plan_steps.size() == 1 and nz().plan_steps[0].target == boot.world.get_node(\"TrainingWinch\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Twelve only",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "shot",
+     "name": "full12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Twelve only",
+     "expr": "nz().plan_steps.size() == 12 and nz().commands_given == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Remove and cancel",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "Up"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "Remove and cancel",
+     "expr": "nz().plan_steps.size() == 11",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Cancel sends nothing",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Cancel sends nothing",
+     "expr": "nz().plan_editor == -1 and nz().commands_given == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

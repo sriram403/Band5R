@@ -1,0 +1,26 @@
+{
+ "Add release and launch": {
+  "date": "2026-12-12",
+  "game_s": 5.516,
+  "hash": "d4e6dcb0d1548bd2",
+  "run": "hold12_20261212_165552_3944"
+ },
+ "Prepare wait and hold": {
+  "date": "2026-12-12",
+  "game_s": 2.467,
+  "hash": "028ff0dbbbebc146",
+  "run": "hold12_20261212_165552_3944"
+ },
+ "Release on signal": {
+  "date": "2026-12-12",
+  "game_s": 1.567,
+  "hash": "eb315324a3d49776",
+  "run": "hold12_20261212_165552_3944"
+ },
+ "Wait keeps his hands on": {
+  "date": "2026-12-12",
+  "game_s": 1.4,
+  "hash": "d57e910b95e2e7db",
+  "run": "hold12_20261212_165552_3944"
+ }
+}

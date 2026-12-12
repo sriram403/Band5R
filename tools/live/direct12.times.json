@@ -1,0 +1,38 @@
+{
+ "Aim and prepare both orders": {
+  "date": "2026-12-12",
+  "game_s": 1.183,
+  "hash": "9fb1c2befec641e3",
+  "run": "direct12_20261212_165525_21344"
+ },
+ "Both stations occupied": {
+  "date": "2026-12-12",
+  "game_s": 2.184,
+  "hash": "09f68167fc131bdc",
+  "run": "direct12_20261212_165525_21344"
+ },
+ "Load up with both stations held": {
+  "date": "2026-12-12",
+  "game_s": 6.851,
+  "hash": "b951f162935f57b4",
+  "run": "direct12_20261212_165525_21344"
+ },
+ "Parallel lift": {
+  "date": "2026-12-12",
+  "game_s": 4.033,
+  "hash": "5b836890e4795faf",
+  "run": "direct12_20261212_165525_21344"
+ },
+ "Release both": {
+  "date": "2026-12-12",
+  "game_s": 1.033,
+  "hash": "158e45a5f047c079",
+  "run": "direct12_20261212_165525_21344"
+ },
+ "Return to the lever and start": {
+  "date": "2026-12-12",
+  "game_s": 0.633,
+  "hash": "0a955d98569d64f3",
+  "run": "direct12_20261212_165525_21344"
+ }
+}

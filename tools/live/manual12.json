@@ -1,0 +1,247 @@
+{
+ "name": "manual12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Both stations occupied",
+   "max": 35,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(18.1,0.1,2.1)",
+      0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(22,0.1,4)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      18.1,
+      1.1,
+      0.35
+     ],
+     "who": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      22,
+      1.25,
+      2.5
+     ],
+     "who": 2
+    },
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "shot",
+     "name": "stations12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Both stations occupied",
+     "expr": "boot.gym == \"naresh\" and boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Leave the shutter and test the lock",
+   "max": 35,
+   "do": [
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "walk",
+     "to": [
+      20,
+      0,
+      2.3
+     ],
+     "arrive": 0.28,
+     "who": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 0.5
+    },
+    {
+     "do": "shot",
+     "name": "locked12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Leave the shutter and test the lock",
+     "expr": "boot.world.get_node(\"TrainingWinch\").amount == 0 and p1().prompt_text.contains(\"pin\") and boot.world.get_node(\"ShutterHandle\").amount < 0.1",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Slide the pin and turn by hand",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20.92,
+      1.15,
+      0.65
+     ],
+     "who": 1
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 1.65
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 8.3
+    },
+    {
+     "do": "shot",
+     "name": "raised12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Slide the pin and turn by hand",
+     "expr": "boot.world.get_node(\"LockPin\").is_done and boot.world.get_node(\"TrainingWinch\").is_done",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Return to shutter",
+   "max": 35,
+   "do": [
+    {
+     "do": "walk",
+     "to": [
+      18.1,
+      0,
+      2.1
+     ],
+     "arrive": 0.28,
+     "who": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      18.1,
+      1.1,
+      0.35
+     ],
+     "who": 1
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "shot",
+     "name": "returned12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Return to shutter",
+     "expr": "boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95 and boot.world.get_node(\"TrainingWinch\").is_done",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Release both",
+   "max": 35,
+   "do": [
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Release both",
+     "expr": "boot.world.get_node(\"GymLever\").amount < 0.1 and boot.world.get_node(\"ShutterHandle\").amount < 0.1",
+     "within": 2
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

@@ -1,0 +1,208 @@
+{
+ "name": "follow12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p1",
+    "expr:Vector3(18.1,0.1,2.1)",
+    0
+   ]
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p2",
+    "expr:Vector3(22,0.1,4)",
+    0
+   ]
+  },
+  {
+   "do": "eval",
+   "expr": "nz().set(\"global_position\",Vector3(17,0.1,6))"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Follow before work",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      17,
+      1.2,
+      6
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    }
+   ],
+   "expect": [
+    {
+     "name": "Follow before work",
+     "expr": "nz().leader == p1()",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Blocked work retains leader",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 3
+    },
+    {
+     "do": "shot",
+     "name": "follow_block12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Blocked work retains leader",
+     "expr": "nz().plan_blocked.contains(\"pin\") and nz().leader == p1()",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Resume with pin",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20.92,
+      1.15,
+      0.65
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "eval",
+     "expr": "boot.set_meta(\"at_save\",boot.world.get_node(\"TrainingWinch\").amount)"
+    },
+    {
+     "do": "tap",
+     "key": "F6"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Resume with pin",
+     "expr": "nz().plan_paused and boot.world.get_node(\"LockPin\").is_done and boot.world.get_node(\"TrainingWinch\").amount > 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Restore work and leader",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "tap",
+     "key": "F7"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Restore work and leader",
+     "expr": "nz()._was_following and nz().leader == p1() and boot.world.get_node(\"TrainingWinch\").amount == boot.get_meta(\"at_save\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Follow after completion",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 7.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "Follow after completion",
+     "expr": "nz().leader == p1() and nz().save_state().state == \"FOLLOW\" and boot.world.get_node(\"TrainingWinch\").is_done",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_still"
+   ]
+  }
+ ]
+}

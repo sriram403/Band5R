@@ -1,0 +1,432 @@
+{
+ "name": "orders12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p1",
+    "expr:Vector3(18.1,0.1,2.1)",
+    0
+   ]
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p2",
+    "expr:Vector3(22,0.1,4)",
+    0
+   ]
+  },
+  {
+   "do": "eval",
+   "expr": "nz().set(\"global_position\",Vector3(17,0.1,6))"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Check the locked winch",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      22,
+      1.25,
+      2.5
+     ],
+     "who": 2
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "shot",
+     "name": "discover12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Check the locked winch",
+     "expr": "boot.gym == \"naresh\" and boot.views[0].visible and boot.views[1].visible and p1().prompt_text.contains(\"pin\") and boot.world.get_node(\"TrainingWinch\").amount == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Queue two steps without starting",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      19.9,
+      0,
+      3.5
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "shot",
+     "name": "queue12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Queue two steps without starting",
+     "expr": "nz().plan_steps.size() == 2 and nz().commands_given == 0 and nz().plan_steps[1].target == boot.world.get_node(\"TrainingWinch\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Go once and ask about the obstruction",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 3.3
+    },
+    {
+     "do": "shot",
+     "name": "block12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Go once and ask about the obstruction",
+     "expr": "nz().plan_index == 1 and nz().plan_blocked.contains(\"pin\") and nz().commands_given == 2 and boot.world.get_node(\"TrainingWinch\").amount == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Partner requests the list",
+   "max": 35,
+   "do": [
+    {
+     "do": "pad_tap",
+     "btn": "LEFT"
+    },
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "shot",
+     "name": "request12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Partner requests the list",
+     "expr": "nz().plan_request == 1 and nz().plan_editor == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Hand over and insert the correction",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20.92,
+      1.15,
+      0.65
+     ],
+     "who": 2
+    },
+    {
+     "do": "pad_tap",
+     "btn": "UP"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "shot",
+     "name": "insert12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Hand over and insert the correction",
+     "expr": "nz().plan_editor == 1 and nz().plan_steps.size() == 3 and nz().plan_index == 1 and nz().plan_steps[1].target == boot.world.get_node(\"LockPin\") and nz().plan_steps[2].target == boot.world.get_node(\"TrainingWinch\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Hold both gates while he works",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      18.1,
+      1.1,
+      0.35
+     ],
+     "who": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      22,
+      1.25,
+      2.5
+     ],
+     "who": 2
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "LB"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "pad_tap",
+     "btn": "LB"
+    },
+    {
+     "do": "shot",
+     "name": "paused12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Hold both gates while he works",
+     "expr": "boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95 and boot.world.get_node(\"LockPin\").is_done and boot.world.get_node(\"TrainingWinch\").amount > 0.08 and nz().plan_paused and nz().commands_given == 4",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Save paused progress",
+   "max": 35,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "boot.set_meta(\"at_save\",boot.world.get_node(\"TrainingWinch\").amount)"
+    },
+    {
+     "do": "tap",
+     "key": "F6"
+    },
+    {
+     "do": "wait",
+     "s": 0.65
+    }
+   ],
+   "expect": [
+    {
+     "name": "Save paused progress",
+     "expr": "boot.world.get_node(\"TrainingWinch\").amount == boot.get_meta(\"at_save\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Advance the load",
+   "max": 35,
+   "do": [
+    {
+     "do": "pad_tap",
+     "btn": "LB"
+    },
+    {
+     "do": "wait",
+     "s": 1.25
+    }
+   ],
+   "expect": [
+    {
+     "name": "Advance the load",
+     "expr": "boot.world.get_node(\"TrainingWinch\").amount > boot.get_meta(\"at_save\") + 0.1",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Restore suspended load",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "F7"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "shot",
+     "name": "reload12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Restore suspended load",
+     "expr": "nz().plan_paused and nz().plan_index == 2 and boot.world.get_node(\"TrainingWinch\").amount == boot.get_meta(\"at_save\") and abs(boot.world.get_node(\"CargoFrame/Cargo\").position.y - 1.75 * boot.world.get_node(\"TrainingWinch\").amount) < 0.001",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Finish without replay",
+   "max": 35,
+   "do": [
+    {
+     "do": "pad_tap",
+     "btn": "LB"
+    },
+    {
+     "do": "wait",
+     "s": 7.1
+    },
+    {
+     "do": "shot",
+     "name": "finished12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Finish without replay",
+     "expr": "boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95 and boot.world.get_node(\"TrainingWinch\").is_done and nz().commands_given == 4 and nz().plan_editor == -1",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_still"
+   ]
+  },
+  {
+   "name": "Inspect raised load",
+   "max": 35,
+   "do": [
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      19,
+      2,
+      0.65
+     ],
+     "who": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 2
+    },
+    {
+     "do": "wait",
+     "s": 1.25
+    },
+    {
+     "do": "shot",
+     "name": "cargo12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Inspect raised load",
+     "expr": "boot.world.get_node(\"TrainingWinch\").is_done and boot.world.get_node(\"CargoFrame/Cargo\").position.y > 1.74",
+     "within": 2
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

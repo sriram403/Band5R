@@ -1,0 +1,38 @@
+{
+ "Cancel sends nothing": {
+  "date": "2026-12-12",
+  "game_s": 0.167,
+  "hash": "28a063f060397cae",
+  "run": "edit12_20261212_165131_15992"
+ },
+ "Choose another target": {
+  "date": "2026-12-12",
+  "game_s": 0.467,
+  "hash": "f2ad01a9d7d5b0c1",
+  "run": "edit12_20261212_165131_15992"
+ },
+ "Remove and cancel": {
+  "date": "2026-12-12",
+  "game_s": 1.633,
+  "hash": "72274cd64f23b717",
+  "run": "edit12_20261212_165131_15992"
+ },
+ "Replace survives a reload": {
+  "date": "2026-12-12",
+  "game_s": 2.033,
+  "hash": "1b1302e06db509ee",
+  "run": "edit12_20261212_165131_15992"
+ },
+ "Save a list and recall without targets": {
+  "date": "2026-12-12",
+  "game_s": 4.616,
+  "hash": "2ad810a189749094",
+  "run": "edit12_20261212_165131_15992"
+ },
+ "Twelve only": {
+  "date": "2026-12-12",
+  "game_s": 2.017,
+  "hash": "b8c293fbc814aa1b",
+  "run": "edit12_20261212_165131_15992"
+ }
+}

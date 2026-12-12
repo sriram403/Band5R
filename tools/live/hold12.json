@@ -1,0 +1,197 @@
+{
+ "name": "hold12",
+ "tspeed": 1,
+ "setup": [
+  {"do":"eval","expr":"boot.set_meta(\"prior_orders\", nz().commands_given)"},
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p1",
+    "expr:Vector3(16.8,0.1,3.4)",
+    0
+   ]
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p2",
+    "expr:Vector3(22,0.1,4)",
+    0
+   ]
+  },
+  {
+   "do": "eval",
+   "expr": "nz().set(\"global_position\",Vector3(17,0.1,6))"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Prepare wait and hold",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      18.1,
+      1.1,
+      0.35
+     ],
+     "who": 1
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "tap",
+     "key": "Up"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Prepare wait and hold",
+     "expr": "nz().plan_steps[0].id == \"hold\" and nz().plan_steps[1].id == \"wait\"",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Add release and launch",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "R"
+    },
+    {
+     "do": "tap",
+     "key": "Down"
+    },
+    {
+     "do": "tap",
+     "key": "Enter"
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 4.5
+    },
+    {
+     "do": "shot",
+     "name": "holding12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Add release and launch",
+     "expr": "nz().plan_index == 1 and nz().plan_paused and boot.world.get_node(\"ShutterHandle\").amount > 0.98",
+     "within": 5
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Wait keeps his hands on",
+   "max": 35,
+   "do": [
+    {
+     "do": "wait",
+     "s": 1.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Wait keeps his hands on",
+     "expr": "nz().commands_given == boot.get_meta(\"prior_orders\") + 2 and boot.world.get_node(\"ShutterHandle\").amount > 0.98",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Release on signal",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 1.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Release on signal",
+     "expr": "nz().commands_given == boot.get_meta(\"prior_orders\") + 3 and nz().plan_editor == -1 and boot.world.get_node(\"ShutterHandle\").amount < 0.01",
+     "within": 2
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

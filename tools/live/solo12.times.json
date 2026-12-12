@@ -1,0 +1,20 @@
+{
+ "Return control": {
+  "date": "2026-12-12",
+  "game_s": 0.333,
+  "hash": "bc8e6b9fcc26817b",
+  "run": "solo12_20261212_165035_18288"
+ },
+ "Solo park shutter": {
+  "date": "2026-12-12",
+  "game_s": 2.816,
+  "hash": "09c644df04b48797",
+  "run": "solo12_20261212_165035_18288"
+ },
+ "Solo request and transfer": {
+  "date": "2026-12-12",
+  "game_s": 0.684,
+  "hash": "6479382f63b9edc3",
+  "run": "solo12_20261212_165035_18288"
+ }
+}

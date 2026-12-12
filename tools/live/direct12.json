@@ -1,0 +1,238 @@
+{
+ "name": "direct12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p1",
+    "expr:Vector3(18.1,0.1,2.1)",
+    0
+   ]
+  },
+  {
+   "do": "call",
+   "fn": "place_player",
+   "args": [
+    "p2",
+    "expr:Vector3(22,0.1,4)",
+    0
+   ]
+  },
+  {
+   "do": "eval",
+   "expr": "nz().set(\"global_position\",Vector3(17,0.1,6))"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Both stations occupied",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      18.1,
+      1.1,
+      0.35
+     ],
+     "who": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      22,
+      1.25,
+      2.5
+     ],
+     "who": 2
+    },
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "shot",
+     "name": "stations12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Both stations occupied",
+     "expr": "boot.gym == \"naresh\" and boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Aim and prepare both orders",
+   "max": 35,
+   "do": [
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "LEFT"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20.92,
+      1.15,
+      0.65
+     ],
+     "who": 2
+    },
+    {
+     "do": "pad_tap",
+     "btn": "UP"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      20,
+      1.15,
+      0.62
+     ],
+     "who": 2
+    },
+    {
+     "do": "pad_tap",
+     "btn": "UP"
+    },
+    {
+     "do": "shot",
+     "name": "direct12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Aim and prepare both orders",
+     "expr": "nz().commands_given == 0 and nz().plan_steps.size() == 2 and nz().plan_steps[0].target == boot.world.get_node(\"LockPin\") and nz().plan_steps[1].target == boot.world.get_node(\"TrainingWinch\")",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Return to the lever and start",
+   "max": 35,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      22,
+      1.25,
+      2.5
+     ],
+     "who": 2
+    },
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "LB"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Return to the lever and start",
+     "expr": "nz().commands_given == 1",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Parallel lift",
+   "max": 35,
+   "do": [
+    {
+     "do": "wait",
+     "s": 4
+    },
+    {
+     "do": "shot",
+     "name": "lifting12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Parallel lift",
+     "expr": "boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95 and boot.world.get_node(\"TrainingWinch\").amount > 0",
+     "within": 4
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Load up with both stations held",
+   "max": 35,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.15
+    }
+   ],
+   "expect": [
+    {
+     "name": "Load up with both stations held",
+     "expr": "boot.world.get_node(\"GymLever\").amount > 0.95 and boot.world.get_node(\"ShutterHandle\").amount > 0.95 and boot.world.get_node(\"TrainingWinch\").is_done and nz().plan_editor == -1 and nz().commands_given == 2",
+     "within": 13
+    }
+   ],
+   "allow": [
+    "naresh_still"
+   ]
+  },
+  {
+   "name": "Release both",
+   "max": 35,
+   "do": [
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Release both",
+     "expr": "boot.world.get_node(\"GymLever\").amount < 0.1 and boot.world.get_node(\"ShutterHandle\").amount < 0.1",
+     "within": 2
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

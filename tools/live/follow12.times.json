@@ -1,0 +1,32 @@
+{
+ "Blocked work retains leader": {
+  "date": "2026-12-12",
+  "game_s": 4.917,
+  "hash": "b3e147478d1ee249",
+  "run": "follow12_20261212_165203_19072"
+ },
+ "Follow after completion": {
+  "date": "2026-12-12",
+  "game_s": 7.967,
+  "hash": "e2ab2d8f2a956c51",
+  "run": "follow12_20261212_165203_19072"
+ },
+ "Follow before work": {
+  "date": "2026-12-12",
+  "game_s": 2.033,
+  "hash": "f323f863acd13b89",
+  "run": "follow12_20261212_165203_19072"
+ },
+ "Restore work and leader": {
+  "date": "2026-12-12",
+  "game_s": 1.333,
+  "hash": "8bcf983065f2f353",
+  "run": "follow12_20261212_165203_19072"
+ },
+ "Resume with pin": {
+  "date": "2026-12-12",
+  "game_s": 4.45,
+  "hash": "8f803e4f3d717df5",
+  "run": "follow12_20261212_165203_19072"
+ }
+}

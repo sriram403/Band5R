@@ -1,0 +1,32 @@
+{
+ "Both stations occupied": {
+  "date": "2026-12-12",
+  "game_s": 2.167,
+  "hash": "13194b68f660d4db",
+  "run": "manual12_20261212_164248_364"
+ },
+ "Leave the shutter and test the lock": {
+  "date": "2026-12-12",
+  "game_s": 1.617,
+  "hash": "212f1f0ac2422520",
+  "run": "manual12_20261212_164248_364"
+ },
+ "Release both": {
+  "date": "2026-12-12",
+  "game_s": 1.017,
+  "hash": "158e45a5f047c079",
+  "run": "manual12_20261212_164248_364"
+ },
+ "Return to shutter": {
+  "date": "2026-12-12",
+  "game_s": 2.467,
+  "hash": "19ebd6514f7f468e",
+  "run": "manual12_20261212_164248_364"
+ },
+ "Slide the pin and turn by hand": {
+  "date": "2026-12-12",
+  "game_s": 10.716,
+  "hash": "ad4c0ba90768cfbc",
+  "run": "manual12_20261212_164248_364"
+ }
+}
