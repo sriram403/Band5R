@@ -205,10 +205,27 @@ func setup(b: Node) -> void:
 			"hint": "Thanks for playing.",
 			"done": func(): return false},
 	]
+	if FishingVillage.use_harbour():
+		objectives[index_of("village")] = {"id": "village", "text": "Fish truck blocking the coast road",
+			"hint": "The rear axle has snapped. Get the van past the truck and back on the road north.",
+			"done": _past_fish_truck}
+		# Retain the old slots for saves, but pass straight through to end_f3.
+		for id in DECOY_STEPS:
+			objectives[index_of(id)]["done"] = func(): return true
 	# Boot decides: a new game in the world (never a gym, never an older
 	# play-test scenario, which expects the Milestone A start).
 	if b.opening_run:
 		begin_opening()
+
+
+const DECOY_STEPS := ["fuel", "drive_on", "stalled"]
+
+func _past_fish_truck() -> bool:
+	var pos: Vector3 = boot.camper.global_position
+	if pos.z >= -690.0:
+		return false
+	var road: Route = boot.builder.network.road("coast_road")
+	return road.nearest(pos.x, pos.z)["dist"] <= Landscape.ROAD_HALF
 
 
 func current() -> Dictionary:
@@ -338,9 +355,9 @@ func _bessi_state_for(id: String) -> void:
 		flags["drum_free"] = true
 		flags["boat_van_fuelled"] = true
 		flags["storm_on"] = true
-	if k >= 8:                  # F3: at the village on the last of the fuel
+	if k >= 8 and not FishingVillage.use_harbour():
 		flags["fuel_low"] = true
-	if k >= 9:                  # the shed open
+	if k >= 9 and not FishingVillage.use_harbour():
 		flags["key_got"] = true
 		flags["shed_open"] = true
 	if k >= 14:                 # F4: across the salt pans
@@ -358,7 +375,7 @@ func _bessi_state_for(id: String) -> void:
 	if k >= 16:                 # F5: the swing bridge shut
 		flags["swing_locked"] = true
 		flags["swing_waved"] = true
-	if k >= 12:                 # the village behind you: the mistake made and mended
+	if k >= 12 and not FishingVillage.use_harbour():
 		flags["mistake_done"] = true
 		flags["stalled"] = true
 		flags["stall_fixed"] = true

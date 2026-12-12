@@ -498,7 +498,7 @@ func _do(c: Dictionary) -> Dictionary:
 			var to := _v3(c.get("to"))
 			var stop := road.point_count() - 2 if to == Vector3.INF else int(road.nearest(to.x, to.z)["index"])
 			var cond := String(c.get("until", "false"))
-			await pt.drive_until(road, stop, func() -> bool: return bool(_eval(cond)), float(c.get("max", 120.0)), float(c.get("kmh", -1.0)))
+			await pt.drive_until(road, stop, func() -> bool: return bool(_eval(cond)), float(c.get("max", 120.0)), float(c.get("kmh", -1.0)), float(c.get("lane", -1.8)))
 			pt.key(KEY_W, false)
 		"shot":
 			var nm := "live_" + String(c.get("name", "x"))

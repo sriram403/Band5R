@@ -1,5 +1,14 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12 harbour. The first jump put P2 behind P1 facing away and a long
+  mouse turn missed. Spawn beside opposite doors facing the fish truck.
+  quay12_20261212_225126_17876 hit the transverse railing before reaching
+  the truck. The overhead photo saw a roof. P2's ground view showed the
+  protruding end. Line up both rails and drive inside their corner.
+  gap12_20261212_225842_1744 grazed the angled body at -0.29 m offset.
+  The same truck angle passed 25 cm farther left. Check both the blocked
+  and open cases with actual steering, and keep the witness view.
+
 - Dec 12 turn12. Explicit LANE=a wrote to playtest_a but the stop tool treated
   a as the unnamed lane. It reported zero matching processes and the recording
   stayed live. Stopped only the verified workshop turn12 PIDs and confirmed

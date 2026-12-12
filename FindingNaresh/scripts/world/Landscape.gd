@@ -534,6 +534,8 @@ static var _colors := PackedColorArray()
 
 static func build_terrain() -> StaticBody3D:
 	_solve_grid()
+	if not height_fn.is_valid() and not coast.is_empty() and FishingVillage.use_harbour():
+		preload("res://scripts/world/Harbour.gd").excavate(grid_n, _grid_origin(), STEP, grid_h)
 	var n := grid_n
 	var origin := _grid_origin()
 	var count := n * n
@@ -751,7 +753,10 @@ static func build_sea() -> MeshInstance3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var far := 7000.0
 	var line := PackedVector2Array([Vector2(coast[0].x, -far)])
-	line.append_array(coast)
+	for p in coast:
+		if p.y == -500 and FishingVillage.use_harbour():
+			line.append_array(PackedVector2Array([Vector2(1690,-705), Vector2(1690,-655)]))
+		line.append(p)
 	line.append(Vector2(coast[coast.size() - 1].x, far))
 	for p in line:
 		st.set_normal(Vector3.UP)

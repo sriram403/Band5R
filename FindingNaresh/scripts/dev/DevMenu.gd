@@ -390,8 +390,13 @@ func _rows_for(t: int) -> Array:
 			rows.append(_header("Jump to an objective"))
 			for i in st.objectives.size():
 				var o: Dictionary = st.objectives[i]
+				if o["id"] in Story.DECOY_STEPS and FishingVillage.use_harbour():
+					continue
 				var now := i == st.index and not st.opening_mode
-				rows.append(_row("%s%2d. %s" % ["> " if now else "   ", i + 1, o["text"]], "jump", i,
+				var label := "%s%2d. %s" % ["> " if now else "   ", i + 1, o["text"]]
+				if o["id"] == "village" and FishingVillage.use_harbour():
+					label = o["text"]
+				rows.append(_row(label, "jump", i,
 					"[b]%s[/b]\n\n%s\n\n[color=#8a9099]id: %s%s[/color]" % [o["text"], o.get("hint", ""), o["id"], "  (now)" if now else ""]))
 			return rows
 		"Puzzles":
@@ -399,7 +404,7 @@ func _rows_for(t: int) -> Array:
 				"[b]Solo testing[/b]\n\nWith no controller, TAB moves the keyboard to the other player. With this on, the player you leave keeps holding what they held: E on a lever or a crank, W up a ladder. Their screen says HOLDING. TAB back and let go to release."),
 				_header("Reset a puzzle and go there")]
 			for k in PUZZLES.size():
-				var e: Array = PUZZLES[k]
+				var e := _puzzle(k)
 				rows.append(_row("%2d. %s" % [k + 1, e[0]], "puzzle", k,
 					"[b]%d. %s[/b]
 
@@ -754,6 +759,19 @@ func go_to_step(id: String) -> String:
 		van_to(road.point(i0), atan2(-road.forward(i0).x, -road.forward(i0).z))
 		c.repair_all()
 		at = c.global_transform * Vector3(-3.2, 0, -1.0)
+	elif id == "village" and FishingVillage.use_harbour():
+		var road: Route = boot.builder.network.road("coast_road")
+		for i in range(1, road.point_count()):
+			if road.point(i).z <= -642.0:
+				var a := road.point(i - 1)
+				var b := road.point(i)
+				van_to(a.lerp(b, inverse_lerp(a.z, b.z, -642.0)), atan2(a.x - b.x, a.z - b.z))
+				break
+		var litres := c.fuel
+		c.repair_all()
+		c.fuel = litres
+		at = c.global_transform * Vector3(-3.2, 0, -1.0)
+		spec = ["", "the van on the harbour road"]
 	elif id == "village":
 		# on the coast road ~150 m short of the village, facing it, nearly dry
 		var road: Route = boot.builder.network.road("coast_road")
@@ -798,6 +816,14 @@ func go_to_step(id: String) -> String:
 		van_to(van_spot(at + Vector3(-18, 0, 6)), 0.0)
 		c.repair_all()
 	teleport(at)
+	if id == "village" and FishingVillage.use_harbour():
+		for player: PlayerRig in boot.players:
+			if player.index == 1:
+				player.global_position = safe_spot(c.global_transform * Vector3(3.4,0,-2.0))
+			var ahead := Vector3(1654,4,-680) - player.global_position
+			player.yaw = atan2(-ahead.x,-ahead.z)
+			player.rotation.y = player.yaw
+			player.reset_physics_interpolation()
 	# by Bessi you'd have the binoculars (Last Fuel / the ridge lookout): a
 	# jump there hands them over (the F3 decoy needs them from the beach)
 	if id in BINOCULAR_STEPS:
@@ -906,9 +932,16 @@ func van_jug(litres: float) -> void:
 	jug.stow(slot)
 
 
+func _puzzle(k: int) -> Array:
+	var e: Array = PUZZLES[k]
+	if e[1] == "village" and FishingVillage.use_harbour():
+		return ["Fish truck", "village", "", "Get the van past the broken truck on the harbour road."]
+	return e
+
+
 ## The Puzzles tab: puzzle `k` fresh, the story at its step, you both there.
 func play_puzzle(k: int) -> String:
-	var e: Array = PUZZLES[k]
+	var e := _puzzle(k)
 	var st: Story = boot.story
 	run("jump", st.index_of(e[1]))
 	var where := String(e[0])

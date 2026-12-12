@@ -562,7 +562,7 @@ func _world_edge() -> void:
 		var parts := [[a, b]]
 		var lo := minf(a.z, b.z)
 		var hi := maxf(a.z, b.z)
-		if gap.x > lo and gap.y < hi:
+		if not FishingVillage.use_harbour() and gap.x > lo and gap.y < hi:
 			var ta := (gap.x - a.z) / (b.z - a.z)
 			var tb := (gap.y - a.z) / (b.z - a.z)
 			parts = [[a, a.lerp(b, minf(ta, tb))], [a.lerp(b, maxf(ta, tb)), b]]

@@ -91,8 +91,10 @@ k=$((n + 1))
 tag="part$k"; [ -n "$GATE_ONLY" ] && tag="gate$(date +%H%M%S)"
 rm -f "$live/log_seen" "$live/walk.log" "$live/instance.json" "$live/res.json" "$live/cmd.json" "$live/abort" "$parts/$tag.avi"
 t0=$(date +%s)
+legacy=""
+case "$w" in f3|f3_fuel|f3_to_recall|v8probe|v8probe_scope|v8farnaresh) legacy=--legacy-decoy ;; esac
 nohup tools/run_game.sh --write-movie "$parts/$tag.avi" --fixed-fps $FPS --resolution 1600x900 --position 4000,0 \
-	-- --playtest=live ${GYM:+--gym="$GYM"} --refocus=0 --lane=$LANE --shots-dir=res://_shots$sfx > "$runlog" 2>&1 &
+	-- --playtest=live $legacy ${GYM:+--gym="$GYM"} --refocus=0 --lane=$LANE --shots-dir=res://_shots$sfx > "$runlog" 2>&1 &
 for i in $(seq 1 90); do
 	grep -q "\[live\] ready" "$runlog" 2>/dev/null && break
 	grep -m3 "Parse Error\|SCRIPT ERROR" "$runlog" 2>/dev/null && break

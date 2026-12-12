@@ -1,5 +1,18 @@
 # Milestone F: your test checklist
 
+## #12 harbour layout, local g22, Dec 12
+
+New Game > F1 > Story > Fish truck blocking the coast road. F2 splits,
+Tab switches without a pad. Both start outside by the doors. Face the van
+and press E at the left door. X starts it, W drives, A/D steer, S brakes.
+1. Look at both ends from the road. Walk past the workshop to see the basin.
+2. Approach slowly on the left. The crane stops the van. Try the right on
+   a fresh jump. Reach the truck, with insufficient space by the rail.
+3. Keep the existing fuel less ordinary consumption. No decoy objective.
+4. gap12 alone starts with the truck turned. Drive past it north and see the
+   salt pans objective. Moving it in play is the next stage, pending review.
+Old F3 sheet below still applies to the legacy route.
+
 Milestone F (the return) is tested one part at a time. This page grows as
 each part is ready; each part says what to do, what should happen, and what
 to tell me. Your answers to the design questions are in `design/RETURN.md`

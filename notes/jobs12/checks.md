@@ -1,5 +1,32 @@
 # Real Naresh gym checks, local g22
 
+## Harbour, normal speed on private desktops, Dec 12
+
+NO_MAKE=1 bash tools/record_walk.sh NAME --fresh (use LANE=b for b only).
+Test pad. Zero dropped inputs. Reviewed split views at two-second intervals.
+Each run exited. Times are video times. No full run or online launch.
+
+- quay12_20261212_225254_19948 default, 4 steps, 2436 inputs, 1032 frames.
+  13 s opposite doors, 35 s truck by the rail, stationary. Failed earlier at
+  the projecting rail. Now must reach z < -673 and stay short of -679.
+- rock12_20261212_225700_15884 b, 4 steps, 2137 inputs, 1031 frames.
+  19 s basin and boats, 35 s stopped at crane. These two approaches do
+  not exhaust off-road paths. Neither advances the story.
+- gap12_20261212_230042_14940 default, 3 steps, 3690 inputs, 859 frames.
+  Truck pre-turned -1.48 rad about its front axle in test setup only. Actual
+  drive from -642 through gap to -696.96, 25.6 L, end_f3. 22 s clearance.
+  The line 25 cm to the right previously caught the body. No lifting claim.
+- coast12_20261212_230242_20208 b, 3 steps, 18832 inputs, 2435 frames.
+  Story jump end_e starts full. P2 passenger and Naresh seated. 1092 m to
+  harbour, 65.5 L, village objective, no fuel_low flag. Does not replay #11.
+- appdata/legacy12.log, headless step_jumps, 11 passed, zero failures.
+  Old decoy scenarios/bundles and named F3 and v8 decoy walks select legacy
+  world. Keep these checks distinct from harbour evidence. No checks retired.
+
+Review montage appdata/videos/harbour12.mp4, 1100 frames, 25 fps with audio.
+Unsped excerpts coast12 91-97, rock12 13-21 and 30-38, quay12 29-38,
+gap12 17-30. Inspected both views including captions.
+
 ## Workshop controls, normal speed
 
 Same command below with the walk name substituted. For the default lane

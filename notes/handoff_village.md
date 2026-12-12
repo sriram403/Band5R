@@ -1,5 +1,20 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Harbour layout ready for player review, Dec 12
+
+Personal Codex g22. GPT 6.3 Astra medium Standard. First independent review
+ran out of quota. Fresh same-account review caught old checks selecting the
+wrong world. Fixed, step_jumps passed. No account change. No open helpers.
+Four fresh recordings in jobs12/checks.md. F1 Story > Fish truck blocking
+the coast road. Play.bat in commands. No game push, merge or deletion.
+After approval start a fresh thread for combined operation with the same five
+skills and gate decisions. Keep the layout in the real world. Harbour.gd
+instantiates both training mechanisms at the site. The workshop cables do
+not yet lead to the truck. Plan the transfer from the east apron to the axle,
+wiring orders and world saves in the combined stage. The gap test alone sets
+the truck yaw in setup. Never treat it as a rigging or puzzle solution.
+No physical gamepad. No online tests or full run. See TEST_MILESTONE_F.md.
+
 ## Workshop accepted, Dec 12
 
 User approved personal Codex including helpers after the work quota ran out.

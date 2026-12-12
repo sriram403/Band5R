@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 local harbour and story route, Dec 12
+
+The basin cuts the coast terrain north of the village. The truck, crane,
+retaining wall, rock bluff and quays constrain passage. Story follows the
+van past the truck on the road. Removed forced low fuel and decoy locally.
+Risks include an early rail collision, permanent blockage, story or fuel
+regressions and missing shed in legacy checks. See jobs12/checks.md for
+quay12, rock12, gap12, coast12 and step_jumps. Live drive accepts a lane
+offset, default unchanged. Old full bundles use old map pending reconciliation.
+
 ## #12 workshop controls and local saves, Dec 12
 
 Two independent workshop drums, Home and two marked stops per drum, return

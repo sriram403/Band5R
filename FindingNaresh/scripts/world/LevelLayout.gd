@@ -235,6 +235,8 @@ func _near_pond_shore(x: float, z: float) -> bool:
 ## Keep landmark footprints clear of scattered trees, and the lines of sight
 ## from the Pine Ridge lookout to the relay boards (W4).
 func _in_clearing(x: float, z: float) -> bool:
+	if x > 1635 and x < 1765 and absf(z + 680) < 40 and FishingVillage.use_harbour():
+		return true
 	for cl in CLEARINGS:
 		if (Vector2(x, z) - (cl[0] as Vector2)).length() < float(cl[1]):
 			return true

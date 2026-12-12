@@ -94,6 +94,12 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- Dec 12, g22 rock12 35 s. Driver sees the crane prompt when touching its
+  ladder from inside the van. _enter already rejects seated players. Check
+  prompt priority and the ability to get out in tight spaces at polish.
+  Harbour recordings also log realtime sky size adjustment and at exit
+  57 leaked instances / seven resources still in use. All processes exited.
+
 - Dec 12 workshop pull12, workshop12 and return12. Godot reported five resources
   still in use at exit after recording. No interrupted checks. Revisit at polish.
 

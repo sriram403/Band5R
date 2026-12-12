@@ -429,6 +429,8 @@ func _landmarks() -> void:
 	village.name = "FishingVillageR1"
 	world.add_child(village)
 	village.setup(self)
+	if FishingVillage.use_harbour():
+		world.add_child(preload("res://scripts/world/Harbour.gd").new())
 	_salt_pans()
 	var pans := SaltPans.new()
 	pans.name = "SaltPansR2"

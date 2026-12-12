@@ -1,0 +1,165 @@
+{
+ "name": "quay12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "quay12start"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Start at the driver door",
+   "max": 35,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1660,
+      2.13,
+      -663
+     ],
+     "arrive": 1,
+     "max": 13
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 2,
+     "at": [
+      1690,
+      1,
+      -680
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.7
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1654,
+      3,
+      -675
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "walk_in_driver",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "X",
+     "s": 0.35
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Start at the driver door",
+     "expr": "p1().seat_role == 'driver' and camper().engine_on",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Line up on the water side",
+   "max": 35,
+   "do": [
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "lane": 1.85,
+     "kmh": 20,
+     "to": [
+      1655,
+      2,
+      -666
+     ],
+     "max": 17
+    },
+    {
+     "do": "shot",
+     "name": "quay12lane"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Line up on the water side",
+     "expr": "camper().global_position.z < -662 and camper().global_position.x > 1655.5",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Drive against the obstruction",
+   "max": 16,
+   "do": [
+    {
+     "do": "hold",
+     "key": "W",
+     "s": 4.3
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "shot",
+     "name": "waterstop"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Stopped short with fuel remaining",
+     "expr": "camper().global_position.z > -679 and camper().global_position.z < -673 and kmh() < 2 and boot.story.current()['id']=='village' and camper().fuel > camper().get_meta('arrival_litres') - 1",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

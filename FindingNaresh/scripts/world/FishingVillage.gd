@@ -44,11 +44,29 @@ var _offered := false                   ## he's offered to do the fuel
 var _mistake_at := Vector3.ZERO         ## where the van was when he "filled" it
 
 
+## Old decoy walks can still run with --legacy-decoy in the game arguments.
+static func use_harbour() -> bool:
+	if NetCoop.wanted() != "" or OS.get_cmdline_user_args().has("--legacy-decoy"):
+		return false
+	# A scenario bundle shares one world. Keep pre-harbour checks on their
+	# original map until each old expectation has been reconciled.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--playtest="):
+			for test in arg.get_slice("=", 1).split(","):
+				if test in ["full", "decoy", "decoy_save", "decoy_save_verify", "step_jumps", "sheet_f3", "return_run"]:
+					return false
+	return true
+
+
 func setup(b) -> void:
-	add_to_group("fishing_village")
 	Creature.funnels.clear()        # static: a reloaded scene starts again
 	centre = LevelBuilder.FISHING_VILLAGE
 	centre.y = b._h(centre.x, centre.z)
+	if use_harbour():
+		process_mode = Node.PROCESS_MODE_DISABLED
+		_drops(b)
+		return
+	add_to_group("fishing_village")
 	_shed(b)
 	_jetty(b)
 	_creatures(b)

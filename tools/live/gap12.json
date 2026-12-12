@@ -1,0 +1,104 @@
+{
+ "name": "gap12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  },
+  {
+   "do": "eval",
+   "expr": "boot.world.get_node('FishingHarbour/HarbourCrane').truck.rotate_y(-1.48)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Start at the driver door",
+   "max": 35,
+   "do": [
+    {
+     "do": "call",
+     "fn": "walk_in_driver",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "X",
+     "s": 0.35
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Start at the driver door",
+     "expr": "p1().seat_role == 'driver' and camper().engine_on",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Drive through a pre-positioned gap",
+   "max": 46,
+   "do": [
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "lane": -0.54,
+     "kmh": 16,
+     "to": [
+      1652,
+      2,
+      -698
+     ],
+     "max": 35
+    },
+    {
+     "do": "shot",
+     "name": "gap12exit"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Northbound with the original fuel less driving cost",
+     "expr": "camper().global_position.z < -690 and boot.story.current()['id']=='end_f3' and camper().fuel > camper().get_meta('arrival_litres')-1 and not boot.story.flags.has('fuel_low')",
+     "within": 3
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,103 @@
+{
+ "name": "coast12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Previous coast road checkpoint",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "North on the coast road"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "eval",
+     "expr": "camper().set_meta('coast_litres',camper().fuel)"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Ready after the storm",
+     "expr": "boot.story.current()['id']=='end_e' and camper().global_position.z > 450 and camper().fuel > 15",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Start at the driver door",
+   "max": 35,
+   "do": [
+    {
+     "do": "call",
+     "fn": "pad_in_passenger",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "walk_in_driver",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "X",
+     "s": 0.35
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Start at the driver door",
+     "expr": "p1().seat_role == 'driver' and camper().engine_on and p2().seat != null",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Drive past the old fuel trigger to the harbour",
+   "max": 150,
+   "do": [
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "lane": -1.5,
+     "kmh": 62,
+     "to": [
+      1657,
+      2,
+      -641
+     ],
+     "max": 132
+    },
+    {
+     "do": "shot",
+     "name": "coast12arrival"
+    }
+   ],
+   "expect": [
+    {
+     "name": "At harbour with ordinary consumption",
+     "expr": "camper().global_position.z < -631 and boot.story.current()['id']=='village' and camper().fuel > camper().get_meta('coast_litres')-10 and camper().fuel < camper().get_meta('coast_litres') and not boot.story.flags.has('fuel_low')",
+     "within": 3
+    }
+   ]
+  }
+ ]
+}

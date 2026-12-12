@@ -1,5 +1,10 @@
 # How we test the game: the method, version by version
 
+Dec 12. See jobs12/checks.md for the four local harbour walks. The old
+decoy tests keep the original world via FishingVillage.use_harbour and
+--legacy-decoy on named live walks. A legacy bundle cannot certify the
+harbour. The normal local story and new recordings use the harbour.
+
 Dec 12. For the first recording leave LANE unset. Literal LANE=a can leave
 the recorder running despite a zero-PID stop receipt. Use LANE=b for the
 second. Check the recorded frame count and actual process exit.
