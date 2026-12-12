@@ -9,14 +9,7 @@ NAME=${NAME:-net_test_lag$LAG}
 export MPG_DATA="$(pwd -W)/appdata/nettest"
 OUT="$(pwd -W)/appdata/videos"
 mkdir -p "$OUT"
-# the render window must not take the keyboard (as tools/net_test.sh): hand it straight back
-ready="$MPG_DATA/focus_guard_ready_$$"
-rm -f "$ready"
-powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden \
-	-File "tools/focus_guard.ps1" -Seconds 40 -Ready "$ready" > /dev/null 2>&1 &
-i=0
-while [ ! -f "$ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
-rm -f "$ready"
+# run_game.sh isolates the render window before launch.
 tools/run_game.sh --write-movie "$OUT/$NAME.avi" --fixed-fps 12 --resolution 1600x500 --position 0,40 \
 	-s res://scripts/net/NetVideo.gd -- "$LAG" "$OUT/${NAME}_sheet.png" 2>&1 | grep "\[video\]\|ERROR"
 ls -la "$OUT/$NAME.avi"
