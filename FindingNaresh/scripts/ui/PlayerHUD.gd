@@ -228,10 +228,15 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	add_child(wheel)
 	_naresh_plan = _label(16, Color(0.72, 1.0, 0.72))
 	_naresh_plan.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_naresh_plan.offset_left = -302
+	_naresh_plan.offset_left = -330
 	_naresh_plan.offset_right = -18
 	_naresh_plan.offset_top = 12
-	_naresh_plan.offset_bottom = 90
+	_naresh_plan.offset_bottom = 12
+	var shade := StyleBoxFlat.new()
+	shade.bg_color = Color(0.025, 0.065, 0.075, 0.87)
+	shade.set_content_margin_all(8)
+	shade.set_corner_radius_all(5)
+	_naresh_plan.add_theme_stylebox_override("normal", shade)
 	_naresh_plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_naresh_plan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_naresh_plan)
@@ -342,31 +347,84 @@ func dismiss_note() -> bool:
 	return true
 
 
+func _step_text(row: Dictionary) -> String:
+	if row.needs_target:
+		return row.id.capitalize() + "  ·  choose target"
+	match row.id:
+		"go":
+			var point: Vector3 = row.point
+			var local := player.to_local(point)
+			var side := "left" if local.x < 0 else "right"
+			var ahead := "ahead" if local.z < 0 else "behind"
+			var bearing := ahead if absf(local.x) < 0.5 else side if absf(local.z) < 0.5 else ahead + " " + side
+			return "Go  ·  %d m %s" % [roundi(local.length()), bearing]
+		"wait": return "Wait for signal"
+		"let_go": return "Let go"
+		_:
+			if not is_instance_valid(row.target):
+				return "Missing target"
+			var w := row.target as Workable
+			return w.verb.capitalize() + " " + w.label
+
+
 func _plan_text() -> String:
 	var nz := get_tree().get_first_node_in_group("naresh") as Naresh
 	if nz == null or not nz.planning_enabled or player.dev == null:
 		return ""
-	if nz.plan_started_t > 0.0:
-		return "Naresh • Go started"
 	var d := player.dev
+	var toggle := d.glyph("headlights")
 	if nz.plan_editor == -1:
-		return "[%s] Plan for Naresh" % d.glyph("headlights") if player.seat == null else ""
-	var status := "Go queued" if nz.go_pending else "Choosing a spot"
-	var text := "P%d • Naresh • %s" % [nz.plan_editor + 1, status]
-	if nz.plan_editor == player.index:
-		if player.seat != null:
-			return text + "\nContinue on foot"
-		if nz.go_pending:
-			text += "\n[%s] Start   [%s] Cancel" % [d.glyph("swap_seat"), d.glyph("headlights")]
-		else:
-			text += "\nAim at ground   [%s] Queue   [%s] Cancel" % [d.glyph("command"), d.glyph("headlights")]
+		return "[%s] Plan for Naresh   F6 Save   F7 Load" % toggle if player.seat == null else ""
+	var count := nz.plan_steps.size()
+	var status := "%d/12 queued" % count
+	if nz.plan_running:
+		status = "Step %d/%d" % [nz.plan_index + 1, count]
+	elif nz.plan_paused:
+		status = "Paused" if nz.plan_blocked.is_empty() else "Blocked"
+	var text := "Naresh  ·  P%d  ·  %s" % [nz.plan_editor + 1, status]
+	if not nz.plan_blocked.is_empty():
+		text += "\n" + nz.plan_blocked
+	var focus := nz.plan_index if nz.plan_running else nz.plan_cursor
+	var first := clampi(focus - 2, 0, maxi(count - 5, 0))
+	for i in range(first, mini(first + 5, count)):
+		var mark := "done" if i < nz.plan_index else ""
+		if i == focus:
+			mark = "replace >" if nz.plan_replace else ">"
+		text += "\n%s %d. %s" % [mark, i + 1, _step_text(nz.plan_steps[i])]
+	if nz.plan_menu >= 0:
+		text += "\nEdit  ·  " + Naresh.PLAN_OPTIONS[nz.plan_menu]
+	if player.seat != null:
+		return text + "\nContinue on foot"
+	if nz.plan_editor != player.index:
+		return text + ("\n[%s] Withdraw request" if nz.plan_request >= 0 else "\n[%s] Request list") % toggle
+	if nz.plan_request >= 0:
+		text += "\n[%s] Hand over to P%d" % [toggle, nz.plan_request + 1]
+	var signal_key := d.glyph("swap_seat")
+	var aim := d.glyph("command")
+	if nz.plan_running:
+		return text + "\n[%s] Pause" % signal_key
+	if nz.plan_menu >= 0:
+		return text + "\n[%s] Next   [%s] Choose   [%s] Back" % [aim, signal_key, d.glyph("recover")]
+	var action := "Add" if focus == count else "Insert before %d" % (focus + 1)
+	if focus < count and (nz.plan_replace or nz.plan_steps[focus].needs_target):
+		action = "Replace %d" % (focus + 1)
+	text += "\n[%s] %s   [%s] Edit" % [aim, action, d.glyph("recover")]
+	if d.kind == InputDevice.Kind.KBM:
+		text += "   ↑↓ Row"
+	text += "\n[%s] %s" % [signal_key, "Resume" if nz.plan_paused else "Start"]
+	if nz.plan_request == -1:
+		text += "   [%s] %s" % [toggle, "Back" if nz.plan_replace else "Cancel"]
 	return text
 
 
 func _process(delta: float) -> void:
 	if player == null:
 		return
-	_naresh_plan.text = _plan_text()
+	var orders := _plan_text()
+	if orders != _naresh_plan.text:
+		_naresh_plan.text = orders
+		_naresh_plan.size.y = 0
+	_naresh_plan.visible = not orders.is_empty()
 	if _note_time > 0.0:
 		_note_time -= delta
 		if _note_time <= 0.0:

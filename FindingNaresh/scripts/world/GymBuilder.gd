@@ -461,6 +461,8 @@ func _naresh_gym() -> void:
 	poi["naresh_lever"] = lever.position
 	poi["naresh_lever_gap"] = Vector3(lx, 0, z)
 
+	_training_winch(steel, wood)
+
 	# 3. the crank gate: 8 s of cranking and it's up for good
 	var cx: float = NARESH_GAPS["crank"]
 	var cgate := _gym_gate("CrankGate", Vector3(cx, 0, z), Vector3(2.9, 2.3, 0.2), wood)
@@ -727,6 +729,58 @@ func _net_gym() -> void:
 
 
 ## A gate panel that slides up out of a doorway (its collider goes with it).
+# The same hands and collision targets work for players and Naresh.
+func _training_winch(steel: Material, wood: Material) -> void:
+	var gold := ToonMat.make(Color(1, 0.69, 0.06))
+	var red := ToonMat.make(Color(0.92, 0.14, 0.07))
+	var winch := Workable.new()
+	winch.name = "TrainingWinch"
+	winch.kind = "work"
+	winch.label = "winch"
+	winch.verb = "turn"
+	winch.work_s = 8.0
+	winch.position = Vector3(20, 1.15, 0.62)
+	winch.add_child(_box_shape(Vector3(0.86, 0.9, 0.48), Transform3D.IDENTITY))
+	var wheel := Node3D.new()
+	winch.add_child(wheel)
+	wheel.add_child(Build.cyl(0.42, 0.12, steel, Vector3.ZERO, Vector3(90, 0, 0), 16, "Drum"))
+	wheel.add_child(Build.box(Vector3(0.68, 0.07, 0.06), gold, Vector3(0,0,0.09)))
+	wheel.add_child(Build.box(Vector3(0.09, 0.09, 0.28), gold, Vector3(0.31,0,0.22)))
+	var pin := Workable.new()
+	pin.name = "LockPin"
+	pin.kind = "work"
+	pin.label = "locking pin"
+	pin.verb = "slide out"
+	pin.work_s = 1.4
+	pin.position = Vector3(20.92, 1.15, 0.65)
+	pin.add_child(_box_shape(Vector3(0.72, 0.6, 0.46), Transform3D.IDENTITY))
+	var bolt := Node3D.new()
+	pin.add_child(bolt)
+	bolt.add_child(Build.box(Vector3(0.78, 0.10, 0.12), red, Vector3(-0.25,0,0)))
+	bolt.add_child(Build.box(Vector3(0.12, 0.4, 0.14), red, Vector3(0.1,0,0)))
+	pin.on_amount = func(a: float): bolt.position.x = 0.4 * a
+	world.add_child(pin)
+	winch.set_meta("blocked_by", pin)
+	winch.set_meta("blocked_fn", func() -> String:
+		if not pin.is_done:
+			return "The red pin locks the drum"
+		return "Load raised" if winch.is_done else "")
+	world.add_child(winch)
+	world.add_child(Build.box(Vector3(1.98,1.05,0.36), wood, Vector3(20.47,1.15,0.38)))
+	var load_panel := _gym_gate("Cargo", Vector3(19.0,0,0.65), Vector3(0.77,0.64,0.74), wood)
+	world.add_child(Build.box(Vector3(1.16,0.08,0.09), steel, Vector3(19.5,2.52,0.65)))
+	world.add_child(Build.box(Vector3(0.045,1.35,0.045), gold, Vector3(20,1.85,0.65)))
+	var rope := Build.box(Vector3(0.045,1,0.045), gold, Vector3(19,1.58,0.65))
+	world.add_child(rope)
+	winch.on_amount = func(a: float):
+		wheel.rotation.z = -a * TAU * 5
+		load_panel.position.y = 1.75 * a
+		rope.scale.y = 1.88 - load_panel.position.y
+		rope.position.y = 2.52 - rope.scale.y * 0.5
+	winch.on_amount.call(0.0)
+	world.add_child(Build.label3d("WINCH    /    LOCK PIN", Vector3(20.37,1.83,0.79), Vector3.ZERO, 0.115, Color.WHITE))
+
+
 func _gym_gate(nm: String, at: Vector3, size: Vector3, mat: Material) -> StaticBody3D:
 	var g := StaticBody3D.new()
 	g.name = nm

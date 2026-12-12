@@ -772,6 +772,11 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
+			KEY_F6, KEY_F7:
+				if gym == "naresh" and naresh != null and naresh.planning_enabled and not paused:
+					var result := _gym_checkpoint(event.keycode == KEY_F6)
+					for player in players:
+						player.message.emit(result, 2.5)
 			KEY_TAB:
 				if devices.size() > 1 and devices[1].kind == InputDevice.Kind.KBM:
 					var was := devices[kbm_owner]
@@ -821,6 +826,91 @@ func _esc_dismiss() -> bool:
 		p.set_map_open(false)
 		return true
 	return kbm_owner < huds.size() and huds[kbm_owner].dismiss_note()
+
+
+# Keep training progress separate from story saves. The only live references
+# in the list are gym controls, identified by their stable names on reload.
+const GYM_SLOT := "user://naresh_training_v1.save"
+const GYM_FIELDS := ["plan_editor", "plan_index", "plan_cursor", "plan_template",
+	"plan_running", "plan_paused", "plan_active", "plan_blocked", "plan_request",
+	"plan_replace", "plan_menu", "_was_following", "state", "job", "job_step", "go_point", "yaw", "global_position", "commands_given"]
+
+
+func _gym_checkpoint(writing: bool) -> String:
+	for player in players:
+		if player.seat != null or player.held != null:
+			return "Stand on foot with empty hands first."
+	if naresh.held != null or naresh.van != null or naresh.job not in ["", "hold", "work"]:
+		return "Finish the other job first."
+	if writing:
+		var data := {"people": [], "machines": {}, "orders": [], "owner": kbm_owner,
+			"target": str(naresh.job_target.name) if naresh.job_target is Workable else "",
+			"leader": naresh.leader.index if naresh.leader != null else -1,
+			"caller": naresh.job_for.index if naresh.job_for != null else -1}
+		for field in GYM_FIELDS:
+			data[field] = naresh.get(field)
+		for row in naresh.plan_steps:
+			var copy: Dictionary = row.duplicate()
+			copy.target = str(row.target.name) if row.target is Workable else ""
+			data.orders.append(copy)
+		for player in players:
+			data.people.append([player.global_position, player.yaw, player.pitch, player.dev.kept.has("interact")])
+		for node in world.get_children():
+			if node is Workable:
+				data.machines[str(node.name)] = node.amount
+		var out := FileAccess.open(GYM_SLOT, FileAccess.WRITE)
+		if out == null:
+			return "Couldn't save training."
+		out.store_var(data)
+		out.flush()
+		return "Training saved. F7 restores it." if out.get_error() == OK else "Couldn't save training."
+	var file := FileAccess.open(GYM_SLOT, FileAccess.READ)
+	if file == null:
+		return "No training saved yet."
+	var saved = file.get_var()
+	if not saved is Dictionary or not saved.has("orders"):
+		return "Couldn't read training."
+	naresh._close_plan()
+	naresh.release_quietly()
+	for field in GYM_FIELDS:
+		if field == "plan_replace" and Plant.on("gym_lose_replace"):
+			continue
+		if field == "_was_following" and Plant.on("gym_lose_follow"):
+			naresh._was_following = false
+			continue
+		if saved.has(field):
+			naresh.set(field, saved[field])
+	for row in saved.orders:
+		row.target = world.get_node(row.target) if row.target != "" else null
+		naresh.plan_steps.append(row)
+	naresh.job_target = world.get_node(saved.target) if saved.target != "" else null
+	naresh._has_target = naresh.job_target != null
+	naresh.leader = players[saved.leader] if saved.leader >= 0 else null
+	naresh.job_for = players[saved.caller] if saved.caller >= 0 else null
+	naresh.velocity = Vector3.ZERO
+	naresh.reset_physics_interpolation()
+	for key in saved.machines:
+		var machine := world.get_node(NodePath(str(key))) as Workable
+		if machine.name == "TrainingWinch" and Plant.on("gym_lost_load"):
+			continue
+		machine.amount = saved.machines[key]
+		machine.is_done = machine.kind == "work" and machine.amount >= 1.0
+		machine._moved()
+	kbm_owner = saved.owner if devices[1].kind == InputDevice.Kind.KBM else 0
+	_apply_kbm_owner()
+	for player in players:
+		var pose: Array = saved.people[player.index]
+		player.global_position = pose[0]
+		player.yaw = pose[1]
+		player.pitch = pose[2]
+		player.velocity = Vector3.ZERO
+		player.wheel_open = false
+		player.dev.kept.clear()
+		if not player.dev.active and pose[3]:
+			player.dev.kept["interact"] = true
+		player.reset_physics_interpolation()
+	_set_layout(layout)
+	return "Training restored."
 
 
 func _toggle_pause() -> void:

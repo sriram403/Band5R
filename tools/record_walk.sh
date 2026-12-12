@@ -92,7 +92,7 @@ tag="part$k"; [ -n "$GATE_ONLY" ] && tag="gate$(date +%H%M%S)"
 rm -f "$live/log_seen" "$live/walk.log" "$live/instance.json" "$live/res.json" "$live/cmd.json" "$live/abort" "$parts/$tag.avi"
 t0=$(date +%s)
 nohup tools/run_game.sh --write-movie "$parts/$tag.avi" --fixed-fps $FPS --resolution 1600x900 --position 4000,0 \
-	-- --playtest=live --refocus=0 --lane=$LANE --shots-dir=res://_shots$sfx > "$runlog" 2>&1 &
+	-- --playtest=live ${GYM:+--gym="$GYM"} --refocus=0 --lane=$LANE --shots-dir=res://_shots$sfx > "$runlog" 2>&1 &
 for i in $(seq 1 90); do
 	grep -q "\[live\] ready" "$runlog" 2>/dev/null && break
 	grep -m3 "Parse Error\|SCRIPT ERROR" "$runlog" 2>/dev/null && break

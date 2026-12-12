@@ -53,6 +53,8 @@ func _ready() -> void:
 
 ## Someone holds or works it for `dt` seconds (call every tick they do).
 func work_by(who: Node, dt: float) -> void:
+	if has_meta("blocked_by") and not (get_meta("blocked_by") as Workable).is_done:
+		return
 	if not who in _hands:
 		_hands.append(who)
 	if kind == "work" and is_done:

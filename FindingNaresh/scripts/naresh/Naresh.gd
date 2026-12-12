@@ -70,12 +70,28 @@ var taken_near := ""              ## where he was left, while TAKEN
 var knocked_t := 0.0
 var sitting := false              ## cross-legged in the fifth rose, waiting (E4)
 var commands_given := 0           ## every command counts (the boat: told again, E6)
-## Local Naresh gym only. Both views share one editor and a fixed world point.
+## Local Naresh gym only. Completed rows stay visible but can't be edited.
 var planning_enabled := false
 var plan_editor := -1
-var go_pending := false
-var pending_point := Vector3.ZERO
-var plan_started_t := 0.0
+var plan_request := -1
+var plan_steps: Array = []
+var plan_template: Array = []
+var plan_index := 0
+var plan_cursor := 0
+var plan_running := false
+var plan_paused := false
+var plan_blocked := ""
+var plan_active := false  # command already issued, even across a pause
+var plan_menu := -1
+var plan_replace := false
+const PLAN_LIMIT := 12
+const PLAN_OPTIONS := ["Wait for signal", "Let go", "Previous row", "Next row", "Replace", "Remove", "Move earlier", "Move later", "Save list", "Recall list"]
+var go_pending: bool:
+	get:
+		return plan_editor >= 0 and not plan_running and plan_index < plan_steps.size() and plan_steps[plan_index].id == "go"
+var pending_point: Vector3:
+	get:
+		return plan_steps[plan_index].point if go_pending else Vector3.ZERO
 var last_whistle_react_ms := -1   ## #9 S2: last time he waved back at a whistle
 var last_pose_ms := -1            ## #9 S3: last time he struck a camera pose
 var pose_t := 0.0                 ## s remaining in camera pose ("Get both of us!")
@@ -306,25 +322,222 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 
 
 func toggle_plan(p: PlayerRig) -> void:
-	if plan_editor != -1 and plan_editor != p.index:
-		p.message.emit("P%d is planning for Naresh." % (plan_editor + 1), 2.0)
+	if plan_editor == -1:
+		plan_editor = p.index
+	elif plan_editor != p.index:
+		plan_request = p.index if plan_request == -1 else -1
+	elif plan_request >= 0:
+		plan_editor = plan_request
+		plan_request = -1
+		plan_menu = -1
+		plan_replace = false
+	elif plan_menu >= 0 or plan_replace:
+		plan_menu = -1
+		plan_replace = false
+	elif not plan_running:
+		_close_plan()
+
+
+func _close_plan() -> void:
+	if plan_active and state in [State.JOB, State.GO]:
+		release_quietly()
+	plan_steps.clear()
+	plan_editor = -1
+	plan_request = -1
+	plan_cursor = 0
+	plan_index = 0
+	plan_menu = -1
+	plan_replace = false
+	plan_running = false
+	plan_paused = false
+	plan_active = false
+	plan_blocked = ""
+
+
+func plan_jobs(col: Node, jobs: Array) -> Array:
+	if col == self:
+		return [{"id": "wait", "label": "Wait for signal"}, {"id": "let_go", "label": "Let go"}]
+	if col is Workable:
+		var w := col as Workable
+		return [{"id": w.kind, "label": w.verb.capitalize() + " the " + w.label}]
+	if not jobs.is_empty() and jobs[0].id == "go":
+		return [{"id": "go", "label": "Go there"}]
+	return []
+
+
+func _edit_current() -> void:
+	# Only interrupt a suspended command if its own row is changing.
+	if plan_active:
+		if state in [State.GO, State.JOB]:
+			release_quietly()
+		plan_active = false
+	plan_blocked = ""
+
+
+func queue_step(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZERO) -> void:
+	if plan_editor != p.index or plan_running:
 		return
-	plan_editor = p.index if plan_editor == -1 else -1
-	go_pending = false
-	plan_started_t = 0.0
+	var w := target as Workable
+	if id in ["hold", "work"] and (w == null or w.kind != id):
+		return
+	var row := {"id": id, "target": w, "point": point, "needs_target": false}
+	var replacing := plan_replace and plan_cursor < plan_steps.size()
+	if plan_cursor < plan_steps.size() and plan_steps[plan_cursor].needs_target and not replacing:
+		if id != plan_steps[plan_cursor].id:
+			p.message.emit("Choose a matching target or use Replace.", 2.0)
+			return
+		replacing = true
+	if not replacing and plan_steps.size() >= PLAN_LIMIT:
+		p.message.emit("12 steps already. Remove or replace one.", 2.0)
+		return
+	if plan_cursor == plan_index:
+		_edit_current()
+	if replacing:
+		plan_steps[plan_cursor] = row
+	else:
+		plan_steps.insert(plan_cursor, row)
+	plan_replace = false
+	plan_cursor += 1
+	if replacing:
+		_focus_missing()
+
+
+func _focus_missing() -> bool:
+	for i in range(plan_index, plan_steps.size()):
+		if plan_steps[i].needs_target:
+			plan_cursor = i
+			return true
+	return false
+
+
+func edit_plan(p: PlayerRig) -> void:
+	if plan_editor != p.index or plan_running or plan_menu < 0:
+		return
+	var action: String = PLAN_OPTIONS[plan_menu]
+	plan_menu = -1
+	if action == "Wait for signal":
+		queue_step(p, "wait")
+		return
+	if action == "Let go":
+		queue_step(p, "let_go")
+		return
+	plan_replace = false
+	match action:
+		"Previous row": plan_cursor = maxi(plan_index, plan_cursor - 1)
+		"Next row": plan_cursor = mini(plan_steps.size(), plan_cursor + 1)
+		"Save list":
+			if plan_steps.is_empty():
+				return
+			plan_template.clear()
+			for row in plan_steps:
+				plan_template.append(row.id)
+			p.message.emit("List saved. Pick fresh targets on recall.", 2.0)
+		"Recall list":
+			if plan_paused or plan_template.is_empty():
+				p.message.emit("Recall a saved list before starting.", 2.0)
+				return
+			plan_steps.clear()
+			for id in plan_template:
+				plan_steps.append({"id": id, "target": null, "point": Vector3.ZERO, "needs_target": id in ["go", "hold", "work"]})
+			plan_cursor = plan_steps.size()
+			_focus_missing()
+		_:
+			if plan_cursor >= plan_steps.size():
+				p.message.emit("Select a row first.", 2.0)
+				return
+			if action == "Replace":
+				plan_replace = true
+			elif action == "Remove":
+				if plan_cursor == plan_index:
+					_edit_current()
+				plan_steps.remove_at(plan_cursor)
+			else:
+				var to := plan_cursor + (-1 if action == "Move earlier" else 1)
+				if to < plan_index or to >= plan_steps.size():
+					return
+				if mini(to, plan_cursor) == plan_index:
+					_edit_current()
+				var row: Dictionary = plan_steps.pop_at(plan_cursor)
+				plan_steps.insert(to, row)
+				plan_cursor = to
 
 
 func start_plan(p: PlayerRig) -> void:
-	if plan_editor != p.index or not go_pending:
+	if plan_editor != p.index:
+		return
+	if plan_running:
+		plan_running = false
+		plan_paused = true
+		plan_cursor = plan_index
+		return
+	if plan_index >= plan_steps.size() or _focus_missing():
+		p.message.emit("Choose a target first.", 2.0)
+		return
+	plan_blocked = ""
+	plan_replace = false
+	plan_running = true
+	plan_paused = false
+	if plan_active and plan_steps[plan_index].id == "wait":
+		_step_finished()
+	if plan_running and not plan_active:
+		_send_step(p)
+
+
+func _send_step(p: PlayerRig) -> void:
+	var row: Dictionary = plan_steps[plan_index]
+	if row.id in ["work", "hold"] and not is_instance_valid(row.target):
+		_block_plan("I can't find that target.")
 		return
 	var before := commands_given
-	command(p, "go", null, pending_point)
-	if commands_given == before:
-		p.message.emit("Naresh can't start yet. Try again.", 2.0)
+	if state == State.SEATED and row.id in ["wait", "let_go"]:
+		_block_plan("I need to get out first.")
 		return
-	go_pending = false
-	plan_editor = -1
-	plan_started_t = 2.5
+	command(p, row.id, row.target, row.point)
+	if commands_given == before:
+		_block_plan("I can't start yet.")
+		return
+	plan_active = true
+	if row.id == "wait":
+		plan_running = false
+		plan_paused = true
+		plan_cursor = plan_index
+	elif row.id == "let_go":
+		_step_finished()
+
+
+func _step_finished() -> void:
+	plan_active = false
+	plan_index += 1
+	plan_cursor = plan_index
+	if plan_index == plan_steps.size():
+		_close_plan()
+
+
+func _block_plan(reason: String) -> void:
+	plan_running = false
+	plan_paused = true
+	plan_active = false
+	plan_cursor = plan_index
+	plan_blocked = reason
+	say(reason, true)
+
+
+func _tick_plan() -> void:
+	if not plan_active:
+		for p in get_tree().get_nodes_in_group("player"):
+			if p.index == plan_editor:
+				_send_step(p)
+				return
+		return
+	var row: Dictionary = plan_steps[plan_index]
+	if row.id == "go" and state == State.WAIT:
+		_step_finished()
+	elif row.id == "work" and is_instance_valid(row.target) and row.target.is_done and state != State.JOB:
+		_step_finished()
+	elif row.id == "hold" and job_step == 1 and is_instance_valid(row.target) and row.target.amount >= 1.0:
+		_step_finished()
+	elif state not in [State.GO, State.JOB]:
+		_block_plan("I was interrupted. Try again.")
 
 
 ## Give him a job (from the wheel). The last command wins.
@@ -343,6 +556,10 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 	_hold_quiet = false
 	commands_given += 1
 	_snags = 0
+	# Waiting for a signal at a lever means keeping his hands on it.
+	if plan_running and id == "wait" and state == State.JOB and job == "hold" and job_step == 1:
+		say("I'm holding it. Give me a shout.")
+		return
 	var was_seated := state == State.SEATED
 	_end_job()
 	job_for = p
@@ -478,6 +695,13 @@ func _job_done(line: String) -> void:
 
 
 func _job_failed(line: String) -> void:
+	if plan_running and plan_active:
+		var previous := leader
+		release_quietly()
+		if not Plant.on("gym_forget_leader"):
+			leader = previous
+		_block_plan(line if line != "" else "I can't do that.")
+		return
 	_job_done(line)
 
 
@@ -487,8 +711,6 @@ var _last_state := -1
 var _last_step := -1
 
 func _physics_process(delta: float) -> void:
-	if plan_started_t > 0.0:
-		plan_started_t -= delta
 	if sitting:
 		if _bubble_t > 0.0:
 			_bubble_t -= delta
@@ -506,6 +728,14 @@ func _physics_process(delta: float) -> void:
 	if _knock_van != null and is_instance_valid(_knock_van) and _knock_van.global_position.distance_to(global_position) > 5.0:
 		remove_collision_exception_with(_knock_van)
 		_knock_van = null
+	if plan_running:
+		_tick_plan()
+	if plan_paused and plan_active and state in [State.GO, State.JOB]:
+		if job == "hold" and job_step == 1:
+			_do_job(delta)
+		else:
+			_stand(delta)
+		return
 	match state:
 		State.KNOCKED:
 			_knocked(delta)
@@ -533,7 +763,8 @@ func _physics_process(delta: float) -> void:
 		State.ACT:
 			_do_act(delta)
 	_update_social_pose(delta)
-	_random_acts(delta)
+	if not plan_running and not plan_paused:
+		_random_acts(delta)
 
 
 func _stand(delta: float) -> void:
@@ -805,6 +1036,11 @@ func _job_work(delta: float) -> void:
 	if _flat_dist(at) > 2.5:
 		job_step = 0              # where he should stand changed (told the right way round)
 		return
+	if planning_enabled and w.has_meta("blocked_by"):
+		var obstacle := w.get_meta("blocked_by") as Workable
+		if not obstacle.is_done:
+			_job_failed("The %s blocks the %s." % [obstacle.label, w.label])
+			return
 	# a thing that moves as it's worked (the boat): keep up with it, pushing
 	var to := at - global_position
 	to.y = 0.0
@@ -1262,7 +1498,10 @@ func _stuck_long(goal: Vector3) -> void:
 		_job_failed("I can't get there.")
 	elif state == State.GO:
 		state = State.WAIT
-		say("I can't get any closer than this.")
+		if plan_running and plan_active:
+			_block_plan("I can't get any closer than this.")
+		else:
+			say("I can't get any closer than this.")
 	elif state == State.ACT:
 		_cancel_act(true)
 	var _g := goal

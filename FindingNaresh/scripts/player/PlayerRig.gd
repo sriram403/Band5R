@@ -167,6 +167,7 @@ const WHEEL_PICK := 110.0              ## px of pointer travel to the edge of th
 const WHEEL_DEAD := 26.0               ## px; nearer the middle picks nothing
 const WHEEL_TAP := 0.28                ## s; let go quicker than this: the first job
 var wheel_open := false
+var _wheel_planning := false
 var wheel_jobs: Array = []             ## [{"id", "label"}]
 var wheel_target: Object = null
 var wheel_point := Vector3.ZERO
@@ -949,7 +950,7 @@ func _scan() -> void:
 		prompt_changed.emit(text)
 	current_target = target
 
-	if dev.just_pressed("recover"):
+	if dev.just_pressed("recover") and not _editing_naresh():
 		var van = _near_upset_van()
 		if van != null:
 			van.recover()
@@ -992,11 +993,38 @@ func can_command() -> bool:
 		and knocked_t <= 0.0 and taken_hold <= 0.0 and not in_box and ladder == null
 
 
+func _editing_naresh() -> bool:
+	var nz := get_tree().get_first_node_in_group("naresh") as Naresh
+	return nz != null and nz.plan_editor == index and not nz.plan_running
+
+
+func _edit_controls(nz: Naresh) -> bool:
+	var keys := dev.kind == InputDevice.Kind.KBM
+	if dev.just_pressed("recover"):
+		nz.plan_menu = 0 if nz.plan_menu < 0 else -1
+		return true
+	var direction := 0
+	if keys:
+		direction = int(dev.just_pressed("menu_down")) - int(dev.just_pressed("menu_up"))
+	if nz.plan_menu >= 0:
+		if dev.just_pressed("command"):
+			direction = 1
+		nz.plan_menu = posmod(nz.plan_menu + direction, Naresh.PLAN_OPTIONS.size())
+		if (dev.just_pressed("swap_seat") and not dev.held("zoom")) or (keys and dev.just_pressed("menu_ok")):
+			nz.edit_plan(self)
+		return true
+	if direction != 0:
+		nz.plan_cursor = clampi(nz.plan_cursor + direction, nz.plan_index, nz.plan_steps.size())
+		nz.plan_replace = false
+		return true
+	return false
+
+
 func _command_controls(delta: float) -> void:
 	var nz := get_tree().get_first_node_in_group("naresh") as Naresh
 	if wheel_open:
 		_wheel_t += delta
-		if nz == null or not can_command():
+		if nz == null or not can_command() or (_wheel_planning and not dev.active):
 			wheel_open = false
 		elif not dev.held("command"):
 			_wheel_choose(nz)
@@ -1008,9 +1036,12 @@ func _command_controls(delta: float) -> void:
 		if dev.just_pressed("headlights"):
 			nz.toggle_plan(self)
 			return
-		if nz.plan_editor == index and dev.just_pressed("swap_seat") and not dev.held("zoom"):
-			nz.start_plan(self)
-			return
+		if nz.plan_editor == index:
+			if not nz.plan_running and _edit_controls(nz):
+				return
+			if dev.just_pressed("swap_seat") and not dev.held("zoom"):
+				nz.start_plan(self)
+				return
 	if not dev.just_pressed("command"):
 		return
 	if seat_role == "driver":
@@ -1020,17 +1051,21 @@ func _command_controls(delta: float) -> void:
 		return
 	if not can_command():
 		return
+	if nz.plan_editor != -1 and (nz.plan_editor != index or nz.plan_running or seat != null):
+		message.emit("P%d has the list. Use %s on foot to request it." % [nz.plan_editor + 1, dev.glyph("headlights")] if nz.plan_editor != index else "Pause the list on foot to edit it.", 2.0)
+		return
 	var pick := command_look(nz)
 	var col: Object = pick.get("col")
 	if col == null:
 		message.emit("Too far for Naresh to see what you mean.", 2.5)
 		return
 	var jobs := nz.jobs_for(self, col, pick["point"])
-	if nz.plan_editor == index:
-		if seat != null or jobs.is_empty() or jobs[0]["id"] != "go":
-			message.emit("Aim at a spot on the ground on foot to plan Go.", 2.5)
+	_wheel_planning = nz.plan_editor == index
+	if _wheel_planning:
+		jobs = nz.plan_jobs(col as Node, jobs)
+		if jobs.is_empty():
+			message.emit("Aim at the ground, a mechanism or Naresh.", 2.5)
 			return
-		jobs[0]["label"] = "Queue Go there"
 	if jobs.is_empty():
 		if nz.state == Naresh.State.TAKEN:
 			nz.command(self, "follow")         # he answers from where he was left
@@ -1060,12 +1095,11 @@ func _wheel_choose(nz: Naresh) -> void:
 	var tgt: Node = null
 	if is_instance_valid(wheel_target):
 		tgt = wheel_target as Node
-	if nz.plan_editor == index:
-		if seat != null or wheel_jobs[sel]["id"] != "go":
+	if _wheel_planning:
+		if seat != null or tgt == null:
 			return
-		nz.pending_point = wheel_point
-		nz.go_pending = true
-	else:
+		nz.queue_step(self, wheel_jobs[sel]["id"], tgt, wheel_point)
+	elif nz.plan_editor == -1:
 		nz.command(self, wheel_jobs[sel]["id"], tgt, wheel_point)
 	Sfx.play_ui("tick", -8.0)
 
@@ -1110,7 +1144,10 @@ func command_look(nz: Naresh) -> Dictionary:
 	if nz.state != Naresh.State.SEATED:
 		var chest := nz.global_position + Vector3.UP * 1.1
 		var along := (chest - from).dot(fwd)
-		if along > 0.3 and along < reach and (from + fwd * along).distance_to(chest) < 0.55 + along * 0.012:
+		# While editing, his usual generous aim assist can cover the visible
+		# control beside him. Use his actual capsule radius for the list.
+		var radius := 0.34 if nz.plan_editor == index else 0.55 + along * 0.012
+		if along > 0.3 and along < reach and (from + fwd * along).distance_to(chest) < radius:
 			var ex2: Array[RID] = ex.duplicate()
 			ex2.append(nz.get_rid())
 			var q0 := PhysicsRayQueryParameters3D.create(from, chest, 1 | 8, ex2)
