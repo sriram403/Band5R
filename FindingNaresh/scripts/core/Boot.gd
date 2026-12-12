@@ -773,7 +773,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
 			KEY_F6, KEY_F7:
-				if gym == "naresh" and naresh != null and naresh.planning_enabled and not paused:
+				if gym in ["naresh", "crane"] and naresh != null and naresh.planning_enabled and not paused:
 					var result := _gym_checkpoint(event.keycode == KEY_F6)
 					for player in players:
 						player.message.emit(result, 2.5)
@@ -784,7 +784,11 @@ func _input(event: InputEvent) -> void:
 					_apply_kbm_owner()
 					if keep_holding:
 						was.active = true          # read its held keys once more, then park it
-						was.park_keeping()
+						var cab := players[1 - kbm_owner].crane
+						if cab != null:
+							cab.park_controls(was)
+						else:
+							was.park_keeping()
 					devices[kbm_owner].take_over()
 					_set_layout(layout)
 			KEY_F2:
@@ -831,12 +835,15 @@ func _esc_dismiss() -> bool:
 # Keep training progress separate from story saves. The only live references
 # in the list are gym controls, identified by their stable names on reload.
 const GYM_SLOT := "user://naresh_training_v1.save"
+const CRANE_SLOT := "user://crane_training_v1.save"
 const GYM_FIELDS := ["plan_editor", "plan_index", "plan_cursor", "plan_template",
 	"plan_running", "plan_paused", "plan_active", "plan_blocked", "plan_request",
 	"plan_replace", "plan_menu", "_was_following", "state", "job", "job_step", "go_point", "yaw", "global_position", "commands_given"]
 
 
 func _gym_checkpoint(writing: bool) -> String:
+	var crane := world.get_node("HarbourCrane") if gym == "crane" else null
+	var slot := CRANE_SLOT if gym == "crane" else GYM_SLOT
 	for player in players:
 		if player.seat != null or player.held != null:
 			return "Stand on foot with empty hands first."
@@ -858,18 +865,23 @@ func _gym_checkpoint(writing: bool) -> String:
 		for node in world.get_children():
 			if node is Workable:
 				data.machines[str(node.name)] = node.amount
-		var out := FileAccess.open(GYM_SLOT, FileAccess.WRITE)
+		if crane != null:
+			data.crane = crane.checkpoint()
+			data.holds = [devices[0].kept, devices[1].kept]
+		var out := FileAccess.open(slot, FileAccess.WRITE)
 		if out == null:
 			return "Couldn't save training."
 		out.store_var(data)
 		out.flush()
 		return "Training saved. F7 restores it." if out.get_error() == OK else "Couldn't save training."
-	var file := FileAccess.open(GYM_SLOT, FileAccess.READ)
+	var file := FileAccess.open(slot, FileAccess.READ)
 	if file == null:
 		return "No training saved yet."
 	var saved = file.get_var()
 	if not saved is Dictionary or not saved.has("orders"):
 		return "Couldn't read training."
+	if crane != null and not saved.has("crane"):
+		return "Couldn't read crane training."
 	naresh._close_plan()
 	naresh.release_quietly()
 	for field in GYM_FIELDS:
@@ -898,15 +910,25 @@ func _gym_checkpoint(writing: bool) -> String:
 		machine._moved()
 	kbm_owner = saved.owner if devices[1].kind == InputDevice.Kind.KBM else 0
 	_apply_kbm_owner()
+	if crane != null:
+		crane.restore_checkpoint(saved.crane, players)
 	for player in players:
 		var pose: Array = saved.people[player.index]
+		if crane != null:
+			var cab = crane if crane.driver == player else null
+			player.set_crane_cab(cab, Transform3D(Basis(Vector3.UP, pose[1]), pose[0]), true)
 		player.global_position = pose[0]
 		player.yaw = pose[1]
 		player.pitch = pose[2]
 		player.velocity = Vector3.ZERO
 		player.wheel_open = false
 		player.dev.kept.clear()
-		if not player.dev.active and pose[3]:
+		if crane != null:
+			if player.dev.active:
+				player.dev.take_over()
+			else:
+				player.dev.kept = saved.holds[player.index]
+		elif not player.dev.active and pose[3]:
 			player.dev.kept["interact"] = true
 		player.reset_physics_interpolation()
 	_set_layout(layout)

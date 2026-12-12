@@ -206,18 +206,70 @@ func drive(p: PlayerRig, _delta: float) -> void:
 		p.prompt_changed.emit(text)
 
 
+func park_controls(device: InputDevice) -> void:
+	# Only sustained actions survive switching. Never repeat exit, horn or wiper toggle.
+	var brake := device.held("handbrake")
+	device.park_keeping()
+	device.kept.erase("interact")
+	if pressed in ["Left", "Right", "Up", "Down", "Brake"]:
+		device.kept["throw"] = true
+	else:
+		pressed = ""
+	if brake:
+		device.kept["handbrake"] = true
+
+
+const SAVE_FIELDS := ["travel_speed", "wind_time", "wind", "swing", "swing_speed",
+	"lift", "wipers_on", "wipe_phase", "wetness", "warning", "pressed"]
+
+
+func checkpoint() -> Dictionary:
+	var data := {"driver": driver.index if driver != null else -1,
+		"attached": str(attached.name) if rigged else "",
+		"trolley": trolley.position, "truck": truck.transform, "cargo": {}}
+	for field in SAVE_FIELDS:
+		data[field] = get(field)
+	for body in cargo:
+		data.cargo[str(body.name)] = body.transform
+	return data
+
+
+func restore_checkpoint(data: Dictionary, players: Array[PlayerRig]) -> void:
+	driver = players[data.driver] if data.driver >= 0 else null
+	attached = get_node(NodePath(data.attached)) if data.attached != "" else null
+	for field in SAVE_FIELDS:
+		set(field, data[field])
+	if Plant.on("crane_drop_on_load"):
+		lift = 0.0
+	trolley.position = data.trolley
+	truck.transform = data.truck
+	for body in cargo:
+		body.transform = data.cargo[str(body.name)]
+	aimed = ""
+	if driver == null or driver.dev.active:
+		pressed = ""
+	blade.rotation.z = 0
+	spray.set_shader_parameter("cleared", PI)
+	spray.set_shader_parameter("wet", wetness)
+	_wipe(0)
+	_update_lines()
+	reset_physics_interpolation()
+
+
 func _physics_process(delta: float) -> void:
 	var axis := Vector2.ZERO
 	var brake := true
 	var honk := false
-	if driver != null and driver.dev.active:
-		axis = driver.dev.move()
+	if driver != null:
+		axis = driver.movement_input()
 		match pressed:
 			"Left": axis.x = -1
 			"Right": axis.x = 1
 			"Up": axis.y = 1
 			"Down": axis.y = -1
 		brake = driver.dev.held("handbrake") or pressed == "Brake"
+		if not driver.dev.active and axis.x == 0:
+			brake = true
 		honk = driver.dev.held("horn") or pressed == "Horn"
 	horn.target = 1.0 if honk else 0.0
 	_wipe(delta)

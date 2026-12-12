@@ -639,7 +639,7 @@ func _walk(delta: float) -> void:
 		else:
 			velocity.y = JUMP_VELOCITY * f
 
-	var mv := dev.move()
+	var mv := movement_input()
 	if map_open:
 		mv *= 0.4        # shuffle along while reading
 	if plan_open:
@@ -2648,7 +2648,15 @@ func _find_interactable(col: Object) -> Node:
 
 # --- vehicle -------------------------------------------------------------------
 
-func set_crane_cab(machine: Node3D, at: Transform3D) -> void:
+func movement_input() -> Vector2:
+	# Raw movement keys still down across Tab belong to the previous player.
+	if dev.kind == InputDevice.Kind.KBM and dev.active and not dev._ignore.is_empty():
+		return Vector2(int(dev.held("right")) - int(dev.held("left")),
+			int(dev.held("fwd")) - int(dev.held("back"))).limit_length(1.0)
+	return dev.move()
+
+
+func set_crane_cab(machine: Node3D, at: Transform3D, restoring := false) -> void:
 	crane = machine
 	var aboard := crane != null
 	velocity = Vector3.ZERO
@@ -2668,7 +2676,8 @@ func set_crane_cab(machine: Node3D, at: Transform3D) -> void:
 	current_target = null
 	prompt_text = ""
 	prompt_changed.emit("")
-	Sfx.play3d("door_close" if aboard else "door_open", global_position, -4.0)
+	if not restoring:
+		Sfx.play3d("door_close" if aboard else "door_open", global_position, -4.0)
 
 ## Seating never reparents the player. The body stays in the world with its
 ## collider switched off and is snapped onto the seat marker every physics tick.

@@ -1,5 +1,11 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 solo and saves, 2026-12-12
+
+Separate crane slot, Tab and cab control restoration. Risk to original training
+save and switching. cranesave12 passed 16 steps including physical truck and ice
+restoration, orders and driver. Plant crane_drop_on_load caught by the reload check.
+
 ## #12 crane cab, 2026-12-12
 
 Working panel, glass, wipers and horn. PlayerHUD suppresses overlapping walking tips.
