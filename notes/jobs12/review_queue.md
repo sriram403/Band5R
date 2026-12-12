@@ -1,0 +1,9 @@
+﻿FIRST: Announce and read these skills fully through last line before project reads, then confirm.
+TASK: Read-only bug review of real gym queue and checkpoint. No edits or launches. Do not read g21.
+SKILLS: C:/Users/srira/.agents/skills/project-memory/SKILL.md, C:/Users/srira/.agents/skills/game-dev/SKILL.md, C:/Users/srira/.agents/skills/testing-and-verification/SKILL.md, C:/Users/srira/.agents/skills/first-principles-solving/SKILL.md, C:/Users/srira/.agents/skills/me/SKILL.md, C:/Users/srira/.agents/skills/two-model-research/SKILL.md
+READ NEXT: D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/notes/jobs12/review_queue.md, D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/notes/handoff_village.md, D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/AGENTS.md, D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/design/NARESH.md, D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/design/PUZZLE_CHANGES.md section 12, D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/notes/TEST_MILESTONE_E.md E1
+DONE: Gates approved. Lead saw real inputs, original split and first12 all 4 passes including delayed Go and simultaneous movement after isolation. Inspect D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/FindingNaresh/_shots/test_live_first12_queued.png. V and D-Up via PlayerRig wheel to Naresh.command.
+SCOPE: g22 diff 31104d4 in D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/FindingNaresh/scripts only. Six files ~510 lines. Review against original goal, only concrete in-scope bugs. No extra features.
+NOW: Check both editors, holds, blocked work, save/reload, solo, immediate orders. Lead saw F7 restore 23.96% after fix. HUD contrast improvement planned.
+STOP: ~5 minutes. Return concise bugs with evidence, paths and impact. No files changed.
+KEY RULES: GPT 6.3 Astra Medium Standard. No children or game launches. No merge, deletes or push. No mock, no changes to main/dev.

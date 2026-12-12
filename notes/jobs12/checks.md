@@ -1,0 +1,60 @@
+# Real Naresh gym checks, local g22
+
+All walks use the live game, normal speed, no online session. Start the isolated
+naresh gym with GYM=naresh bash tools/run_test.sh live inside hidden Git Bash
+and wait for [test desktop] and [live] ready before sending a fresh walk.
+Each name below is tools/live/<name>.json. Controller input uses the existing
+gamepad adapter. Station walks set starting positions before the timed actions.
+Use fresh games for separate measurements. All launched game processes are
+muted, with the read-only viewer minimized on the taskbar.
+
+| Walk | Evidence | Check |
+| --- | --- | --- |
+| first12 | 164715_20840 | Both views, original point, delayed launch and arrival while both move |
+| manual12 | 164248_364 | Try locked control, release shutter, slide pin, turn, return and reopen |
+| direct12 | 165525_21344 | Fresh list with no discovery gate, both humans working during lift |
+| reuse12 | 165632_2524 | Save list, recall and assign fresh targets, repeat lift |
+| orders12 | 164804_19892 | Go, blocked work, handover, correction, pause, save, advance, restore, one retry, raised cargo |
+| solo12 | 165035_18288 | Tab preserves shutter hold and transfers planning |
+| edit12 | 165131_15992 | Template targets, replacement across reload, cap, remove, cancel |
+| follow12 | 165203_19072 | Preserve Follow after blockage, correction and reload |
+| hold12 | 165552_3944 | Reorder, hold, wait for signal, release |
+
+Evidence paths are appdata/playtest/FindingNaresh/live/points/<walk>_20261212_<suffix>.
+The recording uses GYM=naresh NO_MAKE=1 bash tools/record_walk.sh orders12 --fresh.
+
+## Final take
+
+Local g22 in ../commands is ready for player review. Play.bat there, New Game,
+F1 > Gyms > naresh. L / D-Left plans, V / D-Up adds, R / View edits, C / LB
+starts or pauses. F6/F7 use a separate gym checkpoint. No crane, merge or
+gameplay publication before review. Main gameplay, dev and g21 untouched.
+
+The original split-screen comparison passed. Local commits 8850fbc and 529c534.
+In one normal-speed run per method, measured from leaving a station until the
+load was up and both stations were held again, manual took 14.800 s, fresh
+orders 12.700 s and recall with new targets 14.184 s. Saving the template
+before reuse took a separate 2.651 s. The manual run includes trying the
+lock. These are scripted inputs with test pad, not human discovery times.
+
+Original Naresh gym passed 87 checks. Smoke ran 23 scenarios alongside it.
+Driving and dusk beach missed performance targets at 26.9 and 21 fps.
+Isolated retry in appdata/alone12.log passed driving at 86.3 fps, beach
+still missed 110 at 64 fps. Parked for polish. No full run.
+
+Final video in ../commands/appdata/videos_b/orders12.mp4, 40 s.
+orders12_20261212_204633_6560 on lane b passed 11 steps, 233 inputs, zero dropped.
+Inspected both views at 2 s intervals. 00:08 plan, 00:15 blocked, 00:17 handover,
+00:21 parallel jobs, 00:24 save, 00:26 restore, 00:34 raised load.
+
+## Regression controls
+
+Each fixture was run separately with ARGS=--method-fixture=<name> and failed at
+the stated check. The same checks passed without fixtures. Logs in appdata/<name>.log.
+
+| Fixture | Walk | Expected failure |
+| --- | --- | --- |
+| gym_lose_replace | edit12 | Replace survives a reload |
+| gym_forget_leader | follow12 | Blocked work retains leader |
+| gym_lose_follow | follow12 | Restore work and leader |
+| gym_lost_load | follow12 | Restore work and leader |

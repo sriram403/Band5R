@@ -93,6 +93,14 @@ each puzzle's changes (asked, proposed, agreed) are in
       Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
+
+- 2026-12-12 #12 g22. Beach dusk split screen 21 fps alongside Naresh,
+  64 fps alone vs target 110. See commands/appdata/alone12.log. Cause unknown.
+  Driving 26.9 alongside, 86.3 alone. No change to the targets.
+
+- g22 #12 2026-12-12. Real gym on exit reports ObjectDB leaks and 4-5 resources in use
+  in appdata/live_run.log. Sky radiance fallback on startup. Completed recorded walk.
+  Separate interactive live quit lacks a scenario summary, use client walk results.
 - 2026-12-12 #12 inspection at c310cf0. During decoy_save reload Boot._input
   (Boot.gd 716) read visible on a missing overlay 14 times. All 26 checks
   passed. Empty can snagged once on ShedWalls and Naresh recovered. See

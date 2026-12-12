@@ -1,12 +1,43 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Player review, 2026-12-12
+
+Local g22 in ../commands is ready for player review. Play.bat there, New Game,
+F1 > Gyms > naresh. L / D-Left plans, V / D-Up adds, R / View edits, C / LB
+starts or pauses. F6/F7 use a separate gym checkpoint. No crane, merge or
+gameplay publication before review. Main gameplay, dev and g21 untouched.
+
+The original split-screen comparison passed. Local commits 8850fbc and 529c534.
+In one normal-speed run per method, measured from leaving a station until the
+load was up and both stations were held again, manual took 14.800 s, fresh
+orders 12.700 s and recall with new targets 14.184 s. Saving the template
+before reuse took a separate 2.651 s. The manual run includes trying the
+lock. These are scripted inputs with test pad, not human discovery times.
+
+Original Naresh gym passed 87 checks. Smoke ran 23 scenarios alongside it.
+Driving and dusk beach missed performance targets at 26.9 and 21 fps.
+Isolated retry in appdata/alone12.log passed driving at 86.3 fps, beach
+still missed 110 at 64 fps. Parked for polish. No full run.
+
+Final video in ../commands/appdata/videos_b/orders12.mp4, 40 s.
+orders12_20261212_204633_6560 on lane b passed 11 steps, 233 inputs, zero dropped.
+Inspected both views at 2 s intervals. 00:08 plan, 00:15 blocked, 00:17 handover,
+00:21 parallel jobs, 00:24 save, 00:26 restore, 00:34 raised load.
+
 ## Active g22, 2026-12-12, 4.29 pm IST start
 
-Launch hold due to cursor capture. No game or engine runs until safe instructions.
-First delayed Go implemented locally, not played. See notes/jobs12/first.md for
+Isolation 31104d4 active, early test flag verified. Only hidden Git Bash via run_test.sh
+or run_game.sh -- --playtest, no SHOW. Private desktop confirmed, focus12.log
+1549 samples, zero above, foreground or clip. first12_20261212_163834_10712
+passed all four steps, 199 inputs. Compared split queued and arrival to original.
+Building shared queue and a pin-locked training winch. See notes/jobs12/first.md for
 the baseline in main and notes/jobs12/first_review.md for review scope.
-Next compare tools/live/first12.json in the real gym to the split baseline.
-Only then expand to more orders. Main and dev gameplay untouched.
+Shared editor and pin-locked winch now built. orders12_20261212_164804_19892
+passed 11 steps. Inspected the 41 s recording across both halves. Later review
+fixes preserve Follow on block/load and Replace on load. Clean edit12, solo12,
+follow12 passed. Minimized spectator d110a8a installed. Viewer foreground and
+brief cursor restriction during manual viewer use confirmed fine by user.
+All four planted failures verified, E1 and smoke results above. Main and dev gameplay untouched.
 
 **Rejected 2026-12-12.** The local g21 overhead demo is separate from the game.
 Do not merge it or cite its 38 checks as proof of the feature. The promised rebuild

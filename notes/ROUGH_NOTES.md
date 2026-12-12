@@ -1,5 +1,10 @@
 # Rough notes: everything learned, as it happens
 
+- #12 g22, Dec 12. Assumed a stored node name could be passed straight to get_node.
+  Loading F7 stopped after restoring orders, before moving the machinery. Convert
+  StringName to a path explicitly and check both amount and physical load height
+  after advancing beyond the checkpoint and reloading it.
+
 The user's ask (2026-10-02): note down everything learned or changed, small
 or big, about the code, the problem solving or the game, the moment it
 happens; one rough file just for this. Cleaned up at the end of the project
