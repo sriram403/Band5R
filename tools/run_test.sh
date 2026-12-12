@@ -1,8 +1,6 @@
 #!/bin/sh
-# Run the automated play-test without getting in the way of the desktop: the
-# window opens off screen, then moves behind all other windows without taking
-# focus (muted, no mouse grab). Click it or its taskbar button to watch; click
-# elsewhere and it goes back behind. Screenshots land in FindingNaresh/_shots.
+# Automated runs use a private Windows desktop. Use the logs and screenshots
+# in FindingNaresh/_shots to watch progress. Only explicit SHOW is interactive.
 #   tools/run_test.sh                  smoke, ~3 min: base gym controls + one short world check per system
 #   tools/run_test.sh ghat,ghat_menu   just these scenarios (after a fix: the ones for the change)
 #   tools/run_test.sh set:puzzles      one area: set:opening / gyms / puzzles / creatures / driving / world
@@ -65,11 +63,6 @@ fi
 # engine arguments go before the -- (Godot's own), game arguments after it
 [ -n "$FAST" ] && ENGINE_ARGS="--fixed-fps 60 --disable-vsync --max-fps 0 $ENGINE_ARGS"
 [ -n "$ENGINE_ARGS" ] && echo "engine args: $ENGINE_ARGS"
-FG=""
-if [ -z "$SHOW" ]; then
-	# The window the user is in now; the game hands focus back to it once it starts.
-	FG=$(powershell.exe -NoProfile -NonInteractive -Command "Add-Type -Name F -Namespace U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();'; [U.F]::GetForegroundWindow().ToInt64()" | tr -dc '0-9')
-fi
 NL='
 '
 OLD_IFS=$IFS
@@ -96,7 +89,7 @@ for line in $(test_plan "$PLAN"); do
 	if [ -n "$SHOW" ]; then
 		timeout "${TIMEOUT:-3600}" "$DIR/run_game.sh" --resolution 1600x900 $ENGINE_ARGS -- "--playtest=$scen" $g $ARGS "--progress=$PROGRESS" --show 2>&1 | tee -a "$seg_log"
 	else
-		timeout "${TIMEOUT:-3600}" "$DIR/run_game.sh" --resolution 1600x900 --position 4000,0 $ENGINE_ARGS -- "--playtest=$scen" $g $ARGS "--refocus=${FG:-0}" "--progress=$PROGRESS" 2>&1 | tee -a "$seg_log"
+		timeout "${TIMEOUT:-3600}" "$DIR/run_game.sh" --resolution 1600x900 --position 4000,0 $ENGINE_ARGS -- "--playtest=$scen" $g $ARGS --refocus=0 "--progress=$PROGRESS" 2>&1 | tee -a "$seg_log"
 	fi
 	# Finished only if it got to its summary line; otherwise it crashed or hung
 	# (killed by the timeout): stop, so `resume` carries on from its last scenario.

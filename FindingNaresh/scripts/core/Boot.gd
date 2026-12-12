@@ -85,6 +85,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--nettest"):
 		testing = true                 # scripted: never grab the mouse
 		PlayTest.send_window_behind()
+	shot_mode = OS.get_cmdline_args().has("--shot") or OS.get_cmdline_user_args().has("--shot")
 	var has_playtest := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
@@ -92,6 +93,8 @@ func _ready() -> void:
 			opening_run = a.begins_with("--playtest=opening")
 	opening_run = gym == "" and (opening_run or not has_playtest)
 	if has_playtest:
+		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
+		testing = not Plant.on("late_test_input")
 		PlayTest.send_window_behind()  # in place before the world build, not after
 	builder = GymBuilder.new(gym) if gym != "" else LevelBuilder.new()
 	world = builder.build()
@@ -139,7 +142,12 @@ func _ready() -> void:
 		started = true
 		menu = ""
 		overlay.visible = false
-		if not testing:
+		if has_playtest and not testing:
+			# Detect the old ordering before it can actually confine a user's cursor.
+			push_error("INPUT GUARD: gym would capture the test mouse")
+			get_tree().quit(1)
+			return
+		if not testing and not shot_mode:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	Input.joy_connection_changed.connect(_on_joy_changed)
@@ -152,7 +160,6 @@ func _ready() -> void:
 		var slot := SaveGame.pending_load
 		SaveGame.pending_load = -1
 		_apply_load.call_deferred(SaveGame.read(slot))
-	shot_mode = OS.get_cmdline_args().has("--shot") or OS.get_cmdline_user_args().has("--shot")
 	if shot_mode:
 		started = true
 		menu = ""

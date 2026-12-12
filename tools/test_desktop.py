@@ -1,0 +1,72 @@
+"""Run a Windows test on a new, noninteractive desktop. Never switch desktops.
+The console wrapper and its children inherit this desktop and the test log pipes.
+Fail closed if Windows cannot create the desktop or the process.
+"""
+import ctypes as c
+from ctypes import wintypes as w
+import os
+import subprocess
+import sys
+import uuid
+
+
+class Startup(c.Structure):
+    _fields_ = [
+        ("cb", w.DWORD), ("reserved", w.LPWSTR), ("desktop", w.LPWSTR),
+        ("title", w.LPWSTR), ("dimensions", w.DWORD * 7), ("flags", w.DWORD),
+        ("show", w.WORD), ("reserved_size", w.WORD), ("reserved_ptr", c.c_void_p),
+        ("stdin", w.HANDLE), ("stdout", w.HANDLE), ("stderr", w.HANDLE),
+    ]
+
+
+class Process(c.Structure):
+    _fields_ = [("process", w.HANDLE), ("thread", w.HANDLE),
+                ("pid", w.DWORD), ("tid", w.DWORD)]
+
+
+def run(args):
+    user = c.WinDLL("user32", use_last_error=True)
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    user.CreateDesktopW.restype = w.HANDLE
+    user.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, c.c_void_p, w.DWORD, w.DWORD, c.c_void_p]
+    user.CloseDesktop.argtypes = [w.HANDLE]
+    kernel.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL,
+                                     w.DWORD, c.c_void_p, w.LPCWSTR, c.POINTER(Startup), c.POINTER(Process)]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    kernel.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+    kernel.GetExitCodeProcess.argtypes = [w.HANDLE, c.POINTER(w.DWORD)]
+    name = "FN_Test_" + uuid.uuid4().hex
+    desktop = user.CreateDesktopW(name, None, None, 0, 0x0002 | 0x0001 | 0x0080, None)
+    if not desktop:
+        raise c.WinError(c.get_last_error())
+    try:
+        os.environ["FN_TEST_DESKTOP"] = name
+        info = Startup(cb=c.sizeof(Startup), desktop=name, flags=subprocess.STARTF_USESTDHANDLES)
+        proc = Process()
+        import msvcrt
+        with open(os.devnull, "rb") as empty:
+            for field, stream in (("stdin", empty), ("stdout", sys.stdout), ("stderr", sys.stderr)):
+                h = msvcrt.get_osfhandle(stream.fileno())
+                os.set_handle_inheritable(h, True)
+                setattr(info, field, h)
+            line = c.create_unicode_buffer(subprocess.list2cmdline(args))
+            if not kernel.CreateProcessW(args[0], line, None, None, True, subprocess.CREATE_NO_WINDOW,
+                                         None, None, c.byref(info), c.byref(proc)):
+                raise c.WinError(c.get_last_error())
+        kernel.CloseHandle(proc.thread)
+        try:
+            print("[test desktop]", name, "pid", proc.pid, flush=True)
+            code = w.DWORD()
+            if kernel.WaitForSingleObject(proc.process, 0xffffffff) != 0:
+                raise c.WinError(c.get_last_error())
+            if not kernel.GetExitCodeProcess(proc.process, c.byref(code)):
+                raise c.WinError(c.get_last_error())
+            return code.value
+        finally:
+            kernel.CloseHandle(proc.process)
+    finally:
+        user.CloseDesktop(desktop)
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))

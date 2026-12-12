@@ -88,7 +88,7 @@ func _ready() -> void:
 		# window, 2026-10-19). --show for a normal one. Boot calls
 		# send_window_behind() before it builds the world (not here, ~10 s later:
 		# the window sat mostly off screen until then, 2026-10-19).
-		if not _recording() and DisplayServer.window_is_focused():
+		if not OS.has_environment("FN_TEST_DESKTOP") and not _recording() and DisplayServer.window_is_focused():
 			_hand_focus_back(false)
 	_ready_ms = Time.get_ticks_msec()
 	rig = RigBeat.ensure(boot, progress_path)
@@ -115,6 +115,8 @@ func _notification(what: int) -> void:
 		focus_log.append([gms(), Engine.get_physics_frames(), fk[what]])
 		print("[focus] %s at %d ms, physics frame %d" % [fk[what], gms(), Engine.get_physics_frames()])
 	var quiet := not OS.get_cmdline_user_args().has("--show") and not _recording()
+	if OS.has_environment("FN_TEST_DESKTOP"):
+		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		if quiet:
 			# Godot's own activation at the start: behind; later = the user's click
@@ -175,6 +177,8 @@ func _recording() -> bool:
 ## had before the launch (tools/run_test.sh passes it as --refocus=<hwnd>), then
 ## SetWindowPos(HWND_BOTTOM, NOACTIVATE), centred on the primary screen.
 static func send_window_behind() -> void:
+	if OS.has_environment("FN_TEST_DESKTOP"):
+		return  # no desktop interaction, including late refocusing of the user's old window
 	if OS.get_name() != "Windows" or OS.get_cmdline_user_args().has("--show"):
 		return
 	# Godot activates its window when it opens, ~4 s before this runs (measured 2026-12-01): too late to step aside
