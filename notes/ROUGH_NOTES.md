@@ -1,5 +1,10 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12 crane baseline. Expected the inline shell readiness check to trigger
+  the walk. The private desktop was ready but no moves arrived before timeout.
+  Use the existing record_walk.sh with GYM and NO_MAKE for an isolated gym
+  recording. It passed first12. play_walk.sh currently omits GYM at launch.
+
 - #12 g22, Dec 12. Assumed a stored node name could be passed straight to get_node.
   Loading F7 stopped after restoring orders, before moving the machinery. Convert
   StringName to a path explicitly and check both amount and physical load height

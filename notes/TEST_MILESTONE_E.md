@@ -1,5 +1,23 @@
 # Milestone E: your test checklist
 
+## #12 crane gym, before the workshop
+
+Use local split screen at normal speed. Start from New Game, F1, Gyms, crane.
+One person takes the cab. The other walks to the truck. Try these separately.
+
+1. From each view, watch the ground player attach the rig. Lift the rear,
+   hold it still, lower it, then detach. The front stays on the ground.
+2. Try a poor balance and correct it. Check the load reacts to turning,
+   wind and braking. A mistake must leave a way to try again.
+3. Try another suitable load and check capacity matters. Check both cab
+   controls and shortcuts, wipers clearing the glass and the horn from outside.
+4. Switch players with Tab while holding a load. Save, change the height,
+   reload and check the actual load, rig, controls and ongoing orders.
+5. Recheck the original command gym and smoke. Record a clean lift from both
+   views. Judge discovery and enjoyment separately in player review.
+
+Keep the workshop, harbour route, danger, rescue and online tests for their stages.
+
 Milestone E is tested one part at a time. This page grows as each part is
 ready; each part says what to do, what should happen, and what to tell me.
 

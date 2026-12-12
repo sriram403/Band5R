@@ -6,10 +6,10 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] g22 real command gym built locally. First Go, shared list, correction,
+- [x] g22 real command gym built locally. First Go, shared list, correction,
       solo, manual and reload checked. See [handoff](handoff_village.md).
-      Review before crane, gameplay publication or merge. Leave g21 separate.
-- [~] #12 The fishing village. Gate 2 approved 2026-12-12. Review the local split-screen command playground before crane work.
+      Accepted for continuing. Leave g21 separate. No merge or publication.
+- [~] #12 Crane gym. First lift, crane handling and alternate loads, solo and reload, checks and video, player review.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.

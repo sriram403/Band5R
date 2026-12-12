@@ -1,6 +1,15 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-## Player review, 2026-12-12
+## Crane in progress, 2026-12-12, started 8.55 pm IST
+
+Accepted to continue. See jobs12/lift.md, TEST_MILESTONE_E.md crane checks.
+Fresh first12_20261212_205835_12960 in the actual Naresh gym passed four steps.
+Inspected appdata/base_crane.jpg. Real queued point, delayed execution and
+arrival while both players move. No physical pad. Keep the existing views.
+GPT 6.3 Astra Medium Standard, first lift builder on codex, lead on work.
+No merge or gameplay push. Stop after crane video and checks for player review.
+
+## Playground review evidence, superseded by acceptance above
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,
 F1 > Gyms > naresh. L / D-Left plans, V / D-Up adds, R / View edits, C / LB
