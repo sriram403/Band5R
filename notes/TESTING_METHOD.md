@@ -1,5 +1,9 @@
 # How we test the game: the method, version by version
 
+Viewer check, Dec 12. Run tools/test_spectator_tick.ps1 without a window. A
+denied frame or missing file must not interrupt the next refresh. Keep the last
+picture and never raise a dialog on the user's desktop.
+
 **Current: v7 (2026-11-17: the speed research's result, signed by Claude and GPT with reservations; see the end).**
 v6's "long runs after every push" was replaced by the project's milestone-only full run (CLAUDE.md, 2026-10-14).
 Each version keeps what worked in the one before and names what it wasted.

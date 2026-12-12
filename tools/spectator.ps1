@@ -36,7 +36,7 @@ $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 80
 $script:last = 0
 $script:next = 0
-$timer.Add_Tick({
+function Update-SpectatorFrame {
     if ($owner.HasExited) { $form.Close(); return }
     if ([Spectator.Window]::IsIconic($form.Handle)) {
         if ($script:next) { [IO.File]::Delete($request); $script:next = 0 }
@@ -49,18 +49,31 @@ $timer.Add_Tick({
     }
     $stamp = [IO.File]::GetLastWriteTimeUtc($frame).Ticks
     if ($stamp -le $script:last -or ![IO.File]::Exists($frame)) { return }
-    try { $bytes = [IO.File]::ReadAllBytes($frame) } catch [IO.IOException] { return }
-    $stream = [IO.MemoryStream]::new($bytes)
+    # The game replaces this JPEG on every frame. Let Windows retire the old
+    # file while we finish copying it, without sharing a writer's partial data.
+    $stream = [IO.File]::Open($frame, 'Open', 'Read', [IO.FileShare]::Read -bor [IO.FileShare]::Delete)
     try {
         $image = [Drawing.Image]::FromStream($stream)
+        try { $bitmap = [Drawing.Bitmap]::new($image) } finally { $image.Dispose() }
         $old = $picture.Image
-        $picture.Image = [Drawing.Bitmap]::new($image)
-        $image.Dispose()
+        $picture.Image = $bitmap
         if ($old) { $old.Dispose() }
         $waiting.Visible = $false
         $script:last = $stamp
     } finally { $stream.Dispose() }
-})
+}
+
+function Invoke-SpectatorTick {
+    # Never let a failed refresh open a Windows Forms error dialog.
+    try { Update-SpectatorFrame }
+    catch [UnauthorizedAccessException], [IO.IOException] { return }
+    catch {
+        [Console]::Error.WriteLine($_.Exception.Message)
+        $timer.Stop()
+        $form.Close()
+    }
+}
+$timer.Add_Tick({ Invoke-SpectatorTick })
 $form.Add_FormClosed({ [Windows.Forms.Application]::ExitThread() })
 try {
     # Keep activation disabled during Show, then allow normal user Alt+Tab.

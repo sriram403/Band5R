@@ -1,5 +1,10 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12 viewer. Assumed IOException covered a racing picture replacement.
+  Windows also reported access denied in ReadAllBytes during crane12. Keep
+  the previous image, allow replacement while reading and guard the timer.
+  Test denied access and the next good frame without displaying a window.
+
 - Dec 12. Following personal-first for the first crane job used a personal helper
   for a work parent. The user corrected this. Inherit the parent account for
   every role, verify the provider at launch, never switch on a quota limit.
