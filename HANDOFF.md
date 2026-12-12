@@ -1,5 +1,8 @@
 # Workshop progress
 
+Dec 12, 10.41 pm IST. User accepted workshop 6036ab1 ("everything good").
+Next is the harbour layout on g22, then combined operation. No merge or push.
+
 Dec 12, 10.26 pm IST. g22 workshop ready for review. See notes/handoff_village.md
 and notes/jobs12/checks.md. Personal Codex approved by user. No merge or push.
 Fresh review found double winding and a save test gap. Fixed and tested both.

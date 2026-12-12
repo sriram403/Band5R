@@ -1,6 +1,6 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-## Workshop review, Dec 12
+## Workshop accepted, Dec 12
 
 User approved personal Codex including helpers after the work quota ran out.
 In commands, Play.bat > New Game > F1 > Gyms > workshop. F2 split, Tab solo.
@@ -9,7 +9,9 @@ to travel either way to that position. L then V on a control, C starts or
 pauses Naresh. Pad D-left, D-up, LB. F6/F7 save and restore. Workshop only.
 The 4 t axle trolley and 350 kg box cart are labelled choices. Testing loads
 against the truck belongs to the combined operation. See jobs12/checks.md.
-Wait for player review before harbour. No merge, deletion or push approval.
+User accepted 6036ab1 ("everything good"). Next build the harbour layout
+between water and rock, checking the blocked van route before combining
+the crane and workshop jobs. No merge, deletion or push approval.
 
 ## Workshop next, 9.59 pm IST, Dec 12
 
