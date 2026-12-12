@@ -1,5 +1,13 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Active g22, 2026-12-12, 4.29 pm IST start
+
+Launch hold due to cursor capture. No game or engine runs until safe instructions.
+First delayed Go implemented locally, not played. See notes/jobs12/first.md for
+the baseline in main and notes/jobs12/first_review.md for review scope.
+Next compare tools/live/first12.json in the real gym to the split baseline.
+Only then expand to more orders. Main and dev gameplay untouched.
+
 **Rejected 2026-12-12.** The local g21 overhead demo is separate from the game.
 Do not merge it or cite its 38 checks as proof of the feature. The promised rebuild
 was never started. Gate 2 stands. Use the existing first-person split screen, player

@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 real gym, g22, 2026-12-12
+
+fa1531e adds a single delayed Go to the existing wheel, actor and two HUDs.
+Risks include sending early, losing the selected world point, conflicting
+controls and changing immediate orders. First check tools/live/first12.json
+on a fresh naresh gym at normal speed, plus E1 and smoke. Pending safe launch.
+No results from the rejected demo count.
+
 ## #12 playground, 2026-12-12, local g21 2c0f235
 Standalone yard, input, command queue and machinery. Risks include order loss and cropped feedback. [Manifest](village/checks.md) covers both, including yard_crop. No existing scene, online code or checks changed.
 

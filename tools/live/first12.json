@@ -1,0 +1,185 @@
+{
+  "name": "first12",
+  "tspeed": 1,
+  "setup": [
+    {
+      "do": "eval",
+      "expr": "boot._on_joy_changed(0, true)"
+    }
+  ],
+  "steps": [
+    {
+      "name": "Both players see the original gym",
+      "max": 12,
+      "do": [
+        {
+          "do": "wait",
+          "s": 0.5
+        },
+        {
+          "do": "look",
+          "who": 1,
+          "at": [
+            -3,
+            1.2,
+            35
+          ]
+        },
+        {
+          "do": "look",
+          "who": 2,
+          "at": [
+            -3,
+            1.2,
+            35
+          ]
+        },
+        {
+          "do": "shot",
+          "name": "first12_base"
+        }
+      ],
+      "expect": [
+        {
+          "name": "Both players see the original gym",
+          "expr": "boot.gym == \"naresh\" and boot.views[0].visible and boot.views[1].visible and nz() != null and nz().planning_enabled",
+          "within": 2
+        }
+      ]
+    },
+    {
+      "name": "A pending point does not send Naresh",
+      "max": 12,
+      "do": [
+        {
+          "do": "tap",
+          "key": "L"
+        },
+        {
+          "do": "look",
+          "who": 1,
+          "at": [
+            -8,
+            0,
+            30
+          ]
+        },
+        {
+          "do": "down",
+          "key": "V"
+        },
+        {
+          "do": "wait",
+          "s": 0.35
+        },
+        {
+          "do": "shot",
+          "name": "first12_wheel"
+        },
+        {
+          "do": "up",
+          "key": "V"
+        },
+        {
+          "do": "wait",
+          "s": 0.8
+        },
+        {
+          "do": "shot",
+          "name": "first12_queued"
+        }
+      ],
+      "expect": [
+        {
+          "name": "A pending point does not send Naresh",
+          "expr": "nz().go_pending and nz().commands_given == 0 and nz().global_position.distance_to(Vector3(-3,0,35)) < 0.5 and nz().pending_point.distance_to(Vector3(-8,0,30)) < 0.6 and boot.huds[0]._naresh_plan.text.contains(\"queued\") and boot.huds[1]._naresh_plan.text.contains(\"queued\")",
+          "within": 2
+        }
+      ]
+    },
+    {
+      "name": "Separate launch while both players move",
+      "max": 12,
+      "do": [
+        {
+          "do": "look",
+          "who": 1,
+          "at": [
+            -3,
+            1,
+            35
+          ]
+        },
+        {
+          "do": "tap",
+          "key": "C"
+        },
+        {
+          "do": "pad_axis",
+          "axis": "LY",
+          "v": 1
+        },
+        {
+          "do": "hold",
+          "key": "A",
+          "s": 0.45
+        },
+        {
+          "do": "pad_axis",
+          "axis": "LY",
+          "v": 0
+        },
+        {
+          "do": "shot",
+          "name": "first12_go"
+        }
+      ],
+      "expect": [
+        {
+          "name": "Separate launch while both players move",
+          "expr": "nz().commands_given == 1 and not nz().go_pending and p1().global_position.x < -6.6 and p2().global_position.z > 40.6 and nz().global_position.distance_to(Vector3(-3,0,35)) > 0.4",
+          "within": 2
+        }
+      ]
+    },
+    {
+      "name": "Arrives at the original point once",
+      "max": 12,
+      "do": [
+        {
+          "do": "wait",
+          "s": 3
+        },
+        {
+          "do": "look",
+          "who": 1,
+          "at": [
+            -8,
+            1,
+            30
+          ]
+        },
+        {
+          "do": "look",
+          "who": 2,
+          "at": [
+            -8,
+            1,
+            30
+          ]
+        },
+        {
+          "do": "shot",
+          "name": "first12_arrived"
+        }
+      ],
+      "expect": [
+        {
+          "name": "Arrives at the original point once",
+          "expr": "nz().commands_given == 1 and nz().global_position.distance_to(Vector3(-8,0,30)) < 1.3 and nz().velocity.length() < 0.5",
+          "within": 4
+        }
+      ]
+    }
+  ]
+}

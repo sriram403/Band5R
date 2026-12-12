@@ -243,6 +243,11 @@ read it before starting something similar.**
   van facing the road.
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
+
+- 2026-12-12 #12. Assumed a behind-window gym test left the pointer free.
+  User reported confinement. Boot set testing after the gym mouse capture
+  branch. Launches paused and cause sent to the thread handling safe tests.
+  Check actual cursor state during startup as well as window placement.
 - #12. Assumed an isolated overhead scene proved the command feature. It replaced the
   real cameras, movement and actors. The user rejected it. Verify both real player
   views and one command before expanding tests. A promise in a final reply starts
