@@ -1,0 +1,193 @@
+{
+ "name": "turn12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Two stationary platforms",
+   "max": 35,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 2,
+     "at": [
+      -46.3,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -39.6,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    }
+   ],
+   "expect": [
+    {
+     "name": "Two stationary platforms",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount == 0 and boot.world.get_node(\"CartBay/Winch\").amount == 0 and boot.world.get_node(\"Workshop/WinchHome\").is_done",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Hand wind to I and hold beyond it",
+   "max": 35,
+   "do": [
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 3.0000000000000004
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 2,
+     "at": [
+      -43.1,
+      0.5,
+      -7.28
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Hand wind to I and hold beyond it",
+     "expr": "boot.world.get_node(\"CartBay/Winch\").amount == 0.4 and boot.world.get_node(\"CartBay/WinchI\").is_done and boot.world.get_node(\"Workshop/Winch\").amount == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Select II on the other drum",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -39.6,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "wait",
+     "s": 0.65
+    },
+    {
+     "do": "shot",
+     "name": "selectII"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Select II on the other drum",
+     "expr": "nz().plan_steps.size() == 1 and nz().plan_steps[0].target == boot.world.get_node(\"Workshop/WinchII\") and nz().commands_given == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Signal and let Naresh reach the drum",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -37,
+      0.65,
+      -7.28
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Signal and let Naresh reach the drum",
+     "expr": "nz().job_target == boot.world.get_node(\"Workshop/WinchII\") and boot.world.get_node(\"Workshop/Winch\").amount > 0.12",
+     "within": 15
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "One drum rate for two operators",
+   "max": 10,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -40,
+      1.32,
+      0
+     ]
+    },
+    {
+     "do": "eval",
+     "expr": "boot.set_meta(\"before\",boot.world.get_node(\"Workshop/Winch\").amount)"
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 1.1
+    }
+   ],
+   "expect": [
+    {
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount - boot.get_meta(\"before\") < 0.235 and boot.world.get_node(\"Workshop/Winch\").amount - boot.get_meta(\"before\") > 0.16 and nz().job == \"work\"",
+     "within": 0.1
+    }
+   ]
+  }
+ ]
+}

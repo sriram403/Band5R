@@ -1,5 +1,11 @@
 # Workshop progress
 
+Dec 12, 10.26 pm IST. g22 workshop ready for review. See notes/handoff_village.md
+and notes/jobs12/checks.md. Personal Codex approved by user. No merge or push.
+Fresh review found double winding and a save test gap. Fixed and tested both.
+
+Dec 12, 10.14 pm IST. User explicitly approved personal Codex for this workshop including helpers after work credits ran out. Manual pull assigned. Parent wiring the existing order list and a separate workshop save. No merge or push. Skills project-memory, testing-and-verification, game-dev, me, two-model-research.
+
 Dec 12, 10 pm IST start. g22 baseline first12_20261212_220129_20200 passed 4 steps. Prove one manual pull first, then platform choices, stop marks, delegation, recovery and save. Review before harbour. Local only.
 
 Live status and evidence in [village notes](notes/handoff_village.md).

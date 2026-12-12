@@ -1,0 +1,146 @@
+{
+ "name": "return12",
+ "tspeed": 1,
+ "setup": [],
+ "steps": [
+  {
+   "name": "Overrun both marks by hand",
+   "max": 15,
+   "do": [
+    {"do":"tap","key":"F2"},
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 6.5
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "Overrun both marks by hand",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").is_done and boot.world.get_node(\"CartBay/Winch\").amount == 0",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "Back up to I",
+   "max": 15,
+   "do": [
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      -40,
+      0.52,
+      0.52
+     ],
+     "who": 1
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 4.2
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "Back up to I",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount == 0.4 and not boot.world.get_node(\"Workshop/Winch\").is_done",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "Switch to the light cart",
+   "max": 15,
+   "do": [
+    {
+     "do": "tap",
+     "key": "Tab"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      -45.9,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 5
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "Switch to the light cart",
+     "expr": "boot.world.get_node(\"CartBay/Winch\").amount == 0.75 and boot.world.get_node(\"Workshop/Winch\").amount == 0.4",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "Return the axle trolley",
+   "max": 15,
+   "do": [
+    {
+     "do": "tap",
+     "key": "Tab"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "at": [
+      -40.4,
+      0.52,
+      0.52
+     ],
+     "who": 1
+    },
+    {
+     "do": "hold",
+     "key": "E",
+     "s": 3
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "Return the axle trolley",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount == 0 and boot.world.get_node(\"CartBay/Winch\").amount == 0.75",
+     "within": 1
+    }
+   ]
+  }
+ ]
+}

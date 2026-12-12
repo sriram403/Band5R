@@ -1,5 +1,18 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 workshop controls and local saves, Dec 12
+
+Two independent workshop drums, Home and two marked stops per drum, return
+lines and a single turn per physics tick. Enabled the existing Naresh list
+in the local workshop. Orders and checkpoints use paths relative to the
+world so identically named nested controls resolve correctly. Existing
+top-level gym paths stay identical. Only drum travel is saved for the
+workshop. Catch positions are derived again on restore. Risks are wrong
+targets, double speed, drift, or an incorrect restore. See jobs12/checks.md
+for workshop12, return12, turn12 and pull12 and the planted failures.
+After moving the handle, move Naresh's working position to the same side.
+The signal step checks his position while the drum moves.
+
 ## #12 manual workshop pull, 2026-12-12
 
 GymBuilder adds the workshop gym and two on-foot spawns. Workshop.gd

@@ -10,7 +10,23 @@ const BEND := Vector3(RIM, 0.46, -7)
 const AXLE := Vector3(0, 1.3, 0)
 const HALF_DECK := 0.96
 
-var winch := Workable.new()
+var light_cart := false
+class Drum extends Workable:
+	var last_turn := -1
+
+	func claim_turn() -> bool:
+		var frame := Engine.get_physics_frames()
+		if last_turn == frame:
+			return false
+		last_turn = frame
+		return true
+
+	func work_by(who: Node, dt: float) -> void:
+		if not is_done and (Plant.on("workshop_double_turn") or claim_turn()):
+			super.work_by(who, dt)
+
+
+var winch := Drum.new()
 var drum := Node3D.new()
 var pulley := Node3D.new()
 var platform := AnimatableBody3D.new()
@@ -24,11 +40,42 @@ var rope := ToonMat.make(Color("ec5224"))
 
 
 func _ready() -> void:
+	winch.add_to_group("workshop_drum")
+	if light_cart:
+		teal = ToonMat.make(Color("ac4829"))
 	_build_winch()
 	_build_pulley()
 	_build_platform()
 	winch.on_amount = _pull
+	_fit_stops()
 	_pull(0.0)
+
+
+func _fit_stops() -> void:
+	var title := "Fish boxes   350 kg" if light_cart else "Axle trolley   4 t"
+	winch.label = "box winch" if light_cart else "axle winch"
+	winch.stand = Vector3(-0.94, -AXLE.y, 0.62)
+	if Plant.on("workshop_wrong_side"):
+		winch.stand.x = 0.94
+	add_child(Build.box(Vector3(1.26, 0.56, 0.13), steel, Vector3(0, 0.61, 0.38)))
+	add_child(Build.label3d(title, Vector3(0, 0.78, 0.46), Vector3.ZERO, 0.105))
+	preload("res://scripts/world/WorkshopStop.gd").fit(winch, Vector3(0, 0.52, 0.52), teal)
+	platform.add_child(Build.label3d(title, Vector3(0, 0.51, 0.76), Vector3.ZERO, 0.12))
+	for i in 2:
+		var x := START - TRAVEL * (0.4 if i == 0 else 0.75)
+		add_child(Build.box(Vector3(0.08, 0.02, 2.2), yellow, Vector3(x, 0.012, BEND.z - RIM)))
+		add_child(Build.label3d("I" if i == 0 else "II", Vector3(x, 0.03, -5.85), Vector3(-90, 0, 0), 0.46))
+	platform.add_child(Build.box(Vector3(0.08, 0.34, 0.04), yellow, Vector3(0, 0.26, 0.76)))
+	if light_cart:
+		for side in [-1, 1]:
+			platform.add_child(Build.box(Vector3(1.8, 0.16, 0.12), teal, Vector3(0, 0.71, side * 0.65)))
+	else:
+		for side in [-1, 1]:
+			platform.add_child(Build.box(Vector3(0.18, 0.22, 1.28), rubber, Vector3(side * 0.46, 0.74, 0)))
+	# Paying out the drum lets the return spring draw the trolley back.
+	add_child(Build.solid_box(Vector3(0.54, 0.86, 0.62), steel, Vector3(5.85, 0.43, BEND.z - RIM)))
+	add_child(Build.label3d("RETURN", Vector3(5.85, 0.6, BEND.z - RIM + 0.32), Vector3.ZERO, 0.1))
+	add_child(Build.box(Vector3(1, 0.04, 0.04), rubber, Vector3.ZERO, Vector3.ZERO, "ReturnLine"))
 
 
 func _build_winch() -> void:
@@ -38,7 +85,6 @@ func _build_winch() -> void:
 	winch.verb = "turn"
 	winch.work_s = 6.0
 	winch.position = AXLE
-	winch.stand = Vector3(0.32, -AXLE.y, 1.25)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.1, 1.8, 0.8)
@@ -109,6 +155,9 @@ func _build_platform() -> void:
 
 func _pull(amount: float) -> void:
 	var distance := TRAVEL * amount
+	var start := START - distance + HALF_DECK
+	$ReturnLine.scale.x = 5.58 - start
+	$ReturnLine.position = Vector3((start + 5.58) * 0.5, BEND.y, BEND.z - RIM)
 	platform.position.x = START - distance
 	drum.rotation.x = -distance / DRUM
 	pulley.rotation.y = distance / RIM

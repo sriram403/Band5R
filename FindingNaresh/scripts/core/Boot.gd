@@ -773,7 +773,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
 			KEY_F6, KEY_F7:
-				if gym in ["naresh", "crane"] and naresh != null and naresh.planning_enabled and not paused:
+				if naresh != null and naresh.planning_enabled and not paused:
 					var result := _gym_checkpoint(event.keycode == KEY_F6)
 					for player in players:
 						player.message.emit(result, 2.5)
@@ -836,6 +836,7 @@ func _esc_dismiss() -> bool:
 # in the list are gym controls, identified by their stable names on reload.
 const GYM_SLOT := "user://naresh_training_v1.save"
 const CRANE_SLOT := "user://crane_training_v1.save"
+const WORKSHOP_SLOT := "user://workshop_training_v1.save"
 const GYM_FIELDS := ["plan_editor", "plan_index", "plan_cursor", "plan_template",
 	"plan_running", "plan_paused", "plan_active", "plan_blocked", "plan_request",
 	"plan_replace", "plan_menu", "_was_following", "state", "job", "job_step", "go_point", "yaw", "global_position", "commands_given"]
@@ -844,6 +845,8 @@ const GYM_FIELDS := ["plan_editor", "plan_index", "plan_cursor", "plan_template"
 func _gym_checkpoint(writing: bool) -> String:
 	var crane := world.get_node("HarbourCrane") if gym == "crane" else null
 	var slot := CRANE_SLOT if gym == "crane" else GYM_SLOT
+	if gym == "workshop":
+		slot = WORKSHOP_SLOT
 	for player in players:
 		if player.seat != null or player.held != null:
 			return "Stand on foot with empty hands first."
@@ -851,20 +854,22 @@ func _gym_checkpoint(writing: bool) -> String:
 		return "Finish the other job first."
 	if writing:
 		var data := {"people": [], "machines": {}, "orders": [], "owner": kbm_owner,
-			"target": str(naresh.job_target.name) if naresh.job_target is Workable else "",
+			"target": str(world.get_path_to(naresh.job_target)) if naresh.job_target is Workable else "",
 			"leader": naresh.leader.index if naresh.leader != null else -1,
 			"caller": naresh.job_for.index if naresh.job_for != null else -1}
 		for field in GYM_FIELDS:
 			data[field] = naresh.get(field)
 		for row in naresh.plan_steps:
 			var copy: Dictionary = row.duplicate()
-			copy.target = str(row.target.name) if row.target is Workable else ""
+			copy.target = str(world.get_path_to(row.target)) if row.target is Workable else ""
 			data.orders.append(copy)
 		for player in players:
 			data.people.append([player.global_position, player.yaw, player.pitch, player.dev.kept.has("interact")])
-		for node in world.get_children():
+		# The workshop's stop catches derive their state from each drum.
+		var machines := get_tree().get_nodes_in_group("workshop_drum") if gym == "workshop" else world.get_children()
+		for node in machines:
 			if node is Workable:
-				data.machines[str(node.name)] = node.amount
+				data.machines[str(world.get_path_to(node))] = node.amount
 		if crane != null:
 			data.crane = crane.checkpoint()
 			data.holds = [devices[0].kept, devices[1].kept]

@@ -1,5 +1,9 @@
 # How we test the game: the method, version by version
 
+Dec 12. For the first recording leave LANE unset. Literal LANE=a can leave
+the recorder running despite a zero-PID stop receipt. Use LANE=b for the
+second. Check the recorded frame count and actual process exit.
+
 Viewer check, Dec 12. Run tools/test_spectator_tick.ps1 without a window. A
 denied frame or missing file must not interrupt the next refresh. Keep the last
 picture and never raise a dialog on the user's desktop.

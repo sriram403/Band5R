@@ -1,5 +1,16 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12 turn12. Explicit LANE=a wrote to playtest_a but the stop tool treated
+  a as the unnamed lane. It reported zero matching processes and the recording
+  stayed live. Stopped only the verified workshop turn12 PIDs and confirmed
+  none remained. Leave LANE unset for the first game, use b for the second.
+
+- Dec 12 workshop. A catch judged near enough at 40 percent left a tiny
+  difference at rest. Snap to the exact mark on engagement. The first
+  workshop12 failed at I, the next passed. A save test should move every
+  platform before reload. Otherwise a forgotten platform still looks right.
+  Count turns on the shared drum so a second pair of hands cannot double speed.
+
 - Dec 12 crane. Assumed swapping control handlers would release the on-foot
   overlays. The camera still routed movement to the wheel or map. Clear these
   on cab entry and restore, and prove the driver can actually aim afterwards.

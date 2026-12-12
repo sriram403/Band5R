@@ -94,6 +94,9 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- Dec 12 workshop pull12, workshop12 and return12. Godot reported five resources
+  still in use at exit after recording. No interrupted checks. Revisit at polish.
+
 - Dec 12 crane pre-review, appdata/crane_smoke.log. Driving 40 fps, beach
   10 fps even with one test game. Both missed earlier in the command stage.
   No cause assigned. Other smoke checks passed.

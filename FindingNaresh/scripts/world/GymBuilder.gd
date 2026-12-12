@@ -117,6 +117,12 @@ func build() -> Node3D:
 		workshop.name = "Workshop"
 		workshop.position = WORKSHOP_SITE
 		world.add_child(workshop)
+		var light := preload("res://scripts/world/Workshop.gd").new()
+		light.name = "CartBay"
+		light.position = WORKSHOP_SITE + Vector3.LEFT * 6.3
+		light.light_cart = true
+		world.add_child(light)
+		poi["naresh_spawn"] = WORKSHOP_SITE + Vector3(-3.4, 0.1, 2.7)
 	if gym == "crane":
 		var crane := preload("res://scripts/world/HarbourCrane.gd").new()
 		crane.name = "HarbourCrane"
@@ -818,7 +824,7 @@ func _gym_spawns() -> void:
 	for k in 2:
 		var pos := Vector3(-6.0 - k * 2.0, 0.25, 40.0)
 		if gym == "workshop":
-			pos = WORKSHOP_SITE + (Vector3(0.51, 0.25, 2.0) if k == 0 else Vector3(2.3, 0.25, 1.0))
+			pos = WORKSHOP_SITE + (Vector3(0.51, 0.25, 2.0) if k == 0 else Vector3(-5.79, 0.25, 2.0))
 		if gym == "crane":
 			pos = CRANE_SITE + (Vector3(0, 0.25, 2.8) if k == 0 else Vector3(-0.45, 0.25, -5.95))
 		if gym == "house" and k == 1:

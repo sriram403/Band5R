@@ -1,0 +1,375 @@
+{
+ "name": "workshop12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Two stationary platforms",
+   "max": 35,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.55
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 2,
+     "at": [
+      -46.3,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -39.6,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    }
+   ],
+   "expect": [
+    {
+     "name": "Two stationary platforms",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount == 0 and boot.world.get_node(\"CartBay/Winch\").amount == 0 and boot.world.get_node(\"Workshop/WinchHome\").is_done",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Hand wind to I and hold beyond it",
+   "max": 35,
+   "do": [
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 3.0000000000000004
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 2,
+     "at": [
+      -43.1,
+      0.5,
+      -7.28
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Hand wind to I and hold beyond it",
+     "expr": "boot.world.get_node(\"CartBay/Winch\").amount == 0.4 and boot.world.get_node(\"CartBay/WinchI\").is_done and boot.world.get_node(\"Workshop/Winch\").amount == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Select II on the other drum",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -39.6,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "wait",
+     "s": 0.65
+    },
+    {
+     "do": "shot",
+     "name": "selectII"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Select II on the other drum",
+     "expr": "nz().plan_steps.size() == 1 and nz().plan_steps[0].target == boot.world.get_node(\"Workshop/WinchII\") and nz().commands_given == 0",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Signal and let Naresh reach the drum",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -37,
+      0.65,
+      -7.28
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Signal and let Naresh reach the drum",
+     "expr": "nz().job_target == boot.world.get_node(\"Workshop/WinchII\") and boot.world.get_node(\"Workshop/Winch\").amount > 0.12 and nz().global_position.x < -40.5",
+     "within": 15
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Stop him by hand",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "eval",
+     "expr": "boot.set_meta(\"saved_pull\",boot.world.get_node(\"Workshop/Winch\").amount)"
+    },
+    {
+     "do": "wait",
+     "s": 0.65
+    }
+   ],
+   "expect": [
+    {
+     "name": "Stop him by hand",
+     "expr": "nz().plan_paused and boot.world.get_node(\"Workshop/Winch\").amount == boot.get_meta(\"saved_pull\") and boot.world.get_node(\"Workshop/Winch\").amount < 0.7",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Save the paused turn",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "F6"
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 2,
+     "at": [
+      -46.3,
+      1.32,
+      0
+     ]
+    },
+    {
+     "do": "pad_down",
+     "btn": "X"
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "wait",
+     "s": 0.95
+    },
+    {
+     "do": "pad_up",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    }
+   ],
+   "expect": [
+    {
+     "name": "Save the paused turn",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount > boot.get_meta(\"saved_pull\") + 0.04 and boot.world.get_node(\"CartBay/Winch\").amount > 0.52",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Restore both platforms and his exact job",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "F7"
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "shot",
+     "name": "restoreII"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Restore both platforms and his exact job",
+     "expr": "nz().plan_paused and nz().job_target == boot.world.get_node(\"Workshop/WinchII\") and boot.world.get_node(\"Workshop/Winch\").amount == boot.get_meta(\"saved_pull\") and boot.world.get_node(\"CartBay/Winch\").amount == 0.4 and boot.world.get_node(\"CartBay/WinchI\").is_done and abs(boot.world.get_node(\"Workshop/Platform\").position.x - (4.4 - boot.get_meta(\"saved_pull\") * 2.75)) < 0.005",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Resume to II once",
+   "max": 35,
+   "do": [
+    {
+     "do": "hold",
+     "key": "D",
+     "s": 1
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -37,
+      0.6,
+      -7.28
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "C"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Resume to II once",
+     "expr": "boot.world.get_node(\"Workshop/WinchII\").is_done and boot.world.get_node(\"Workshop/Winch\").amount == 0.75 and nz().plan_editor == -1 and nz().commands_given == 1",
+     "within": 9
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Hold position then reverse",
+   "max": 35,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -40.4,
+      0.52,
+      0.52
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "L"
+    },
+    {
+     "do": "tap",
+     "key": "V"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "Hold position then reverse",
+     "expr": "nz().plan_steps.size() == 1 and nz().plan_steps[0].target == boot.world.get_node(\"Workshop/WinchHome\") and boot.world.get_node(\"Workshop/Winch\").amount == 0.75",
+     "within": 2
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Recover the first platform",
+   "max": 35,
+   "do": [
+    {
+     "do": "tap",
+     "key": "C"
+    },
+    {
+     "do": "look",
+     "by": "input",
+     "who": 1,
+     "at": [
+      -37,
+      0.65,
+      -7.28
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Recover the first platform",
+     "expr": "boot.world.get_node(\"Workshop/Winch\").amount == 0 and boot.world.get_node(\"Workshop/WinchHome\").is_done and not boot.world.get_node(\"Workshop/WinchII\").is_done and boot.world.get_node(\"CartBay/Winch\").amount == 0.4 and nz().plan_editor == -1",
+     "within": 12
+    }
+   ],
+   "allow": []
+  }
+ ]
+}

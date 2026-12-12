@@ -1,5 +1,27 @@
 # Real Naresh gym checks, local g22
 
+## Workshop controls, normal speed
+
+Same command below with the walk name substituted. For the default lane
+omit LANE entirely. All runs on private test desktops. Pad input emulated.
+
+- workshop12_20261212_222716_3832, b. Ten steps, 190 inputs, none dropped.
+  Hand wind the box cart to I, queue II for the axle trolley, signal, pause,
+  F6, advance both, F7, finish once, then order Home. Inspected both views
+  every two seconds in appdata/videos_b/workshop12.mp4, 34.84 s.
+  05 s box cart, 09 s select II, 12 s pause, 16 s restore, 22 s arrival,
+  25 s Home. Naresh now reaches the left side by the handle.
+- turn12_20261212_222716_12220, default. Five steps, 121 inputs, none dropped.
+  Hand winding alongside Naresh keeps the normal rate.
+- pull12_20261212_222601_15180, default. Four steps, 31 inputs, none dropped.
+  Repeated manual release and full travel after adding both lanes.
+- return12_20261212_222159_2120, b. Four steps, 73 inputs, none dropped.
+  Solo overshoot, reverse to I, switch with Tab, II on the other cart, Home.
+- Negative controls via --method-fixture on the private recorder. Default
+  workshop12_20261212_222510_10248 with workshop_short_stop failed Hand wind
+  to I and hold beyond it. Lane b turn12_20261212_222510_17240 with
+  workshop_double_turn failed One drum rate for two operators.
+
 ## Workshop manual pull, normal speed
 
 GYM=workshop LANE=b NO_MAKE=1 bash tools/record_walk.sh pull12 --fresh
@@ -93,3 +115,5 @@ the stated check. The same checks passed without fixtures. Logs in appdata/<name
 | gym_forget_leader | follow12 | Blocked work retains leader |
 | gym_lose_follow | follow12 | Restore work and leader |
 | gym_lost_load | follow12 | Restore work and leader |
+
+- workshop_wrong_side, default workshop12_20261212_222829_15664 failed Signal and let Naresh reach the drum.

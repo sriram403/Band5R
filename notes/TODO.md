@@ -10,7 +10,7 @@ being built and tested), so this always shows where the work is right now.
       solo, manual and reload checked. See [handoff](handoff_village.md).
       Accepted for continuing. Leave g21 separate. No merge or publication.
 - [x] #12 Crane gym accepted in ../commands. No merge or gameplay push.
-- [~] #12 Workshop next. Prove the manual winch and wheeled platform first.
+- [~] #12 Workshop ready for player review. See jobs12/checks.md. Harbour next after review.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.
