@@ -1973,3 +1973,8 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - Boot sets testing before gym startup. The launcher isolates automated windows and refuses to fall back. SHOW no longer exposes scripted runs. Manual Play.bat unchanged.
 - Check manifest for tools/method/focus_check.sh: clean requires zero grabs, overlap and new cursor limits. focus_grab simulates one foreground sample. late_test_input must refuse capture in both lanes.
 - Targeted evidence: Naresh live 332 samples, ghat ts_clocks 659 samples and zero scenario failures, g22 Naresh 1549 samples, all clear. Single planted startup refused before capture. Simulated foreground rejected. Checked shell syntax and launch selection including network and movie modes. No full network replay.
+
+## 2026-12-12. Taskbar spectator (4580cd9, g22 d110a8a)
+- Separate viewer for rendered playtests. First launch minimized, no activation, no keyboard or mouse forwarding. When watching, viewport reads and JPEG encoding may affect performance. Minimize for timing measurements.
+- Check manifest: run GYM=base bash tools/run_test.sh mouse,taps,enter,cockpit,exit,swap. Verify minimized and inactive at startup. On an isolated test desktop restore and resize, inspect the actual moving client image, minimize (watch request disappears), restore and close during taps. Game must continue to swap with zero failures. Native-only ShowWindow gave blank solid RGB 16/21/26 and failed this check. Managed Show passed. Clip appdata/videos/spectator-live.mp4.
+- The desktop test used an isolated viewer and simulated restore, not the user's physical Alt+Tab keys.

@@ -460,3 +460,5 @@ For split-screen, check the object both players need against each view's usable 
 
 ## 2026-12-12. Desktop input
 A hidden game can still confine the pointer. Isolate before process creation, then set test mode before building scenes. Simulate a focus grab to test the watcher safely.
+
+- 2026-12-12. A separate minimized read-only viewer restores taskbar access while the game stays on its private desktop. Verify a changing image inside the restored window and confirm closing it leaves the game running.

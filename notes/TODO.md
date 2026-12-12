@@ -6,6 +6,7 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [x] Minimized spectator for rendered playtests on main and g22. See TESTING_METHOD.md.
 - [x] Desktop isolation verified on main and g22. See TESTING_METHOD.md before running older copies.
 
 - [~] Real gym baseline verified on keyboard and injected pad. First delayed order in ../commands, g22. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
