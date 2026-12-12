@@ -1,11 +1,20 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-## Player review, 2026-12-12
+## Crane in progress, 2026-12-12, started 8.55 pm IST
 
-Local g22 in ../commands is ready for player review. Play.bat there, New Game,
+User accepted continuing from the playground. No merge or gameplay push.
+Build on ../commands g22 e5e990c. First lift, then crane controls and dynamics,
+save and solo, focused proof, review and recording. Stop for player review.
+Fresh baseline first12_20261212_205835_12960 passed all four steps on the
+private desktop. Both views inspected in ../commands/appdata/base_crane.jpg.
+Aim and queue, start, Naresh._send_step calls command with original point,
+arrival in WAIT at (-7.5, 0, 30.5). Earlier live launch timed out without input.
+
+## Playground evidence, 2026-12-12
+
+Local g22 in ../commands passed player review for continuing. Play.bat there, New Game,
 F1 > Gyms > naresh. L / D-Left plans, V / D-Up adds, R / View edits, C / LB
-starts or pauses. F6/F7 use a separate gym checkpoint. No crane, merge or
-gameplay publication before review. Main gameplay, dev and g21 untouched.
+starts or pauses. F6/F7 use a separate gym checkpoint. Main gameplay, dev and g21 untouched.
 
 The original split-screen comparison passed. Local commits 8850fbc and 529c534.
 In one normal-speed run per method, measured from leaving a station until the
