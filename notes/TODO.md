@@ -6,6 +6,8 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [x] Desktop isolation verified on main and g22. See TESTING_METHOD.md before running older copies.
+
 - [~] Real gym baseline verified on keyboard and injected pad. First delayed order in ../commands, g22. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
 - [~] #12 The fishing village. Gate 2 approved 2026-12-12. Start the split-screen command playground.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.

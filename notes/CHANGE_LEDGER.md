@@ -1968,3 +1968,8 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   CHECKs PASS, smoothness fails by a hair (parked in `notes/POLISH.md`).
 - **Undo:** `git revert -m 1 <merge commit>`, or tag `pre-online-coop` = main just before it.
 
+
+## 2026-12-12. Background input (supersedes the December 1 focus guard)
+- Boot sets testing before gym startup. The launcher isolates automated windows and refuses to fall back. SHOW no longer exposes scripted runs. Manual Play.bat unchanged.
+- Check manifest for tools/method/focus_check.sh: clean requires zero grabs, overlap and new cursor limits. focus_grab simulates one foreground sample. late_test_input must refuse capture in both lanes.
+- Targeted evidence: Naresh live 332 samples, ghat ts_clocks 659 samples and zero scenario failures, g22 Naresh 1549 samples, all clear. Single planted startup refused before capture. Simulated foreground rejected. Checked shell syntax and launch selection including network and movie modes. No full network replay.

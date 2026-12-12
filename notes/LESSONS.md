@@ -457,3 +457,6 @@ The engine-level details (exact Godot calls, numbers) are also in
 
 ## #12 command playground 2026-12-12
 For split-screen, check the object both players need against each view's usable area. Compare saved delegation and manual work from identical starts separately from discovery.
+
+## 2026-12-12. Desktop input
+A hidden game can still confine the pointer. Isolate before process creation, then set test mode before building scenes. Simulate a focus grab to test the watcher safely.

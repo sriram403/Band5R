@@ -1,5 +1,8 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
+**Background tests, 2026-12-12.** Use headless tests or tools/run_game.sh on a private Windows desktop. Verify [test desktop] in rendered test logs. Stop if isolation fails. No SHOW, direct Godot windows, global input or focus hand-back. Check each working copy before launching.
+
+
 **Current 2026-12-12.** Start #12 with [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
 The overhead prototype was rejected. The first-person command playground is still outstanding.

@@ -1746,3 +1746,5 @@ happened, the fix, and the habit to keep.
   `meta_hover_started` / `meta_clicked` from injected mouse events (couldn't prove they work, so not relied on).
   Fix: Boot works out the entry under the mouse from the line positions (`_menu_entry_at`); checked with injected
   events (hover finds every entry, click opens Settings, click / right-click step a value, Back returns).
+
+- 2026-12-12. Assumed hiding a gym window protected input. Boot captured the cursor before setting testing. Set it before world creation, isolate the process before startup and check cursor bounds as well as focus.
