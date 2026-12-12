@@ -16,6 +16,33 @@ separate Travel needed.
 
 ## E1. Naresh in his test map (the Naresh gym)
 
+### #12 local command playground, acceptance sheet on g22
+
+Use the same entry below. No controller means F2 for both views and
+Tab to switch. Use normal speed. These are required checks, not results.
+
+1. Compare the two views and ordinary Follow command with the main baseline.
+   In the first build, L (pad D-Left), aim at ground and use V (D-Up).
+   Both should see the pending job. Turn away. C (LB) starts it once.
+   Move both players. Naresh must walk to the original spot and wait.
+   Check cancellation separately. See tools/live/first12.json for the keyboard path.
+2. After the first visual pass, try the mechanism by hand and read its effect.
+   Check that a correct first guess works without mandatory practice.
+3. Fill 12 steps, try a thirteenth, reorder, change and remove. Watch the
+   partner edit, request control and transfer it. Neither loses their position.
+   Save a list, recall it, choose replacement targets and launch when ready.
+4. Pause mid-job, check the machine and completed steps, resume. Block a real
+   target, inspect both views, insert the missing action and check one retry,
+   no repeated completed work and the original remaining order. Repeat across
+   a save and reload. Try switching players while holding the lever.
+5. From matching starting positions to the same machinery state and both
+   people back at work, time a manual run and a delegated run. Include initial
+   targeting, list preparation and travel. Record simultaneous hands on both
+   stations and actual movement of the third mechanism. Report first use and
+   reuse separately. Save a fresh clean take and inspect both halves.
+
+### Original E1 checks
+
 Start `Play.bat`, **New game**, then **F1** (developer menu) → **Gyms** tab →
 **naresh**, Enter. You start in a flat yard with the van, Naresh (green, red
 cap) a few steps in front of you, some cans and crates, a long stone wall with

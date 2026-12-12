@@ -6,6 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] g22 first delayed Go implemented. Independent static review found no
+      blocker. No launch until safe instructions arrive. Verify the first
+      order and both views before expanding. See TEST_MILESTONE_E.md E1.
 - [ ] Rebuild inside the existing first-person game. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
 - [~] #12 The fishing village. Gate 2 approved 2026-12-12. Start the split-screen command playground.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
