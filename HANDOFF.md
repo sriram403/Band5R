@@ -1,0 +1,5 @@
+# Crane progress
+
+Live status and evidence in [village notes](notes/handoff_village.md).
+
+- Dec 12, 9.21 pm IST, started 8.55 pm. Truck lift, overweight refusal, alignment correction and ice relocation passed. Work helper building cab controls, wipers and horn. Next solo and suspended-load saves. Nothing needed.
