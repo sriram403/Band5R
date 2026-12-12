@@ -1,4 +1,6 @@
-# Crane progress
+# Workshop progress
+
+Dec 12, 10 pm IST start. g22 baseline first12_20261212_220129_20200 passed 4 steps. Prove one manual pull first, then platform choices, stop marks, delegation, recovery and save. Review before harbour. Local only.
 
 Live status and evidence in [village notes](notes/handoff_village.md).
 
