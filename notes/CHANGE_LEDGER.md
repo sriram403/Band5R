@@ -1,5 +1,8 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 playground, 2026-12-12, local g21 2c0f235
+Standalone yard, input, command queue and machinery. Risks include order loss and cropped feedback. [Manifest](village/checks.md) covers both, including yard_crop. No existing scene, online code or checks changed.
+
 The user, 2026-10-08: no full test run before every push. Instead, for
 every puzzle we finish we note here **what changed**, **what it could break**
 (our guess) and **which tests cover it**. The long runs (set:driving, full)

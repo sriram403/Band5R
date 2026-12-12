@@ -1,5 +1,7 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+**Review pending.** Open ../dev/Play-Naresh.bat or ../dev/appdata/videos/Naresh.mp4. Local g21 2c0f235. [Results](village/checks.md). Wait before crane, merge or gameplay push.
+
 ## Gate 2 approved, 2026-12-12
 
 - Q4 B confirmed. Make the truck the only practical passage with believable

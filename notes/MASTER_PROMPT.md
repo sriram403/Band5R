@@ -2,6 +2,7 @@
 
 **Current 2026-12-12.** Start #12 with [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
+Playground ready for player review in ../dev on g21. See [checks](village/checks.md).
 Follow AGENTS.md for the latest GPT roles and automatic notes-only pushes.
 Older status, model assignments and conflicting push instructions are historical.
 

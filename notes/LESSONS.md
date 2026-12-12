@@ -454,3 +454,6 @@ The engine-level details (exact Godot calls, numbers) are also in
   hold up visually, so it changed. Tell the user when an agreed number moves.
 - **Don't fake only what physics can't do reliably:** the jump is real, the
   wheel's path through a 1 m window is scripted.
+
+## #12 command playground 2026-12-12
+For split-screen, check the object both players need against each view's usable area. Compare saved delegation and manual work from identical starts separately from discovery.

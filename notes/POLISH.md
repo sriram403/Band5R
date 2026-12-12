@@ -159,3 +159,6 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
 - [ ] **Parked polish items (#9 The Five Roses at Bessi beach, 2026-12-09, `g18-neon`):**
   - Suppress Naresh's generic `GO` arrival line (`"Here?"`) when he finishes walking autonomously to his packing duffel (`PackDuffel`), before `"All packed!"` (`scripts/naresh/Naresh.gd` / `Evidence.gd`).
   - Optionally clear any active world-inspection note banner the instant a player opens the phone camera viewfinder so the 8 s notebook toast doesn't linger ~0.5 s at the top of the viewfinder (`scripts/player/PlayerRig.gd`).
+
+## #12 command playground 2026-12-12
+Parked #12 playground observations. Avatars can overlap props, the crate and levers snap, and peripheral tags can clip. Check contact, animation and labels when integrating harbour assets.
