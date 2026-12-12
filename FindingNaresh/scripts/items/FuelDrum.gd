@@ -7,8 +7,8 @@ extends FuelCan
 
 const DRUM_L := 40.0
 const ROLL_RADIUS := 0.30
-const ROLL_INIT_SPEED := 5.4
-const ROLL_DRAG := 1.35
+const ROLL_INIT_SPEED := 6.2
+const ROLL_DRAG := 1.05
 const BOWL_MIN_SPEED := 1.8
 const BOWL_HIT_R := 0.95
 const BOWL_HIT_CD := 1.2
@@ -199,18 +199,18 @@ func _physics_process(delta: float) -> void:
 		_stop_rolling()
 		return
 	var g_now := _ground_y_at(global_position.x, global_position.z, global_position.y)
-	var probe := global_position + roll_dir * 0.6
+	var probe := global_position + roll_dir * 0.65
 	var g_next := _ground_y_at(probe.x, probe.z, global_position.y)
-	var slope := clampf((g_next - g_now) / 0.6, -0.45, 0.45)
-	roll_speed = clampf(roll_speed + (-ROLL_DRAG - slope * 5.0) * delta, 0.0, 9.5)
+	var slope := clampf((g_next - g_now) / 0.65, -0.45, 0.45)
+	roll_speed = clampf(roll_speed + (-ROLL_DRAG - slope * 2.2) * delta, 0.0, 9.8)
 	if roll_speed <= 0.15:
 		_stop_rolling()
 		return
 	var step := roll_speed * delta
 	var space := get_world_3d().direct_space_state
 	if space != null:
-		var from := global_position + Vector3.UP * 0.42
-		var to := from + roll_dir * (step + 0.40)
+		var from := global_position + Vector3.UP * 0.50
+		var to := from + roll_dir * (step + 0.38)
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 8, [get_rid()])
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
@@ -221,13 +221,16 @@ func _physics_process(delta: float) -> void:
 				_stop_rolling()
 				return
 			var nrm: Vector3 = hit.get("normal", Vector3.UP)
-			if nrm.y < 0.55:
+			if nrm.y < 0.45:
 				Sfx.play3d("hit_metal", hit["position"], -2.0)
 				_stop_rolling()
 				return
 	var next_p := global_position + roll_dir * step
-	var gy := _ground_y_at(next_p.x, next_p.z, global_position.y)
-	global_position = Vector3(next_p.x, gy + 0.02, next_p.z)
+	var gy_c := _ground_y_at(next_p.x, next_p.z, global_position.y)
+	var gy_f := _ground_y_at(next_p.x + roll_dir.x * ROLL_RADIUS, next_p.z + roll_dir.z * ROLL_RADIUS, gy_c)
+	var target_y := maxf(gy_c, gy_f - 0.04) + 0.015
+	var smooth_y := lerpf(global_position.y, target_y, clampf(22.0 * delta, 0.0, 1.0))
+	global_position = Vector3(next_p.x, smooth_y, next_p.z)
 	global_rotation = Vector3.ZERO
 	linear_velocity = roll_dir * roll_speed
 	angular_velocity = Vector3.ZERO

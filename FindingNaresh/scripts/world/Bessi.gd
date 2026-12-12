@@ -46,9 +46,10 @@ const SURF_PERIOD := 8.0                     ## s per wave wash cycle
 const SURF_COOLDOWN := 3.0                   ## s between wave splashes per player
 const SURF_WET_S := 5.0                      ## s of wet footprints after a wave splash
 
-## Open sand access gaps along the seaward stone kerb (each ~8.5 m wide).
+## Open sand access gaps along the seaward stone kerb (each ~8.5 m wide;
+## z=585.0 is the wide, smooth Boatyard Slipway Ramp aligned straight from Boat "12" to the van).
 ## z=395 matches PlayTest.t_beach's sand-to-promenade step check; 617 & 633 flank photo_ledge.
-const KERB_GAPS := [340.0, 395.0, 455.0, 515.0, 575.0, 617.0, 633.0, 688.0, 745.0, 805.0, 860.0]
+const KERB_GAPS := [340.0, 395.0, 455.0, 515.0, 585.0, 617.0, 633.0, 688.0, 745.0, 805.0, 860.0]
 
 const RADIO_NOTE_TEXT := "Best tea on the beach. My friend took our picture further down the walk, where the lighthouse lamp sits right on the memorial's point. Still trying to get the boat's mast right behind the kiosk roof. - N"
 
@@ -207,22 +208,54 @@ func _promenade(b, root: Node3D) -> void:
 			seg_i += 1
 		kz = kz1
 
-	# Weathered stone access ramps inside every kerb gap so players walk smoothly from sand onto the promenade
-	var step_mat := ToonMat.make(Color(0.64, 0.61, 0.55), 0.02)
+	# Smooth stone access ramps inside every kerb gap so players & rolling barrels glide cleanly
+	# from sand onto the promenade. At z = 585.0 (Boatyard Slipway), build a wide, ultra-gentle
+	# double-ended rolling slipway (both seaward sand->promenade AND inland promenade->grass)!
+	var step_mat := ToonMat.make(Color(0.68, 0.65, 0.59), 0.016)
+	var curb_mat := ToonMat.make(Color(0.54, 0.52, 0.48), 0.014)
 	for gz in KERB_GAPS:
-		var p_in := _prom_point(b, gz, PROM_OUT + 0.15) + Vector3.UP * 0.14
-		var p_out := _prom_point(b, gz, PROM_OUT - 1.65) + Vector3.DOWN * 0.06
+		var is_boatyard := absf(gz - 585.0) < 1.0
+		var ramp_w := 10.6 if is_boatyard else 6.8
+		var in_off := 0.45 if is_boatyard else 0.25
+		var out_off := 5.55 if is_boatyard else 3.35
+		var p_in := _prom_point(b, gz, PROM_OUT + in_off) + Vector3.UP * 0.14
+		var p_out := _prom_point(b, gz, PROM_OUT - out_off) + Vector3.DOWN * 0.08
 		var ramp_v := p_out - p_in
 		var rx := ramp_v.normalized()
 		var ry := Vector3.BACK.cross(rx).normalized()
 		var rz := rx.cross(ry).normalized()
 		var r_basis := Basis(rx, ry, rz).orthonormalized()
-		var r_size := Vector3(ramp_v.length(), 0.28, 6.2)
-		var r_xf := Transform3D(r_basis, (p_in + p_out) * 0.5 - ry * 0.14)
-		var step := Build.box(r_size, step_mat, Vector3.ZERO, Vector3.ZERO, "SandStep")
+		var r_size := Vector3(ramp_v.length(), 0.36, ramp_w)
+		var r_xf := Transform3D(r_basis, (p_in + p_out) * 0.5 - ry * 0.18)
+		var step := Build.box(r_size, step_mat, Vector3.ZERO, Vector3.ZERO, "BoatyardSeaRamp" if is_boatyard else "SandStep")
 		step.transform = r_xf
 		body.add_child(step)
 		body.add_child(b._box_shape(r_size, r_xf))
+		if is_boatyard:
+			# Subtle bevelled low edge curbs strictly outside the 10.2 m clear rolling width
+			for side_s in [-1.0, 1.0]:
+				var c_off: Vector3 = rz * (float(side_s) * (ramp_w * 0.5 + 0.14)) + ry * 0.05
+				var c_xf := Transform3D(r_basis, (p_in + p_out) * 0.5 - ry * 0.12 + c_off)
+				var curb := Build.box(Vector3(ramp_v.length() - 0.35, 0.28, 0.28), curb_mat, Vector3.ZERO, Vector3.ZERO, "BoatyardSeaCurb")
+				curb.transform = c_xf
+				body.add_child(curb)
+			# Matching wide, gentle inland apron ramp (promenade -> grass slope toward boat_van_park)
+			var land_in := _prom_point(b, gz + 1.5, PROM_IN - 0.45) + Vector3.UP * 0.14
+			var land_out := _prom_point(b, gz + 1.5, PROM_IN + 5.05) + Vector3.DOWN * 0.08
+			var lv := land_out - land_in
+			var lx := lv.normalized()
+			var ly := Vector3.FORWARD.cross(lx).normalized()
+			if ly.y < 0.0:
+				ly = -ly
+			var lz := lx.cross(ly).normalized()
+			var l_basis := Basis(lx, ly, lz).orthonormalized()
+			var l_size := Vector3(lv.length(), 0.36, 11.2)
+			var l_xf := Transform3D(l_basis, (land_in + land_out) * 0.5 - ly * 0.18)
+			var land_ramp := Build.box(l_size, step_mat, Vector3.ZERO, Vector3.ZERO, "BoatyardLandRamp")
+			land_ramp.transform = l_xf
+			body.add_child(land_ramp)
+			body.add_child(b._box_shape(l_size, l_xf))
+			b.poi["boatyard_ramp"] = (p_in + p_out) * 0.5
 
 	b.poi["promenade_north"] = _prom_point(b, PROM_FROM + 20.0, (PROM_IN + PROM_OUT) * 0.5) + Vector3.UP * 0.1
 	b.poi["promenade_south"] = _prom_point(b, PROM_TO - 24.0, (PROM_IN + PROM_OUT) * 0.5) + Vector3.UP * 0.1
@@ -230,7 +263,8 @@ func _promenade(b, root: Node3D) -> void:
 
 static func _in_kerb_gap(z: float) -> bool:
 	for gz in KERB_GAPS:
-		if absf(z - gz) < 4.5:
+		var half_w := 6.2 if absf(gz - 585.0) < 1.0 else 4.5
+		if absf(z - gz) < half_w:
 			return true
 	return false
 

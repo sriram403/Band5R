@@ -33,8 +33,10 @@ func _ready() -> void:
 	collision_mask = 1 | 2 | 8 | LAYER | 64
 	continuous_cd = true
 	can_sleep = true
-	linear_damp = 0.1
-	angular_damp = 0.8
+	if linear_damp <= 0.0:
+		linear_damp = 0.1
+	if angular_damp <= 0.0:
+		angular_damp = 0.8
 	contact_monitor = true
 	max_contacts_reported = 2
 	body_entered.connect(_on_hit)

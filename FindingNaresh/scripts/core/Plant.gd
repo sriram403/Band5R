@@ -256,6 +256,7 @@ extends RefCounted
 ##   b11_no_roller_pop      BessiTasks.attempt_heave() skips popping 1 palm roller loose on a dry-sand heave mistake
 ##   b11_boat_floats        BessiTasks.attempt_heave() slides hull horizontally at inland y instead of hugging the sloping beach
 ##   b11_no_gull_scatter    BessiTasks._finish_boat_launch() skips scattering the 3 perched sea-gulls on Heave 3
+##   b11_freeze_release     Re-pin the exposed drum mid-drop or mid-throw before heave three
 ##   b11_no_bowl_hit        FuelDrum._physics_process() skips bowling hits on partner, Naresh, and the van
 ##   b11_no_fuel_gate       BessiTasks._n2() / Story / StormFront skip the >= 20 L van-fuelling gate before StormFront starts
 ## Not bugs, the planted runs' time savers (test only): one_flat / one_corner

@@ -1343,6 +1343,7 @@ func _build_boat_props(b, root: Node3D) -> void:
 		var log_item := _make_palm_roller(ri)
 		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(rs[1]))), Vector3(rx, ry, rz))
 		log_item.transform = xf
+		log_item.sleeping = true
 		b.world.add_child(log_item)
 		rollers.append(log_item)
 		_roller_spawns.append(xf)
@@ -1472,8 +1473,8 @@ func _make_palm_roller(idx: int) -> Carryable:
 	item.item_name = "palm roller log"
 	item.two_handed = false
 	item.mass = 10.0
-	item.angular_damp = 2.6
-	item.linear_damp = 0.5
+	item.angular_damp = 14.0
+	item.linear_damp = 2.0
 	var bark := ToonMat.make(Color(0.48, 0.34, 0.22), 0.015)
 	var ring_m := ToonMat.make(Color(0.28, 0.19, 0.13), 0.012)
 	var cut_m := ToonMat.make(Color(0.76, 0.62, 0.42), 0.012)
@@ -2211,8 +2212,9 @@ func _physics_process(delta: float) -> void:
 		_sync_store(st, boot)   # after a load: Q6=A safety reset or unpacked crate
 	_n1(delta, st, nz, boot)
 	_n2(delta, st, nz)
-	# the drum stays put under the boat until it's off
-	if not boat.is_done and drum.holders.is_empty():
+	# Spawn/reset pins the drum. After the first heave it can be lifted,
+	# so never pin it again mid-drop or mid-throw.
+	if Plant.on("b11_freeze_release") and not boat.is_done and drum.holders.is_empty():
 		drum.freeze = true
 
 
@@ -3252,6 +3254,7 @@ func match_story() -> void:
 		log_item.linear_velocity = Vector3.ZERO
 		log_item.angular_velocity = Vector3.ZERO
 		log_item.freeze = false
+		log_item.sleeping = true
 		log_item.reset_physics_interpolation()
 	for gi in boat_gulls.size():
 		var g: Node3D = boat_gulls[gi]

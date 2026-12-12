@@ -68,6 +68,14 @@ each puzzle's changes (asked, proposed, agreed) are in
       Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
+- 2026-12-12 #11 drumroute repeat. One collision after both ramps left the drum
+  3.48 m from the van filler on the second roll. The scripted walk stopped at step 6.
+  Earlier two complete runs passed. Revisit aim tolerance at polish. See
+  notes/boat/drum_release_result.md. Release and rolling passed the 5-step input check.
+- 2026-12-12 #11, both final boat11 runs. One 0.1 m roller placement warning per run,
+  all three logs tucked successfully. Check exit cleanup warnings after DONE at polish.
+  The hull partly masks the splash and the gulls are small. See notes/boat/job4_result.md.
+
 
 Errors and oddities seen while building that did NOT stop a feature working or fail a check. Drill into them here
 at the polish stage, if still needed. Each: what, where seen, what is known.

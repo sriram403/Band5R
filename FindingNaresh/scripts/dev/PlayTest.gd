@@ -20608,6 +20608,26 @@ func t_boat11_world() -> void:
 	check(in_before and out_after and state_restored,
 		"[b11/reload_mid_progress] in_before=%s out_after=%s rope=%s rollers=%d/2 heaves=%d" % [
 			in_before, out_after, bt.boat_rope_untied, bt.boat_rollers_placed, bt.boat_heaves])
+	# First heave exposes the drum before the boat is done. Release over clear sand.
+	bt.boat_heaves = 1
+	bt.apply_boat_pose(2.0)
+	for action in ["drop", "throw"]:
+		var start := bt._drum_at + Vector3(-7, 0.25, 0)
+		await place_player(p, start, PI * 0.5)
+		p.pick_up(bt.drum)
+		bt.drum.global_position = p.hold_point(bt.drum)
+		bt.drum.reset_physics_interpolation()
+		await wait(0.6)
+		var lifted := bt.drum.global_position
+		var held_drum := p.held == bt.drum
+		await tap(KEY_E if action == "drop" else KEY_G)
+		await wait(1.4)
+		var end_pos := bt.drum.global_position
+		var gap := end_pos.y - Landscape.ground(end_pos.x, end_pos.z)
+		var travel := lifted.x - end_pos.x
+		check(held_drum and p.held == null and not bt.boat.is_done and not bt.drum.freeze \
+			and lifted.y - end_pos.y > 0.3 and absf(gap) < 0.1 and (action == "drop" or travel > 0.7),
+			"[b11/%s_lands] fall=%.2fm gap=%.2fm forward=%.2fm" % [action, lifted.y - end_pos.y, gap, travel])
 	mood.set_now(0.62)
 
 
@@ -20774,6 +20794,26 @@ func t_boat11_mech() -> void:
 		rolled, roll_dist, bt.drum.bowl_hits, bt.drum.last_bowl_target])
 	check(bowl_ok, "[b11/barrel_roll_bowl_hits] rolled=%s dist=%.2fm (>4.0) bowl_hits=%d (>=1)" % [
 		rolled, roll_dist, bt.drum.bowl_hits])
+
+	# 7b. [b11/smooth_ramp_roll] User feedback: wide smooth Boatyard Slipway Ramp at z=585
+	# lets the drum roll cleanly straight from sand up onto the promenade without snagging!
+	bt.drum.reset_upright()
+	bt.drum.freeze = false
+	var shore_585 := Bessi.shore_x(BessiTasks.BOAT_Z)
+	var prom_edge_x := shore_585 - Bessi.PROM_OUT
+	var ramp_start_x := prom_edge_x + 7.2
+	var ramp_start_y := Landscape.ground(ramp_start_x, BessiTasks.BOAT_Z)
+	bt.drum.global_position = Vector3(ramp_start_x, ramp_start_y + 0.05, BessiTasks.BOAT_Z)
+	bt.drum.reset_physics_interpolation()
+	await place_player(p, Vector3(ramp_start_x + 1.5, ramp_start_y + 0.25, BessiTasks.BOAT_Z), 0.0)
+	await look_at_point(p, Vector3(prom_edge_x - 5.0, ramp_start_y + 0.6, BessiTasks.BOAT_Z))
+	var ramp_pushed := bt.drum.bowl_push(p)
+	await wait(2.8)
+	var on_prom := ramp_pushed and bt.drum.global_position.x < prom_edge_x - 1.5
+	log_line("b11/smooth_ramp_roll: pushed=%s end_x=%.2f prom_edge=%.2f (need < %.2f)" % [
+		ramp_pushed, bt.drum.global_position.x, prom_edge_x, prom_edge_x - 1.5])
+	check(on_prom, "[b11/smooth_ramp_roll] drum rolled smoothly up Boatyard Slipway onto promenade (x=%.2f < %.2f)" % [
+		bt.drum.global_position.x, prom_edge_x - 1.5])
 
 	# 8. [b11/fuel_gate_and_storm] (proved by b11_no_fuel_gate)
 	bt.drum.reset_upright()

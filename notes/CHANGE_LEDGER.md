@@ -1825,6 +1825,26 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
     5/5 steps PASS, 0 joins, 0 script errors) -> `appdata/videos/roses_puzzle_only.mp4` (`01:58.6`, 1600x900 @ 25 fps
     H.264 + AAC 48 kHz stereo); all 5 contact-sheet frame grids inspected visually. Detail in `notes/roses_neon/job4_result.md`.
 
+## 2026-12-12 #11 The upturned boat, g20, approved
+
+- A dropped or thrown drum hung in the air between heaves. Keep its initial lock,
+  then let gravity work once picked up. Risk is early release under the hull.
+  boat11_world checks drop and throw after heave one. Plant b11_freeze_release
+  reproduced both failures. Clean 8/8. See notes/boat/drum_release_result.md.
+
+- Boat preparation, three wave heaves, drum rolling, refuelling and storm transition.
+  Risks include beach access, loose props, drum handling elsewhere and early story progression.
+  Before the ramp revision, 11 planted bugs caught and 10 beach/storm scenarios passed
+  (see `notes/boat/job3_result.md`).
+- Replaced the old access at z=575 with a slipway at 585 and an inland apron. Changed
+  rolling speed, slope response and ground following. The post-change boat11_world,
+  boat11_mech and photo8_world run passed. The new smooth_ramp_roll check measures
+  progress across the promenade edge.
+- Corrected the recorded route to use the new opening. Trial and recording both passed
+  seven steps. P1 carried the drum 5.8 m clear of the boat, then rolled it twice to
+  within 0.91 m of the fuel cap. No hits. Pouring triggered the storm. See
+  `notes/boat/job4_result.md` and `appdata/videos/boat11_puzzle_only.mp4`.
+
 ## 2026-12-10 #10 The store shutter / Chai for the Shutter (Bessi beach rebuild, Jobs 1-4, branch `g19`: `306f489`, `ae18835`, `3c07622`, `aa7179c`)
 - **What changed:**
   - **Job 1 (`306f489`) — Lived-in Bessi Stores, Bolted Chain Pulley, Chai Kitchen Props & Fixed Arrival Jump:**

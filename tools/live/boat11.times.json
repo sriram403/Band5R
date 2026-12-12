@@ -1,0 +1,44 @@
+{
+ "01_arrive_and_note": {
+  "date": "2026-12-12",
+  "game_s": 7.65,
+  "hash": "16303edf73f0c6ca",
+  "run": "boat11_20261212_114631_7012"
+ },
+ "02_untie_and_clear_sand": {
+  "date": "2026-12-12",
+  "game_s": 9.65,
+  "hash": "4a81ab0e971fc2ae",
+  "run": "boat11_20261212_114631_7012"
+ },
+ "03_pry_and_tuck_rollers": {
+  "date": "2026-12-12",
+  "game_s": 16.25,
+  "hash": "e67dbbb5abe2c235",
+  "run": "boat11_20261212_114631_7012"
+ },
+ "04_naresh_wrong_splash_and_redirect": {
+  "date": "2026-12-12",
+  "game_s": 8.4,
+  "hash": "63609939a8f63525",
+  "run": "boat11_20261212_114631_7012"
+ },
+ "05_three_wave_heaves": {
+  "date": "2026-12-12",
+  "game_s": 23.75,
+  "hash": "516fe37e10b34d35",
+  "run": "boat11_20261212_114631_7012"
+ },
+ "06_barrel_roll_smooth_ramp_to_van": {
+  "date": "2026-12-12",
+  "game_s": 28.183,
+  "hash": "2eb84d8c1e2b3ac2",
+  "run": "boat11_20261212_115427_10624"
+ },
+ "07_pour_fuel_and_storm": {
+  "date": "2026-12-12",
+  "game_s": 11.334,
+  "hash": "3c6ea7fec4eb4421",
+  "run": "boat11_20261212_115427_10624"
+ }
+}

@@ -1,4 +1,4 @@
-"""Prove #11 ("The upturned boat") checks against all 11 planted bugs.
+"""Prove #11 ("The upturned boat") checks against all 12 planted bugs.
 
 Each row maps a plant (FindingNaresh/scripts/core/Plant.gd) to its focused scenario
 (boat11_world or boat11_mech) and the exact check id(s) it must break. A row is
@@ -13,7 +13,7 @@ muted, nothing on C:), watches each child process, kills hung runs by exact PID,
 and writes both text and JSON summary reports to appdata/method/.
 
 Usage:
-    python tools/method/prove_boat11.py                      # clean + all 11 plants (2 lanes)
+    python tools/method/prove_boat11.py                      # clean + all 12 plants (2 lanes)
     python tools/method/prove_boat11.py b11_ignore_wave      # specific plant(s) or scenario
     python tools/method/prove_boat11.py --lanes 1            # serial mode
 """
@@ -34,6 +34,7 @@ OUT_JSON = os.path.join(ROOT, "appdata", "method", "prove_boat11.json")
 LOGS = os.path.join(ROOT, "appdata", "method", "prove_boat11")
 
 ROWS = [
+    ("b11_freeze_release", "boat11_world", ["b11/drop_lands", "b11/throw_lands"]),
     ("b11_skip_rope", "boat11_world", ["b11/rope_gate"]),
     ("b11_skip_sand", "boat11_world", ["b11/sand_gate"]),
     ("b11_tuck_unpried", "boat11_world", ["b11/unpried_roller_blocked"]),

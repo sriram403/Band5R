@@ -6,11 +6,8 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] **#11 The upturned boat (N2, Bessi beach): handed to a fresh Gemini 4 Neon (high) thread (the user: A, 2026-12-10 12:34 IST).**
-      Hand-over + LIVE STATUS: `notes/handoff_boat.md`. Three-gate order: inspect built upturned boat
-      (`BessiTasks.gd` `_boat` / `_n2`, `DevMenu` row 11, `t_boat`) -> Gate 1 proposal (10/10, repeats, S-ideas, A/B
-      questions) -> Gate 2 role view -> Gate 3 build in dedicated worktree on D: (`../boat`, `g20`) + planted-bug
-      proofs + fresh recorded walk.
+- [x] #11 The upturned boat, g20, 2026-12-12. User approved after the drum release fix.
+      See notes/boat/job4_result.md and notes/boat/drum_release_result.md.
 - [x] **#10 The store shutter / Chai for the Shutter (N1, Bessi beach): APPROVED, MERGED into `main` (`60d10cd`) and pushed (2026-12-10, Gemini 4 Neon high).**
       User watched the `01:12` unbroken clean video and play-tested (`A`), approving merge, push, cleanup, and #11 hand-off.
       Built in ~1 h 35 min across 4 fresh Neon jobs: lived-in Bessi Stores (`6.5x3.4x7.6 m`, tiled floor, bolted chain pulley,

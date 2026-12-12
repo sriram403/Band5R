@@ -62,5 +62,17 @@ Catalog of the rest: `D:\mine\Agentics\Skills\README.md`.
 - **No merge into `main`, no push, no deletes without user OK** (commit by exact file name `git add -- <files>` with `Co-Authored-By: Gemini 4 Neon <noreply@google.com>`).
 - **Nothing on C:.** Keep `TODO.md`, `ROUGH_NOTES.md`, `CHANGE_LEDGER.md`, `POLISH.md`, and this file's LIVE STATUS current.
 
-# LIVE STATUS (2026-12-10 12:36 IST): handed off to fresh Gemini 4 Neon (high) thread for Puzzle #11 ("The upturned boat"); nothing running
-- Next action: load the 5 skills in §1, read §2's notes + `BessiTasks.gd` (`_boat` / `_n2`) / `DevMenu.gd` row 11 / `PlayTest.gd` `t_boat`, run one short watched live inspection of what's already built for "The upturned boat", and present Gate 1 (the 10 / 10 proposal) to the user.
+# LIVE STATUS (2026-12-12) User approved #11 with the drum release fix
+
+Open Play.bat, F1 > Puzzles > The upturned boat. Both fresh runs passed all seven
+steps. Reviewed all four video grids. See notes/boat/job4_result.md for timing and
+limitations. Watch appdata/videos/boat11_puzzle_only.mp4 at 01:16 for both ramps.
+The video predates the final drop and throw fix. The user waived another recording.
+See notes/boat/drum_release_result.md for release checks between heaves.
+
+## Prior progress
+- User feedback (17:00 IST): *"the ramp is not good enough to rool the can, keep the ramp smooth and clean"* -> stopped Job 4 mid-run; replaced steep `1.8 m` `z=575` step with wide `10.6 m` x `6.0 m` smooth concrete Boatyard Slipway Ramp at `z = 585.0` directly in line with Boat `"12"` + matching `5.5 m` inland promenade-to-grass apron + upgraded `FuelDrum.gd` slope-friendly rolling physics + new `[b11/smooth_ramp_roll]` check in `boat11_mech`.
+- Half-hour report #2 (16:48 IST): Job 3 done (`d5cbf7f`, 11/11 proofs PROVED, 10/10 regressions PASS); Job 4 running the real-input co-op walkthrough right now (~10–15 min left); frame inspection & handover next; nothing needed from user.
+- Half-hour report #1 (14:07 IST): Job 1 done & verified; Job 2 mid-build (~20 min left), Job 3 (proofs) next, nothing needed from user.
+- Note (14:33 -> 16:18 IST): Job 3 paused on quota after writing code; resumed 16:18 IST as Job 3b and finished at 16:31 IST (`d5cbf7f`).
+- Done: Gate 1 + Gate 2 agreed; Job 1 (`e6abb27`, 20 min, 5/5 PASS); Job 2 (`4b8f967`, 26 min, 4/4 shots clean, 7/7 PASS); Job 3 (`d5cbf7f`, 13 min active, 11/11 planted-bug proofs PROVED, 10/10 Bessi + Storm regressions PASS, both referee polish catches verified).
