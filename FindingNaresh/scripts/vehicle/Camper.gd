@@ -575,9 +575,22 @@ func _build_service() -> void:
 	var inlet := Build.interact_area(Vector3(0.7, 0.8, 0.9), Vector3(-1.45, 1.40, 1.9), "", func(_p): pass, "FuelInlet")
 	inlet.remove_meta("prompt")
 	inlet.set_meta("prompt", "Fuel filler")
-	inlet.set_meta("prompt_fn", func(_p) -> String: return "")
+	inlet.set_meta("prompt_fn", func(_p) -> String:
+		var d := _nearby_fuel_drum()
+		if d != null and fuel < FUEL_CAPACITY - 0.1:
+			return "Hold to pour from fuel drum  -  tank %d / %d L, drum %d L" % [int(fuel), int(FUEL_CAPACITY), int(round(d.litres))]
+		return "")
 	inlet.set_meta("blocked_fn", func() -> String:
+		var d := _nearby_fuel_drum()
+		if d != null:
+			if fuel >= FUEL_CAPACITY - 0.1:
+				return "Tank is full"
+			return ""
 		return "Fuel filler  -  %d of %d L. Bring a fuel can." % [int(fuel), int(FUEL_CAPACITY)])
+	inlet.set_meta("hold_fn", func(_p, dt: float):
+		var d := _nearby_fuel_drum()
+		if d != null and fuel < FUEL_CAPACITY - 0.1:
+			pour_fuel(d, dt))
 	inlet.set_meta("held_prompt_fn", func(_p, item) -> String:
 		if item.kind != "fuel_can":
 			return ""
@@ -882,6 +895,23 @@ func _build_tyre_service() -> void:
 					spare_available = false
 				refresh_tyre_visuals())
 	_body_root.add_child(nuts)
+
+
+## Nearby unheld FuelDrum resting next to the filler cap (within 2.6 m horizontally)
+## so a solo or co-op player who rolled the drum beside the van can pour directly.
+func _nearby_fuel_drum() -> FuelDrum:
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var fp := filler_point()
+	for n in tree.get_nodes_in_group("carryable"):
+		if n is FuelDrum:
+			var d := n as FuelDrum
+			if d.stowed_in == null and not d.freeze and d.litres > 0.05:
+				var hdist := Vector2(d.global_position.x - fp.x, d.global_position.z - fp.z).length()
+				if hdist <= 2.6 and absf(d.global_position.y - fp.y) <= 2.5:
+					return d
+	return null
 
 
 ## One tick of pouring a can into the tank; returns the litres that went in.

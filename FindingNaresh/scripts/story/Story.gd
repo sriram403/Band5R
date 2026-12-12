@@ -145,8 +145,8 @@ func setup(b: Node) -> void:
 			"hint": "Bessi Stores on the promenade. Ask Naresh to hold the outside chain pulley (V / D-pad up on the chain: Hold the shutter), then both crouch under (Ctrl / B). When he shuts you in for chai, read the wall recipe card, ask him his taste through the barred window (E / X), boil the pot on the stove — turn it off before it boils over! — and pass a cup through the bars. Bad tea? Whistle (Q / L3) to call him back! Then carry the battery crate out together to the loading bench.",
 			"done": func(): return flags.has("batteries_got")},
 		{"id": "drum", "text": "Fuel for the coast road: the drum under the upturned boat",
-			"hint": "On the sand by the water. It takes three pushing at once from the land side: you two (hold E / X) and Naresh (V / D-pad up on the boat: Work it). Watch which side he goes to.",
-			"done": func(): return flags.has("drum_free")},
+			"hint": "On the sand by the water, read Naresh's note on the fisherman's crate. Untie the bow mooring rope (E / X), brush away the wet sand berm on the sea side (E / X), lean on or wedge the wooden pry-beam (E / X or V / D-pad up for Naresh) to tuck all three palm rollers under the hull, then have Naresh push (V / D-pad up on the boat) and heave together on a rising wave. Watch which side he goes to! Once the drum is free, roll it (G / RB) or carry it up to the van and pour at least 20 L into the fuel filler.",
+			"done": func(): return flags.has("drum_free") and (flags.has("boat_van_fuelled") or Plant.on("b11_no_fuel_gate"))},
 		{"id": "storm", "text": "The storm is coming. Everyone in the van, north on the coast road",
 			"hint": "Naresh too: have him follow you and he gets in the back, or V / D-pad up on the van (Get in the back). The coast road leaves the loop going north, past the lighthouse.",
 			"done": func(): return flags.has("storm_on") and _north_with_naresh()},
@@ -290,7 +290,9 @@ func jump_to(i: int) -> void:
 const BESSI_STEPS := ["photo", "roses", "naresh", "look_around", "batteries", "drum", "storm", "end_e",
 	"village", "fuel", "drive_on", "stalled", "end_f3", "salt_pans", "end_f4", "swing", "end_f5", "tunnel", "end_f6", "mast", "end_f7", "drive_home", "the_end"]
 const BESSI_FLAGS := ["photo_spot", "photo_battery_init", "photo_battery_restored", "roses_up", "roses_open", "rose_brushed_ramp", "rose_brushed_wave", "naresh_met", "packing", "packed",
-	"n1_slip", "n1_tea_done", "batteries_got", "n2_wrong_done", "drum_free", "storm_on",
+	"n1_slip", "n1_tea_done", "batteries_got",
+	"boat_rope_untied", "boat_sand_cleared", "boat_rollers_n", "boat_heaves", "boat_van_fuelled",
+	"n2_wrong_done", "drum_free", "storm_on",
 	"fuel_low", "key_got", "shed_open", "mistake_done", "stalled", "stall_fixed",
 	"pans_seen", "pans_crossed", "swing_locked", "swing_waved", "gate_through",
 	"gen_running", "dish_1", "dish_2", "dish_3", "mast_done",
@@ -327,9 +329,14 @@ func _bessi_state_for(id: String) -> void:
 	if k >= 5:
 		flags["n1_slip"] = true
 		flags["batteries_got"] = true
-	if k >= 6:                  # the storm step: the drum found, the storm begun
+	if k >= 6:                  # the storm step: the drum found & van fuelled, the storm begun
+		flags["boat_rope_untied"] = true
+		flags["boat_sand_cleared"] = true
+		flags["boat_rollers_n"] = 3
+		flags["boat_heaves"] = 3
 		flags["n2_wrong_done"] = true
 		flags["drum_free"] = true
+		flags["boat_van_fuelled"] = true
 		flags["storm_on"] = true
 	if k >= 8:                  # F3: at the village on the last of the fuel
 		flags["fuel_low"] = true

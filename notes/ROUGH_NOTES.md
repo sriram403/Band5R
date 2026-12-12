@@ -244,6 +244,14 @@ read it before starting something similar.**
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
 
+- 2026-12-12. We assumed players first grab the drum after all three heaves.
+  They can reach it after one, when the boat used to pin it again on release.
+  Pin only at setup. Test both drop and throw as soon as the item is reachable.
+
+- 2026-12-12, boat ramp. The isolated roll passed, but the walk still aimed at the old
+  opening 10 m away. Check the route in both the generator and generated walk whenever
+  an entrance moves. Watch the drum from its release through the pour before sign-off.
+
 The user (2026-10-02): a person remembers their mistakes on one problem and
 is careful not to repeat them on the next. Models don't learn while they work
 (no online learning: the weights don't change), so this log simulates it.

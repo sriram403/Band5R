@@ -1,0 +1,1194 @@
+{
+ "name": "boat11",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "call",
+   "fn": "p2_pad",
+   "args": []
+  }
+ ],
+ "steps": [
+  {
+   "name": "01_arrive_and_note",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The upturned boat"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-0.3, 0.55, -0.4)"
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(2.8, 1.5, -6.2)"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-4.2, 0.0, -1.7)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-3.2, 0.0, -4.8)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-1.55, 0.0, -4.6)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat_note.global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').bow_rope.global_position + Vector3(0.0, 0.55, 0.20)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "arrived at upturned boat haul-out spot and read Naresh's note",
+     "expr": "boot.story.current()['id'] == 'drum' and not get_tree().get_first_node_in_group('bessi_tasks').boat.is_done",
+     "within": 35
+    }
+   ]
+  },
+  {
+   "name": "02_untie_and_clear_sand",
+   "tspeed": 1,
+   "max": 55,
+   "do": [
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-7.8, 0.0, -7.2)",
+     "arrive": 0.55,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-4.2, 0.0, 1.5)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-1.8, 0.0, 3.8)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(2.5, 0.0, 3.8)",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(2.65, 0.0, 0.35)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').sand_berm.global_position + Vector3(0.0, 0.35, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.9
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(2.5, 0.0, 3.8)",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-1.8, 0.0, 3.8)",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-4.0, 0.0, 0.2)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-3.6, 0.0, -0.85)",
+     "arrive": 0.45,
+     "max": 12
+    }
+   ],
+   "expect": [
+    {
+     "name": "bow mooring rope untied and seaward wet sand berm cleared",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_rope_untied and get_tree().get_first_node_in_group('bessi_tasks').boat_sand_cleared",
+     "within": 45
+    }
+   ]
+  },
+  {
+   "name": "03_pry_and_tuck_rollers",
+   "tspeed": 1,
+   "max": 80,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').pry_pivot.global_position + Vector3(-1.45, 0.15, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_pry_wedged",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-6.2, 0.0, -1.8)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').rollers[0].global_position + Vector3(0.05, 0.0, 0.82)",
+     "arrive": 0.3,
+     "max": 10
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').rollers[0].global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "p1().held == get_tree().get_first_node_in_group('bessi_tasks').rollers[0]",
+     "max": 3.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-6.2, 1.45, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-6.2, 0.0, -1.2)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-4.8, 0.0, 0.35)",
+     "arrive": 0.55,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-3.05, 0.0, 0.2)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.6, 0.45, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_rollers_placed >= 1 and p1().held == null",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-2.9, 0, -1.4)",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-8.6, 0.0, -7.2)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').rollers[2].global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "until",
+     "expr": "p2().held == get_tree().get_first_node_in_group('bessi_tasks').rollers[2]",
+     "max": 3.0
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-6.5, 1.45, -1.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-6.6, 0.0, -2.2)",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-5.0, 0.0, 1.4)",
+     "arrive": 0.55,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-3.05, 0.0, 1.55)",
+     "arrive": 0.45,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.6, 0.45, 1.3)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_rollers_placed >= 2 and p2().held == null",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-2.5, 0, 2.85)",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').rollers[1].global_position + Vector3(0.35, 0.0, -0.95)",
+     "arrive": 0.45,
+     "max": 14
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').rollers[1].global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "p1().held == get_tree().get_first_node_in_group('bessi_tasks').rollers[1]",
+     "max": 3.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-3.05, 1.45, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-3.05, 0.0, -0.35)",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.6, 0.45, -0.3)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_rollers_placed == 3 and p1().held == null",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "all 3 palm rollers tucked under pried hull and wedge popped clear",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_rollers_placed == 3 and not get_tree().get_first_node_in_group('bessi_tasks').boat_pry_wedged",
+     "within": 75
+    }
+   ]
+  },
+  {
+   "name": "04_naresh_wrong_splash_and_redirect",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-2.5, 0.0, -0.45)",
+     "arrive": 0.4,
+     "max": 10
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(-2.5, 0.0, 0.75)",
+     "arrive": 0.4,
+     "max": 10
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(0.0, 0.70, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(0.0, 0.70, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "job",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(0.0, 0.70, 0.0)",
+     "job": "work"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').naresh_wrong and boot.naresh.global_position.x > get_tree().get_first_node_in_group('bessi_tasks').boat.global_position.x + 1.0",
+     "max": 12.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 0.9, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 0.9, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').naresh_splashes >= 1",
+     "max": 10.5
+    },
+    {
+     "do": "wait",
+     "s": 1.3
+    },
+    {
+     "do": "job",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(0.0, 0.70, 0.0)",
+     "job": "work"
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').naresh_wrong and get_tree().get_first_node_in_group('bessi_tasks')._naresh_pushing_land_side(boot.naresh)",
+     "max": 14.0
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Naresh splashed by sea wave and redirected to landward push side",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').naresh_wrong and get_tree().get_first_node_in_group('bessi_tasks').naresh_splashes >= 1 and get_tree().get_first_node_in_group('bessi_tasks')._naresh_pushing_land_side(boot.naresh)",
+     "within": 40
+    }
+   ]
+  },
+  {
+   "name": "05_three_wave_heaves",
+   "tspeed": 1,
+   "max": 60,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.2, 0.55, -0.3)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.2, 0.55, 0.5)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').boat_wave_surge and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 5.0
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').ready_hands() >= 3",
+     "max": 3.0
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_wave_surge and get_tree().get_first_node_in_group('bessi_tasks')._heave_cd <= 0.0 and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 10.0
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_heaves >= 1 and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 4.5
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-2.35, 0.0, -0.45)",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-2.35, 0.0, 0.75)",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.2, 0.55, -0.3)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.2, 0.55, 0.5)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').boat_wave_surge and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 5.0
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_wave_surge and get_tree().get_first_node_in_group('bessi_tasks')._heave_cd <= 0.0 and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 10.0
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.15
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_heaves >= 2 and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 4.5
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-2.35, 0.0, -0.45)",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-2.35, 0.0, 0.75)",
+     "arrive": 0.4,
+     "max": 8
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.2, 0.55, -0.3)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').boat.global_position + Vector3(-0.2, 0.55, 0.5)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').boat_wave_surge and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 5.0
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_wave_surge and get_tree().get_first_node_in_group('bessi_tasks')._heave_cd <= 0.0 and not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 10.0
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.15
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_heaves == 3 and get_tree().get_first_node_in_group('bessi_tasks').boat.is_done",
+     "max": 4.5
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks')._boat_base + Vector3(8.0, 6.5, -8.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').drum.global_position + Vector3(0.0, 0.40, 0.0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.8
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks')._boat_tween_active",
+     "max": 3.0
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "3 wave-timed heaves launched Boat 12 flush into surf, gulls scattered, 40 L drum free",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_heaves == 3 and get_tree().get_first_node_in_group('bessi_tasks').boat.is_done and boot.story.flags.has('drum_free') and get_tree().get_first_node_in_group('bessi_tasks').gulls_scattered and get_tree().get_first_node_in_group('bessi_tasks').dry_heave_fails == 0",
+     "within": 55
+    }
+   ]
+  },
+  {
+   "name": "06_barrel_roll_smooth_ramp_to_van",
+   "tspeed": 1,
+   "max": 115,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1902,
+      0,
+      589
+     ],
+     "arrive": 0.6,
+     "max": 8
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1907.6,
+      0,
+      583.5
+     ],
+     "arrive": 0.45,
+     "max": 8
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').drum.global_position + (Vector3(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.x - 1873, 0, get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.z - 585).normalized() * 1.35)",
+     "arrive": 0.25,
+     "max": 8
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('bessi_tasks').drum.global_position + Vector3(0, 0.4, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "p1().held == get_tree().get_first_node_in_group('bessi_tasks').drum",
+     "max": 1.5
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": [
+      1873,
+      0.35,
+      585
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1901.5,
+      0,
+      585
+     ],
+     "arrive": 0.25,
+     "max": 12
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "p1().held == null",
+     "max": 1.5
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    },
+    {
+     "do": "job",
+     "who": 1,
+     "at": "expr:boot.naresh.global_position + Vector3(0, 1, 0)",
+     "job": "follow"
+    },
+    {
+     "do": "until",
+     "expr": "boot.naresh.leader == p1()",
+     "max": 2
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').drum.rolling",
+     "max": 8.0
+    },
+    {
+     "do": "call",
+     "fn": "log_line",
+     "args": [
+      "expr:'DRUM ' + str(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position) + ' P1 ' + str(p1().global_position)"
+     ]
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').drum.global_position + (Vector3(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.x - 1873, 0, get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.z - 585).normalized() * 1.25)",
+     "arrive": 0.3,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:p1().head.global_position + Vector3(0, -1.6, 0) + (Vector3(1873 - get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.x, 0, 585 - get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.z).normalized() * 5.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "tap",
+     "key": "G"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').drum.rolling",
+     "max": 1.0
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1870,
+      0,
+      589
+     ],
+     "arrive": 0.7,
+     "max": 16
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": [
+      1874,
+      0.3,
+      585
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').drum.rolling",
+     "max": 8.0
+    },
+    {
+     "do": "call",
+     "fn": "log_line",
+     "args": [
+      "expr:'DRUM ' + str(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position) + ' P1 ' + str(p1().global_position)"
+     ]
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:get_tree().get_first_node_in_group('bessi_tasks').drum.global_position + (Vector3(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.x - 1837.18, 0, get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.z - 593.25).normalized() * 1.25)",
+     "arrive": 0.3,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:p1().head.global_position + Vector3(0, -1.6, 0) + (Vector3(1837.18 - get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.x, 0, 593.25 - get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.z).normalized() * 5.0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "tap",
+     "key": "G"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').drum.rolling",
+     "max": 1.0
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1847,
+      0,
+      596
+     ],
+     "arrive": 0.7,
+     "max": 16
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": [
+      1838,
+      2.2,
+      592
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "until",
+     "expr": "not get_tree().get_first_node_in_group('bessi_tasks').drum.rolling",
+     "max": 8.0
+    },
+    {
+     "do": "call",
+     "fn": "log_line",
+     "args": [
+      "expr:'DRUM END ' + str(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position) + ' cap ' + str(camper().filler_point()) + ' hits ' + str(get_tree().get_first_node_in_group('bessi_tasks').drum.bowl_hits)"
+     ]
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1842,
+      0,
+      594.8
+     ],
+     "arrive": 0.6,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1836.5,
+      0,
+      594.8
+     ],
+     "arrive": 0.5,
+     "max": 8
+    }
+   ],
+   "expect": [
+    {
+     "name": "40 L fuel drum barrel-rolled up to van left fuel side (within 2.6 m of FuelInlet)",
+     "expr": "Vector2(get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.x - camper().filler_point().x, get_tree().get_first_node_in_group('bessi_tasks').drum.global_position.z - camper().filler_point().z).length() <= 2.55 and get_tree().get_first_node_in_group('bessi_tasks').drum.bowl_hits == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "07_pour_fuel_and_storm",
+   "tspeed": 1,
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:camper().filler_stand()",
+     "arrive": 0.45,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:camper().filler_point()"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(0, 10, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.25
+    },
+    {
+     "do": "until",
+     "expr": "boot.naresh.global_position.distance_to(p1().global_position) < 38",
+     "max": 8
+    },
+    {
+     "do": "down",
+     "key": "E"
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_van_fuelled and camper().fuel >= 34.0",
+     "max": 9.0
+    },
+    {
+     "do": "up",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:get_tree().get_first_node_in_group('storm_front').root.global_position + Vector3(0, 105, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:get_tree().get_first_node_in_group('roses').centre + Vector3(0, 10, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "until",
+     "expr": "get_tree().get_first_node_in_group('storm_front').started and boot.story.current()['id'] == 'storm'",
+     "max": 6.0
+    },
+    {
+     "do": "wait",
+     "s": 4.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "van fuelled >= 34 L, storm broke over hills, Five Roses sinking, story -> storm",
+     "expr": "get_tree().get_first_node_in_group('bessi_tasks').boat_van_fuelled and camper().fuel >= 34.0 and get_tree().get_first_node_in_group('storm_front').started and boot.story.current()['id'] == 'storm' and get_tree().get_first_node_in_group('roses').phase in ['sinking', 'gone'] and get_tree().get_first_node_in_group('storm_front').flashes > 0 and boot.naresh.said_since('we should go north', 0)",
+     "within": 40
+    }
+   ]
+  }
+ ]
+}
