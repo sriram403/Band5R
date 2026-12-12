@@ -18,3 +18,5 @@ Live status and evidence in [village notes](notes/handoff_village.md).
 - Dec 12, 9.51 pm IST. Cab, solo and suspended saves passed. Fixed viewer access denial and two camera traps. Wider shared-system check running, then crane-only recording. Nothing needed.
 
 - Dec 12, 9.21 pm IST, started 8.55 pm. Truck lift, overweight refusal, alignment correction and ice relocation passed. Work helper building cab controls, wipers and horn. Next solo and suspended-load saves. Nothing needed.
+
+In T3 Code, the user requests a new thread after every finished stage (2026-12-12). Hand off the next agreed task automatically on the same account, verify it started, link it and stop the old thread. Keep review gates. Do not chain empty threads.
