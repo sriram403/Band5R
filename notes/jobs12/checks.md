@@ -1,5 +1,18 @@
 # Real Naresh gym checks, local g22
 
+## Workshop manual pull, normal speed
+
+GYM=workshop LANE=b NO_MAKE=1 bash tools/record_walk.sh pull12 --fresh
+passed four steps on a private test desktop. Run pull12_20261212_221812_14424,
+31 inputs, zero dropped. P1 starts aimed at the winch. Hold E for 3.2 s,
+release for 1.96 s, resume to full travel. Checks include wheel angle,
+platform position and shortening cable. The first handle obscured the load
+in P1's view, so the handle moved left and P1 now stands slightly right.
+Both views inspected in appdata/videos_b/pull12.mp4 (20.48 s) and
+appdata/pull12.jpg. Pull 6.56 s, release 9.76 s, resume 11.72 s.
+Godot reported five resources in use at exit after recording. No wider tests.
+Manual pull only. Workshop/Winch drives Workshop/Platform via _pull(amount).
+
 ## Crane gym, normal speed
 
 Use GYM=crane NO_MAKE=1 LANE=b bash tools/record_walk.sh <walk> --fresh.

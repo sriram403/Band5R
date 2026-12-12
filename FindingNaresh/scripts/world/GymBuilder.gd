@@ -16,7 +16,8 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop"]
+const WORKSHOP_SITE := Vector3(-40, 0, 0)
 const CRANE_SITE := Vector3(-40, 0, 0)
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
 ## Stealth gym: a creature at STEALTH_EYE facing the players' side (+Z), cover
@@ -111,6 +112,11 @@ func build() -> Node3D:
 		_creature_gym()
 	if gym == "naresh":
 		_naresh_gym()
+	if gym == "workshop":
+		var workshop := preload("res://scripts/world/Workshop.gd").new()
+		workshop.name = "Workshop"
+		workshop.position = WORKSHOP_SITE
+		world.add_child(workshop)
 	if gym == "crane":
 		var crane := preload("res://scripts/world/HarbourCrane.gd").new()
 		crane.name = "HarbourCrane"
@@ -811,6 +817,8 @@ func _gym_spawns() -> void:
 	poi["homestead"] = Vector3(0, 0, 40)
 	for k in 2:
 		var pos := Vector3(-6.0 - k * 2.0, 0.25, 40.0)
+		if gym == "workshop":
+			pos = WORKSHOP_SITE + (Vector3(0.51, 0.25, 2.0) if k == 0 else Vector3(2.3, 0.25, 1.0))
 		if gym == "crane":
 			pos = CRANE_SITE + (Vector3(0, 0.25, 2.8) if k == 0 else Vector3(-0.45, 0.25, -5.95))
 		if gym == "house" and k == 1:

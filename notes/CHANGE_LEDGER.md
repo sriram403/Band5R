@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 manual workshop pull, 2026-12-12
+
+GymBuilder adds the workshop gym and two on-foot spawns. Workshop.gd
+uses a Workable winch for 2.75 m of one-way travel over six seconds.
+Risk areas are starting aim, wheel rotation, cable length and drift after
+release. All four pull12 checks passed in lane b. See jobs12/checks.md.
+
 ## #12 cab view after entry and restore, 2026-12-12
 
 Independent review identified the wheel and map retaining camera input. Close foot

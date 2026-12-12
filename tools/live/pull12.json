@@ -1,0 +1,34 @@
+{
+ "name":"pull12","tspeed":1,
+ "setup":[
+  {"do":"eval","expr":"boot._on_joy_changed(0,true)"},
+  {"do":"eval","expr":"boot.set_meta('ws',boot.world.get_node('Workshop'))"}
+ ],
+ "steps":[
+  {
+   "name":"Spawn on the winch in split screen","max":6,
+   "do":[{"do":"wait","s":1}],
+   "expect":[{"expr":"(boot.gym == 'workshop' and boot.views[0].visible and boot.views[1].visible and p1().prompt_text.contains('winch') and abs(boot.get_meta('ws').platform.position.x - 4.4) < 0.001)","within":1}]
+  },
+  {
+   "name":"Pull across the yard","max":8,
+   "do":[{"do":"down","key":"E"},{"do":"wait","s":3.2}],
+   "expect":[{"expr":"boot.get_meta('ws').winch.holding_now() and boot.get_meta('ws').platform.position.x < 3.1 and boot.get_meta('ws').platform.position.x > 2.6 and abs(boot.get_meta('ws').wheels[1].rotation.z) > 0.3 and abs(boot.get_meta('ws').line.scale.x + 1.24 - boot.get_meta('ws').platform.position.x) < 0.04","within":0.3}]
+  },
+  {
+   "name":"Release and hold mid travel","max":6,
+   "do":[
+    {"do":"up","key":"E"},{"do":"wait","s":0.16},
+    {"do":"eval","expr":"boot.set_meta('stopped',boot.get_meta('ws').platform.position.x)"},
+    {"do":"eval","expr":"boot.set_meta('wheel',boot.get_meta('ws').wheels[1].rotation.z)"},
+    {"do":"wait","s":1.8}
+   ],
+   "expect":[{"expr":"not boot.get_meta('ws').winch.holding_now() and boot.get_meta('stopped') > 2.5 and boot.get_meta('ws').platform.position.x == boot.get_meta('stopped') and boot.get_meta('ws').wheels[1].rotation.z == boot.get_meta('wheel') and abs(boot.get_meta('ws').line.scale.x + 1.24 - boot.get_meta('stopped')) < 0.001","within":0.3}]
+  },
+  {
+   "name":"Resume to the end of the cable","max":7,
+   "do":[{"do":"hold","key":"E","s":3.2},{"do":"wait","s":1}],
+   "expect":[{"expr":"boot.get_meta('ws').winch.is_done and abs(boot.get_meta('ws').platform.position.x - 1.65) < 0.001 and abs(boot.get_meta('ws').line.scale.x - 0.41) < 0.001","within":0.5}]
+  }
+ ]
+}
