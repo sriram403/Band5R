@@ -70,9 +70,8 @@ extends RefCounted
 ##   frame_push      a small sideways push on every loose item, sized per frame, not per second
 ##   hold_frames     pulling the net on / off timed in frames
 ## The user's desktop (2026-12-01: "tests take over my mouse and keyboard and pop in front"):
-##   focus_grab      (test code) no keyboard guard at launch (tools/run_game.sh skips tools/focus_guard.ps1): the
-##                   window keeps the keyboard ~5 s (walks / recordings: for good), and the hand-back searches only
-##                   below this window, so it can pick another test game; caught by tools/method/focus_check.sh
+##   late_test_input  delay test mode until after gym startup. Boot refuses the attempted capture.
+##   focus_grab      focus_check.sh simulates a foreground sample without taking desktop input.
 ## #7, the coast watchtower (notes/watchtower/spec.md; proved by tools/method/prove_cw.py, each plant alone):
 ##   jump_at_tower   L0: the Puzzles jump's old placement (both at the tower's middle, the van at its ramp)
 ##   jump_no_kit     L0: the jump skips the kit (P2's binoculars, P1's map and napin)
