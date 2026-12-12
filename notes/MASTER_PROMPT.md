@@ -1,6 +1,6 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-12.** Crane ready for review in ../commands. Stop before workshop.
+**Current 2026-12-12.** Crane accepted in ../commands. Workshop next on g22.
 See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
 The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.

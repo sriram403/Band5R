@@ -1,6 +1,17 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-## Crane ready for player review, 9.53 pm IST, Dec 12
+## Workshop next, 9.59 pm IST, Dec 12
+
+User said "everything good" on the crane, then requested a new thread.
+Accepted to continue only. No merge, delete or push. Work account helpers only.
+Workshop has not started. In ../commands g22 inspect the real game and reuse
+GymBuilder._training_winch, Workable.work_by and Naresh's existing commands.
+First prove a hand-operated pull of a wheeled platform along a visible cable
+through a pulley. Then workshop choices, manual and chosen-mark stops, orders
+and checkpoint. Harbour and combined operation follow workshop player review.
+Keep runs focused. User noticed wider checks, explain their purpose before any.
+
+## Accepted crane evidence, 9.53 pm IST, Dec 12
 
 Local g22 only. ../commands/Play.bat > New Game > F1 > Gyms > crane.
 F2 split, Tab switch solo. E/X enter, interact or exit. A/D travel, W/S hoist,
@@ -15,7 +26,7 @@ Independent work reviewer caught wheel and map stealing cab input, now fixed
 and proved with two planted failures. Spectator popup on earlier take fixed in
 both copies. Denied and missing frame checks passed without windows. No manual
 viewer activation. Main has unpublished viewer code. No push or merge authorized.
-Stop for review here. Workshop next after approval.
+Crane review accepted. No gameplay published.
 
 ## Crane in progress, 2026-12-12, started 8.55 pm IST
 
