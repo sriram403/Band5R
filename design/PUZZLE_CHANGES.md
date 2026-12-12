@@ -2099,7 +2099,7 @@ Agreed: full 10 / 10 chai brewing inside closed Bessi Stores (5 real ingredients
 
 ---
 
-## 11. The upturned boat (Bessi beach): *proposed* (2026-12-10, Gemini 4 Neon high)
+## 11. The upturned boat (Bessi beach): approved, merged and pushed (2026-12-12, 953c069)
 
 ### What the beat asks (`BEAT_CHART.md` 30:00–31:00, `design/BESSI.md`, `design/PUZZLES.md` N2)
 Naresh's second teaching puzzle on Bessi beach sand right after #10 (Bessi Stores): free the full 40 L blue fuel drum trapped under a heavy upturned fishing boat beside the waterline so you have fuel for the stormy coast road north. Teaches Naresh's `"work it"` / pushing command — including his classic well-meaning blunder of pushing from the *wrong* (sea) side first until corrected — then hands cleanly into **the Storm** (black wall of rain and lightning over the ghat road behind you, the Five Roses sinking back into the sand, Naresh saying *"My friend says we should go north"*).

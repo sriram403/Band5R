@@ -6,7 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [x] #11 The upturned boat, g20, 2026-12-12. User approved after the drum release fix.
+- [~] #12 The fishing village (R1, the decoy). Fresh thread for Gate 1.
+      Start at notes/handoff_village.md. Check the arrival from #11 as well as the jump.
+- [x] #11 The upturned boat, g20, 2026-12-12. Approved, merged and pushed at 953c069.
       See notes/boat/job4_result.md and notes/boat/drum_release_result.md.
 - [x] **#10 The store shutter / Chai for the Shutter (N1, Bessi beach): APPROVED, MERGED into `main` (`60d10cd`) and pushed (2026-12-10, Gemini 4 Neon high).**
       User watched the `01:12` unbroken clean video and play-tested (`A`), approving merge, push, cleanup, and #11 hand-off.
