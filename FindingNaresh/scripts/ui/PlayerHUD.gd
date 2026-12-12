@@ -35,6 +35,7 @@ var phone_panel: PhonePanel
 var _objective: Label
 var _objective_hint: Label
 var wheel: CommandWheel
+var _naresh_plan: Label
 var _speech: Label
 var _speech_t := 0.0
 var speech_text := ""              ## the last line heard (tests read it)
@@ -225,6 +226,15 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	wheel = CommandWheel.new()
 	wheel.player = p
 	add_child(wheel)
+	_naresh_plan = _label(16, Color(0.72, 1.0, 0.72))
+	_naresh_plan.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_naresh_plan.offset_left = -302
+	_naresh_plan.offset_right = -18
+	_naresh_plan.offset_top = 12
+	_naresh_plan.offset_bottom = 90
+	_naresh_plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_naresh_plan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_naresh_plan)
 
 	# head-butted: stars circling the middle of your view
 	_stars = StarsRing.new()
@@ -332,9 +342,31 @@ func dismiss_note() -> bool:
 	return true
 
 
+func _plan_text() -> String:
+	var nz := get_tree().get_first_node_in_group("naresh") as Naresh
+	if nz == null or not nz.planning_enabled or player.dev == null:
+		return ""
+	if nz.plan_started_t > 0.0:
+		return "Naresh • Go started"
+	var d := player.dev
+	if nz.plan_editor == -1:
+		return "[%s] Plan for Naresh" % d.glyph("headlights") if player.seat == null else ""
+	var status := "Go queued" if nz.go_pending else "Choosing a spot"
+	var text := "P%d • Naresh • %s" % [nz.plan_editor + 1, status]
+	if nz.plan_editor == player.index:
+		if player.seat != null:
+			return text + "\nContinue on foot"
+		if nz.go_pending:
+			text += "\n[%s] Start   [%s] Cancel" % [d.glyph("swap_seat"), d.glyph("headlights")]
+		else:
+			text += "\nAim at ground   [%s] Queue   [%s] Cancel" % [d.glyph("command"), d.glyph("headlights")]
+	return text
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
+	_naresh_plan.text = _plan_text()
 	if _note_time > 0.0:
 		_note_time -= delta
 		if _note_time <= 0.0:

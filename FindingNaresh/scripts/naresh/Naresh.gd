@@ -70,6 +70,12 @@ var taken_near := ""              ## where he was left, while TAKEN
 var knocked_t := 0.0
 var sitting := false              ## cross-legged in the fifth rose, waiting (E4)
 var commands_given := 0           ## every command counts (the boat: told again, E6)
+## Local Naresh gym only. Both views share one editor and a fixed world point.
+var planning_enabled := false
+var plan_editor := -1
+var go_pending := false
+var pending_point := Vector3.ZERO
+var plan_started_t := 0.0
 var last_whistle_react_ms := -1   ## #9 S2: last time he waved back at a whistle
 var last_pose_ms := -1            ## #9 S3: last time he struck a camera pose
 var pose_t := 0.0                 ## s remaining in camera pose ("Get both of us!")
@@ -111,6 +117,8 @@ var _step_phase := 0.0
 
 func _ready() -> void:
 	add_to_group("naresh")
+	var session := get_node_or_null("../..")
+	planning_enabled = session != null and session.get("gym") == "naresh" and NetCoop.wanted() == ""
 	collision_layer = 2
 	collision_mask = 1 | 8 | Carryable.LAYER | 64
 	floor_max_angle = deg_to_rad(52)
@@ -297,6 +305,28 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	return out
 
 
+func toggle_plan(p: PlayerRig) -> void:
+	if plan_editor != -1 and plan_editor != p.index:
+		p.message.emit("P%d is planning for Naresh." % (plan_editor + 1), 2.0)
+		return
+	plan_editor = p.index if plan_editor == -1 else -1
+	go_pending = false
+	plan_started_t = 0.0
+
+
+func start_plan(p: PlayerRig) -> void:
+	if plan_editor != p.index or not go_pending:
+		return
+	var before := commands_given
+	command(p, "go", null, pending_point)
+	if commands_given == before:
+		p.message.emit("Naresh can't start yet. Try again.", 2.0)
+		return
+	go_pending = false
+	plan_editor = -1
+	plan_started_t = 2.5
+
+
 ## Give him a job (from the wheel). The last command wins.
 func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZERO) -> void:
 	if state == State.TAKEN:
@@ -457,6 +487,8 @@ var _last_state := -1
 var _last_step := -1
 
 func _physics_process(delta: float) -> void:
+	if plan_started_t > 0.0:
+		plan_started_t -= delta
 	if sitting:
 		if _bubble_t > 0.0:
 			_bubble_t -= delta

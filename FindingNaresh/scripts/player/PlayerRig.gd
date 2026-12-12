@@ -1001,7 +1001,17 @@ func _command_controls(delta: float) -> void:
 		elif not dev.held("command"):
 			_wheel_choose(nz)
 		return
-	if nz == null or not dev.just_pressed("command"):
+	if nz == null:
+		return
+	# In this gym L / D-Left and C / LB are free on foot. LB still zooms out.
+	if nz.planning_enabled and seat == null and can_command() and not plan_open:
+		if dev.just_pressed("headlights"):
+			nz.toggle_plan(self)
+			return
+		if nz.plan_editor == index and dev.just_pressed("swap_seat") and not dev.held("zoom"):
+			nz.start_plan(self)
+			return
+	if not dev.just_pressed("command"):
 		return
 	if seat_role == "driver":
 		# on a pad D-Up is the ignition here; only the keyboard's V says why
@@ -1016,6 +1026,11 @@ func _command_controls(delta: float) -> void:
 		message.emit("Too far for Naresh to see what you mean.", 2.5)
 		return
 	var jobs := nz.jobs_for(self, col, pick["point"])
+	if nz.plan_editor == index:
+		if seat != null or jobs.is_empty() or jobs[0]["id"] != "go":
+			message.emit("Aim at a spot on the ground on foot to plan Go.", 2.5)
+			return
+		jobs[0]["label"] = "Queue Go there"
 	if jobs.is_empty():
 		if nz.state == Naresh.State.TAKEN:
 			nz.command(self, "follow")         # he answers from where he was left
@@ -1045,7 +1060,13 @@ func _wheel_choose(nz: Naresh) -> void:
 	var tgt: Node = null
 	if is_instance_valid(wheel_target):
 		tgt = wheel_target as Node
-	nz.command(self, wheel_jobs[sel]["id"], tgt, wheel_point)
+	if nz.plan_editor == index:
+		if seat != null or wheel_jobs[sel]["id"] != "go":
+			return
+		nz.pending_point = wheel_point
+		nz.go_pending = true
+	else:
+		nz.command(self, wheel_jobs[sel]["id"], tgt, wheel_point)
 	Sfx.play_ui("tick", -8.0)
 
 
