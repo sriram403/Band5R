@@ -1,5 +1,10 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12 viewer. Assumed IOException covered a racing picture replacement.
+  Windows also reported access denied in ReadAllBytes during crane12. Keep
+  the previous image, allow replacement while reading and guard the timer.
+  Test denied access and the next good frame without displaying a window.
+
 The user's ask (2026-10-02): note down everything learned or changed, small
 or big, about the code, the problem solving or the game, the moment it
 happens; one rough file just for this. Cleaned up at the end of the project

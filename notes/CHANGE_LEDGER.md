@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Spectator refresh, 2026-12-12
+
+The crane12 viewer showed a Windows access-denied dialog. Allow JPEG replacement
+during reads, retry denied or missing frames and close only the viewer on unexpected
+refresh errors. tools/test_spectator_tick.ps1 reproduces the denied read without a
+window and checks the next successful refresh. Original 960 by 540 frame decoded.
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,
