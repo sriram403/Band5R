@@ -54,8 +54,9 @@ The inconvenience usually lands on the people around him.
    Miss the chance and he wastes the walk. The joke costs time, never a ruined van.
 
 His observations are often excellent even when his proposed solution is terrible.
-The older scripted empty-can mistake is separate. Its place in #12 is still open.
-Controls, co-op editing and the first puzzle to teach the list are still open too.
+The village teaches the shared editable 12-step list. Keep the old empty-can
+mistake for a later genuine fuel need. The village preserves #11 fuel. The old
+refuel sequence below is historical for #12. Controls and editing details await Gate 2.
 
 ## Earlier design and existing behaviour
 

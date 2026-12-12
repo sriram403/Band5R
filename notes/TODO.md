@@ -6,9 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] #12 The fishing village (R1, the decoy). Gate 1 still open. Read design/NARESH.md first.
-      Replace the road boat. Let players discover and delegate a third job during
-      the crane lift. Respect sandbox solutions and both players' perspectives.
+- [~] #12 The fishing village. Gate 1 approved 2026-12-12. Gate 2 role view next.
+      Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
+      Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.
 - [x] #11 The upturned boat, g20, 2026-12-12. Approved, merged and pushed at 953c069.
       See notes/boat/job4_result.md and notes/boat/drum_release_result.md.

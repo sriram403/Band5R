@@ -16,6 +16,12 @@ still beautiful and fun around him, just much less so. The players are never tol
 this; they should feel it through the colour, weather, traffic, sound and events, and
 realise it on the drive home, the moment before the final notification.
 
+## Fishing village decision (2026-12-12)
+
+[Gate 1 for #12](design/PUZZLE_CHANGES.md#12-the-fishing-village) supersedes the
+old village decoy, roof key and forced stall in the return and puzzle notes.
+The truck, winch and optional rescue are approved design, still to build.
+
 ## 2. Story arc
 
 | # | Beat | Mood / colour | What the players learn or do |

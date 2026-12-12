@@ -1,18 +1,12 @@
-# Puzzle #12 | The fishing village (R1, the decoy)
+# Puzzle #12 | The fishing village, the fish truck
 
-## Latest direction, 2026-12-12
+## Gate 1 approved 2026-12-12. Gate 2 next, no build yet.
 
-Read [Naresh](../design/NARESH.md) and [sandbox freedom](PRINCIPLES.md) first.
-Gate 1 revision. The user likes the full crane, ground guide, kingfisher, ordered
-commands and the other recommendations. Replace the boat on the road. A large van
-was suggested. Players must figure out a real third job and time it alongside
-the lift. Generator setup alone finishes too soon. Keep shared and private moments.
-The exact obstruction, third job and revised rescue are open. No Gate 2 yet.
-
-Proposal to discuss only. A refrigerated fish truck has a collapsed rear axle.
-Lift the rear while the guide steadies it and Naresh draws a wheeled platform
-under it with a winch. Let any workable route through count. Keep the fuel earned
-in #11. A separate harbour basket could serve a preventable rescue.
+Read [Naresh](../design/NARESH.md), [sandbox freedom](PRINCIPLES.md) and the
+[approved direction](../design/PUZZLE_CHANGES.md#12-the-fishing-village).
+The user took all recommendations including the refrigerated truck, parallel
+winch job and optional rescue basket. Replace the earlier decoy for this stop.
+The inspection below describes the old game. Preserve existing local edits.
 
 Inspection at c310cf0 is complete. See appdata/videos/village12-look.mp4 (village
 from 0:13), appdata/v12inspection.log and appdata/live_run_v12r.log. All 26 checks

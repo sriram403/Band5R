@@ -2188,3 +2188,27 @@ Accepted: full 10 / 10 "Heave on the Wave" (shaped upturned wooden fishing boat 
   2. **Job 2 — Boat-launch gameplay, wave timing, Barrel Roll & storm hand-off:** rope/sand/pry/roller logic, solo-friendly pry & braced push toggle, Naresh wrong-side splash + redirect, 3 wave-timed terrain-hugging heaves + dry-sand pop-out + storm foreshadowing + gull scatter, permanent Barrel Roll / Drum Bowling, van fuelling -> storm + sinking roses, save/load.
   3. **Job 3 — Automated checks & planted-bug proofs:** dedicated `#11` world & mechanic checks + `Plant.gd` matrix proved red/green + player-height shots + `#8/#9/#10/storm` regression pass.
   4. **Job 4 — Full real-input walk & unbroken 1x recorded video:** watched real-input co-op walk + fresh clean 25 fps video inspected end to end -> hand-over with timestamps & clickable `Play.bat` path.
+
+## 12. The fishing village
+
+Gate 1 approved 2026-12-12. Gate 2 pending. This replaces R1 in RETURN decision 5,
+BEAT_CHART and PUZZLES for the next build. Existing checks still cover the old game.
+Reconcile each changed expectation explicitly before retiring any check with approval.
+
+- A refrigerated fish truck broke its rear axle reversing out of the harbour yard.
+  The goal is passage for the van. Honour clever ways through, including a partial
+  move or a solution without Naresh. Preserve fuel from #11. Save the empty-can
+  gag for a later genuine refuelling opportunity.
+- Full harbour crane with weight, balance, swing, wind, wipers and horn. One player
+  operates it. One rigs the rear and guides it from the ground. Let players lift
+  other suitable objects too. Both players leave the van on the intended route.
+- Investigate platforms, cables and pulleys by hand. Figure out how to winch a
+  suitable wheeled platform under the raised truck. Delegate this third job to
+  Naresh during the lift. Doing it yourself costs actual travel and lost attention.
+- Shared editable 12-step lists, saved lists with new targets, delayed launch, pause,
+  insert a correction and resume. His own comic plans can be edited or declined.
+  Read NARESH.md for the character, instructions and both players' perspectives.
+- Sit together for the kingfisher. Make sitting together reusable. Keep horn replies,
+  local antics and a helpful moment both players witness. His thoughts draw trouble.
+  He may risk himself for a friend. Honour safe instructions. The harbour personnel
+  basket offers an optional rescue. If taken, recover him without resetting the lift.
