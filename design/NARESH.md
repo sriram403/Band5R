@@ -1,9 +1,53 @@
-# Naresh: commands and random acts, design v1 (proposal)
+# Naresh, the heart of the journey
+
+## Character and commands agreed 2026-12-12
+
+Use this for every puzzle from #12 onward and revisit earlier scenes at polish.
+This is design direction. The batch commands below are still to build. Where older
+single-job, random-act or puzzle notes conflict, this section takes precedence.
+
+**Naresh is the main character.** By the end, players should love having travelled
+with him. He loves his people enough to risk his life for a tiny favour. He sees
+nothing disproportionate about that. Play his big, funny choices with sincerity.
+The inconvenience usually lands on the people around him.
+
+- When his mind is free he revisits old troubles. Thinking about one can literally
+  draw that particular trouble back into the world. He has no idea he does this.
+  Let players notice the connection before he does.
+- He can lose sight of the errand over a tiny detail. He loves watching birds and
+  sharing what he sees. Most of these observations help. Sometimes stay with him
+  simply because the world is beautiful. Leave room to look without a countdown.
+- Early on, players hold his hand through decisions. Later they know when to give
+  precise directions, trust him with something difficult, stop a daft idea or
+  stand beside him and watch. Show both his gifts and the trouble over the journey.
+  Vary the rhythm. A quiet scene can stay quiet.
+
+### Give him a list, then say when
+
+1. Prepare several specific instructions without starting any of them. Example only,
+   not a requirement to bring back the village key puzzle. Go over to the shed,
+   pick up the key, unlock the door, go inside, wait there until we come for you.
+2. Players launch the list when ready. He carries out clear orders in sequence,
+   almost flawlessly. No random wandering halfway through. Waiting is a real order.
+3. A box covers the keyhole. He keeps the key and asks, "I can't reach the lock.
+   What do I do?" He could easily move the box. Inventing that extra step is hard.
+4. Insert "Move the box" right there. He moves it, retries the lock and finishes
+   the original list. Keep completed work and the remaining instructions intact.
+   Make the obstacle and the step he is waiting on clear to both players.
+5. Left to invent a plan, he usually fails or takes the long way. "The can's empty.
+   I'll get some seawater. That's liquid too!" Give players time to call him back.
+   Miss the chance and he wastes the walk. The joke costs time, never a ruined van.
+
+His observations are often excellent even when his proposed solution is terrible.
+The older scripted empty-can mistake is separate. Its place in #12 is still open.
+Controls, co-op editing and the first puzzle to teach the list are still open too.
+
+## Earlier design and existing behaviour
 
 One page, for approval. Follows `DESIGN.md` sections 4, 5 and 7, and the original
 spec's Naresh section (finite commands, one scripted mistake, never a soft-lock).
 
-## Who he is, in play
+### Original role
 
 Enthusiastic, confident, well-meaning, unreliable. He really tries to help. He is
 the same kind of being as the creatures, in human form: wherever he is, the world
@@ -11,7 +55,7 @@ tips towards danger, but it is still fun around him. He talks (text only) about
 his friend, who is not there. He is **the third pair of hands** the return trip
 needs, and the reason it is stressful.
 
-## Giving him a job
+### Original single-job proposal
 
 - **Look at something and hold Q** (pad: LB, on foot). A small wheel shows the 1-4
   jobs that make sense for what you look at; let go on one to give it. Tap Q while
@@ -31,7 +75,7 @@ needs, and the reason it is stressful.
 
 That is the whole list (the finite set in `DESIGN.md`). No free text.
 
-## How he does it (the state machine)
+### Original single-job behaviour
 
 `follow -> go_to -> do_job -> report -> idle` plus `wander` (random act) and
 `taken`. He walks with the same controller as the players (so doors, slopes and

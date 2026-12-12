@@ -6,8 +6,10 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] #12 The fishing village (R1, the decoy). Fresh thread for Gate 1.
-      Start at notes/handoff_village.md. Check the arrival from #11 as well as the jump.
+- [~] #12 The fishing village (R1, the decoy). Gate 1 still open. Read design/NARESH.md first.
+      Rethink the stop around his character and ordered commands. The user likes
+      a crane or other big machine clearing the road. No puzzle or fuel change agreed.
+      See notes/handoff_village.md for existing evidence and limits.
 - [x] #11 The upturned boat, g20, 2026-12-12. Approved, merged and pushed at 953c069.
       See notes/boat/job4_result.md and notes/boat/drum_release_result.md.
 - [x] **#10 The store shutter / Chai for the Shutter (N1, Bessi beach): APPROVED, MERGED into `main` (`60d10cd`) and pushed (2026-12-10, Gemini 4 Neon high).**

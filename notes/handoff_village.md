@@ -1,6 +1,17 @@
 # Puzzle #12 | The fishing village (R1, the decoy)
 
-## Live status, 2026-12-12
+## Latest direction, 2026-12-12
+
+Read [Naresh](../design/NARESH.md) first. The user likes clearing the road with a
+crane or another big machine. Rethink Gate 1 around his character. The command list
+is agreed in principle. The rescue, fuel decisions and puzzle are open. No Gate 2 yet.
+
+Inspection at c310cf0 is complete. See appdata/videos/village12-look.mp4 (village
+from 0:13), appdata/v12inspection.log and appdata/live_run_v12r.log. All 26 checks
+passed including saves. A post-storm test drive cut 70 L to 1.3 L in 48 m near the
+village. This was not a continuous #11 replay. Bringing the drum remains untested.
+
+## Earlier inspection brief, 2026-12-12
 
 The user asked for a fresh thread to prepare the next puzzle. Start at Gate 1.
 No #12 proposal or build has been approved. Main includes #11 at 953c069, pushed

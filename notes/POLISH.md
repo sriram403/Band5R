@@ -9,6 +9,19 @@ milestones. **Remind the user of this list** when all the milestones are done
 (Milestone G), or whenever they ask about it. Add to it whenever the user
 agrees a change "for later". When one is built, tick it and say when.
 
+## Travelling with Naresh (user, 2026-12-12)
+
+- [ ] Revisit the whole trip with [Naresh's character notes](../design/NARESH.md),
+      including earlier scenes, the roads between puzzles and the drive after goodbye.
+      Ask players what they miss about him. Where did they trust him, laugh with him,
+      or choose to stop and look at something because he cared about it?
+- [ ] Watch both players' views. Follow his gaze to a bird, hear the pause before
+      his next thought, see a remembered trouble return while he stays oblivious.
+      Keep some moments beautiful without a clue, reward or danger attached.
+- [ ] Replay interruptions. A clear order should earn trust. A blocked step should
+      take one correction without losing the list. Give players time to stop a silly
+      plan. Trim repeated lines or delays that turn affection into irritation.
+
 `[ ]` agreed, not started · `[~]` being built · `[x]` done
 
 ## Test sheets

@@ -5,6 +5,11 @@ holds everything after the demo.
 
 ## 1. Theme
 
+Naresh is the main character. Read [his character and commands](design/NARESH.md)
+before designing the return journey or polishing any scene with him. His thoughts
+can draw old troubles back without his knowing. His love for people and nature
+gives players reasons to slow down and enjoy the trip with him.
+
 Life always holds beauty and danger together, at every point on a gradient. Naresh is
 not evil: he is a being that, wherever he is, skews the gradient towards danger. It is
 still beautiful and fun around him, just much less so. The players are never told
@@ -23,7 +28,7 @@ realise it on the drive home, the moment before the final notification.
 | 5 | A watchtower near the coast: the beach is visible far away. Players stamp their guess on the map and head there. | Grey | Using the map to plan |
 | 6 | **Bessi beach** (inspired by Besant Nagar / Elliot's Beach): empty at dusk, stall lights on, boats, casuarinas, the memorial. The photo clue; supernatural smoke; the **Five Roses** rise from the sand; Naresh is inside the fifth. | Grey dusk | Finding a spot from a photo |
 | 7 | With Naresh: 1-2 fun puzzles that show what he can do and his random acts (good and bad). Then the weather turns and they must leave. | Darkening | Naresh commands |
-| 8 | **The return**, by a different road (the old road is a violent storm that can throw the van; careful players can still get through). No guidance. Fewer puzzles, each using everything learnt; Naresh can solve them faster but chaotically. The creatures and the world can take Naresh: players learn, unprompted, to keep him between them. | Eerie, dark, clouds, rain | Protecting Naresh |
+| 8 | **The return**, by a different road (the old road is a violent storm that can throw the van; careful players can still get through). No guidance. Fewer puzzles, each using everything learnt; Naresh follows a clear plan brilliantly and struggles to invent one. The creatures and the world can take Naresh: players learn, unprompted, to keep him between them. | Eerie, dark, clouds, rain | Protecting Naresh |
 | 9 | Nearing Naresh's home: it brightens. Drop him off; his mother and sister thank them. Hidden reward: if every optional puzzle was done, they get a **tracker** to place on Naresh. | Brightening | |
 | 10 | The drive home: full sun, birds, wind in the grass, the most beautiful the game gets. The players realise the contrast. Near their homes, a phone notification: **Naresh has left his house, heading to LiveStander** (part two). End. | Full vibrance | |
 
