@@ -1,10 +1,10 @@
-# Harbour layout awaiting player review
+# Harbour accepted, Dec 12 at 11.10 pm IST. User said "all good" on 1e48259.
 
 Dec 12, 11.08 pm IST. commands/g22. Skills project-memory, testing-and-verification,
 game-dev, me, two-model-research. Read notes/handoff_village.md, notes/jobs12/checks.md
 and notes/TEST_MILESTONE_F.md. Personal Codex including helpers. Four recordings and
 step_jumps passed. Review clip appdata/videos/harbour12.mp4. No active runs or helpers.
-Next after player acceptance only, new thread for combined operation. No merge or push.
+Next, new thread for combined operation. No merge or push.
 
 # Workshop progress
 

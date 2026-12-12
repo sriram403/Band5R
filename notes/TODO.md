@@ -11,8 +11,8 @@ being built and tested), so this always shows where the work is right now.
       Accepted for continuing. Leave g21 separate. No merge or publication.
 - [x] #12 Crane gym accepted in ../commands. No merge or gameplay push.
 - [x] #12 Workshop accepted on g22. See jobs12/checks.md.
-- [~] #12 Harbour layout and blocked van route tested, awaiting player review.
-- [ ] #12 Combined operation after approval in a fresh thread.
+- [x] #12 Harbour layout and blocked van route accepted.
+- [ ] #12 Combined operation next in a fresh thread.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.
