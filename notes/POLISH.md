@@ -94,6 +94,10 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- Dec 12 crane pre-review, appdata/crane_smoke.log. Driving 40 fps, beach
+  10 fps even with one test game. Both missed earlier in the command stage.
+  No cause assigned. Other smoke checks passed.
+
 - #12 crane gym, lift12 and handling12. Resource warnings on shutdown after
   successful recordings. Cab post partly covers ballast from the driver's seat.
 

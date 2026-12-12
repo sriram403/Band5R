@@ -11,7 +11,7 @@ The leading four walks use the game test pad. Solo and camera walks use keyboard
 | lift12 | Enter, rig rear, lift, hold, lower, detach and leave | 210543_17376 |
 | handling12 | Lift plus wind, braking, capacity, balance and relocated cargo | 211720_15228 |
 | cab12 | Shortcuts and panel, wiper, three horn bursts, swap operators | 212950_6084 |
-| crane12 | Clean signals and partner truck lift | 214220_10764 before view fix |
+| crane12 | Clean signals and partner truck lift | 215242_15932 after view fix |
 | cranesave12 | Tab, orders, restore raised truck and swinging pallet | 213919_1696 |
 | craneview12 | Wheel before entering, map before restoring, aim after both | 214846_19480 |
 

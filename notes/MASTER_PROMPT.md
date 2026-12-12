@@ -1,8 +1,9 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-12.** Start #12 with [the handoff](handoff_village.md) and
+**Current 2026-12-12.** Crane ready for review in ../commands. Stop before workshop.
+See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
-The overhead prototype was rejected. The first-person command playground in commands was accepted for continuing. Build the crane on g22. Stop for review before the workshop, merge or publication.
+The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.
 Follow AGENTS.md for the latest GPT roles and automatic notes-only pushes.
 Older status, model assignments and conflicting push instructions are historical.
 

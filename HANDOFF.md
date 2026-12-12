@@ -2,4 +2,6 @@
 
 Live status and evidence in [village notes](notes/handoff_village.md).
 
+- Dec 12, 9.51 pm IST. Cab, solo and suspended saves passed. Fixed viewer access denial and two camera traps. Wider shared-system check running, then crane-only recording. Nothing needed.
+
 - Dec 12, 9.21 pm IST, started 8.55 pm. Truck lift, overweight refusal, alignment correction and ice relocation passed. Work helper building cab controls, wipers and horn. Next solo and suspended-load saves. Nothing needed.
