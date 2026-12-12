@@ -1,5 +1,22 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Crane ready for player review, 9.53 pm IST, Dec 12
+
+Local g22 only. ../commands/Play.bat > New Game > F1 > Gyms > crane.
+F2 split, Tab switch solo. E/X enter, interact or exit. A/D travel, W/S hoist,
+Space brake, F wipe, Q horn. Pad left stick, B, Y, L3. Panel click or RB.
+F6/F7 save/load. ../commands/appdata/videos_b/crane12.mp4, 36.68 seconds,
+14 steps, 175 inputs, zero dropped. Inspected both views every two seconds.
+00:07 wiper, 00:14 panel horn, 00:17 sling, 00:21 raised, 00:26 release.
+See also handling12 and cranesave12. Test pad only. Rail travel, ice proved,
+nets not tried. Original Naresh 87 checks passed. Smoke 23 scenarios in 196 s,
+only driving and beach speed missed (40 and 10 fps). No full run.
+Independent work reviewer caught wheel and map stealing cab input, now fixed
+and proved with two planted failures. Spectator popup on earlier take fixed in
+both copies. Denied and missing frame checks passed without windows. No manual
+viewer activation. Main has unpublished viewer code. No push or merge authorized.
+Stop for review here. Workshop next after approval.
+
 ## Crane in progress, 2026-12-12, started 8.55 pm IST
 
 User accepted continuing from the playground. No merge or gameplay push.

@@ -10,7 +10,7 @@ being built and tested), so this always shows where the work is right now.
 - [x] Desktop isolation verified on main and g22. See TESTING_METHOD.md before running older copies.
 
 - [x] Shared 12-step list verified in ../commands, g22. Accepted to continue. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
-- [~] #12 The fishing village. Gate 2 approved 2026-12-12. Build and prove the harbour crane in local split screen.
+- [~] #12 Crane gym in ../commands ready for player review. Workshop after acceptance.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.

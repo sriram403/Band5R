@@ -3,9 +3,10 @@
 **Background tests, 2026-12-12.** Use headless tests or tools/run_game.sh on a private Windows desktop. Verify [test desktop] in rendered test logs. Stop if isolation fails. No SHOW, direct Godot windows, global input or focus hand-back. Check each working copy before launching. Rendered --playtest runs start a separate, minimized Finding Naresh spectator by default. Click its taskbar icon or use Alt+Tab to watch. Never activate it for the user. Minimize to stop requesting pictures, or close it without stopping the game. Headless and --nodraw runs have no viewer.
 
 
-**Current 2026-12-12.** Start #12 with [the handoff](handoff_village.md) and
+**Current 2026-12-12.** Crane ready for review in ../commands. Stop before workshop.
+See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
-The overhead prototype was rejected. The first-person command playground in ../commands on g22 was accepted to continue. Next is the crane there, then player review.
+The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.
 Follow AGENTS.md for the latest GPT roles and automatic notes-only pushes.
 Older status, model assignments and conflicting push instructions are historical.
 
