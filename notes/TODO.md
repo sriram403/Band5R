@@ -6,7 +6,7 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] Review ../dev/Play-Naresh.bat on g21 before the crane. [38 checks](village/checks.md) passed. No gameplay merge or push.
+- [ ] Rebuild inside the existing first-person game. Rejected overhead g21 stays unmerged. See [handoff](handoff_village.md).
 - [~] #12 The fishing village. Gate 2 approved 2026-12-12. Start the split-screen command playground.
       Fish truck, crane, guide, Naresh's simultaneous winch job and optional rescue.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.

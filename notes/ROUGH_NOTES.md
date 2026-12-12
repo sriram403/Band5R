@@ -243,6 +243,10 @@ read it before starting something similar.**
   van facing the road.
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
+- #12. Assumed an isolated overhead scene proved the command feature. It replaced the
+  real cameras, movement and actors. The user rejected it. Verify both real player
+  views and one command before expanding tests. A promise in a final reply starts
+  no work. Distinguish intended action from a run actually started.
 - #12. Centering both players hid the trolley behind the east header. Limit camera travel and check the trolley label against the usable canvas. Headless projection returned a different viewport Y. Check against 1600x900 and inspect the recording. Wait for complete scripts before smoke and guard deferred setup before ticking the walk.
 - 2026-12-12 #12 Gate 1. A near-empty F1 jump cannot prove the road used
   the #11 fuel. Started on the post-storm objective just outside the village

@@ -6,7 +6,7 @@ Use Play-Naresh.bat in dev. No existing village cases retired. Local only.
 - Separate checks for editor takeover, retarget, capacity, suggestion, pause, stop, solo hold and save. Normal physics, no accelerated gameplay.
 - Inspect both views in 1600x900 25 fps Movie Maker recording. Is feedback readable, does either player lose track of the task?
 
-## Results on 2026-12-12, g21 2c0f235, awaiting player review
+## Rejected overhead prototype only, 2026-12-12, g21 2c0f235
 
 Local dev/Play-Naresh.bat opens the standalone scene. The village is unchanged.
 Two human spring levers stand in for the eventual simultaneous jobs. No crane yet.

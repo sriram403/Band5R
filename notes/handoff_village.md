@@ -1,6 +1,11 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-**Review pending.** Open ../dev/Play-Naresh.bat or ../dev/appdata/videos/Naresh.mp4. Local g21 2c0f235. [Results](village/checks.md). Wait before crane, merge or gameplay push.
+**Rejected 2026-12-12.** The local g21 overhead demo is separate from the game.
+Do not merge it or cite its 38 checks as proof of the feature. The promised rebuild
+was never started. Gate 2 stands. Use the existing first-person split screen, player
+movement, Naresh and command controls. A small test area can use simple props.
+Before splitting work, launch the real game, verify both views and trace one real
+command end to end. Include that requirement in every builder and reviewer brief.
 
 ## Gate 2 approved, 2026-12-12
 
