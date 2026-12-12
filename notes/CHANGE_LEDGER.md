@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 cab view after entry and restore, 2026-12-12
+
+Independent review identified the wheel and map retaining camera input. Close foot
+overlays on cab entry, including F7. craneview12 failed Cab releases wheel with
+crane_stuck_wheel and Reload frees view with crane_stuck_map. All five steps
+passed with the fix and the operator could aim at Down. Original Naresh gym
+passed 87 checks before this cab-only change. See jobs12/checks.md.
+
 ## Spectator refresh, 2026-12-12
 
 The crane12 viewer showed a Windows access-denied dialog. Allow JPEG replacement

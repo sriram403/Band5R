@@ -1,5 +1,27 @@
 # Real Naresh gym checks, local g22
 
+## Crane gym, normal speed
+
+Use GYM=crane NO_MAKE=1 LANE=b bash tools/record_walk.sh <walk> --fresh.
+See TESTING_METHOD.md for isolation. Each JSON step names its required result.
+The leading four walks use the game test pad. Solo and camera walks use keyboard.
+
+| Walk | Required work | Evidence |
+| --- | --- | --- |
+| lift12 | Enter, rig rear, lift, hold, lower, detach and leave | 210543_17376 |
+| handling12 | Lift plus wind, braking, capacity, balance and relocated cargo | 211720_15228 |
+| cab12 | Shortcuts and panel, wiper, three horn bursts, swap operators | 212950_6084 |
+| crane12 | Clean signals and partner truck lift | 214220_10764 before view fix |
+| cranesave12 | Tab, orders, restore raised truck and swinging pallet | 213919_1696 |
+| craneview12 | Wheel before entering, map before restoring, aim after both | 214846_19480 |
+
+Negative controls, one per run. crane_false_stop failed Coast toward the ballast,
+crane_drop_on_load failed Reload suspended truck, crane_stuck_wheel failed Cab
+releases wheel, crane_stuck_map failed Reload frees view. See appdata/overlayproof.jpg
+for the last pair. Viewer errors use tools/test_spectator_tick.ps1 in both copies.
+
+## Earlier command playground
+
 All walks use the live game, normal speed, no online session. Start the isolated
 naresh gym with GYM=naresh bash tools/run_test.sh live inside hidden Git Bash
 and wait for [test desktop] and [live] ready before sending a fresh walk.

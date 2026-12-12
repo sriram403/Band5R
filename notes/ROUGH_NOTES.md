@@ -1,5 +1,9 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12 crane. Assumed swapping control handlers would release the on-foot
+  overlays. The camera still routed movement to the wheel or map. Clear these
+  on cab entry and restore, and prove the driver can actually aim afterwards.
+
 - Dec 12 viewer. Assumed IOException covered a racing picture replacement.
   Windows also reported access denied in ReadAllBytes during crane12. Keep
   the previous image, allow replacement while reading and guard the timer.

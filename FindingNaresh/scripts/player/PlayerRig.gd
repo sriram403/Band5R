@@ -2659,6 +2659,16 @@ func movement_input() -> Vector2:
 func set_crane_cab(machine: Node3D, at: Transform3D, restoring := false) -> void:
 	crane = machine
 	var aboard := crane != null
+	# Cab controls skip the on-foot handlers that normally dismiss these.
+	if aboard:
+		if not Plant.on("crane_stuck_wheel"):
+			wheel_open = false
+		if not Plant.on("crane_stuck_map"):
+			set_map_open(false)
+		if plan_open:
+			set_plan_open(false)
+		if phone_open:
+			set_phone_open(false)
 	velocity = Vector3.ZERO
 	_plan_vel = Vector2.ZERO
 	bob_offset = Vector3.ZERO

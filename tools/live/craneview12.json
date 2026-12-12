@@ -1,0 +1,17 @@
+{"name":"craneview12","tspeed":1,"setup":[],"steps":[
+ {"name":"Open wheel facing ladder","max":10,
+  "do":[{"do":"wait","s":0.7},{"do":"down","key":"V"},{"do":"wait","s":0.4},{"do":"shot","name":"before_cab"}],
+  "expect":[{"name":"Open wheel facing ladder","expr":"p1().wheel_open and p1().crane == null","within":1}]},
+ {"name":"Cab releases wheel","max":10,
+  "do":[{"do":"tap","key":"E"},{"do":"up","key":"V"},{"do":"wait","s":0.5},{"do":"shot","name":"entered_cab"}],
+  "expect":[{"name":"Cab releases wheel","expr":"p1().crane != null and not p1().wheel_open","within":1}]},
+ {"name":"Save driver then read map outside","max":10,
+  "do":[{"do":"tap","key":"F6"},{"do":"wait","s":0.5},{"do":"tap","key":"E"},{"do":"wait","s":0.6},{"do":"tap","key":"M"},{"do":"wait","s":0.5},{"do":"shot","name":"before_reload"}],
+  "expect":[{"name":"Save driver then read map outside","expr":"p1().map_open and p1().crane == null","within":1}]},
+ {"name":"Reload frees view","max":10,
+  "do":[{"do":"tap","key":"F7"},{"do":"wait","s":0.5},{"do":"shot","name":"restored_cab"}],
+  "expect":[{"name":"Reload frees view","expr":"p1().crane != null and not p1().map_open and not p1().paper_map.visible","within":1}]},
+ {"name":"Look down at panel","max":10,
+  "do":[{"do":"look","by":"input","who":1,"at":"expr:p1().crane.buttons[3].global_position"},{"do":"wait","s":0.4}],
+  "expect":[{"name":"Look down at panel","expr":"p1().crane.aimed == 'Down'","within":1}]}
+]}
