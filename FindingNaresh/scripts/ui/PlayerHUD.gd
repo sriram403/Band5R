@@ -374,6 +374,10 @@ func _plan_text() -> String:
 	var d := player.dev
 	var toggle := d.glyph("headlights")
 	if nz.plan_editor == -1:
+		if player.crane != null:
+			return ""
+		if nz.get_node("../..").get("gym") == "crane":
+			return "[%s] Plan for Naresh" % toggle
 		return "[%s] Plan for Naresh   F6 Save   F7 Load" % toggle if player.seat == null else ""
 	var count := nz.plan_steps.size()
 	var status := "%d/12 queued" % count

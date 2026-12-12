@@ -60,6 +60,7 @@ var bob_offset := Vector3.ZERO
 var cam_roll := 0.0
 
 var seat: Node3D = null                ## non-null while seated in the camper
+var crane: Node3D = null               ## fixed cab, independent of the camper
 var vehicle = null                     ## Camper reference while seated
 var seat_role := ""                    ## "driver" | "passenger"
 var _seat_yaw := 0.0
@@ -394,6 +395,11 @@ func recolor(c: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if dev == null or net_hold:
 		return
+	if crane != null:
+		rotation.y = yaw
+		head.rotation.x = pitch
+		crane.drive(self, delta)
+		return
 	if dev.just_pressed("phone"):
 		set_phone_open(not phone_open)
 	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
@@ -542,7 +548,7 @@ func _process(delta: float) -> void:
 		var shake := Vector3(_shake_rng.randf_range(-1, 1), _shake_rng.randf_range(-1, 1), 0) * 0.035 * (_shake_t / 0.18) if _shake_t > 0.0 else Vector3.ZERO
 		var origin := get_global_transform_interpolated().origin + Basis(Vector3.UP, yaw) * (Vector3(0, eye_height - lunge * 0.3 + rear * 0.3, -lunge + rear) + peek_offset + shake) + bob_offset
 		var av_head := _mesh_root.get_node_or_null("Head") as Node3D
-		if av_head != null and _pose_stand.has("Head") and seat == null and knocked_t <= 0.0:
+		if av_head != null and _pose_stand.has("Head") and seat == null and crane == null and knocked_t <= 0.0:
 			var head0 := (_pose_stand["Head"] as Transform3D).origin
 			if _pose_crouch.has("Head"):
 				head0 = head0.lerp((_pose_crouch["Head"] as Transform3D).origin, _crouch_k)
@@ -2641,6 +2647,28 @@ func _find_interactable(col: Object) -> Node:
 
 
 # --- vehicle -------------------------------------------------------------------
+
+func set_crane_cab(machine: Node3D, at: Transform3D) -> void:
+	crane = machine
+	var aboard := crane != null
+	velocity = Vector3.ZERO
+	_plan_vel = Vector2.ZERO
+	bob_offset = Vector3.ZERO
+	peek_offset = Vector3.ZERO
+	cam_roll = 0.0
+	eye_height = SEATED_EYE if aboard else STAND_HEIGHT - 0.16
+	head.position = Vector3.UP * eye_height
+	yaw = at.basis.get_euler().y
+	pitch = -0.12 if aboard else 0.0
+	head.rotation = Vector3(pitch, 0, 0)
+	global_transform = at
+	(get_node("Collider") as CollisionShape3D).disabled = aboard
+	_set_seated_pose(aboard)
+	reset_physics_interpolation()
+	current_target = null
+	prompt_text = ""
+	prompt_changed.emit("")
+	Sfx.play3d("door_close" if aboard else "door_open", global_position, -4.0)
 
 ## Seating never reparents the player. The body stays in the world with its
 ## collider switched off and is snapped onto the seat marker every physics tick.

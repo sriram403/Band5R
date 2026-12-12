@@ -100,6 +100,9 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
   existing remote. Check all outgoing commits first. If a push would also publish code,
   builds or other unapproved work, ask first. Never force. Work-account gameplay changes
   and fixes still need push approval. This supersedes earlier automatic code-push rules.
+- **Helper accounts (user, 2026-12-12).** Every helper inherits the parent account.
+  Work uses work, personal uses personal. This overrides personal-first and quota
+  fallback instructions. Never cross accounts without the user's explicit approval.
 - **Current game roles (user, 2026-12-12).** Follow game-dev and the model roster in
   two-model-research. GPT 6.3 Astra plans, builds, tests and reviews. Use fresh GPT
   children on low or medium, Standard. No Claude or unrequested switches. Preserve

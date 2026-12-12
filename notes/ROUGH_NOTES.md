@@ -1,5 +1,9 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 12. Following personal-first for the first crane job used a personal helper
+  for a work parent. The user corrected this. Inherit the parent account for
+  every role, verify the provider at launch, never switch on a quota limit.
+
 - Dec 12 crane baseline. Expected the inline shell readiness check to trigger
   the walk. The private desktop was ready but no moves arrived before timeout.
   Use the existing record_walk.sh with GYM and NO_MAKE for an isolated gym

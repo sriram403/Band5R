@@ -6,7 +6,10 @@ Accepted to continue. See jobs12/lift.md, TEST_MILESTONE_E.md crane checks.
 Fresh first12_20261212_205835_12960 in the actual Naresh gym passed four steps.
 Inspected appdata/base_crane.jpg. Real queued point, delayed execution and
 arrival while both players move. No physical pad. Keep the existing views.
-GPT 6.3 Astra Medium Standard, first lift builder on codex, lead on work.
+First lift passed 7/7 in lift12_20261212_210543_17376, inspected appdata/lift_grid.jpg.
+First builder ran on personal. User corrected this. All further helpers inherit
+the parent account (here codexWork), GPT 6.3 Astra Medium Standard.
+Next crane handling and alternate cargo, then cab instruments, solo and saves.
 No merge or gameplay push. Stop after crane video and checks for player review.
 
 ## Playground review evidence, superseded by acceptance above

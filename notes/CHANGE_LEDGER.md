@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## #12 first crane lift, 2026-12-12
+
+New crane gym, cab control and rear sling on a truck pivoting about the front axle.
+Shared player, Naresh and HUD changes risk foot controls and orders. lift12 passed
+seven steps with both views, test pad only. Original gym and smoke due before review.
+Exit cleanup warnings parked. No workshop or harbour integration yet.
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,

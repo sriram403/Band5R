@@ -134,7 +134,7 @@ var _step_phase := 0.0
 func _ready() -> void:
 	add_to_group("naresh")
 	var session := get_node_or_null("../..")
-	planning_enabled = session != null and session.get("gym") == "naresh" and NetCoop.wanted() == ""
+	planning_enabled = session != null and session.get("gym") in ["naresh", "crane"] and NetCoop.wanted() == ""
 	collision_layer = 2
 	collision_mask = 1 | 8 | Carryable.LAYER | 64
 	floor_max_angle = deg_to_rad(52)
