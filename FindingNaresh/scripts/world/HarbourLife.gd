@@ -36,7 +36,10 @@ class QuayWalker extends Creature:
 		# Pace the open shoulder while someone is guarding him.
 		if absf(position.z - (18.0 if near_end else 23.0)) < 0.45:
 			near_end = not near_end
-		return {"goal": get_parent().to_global(Vector3(-1, 0, 18 if near_end else 23))}
+		# Leave the driving lane clear once the rear of the truck is out of the way.
+		var road_open: bool = get_parent().port.guide >= 0.999
+		var shoulder := -4.8 if road_open and not Plant.on("harbour_block_van") else -1.0
+		return {"goal": get_parent().to_global(Vector3(shoulder, 0, 18 if near_end else 23))}
 
 	func _look(dt: float) -> void:
 		if not drawn_by_thought:
@@ -95,6 +98,8 @@ func _physics_process(dt: float) -> void:
 	if listener.drawn_by_thought and (nz == null or nz.state in [Naresh.State.TAKEN, Naresh.State.SEATED] or not nz.planning_enabled):
 		listener.drawn_by_thought = false
 		listener.passive = true
+	if nz != null and nz.bird_after_work and (nz.state != Naresh.State.FOLLOW or not nz.planning_enabled):
+		nz.bird_after_work = false
 	if nz == null or nz.harbour != port or not nz.planning_enabled:
 		thought = 0
 		waiting = 0
@@ -118,11 +123,8 @@ func _physics_process(dt: float) -> void:
 		thought = maxf(0, thought - dt)
 		if thought == 0 and listener.passive:
 			listener.drawn_by_thought = true
-			if spotted and nz.state == Naresh.State.FOLLOW and nz.plan_steps.is_empty() and nz.plan_editor < 0 \
-					and not Plant.on("harbour_no_detour"):
-				nz.bird_walk = 17.0
-				nz.say("There he goes! I can see him better from the rail.", true)
 			listener.passive = false
+			_detour(nz)
 	# Call the actual clearance, including on a manual lift.
 	if crane.attached == crane.truck and crane.lift >= port.SEAT + 0.08 and not cleared and here.length() < 36:
 		cleared = true
@@ -143,11 +145,25 @@ func _physics_process(dt: float) -> void:
 		_wave(nz, bird.bird.global_position)
 		nz.watching_bird = nz.plan_steps.is_empty() and nz.plan_editor < 0
 		nz.say("Kingfisher! Just one dive. Then I'll help. Promise.", true)
+	elif nz.bird_after_work and remembered and waiting > 14 and thought == 0 and here.length() < 43 \
+			and (listener.passive or listener.drawn_by_thought) and not Plant.on("harbour_one_chance"):
+		_detour(nz)
 	elif waiting > 11 and not remembered and listener.passive and here.length() < 43:
 		remembered = true
 		_wave(nz, listener.global_position)
 		nz.say("Remember the one that followed us? The way it tilted its head?", true)
 		_begin_thought()
+
+
+func _detour(nz: Naresh) -> void:
+	if not spotted or nz.state != Naresh.State.FOLLOW or not nz.plan_steps.is_empty() or nz.plan_editor >= 0 \
+			or Plant.on("harbour_no_detour"):
+		return
+	nz.bird_after_work = false
+	listener.drawn_by_thought = true
+	listener.passive = false
+	nz.bird_walk = 17.0
+	nz.say("There he goes! I can see him better from the rail.", true)
 
 
 func _begin_thought() -> void:

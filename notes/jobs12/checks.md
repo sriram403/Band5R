@@ -1,5 +1,18 @@
 # Real Naresh gym checks, local g22
 
+## Dec 13 late. After-work detour and departure
+
+- afterjob12_20261213_220412_13332. Fish truck through real WinchII,
+  return, detour to rail and capture. 13 steps, 1184 inputs, zero dropped.
+  appdata/videos/afterjob12.mp4 95 s, reviewed every four seconds and
+  at the end. No Wait or staged actor changes. Ends at the call for help.
+  harbour_one_chance 220721_4828 failed the second walk as expected.
+- After this recording, moved protected patrol farther onto shoulder
+  only after truck fully clears. operation12 220901_17036 done, Naresh
+  seated, end_f3. harbour_block_van 220915_18352 failed on van nose
+  as expected. Private desktops, simulated pad. No new save round trip,
+  online or whole-game run. Existing shutdown warnings.
+
 ## Dec 13 evening. No Wait or commands
 
 - wander12_20261213_214055_18844, ten steps, 283 inputs, zero dropped.

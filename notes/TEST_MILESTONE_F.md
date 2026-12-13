@@ -1,5 +1,12 @@
 # Milestone F: your test checklist
 
+## #12 After the winch
+
+Repeat operation12 through unhooking. Leave the crane and look towards
+Axle Works. Watch Naresh return first, then leave for the rail about
+14 seconds after work. Stay away to see the capture. Also check the
+usual departure with the walker clear of the van, or whistle on foot to call him back.
+
 ## #12 No command, Dec 13
 
 Fish truck, P2 at van. Walk to the crane, look right towards Axle Works.

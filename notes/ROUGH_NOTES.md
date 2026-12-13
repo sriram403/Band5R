@@ -1,5 +1,14 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13. The changed departure timing let the van push the walker
+  twice. See operation12 220415_11652 side shot. Move protected pacing
+  to the outer shoulder once the truck clears. Repeat the drive.
+
+- Dec 13. Walking to the same rail from the winch return line hit
+  the shed support at (1661,-663) even though the earlier ladder route
+  passed. See afterjob12 220111_19312 step 11 side shot. Approach via
+  the open road gap. Check the return to the van from there too.
+
 - Dec 13. FOLLOW did not always mean moving towards the leader. At
   (1665.5, -663.1) Naresh reached the bird rail and watched for six
   seconds. The first recording flagged a stall. Check the destination

@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13, g22. Another chance after work
+
+Successful job returning to FOLLOW gives Naresh one more chance after
+14 free seconds. Reuse the bird sighting even when the memory was spent
+or interrupted. Cancel on orders or whistle. Save the pending chance.
+Take the road gap behind the workshop post. Risks are a detour during
+work or on departure. Check afterjob12 (plant harbour_one_chance) and
+operation12. After clearance keep guarded patrol out of the lane
+(plant harbour_block_van). See jobs12/checks.md.
+
 ## Dec 13. No-order harbour detour on g22
 
 After spotting the bird and remembering the walker, free FOLLOW can walk

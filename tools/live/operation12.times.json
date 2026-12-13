@@ -12,10 +12,10 @@
   "run": "operation12_20261212_232120_1376"
  },
  "Drive the van past the moved truck": {
-  "date": "2026-12-12",
-  "game_s": 16.083,
-  "hash": "999c8ee359bacd2f",
-  "run": "operation12_20261212_232120_1376"
+  "date": "2026-12-13",
+  "game_s": 22.184,
+  "hash": "13a46b98033b76a6",
+  "run": "operation12_20261213_220901_17036"
  },
  "Finish guiding the rear": {
   "date": "2026-12-12",
@@ -30,10 +30,10 @@
   "run": "operation12_20261212_232120_1376"
  },
  "Lift and hold": {
-  "date": "2026-12-12",
-  "game_s": 4.967,
-  "hash": "8ddbef5e156548c3",
-  "run": "operation12_20261212_232120_1376"
+  "date": "2026-12-13",
+  "game_s": 5.0,
+  "hash": "1668504970cf3006",
+  "run": "operation12_20261213_220901_17036"
  },
  "Queue the axle trolley": {
   "date": "2026-12-12",

@@ -121,6 +121,7 @@ var _wave_t := 0.0                ## s remaining in whistle wave-back
 var _wave_target := Vector3.ZERO
 var watching_bird := false
 var bird_walk := 0.0
+var bird_after_work := false
 const BIRD_RAIL := Vector3(12, 0, 17)
 var _whistle_line_idx := 0
 var _social_active := false
@@ -578,6 +579,7 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 	_go_jog = false
 	_hold_quiet = false
 	commands_given += 1
+	bird_after_work = false
 	bird_walk = 0.0
 	watching_bird = false
 	_snags = 0
@@ -711,12 +713,14 @@ func start_sip(duration := 1.5, tea_color := Color(0.66, 0.42, 0.22)) -> void:
 
 
 ## A job is over: back to following whoever he was following, else stand.
-func _job_done(line: String) -> void:
+func _job_done(line: String, success := true) -> void:
 	print("[naresh] %s ends at step %d: \"%s\"" % [job, job_step, line])
 	if line != "":
 		say(line)
 	_end_job()
 	state = State.FOLLOW if _was_following and leader != null else State.IDLE
+	if success and state == State.FOLLOW and harbour != null and planning_enabled:
+		bird_after_work = true
 
 
 func _job_failed(line: String) -> void:
@@ -727,7 +731,7 @@ func _job_failed(line: String) -> void:
 			leader = previous
 		_block_plan(line if line != "" else "I can't do that.")
 		return
-	_job_done(line)
+	_job_done(line, false)
 
 
 # --- the frame ---------------------------------------------------------------------
@@ -812,7 +816,11 @@ func _follow(delta: float) -> void:
 		else:
 			bird_walk = maxf(0, bird_walk - delta)
 			# Stay on the apron, behind the rail, looking out at the diving post.
-			if _walk_to(harbour.to_global(BIRD_RAIL), 2.0, 0.55, delta):
+			# Approach from the road through the gap behind the shed post.
+			var here := harbour.to_local(global_position)
+			if here.x < 4.0 and here.z < 18.5:
+				_walk_to(harbour.to_global(Vector3(4, 0, 19)), 2.0, 0.35, delta)
+			elif _walk_to(harbour.to_global(BIRD_RAIL), 2.0, 0.55, delta):
 				_face(harbour.get_node("Kingfisher/Bird").global_position, delta)
 			return
 	if leader.bench != null and leader.bench.invite(self, delta):
@@ -1068,7 +1076,7 @@ func _job_work(delta: float) -> void:
 		_job_failed("")
 		return
 	if w.is_done:
-		_job_done("It's done!" if job_step > 0 else "That's already done.")
+		_job_done("It's done!" if job_step > 0 else "That's already done.", job_step > 0)
 		return
 	if job_step == 0:
 		if _walk_to(w.stand_point_for(self), WALK, 0.6, delta):
@@ -1248,6 +1256,7 @@ func react_whistle(whistler: PlayerRig) -> void:
 	if sitting or state in [State.SEATED, State.KNOCKED]:
 		return
 	bird_walk = 0.0
+	bird_after_work = false
 	watching_bird = false
 	last_whistle_react_ms = GameClock.ms()
 	_wave_t = 1.8
@@ -2314,7 +2323,7 @@ func save_state() -> Dictionary:
 		"leader": leader.index if leader != null else -1,
 		"seated": state == State.SEATED,
 		"act_t": act_t,
-		"bird_walk": bird_walk,
+		"bird_walk": bird_walk, "bird_after_work": bird_after_work,
 		"taken_near": taken_near,
 		"riding_basket": riding_basket,
 		"mistake": refuel_mistake,
@@ -2324,6 +2333,7 @@ func save_state() -> Dictionary:
 ## Back as saved. A load never loses him: somewhere bad (under the map, in the
 ## sea) puts him on the van's bench.
 func load_state(d: Dictionary, players: Array, camper: Camper) -> void:
+	bird_after_work = d.get("bird_after_work", false)
 	bird_walk = d.get("bird_walk", 0.0) if harbour != null else 0.0
 	if harbour != null:
 		_close_plan()
