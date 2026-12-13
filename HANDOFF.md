@@ -1,3 +1,25 @@
+# Dec 13 13.35 IST. #12 reopened for missing character moments.
+Investigation only, 13.28 start. Player log preserved in appdata/actual12_1328.
+Correct copy, WinchII done, GO/WAIT twice, FOLLOW then SEATED. No speech
+or patrol telemetry in that log. No game edits, merge or push. Await direction.
+
+- natural12_20261213_133028_11324, operation12 plus observations. All
+  13 steps in 101 s, 5987 inputs, zero dropped. Clearance call confirmed.
+  No remembered, greeted, spotted or active patrol through departure.
+- quiet12_20261213_133353_18176, 38 s, 96 inputs, zero dropped. Walk
+  P1 to crane prompt, leave P2 at start, no orders, stand for ~20 s.
+  Memory visible on both sides (appdata/actual12_1328/memory.jpg), then
+  patrol active. Both runs isolated normal speed with simulated pad, no
+  placements after Story jump. Earlier roadside12 camera expression failed,
+  removed that look for quiet12. All exited. No natural capture demonstrated.
+- Naresh._random_acts returns throughout planning area. HarbourLife resets
+  waiting on movement, orders (including WAIT), queued steps, speech,
+  sitting or rigging. Memory needs >18 s idle, empty cab and central road.
+  Leaving free state during 3.5 s warning can consume the one chance.
+  Third close horn blast also alerts. Creature needs WANDER, <1.5 m
+  and both humans at least 12 m away. Recommend brief observations on
+  approach without interrupting orders. Keep danger avoidable.
+
 # Dec 13 12.11 IST. Player accepted rescue 276e068 ("all good").
 All planned local #12 stages accepted. Await merge and push decisions.
 main has separate changes. Preserve them. No next stage agreed yet.

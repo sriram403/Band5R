@@ -337,6 +337,13 @@ read it before starting something similar.**
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
 
+- Dec 13, #12. Assumed the character reel covered a normal solution.
+  memory12 placed all three people. rescue12 also positioned and alerted
+  the patrol and covered the van. The uninterrupted operation from the
+  Fish truck jump got the lift call but none of the idle events. Keep
+  the staged checks for consequences and check exposure separately with
+  normal inputs, including a busy route and a quiet approach.
+
 - 2026-12-12 #12. Assumed a behind-window gym test left the pointer free.
   User reported confinement. Boot set testing after the gym mouse capture
   branch. Launches paused and cause sent to the thread handling safe tests.
