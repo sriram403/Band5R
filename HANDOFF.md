@@ -1,3 +1,7 @@
+# Dec 13 12.11 IST. Player accepted rescue 276e068 ("all good").
+All planned local #12 stages accepted. Await merge and push decisions.
+main has separate changes. Preserve them. No next stage agreed yet.
+
 # Dec 13 12.09 IST. Optional rescue ready for player review, commands/g22.
 Watch appdata/videos/rescue12.mp4. Both rides passed, all five save
 checks passed, old shortcut failed twice. See notes/jobs12/checks.md.

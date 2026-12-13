@@ -1,6 +1,6 @@
 # Real Naresh gym checks, local g22
 
-## Optional rescue, Dec 13. Ready for player review
+## Optional rescue, Dec 13. Player accepted 276e068 ("all good")
 
 Codex Work basket12, parent integration and independent review_basket12.
 Reviewer confirmed the corrected protection distance. No other blockers.
