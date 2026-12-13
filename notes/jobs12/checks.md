@@ -1,12 +1,49 @@
 # Real Naresh gym checks, local g22
 
-## Combined operation, Dec 12, in progress
+## Combined operation, Dec 12-13, ready for player review
+
+Fresh private recording operation12_20261213_104245_18456. All 13 steps,
+5661 inputs, none dropped, exit verified. appdata/videos/operation12.mp4
+109.5 s, 2737 frames and audio, inspected both views every three seconds.
+00:18 order, 00:25 cab, 00:38 sling, 00:43 lift and signal, 01:00 trolley,
+01:03 set down, 01:05 unclip, 01:09 guide, 01:25 drive, 01:39 pass.
+F1 Story, test pad, no movement of truck in setup. P2 stands by the guide.
+Two steering lines, first right of crane then left of truck. 25.6 L at
+exit, end_f3. First take hit the crane. No full run or physical pad.
+Final headless fresh-scene check appdata/finalport0.log passed 4/4 with
+no script errors after skipping window management in headless mode.
+
+Dec 13. First independent review hit personal quota after reporting the
+unintended lift. Fresh personal Codex medium review after the guard found
+no further blockers and flagged the missing disk load test.
+harbour_save in isolated appdata/portcheck0 sets up a rigged truck and
+queued target, writes slot 3, then boot.load_slot reloads the scene.
+appdata/port0.log shows four checks passed, startup errors below. With
+--method-fixture=harbour_block_return appdata/port1.log failed only the
+clear walk back past the box drum. That plant passed operation12 on
+103657_6632, because navigation could get around it. The new check sweeps
+Naresh's real body across the precise snag. No manual journal menu test.
 
 Baseline rock12_20261212_231239_5412 private b. All four steps passed,
 2130 inputs, zero dropped, verified exit. Before transfer work.
 Required checks in tools/live/operation12.json, load12.json and hand12.json.
 Only operation12 starts entirely from the story jump with real approaches.
 load12 and hand12 may position players for their individual checks.
+
+- operation12_20261212_232120_1376. 13 steps, 5163 inputs, zero dropped.
+  Real drive reached z -698.7, end_f3, Naresh aboard, guide watching on
+  foot. Before the grounded-lift guard. Earlier 231917_13852 stopped
+  on CartBay on his return. Staggered the drums to clear the path.
+- hand12_20261212_232120_8092. Tab, real walk to the axle drum, wind by
+  hand and lower onto the pads. Does not repeat the drive or unclip.
+- load12_20261212_231917_20120. Paused job, suspended truck, change both
+  lift and winch, restore through journal JSON, resume to II. Does not
+  exercise the slot picker, file I/O or fresh-scene load.
+- snag12_20261213_103529_18168. Both mistakes and reversals passed.
+  With harbour_auto_lift 103529_2516 failed Grounded truck blocks the
+  axle trolley. Inspected both views. P2 sees the raised truck on the
+  planted run. Clean P1 sees the weight or clearance warning, P2 sees
+  the grounded truck. The sling is attached before the early winding.
 
 ## Harbour, normal speed on private desktops, Dec 12
 

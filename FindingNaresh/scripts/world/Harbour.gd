@@ -9,6 +9,14 @@ var chalk := ToonMat.make(Color("f5e9cf"))
 var teal := ToonMat.make(Color("197687"))
 var rust := ToonMat.make(Color("b64b37"))
 
+const SEAT := 1.12 # hoist height with the rear tyres on the 85 cm pads
+const TURN := -1.48
+var supported := false
+var guide := 0.0
+var last_guide_frame := -1
+var helm := Node3D.new()
+@onready var machine: Node3D = $HarbourCrane
+
 
 # Stamp only this inlet, before the shared terrain mesh and heightmap are made.
 static func excavate(n: int, origin: float, step: float, heights: PackedFloat32Array) -> void:
@@ -39,10 +47,112 @@ func _init() -> void:
 		bay.name = "CartBay" if light else "Workshop"
 		bay.light_cart = light
 		bay.position = Vector3(9 if light else 15.5, 0, 26)
+		# Leave a clear diagonal from the axle handle back to the road.
+		if light and not Plant.on("harbour_block_return"):
+			bay.position.z = 28.5
+		var z := 21.8 if light else 18.72
+		for point in [Vector3(bay.position.x, 0, z + 1.4), Vector3(bay.position.x, 0, z),
+				Vector3(5.6, 0, z), Vector3(3, 0, 18.72), Vector3(0, 0, 14),
+				Vector3(0, 0, 7), Vector3(-1.71, 0, 4), Vector3(-1.71, 0, 0)]:
+			bay.route.append(point - bay.position)
+		bay.winch.obstruction = _snag.bind(bay)
 		add_child(bay)
 	_shed()
 	_trawler(36, 9, teal)
 	_trawler(65, -9, rust)
+
+
+func _ready() -> void:
+	machine.transfer = self
+	add_child(Build.box(Vector3(2.6, 0.025, 0.12), ochre, Vector3(-1.71, 0.02, 0)))
+	add_child(Build.label3d("II", Vector3(-3.22, 0.045, 0), Vector3(-90, 0, 0), 0.42))
+	# A ground control by the intact front axle. It stays put as the tail swings.
+	var control := Build.interact_area(Vector3(0.95, 1.45, 0.55), Vector3(2.2, 0.88, 2.05),
+			"Hold to guide the truck", func(_p): pass, "Guide")
+	control.set_meta("blocked_fn", _guide_issue)
+	control.set_meta("hold_fn", _guide)
+	add_child(control)
+	control.add_child(Build.box(Vector3(0.17, 1.05, 0.18), iron, Vector3(0, -0.36, 0)))
+	control.add_child(Build.box(Vector3(0.7, 0.12, 0.48), iron, Vector3(0, -0.82, 0)))
+	add_child(Build.box(Vector3(0.065, 0.065, 2.05), rust, Vector3(2.2, 0.05, 1.025)))
+	add_child(Build.cyl(0.09, 0.5, iron, Vector3(2.2, 0.25, 0)))
+	control.add_child(Build.label3d("GUIDE", Vector3(0, -0.17, 0.11), Vector3.ZERO, 0.14))
+	control.add_child(helm)
+	helm.position = Vector3(0, 0.27, 0.1)
+	helm.add_child(Build.cyl(0.31, 0.12, teal, Vector3.ZERO, Vector3(90, 0, 0)))
+	helm.add_child(Build.box(Vector3(0.1, 0.54, 0.08), ochre, Vector3(0, 0, 0.08)))
+	helm.add_child(Build.cyl(0.055, 0.17, iron, Vector3(0, 0.22, 0.17), Vector3(90, 0, 0)))
+
+
+func _snag(mark: float, bay: Node3D) -> String:
+	if supported and not bay.light_cart:
+		return "The truck is resting on the trolley"
+	if mark <= bay.winch.amount:
+		if not bay.light_cart and bay.winch.is_done and machine.lift < SEAT + 0.08:
+			return "Lift the truck clear of the pads"
+		return ""
+	var other: Node3D = $Workshop if bay.light_cart else $CartBay
+	# Leave room at the fork for the first cart to back out.
+	if other.remaining() < 23.0 and bay.remaining() <= 23.1:
+		return "Return the other cart to the shed"
+	if bay.remaining() > 2.55:
+		return ""
+	if bay.light_cart:
+		return "350 kg cart cannot take 2150 kg"
+	if machine.attached != machine.truck or machine.lift < SEAT + 0.08:
+		return "Raise the rear above 1.2 m"
+	return ""
+
+
+func lower_limit() -> float:
+	if $Workshop.winch.is_done:
+		return SEAT
+	return SEAT + 0.08 if $Workshop.remaining() < 2.55 else 0.0
+
+
+func _guide_issue() -> String:
+	if guide >= 1.0:
+		return "At the end of the turn"
+	if not supported:
+		return "No weight on the axle trolley"
+	if machine.attached == machine.truck:
+		return "Unclip the rear sling"
+	return ""
+
+
+func _guide(_p: PlayerRig, dt: float) -> void:
+	if _guide_issue() != "" or last_guide_frame == Engine.get_physics_frames():
+		return
+	last_guide_frame = Engine.get_physics_frames()
+	guide = minf(1.0, guide + dt / 6.0)
+	machine.truck.rotation.y = TURN * guide
+	_steer()
+	if guide == 1.0:
+		Sfx.play3d("bong", $Guide.global_position, -6.0)
+
+
+func _steer() -> void:
+	helm.rotation.z = guide * TAU * 2.0
+	var truck: Node3D = machine.truck
+	var rear := machine.position + truck.transform * Vector3(-4, 0, 0)
+	var platform: Node3D = $Workshop.platform
+	platform.transform = Transform3D(Basis(Vector3.UP, -PI / 2 + TURN * guide),
+			Vector3(rear.x, 0, rear.z) - $Workshop.position)
+	for wheel in $Workshop.wheels:
+		wheel.rotation.z = ($Workshop.route_length - TURN * guide * 4.0) / $Workshop.TYRE
+
+
+func checkpoint() -> Dictionary:
+	return {"supported": supported, "guide": guide}
+
+
+func restore_checkpoint(data: Dictionary) -> void:
+	supported = data.get("supported", false)
+	guide = data.get("guide", 0.0)
+	helm.rotation.z = guide * TAU * 2.0
+	if supported:
+		_steer()
+		$Workshop.platform.reset_physics_interpolation()
 
 
 func _quays() -> void:

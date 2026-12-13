@@ -1,0 +1,80 @@
+{
+ "Call Naresh": {
+  "date": "2026-12-12",
+  "game_s": 6.316,
+  "hash": "a89a41f4472cbc19",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Clip the rear sling": {
+  "date": "2026-12-12",
+  "game_s": 11.8,
+  "hash": "c159b60191d938d2",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Drive the van past the moved truck": {
+  "date": "2026-12-12",
+  "game_s": 16.083,
+  "hash": "999c8ee359bacd2f",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Finish guiding the rear": {
+  "date": "2026-12-12",
+  "game_s": 5.6,
+  "hash": "26775dfbb80560ae",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-12",
+  "game_s": 2.717,
+  "hash": "25cb6d52c929e04f",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Lift and hold": {
+  "date": "2026-12-12",
+  "game_s": 4.967,
+  "hash": "8ddbef5e156548c3",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Queue the axle trolley": {
+  "date": "2026-12-12",
+  "game_s": 5.8,
+  "hash": "133d172354df7cd2",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Return to the van": {
+  "date": "2026-12-12",
+  "game_s": 8.184,
+  "hash": "fd171bbcea267e45",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Set the tyres onto the trolley": {
+  "date": "2026-12-12",
+  "game_s": 1.667,
+  "hash": "6f5795883ea2310b",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Stop part way": {
+  "date": "2026-12-12",
+  "game_s": 5.133,
+  "hash": "659d7c4923a7b4b1",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Take the crane": {
+  "date": "2026-12-12",
+  "game_s": 7.1,
+  "hash": "6e7c44e132adf4ff",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Trolley under the axle": {
+  "date": "2026-12-12",
+  "game_s": 10.8,
+  "hash": "7e4ecfe690d90cef",
+  "run": "operation12_20261212_232120_1376"
+ },
+ "Unclip the supported load": {
+  "date": "2026-12-12",
+  "game_s": 2.05,
+  "hash": "b96a7726bb08f0db",
+  "run": "operation12_20261212_232120_1376"
+ }
+}

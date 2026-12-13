@@ -1,5 +1,11 @@
 # How we test the game: the method, version by version
 
+Dec 13. Harbour test harbour_save runs via tools/run_game.sh --headless
+--fixed-fps 60 -- --playtest=harbour_save with a fresh test MPG_DATA
+under commands/appdata only (writes test slot 3). Inspect for script
+errors as well as the summary. The same check with --method-fixture=harbour_block_return
+must fail the return sweep. Headless skips all startup window handling.
+
 Dec 12. See jobs12/checks.md for the four local harbour walks. The old
 decoy tests keep the original world via FishingVillage.use_harbour and
 --legacy-decoy on named live walks. A legacy bundle cannot certify the

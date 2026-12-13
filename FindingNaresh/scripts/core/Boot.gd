@@ -773,7 +773,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
 			KEY_F6, KEY_F7:
-				if naresh != null and naresh.planning_enabled and not paused:
+				if naresh != null and naresh.training_orders and not paused:
 					var result := _gym_checkpoint(event.keycode == KEY_F6)
 					for player in players:
 						player.message.emit(result, 2.5)
@@ -832,14 +832,61 @@ func _esc_dismiss() -> bool:
 	return kbm_owner < huds.size() and huds[kbm_owner].dismiss_note()
 
 
-# Keep training progress separate from story saves. The only live references
-# in the list are gym controls, identified by their stable names on reload.
+# Keep training slots separate from story saves. Both use paths for the
+# controls and player indices for people, never object IDs.
 const GYM_SLOT := "user://naresh_training_v1.save"
 const CRANE_SLOT := "user://crane_training_v1.save"
 const WORKSHOP_SLOT := "user://workshop_training_v1.save"
-const GYM_FIELDS := ["plan_editor", "plan_index", "plan_cursor", "plan_template",
+const PLAN_FIELDS := ["plan_editor", "plan_index", "plan_cursor", "plan_template",
 	"plan_running", "plan_paused", "plan_active", "plan_blocked", "plan_request",
-	"plan_replace", "plan_menu", "_was_following", "state", "job", "job_step", "go_point", "yaw", "global_position", "commands_given"]
+	"plan_replace", "plan_menu", "commands_given"]
+const JOB_FIELDS := ["_was_following", "state", "job", "job_step", "go_point", "yaw", "global_position"]
+
+
+func _order_checkpoint() -> Dictionary:
+	var data := {"orders": []}
+	for field in PLAN_FIELDS:
+		data[field] = naresh.get(field)
+	for row in naresh.plan_steps:
+		var copy: Dictionary = row.duplicate()
+		copy.target = str(world.get_path_to(row.target)) if row.target is Workable else ""
+		data.orders.append(copy)
+	# Leave the normal journal rules in charge of seats and unrelated jobs,
+	# even if we still have a template saved from an earlier visit.
+	if gym == "" and (not naresh.planning_enabled or naresh.job not in ["", "work", "hold"]
+			or naresh.state not in [Naresh.State.GO, Naresh.State.JOB, Naresh.State.WAIT, Naresh.State.FOLLOW, Naresh.State.IDLE]):
+		return data
+	data.target = str(world.get_path_to(naresh.job_target)) if naresh.job_target is Workable else ""
+	data.leader = naresh.leader.index if naresh.leader != null else -1
+	data.caller = naresh.job_for.index if naresh.job_for != null else -1
+	for field in JOB_FIELDS:
+		data[field] = naresh.get(field)
+	return data
+
+
+func _restore_orders(saved: Dictionary) -> void:
+	for field in PLAN_FIELDS:
+		if field == "plan_replace" and Plant.on("gym_lose_replace"):
+			continue
+		if saved.has(field):
+			naresh.set(field, saved[field])
+	for row in saved.orders:
+		row.target = world.get_node_or_null(row.target) if row.target != "" else null
+		naresh.plan_steps.append(row)
+	if not saved.has("state") or naresh.van != null:
+		return
+	for field in JOB_FIELDS:
+		if field == "_was_following" and Plant.on("gym_lose_follow"):
+			naresh._was_following = false
+			continue
+		if saved.has(field):
+			naresh.set(field, saved[field])
+	naresh.job_target = world.get_node_or_null(saved.target) if saved.target != "" else null
+	naresh._has_target = naresh.job_target != null
+	naresh.leader = players[saved.leader] if saved.leader >= 0 else null
+	naresh.job_for = players[saved.caller] if saved.caller >= 0 else null
+	naresh.velocity = Vector3.ZERO
+	naresh.reset_physics_interpolation()
 
 
 func _gym_checkpoint(writing: bool) -> String:
@@ -853,16 +900,10 @@ func _gym_checkpoint(writing: bool) -> String:
 	if naresh.held != null or naresh.van != null or naresh.job not in ["", "hold", "work"]:
 		return "Finish the other job first."
 	if writing:
-		var data := {"people": [], "machines": {}, "orders": [], "owner": kbm_owner,
-			"target": str(world.get_path_to(naresh.job_target)) if naresh.job_target is Workable else "",
-			"leader": naresh.leader.index if naresh.leader != null else -1,
-			"caller": naresh.job_for.index if naresh.job_for != null else -1}
-		for field in GYM_FIELDS:
-			data[field] = naresh.get(field)
-		for row in naresh.plan_steps:
-			var copy: Dictionary = row.duplicate()
-			copy.target = str(world.get_path_to(row.target)) if row.target is Workable else ""
-			data.orders.append(copy)
+		var data := _order_checkpoint()
+		data.people = []
+		data.machines = {}
+		data.owner = kbm_owner
 		for player in players:
 			data.people.append([player.global_position, player.yaw, player.pitch, player.dev.kept.has("interact")])
 		# The workshop's stop catches derive their state from each drum.
@@ -889,23 +930,7 @@ func _gym_checkpoint(writing: bool) -> String:
 		return "Couldn't read crane training."
 	naresh._close_plan()
 	naresh.release_quietly()
-	for field in GYM_FIELDS:
-		if field == "plan_replace" and Plant.on("gym_lose_replace"):
-			continue
-		if field == "_was_following" and Plant.on("gym_lose_follow"):
-			naresh._was_following = false
-			continue
-		if saved.has(field):
-			naresh.set(field, saved[field])
-	for row in saved.orders:
-		row.target = world.get_node(row.target) if row.target != "" else null
-		naresh.plan_steps.append(row)
-	naresh.job_target = world.get_node(saved.target) if saved.target != "" else null
-	naresh._has_target = naresh.job_target != null
-	naresh.leader = players[saved.leader] if saved.leader >= 0 else null
-	naresh.job_for = players[saved.caller] if saved.caller >= 0 else null
-	naresh.velocity = Vector3.ZERO
-	naresh.reset_physics_interpolation()
+	_restore_orders(saved)
 	for key in saved.machines:
 		var machine := world.get_node(NodePath(str(key))) as Workable
 		if machine.name == "TrainingWinch" and Plant.on("gym_lost_load"):

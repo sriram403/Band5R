@@ -26,7 +26,8 @@
    "name": "Queue the axle trolley",
    "max": 38,
    "do": [
-    {"do":"walk","who":2,"to":[1659,2.13,-651.45],"arrive":0.45,"max":16},
+    {"do":"walk","who":2,"to":[1659,2.13,-648.5],"arrive":0.45,"max":16},
+    {"do":"walk","who":2,"to":[1667,2.13,-649],"arrive":0.45,"max":16},
     {"do":"walk","who":2,"to":[1669.9,2.13,-651.8],"arrive":0.3,"max":16},
     {"do":"look","who":2,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').global_position"},
     {"do":"pad_hold","btn":"LEFT","s":0.16},
@@ -66,7 +67,8 @@
    "name": "Clip the rear sling",
    "max": 38,
    "do": [
-    {"do":"walk","who":2,"to":[1659,2.13,-651.45],"arrive":0.45,"max":16},
+    {"do":"walk","who":2,"to":[1667,2.13,-649],"arrive":0.45,"max":16},
+    {"do":"walk","who":2,"to":[1659,2.13,-648.5],"arrive":0.45,"max":16},
     {"do":"walk","who":2,"to":[1654.4,2.13,-666],"arrive":0.45,"max":16},
     {"do":"walk","who":2,"to":[1654,2.13,-676.8],"arrive":0.45,"max":16},
     {"do":"walk","who":2,"to":[1651,2.13,-677.35],"arrive":0.25,"max":16},
@@ -195,7 +197,7 @@
    "expect": [
     {
      "name": "Finish guiding the rear",
-     "expr": "boot.world.get_node('FishingHarbour').guide>=0.999 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y < -1.47 and boot.world.get_node('FishingHarbour').get_node('Workshop/Platform').global_position.z < -683.4",
+     "expr": "boot.world.get_node('FishingHarbour').guide>=0.999 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y < -1.47 and boot.world.get_node('FishingHarbour').get_node('Workshop/Platform').global_position.z < -683.4 and nz().global_position.distance_to(p1().global_position)<9",
      "within": 2
     }
    ]
@@ -223,7 +225,10 @@
    "name": "Drive the van past the moved truck",
    "max": 46,
    "do": [
-    {"do":"drive","road":"coast_road","lane":-0.54,"kmh":16,"to":[1652,2,-698],"max":35},
+    {"do":"look","who":2,"by":"input","at":[1654,3.6,-670]},
+    {"do":"drive","road":"coast_road","lane":0.25,"kmh":16,"to":[1654,2,-672],"max":22},
+    {"do":"look","who":2,"by":"input","at":[1653,3.6,-679]},
+    {"do":"drive","road":"coast_road","lane":-0.72,"kmh":12,"to":[1652,2,-698],"max":22},
     {"do":"shot","name":"operation12exit"}
    ],
    "expect": [

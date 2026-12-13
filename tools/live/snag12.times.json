@@ -1,0 +1,38 @@
+{
+ "Back up to I": {
+  "date": "2026-12-13",
+  "game_s": 7.2,
+  "hash": "98000311fa0248d3",
+  "run": "snag12_20261213_103529_18168"
+ },
+ "Box cart stops short": {
+  "date": "2026-12-13",
+  "game_s": 13.734,
+  "hash": "b7b35e11bea27800",
+  "run": "snag12_20261213_103529_18168"
+ },
+ "Grounded truck blocks the axle trolley": {
+  "date": "2026-12-13",
+  "game_s": 13.633,
+  "hash": "afccce58d4f9d610",
+  "run": "snag12_20261213_103529_18168"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.733,
+  "hash": "25cb6d52c929e04f",
+  "run": "snag12_20261213_103529_18168"
+ },
+ "Rig without hoisting": {
+  "date": "2026-12-13",
+  "game_s": 1.117,
+  "hash": "be1b249b2cb04a5e",
+  "run": "snag12_20261213_103529_18168"
+ },
+ "Send the box cart home": {
+  "date": "2026-12-13",
+  "game_s": 13.483,
+  "hash": "43d00ac325db01a0",
+  "run": "snag12_20261213_103529_18168"
+ }
+}

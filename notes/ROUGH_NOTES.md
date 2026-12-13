@@ -1,5 +1,21 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13 operation12_20261213_103700_5528. A single steering offset
+  passed at play speed but caught the crane on recording. P1's picture
+  showed the cab while the overhead image showed the van before impact.
+  Set up the two bends separately. The old blocked return plant also
+  passed once (103657_6632). Check clearance at the actual snag as well.
+
+- Dec 13. The trolley stops one tick inside the approach threshold. A
+  minimum lift applied there would raise a grounded rigged truck. Compare
+  with the previous lift before limiting descent. Test with the sling on.
+  Yesterday's last two walks stopped mid-run. No verdict counts for either.
+
+- Dec 12 operation12_20261212_231917_13852. Assumed the workshop approach
+  also worked in reverse. The overhead stuck_8_Naresh picture shows the
+  light drum catch stopping the return to the cab after successful winding.
+  Stagger the two controls and check the return after the job is over.
+
 - Dec 12 harbour. The first jump put P2 behind P1 facing away and a long
   mouse turn missed. Spawn beside opposite doors facing the fish truck.
   quay12_20261212_225126_17876 hit the transverse railing before reaching

@@ -1,0 +1,62 @@
+{
+ "Call Naresh": {
+  "date": "2026-12-12",
+  "game_s": 6.817,
+  "hash": "a89a41f4472cbc19",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Clip the rear sling": {
+  "date": "2026-12-12",
+  "game_s": 1.4,
+  "hash": "3db40425444cbe51",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Continue the restored job": {
+  "date": "2026-12-12",
+  "game_s": 10.766,
+  "hash": "814a686351aa36cc",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-12",
+  "game_s": 2.7,
+  "hash": "25cb6d52c929e04f",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Lift and hold": {
+  "date": "2026-12-12",
+  "game_s": 4.984,
+  "hash": "8ddbef5e156548c3",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Move both mechanisms": {
+  "date": "2026-12-12",
+  "game_s": 1.217,
+  "hash": "a5f440633dc5e608",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Pause on the way": {
+  "date": "2026-12-12",
+  "game_s": 0.966,
+  "hash": "05e1dd110a52fa24",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Queue the axle trolley": {
+  "date": "2026-12-12",
+  "game_s": 1.783,
+  "hash": "91172887844ab3d7",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Reload the suspended truck and paused winch": {
+  "date": "2026-12-12",
+  "game_s": 0.717,
+  "hash": "9a202f2c383f1d86",
+  "run": "load12_20261212_231917_20120"
+ },
+ "Take the crane": {
+  "date": "2026-12-12",
+  "game_s": 1.5,
+  "hash": "540db164c8ce7bc8",
+  "run": "load12_20261212_231917_20120"
+ }
+}

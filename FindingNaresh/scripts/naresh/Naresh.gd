@@ -70,8 +70,22 @@ var taken_near := ""              ## where he was left, while TAKEN
 var knocked_t := 0.0
 var sitting := false              ## cross-legged in the fifth rose, waiting (E4)
 var commands_given := 0           ## every command counts (the boat: told again, E6)
-## Local Naresh gym only. Completed rows stay visible but can't be edited.
-var planning_enabled := false
+## Completed rows stay visible but can't be edited. Keep an open list usable
+## when the van clears the truck before both players have finished here.
+var training_orders := false
+var harbour: Node3D
+var planning_enabled: bool:
+	get:
+		if training_orders:
+			return true
+		if harbour == null:
+			return false
+		if plan_editor >= 0:
+			return true
+		for p in get_parent().get_parent().players:
+			if p.global_position.distance_squared_to(harbour.global_position) < 120.0 * 120.0:
+				return true
+		return false
 var plan_editor := -1
 var plan_request := -1
 var plan_steps: Array = []
@@ -134,7 +148,10 @@ var _step_phase := 0.0
 func _ready() -> void:
 	add_to_group("naresh")
 	var session := get_node_or_null("../..")
-	planning_enabled = session != null and session.get("gym") in ["naresh", "crane", "workshop"] and NetCoop.wanted() == ""
+	if session != null and NetCoop.wanted() == "":
+		training_orders = session.get("gym") in ["naresh", "crane", "workshop"]
+		if session.get("gym") == "":
+			harbour = get_parent().get_node_or_null("FishingHarbour")
 	collision_layer = 2
 	collision_mask = 1 | 8 | Carryable.LAYER | 64
 	floor_max_angle = deg_to_rad(52)
@@ -763,7 +780,7 @@ func _physics_process(delta: float) -> void:
 		State.ACT:
 			_do_act(delta)
 	_update_social_pose(delta)
-	if not plan_running and not plan_paused:
+	if not plan_running and not plan_paused and not (harbour != null and plan_editor >= 0):
 		_random_acts(delta)
 
 
@@ -2221,6 +2238,9 @@ func save_state() -> Dictionary:
 ## Back as saved. A load never loses him: somewhere bad (under the map, in the
 ## sea) puts him on the van's bench.
 func load_state(d: Dictionary, players: Array, camper: Camper) -> void:
+	if harbour != null:
+		_close_plan()
+		plan_template.clear()
 	_end_job()
 	_cancel_act(false)
 	if van != null:
@@ -2233,6 +2253,11 @@ func load_state(d: Dictionary, players: Array, camper: Camper) -> void:
 	refuel_mistake = bool(d.get("mistake", false))
 	var st := String(d.get("state", "IDLE"))
 	var bad := at.y < Landscape.ground(at.x, at.z) - 3.0 or Landscape.coast_inland(at.x, at.z) < -15.0
+	# The concrete quays extend beyond the original coastline.
+	if harbour != null:
+		var local := harbour.to_local(at)
+		if local.x >= 4 and local.x <= 104 and absf(local.z) >= 15 and absf(local.z) <= 35 and local.y >= -0.1:
+			bad = false
 	if (bool(d.get("seated", false)) or bad) and camper != null:
 		_sit(camper)
 		return

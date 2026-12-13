@@ -1,3 +1,15 @@
+# Dec 13, 10.47 am IST. Combined operation ready for player review.
+
+Personal Codex g22. Skills project-memory, testing-and-verification, game-dev,
+me and two-model-research. See notes/handoff_village.md and notes/jobs12/checks.md.
+Fresh recording appdata/videos/operation12.mp4 passed, reviewed. No active
+games or helpers. Wait for player acceptance, then a fresh same-account
+thread for character moments. No push, merge or deletion.
+
+# Dec 13, 10.34 am IST. Resumed on personal Codex. The first reviewer hit
+quota after finding the unintended lift. Fix and replay snag12, negative
+controls, fresh review and acceptance recording pending. No live games.
+
 # Combined operation in progress, Dec 12, 11.10 pm IST
 
 Personal Codex g22. Skills project-memory, testing-and-verification, game-dev,

@@ -26,6 +26,7 @@ var swing_speed := 0.0
 var cargo: Array[Node3D] = []
 var attached: Node3D
 var truck: Node3D
+var transfer: Node3D # only the real harbour has a workshop track
 var warning := ""
 var lift := 0.0
 var rigged: bool:
@@ -301,9 +302,20 @@ func _physics_process(delta: float) -> void:
 	if next < limits.x or next > limits.y or (Plant.on("crane_false_stop") and next != trolley.position.x):
 		travel_speed = 0
 	var issue := _lift_issue()
+	var previous_lift := lift
 	if axis.y <= 0 or issue == "":
 		lift = clampf(lift + axis.y * SPEED * delta, 0, TRAVEL)
 	if rigged and attached == truck:
+		if transfer != null:
+			var floor_height: float = transfer.lower_limit()
+			# The trolley can arrest a descent, never hoist a grounded truck.
+			if previous_lift >= floor_height or Plant.on("harbour_auto_lift"):
+				lift = maxf(lift, floor_height)
+			transfer.supported = floor_height == transfer.SEAT and lift == floor_height
+			if transfer.supported:
+				issue = "On trolley. Unclip sling"
+			elif floor_height > transfer.SEAT and lift == floor_height:
+				issue = "Trolley still moving under truck"
 		truck.rotation.z = -asin(lift / 5.35)
 	_settle(delta, travel_speed - old_speed)
 	_update_lines()
@@ -418,7 +430,7 @@ func _lifting_point(body: Node3D, point: Vector3) -> void:
 	eye.set_meta("prompt_fn", func(_p) -> String:
 		if attached != body:
 			return label
-		return "Unclip sling" if warning == "" else warning + "  /  Unclip sling")
+		return "Unclip sling" if warning == "" or (transfer != null and transfer.supported) else warning + "  /  Unclip sling")
 	eye.set_meta("blocked_fn", _blocked.bind(body))
 	eye.add_child(Build.box(Vector3(0.4, 0.23, 0.14), yellow))
 	eye.add_child(Build.box(Vector3(0.19, 0.1, 0.16), steel))
@@ -431,6 +443,16 @@ func _lifting_point(body: Node3D, point: Vector3) -> void:
 func _blocked(body: Node3D) -> String:
 	if rigged and attached != body:
 		return "Unclip the other load first"
+	if transfer != null and body == truck and transfer.supported:
+		if rigged:
+			return ""
+		if transfer.guide > 0:
+			return "Beyond hook reach"
+		if absf(lift - transfer.SEAT) > 0.08:
+			return "Bring hook to 1.1 m"
+		if absf(hook.position.x - TIP.x) > MAX_REACH or absf(trolley.position.x - TIP.x) > MAX_REACH:
+			return "Bring hook closer"
+		return ""
 	if lift != 0:
 		return "Set the load down first" if rigged else "Lower the hook"
 	if not rigged and (absf(trolley.position.x - _centre(body)) > MAX_REACH or absf(hook.position.x - _centre(body)) > MAX_REACH):
@@ -443,6 +465,8 @@ func _toggle(p: PlayerRig, body: Node3D) -> void:
 		return
 	attached = null if rigged else body
 	if rigged:
+		if body == truck and transfer != null and transfer.supported:
+			lift = transfer.SEAT
 		swing = 0.75 * (_centre(body) - trolley.position.x)
 		swing_speed = 0
 	_update_lines()

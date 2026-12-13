@@ -37,7 +37,7 @@ func install(winch: Workable, at: Vector3, fraction: float, title: String, paint
 	box.size = size
 	hit.shape = box
 	add_child(hit)
-	set_meta("blocked_fn", func(): return "At " + title if is_done else "")
+	set_meta("blocked_fn", func(): return "At " + title if is_done else drum.snag(mark))
 	drum.get_parent().add_child(self)
 	_sync()
 
@@ -50,7 +50,7 @@ func _sync() -> void:
 func work_by(who: Node, dt: float) -> void:
 	if is_done or dt <= 0.0:
 		return
-	if not drum.claim_turn():
+	if not drum.can_turn(who, mark) or not drum.claim_turn():
 		return
 	if not who in _hands:
 		_hands.append(who)

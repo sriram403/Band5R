@@ -123,6 +123,20 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		"naresh": boot.naresh.save_state() if boot.naresh != null and is_instance_valid(boot.naresh) else {},
 		"mood": _mood(boot),
 	}
+	var harbour := boot.world.get_node_or_null("FishingHarbour") as Node3D
+	if harbour != null:
+		# Keep transforms, vectors and integer indices intact inside the JSON journal.
+		var crane := harbour.get_node("HarbourCrane")
+		var data := {"transfer": harbour.checkpoint(), "crane": crane.checkpoint(), "drums": {}}
+		for drum in boot.get_tree().get_nodes_in_group("workshop_drum"):
+			if harbour.is_ancestor_of(drum):
+				data.drums[str(harbour.get_path_to(drum))] = drum.amount
+		if boot.naresh != null and (boot.naresh.planning_enabled or not boot.naresh.plan_template.is_empty()):
+			data.plan = boot._order_checkpoint()
+		if crane.driver != null or (boot.naresh != null and boot.naresh.planning_enabled):
+			data.owner = boot.kbm_owner
+			data.holds = [boot.devices[0].kept, boot.devices[1].kept]
+		out.harbour = Marshalls.variant_to_base64(data)
 	# #6: a save in the middle of the ghat's encounter goes back before it
 	var gh := boot.get_tree().get_first_node_in_group("ghat") as Ghat
 	if gh != null and not raw:
@@ -270,6 +284,29 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		if f.fragment_id in boot.story.collected:
 			f.queue_free()
 
+	var harbour := world.get_node_or_null("FishingHarbour") as Node3D
+	var saved_port := {}
+	if harbour != null and d.has("harbour"):
+		var decoded = Marshalls.base64_to_variant(d.harbour)
+		if decoded is Dictionary:
+			saved_port = decoded
+	if not saved_port.is_empty():
+		for key in saved_port.drums:
+			var drum := harbour.get_node(NodePath(key)) as Workable
+			drum.amount = saved_port.drums[key]
+			drum._moved() # harbour travel, stops and completion derive from the drum
+		if saved_port.has("owner"):
+			boot.kbm_owner = saved_port.owner if boot.devices[1].kind == InputDevice.Kind.KBM else 0
+			boot._apply_kbm_owner()
+			for p in boot.players:
+				if p.dev.active:
+					p.dev.take_over()
+				else:
+					p.dev.kept = saved_port.holds[p.index]
+			boot._set_layout(boot.layout)
+		harbour.get_node("HarbourCrane").restore_checkpoint(saved_port.crane, boot.players)
+		harbour.restore_checkpoint(saved_port.transfer)
+
 	# players: stand where they were; anyone seated goes back to their seat
 	var pd: Array = d.get("players", [])
 	for i in mini(pd.size(), boot.players.size()):
@@ -277,8 +314,12 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		var e: Dictionary = pd[i]
 		if p.seat != null:
 			p.exit_vehicle()
+		if not saved_port.is_empty() and p.crane != null:
+			p.set_crane_cab(null, p.global_transform, true)
 		p.global_position = _to_v(e.get("pos", []), p.global_position)
 		p.yaw = float(e.get("yaw", 0.0))
+		if not saved_port.is_empty() and saved_port.crane.driver == i:
+			p.set_crane_cab(harbour.get_node("HarbourCrane"), Transform3D(Basis(Vector3.UP, p.yaw), p.global_position), true)
 		p.pitch = float(e.get("pitch", 0.0))
 		p.flashlight_seconds = float(e.get("torch_seconds", p.flashlight_seconds))
 		p.has_binoculars = bool(e.get("binoculars", p.has_binoculars))
@@ -301,6 +342,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		if boot.naresh == null or not is_instance_valid(boot.naresh):
 			boot.naresh = Naresh.spawn(boot.world, c.global_position + Vector3(3, 0, 0))
 		boot.naresh.load_state(nd, boot.players, c)
+		if saved_port.has("plan"):
+			boot._restore_orders(saved_port.plan)
 	elif boot.gym == "" and boot.naresh != null and is_instance_valid(boot.naresh):
 		boot.naresh.queue_free()
 		boot.naresh = null

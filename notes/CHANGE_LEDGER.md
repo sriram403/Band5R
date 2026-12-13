@@ -1,6 +1,18 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
-## #12 local harbour combined operation, Dec 12, in progress
+## #12 local harbour combined operation, Dec 12-13, ready for review
+
+harbour_save checks a fresh scene reload and sweeps the return path.
+PlayTest skips window interaction headless, avoiding input before UI setup.
+Before and after logs port0 and finalport0. Full recording and evidence in
+jobs12/checks.md. The application no longer runs the window helper headless.
+
+Harbour, Workshop, WorkshopStop and HarbourCrane now share a cable route,
+axle pad support and a guide beside the front axle. Plant.harbour_auto_lift
+replays a premature lift with snag12. Plant.harbour_block_return restores
+the obstructed return path for operation12. Boot, Naresh, PlayerRig, HUD
+and SaveGame share orders locally near the harbour, preserve journal state
+and keep F6/F7 for gyms only. No story completion flag added.
 
 Check operation12 from F1 with no setup rotating the truck. Keep gap12
 as a separate geometry test. hand12 checks manual winding while the other

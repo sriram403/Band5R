@@ -1,0 +1,38 @@
+{
+ "Clip the rear sling": {
+  "date": "2026-12-12",
+  "game_s": 3.55,
+  "hash": "8df8e4606ed3c95a",
+  "run": "hand12_20261212_232120_8092"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-12",
+  "game_s": 2.883,
+  "hash": "2e6eb4a7f916a056",
+  "run": "hand12_20261212_232120_8092"
+ },
+ "Leave the load and hand wind": {
+  "date": "2026-12-12",
+  "game_s": 21.951,
+  "hash": "1cddb71587013e6d",
+  "run": "hand12_20261212_232120_8092"
+ },
+ "Lift and hold": {
+  "date": "2026-12-12",
+  "game_s": 3.983,
+  "hash": "272d5e1f5173b0f2",
+  "run": "hand12_20261212_232120_8092"
+ },
+ "Lower from the other keyboard seat": {
+  "date": "2026-12-12",
+  "game_s": 3.616,
+  "hash": "6465711fab68e321",
+  "run": "hand12_20261212_232120_8092"
+ },
+ "Take the crane": {
+  "date": "2026-12-12",
+  "game_s": 1.5,
+  "hash": "e3ef6c8428bff000",
+  "run": "hand12_20261212_232120_8092"
+ }
+}

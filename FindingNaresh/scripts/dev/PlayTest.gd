@@ -175,6 +175,8 @@ func _recording() -> bool:
 ## had before the launch (tools/run_test.sh passes it as --refocus=<hwnd>), then
 ## SetWindowPos(HWND_BOTTOM, NOACTIVATE), centred on the primary screen.
 static func send_window_behind() -> void:
+	if DisplayServer.get_name() == "headless":
+		return # no window, and pumping input here precedes the menu's creation
 	if OS.has_environment("FN_TEST_DESKTOP"):
 		return  # no desktop interaction, including late refocusing of the user's old window
 	if OS.get_name() != "Windows" or OS.get_cmdline_user_args().has("--show"):
@@ -20987,6 +20989,38 @@ func t_bessi_save() -> void:
 	PlayTest.carried_failures = _failures.duplicate()
 	PlayTest.resume = "bessi_save_verify"
 	boot.load_slot(2)
+
+
+## Setup for a fresh-scene journal check. load12 covers the actual inputs.
+func t_harbour_save() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("village"))
+	await wait(0.5)
+	var port: Node = boot.world.get_node("FishingHarbour")
+	# Sweep Naresh's real body through the spot where he snagged leaving the drum.
+	var from := Transform3D(Basis(), Vector3(1664.5, 2.18, -653.4))
+	check(not nz().test_move(from, Vector3.LEFT * 2.6), "clear walk back past the box drum")
+	var crane := port.get_node("HarbourCrane")
+	crane.attached = crane.truck
+	crane.lift = 1.5
+	crane._enter(p1())
+	var stop := port.get_node("Workshop/WinchII")
+	nz().toggle_plan(p2())
+	nz().queue_step(p2(), "work", stop)
+	await physics_frames(5)
+	check(SaveGame.write(boot, 2), "write the harbour journal in isolated test data")
+	PlayTest.carried_failures = _failures.duplicate()
+	PlayTest.resume = "harbour_save_verify"
+	boot.load_slot(2)
+
+
+func t_harbour_save_verify() -> void:
+	await wait(0.5)
+	var port: Node = boot.world.get_node("FishingHarbour")
+	var crane := port.get_node("HarbourCrane")
+	check(crane.driver == p1() and p1().crane == crane and crane.attached == crane.truck
+		and crane.lift == 1.5 and crane.truck.rotation.z < -0.25, "cab and suspended load after scene reload")
+	check(nz().plan_editor == p2().index and nz().plan_steps.size() == 1
+		and nz().plan_steps[0].target == port.get_node("Workshop/WinchII"), "order targets the rebuilt winch")
 
 
 ## Exercise the journal format without overwriting a slot or reloading the live runner.

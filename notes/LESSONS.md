@@ -1,5 +1,11 @@
 # Lessons: building a game with AI models (and in general)
 
+Dec 13 harbour. Test the actual path after a job and sweep the character
+through the snag as a separate check. Navigation sometimes avoids a planted
+obstacle. A support can arrest a descent, never raise a stationary load.
+Test early arrival with the sling attached. A save round trip in the same
+scene cannot prove saved targets point to the rebuilt objects.
+
 Dec 12 harbour. Require arrival at the intended blocker as well as zero
 speed. A projecting guardrail can otherwise pass a truck test. Place a
 witness on foot and repeat the drive with clearance to prove passage.

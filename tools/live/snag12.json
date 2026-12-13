@@ -26,7 +26,7 @@
    "name": "Box cart stops short",
    "max": 38,
    "do": [
-    {"do":"call","fn":"place_player","args":["p1","expr:Vector3(1663.4,2.23,-651.8)",0]},
+    {"do":"call","fn":"place_player","args":["p1","expr:Vector3(1663.4,2.23,-649.3)",0]},
     {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('CartBay/WinchII').global_position"},
     {"do":"wait","s":0.2},
     {"do":"hold","key":"E","s":12.6},
@@ -57,6 +57,17 @@
      "within": 2
     }
    ]
+  },
+  {
+   "name": "Rig without hoisting",
+   "max": 12,
+   "do": [
+    {"do":"call","fn":"place_player","args":["p2","expr:Vector3(1651,2.23,-677.35)",0]},
+    {"do":"look","who":2,"by":"input","at":"expr:boot.world.get_node('FishingHarbour/HarbourCrane').truck.get_meta('eyes')[1].global_position"},
+    {"do":"pad_hold","btn":"X","s":0.16},
+    {"do":"wait","s":0.45}
+   ],
+   "expect": [{"name":"Rig without hoisting","expr":"boot.world.get_node('FishingHarbour/HarbourCrane').rigged and boot.world.get_node('FishingHarbour/HarbourCrane').lift == 0","within":2}]
   },
   {
    "name": "Grounded truck blocks the axle trolley",

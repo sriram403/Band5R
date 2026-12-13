@@ -1,5 +1,15 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Combined operation ready for review, Dec 13
+
+Only commands/g22, personal Codex. See TEST_MILESTONE_F.md and jobs12/checks.md.
+Fresh operation12 recording 104245_18456 uses the actual lift and drive.
+Naresh returns to the van, P2 watches the passage from the guide. Real
+pad, human discovery, online and full game untested. Ground trolley guard,
+staggered drums and headless startup verified. No helpers or tests active.
+After user acceptance start character moments in a fresh thread. Rescue later.
+No merge, push or deletion.
+
 ## Harbour accepted, Dec 12, 1e48259 ("all good")
 
 Personal Codex g22. GPT 6.3 Astra medium Standard. First independent review

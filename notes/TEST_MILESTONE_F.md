@@ -10,6 +10,16 @@ Stop part way and resume. Return to the van and drive beyond the actual truck
 to the salt pans objective. No truck placement in setup.
 Separate checks cover wrong or early attempts, manual solo and saving a lift.
 
+New Game > F1 > Story > Fish truck blocking the coast road. F2 split,
+Tab switches on one keyboard. E interacts, X on the pad. At the axle
+works on the right, aim at II on the 4 t winch. L then V to queue it,
+C to signal after lifting (pad Left, Up, LB). The list owner signals.
+E at the ladder, W raises, S lowers, F wipes. Ground player clips the
+yellow rear eye before lifting, then unclips after setting down on the
+trolley. Hold GUIDE at the front and release to stop. Return for the van,
+X starts, W drives. Stay right at the crane then steer left of the truck.
+Trip journal uses J while parked, with a Memory Rose. Gyms alone use F6/F7.
+
 ## #12 harbour layout, local g22, Dec 12
 
 New Game > F1 > Story > Fish truck blocking the coast road. F2 splits,

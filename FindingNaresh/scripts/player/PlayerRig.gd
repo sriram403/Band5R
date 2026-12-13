@@ -398,6 +398,16 @@ func _physics_process(delta: float) -> void:
 	if crane != null:
 		rotation.y = yaw
 		head.rotation.x = pitch
+		# Signal a prepared list without leaving the load. Aiming and
+		# editing still happen on foot, away from the control panel.
+		if dev.just_pressed("headlights") or dev.just_pressed("swap_seat"):
+			var nz := get_tree().get_first_node_in_group("naresh") as Naresh
+			if nz != null and nz.harbour != null and nz.plan_editor >= 0:
+				if dev.just_pressed("headlights"):
+					if nz.plan_editor != index or nz.plan_request >= 0:
+						nz.toggle_plan(self)
+				else:
+					nz.start_plan(self)
 		crane.drive(self, delta)
 		return
 	if dev.just_pressed("phone"):
@@ -1037,7 +1047,7 @@ func _command_controls(delta: float) -> void:
 		return
 	if nz == null:
 		return
-	# In this gym L / D-Left and C / LB are free on foot. LB still zooms out.
+	# L / D-Left and C / LB are free on foot. LB still zooms out.
 	if nz.planning_enabled and seat == null and can_command() and not plan_open:
 		if dev.just_pressed("headlights"):
 			nz.toggle_plan(self)

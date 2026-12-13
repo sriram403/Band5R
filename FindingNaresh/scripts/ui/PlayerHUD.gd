@@ -383,6 +383,8 @@ func _plan_text() -> String:
 	var d := player.dev
 	var toggle := d.glyph("headlights")
 	if nz.plan_editor == -1:
+		if not nz.training_orders:
+			return "[%s] Plan for Naresh" % toggle if player.seat == null and player.crane == null else ""
 		if player.crane != null:
 			return "F6 Save   F7 Load"
 		return "[%s] Plan for Naresh   F6 Save   F7 Load" % toggle if player.seat == null else ""
@@ -411,6 +413,8 @@ func _plan_text() -> String:
 	if nz.plan_request >= 0:
 		text += "\n[%s] Hand over to P%d" % [toggle, nz.plan_request + 1]
 	var signal_key := d.glyph("swap_seat")
+	if player.crane != null and not nz.training_orders:
+		return text + "\n[%s] %s   Edit on foot" % [signal_key, "Pause" if nz.plan_running else ("Resume" if nz.plan_paused else "Start")]
 	var aim := d.glyph("command")
 	if nz.plan_running:
 		return text + "\n[%s] Pause" % signal_key

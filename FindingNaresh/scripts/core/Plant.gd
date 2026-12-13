@@ -262,6 +262,8 @@ extends RefCounted
 ##   b11_freeze_release     Re-pin the exposed drum mid-drop or mid-throw before heave three
 ##   b11_no_bowl_hit        FuelDrum._physics_process() skips bowling hits on partner, Naresh, and the van
 ##   b11_no_fuel_gate       BessiTasks._n2() / Story / StormFront skip the >= 20 L van-fuelling gate before StormFront starts
+##   harbour_auto_lift      A trolley approaching a grounded load lifts it by itself.
+##   harbour_block_return   Put the box drum across the walk back from the axle winch.
 ##   workshop_double_turn  A second operator can double the drum speed.
 ##   workshop_wrong_side   Naresh works opposite the handle.
 ##   workshop_short_stop   The catch accepts a near miss instead of seating exactly.

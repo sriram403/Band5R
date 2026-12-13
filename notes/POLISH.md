@@ -94,6 +94,14 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- Dec 13 harbour_save headless appdata/port0.log, port1.log. During the
+  scene reload PlayTest.send_window_behind pumped events before Boot
+  had built its overlay (Boot.gd:723). Resolved by skipping the window
+  helper when headless. finalport0.log has no script errors.
+- Dec 13 operation12_20261213_104245_18456. Seven resources still in use
+  at recorder exit. Game gone, video verified. GUIDE label overlaps the
+  hold prompt at close range around 1:09. Revisit during polish.
+
 - Dec 12, g22 rock12 35 s. Driver sees the crane prompt when touching its
   ladder from inside the van. _enter already rejects seated players. Check
   prompt priority and the ability to get out in tight spaces at polish.

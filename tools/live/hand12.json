@@ -85,7 +85,8 @@
    "max": 38,
    "do": [
     {"do":"walk","who":1,"to":[1656,2.13,-658],"arrive":0.45,"max":16},
-    {"do":"walk","who":1,"to":[1659,2.13,-651.5],"arrive":0.45,"max":16},
+    {"do":"walk","who":1,"to":[1659,2.13,-648.5],"arrive":0.45,"max":16},
+    {"do":"walk","who":1,"to":[1667,2.13,-649],"arrive":0.45,"max":16},
     {"do":"walk","who":1,"to":[1669.9,2.13,-651.8],"arrive":0.3,"max":16},
     {"do":"look","who":1,"by":"input","at":"expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').global_position"},
     {"do":"hold","key":"E","s":12},
