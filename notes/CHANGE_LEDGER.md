@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. Optional signal tower basket in commands/g22
+
+Harbour-only drop and waiting logic, two riding places, shared up/down
+controls and a centre aisle for Naresh. Pause interrupted work and
+preserve the list. Movement and rider state saved with the harbour.
+Risk areas are the ordinary 9 m fetch, on-foot/bench controls, changing
+players, held loads and saved progress. Checks in jobs12/checks.md
+cover harbour_rescue, harbour_skip_basket, basketload12 and rescue12.
+
 ## Dec 13. Harbour character moments, local g22
 
 Shared bench, persistent kingfisher, horn reply, clearance cue and a

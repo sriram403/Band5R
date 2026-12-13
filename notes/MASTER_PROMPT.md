@@ -1,6 +1,6 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-13.** Crane, workshop, harbour and combined operation accepted on g22. Character moments accepted in commands/g22. Optional basket rescue next.
+**Current 2026-12-13.** Crane, workshop, harbour, combined operation and character moments accepted on g22. Optional basket rescue ready for review in commands. No merge or publication.
 See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
 The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.

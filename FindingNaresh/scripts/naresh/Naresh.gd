@@ -2099,6 +2099,9 @@ func _empty_can_near(v: Camper, not_this: FuelCan) -> FuelCan:
 
 # --- being taken ---------------------------------------------------------------------
 
+const SIGNAL_DECK := "the signal tower past the axle works"
+var riding_basket := false
+
 ## Nobody within 12 m (DESIGN.md 7): only then can a creature take him.
 func alone() -> bool:
 	for n in get_tree().get_nodes_in_group("player"):
@@ -2135,6 +2138,13 @@ func take(by: Node3D = null) -> void:
 	var drop := _choose_drop(from)
 	var at: Vector3 = drop["pos"]
 	taken_near = drop["near"]
+	if taken_near == SIGNAL_DECK:
+		if plan_active or plan_running:
+			_block_plan("I lost my place!")
+		riding_basket = false
+		_wave_t = 3.0
+		_wave_target = at + Vector3.BACK * 5
+		say("Up here! Past the axle works, above the basket!", true)
 	leader = null
 	state = State.TAKEN
 	global_position = at + Vector3.UP * 0.2
@@ -2146,11 +2156,17 @@ func take(by: Node3D = null) -> void:
 		rotation.y = yaw
 	reset_physics_interpolation()
 	_shout_t = 2.0
+	if taken_near == SIGNAL_DECK:
+		_shout_t = SHOUT_EVERY
+		yaw = PI
+		rotation.y = yaw
 	var _b := by
 
 
 ## The builder's naresh_drops (high places, 200-400 m off), else its drop points.
 func _choose_drop(from: Vector3) -> Dictionary:
+	if harbour != null and harbour.to_local(from).length() < 110.0:
+		return {"pos": harbour.get_node("PersonnelBasket").drop_point(), "near": SIGNAL_DECK}
 	var boot := get_tree().current_scene
 	var b = boot.get("builder") if boot != null else null
 	var pts: Array = []
@@ -2174,6 +2190,9 @@ func _choose_drop(from: Vector3) -> Dictionary:
 
 
 func _taken_wait(delta: float) -> void:
+	if harbour != null and taken_near == SIGNAL_DECK and not Plant.on("harbour_skip_basket"):
+		_wait_for_basket(delta)
+		return
 	_move(Vector3.ZERO, delta)
 	_shout_t -= delta
 	if _shout_t <= 0.0:
@@ -2192,6 +2211,38 @@ func _taken_wait(delta: float) -> void:
 		leader = p
 		state = State.FOLLOW
 		say("There you are! How did I get up there?")
+
+
+## Keep TAKEN until both feet are back on the quay. Approaching underneath
+## must not trigger the normal short-range rescue through the platform.
+func _wait_for_basket(delta: float) -> void:
+	var basket := harbour.get_node("PersonnelBasket") as Node3D
+	var riders: Array = basket.riders()
+	if not riding_basket:
+		_move(Vector3.ZERO, delta)
+		_shout_t -= delta
+		if _shout_t <= 0:
+			_shout_t = SHOUT_EVERY
+			_wave_t = 2.4
+			_wave_target = basket.global_position
+			say("I'm on the signal tower! My friend says don't look down.", true)
+		if riders.is_empty() or not basket.at_top():
+			return
+		_wave_t = 0
+		riding_basket = true
+		velocity = Vector3.ZERO
+		_plan_vel = Vector2.ZERO
+		say("Room for one more?", true, 2.5)
+	var spot: Vector3 = basket.onboard_point()
+	if basket.at_bottom():
+		spot = basket.exit_point()
+	global_position = global_position.move_toward(spot, 3.5 * delta)
+	if basket.at_bottom() and global_position.is_equal_approx(spot):
+		riding_basket = false
+		taken_near = ""
+		leader = riders.front() if not riders.is_empty() else _nearest_player()
+		state = State.FOLLOW
+		say("Thanks. Solid ground feels good.", true)
 
 
 # --- hit by the van ------------------------------------------------------------------
@@ -2241,6 +2292,7 @@ func save_state() -> Dictionary:
 		"seated": state == State.SEATED,
 		"act_t": act_t,
 		"taken_near": taken_near,
+		"riding_basket": riding_basket,
 		"mistake": refuel_mistake,
 	}
 
@@ -2262,6 +2314,7 @@ func load_state(d: Dictionary, players: Array, camper: Camper) -> void:
 	act_t = float(d.get("act_t", act_t))
 	refuel_mistake = bool(d.get("mistake", false))
 	var st := String(d.get("state", "IDLE"))
+	riding_basket = d.get("riding_basket", false)
 	var bad := at.y < Landscape.ground(at.x, at.z) - 3.0 or Landscape.coast_inland(at.x, at.z) < -15.0
 	# The concrete quays extend beyond the original coastline.
 	if harbour != null:

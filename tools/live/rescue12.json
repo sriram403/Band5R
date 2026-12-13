@@ -1,0 +1,534 @@
+{
+ "name": "rescue12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "eval",
+     "expr": "camper().attack.set_tarp(true)"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled and camper().attack.tarped",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Take the crane",
+   "max": 38,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1651.2,2.23,-668)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651.2,
+      3.6,
+      -669.64
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "F"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651,
+      3.6,
+      -680
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Take the crane",
+     "expr": "p1().crane == boot.world.get_node('FishingHarbour').get_node('HarbourCrane') and p2().crane == null",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Clip the rear sling",
+   "max": 38,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1651,2.23,-677.35)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": "expr:boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.get_meta('eyes')[1].global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "shot",
+     "name": "sling12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Clip the rear sling",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').attached == boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Lift and hold",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1649.5,
+      2.13,
+      -676.4
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1652,
+      3.7,
+      -680
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "W",
+     "s": 2.8
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "clearance"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Lift and hold",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.25 and boot.world.get_node('FishingHarbour/HarbourLife').cleared and nz().said_since('Both pads',0) and boot.huds[0]._speech.visible and boot.huds[1]._speech.visible and not boot.huds[0]._speech.get_global_rect().intersects(boot.huds[0]._prompt.get_global_rect())",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Patrol on the quay",
+   "max": 30,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1691,2.2,-652)",
+      1.57
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1691,2.2,-649)",
+      1.57
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "quay_patrol",
+     "args": []
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "shot",
+     "name": "caught"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Patrol on the quay",
+     "expr": "nz().state==7 and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').drop_point())<0.4",
+     "within": 8
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Signal tower",
+   "max": 30,
+   "do": [
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1687.1,2.21,-656.8)",
+      0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1688.9,2.21,-656.8)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      10.5,
+      -661.35
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1688,
+      10.5,
+      -661.35
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.3
+    },
+    {
+     "do": "shot",
+     "name": "tower"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Signal tower",
+     "expr": "nz().state==7 and boot.world.get_node('FishingHarbour/HarbourCrane').lift>1.58",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Board both sides",
+   "max": 30,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1687,
+      3.07,
+      -658.1
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1689,
+      3.07,
+      -658.1
+     ]
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "shot",
+     "name": "board"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Board both sides",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').riders().size()==2",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Meet on the deck",
+   "max": 30,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      10.45,
+      -661.35
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      10.7,
+      -659.35
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1688,
+      10.65,
+      -659.35
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "shot",
+     "name": "three"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Meet on the deck",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').at_top() and nz().riding_basket and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').onboard_point())<0.1",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Partner lowers us",
+   "max": 30,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "shot",
+     "name": "down"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Partner lowers us",
+     "expr": "not boot.world.get_node('FishingHarbour/PersonnelBasket').at_top() and not boot.world.get_node('FishingHarbour/PersonnelBasket').at_bottom() and nz().state==7 and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').onboard_point())<0.12",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Back on the quay",
+   "max": 30,
+   "do": [
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "tap",
+     "key": "Space"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_hold",
+     "btn": "A",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      3.6,
+      -657.1
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1688,
+      3.6,
+      -657.1
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "shot",
+     "name": "saved"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Back on the quay",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').riders().is_empty() and nz().state==1 and nz().leader==p1() and boot.world.get_node('FishingHarbour/HarbourCrane').attached==boot.world.get_node('FishingHarbour/HarbourCrane').truck and boot.world.get_node('FishingHarbour/HarbourCrane').lift>1.58 and camper().fuel==camper().get_meta('arrival_litres')",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  }
+ ]
+}

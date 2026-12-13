@@ -20991,6 +20991,67 @@ func t_bessi_save() -> void:
 	boot.load_slot(2)
 
 
+## Recreate an already alerted patrol on the open quay. Only
+## Creature's normal approach and catch can put Naresh up on the tower.
+func quay_patrol() -> void:
+	var walker: Creature = boot.world.get_node("FishingHarbour/HarbourLife/QuayWalker")
+	# End the old patrol before staging a new approach. Its displacement
+	# from the road isn't a step towards (or away from) Naresh.
+	walker.dormant = true
+	await wait(0.3)
+	nz().command(p1(), "wait")
+	nz().global_position = Vector3(1676, 2.2, -650)
+	nz().velocity = Vector3.ZERO
+	nz()._plan_vel = Vector2.ZERO
+	nz().reset_physics_interpolation()
+	walker.global_position = Vector3(1679, 2.2, -650)
+	walker._heard_id = Hearing.last_id()
+	walker.rotation.y = PI / 2
+	walker.reset_physics_interpolation()
+	walker.dormant = false
+	walker.passive = false
+
+
+func t_harbour_rescue() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("village"))
+	await wait(0.5)
+	var port: Node = boot.world.get_node("FishingHarbour")
+	var basket := port.get_node("PersonnelBasket")
+	var crane := port.get_node("HarbourCrane")
+	crane.attached = crane.truck
+	crane.lift = 1.5
+	crane._enter(p1())
+	place_player(p2(), Vector3(1652, 2.2, -659), 0)
+	nz().command(p1(), "wait")
+	nz().global_position = Vector3(1650, 2.2, -657)
+	nz().take()
+	check(not nz().alone() and nz().state == Naresh.State.WAIT, "nearby partner protects Naresh")
+	place_player(p2(), Vector3(1688, 2.2, -656.8), 0)
+	await quay_patrol()
+	var stop := port.get_node("Workshop/WinchII")
+	nz().toggle_plan(p2())
+	nz().queue_step(p2(), "work", stop)
+	await wait(5)
+	check(nz().state == Naresh.State.TAKEN and nz().global_position.distance_to(basket.drop_point()) < 0.3,
+		"real patrol catches him and standing below cannot fetch him")
+	check(SaveGame.write(boot, 2), "write rescue with queued order and suspended load")
+	PlayTest.carried_failures = _failures.duplicate()
+	PlayTest.resume = "harbour_rescue_verify"
+	boot.load_slot(2)
+
+
+func t_harbour_rescue_verify() -> void:
+	await wait(0.5)
+	var port: Node = boot.world.get_node("FishingHarbour")
+	var basket := port.get_node("PersonnelBasket")
+	var crane := port.get_node("HarbourCrane")
+	check(nz().state == Naresh.State.TAKEN and nz().global_position.distance_to(basket.drop_point()) < 0.3,
+		"still waiting on the rebuilt platform")
+	check(crane.driver == p1() and crane.attached == crane.truck and crane.lift == 1.5
+		and nz().plan_steps.size() == 1 and nz().plan_steps[0].target == port.get_node("Workshop/WinchII"),
+		"rescue leaves the crane and queued work intact")
+
+
 func t_harbour_wait() -> void:
 	boot.dev_menu.run("jump", boot.story.index_of("village"))
 	await wait(0.5)

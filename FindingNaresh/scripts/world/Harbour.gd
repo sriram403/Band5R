@@ -68,6 +68,10 @@ func _init() -> void:
 	bird.name = "Kingfisher"
 	bird.position = Vector3(25, 0, 0)
 	add_child(bird)
+	var basket := preload("res://scripts/world/PersonnelBasket.gd").new()
+	basket.name = "PersonnelBasket"
+	basket.position = Vector3(34, 0, 21)
+	add_child(basket)
 	var life := preload("res://scripts/world/HarbourLife.gd").new()
 	life.name = "HarbourLife"
 	add_child(life)

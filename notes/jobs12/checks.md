@@ -1,5 +1,28 @@
 # Real Naresh gym checks, local g22
 
+## Optional rescue, Dec 13. Ready for player review
+
+Codex Work basket12, parent integration and independent review_basket12.
+Reviewer confirmed the corrected protection distance. No other blockers.
+
+- Fresh rescue12_20261213_120509_9424, normal speed, 10 steps, 441
+  inputs, none dropped. Full take appdata/videos_b/rescue12.mp4, 1434
+  frames at 25 fps with audio. Review appdata/videos/rescue12.mp4
+  from 18 to 54 s. Inspected both every 3 s, closer at the capture.
+  Truck at 0, smoke 5, basket 12, tower 18, down 26, quay 31.
+  Real sling, hoist, player inputs, capture, return, attachment, height
+  and fuel checked. Staged positions, alerted patrol and tarped van.
+- basketload12_20261213_120723_19388, 9 steps, 268 inputs, none
+  dropped. P2 alone, direct journal round trip during descent, P1 and
+  P2 still on quay, Naresh following P2. Actual journal menu requires
+  someone in the van. Both private runs exited. Simulated pad only.
+- harbour_rescue in isolated data checks player protection, real catch,
+  no rescue from below, slot write, fresh scene, queued winch and
+  suspended load. harbour_skip_basket restores the old fetch rule.
+  See appdata/harbour_rescue_head.log and appdata/rescue_skip_final.log.
+- Existing shutdown resource messages (5 play, 7 record). See POLISH
+  for patrol at cab. No online or full run. No push or merge.
+
 ## Character moments, Dec 13. Player accepted 6a86032 ("all good")
 
 appdata/videos/characters12.mp4, 62.32 s, 1558 frames with audio.

@@ -264,6 +264,7 @@ extends RefCounted
 ##   b11_no_fuel_gate       BessiTasks._n2() / Story / StormFront skip the >= 20 L van-fuelling gate before StormFront starts
 ##   harbour_instant_thought Wake the walker before players can interrupt.
 ##   harbour_hidden_patrol Put the patrol behind the truck again.
+##   harbour_skip_basket Rescue through the deck just by standing below it.
 ##   harbour_hide_line     Put speech across the crane controls.
 ##   harbour_random_act    Allow a random act to interrupt a harbour wait.
 ##   harbour_auto_lift      A trolley approaching a grounded load lifts it by itself.

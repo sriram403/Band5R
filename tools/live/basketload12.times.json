@@ -1,0 +1,56 @@
+{
+ "Back on the quay": {
+  "date": "2026-12-13",
+  "game_s": 4.45,
+  "hash": "b8ae98cc1fddaded",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Finish after reload": {
+  "date": "2026-12-13",
+  "game_s": 4.45,
+  "hash": "b6dbbbac2c5ae946",
+  "run": "basketload12_20261213_120723_19388"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.717,
+  "hash": "6062deb0848be6ef",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Meet on the deck": {
+  "date": "2026-12-13",
+  "game_s": 5.934,
+  "hash": "26a019ba0bc2d34f",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Partner boards alone": {
+  "date": "2026-12-13",
+  "game_s": 1.683,
+  "hash": "bb2fbba7335f1f6d",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Partner lowers us": {
+  "date": "2026-12-13",
+  "game_s": 2.233,
+  "hash": "171c512c455f22db",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Patrol on the quay": {
+  "date": "2026-12-13",
+  "game_s": 2.433,
+  "hash": "0184d027606dd115",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Restore the moving car": {
+  "date": "2026-12-13",
+  "game_s": 0.35,
+  "hash": "1c4e2a8540bf49b4",
+  "run": "basketload12_20261213_120504_11244"
+ },
+ "Signal tower": {
+  "date": "2026-12-13",
+  "game_s": 4.067,
+  "hash": "2c0de0daeefda59c",
+  "run": "basketload12_20261213_120723_19388"
+ }
+}

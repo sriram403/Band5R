@@ -1,8 +1,12 @@
 # Puzzle #12 | The fishing village, the fish truck
 
-## Dec 13. Character moments accepted in commands/g22 at 6a86032. Optional basket rescue next on Codex Work.
+## Dec 13. Optional rescue awaiting player review on Codex Work, commands/g22
 
-See jobs12/checks.md for evidence and TEST_MILESTONE_F.md for controls. No rescue yet.
+Watch appdata/videos/rescue12.mp4. See jobs12/checks.md for the complete
+take, staged setup and checks. Play.bat > F1 > Story > Fish truck.
+Character moments accepted at 6a86032. Hold for review. No push or merge.
+
+See TEST_MILESTONE_F.md for controls.
 
 ## Combined operation accepted, Dec 13, 0e1d0ea ("all good")
 

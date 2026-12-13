@@ -1,5 +1,27 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13 rescue. A staged creature measured from its previous patrol
+  anchor looked stuck even as the smoke appeared. End the old patrol
+  with a brief dormant interval before placing it, then watch normally.
+  An uncovered van leaked fuel while both players were away. Use the
+  actual tarp in setup and assert unchanged fuel. The waiting P1 could
+  be taken after reload just before the walk ended. Check both players'
+  positions explicitly, including the one watching from the ground.
+
+- Dec 13. return12 was already a tracked harbour walk. Restored that
+  file unchanged before using basketload12. Check names against git
+  before generating walk data. After a staged turn, a tiny aim adjustment
+  oscillated for 3 s despite the right view. Use the placement yaw for
+  observers, real aiming for interactions.
+
+- Dec 13 rescue. A staged patrol on the road heard earlier activity,
+  chased P1 and stuck against the cab in rescue12_115703. The side picture
+  showed the cab wall. Stage on the open quay with both players behind
+  the patrol and begin listening at the new position. The second staging
+  left P2 just 11.56 m away in headless (protected) and the live walk
+  stopped before the actual catch. Use a clear straight approach and
+  check all three distances before launch.
+
 - Dec 13. Distance passed while the truck hid the walker. Check sight from
   P2 as well. Moving it closer exposed an instant attack. Give the thought
   3.5 seconds and cancel on duty. WAIT is not state 2 (GO). Read the name

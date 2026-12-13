@@ -396,7 +396,7 @@ func recolor(c: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if dev == null or net_hold:
 		return
-	if bench != null and global_position.distance_to(bench.global_position) > 2.0:
+	if bench != null and not bench.has_method("ride_controls") and global_position.distance_to(bench.global_position) > 2.0:
 		bench.stand(self)
 	if crane != null:
 		rotation.y = yaw
@@ -901,6 +901,9 @@ func toggle_flashlight() -> void:
 
 func _scan() -> void:
 	if bench != null:
+		if bench.has_method("ride_controls"):
+			bench.ride_controls(self)
+			return
 		var hint := "[%s]  Stand up" % dev.glyph("interact")
 		if hint != prompt_text:
 			prompt_text = hint

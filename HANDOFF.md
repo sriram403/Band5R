@@ -1,3 +1,12 @@
+# Dec 13 12.09 IST. Optional rescue ready for player review, commands/g22.
+Watch appdata/videos/rescue12.mp4. Both rides passed, all five save
+checks passed, old shortcut failed twice. See notes/jobs12/checks.md.
+No active runs or helpers. Hold for player review. No merge or push.
+
+# Dec 13 11.52 IST. Optional rescue started in commands/g22 on Codex Work.
+Basket12 builds the hoist. Parent handles capture, recovery, saves and proof.
+Scope around 9 game and test files, 600 lines plus notes and walk data.
+
 # Dec 13 11.51 IST. Player accepted character moments 6a86032 ("all good").
 Next is optional basket rescue in commands/g22. Codex Work, same account for helpers.
 See notes/handoff_village.md and notes/jobs12/checks.md. No gameplay push or merge.

@@ -1,5 +1,10 @@
 # How we test the game: the method, version by version
 
+Dec 13. harbour_rescue uses the same isolated slot procedure as
+harbour_save. Plant harbour_skip_basket must fail before and after
+reload. The two rescue walks use naresh_taken during the rescue only.
+The normal watcher still rejects capture of a human player.
+
 Dec 13. Character checks and planted failures in jobs12/checks.md. Run harbour_wait headless in isolated MPG_DATA. Use fresh split-screen walks for seating and both views.
 
 Dec 13. Harbour test harbour_save runs via tools/run_game.sh --headless

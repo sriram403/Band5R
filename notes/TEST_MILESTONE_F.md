@@ -1,5 +1,18 @@
 # Milestone F: your test checklist
 
+## #12 optional signal tower rescue, local split-screen
+
+New Game > F1 > Story > Fish truck. Keep one player near Naresh to
+protect him. To try the rescue, leave him alone near the patrol by the
+road, both players over 12 m away. Three separate horn blasts alert it.
+It may chase a player instead. If he calls from the tower, go past
+the workshop and bench to the yellow lift, on the landward side.
+Look at LIFT with empty hands. E or pad X boards, either rider can
+start the trip with the same button. Look towards the middle at the
+top. Let him join, lower the basket, Space or pad A steps out below.
+Check he follows again, and the load and any queued work are still there.
+Also try a ride with no rescue. F2 splits the screen, Tab swaps players.
+
 ## #12 on the quay, local split-screen
 
 F1 Story > Fish truck. Walk in front of the bench past the east end of the
@@ -8,7 +21,7 @@ other person can look and get up independently. Watch a whole dive and the
 fish on return. Look sideways at Naresh and tap V to ask him to wait.
 From the cab sound Q once, listen, then twice more. Compare with doing
 nothing beside the road. Check his clearance call in both views during a
-real lift. Optional basket rescue belongs to the next stage.
+real lift.
 
 ## #12 combined operation, local g22
 

@@ -1,0 +1,338 @@
+{
+ "name": "basketload12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "eval",
+     "expr": "camper().attack.set_tarp(true)"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled and camper().attack.tarped",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Patrol on the quay",
+   "max": 30,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1691,2.2,-652)",
+      1.57
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1691,2.2,-649)",
+      1.57
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "quay_patrol",
+     "args": []
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "shot",
+     "name": "caught"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Patrol on the quay",
+     "expr": "nz().state==7 and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').drop_point())<0.4",
+     "within": 8
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Signal tower",
+   "max": 30,
+   "do": [
+    {
+     "do": "wait",
+     "s": 1.6
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1697,2.21,-651)",
+      0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1688.9,2.21,-656.8)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      10.5,
+      -661.35
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1688,
+      10.5,
+      -661.35
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1.3
+    },
+    {
+     "do": "shot",
+     "name": "tower"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Signal tower",
+     "expr": "nz().state==7",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Partner boards alone",
+   "max": 30,
+   "do": [
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1689,
+      3.07,
+      -658.1
+     ]
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "shot",
+     "name": "board"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Partner boards alone",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').riders().size()==1 and p2().bench==boot.world.get_node('FishingHarbour/PersonnelBasket')",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Meet on the deck",
+   "max": 30,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.18
+    },
+    {
+     "do": "wait",
+     "s": 5.7
+    }
+   ],
+   "expect": [
+    {
+     "name": "Meet on the deck",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').at_top() and nz().riding_basket and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').onboard_point())<0.1",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Partner lowers us",
+   "max": 30,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "shot",
+     "name": "down"
+    },
+    {
+     "do": "eval",
+     "expr": "harbour_save_probe(true)"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Partner lowers us",
+     "expr": "not boot.world.get_node('FishingHarbour/PersonnelBasket').at_top() and not boot.world.get_node('FishingHarbour/PersonnelBasket').at_bottom() and nz().state==7 and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').onboard_point())<0.12",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Back on the quay",
+   "max": 30,
+   "do": [
+    {
+     "do": "wait",
+     "s": 3.6
+    },
+    {
+     "do": "pad_hold",
+     "btn": "A",
+     "s": 0.2
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Back on the quay",
+     "expr": "nz().state==1 and nz().leader==p2() and p2().bench==null",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Restore the moving car",
+   "max": 30,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "harbour_save_probe(false)"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    }
+   ],
+   "expect": [
+    {
+     "name": "Restore the moving car",
+     "expr": "not boot.world.get_node('FishingHarbour/PersonnelBasket').at_top() and not boot.world.get_node('FishingHarbour/PersonnelBasket').at_bottom() and nz().state==7 and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').onboard_point())<0.12 and p2().bench==boot.world.get_node('FishingHarbour/PersonnelBasket')",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Finish after reload",
+   "max": 30,
+   "do": [
+    {
+     "do": "wait",
+     "s": 3.6
+    },
+    {
+     "do": "pad_hold",
+     "btn": "A",
+     "s": 0.2
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Finish after reload",
+     "expr": "nz().state==1 and nz().leader==p2() and p2().bench==null and p1().global_position.distance_to(Vector3(1697,2.13,-651))<0.6 and p2().global_position.distance_to(Vector3(1689,2.13,-657.1))<0.6",
+     "within": 2
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  }
+ ]
+}
