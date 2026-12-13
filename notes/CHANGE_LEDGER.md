@@ -1,5 +1,17 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. Character moments during normal harbour play, commands/g22
+
+HarbourLife counts free time in motion and with queued work. Briefly
+watch the kingfisher, remember the walker and draw it onto the road.
+Naresh honours commands. The memory targets him alone. Repeated horns
+still alert the usual senses. Save the focus with the patrol.
+Risks include interrupting orders, missing the dialogue during a lift,
+patrol obstruction, van fuel loss and capture during a protected job.
+operation12 checks the full route, drift12 the unprotected branch.
+Controls are harbour_silent_approach and harbour_circle_rocks. Keep
+memory12, echo12, harbour_wait and harbour_rescue for narrower checks.
+
 ## Dec 13. Optional signal tower basket in commands/g22
 
 Harbour-only drop and waiting logic, two riding places, shared up/down

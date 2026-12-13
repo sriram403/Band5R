@@ -1,5 +1,11 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Dec 13. Reopened after ordinary play missed the character moments
+
+Latest videos are appdata/videos/operation12.mp4 and appdata/videos_b/drift12.mp4.
+See jobs12/checks.md and TEST_MILESTONE_F.md. Await player review on g22.
+The earlier staged reel alone does not prove natural play.
+
 ## Dec 13. Optional rescue accepted at 276e068 on Codex Work, commands/g22
 
 Watch appdata/videos/rescue12.mp4. See jobs12/checks.md for the complete

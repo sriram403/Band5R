@@ -1,6 +1,6 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-13.** All local #12 stages accepted in commands/g22, including basket rescue 276e068. Await merge and push decisions.
+**Current 2026-12-13.** #12 reopened in commands/g22. Ordinary play and rescue recorded after the character fix. Await player review.
 See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
 The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.

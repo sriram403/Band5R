@@ -2,7 +2,7 @@ extends Node3D
 
 # One boat answers each burst of calls. A held button counts once.
 var reply := NoiseLoop.new()
-var listener := Creature.new()
+var listener := QuayWalker.new()
 var calling := false
 var echo := 0.0
 var horns := 0
@@ -18,6 +18,39 @@ var together := false
 @onready var bench := $"../TogetherSeat" as Node3D
 @onready var bird := $"../Kingfisher" as Node3D
 @onready var crane := $"../HarbourCrane" as Node3D
+
+
+# The memory draws this one to Naresh. Three blasts also draw its attention
+# to players and the van. Keep ordinary creature behaviour everywhere else.
+class QuayWalker extends Creature:
+	var near_end := true
+	var drawn_by_thought := false:
+		set(value):
+			drawn_by_thought = value
+			director = _watch_road if value else Callable()
+
+	func _watch_road() -> Dictionary:
+		var nz := _naresh()
+		if nz == null or nz.can_be_taken() or Plant.on("harbour_circle_rocks"):
+			return {}
+		# Pace the open shoulder while someone is guarding him.
+		if absf(position.z - (18.0 if near_end else 23.0)) < 0.45:
+			near_end = not near_end
+		return {"goal": get_parent().to_global(Vector3(-1, 0, 18 if near_end else 23))}
+
+	func _look(dt: float) -> void:
+		if not drawn_by_thought:
+			super(dt)
+
+	func _listen() -> void:
+		if not drawn_by_thought:
+			super()
+
+	func _naresh() -> Naresh:
+		var nz := super()
+		if drawn_by_thought and nz != null and (nz.state == Naresh.State.JOB or nz.plan_running):
+			return null
+		return nz
 
 
 func _ready() -> void:
@@ -52,12 +85,16 @@ func _physics_process(dt: float) -> void:
 		bird.startle()
 		echo = 1.55
 		if horns >= 3:
+			listener.drawn_by_thought = false
 			listener.passive = false
 		if crane.horn.target > 0:
 			Hearing.emit(crane.global_position, Hearing.HORN, "crane_horn")
 	calling = horn
 	echo = maxf(0, echo - dt)
 	reply.target = 1.0 if echo > 0 and echo < 0.7 else 0.0
+	if listener.drawn_by_thought and (nz == null or nz.state in [Naresh.State.TAKEN, Naresh.State.SEATED] or not nz.planning_enabled):
+		listener.drawn_by_thought = false
+		listener.passive = true
 	if nz == null or nz.harbour != port or not nz.planning_enabled:
 		thought = 0
 		waiting = 0
@@ -79,7 +116,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if thought > 0:
 		thought = maxf(0, thought - dt)
-		if thought == 0:
+		if thought == 0 and listener.passive:
+			listener.drawn_by_thought = true
 			listener.passive = false
 	# Call the actual clearance, including on a manual lift.
 	if crane.attached == crane.truck and crane.lift >= port.SEAT + 0.08 and not cleared and here.length() < 36:
@@ -87,23 +125,24 @@ func _physics_process(dt: float) -> void:
 		_wave(nz, crane.global_position)
 		nz.say("Both pads will fit now! Hold it there!", true)
 		return
-	if nz.plan_editor >= 0 or nz._bubble_t > 0 or nz.velocity.length() > 0.35 or not nz.plan_steps.is_empty() \
-			or crane.rigged or bench.seated_count() > 0:
-		waiting = 0
+	if bench.seated_count() > 0 or Plant.on("harbour_silent_approach"):
 		return
 	waiting += dt
 	if not greeted and reply.target > 0:
 		greeted = true
 		_wave(nz, reply.global_position)
 		nz.say("He said hello! I think. I only know one word in boat.")
-	elif not spotted and here.distance_to(bench.position) < 8 and waiting > 2:
+	elif nz._bubble_t > 0 or nz.pose_t > 0:
+		return
+	elif not spotted and waiting > 3 and here.distance_to(bench.position) < 40:
 		spotted = true
 		_wave(nz, bird.bird.global_position)
-		nz.say("Shh. I promised him we wouldn't look.")
-	elif crane.driver == null and waiting > 18 and not remembered and listener.passive and absf(here.x) < 8 and absf(here.z) < 32:
+		nz.watching_bird = nz.plan_steps.is_empty() and nz.plan_editor < 0
+		nz.say("Kingfisher! Just one dive. Then I'll help. Promise.", true)
+	elif waiting > 11 and not remembered and listener.passive and here.length() < 43:
 		remembered = true
 		_wave(nz, listener.global_position)
-		nz.say("Remember the one that followed us? The way it tilted its head?")
+		nz.say("Remember the one that followed us? The way it tilted its head?", true)
 		_begin_thought()
 
 
@@ -121,7 +160,8 @@ func _wave(nz: Naresh, at: Vector3) -> void:
 
 func checkpoint() -> Dictionary:
 	return {"bird": bird.checkpoint(), "walker": listener.position, "passive": listener.passive,
-		"thought": thought, "remembered": remembered, "spotted": spotted, "greeted": greeted, "cleared": cleared,
+		"thought": thought, "drawn": listener.drawn_by_thought, "near_end": listener.near_end,
+		"remembered": remembered, "spotted": spotted, "greeted": greeted, "cleared": cleared,
 		"horns": horns, "quiet": quiet, "waiting": waiting, "together": together}
 
 
@@ -131,6 +171,8 @@ func restore_checkpoint(d: Dictionary) -> void:
 	bird.restore_checkpoint(d.bird)
 	listener.position = d.walker
 	listener.passive = d.passive
+	listener.drawn_by_thought = d.get("drawn", false)
+	listener.near_end = d.get("near_end", true)
 	listener.velocity = Vector3.ZERO
 	listener.reset_physics_interpolation()
 	thought = d.get("thought", 0.0)

@@ -1,9 +1,9 @@
 {
  "First answer": {
   "date": "2026-12-13",
-  "game_s": 1.366,
-  "hash": "8246cc5e8f790568",
-  "run": "echo12_20261213_110455_3512"
+  "game_s": 1.383,
+  "hash": "a8326dfb92bb007c",
+  "run": "echo12_20261213_140904_2572"
  },
  "Harbour with fuel intact": {
   "date": "2026-12-13",
@@ -13,14 +13,14 @@
  },
  "Repeated noise": {
   "date": "2026-12-13",
-  "game_s": 2.7,
-  "hash": "495bfa02ef30ce91",
-  "run": "echo12_20261213_110455_3512"
+  "game_s": 5.7,
+  "hash": "4e8d799b6b15d0df",
+  "run": "echo12_20261213_140904_2572"
  },
  "Take the crane": {
   "date": "2026-12-13",
-  "game_s": 1.334,
-  "hash": "540db164c8ce7bc8",
-  "run": "echo12_20261213_110455_3512"
+  "game_s": 6.55,
+  "hash": "78fbe0161748653d",
+  "run": "echo12_20261213_140904_2572"
  }
 }

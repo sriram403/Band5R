@@ -1,3 +1,9 @@
+# Dec 13 14.09 IST. Natural harbour moments ready for player review.
+Codex Work g22. Started 13.54. See notes/jobs12/checks.md for both fresh
+movies and proof. Play.bat > New Game > F1 > Story > Fish truck. No
+active games. Hold for review, no merge or push. Existing untracked
+PersonnelBasket.gd.uid left alone.
+
 # Dec 13 13.35 IST. #12 reopened for missing character moments.
 Investigation only, 13.28 start. Player log preserved in appdata/actual12_1328.
 Correct copy, WinchII done, GO/WAIT twice, FOLLOW then SEATED. No speech

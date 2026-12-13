@@ -1,5 +1,33 @@
 # Real Naresh gym checks, local g22
 
+## Dec 13. Character moments from the actual Fish truck jump
+
+Scope for review is the harbour distraction, thought and optional catch,
+about 70 lines across three gameplay files plus the walks and notes.
+Codex Work GPT 6.3 Astra medium. Normal speed, private desktop, simulated
+pad. No staged positions or danger after the jump in either recording.
+
+- operation12_20261213_140248_4140. 13 steps, 5657 inputs, none dropped.
+  appdata/videos/operation12.mp4, 108.16 s. Reviewed every 5 seconds.
+  Bird and memory during queued work, approach and clearance, actual
+  winch job, van exits with Naresh seated and expected fuel.
+- drift12_20261213_140443_19188. 9 steps, 261 inputs, none dropped.
+  appdata/videos_b/drift12.mp4, 68.4 s. Reviewed every 3 seconds and
+  closer at 16 (bird), 24 (memory), 37 (smoke), 58 (descent).
+  P2 stays at start. P1 walks towards the crane, sees him protected,
+  taps V, walks away, boards and returns with him. Earlier regular play
+  135923_11668 passed. Recording needs a two-part turn to face him.
+- harbour_silent_approach failed the new operation12 lift expectation
+  135725_1584. harbour_circle_rocks failed the mover watch 140727_18344
+  at the same bluff as 135717_7784. A fixed roadside spot also failed
+  on departure 135922_9956. The protected patrol now paces the shoulder.
+- harbour_wait, harbour_save and harbour_rescue passed in isolated data
+  including the two reloads. Logs under appdata/actual12_1328. Existing
+  shutdown warnings. No physical pad, online or whole-game test.
+- memory12 140813_7044 passed the warning then approach with the shorter
+  lead-in. echo12 140904_2572 passed the answer and repeated horn alert.
+  These remain staged checks. All game exits verified.
+
 ## Optional rescue, Dec 13. Player accepted 276e068 ("all good")
 
 Codex Work basket12, parent integration and independent review_basket12.

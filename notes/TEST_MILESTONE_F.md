@@ -1,5 +1,20 @@
 # Milestone F: your test checklist
 
+## #12 ordinary play, Dec 13
+
+New Game → F1 → Story → Fish truck. Walk to the crane as P1.
+Watch for the kingfisher remark and his turn, then the memory and
+the walker approaching. No horn or deliberate idle required. Queue
+the axle winch, lift, start the job and drive through. Check he
+calls the clearance, keeps his job and returns to the van.
+
+For the other outcome start fresh. Leave P2 by the van. When the
+walker has started towards you, face Naresh by the crane and tap V.
+Check he waits. Walk back towards the workshop and look back. Both
+players must be at least 12 m away for a capture. Follow his shout
+past the bench to the signal lift. Board, go up and bring him down.
+Try the same thing with someone staying beside him to protect him.
+
 ## #12 optional signal tower rescue, local split-screen
 
 New Game > F1 > Story > Fish truck. Keep one player near Naresh to

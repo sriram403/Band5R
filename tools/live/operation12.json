@@ -100,6 +100,11 @@
      "name": "Lift and hold",
      "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.25",
      "within": 2
+    },
+    {
+     "name": "Bird, memory and approaching walker during ordinary work",
+     "expr": "nz().said_since('Kingfisher!',0) and nz().said_since('Remember the one',0) and boot.world.get_node('FishingHarbour/HarbourLife').listener.naresh_drawn and boot.world.get_node('FishingHarbour/HarbourLife').cleared",
+     "within": 2
     }
    ]
   },

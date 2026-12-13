@@ -119,6 +119,7 @@ var _go_jog := false              ## jog speed during quiet State.GO
 var _hold_quiet := false          ## quiet hold arrival (no "Got it!" spam)
 var _wave_t := 0.0                ## s remaining in whistle wave-back
 var _wave_target := Vector3.ZERO
+var watching_bird := false
 var _whistle_line_idx := 0
 var _social_active := false
 const WHISTLE_LINES := ["Over here!", "Right here!", "I hear you!"]
@@ -575,6 +576,7 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 	_go_jog = false
 	_hold_quiet = false
 	commands_given += 1
+	watching_bird = false
 	_snags = 0
 	# Waiting for a signal at a lever means keeping his hands on it.
 	if plan_running and id == "wait" and state == State.JOB and job == "hold" and job_step == 1:
@@ -769,7 +771,7 @@ func _physics_process(delta: float) -> void:
 		State.IDLE, State.WAIT:
 			_stand(delta)
 		State.FOLLOW:
-			if pose_t > 0.0:
+			if pose_t > 0.0 or (watching_bird and _wave_t > 0.0 and not plan_running):
 				_stand(delta)
 			else:
 				_follow(delta)
@@ -1315,6 +1317,8 @@ func _update_social_pose(delta: float) -> void:
 		sip_cup.visible = false
 	if _wave_t > 0.0:
 		_wave_t = maxf(0.0, _wave_t - delta)
+		if _wave_t == 0.0:
+			watching_bird = false
 		_social_active = true
 		_face(_wave_target, delta * 1.6)
 		var arm_r := _mesh_root.get_node_or_null("ArmR") as Node3D

@@ -1,5 +1,11 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13. A walker circling protected Naresh had room in the gym but
+  hit the harbour bluff at (1646.3, -661.7). See operation12 recording
+  135717_7784, step 3 side shot. Let it watch from the open road while
+  protected. Check approach, the whole job and departure, then leave
+  him behind on a separate walk to prove the catch and return.
+
 - Dec 13 rescue. A staged creature measured from its previous patrol
   anchor looked stuck even as the smoke appeared. End the old patrol
   with a brief dormant interval before placing it, then watch normally.

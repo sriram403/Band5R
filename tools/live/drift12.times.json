@@ -1,0 +1,56 @@
+{
+ "Ask him to wait": {
+  "date": "2026-12-13",
+  "game_s": 0.767,
+  "hash": "fae40a56756e93eb",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Board": {
+  "date": "2026-12-13",
+  "game_s": 1.7,
+  "hash": "3751cd1191cc04bd",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Bring him down": {
+  "date": "2026-12-13",
+  "game_s": 7.033,
+  "hash": "090f13b23729977e",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Collect Naresh": {
+  "date": "2026-12-13",
+  "game_s": 7.133,
+  "hash": "0692e92e9bdfba7b",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Go back to the workshop": {
+  "date": "2026-12-13",
+  "game_s": 7.434,
+  "hash": "3b8b7b6a89c7997a",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.751,
+  "hash": "25cb6d52c929e04f",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Stay beside him": {
+  "date": "2026-12-13",
+  "game_s": 4.0,
+  "hash": "6ce11b22476c4009",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Walk past the bench": {
+  "date": "2026-12-13",
+  "game_s": 9.883,
+  "hash": "ab6ffe0b19368f8a",
+  "run": "drift12_20261213_135923_11668"
+ },
+ "Walk towards the truck": {
+  "date": "2026-12-13",
+  "game_s": 8.299,
+  "hash": "0cf7525c7d701155",
+  "run": "drift12_20261213_135923_11668"
+ }
+}
