@@ -2,6 +2,7 @@
 
 ## Dec 13. Reopened after ordinary play missed the character moments
 
+Watch appdata/videos/home12.mp4 from capture through departure. P1 crop home12-return.mp4 shows the safe repeat.
 Watch appdata/videos/repeat12.mp4 for two recalls without a job.
 Watch appdata/videos/afterjob12.mp4 for the post-winch capture.
 Watch appdata/videos/wander12.mp4 for the new no-order rescue. Earlier videos are appdata/videos/operation12.mp4 and appdata/videos_b/drift12.mp4.

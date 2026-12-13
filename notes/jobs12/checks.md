@@ -1,5 +1,46 @@
 # Real Naresh gym checks, local g22
 
+## Dec 13. Follow-through on g22
+
+Scope is the rescue, return to work and leaving, about 35 gameplay lines
+in three files, plus checks. No change to earlier puzzles.
+
+1. Will the bird get him caught twice? After landing, allow another
+   look after 30-60 seconds free of a fresh whistle. The memory chase
+   is spent. Deliberately sounding three horns remains dangerous.
+2. Can I call him down? Q within hearing range points to the basket
+   and he stays up. During the ride he asks to go down.
+3. What happens to a queued job? Trying to start while stranded keeps
+   the target paused. The player has to restart it after rescue.
+4. Does loading lose progress? Test a rebuilt tower with a held load,
+   then a journal round trip after landing with the countdown running.
+5. Can we return to work? Walk back past the bench, wait for a safe
+   detour and return, then queue and complete the axle winch.
+6. Can we leave? Check road clearance, Naresh seated and fuel at end_f3.
+
+
+home12_20261213_231847_7700 passed all 25 steps, 5937 inputs, zero
+dropped. Muted private desktop, split screen, simulated pad. Fresh Story
+jump, no staged positions, danger, orders or rescue. appdata/videos/home12.mp4,
+233.76 s, sampled every 5 s plus key moments. Capture 43 s, whistle on
+approach, collect 63-71, landing 77, safe second walk and return 120-145
+(also home12-return.mp4, P1 crop), winch 169-186, van 209-231. P1 drives
+Naresh through, P2 observes on foot. No online, hardware pad or full run.
+Existing resource warnings at exit. For polish consider sightlines past
+the shed post and varied repeat dialogue. No further mechanics round.
+
+Isolated harbour_rescue 1797183921 passed. Staged memory chase, slot 3
+on D: in a fresh MPG_DATA, load into rebuilt scene, basket operated by
+the check, then JSON collect/apply after landing. Each fault ran alone.
+Logs in appdata/actual12_1328, prefix harbour_rescuehead.
+
+| Fault | Run | What failed as expected |
+|---|---|---|
+| harbour_box_trap | 1797183957 | follower body sweep |
+| harbour_repeat_trap | 1797183994 | second bird walk woke the patrol |
+| harbour_lost_call | 1797184028 | tower whistle reply |
+| harbour_forget_rescue | 1797184064 | saved recovery and repeat safety |
+
 ## Dec 13. Repeat after whistle, g22
 
 repeat12_20261213_222241_7864. Fresh Fish truck, private desktop, simulated

@@ -1,5 +1,10 @@
 # Lessons: building a game with AI models (and in general)
 
+Dec 13. Follow a rescue back through the original job and departure.
+Stopping at the first FOLLOW missed the corner where the companion
+hit the fish boxes. Test automatic distractions separately from alarms
+players trigger. A repeated animation need not repeat the penalty.
+
 Dec 13 rescue. The normal fetch radius (9 m) extends through a 7.2 m
 platform. Test someone waiting immediately below while the companion
 is still stranded. In a rescue walk allow naresh_taken only across

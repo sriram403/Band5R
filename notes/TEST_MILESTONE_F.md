@@ -1,5 +1,15 @@
 # Milestone F: your test checklist
 
+## #12 What happens after the basket?
+
+New Game > F1 > Story > Fish truck. Walk to the crane. Let him go alone.
+Q after the smoke should tell you to bring the basket. Board at the tower
+with E, E up, let him board, E down, Space out. Return past the bench to
+the crane. Leave him free. After 30-60 seconds he can wander again and
+return safely. Three horns can still alert the patrol. Try the winch and
+leave with him seated. If you tried starting a list on the tower, start
+it again yourself once he is down.
+
 ## #12 Repeat recall
 
 Fish truck, walk to the crane. Q on foot during the rail walk. Stay nearby

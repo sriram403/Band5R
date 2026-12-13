@@ -78,7 +78,7 @@ func _init() -> void:
 	for i in 2:
 		var crate := Crate.new()
 		crate.name = "FishBox%d" % i
-		crate.position = Vector3(24.6 + i * 0.8, 0.05, 22.7 + i * 0.2)
+		crate.position = Vector3(24.6 + _box_offset() + i * 0.8, 0.05, 22.7 + i * 0.2)
 		add_child(crate)
 
 
@@ -244,6 +244,11 @@ func _rock(at: Vector3, size: Vector3, rng: RandomNumberGenerator) -> void:
 	add_child(body)
 
 
+# Keep the basket-to-workshop aisle open for a follower cutting the corner.
+func _box_offset() -> float:
+	return 0.0 if Plant.on("harbour_box_trap") else 13.0
+
+
 func _shed() -> void:
 	for x in [7,22]:
 		for z in [17,30]:
@@ -253,7 +258,8 @@ func _shed() -> void:
 	add_child(Build.label3d("HARBOUR   /   AXLE  WORKS",Vector3(14.5,4.05,30.12),Vector3.ZERO,0.55))
 	add_child(Build.box(Vector3(0.2,0.95,13),iron,Vector3(7,4.07,23.5)))
 	add_child(Build.label3d("AXLE  WORKS",Vector3(6.88,4.05,23.5),Vector3(0,-90,0),0.55))
-	for p in [Vector3(26,0,22),Vector3(28,0,23),Vector3(26,0.85,22),Vector3(45,0,-19),Vector3(45,0,-21)]:
+	var x_box := 26.0 + _box_offset()
+	for p in [Vector3(x_box,0,22),Vector3(x_box+2,0,23),Vector3(x_box,0.85,22),Vector3(45,0,-19),Vector3(45,0,-21)]:
 		add_child(Build.solid_box(Vector3(1.6,0.85,1.2),teal,p+Vector3.UP*0.425))
 		add_child(Build.box(Vector3(1.68,0.14,1.28),chalk,p+Vector3.UP*0.76))
 

@@ -1,5 +1,17 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13. home12 231515_16620 got both back to the crane but the input
+  turn stopped at 114 degrees in 3.05 s. Split the return and crane turns
+  through a point northeast, same pace and checks.
+
+- Dec 13. wander12 ended on the quay. Continuing towards work exposed
+  the fish boxes trapping both player and follower (home12 231204_4604,
+  stuck_10_Naresh.png, x1681.2 z-657.6). Put the group beyond the lift,
+  sweep his body through the aisle, always walk back into the task.
+- Dec 13. quay_patrol woke a normal patrol. The memory chase returns to
+  passive after capture, the horn alert does not. Set drawn_by_thought in
+  the staged rescue check only. Confirm with an ordinary walk.
+
 Dec 13. Reading the temporary AVI while the recorder packaged repeat12 kept the file open during cleanup. The verified MP4 completed. Inspect the final MP4 once joined.
 
 - Dec 13. The changed departure timing let the van push the walker

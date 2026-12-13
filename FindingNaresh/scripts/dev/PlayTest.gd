@@ -21021,6 +21021,8 @@ func t_harbour_rescue() -> void:
 	crane.attached = crane.truck
 	crane.lift = 1.5
 	crane._enter(p1())
+	var aisle := Transform3D(Basis(), Vector3(1685, 2.18, -657))
+	check(not nz().test_move(aisle, Vector3.LEFT * 8), "clear route from basket past the fish boxes")
 	place_player(p2(), Vector3(1652, 2.2, -659), 0)
 	nz().command(p1(), "wait")
 	nz().global_position = Vector3(1650, 2.2, -657)
@@ -21028,6 +21030,8 @@ func t_harbour_rescue() -> void:
 	check(not nz().alone() and nz().state == Naresh.State.WAIT, "nearby partner protects Naresh")
 	place_player(p2(), Vector3(1688, 2.2, -656.8), 0)
 	await quay_patrol()
+	# Model the memory-driven chase, distinct from a horn alert.
+	port.get_node("HarbourLife").listener.drawn_by_thought = true
 	var stop := port.get_node("Workshop/WinchII")
 	nz().toggle_plan(p2())
 	nz().queue_step(p2(), "work", stop)
@@ -21050,6 +21054,46 @@ func t_harbour_rescue_verify() -> void:
 	check(crane.driver == p1() and crane.attached == crane.truck and crane.lift == 1.5
 		and nz().plan_steps.size() == 1 and nz().plan_steps[0].target == port.get_node("Workshop/WinchII"),
 		"rescue leaves the crane and queued work intact")
+
+	if nz().state != Naresh.State.TAKEN:
+		return
+	nz().start_plan(p2())
+	check(nz().plan_paused and not nz().plan_running and nz().plan_index == 0,
+		"starting from the tower keeps the order pending")
+	nz().react_whistle(p2())
+	check(nz().said_since("Up on the signal tower!", 0) and nz().state == Naresh.State.TAKEN,
+		"the whistle locates him without skipping the ride")
+	basket._board(p2())
+	check(p2().bench == basket, "partner can board after reload")
+	if p2().bench != basket:
+		return
+	basket._target = basket.HIGH
+	await wait(6)
+	check(nz().riding_basket, "Naresh is aboard")
+	basket._target = basket.LOW
+	await wait(5)
+	basket.stand(p2())
+	var life := port.get_node("HarbourLife")
+	var remaining := nz().rail_cooldown
+	check(nz().leader == p2() and life.rescued and remaining > 29 and remaining <= 60
+		and nz().plan_paused and not nz().plan_running, "rescuer leads, queued work awaits consent")
+	var snapshot := SaveGame.collect(boot)
+	life.rescued = false
+	nz().rail_cooldown = -1
+	SaveGame.apply(boot, JSON.parse_string(JSON.stringify(snapshot)))
+	check(life.rescued and is_equal_approx(remaining, nz().rail_cooldown) and nz().leader == p2(),
+		"save remembers rescue and exact remaining grace")
+	await wait(1)
+	nz().start_plan(p2())
+	check(nz().plan_running and nz().job_target == port.get_node("Workshop/WinchII"),
+		"explicit restart reaches the original target")
+	# Isolate the next eligible detour without waiting a minute.
+	nz()._close_plan()
+	nz().command(p2(), "follow")
+	life.spotted = true
+	nz().rail_cooldown = 0
+	life._detour(nz())
+	check(nz().bird_walk > 0 and life.listener.passive, "curiosity returns without a second trap")
 
 
 func t_harbour_wait() -> void:

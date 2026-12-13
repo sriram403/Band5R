@@ -1,5 +1,12 @@
 # How we test the game: the method, version by version
 
+Dec 13. home12 uses the ordinary Fish truck jump, simulated pad and
+game inputs. Run tools/record_walk.sh home12 --fresh. No actor setup.
+Isolated harbour_rescue now also sweeps the return aisle and checks
+pending work, the tower reply and the journal after landing. Run separately
+with --method-fixture=harbour_box_trap, harbour_lost_call,
+harbour_forget_rescue or harbour_repeat_trap, one name per launch.
+
 Dec 13. harbour_rescue uses the same isolated slot procedure as
 harbour_save. Plant harbour_skip_basket must fail before and after
 reload. The two rescue walks use naresh_taken during the rescue only.

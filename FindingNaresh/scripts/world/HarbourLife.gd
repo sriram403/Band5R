@@ -10,6 +10,7 @@ var quiet := 0.0
 var waiting := 0.0
 var thought := 0.0
 var remembered := false
+var rescued := false
 var spotted := false
 var greeted := false
 var cleared := false
@@ -160,6 +161,15 @@ func _physics_process(dt: float) -> void:
 		_begin_thought()
 
 
+# The bird can still tempt him, but the same memory only costs one rescue.
+# A deliberate three-horn alert remains a separate risk.
+func back_on_quay(nz: Naresh) -> void:
+	rescued = true
+	remembered = true
+	thought = 0
+	nz.rail_cooldown = randf_range(30.0, 60.0)
+
+
 func _detour(nz: Naresh) -> void:
 	if nz.rail_cooldown > 0 or (nz.rail_cooldown == 0 and Plant.on("harbour_final_whistle")):
 		return
@@ -167,8 +177,9 @@ func _detour(nz: Naresh) -> void:
 			or Plant.on("harbour_no_detour"):
 		return
 	nz.bird_after_work = false
-	listener.drawn_by_thought = true
-	listener.passive = false
+	if not rescued or Plant.on("harbour_repeat_trap"):
+		listener.drawn_by_thought = true
+		listener.passive = false
 	nz.bird_walk = 17.0
 	if nz.rail_cooldown == 0:
 		nz.rail_cooldown = -1.0
@@ -192,7 +203,7 @@ func _wave(nz: Naresh, at: Vector3) -> void:
 func checkpoint() -> Dictionary:
 	return {"bird": bird.checkpoint(), "walker": listener.position, "passive": listener.passive,
 		"thought": thought, "drawn": listener.drawn_by_thought, "near_end": listener.near_end,
-		"remembered": remembered, "spotted": spotted, "greeted": greeted, "cleared": cleared,
+		"rescued": rescued, "remembered": remembered, "spotted": spotted, "greeted": greeted, "cleared": cleared,
 		"horns": horns, "quiet": quiet, "waiting": waiting, "together": together}
 
 
@@ -207,6 +218,7 @@ func restore_checkpoint(d: Dictionary) -> void:
 	listener.velocity = Vector3.ZERO
 	listener.reset_physics_interpolation()
 	thought = d.get("thought", 0.0)
+	rescued = d.get("rescued", false) and not Plant.on("harbour_forget_rescue")
 	remembered = d.remembered
 	spotted = d.spotted
 	greeted = d.greeted

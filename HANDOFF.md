@@ -1,3 +1,12 @@
+# Dec 13 23.15 IST. LIVE g22 companion flow, local only
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+Six questions in notes/jobs12/checks.md. Keep curiosity after rescue with the
+whistle delay. One memory chase per stop, deliberate horns independent.
+23.26 IST complete. home12 231847_7700 passed 25 steps. Review appdata/videos/home12.mp4
+and home12-return.mp4 (P1 2:00-2:25). Isolated harbour_rescue and four fault
+controls verified. Games closed. Await user review. Six rounds, no further stage.
+No merge, push, deletes or next thread. Leave PersonnelBasket.gd.uid alone.
+
 # Dec 13 23.09 IST. New thread requested for Naresh flow on commands/g22.
 Start from 2dbe4ae. User wants internal what-if checks starting with
 post-rescue wandering and recapture. Show done / build now / polish,

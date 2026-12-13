@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. Fish truck rescue follow-through
+
+After the basket lands, remember the rescue at this harbour and reuse
+Naresh's saved 30-60 s timer. The bird can distract him but will not wake
+the same walker again. Q points to the lift. Move the fish boxes 13 m
+past the lift to clear the route into work. Risks are a repeat chase,
+a blocked path, a misleading reply or forgetting the rescue on load.
+Checks in jobs12/checks.md, home12 and harbour_rescue.
+
 ## Dec 13. Whistle cooldown
 
 Store the remaining delay with Naresh. A recall during a distraction or

@@ -122,7 +122,7 @@ var _wave_target := Vector3.ZERO
 var watching_bird := false
 var bird_walk := 0.0
 var bird_after_work := false
-var rail_cooldown := -1.0  # negative when no whistle retry is pending
+var rail_cooldown := -1.0  # negative when no return to the rail is pending
 const BIRD_RAIL := Vector3(12, 0, 17)
 var _whistle_line_idx := 0
 var _social_active := false
@@ -1264,6 +1264,9 @@ func react_whistle(whistler: PlayerRig) -> void:
 	last_whistle_react_ms = GameClock.ms()
 	_wave_t = 1.8
 	_wave_target = whistler.global_position
+	if state == State.TAKEN and taken_near == SIGNAL_DECK and not Plant.on("harbour_lost_call"):
+		say("Take us down!" if riding_basket else "Up on the signal tower! Bring the basket!", true)
+		return
 	var line: String = WHISTLE_LINES[_whistle_line_idx % WHISTLE_LINES.size()]
 	_whistle_line_idx += 1
 	say(line, true)
@@ -2277,6 +2280,7 @@ func _wait_for_basket(delta: float) -> void:
 		taken_near = ""
 		leader = riders.front() if not riders.is_empty() else _nearest_player()
 		state = State.FOLLOW
+		harbour.get_node("HarbourLife").back_on_quay(self)
 		say("Thanks. Solid ground feels good.", true)
 
 
