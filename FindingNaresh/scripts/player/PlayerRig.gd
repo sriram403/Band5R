@@ -61,6 +61,7 @@ var cam_roll := 0.0
 
 var seat: Node3D = null                ## non-null while seated in the camper
 var crane: Node3D = null               ## fixed cab, independent of the camper
+var bench: Node3D                      ## shared outdoor bench, keeps on-foot camera and commands
 var vehicle = null                     ## Camper reference while seated
 var seat_role := ""                    ## "driver" | "passenger"
 var _seat_yaw := 0.0
@@ -395,6 +396,8 @@ func recolor(c: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if dev == null or net_hold:
 		return
+	if bench != null and global_position.distance_to(bench.global_position) > 2.0:
+		bench.stand(self)
 	if crane != null:
 		rotation.y = yaw
 		head.rotation.x = pitch
@@ -480,8 +483,11 @@ func _physics_process(delta: float) -> void:
 			return
 	# Look itself is applied per rendered frame in _process; the physics step
 	# only copies the result onto the body, the head and the interaction ray.
-	rotation.y = yaw
-	head.rotation = Vector3(pitch, _seat_yaw if seat != null else 0.0, 0)
+	if bench != null:
+		head.rotation = Vector3(pitch, yaw - rotation.y, 0)
+	else:
+		rotation.y = yaw
+		head.rotation = Vector3(pitch, _seat_yaw if seat != null else 0.0, 0)
 	if journal_open:
 		_journal_controls()
 		if seat != null:
@@ -492,7 +498,7 @@ func _physics_process(delta: float) -> void:
 		_seated(delta)
 	elif ladder != null:
 		_climb(delta)
-	else:
+	elif bench == null:
 		_walk(delta)
 	var was_holding := held != null     # G that throws doesn't also head-butt
 	if plan_open:
@@ -513,7 +519,7 @@ func _physics_process(delta: float) -> void:
 			elif dev.just_pressed("zoom_out"):
 				zoom_level = maxf(zoom_level - 1.0, ZOOM_MIN)
 		# no head-butt with the binoculars at your eyes or phone open (on the pad RB is zoom)
-		if seat == null and ladder == null and held == null and not was_holding and not in_box and not looking \
+		if seat == null and bench == null and ladder == null and held == null and not was_holding and not in_box and not looking \
 				and not phone_open and zoom < 1.2 and dev.just_pressed("throw"):
 			headbutt()
 		# on-foot whistle / partner call-out (Q on keyboard; L3 when standing still on pad)
@@ -558,7 +564,7 @@ func _process(delta: float) -> void:
 		var shake := Vector3(_shake_rng.randf_range(-1, 1), _shake_rng.randf_range(-1, 1), 0) * 0.035 * (_shake_t / 0.18) if _shake_t > 0.0 else Vector3.ZERO
 		var origin := get_global_transform_interpolated().origin + Basis(Vector3.UP, yaw) * (Vector3(0, eye_height - lunge * 0.3 + rear * 0.3, -lunge + rear) + peek_offset + shake) + bob_offset
 		var av_head := _mesh_root.get_node_or_null("Head") as Node3D
-		if av_head != null and _pose_stand.has("Head") and seat == null and crane == null and knocked_t <= 0.0:
+		if av_head != null and _pose_stand.has("Head") and seat == null and crane == null and bench == null and knocked_t <= 0.0:
 			var head0 := (_pose_stand["Head"] as Transform3D).origin
 			if _pose_crouch.has("Head"):
 				head0 = head0.lerp((_pose_crouch["Head"] as Transform3D).origin, _crouch_k)
@@ -599,7 +605,7 @@ func _update_sway(delta: float) -> void:
 ## marks the strip of floor in front of one (its `half` meta: a box's half
 ## size round the node, e.g. along the lookout deck's front rail).
 func resting() -> bool:
-	if seat != null:
+	if seat != null or bench != null:
 		return true          # elbows on the van's door
 	for n in get_tree().get_nodes_in_group("binocular_rest"):
 		var r := n as Node3D
@@ -894,6 +900,14 @@ func toggle_flashlight() -> void:
 # --- interaction ---------------------------------------------------------------
 
 func _scan() -> void:
+	if bench != null:
+		var hint := "[%s]  Stand up" % dev.glyph("interact")
+		if hint != prompt_text:
+			prompt_text = hint
+			prompt_changed.emit(hint)
+		if not wheel_open and dev.just_pressed("interact"):
+			bench.stand(self)
+		return
 	if in_box:
 		_scan_box()
 		return
@@ -1158,7 +1172,7 @@ func command_look(nz: Naresh) -> Dictionary:
 	# through the binoculars he can be told from much further (the decoy, F3)
 	var reach := Naresh.COMMAND_RANGE * (Naresh.ZOOMED_RANGE if zoom > 2.0 else 1.0)
 	if nz.state != Naresh.State.SEATED:
-		var chest := nz.global_position + Vector3.UP * 1.1
+		var chest := nz.global_position + Vector3.UP * (0.46 if nz.bench != null else 1.1)
 		var along := (chest - from).dot(fwd)
 		# While editing, his usual generous aim assist can cover the visible
 		# control beside him. Use his actual capsule radius for the list.
@@ -2679,6 +2693,12 @@ func set_crane_cab(machine: Node3D, at: Transform3D, restoring := false) -> void
 			set_plan_open(false)
 		if phone_open:
 			set_phone_open(false)
+	set_seat_body(aboard, at)
+	if not restoring:
+		Sfx.play3d("door_close" if aboard else "door_open", global_position, -4.0)
+
+
+func set_seat_body(aboard: bool, at: Transform3D) -> void:
 	velocity = Vector3.ZERO
 	_plan_vel = Vector2.ZERO
 	bob_offset = Vector3.ZERO
@@ -2696,14 +2716,14 @@ func set_crane_cab(machine: Node3D, at: Transform3D, restoring := false) -> void
 	current_target = null
 	prompt_text = ""
 	prompt_changed.emit("")
-	if not restoring:
-		Sfx.play3d("door_close" if aboard else "door_open", global_position, -4.0)
 
 ## Seating never reparents the player. The body stays in the world with its
 ## collider switched off and is snapped onto the seat marker every physics tick.
 ## Reparenting a CharacterBody3D under a moving VehicleBody3D made GodotPhysics
 ## blow the vehicle apart on exit, and this is simpler besides.
 func enter_seat(v, seat_node: Node3D, role: String) -> void:
+	if bench != null:
+		bench.stand(self)
 	if seat != null:
 		return
 	# the flare gun comes along: onto the van's rack (its "any item" slot), not

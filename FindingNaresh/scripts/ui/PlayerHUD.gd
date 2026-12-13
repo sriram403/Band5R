@@ -316,6 +316,9 @@ func _on_prompt(text: String) -> void:
 	var cab := player != null and player.crane != null
 	_prompt.anchor_top = 1.0 if cab else 0.5
 	_prompt.anchor_bottom = _prompt.anchor_top
+	var under_panel := cab and not Plant.on("harbour_hide_line")
+	_speech.offset_top = -60 if under_panel else -172
+	_speech.offset_bottom = -6 if under_panel else -118
 	_prompt.offset_top = -140 if cab else 40
 	_prompt.offset_bottom = -60 if cab else 72
 	if cab:

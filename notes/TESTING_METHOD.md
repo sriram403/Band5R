@@ -1,5 +1,7 @@
 # How we test the game: the method, version by version
 
+Dec 13. Character checks and planted failures in jobs12/checks.md. Run harbour_wait headless in isolated MPG_DATA. Use fresh split-screen walks for seating and both views.
+
 Dec 13. Harbour test harbour_save runs via tools/run_game.sh --headless
 --fixed-fps 60 -- --playtest=harbour_save with a fresh test MPG_DATA
 under commands/appdata only (writes test slot 3). Inspect for script

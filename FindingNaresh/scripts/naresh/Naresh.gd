@@ -69,6 +69,7 @@ var _last_good := false
 var taken_near := ""              ## where he was left, while TAKEN
 var knocked_t := 0.0
 var sitting := false              ## cross-legged in the fifth rose, waiting (E4)
+var bench: Node3D                 ## free to leave at once, still following the same person
 var commands_given := 0           ## every command counts (the boat: told again, E6)
 ## Completed rows stay visible but can't be edited. Keep an open list usable
 ## when the van clears the truck before both players have finished here.
@@ -567,6 +568,8 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 	var bt := get_tree().get_first_node_in_group("bessi_tasks")
 	if bt != null and bt.has_method("block_naresh_command") and bt.block_naresh_command(self, id, target):
 		return
+	if bench != null:
+		bench.release_naresh()
 	_cancel_act(false)
 	_go_quiet = false
 	_go_jog = false
@@ -728,7 +731,9 @@ var _last_state := -1
 var _last_step := -1
 
 func _physics_process(delta: float) -> void:
-	if sitting:
+	if bench != null and (state != State.FOLLOW or global_position.distance_to(bench.global_position) > 2.0):
+		bench.release_naresh()
+	if sitting or bench != null:
 		if _bubble_t > 0.0:
 			_bubble_t -= delta
 			if _bubble_t <= 0.0:
@@ -791,6 +796,8 @@ func _stand(delta: float) -> void:
 func _follow(delta: float) -> void:
 	if leader == null or not is_instance_valid(leader):
 		state = State.IDLE
+		return
+	if leader.bench != null and leader.bench.invite(self, delta):
 		return
 	# they got into the van: in the back with them
 	if leader.seat != null and leader.vehicle != null:
@@ -1751,6 +1758,9 @@ func _in_calm_zone() -> bool:
 
 
 func _random_acts(delta: float) -> void:
+	# Here the quay provides its own idle acts. Never abandon an explicit wait.
+	if harbour != null and planning_enabled and not Plant.on("harbour_random_act"):
+		return
 	if not acts_on or state in [State.TAKEN, State.KNOCKED] or state == State.ACT:
 		return
 	if _tele_t > 0.0:

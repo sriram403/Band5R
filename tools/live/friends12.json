@@ -1,0 +1,385 @@
+{
+ "name": "friends12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Look past the workshop",
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1659,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1677,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1677,
+      2.13,
+      -656
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1684,
+      2.13,
+      -656
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1684,
+      2.13,
+      -661
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1679,
+      3.3,
+      -661
+     ]
+    },
+    {
+     "do": "shot",
+     "name": "quayseat"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Look past the workshop",
+     "expr": "p2().is_on_floor()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Walk to the bench",
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1653,
+      2.13,
+      -647.5
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1659,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1677,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1677,
+      2.13,
+      -657
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1678,
+      2.13,
+      -659.55
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1678,
+      2.82,
+      -661
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "shot",
+     "name": "sitprompt"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Walk to the bench",
+     "expr": "p1().is_on_floor()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Keep the middle free",
+   "max": 45,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 4
+    },
+    {
+     "do": "shot",
+     "name": "joinus"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Keep the middle free",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').is_seated(p1()) and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 10
+    }
+   ]
+  },
+  {
+   "name": "Both friends sit",
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1682,
+      2.13,
+      -662.6
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1679.92,
+      2.13,
+      -662.6
+     ],
+     "arrive": 0.28,
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1679.9,
+      2.75,
+      -661
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "ourbench"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Both friends sit",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==2 and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Watch the same bird",
+   "max": 45,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1679,
+      3.75,
+      -665.75
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1679,
+      3.75,
+      -665.75
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 11
+    },
+    {
+     "do": "shot",
+     "name": "birdwatch"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Watch the same bird",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==2 and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here() and boot.world.get_node('FishingHarbour/Kingfisher').fish.visible",
+     "within": 13
+    }
+   ]
+  },
+  {
+   "name": "One stands",
+   "max": 45,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "oneup"
+    }
+   ],
+   "expect": [
+    {
+     "name": "One stands",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').is_seated(p1()) and not boot.world.get_node('FishingHarbour/TogetherSeat').is_seated(p2()) and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Leave together",
+   "max": 45,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Leave together",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==0 and not boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here() and nz().bench==null",
+     "within": 3
+    }
+   ]
+  }
+ ]
+}

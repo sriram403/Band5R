@@ -1,0 +1,26 @@
+{
+ "Find the bench": {
+  "date": "2026-12-13",
+  "game_s": 1.917,
+  "hash": "dfa9defdec6d7a74",
+  "run": "orderseat12_20261213_112004_8524"
+ },
+ "Give a real wait order": {
+  "date": "2026-12-13",
+  "game_s": 3.55,
+  "hash": "74be4e96f3b09684",
+  "run": "orderseat12_20261213_112004_8524"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.75,
+  "hash": "25cb6d52c929e04f",
+  "run": "orderseat12_20261213_112004_8524"
+ },
+ "Leave a space for him": {
+  "date": "2026-12-13",
+  "game_s": 3.099,
+  "hash": "aecd588d23c9e2a0",
+  "run": "orderseat12_20261213_112004_8524"
+ }
+}

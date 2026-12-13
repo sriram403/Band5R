@@ -1,0 +1,50 @@
+{
+ "Find the bench": {
+  "date": "2026-12-13",
+  "game_s": 5.183,
+  "hash": "d131772be3ac8303",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.75,
+  "hash": "25cb6d52c929e04f",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "Journal": {
+  "date": "2026-12-13",
+  "game_s": 0.4,
+  "hash": "7671edec9550bf62",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "Leave a space for him": {
+  "date": "2026-12-13",
+  "game_s": 3.1,
+  "hash": "aecd588d23c9e2a0",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "Leave together": {
+  "date": "2026-12-13",
+  "game_s": 1.166,
+  "hash": "fb09e98976ea28ee",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "One stands": {
+  "date": "2026-12-13",
+  "game_s": 1.234,
+  "hash": "8ada7c297aabc3c8",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "Reload all three": {
+  "date": "2026-12-13",
+  "game_s": 1.017,
+  "hash": "10d0f4298277ce39",
+  "run": "seatsave12_20261213_110732_10948"
+ },
+ "Stand again": {
+  "date": "2026-12-13",
+  "game_s": 1.783,
+  "hash": "3bb117e9546a53ad",
+  "run": "seatsave12_20261213_110732_10948"
+ }
+}

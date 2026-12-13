@@ -93,6 +93,11 @@ each puzzle's changes (asked, proposed, agreed) are in
       Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
+- [ ] Dec 13, local harbour. Rendered walks report five resources still in use
+  on shutdown. See signal12_20261213_110938_17516. The low part of the
+  kingfisher dive is hidden behind the safety rail. Check the view at polish.
+  Closely spaced horns share a reply. Revisit if separate replies are wanted.
+
 
 - Dec 13 harbour_save headless appdata/port0.log, port1.log. During the
   scene reload PlayTest.send_window_behind pumped events before Boot

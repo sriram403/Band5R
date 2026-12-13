@@ -60,6 +60,22 @@ func _init() -> void:
 	_shed()
 	_trawler(36, 9, teal)
 	_trawler(65, -9, rust)
+	var bench := preload("res://scripts/world/TogetherSeat.gd").new()
+	bench.name = "TogetherSeat"
+	bench.position = Vector3(25, 0, 19)
+	add_child(bench)
+	var bird := preload("res://scripts/world/Kingfisher.gd").new()
+	bird.name = "Kingfisher"
+	bird.position = Vector3(25, 0, 0)
+	add_child(bird)
+	var life := preload("res://scripts/world/HarbourLife.gd").new()
+	life.name = "HarbourLife"
+	add_child(life)
+	for i in 2:
+		var crate := Crate.new()
+		crate.name = "FishBox%d" % i
+		crate.position = Vector3(24.6 + i * 0.8, 0.05, 22.7 + i * 0.2)
+		add_child(crate)
 
 
 func _ready() -> void:
@@ -143,10 +159,11 @@ func _steer() -> void:
 
 
 func checkpoint() -> Dictionary:
-	return {"supported": supported, "guide": guide}
+	return {"supported": supported, "guide": guide, "life": $HarbourLife.checkpoint()}
 
 
 func restore_checkpoint(data: Dictionary) -> void:
+	$HarbourLife.restore_checkpoint(data.get("life", {}))
 	supported = data.get("supported", false)
 	guide = data.get("guide", 0.0)
 	helm.rotation.z = guide * TAU * 2.0

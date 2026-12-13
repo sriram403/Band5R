@@ -1,5 +1,28 @@
 # Real Naresh gym checks, local g22
 
+## Character moments, Dec 13. Local review pending
+
+appdata/videos/characters12.mp4, 62.32 s, 1558 frames with audio.
+Inspected both views at three-second intervals and closer during attacks.
+Fresh recordings, no dropped inputs. friends12 111253_14900 from 29 s
+(walk from van in full take), signal12 111139_18708 from 14 s,
+videos_b/echo12 111630_15284 from 16 s, memory12 112004_13892 from 28 s.
+Reel at 0 bench, 32 lift, 41.5 horn, 52.3 thought. Last three use staged
+positions. P2 stays put and the screen flashes white on capture.
+perch12 113002_15060 passed 8 steps including approach and return, 199
+inputs, none dropped. orderseat12 112004_8524 passed with WAIT and two
+players seated. seatsave12 110732_10948 exercised direct restore only.
+The normal journal needs a player in the parked van. Test pad only.
+
+Regression manifest, each plant separately, clean checks pass.
+- harbour_wait headless 4/4. harbour_hidden_patrol fails view,
+  harbour_random_act fails wait, harbour_instant_thought fails warning
+  and duty (appdata/instant12.log). Clean log harbour_wait_head.log.
+- signal12 with harbour_hide_line fails Lift and hold (signal12_b_play.log).
+- memory12 checks passive warning then approach. The final headless test
+  calls the same warning start separated out after recording.
+No online, full run or physical controller. See POLISH for rail and shutdown.
+
 ## Combined operation, Dec 12-13, ready for player review
 
 Fresh private recording operation12_20261213_104245_18456. All 13 steps,

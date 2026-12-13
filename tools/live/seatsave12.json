@@ -1,0 +1,262 @@
+{
+ "name": "seatsave12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Find the bench",
+   "max": 45,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1678.1,2.23,-662.6)",
+      3.1
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1679.9,2.23,-662.6)",
+      3.1
+     ]
+    },
+    {
+     "do": "eval",
+     "expr": "nz().set_global_position(Vector3(1676.9,2.25,-662.6))"
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1678.1,
+      2.75,
+      -661
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1679.9,
+      2.75,
+      -661
+     ]
+    },
+    {
+     "do": "shot",
+     "name": "benchfront"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Find the bench",
+     "expr": "p1().is_on_floor() and p2().is_on_floor()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Leave a space for him",
+   "max": 45,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.7
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 2
+    },
+    {
+     "do": "shot",
+     "name": "benchfriends"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Leave a space for him",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==2 and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 7
+    }
+   ]
+  },
+  {
+   "name": "Journal",
+   "max": 45,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "harbour_save_probe(true)"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Journal",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==2 and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "One stands",
+   "max": 45,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "oneup"
+    }
+   ],
+   "expect": [
+    {
+     "name": "One stands",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').is_seated(p1()) and not boot.world.get_node('FishingHarbour/TogetherSeat').is_seated(p2()) and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Leave together",
+   "max": 45,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Leave together",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==0 and not boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here() and nz().bench==null",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Reload all three",
+   "max": 45,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "harbour_save_probe(false)"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "rested"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Reload all three",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==2 and boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here()",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Stand again",
+   "max": 45,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Stand again",
+     "expr": "boot.world.get_node('FishingHarbour/TogetherSeat').seated_count()==0 and not boot.world.get_node('FishingHarbour/TogetherSeat').naresh_here() and nz().bench==null",
+     "within": 3
+    }
+   ]
+  }
+ ]
+}

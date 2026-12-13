@@ -1,0 +1,50 @@
+{
+ "Both friends sit": {
+  "date": "2026-12-13",
+  "game_s": 3.667,
+  "hash": "2da490ea696b955b",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.717,
+  "hash": "25cb6d52c929e04f",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "Keep the middle free": {
+  "date": "2026-12-13",
+  "game_s": 4.183,
+  "hash": "9325d60da6a53643",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "Leave together": {
+  "date": "2026-12-13",
+  "game_s": 1.167,
+  "hash": "fb09e98976ea28ee",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "Look past the workshop": {
+  "date": "2026-12-13",
+  "game_s": 10.549,
+  "hash": "9790beae051d72cc",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "One stands": {
+  "date": "2026-12-13",
+  "game_s": 1.233,
+  "hash": "8ada7c297aabc3c8",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "Walk to the bench": {
+  "date": "2026-12-13",
+  "game_s": 10.301,
+  "hash": "651716ebff367dde",
+  "run": "friends12_20261213_110732_6744"
+ },
+ "Watch the same bird": {
+  "date": "2026-12-13",
+  "game_s": 15.466,
+  "hash": "ea4c5ce4ee8146f4",
+  "run": "friends12_20261213_110732_6744"
+ }
+}

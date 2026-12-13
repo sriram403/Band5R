@@ -127,7 +127,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 	if harbour != null:
 		# Keep transforms, vectors and integer indices intact inside the JSON journal.
 		var crane := harbour.get_node("HarbourCrane")
-		var data := {"transfer": harbour.checkpoint(), "crane": crane.checkpoint(), "drums": {}}
+		var data := {"bench": harbour.get_node("TogetherSeat").save_state(), "transfer": harbour.checkpoint(), "crane": crane.checkpoint(), "drums": {}}
 		for drum in boot.get_tree().get_nodes_in_group("workshop_drum"):
 			if harbour.is_ancestor_of(drum):
 				data.drums[str(harbour.get_path_to(drum))] = drum.amount
@@ -286,6 +286,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 
 	var harbour := world.get_node_or_null("FishingHarbour") as Node3D
 	var saved_port := {}
+	if harbour != null:
+		harbour.get_node("TogetherSeat").clear_seats()
 	if harbour != null and d.has("harbour"):
 		var decoded = Marshalls.base64_to_variant(d.harbour)
 		if decoded is Dictionary:
@@ -347,6 +349,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	elif boot.gym == "" and boot.naresh != null and is_instance_valid(boot.naresh):
 		boot.naresh.queue_free()
 		boot.naresh = null
+	if saved_port.has("bench"):
+		harbour.get_node("TogetherSeat").load_state(saved_port.bench, boot.players)
 	# #7 (job 4): after everything is back, a mid-puzzle watchtower save resets the puzzle itself (CoastWatch.after_load)
 	boot.get_tree().call_group("coast_watch", "after_load", d)
 	# #9 (Q7): a mid-puzzle Five Roses save resets open roses & live seal while preserving brushed sand carvings

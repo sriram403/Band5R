@@ -20991,6 +20991,28 @@ func t_bessi_save() -> void:
 	boot.load_slot(2)
 
 
+func t_harbour_wait() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("village"))
+	await wait(0.5)
+	var life: Node = boot.world.get_node("FishingHarbour/HarbourLife")
+	var walker: Creature = life.listener
+	var observer := Vector3(1656, 3.65, -666)
+	var chest := walker.global_position + Vector3.UP * 1.5
+	check(chest.distance_to(observer) < 18 and walker._line_clear(walker.get_world_3d().direct_space_state,
+		observer, p2(), chest), "unobstructed view of the patrol beside the road")
+	life._begin_thought()
+	check(life.thought >= 3.5 and walker.passive, "time to interrupt the thought")
+	nz().command(p1(), "wait")
+	var here := nz().global_position
+	nz().acts_on = true
+	nz().act_t = 0.0
+	var before := nz().acts_log.size()
+	await wait(5.0)
+	check(nz().acts_log.size() == before and nz().state == Naresh.State.WAIT
+		and nz().global_position.distance_to(here) < 0.25, "wait takes priority over random acts")
+	check(life.waiting == 0 and life.listener.passive, "no troubled thoughts on duty")
+
+
 ## Setup for a fresh-scene journal check. load12 covers the actual inputs.
 func t_harbour_save() -> void:
 	boot.dev_menu.run("jump", boot.story.index_of("village"))

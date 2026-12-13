@@ -1,5 +1,17 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13. Distance passed while the truck hid the walker. Check sight from
+  P2 as well. Moving it closer exposed an instant attack. Give the thought
+  3.5 seconds and cancel on duty. WAIT is not state 2 (GO). Read the name
+  from save_state() in live expressions.
+
+- Dec 13 harbour. A spoken line reaching both players still overlapped the
+  crane instructions on P1. Saw it in test_live_clearance. Put speech below
+  the controls and test both rectangles. A shared save restored both seats,
+  so a test pressing E once correctly left P2 seated. Use both inputs.
+  In live expressions use the state value, since Naresh.State is unavailable.
+  Windows Python read_text needs encoding='utf8' for project notes and scripts.
+
 - Dec 13 operation12_20261213_103700_5528. A single steering offset
   passed at play speed but caught the crane on recording. P1's picture
   showed the cab while the overhead image showed the van before impact.

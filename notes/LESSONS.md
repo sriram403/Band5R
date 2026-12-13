@@ -1,5 +1,10 @@
 # Lessons: building a game with AI models (and in general)
 
+Dec 13. The same subtitle can be readable on foot and covered by the crane
+panel. Check it against the occupied screen area for each role. A direct
+journal round trip can check more seating combinations than the actual
+journal menu permits, so state which route was used.
+
 Dec 13 harbour. Test the actual path after a job and sweep the character
 through the snag as a separate check. Navigation sometimes avoids a planted
 obstacle. A support can arrest a descent, never raise a stationary load.

@@ -1,0 +1,184 @@
+{
+ "name": "echo12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Take the crane",
+   "max": 38,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1651.2,2.23,-668)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651.2,
+      3.6,
+      -669.64
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "F"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651,
+      3.6,
+      -680
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1656,2.23,-666)",
+      0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1649,
+      3.5,
+      -656
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Take the crane",
+     "expr": "p1().crane == boot.world.get_node('FishingHarbour').get_node('HarbourCrane') and p2().crane == null",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "First answer",
+   "max": 45,
+   "do": [
+    {
+     "do": "hold",
+     "key": "Q",
+     "s": 0.3
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "shot",
+     "name": "reply"
+    }
+   ],
+   "expect": [
+    {
+     "name": "First answer",
+     "expr": "boot.world.get_node('FishingHarbour/HarbourLife').reply.target>0 and boot.world.get_node('FishingHarbour/HarbourLife').greeted and boot.world.get_node('FishingHarbour/HarbourLife').listener.passive and boot.world.get_node('FishingHarbour/Kingfisher').phase=='startled'",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Repeated noise",
+   "max": 45,
+   "do": [
+    {
+     "do": "hold",
+     "key": "Q",
+     "s": 0.3
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "hold",
+     "key": "Q",
+     "s": 0.3
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 3
+    },
+    {
+     "do": "shot",
+     "name": "noise"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Repeated noise",
+     "expr": "boot.world.get_node('FishingHarbour/HarbourLife').horns==3 and not boot.world.get_node('FishingHarbour/HarbourLife').listener.passive",
+     "within": 3
+    }
+   ]
+  }
+ ]
+}

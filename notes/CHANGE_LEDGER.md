@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. Harbour character moments, local g22
+
+Shared bench, persistent kingfisher, horn reply, clearance cue and a
+3.5-second interruptible thought. Risks include order priority, save
+restore, sight lines and split-screen prompts. See jobs12/checks.md
+for seven walks and harbour_wait with four planted regressions.
+
 ## #12 local harbour combined operation, Dec 12-13, ready for review
 
 harbour_save checks a fresh scene reload and sweeps the return path.

@@ -1,0 +1,126 @@
+{
+ "name": "memory12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "A half remembered face",
+   "max": 45,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:Vector3(1657,2.23,-670)",
+      0
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:Vector3(1656,2.23,-666)",
+      0
+     ]
+    },
+    {
+     "do": "eval",
+     "expr": "nz().set_global_position(Vector3(1657,2.25,-671.8))"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1657,
+      3.55,
+      -671.8
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1649,
+      3.5,
+      -656
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 18
+    },
+    {
+     "do": "shot",
+     "name": "thought"
+    }
+   ],
+   "expect": [
+    {
+     "name": "A half remembered face",
+     "expr": "boot.world.get_node('FishingHarbour/HarbourLife').thought>0 and boot.world.get_node('FishingHarbour/HarbourLife').listener.passive",
+     "within": 9
+    }
+   ]
+  },
+  {
+   "name": "It comes closer",
+   "max": 45,
+   "do": [
+    {
+     "do": "wait",
+     "s": 3.9
+    },
+    {
+     "do": "shot",
+     "name": "coming"
+    }
+   ],
+   "expect": [
+    {
+     "name": "It comes closer",
+     "expr": "not boot.world.get_node('FishingHarbour/HarbourLife').listener.passive and boot.world.get_node('FishingHarbour/HarbourLife').listener.global_position.distance_to(nz().global_position)<14",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

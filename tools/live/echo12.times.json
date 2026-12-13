@@ -1,0 +1,26 @@
+{
+ "First answer": {
+  "date": "2026-12-13",
+  "game_s": 1.366,
+  "hash": "8246cc5e8f790568",
+  "run": "echo12_20261213_110455_3512"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.733,
+  "hash": "25cb6d52c929e04f",
+  "run": "echo12_20261213_110455_3512"
+ },
+ "Repeated noise": {
+  "date": "2026-12-13",
+  "game_s": 2.7,
+  "hash": "495bfa02ef30ce91",
+  "run": "echo12_20261213_110455_3512"
+ },
+ "Take the crane": {
+  "date": "2026-12-13",
+  "game_s": 1.334,
+  "hash": "540db164c8ce7bc8",
+  "run": "echo12_20261213_110455_3512"
+ }
+}

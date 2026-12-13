@@ -1,5 +1,15 @@
 # Milestone F: your test checklist
 
+## #12 on the quay, local split-screen
+
+F1 Story > Fish truck. Walk in front of the bench past the east end of the
+workshop. E or pad X sits or stands. Leave the middle for Naresh. Check the
+other person can look and get up independently. Watch a whole dive and the
+fish on return. Look sideways at Naresh and tap V to ask him to wait.
+From the cab sound Q once, listen, then twice more. Compare with doing
+nothing beside the road. Check his clearance call in both views during a
+real lift. Optional basket rescue belongs to the next stage.
+
 ## #12 combined operation, local g22
 
 Start in Story > Fish truck. Keep the initial fuel and the truck across the road.

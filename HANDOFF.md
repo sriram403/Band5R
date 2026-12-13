@@ -1,3 +1,9 @@
+# Dec 13 11.32 IST. Character moments ready for player review in commands/g22.
+11.31 half-hour report. Seats, bird and wait passed, reel inspected, local commit next, nothing needed.
+See notes/jobs12/checks.md. No active games or helpers. Wait for acceptance before rescue. No merge or push.
+
+# Dec 13 11.01 IST. Character moments in progress, personal Codex g22, five skills below. Jobs sit12 and bird12. Parent handles reactions, saves, checks and recording. No rescue or push.
+
 # Dec 13, 10.58 am IST. User accepted combined operation 0e1d0ea ("all good").
 
 Personal Codex g22. Skills project-memory, testing-and-verification, game-dev,

@@ -1,5 +1,9 @@
 # Puzzle #12 | The fishing village, the fish truck
 
+## Dec 13. Character moments await player review in commands/g22.
+
+See jobs12/checks.md for evidence and TEST_MILESTONE_F.md for controls. No rescue yet.
+
 ## Combined operation accepted, Dec 13, 0e1d0ea ("all good")
 
 Only commands/g22, personal Codex. See TEST_MILESTONE_F.md and jobs12/checks.md.

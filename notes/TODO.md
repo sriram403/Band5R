@@ -13,7 +13,7 @@ being built and tested), so this always shows where the work is right now.
 - [x] #12 Workshop accepted on g22. See jobs12/checks.md.
 - [x] #12 Harbour layout and blocked van route accepted.
 - [x] #12 Combined operation accepted in commands. See jobs12/checks.md.
-- [ ] #12 Character moments next. Optional rescue follows after review.
+- [~] #12 Character moments ready for player review. See appdata/videos/characters12.mp4. Optional rescue follows after review.
       Read design/NARESH.md and design/PUZZLE_CHANGES.md section 12 before building.
       See notes/handoff_village.md for existing evidence and limits.
 - [x] #11 The upturned boat, g20, 2026-12-12. Approved, merged and pushed at 953c069.
