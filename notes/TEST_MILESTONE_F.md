@@ -1,5 +1,13 @@
 # Milestone F: your test checklist
 
+## #12 No command, Dec 13
+
+Fish truck, P2 at van. Walk to the crane, look right towards Axle Works.
+Leave Naresh free. Watch him head to the rail after the memory. Without
+giving orders, see the walker reach him and rescue him with the basket.
+Repeat with Q on foot while he is walking, then separately follow him
+to the rail. He should return safely both times.
+
 ## #12 ordinary play, Dec 13
 
 New Game → F1 → Story → Fish truck. Walk to the crane as P1.
@@ -9,7 +17,7 @@ the axle winch, lift, start the job and drive through. Check he
 calls the clearance, keeps his job and returns to the van.
 
 For the other outcome start fresh. Leave P2 by the van. When the
-walker has started towards you, face Naresh by the crane and tap V.
+walker has started towards you, aim at the ground near the crane and tap V.
 Check he waits. Walk back towards the workshop and look back. Both
 players must be at least 12 m away for a capture. Follow his shout
 past the bench to the signal lift. Board, go up and bring him down.

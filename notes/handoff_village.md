@@ -2,7 +2,7 @@
 
 ## Dec 13. Reopened after ordinary play missed the character moments
 
-Latest videos are appdata/videos/operation12.mp4 and appdata/videos_b/drift12.mp4.
+Watch appdata/videos/wander12.mp4 for the new no-order rescue. Earlier videos are appdata/videos/operation12.mp4 and appdata/videos_b/drift12.mp4.
 See jobs12/checks.md and TEST_MILESTONE_F.md. Await player review on g22.
 The earlier staged reel alone does not prove natural play.
 

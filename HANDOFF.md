@@ -1,3 +1,8 @@
+# Dec 13 21.38 IST. User requests a real detour and capture without Wait.
+21.46 g22 local. All four routes passed. Review appdata/videos/wander12.mp4.
+See notes/jobs12/checks.md. No active games, no merge or push.
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+
 # Dec 13 14.09 IST. Natural harbour moments ready for player review.
 Codex Work g22. Started 13.54. See notes/jobs12/checks.md for both fresh
 movies and proof. Play.bat > New Game > F1 > Story > Fish truck. No

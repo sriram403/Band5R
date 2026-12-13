@@ -120,6 +120,8 @@ var _hold_quiet := false          ## quiet hold arrival (no "Got it!" spam)
 var _wave_t := 0.0                ## s remaining in whistle wave-back
 var _wave_target := Vector3.ZERO
 var watching_bird := false
+var bird_walk := 0.0
+const BIRD_RAIL := Vector3(12, 0, 17)
 var _whistle_line_idx := 0
 var _social_active := false
 const WHISTLE_LINES := ["Over here!", "Right here!", "I hear you!"]
@@ -576,6 +578,7 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 	_go_jog = false
 	_hold_quiet = false
 	commands_given += 1
+	bird_walk = 0.0
 	watching_bird = false
 	_snags = 0
 	# Waiting for a signal at a lever means keeping his hands on it.
@@ -795,10 +798,23 @@ func _stand(delta: float) -> void:
 	_move(Vector3.ZERO, delta)
 
 
+func watching_at_rail() -> bool:
+	return bird_walk > 0 and harbour != null and _flat_dist(harbour.to_global(BIRD_RAIL)) <= 0.55
+
+
 func _follow(delta: float) -> void:
 	if leader == null or not is_instance_valid(leader):
 		state = State.IDLE
 		return
+	if bird_walk > 0:
+		if leader.seat != null or leader.bench != null or plan_editor >= 0 or not plan_steps.is_empty() or not planning_enabled:
+			bird_walk = 0.0
+		else:
+			bird_walk = maxf(0, bird_walk - delta)
+			# Stay on the apron, behind the rail, looking out at the diving post.
+			if _walk_to(harbour.to_global(BIRD_RAIL), 2.0, 0.55, delta):
+				_face(harbour.get_node("Kingfisher/Bird").global_position, delta)
+			return
 	if leader.bench != null and leader.bench.invite(self, delta):
 		return
 	# they got into the van: in the back with them
@@ -1231,6 +1247,8 @@ func stand_from_seat(p: PlayerRig) -> void:
 func react_whistle(whistler: PlayerRig) -> void:
 	if sitting or state in [State.SEATED, State.KNOCKED]:
 		return
+	bird_walk = 0.0
+	watching_bird = false
 	last_whistle_react_ms = GameClock.ms()
 	_wave_t = 1.8
 	_wave_target = whistler.global_position
@@ -2123,6 +2141,7 @@ func can_be_taken() -> bool:
 func take(by: Node3D = null) -> void:
 	if not can_be_taken():
 		return
+	bird_walk = 0.0
 	_cancel_act(false)
 	_end_job()
 	var from := global_position
@@ -2295,6 +2314,7 @@ func save_state() -> Dictionary:
 		"leader": leader.index if leader != null else -1,
 		"seated": state == State.SEATED,
 		"act_t": act_t,
+		"bird_walk": bird_walk,
 		"taken_near": taken_near,
 		"riding_basket": riding_basket,
 		"mistake": refuel_mistake,
@@ -2304,6 +2324,7 @@ func save_state() -> Dictionary:
 ## Back as saved. A load never loses him: somewhere bad (under the map, in the
 ## sea) puts him on the van's bench.
 func load_state(d: Dictionary, players: Array, camper: Camper) -> void:
+	bird_walk = d.get("bird_walk", 0.0) if harbour != null else 0.0
 	if harbour != null:
 		_close_plan()
 		plan_template.clear()

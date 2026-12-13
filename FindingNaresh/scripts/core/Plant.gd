@@ -262,6 +262,7 @@ extends RefCounted
 ##   b11_freeze_release     Re-pin the exposed drum mid-drop or mid-throw before heave three
 ##   b11_no_bowl_hit        FuelDrum._physics_process() skips bowling hits on partner, Naresh, and the van
 ##   b11_no_fuel_gate       BessiTasks._n2() / Story / StormFront skip the >= 20 L van-fuelling gate before StormFront starts
+##   harbour_no_detour   Watch the bird without leaving the leader.
 ##   harbour_circle_rocks Let the walker orbit into the cliff by the crane.
 ##   harbour_silent_approach Skip the bird and memory during normal play.
 ##   harbour_instant_thought Wake the walker before players can interrupt.

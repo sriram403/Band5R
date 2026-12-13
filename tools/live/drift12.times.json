@@ -1,9 +1,9 @@
 {
  "Ask him to wait": {
   "date": "2026-12-13",
-  "game_s": 0.767,
-  "hash": "fae40a56756e93eb",
-  "run": "drift12_20261213_135923_11668"
+  "game_s": 1.25,
+  "hash": "94caa20fb29b6b78",
+  "run": "drift12_20261213_214451_10016"
  },
  "Board": {
   "date": "2026-12-13",
@@ -25,9 +25,9 @@
  },
  "Go back to the workshop": {
   "date": "2026-12-13",
-  "game_s": 7.434,
-  "hash": "3b8b7b6a89c7997a",
-  "run": "drift12_20261213_135923_11668"
+  "game_s": 5.717,
+  "hash": "2c686358bc38b632",
+  "run": "drift12_20261213_214451_10016"
  },
  "Harbour with fuel intact": {
   "date": "2026-12-13",
@@ -49,8 +49,8 @@
  },
  "Walk towards the truck": {
   "date": "2026-12-13",
-  "game_s": 8.299,
-  "hash": "0cf7525c7d701155",
-  "run": "drift12_20261213_135923_11668"
+  "game_s": 8.266,
+  "hash": "8f7161362cee50e1",
+  "run": "drift12_20261213_214451_10016"
  }
 }

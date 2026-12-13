@@ -118,6 +118,10 @@ func _physics_process(dt: float) -> void:
 		thought = maxf(0, thought - dt)
 		if thought == 0 and listener.passive:
 			listener.drawn_by_thought = true
+			if spotted and nz.state == Naresh.State.FOLLOW and nz.plan_steps.is_empty() and nz.plan_editor < 0 \
+					and not Plant.on("harbour_no_detour"):
+				nz.bird_walk = 17.0
+				nz.say("There he goes! I can see him better from the rail.", true)
 			listener.passive = false
 	# Call the actual clearance, including on a manual lift.
 	if crane.attached == crane.truck and crane.lift >= port.SEAT + 0.08 and not cleared and here.length() < 36:

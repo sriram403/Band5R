@@ -1,0 +1,32 @@
+{
+ "Follow his detour with the camera": {
+  "date": "2026-12-13",
+  "game_s": 6.317,
+  "hash": "ca32a1772c43caea",
+  "run": "guard12_20261213_214204_6888"
+ },
+ "Harbour with fuel intact": {
+  "date": "2026-12-13",
+  "game_s": 2.716,
+  "hash": "25cb6d52c929e04f",
+  "run": "guard12_20261213_214204_6888"
+ },
+ "He comes back by himself": {
+  "date": "2026-12-13",
+  "game_s": 12.0,
+  "hash": "a24e61ef4fde111c",
+  "run": "guard12_20261213_214204_6888"
+ },
+ "Walk towards the truck": {
+  "date": "2026-12-13",
+  "game_s": 8.333,
+  "hash": "8f7161362cee50e1",
+  "run": "guard12_20261213_214204_6888"
+ },
+ "Walk with him": {
+  "date": "2026-12-13",
+  "game_s": 4.184,
+  "hash": "218ad6ffa9018cad",
+  "run": "guard12_20261213_214204_6888"
+ }
+}

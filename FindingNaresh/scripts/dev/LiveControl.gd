@@ -1527,7 +1527,7 @@ func _watcher(ctx: Dictionary) -> void:
 			break
 		# Naresh should be moving: on his way somewhere, or following someone far off
 		var moving := n.state == Naresh.State.GO or (n.state == Naresh.State.FOLLOW and n.leader != null
-			and Vector2(n.leader.global_position.x - n.global_position.x, n.leader.global_position.z - n.global_position.z).length() > 4.0)
+			and not n.watching_at_rail() and Vector2(n.leader.global_position.x - n.global_position.x, n.leader.global_position.z - n.global_position.z).length() > 4.0)
 		if moving and mark != Vector3.INF and n.global_position.distance_to(mark) < 0.3:
 			still += 0.1
 			if still > 6.0 and not "naresh_still" in allow:

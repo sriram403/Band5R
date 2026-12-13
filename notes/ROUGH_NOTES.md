@@ -1,5 +1,12 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13. FOLLOW did not always mean moving towards the leader. At
+  (1665.5, -663.1) Naresh reached the bird rail and watched for six
+  seconds. The first recording flagged a stall. Check the destination
+  radius and active timer together, keep the path checks. Aiming V
+  past moving Naresh also sent him to a protected spot by the van.
+  Aim at the intended ground for a repeatable hold.
+
 - Dec 13. A walker circling protected Naresh had room in the gym but
   hit the harbour bluff at (1646.3, -661.7). See operation12 recording
   135717_7784, step 3 side shot. Let it watch from the open road while

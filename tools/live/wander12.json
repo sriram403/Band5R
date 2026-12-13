@@ -1,0 +1,375 @@
+{
+ "name": "wander12",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Walk towards the truck",
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1651.2,
+      2.13,
+      -668
+     ],
+     "arrive": 0.35,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1660,
+      3.4,
+      -668
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651.5,
+      3.3,
+      -664.5
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1651,
+      3.5,
+      -664
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Walk towards the truck",
+     "expr": "boot.world.get_node('FishingHarbour/HarbourLife').spotted and boot.world.get_node('FishingHarbour/HarbourLife').thought>0 and boot.world.get_node('FishingHarbour/HarbourLife').listener.passive",
+     "within": 14
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Follow his detour with the camera",
+   "max": 45,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1666,
+      3.4,
+      -663
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Follow his detour with the camera",
+     "expr": "nz().bird_walk>0 and nz().state==1 and nz().global_position.x>1657 and not nz().alone()",
+     "within": 10
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Watch the walker close in",
+   "max": 45,
+   "do": [
+    {
+     "do": "wait",
+     "s": 0.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Watch the walker close in",
+     "expr": "nz().alone() and nz().bird_walk>0 and boot.world.get_node('FishingHarbour/HarbourLife').listener.naresh_drawn and nz().state==1",
+     "within": 8
+    }
+   ],
+   "allow": []
+  },
+  {
+   "name": "Caught without an order",
+   "max": 45,
+   "do": [
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Caught without an order",
+     "expr": "nz().state==7 and nz().global_position.distance_to(boot.world.get_node('FishingHarbour/PersonnelBasket').drop_point())<0.4",
+     "within": 14
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Head to the basket",
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1655,
+      2.13,
+      -659
+     ],
+     "arrive": 0.35,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1659,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.35,
+     "max": 16
+    }
+   ],
+   "expect": [
+    {
+     "name": "Head to the basket",
+     "expr": "nz().state==7",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Walk past the bench",
+   "max": 45,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1677,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.35,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1677,
+      2.13,
+      -656
+     ],
+     "arrive": 0.35,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1684,
+      2.13,
+      -656
+     ],
+     "arrive": 0.35,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1687.1,
+      2.13,
+      -656.8
+     ],
+     "arrive": 0.35,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      10.5,
+      -661.35
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Walk past the bench",
+     "expr": "nz().state==7",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Board",
+   "max": 45,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1687,
+      3.07,
+      -658.1
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Board",
+     "expr": "p1().bench==boot.world.get_node('FishingHarbour/PersonnelBasket')",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Collect Naresh",
+   "max": 45,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 3
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1688,
+      10.5,
+      -661.35
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 3
+    }
+   ],
+   "expect": [
+    {
+     "name": "Collect Naresh",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').at_top() and nz().riding_basket",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  },
+  {
+   "name": "Bring him down",
+   "max": 45,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 5.7
+    },
+    {
+     "do": "tap",
+     "key": "Space"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Bring him down",
+     "expr": "boot.world.get_node('FishingHarbour/PersonnelBasket').at_bottom() and nz().state==1 and nz().leader==p1() and p1().bench==null",
+     "within": 3
+    }
+   ],
+   "allow": [
+    "naresh_taken"
+   ]
+  }
+ ]
+}

@@ -1,5 +1,18 @@
 # Real Naresh gym checks, local g22
 
+## Dec 13 evening. No Wait or commands
+
+- wander12_20261213_214055_18844, ten steps, 283 inputs, zero dropped.
+  Fresh Fish truck via menu. Walk to crane, turn, no orders, no forced
+  positions or alert. FOLLOW to TAKEN to FOLLOW. Reviewed 78 s recording
+  appdata/videos/wander12.mp4 at four second intervals and close at 40-42 s.
+- guard12 214204_6888 followed him and he returned on his own. recall12
+  214345_13228 Q brought him back mid-walk. drift12 214451_10016 explicit
+  ground hold then basket passed. harbour_no_detour 214102_12928 failed
+  as intended before separation. Logs in appdata/actual12_1328.
+- Private desktop with simulated pad. No online, hardware pad, new save
+  round trip or full truck run this evening. Existing shutdown warnings.
+
 ## Dec 13. Character moments from the actual Fish truck jump
 
 Scope for review is the harbour distraction, thought and optional catch,

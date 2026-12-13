@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. No-order harbour detour on g22
+
+After spotting the bird and remembering the walker, free FOLLOW can walk
+to the quay rail for up to 17 s. Existing distance and contact rules.
+Check interruption, protection, capture and return in recall12, guard12,
+wander12 and drift12. Plant harbour_no_detour must fail the camera step.
+Only time spent at the actual rail counts as intentional stillness.
+
 ## Dec 13. Character moments during normal harbour play, commands/g22
 
 HarbourLife counts free time in motion and with queued work. Briefly
