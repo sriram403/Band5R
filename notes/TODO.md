@@ -6,8 +6,9 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [~] #13 Salt pans. Inspect current play and propose at Gate 1.
 - [x] #12 companion flow on g22. home12 passed rescue through departure.
-- [~] Review the safe second walk in home12-return.mp4. Await player review. See jobs12/checks.md.
+- [x] User moved on after #12 walkthrough. No merge or push authorized. See jobs12/checks.md.
 - [x] g22 real command gym built locally. First Go, shared list, correction,
       solo, manual and reload checked. See [handoff](handoff_village.md).
       Accepted for continuing. Leave g21 separate. No merge or publication.

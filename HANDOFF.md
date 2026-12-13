@@ -1,3 +1,12 @@
+# LIVE STATUS Dec 13 23.30 IST. Next section #13 salt pans, Gate 1.
+User said "alright move to next section" after #12 whole picture. This supersedes
+the prior stop on thread changes only. Continue in commands/g22 at 9f462c5 plus
+this note, same personal Codex account. No merge, push, delete or build approval.
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+Inspect and record current salt pans, check the arrival and Naresh, then propose
+a co-op design. Check tarp repetition against main/design/PUZZLE_CHANGES.md
+line 1668. Hold for review. No games active. Preserve PersonnelBasket.gd.uid.
+
 # Dec 13 23.15 IST. LIVE g22 companion flow, local only
 Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
 Six questions in notes/jobs12/checks.md. Keep curiosity after rescue with the
