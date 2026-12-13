@@ -1,3 +1,11 @@
+# Dec 13 23.09 IST. New thread requested for Naresh flow on commands/g22.
+Start from 2dbe4ae. User wants internal what-if checks starting with
+post-rescue wandering and recapture. Show done / build now / polish,
+then build and verify the useful flow. Up to six rounds, stop early if
+complete. Explain any necessary extension and why it matters for future
+puzzles. No tests active, no merge or push. Keep existing basket UID.
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+
 # Dec 13 22.22 g22. User approved repeat distractions after a whistle.
 22.26 IST. repeat12 passed two recalls, no job. See notes/jobs12/checks.md. Games closed. Await review.
 Skills game-dev, testing-and-verification, project-memory. Local only.
