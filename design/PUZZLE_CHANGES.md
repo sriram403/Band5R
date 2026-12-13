@@ -2234,3 +2234,25 @@ Reconcile each changed expectation explicitly before retiring any check with app
   operation, character moments and rescue. Check both views and unexpected solutions.
   Fast checks only where proven equivalent. Use normal speed for physics, timing,
   discovery, local co-op and the watched, recorded acceptance walk.
+
+## 13. The salt pans, 2026-12-13
+
+Gate 1 agreed. User "ur pics" taken as A on all four. Moving windbreak,
+wind-driven, broken rails halfway, optional Naresh brake duty.
+
+Gate 2 agreed Dec 13. Second "ur pics" accepts A in all six rows.
+The crossing counts as soon as the van clears the far end, even during pursuit.
+
+| Role | A | B | Check |
+|---|---|---|---|
+| Game designer | Two people unfold and release the screen, heap-only crossing stays possible | Require the screen | Swap jobs and try skipping it |
+| Level designer | Rail ends behind a heap with room to regroup and board, then dash between heaps | Exposed pickup | Miss the stop, back up and collect everyone |
+| Vehicle designer | Spring brake when rider lets go, manual push in a lull | Free roll | Gust, lull, abandon and recover, save mid-ride |
+| Environment artist | Streamers show wind and moving shadow shows cover | Painted stopping marks | Both views at dusk, real edge vs visible cover |
+| Companion designer | Honour explicit orders, early nervous braking only when judging for himself | Always wait for orders | Manual, delegated, interrupted and solo attempts |
+| Creature designer | Match beam to sight, escape counts even after a chase | Require losing pursuit before progress | Edge, stillness, tarp, boil, repair and leave |
+
+Test local split screen. Accelerate only repeatable rule checks after a 1x match.
+Use 1x for wind, braking, sight, heat, saves, both arrival routes and recorded
+walk. Include departure from #12, F1 jump, no stranded rider and bridge objective.
+Record timings on first trial. No full game run.

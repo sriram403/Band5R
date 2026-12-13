@@ -370,6 +370,29 @@ no mistake and no breakdown); stand in his way at the van ("Excuse me!").
 
 ## F4. The salt pans (red light, green light)
 
+### Dec 13 Gate 1 inspection, current g22, no gameplay edits
+
+- appdata/videos/salt13-current.mp4, 32 s from salt13road 233317_6556,
+  part 1 seconds 9-41. Puzzles jump, boarding and continuous 45 km/h target.
+  Naresh calls early. Seen at 161 m after 0.4 s, before the first heap.
+  Visible cone only 99 m vs 165 m checks. Steam then dry radiator, stopped
+  near z -1237. Failed drive, not acceptance. Old 'nothing is lost' below
+  is unreliable. SaltPans skips _past_end once seen, Story requires
+  pans_crossed. Inferred from code, no completed escape in this take.
+- Compared home12 231847_7700 exit (P2 still on foot, Naresh seated, fuel
+  carried forward) with jump (repair, reset sweep, Naresh follows outside).
+  No continuous replay. Real objective starts within 90 m of road_start.
+  Old careful walk reads future aims and predicted cover. It does not prove
+  a passenger can judge those gaps. Check both routes during the build.
+- Both gates agreed. Section 13 of design/PUZZLE_CHANGES.md supersedes
+  conflicting older expectations below. No mandatory tarp repeat from #6.
+- At 1x swap jobs, try a lull and gust, release brake control and recover,
+  save mid-ride, regroup behind the heap, then try without the screen.
+  Check both views, solo, Naresh with and without orders, missed pickup,
+  cover edges, escape during pursuit, repair and the bridge objective.
+
+### Earlier walkthrough
+
 **Getting there.** **F1 → Story → "Open salt flats, and something on the
 old gantry watching the road"**, Enter, **F1**. You're by the van about 100 m
 before the salt flats, Naresh with you.

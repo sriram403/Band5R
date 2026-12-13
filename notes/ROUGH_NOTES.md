@@ -1,5 +1,12 @@
 # Rough notes: everything learned, as it happens
 
+- Dec 13 #13. Expected the seated passenger to turn towards the gantry.
+  salt13drive 233220_8196 recorded no turn. Retained the ordinary seat view
+  in salt13road 233317_6556. Assumed a straight drive would reach the far
+  side. The van stopped on clear terrain. Read the earlier HUD at clip 27 s
+  (radiator boiled dry) before attributing a no-progress report to terrain.
+  Both inspection walks archived under appdata, private desktop verified.
+
 - Dec 13. home12 231515_16620 got both back to the crane but the input
   turn stopped at 114 degrees in 3.05 s. Split the return and crane turns
   through a point northeast, same pace and checks.

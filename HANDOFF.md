@@ -1,4 +1,27 @@
-# LIVE STATUS Dec 13 23.30 IST. Next section #13 salt pans, Gate 1.
+# LIVE STATUS Dec 13 23.44 IST. #13 Gates 1 and 2 agreed. Build next in commands/g22.
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+Second "ur pics" accepts all six A choices in design/PUZZLE_CHANGES.md section 13.
+Begin with working windbreak, wind and brake. Then finish the approved local
+co-op crossing, Naresh, sight and chase progress. Test plan and baseline in
+notes/TEST_MILESTONE_F.md F4. No gameplay edits yet. No tests active.
+Keep PersonnelBasket.gd.uid untouched. No merge, push or delete.
+
+# Dec 13 23.42 IST. #13 Gate 1 agreed, Gate 2 awaiting review
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+User "ur pics" understood as all four recommended A choices. See commands/g22
+design/PUZZLE_CHANGES.md section 13 for decisions and pending role choices.
+No gameplay build until Gate 2 agreement. No merge, push or deletion. Keep UID.
+
+# Dec 13 23.36 IST. #13 Gate 1 awaiting review on commands/g22
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+See notes/TEST_MILESTONE_F.md F4 inspection and appdata/videos/salt13-current.mp4.
+Proposal only. Two players free a rail-mounted salt screen, one controls its
+speed from the footboard while the other matches it in the van. Lose cover at
+a break in the track, time the dash and collect the rider. Keep heap route,
+optional Naresh calls and recoverable mistakes. Await choices. No games active.
+No build, merge, push or deletion. Preserve PersonnelBasket.gd.uid.
+
+# Dec 13 23.30 IST. Next section #13 salt pans, Gate 1.
 User said "alright move to next section" after #12 whole picture. This supersedes
 the prior stop on thread changes only. Continue in commands/g22 at 9f462c5 plus
 this note, same personal Codex account. No merge, push, delete or build approval.
