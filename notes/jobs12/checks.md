@@ -1,5 +1,14 @@
 # Real Naresh gym checks, local g22
 
+## Dec 13. Repeat after whistle, g22
+
+repeat12_20261213_222241_7864. Fresh Fish truck, private desktop, simulated
+pad. 9 steps, 203 inputs, zero dropped. Reviewed appdata/videos/repeat12.mp4
+every four seconds and 85-92 s in detail. First Q at 28 s, splash line and
+second walk at 88 s, Q at 90 s, safe again. No job or actor setup.
+harbour_final_whistle 222249_15856 failed the second departure as intended.
+No save reload, hardware pad or online run in this pass.
+
 ## Dec 13 late. After-work detour and departure
 
 - afterjob12_20261213_220412_13332. Fish truck through real WinchII,

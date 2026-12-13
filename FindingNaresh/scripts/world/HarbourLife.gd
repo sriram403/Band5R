@@ -98,6 +98,11 @@ func _physics_process(dt: float) -> void:
 	if listener.drawn_by_thought and (nz == null or nz.state in [Naresh.State.TAKEN, Naresh.State.SEATED] or not nz.planning_enabled):
 		listener.drawn_by_thought = false
 		listener.passive = true
+	if nz != null and nz.rail_cooldown >= 0:
+		if not nz.planning_enabled or nz.state in [Naresh.State.SEATED, Naresh.State.TAKEN]:
+			nz.rail_cooldown = -1.0
+		else:
+			nz.rail_cooldown = maxf(0, nz.rail_cooldown - dt)
 	if nz != null and nz.bird_after_work and (nz.state != Naresh.State.FOLLOW or not nz.planning_enabled):
 		nz.bird_after_work = false
 	if nz == null or nz.harbour != port or not nz.planning_enabled:
@@ -145,7 +150,7 @@ func _physics_process(dt: float) -> void:
 		_wave(nz, bird.bird.global_position)
 		nz.watching_bird = nz.plan_steps.is_empty() and nz.plan_editor < 0
 		nz.say("Kingfisher! Just one dive. Then I'll help. Promise.", true)
-	elif nz.bird_after_work and remembered and waiting > 14 and thought == 0 and here.length() < 43 \
+	elif (nz.bird_after_work or nz.rail_cooldown == 0) and remembered and waiting > 14 and thought == 0 and here.length() < 43 \
 			and (listener.passive or listener.drawn_by_thought) and not Plant.on("harbour_one_chance"):
 		_detour(nz)
 	elif waiting > 11 and not remembered and listener.passive and here.length() < 43:
@@ -156,6 +161,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _detour(nz: Naresh) -> void:
+	if nz.rail_cooldown > 0 or (nz.rail_cooldown == 0 and Plant.on("harbour_final_whistle")):
+		return
 	if not spotted or nz.state != Naresh.State.FOLLOW or not nz.plan_steps.is_empty() or nz.plan_editor >= 0 \
 			or Plant.on("harbour_no_detour"):
 		return
@@ -163,7 +170,11 @@ func _detour(nz: Naresh) -> void:
 	listener.drawn_by_thought = true
 	listener.passive = false
 	nz.bird_walk = 17.0
-	nz.say("There he goes! I can see him better from the rail.", true)
+	if nz.rail_cooldown == 0:
+		nz.rail_cooldown = -1.0
+		nz.say("Did you see that splash by the boat? Just one look!", true)
+	else:
+		nz.say("There he goes! I can see him better from the rail.", true)
 
 
 func _begin_thought() -> void:

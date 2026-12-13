@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. Whistle cooldown
+
+Store the remaining delay with Naresh. A recall during a distraction or
+pending retry rolls 30-60 s. Existing plan and job gates still apply.
+Boarding or capture clears it. Risk is a permanently cancelled or early
+detour. Check repeat12 and harbour_final_whistle.
+
 ## Dec 13, g22. Another chance after work
 
 Successful job returning to FOLLOW gives Naresh one more chance after

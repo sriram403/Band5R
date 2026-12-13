@@ -1,5 +1,7 @@
 # Rough notes: everything learned, as it happens
 
+Dec 13. Reading the temporary AVI while the recorder packaged repeat12 kept the file open during cleanup. The verified MP4 completed. Inspect the final MP4 once joined.
+
 - Dec 13. The changed departure timing let the van push the walker
   twice. See operation12 220415_11652 side shot. Move protected pacing
   to the outer shoulder once the truck clears. Repeat the drive.

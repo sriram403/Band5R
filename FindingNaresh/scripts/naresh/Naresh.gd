@@ -122,6 +122,7 @@ var _wave_target := Vector3.ZERO
 var watching_bird := false
 var bird_walk := 0.0
 var bird_after_work := false
+var rail_cooldown := -1.0  # negative when no whistle retry is pending
 const BIRD_RAIL := Vector3(12, 0, 17)
 var _whistle_line_idx := 0
 var _social_active := false
@@ -1255,6 +1256,8 @@ func stand_from_seat(p: PlayerRig) -> void:
 func react_whistle(whistler: PlayerRig) -> void:
 	if sitting or state in [State.SEATED, State.KNOCKED]:
 		return
+	if state == State.FOLLOW and (bird_walk > 0 or bird_after_work or watching_bird or rail_cooldown >= 0):
+		rail_cooldown = randf_range(30.0, 60.0)
 	bird_walk = 0.0
 	bird_after_work = false
 	watching_bird = false
@@ -2324,6 +2327,7 @@ func save_state() -> Dictionary:
 		"seated": state == State.SEATED,
 		"act_t": act_t,
 		"bird_walk": bird_walk, "bird_after_work": bird_after_work,
+		"rail_cooldown": rail_cooldown,
 		"taken_near": taken_near,
 		"riding_basket": riding_basket,
 		"mistake": refuel_mistake,
@@ -2333,6 +2337,7 @@ func save_state() -> Dictionary:
 ## Back as saved. A load never loses him: somewhere bad (under the map, in the
 ## sea) puts him on the van's bench.
 func load_state(d: Dictionary, players: Array, camper: Camper) -> void:
+	rail_cooldown = d.get("rail_cooldown", -1.0)
 	bird_after_work = d.get("bird_after_work", false)
 	bird_walk = d.get("bird_walk", 0.0) if harbour != null else 0.0
 	if harbour != null:

@@ -1,5 +1,11 @@
 # Milestone F: your test checklist
 
+## #12 Repeat recall
+
+Fish truck, walk to the crane. Q on foot during the rail walk. Stay nearby
+without work. After 30-60 s look for the splash remark and another walk.
+Q again should bring him back. See repeat12.
+
 ## #12 After the winch
 
 Repeat operation12 through unhooking. Leave the crane and look towards

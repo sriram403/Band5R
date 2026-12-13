@@ -6,7 +6,7 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] #12 reopened after player report. After-work detour and basket
+- [~] #12 reopened after player report. Repeat whistle recall and basket
       rescue recorded on g22. Await player review. See jobs12/checks.md.
 - [x] g22 real command gym built locally. First Go, shared list, correction,
       solo, manual and reload checked. See [handoff](handoff_village.md).

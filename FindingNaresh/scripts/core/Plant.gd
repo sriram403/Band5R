@@ -263,6 +263,7 @@ extends RefCounted
 ##   b11_no_bowl_hit        FuelDrum._physics_process() skips bowling hits on partner, Naresh, and the van
 ##   b11_no_fuel_gate       BessiTasks._n2() / Story / StormFront skip the >= 20 L van-fuelling gate before StormFront starts
 ##   harbour_block_van Keep pacing in the path of the departing van.
+##   harbour_final_whistle Never wander again after recall.
 ##   harbour_one_chance Forget the detour after finishing a job.
 ##   harbour_no_detour   Watch the bird without leaving the leader.
 ##   harbour_circle_rocks Let the walker orbit into the cliff by the crane.

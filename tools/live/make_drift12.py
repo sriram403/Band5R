@@ -68,6 +68,17 @@ step("Back beside us", [wait(10)], "nz().state==1 and nz().global_position.dista
 route.update(name="recall12", steps=steps)
 (folder / "recall12.json").write_text(json.dumps(route, indent=1) + "\n")
 
+steps = steps.copy()
+step("Still close before thirty seconds", [wait(18)],
+     "nz().rail_cooldown>0 and nz().rail_cooldown<=32 and nz().bird_walk==0 and nz().global_position.distance_to(p1().global_position)<4")
+step("Distracted again without work", [wait(0.5)],
+     "nz().rail_cooldown<0 and nz().bird_walk>0 and nz().global_position.x>1657 and nz().said_since('Did you see that splash',0)", 37)
+step("Whistle a second time", [{"do":"tap", "key":"Q"}, wait(0.5)],
+     "nz().rail_cooldown>29 and nz().rail_cooldown<=60 and nz().bird_walk==0")
+step("Safe again", [wait(6)], "nz().state==1 and nz().global_position.distance_to(p1().global_position)<4")
+route.update(name="repeat12", steps=steps)
+(folder / "repeat12.json").write_text(json.dumps(route, indent=1) + "\n")
+
 steps = shared
 step("Walk with him", [walk(1656, -662), walk(1661, -662)],
      "nz().watching_at_rail() and not nz().alone()", 9)

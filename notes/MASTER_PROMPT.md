@@ -1,6 +1,6 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-13.** #12 reopened in commands/g22. See afterjob12 for the post-winch detour and wander12 for the no-order rescue. Await player review.
+**Current 2026-12-13.** #12 reopened in commands/g22. See repeat12 for two whistle recalls, afterjob12 for the post-winch detour and wander12 for the no-order rescue. Await player review.
 See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
 The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.
