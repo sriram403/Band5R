@@ -1,6 +1,6 @@
 # Real Naresh gym checks, local g22
 
-## Character moments, Dec 13. Local review pending
+## Character moments, Dec 13. Player accepted 6a86032 ("all good")
 
 appdata/videos/characters12.mp4, 62.32 s, 1558 frames with audio.
 Inspected both views at three-second intervals and closer during attacks.

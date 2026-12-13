@@ -1,3 +1,7 @@
+# Dec 13 11.51 IST. Player accepted character moments 6a86032 ("all good").
+Next is optional basket rescue in commands/g22. Codex Work, same account for helpers.
+See notes/handoff_village.md and notes/jobs12/checks.md. No gameplay push or merge.
+
 # Dec 13 11.32 IST. Character moments ready for player review in commands/g22.
 11.31 half-hour report. Seats, bird and wait passed, reel inspected, local commit next, nothing needed.
 See notes/jobs12/checks.md. No active games or helpers. Wait for acceptance before rescue. No merge or push.
