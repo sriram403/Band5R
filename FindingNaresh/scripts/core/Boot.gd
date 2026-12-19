@@ -32,6 +32,7 @@ var split: BoxContainer
 var overlay: Control
 var overlay_text: RichTextLabel
 var address_box: LineEdit         ## "Play online" > Address: the box you type the host's address in
+var steam_friends: Array = []     ## the Steam friends listed in "Join a Steam friend" / "Invite a Steam friend"
 var started := false
 var paused := false
 var kbm_owner := 0                 ## which player the keyboard/mouse drives
@@ -75,6 +76,7 @@ var _shot_n := 0
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	SteamLink.boot_ref = weakref(self)
 	if gym_request != "?":
 		gym = gym_request
 	else:
@@ -417,7 +419,16 @@ func _refresh_overlay() -> void:
 		"online":
 			var typing := address_box != null and address_box.visible
 			var how := "[color=#9fd8ff]type the address[/color], Enter keep  ·  ESC cancel" if typing else nav + "  ·  ESC back"
-			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s\n\n[color=#aaaaaa]One player hosts, the other joins with the host's address.\nControls: what YOU play with on this PC (each PC picks its own).\nBoth on this PC: host in one window, join in another (address 127.0.0.1). Only the window you clicked plays;\nin the game the mouse stays free until you click the window; Alt lets it out again.\nOver the internet the host's router must let port %d through, until Steam invites are added.[/color][/center]" % [menu_txt, how, NetCoop.PORT]
+			var steam_line := ("[color=#7dff9a]Steam: signed in as %s.[/color]" % SteamLink.my_name()) if SteamLink.ok else "[color=#ff9a6b]Steam: %s.[/color]" % SteamLink.why
+			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s\n\n%s\n[color=#aaaaaa]Steam (two PCs, anywhere): one hosts, the other picks Join a Steam friend (or accepts the invite).\nBy address: same Wi-Fi, or both windows on this PC (address 127.0.0.1).\nControls: what YOU play with on this PC (each PC picks its own). Only the window you clicked plays;\nin the game the mouse stays free until you click the window; Alt lets it out again.[/color][/center]" % [menu_txt, how, steam_line]
+			return
+		"steam_friends":
+			var none := "" if steam_friends.size() > 0 else "[color=#aaaaaa]No Steam friend is hosting right now. Ask them to pick Host with Steam, then Refresh.[/color]\n\n"
+			overlay_text.text = "[center][font_size=30]JOIN A STEAM FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back[/center]" % [none, menu_txt, nav]
+			return
+		"steam_invite":
+			var none2 := "" if steam_friends.size() > 0 else "[color=#aaaaaa]None of your Steam friends is online.[/color]\n\n"
+			overlay_text.text = "[center][font_size=30]INVITE A STEAM FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back\n\n[color=#aaaaaa]They get the invite in Steam chat. Their game must be open (Play online) to join from it.[/color][/center]" % [none2, menu_txt, nav]
 			return
 		"menu_confirm":
 			overlay_text.text = "[center][font_size=26]Back to the main menu without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
@@ -569,8 +580,23 @@ func _menu_items() -> Array:
 		"title":
 			return ["New game", "Play online", "Load game", "Settings", "Quit"]
 		"online":
-			return ["Host a game", "Join a game", "Address:   %s" % NetCoop.saved_address(),
+			return ["Host with Steam", "Join a Steam friend", "Host by address", "Join by address",
+				"Address:   %s" % NetCoop.saved_address(),
 				"Controls:   [lb] %s [rb]" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
+		"steam_friends":
+			var out := []
+			for f in steam_friends:
+				out.append("Join %s" % f[0])
+			out.append("Refresh")
+			out.append("Back")
+			return out
+		"steam_invite":
+			var out := []
+			for f in steam_friends:
+				out.append("Invite %s" % f[0])
+			out.append("Open Steam's invite window")
+			out.append("Back")
+			return out
 		"pause":
 			if has_node("NetCoop"):
 				return ["Resume", "Leave to main menu", "Settings", "Quit"]
@@ -610,19 +636,56 @@ func _menu_accept() -> void:
 		"title":
 			match item_i:
 				0: _begin()
-				1: _open_menu("online", "title")
+				1:
+					if not testing:
+						SteamLink.start()        # Steam shows you in "Spacewar" from here; friends' joins reach this game
+					_open_menu("online", "title")
 				2: _open_menu("load", "title")
 				3: _open_menu("settings", "title")
 				4: get_tree().quit()
 		"lobby":
 			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
 		"online":
-			match item_i:
-				0: _start_online("host")
-				1: _start_online("join=" + NetCoop.saved_address())
-				2: _edit_address()
-				3: _toggle_online_controls()
-				4: _menu_back()
+			var it := String(_menu_items()[item_i])
+			if it.begins_with("Address"):
+				_edit_address()
+			elif it.begins_with("Controls"):
+				_toggle_online_controls()
+			else:
+				match it:
+					"Host with Steam":
+						if SteamLink.start():
+							_start_online("steamhost")
+						else:
+							Sfx.play_ui("ui_back")
+							_refresh_overlay()
+					"Join a Steam friend":
+						if SteamLink.start():
+							steam_friends = SteamLink.friends_hosting()
+							_open_menu("steam_friends", "online")
+						else:
+							Sfx.play_ui("ui_back")
+							_refresh_overlay()
+					"Host by address": _start_online("host")
+					"Join by address": _start_online("join=" + NetCoop.saved_address())
+					"Back": _menu_back()
+		"steam_friends":
+			if item_i < steam_friends.size():
+				_start_online("steamjoin=%d" % int(steam_friends[item_i][1]))
+			elif String(_menu_items()[item_i]) == "Refresh":
+				steam_friends = SteamLink.friends_hosting()
+				_refresh_overlay()
+			else:
+				_menu_back()
+		"steam_invite":
+			var net := get_node("NetCoop") as NetCoop
+			if item_i < steam_friends.size():
+				net.steam_invite(int(steam_friends[item_i][1]), String(steam_friends[item_i][0]))
+				_open_menu("lobby", "title")
+			elif String(_menu_items()[item_i]).begins_with("Open"):
+				net.steam_invite_window()
+			else:
+				_menu_back()
 		"pause":
 			match String(_menu_items()[item_i]):     # by name: the online pause menu has other entries
 				"Resume": _toggle_pause()
@@ -664,7 +727,7 @@ func _menu_accept() -> void:
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm", "menu_confirm", "settings", "online":
+		"load", "quit_confirm", "menu_confirm", "settings", "online", "steam_friends", "steam_invite":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
@@ -673,6 +736,8 @@ func _menu_back() -> void:
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
 						or (came_from == "online" and items[i] == "Play online") \
+						or (came_from == "steam_friends" and items[i] == "Join a Steam friend") \
+						or (came_from == "steam_invite" and items[i] == "Invite a Steam friend") \
 						or (came_from == "menu_confirm" and items[i] == "Main menu"):
 					menu_sel = i
 			_refresh_overlay()
@@ -876,14 +941,14 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_settings_adjust(menu_sel, -1)
 						return
-					if menu == "online" and menu_sel == 3:
+					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Controls"):
 						_toggle_online_controls()
 						return
 				KEY_RIGHT, KEY_D:
 					if menu == "settings":
 						_settings_adjust(menu_sel, 1)
 						return
-					if menu == "online" and menu_sel == 3:
+					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Controls"):
 						_toggle_online_controls()
 						return
 		elif event is InputEventJoypadButton:
@@ -895,12 +960,12 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_LEFT:
 					if menu == "settings":
 						_settings_adjust(menu_sel, -1)
-					elif menu == "online" and menu_sel == 3:
+					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Controls"):
 						_toggle_online_controls()
 				JOY_BUTTON_DPAD_RIGHT:
 					if menu == "settings":
 						_settings_adjust(menu_sel, 1)
-					elif menu == "online" and menu_sel == 3:
+					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Controls"):
 						_toggle_online_controls()
 				JOY_BUTTON_A, JOY_BUTTON_START:
 					if menu == "pause" and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START:
@@ -937,7 +1002,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm", "menu_confirm", "settings", "online"]:
+				if menu in ["load", "quit_confirm", "menu_confirm", "settings", "online", "steam_friends", "steam_invite"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass

@@ -40,6 +40,11 @@ var connected := false
 var in_lobby := false                ## the lobby page is up (waiting for the other player / the host's Start)
 var failed := false                  ## the joiner couldn't reach the host
 var lobby_note := ""                 ## why we're back in the lobby ("The other player left.")
+var fail_reason := ""                ## why the connection couldn't open (shown in the lobby)
+var use_steam := false               ## through Steam (SteamLink) instead of an address
+var steam_lobby := 0                 ## the Steam lobby we made / joined
+var _steam_target := 0               ## the joiner: the friend's lobby to join
+var invite_note := ""                ## "Invite sent to ..." on the lobby page
 var me := 0                          ## my player index: host 0, joiner 1
 
 var _out: Array = []                 ## [due, method, args] packets held back by the fake lag
@@ -205,8 +210,11 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--net="):
 			var parts := a.substr(6).split("=")
-			is_host = parts[0] == "host"
-			if not is_host and parts.size() > 1 and parts[1] != "":
+			is_host = parts[0] in ["host", "steamhost"]
+			use_steam = parts[0].begins_with("steam")
+			if parts[0] == "steamjoin" and parts.size() > 1:
+				_steam_target = int(parts[1])
+			elif not is_host and parts.size() > 1 and parts[1] != "":
 				join_ip = parts[1]
 		elif a.begins_with("--lag="):
 			lag_ms = float(a.substr(6))
@@ -258,24 +266,107 @@ func _ready() -> void:
 		_note("connection failed")
 		failed = true
 		boot._refresh_overlay())
-	var peer := _make_peer()
-	if peer == null:
-		_note("could not open the connection")
-		failed = true
-		if not test_mode:
-			in_lobby = true
-			boot.enter_lobby()
-		return
-	multiplayer.multiplayer_peer = peer
+	if use_steam:
+		if SteamLink.start():
+			_steam_begin()
+		else:
+			_open_failed(SteamLink.why)
+			return
+	else:
+		var peer := _make_peer()
+		if peer == null:
+			_open_failed("another game on this PC is already hosting" if is_host else "could not open the connection")
+			return
+		multiplayer.multiplayer_peer = peer
 	if test_mode:
 		script_node = load("res://scripts/net/NetScript.gd").new()
 		script_node.name = "NetScript"
 		script_node.set("net", self)
 		add_child(script_node)
-	_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, PORT, int(lag_ms)])
+	if use_steam:
+		_note("%s through Steam" % ("hosting" if is_host else "joining lobby %d" % _steam_target))
+	else:
+		_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, PORT, int(lag_ms)])
 	if not test_mode:
 		in_lobby = true                 # the scripted test plays straight away
 		boot.enter_lobby()
+
+
+func _open_failed(reason: String) -> void:
+	_note("could not open the connection: " + reason)
+	failed = true
+	fail_reason = reason
+	if not test_mode:
+		in_lobby = true
+		boot.enter_lobby()
+
+
+# --- Steam (SteamLink): a friends-only lobby; its owner is the host, the joiner connects to the owner's Steam ID ---
+
+func _steam_begin() -> void:
+	var st := SteamLink.steam()
+	if is_host:
+		st.connect("lobby_created", _on_steam_lobby_created)
+		st.call("createLobby", SteamLink.LOBBY_FRIENDS_ONLY, 2)
+	else:
+		st.connect("lobby_joined", _on_steam_lobby_joined)
+		st.call("joinLobby", _steam_target)
+
+
+func _on_steam_lobby_created(result: int, lobby_id: int) -> void:
+	if result != SteamLink.RESULT_OK:
+		_open_failed("Steam could not make a lobby (result %d)" % result)
+		return
+	steam_lobby = lobby_id
+	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
+	var err: int = peer.call("create_host", 0)
+	if err != OK:
+		_open_failed("Steam could not host (%s)" % error_string(err))
+		return
+	multiplayer.multiplayer_peer = peer
+	_note("Steam lobby %d ready" % lobby_id)
+	boot._refresh_overlay()
+
+
+func _on_steam_lobby_joined(lobby_id: int, _permissions: int, _locked: bool, response: int) -> void:
+	if response != SteamLink.ENTER_SUCCESS:
+		_open_failed("could not join the lobby (it may be full or closed; Steam code %d)" % response)
+		return
+	steam_lobby = lobby_id
+	var owner := int(SteamLink.steam().call("getLobbyOwner", lobby_id))
+	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
+	var err: int = peer.call("create_client", owner, 0)
+	if err != OK:
+		_open_failed("Steam could not connect (%s)" % error_string(err))
+		return
+	multiplayer.multiplayer_peer = peer
+	_note("in Steam lobby %d, connecting to %s" % [lobby_id, SteamLink.name_of(owner)])
+	boot._refresh_overlay()
+
+
+## Invite a friend into our Steam lobby: they get it in Steam chat; accepting it brings them in.
+func steam_invite(friend_id: int, friend_name: String) -> void:
+	if steam_lobby == 0:
+		return
+	var sent := bool(SteamLink.steam().call("inviteUserToLobby", steam_lobby, friend_id))
+	invite_note = ("Invite sent to %s. They accept it in Steam (or open Play online > Join a Steam friend)." % friend_name) if sent else "Steam could not send the invite."
+
+
+func steam_invite_window() -> void:
+	if steam_lobby != 0:
+		SteamLink.steam().call("activateGameOverlayInviteDialog", steam_lobby)
+
+
+func _exit_tree() -> void:
+	if use_steam and SteamLink.ok:
+		var st := SteamLink.steam()
+		if st.is_connected("lobby_created", _on_steam_lobby_created):
+			st.disconnect("lobby_created", _on_steam_lobby_created)
+		if st.is_connected("lobby_joined", _on_steam_lobby_joined):
+			st.disconnect("lobby_joined", _on_steam_lobby_joined)
+		if steam_lobby != 0:
+			st.call("leaveLobby", steam_lobby)
+			steam_lobby = 0
 
 
 ## THE SEAM (see the header): the one place that picks the connection. Swap ENet for a Steam peer here.
@@ -318,35 +409,57 @@ func lobby_status() -> String:
 	var waiting := "[color=#aaaaaa]waiting...[/color]"
 	var p1 := "Player 1 (host)   " + (you if is_host else here)
 	var p2 := "Player 2   " + (you if not is_host else (here if connected else waiting))
+	if use_steam and SteamLink.ok:
+		var other_name := _other_steam_name()
+		p1 = "Player 1 (host)   %s  %s" % [SteamLink.my_name() if is_host else other_name, you if is_host else here]
+		p2 = "Player 2   %s  %s" % [SteamLink.my_name() if not is_host else other_name, you if not is_host else (here if connected else waiting)]
 	var line := ""
-	if is_host and failed:
-		line = "Could not start hosting: another game on this PC is already hosting. Leave and try again."
+	if failed:
+		line = "Could not %s: %s. Leave and try again." % ["start hosting" if is_host else "join", fail_reason if fail_reason != "" else "no answer from the host" + ("" if use_steam else " at " + join_ip)]
+	elif is_host and use_steam and steam_lobby == 0:
+		line = "Making a Steam lobby..."
 	elif is_host:
 		line = "Player 2 is here. Start when you're both ready." if connected else "Waiting for Player 2 to join..."
-	elif failed or (lobby_note != "" and not connected):
-		line = "Could not reach the host at %s. Check the address, then leave and join again." % join_ip if failed else "Leave to go back to the main menu."
+	elif lobby_note != "" and not connected:
+		line = "Leave to go back to the main menu."
 	else:
-		line = "Connected. Waiting for the host to start." if connected else "Connecting to %s ..." % join_ip
+		line = "Connected. Waiting for the host to start." if connected else ("Joining through Steam ..." if use_steam else "Connecting to %s ..." % join_ip)
 	var note := "[color=#ff9a6b]%s[/color]\n" % lobby_note if lobby_note != "" else ""
 	var addr := ""
-	if is_host:
+	if is_host and use_steam:
+		addr = "\n[color=#aaaaaa]Invite a friend below, or they open Play online > Join a Steam friend.[/color]"
+		if invite_note != "":
+			addr += "\n[color=#7dff9a]%s[/color]" % invite_note
+	elif is_host:
 		addr = "\n[color=#aaaaaa]Your friend joins with this PC's address: %s (same Wi-Fi), 127.0.0.1 on this PC.[/color]" % _lan_address()
 	return "%s%s\n%s\n\n%s%s" % [note, p1, p2, line, addr]
 
 
+func _other_steam_name() -> String:
+	if not connected or multiplayer.multiplayer_peer == null or not multiplayer.multiplayer_peer.has_method("get_steam_id_for_peer_id"):
+		return ""
+	return SteamLink.name_of(int(multiplayer.multiplayer_peer.call("get_steam_id_for_peer_id", other)))
+
+
 func lobby_items() -> Array:
+	if is_host and use_steam:
+		return ["Start the game", "Invite a Steam friend", "Leave to main menu"]
 	return ["Start the game", "Leave to main menu"] if is_host else ["Leave to main menu"]
 
 
 func lobby_pick(i: int) -> void:
-	if is_host and i == 0:
-		if not connected:
-			Sfx.play_ui("ui_back")       # nobody to play with yet
-			return
-		send(&"rx_event", ["lobby_start", null])
-		_start_play()
-	else:
-		leave()
+	match String(lobby_items()[i]):
+		"Start the game":
+			if not connected:
+				Sfx.play_ui("ui_back")       # nobody to play with yet
+				return
+			send(&"rx_event", ["lobby_start", null])
+			_start_play()
+		"Invite a Steam friend":
+			boot.steam_friends = SteamLink.friends_online()
+			boot._open_menu("steam_invite", "lobby")
+		_:
+			leave()
 
 
 func _start_play() -> void:

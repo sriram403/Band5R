@@ -17,6 +17,16 @@ P2's button hints (same day): the joiner sends its controls on connecting; the h
 
 Main menu in the normal pause menu (same day): Resume / Main menu / Load game / Settings / Quit; unsaved progress asks first ("Back to the main menu without saving?"); the pause menu now picks by name. Could break: pause menu order in tests (t_look updated). Checked: look 0 failures; New game -> pause -> Main menu -> title -> New game again PASS.
 
+Steam (same day, the user's ask): GodotSteam GDExtension 4.24 in `FindingNaresh/addons/godotsteam` (Windows 64-bit
+files only; MIT; Valve-signed steam_api64.dll), app 480. `scripts/net/SteamLink.gd` (by name through
+Engine.get_singleton, so a copy without the add-on still runs). Play online: Host with Steam / Join a Steam friend /
+Host by address / Join by address / Address / Controls / Back (picked by name). Steam lobby: friends-only, 2 players;
+host = SteamMultiplayerPeer.create_host on lobby_created, joiner = create_client(lobby owner) on lobby_joined;
+Invite a Steam friend in the lobby; a friend's Steam "Join game" / accepted invite starts the join. Steam starts when
+Play online opens. Could break: the online menu order (tests now by name), the scripted net test (ENet, unchanged).
+Checked: look 0 failures; Steam host on this PC: real lobby + hosting + lobby page + invite list + leave PASS. Not
+checked: a second account joining (needs PC 2, sheet notes/ONLINE_STEAM_TEST.md).
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,

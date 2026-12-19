@@ -244,6 +244,14 @@ read it before starting something similar.**
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
 
+- **2026-12-19, a new GDExtension add-on (GodotSteam).** Assumed: copying `addons/godotsteam` in is enough. Reality:
+  the `Steam` singleton and `SteamMultiplayerPeer` did not exist until an import ran (`.godot/extension_list.cfg` is
+  written then). Fix: `tools/run_game.sh --headless --import` after adding one (Play.bat does it on a fresh clone).
+  Habit: probe a new add-on's classes and methods headless before writing code against it.
+- **2026-12-19, cleaning up test games.** Assumed: stopping processes whose command line contains the check's name
+  only hits the games. Reality: it matched my own shell command too and killed it (the next edit never ran). Fix:
+  match the process NAME too (Godot*, python*). Habit: never kill by a pattern that also appears in the killing command.
+
 - 2026-12-12 #12. A live gym launch without a connected controller opened
   solo. Use the existing test pad connection before checking both views.
   Early live requests sent while the world loaded were discarded at ready.

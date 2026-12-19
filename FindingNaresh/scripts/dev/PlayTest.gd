@@ -1290,11 +1290,11 @@ func t_look() -> void:
 	check(boot._menu_items() == ["New game", "Play online", "Load game", "Settings", "Quit"], "the title menu offers New game / Play online / Load game / Settings / Quit")
 	boot.menu_sel = 1
 	boot._menu_accept()
-	check(boot.menu == "online" and boot._menu_items()[0] == "Host a game" and boot._menu_items()[-1] == "Back", "Play online opens Host / Join / Address / Controls / Back")
+	check(boot.menu == "online" and boot._menu_items().slice(0, 4) == ["Host with Steam", "Join a Steam friend", "Host by address", "Join by address"] and boot._menu_items()[-1] == "Back", "Play online opens Steam host / join, address host / join, Address, Controls, Back")
 	var ctl0 := NetCoop.saved_controls()
-	boot.menu_sel = 3
+	boot.menu_sel = 5
 	boot._menu_accept()
-	check(NetCoop.saved_controls() != ctl0 and boot._menu_items()[3].contains(NetCoop.controls_name(NetCoop.saved_controls())), "Controls switches between keyboard + mouse and controller")
+	check(NetCoop.saved_controls() != ctl0 and boot._menu_items()[5].contains(NetCoop.controls_name(NetCoop.saved_controls())), "Controls switches between keyboard + mouse and controller")
 	boot._menu_accept()
 	check(NetCoop.saved_controls() == ctl0, "and back")
 	boot._menu_back()
