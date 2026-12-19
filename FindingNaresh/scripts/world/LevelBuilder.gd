@@ -39,8 +39,14 @@ func build() -> Node3D:
 
 	world.add_child(_environment())
 	world.add_child(_sun())
-	world.add_child(Landscape.build_terrain())
-	t = _lap("terrain", t)
+	var reuse := _kept.size() > 0 and float(_kept["extent"]) == Landscape.EXTENT
+	if reuse:
+		_restore_grid()
+		world.add_child(_kept["terrain"])
+	else:
+		_kept = {}
+		world.add_child(Landscape.build_terrain())
+	t = _lap("terrain (kept)" if reuse else "terrain", t)
 	var lift := 0.0
 	for r in network.roads:
 		world.add_child(Landscape.build_road(r, lift))
@@ -51,8 +57,16 @@ func build() -> Node3D:
 		world.add_child(_pond(p))
 	t = _lap("road meshes", t)
 
-	_scatter()
-	t = _lap("scatter", t)
+	if reuse:
+		for n in _kept["scatter_nodes"]:
+			world.add_child(n)
+		scatter = _kept["scatter"]
+		Landscape.scatter_pines = _kept["pines"]
+		Landscape.scatter_blobs = _kept["blobs"]
+		_kept = {}               # the nodes belong to this world now
+	else:
+		_scatter()
+	t = _lap("scatter (kept)" if reuse else "scatter", t)
 	_backdrop()
 	_landmarks()
 	_signage()
@@ -168,6 +182,51 @@ func _coast_watch() -> void:
 	cw.road_from = best_i
 	cw.road_dir = -step
 	cw.setup(xf, foot, arrive, _h)
+
+
+## The ground and the scatter (trees, rocks, bushes, their colliders) come out the same on every build, and making
+## them is most of the ~4.5 s rebuild (measured 2026-12-19: terrain 1.0 s, scatter 1.9 s). So before the world is
+## freed (Main menu, Leave, Load), keep_scenery() lifts them out of it, and the next main-world build puts them
+## straight back. A gym in between (the online map) leaves them waiting. Every other part is still built fresh.
+const KEPT_SCATTER := ["Trunks", "Pines", "Canopies", "Rocks", "Bushes", "FallenLogs", "Reeds", "Wildflowers",
+	"TreeColliders"]
+static var _kept: Dictionary = {}
+
+
+## Called by Boot just before a rebuild. Only a main-world builder keeps anything (a gym's ground is its own).
+func keep_scenery() -> void:
+	if get_script() != LevelBuilder or world == null:
+		return
+	var terrain := world.get_node_or_null("Terrain")
+	var nodes: Array[Node] = []
+	for nm in KEPT_SCATTER:
+		var n := world.get_node_or_null(nm)
+		if n != null:
+			nodes.append(n)
+	if terrain == null or nodes.size() != KEPT_SCATTER.size():
+		return                   # not a whole set: build fresh next time
+	world.remove_child(terrain)
+	for n in nodes:
+		world.remove_child(n)
+	_kept = {"extent": Landscape.EXTENT, "terrain": terrain, "scatter_nodes": nodes, "scatter": scatter,
+		"pines": Landscape.scatter_pines, "blobs": Landscape.scatter_blobs,
+		# copies: packed arrays are shared, and a gym's build_terrain() resizes these very arrays in place
+		"grid": [Landscape.grid_n, Landscape.grid_h.duplicate(), Landscape.grid_road_d.duplicate(),
+			Landscape.grid_road_h.duplicate(), Landscape.grid_river_d.duplicate(), Landscape.grid_river_h.duplicate(),
+			Landscape.grid_gravel.duplicate(), Landscape.grid_tunnel.duplicate()]}
+
+
+## The ground's height grid that build_terrain() would have worked out (a gym may have replaced it meanwhile).
+func _restore_grid() -> void:
+	var g: Array = _kept["grid"]
+	Landscape.grid_n = g[0]
+	Landscape.grid_h = g[1]
+	Landscape.grid_road_d = g[2]
+	Landscape.grid_road_h = g[3]
+	Landscape.grid_river_d = g[4]
+	Landscape.grid_river_h = g[5]
+	Landscape.grid_gravel = g[6]
+	Landscape.grid_tunnel = g[7]
 
 
 func _lap(what: String, since: int) -> int:

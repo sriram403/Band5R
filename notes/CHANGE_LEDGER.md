@@ -32,6 +32,14 @@ Steam's overlay invite window removed; invite list shows every friend with statu
 screen before every world rebuild (Host / Join / Main menu / Leave / Load). Checked: look 0 failures, Steam host
 check PASS, Loading screen shot 0.05 s after the pick.
 
+Faster Main menu / Leave (2026-12-19): the ground and the trees, rocks and bushes (with their colliders) are lifted
+out of the old world before a rebuild and put straight into the new one (LevelBuilder.keep_scenery, called from
+Boot.reload_with_loading); the ground's height grid is kept as a copy. Main menu 4.5 s -> 1.1 s, Leave 4.5 s ->
+1.3 s; Host / Join unchanged (3.1 s, the online map). Could break: anything that changes a tree or the ground during
+play would now carry over to the next game (nothing does today); a gym built in between. Checked: kept world equals a
+fresh one (same ground grids, 94 516 colliders, 30 809 pines) after Main menu and after host -> Leave
+(`_local/rebuild_speed.gd`); `look` 0 failures; New game -> Main menu -> New game again PASS.
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,

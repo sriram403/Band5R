@@ -96,8 +96,9 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 - **Menu waits (user felt it, measured 2026-12-19):** Main menu / Leave to main menu rebuild the world: 4.5 s
   (scatter 1.9 s, terrain 1.0 s, undergrowth 0.6 s, landmarks 0.45 s, roads 0.3 s); Host / Join build the online
-  map in 3.1-3.5 s. A Loading screen now shows at once (0.05 s). To make it really faster: keep the title world
-  instead of rebuilding, or speed up scatter / terrain. Check: `_local/pick_speed.gd`.
+  map in 3.1-3.5 s. A Loading screen now shows at once (0.05 s). **Done 2026-12-19:** the ground and trees are kept
+  between rebuilds (LevelBuilder.keep_scenery): Main menu 1.1 s, Leave 1.3 s. Still open: Host / Join 3.1 s (the
+  online map is built fresh) and the first start. Check: `_local/rebuild_speed.gd`.
 
 - 2026-12-12 #12 g22. Beach dusk split screen 21 fps alongside Naresh,
   64 fps alone vs target 110. See commands/appdata/alone12.log. Cause unknown.

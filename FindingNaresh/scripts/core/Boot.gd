@@ -565,6 +565,8 @@ func reload_with_loading(what: String) -> void:
 	for i in 2:                      # let the loading screen reach the window before the long build
 		await get_tree().process_frame
 	get_tree().paused = false
+	if builder != null:
+		builder.keep_scenery()       # the ground and trees go straight into the next world (LevelBuilder)
 	get_tree().reload_current_scene()
 
 
