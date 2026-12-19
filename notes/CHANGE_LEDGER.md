@@ -15,6 +15,8 @@ Lobby (same day): Host / Join lands on an ONLINE LOBBY page (players, status, th
 
 P2's button hints (same day): the joiner sends its controls on connecting; the host's RemoteInput words P2's prompts with them (E on keyboard, X on a pad). Checked through the menu both ways (host printed E, then X).
 
+Main menu in the normal pause menu (same day): Resume / Main menu / Load game / Settings / Quit; unsaved progress asks first ("Back to the main menu without saving?"); the pause menu now picks by name. Could break: pause menu order in tests (t_look updated). Checked: look 0 failures; New game -> pause -> Main menu -> title -> New game again PASS.
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,

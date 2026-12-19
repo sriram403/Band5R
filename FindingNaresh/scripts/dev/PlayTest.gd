@@ -1305,8 +1305,15 @@ func t_look() -> void:
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
 	check(get_tree().paused, "ESC pauses")
-	check(boot.menu == "pause" and boot._menu_items()[1] == "Load game", "the pause menu offers Resume / Load / Quit")
+	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Main menu", "Load game", "Settings", "Quit"], "the pause menu offers Resume / Main menu / Load / Settings / Quit")
+	boot.story.flags["test_progress"] = true
 	boot.menu_sel = 1
+	boot._menu_accept()
+	check(boot.menu == "menu_confirm", "Main menu with unsaved progress asks first")
+	await tap(KEY_ESCAPE)
+	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Main menu", "ESC keeps playing, back on Main menu")
+	boot.story.flags.erase("test_progress")
+	boot.menu_sel = 2
 	boot._menu_accept()
 	check(boot.menu == "load" and boot._menu_items().size() == SaveGame.SLOTS + 1, "Load game lists the three journal slots")
 	await tap(KEY_ESCAPE)
@@ -1316,7 +1323,7 @@ func t_look() -> void:
 	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
 	var had_cfg := FileAccess.file_exists(GameSettings.PATH)
 	var old := [boot.settings.anti_aliasing, boot.settings.shadows, boot.settings.ambient_shading, boot.settings.fullscreen]
-	boot.menu_sel = 2
+	boot.menu_sel = 3
 	boot._menu_accept()
 	check(boot.menu == "settings" and boot._menu_items()[-1] == "Back", "Settings opens from the pause menu")
 	await shot("settings")
@@ -1348,7 +1355,7 @@ func t_look() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
 	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 3
+	boot.menu_sel = 4
 	boot._menu_accept()
 	check(boot.menu == "quit_confirm", "quitting with unsaved progress asks first")
 	await tap(KEY_ESCAPE)

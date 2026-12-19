@@ -419,6 +419,9 @@ func _refresh_overlay() -> void:
 			var how := "[color=#9fd8ff]type the address[/color], Enter keep  ·  ESC cancel" if typing else nav + "  ·  ESC back"
 			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s\n\n[color=#aaaaaa]One player hosts, the other joins with the host's address.\nControls: what YOU play with on this PC (each PC picks its own).\nBoth on this PC: host in one window, join in another (address 127.0.0.1). Only the window you clicked plays;\nin the game the mouse stays free until you click the window; Alt lets it out again.\nOver the internet the host's router must let port %d through, until Steam invites are added.[/color][/center]" % [menu_txt, how, NetCoop.PORT]
 			return
+		"menu_confirm":
+			overlay_text.text = "[center][font_size=26]Back to the main menu without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
+			return
 		"quit_confirm":
 			overlay_text.text = "[center][font_size=26]Quit without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
 			return
@@ -507,6 +510,13 @@ func leave_lobby() -> void:
 	_refresh_overlay()          # the mouse stays free until you click into the game window
 
 
+## Back to the title menu without closing the game: the world is built fresh, as when the game starts.
+func to_main_menu() -> void:
+	gym_request = ""
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
 func _toggle_online_controls() -> void:
 	NetCoop.save_controls("kbm" if NetCoop.saved_controls() == "pad" else "pad")
 	Sfx.play_ui("ui_move")
@@ -564,7 +574,7 @@ func _menu_items() -> Array:
 		"pause":
 			if has_node("NetCoop"):
 				return ["Resume", "Leave to main menu", "Settings", "Quit"]
-			return ["Resume", "Load game", "Settings", "Quit"]
+			return ["Resume", "Main menu", "Load game", "Settings", "Quit"]
 		"lobby":
 			return (get_node("NetCoop") as NetCoop).lobby_items()
 		"settings":
@@ -580,6 +590,8 @@ func _menu_items() -> Array:
 			return out
 		"quit_confirm":
 			return ["Keep playing", "Quit without saving"]
+		"menu_confirm":
+			return ["Keep playing", "Main menu without saving"]
 	return []
 
 
@@ -612,15 +624,17 @@ func _menu_accept() -> void:
 				3: _toggle_online_controls()
 				4: _menu_back()
 		"pause":
-			match item_i:
-				0: _toggle_pause()
-				1:
-					if has_node("NetCoop"):
-						(get_node("NetCoop") as NetCoop).leave()
+			match String(_menu_items()[item_i]):     # by name: the online pause menu has other entries
+				"Resume": _toggle_pause()
+				"Leave to main menu": (get_node("NetCoop") as NetCoop).leave()
+				"Main menu":
+					if is_dirty():
+						_open_menu("menu_confirm", "pause")
 					else:
-						_open_menu("load", "pause")
-				2: _open_menu("settings", "pause")
-				3:
+						to_main_menu()
+				"Load game": _open_menu("load", "pause")
+				"Settings": _open_menu("settings", "pause")
+				"Quit":
 					if is_dirty():
 						_open_menu("quit_confirm", "pause")
 					else:
@@ -640,12 +654,17 @@ func _menu_accept() -> void:
 				_menu_back()
 			else:
 				get_tree().quit()
+		"menu_confirm":
+			if item_i == 0:
+				_menu_back()
+			else:
+				to_main_menu()
 
 
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm", "settings", "online":
+		"load", "quit_confirm", "menu_confirm", "settings", "online":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
@@ -653,7 +672,8 @@ func _menu_back() -> void:
 			var items := _menu_items()
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
-						or (came_from == "online" and items[i] == "Play online"):
+						or (came_from == "online" and items[i] == "Play online") \
+						or (came_from == "menu_confirm" and items[i] == "Main menu"):
 					menu_sel = i
 			_refresh_overlay()
 		"pause":
@@ -917,7 +937,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm", "settings", "online"]:
+				if menu in ["load", "quit_confirm", "menu_confirm", "settings", "online"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
