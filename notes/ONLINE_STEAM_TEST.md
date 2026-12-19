@@ -21,7 +21,7 @@ PC 1 = host (Player 1), PC 2 = joiner (Player 2). Tick each one; write a note wh
 2. [ ] Both: set **Controls** (one keyboard + mouse, one controller is a good first try). Play online shows only
         Host, Join, Controls, Back.
 3. [ ] PC 1: **Host**. The lobby shows your name and "Waiting for Player 2 to join...".
-4. [ ] PC 2: **Join**. PC 1's name is listed as "Join <name>" (press **Refresh** if not yet). Pick it.
+4. [ ] PC 2: **Join**. PC 1's name is listed as "Join <name>". Pick it.
 5. [ ] Both lobbies show both names; PC 2 says "Connected. Waiting for the host to start."
 6. [ ] PC 1: **Start the game**. Both start together.
 7. [ ] Walk together, look around, both see each other move smoothly.
@@ -37,7 +37,7 @@ PC 1 = host (Player 1), PC 2 = joiner (Player 2). Tick each one; write a note wh
 ## If something fails
 
 - "Steam isn't running": open Steam, sign in, open Play online again.
-- PC 2's list is empty: PC 1 must be in its lobby (Host) and the two accounts must be friends; Refresh.
+- PC 2's list is empty: PC 1 must be in its lobby (Host) and the two accounts must be friends; it appears by itself.
 - Send the logs: the folders `appdata/FindingNaresh/logs/` and `appdata/FindingNaresh/net/` from both PCs (or just
   tell Claude the time it happened).
 

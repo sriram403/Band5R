@@ -420,12 +420,12 @@ func _refresh_overlay() -> void:
 			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s  ·  ESC back\n\n%s\n[color=#aaaaaa]Host: make a game and invite a Steam friend. Join: pick a friend who is hosting (or accept their invite).\nControls: what YOU play with on this PC. In the game, Alt lets the mouse out of the window; a click takes it back.[/color][/center]" % [menu_txt, nav, steam_line]
 			return
 		"steam_friends":
-			var none := "" if steam_friends.size() > 0 else "[color=#aaaaaa]No Steam friend is hosting right now. Ask them to pick Play online > Host, then Refresh.[/color]\n\n"
+			var none := "" if steam_friends.size() > 0 else "[color=#aaaaaa]No Steam friend is hosting right now. Ask them to pick Play online > Host; they appear here by themselves.[/color]\n\n"
 			overlay_text.text = "[center][font_size=30]JOIN A FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back[/center]" % [none, menu_txt, nav]
 			return
 		"steam_invite":
 			var none2 := "" if steam_friends.size() > 0 else "[color=#ff9a6b]Your Steam friends list is empty.[/color]\n\n"
-			overlay_text.text = "[center][font_size=30]INVITE A FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back\n\n[color=#aaaaaa]The invite arrives in their Steam chat. To join with it, their game must be open on Play online.\nAn offline friend sees it when they sign in to Steam. Refresh updates who is online.[/color][/center]" % [none2, menu_txt, nav]
+			overlay_text.text = "[center][font_size=30]INVITE A FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back\n\n[color=#aaaaaa]The invite arrives in their Steam chat. To join with it, their game must be open on Play online.\nAn offline friend sees it when they sign in to Steam. The list updates by itself.[/color][/center]" % [none2, menu_txt, nav]
 			return
 		"menu_confirm":
 			overlay_text.text = "[center][font_size=26]Back to the main menu without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
@@ -476,7 +476,34 @@ func _physics_process(_delta: float) -> void:
 		map_state.explore(where)
 
 
+## The Steam friend lists (Join, Invite a friend) update by themselves while open.
+const FRIENDS_REFRESH_S := 2.0
+var _friends_t := 0.0
+
+
+func _live_friend_lists(delta: float) -> void:
+	if menu != "steam_friends" and menu != "steam_invite":
+		_friends_t = 0.0
+		return
+	_friends_t += delta
+	if _friends_t < FRIENDS_REFRESH_S:
+		return
+	_friends_t = 0.0
+	var fresh: Array = SteamLink.friends_hosting() if menu == "steam_friends" else SteamLink.friends_to_invite()
+	if fresh == steam_friends:
+		return
+	# keep the highlight on the same friend (or on Back) when the list changes under it
+	var picked: Variant = steam_friends[menu_sel][1] if menu_sel < steam_friends.size() else null
+	steam_friends = fresh
+	menu_sel = steam_friends.size()          # Back
+	for i in steam_friends.size():
+		if steam_friends[i][1] == picked:
+			menu_sel = i
+	_refresh_overlay()
+
+
 func _process(_delta: float) -> void:
+	_live_friend_lists(_delta)
 	if shot_mode:
 		_shot_sequence()
 		return
@@ -553,7 +580,6 @@ func _menu_items() -> Array:
 			var out := []
 			for f in steam_friends:
 				out.append("Join %s" % f[0])
-			out.append("Refresh")
 			out.append("Back")
 			return out
 		"steam_invite":
@@ -561,7 +587,6 @@ func _menu_items() -> Array:
 			for f in steam_friends:
 				var shade := "#777777" if f[2] == "offline" else ("#7dff9a" if f[2] == "in the game" else "#ffffff")
 				out.append("Invite %s   [color=%s](%s)[/color]" % [f[0], shade, f[2]])
-			out.append("Refresh")
 			out.append("Back")
 			return out
 		"pause":
@@ -635,9 +660,6 @@ func _menu_accept() -> void:
 		"steam_friends":
 			if item_i < steam_friends.size():
 				_start_online("steamjoin=%d" % int(steam_friends[item_i][1]))
-			elif String(_menu_items()[item_i]) == "Refresh":
-				steam_friends = SteamLink.friends_hosting()
-				_refresh_overlay()
 			else:
 				_menu_back()
 		"steam_invite":
@@ -645,9 +667,6 @@ func _menu_accept() -> void:
 			if item_i < steam_friends.size():
 				net.steam_invite(int(steam_friends[item_i][1]), String(steam_friends[item_i][0]))
 				_open_menu("lobby", "title")
-			elif String(_menu_items()[item_i]) == "Refresh":
-				steam_friends = SteamLink.friends_to_invite()
-				_refresh_overlay()
 			else:
 				_menu_back()
 		"pause":
