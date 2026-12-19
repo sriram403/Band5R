@@ -31,8 +31,7 @@ var viewports: Array[SubViewport] = []
 var split: BoxContainer
 var overlay: Control
 var overlay_text: RichTextLabel
-var address_box: LineEdit         ## "Play online" > Address: the box you type the host's address in
-var steam_friends: Array = []     ## the Steam friends listed in "Join a Steam friend" / "Invite a Steam friend"
+var steam_friends: Array = []     ## the Steam friends listed in "Join" / "Invite a friend"
 var started := false
 var paused := false
 var kbm_owner := 0                 ## which player the keyboard/mouse drives
@@ -417,18 +416,16 @@ func _refresh_overlay() -> void:
 			overlay_text.text = "[center][font_size=30]ONLINE LOBBY[/font_size]\n\n%s\n\n%s\n%s[/center]" % [net.lobby_status(), menu_txt, nav]
 			return
 		"online":
-			var typing := address_box != null and address_box.visible
-			var how := "[color=#9fd8ff]type the address[/color], Enter keep  ·  ESC cancel" if typing else nav + "  ·  ESC back"
 			var steam_line := ("[color=#7dff9a]Steam: signed in as %s.[/color]" % SteamLink.my_name()) if SteamLink.ok else "[color=#ff9a6b]Steam: %s.[/color]" % SteamLink.why
-			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s\n\n%s\n[color=#aaaaaa]Steam (two PCs, anywhere): one hosts, the other picks Join a Steam friend (or accepts the invite).\nBy address: same Wi-Fi, or both windows on this PC (address 127.0.0.1).\nControls: what YOU play with on this PC (each PC picks its own). Only the window you clicked plays;\nin the game the mouse stays free until you click the window; Alt lets it out again.[/color][/center]" % [menu_txt, how, steam_line]
+			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s  ·  ESC back\n\n%s\n[color=#aaaaaa]Host: make a game and invite a Steam friend. Join: pick a friend who is hosting (or accept their invite).\nControls: what YOU play with on this PC. In the game, Alt lets the mouse out of the window; a click takes it back.[/color][/center]" % [menu_txt, nav, steam_line]
 			return
 		"steam_friends":
-			var none := "" if steam_friends.size() > 0 else "[color=#aaaaaa]No Steam friend is hosting right now. Ask them to pick Host with Steam, then Refresh.[/color]\n\n"
-			overlay_text.text = "[center][font_size=30]JOIN A STEAM FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back[/center]" % [none, menu_txt, nav]
+			var none := "" if steam_friends.size() > 0 else "[color=#aaaaaa]No Steam friend is hosting right now. Ask them to pick Play online > Host, then Refresh.[/color]\n\n"
+			overlay_text.text = "[center][font_size=30]JOIN A FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back[/center]" % [none, menu_txt, nav]
 			return
 		"steam_invite":
-			var none2 := "" if steam_friends.size() > 0 else "[color=#aaaaaa]None of your Steam friends is online.[/color]\n\n"
-			overlay_text.text = "[center][font_size=30]INVITE A STEAM FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back\n\n[color=#aaaaaa]They get the invite in Steam chat. Their game must be open (Play online) to join from it.[/color][/center]" % [none2, menu_txt, nav]
+			var none2 := "" if steam_friends.size() > 0 else "[color=#ff9a6b]Your Steam friends list is empty.[/color]\n\n"
+			overlay_text.text = "[center][font_size=30]INVITE A FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back\n\n[color=#aaaaaa]The invite arrives in their Steam chat. To join with it, their game must be open on Play online.\nAn offline friend sees it when they sign in to Steam. Refresh updates who is online.[/color][/center]" % [none2, menu_txt, nav]
 			return
 		"menu_confirm":
 			overlay_text.text = "[center][font_size=26]Back to the main menu without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
@@ -534,35 +531,6 @@ func _toggle_online_controls() -> void:
 	_refresh_overlay()
 
 
-func _edit_address() -> void:
-	if address_box == null:
-		address_box = LineEdit.new()
-		address_box.placeholder_text = "for example 192.168.1.20"
-		address_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		address_box.add_theme_font_size_override("font_size", 22)
-		address_box.set_anchors_preset(Control.PRESET_CENTER)
-		address_box.custom_minimum_size = Vector2(360, 44)
-		address_box.position = Vector2(-180, 150)
-		overlay.add_child(address_box)
-	address_box.text = NetCoop.saved_address()
-	address_box.visible = true
-	address_box.grab_focus()
-	address_box.select_all()
-	_refresh_overlay()
-
-
-func _finish_address(keep: bool) -> void:
-	var a := address_box.text.strip_edges()
-	if keep and a != "":
-		NetCoop.save_address(a)
-		Sfx.play_ui("ui_ok")
-	else:
-		Sfx.play_ui("ui_back")
-	address_box.release_focus()
-	address_box.visible = false
-	_refresh_overlay()
-
-
 func _begin() -> void:
 	started = true
 	menu = ""
@@ -580,9 +548,7 @@ func _menu_items() -> Array:
 		"title":
 			return ["New game", "Play online", "Load game", "Settings", "Quit"]
 		"online":
-			return ["Host with Steam", "Join a Steam friend", "Host by address", "Join by address",
-				"Address:   %s" % NetCoop.saved_address(),
-				"Controls:   [lb] %s [rb]" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
+			return ["Host", "Join", "Controls:   [lb] %s [rb]" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
 		"steam_friends":
 			var out := []
 			for f in steam_friends:
@@ -593,8 +559,9 @@ func _menu_items() -> Array:
 		"steam_invite":
 			var out := []
 			for f in steam_friends:
-				out.append("Invite %s" % f[0])
-			out.append("Open Steam's invite window")
+				var shade := "#777777" if f[2] == "offline" else ("#7dff9a" if f[2] == "in the game" else "#ffffff")
+				out.append("Invite %s   [color=%s](%s)[/color]" % [f[0], shade, f[2]])
+			out.append("Refresh")
 			out.append("Back")
 			return out
 		"pause":
@@ -647,27 +614,23 @@ func _menu_accept() -> void:
 			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
 		"online":
 			var it := String(_menu_items()[item_i])
-			if it.begins_with("Address"):
-				_edit_address()
-			elif it.begins_with("Controls"):
+			if it.begins_with("Controls"):
 				_toggle_online_controls()
 			else:
 				match it:
-					"Host with Steam":
+					"Host":
 						if SteamLink.start():
 							_start_online("steamhost")
 						else:
 							Sfx.play_ui("ui_back")
 							_refresh_overlay()
-					"Join a Steam friend":
+					"Join":
 						if SteamLink.start():
 							steam_friends = SteamLink.friends_hosting()
 							_open_menu("steam_friends", "online")
 						else:
 							Sfx.play_ui("ui_back")
 							_refresh_overlay()
-					"Host by address": _start_online("host")
-					"Join by address": _start_online("join=" + NetCoop.saved_address())
 					"Back": _menu_back()
 		"steam_friends":
 			if item_i < steam_friends.size():
@@ -682,8 +645,9 @@ func _menu_accept() -> void:
 			if item_i < steam_friends.size():
 				net.steam_invite(int(steam_friends[item_i][1]), String(steam_friends[item_i][0]))
 				_open_menu("lobby", "title")
-			elif String(_menu_items()[item_i]).begins_with("Open"):
-				net.steam_invite_window()
+			elif String(_menu_items()[item_i]) == "Refresh":
+				steam_friends = SteamLink.friends_to_invite()
+				_refresh_overlay()
 			else:
 				_menu_back()
 		"pause":
@@ -736,8 +700,8 @@ func _menu_back() -> void:
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
 						or (came_from == "online" and items[i] == "Play online") \
-						or (came_from == "steam_friends" and items[i] == "Join a Steam friend") \
-						or (came_from == "steam_invite" and items[i] == "Invite a Steam friend") \
+						or (came_from == "steam_friends" and items[i] == "Join") \
+						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
 						or (came_from == "menu_confirm" and items[i] == "Main menu"):
 					menu_sel = i
 			_refresh_overlay()
@@ -896,17 +860,6 @@ func _menu_entry_at(p: Vector2) -> int:
 
 
 func _input(event: InputEvent) -> void:
-	if address_box != null and address_box.visible:
-		# typing the address: the keys go to the box; Enter keeps it, ESC drops the change
-		if event is InputEventKey and event.pressed and not event.echo:
-			match (event as InputEventKey).keycode:
-				KEY_ENTER, KEY_KP_ENTER:
-					_finish_address(true)
-					get_viewport().set_input_as_handled()
-				KEY_ESCAPE:
-					_finish_address(false)
-					get_viewport().set_input_as_handled()
-		return
 	if event is InputEventMouseMotion and started and not paused:
 		for d in devices:
 			# screen_relative: real mouse pixels. `relative` is scaled by the

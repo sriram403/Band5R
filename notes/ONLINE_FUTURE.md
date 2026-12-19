@@ -39,8 +39,9 @@ Wi-Fi. Everything below is for a future build, not now.
 
 ## Parked: Steam (2026-12-19)
 - First real two-PC run: notes/ONLINE_STEAM_TEST.md (joining is untested until then).
-- Steam's own overlay invite window may not open when the game isn't started from Steam; the in-game invite list
-  works without it.
+- Steam's own overlay invite window doesn't open (the game isn't started by Steam): removed 2026-12-19; the in-game
+  list (every friend, with in the game / online / offline) sends the invite instead.
+- Address play is kept only as launch flags (`--net=host`, `--net=join=<ip>`) for tests on one PC; the menu is Steam only.
 - A friend's "Join game" from the Steam friends list only reaches the game while it is on Play online or later
   (Steam starts there); before that Steam would try to start Spacewar itself.
 - Mac / Linux add-on files were left out (Windows only for now).

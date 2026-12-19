@@ -349,12 +349,8 @@ func steam_invite(friend_id: int, friend_name: String) -> void:
 	if steam_lobby == 0:
 		return
 	var sent := bool(SteamLink.steam().call("inviteUserToLobby", steam_lobby, friend_id))
-	invite_note = ("Invite sent to %s. They accept it in Steam (or open Play online > Join a Steam friend)." % friend_name) if sent else "Steam could not send the invite."
-
-
-func steam_invite_window() -> void:
-	if steam_lobby != 0:
-		SteamLink.steam().call("activateGameOverlayInviteDialog", steam_lobby)
+	invite_note = ("Invite sent to %s. They accept it in Steam chat with the game open (or pick Play online > Join)." % friend_name) if sent else "Steam could not send the invite to %s." % friend_name
+	print("[steam] invite to %s (%d): %s" % [friend_name, friend_id, "sent" if sent else "FAILED"])
 
 
 func _exit_tree() -> void:
@@ -427,7 +423,7 @@ func lobby_status() -> String:
 	var note := "[color=#ff9a6b]%s[/color]\n" % lobby_note if lobby_note != "" else ""
 	var addr := ""
 	if is_host and use_steam:
-		addr = "\n[color=#aaaaaa]Invite a friend below, or they open Play online > Join a Steam friend.[/color]"
+		addr = "\n[color=#aaaaaa]Invite a friend below, or they open Play online > Join.[/color]"
 		if invite_note != "":
 			addr += "\n[color=#7dff9a]%s[/color]" % invite_note
 	elif is_host:
@@ -443,7 +439,7 @@ func _other_steam_name() -> String:
 
 func lobby_items() -> Array:
 	if is_host and use_steam:
-		return ["Start the game", "Invite a Steam friend", "Leave to main menu"]
+		return ["Start the game", "Invite a friend", "Leave to main menu"]
 	return ["Start the game", "Leave to main menu"] if is_host else ["Leave to main menu"]
 
 
@@ -455,8 +451,8 @@ func lobby_pick(i: int) -> void:
 				return
 			send(&"rx_event", ["lobby_start", null])
 			_start_play()
-		"Invite a Steam friend":
-			boot.steam_friends = SteamLink.friends_online()
+		"Invite a friend":
+			boot.steam_friends = SteamLink.friends_to_invite()
 			boot._open_menu("steam_invite", "lobby")
 		_:
 			leave()

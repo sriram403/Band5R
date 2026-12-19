@@ -75,21 +75,24 @@ static func friends_hosting() -> Array:
 	return out
 
 
-## Friends signed in to Steam now (to invite): [[name, steam id], ...], the ones already in this game first.
-static func friends_online() -> Array:
-	var playing := []
-	var rest := []
+## Every Steam friend, to invite: [[name, steam id, status], ...]; status "in the game", "online" or "offline", in
+## that order. Offline friends are listed too (greyed): the invite waits in their Steam chat.
+static func friends_to_invite() -> Array:
+	var groups := {"in the game": [], "online": [], "offline": []}
 	if not ok:
-		return rest
+		return []
 	var st := steam()
 	var n := int(st.call("getFriendCount", FRIEND_FLAG_IMMEDIATE))
 	for i in n:
 		var id := int(st.call("getFriendByIndex", i, FRIEND_FLAG_IMMEDIATE))
-		if int(st.call("getFriendPersonaState", id)) == 0:
-			continue                                  # offline
 		var game: Dictionary = st.call("getFriendGamePlayed", id)
-		(playing if int(game.get("id", 0)) == APP_ID else rest).append([name_of(id), id])
-	return playing + rest
+		var status := "offline"
+		if int(game.get("id", 0)) == APP_ID:
+			status = "in the game"
+		elif int(st.call("getFriendPersonaState", id)) != 0:
+			status = "online"
+		groups[status].append([name_of(id), id, status])
+	return groups["in the game"] + groups["online"] + groups["offline"]
 
 
 ## A friend picked "Join game" on us in the Steam friends list (or accepted our invite in Steam): join their lobby.
