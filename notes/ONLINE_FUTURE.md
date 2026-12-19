@@ -11,6 +11,7 @@ Wi-Fi. Everything below is for a future build, not now.
 ## Parked: menu start (2026-12-19)
 - Joining over the internet needs the host's router to let port 24565 through, until Steam invites replace the address.
 - A host whose port is already taken (another game hosting) only says "could not open the connection" in the corner.
+- The lobby has no ready check, chat or kick; the joiner can't rejoin after the host leaves without going back to the menu.
 - Choosing Controller with no controller plugged in falls back to controller slot 0 silently.
 
 ## Parked: bad connections
@@ -38,6 +39,6 @@ Wi-Fi. Everything below is for a future build, not now.
 
 ## Where the code is
 - Merged into `main` (2026-12-10). Menu start: branch `pc/2026-12-19-online-menu` (title menu > Play online:
-  Host / Join / Address / Controls; only the clicked window plays; Alt frees the mouse).
+  Host / Join / Address / Controls -> the lobby -> Start; Leave to main menu; only the clicked window plays; Alt frees the mouse).
 - `FindingNaresh/scripts/net/NetCoop.gd`: `_make_peer()` is the only place that knows the connection type. Steam
   replaces just that.

@@ -11,6 +11,8 @@ in gyms, the scripted net test. Checked: `look` (menu checks added, 0 failures);
 the test desktop (both connected, mouse free); `tools/net_test.sh 100` (same numbers as before: P2 walk 13 ms, no
 starved frames).
 
+Lobby (same day): Host / Join lands on an ONLINE LOBBY page (players, status, this PC's address); the host's "Start the game" starts both; "Leave to main menu" (lobby, and the pause menu online in place of Load game) closes the connection and reloads to the title. The other player leaving sends you back to the lobby; a host that can't open the port says so there. --nettest skips the lobby. Checked: both sides driven through lobby / start / leave on the test desktop (PASS); net_test 100 unchanged (P2 walk 13 ms, 0 starved).
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,

@@ -37,6 +37,9 @@ var test_mode := false
 var capture := false                 ## --netcapture: save the window as JPG frames (the video)
 var other := 0                       ## the other game's peer id
 var connected := false
+var in_lobby := false                ## the lobby page is up (waiting for the other player / the host's Start)
+var failed := false                  ## the joiner couldn't reach the host
+var lobby_note := ""                 ## why we're back in the lobby ("The other player left.")
 var me := 0                          ## my player index: host 0, joiner 1
 
 var _out: Array = []                 ## [due, method, args] packets held back by the fake lag
@@ -122,6 +125,8 @@ const RELEASE_KEY := KEY_ALT                  ## lets the mouse out of the windo
 
 
 static func wanted() -> String:
+	if menu_mode == "off":
+		return ""                    # left an online game: back to the title menu, whatever the launch flags said
 	if menu_mode != "":
 		return menu_mode.get_slice("=", 0)
 	for a in OS.get_cmdline_user_args():
@@ -195,7 +200,7 @@ func sim_now() -> float:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
-	if menu_mode != "":
+	if menu_mode != "" and menu_mode != "off":
 		args.append("--net=" + menu_mode)
 	for a in args:
 		if a.begins_with("--net="):
@@ -249,10 +254,17 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_gone)
 	multiplayer.connected_to_server.connect(func(): _on_peer_connected(1))
-	multiplayer.connection_failed.connect(func(): _note("connection failed"))
+	multiplayer.connection_failed.connect(func():
+		_note("connection failed")
+		failed = true
+		boot._refresh_overlay())
 	var peer := _make_peer()
 	if peer == null:
 		_note("could not open the connection")
+		failed = true
+		if not test_mode:
+			in_lobby = true
+			boot.enter_lobby()
 		return
 	multiplayer.multiplayer_peer = peer
 	if test_mode:
@@ -261,6 +273,9 @@ func _ready() -> void:
 		script_node.set("net", self)
 		add_child(script_node)
 	_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, PORT, int(lag_ms)])
+	if not test_mode:
+		in_lobby = true                 # the scripted test plays straight away
+		boot.enter_lobby()
 
 
 ## THE SEAM (see the header): the one place that picks the connection. Swap ENet for a Steam peer here.
@@ -276,12 +291,84 @@ func _make_peer() -> MultiplayerPeer:
 func _on_peer_connected(id: int) -> void:
 	other = id
 	connected = true
+	lobby_note = ""
 	_note("connected to peer %d" % id)
+	boot._refresh_overlay()
 
 
 func _on_peer_gone(_id: int) -> void:
 	connected = false
 	_note("the other game left")
+	if test_mode:
+		return
+	# back to the lobby: the host can wait for a player to join again, the joiner can only leave
+	lobby_note = "Player 2 left the game." if is_host else "The host left the game."
+	in_lobby = true
+	boot.enter_lobby()
+
+
+# --- the lobby ------------------------------------------------------------------------
+
+## The lobby page's lines (Boot draws them): who's here and what we're waiting for.
+func lobby_status() -> String:
+	var you := "[color=#ffcf6b](you)[/color]"
+	var here := "[color=#7dff9a]joined[/color]"
+	var waiting := "[color=#aaaaaa]waiting...[/color]"
+	var p1 := "Player 1 (host)   " + (you if is_host else here)
+	var p2 := "Player 2   " + (you if not is_host else (here if connected else waiting))
+	var line := ""
+	if is_host and failed:
+		line = "Could not start hosting: another game on this PC is already hosting. Leave and try again."
+	elif is_host:
+		line = "Player 2 is here. Start when you're both ready." if connected else "Waiting for Player 2 to join..."
+	elif failed or (lobby_note != "" and not connected):
+		line = "Could not reach the host at %s. Check the address, then leave and join again." % join_ip if failed else "Leave to go back to the main menu."
+	else:
+		line = "Connected. Waiting for the host to start." if connected else "Connecting to %s ..." % join_ip
+	var note := "[color=#ff9a6b]%s[/color]\n" % lobby_note if lobby_note != "" else ""
+	var addr := ""
+	if is_host:
+		addr = "\n[color=#aaaaaa]Your friend joins with this PC's address: %s (same Wi-Fi), 127.0.0.1 on this PC.[/color]" % _lan_address()
+	return "%s%s\n%s\n\n%s%s" % [note, p1, p2, line, addr]
+
+
+func lobby_items() -> Array:
+	return ["Start the game", "Leave to main menu"] if is_host else ["Leave to main menu"]
+
+
+func lobby_pick(i: int) -> void:
+	if is_host and i == 0:
+		if not connected:
+			Sfx.play_ui("ui_back")       # nobody to play with yet
+			return
+		send(&"rx_event", ["lobby_start", null])
+		_start_play()
+	else:
+		leave()
+
+
+func _start_play() -> void:
+	in_lobby = false
+	lobby_note = ""
+	boot.leave_lobby()
+
+
+## Back to the title menu without quitting: close the connection and reload as the normal game.
+func leave() -> void:
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	menu_mode = "off"
+	Boot.gym_request = ""
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+static func _lan_address() -> String:
+	for a in IP.get_local_addresses():
+		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."):
+			return a
+	return "(not found)"
 
 
 func _note(s: String) -> void:
@@ -459,6 +546,9 @@ func rx_pong(t: float) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rx_event(what: String, data: Variant) -> void:
+	if what == "lobby_start" and not is_host:
+		_start_play()
+		return
 	if script_node != null and script_node.has_method("on_event"):
 		script_node.on_event(what, data)
 
@@ -494,7 +584,8 @@ var _had_focus := true
 func _watch_focus() -> void:
 	if test_mode or local_dev == null:
 		return
-	var focus := DisplayServer.window_is_focused()
+	# plays only in the window you're in, and not while a menu (the lobby, pause) is up
+	var focus := DisplayServer.window_is_focused() and boot.menu == ""
 	if focus == _had_focus:
 		return
 	_had_focus = focus

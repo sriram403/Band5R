@@ -410,6 +410,10 @@ func _refresh_overlay() -> void:
 		"settings":
 			overlay_text.text = "[center][font_size=30]SETTINGS[/font_size]\n\n%s\n[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]A/D or Left/Right[/color] change  ·  [color=#9fd8ff]ESC[/color] back  ·  mouse: click / right-click or wheel  ·  pad: D-pad, B back\n\n[color=#aaaaaa]Low preset: for playing while another program (such as a local AI model) is using the graphics card.\nSettings are saved as you change them.[/color][/center]" % menu_txt
 			return
+		"lobby":
+			var net := get_node("NetCoop") as NetCoop
+			overlay_text.text = "[center][font_size=30]ONLINE LOBBY[/font_size]\n\n%s\n\n%s\n%s[/center]" % [net.lobby_status(), menu_txt, nav]
+			return
 		"online":
 			var typing := address_box != null and address_box.visible
 			var how := "[color=#9fd8ff]type the address[/color], Enter keep  ·  ESC cancel" if typing else nav + "  ·  ESC back"
@@ -481,6 +485,28 @@ func _start_online(mode: String) -> void:
 	get_tree().reload_current_scene()
 
 
+## Online: the lobby page over the map, everything else held still until the host starts.
+func enter_lobby() -> void:
+	if paused:
+		_toggle_pause()
+	started = false
+	menu = "lobby"
+	menu_sel = 0
+	overlay.visible = true
+	get_tree().paused = true
+	if not free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_refresh_overlay()
+
+
+func leave_lobby() -> void:
+	get_tree().paused = false
+	started = true
+	menu = ""
+	overlay.visible = false
+	_refresh_overlay()          # the mouse stays free until you click into the game window
+
+
 func _toggle_online_controls() -> void:
 	NetCoop.save_controls("kbm" if NetCoop.saved_controls() == "pad" else "pad")
 	Sfx.play_ui("ui_move")
@@ -536,7 +562,11 @@ func _menu_items() -> Array:
 			return ["Host a game", "Join a game", "Address:   %s" % NetCoop.saved_address(),
 				"Controls:   [lb] %s [rb]" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
 		"pause":
+			if has_node("NetCoop"):
+				return ["Resume", "Leave to main menu", "Settings", "Quit"]
 			return ["Resume", "Load game", "Settings", "Quit"]
+		"lobby":
+			return (get_node("NetCoop") as NetCoop).lobby_items()
 		"settings":
 			var out := []
 			for r in _settings_rows():
@@ -572,6 +602,8 @@ func _menu_accept() -> void:
 				2: _open_menu("load", "title")
 				3: _open_menu("settings", "title")
 				4: get_tree().quit()
+		"lobby":
+			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
 		"online":
 			match item_i:
 				0: _start_online("host")
@@ -582,7 +614,11 @@ func _menu_accept() -> void:
 		"pause":
 			match item_i:
 				0: _toggle_pause()
-				1: _open_menu("load", "pause")
+				1:
+					if has_node("NetCoop"):
+						(get_node("NetCoop") as NetCoop).leave()
+					else:
+						_open_menu("load", "pause")
 				2: _open_menu("settings", "pause")
 				3:
 					if is_dirty():
