@@ -31,6 +31,7 @@ var viewports: Array[SubViewport] = []
 var split: BoxContainer
 var overlay: Control
 var overlay_text: RichTextLabel
+var address_box: LineEdit         ## "Play online" > Address: the box you type the host's address in
 var started := false
 var paused := false
 var kbm_owner := 0                 ## which player the keyboard/mouse drives
@@ -59,6 +60,8 @@ var pause_note := ""
 var shot_mode := false
 ## Automated play-test running: never grab the mouse (the window sits off screen).
 var testing := false
+## `-- --freemouse`: never lock the mouse into the window (two game windows side by side on one PC).
+var free_mouse := OS.get_cmdline_user_args().has("--freemouse")
 var opening_run := false
 ## Name of the gym (test map) loaded instead of the world, or "" for the game.
 ## From `-- --gym=<name>`, or set before reloading the scene (the dev menu does;
@@ -148,7 +151,8 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		if not testing and not shot_mode:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if not free_mouse:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	print("[Boot] world built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -281,6 +285,8 @@ func _step_sensitivity(dir: int) -> void:
 
 
 func _on_joy_changed(device: int, connected: bool) -> void:
+	if has_node("NetCoop"):
+		return      # online: each PC's player keeps the controls chosen in the Play online menu
 	if connected and devices.size() == 2 and devices[1].kind == InputDevice.Kind.KBM:
 		_set_p2_device(InputDevice.gamepad(device))
 		_set_layout(Layout.SIDE_BY_SIDE)
@@ -404,6 +410,11 @@ func _refresh_overlay() -> void:
 		"settings":
 			overlay_text.text = "[center][font_size=30]SETTINGS[/font_size]\n\n%s\n[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]A/D or Left/Right[/color] change  ·  [color=#9fd8ff]ESC[/color] back  ·  mouse: click / right-click or wheel  ·  pad: D-pad, B back\n\n[color=#aaaaaa]Low preset: for playing while another program (such as a local AI model) is using the graphics card.\nSettings are saved as you change them.[/color][/center]" % menu_txt
 			return
+		"online":
+			var typing := address_box != null and address_box.visible
+			var how := "[color=#9fd8ff]type the address[/color], Enter keep  ·  ESC cancel" if typing else nav + "  ·  ESC back"
+			overlay_text.text = "[center][font_size=30]PLAY ONLINE[/font_size]\n\n%s\n%s\n\n[color=#aaaaaa]One player hosts, the other joins with the host's address.\nControls: what YOU play with on this PC (each PC picks its own).\nBoth on this PC: host in one window, join in another (address 127.0.0.1). Only the window you clicked plays;\nin the game the mouse stays free until you click the window; Alt lets it out again.\nOver the internet the host's router must let port %d through, until Steam invites are added.[/color][/center]" % [menu_txt, how, NetCoop.PORT]
+			return
 		"quit_confirm":
 			overlay_text.text = "[center][font_size=26]Quit without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
 			return
@@ -462,12 +473,56 @@ func _process(_delta: float) -> void:
 		_teleport_to_camper()
 
 
+## "Play online": restart the scene as the small online map, hosting or joining (NetCoop reads the mode).
+func _start_online(mode: String) -> void:
+	NetCoop.menu_mode = mode
+	gym_request = "net"
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _toggle_online_controls() -> void:
+	NetCoop.save_controls("kbm" if NetCoop.saved_controls() == "pad" else "pad")
+	Sfx.play_ui("ui_move")
+	_refresh_overlay()
+
+
+func _edit_address() -> void:
+	if address_box == null:
+		address_box = LineEdit.new()
+		address_box.placeholder_text = "for example 192.168.1.20"
+		address_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		address_box.add_theme_font_size_override("font_size", 22)
+		address_box.set_anchors_preset(Control.PRESET_CENTER)
+		address_box.custom_minimum_size = Vector2(360, 44)
+		address_box.position = Vector2(-180, 150)
+		overlay.add_child(address_box)
+	address_box.text = NetCoop.saved_address()
+	address_box.visible = true
+	address_box.grab_focus()
+	address_box.select_all()
+	_refresh_overlay()
+
+
+func _finish_address(keep: bool) -> void:
+	var a := address_box.text.strip_edges()
+	if keep and a != "":
+		NetCoop.save_address(a)
+		Sfx.play_ui("ui_ok")
+	else:
+		Sfx.play_ui("ui_back")
+	address_box.release_focus()
+	address_box.visible = false
+	_refresh_overlay()
+
+
 func _begin() -> void:
 	started = true
 	menu = ""
 	overlay.visible = false
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if not free_mouse:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	mark_saved()
 
 
@@ -476,7 +531,10 @@ func _begin() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			return ["New game", "Load game", "Settings", "Quit"]
+			return ["New game", "Play online", "Load game", "Settings", "Quit"]
+		"online":
+			return ["Host a game", "Join a game", "Address:   %s" % NetCoop.saved_address(),
+				"Controls:   [lb] %s [rb]" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
 		"pause":
 			return ["Resume", "Load game", "Settings", "Quit"]
 		"settings":
@@ -510,9 +568,17 @@ func _menu_accept() -> void:
 		"title":
 			match item_i:
 				0: _begin()
-				1: _open_menu("load", "title")
-				2: _open_menu("settings", "title")
-				3: get_tree().quit()
+				1: _open_menu("online", "title")
+				2: _open_menu("load", "title")
+				3: _open_menu("settings", "title")
+				4: get_tree().quit()
+		"online":
+			match item_i:
+				0: _start_online("host")
+				1: _start_online("join=" + NetCoop.saved_address())
+				2: _edit_address()
+				3: _toggle_online_controls()
+				4: _menu_back()
 		"pause":
 			match item_i:
 				0: _toggle_pause()
@@ -543,14 +609,15 @@ func _menu_accept() -> void:
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm", "settings":
+		"load", "quit_confirm", "settings", "online":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
 			# land on the entry we came from (Settings / Load), not the top
 			var items := _menu_items()
 			for i in items.size():
-				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game"):
+				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
+						or (came_from == "online" and items[i] == "Play online"):
 					menu_sel = i
 			_refresh_overlay()
 		"pause":
@@ -708,6 +775,17 @@ func _menu_entry_at(p: Vector2) -> int:
 
 
 func _input(event: InputEvent) -> void:
+	if address_box != null and address_box.visible:
+		# typing the address: the keys go to the box; Enter keeps it, ESC drops the change
+		if event is InputEventKey and event.pressed and not event.echo:
+			match (event as InputEventKey).keycode:
+				KEY_ENTER, KEY_KP_ENTER:
+					_finish_address(true)
+					get_viewport().set_input_as_handled()
+				KEY_ESCAPE:
+					_finish_address(false)
+					get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion and started and not paused:
 		for d in devices:
 			# screen_relative: real mouse pixels. `relative` is scaled by the
@@ -742,9 +820,15 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_settings_adjust(menu_sel, -1)
 						return
+					if menu == "online" and menu_sel == 3:
+						_toggle_online_controls()
+						return
 				KEY_RIGHT, KEY_D:
 					if menu == "settings":
 						_settings_adjust(menu_sel, 1)
+						return
+					if menu == "online" and menu_sel == 3:
+						_toggle_online_controls()
 						return
 		elif event is InputEventJoypadButton:
 			match (event as InputEventJoypadButton).button_index:
@@ -755,9 +839,13 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_LEFT:
 					if menu == "settings":
 						_settings_adjust(menu_sel, -1)
+					elif menu == "online" and menu_sel == 3:
+						_toggle_online_controls()
 				JOY_BUTTON_DPAD_RIGHT:
 					if menu == "settings":
 						_settings_adjust(menu_sel, 1)
+					elif menu == "online" and menu_sel == 3:
+						_toggle_online_controls()
 				JOY_BUTTON_A, JOY_BUTTON_START:
 					if menu == "pause" and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START:
 						_toggle_pause()
@@ -793,7 +881,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm", "settings"]:
+				if menu in ["load", "quit_confirm", "settings", "online"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
@@ -829,7 +917,7 @@ func _toggle_pause() -> void:
 	paused = not paused
 	overlay.visible = paused
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused or free_mouse else Input.MOUSE_MODE_CAPTURED
 	get_tree().paused = paused
 	if not paused:
 		pause_note = ""

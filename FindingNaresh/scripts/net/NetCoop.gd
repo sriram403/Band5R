@@ -114,11 +114,66 @@ var _frame_n := 0
 var _frames_dir := ""
 
 
+## Set by the title menu's "Play online" (Boot._start_online) before the scene reloads: "host" or "join=<ip>".
+## Static, so it survives the reload; it stands in for the `--net=` launch flag.
+static var menu_mode := ""
+const PREFS_FILE := "user://online.cfg"      ## the online menu's choices: the address to join, the controls
+const RELEASE_KEY := KEY_ALT                  ## lets the mouse out of the window (a click puts it back)
+
+
 static func wanted() -> String:
+	if menu_mode != "":
+		return menu_mode.get_slice("=", 0)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--net="):
 			return a.get_slice("=", 1)
 	return ""
+
+
+static func _pref(key: String, fallback: String) -> String:
+	var c := ConfigFile.new()
+	c.load(PREFS_FILE)
+	return str(c.get_value("online", key, fallback))
+
+
+static func _set_pref(key: String, value: String) -> void:
+	var c := ConfigFile.new()
+	c.load(PREFS_FILE)
+	c.set_value("online", key, value)
+	c.save(PREFS_FILE)
+
+
+## The last address typed in "Join a game" (this PC by default).
+static func saved_address() -> String:
+	return _pref("address", "127.0.0.1")
+
+
+static func save_address(a: String) -> void:
+	_set_pref("address", a)
+
+
+## What this PC's player plays with online: "kbm" (keyboard + mouse) or "pad" (a controller). `--netinput=` overrides.
+static func saved_controls() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--netinput="):
+			return a.get_slice("=", 1)
+	return _pref("controls", "kbm")
+
+
+static func save_controls(c: String) -> void:
+	_set_pref("controls", c)
+
+
+static func controls_name(c: String) -> String:
+	return "Controller" if c == "pad" else "Keyboard + mouse"
+
+
+## This PC's player's device, as chosen in the menu. A controller: the first one plugged in.
+static func make_local_device() -> InputDevice:
+	if saved_controls() == "pad":
+		var pads := Input.get_connected_joypads()
+		return InputDevice.gamepad(pads[0] if pads.size() > 0 else 0)
+	return InputDevice.keyboard()
 
 
 static func now() -> float:
@@ -139,7 +194,10 @@ func sim_now() -> float:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for a in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if menu_mode != "":
+		args.append("--net=" + menu_mode)
+	for a in args:
 		if a.begins_with("--net="):
 			var parts := a.substr(6).split("=")
 			is_host = parts[0] == "host"
@@ -158,6 +216,8 @@ func _ready() -> void:
 			van_mode = "interp"
 	jitter_ms = lag_ms * 0.1
 	me = 0 if is_host else 1
+	if not test_mode and not boot.free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the mouse is yours until you click into this window
 	_list_things()
 	_setup_devices()
 	_setup_view()
@@ -276,14 +336,14 @@ func _setup_devices() -> void:
 		remote.net = self
 		boot.devices[1] = remote
 		boot.players[1].dev = remote
-		if test_mode:
-			var s := ScriptInput.new()
-			boot.devices[0] = s
-			boot.players[0].dev = s
+		# the host plays Player 1 with what the menu chose (or the test script)
+		var h: InputDevice = ScriptInput.new() if test_mode else make_local_device()
+		boot.devices[0] = h
+		boot.players[0].dev = h
 		local_dev = boot.devices[0]
 	else:
-		# the joiner plays Player 2 with its own keyboard (or the test script)
-		var d: InputDevice = ScriptInput.new() if test_mode else InputDevice.keyboard()
+		# the joiner plays Player 2 with what the menu chose (or the test script)
+		var d: InputDevice = ScriptInput.new() if test_mode else make_local_device()
 		boot.devices[1] = d
 		boot.players[1].dev = d
 		boot.devices[0].active = false
@@ -426,7 +486,46 @@ func _physics_process(delta: float) -> void:
 		_van_tick(rec, delta)
 
 
+## Only the window you're in plays (two games on one PC): when this window loses focus, its player stops reading
+## the keyboard / controller / mouse, and starts fresh when you come back. The test script plays in the background.
+var _had_focus := true
+
+
+func _watch_focus() -> void:
+	if test_mode or local_dev == null:
+		return
+	var focus := DisplayServer.window_is_focused()
+	if focus == _had_focus:
+		return
+	_had_focus = focus
+	if focus:
+		local_dev.take_over()
+	else:
+		local_dev.kept.clear()
+		local_dev.active = false
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The mouse starts free: a click in the game window locks it in (that click does nothing else); Alt lets it out
+## again (to click the other game's window). A free mouse never turns the camera.
+func _input(event: InputEvent) -> void:
+	if test_mode or boot.free_mouse:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and boot.menu == "":
+		get_viewport().set_input_as_handled()     # a free mouse passing over the window doesn't turn the camera
+		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == RELEASE_KEY:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE \
+			and not get_tree().paused and boot.menu == "":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()     # this click only takes the mouse back: no throw
+
+
 func _process(delta: float) -> void:
+	_watch_focus()
 	_flush()
 	_ping_t -= delta
 	if connected and _ping_t <= 0.0:

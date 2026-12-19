@@ -1287,7 +1287,18 @@ func t_look() -> void:
 	boot._refresh_overlay()
 	boot.overlay.visible = true
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Load game", "Settings", "Quit"], "the title menu offers New game / Load game / Settings / Quit")
+	check(boot._menu_items() == ["New game", "Play online", "Load game", "Settings", "Quit"], "the title menu offers New game / Play online / Load game / Settings / Quit")
+	boot.menu_sel = 1
+	boot._menu_accept()
+	check(boot.menu == "online" and boot._menu_items()[0] == "Host a game" and boot._menu_items()[-1] == "Back", "Play online opens Host / Join / Address / Controls / Back")
+	var ctl0 := NetCoop.saved_controls()
+	boot.menu_sel = 3
+	boot._menu_accept()
+	check(NetCoop.saved_controls() != ctl0 and boot._menu_items()[3].contains(NetCoop.controls_name(NetCoop.saved_controls())), "Controls switches between keyboard + mouse and controller")
+	boot._menu_accept()
+	check(NetCoop.saved_controls() == ctl0, "and back")
+	boot._menu_back()
+	check(boot.menu == "title" and boot._menu_items()[boot.menu_sel] == "Play online", "Back returns to the title menu on Play online")
 	await shot("title")
 	boot.menu = ""
 	boot.overlay.visible = false

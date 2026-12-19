@@ -1,5 +1,16 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Online co-op from the title menu, 2026-12-19 (branch pc/2026-12-19-online-menu, the user's ask)
+
+Title menu gains "Play online": Host a game, Join a game, Address (typed, remembered), Controls (keyboard + mouse
+or controller, each PC its own), Back. Picking Host / Join reloads into the online map (NetCoop.menu_mode, like
+`--net=`). Online only: the window you're not in reads no input; the mouse stays free until you click the game
+window, Alt lets it out again; a plugged-in controller no longer swaps devices mid-game. `--freemouse`: never lock
+the mouse. Could break: the title menu order (New game 0, Play online 1, Load 2, Settings 3, Quit 4), mouse capture
+in gyms, the scripted net test. Checked: `look` (menu checks added, 0 failures); host + join driven through the menu on
+the test desktop (both connected, mouse free); `tools/net_test.sh 100` (same numbers as before: P2 walk 13 ms, no
+starved frames).
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,
