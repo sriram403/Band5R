@@ -52,6 +52,9 @@ var job_target: Node = null
 var _has_target := false          ## a freed target reads as null: remember there was one
 var job_for: PlayerRig = null     ## who asked
 var job_step := 0
+var salt_riding := false
+var _salt_order := "salt_auto"
+var _salt_pause := -1.0
 var go_point := Vector3.ZERO
 var held: Carryable = null
 var yaw := 0.0
@@ -283,6 +286,8 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	if state == State.TAKEN:
 		return []
 	var out: Array = []
+	if col == self and job == "salt":
+		return _salt_orders()
 	if col == self:
 		if state == State.SEATED:
 			out.append({"id": "get_out", "label": "Get out"})
@@ -300,6 +305,12 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	var camper: Camper = null
 	var filler := false
 	while n != null:
+		if n.is_in_group("salt_cart"):
+			if job == "salt" and job_target == n:
+				return _salt_orders()
+			if n.get("rider") == null and float(n.get_parent().get("remaining")) > 0.0:
+				return [{"id": "salt_auto", "label": "Take the brake"}]
+			return []
 		if n is Carryable and item == null:
 			item = n
 		if n is Workable and work == null:
@@ -342,6 +353,19 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 		return out
 	out.append({"id": "go", "label": "Go and wait there"})
 	return out
+
+
+func _salt_orders() -> Array:
+	var orders := []
+	if _salt_order != "salt_stop":
+		orders.append({"id": "salt_stop", "label": "Brake now"})
+	if _salt_order != "salt_go":
+		orders.append({"id": "salt_go", "label": "Let it roll"})
+	if _salt_order != "salt_auto":
+		orders.append({"id": "salt_auto", "label": "Match our pace"})
+	orders.append({"id": "wait", "label": "Step off and wait"})
+	orders.append({"id": "follow", "label": "Follow me"})
+	return orders
 
 
 func toggle_plan(p: PlayerRig) -> void:
@@ -589,6 +613,22 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		say("I'm holding it. Give me a shout.")
 		return
 	var was_seated := state == State.SEATED
+	if id in ["salt_go", "salt_stop", "salt_auto"]:
+		if job == "salt" and (target == self or target == null):
+			target = job_target
+		while is_instance_valid(target) and not target.is_in_group("salt_cart"):
+			target = target.get_parent()
+		if not is_instance_valid(target) or target.get("rider") != null:
+			return
+		_salt_order = id
+		if job == "salt" and target == job_target:
+			match id:
+				"salt_stop": say("Braking!")
+				"salt_go": say("Rolling!")
+				"salt_auto": say("I'll stay alongside.")
+			return
+		_salt_pause = -1.0
+		id = "salt"
 	_end_job()
 	job_for = p
 	match id:
@@ -621,10 +661,15 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		"let_go":
 			say("Letting go!")
 			state = State.FOLLOW if leader != null else State.IDLE
-		"carry", "store", "refuel", "hold", "work", "get_in":
+		"carry", "store", "refuel", "hold", "work", "get_in", "salt":
 			if was_seated and id != "get_in":
 				_get_out()
 			_was_following = leader != null
+			if id == "salt":
+				leader = p
+				_was_following = true
+				if held != null:
+					drop_held()
 			job = id
 			job_target = target
 			_has_target = target != null
@@ -640,6 +685,12 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 
 ## Finish or drop the current job: let go of what he holds / works.
 func _end_job() -> void:
+	if salt_riding:
+		salt_riding = false
+		if is_instance_valid(job_target):
+			global_position = job_target.exit_point()
+		(get_node("Collider") as CollisionShape3D).disabled = false
+		reset_physics_interpolation()
 	if state == State.JOB and job == "hold" and is_instance_valid(job_target):
 		(job_target as Workable).release_by(self)
 	if held != null and job != "":
@@ -863,7 +914,96 @@ func _do_job(delta: float) -> void:
 		"hold": _job_hold(delta)
 		"work": _job_work(delta)
 		"get_in": _job_get_in(delta)
+		"salt": _job_salt(delta)
 		_: _job_done("")
+
+
+func _job_salt(delta: float) -> void:
+	if float(job_target.get_parent().get("remaining")) <= 0.0:
+		salt_leave()
+		return
+	if job_target.get("rider") != null:
+		_job_done("You've got the brake.")
+		return
+	if salt_riding:
+		global_position = job_target.nz_point()
+		return
+	# The safe exit can shift several metres along a parked van, out of reach.
+	var approach: Vector3 = job_target.nz_point() - (job_target as Node3D).global_basis.x * 0.65
+	if not _walk_to(approach, JOG, 0.95, delta):
+		return
+	if not job_target.get("released"):
+		if job_step == 0 and job_target.nz_help(self):
+			job_step = 1
+			if not job_target.get("released"):
+				say("Your turn. I'll take the brake.")
+		return
+	_salt_board(job_target as Node3D)
+	say("I've got the brake.")
+
+
+func _salt_board(cart: Node3D) -> void:
+	salt_riding = true
+	(get_node("Collider") as CollisionShape3D).disabled = true
+	velocity = Vector3.ZERO
+	_plan_vel = Vector2.ZERO
+	global_position = cart.nz_point()
+	yaw = cart.global_rotation.y
+	rotation.y = yaw
+	reset_physics_interpolation()
+
+
+func salt_duty(cart: Node3D, delta: float) -> bool:
+	if not salt_riding or cart != job_target or state != State.JOB:
+		return false
+	var remaining := float(cart.get_parent().get("remaining"))
+	if remaining <= 0.0:
+		salt_leave()
+		return false
+	if _salt_order != "salt_auto":
+		return _salt_order == "salt_go"
+	# He spots the broken rail early. A direct order always overrides his nerves.
+	if remaining < 10.0 and _salt_pause < 0.0:
+		_salt_pause = 1.5
+		say("Wait! The rails run out!")
+	if _salt_pause > 0.0:
+		_salt_pause = maxf(0.0, _salt_pause - delta)
+		return false
+	var camper := _the_van()
+	if camper == null:
+		return false
+	var lead := cart.to_local(camper.global_position).z
+	var pace := -camper.linear_velocity.dot(cart.global_basis.z)
+	return float(cart.get("speed")) < pace + (1.0 - lead) * 1.5
+
+
+func salt_leave() -> void:
+	if job == "salt":
+		_job_done("I'm off the brake.")
+
+
+func salt_save() -> Dictionary:
+	if job != "salt":
+		return {}
+	return {"order": _salt_order, "pause": _salt_pause, "riding": salt_riding, "step": job_step}
+
+
+func salt_load(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	var cart := get_tree().get_first_node_in_group("salt_cart") as Node3D
+	if cart == null or cart.get("rider") != null or float(cart.get_parent().get("remaining")) <= 0.0:
+		return
+	job = "salt"
+	job_target = cart
+	_has_target = true
+	_was_following = leader != null
+	state = State.JOB
+	job_step = int(data.get("step", 0))
+	_salt_order = str(data.get("order", "salt_auto"))
+	_salt_pause = float(data.get("pause", -1.0))
+	if data.get("riding", false) and cart.get("released"):
+		_salt_board(cart)
 
 
 ## Walk to an item and pick it up: 1 once it's in his hands, 0 on the way,
@@ -1811,7 +1951,7 @@ func _random_acts(delta: float) -> void:
 	# never in a timed puzzle step: a calm zone, or a crank / lever / door
 	# he was told to hold or work (one let go of the mast's dish 2 mid-turn,
 	# 2026-10-14; the world has no calm zones)
-	if _in_calm_zone() or (state == State.JOB and job in ["hold", "work"]):
+	if _in_calm_zone() or (state == State.JOB and job in ["hold", "work", "salt"]):
 		act_t = RETRY_ACT
 		return
 	var pick := _choose_act()

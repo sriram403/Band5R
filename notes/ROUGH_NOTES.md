@@ -1,5 +1,23 @@
 # Rough notes: everything learned, as it happens
 
+Dec 19 #13. A direct walk from the guide to the passenger door hit the
+truck that had just been shifted. Return to the cleared road first.
+Leaving the rail stop immediately made the watcher turn. The bridge
+objective advanced but the van boiled beyond the line. Time the exit
+from the current beam. For 1080p footage confirm the actual Movie Maker
+line. The window override alone still produced 1600x900. Set the viewport
+for startup too, then restore the original project settings.
+
+Dec 13 #13. Built the rail before the world entered the tree. Asking for
+a rider there gave a null tree. Place the empty cart locally and sync riders
+only in the live world. Two guessed gaps were covered. Sampled the sight
+ray every road point and used a verified gap. Route.nearest searches a
+small set of cells, so scan the coast points once for the distant gantry.
+Startup costs about 8 seconds for world build. A headless test with a
+separate data directory still defaulted to lane A. The record stop saw
+two games and the duty check ended before save. Explicit --lane=b on
+the repeat got through the fresh scene load. Keep inputs off both desktops.
+
 - Dec 13 #13. Expected the seated passenger to turn towards the gantry.
   salt13drive 233220_8196 recorded no turn. Retained the ordinary seat view
   in salt13road 233317_6556. Assumed a straight drive would reach the far

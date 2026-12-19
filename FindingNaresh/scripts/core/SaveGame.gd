@@ -93,7 +93,9 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 	var relay := boot.get_tree().get_first_node_in_group("lookout_relay") as LookoutRelay
 	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
 	var town_pump := boot.world.get_node_or_null("TownFuel/WorkingPump") as FuelSource
+	var pans := boot.get_tree().get_first_node_in_group("salt_pans") as SaltPans
 	var out := {
+		"salt_ride": pans.save_ride() if pans else {},
 		"version": VERSION,
 		"meta": {
 			"saved_at": Time.get_datetime_string_from_system(false, true),
@@ -355,6 +357,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		harbour.get_node("TogetherSeat").load_state(saved_port.bench, boot.players)
 	if saved_port.has("basket"):
 		harbour.get_node("PersonnelBasket").load_state(saved_port.basket, boot.players)
+	boot.get_tree().call_group("salt_pans", "load_ride", d.get("salt_ride", {}), boot.players)
 	# #7 (job 4): after everything is back, a mid-puzzle watchtower save resets the puzzle itself (CoastWatch.after_load)
 	boot.get_tree().call_group("coast_watch", "after_load", d)
 	# #9 (Q7): a mid-puzzle Five Roses save resets open roses & live seal while preserving brushed sand carvings

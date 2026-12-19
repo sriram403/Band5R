@@ -1,5 +1,10 @@
 # Lessons: building a game with AI models (and in general)
 
+Dec 13 #13. Distinct data folders alone do not separate two tests.
+The lane stop tool reads the process arguments. Give simultaneous
+headless and recorded tests distinct lane arguments as well. When
+testing cover, sample what the eye actually sees along the road.
+
 Dec 13. Follow a rescue back through the original job and departure.
 Stopping at the first FOLLOW missed the corner where the companion
 hit the fish boxes. Test automatic distractions separately from alarms

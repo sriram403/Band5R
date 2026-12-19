@@ -6,7 +6,7 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] #13 Salt pans. Both gates agreed. Build the windbreak and brake first. See design/PUZZLE_CHANGES.md section 13.
+- [~] #13 Salt pans. Local build tested. Await player review of appdata/videos/crossing13/salt-pans-review.mp4. See jobs13/checks.md.
 - [x] #12 companion flow on g22. home12 passed rescue through departure.
 - [x] User moved on after #12 walkthrough. No merge or push authorized. See jobs12/checks.md.
 - [x] g22 real command gym built locally. First Go, shared list, correction,

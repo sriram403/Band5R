@@ -1,0 +1,676 @@
+{
+ "name": "coast13",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0,true)"
+  },
+  {
+   "do": "eval",
+   "expr": "camper().set_meta('arrival_litres',camper().fuel)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Harbour with fuel intact",
+   "max": 35,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Story",
+     "row": "Fish truck"
+    },
+    {
+     "do": "wait",
+     "s": 1
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Harbour with fuel intact",
+     "expr": "boot.story.current()['id']=='village' and camper().fuel == camper().get_meta('arrival_litres') and camper().fuel > 3 and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y)<0.001 and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount==0 and nz().planning_enabled",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Queue the axle trolley",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1659,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1667,
+      2.13,
+      -649
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1669.9,
+      2.13,
+      -651.8
+     ],
+     "arrive": 0.3,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": "expr:boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').global_position"
+    },
+    {
+     "do": "pad_hold",
+     "btn": "LEFT",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "pad_hold",
+     "btn": "UP",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "shot",
+     "name": "order12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Queue the axle trolley",
+     "expr": "nz().plan_steps.size()==1 and nz().plan_steps[0].target==boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII') and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Take the crane",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1651.2,
+      2.13,
+      -668
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651.2,
+      3.6,
+      -669.64
+     ]
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "F"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": [
+      1651,
+      3.6,
+      -680
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "name": "Take the crane",
+     "expr": "p1().crane == boot.world.get_node('FishingHarbour').get_node('HarbourCrane') and p2().crane == null",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Clip the rear sling",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1667,
+      2.13,
+      -649
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1659,
+      2.13,
+      -648.5
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1654.4,
+      2.13,
+      -666
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1654,
+      2.13,
+      -676.8
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1651,
+      2.13,
+      -677.35
+     ],
+     "arrive": 0.25,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": "expr:boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.get_meta('eyes')[1].global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "shot",
+     "name": "sling12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Clip the rear sling",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').attached == boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift == 0",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Lift and hold",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1649.5,
+      2.13,
+      -676.4
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1652,
+      3.7,
+      -680
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "W",
+     "s": 2.8
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    }
+   ],
+   "expect": [
+    {
+     "name": "Lift and hold",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.58 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.z < -0.25",
+     "within": 2
+    },
+    {
+     "name": "Bird, memory and approaching walker during ordinary work",
+     "expr": "nz().said_since('Kingfisher!',0) and nz().said_since('Remember the one',0) and boot.world.get_node('FishingHarbour/HarbourLife').listener.naresh_drawn and boot.world.get_node('FishingHarbour/HarbourLife').cleared",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Call Naresh",
+   "max": 38,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "LB",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    }
+   ],
+   "expect": [
+    {
+     "name": "Call Naresh",
+     "expr": "nz().job_target == boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII') and boot.world.get_node('FishingHarbour').get_node('Workshop/Winch').amount > 0.03",
+     "within": 22
+    }
+   ]
+  },
+  {
+   "name": "Trolley under the axle",
+   "max": 38,
+   "do": [
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Trolley under the axle",
+     "expr": "boot.world.get_node('FishingHarbour').get_node('Workshop/WinchII').is_done and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift > 1.5 and boot.world.get_node('FishingHarbour').get_node('Workshop/Platform').global_position.distance_to(Vector3(1652.29,2.13,-680)) < 0.25",
+     "within": 22
+    }
+   ]
+  },
+  {
+   "name": "Set the tyres onto the trolley",
+   "max": 38,
+   "do": [
+    {
+     "do": "hold",
+     "key": "S",
+     "s": 1.15
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "shot",
+     "name": "supported12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Set the tyres onto the trolley",
+     "expr": "boot.world.get_node('FishingHarbour').supported and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').rigged and abs(boot.world.get_node('FishingHarbour').get_node('HarbourCrane').lift - 1.12)<0.01",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Unclip the supported load",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1651,
+      2.13,
+      -677.35
+     ],
+     "arrive": 0.25,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": "expr:boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.get_meta('eyes')[1].global_position"
+    },
+    {
+     "do": "wait",
+     "s": 0.35
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 0.16
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "Unclip the supported load",
+     "expr": "boot.world.get_node('FishingHarbour').supported and not boot.world.get_node('FishingHarbour').get_node('HarbourCrane').rigged",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Stop part way",
+   "max": 38,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1651,
+      2.13,
+      -675.9
+     ],
+     "arrive": 0.45,
+     "max": 16
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1656.2,
+      2.13,
+      -675.9
+     ],
+     "arrive": 0.25,
+     "max": 16
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": "expr:boot.world.get_node('FishingHarbour').get_node('Guide').global_position"
+    },
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 2.1
+    },
+    {
+     "do": "wait",
+     "s": 0.45
+    },
+    {
+     "do": "shot",
+     "name": "partial12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Stop part way",
+     "expr": "boot.world.get_node('FishingHarbour').guide>0.24 and boot.world.get_node('FishingHarbour').guide<0.5 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y < -0.35 and boot.story.current()['id']=='village'",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Finish guiding the rear",
+   "max": 38,
+   "do": [
+    {
+     "do": "pad_hold",
+     "btn": "X",
+     "s": 4.6
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1655,
+      3.6,
+      -682
+     ]
+    },
+    {
+     "do": "shot",
+     "name": "clear12"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Finish guiding the rear",
+     "expr": "boot.world.get_node('FishingHarbour').guide>=0.999 and boot.world.get_node('FishingHarbour').get_node('HarbourCrane').truck.rotation.y < -1.47 and boot.world.get_node('FishingHarbour').get_node('Workshop/Platform').global_position.z < -683.4 and nz().global_position.distance_to(p1().global_position)<9",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Return to the van",
+   "max": 38,
+   "do": [
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": [
+      1650.5,
+      2.13,
+      -648
+     ],
+     "arrive": 0.75,
+     "max": 16
+    },
+    {
+     "do": "call",
+     "fn": "walk_in_driver",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "hold",
+     "key": "X",
+     "s": 0.35
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Return to the van",
+     "expr": "p1().seat_role == 'driver' and camper().engine_on",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Drive the van past the moved truck",
+   "max": 46,
+   "do": [
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1654,
+      3.6,
+      -670
+     ]
+    },
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "lane": 0.25,
+     "kmh": 16,
+     "to": [
+      1654,
+      2,
+      -672
+     ],
+     "max": 22
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": [
+      1653,
+      3.6,
+      -679
+     ]
+    },
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "lane": -0.72,
+     "kmh": 12,
+     "to": [
+      1652,
+      2,
+      -698
+     ],
+     "max": 22
+    },
+    {
+     "do": "shot",
+     "name": "operation12exit"
+    }
+   ],
+   "expect": [
+    {
+     "name": "Northbound with the original fuel less driving cost",
+     "expr": "camper().global_position.z < -690 and boot.story.current()['id']=='end_f3' and camper().fuel > camper().get_meta('arrival_litres')-1 and not boot.story.flags.has('fuel_low')",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "Collect the guide and follow the road from the harbour",
+   "max": 100,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1652,
+      2.1,
+      -675.8
+     ],
+     "arrive": 0.55,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": [
+      1652,
+      2.1,
+      -689
+     ],
+     "arrive": 0.55,
+     "max": 15
+    },
+    {
+     "do": "call",
+     "fn": "pad_in_passenger",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "to": [
+      1638,
+      2,
+      -920
+     ],
+     "kmh": 43,
+     "lane": -1.6,
+     "max": 70
+    },
+    {
+     "do": "wait",
+     "s": 1
+    }
+   ],
+   "expect": [
+    {
+     "name": "Screen reached without a jump or reset",
+     "expr": "p2().seat_role=='passenger' and nz().save_state().state=='SEATED' and boot.story.current().id=='salt_pans' and camper().global_position.distance_to(boot.world.get_node('SaltPansR2').cart.global_position)<9 and camper().fuel<camper().get_meta('arrival_litres') and not boot.story.flags.has('pans_seen')",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

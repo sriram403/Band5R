@@ -1,3 +1,22 @@
+# LIVE STATUS Dec 19 14.21 IST. #13 playable in commands/g22. Await review.
+Both gates agreed. No more puzzles, merge or push pending player review.
+Skills me, project-memory, game-dev, testing-and-verification, first-principles-solving, two-model-research, ui-design, motion-graphics.
+Watch appdata/videos/crossing13/salt-pans-review.mp4, 69 s. See
+notes/jobs13/checks.md and notes/TEST_MILESTONE_F.md F4 for the test
+limits, route IDs and final export. No active tests. Preserve untracked
+FindingNaresh/scripts/world/PersonnelBasket.gd.uid. Main and dev untouched.
+
+# LIVE STATUS Dec 19 14.09 IST. Resumed #13, commands/g22
+Skills me, game-dev, testing-and-verification, project-memory, first-principles-solving, ui-design, motion-graphics, two-model-research.
+Both gates agreed. Heap-only, recovery, save and duty passed. Re-record
+wind13 and coast13 at 1920x1080 in private desktops. No push or merge.
+
+# LIVE STATUS Dec 13 #13 build in progress, commands/g22
+Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
+Plan in notes/jobs13. Cart and Naresh in separate hands, parent integrates
+track, sight, saves and test evidence. No merge, push, delete or checkout.
+Keep untracked PersonnelBasket.gd.uid intact. Review before next puzzle.
+
 # LIVE STATUS Dec 13 23.44 IST. #13 Gates 1 and 2 agreed. Build next in commands/g22.
 Skills project-memory, game-dev, testing-and-verification, me, two-model-research.
 Second "ur pics" accepts all six A choices in design/PUZZLE_CHANGES.md section 13.

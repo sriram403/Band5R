@@ -23122,3 +23122,246 @@ func t_ramp_retry() -> void:
 		check(r.jumped, "try %d: flat out straight after a miss makes it" % k)
 		await until(func() -> bool: return not r.failing, 6.0)
 		await ramp_start()
+
+func t_salt_rules() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("salt_pans"))
+	await wait(0.5)
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	var c := camper()
+	var cart: Node3D = sp.cart
+	log_line("rail %s to %s length %.1f, van %s, road %s to %s" % [cart.global_position, sp.track.sample_baked(sp.remaining), sp.remaining, c.global_position, sp.road_start, sp.road_end])
+	check(is_equal_approx((sp._beam.mesh as CylinderMesh).height, SaltPans.RANGE), "salt_short: beam reaches sight range")
+	check(absf(angle_difference(sp._base, PI / 2)) < 0.4, "watcher starts facing the crossing")
+	sp.auto_sweep = false
+	var road: Route = boot.builder.network.road("coast_road")
+	var first := int(road.nearest(sp.road_start.x, sp.road_start.z).index)
+	var cover := ""
+	for i in 65:
+		cover += "#" if sp.hidden_at(road.point(first + i)) else "."
+	log_line("south to centre: " + cover)
+	await van_to(road.point(first + 50))
+	var to := c.global_position - sp.eye
+	sp.gaze = atan2(-to.x, -to.z)
+	await physics_frames(2)
+	check(sp.van_in_view(c), "gap in view")
+	c.attack.tarped = true
+	await wait(2.8)
+	check(not sp.seen, "tarp protects a stationary van")
+	c.attack.tarped = false
+	await wait(2.8)
+	check(sp.seen, "stationary van eventually spotted")
+	await van_to(sp.road_end + Vector3(0,0,-8))
+	await wait(0.5)
+	check(boot.story.flags.has("pans_crossed") and boot.story.current().id == "end_f4", "salt_chase: bridge objective while pursued")
+	c.boil_dry()
+	check(c.boiled_dry and not c.engine_on, "boil cuts power")
+	var jug := CoolantJug.new()
+	boot.world.add_child(jug)
+	c.find_child("RadiatorCap", true, false).get_meta("held_action").call(p1(), jug, 3.0, true)
+	check(not c.boiled_dry and jug.litres < 5, "coolant restores a cooled engine")
+
+
+func t_salt_duty() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("salt_pans"))
+	await wait(0.5)
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	var cart: Node3D = sp.cart
+	await place_player(p1(), cart.to_global(Vector3(-2.2, 0.2, 0.7)), -PI / 2)
+	nz().global_position = cart.to_global(Vector3(-3, 0.2, -3))
+	await wait(0.6)
+	cart._use(p1())
+	cart._use(p1())
+	check(cart.opened and not cart.released, "same hands cannot complete setup")
+	nz().command(p1(), "salt_auto", cart)
+	await until(func(): return nz().salt_riding, 6)
+	check(cart.released and nz().salt_riding, "solo help pulls pin and boards")
+	sp.wind_time = 0
+	nz().command(p1(), "salt_go", cart)
+	await wait(1)
+	check(cart.speed > 3, "explicit release with van parked")
+	nz().command(p1(), "salt_stop", cart)
+	await wait(0.6)
+	check(cart.speed == 0 and nz().salt_riding, "explicit brake")
+	var saved := JSON.parse_string(JSON.stringify(sp.save_ride())) as Dictionary
+	nz().command(p1(), "follow")
+	check(not nz().salt_riding, "interrupt returns control")
+	sp.load_ride(saved, boot.players)
+	check(nz().salt_riding and not nz().salt_duty(cart, 0.1), "delegated brake survives save")
+	nz().command(p1(), "follow")
+	await place_player(p1(), cart.to_global(Vector3(-2, 0.2, 0)), -PI / 2)
+	await wait(0.4)
+	cart._use(p1())
+	await wait(0.2)
+	p1().set_phone_open(true)
+	key(KEY_E, true)
+	await wait(0.3)
+	p1().set_phone_open(false)
+	await wait(0.15)
+	check(cart.speed == 0, "salt_phone: phone action cannot push the cart")
+	key(KEY_E, false)
+	await wait(0.4)
+	sp.wind_time = 9
+	key(KEY_W, true)
+	await wait(0.6)
+	check(cart.rider == p1() and cart.speed == 0, "P1 takes over in lull")
+	key(KEY_E, true)
+	await wait(0.7)
+	key(KEY_E, false)
+	check(cart.speed > 2, "manual push in lull")
+	sp.wind_time = 0
+	await wait(1.3)
+	key(KEY_W, false)
+	check(cart.speed > 6, "gust accelerates")
+	await wait(0.7)
+	check(cart.speed == 0, "release springs brake")
+	key(KEY_W, true)
+	await wait(1)
+	check(cart.speed > 3, "rolling before save")
+	check(SaveGame.write(boot, 2), "write moving cart")
+	key(KEY_W, false)
+	PlayTest.carried_failures = _failures.duplicate()
+	PlayTest.resume = "salt_reload"
+	boot.load_slot(2)
+
+
+func t_salt_reload() -> void:
+	await wait(0.6)
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	check(sp.cart.rider == p1() and p1().bench == sp.cart and sp.remaining < sp.track.get_baked_length() - 8 and sp.cart.speed == 0, "restored on footboard and braked")
+	await tap(KEY_SPACE)
+	await wait(0.6)
+	check(sp.cart.rider == null and p1().is_on_floor(), "safe step off")
+
+
+## P2 holds the stick and pushes through lulls. P1 matches the visible screen.
+## No future gaze, predicted visibility or actor moves.
+func salt_drive() -> bool:
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	var cart: Node3D = sp.cart
+	var c := camper()
+	var ad := AutoDriver.new(self, boot.builder.network.road("coast_road"), c)
+	ad.lane = -0.65
+	var gen := walk_gen
+	var pushing := false
+	var open_ticks := 0
+	var done := false
+	for i in 60 * 65:
+		if gen != walk_gen or c.boiled_dry or cart.rider != p2():
+			break
+		var lag := cart.to_local(c.global_position).z
+		if i % 12 == 0:
+			var push: bool = cart.speed < 3.1 and sp.remaining > 0
+			if push != pushing:
+				pad_button(JOY_BUTTON_X, push)
+				pushing = push
+			pad_axis(JOY_AXIS_LEFT_Y, -1 if lag < 8 and sp.remaining > 0 else 0)
+			# Keep the back of the moving shade just ahead of the driver.
+			var target := clampf(float(cart.speed) + (lag - 3.3) * 1.5, 0, 10)
+			if sp.remaining < 6:
+				target = minf(target, maxf(0, (lag + sp.remaining - 1) * 0.8))
+			ad.step(target * 3.6)
+			if target < 0.4:
+				key(KEY_W, false)
+				key(KEY_S, kmh() > 1.5)
+			if i % 180 == 0:
+				log_line("salt %ds: rail %.1f, gap %.1f, van %.1f, windbreak %.1f, exposed ticks %d" % [i/60, sp.remaining, lag, kmh(), cart.speed, open_ticks])
+		if i < 75 or (i > 420 and i < 615) or i > 800:
+			look_turn_step(p2(), cart.global_rotation.y + (1.98 if i <= 420 or i >= 800 else 0.18), -0.08)
+		else:
+			look_input_release(p2())
+		if sp._within_range(c) and not sp._hidden(c):
+			open_ticks += 1
+		if sp.remaining <= 0 and kmh() < 1.6:
+			done = true
+			break
+		await get_tree().physics_frame
+	look_input_release(p2())
+	ad.release()
+	pad_button(JOY_BUTTON_X, false)
+	pad_axis(JOY_AXIS_LEFT_Y, 0)
+	if not c.parking_brake:
+		await tap(KEY_SPACE)
+	await wait(0.5)
+	log_line("rail stop: %s, hidden %s, seen %s, exposure %d" % [c.global_position, sp._hidden(c), sp.seen, open_ticks])
+	return done and not sp.seen and sp._hidden(c)
+
+
+## Stage an overshoot, then use ordinary reverse, brake, dismount and boarding.
+func t_salt_recovery() -> void:
+	boot._on_joy_changed(0, true)
+	boot.dev_menu.run("jump", boot.story.index_of("salt_pans"))
+	await wait(0.6)
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	var c := camper()
+	var cart: Node3D = sp.cart
+	sp.auto_sweep = false
+	sp.gaze = sp._base + PI
+	sp.remaining = 0
+	sp._place_cart()
+	var stop := cart.to_global(Vector3(-3.4, 0, 0))
+	await van_to(stop)
+	check(sp._hidden(c), "fourth heap alone hides pickup point")
+	await van_to(stop - cart.global_basis.z * 13)
+	cart._setup_job(p1().index)
+	cart._setup_job(p2().index)
+	cart._board(p2())
+	await seat_p1_driver()
+	await engine_on()
+	key(KEY_S, true)
+	await until(func(): return cart.to_local(c.global_position).z > -3, 8)
+	key(KEY_S, false)
+	if not c.parking_brake:
+		await tap(KEY_SPACE)
+	await wait(1.3)
+	log_line("back at rail: %s speed %.1f" % [cart.to_local(c.global_position), kmh()])
+	check(absf(cart.to_local(c.global_position).z) < 6 and kmh() < 1 and sp._hidden(c), "back under cover after missed pickup")
+	await pad_tap(JOY_BUTTON_A)
+	await wait(0.7)
+	check(p2().bench == null and p2().is_on_floor(), "P2 steps off beside van")
+	check(await pad_in_passenger(p2()), "recovered passenger boards")
+
+
+func t_salt_heaps() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("salt_pans"))
+	await wait(0.6)
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	var c := camper()
+	var road: Route = boot.builder.network.road("coast_road")
+	var first := int(road.nearest(sp.road_start.x, sp.road_start.z).index)
+	await van_to(road.point(first + 50))
+	var d := c.global_position - sp.eye
+	sp.gaze = atan2(-d.x, -d.z) + deg_to_rad(SaltPans.BEAM + 0.1)
+	check(not sp.van_in_view(c), "outside the beam edge")
+	sp.gaze -= deg_to_rad(0.2)
+	check(sp.van_in_view(c), "inside the beam edge")
+	boot.dev_menu.run("jump", boot.story.index_of("salt_pans"))
+	await wait(1)
+	await seat_p1_driver()
+	check(await salt_careful_crossing() and not sp.cart.opened, "heap-only route, no windbreak")
+
+
+## Solo at the broken track. Stage the last nine metres with the van already
+## at the pickup, so the brake decision is independent of the driver's skill.
+func t_salt_auto() -> void:
+	boot.dev_menu.run("jump", boot.story.index_of("salt_pans"))
+	await wait(0.6)
+	var sp := boot.world.get_node("SaltPansR2") as SaltPans
+	var cart: Node3D = sp.cart
+	sp.remaining = 9
+	sp._place_cart()
+	await van_to(sp.track.sample_baked(sp.track.get_baked_length()))
+	await place_player(p1(), cart.to_global(Vector3(-2.1, 0.2, 0.85)), -PI / 2)
+	nz().global_position = cart.to_global(Vector3(-3, 0.2, -3))
+	await wait(0.6)
+	cart._use(p1())
+	nz().command(p1(), "salt_auto", cart)
+	await until(func(): return nz().salt_riding, 6)
+	sp.wind_time = 0
+	await wait(0.4)
+	check(nz().salt_riding and sp.remaining == 9 and nz()._salt_pause > 0, "automatic rider hesitates at the break")
+	nz().command(p1(), "salt_go", cart)
+	await wait(0.5)
+	check(sp.remaining < 8.8, "direct order overrides the hesitation immediately")
+	nz().command(p1(), "salt_auto", cart)
+	await until(func(): return sp.remaining <= 0 and not nz().salt_riding, 8)
+	check(sp.remaining <= 0 and not nz().salt_riding and nz().state == Naresh.State.FOLLOW, "automatic rider steps off and follows")

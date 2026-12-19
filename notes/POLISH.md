@@ -94,6 +94,10 @@ each puzzle's changes (asked, proposed, agreed) are in
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- [ ] #13. Dec 13 salt_heaps had mirror camera interpolation warnings.
+  The earlier split-screen captures reported 7 to 9 resources still in
+  use at exit. No failed gameplay check attributable to those warnings.
+
 - [ ] Dec 13. QuayWalker chased P1 against the cab wall in the staged
   rescue12_20261213_115703_19184 walk. See stuck_4_creature_QuayWalker.png.
   Recheck cab approach and pursuit during polish.

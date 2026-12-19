@@ -1,0 +1,238 @@
+{
+ "name": "salt13",
+ "tspeed": 1,
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "From the salt pans jump",
+   "max": 50,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The salt pans"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "call",
+     "fn": "walk_in_driver",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "pad_in_passenger",
+     "args": [
+      "p2"
+     ]
+    },
+    {
+     "do": "until",
+     "expr": "boot.naresh.state == 5",
+     "max": 25
+    },
+    {
+     "do": "call",
+     "fn": "engine_on"
+    }
+   ],
+   "expect": [
+    {
+     "name": "From the salt pans jump",
+     "expr": "camper().engine_on",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Park beside the screen",
+   "max": 50,
+   "do": [
+    {
+     "do": "drive",
+     "road": "coast_road",
+     "to": [
+      1638,
+      2,
+      -920
+     ],
+     "lane": -1.6,
+     "kmh": 25,
+     "max": 85
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Park beside the screen",
+     "expr": "p1().seat==null and p2().seat==null",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Unfold the windbreak",
+   "max": 50,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:boot.world.get_node('SaltPansR2').cart.to_global(Vector3(-2.0,0,-0.5))",
+     "arrive": 0.42,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "by": "input",
+     "at": "expr:boot.world.get_node('SaltPansR2').cart.to_global(Vector3(-0.65,1,0))"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Unfold the windbreak",
+     "expr": "boot.world.get_node('SaltPansR2').cart.opened",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Other hands pull the pin",
+   "max": 50,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.get_node('SaltPansR2').cart.to_global(Vector3(-6,0,-1.8))",
+     "arrive": 0.42,
+     "max": 12
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.get_node('SaltPansR2').cart.to_global(Vector3(-2.25,0,1))",
+     "arrive": 0.42,
+     "max": 12
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "by": "input",
+     "at": "expr:boot.world.get_node('SaltPansR2').cart.to_global(Vector3(-0.65,1,0))"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "tap",
+     "key": "E"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Other hands pull the pin",
+     "expr": "boot.world.get_node('SaltPansR2').cart.released",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Take the brake",
+   "max": 50,
+   "do": [
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    }
+   ],
+   "expect": [
+    {
+     "name": "Take the brake",
+     "expr": "boot.world.get_node('SaltPansR2').cart.rider==p2()",
+     "within": 2
+    }
+   ]
+  },
+  {
+   "name": "Driver returns",
+   "max": 50,
+   "do": [
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:boot.world.get_node('SaltPansR2').cart.to_global(Vector3(-6,0,-2.5))",
+     "arrive": 0.42,
+     "max": 12
+    },
+    {
+     "do": "call",
+     "fn": "walk_in_driver",
+     "args": [
+      "p1"
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "engine_on",
+     "args": []
+    }
+   ],
+   "expect": [
+    {
+     "name": "Driver returns",
+     "expr": "p1().seat_role==\"driver\"",
+     "within": 2
+    }
+   ]
+  }
+ ]
+}

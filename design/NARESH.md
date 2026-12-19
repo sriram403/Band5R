@@ -1,5 +1,10 @@
 # Naresh, the heart of the journey
 
+At the salt pans, aim at the portable windbreak and ask Naresh to take
+the brake. He can do one setup job and wait for the other person. He
+matches the van and hesitates near the break unless given a direct order.
+A human can take over after he stops. See PUZZLE_CHANGES section 13.
+
 ## Character and commands agreed 2026-12-12
 
 Use this for every puzzle from #12 onward and revisit earlier scenes at polish.

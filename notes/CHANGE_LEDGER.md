@@ -1,5 +1,16 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 13. Salt pans, local crossing
+
+SaltPans and SaltCart add a rail-mounted windbreak, two-person release,
+spring brake, wind, manual push and a sheltered rail stop. First four
+heaps stand farther from the road for clearance. Aim across the actual
+road samples, draw the full range and check the exit even in pursuit.
+Naresh can help, brake and leave. SaveGame restores cart, rider, duty,
+exposure and wind. Risks include losing a rider, stolen button presses,
+stale orders, false cover and stalled progression. See jobs13/checks.md,
+salt_rules, salt_duty, wind13 and coast13. No global driving or heat changes.
+
 ## Dec 13. Fish truck rescue follow-through
 
 After the basket lands, remember the rescue at this harbour and reuse

@@ -54,6 +54,11 @@ var _beam: MeshInstance3D
 var _beam_mat: StandardMaterial3D
 var _story: Story
 var _call_seq := -1
+var cart = preload("res://scripts/world/SaltCart.gd").new()
+var remaining := 0.0
+var wind_time := 0.0
+var track := Curve3D.new()
+var shade := ImmediateMesh.new()
 var _rng := RandomNumberGenerator.new()
 
 
@@ -64,6 +69,7 @@ func setup(b) -> void:
 	centre.y = b._h(centre.x, centre.z)
 	_gantry(b)
 	_heaps(b)
+	_rails(b)
 
 
 func _gantry(b) -> void:
@@ -84,8 +90,11 @@ func _gantry(b) -> void:
 	b.poi["salt_gantry"] = centre + Vector3(0, GANTRY_H, 0)
 	# the road: which way it lies from here
 	var road: Route = b.network.road("coast_road")
-	var near: Dictionary = road.nearest(centre.x, centre.z)
-	var at := road.point(int(near["index"]))
+	# The gantry lies outside Route.nearest's local search grid.
+	var at := road.point(0)
+	for point in road.points:
+		if point.distance_squared_to(centre) < at.distance_squared_to(centre):
+			at = point
 	_base = atan2(-(at.x - centre.x), -(at.z - centre.z))
 	gaze = _base
 	_from = _base
@@ -107,8 +116,8 @@ func _gantry(b) -> void:
 	_beam_mat.albedo_color = Color(0.85, 0.9, 0.7, 0.07)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.15
-	cone.bottom_radius = tan(deg_to_rad(BEAM)) * RANGE * 0.6
-	cone.height = RANGE * 0.6
+	cone.height = RANGE * (0.6 if Plant.on("salt_short") else 1.0)
+	cone.bottom_radius = tan(deg_to_rad(BEAM)) * cone.height
 	cone.radial_segments = 16
 	cone.cap_top = false
 	cone.cap_bottom = false
@@ -148,7 +157,9 @@ func _heaps(b) -> void:
 		var p := road.point(i)
 		var right := road.right(i)
 		var side := signf(right.dot(centre - p))       # towards the gantry
-		var at := p + right * side * HEAP_OFF
+		# Leave a clear strip for the screen, including its overhang at the break.
+		var offset := 10.0 if heaps.size() <= 3 else HEAP_OFF
+		var at := p + right * side * offset
 		at.y = b._h(at.x, at.z) - 0.2
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.4
@@ -176,15 +187,22 @@ func _physics_process(delta: float) -> void:
 		if _story == null:
 			return
 		match_story()
-	if seen or not _story.flags.has("storm_on"):
+	if not _story.flags.has("storm_on"):
 		return
-	_sweep(delta)
 	var van: Camper = get_tree().current_scene.get("camper")
 	if van == null:
 		return
+	_move_cart(delta)
+	if seen and Plant.on("salt_chase"):
+		return
+	if not _story.flags.has("pans_crossed") and _past_end(van):
+		_story.flags["pans_crossed"] = true
+	if seen:
+		return
+	_sweep(delta)
 	var vis := van_in_view(van)
 	var moving := Vector2(van.linear_velocity.x, van.linear_velocity.z).length() > MOVING
-	if moving and not vis and auto_sweep and _off_gaze(van) < CORNER and not _hidden(van):
+	if moving and not vis and auto_sweep and _within_range(van) and _off_gaze(van) < CORNER and not _hidden(van):
 		_glance(van)
 	if vis and (moving or not van.attack.tarped):
 		in_beam_s += delta
@@ -193,8 +211,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		in_beam_s = maxf(0.0, in_beam_s - delta * 2.0)
 	_naresh_calls(van)
-	if not _story.flags.has("pans_crossed") and _past_end(van):
-		_story.flags["pans_crossed"] = true
+
 
 
 func _sweep(delta: float) -> void:
@@ -257,7 +274,7 @@ func _aim_beam() -> void:
 	if _beam == null:
 		return
 	var dir := Vector3(-sin(gaze), -0.06, -cos(gaze)).normalized()
-	var len := RANGE * 0.6
+	var len := (_beam.mesh as CylinderMesh).height
 	# a cylinder stands along +Y: point its -Y (the wide end) along the gaze
 	var b := Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.RIGHT, deg_to_rad(90))
 	_beam.global_transform = Transform3D(b, eye + dir * len * 0.5)
@@ -266,18 +283,12 @@ func _aim_beam() -> void:
 
 ## Is the van inside its gaze and in plain view (no heap in the way)?
 func van_in_view(van: Camper) -> bool:
-	var to := van.global_position + Vector3.UP * 0.6 - eye
-	var flat := Vector2(to.x, to.z)
-	if flat.length() > RANGE:
-		return false
-	var dir := Vector2(-sin(gaze), -cos(gaze))
-	if rad_to_deg(dir.angle_to(flat.normalized())) > BEAM or rad_to_deg(dir.angle_to(flat.normalized())) < -BEAM:
-		return false
-	var space := get_viewport().get_world_3d().direct_space_state
-	var ex: Array[RID] = [watcher.get_rid()]
-	# seen if its middle is: half behind a heap counts as hidden
-	var q := PhysicsRayQueryParameters3D.create(eye, van.global_position + Vector3.UP * 1.0, 1, ex)
-	return space.intersect_ray(q).is_empty()
+	return _within_range(van) and _off_gaze(van) <= BEAM and not _hidden(van)
+
+
+func _within_range(van: Camper) -> bool:
+	var d := van.global_position - eye
+	return Vector2(d.x, d.z).length() <= RANGE
 
 
 func _seen(van: Camper) -> void:
@@ -309,7 +320,7 @@ func _naresh_calls(van: Camper) -> void:
 		return
 	var to := van.global_position - eye
 	var a := absf(rad_to_deg(Vector2(-sin(_to), -cos(_to)).angle_to(Vector2(to.x, to.z).normalized())))
-	if a > 25.0 or van_in_view(van) == false and _hidden(van):
+	if a > CORNER or not _within_range(van) or _hidden(van):
 		return
 	_call_seq = _seq
 	if _rng.randf() < 0.67:
@@ -346,6 +357,7 @@ func match_story() -> void:
 		_story = get_tree().get_first_node_in_group("story") as Story
 	if _story == null:
 		return
+	load_ride({}, [])
 	if _story.flags.has("pans_seen") and not seen:
 		seen = true
 		watcher.passive = false
@@ -368,3 +380,106 @@ func match_story() -> void:
 	gaze = _base
 	auto_sweep = true
 	_aim_beam()
+
+# The gauge follows the road shoulder. The fourth heap shelters the last stop.
+func _rails(b) -> void:
+	var road: Route = b.network.road("coast_road")
+	var first := int(road.nearest(road_start.x, road_start.z).index) - 28
+	var last := int(road.nearest(heaps[3].x, heaps[3].z).index)
+	var steel := ToonMat.make(Color("744838"))
+	var wood := ToonMat.make(Color("625347"))
+	var bed := Node3D.new()
+	bed.name = "PanRail"
+	b.world.add_child(bed)
+	for i in range(first, last + 1):
+		var at := road.point(i) + road.right(i) * 3.4
+		at.y = b._h(at.x, at.z) + 0.09
+		track.add_point(at)
+		if i == first:
+			continue
+		var prev := track.get_point_position(i - first - 1)
+		var basis := Basis.looking_at(at - prev)
+		for side in [-0.42, 0.42]:
+			var rail := Build.box(Vector3(0.085, 0.09, at.distance_to(prev) + 0.01), steel)
+			rail.transform = Transform3D(basis, (prev + at) * 0.5 + basis.x * side)
+			bed.add_child(rail)
+		var tie := Build.box(Vector3(1.28, 0.09, 0.2), wood)
+		tie.transform = Transform3D(basis, at - Vector3.UP * 0.066)
+		bed.add_child(tie)
+	remaining = track.get_baked_length()
+	var stop := track.sample_baked_with_rotation(remaining)
+	var buffer := Build.box(Vector3(1.3, 0.22, 0.18), ToonMat.make(Color("ec6b35")))
+	buffer.transform = stop.translated_local(Vector3(0, 0.18, -0.3))
+	bed.add_child(buffer)
+	for side in [-1, 1]:
+		var broken := Build.box(Vector3(0.09, 0.1, 2.7), steel)
+		broken.transform = stop.translated_local(Vector3(side * 0.65, -0.02, -3)).rotated_local(Vector3.UP, side * -0.16)
+		bed.add_child(broken)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.05, 0.17, 0.25, 0.42)
+	var shadow := Build.node(shade, mat, Transform3D.IDENTITY, "CanvasShade")
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bed.add_child(shadow)
+	cart.name = "SaltCart"
+	add_child(cart)
+	cart.add_to_group("salt_cart")
+	cart.transform = track.sample_baked_with_rotation(0)
+	b.poi["salt_cart_start"] = cart.position
+
+
+func _move_cart(delta: float) -> void:
+	wind_time = fmod(wind_time + delta, 20.0)
+	var wind := smoothstep(0.0, 0.8, 0.48 + 0.58 * cos(wind_time * TAU / 20.0))
+	var open_before: bool = cart.opened
+	var travel: float = cart.tick(delta, wind, remaining)
+	if travel > 0 or open_before != cart.opened or cart.opened != (shade.get_surface_count() > 0):
+		remaining = maxf(remaining - travel, 0)
+		_place_cart()
+
+
+func _place_cart() -> void:
+	cart.global_transform = track.sample_baked_with_rotation(track.get_baked_length() - remaining)
+	cart.sync_rider()
+	shade.clear_surfaces()
+	if not cart.opened:
+		return
+	# Project the canvas ends away from the watcher's eye onto the driving lane.
+	shade.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 9:
+		for end in [-7.0, 7.0]:
+			var edge: Vector3 = cart.to_global(Vector3(0, 0, end))
+			var ray := (edge - eye).slide(Vector3.UP)
+			var p := edge + ray * (float(i) / maxf(1, ray.dot(cart.global_basis.x * -1)))
+			p.y = Landscape.ground(p.x, p.z) + 0.055
+			shade.surface_add_vertex(p)
+	shade.surface_end()
+
+
+func save_ride() -> Dictionary:
+	var nz: Naresh = get_tree().current_scene.get("naresh")
+	return {"cart": cart.save_state(), "left": remaining, "wind": wind_time,
+		"duty": nz.salt_save() if is_instance_valid(nz) else {},
+		"seq": _seq, "t": _t, "from": _from, "to": _to, "turn": _turn_now, "exposure": in_beam_s}
+
+
+func load_ride(data: Dictionary, players: Array) -> void:
+	cart.clear_seats()
+	remaining = data.get("left", track.get_baked_length())
+	wind_time = data.get("wind", 0.0)
+	_place_cart()
+	cart.load_state(data.get("cart", {}), players)
+	_place_cart()
+	var nz: Naresh = get_tree().current_scene.get("naresh")
+	if is_instance_valid(nz):
+		nz.salt_load(data.get("duty", {}))
+	if data.has("seq"):
+		_seq = int(data.seq)
+		_t = data.t
+		_from = data.from
+		_to = data.to
+		_turn_now = data.turn
+		in_beam_s = data.exposure
+		_sweep(0.0)

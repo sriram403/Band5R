@@ -370,7 +370,28 @@ no mistake and no breakdown); stand in his way at the van ("Excuse me!").
 
 ## F4. The salt pans (red light, green light)
 
-### Dec 13 Gate 1 inspection, current g22, no gameplay edits
+### Dec 19 player review
+
+appdata/videos/crossing13/salt-pans-review.mp4. Watch the two hands
+at 0-10 s, ride at 13-39 s, pickup at 40-44 s and dash to the bridge
+objective at 45-69 s. Judge whether both players can tell when to slow
+down. The recorded test uses the current beam heading to time departure.
+
+### Dec 13 local build walkthrough
+
+New Game > F1 > Puzzles > The salt pans. Drive about 44 m and park left
+of the rail cart, leaving a walking gap. Both get out. Aim at the red
+brake, use E or pad X to unfold, then have the other person pull the pin.
+Either can board. Drive beside the canvas while the rider holds forward.
+Let go to brake, hold interact to push in a lull, jump to step off.
+Try the phone, swap jobs and save from the parked van with a rider aboard.
+At the broken rails wait under cover, collect the rider and time the last
+dash. Back up if you miss. Watch for the bridge objective, even if spotted.
+For solo, unfold, aim at the cart and command Naresh to take the brake.
+Compare an explicit stop and release against matching the van. Also try
+leaving the cart alone. See jobs13/checks.md for proof and limitations.
+
+### Dec 13 Gate 1 inspection, before gameplay edits
 
 - appdata/videos/salt13-current.mp4, 32 s from salt13road 233317_6556,
   part 1 seconds 9-41. Puzzles jump, boarding and continuous 45 km/h target.

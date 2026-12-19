@@ -1,5 +1,11 @@
 # How we test the game: the method, version by version
 
+Dec 19. Local salt crossing checks and observed limitations in
+jobs13/checks.md. Use a dedicated output folder for each new take.
+Verify the desktop, Movie Maker dimensions and lane identities before
+treating a recording as player evidence. Match both the viewport and
+the window to the desktop for recording. Leave the game defaults intact.
+
 Dec 13. home12 uses the ordinary Fish truck jump, simulated pad and
 game inputs. Run tools/record_walk.sh home12 --fresh. No actor setup.
 Isolated harbour_rescue now also sweeps the return aisle and checks
