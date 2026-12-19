@@ -27,6 +27,11 @@ Play online opens. Could break: the online menu order (tests now by name), the s
 Checked: look 0 failures; Steam host on this PC: real lobby + hosting + lobby page + invite list + leave PASS. Not
 checked: a second account joining (needs PC 2, sheet notes/ONLINE_STEAM_TEST.md).
 
+Later the same day: Play online is Host / Join / Controls / Back only (Steam; address only as launch flags);
+Steam's overlay invite window removed; invite list shows every friend with status and updates every 2 s; Loading
+screen before every world rebuild (Host / Join / Main menu / Leave / Load). Checked: look 0 failures, Steam host
+check PASS, Loading screen shot 0.05 s after the pick.
+
 ## #12 command playground evidence, 2026-12-12
 
 Local g22 in ../commands is ready for player review. Play.bat there, New Game,
