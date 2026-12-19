@@ -471,8 +471,7 @@ func leave() -> void:
 		multiplayer.multiplayer_peer = null
 	menu_mode = "off"
 	Boot.gym_request = ""
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	boot.reload_with_loading("Back to the main menu...")
 
 
 static func _lan_address() -> String:

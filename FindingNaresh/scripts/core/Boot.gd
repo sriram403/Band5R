@@ -427,6 +427,8 @@ func _refresh_overlay() -> void:
 			var none2 := "" if steam_friends.size() > 0 else "[color=#ff9a6b]Your Steam friends list is empty.[/color]\n\n"
 			overlay_text.text = "[center][font_size=30]INVITE A FRIEND[/font_size]\n\n%s%s\n%s  ·  ESC back\n\n[color=#aaaaaa]The invite arrives in their Steam chat. To join with it, their game must be open on Play online.\nAn offline friend sees it when they sign in to Steam. The list updates by itself.[/color][/center]" % [none2, menu_txt, nav]
 			return
+		"loading":
+			return                         # reload_with_loading() wrote the text; keep it
 		"menu_confirm":
 			overlay_text.text = "[center][font_size=26]Back to the main menu without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
 			return
@@ -519,8 +521,7 @@ func _process(_delta: float) -> void:
 func _start_online(mode: String) -> void:
 	NetCoop.menu_mode = mode
 	gym_request = "net"
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	reload_with_loading("Getting the online game ready...")
 
 
 ## Online: the lobby page over the map, everything else held still until the host starts.
@@ -548,6 +549,21 @@ func leave_lobby() -> void:
 ## Back to the title menu without closing the game: the world is built fresh, as when the game starts.
 func to_main_menu() -> void:
 	gym_request = ""
+	reload_with_loading("Back to the main menu...")
+
+
+## Rebuilding the world takes ~4 s (roads, terrain, 53k trees; measured 2026-12-19): show "Loading" at once, so the
+## pick never looks frozen, then rebuild. Keys and clicks are ignored meanwhile (menu "loading").
+func reload_with_loading(what: String) -> void:
+	if menu == "loading":
+		return
+	menu = "loading"
+	overlay.visible = true
+	overlay_text.text = "[center]\n\n\n\n[font_size=34]Loading...[/font_size]\n\n[color=#aaaaaa]%s[/color][/center]" % what
+	if not free_mouse and not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for i in 2:                      # let the loading screen reach the window before the long build
+		await get_tree().process_frame
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -783,8 +799,7 @@ func _settings_adjust(row: int, dir: int) -> void:
 
 func load_slot(slot: int) -> void:
 	SaveGame.pending_load = slot
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	reload_with_loading("Opening your journal entry...")
 
 
 func _apply_load(d: Dictionary) -> void:
@@ -879,6 +894,8 @@ func _menu_entry_at(p: Vector2) -> int:
 
 
 func _input(event: InputEvent) -> void:
+	if menu == "loading":
+		return
 	if event is InputEventMouseMotion and started and not paused:
 		for d in devices:
 			# screen_relative: real mouse pixels. `relative` is scaled by the
