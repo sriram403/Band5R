@@ -1,6 +1,6 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-19.** #13 salt pans playable in commands/g22. Await player review. See jobs13/checks.md and TEST_MILESTONE_F.md F4.
+**Current 2026-12-19.** #13 approved in commands/g22. Next #14 estuary bridge Gate 1. See TEST_MILESTONE_F.md F5.
 
 **Previous.** #12 on commands/g22. home12 passed rescue through safe repeat, work and departure. See repeat12 for two whistle recalls, afterjob12 for the post-winch detour and wander12 for the no-order rescue. Await player review.
 See [the handoff](handoff_village.md) and
