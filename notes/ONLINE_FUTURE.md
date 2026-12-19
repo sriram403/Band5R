@@ -23,7 +23,7 @@ Wi-Fi. Everything below is for a future build, not now.
 - The host's update message is slightly over the size limit for one packet (1444 vs 1392 bytes): fine on one PC, check on real Wi-Fi.
 
 ## Parked: small faults seen in the first test (2026-12-05)
-- P2's hints show controller buttons ("[X]") even on a keyboard ("[E]"): the hint text is worded on the host.
+- (Fixed 2026-12-19: P2's PC tells the host its controls on joining; P2's hints show E on a keyboard, X on a pad.)
 - P2's speedometer reads 0, the mirrors are blank, no sound on P2's PC.
 - P2's HUD speed (km/h) and the fuel / heat / coolant bars don't update live while P2 rides as passenger: the
   host doesn't send them (seen in the live test, 2026-12-06). About 15 min to fix. The user first decides whether

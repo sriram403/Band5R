@@ -293,6 +293,8 @@ func _on_peer_connected(id: int) -> void:
 	connected = true
 	lobby_note = ""
 	_note("connected to peer %d" % id)
+	if not is_host and local_dev != null:
+		send(&"rx_event", ["p2_controls", local_dev.kind])   # the host writes Player 2's hints with these buttons
 	boot._refresh_overlay()
 
 
@@ -548,6 +550,10 @@ func rx_pong(t: float) -> void:
 func rx_event(what: String, data: Variant) -> void:
 	if what == "lobby_start" and not is_host:
 		_start_play()
+		return
+	if what == "p2_controls" and is_host and remote != null:
+		remote.shown_kind = int(data)
+		_note("Player 2 plays with %s" % ("keyboard + mouse" if remote.shown_kind == InputDevice.Kind.KBM else "a controller"))
 		return
 	if script_node != null and script_node.has_method("on_event"):
 		script_node.on_event(what, data)
