@@ -387,6 +387,11 @@ func _on_peer_connected(id: int) -> void:
 
 func _on_peer_gone(_id: int) -> void:
 	connected = false
+	_out.clear()
+	_last_due = 0.0
+	if is_host and not Plant.on("stale_rejoin"):
+		# The next joiner starts packet and press counts from one.
+		_reset_remote()
 	_note("the other game left")
 	if test_mode:
 		return
@@ -527,12 +532,18 @@ func _keep_collision(n: Node) -> void:
 		_keep_collision(c)
 
 
+func _reset_remote() -> void:
+	remote = RemoteInput.new()
+	remote.net = self
+	boot.devices[1] = remote
+	boot.players[1].dev = remote
+	boot.players[1].net_hold = false
+	_van_q = 0
+
+
 func _setup_devices() -> void:
 	if is_host:
-		remote = RemoteInput.new()
-		remote.net = self
-		boot.devices[1] = remote
-		boot.players[1].dev = remote
+		_reset_remote()
 		# the host plays Player 1 with what the menu chose (or the test script)
 		var h: InputDevice = ScriptInput.new() if test_mode else make_local_device()
 		boot.devices[0] = h

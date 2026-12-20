@@ -1758,3 +1758,7 @@ happened, the fix, and the habit to keep.
 - 2026-12-12. Assumed hiding a gym window protected input. Boot captured the cursor before setting testing. Set it before world creation, isolate the process before startup and check cursor bounds as well as focus.
 
 - 2026-12-12. Assumed native ShowWindow initialized the viewer. The real frame was valid but the viewer was blank. Use Form.Show with activation disabled until shown, then allow user activation. Check the actual client area, not only the source picture.
+
+- 2026-12-20 PR 8. A lobby survives disconnect, but a new player starts counting inputs from one.
+  Replace the host's remote device for each new session. Steam callbacks outlive the menu, so check
+  the current page before replacing a scene. Both failures reproduced in tools/check_online.gd.

@@ -98,6 +98,7 @@ static func friends_to_invite() -> Array:
 ## A friend picked "Join game" on us in the Steam friends list (or accepted our invite in Steam): join their lobby.
 static func _on_join_requested(lobby_id: int, _friend_id: int) -> void:
 	print("[steam] join requested: lobby %d" % lobby_id)
-	var b: Object = boot_ref.get_ref() if boot_ref != null else null
-	if b != null:
-		b.call("_start_online", "steamjoin=%d" % lobby_id)
+	var b := boot_ref.get_ref() as Boot if boot_ref != null else null
+	# Steam stays connected after backing out. Never replace an active game.
+	if b != null and (b.menu in ["online", "steam_friends"] or Plant.on("invite_interrupt")):
+		b._start_online("steamjoin=%d" % lobby_id)

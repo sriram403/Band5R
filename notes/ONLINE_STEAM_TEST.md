@@ -45,3 +45,14 @@ PC 1 = host (Player 1), PC 2 = joiner (Player 2). Tick each one; write a note wh
 
 Host made a real Steam lobby and hosted on it; the lobby page showed the Steam name; Invite opened (no
 friends online then); Leave went back to the title. Joining needs the second account, so steps 4-14 are new.
+
+## Rejoin and invite check manifest (2026-12-20)
+
+From the repo in Git Bash run `tools/run_game.sh --headless --audio-driver Dummy --script ../tools/check_online.gd`.
+Both rows must print PASS and the process must exit 0. Append `-- --method-fixture=<name>` to break one row at a time.
+
+- rejoin (`stale_rejoin`) drops queued throttle and accepts step 1 and the first button press after disconnect.
+- invite (`invite_interrupt`) ignores invites outside Play online and Join a friend. Both pages still allow joining.
+
+On two PCs after step 12, start again and immediately walk and interact on PC 2. Also back out of Play online,
+start an offline game and accept a Steam invite. The offline game must stay open. Return to Play online to join.

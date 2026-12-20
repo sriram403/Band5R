@@ -6,6 +6,8 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   stale_rejoin    the host keeps the previous joiner's controls after disconnect
+##   invite_interrupt a Steam invite can replace offline play
 ##   heat_always     the van heats even when nothing is interested
 ##   fog_short       the fog ends 40 m short of the pass (as before #6)
 ##   seen_h2         Problem watches from hairpin 2 (the user's first ask)

@@ -2043,3 +2043,11 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - Separate viewer for rendered playtests. First launch minimized, no activation, no keyboard or mouse forwarding. When watching, viewport reads and JPEG encoding may affect performance. Minimize for timing measurements.
 - Check manifest: run GYM=base bash tools/run_test.sh mouse,taps,enter,cockpit,exit,swap. Verify minimized and inactive at startup. On an isolated test desktop restore and resize, inspect the actual moving client image, minimize (watch request disappears), restore and close during taps. Game must continue to swap with zero failures. Native-only ShowWindow gave blank solid RGB 16/21/26 and failed this check. Managed Show passed. Clip appdata/videos/spectator-live.mp4.
 - The desktop test used an isolated viewer and simulated restore, not the user's physical Alt+Tab keys.
+
+## PR 8 reconnect and Steam invites (2026-12-20)
+
+Reset the host's remote controls, van acknowledgement and delayed sends on disconnect.
+Accept invites only from Play online or Join a friend so an offline game cannot be replaced.
+Risk is losing valid input or blocking a legitimate join. Both rows in ONLINE_STEAM_TEST.md failed before,
+passed after, and failed separately with their plants. Headless localhost walk at 100 ms finished on both
+sides with zero starved frames. Two-PC Steam join and rejoin still need a live test.

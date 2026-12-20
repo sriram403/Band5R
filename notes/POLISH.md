@@ -172,3 +172,6 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
 
 ## #12 command playground 2026-12-12
 Parked #12 playground observations. Avatars can overlap props, the crate and levers snap, and peripheral tags can clip. Check contact, animation and labels when integrating harbour assets.
+
+- 2026-12-20 PR 8 headless localhost walk, 100 ms. ENet warned about a 1444-byte unreliable packet
+  above the 1392-byte limit. Both sides finished. Check packet size during network polish.
