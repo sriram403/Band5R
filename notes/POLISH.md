@@ -92,6 +92,12 @@ each puzzle's changes (asked, proposed, agreed) are in
       polish stage: the keeper is seen carrying the map to the pile (the spec's first version) or dropping it there.
       Now: lean build, no carry (review #13). Files: `scripts/world/CoastWatch.gd`.
 
+## Estuary observations, Dec 19
+
+Private estuary14 run showed self_list.h:46 messages during teardown and
+a sky radiance warning at start. Take20 also reported 47 instances and two resources at shutdown. Player 1 has a limited view of the boat behind the controls. Recheck at polish. Review close wheel
+labels and hook stand from both views, and add detail to the tidal basin.
+
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
 - [ ] #13. Dec 13 salt_heaps had mirror camera interpolation warnings.

@@ -289,6 +289,8 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	if col == self and job == "salt":
 		return _salt_orders()
 	if col == self:
+		if job == "bridge" and job_step > 0:
+			out.append(_bridge_cue())
 		if state == State.SEATED:
 			out.append({"id": "get_out", "label": "Get out"})
 			out.append({"id": "follow", "label": "Get out and follow me"})
@@ -305,6 +307,14 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	var camper: Camper = null
 	var filler := false
 	while n != null:
+		if n.is_in_group("estuary_catch") and not Plant.on("estuary_order"):
+			return []
+		if n is Workable and n.is_in_group("estuary_chain"):
+			if n.is_done:
+				return []
+			if job == "bridge" and job_target == n and job_step > 0:
+				return [_bridge_cue()]
+			return [{"id": "bridge_wait", "label": "Wait by the chain"}]
 		if n.is_in_group("salt_cart"):
 			if job == "salt" and job_target == n:
 				return _salt_orders()
@@ -613,6 +623,17 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		say("I'm holding it. Give me a shout.")
 		return
 	var was_seated := state == State.SEATED
+	if id == "bridge_pull":
+		if job == "bridge" and state == State.JOB and job_step > 0:
+			_bridge_pull()
+		return
+	if id == "bridge_wait":
+		while is_instance_valid(target) and not target.is_in_group("estuary_chain"):
+			target = target.get_parent()
+		if not target is Workable or target.is_done:
+			return
+		_wave_t = 0.0
+		id = "bridge"
 	if id in ["salt_go", "salt_stop", "salt_auto"]:
 		if job == "salt" and (target == self or target == null):
 			target = job_target
@@ -661,10 +682,12 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		"let_go":
 			say("Letting go!")
 			state = State.FOLLOW if leader != null else State.IDLE
-		"carry", "store", "refuel", "hold", "work", "get_in", "salt":
+		"carry", "store", "refuel", "hold", "work", "get_in", "salt", "bridge":
 			if was_seated and id != "get_in":
 				_get_out()
 			_was_following = leader != null
+			if id == "bridge" and held != null:
+				drop_held()
 			if id == "salt":
 				leader = p
 				_was_following = true
@@ -915,7 +938,71 @@ func _do_job(delta: float) -> void:
 		"work": _job_work(delta)
 		"get_in": _job_get_in(delta)
 		"salt": _job_salt(delta)
+		"bridge": _job_bridge(delta)
 		_: _job_done("")
+
+
+func _bridge_cue() -> Dictionary:
+	return {"id": "bridge_pull", "label": "Pull again" if job_step == 2 else "Pull the chain"}
+
+
+func _job_bridge(delta: float) -> void:
+	var chain := job_target as Workable
+	if chain.is_done:
+		_job_done("You've freed the bow!")
+		return
+	var spot := chain.stand_point_for(self)
+	if _flat_dist(spot) > 0.9:
+		job_step = 0
+	if job_step == 0:
+		if not _walk_to(spot, JOG, 0.4, delta):
+			return
+		job_step = 1
+		say("I'm at the chain. Say when!", true)
+		return
+	_face(chain.global_position, delta)
+	_stand(delta)
+
+
+func _bridge_pull() -> void:
+	var chain := job_target as Workable
+	if chain == null or chain.is_done or _flat_dist(chain.stand_point_for(self)) > 0.9:
+		return
+	var pull: Callable = chain.get_meta("pull_chain")
+	if pull.call():
+		_job_done("The bow's free!")
+	else:
+		job_step = 2
+		say("The rope's too tight! Tell me when to try again.", true)
+
+
+func bridge_save() -> Dictionary:
+	return {"step": job_step} if job == "bridge" and state == State.JOB else {}
+
+
+func bridge_load(d: Dictionary) -> void:
+	if d.is_empty() or state in [State.SEATED, State.TAKEN, State.KNOCKED]:
+		return
+	var chain := get_tree().get_first_node_in_group("estuary_chain") as Workable
+	if chain == null or chain.is_done:
+		return
+	job = "bridge"
+	job_target = chain
+	_has_target = true
+	_was_following = leader != null
+	state = State.JOB
+	job_step = int(d.get("step", 0))
+
+
+func bridge_wave(at := Vector3.ZERO) -> bool:
+	if state not in [State.IDLE, State.FOLLOW] or sitting or bench != null or held != null:
+		return false
+	if plan_editor >= 0 or _tele_t > 0.0 or _wave_t > 0.0 or pose_t > 0.0 or sip_t > 0.0:
+		return false
+	_wave_target = at if at != Vector3.ZERO else global_position - global_basis.z
+	_wave_t = 2.4
+	say("Hello there! I can see you hiding.")
+	return true
 
 
 func _job_salt(delta: float) -> void:
@@ -1502,7 +1589,7 @@ func _update_social_pose(delta: float) -> void:
 			arm_r.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
 		return
 	# Two-handed chain/lever grip pose while actively holding a Workable (#10)
-	if state == State.JOB and job == "hold" and is_instance_valid(job_target) and job_step >= 1:
+	if state == State.JOB and job in ["hold", "bridge"] and is_instance_valid(job_target) and job_step >= 1:
 		_social_active = true
 		var kh := 1.0 - exp(-delta * 10.0)
 		var arm_l := _mesh_root.get_node_or_null("ArmL") as Node3D
@@ -1951,7 +2038,7 @@ func _random_acts(delta: float) -> void:
 	# never in a timed puzzle step: a calm zone, or a crank / lever / door
 	# he was told to hold or work (one let go of the mast's dish 2 mid-turn,
 	# 2026-10-14; the world has no calm zones)
-	if _in_calm_zone() or (state == State.JOB and job in ["hold", "work", "salt"]):
+	if _in_calm_zone() or (state == State.JOB and job in ["hold", "work", "salt", "bridge"]):
 		act_t = RETRY_ACT
 		return
 	var pick := _choose_act()

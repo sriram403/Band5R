@@ -464,7 +464,13 @@ the open where the beam can see you.
 
 ---
 
-## F5. The estuary bridge (the three-hand swing bridge)
+## F5. The estuary bridge
+
+Dec 19 local g22 uses the boat crossing. See TEST_PUZZLES.md section 14
+and jobs14/checks.md. The checks below describe the original bridge,
+retained for online and --legacy-swing.
+
+### Original three-hand swing bridge
 
 **Getting there.** **F1 → Story → "The estuary bridge is swung open. Turn
 it back across"**, Enter, **F1**. You're next to the bridge's controls, the van

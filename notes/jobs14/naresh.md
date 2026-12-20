@@ -1,0 +1,8 @@
+FIRST Announce and read SKILLS fully before work. TASK see below.
+SKILLS D:/mine/Agentics/Skills/skills/me/SKILL.md, D:/mine/Agentics/Skills/skills/game-dev/SKILL.md, D:/mine/Agentics/Skills/skills/project-memory/SKILL.md, D:/mine/Agentics/Skills/skills/first-principles-solving/SKILL.md, D:/mine/Agentics/Skills/skills/testing-and-verification/SKILL.md
+MORE SKILLS D:/mine/Agentics/Skills/README.md only if needed per approval rules.
+READ NEXT D:/mine/Agentics/T3_Code_Works/FindingNaresh/commands/HANDOFF.md, AGENTS.md, design/PUZZLE_CHANGES.md section 14, design/NARESH.md relative to this same root.
+DONE Both gates approved all A, old crank response observed, previous test stopped for window trim.
+SCOPE commands g22 personal Codex, assigned files only. No launches, UID edits, push, merge, checkout, delete or agents. Preserve player freedom, #13 and online. Parent owns integration and runs.
+NOW Work immediately. STOP after static checks, report interfaces and risks, 8 min budget. KEY RULES D: only, no desktop interaction.
+Implement Naresh's chain orders only in FindingNaresh/scripts/naresh/Naresh.gd. Parent adds Workable chain in group estuary_chain, V order go wait there, pull on cue from Naresh or chain, if jam wait for retry, manual takeover, save/load via your bridge_save()->Dictionary and bridge_load(d:Dictionary) called by parent after load. Chain has callable metadata pull_chain returning bool (true released), is_done on success. Also give idle wave at heron and line without interrupting explicit orders; parent calls your bridge_wave() once in range. Report exact ids.

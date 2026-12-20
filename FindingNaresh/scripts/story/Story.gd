@@ -178,7 +178,7 @@ func setup(b: Node) -> void:
 			"done": func(): return _van_near("swing_near", 60.0)},
 		# F5, the estuary bridge (R3): the three-hand swing bridge
 		{"id": "swing", "text": "The estuary bridge is swung open. Turn it back across",
-			"hint": "On the near bank: two cranks and a brake lever. It only comes round while the brake is held off AND a crank is turned; let the brake go and the current swings it open again. Three pairs of hands: Naresh can hold the brake (V on the lever). Watch the tide gauge by the pier.",
+			"hint": "A fishing boat is tied to the moving bridge. The wheels turn it either way. Follow the ropes to the landing. The little lever holds the bridge still." if SwingBridge.boat_crossing() else "On the near bank: two cranks and a brake lever. It only comes round while the brake is held off AND a crank is turned; let the brake go and the current swings it open again. Three pairs of hands: Naresh can hold the brake (V on the lever). Watch the tide gauge by the pier.",
 			"done": func(): return flags.has("swing_locked")},
 		{"id": "end_f5", "text": "Over the bridge and on, to the old rail tunnel",
 			"hint": "The coast road turns inland, under Tunnel Hill.",

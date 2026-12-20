@@ -1,5 +1,9 @@
 # Naresh, the heart of the journey
 
+At the estuary, give Naresh the chain job and cue the pull separately.
+A tight line leaves him waiting for a new cue. Either player can take
+over. He can wave at the heron while free. He keeps his orders while busy.
+
 At the salt pans, aim at the portable windbreak and ask Naresh to take
 the brake. He can do one setup job and wait for the other person. He
 matches the van and hesitates near the break unless given a direct order.

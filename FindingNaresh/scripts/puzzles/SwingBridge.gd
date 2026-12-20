@@ -42,6 +42,12 @@ var _hum: NoiseLoop
 
 
 ## `road` crosses the river; `mid` is the index of the middle pier.
+static func boat_crossing() -> bool:
+	if NetCoop.wanted() != "" or OS.get_cmdline_user_args().has("--legacy-swing"):
+		return false
+	return true
+
+
 func setup(b, road: Route, mid: int) -> void:
 	add_to_group("swing_bridge")
 	pivot = road.point(mid)
@@ -81,6 +87,23 @@ func setup(b, road: Route, mid: int) -> void:
 		bar.transform = bx
 		barriers.add_child(bar)
 		barriers.add_child(b._box_shape(Vector3(w, 1.8, 0.4), bx))
+	_setup_controls(b, road, mid, steel, red)
+	# the tide gauge by the pier: a white post, a red band near the top, a float
+	var gp := pivot + right * (-13.0 if boat_crossing() else 6.0)
+	gp.y = pivot.y - 3.15 if boat_crossing() else Landscape.SEA_Y - 1.0
+	var gauge := Node3D.new()
+	gauge.name = "TideGauge"
+	gauge.position = gp
+	b.world.add_child(gauge)
+	gauge.add_child(Build.box(Vector3(0.3, 6.0, 0.08), ToonMat.make(Color(0.95, 0.95, 0.92)), Vector3(0, 3.0, 0), Vector3.ZERO, "Post"))
+	gauge.add_child(Build.box(Vector3(0.32, 0.5, 0.09), red, Vector3(0, 4.6, 0), Vector3.ZERO, "RedMark"))
+	_gauge_mark = Build.box(Vector3(0.5, 0.15, 0.3), ToonMat.make(Color(0.95, 0.75, 0.2)), Vector3(0, 1.6, 0), Vector3.ZERO, "Float")
+	gauge.add_child(_gauge_mark)
+	b.poi["tide_gauge"] = gp + Vector3.UP * 3.0
+	_apply()
+
+
+func _setup_controls(b, road: Route, mid: int, steel: Material, red: Material) -> void:
 	# the controls on the near bank (the van comes from the south: lower index)
 	var near_i := mid
 	while near_i > 0 and Landscape.over_river(road.point(near_i)):
@@ -100,19 +123,6 @@ func setup(b, road: Route, mid: int) -> void:
 	b.poi["swing_crank_b"] = crank_b.position
 	b.poi["swing_brake"] = brake.position
 	b.poi["swing_near"] = road.point(near_i - 10)
-	# the tide gauge by the pier: a white post, a red band near the top, a float
-	var gp := pivot + right * 6.0
-	gp.y = Landscape.SEA_Y - 1.0
-	var gauge := Node3D.new()
-	gauge.name = "TideGauge"
-	gauge.position = gp
-	b.world.add_child(gauge)
-	gauge.add_child(Build.box(Vector3(0.3, 6.0, 0.08), ToonMat.make(Color(0.95, 0.95, 0.92)), Vector3(0, 3.0, 0), Vector3.ZERO, "Post"))
-	gauge.add_child(Build.box(Vector3(0.32, 0.5, 0.09), red, Vector3(0, 4.6, 0), Vector3.ZERO, "RedMark"))
-	_gauge_mark = Build.box(Vector3(0.5, 0.15, 0.3), ToonMat.make(Color(0.95, 0.75, 0.2)), Vector3(0, 1.6, 0), Vector3.ZERO, "Float")
-	gauge.add_child(_gauge_mark)
-	b.poi["tide_gauge"] = gp + Vector3.UP * 3.0
-	_apply()
 
 
 func _crank(b, nm: String, at: Vector3, face: Basis, steel: Material) -> Workable:
@@ -190,6 +200,20 @@ func _physics_process(delta: float) -> void:
 		if was < 1.0 and tide >= 1.0:
 			_tell_near("The float on the tide gauge has reached the red mark. The current's pulling the span open harder now.", 6.0)
 	var drift := DRIFT * (2.0 if tide >= 1.0 else 1.0)
+	var moving := _turn(delta, drift, boot)
+	if _hum == null:
+		_hum = NoiseLoop.new()
+		_hum.kind = NoiseLoop.Kind.HUM
+		_hum.volume_db = -12.0
+		add_child(_hum)
+		_hum.global_position = pivot
+	_hum.target = 0.7 if moving else 0.0
+	if angle <= 0.0:
+		_lock(true)
+	_apply()
+
+
+func _turn(delta: float, drift: float, boot: Node) -> bool:
 	var moving := false
 	if brake_off():
 		var n := cranks_turning()
@@ -200,17 +224,8 @@ func _physics_process(delta: float) -> void:
 		if angle < OPEN_DEG:
 			angle = minf(OPEN_DEG, angle + drift * delta)
 			moving = true
-	if _hum == null:
-		_hum = NoiseLoop.new()
-		_hum.kind = NoiseLoop.Kind.HUM
-		_hum.volume_db = -12.0
-		add_child(_hum)
-		_hum.global_position = pivot
-	_hum.target = 0.7 if moving else 0.0
 	_naresh_waves(delta, boot)
-	if angle <= 0.0:
-		_lock(true)
-	_apply()
+	return moving
 
 
 ## Once, with all three on it and the span half way: he lets go to wave.
@@ -257,7 +272,7 @@ func _apply() -> void:
 		wl.rotation.z = -deg_to_rad(OPEN_DEG - angle) * 6.0
 	if _gauge_mark != null:
 		_gauge_mark.position.y = lerpf(1.6, 4.6, tide)
-	if panel != null:
+	if panel != null and not is_in_group("estuary_boat_bridge"):
 		var t := "SWING BRIDGE\nLOCKED" if locked else "SWING BRIDGE  %d deg\nBRAKE %s" % [roundi(angle), "OFF" if brake_off() else "ON"]
 		if panel.text != t:
 			panel.text = t

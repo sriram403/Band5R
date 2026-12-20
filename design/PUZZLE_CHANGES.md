@@ -2256,3 +2256,94 @@ Test local split screen. Accelerate only repeatable rule checks after a 1x match
 Use 1x for wind, braking, sight, heat, saves, both arrival routes and recorded
 walk. Include departure from #12, F1 jump, no stranded rider and bridge objective.
 Record timings on first trial. No full game run.
+
+## 14. The estuary bridge, 2026-12-19
+
+Gate 1 v1 by GPT-6.3 Astra. Dec 19 user "ur picks" accepts 1A, 2A, S1 and S2.
+Park the boat with the bridge, Naresh pulls on cue, heron and crooked parking stay.
+
+User preference Dec 19 for Gate 1 proposals, following #12 The Last Catch.
+Open with title, gate, difficulty and current footage with times if available.
+What bothers me, My proposal told as a scene with simultaneous Player 1 and
+Player 2 rows, consequences, Why this feels different, My extra ideas,
+Your call with A as the pick, then launcher, evidence and stopping point.
+
+### Bring the boat in with the bridge
+
+An empty fishing boat is tied by its bow to the turning end of the bridge.
+Its stern rope runs to the south landing. Turn straight for home and the
+boat gets wedged sideways between the moving end and the landing. The trick
+is to use the bridge itself to tow the bow round the corner.
+
+Both get out. One works the bridge wheel, choosing when to turn, stop or
+ease back. The other moves along the landing with the stern rope. Give it
+room to turn, then pull the stern into the berth. Pull too early and the
+boat turns broadside. Rubber tyres squeeze, the wheel kicks back. Reverse
+a little and try again from there. Keep the boat visible from both jobs.
+
+While both hands are busy on shore, Naresh can free the bow from the
+bridge. Follow the rope to a release hook worked by a chain on the fixed
+approach. Try it by hand. A tight rope jams the hook. Queue a walk and
+wait, then cue the pull when the bow is in the berth and the wheel player
+backs off enough to slacken the rope. If it sticks he keeps his place and
+says why. Both see the rope fall and the boat swing clear. The bridge can
+finish turning and bolt home.
+
+Let them tie off the stern and park the wheel to do it themselves. An
+early release works too if they can control the loose bow with the boat
+hook. Keep it recoverable against the landing's outer posts. Accept any
+way to clear the sweep and secure the road. No required helper, sequence
+or perfect parking. Swap jobs freely. Keep real shortcuts and solo play.
+
+Target about 3 minutes including discovery, leaving roughly a minute of the
+40–44 story slot for boarding and travel. Estimate only. Check the water
+depth, boat clearance and travel time before committing to dimensions.
+Keep the four-minute stronger current, no flooding or restart.
+
+### Choices
+
+1. A tow the boat round with the bridge (pick), B free it while stationary
+   and move it aside first. A gives both people a changing problem.
+2. A Naresh takes the hook on cue (pick), B keep him on the brake.
+   Honour clear orders either way. Replace the forced interruption.
+- S1. A yes (pick), B no. He waves at the empty boat. A little head pops
+  up. He was waving at a heron. It steps onto the bow as the rope goes slack.
+- S2. A yes (pick), B no. Leave the boat where they put it. On the drive
+  across they can look down at their own handiwork, even a crooked parking job.
+
+### Existing game, source inspection only
+
+Story.gd end_f4 uses the van near swing_near. DevMenu.gd jumps straight
+to swing_controls. LevelPlaces.gd gives both banks ramps, SwingBridge.gd
+puts both wheels and lever south of the 22 m gap and blocks both ends.
+The north ramp leads toward tunnel_in. Locking already advances the goal.
+Preserve a solid crossing after load and the approach from #13 even in
+pursuit. See LESSONS on the missing deck and ramp step. Leave online alone.
+
+Two identical holds take about 28 s together. One wheel plus lever also
+works. The forced wave conflicts with newer NARESH.md orders. #13 just
+used brake duty, #12 lifted a load and #11 timed a heave to waves. Here
+players steer by changing the angle of two ropes. No second crane or
+timed button press. The boat is new gameplay, currently only a line from
+Naresh in this script. F5 and the old wave check remain pending decisions.
+
+### Gate 2 approved Dec 19, user "ur picks" accepts all ten A options
+
+| Job | A (pick) | B | Check |
+|---|---|---|---|
+| 1 Game designer | Any clear, bolted crossing counts | Boat must also be tied up | Crooked, early release, obstructed |
+| 2 Level designer | Recess beside south approach | Separate downstream jetty | Reach, sight lines, both ramps |
+| 3 Boat designer | Walk the rope around posts to change pull | One fixed reel | Broadside, slack, tide, recovery |
+| 4 Gameplay programmer | Wheel has a parking catch | Wheel holds whenever released | Solo swap, drift, real lock |
+| 5 Companion designer | After a jam, retry on cue | Retry as soon as slack | Early, late, corrected, manual |
+| 6 Environment artist | Tyres and worn rope paths | Add painted guide lines | Both views at dusk |
+| 7 Animator | Heron hops to a post when boat bumps | Flies away | Gentle, bump, no camera cut |
+| 8 Sound designer | Rope creak and chain clank | Add shouted timing calls | See and hear slack and release |
+| 9 Save programmer | Restore mid-turn including orders | Resume at last safe mooring | Reload jam, release, lock, parking |
+| 10 Tester | Show a mistake and recovery in review | Clean crossing only in review | Verify both routes regardless |
+
+Local split-screen only, preserve online. First inspect current game, then try
+full-size swing and recovery before character detail. Normal speed for motion,
+solo, orders, saves, #13 arrival including pursuit, F1, departure toward tunnel
+and recorded walk. Fast only for isolated rules after matching normal speed.
+Measure first run. No full run. Retain old checks pending explicit reconciliation.

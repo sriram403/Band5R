@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 19. Estuary, local g22
+
+EstuaryBridge extends SwingBridge for the local game. EstuaryRope,
+EstuaryBoat, Naresh, south rail, story, puzzle jump and journal change
+together. Keep online and --legacy-swing on the original mechanism.
+Risks include a blocked walk, tight line releasing, drifting while parked,
+orders lost on load, unusable van ramps and repeat play. See jobs14/checks.md.
+GPT-6.3 Astra built and checked the changes.
+
 ## Dec 13. Salt pans, local crossing
 
 SaltPans and SaltCart add a rail-mounted windbreak, two-person release,

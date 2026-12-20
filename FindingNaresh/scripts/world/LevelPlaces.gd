@@ -315,6 +315,9 @@ func _road_bridge(road_name: String, key: String, swing := false) -> void:
 		root.add_child(slab)
 		body.add_child(_box_shape(sz, xf))
 		for sd in [-1.0, 1.0]:
+			# Walk out onto the landing through the south rail.
+			if swing and SwingBridge.boat_crossing() and sd > 0 and i < span[span.size() / 2] and b.distance_to(mid_at) < 16.0 and not Plant.on("estuary_rail"):
+				continue
 			var rx := xf.translated_local(Vector3(sd * (Landscape.ROAD_HALF + 0.35), 0.6, 0))
 			var r := Build.box(Vector3(0.15, 0.9, sz.z), rail)
 			r.transform = rx
@@ -342,7 +345,7 @@ func _road_bridge(road_name: String, key: String, swing := false) -> void:
 		root.add_child(Build.cyl(0.9, 9.0, deck_mat, road.point(gi) + Vector3.DOWN * 4.6, Vector3.ZERO, 10, "Pier"))
 	poi[key] = road.point(mid)
 	if swing:
-		var sb := SwingBridge.new()
+		var sb: SwingBridge = load("res://scripts/puzzles/EstuaryBridge.gd").new() if SwingBridge.boat_crossing() else SwingBridge.new()
 		sb.name = "SwingBridge_" + key
 		world.add_child(sb)
 		sb.setup(self, road, mid)

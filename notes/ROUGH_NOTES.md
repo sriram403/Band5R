@@ -1,5 +1,27 @@
 # Rough notes: everything learned, as it happens
 
+Dec 20 #14. The landing is at positive local Z and lower road indices.
+Opening the rail on higher indices left the walk to the van blocked.
+The staged drive missed that. Use both the rail probe and the walk back.
+Check the Movie Maker dimensions separately from the window.
+
+Dec 19 #14. The coast river surface measured 22.56 m below the bridge,
+so the boat needed a retained basin. Borderless gave 1920x1061. Private
+fullscreen gave the requested 1920x1080. Old P2 spawn met the wheels
+directly. Check both routes and first views. Jumping just the angle to 65
+left the hull behind. Turn the real wheel to get slack. A one-choice
+command returned false before release even though Naresh did the job.
+Use the quick tap for a first option and verify its effect.
+
+Dec 19. PowerShell piped curly quotes to Python as question marks. Fixed
+the example with plain quotes and verified the linked file. Inspect the
+rendered diff separately before committing. Gate 1 format now in game-dev v19.1.
+
+Dec 19 #14. I compressed Gate 1 into job bullets and choices. The user
+prefers the #12 The Last Catch example. Tell the scene in order, show
+both players side by side at each beat and explain what feels different.
+Format feedback only. No puzzle decision yet.
+
 Dec 19 #13. A direct walk from the guide to the passenger door hit the
 truck that had just been shifted. Return to the cleared road first.
 Leaving the rail stop immediately made the watcher turn. The bridge

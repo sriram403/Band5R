@@ -550,6 +550,25 @@ it turns your way.
 
 ### 14. The swing bridge
 
+Local g22, Dec 19. F1 > Puzzles > 14. The swing bridge. Try it first
+without reading the steps. Either player can take either job.
+
+1. Look at the chain beside the road and use V to ask Naresh to wait.
+2. Take the stern rope from the middle post with E or pad X. Move along
+   the planks to pull from different angles. Aim over open water and hold
+   E or X to haul. Crouch while holding to pay out. Tap at a post to tie
+   off. Crouch and tap on a post to take a turn around it.
+3. The other player holds the CLOSE wheel. If the boat jams, tap the red
+   catch to park. Haul towards the outer post, tie off and free the catch.
+4. As the boat turns alongside, ease BACK until the front rope goes slack.
+   Park. Tap V on Naresh to pull. If he reports tension, ease back again
+   and give a fresh cue. You can also pull the chain yourself.
+5. Free the catch and close the bridge. Check the barriers lift away, the
+   tunnel objective appears and you can drive across with everyone aboard.
+   Try loading during the turn and after parking. Check the boat stayed put.
+
+#### Original online / --legacy-swing version
+
 **Getting there:** F1 → Puzzles → **14. The swing bridge**.
 
 **The idea:** two wheels turn the span, but only while someone holds the

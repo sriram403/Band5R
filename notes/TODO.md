@@ -6,7 +6,7 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] #14 Estuary bridge. Inspect F5 and propose Gate 1.
+- [~] #14 built and recorded Dec 20. Await player review. See jobs14/checks.md.
 - [x] #13 Salt pans approved Dec 19. Local de27f3d. See jobs13/checks.md.
 - [x] #12 companion flow on g22. home12 passed rescue through departure.
 - [x] User moved on after #12 walkthrough. No merge or push authorized. See jobs12/checks.md.

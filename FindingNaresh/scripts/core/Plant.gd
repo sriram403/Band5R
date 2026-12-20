@@ -6,6 +6,10 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   estuary_rail   no opening between road and dock
+##   estuary_order  offer unusable hold command on catch
+##   estuary_catch  parked wheel lets the bridge drift
+##   estuary_chain  a taut bow rope releases
 ##   salt_phone     using the phone also drives the windbreak
 ##   salt_short     the visible beam stops at 99 metres
 ##   salt_chase     the far line ignores an escape after detection

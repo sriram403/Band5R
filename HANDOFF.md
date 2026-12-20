@@ -1,3 +1,12 @@
+# LIVE STATUS Dec 20 11.57 IST. #14 local g22 awaits player review.
+Resumed 11.53. Gates 1 and 2 all A. See design/PUZZLE_CHANGES.md section
+14 and notes/jobs14/checks.md. GPT-6.3 Astra built, tested and reviewed.
+Watch appdata/videos/bridge14/bridge14.mp4 (59.6 s). Play.bat > F1 >
+Puzzles > The swing bridge. Stop for player feedback. No push, merge,
+checkout or deletion. No runs active. Leave PersonnelBasket.gd.uid and
+SaltCart.gd.uid untouched. FindingNaresh/_shots14 holds old baseline images.
+Use the #12 scene format in game-dev for future proposals.
+
 # LIVE STATUS Dec 19 14.29 IST. #13 approved. #14 estuary bridge Gate 1 next.
 User chose A, approve #13 and move on. Local g22 de27f3d. No push or merge.
 Inspect F5 and propose #14 only. Await Gate 1 before roles and Gate 2 before build.

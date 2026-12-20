@@ -17301,7 +17301,238 @@ func salt_careful_crossing() -> bool:
 
 
 ## F5, the estuary bridge and R3 the three-hand swing bridge. `tools/run_test.sh swing`
+func t_estuary_approach() -> void:
+	# The last known clear road on the salt-pans walk, then real driving.
+	boot.dev_menu.run("jump",boot.story.index_of("salt_pans"))
+	await wait(0.5)
+	var sb = get_tree().get_first_node_in_group("estuary_boat_bridge")
+	var road: Route = boot.builder.network.road("coast_road")
+	await van_to(Vector3(1590,5,-1250))
+	await seat_p1_driver()
+	await wait(0.6)
+	check(boot.story.current().id=="end_f4","south approach starts on bridge objective")
+	var fuel := camper().fuel
+	await engine_on()
+	var stop: Vector3 = sb.pivot-sb._fwd*28
+	await drive_until(road,int(road.nearest(stop.x,stop.z).index),func(): return camper().global_position.distance_to(stop)<3,44,52)
+	check(boot.story.current().id=="swing" and sb._tide_on and sb.barriers.visible and camper().fuel<fuel and camper().global_position.distance_to(stop)<10,"drive from salt exit keeps fuel use and activates bridge")
+
+
+func t_estuary_rules() -> void:
+	var sb = get_tree().get_first_node_in_group("estuary_boat_bridge")
+	boot.dev_menu.play_puzzle(13)
+	await wait(0.6)
+	var n := nz()
+	check(sb != null and boot.story.current().id == "swing", "F1 starts the boat crossing")
+	if sb == null:
+		return
+	log_line("landing %s P1 %s P2 %s van %s" % [sb.pivot,sb.dock.to_local(p1().global_position),sb.dock.to_local(p2().global_position),sb.dock.to_local(camper().global_position)])
+	check(n.jobs_for(p1(),sb.brake,sb.brake.global_position).is_empty(),"parking catch has no ineffective hold order")
+	var ray := PhysicsRayQueryParameters3D.create(sb.dock.to_global(Vector3(2.7,0.65,14.7)),sb.dock.to_global(Vector3(6,0.65,14.7)),1)
+	check(sb.dock.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"south rail is open at landing height")
+	check(not sb.pull_chain() and not sb.boat.released,"taut line refuses the chain")
+	sb.angle = 68.0
+	sb._park(null)
+	await wait(0.4)
+	check(is_equal_approx(sb.angle,68.0),"parking catch holds against drift")
+	sb._park(null)
+	sb.tide = 1.0
+	var before: float = sb.angle
+	await wait(1.0)
+	check(sb.angle-before > 4.5,"high tide doubles drift")
+	sb.match_story()
+	sb._park(null)
+	n.command(p1(),"bridge_wait",sb.chain)
+	var ready := await until(func(): return n.job == "bridge" and n.job_step==1,6)
+	check(ready,"Naresh walks from jump to chain")
+	if not ready:
+		log_line("position %s goal %s job %s" % [sb.dock.to_local(n.global_position),sb.chain.stand_point(),n.job])
+		return
+	n.command(p1(),"bridge_pull",sb.chain)
+	check(n.job_step==2 and not sb.boat.released,"Naresh waits for a fresh cue after jam")
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	sb.rope.length=4
+	sb.angle=23
+	n.command(p1(),"follow")
+	SaveGame.apply(boot,snap)
+	await physics_frames(5)
+	check(sb.parked and sb.angle==90 and sb.rope.length==12 and n.job=="bridge" and n.job_step==2,"journal restores catch, angle, rope and pending cue")
+	sb._park(null)
+	for i in 260:
+		sb.crank_a.work_by(p1(),1.0/60)
+		await physics_frames(1)
+		if sb.boat.bumped:
+			break
+	await until(func(): return sb.boat.slack,4)
+	log_line("after easing: angle %.1f bow %s" % [sb.angle,sb.boat.bow])
+	check(sb.boat.slack and not sb.boat.released,"slack alone never executes an old cue")
+	check(sb.pull_chain() and sb.boat.released,"human releases loose bow")
+	await physics_frames(6)
+	check(n.job!="bridge","manual takeover dismisses chain duty")
+	sb._lock(false)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	var parked_at: Vector3 = sb.boat.bow
+	boot.dev_menu.play_puzzle(13)
+	await physics_frames(5)
+	check(not sb.locked and not sb.boat.released and sb.barriers.visible,"replay resets crossing")
+	SaveGame.apply(boot,saved)
+	await physics_frames(5)
+	check(sb.locked and not sb.barriers.visible and sb.boat.bow.distance_to(parked_at)<0.02 and sb.span.global_basis.z.dot(-sb._fwd)>0.99,"save restores real span and actual parking spot")
+
+
+func t_estuary14() -> void:
+	var sb = get_tree().get_first_node_in_group("estuary_boat_bridge")
+	boot._on_joy_changed(0,true)
+	var p := p1()
+	var q := p2()
+	var n: Naresh
+	var picked := await menu_pick("Puzzles","The swing bridge")
+	await wait(0.8)
+	n = nz()
+	check(picked and sb != null and boot.story.current().id=="swing","Puzzles opens at the landing")
+	if sb == null or not picked:
+		return
+	var xf: Transform3D = sb.dock.global_transform
+	await look_at_point(p,sb.boat.to_global(sb.boat.bow))
+	await look_at_point(q,sb.boat.to_global(sb.boat.stern))
+	await wait(1.2)
+	await shot("estuary_arrival")
+	log_line("P1 %s P2 %s Naresh %s" % [sb.dock.to_local(p.global_position),sb.dock.to_local(q.global_position),sb.dock.to_local(n.global_position)])
+	var order := await naresh_job(p,sb.chain.global_position,"bridge_wait")
+	check(order,"V orders Naresh to wait at the chain")
+	if not order:
+		await shot("estuary_order")
+		return
+	var reached := await pad_walk_to(q,xf*Vector3(11.65,0.22,12.35),0.45,5)
+	reached = reached and await pad_walk_to(q,xf*Vector3(10.5,0.22,12.1),0.35,5)
+	check(reached,"P2 walks out onto landing")
+	if not reached:
+		await shot("estuary_path")
+		return
+	await look_at_point(q,boot.builder.poi["swing_rope"])
+	await pad_tap(JOY_BUTTON_X)
+	await wait(0.25)
+	check(sb.rope.holder==q,"P2 takes stern rope: "+q.prompt_text)
+	if sb.rope.holder!=q:
+		await shot("estuary_post")
+		return
+	await walk_to(p,xf*Vector3(8.0,0.22,12.05),"wheel",0.32,5.0)
+	await look_at_point(p,sb.crank_a.global_position)
+	await look_at_point(q,sb.boat.to_global(sb.boat.bow))
+	await shot("estuary_wheel")
+	check(p.current_target==sb.crank_a and n.job_step==1,"P1 at closing wheel, Naresh ready")
+	if p.current_target!=sb.crank_a or n.job_step!=1:
+		return
+	key(KEY_E,true)
+	var caught := await until(func(): return sb.boat.bumped,8)
+	key(KEY_E,false)
+	check(caught and not sb.locked,"boat wedges before the bridge can shut")
+	if not caught:
+		return
+	await look_at_point(p,sb.brake.global_position)
+	await tap(KEY_E)
+	await shot("estuary_jam")
+	check(sb.parked,"operator parks at jam")
+	if not sb.parked:
+		return
+	await pad_walk_to(q,xf*Vector3(14.8,0.22,11.9),0.4,5)
+	await look_at_point(q,xf*Vector3(13,-0.6,5))
+	pad_button(JOY_BUTTON_X,true)
+	var hauled := await until(func(): return sb.rope.length<2.6,6)
+	pad_button(JOY_BUTTON_X,false)
+	check(hauled,"P2 hauls at outer post, %.2f m" % sb.rope.length)
+	if not hauled:
+		await shot("estuary_haul")
+		return
+	await look_at_point(q,boot.builder.poi["swing_rope_outer"])
+	await pad_tap(JOY_BUTTON_X)
+	await wait(0.25)
+	check(sb.rope.post==2 and sb.rope.holder==null,"tie off at the outer post")
+	await look_at_point(q,sb.boat.to_global(sb.boat.bow))
+	await tap(KEY_E)
+	await look_at_point(p,sb.crank_a.global_position)
+	key(KEY_E,true)
+	var turned := await until(func(): return sb.angle<=46,8)
+	key(KEY_E,false)
+	await shot("estuary_turn")
+	check(turned,"bridge tows boat into the berth: %.1f" % sb.angle)
+	if not turned:
+		return
+	await look_at_point(p,sb.crank_b.global_position)
+	key(KEY_E,true)
+	var slack := await until(func(): return sb.boat.slack,4)
+	key(KEY_E,false)
+	await look_at_point(p,sb.brake.global_position)
+	await tap(KEY_E)
+	check(slack and sb.parked,"reverse eases the line")
+	await look_at_point(q,sb.boat.to_global(sb.boat.bow))
+	var pulled := await naresh_job(p,n.global_position+Vector3.UP,"bridge_pull",true)
+	await wait(0.6)
+	check(pulled and sb.boat.released,"Naresh drops bow rope on cue")
+	await shot("estuary_release")
+	if not sb.boat.released:
+		return
+	await look_at_point(p,sb.brake.global_position)
+	await tap(KEY_E)
+	await look_at_point(p,sb.crank_a.global_position)
+	await look_at_point(q,sb.boat.to_global(sb.boat.bow))
+	key(KEY_E,true)
+	var home := await until(func(): return sb.locked,16)
+	key(KEY_E,false)
+	await wait(0.4)
+	check(home and boot.story.current().id=="end_f5","span bolts and points to the tunnel")
+	await look_at_point(p,sb.pivot)
+	await shot("estuary_home")
+	if home:
+		await _estuary_depart(sb,p,q,n,xf)
+
+
+func t_estuary_exit() -> void:
+	var sb = get_tree().get_first_node_in_group("estuary_boat_bridge")
+	boot._on_joy_changed(0,true)
+	boot.dev_menu.play_puzzle(13)
+	await wait(0.6)
+	sb.boat.park()
+	sb._lock(false)
+	await place_player(p2(),sb.dock.to_global(Vector3(14.8,0.28,11.9)),0)
+	await _estuary_depart(sb,p1(),p2(),nz(),sb.dock.global_transform)
+
+
+func _estuary_depart(sb,p: PlayerRig,q: PlayerRig,n: Naresh,xf: Transform3D) -> void:
+	var road: Route = boot.builder.network.road("coast_road")
+	var far: Vector3 = sb.pivot+sb._fwd*40
+	await look_at_point(q,sb.boat.to_global((sb.boat.bow+sb.boat.stern)*0.5))
+	await wait(1.2)
+	var path_ok := await walk_to(p,xf*Vector3(3.1,0.22,14.75),"leave landing",0.5,5)
+	check(path_ok,"opening in south rail gives access to road")
+	path_ok = path_ok and await walk_to(p,xf*Vector3(-2.2,0.22,18.3),"cross road",0.6,5)
+	path_ok = path_ok and await walk_in_driver(p)
+	check(path_ok,"P1 walks to driver door")
+	if not path_ok:
+		await shot("estuary_driver")
+		return
+	path_ok = await pad_walk_to(q,xf*Vector3(4,0.22,14.8),0.45,8)
+	path_ok = path_ok and await pad_in_passenger(q)
+	check(path_ok,"P2 returns from outer post to passenger door")
+	if not path_ok:
+		await shot("estuary_passenger")
+		return
+	var aboard := await until(func(): return n.state==Naresh.State.SEATED,12)
+	check(aboard,"all three aboard")
+	if not aboard:
+		await shot("estuary_pickup")
+		return
+	await engine_on()
+	await drive_until(road,int(road.nearest(far.x,far.z).index),func(): return camper().global_position.distance_to(far)<8,30,30)
+	key(KEY_W,false)
+	check(camper().global_position.distance_to(far)<12 and camper().global_position.y>Landscape.SEA_Y+1,"van drives across both ramps")
+	await shot("estuary_across")
+
+
 func t_swing() -> void:
+	if SwingBridge.boat_crossing():
+		await t_estuary14()
+		return
 	var st: Story = boot.story
 	var sb := get_tree().get_first_node_in_group("swing_bridge") as SwingBridge
 	check(sb != null and sb.crank_a != null and sb.brake != null, "the estuary bridge: a swing span, two cranks, a brake lever, a tide gauge")

@@ -1,5 +1,7 @@
 # How we test the game: the method, version by version
 
+Dec 20. Estuary proof in jobs14/checks.md. Use both the exit walk and the drive. Verify Movie Maker reports 1920x1080 and restore viewport settings.
+
 Dec 19. Local salt crossing checks and observed limitations in
 jobs13/checks.md. Use a dedicated output folder for each new take.
 Verify the desktop, Movie Maker dimensions and lane identities before

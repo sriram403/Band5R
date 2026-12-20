@@ -35,7 +35,7 @@ const PUZZLES := [
 	["The upturned boat", "drum", "", "An upturned fishing boat hides a 40 L fuel drum on the sand. Untie the bow rope, brush away the wet sand berm, pry the rim to tuck three palm rollers under, and launch her with Naresh and a rising wave."],
 	["The fishing village (the decoy)", "village", "", "Naresh as bait on the jetty; the roof key; his refuel mistake."],
 	["The salt pans", "salt_pans", "", "Red light, green light with the gantry's watcher."],
-	["The swing bridge", "swing", "", "Two wheels and the held brake; he lets go once."],
+	["The swing bridge", "swing", "", "Turn the span back across the estuary."],
 	["The rail tunnel", "tunnel", "", "The flood gate, the dark gallery, the flare gun, the push start."],
 	["The radio mast", "mast", "", "The generator, the three dishes, Naresh's crank, the creatures."],
 ]
@@ -794,6 +794,11 @@ func go_to_step(id: String) -> String:
 		van_to(road.point(i0), atan2(-road.forward(i0).x, -road.forward(i0).z))
 		c.repair_all()
 		at = c.global_transform * Vector3(-3.2, 0, -1.0)
+	elif id == "swing" and SwingBridge.boat_crossing():
+		var sb := get_tree().get_first_node_in_group("swing_bridge") as SwingBridge
+		van_to(sb.pivot - sb._fwd * 27.0, atan2(-sb._fwd.x,-sb._fwd.z))
+		c.repair_all()
+		at = poi["swing_controls"]
 	elif id == "photo":
 		_photo_jump()
 		return String(spec[1])
@@ -816,6 +821,16 @@ func go_to_step(id: String) -> String:
 		van_to(van_spot(at + Vector3(-18, 0, 6)), 0.0)
 		c.repair_all()
 	teleport(at)
+	if id == "swing" and SwingBridge.boat_crossing():
+		var landing = get_tree().get_first_node_in_group("estuary_boat_bridge")
+		var mate: PlayerRig = boot.players[1]
+		mate.global_position = landing.dock.to_global(Vector3(11.7,0.26,13.9))
+		for pl in boot.players:
+			var delta: Vector3 = landing.boat.to_global(landing.boat.stern)-pl.global_position
+			pl.yaw = atan2(-delta.x,-delta.z)
+			pl.rotation.y = pl.yaw
+			pl.pitch = -0.28
+			pl.reset_physics_interpolation()
 	if id == "village" and FishingVillage.use_harbour():
 		for player: PlayerRig in boot.players:
 			if player.index == 1:

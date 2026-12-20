@@ -1,5 +1,10 @@
 # Lessons: building a game with AI models (and in general)
 
+Dec 20 #14. A van crossing alone missed a rail blocking the walk back
+from the landing. Prove the transition on foot, board all three, then
+drive. Check the actual command list too. A spring lever converted into
+a catch still offered Naresh a hold action that could do nothing.
+
 Dec 13 #13. Distinct data folders alone do not separate two tests.
 The lane stop tool reads the process arguments. Give simultaneous
 headless and recorded tests distinct lane arguments as well. When
