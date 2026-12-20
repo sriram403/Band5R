@@ -1,6 +1,6 @@
 # Master prompt: Finding Naresh — Bessi and the 5 Roses (continue to completion)
 
-**Current 2026-12-20.** #14 local on g22, both gates agreed, awaiting player review. See jobs14/checks.md. #13 approved.
+**Current 2026-12-20.** #14 approved locally on g22. See jobs14/checks.md. Next #15 rail tunnel Gate 1, TEST_MILESTONE_F.md F6.
 
 **Previous.** #12 on commands/g22. home12 passed rescue through safe repeat, work and departure. See repeat12 for two whistle recalls, afterjob12 for the post-winch detour and wander12 for the no-order rescue. Await player review.
 See [the handoff](handoff_village.md) and

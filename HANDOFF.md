@@ -1,3 +1,11 @@
+# LIVE STATUS Dec 20 13.43 IST. #14 approved. #15 rail tunnel Gate 1 next.
+User chose A to approve the bridge and move on. Local commands/g22 6b899e7.
+Inspect F6, the approach from the bridge and the exit toward the radio mast.
+Prepare the #12 scene format proposal with the current game-dev workflow.
+Wait for Gate 1 approval before roles, Gate 2 agreement before building.
+No push, merge, checkout or deletion. No runs active. Preserve the baseline
+shots and both untracked UIDs listed below. See notes/jobs14/checks.md.
+
 # LIVE STATUS Dec 20 11.57 IST. #14 local g22 awaits player review.
 Resumed 11.53. Gates 1 and 2 all A. See design/PUZZLE_CHANGES.md section
 14 and notes/jobs14/checks.md. GPT-6.3 Astra built, tested and reviewed.
