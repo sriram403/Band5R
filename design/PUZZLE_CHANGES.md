@@ -2464,3 +2464,93 @@ stop and take cover. His family still never mention the friend (RETURN 3).
 - S1. A yes, B no. Generator coughs, a head-butt kicks it back to life.
 - S2. A yes, B no. Afterwards all three can sit on the platform and watch
   the storm leave.
+
+### Gate 2 role view, Dec 22, Claude Opus 5.6. AWAITING ANSWERS
+
+Read from source plus f7.mp4 1:40 to the end. Nothing run. "Unproven" = not seen
+in a game.
+
+Facts that change the build:
+- RadioMast DISH_Y 17.4 / 18.2 / 19.0 hang under the deck (PLAT_Y 20). Nobody on
+  the platform can see or reach one. Move each to its own corner post outside
+  the rail. Sightlines were tested from the centre, so retest from each corner.
+- Deck is 4.4 m square with the trunk through it. Too small for cage, pins and
+  three people. About 7 m.
+- Ladder needs empty hands. Flare gun stays with the ground player.
+- A creature catches within 1.5 m in 3D, so not a climber at the top. It can
+  still see and chase one (no height limit), then waits below. Unproven.
+- Generator noise is emitted as "engine". Creature._listen turns that into van
+  interest and returns, so within 70 m they leave for the van on the road and it
+  heats up. t_mast sets both dormant, so no check covers it. Unproven in play.
+- FlareGun: rises 24 m, light range 70 m, scares within 80 m for 90 s. It cannot
+  show a tower 2.3 km off. Needs a cloud bank it lights from inside.
+- Storm.zone_fn covers only the old roads. Turned on here it ends the view at
+  85 m and wets the road. Use a hilltop-only wind, rain and strike.
+- RadioMast._done sets mood 0.5 once. StormFront._physics_process puts it back
+  to 0.3 next tick. The clouds never break. Homecoming HOME_MOOD 0.7 has the
+  same fault, its West Road sun sets the target every tick.
+- Naresh: hold jobs work and block random acts. The order list only exists
+  within 120 m of the harbour. He has no ladder code. A load turns JOB into WAIT
+  (the tunnel saves its own). can_be_taken when no player is within 12 m in 3D,
+  so a climber does not count as company.
+- Head-butt hook (on_headbutt) and TogetherSeat exist. Solo held keys survive
+  TAB, shown in the tunnel.
+- Mast saves only flags: generator on, each dish done, all done.
+- Cranks turn one way only at 8 deg/s.
+
+| Job | A (pick) | B | Check |
+|---|---|---|---|
+| 1 Game designer | Dishes in any order | Fixed order 1, 2, 3 | All six orders, no climber, no flares, no Naresh |
+| 2 Level designer | Power and radio a few steps from the cranks | All at one desk | Reach and sight from both views, 12 m to Naresh |
+| 3 Creature designer | Drift off while he talks, return when he stops | Leave for good | Real noise, chase under the mast, van left alone |
+| 4 Companion designer | He holds the button, players cue each line | Lines run on their own | Early, late, corrected, no cue, taken |
+| 5 Environment artist | Sit on the platform edge, legs over | A bench | Three seated, both views, get up safely |
+| 6 Animator | He nods and waves at people who can't see him | Stands still | Seen from desk and from above, orders kept |
+| 7 Lighting and weather | Storm on the hilltop only | Down to the road too | Beacons visible, cloud bank, light really returns |
+| 8 Sound designer | Crackly voice-like sound with her words as text | Recorded voice | Heard at desk and top, muted play |
+| 9 Writer | His last line is his own | Word for word to the end | Every cue, order and interruption |
+| 10 UI designer | No countdown, read the world | Small warning sign | Spot it from both places, muted, single view |
+| 11 Gameplay programmer | Alone with TAB the warning lasts 10 s | Same 5 s | Solo from each position |
+| 12 Save programmer | Resume in place, next strike not before 20 s | Back to the foot, done dishes kept | Reload mid-turn, mid-call, mid-warning, seated |
+| 13 Tester | Video shows one missed strike and recovery | Clean run | Both run regardless |
+| 14 Producer | Prove climb, wind, pin and strike full size first | Start with the call | Go on only after a playable pass |
+| 15 Who builds | GPT 6.3 Astra (roster default) | Claude Opus 5.6 | Fresh reviewer either way |
+
+Rules to build:
+- Cranks turn both ways. Quiet about 5 deg/s, full about 12. Dish 3 only holds
+  at full. Starting values, tune in play.
+- Without a climber: rocking dish 1 tears the cable (loud). Dish 2 held through a
+  lull catches by itself. Dish 3 waits for lightning on the screen.
+- First strike lands with everyone on the ground, as a demonstration. At most one
+  per dish. None while anyone is on the ladder. Never throws anyone off.
+- Earth switch stops cranks, radio and noise. Throw it back, no new pull start.
+  The S1 cough comes once, a head-butt or the cord clears it.
+- Call text (choice in brackets, he repeats the words exactly):
+  Any first dish: [Is anyone there?] Naresh "Is anyone there?"
+  Home dish: Mother "Naresh?" [Tell her you're all right] Naresh "You're all
+  right." Mother "I know I am. Where are you?" Static.
+  All three: [Say we're bringing you home] Naresh "We're bringing you home."
+  Mother "I am home." Then his own: "I'm coming home, Amma." Mother "I'll watch
+  the road." Homecoming already opens the door before he reaches it.
+  The call never blocks the dishes. No friend, from anyone on the radio.
+- Afterwards Naresh climbs up if invited. Needs new climbing. No timer.
+- Online and --legacy-mast keep the old mast and all old t_mast checks,
+  including his wrong-way first turn, which also stays when he cranks here.
+
+Test plan. Normal speed for anything that moves, sounds, hunts or saves. Fast only
+for fixed rules, after one matching normal-speed pass. Minutes are guesses.
+1. Prove first, normal, ~5 min a try: climb, unhook, turn in wind, pin in a lull,
+   strike with cage and earth switch, full size at the real mast. If aiming or the
+   wind is no fun or a corner can't see its target, stop and redesign.
+2. Creatures, normal, ~5 min: awake, quiet and loud, call on and off, climber as
+   bait, flare, van untouched below. Never set dormant.
+3. Rules, fast after a match, ~3 min: six orders, no climber / flares / Naresh.
+4. Call, normal, ~4 min: every cue, cut mid-line by the switch, taken mid-call.
+5. Saves, normal, ~5 min: five points, then once after a full restart.
+6. Solo with TAB, normal, ~8 min: whole puzzle.
+7. Join-up, normal, ~5 min: out of the tunnel carrying the gun with its real shots,
+   up the hill, down to the van, light still up at Naresh's door.
+8. Frame rate with storm and screen, both views, ~2 min. Goal 110 or more.
+9. Recorded walk, normal, 6-9 min of play, 1920x1080, watched before sending.
+Plant each fault back: van lure, light reset, dish under deck, strike on the
+ladder, call lost on load, wind moving a pinned dish. No full run.

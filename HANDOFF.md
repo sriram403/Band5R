@@ -1,3 +1,9 @@
+# LIVE STATUS Dec 22. #16 Gate 2 role view shown, awaiting answers.
+Claude Opus 5.6 wrote it from source, no runs. See design/PUZZLE_CHANGES.md
+section 16, 15 A / B picks, facts, call text and test plan. Record the replies
+there, then build in the order of the test plan. Pick 15 decides who builds.
+No build, push or merge before the reply. Leave _shots14 and every *.gd.uid.
+
 # LIVE STATUS Dec 22. #16 Gate 1 all A. Gate 2 role view in a new thread.
 User "ur pics, show me the role by role plan in a new thread". Show the role
 view and test plan from design/PUZZLE_CHANGES.md section 16, then wait.

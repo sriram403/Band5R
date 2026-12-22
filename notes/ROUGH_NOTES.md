@@ -420,6 +420,13 @@ read it before starting something similar.**
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
 
+- Dec 22 #16. Gate 1 assumed a climber could work on the dishes and that the
+  generator brought the creatures to the mast. In the code the dishes hang under
+  the deck, and "engine" noise only sends creatures to the van. t_mast sleeps
+  them, so it never showed. Also the ending light is reset a tick later. Habit:
+  before Gate 1, check reach, senses and lasting effects in code, and distrust a
+  pass that switched the danger off.
+
 - Dec 22 #15. Assumed the clean2 flare failure (26 m, was 32) was a loose
   number. lamp_flee showed the watcher fleeing diagonally into the slotted
   wall, 1.4 m in 3 s. It now flees along the passage. Habit: when a pass and
