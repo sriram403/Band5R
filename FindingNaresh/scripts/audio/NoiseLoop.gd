@@ -51,12 +51,16 @@ func _process(delta: float) -> void:
 	var goal := 0.0 if Sfx.muted else target
 	_gain = lerpf(_gain, goal, clampf(delta * 4.0, 0.0, 1.0))
 	var frames := _playback.get_frames_available()
-	if _gain < 0.002 and goal == 0.0:
+	if (_gain < 0.002 and goal == 0.0) or not _in_earshot():
 		# silent: feed zeros in one call instead of a per-sample loop
 		var z := PackedVector2Array()
 		z.resize(frames)
 		_playback.push_buffer(z)
 		return
+	# A little each frame: filling all that is free made every loop work in the
+	# same frame (30 ms hitches on the radio hill). Past half empty, fill it all.
+	if not Plant.on("noise_bursts") and frames < int(MIX_RATE * 0.15):
+		frames = mini(frames, int(delta * MIX_RATE * 1.4) + 32)
 	for _i in frames:
 		var n := _rng.randf_range(-1.0, 1.0)
 		var v := 0.0
@@ -115,3 +119,23 @@ func _process(delta: float) -> void:
 					_phase -= 1000.0
 		var s := clampf(v * _gain, -1.0, 1.0)
 		_playback.push_frame(Vector2(s, s))
+
+
+## False when everyone listening is past the distance the player itself goes
+## silent at: no need to work out samples nobody can hear.
+func _in_earshot() -> bool:
+	var p3 := _player as AudioStreamPlayer3D
+	if p3 == null or p3.max_distance <= 0.0 or Plant.on("noise_far"):
+		return true
+	var known := false
+	for v in get_tree().get_nodes_in_group("player"):
+		var rig := v as PlayerRig
+		if rig == null or rig.cam == null or not rig.cam.is_inside_tree():
+			continue
+		var cam := rig.cam.get_viewport().get_camera_3d()
+		if cam == null:
+			continue
+		known = true
+		if cam.global_position.distance_to(global_position) < p3.max_distance + 5.0:
+			return true
+	return not known

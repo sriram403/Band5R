@@ -51,3 +51,27 @@ working state, report the gain and what is left.
   and nothing else running.
 - fpsprobe.py and fp2.py put a temporary probe in dev/PlayTest.gd. It is out
   again. Take any probe out before the commit.
+
+## Result, Dec 22, started 21.04 IST
+
+- Base repeated: 56 (clean card). Measured 38 to 57 through the job.
+- Trap: another thread's Unreal job used the card at 97% during one probe and
+  frames took 240 ms. Check nvidia-smi for other programs before each speed
+  run. It may explain the earlier unexplained drop. Not proven.
+- Cause 1: not the trees. 2,706 small prop pieces (barn, fences, thickets)
+  stood mostly 1.2 to 3 km off, nearly all under 2 pixels, each drawn twice.
+  Fix: world/FarDetail.gd. Draw calls on the deck 5,263 to 2,013. Speed 100,
+  against 38 with plant far_detail_off run straight after.
+- Cause 2: about ten made-up hums filled their sound buffers in the same
+  frame, a 34 ms hitch around every tenth frame. Most were out of earshot.
+  Fix: audio/NoiseLoop.gd. mast_fps 132, 129, 127. With both hum plants 98,
+  which fails.
+- The Dummy sound driver used in tests asks for sound in big lumps, so the
+  hitch may be smaller on real speakers. The work saved is the same.
+- Pictures: appdata/mast16/look, deck, edge and ground, two directions each.
+  Same but for one thin band of far treetops, dark blobs before, green now.
+  Before, they were dark at six angles in a row. A fault of the fade band.
+- Passed: mast_fps, far_detail, noise_loops, audio, binoculars, bino_zoom,
+  mast_end, mast_rules, step_jumps. far_detail_off and noise_far each fail
+  their own check.
+- Not done: side by side speed, sound by ear, online, full run.

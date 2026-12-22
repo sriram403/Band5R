@@ -6,6 +6,9 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   noise_far     hums nobody can hear are worked out again (mast_fps)
+##   noise_bursts  every hum fills its whole buffer at once again (mast_fps)
+##   far_detail_off  every far-off board and rail is drawn again (mast_fps, far_detail)
 ##   mast_cloud_early  the storm cloud stands at the far tower from the start of the game
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done

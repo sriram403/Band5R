@@ -100,9 +100,13 @@ labels and hook stand from both views, and add detail to the tidal basin.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
-- Dec 22 #16. Frame rate on the radio mast hill 50 to 55, target 110; the old
-  mast there gives 65. The wide forest view costs most (5,480 draw calls).
-  Try joining far trees first. Check: mast_fps, which fails now.
+- Dec 22 #16. DONE. Frame rate on the radio mast hill, 50 to 130 (target 110).
+  See jobs16/hill_speed.md. Not measured: side by side view, two controllers.
+- Dec 22. Treetops 1.35 to 1.5 km off, in their fade band, can come out as
+  dark blobs (the outline drawn over the leaves). Green now in normal view,
+  still dark through binoculars. Try drawing the outline first.
+- Dec 22. Looking south east from the mast still makes about 4,080 draw calls
+  (was 10,256). Barn and thicket pieces lead. Join them if more is needed.
 - Dec 22 #16. Old mast run without a window: script error in
   Homecoming._end_card after the home scenario. File not changed by #16.
 

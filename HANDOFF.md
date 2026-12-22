@@ -1,3 +1,10 @@
+# LIVE STATUS Dec 22. Radio hill speed done, local g22.
+Started 21.04 IST with a 25 min limit, done inside it. mast_fps 132, 129, 127
+(was 50 to 56, target 110). FarDetail.gd and NoiseLoop.gd. Evidence in
+notes/jobs16/hill_speed.md. Next, ask first: joining g22 into main (files
+clash), then the one full run. No push or merge. No runs active.
+Leave _shots14 and every *.gd.uid.
+
 # LIVE STATUS Dec 22 21.05 IST. Radio hill speed, handed to a new thread.
 User "25 min, start with the step 1", "do it in a new thread". Task and facts
 in notes/jobs16/hill_speed.md. No game code changed for it yet. No runs active.

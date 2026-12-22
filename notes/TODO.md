@@ -6,6 +6,8 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
+- [ ] Ask the user: join g22 into main (files clash), then the one full run.
 - [x] #16 Radio mast, Call Home. Built 2be1651, approved Dec 22 ("okay all good here"). See notes/jobs16/checks.md.
 - [x] #15 The Last Lamp approved Dec 22. Local 19df9df. See notes/jobs15/checks.md.
 - [x] #14 Estuary bridge approved Dec 20. Local 6b899e7. See jobs14/checks.md.

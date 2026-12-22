@@ -18839,6 +18839,43 @@ func t_mast_fps() -> void:
 	check(fps >= 110.0, "frame rate in the storm at the desk and on the deck: %.0f" % fps)
 
 
+## Tiny far-off pieces are dropped, and come back while someone uses binoculars.
+func t_far_detail() -> void:
+	var far := boot.world.get_node("FarDetail") as FarDetail
+	await wait(0.5)
+	check(far.count() > 1000 and not far.all_drawn(), "tiny far-off pieces are not drawn: %d" % far.count())
+	p1().has_binoculars = true
+	mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await wait(1.0)
+	check(p1().cam.fov < p1().base_fov - 1.0 and far.all_drawn(), "all of them drawn through the binoculars")
+	mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await wait(1.0)
+	check(not far.all_drawn(), "and dropped again after")
+
+
+## Made-up hums: the near one never runs dry, one out of earshot costs nothing.
+func t_noise_loops() -> void:
+	var made := []
+	for off in [3.0, 500.0]:
+		var n := NoiseLoop.new()
+		n.kind = NoiseLoop.Kind.HUM
+		n.target = 1.0
+		boot.world.add_child(n)
+		n.global_position = p1().global_position + Vector3(off, 1, 0)
+		made.append(n)
+	await wait(1.5)
+	var near: NoiseLoop = made[0]
+	check(near._in_earshot() and near._gain > 0.8, "the near hum plays")
+	check(not (made[1] as NoiseLoop)._in_earshot(), "the far one is not worked out")
+	var skips: int = near._playback.get_skips()
+	await wait(4.0)
+	check(near._playback.get_skips() == skips, "the near hum never runs dry: %d gaps" % (near._playback.get_skips() - skips))
+	(made[1] as NoiseLoop).global_position = p1().global_position + Vector3(0, 1, 4)
+	check((made[1] as NoiseLoop)._in_earshot(), "it plays again once near")
+	for n in made:
+		n.queue_free()
+
+
 func _mast_reload(m: CallHome) -> void:
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
 	m._reset()

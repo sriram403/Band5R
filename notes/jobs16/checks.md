@@ -40,7 +40,7 @@ Built and checked Dec 22 by Claude Opus 5.6 alone, inside a 60 min budget
 - mast_join and mast_rules again after the last code edit: n4. 0 failures.
   The film was started before that last edit (a missing-story guard).
 - mast_cloud_early planted: caught by mast_join.
-- mast_fps FAILS: target 110, got 55, then 50 (35 to 49 in the probe runs).
+- mast_fps passes since the later speed job (about 130), see hill_speed.md. At this build it FAILED: target 110, got 55, then 50 (35 to 49 in the probe runs).
   The old mast at the same spot, one run: 65. Rain and cloud hidden: no gain.
   Both looking at the sky: 128, then 226. About 5,480 draw calls and 7.9 million
   triangles, nearly all the forest view. Runs vary a lot, so the share of the

@@ -1,5 +1,20 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 22. Radio hill speed, local g22
+
+- world/FarDetail.gd (new, added last in LevelBuilder.build): 4,686 plain
+  small pieces get a distance limit at about one pixel, never under 250 m.
+  All are drawn again while any player's view is zoomed. Lamps, glows and
+  see-through things are left out. Could break: a small thing meant to be seen
+  from far without binoculars, a piece that grows after the start, code that
+  sets its own distance limit later.
+- audio/NoiseLoop.gd: loops past their own max distance from every player's
+  view feed silence, and the rest fill a little each frame. Could break: a hum
+  that starts late when you walk into its range (0.3 s), gaps in a hum.
+- Tests: mast_fps, far_detail, noise_loops, audio, binoculars, bino_zoom,
+  mast_end, mast_rules, step_jumps. Plants far_detail_off, noise_far,
+  noise_bursts.
+
 ## Dec 22. Radio mast, local g22
 
 CallHome extends RadioMast for the local game: 7 m deck, dishes on their own

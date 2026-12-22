@@ -112,6 +112,10 @@ func build() -> Node3D:
 	var weather := Weather.new()
 	weather.name = "Weather"
 	world.add_child(weather)
+	var far := FarDetail.new()
+	far.name = "FarDetail"
+	world.add_child(far)
+	far.setup(world)
 	return world
 
 
