@@ -1987,3 +1987,6 @@ happened, the fix, and the habit to keep.
 - 2026-12-12. Assumed hiding a gym window protected input. Boot captured the cursor before setting testing. Set it before world creation, isolate the process before startup and check cursor bounds as well as focus.
 
 - 2026-12-12. Assumed native ShowWindow initialized the viewer. The real frame was valid but the viewer was blank. Use Form.Show with activation disabled until shown, then allow user activation. Check the actual client area, not only the source picture.
+
+- 2026-12-22. Assumed passing puzzle_resets and step_jumps meant the F1 menu puts a finished puzzle back. They never set the story flags a real finish leaves, and step_jumps runs with the new harbour off. Real play skipped #2 and #5 and left the #12 truck moved. Habit: a reset check starts from a really finished state, flags included, in the world the player gets.
+- 2026-12-22. Relaunched a test pair while the first launch was still starting. Both used the same lane and one broke off. Habit: look for a running launcher, not only a running game, before a relaunch.

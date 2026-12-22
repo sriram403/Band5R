@@ -1,13 +1,15 @@
-# LIVE STATUS Dec 22. Final polish starts, folders cleaned. Work in main now.
+# LIVE STATUS Dec 22 21.55 IST. F1 menu tested, proposal to the user. Work in main.
 User: polish each puzzle one last time, one thing at a time, texts, hints,
-messages and flow. First the F1 teleport and test menu, in a new thread. Job:
-notes/polish/01_test_menu.md. The full run has not been picked, it waits.
-Folders boat, dev and pr8 are removed. Their branches g20, g21 and
-fix/pr8-rejoin stay here. Videos, pictures, logs, test saves and stray notes
-are in appdata/archive/<folder>, 1.2 GB, not in git. Old notes that say
-../commands/appdata or ../dev/appdata mean that place now. commands is fully
-joined and copied too. It goes once no thread runs in it.
-GitHub main is behind this copy. No push yet, ask the user.
+messages and flow. First the F1 teleport and test menu: job in
+notes/polish/01_test_menu.md, faults in notes/polish/01_findings.md. User
+"swarm it" 21.49: four helpers wrote plans, notes/polish/plan_a to plan_d. No
+game code changed. NEXT: the user's A / B answers, then build. The full run has
+not been picked, it waits.
+Folders boat, dev, pr8 and commands are removed and the archive of their
+videos, pictures and logs was deleted on the user's word. Old notes that point
+to ../commands, ../dev or appdata/archive point to nothing now. Branches g20,
+g21, g22 and fix/pr8-rejoin stay here.
+GitHub main is at 5766a40. Later commits are local, ask before the next push.
 
 # LIVE STATUS Dec 22. g22 joined into main, local only.
 User "A" to the join, 21.23 IST. main was merged into g22 here, 14 files

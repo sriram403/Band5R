@@ -8,10 +8,11 @@ being built and tested), so this always shows where the work is right now.
 ## Right now
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
-- [~] Final polish, part 1: the F1 teleport and test menu. notes/polish/01_test_menu.md.
+- [~] Final polish, part 1: the F1 teleport and test menu. Tested, faults in
+      notes/polish/01_findings.md. Waiting for the user's answer to the proposal, then build.
 - [ ] Final polish, part 2: the 16 puzzles in order, texts, hints, messages, flow.
-- [ ] Remove the commands folder once no thread runs in it.
-- [ ] Ask the user: the push to GitHub, and the one full run of the whole game.
+- [x] commands folder removed, archive deleted, main pushed at 5766a40, Dec 22.
+- [ ] Ask the user: the next push, and the one full run of the whole game.
 - [x] #16 Radio mast, Call Home. Built 2be1651, approved Dec 22 ("okay all good here"). See notes/jobs16/checks.md.
 - [x] #15 The Last Lamp approved Dec 22. Local 19df9df. See notes/jobs15/checks.md.
 - [x] #14 Estuary bridge approved Dec 20. Local 6b899e7. See jobs14/checks.md.
