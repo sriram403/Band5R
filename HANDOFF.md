@@ -1,3 +1,9 @@
+# LIVE STATUS Dec 22 21.05 IST. Radio hill speed, handed to a new thread.
+User "25 min, start with the step 1", "do it in a new thread". Task and facts
+in notes/jobs16/hill_speed.md. No game code changed for it yet. No runs active.
+After it: ask about joining g22 into main, then the full run. No push or merge.
+Leave _shots14 and every *.gd.uid.
+
 # LIVE STATUS Dec 22. #16 Call Home approved, the last puzzle of the talk.
 User "okay all good here, what's next". Offered the slow hill fix, then the merge
 and one full run. Await the pick. Notes below are from the build.
