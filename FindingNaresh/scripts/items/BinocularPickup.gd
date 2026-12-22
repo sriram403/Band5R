@@ -20,6 +20,45 @@ func _ready() -> void:
 	var area := Build.interact_area(Vector3(0.5, 0.35, 0.5), Vector3(0, 0.1, 0), "Take the binoculars", _take, "Pickup")
 	area.set_meta("tag_name", "binoculars")
 	add_child(area)
+	_remember_place.call_deferred()      # the gym places it after adding it
+
+
+## Its place, kept on its parent: a taken pair is deleted, so `put_all_back`
+## needs somewhere to read it from.
+func _remember_place() -> void:
+	var home := get_parent()
+	if home == null:
+		return
+	var pairs: Dictionary = home.get_meta("binocular_pairs", {})
+	if not pairs.has(tag):
+		pairs[tag] = {"name": String(name), "xf": transform}
+		home.set_meta("binocular_pairs", pairs)
+	home.add_to_group("binocular_home")
+
+
+## F1, a jump to #5 or before: every pair lies out again, none of them taken.
+## The players' own `has_binoculars` is the menu's job.
+static func put_all_back(tree: SceneTree) -> void:
+	var st = tree.current_scene.get("story")
+	for home in tree.get_nodes_in_group("binocular_home"):
+		var pairs: Dictionary = home.get_meta("binocular_pairs", {})
+		for t in pairs:
+			if st != null:
+				st.flags.erase("taken_" + String(t))
+			var there := false
+			for c in home.get_children():
+				if c is BinocularPickup and c.tag == t:
+					if c.is_queued_for_deletion():
+						c.name = "TakenPair"      # just taken: frees the name for the new one
+					else:
+						there = true
+			if there:
+				continue
+			var pair := BinocularPickup.new()
+			pair.name = pairs[t]["name"]
+			pair.tag = t
+			pair.transform = pairs[t]["xf"]
+			home.add_child(pair)
 
 
 func _take(pl: PlayerRig) -> void:

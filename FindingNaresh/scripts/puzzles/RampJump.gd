@@ -60,12 +60,19 @@ var _launched := false           ## all four wheels off the ground over the gap
 var _land_grace := 0.0
 var _stuck_t := 0.0
 var _flying: Node3D              ## the wheel on its way to the hut
+var _wheel_tw: Tween             ## its flight
+var _crate_at := Transform3D()   ## the crate's first place (hut's frame)
+var _try := 0                    ## goes up when a miss is called off (let_go_all)
+var _fades: Array[Tween] = []    ## a miss's fades, out and in
+var _tow_due := false            ## missed, the van not yet towed
+var _tow_to := Transform3D()
 
 
 ## `xf`: the frame above. `hut_xf`: the far hut, its door on -Z towards the road.
 func setup(xf: Transform3D, gap: float, width: float, panel_xf: Transform3D, hut_xf: Transform3D,
 		bank_near: Vector3, bank_far: Vector3, start: Transform3D, start_far: Transform3D) -> void:
 	add_to_group("ramp_jump")
+	add_to_group("menu_let_go")
 	add_to_group("place_hint")
 	transform = xf
 	gap_len = gap
@@ -321,6 +328,7 @@ func _build_hut(hx: Transform3D) -> void:
 	crate.name = "HutCrate"
 	crate.position = Vector3(ws * (W * 0.5 + 2.2), 0.05, -1.5)
 	hut.add_child(crate)
+	_crate_at = crate.transform
 	var legup_note := Vector3(wx + ws * (T * 0.5 + 0.03), 1.55, 1.05)
 	NareshNote.make(hut, "rj_legup", legup_note, 90.0 * ws,
 		"Too high for one. My friend crouched by the crate (Ctrl / B) and I went up off his back (jump). He weighs nothing.")
@@ -446,6 +454,7 @@ func _send_wheel(from: Vector3, vel: Vector3) -> void:
 	g1.y = kick.y
 	var hops: Array = [[from, g1, 1.0, Sfx], [g1, kick, 0.75, Sfx]]
 	var tw := create_tween()
+	_wheel_tw = tw
 	for h in hops:
 		var a: Vector3 = h[0]
 		var b: Vector3 = h[1]
@@ -595,28 +604,23 @@ func _fail(why: String) -> void:
 	elif why == "boil":
 		text = "The engine's boiling. It chokes halfway up the ramp and the van rolls off the side. Sort the coolant first."
 	var back_far := jumped
+	var to := far_start if back_far else van_start
+	var mine := _try
+	_tow_due = true
+	_tow_to = to
 	_tell_near(text, 4.0)
 	var players := get_tree().get_nodes_in_group("player")
+	_fades.clear()
 	for n in players:
 		var p := n as PlayerRig
 		p.fade_color = Color.BLACK
 		var tw := p.create_tween()
+		_fades.append(tw)
 		tw.tween_property(p, "whiteout", 1.0, 1.2)
 	await get_tree().create_timer(1.8).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or mine != _try:
 		return
-	var van: Camper = get_tree().current_scene.get("camper")
-	_launched = false
-	_stuck_t = 0.0
-	if van != null:
-		var to := far_start if back_far else van_start
-		van.linear_velocity = Vector3.ZERO
-		van.angular_velocity = Vector3.ZERO
-		van.global_transform = to
-		van.reset_physics_interpolation()
-		# on the handbrake: the road runs downhill to the ramp, and a van left
-		# to roll used up its own run-up (it then only made 57 km/h: the walk)
-		van.parking_brake = true
+	if _tow_van():
 		var k := 0
 		for n in players:
 			var p := n as PlayerRig
@@ -629,15 +633,56 @@ func _fail(why: String) -> void:
 				p.reset_physics_interpolation()
 			k += 1
 	await get_tree().create_timer(0.6).timeout
+	if not is_inside_tree() or mine != _try:
+		return
 	var line := "A long, wet hour and a tow rope later, the van's back on the road, handbrake on. Try it faster." if not back_far else "A long, wet hour and a tow rope later, the van's back on the road."
 	if why == "boil":
 		line = "You let it roll back down the road and cool. It still needs that coolant."
 	for n in players:
 		var p := n as PlayerRig
 		var tw := p.create_tween()
+		_fades.append(tw)
 		tw.tween_property(p, "whiteout", 0.0, 1.0)
 		p.say(line, 4.0)
 	failing = false
+
+
+## The van alone, back on the road where the miss puts it.
+func _tow_van() -> bool:
+	_tow_due = false
+	_launched = false
+	_stuck_t = 0.0
+	var van: Camper = get_tree().current_scene.get("camper")
+	if van == null:
+		return false
+	van.linear_velocity = Vector3.ZERO
+	van.angular_velocity = Vector3.ZERO
+	van.global_transform = _tow_to
+	van.reset_physics_interpolation()
+	# on the handbrake: the road runs downhill to the ramp, and a van left
+	# to roll used up its own run-up (it then only made 57 km/h: the walk)
+	van.parking_brake = true
+	return true
+
+
+## F1: the miss under way stops, the view clears, nobody on foot is moved.
+## The van is towed at once: left in the river it would miss again next tick
+## and pull everyone back.
+func let_go_all() -> void:
+	_try += 1
+	var fading := failing
+	for tw in _fades:
+		if tw.is_valid():
+			tw.kill()
+			fading = true
+	_fades.clear()
+	if _tow_due:
+		_tow_van()
+	failing = false
+	if fading:
+		for n in get_tree().get_nodes_in_group("player"):
+			(n as PlayerRig).whiteout = 0.0
+			(n as PlayerRig).fade_color = PlayerRig.WHITE_FADE
 
 
 func _tell_near(text: String, secs: float) -> void:
@@ -651,8 +696,13 @@ func _tell_near(text: String, secs: float) -> void:
 
 ## F1 (Puzzles, or a story jump here or before): everything fresh.
 func reset() -> void:
+	let_go_all()
+	_stop_wheel()
+	_crate_home()
+	var st = get_tree().current_scene.get("story")
+	if st != null and not Plant.on("ramp_flag_stays"):
+		st.flags.erase("ramp_jumped")
 	near_t = 0.0
-	failing = false
 	misses = 0
 	for n in get_tree().get_nodes_in_group("player"):
 		(n as PlayerRig).whiteout = 0.0
@@ -668,6 +718,8 @@ func reset() -> void:
 ## A story jump past the jump: over, the wheel back on. The hut as if you'd
 ## been through it.
 func solve_quietly() -> void:
+	_stop_wheel()
+	_crate_home()
 	jumped = true
 	door_open = true
 	if hut_door != null:
@@ -676,6 +728,24 @@ func solve_quietly() -> void:
 	if van_wheel != null and is_instance_valid(van_wheel):
 		van_wheel.queue_free()
 		van_wheel = null
+
+
+## The wheel still on its way to the hut: it would land there after the reset.
+func _stop_wheel() -> void:
+	if _wheel_tw != null:
+		_wheel_tw.kill()
+		_wheel_tw = null
+	if _flying != null and is_instance_valid(_flying):
+		_flying.queue_free()
+	_flying = null
+
+
+## The crate for the leg-up, back outside the hut. By name from the world: it
+## hangs there instead of under the hut once it has been on the van's rack.
+func _crate_home() -> void:
+	var crate := get_tree().current_scene.get("world").find_child("HutCrate", true, false) as Carryable
+	if crate != null and hut != null:
+		crate.put_back(hut.global_transform * _crate_at)
 
 
 ## A story jump to the "wheel" step: just landed, the wheel in the hut.

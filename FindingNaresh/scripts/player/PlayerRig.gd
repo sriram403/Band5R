@@ -10,6 +10,7 @@ extends CharacterBody3D
 signal prompt_changed(text: String)
 signal message(text: String, seconds: float)   ## a note, board or story line to read
 signal speech(who: String, text: String, seconds: float)   ## someone talking (Naresh)
+signal messages_cleared                        ## hide the note and speech on screen
 
 const WALK := 4.3
 const SPRINT := 7.6
@@ -2784,6 +2785,66 @@ func exit_vehicle() -> void:
 	seat = null
 	vehicle = null
 	seat_role = ""
+
+
+## A menu jump: end whatever this player is in or doing, so nothing carries on
+## at the new place. Torch, phone charge, binoculars and photos stay as they are.
+## A running Taken is not ended here: cancel it first (DevMenu does).
+func let_go_of_everything() -> void:
+	if Plant.on("menu_no_let_go"):
+		return
+	leave_box(false)
+	drop_held()
+	_using = null
+	_slow_use_t = 0.0
+	_slow_use_target = null
+	ladder = null
+	if crane != null:
+		crane.leave(self)
+	if bench != null:
+		bench.stand(self)
+	exit_vehicle()
+	force_exit = false
+	set_map_open(false)
+	set_plan_open(false)
+	set_phone_open(false)
+	cancel_phone_charging(false)
+	journal_open = false
+	journal_confirm = false
+	wheel_open = false
+	swimming = false
+	knocked_t = 0.0
+	taken_hold = 0.0
+	taken_grace = 0.0
+	_butt_wind = 0.0
+	_butt_t = 0.0
+	dazed_t = 0.0
+	straw_t = 0.0
+	_smoke_white_t = 0.0
+	flash_dazzle_t = 0.0
+	wet_t = 0.0
+	_shiver_t = 0.0
+	_shake_t = 0.0
+	_shove = Vector3.ZERO
+	bob_offset = Vector3.ZERO
+	peek_offset = Vector3.ZERO
+	cam_roll = 0.0
+	whiteout = 0.0
+	fade_color = WHITE_FADE
+	_mesh_root.rotation = Vector3.ZERO
+	slime(0.0)
+	velocity = Vector3.ZERO
+	_plan_vel = Vector2.ZERO
+	if _knock_van != null and is_instance_valid(_knock_van):
+		remove_collision_exception_with(_knock_van)
+	_knock_van = null
+	if dev != null:
+		dev.kept.clear()
+
+
+## Hides the note and the speech line on this player's HUD.
+func clear_messages() -> void:
+	messages_cleared.emit()
 
 
 func _follow_seat() -> void:

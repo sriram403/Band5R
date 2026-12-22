@@ -419,11 +419,32 @@ func reset() -> void:
 	key_by = -1
 	door_open = false
 	_place_bench_things(true)
+	put_loose_back()
 	for p in get_tree().get_nodes_in_group("player"):
 		(p as PlayerRig).slime(0.0)
 	_update_pointers()
 	_show_door()
 	_sync_line()
+
+
+## F1 (#1, and #5 past it): the four crates for the shed roof and the leaky
+## oil can back where they first stood, out of any hand or rack.
+func put_loose_back() -> void:
+	var boot := get_tree().current_scene
+	var world = boot.get("world")
+	var builder = boot.get("builder")
+	if world == null or builder == null:
+		return
+	for k in 4:
+		var crate := world.find_child("Crate%d" % k, true, false) as Carryable
+		if crate != null and builder.poi.has("crate%d" % k):
+			crate.put_back(Transform3D(Basis(), builder.poi["crate%d" % k]))
+	var can := world.find_child("LeakyOilCan", true, false) as LeakyCan
+	if can != null and not Plant.on("loose_stay"):
+		can.put_back(Transform3D(Basis(), global_transform * BENCH_CAN))
+		can.litres = 0.0
+		can._update_mass()
+		can._refresh_prompt()
 
 
 ## F1: as if it had been done (a jump past it): the blue tank full, the door

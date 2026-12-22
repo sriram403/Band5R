@@ -2922,6 +2922,7 @@ func t_dev() -> void:
 	await physics_frames(2)
 	check(dm.open and get_tree().paused, "F1 opens the developer menu and pauses the game")
 	await shot("dev_menu")
+	dm.set_tab(DevMenu.TABS.find("Travel"))
 	await tap(KEY_RIGHT)
 	check(dm.tab == DevMenu.TABS.find("Story"), "Right goes to the next tab")
 	await tap(KEY_LEFT)
@@ -2970,11 +2971,11 @@ func t_dev() -> void:
 	check(st.current()["id"] == "windmill" and st.objective_text(0).contains("no power"), "skip again: the gate has no power, get the windmill turning")
 	# jump straight to an objective from the list
 	for i in dm._rows.size():
-		if dm._rows[i]["action"] == "jump" and dm._rows[i]["arg"] == st.index_of("to_bridge"):
+		if dm._rows[i]["action"] == "jump" and dm._rows[i]["arg"] == st.index_of("to_beach"):
 			dm._select(i, true)
 	await tap(KEY_ENTER)
 	await physics_frames(3)
-	check(st.current()["id"] == "to_bridge", "pick any objective in the Story tab and jump to it")
+	check(st.current()["id"] == "to_beach", "pick any objective in the Story tab and jump to it")
 	st.from_dict(story_was)
 	boot.map_state.from_dict(map_was)
 	await tap(KEY_F1)
@@ -3027,8 +3028,12 @@ func t_puzzle_resets() -> void:
 	check(not sta.door_open and not sta.key_taken, "... the pump house locked again, the key back up the tower")
 	check(st.current()["id"] == "coolant", "... the story at its step (%s)" % st.current()["id"])
 	check(p1().global_position.distance_to(boot.builder.poi["facility"]) < 40.0, "... both at the water works")
+	# the story flags a real finish leaves too (without them this test missed the story running on, 2026-12-22)
+	st.flags["windmill_power"] = true
+	st.flags["napin"] = true
 	dm.run("puzzle", rows["The windmill"])
-	await wait(0.5)
+	await wait(1.0)
+	check(st.current()["id"] == "windmill", "Puzzles → the windmill: the story stays at its step (%s)" % st.current()["id"])
 	check(not wm.caught and wm.power == 0.0 and not wm.ladder_down and not wm.napin_taken and not boot.map_state.napin, "Puzzles → the windmill: still, the gate down, the ladder rolled up, the napin in its chest")
 	check(p1().seat != null and camper().global_position.distance_to(boot.builder.poi["windmill_gate"]) < 40.0, "... both in the van short of the gate")
 	dm.run("puzzle", rows["The barn maze"])
@@ -3039,8 +3044,10 @@ func t_puzzle_resets() -> void:
 	check(not relay.opened and relay.dials == relay.start_dials and relay.snow_left == LookoutRelay.SNOW_CHUNKS, "Puzzles → the lookout boards: the box locked, the dials back, the old snow back on the sign")
 	sta.solve_quietly()
 	ramp.from_dict({"jumped": true, "shutter_broken": true, "door_open": true, "box_open": true})
+	st.flags["ramp_jumped"] = true
 	dm.run("puzzle", rows["The ramp jump"])
-	await wait(0.5)
+	await wait(1.0)
+	check(st.current()["id"] == "bridge", "Puzzles → the ramp jump: the story stays at its step (%s)" % st.current()["id"])
 	check(not ramp.jumped and not ramp.shutter_broken and not ramp.door_open and not ramp.box_open and ramp.shutter.visible, "Puzzles → the ramp jump: not jumped, the shutter whole, the hut shut")
 	check(sta.solved and line.powered and not line.hut_powered, "... the water works done, the road lamps lit, the hut still dead")
 	check(p1().seat != null and camper().global_position.distance_to(boot.builder.poi["van_start"]) < 6.0, "... both in the van at the run-up")
@@ -3077,6 +3084,9 @@ func t_teleports() -> void:
 		dm.teleport_to(key)
 		await wait(0.7)
 		var at: Vector3 = boot.builder.poi[key]
+		# the harbour and the estuary bridge start on the road before them
+		if key in ["fishing_village", "estuary_bridge"]:
+			at = dm._at(DevMenu.FACING[key][1])
 		for p in boot.players:
 			var pp: Vector3 = (p as Node3D).global_position
 			var ok: bool = (p as PlayerRig).is_on_floor() and pp.y > Landscape.ground(pp.x, pp.z) - 0.5 and Vector2(pp.x - at.x, pp.z - at.z).length() < 35.0
@@ -12646,11 +12656,7 @@ func t_ghat_menu() -> void:
 		st.flags.erase(f)
 	await tap(KEY_F1)
 	await physics_frames(2)
-	dm.set_tab(DevMenu.TABS.find("Story"))
-	for i in dm._rows.size():
-		if dm._rows[i]["action"] == "jump" and dm._rows[i]["arg"] == st.index_of("ghat"):
-			dm._select(i, true)
-	await tap(KEY_ENTER)
+	dm.run("jump", st.index_of("ghat"))
 	dm.select_place("j3")
 	await tap(KEY_ENTER)
 	dm.set_tab(DevMenu.TABS.find("Van"))
@@ -17386,7 +17392,7 @@ func t_estuary14() -> void:
 	var p := p1()
 	var q := p2()
 	var n: Naresh
-	var picked := await menu_pick("Puzzles","The swing bridge")
+	var picked := await menu_pick("Puzzles","The estuary bridge")
 	await wait(0.8)
 	n = nz()
 	check(picked and sb != null and boot.story.current().id=="swing","Puzzles opens at the landing")
@@ -17736,7 +17742,7 @@ func t_lamp15() -> void:
 	var q := p2()
 	var c := camper()
 	var box = rt.signals_box
-	var picked := await menu_pick("Puzzles","The rail tunnel")
+	var picked := await menu_pick("Puzzles","The Last Lamp")
 	await wait(0.8)
 	var n := nz()
 	check(picked and boot.story.current().id=="tunnel","F1 puzzle 15 starts at gallery")
@@ -18249,7 +18255,7 @@ func t_mast16() -> void:
 	var m := _hill()
 	var p := p1()
 	var q := p2()
-	var picked := await menu_pick("Puzzles", "The radio mast")
+	var picked := await menu_pick("Puzzles", "Call Home")
 	await wait(0.8)
 	var n := nz()
 	check(picked and m != null and boot.story.current().id == "mast" and not m.running, "F1 puzzle 16 starts under the mast")
@@ -18724,6 +18730,11 @@ func t_mast_join() -> void:
 	await wait(0.8)
 	var p := p1()
 	var gun: FlareGun = (get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel).gun
+	check(gun.stowed_in != null and camper().is_ancestor_of(gun.stowed_in) and p.seat != null, "the row starts in the van, the flare gun on its rack")
+	for pl in [p, p2()]:
+		pl.exit_vehicle()
+	if gun.stowed_in != null:
+		gun.unstow()
 	gun.global_position = p2().global_position + Vector3.UP
 	p2().pick_up(gun)
 	log_line("at %s, P2 holds %s" % [st.current()["id"], p2().held])
@@ -19400,7 +19411,8 @@ func t_sheet_f3() -> void:
 	boot._on_joy_changed(0, true)
 	await wait(0.3)
 	# Getting there
-	var picked := await menu_pick("Story", "Nearly out of fuel")
+	boot.dev_menu.run("jump", st.index_of("village"))      # the old village has no row now
+	var picked := true
 	var n := nz()
 	var mood := get_tree().get_first_node_in_group("mood") as Mood
 	sheet_step(picked and st.current()["id"] == "village", "F3 getting there: F1 → Story → 'Nearly out of fuel...', Enter")
@@ -24726,3 +24738,430 @@ func t_salt_auto() -> void:
 	nz().command(p1(), "salt_auto", cart)
 	await until(func(): return sp.remaining <= 0 and not nz().salt_riding, 8)
 	check(sp.remaining <= 0 and not nz().salt_riding and nz().state == Naresh.State.FOLLOW, "automatic rider steps off and follows")
+
+
+## The F1 menu's replay (2026-12-22): each puzzle left as a real finish leaves
+## it, its loose things carried off, the kit empty, then its row picked again.
+## The loose things each row must put back: row -> names (#7's shells apart).
+const MENU_LOOSE := {
+	0: ["Crate0", "Crate1", "Crate2", "Crate3"],
+	4: ["Crate0", "Crate1", "Crate2", "Crate3", "LeakyOilCan", "HutCrate"],
+	11: ["FishBox0", "FishBox1"],
+}
+
+
+func _menu_loose(k: int) -> Array:
+	if k == 6:
+		return (get_tree().get_first_node_in_group("coast_watch") as CoastWatch).shells.duplicate()
+	var out := []
+	for nm in MENU_LOOSE.get(k, []):
+		var it := boot.world.find_child(nm, true, false) as Carryable
+		check(it != null, "#%d: %s is in the world" % [k + 1, nm])
+		if it != null:
+			out.append(it)
+	return out
+
+
+## Puzzle row `k` finished, as play leaves it (state and story flags).
+func _menu_finish(k: int) -> void:
+	var st: Story = boot.story
+	match k:
+		1:
+			var wm := get_tree().get_first_node_in_group("windmill") as WindmillPower
+			wm.from_dict({"caught": true, "chest_open": true, "napin_taken": true})
+			st.flags["windmill_power"] = true
+			st.flags["napin"] = true
+			boot.map_state.find_napin()
+		4:
+			var ramp := get_tree().get_first_node_in_group("ramp_jump") as RampJump
+			ramp.from_dict({"jumped": true, "shutter_broken": true, "door_open": true, "box_open": true})
+			st.flags["ramp_jumped"] = true
+		11:
+			var harbour = boot.world.get_node("FishingHarbour")
+			for bay_name in ["Workshop", "CartBay"]:
+				var bay = harbour.get_node(bay_name)
+				# the axle trolley under the truck, the box cart a little way out (both can't stand at the fork)
+				bay.winch.amount = bay.DOCK * (1.0 if bay_name == "Workshop" else 0.1)
+				bay.winch._moved()
+			harbour.supported = true
+			harbour.guide = 1.0
+			harbour.machine.truck.rotation.y = harbour.TURN
+			harbour._steer()
+			harbour.machine.cargo[0].position += Vector3(4, 0, 3)
+			harbour.get_node("HarbourLife").rescued = true
+		15:
+			for f in ["gen_running", "dish_1", "dish_2", "dish_3", "mast_done"]:
+				st.flags[f] = true
+			get_tree().call_group("radio_mast", "match_story")
+			st.flags["flares_used"] = 3
+
+
+func t_menu_replay() -> void:
+	var dm: DevMenu = boot.dev_menu
+	var st: Story = boot.story
+	var wm := get_tree().get_first_node_in_group("windmill") as WindmillPower
+	var harbour = boot.world.get_node("FishingHarbour")
+	for k in DevMenu.PUZZLES.size():
+		var id := String(DevMenu.PUZZLES[k][1])
+		var tag := "#%d again" % (k + 1)
+		dm.run("puzzle", k)
+		await wait(1.0)
+		var things := _menu_loose(k)
+		var homes := things.map(func(it): return it.global_position)
+		var truck_was: Transform3D = harbour.machine.truck.transform
+		var pallet_was: Vector3 = harbour.machine.cargo[0].position
+		_menu_finish(k)
+		for it: Carryable in things:
+			it.freeze = false
+			it.global_position += Vector3(9.2, 1.0, 9.2)
+		for p: PlayerRig in boot.players:
+			p.flashlight_seconds = 0.0
+			p.phone_battery = 0.0
+		await physics_frames(2)
+		dm.run("puzzle", k)
+		await wait(1.0)
+		check(st.current()["id"] == id, "%s: the story stays at its step (%s, want %s)" % [tag, st.current()["id"], id])
+		for i in things.size():
+			var off: float = things[i].global_position.distance_to(homes[i])
+			check(off < 0.5, "%s: %s back in its place (%.1f m off)" % [tag, things[i].name, off])
+			if k == 6:
+				check(things[i].freeze, "%s: %s lies still, as laid" % [tag, things[i].name])
+		# the kit: full, but for the two puzzles that start low
+		var torch_want := 120.0 if k == 9 else 600.0
+		for p: PlayerRig in boot.players:
+			var phone_want := 0.16 if k == 7 and p.index == 1 else 1.0
+			check(absf(p.flashlight_seconds - torch_want) < 5.0, "%s: P%d's torch %.0f s (want %.0f)" % [tag, p.index + 1, p.flashlight_seconds, torch_want])
+			check(absf(p.phone_battery - phone_want) < 0.03, "%s: P%d's phone %.2f (want %.2f)" % [tag, p.index + 1, p.phone_battery, phone_want])
+		match k:
+			1:
+				check(not wm.caught and not wm.napin_taken and not boot.map_state.napin, "%s: the windmill still, the napin in its chest" % tag)
+			4:
+				check(not (get_tree().get_first_node_in_group("ramp_jump") as RampJump).jumped, "%s: not jumped" % tag)
+			11:
+				var truck: Node3D = harbour.machine.truck
+				check(truck.position.distance_to(truck_was.origin) < 0.05 and truck.basis.is_equal_approx(truck_was.basis), "%s: the truck across the road again" % tag)
+				check(harbour.machine.cargo[0].position.distance_to(pallet_was) < 0.05, "%s: the pallet back" % tag)
+				check(not harbour.supported and harbour.guide == 0.0, "%s: off the trolley, the guide wheel back" % tag)
+				for bay_name in ["Workshop", "CartBay"]:
+					var bay = harbour.get_node(bay_name)
+					check(bay.winch.amount < 0.01 and not bay.winch.is_done, "%s: the %s winch unwound (%.2f)" % [tag, bay_name, bay.winch.amount])
+				check(not harbour.get_node("HarbourLife").rescued, "%s: nobody rescued yet" % tag)
+			15:
+				var gun: FlareGun = tunnel().gun
+				check(gun.flares_left() == 3, "%s: 3 flares left (%d)" % [tag, gun.flares_left()])
+				check(p2().held == gun, "%s: P2 holds the flare gun" % tag)
+	await _menu_binoculars()
+	await _menu_windmill_save()
+
+
+## From #8 (both have binoculars) back to #4: none, and the taken pair is back.
+func _menu_binoculars() -> void:
+	var dm: DevMenu = boot.dev_menu
+	dm.run("puzzle", 3)
+	await wait(0.5)
+	var pair := _menu_pair()
+	check(pair != null, "#4: the pair lies on the lookout's bench")
+	if pair == null:
+		return
+	var at := pair.global_position
+	p1().has_binoculars = false
+	pair._take(p1())
+	await wait(0.3)
+	check(p1().has_binoculars and _menu_pair() == null, "P1 took the pair")
+	dm.run("puzzle", 7)
+	await wait(0.5)
+	check(p1().has_binoculars and p2().has_binoculars, "#8: both have binoculars")
+	dm.run("puzzle", 3)
+	await wait(0.5)
+	check(not p1().has_binoculars and not p2().has_binoculars, "#8 back to #4: nobody has binoculars")
+	pair = _menu_pair()
+	check(pair != null and pair.global_position.distance_to(at) < 0.1, "... the pair is on the bench again")
+	check(not boot.story.flags.has("taken_lookout_binoculars"), "... and not marked as taken")
+
+
+func _menu_pair() -> BinocularPickup:
+	for n in get_tree().get_nodes_in_group("binocular_pickup"):
+		var bp := n as BinocularPickup
+		if bp != null and bp.tag == "lookout_binoculars" and not bp.is_queued_for_deletion():
+			return bp
+	return null
+
+
+## A finished windmill keeps its two story flags through a save and a load
+## (the load calls the windmill's own reset after the story is back).
+func _menu_windmill_save() -> void:
+	var st: Story = boot.story
+	var wm := get_tree().get_first_node_in_group("windmill") as WindmillPower
+	boot.dev_menu.run("puzzle", 1)
+	await wait(0.5)
+	_menu_finish(1)
+	var d: Dictionary = SaveGame.collect(boot)
+	boot.dev_menu.run("puzzle", 1)
+	await wait(0.5)
+	check(not wm.caught, "the windmill fresh before the load")
+	SaveGame.apply(boot, d)
+	await wait(0.3)
+	check(wm.caught and wm.napin_taken, "saved and loaded: the windmill still done")
+	check(st.flags.has("windmill_power") and st.flags.has("napin"), "saved and loaded: both its story flags kept")
+
+
+# --- where the F1 menu puts you down -----------------------------------------
+
+func _menu_part() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ma-part="):
+			return int(a.get_slice("=", 1))
+	return -1
+
+
+func _menu_pic(tag: String) -> void:
+	if headless or nodraw:
+		return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.resize(960, 540, Image.INTERPOLATE_BILINEAR)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(shots_dir))
+	img.save_jpg(shots_dir + "/menu_%s.jpg" % tag.validate_filename().replace(" ", "_"), 0.8)
+
+
+## How far P sees straight ahead before something solid (99 = open).
+func _menu_open(p: PlayerRig) -> float:
+	var eye := p.global_position + Vector3.UP * 1.6
+	var fwd := -Basis(Vector3.UP, p.yaw).z
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + fwd * 30.0, 1 | 8, [p.get_rid()])
+	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+	return 99.0 if hit.is_empty() else eye.distance_to(hit["position"])
+
+
+## What is wrong with where the two stand ("" = nothing).
+func _menu_landed() -> String:
+	var bad: Array[String] = []
+	for p: PlayerRig in boot.players:
+		if p.seat == null and not p.is_on_floor():
+			bad.append("P%d not on the floor" % (p.index + 1))
+	var a := p1()
+	if a.seat == null:
+		var free := _menu_open(a)
+		if free < 0.8:
+			bad.append("P1 faces something %.1f m ahead" % free)
+		var to := p2().global_position - a.global_position
+		to.y = 0.0
+		if to.length() < 0.05:
+			bad.append("both in one spot")
+		elif to.length() < 4.0 and (-Basis(Vector3.UP, a.yaw).z).angle_to(to) < deg_to_rad(30.0):
+			bad.append("P2 fills P1's view, %.1f m ahead" % to.length())
+	return ", ".join(bad)
+
+
+## Every row that takes you somewhere, in the first three tabs. --ma-part=0
+## or 1 runs every other row.
+func t_menu_landing() -> void:
+	var dm: DevMenu = boot.dev_menu
+	var st: Story = boot.story
+	var part := _menu_part()
+	var n := 0
+	var ran := 0
+	var named := {}
+	for sec in DevMenu.PLACES:
+		for e in sec[1]:
+			named[e[0]] = true
+	for t in 3:
+		for r in dm._rows_for(t):
+			if r["header"] or not r["action"] in ["teleport", "jump", "puzzle"]:
+				continue
+			# the bare "All named points" (160 of them) are drop points, not places
+			if r["action"] == "teleport" and not named.has(r["arg"]):
+				continue
+			n += 1
+			if part >= 0 and n % 2 != part:
+				continue
+			ran += 1
+			dm.run(r["action"], r["arg"])
+			await wait(0.6 if r["action"] == "teleport" else 1.0)
+			var row := "%s / %s" % [DevMenu.TABS[t], String(r["text"]).strip_edges()]
+			var bad := _menu_landed()
+			check(bad == "", "%s: a good landing%s" % [row, "" if bad == "" else " (%s)" % bad])
+			if r["action"] == "jump":
+				check(st.index == int(r["arg"]), "%s: still at its step (%s)" % [row, st.current()["id"]])
+			await _menu_pic("%d_%02d_%s" % [t, n, str(r["arg"])])
+	check(ran > 30, "the three lists were run (%d of %d rows)" % [ran, n])
+
+
+## A menu jump out of the middle of something: you land where the row lands, on your feet, free to walk.
+## Plant: menu_no_let_go.
+func t_menu_let_go() -> void:
+	var dm: DevMenu = boot.dev_menu
+	var harbour: Node3D = boot.world.get_node("FishingHarbour")
+	var mast := get_tree().get_first_node_in_group("call_home") as CallHome
+	dm.run("puzzle", 12)
+	await wait(0.8)
+	var want := [p1().global_position, p2().global_position]
+	# [what they are in, who]: the crane and the ladder hold one at a time
+	for row in [["ladder", 0], ["ladder", 1], ["crane", 0], ["crane", 1], ["box", 0], ["box", 1],
+			["swim", 0], ["swim", 1], ["bench", 0], ["bench", 1], ["can", 0], ["taken", 0], ["taken", 1]]:
+		var what := String(row[0])
+		var p: PlayerRig = boot.players[row[1]]
+		var who := "P%d %s" % [p.index + 1, what]
+		dm.run("puzzle", 15 if what == "ladder" else 11)
+		await wait(0.5)
+		var crane = harbour.get_node("HarbourCrane")
+		match what:
+			"ladder":
+				p.drop_held()          # P2 has the flare gun here, and climbs with free hands
+				p.global_position = mast.ladder.point_at(6.0)
+				p.start_climb(mast.ladder)
+			"crane":
+				crane._enter(p)
+			"box":
+				var bx := CardboardBox.new()
+				boot.world.add_child(bx)
+				bx.global_position = p.global_position + Vector3.UP
+				p.pick_up(bx)
+				await wait(0.2)
+				p.enter_box()
+			"swim":
+				p.fall_in_water(p.global_position.y, p.global_position + Vector3(20, 0, 0))
+			"bench":
+				var tb = harbour.get_node("TogetherSeat")
+				p.global_position = tb._place(-1, false).origin
+				await wait(0.3)
+				tb._sit(p)
+			"can":
+				var can := FuelCan.create(FuelCan.CAPACITY)
+				boot.world.add_child(can)
+				can.global_position = p.global_position + Vector3.UP
+				p.pick_up(can)
+			"taken":
+				p.taken_grace = 0.0
+				Taken.take(p)
+		await wait(0.3)
+		var staged := {"ladder": p.ladder != null, "crane": p.crane != null, "box": p.in_box, "swim": p.swimming,
+			"bench": p.bench != null, "can": p.held != null, "taken": p.taken_hold > 0.0}
+		check(staged[what], "%s: in it before the jump" % who)
+		dm.run("puzzle", 12)
+		await wait(1.6)
+		var off := p.global_position.distance_to(want[p.index])
+		var loose: bool = p.ladder == null and p.crane == null and p.bench == null and not p.in_box and not p.swimming \
+			and p.held == null and p.taken_hold <= 0.0 and p.whiteout < 0.1
+		check(off < 3.0, "%s: lands where the row lands (%.1f m off)" % [who, off])
+		check(loose and p.is_on_floor(), "%s: let go, on the floor, view clear" % who)
+		if what == "crane":
+			check(crane.driver == null, "%s: the cab is empty" % who)
+		if what == "taken":
+			await wait(6.4)
+			off = p.global_position.distance_to(want[p.index])
+			check(off < 3.0 and p.whiteout < 0.1, "%s: still there after 8 s (%.1f m off)" % [who, off])
+		# the keyboard is P1's: he can walk off again
+		if p.index == 0 and what in ["ladder", "crane", "taken", "swim"]:
+			var at := p.global_position
+			await hold_physics(KEY_W, 1.0)
+			var went := p.global_position.distance_to(at)
+			check(went > 1.0, "%s: walks after the jump (%.1f m)" % [who, went])
+		# on your feet for the next row, also when a check failed
+		for tk in get_tree().get_nodes_in_group("taken"):
+			(tk as Taken).cancel()
+		p.ladder = null
+		if p.crane != null:
+			p.crane.leave(p)
+		if p.bench != null:
+			p.bench.stand(p)
+		p.leave_box(false)
+		p.swimming = false
+		p.drop_held()
+
+	# messages from the old place
+	for q: PlayerRig in boot.players:
+		q.message.emit("OLD NOTE", 20.0)
+		q.hear("Old", "OLD LINE", 20.0)
+	check(boot.huds[0]._note.visible and boot.huds[0]._speech.visible, "old messages up before the jump")
+	dm.run("puzzle", 12)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for h in boot.huds:
+		check(not (h._note.visible and h._note_text.text.contains("OLD NOTE")) and not (h._speech.visible and h._speech.text.contains("OLD LINE")),
+			"P%d: old note and speech gone after the jump" % (h.player.index + 1))
+
+	# a ramp miss still fading when you jump away
+	dm.run("puzzle", 4)
+	await wait(0.6)
+	var ramp := get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	ramp._fail("short")
+	await wait(0.5)
+	check(ramp.failing and p1().whiteout > 0.1, "ramp miss: fading before the jump")
+	dm.run("puzzle", 8)
+	await wait(0.5)
+	var stood := [p1().global_position, p2().global_position]
+	var van_at := camper().global_position
+	await wait(4.0)
+	for q: PlayerRig in boot.players:
+		var off := q.global_position.distance_to(stood[q.index])
+		check(off < 3.0 and q.whiteout < 0.1, "ramp miss: P%d stays at the new place, view clear (%.1f m off, white %.1f)" % [q.index + 1, off, q.whiteout])
+	check(camper().global_position.distance_to(van_at) < 3.0, "ramp miss: the van stays at the new place")
+
+
+## The F1 menu as the user sees it, for a short video (tools: --write-movie):
+## the four tabs, light and dark, a finished fish truck put back, a jump out
+## of the crane, a place and a story moment.
+func t_menu_tour() -> void:
+	var dm: DevMenu = boot.dev_menu
+	var pick := func(tab_name: String, action: String, arg: Variant) -> void:
+		if not dm.open:
+			await tap(KEY_F1)
+			await wait(0.8)
+		dm.set_tab(DevMenu.TABS.find(tab_name))
+		await wait(0.8)
+		for i in dm._rows.size():
+			if dm._rows[i]["action"] == action and (arg == null or dm._rows[i]["arg"] == arg):
+				dm._select(i, true)
+		await wait(1.6)
+		await tap(KEY_ENTER)
+		await wait(0.3)
+		await tap(KEY_F1)
+		await wait(2.4)
+	await wait(1.0)
+	await tap(KEY_F1)
+	for i in 4:
+		dm.set_tab(i)
+		await wait(1.6)
+		await shot("menu_dark_%d" % i)
+	await tap(KEY_F2)
+	for i in 4:
+		dm.set_tab(i)
+		await wait(1.0)
+		await shot("menu_light_%d" % i)
+	await tap(KEY_F2)
+	await wait(0.5)
+	await pick.call("Puzzles", "puzzle", 11)
+	var harbour = boot.world.get_node("FishingHarbour")
+	var crane = harbour.get_node("HarbourCrane")
+	harbour.get_node("Workshop").winch.amount = 0.75
+	harbour.get_node("Workshop").winch._moved()
+	crane._enter(p1())
+	await wait(2.0)
+	check(p1().crane != null, "P1 is in the crane before the jump")
+	await pick.call("Puzzles", "puzzle", 11)
+	check(p1().crane == null and harbour.get_node("Workshop").winch.amount == 0.0, "the fish truck row starts fresh, out of the crane")
+	await pick.call("Travel", "teleport", "maze_gate")
+	await pick.call("Travel", "teleport", "naresh_home")
+	await pick.call("Travel", "teleport", "dock")
+	await pick.call("Van", "van_here", null)
+	var off := camper().global_position.distance_to(p1().global_position)
+	log_line("van at the dock: %.1f m, '%s'" % [off, dm._note])
+	await pick.call("Story", "jump", boot.story.index_of("hide_van"))
+	check(boot.story.current()["id"] == "hide_van" and p1().seat != null, "Hide the van: in the van on the hill road")
+	await wait(3.0)
+	await pick.call("Story", "jump", boot.story.index_of("the_end"))
+	await wait(4.0)
+	log_line("the end: step %s, reached %s" % [boot.story.current()["id"], boot.story.flags.has("end_reached")])
+
+
+## Story → Hide the van: drive on from there and the creature really comes.
+func t_menu_hide() -> void:
+	var st: Story = boot.story
+	boot.dev_menu.run("jump", st.index_of("hide_van"))
+	await wait(1.0)
+	await engine_on()
+	var up: Route = boot.builder.network.chain([["ghat_road"]])
+	await drive_until(up, up.point_count() - 2, func() -> bool: return st.flags.has("first_attack"), 45.0)
+	log_line("hide the van: step %s, attack %s" % [st.current()["id"], st.flags.has("first_attack")])
+	check(st.flags.has("first_attack") and st.current()["id"] == "hide_van", "Hide the van: something sees you on the hill road, the step still to do")

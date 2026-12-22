@@ -59,8 +59,8 @@ var objectives: Array = []
 func setup(b: Node) -> void:
 	boot = b
 	if b.gym != "":
-		objectives = [{"id": "gym", "text": "GYM: %s  -  F1 developer menu" % b.gym,
-			"hint": "A test map. F1 opens the developer menu: teleport, spawn items, bring the van, back to the game.",
+		objectives = [{"id": "gym", "text": "GYM: %s  -  F1 test menu" % b.gym,
+			"hint": "A test map. F1 opens the test menu: add things, bring the van, back to the game.",
 			"done": func(): return false}]
 		return
 	objectives = [
@@ -315,13 +315,15 @@ const BESSI_FLAGS := ["photo_spot", "photo_battery_init", "photo_battery_restore
 	"fuel_low", "key_got", "shed_open", "mistake_done", "stalled", "stall_fixed",
 	"pans_seen", "pans_crossed", "swing_locked", "swing_waved", "gate_through",
 	"gen_running", "dish_1", "dish_2", "dish_3", "mast_done",
-	"naresh_home_done", "tracker", "tower_view", "end_reached"]
+	"naresh_home_done", "tracker", "tower_view", "end_reached", "flares_used"]
 
 func _bessi_state_for(id: String) -> void:
 	var k := BESSI_STEPS.find(id)
 	if k < 0 and index > index_of("photo") and index_of("photo") >= 0:
 		return                  # somewhere after Bessi (later milestones): leave it
 	for f in BESSI_FLAGS:
+		if f == "flares_used" and Plant.on("mast_flares_stay"):
+			continue
 		flags.erase(f)
 	for f in flags.keys():
 		if String(f).begins_with("seen_"):

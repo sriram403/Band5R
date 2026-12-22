@@ -197,7 +197,7 @@ func _gym_props() -> void:
 		body.add_child(_box_shape(spec[0], Transform3D(Basis(), spec[1])))
 	world.add_child(body)
 	poi["hide_wall"] = Vector3(-40, 0, -30)
-	var title := Build.label3d("GYM: %s\nF1 developer menu" % gym, Vector3(0, 4.0, -8.0), Vector3.ZERO, 1.4, Color(1, 0.95, 0.6))
+	var title := Build.label3d("GYM: %s\nF1 test menu" % gym, Vector3(0, 4.0, -8.0), Vector3.ZERO, 1.4, Color(1, 0.95, 0.6))
 	world.add_child(title)
 
 

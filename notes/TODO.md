@@ -8,8 +8,8 @@ being built and tested), so this always shows where the work is right now.
 ## Right now
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
-- [~] Final polish, part 1: the F1 teleport and test menu. Tested, faults in
-      notes/polish/01_findings.md. Waiting for the user's answer to the proposal, then build.
+- [~] Final polish, part 1: the F1 test menu rebuilt Dec 22, tested. Waits for
+      the user's look (appdata/videos/f1_menu.mp4) and the push question.
 - [ ] Final polish, part 2: the 16 puzzles in order, texts, hints, messages, flow.
 - [x] commands folder removed, archive deleted, main pushed at 5766a40, Dec 22.
 - [ ] Ask the user: the next push, and the one full run of the whole game.

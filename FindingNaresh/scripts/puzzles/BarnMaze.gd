@@ -90,7 +90,7 @@ var _board_labels := {}
 var _last_cell := {}             ## player -> last cell (the scares)
 var _prints: Array = []          ## [node, age]
 var _last_print := {}            ## player -> where the last footprint went
-var _falling := {}               ## player -> true while falling
+var _falling := {}               ## player -> the fall's Tween, while falling
 var _weather: Node
 var frights: MazeFrights
 var _lamp_light: OmniLight3D
@@ -161,6 +161,7 @@ const CURTAIN_CYCLE := 20.0      ## s: the shower thins once in this long (#4)
 ## `xf`: the maze's middle on the ground, in the barn's frame.
 func setup(xf: Transform3D) -> void:
 	add_to_group("barn_maze")
+	add_to_group("menu_let_go")
 	transform = xf
 	_generate()
 	_build()
@@ -1162,7 +1163,6 @@ func _check_pits(delta: float) -> void:
 ## by the front gate, straw everywhere.
 func _fall_in(p: PlayerRig, pt: Dictionary) -> void:
 	falls += 1
-	_falling[p] = true
 	var cover := pt["cover"] as Node3D
 	var at := cover.global_position
 	Sfx.play3d("crack", at, 6.0)
@@ -1170,11 +1170,13 @@ func _fall_in(p: PlayerRig, pt: Dictionary) -> void:
 	var tw := create_tween()
 	tw.tween_property(cover, "position:y", -0.8, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func(): cover.visible = false)
+	pt["tw"] = tw
 	(pt["hole"] as Node3D).visible = true
 	pt["open_t"] = 8.0
 	p.taken_hold = PIT_FALL_S + 0.6
 	p.fade_color = Color(0.0, 0.0, 0.0)
 	var drop := create_tween()
+	_falling[p] = drop
 	drop.tween_interval(0.15)
 	drop.tween_property(p, "whiteout", 1.0, 0.3)
 	drop.parallel().tween_property(p, "global_position", p.global_position + Vector3.DOWN * 1.4, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1187,6 +1189,22 @@ func _fall_in(p: PlayerRig, pt: Dictionary) -> void:
 	var other := _other(p)
 	if other != null and other.global_position.distance_to(at) < 90.0:
 		other.say("CRACK - P%d went through the floor!" % (p.index + 1), 3.0)
+
+
+## F1: the fall stops where it is, the view clears; the menu moves them.
+func let_go(p: PlayerRig) -> void:
+	if not _falling.has(p):
+		return
+	(_falling[p] as Tween).kill()
+	_falling.erase(p)
+	p.whiteout = 0.0
+	p.fade_color = PlayerRig.WHITE_FADE
+	p.taken_hold = 0.0
+
+
+func let_go_all() -> void:
+	for p in _falling.keys():
+		let_go(p)
 
 
 func _out_of_drain(p: PlayerRig) -> void:
@@ -1946,6 +1964,11 @@ func _crows_check(delta: float) -> void:
 ## F1 (Puzzles, or a story jump to the road choice or before): the chest
 ## shut and full again, the gates shut, the snow ready to come.
 func reset() -> void:
+	let_go_all()
+	for pt in pits:
+		if pt.has("tw"):
+			(pt["tw"] as Tween).kill()     # a cover still falling would drop again
+			pt.erase("tw")
 	for n in _rewards:
 		Workable.free_reward(n, global_transform * cell_pos(goal), 8.0)
 	_rewards = []

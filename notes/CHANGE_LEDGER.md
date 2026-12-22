@@ -2241,3 +2241,18 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - Separate viewer for rendered playtests. First launch minimized, no activation, no keyboard or mouse forwarding. When watching, viewport reads and JPEG encoding may affect performance. Minimize for timing measurements.
 - Check manifest: run GYM=base bash tools/run_test.sh mouse,taps,enter,cockpit,exit,swap. Verify minimized and inactive at startup. On an isolated test desktop restore and resize, inspect the actual moving client image, minimize (watch request disappears), restore and close during taps. Game must continue to swap with zero failures. Native-only ShowWindow gave blank solid RGB 16/21/26 and failed this check. Managed Show passed. Clip appdata/videos/spectator-live.mp4.
 - The desktop test used an isolated viewer and simulated restore, not the user's physical Alt+Tab keys.
+
+## 2026-12-22. Final polish part 1: the F1 test menu
+- What: four tabs (Puzzles, Places, Story, Tools) instead of seven, 36 places instead of 213, 19 story moments that
+  all take you there, new words, black / white / red with light and dark (F2). DevMenu.gd. Old actions still run
+  for tests, only their rows are gone. Test maps have no row now, start them with GYM=.
+- Every puzzle row starts clean: flags of #2 and #5, the harbour of #12 (Harbour.reset), flares of #16, torches,
+  phones, a full tank, binoculars back in place at #5 or before, crates, oil can, hut crate, shells, fish boxes.
+- Every jump first lets go of everything (ladder, crane, water, box, taken, delayed ramp, maze and windmill moves)
+  and clears old messages. Landing: side by side, facing the thing, a clear view (FACING, land_at, _pair).
+- Could break: loading a save made at a finished windmill (from_dict must keep the flags, checked), the crane's exit
+  (one shared leave()), walks that start from an F1 row (new places to stand at #1, #3, #4, #16), online: puzzle
+  resets are not sent to the joiner, as before.
+- Check manifest: menu_replay, menu_let_go, menu_landing (--ma-part=0|1), dev, puzzle_resets, teleports,
+  bessi_jumps, cw_jump, ghat_menu, harbour_save. Plants through --method-fixture=: windmill_flags_stay,
+  ramp_flag_stays, harbour_no_reset, mast_flares_stay, loose_stay, kit_stays, menu_no_let_go, menu_old_landing.

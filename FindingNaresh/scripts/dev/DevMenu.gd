@@ -1,123 +1,195 @@
 class_name DevMenu
 extends Control
 
-## Developer menu (F1): set up any moment of the game in seconds. A window
-## with tabs: Travel (teleport both players to a named place, along the
-## journey), Story (skip, or jump to any objective), Van, Spawn, World (the
-## mood) and Gyms. The game pauses while it is open.
+## Test menu (F1): set up any moment of the game in seconds. Four tabs:
+## Puzzles (start one fresh), Places (both players to a place), Story (the
+## moments between the puzzles) and Tools (the van, things, light and
+## weather). The game pauses while it is open. Cut down to what is used (the
+## user, 2026-12-22): actions with no row still work for the tests.
 ##
 ## Keys: Left / Right change tab, Up / Down pick, Page Up / Down jump, a
-## letter jumps to the next place starting with it, Enter does it, F1 or Esc
-## closes. The mouse works too: click a tab, click an item, double-click (or
-## the button) to do it.
+## letter jumps to the next row starting with it, Enter does it, F2 light or
+## dark, F1 or Esc closes. The mouse works too: click a tab, click an item,
+## double-click (or the button) to do it.
 ##
 ## Teleports never drop you into a building: `safe_spot` looks outwards from
 ## the place for somewhere a player can stand (a floor, a deck or the ground,
 ## with room above it) and turns you to face the place.
 
-const TABS := ["Travel", "Story", "Puzzles", "Van", "Spawn", "World", "Gyms"]
+## The tabs' names in the code; what the user reads is TAB_NAMES.
+const TABS := ["Puzzles", "Travel", "Story", "Van"]
+const TAB_NAMES := ["Puzzles", "Places", "Story", "Tools"]
 
 ## The Puzzles tab (the user, 2026-10-05: to replay a puzzle after doing it):
 ## the 16 puzzles of `notes/TEST_PUZZLES.md`, in journey order. Enter puts it
 ## back to how you first find it, sets the story to its step and puts you
 ## there. [name, story step, place ("" = the step's own place), what it is]
 const PUZZLES := [
-	["The water works", "coolant", "facility", "Pump and valves; valve B slips twice. Reward: coolant."],
-	["The windmill", "windmill", "", "Hold the starter lever; head-butt the legs back as they slide; the ladder, the napin. You start in the van at the gate."],
-	["The barn maze", "choose_road", "maze_gate", "Optional (Valley Road): the guide up the silo, the walker in the hedges; snow from the middle."],
-	["The lookout boards", "choose_road", "lookout", "Optional (Ridge Track): pictures on the landmarks, the patrol's riddles, snowballs, the dials."],
-	["The ramp jump", "bridge", "", "Not a puzzle: the old ramp at the gap. 60 km/h from the run-up, a bang, your wheel through the far hut's shutter. In with the crate and a leg-up; new nuts in the toolbox; the jack. You start in the van at the run-up."],
-	["The ghat pace notes", "ghat", "", "Fog on the hairpins, the notes on the swung nav, the glimpse, the first attack. You start in the van at J3."],
-	["The coast watchtower", "tower", "coast_layby", "Sneak past the keeper on its round, climb the ramp, pin the lighthouse. You start at the lay-by by the van."],
-	["The photo", "photo", "", "Only P2 has the photo: find where it was taken."],
-	["The Five Roses", "roses", "", "Sea-smoke rolls in and the five stone roses rise on the dune. Hold the previous seal while your partner opens the next in travel order."],
-	["The store shutter", "batteries", "", "Naresh holds the shutter, then slips and shuts you in. Brew him the chai he wants inside Bessi Stores, pass it through the barred window so he lifts the shutter all the way, and haul the heavy battery crate out to the loading bench."],
-	["The upturned boat", "drum", "", "An upturned fishing boat hides a 40 L fuel drum on the sand. Untie the bow rope, brush away the wet sand berm, pry the rim to tuck three palm rollers under, and launch her with Naresh and a rising wave."],
-	["The fishing village (the decoy)", "village", "", "Naresh as bait on the jetty; the roof key; his refuel mistake."],
-	["The salt pans", "salt_pans", "", "Red light, green light with the gantry's watcher."],
-	["The swing bridge", "swing", "", "Turn the span back across the estuary."],
-	["The rail tunnel", "tunnel", "", "The flood gate, the dark gallery, the flare gun, the push start."],
-	["The radio mast", "mast", "", "The generator, the three dishes, Naresh's crank, the creatures."],
+	["The water works", "coolant", "facility", "One pumps, one turns the valves, and neither sees the other's side. Fill the blue tank for coolant.\n\nYou start by the van at the gate."],
+	["The windmill", "windmill", "", "One holds the lever, the other head-butts the sliding legs back. Then climb up for the map pin.\n\nYou start in the van at the closed gate."],
+	["The barn maze", "choose_road", "maze_gate", "Optional. One guides from the top of the silo, the other walks the hedges. Snow comes halfway.\n\nYou start by the van at the barn."],
+	["The lookout boards", "choose_road", "lookout", "Optional. One finds pictures through the binoculars, the other solves riddles and sets the dials.\n\nYou start at the box with the dials."],
+	["The ramp jump", "bridge", "", "Jump the river at about 60 km/h, then get your wheel out of the hut and back on.\n\nYou start in the van on the run-up."],
+	["The ghat pace notes", "ghat", "", "Fog on the hill road. The passenger reads out the bends. Then something sees the van.\n\nYou start in the van at the foot of the hill."],
+	["The coast watchtower", "tower", "coast_layby", "Sneak past the creature walking round the tower, climb up and pin the lighthouse on the map.\n\nYou start by the van at the lay-by."],
+	["The photo", "photo", "", "Only P2 has Naresh's photo. Find the spot and take it again.\n\nYou start on the promenade."],
+	["The Five Roses", "roses", "", "Wake the stones in the order of your trip. One holds a stone down while the other finds the next.\n\nYou start at the dune steps."],
+	["The store shutter", "batteries", "", "Naresh holds the shutter, then shuts you in. Make his chai, get out and carry the battery crate.\n\nYou start outside the store with him."],
+	["The upturned boat", "drum", "", "There is fuel under the boat. Free it, put rollers under it and push with the wave.\n\nYou start on the sand with Naresh."],
+	["The fishing village (the decoy)", "village", "", "Naresh as bait on the jetty, the roof key, his refuel mistake."],
+	["The salt pans", "salt_pans", "", "Cross open salt with something watching from a tower. Hide behind salt heaps or a moving wind screen.\n\nYou start by the van with Naresh."],
+	["The estuary bridge", "swing", "", "Turn the bridge back across the water with a boat tied to it. One works the wheel, one the rope.\n\nYou start at the landing with Naresh."],
+	["The Last Lamp (rail tunnel)", "tunnel", "", "A gate blocks the tunnel. One moves a lamp from the road, the other sneaks through the dark passage to raise it.\n\nYou start by the van with Naresh."],
+	["Call Home (radio mast)", "mast", "", "Point three dishes in a storm. One climbs, one works the hill, Naresh talks on the radio.\n\nYou start at the foot of the mast. P2 has the flare gun."],
 ]
 
 ## Way-out puzzles and the step each belongs to: a jump (Story or Puzzles) to
 ## that step or before puts it back to how you first find it.
 const WAY_OUT_RESETS := [["windmill", "windmill"], ["barn_maze", "choose_road"],
 	["lookout_relay", "choose_road"], ["cooling_station", "coolant"], ["ramp_jump", "bridge"],
-	["ghat", "ghat"], ["coast_watch", "tower"]]
+	["ghat", "ghat"], ["coast_watch", "tower"], ["fishing_harbour", "village"]]
 
-## The journey, in order: [section, [[poi key, name, what's there], ...]].
-## Places missing from the world (a gym) are left out; every other named
-## point is listed at the end under "All named points".
+## The trip, in order: [section, [[poi key, name, what's there], ...]].
+## Places missing from the world (a gym) are left out.
 const PLACES := [
 	["The opening", [
-		["homestead", "Homestead", "Home: the van, the garage can, the letter on the porch."],
-		["letter", "The porch letter", "Mum and Dad's note."],
-		["town_fuel", "Town Fuel", "The working pump in town."],
-		["roadworks_nails", "Roadworks", "Where the opening's puncture happens."],
-		["p2_home", "P2's house", "P2's home and drive, on the lane north of town."],
-		["house_kitchen", "P2's kitchen", "The drawer with the torch batteries."],
-		["p2_window", "P2's upstairs window", "Where P2 watches for the van."],
+		["homestead", "Home", "P1's house, with the van outside."],
+		["town_fuel", "Town Fuel", "The pump that works."],
+		["p2_home", "P2's house", "P2's home, at the top of the steep drive."],
 	]],
 	["The way out", [
-		["j1", "Windmill junction (J1)", "The road choice: Valley Road or Ridge Track."],
-		["windmill", "The windmill", "Puzzle #2: the starter lever, the sliding legs, the junction gate."],
-		["windmill_gate", "The junction gate", "Closed until the windmill turns."],
-		["windmill_top", "Windmill walkway", "Up top, by the fan: the chest with the napin."],
-		["dock", "Mirror Lake dock", "Valley Road: a Memory Fragment, Naresh's bench."],
-		["billboard", "The billboard", "Valley Road: 'Bessi and the 5 Roses'."],
-		["barn", "The barn", "Valley Road: W2, the hay maze on its west side."],
-		["silo_top", "Barn silo top", "Above the maze: where the guide stands."],
-		["maze_gate", "Hedge maze: the way in", "The front gate, the flag rack."],
-		["maze", "Hedge maze (the middle)", "The courtyard and the bell."],
-		["lookout", "Pine Ridge lookout", "Ridge Track: binoculars on the deck; W4, the code boards."],
-		["lookout_deck", "Pine Ridge lookout deck", "Up top, with the binoculars."],
-		["relay_box", "Lookout supply box", "The picture dials at the ramp's foot."],
-		["wreck", "The wreck", "Ridge Track: the car on its roof."],
-		["j2", "Last Fuel (J2)", "The dead pumps and the cans; the note on the kiosk door."],
-		["facility", "Water works", "The valves, the pump and the blue tank."],
-		["turbine", "The turbine", "It starts when the blue tank fills."],
-		["bridge_hut", "Dead bridge hut", "The levers, no power, no bridge left to lift."],
-		["ramp_foot", "The ramp", "The old trailer ramp at the gap. Naresh's note on the post."],
-		["far_hut", "The hut over the gap", "Where your wheel ends up."],
-		["bridge_far", "Far side of the gap", "Over the river, towards J3."],
-		["j3", "Foot of the ghat (J3)", "Where the hairpins start."],
-		["hairpin_1", "First hairpin", "Fog; the pace notes."],
-		["hairpin_2", "Second hairpin", "The glimpse between the trees."],
-		["ghat_pass", "The pass", "The first creature comes for the van here."],
-		["coast_tower", "Coast watchtower", "Hiding on foot; stamp the beach from the top."],
-		["coast_tower_deck", "Coast watchtower deck", "The first sight of the sea."],
+		["j1", "Junction by the windmill", "Valley Road or Ridge Track."],
+		["windmill", "Windmill", "Puzzle 2."],
+		["windmill_top", "Top of the windmill", "The chest with the map pin."],
+		["dock", "Mirror Lake dock", "Valley Road. Naresh's bench."],
+		["billboard", "Billboard", "Valley Road. \"Bessi and the 5 Roses\"."],
+		["barn", "Barn", "Valley Road. The maze is behind it."],
+		["silo_top", "Top of the silo", "Where the maze guide stands. Puzzle 3."],
+		["maze_gate", "Maze entrance", "The gate and the flags."],
+		["lookout", "Lookout", "Ridge Track. Puzzle 4."],
+		["lookout_deck", "Top of the lookout", "The binoculars are here."],
+		["gas_station", "Last Fuel", "Dead pumps, with fuel cans behind the kiosk."],
+		["facility", "Water works", "Puzzle 1."],
+		["ramp_foot", "Ramp", "Puzzle 5. Naresh's note is on the post."],
+		["bridge_far", "Over the river", "Where the van lands, by the hut."],
+		["j3", "Foot of the hill road", "Puzzle 6 starts here."],
+		["ghat_pass", "Top of the pass", "The road down to the sea begins."],
+		["coast_layby", "Lay-by before the watchtower", "Puzzle 7 starts here."],
+		["coast_tower_deck", "Top of the coast watchtower", "First sight of the sea."],
 	]],
-	["Bessi and the coast", [
-		["bessi_arrival", "Bessi south arrival", "South promenade beside the car park and bollards."],
-		["bessi_carpark", "Bessi south car park", "Paved car park with low stone bollards."],
-		["beach", "Bessi beach", "Milestone E."],
-		["roses_entry", "The Five Roses entrance", "East dune steps and Naresh's note on the driftwood post."],
-		["roses", "The Five Roses", "The plaza on the dune."],
-		["memorial", "The memorial", "On the sand, its spire in line with the lighthouse."],
-		["promenade_north", "The promenade", "The stalls, lit and empty; a radio in one of them."],
-		["radio_stall", "The radio stall", "The Radio Chai Stall with Naresh's note."],
-		["photo_ledge", "Camera stone ledge", "The weathered stone perch at the photo spot."],
-		["photo_spot", "The photo spot (E3)", "Where Naresh's photo was taken: the lamp just over the spire."],
-		["fishing_village", "Fishing village", "The coast road north."],
-		["net_shed", "The net shed", "In the fishing village."],
-		["salt_pans", "Salt pans", "The coast road."],
-		["estuary_bridge", "Estuary bridge", "The coast road."],
+	["Bessi", [
+		["beach", "Bessi beach", "The sand by the promenade."],
+		["radio_stall", "Radio chai stall", "Naresh's note is here."],
+		["photo_spot", "Photo spot", "The stone ledge to stand on. Puzzle 8."],
+		["roses", "Five Roses", "Puzzle 9."],
+		["camp", "Naresh's camp", "Inside the fifth rose."],
+		["store_door", "Bessi Stores", "Puzzle 10."],
+		["boat_push", "Upturned boat", "Puzzle 11."],
 	]],
 	["The way back", [
-		["tunnel", "Rail tunnel", "Under Tunnel Hill."],
-		["radio_mast", "Radio mast", "The return."],
-		["naresh_home", "Naresh's home", "His mother and sister."],
-		["end_tower", "The old watchtower", "Tower Road, near the end."],
-		["end_tower_deck", "Old watchtower deck", "The view of every puzzle site."],
+		["fishing_village", "Fishing harbour", "The fish truck and the crane. Puzzle 12."],
+		["salt_pans_start", "Start of the salt pans", "Puzzle 13."],
+		["estuary_bridge", "Estuary bridge", "Puzzle 14."],
+		["tunnel", "Tunnel gate", "Inside the hill. Puzzle 15."],
+		["tunnel_out", "Tunnel exit", "The road out, below the radio mast."],
+		["radio_mast", "Radio mast", "On top of the hill. Puzzle 16."],
+		["naresh_home", "Naresh's home", "His mother and sister live here."],
+		["end_tower_deck", "Top of the old watchtower", "You can see the whole trip from here."],
 	]],
 ]
 
-const MOODS := [
-	[1.0, "1.0  bright (the start)"], [0.85, "0.85  Last Fuel"], [0.7, "0.7  the pass"],
-	[0.6, "0.6  the coast"], [0.4, "0.4  dusk"], [0.2, "0.2  night"],
+## Which way both of you look on landing: [look at, from which side, how far
+## back (0 = where that side's point is), clear view in front], in metres. A
+## place not here looks along its longest open view.
+const FACING := {
+	"homestead": ["letter", "camper_spawn", 9.0, 5.0],
+	"town_fuel": ["town_fuel", "town_empty", 7.0, 3.0],
+	"p2_home": ["p2_home", "p2_drive_mid", 11.0, 5.0],
+	"j1": ["windmill", "j1", 0.0, 8.0],
+	"windmill": ["windmill", "windmill_lever", 10.0, 4.0],
+	"dock": ["fragment_dock", "dock", 0.0, 4.0],
+	"barn": ["barn", "barn_yard", 0.0, 6.0],
+	"maze_gate": ["maze_gate", "barn_yard", 5.0, 3.0],
+	"lookout": ["lookout", "lookout_ramp_foot", 12.0, 4.0],
+	"relay_box": ["relay_box", "lookout_ramp_foot", 3.5, 2.0],
+	"gas_station": ["gas_station", "j2", 12.0, 5.0],
+	"facility": ["valve_a", "radiator_yard", 6.0, 3.0],
+	"ramp_foot": ["ramp_lip", "ramp_approach", 20.0, 6.0],
+	"bridge_far": ["far_hut", "bridge_far", 0.0, 4.0],
+	"j3": ["hairpin_1", "j3", 0.0, 8.0],
+	"coast_layby": ["coast_tower", "coast_layby", 0.0, 8.0],
+	"beach": ["lighthouse", "beach", 0.0, 8.0],
+	"radio_stall": ["radio_stall", "beach", 4.5, 2.0],
+	"photo_spot": ["memorial_spire", "photo_spot", 0.0, 4.0],
+	"roses": ["rose_windmill", "roses", 0.0, 3.0],
+	"store_door": ["store", "store_door", 0.0, 1.5],
+	"boat_push": ["boat", "boat_push", 0.0, 1.5],
+	"fishing_village": [Vector3(1654, 4, -680), Vector3(1651, 4, -642), 0.0, 8.0],
+	"salt_pans_start": ["salt_gantry", "salt_pans_start", 0.0, 8.0],
+	"estuary_bridge": ["swing_controls", "swing_near", 0.0, 6.0],
+	"tunnel": ["tunnel_gate", "tunnel_in", 8.0, 5.0],
+	"radio_mast": ["radio_mast", "mast_foot", 9.0, 3.0],
+	"mast_foot": ["generator", "mast_foot", 5.0, 2.0],
+	"naresh_home": ["naresh_door", "naresh_home_road", 0.0, 4.0],
+}
+
+## The Story tab: the moments between the puzzles. [section, [[step, name,
+## where you start], ...]]. Each puts you both and the van there.
+const STORY_ROWS := [
+	["The way out", [
+		["read_letter", "The start: the note on the porch", "By the porch at home."],
+		["napin", "Climb the windmill", "At the ladder, the windmill turning."],
+		["choose_road", "Pick a road", "In the van at the junction. Valley Road or Ridge Track."],
+		["refuel", "Find fuel at Last Fuel", "At the dead pumps, the tank low."],
+		["pour_coolant", "Pour the coolant in", "At the water works, the blue tank full."],
+		["wheel", "Get your wheel back", "Over the river, the wheel in the hut."],
+		["hide_van", "Hide the van", "In the van on the hill road, just before something sees you."],
+		["to_tower", "Drive down to the watchtower", "In the van at the top of the pass."],
+		["to_beach", "Drive down to Bessi", "In the van past the watchtower."],
+	]],
+	["Bessi", [
+		["naresh", "Meet Naresh", "At the open roses."],
+		["look_around", "Look round his camp", "At his camp while he packs."],
+		["storm", "The storm is coming", "By the van on the coast road with Naresh."],
+	]],
+	["The way back", [
+		["end_f3", "Drive to the salt pans", "In the van past the fish truck."],
+		["end_f4", "Drive to the estuary bridge", "In the van past the salt pans."],
+		["end_f5", "Drive to the rail tunnel", "In the van over the bridge."],
+		["end_f6", "Go up to the radio mast", "In the van outside the tunnel, the flare gun on its rack."],
+		["end_f7", "Take Naresh home", "By the van near his home."],
+		["drive_home", "Drive home in the sun", "By the van outside Naresh's home."],
+		["the_end", "The end", "In the van close to home. The ending plays."],
+	]],
 ]
 
+## Story steps that start in the van on a road: [road, near this place, metres
+## on towards the next, the next place, the light].
+const DRIVE_STEPS := {
+	"choose_road": ["home_lane", "j1", 0.0, "j1", 1.0],
+	"hide_van": ["ghat_road", "hairpin_1", -60.0, "ghat_pass", 0.8],
+	"to_tower": ["beach_road", "ghat_pass", 6.0, "beach", 0.7],
+	"to_beach": ["beach_road", "coast_layby", 25.0, "beach", 0.62],
+	"end_f3": ["coast_road", Vector3(1654, 4, -680), 70.0, "salt_pans_start", StormFront.MOOD],
+	"end_f4": ["coast_road", "salt_pans_end", 12.0, "swing_near", StormFront.MOOD],
+	"end_f5": ["coast_road", "estuary_bridge", 60.0, "tunnel_in", StormFront.MOOD],
+	"end_f6": ["coast_road", "tunnel_out", 10.0, "naresh_home_road", StormFront.MOOD],
+	"the_end": ["west_road", "homestead", -110.0, "homestead", 1.0],
+}
+
+const MOODS := [
+	[1.0, "Bright day", "Leaving home, and the drive home."], [0.62, "Grey", "The coast watchtower."],
+	[0.4, "Dusk", "Bessi."], [0.3, "Storm dark", "The way back."],
+]
+
+## The look: black, white and red, red only on the button that does it.
+const DARK := {"bg": Color(0.05, 0.05, 0.05, 0.97), "panel": Color(0.09, 0.09, 0.09), "line": Color(0.28, 0.28, 0.28),
+	"edge": Color(0.9, 0.9, 0.9), "text": Color(0.96, 0.96, 0.96), "soft": Color(0.66, 0.66, 0.66), "pick": Color(0.22, 0.22, 0.22)}
+const LIGHT := {"bg": Color(0.98, 0.98, 0.98, 0.98), "panel": Color(1, 1, 1), "line": Color(0.78, 0.78, 0.78),
+	"edge": Color(0.08, 0.08, 0.08), "text": Color(0.06, 0.06, 0.06), "soft": Color(0.36, 0.36, 0.36), "pick": Color(0.88, 0.88, 0.88)}
+const RED := Color(0.80, 0.09, 0.11)
+
+var light_look := false
 var boot: Node
 var open := false
 var tab := 0
@@ -141,13 +213,33 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cfg := ConfigFile.new()
+	if cfg.load(GameSettings.PATH) == OK:
+		light_look = bool(cfg.get_value("test_menu", "light", false))
 	_build()
 	visible = false
+
+
+## F2 or the button at the top: light or dark, remembered.
+func set_light_look(on: bool) -> void:
+	light_look = on
+	if not boot.testing:
+		var cfg := ConfigFile.new()
+		cfg.load(GameSettings.PATH)
+		cfg.set_value("test_menu", "light", on)
+		cfg.save(GameSettings.PATH)
+	for n in get_children():
+		remove_child(n)
+		n.queue_free()
+	_tabs.clear()
+	_build()
+	_refresh()
 
 
 # --- building the window ---------------------------------------------------------
 
 func _build() -> void:
+	var k: Dictionary = LIGHT if light_look else DARK
 	_dim = ColorRect.new()
 	_dim.color = Color(0, 0, 0, 0.45)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -158,8 +250,8 @@ func _build() -> void:
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(centre)
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(1000, 620)
-	_panel.add_theme_stylebox_override("panel", _box(Color(0.07, 0.08, 0.10, 0.97), Color(0.95, 0.78, 0.30), 2, 18))
+	_panel.custom_minimum_size = Vector2(1000, 780)
+	_panel.add_theme_stylebox_override("panel", _box(k.bg, k.edge, 1, 20))
 	centre.add_child(_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -167,13 +259,23 @@ func _build() -> void:
 	# title row
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	_title = _label("DEVELOPER MENU", 22, Color(0.98, 0.82, 0.35))
+	_title = _label("TEST MENU", 22, k.text)
 	head.add_child(_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	head.add_child(_label("F1 / Esc to close  ·  the game is paused", 14, Color(0.6, 0.64, 0.7)))
-	_context = _label("", 15, Color(0.78, 0.82, 0.88))
+	head.add_child(_label("Game paused. F1 or Esc closes this.    ", 14, k.soft))
+	var look := Button.new()
+	look.text = "Dark (F2)" if light_look else "Light (F2)"
+	look.focus_mode = Control.FOCUS_NONE
+	look.add_theme_font_size_override("font_size", 14)
+	for state in ["normal", "hover", "pressed"]:
+		look.add_theme_stylebox_override(state, _box(k.panel if state == "normal" else k.pick, k.line, 1, 6))
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		look.add_theme_color_override(state, k.text)
+	look.pressed.connect(func(): set_light_look(not light_look))
+	head.add_child(look)
+	_context = _label("", 15, k.soft)
 	_context.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_context)
 	# tabs
@@ -182,15 +284,18 @@ func _build() -> void:
 	v.add_child(tabs)
 	for i in TABS.size():
 		var b := Button.new()
-		b.text = "  %s  " % TABS[i]
+		b.text = "  %s  " % TAB_NAMES[i]
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 16)
-		b.add_theme_stylebox_override("normal", _box(Color(0.13, 0.15, 0.18), Color(0.25, 0.28, 0.32), 1, 8))
-		b.add_theme_stylebox_override("hover", _box(Color(0.18, 0.2, 0.24), Color(0.5, 0.5, 0.5), 1, 8))
-		b.add_theme_stylebox_override("pressed", _box(Color(0.95, 0.78, 0.30), Color(0.95, 0.78, 0.30), 1, 8))
-		b.add_theme_color_override("font_pressed_color", Color(0.08, 0.08, 0.1))
-		b.add_theme_color_override("font_hover_pressed_color", Color(0.08, 0.08, 0.1))
+		b.add_theme_stylebox_override("normal", _box(k.panel, k.line, 1, 8))
+		b.add_theme_stylebox_override("hover", _box(k.pick, k.edge, 1, 8))
+		b.add_theme_stylebox_override("pressed", _box(k.edge, k.edge, 1, 8))
+		b.add_theme_stylebox_override("hover_pressed", _box(k.edge, k.edge, 1, 8))
+		b.add_theme_color_override("font_color", k.text)
+		b.add_theme_color_override("font_hover_color", k.text)
+		b.add_theme_color_override("font_pressed_color", k.bg)
+		b.add_theme_color_override("font_hover_pressed_color", k.bg)
 		b.pressed.connect(func(): set_tab(i))
 		tabs.add_child(b)
 		_tabs.append(b)
@@ -204,9 +309,15 @@ func _build() -> void:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.focus_mode = Control.FOCUS_NONE
 	_list.add_theme_font_size_override("font_size", 16)
-	_list.add_theme_stylebox_override("panel", _box(Color(0.05, 0.06, 0.07), Color(0.2, 0.22, 0.25), 1, 8))
-	_list.add_theme_stylebox_override("selected", _box(Color(0.30, 0.25, 0.10), Color(0.95, 0.78, 0.30), 1, 4))
-	_list.add_theme_stylebox_override("selected_focus", _box(Color(0.30, 0.25, 0.10), Color(0.95, 0.78, 0.30), 1, 4))
+	_list.add_theme_stylebox_override("panel", _box(k.panel, k.line, 1, 8))
+	for state in ["selected", "selected_focus", "hovered_selected", "hovered_selected_focus"]:
+		_list.add_theme_stylebox_override(state, _box(k.pick, k.edge, 1, 4))
+	_list.add_theme_stylebox_override("hovered", _box(k.pick, k.pick, 1, 4))
+	_list.add_theme_color_override("font_color", k.text)
+	_list.add_theme_color_override("font_hovered_color", k.text)
+	_list.add_theme_color_override("font_selected_color", k.text)
+	_list.add_theme_color_override("font_hovered_selected_color", k.text)
+	_list.add_theme_color_override("guide_color", Color(0, 0, 0, 0))
 	_list.item_selected.connect(func(i: int): _select(i, false))
 	_list.item_activated.connect(func(i: int): _select(i, false); activate())
 	body.add_child(_list)
@@ -216,29 +327,31 @@ func _build() -> void:
 	body.add_child(side)
 	var dpanel := PanelContainer.new()
 	dpanel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dpanel.add_theme_stylebox_override("panel", _box(Color(0.10, 0.11, 0.13), Color(0.2, 0.22, 0.25), 1, 12))
+	dpanel.add_theme_stylebox_override("panel", _box(k.panel, k.line, 1, 14))
 	side.add_child(dpanel)
 	_detail = RichTextLabel.new()
 	_detail.bbcode_enabled = true
 	_detail.scroll_active = true
-	_detail.add_theme_font_size_override("normal_font_size", 15)
-	_detail.add_theme_font_size_override("bold_font_size", 17)
+	_detail.add_theme_font_size_override("normal_font_size", 17)
+	_detail.add_theme_color_override("default_color", k.text)
+	_detail.add_theme_font_size_override("bold_font_size", 19)
 	dpanel.add_child(_detail)
 	_go = Button.new()
-	_go.text = "Do it  (Enter)"
+	_go.text = "Go  (Enter)"
 	_go.focus_mode = Control.FOCUS_NONE
 	_go.add_theme_font_size_override("font_size", 17)
 	_go.custom_minimum_size = Vector2(0, 44)
-	_go.add_theme_stylebox_override("normal", _box(Color(0.95, 0.78, 0.30), Color(0.95, 0.78, 0.30), 1, 8))
-	_go.add_theme_stylebox_override("hover", _box(Color(1.0, 0.86, 0.45), Color(1.0, 0.86, 0.45), 1, 8))
-	_go.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
-	_go.add_theme_color_override("font_hover_color", Color(0.08, 0.08, 0.1))
+	_go.add_theme_stylebox_override("normal", _box(RED, RED, 1, 8))
+	_go.add_theme_stylebox_override("hover", _box(RED.lightened(0.12), RED.lightened(0.12), 1, 8))
+	_go.add_theme_stylebox_override("pressed", _box(RED.darkened(0.2), RED.darkened(0.2), 1, 8))
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_go.add_theme_color_override(state, Color.WHITE)
 	_go.pressed.connect(activate)
 	side.add_child(_go)
-	_status = _label("", 15, Color(0.56, 0.89, 0.6))
+	_status = _label("", 16, k.text)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(_status)
-	v.add_child(_label("Left / Right: tab   ·   Up / Down: pick   ·   a letter: jump to it   ·   Enter or double-click: do it", 14, Color(0.6, 0.64, 0.7)))
+	v.add_child(_label("Left / Right: tabs   ·   Up / Down: pick   ·   Letter: find   ·   Enter or double-click: go", 14, k.soft))
 
 
 func _box(bg: Color, border: Color, width: int, margin: float) -> StyleBoxFlat:
@@ -311,6 +424,8 @@ func _input(event: InputEvent) -> void:
 			activate()
 		KEY_ESCAPE:
 			toggle()
+		KEY_F2:
+			set_light_look(not light_look)
 		_:
 			if k >= KEY_A and k <= KEY_Z and not event.echo:
 				_jump_letter(char(k).to_lower())
@@ -356,26 +471,19 @@ func travel_keys() -> Array:
 func _travel_rows() -> Array:
 	var poi: Dictionary = boot.builder.poi
 	var rows: Array = []
-	var listed := {}
 	for sec in PLACES:
 		var entries: Array = []
 		for e in sec[1]:
 			if poi.has(e[0]):
-				entries.append(_row(e[1], "teleport", e[0], "[b]%s[/b]\n\n%s\n\n[color=#8a9099]point: %s[/color]" % [e[1], e[2], e[0]]))
-				listed[e[0]] = true
+				entries.append(_row(e[1], "teleport", e[0], _about(e[1], e[2])))
 		if not entries.is_empty():
 			rows.append(_header(sec[0]))
 			rows.append_array(entries)
-	var rest: Array = []
-	for key in poi.keys():
-		if not listed.has(key) and poi[key] is Vector3:
-			rest.append(key)
-	rest.sort()
-	if not rest.is_empty():
-		rows.append(_header("All named points"))
-		for key in rest:
-			rows.append(_row(String(key).replace("_", " "), "teleport", key, "[b]%s[/b]\n\nA named point used by the game and its tests.\n\n[color=#8a9099]point: %s[/color]" % [key, key]))
 	return rows
+
+
+func _about(title: String, text: String) -> String:
+	return "[b]%s[/b]\n\n%s" % [title, text]
 
 
 func _rows_for(t: int) -> Array:
@@ -384,75 +492,49 @@ func _rows_for(t: int) -> Array:
 			return _travel_rows()
 		"Story":
 			var st: Story = boot.story
-			var rows: Array = [_header("Quick")]
-			rows.append(_row("Skip: %s" % ("end the opening" if st.opening_mode else "the next objective"), "skip", null,
-				"[b]Skip[/b]\n\nDuring the two-player opening this skips the rest of it (as if you'd met at P2's house). After it, it moves on one objective."))
-			rows.append(_header("Jump to an objective"))
-			for i in st.objectives.size():
-				var o: Dictionary = st.objectives[i]
-				if o["id"] in Story.DECOY_STEPS and FishingVillage.use_harbour():
-					continue
-				var now := i == st.index and not st.opening_mode
-				var label := "%s%2d. %s" % ["> " if now else "   ", i + 1, o["text"]]
-				if o["id"] == "village" and FishingVillage.use_harbour():
-					label = o["text"]
-				rows.append(_row(label, "jump", i,
-					"[b]%s[/b]\n\n%s\n\n[color=#8a9099]id: %s%s[/color]" % [o["text"], o.get("hint", ""), o["id"], "  (now)" if now else ""]))
+			var rows: Array = [_row("Skip the opening" if st.opening_mode else "Skip to the next step", "skip", null,
+				_about("Skip", "Carry on as if you had met at P2's house." if st.opening_mode else "Moves the story on one step. You stay where you are."))]
+			for sec in STORY_ROWS:
+				var entries: Array = []
+				for e in sec[1]:
+					var i := st.index_of(e[0])
+					if i < 0:
+						continue
+					var now := i == st.index and not st.opening_mode
+					entries.append(_row(String(e[1]) + ("   (now)" if now else ""), "jump", i, _about(e[1], e[2])))
+				if not entries.is_empty():
+					rows.append(_header(sec[0]))
+					rows.append_array(entries)
 			return rows
 		"Puzzles":
-			var rows: Array = [_row("Solo testing: TAB keeps holding: %s" % ("on" if boot.keep_holding else "off"), "keep_holding", null,
-				"[b]Solo testing[/b]\n\nWith no controller, TAB moves the keyboard to the other player. With this on, the player you leave keeps holding what they held: E on a lever or a crank, W up a ladder. Their screen says HOLDING. TAB back and let go to release."),
-				_header("Reset a puzzle and go there")]
+			var rows: Array = [_header("Start a puzzle fresh")]
 			for k in PUZZLES.size():
 				var e := _puzzle(k)
-				rows.append(_row("%2d. %s" % [k + 1, e[0]], "puzzle", k,
-					"[b]%d. %s[/b]
-
-%s
-
-Puts it back to how you first find it, sets the story to its step and puts you both there. Steps: notes/TEST_PUZZLES.md." % [k + 1, e[0], e[3]]))
+				rows.append(_row("%2d. %s" % [k + 1, e[0]], "puzzle", k, _about("%d. %s" % [k + 1, e[0]], e[3])))
+			rows.append(_header("Playing alone"))
+			rows.append(_row("TAB keeps your hold: %s" % ("on" if boot.keep_holding else "off"), "keep_holding", null,
+				_about("Playing alone", "TAB swaps players. When this is on, the player you leave keeps holding what they held, and their screen says HOLDING. TAB back and let go to release.")))
 			return rows
 		"Van":
-			var c: Camper = boot.camper
-			return [
-				_row("Bring the van here (fixed)", "van_here", null, "[b]Bring the van[/b]\n\nParks it on clear ground just in front of P1, handbrake on, and fixes everything (as below)."),
-				_row("Fix the van: everything", "van_fix", null, "[b]Fix everything[/b]\n\nFull tank, normal temperature, coolant, no leaks, a charged battery, the flat tyre, whatever a creature did, the tarp off, and back on its wheels."),
-				_row("Both in: P1 drives, P2 alongside", "van_seat", null, "[b]Both in[/b]\n\nPuts P1 in the driver's seat and P2 in the passenger seat."),
-				_row("Both out", "van_out", null, "[b]Both out[/b]"),
-				_row("Tarp: %s" % ("on (take it off)" if c.attack.tarped else "off (put it on)"), "van_tarp", null, "[b]The tarp[/b]\n\nWhat hides the van from creatures."),
-				_row("Headlights: %s" % ("on" if c.headlights_on else "off"), "van_lights", null, "[b]Headlights[/b]"),
-				_row("Handbrake: %s" % ("on" if c.parking_brake else "off"), "van_brake", null, "[b]Handbrake[/b]"),
-				_row("Flatten the battery", "van_flat", null, "[b]A flat battery[/b]\n\nThe engine off, the battery dead: try a push start (roll it over 10 km/h, then X)."),
-			]
-		"Spawn":
-			return [
-				_row("A full fuel can", "spawn_can", 1.0, "[b]Fuel can, full[/b]\n\nAt P1's feet."),
-				_row("An empty fuel can", "spawn_can", 0.0, "[b]Fuel can, empty[/b]\n\nAt P1's feet."),
-				_row("A coolant jug", "spawn_jug", null, "[b]Coolant jug[/b]\n\nAt P1's feet."),
-				_row("A crate", "spawn_crate", null, "[b]Crate[/b]\n\nIn front of P1."),
-				_row("A cardboard box", "spawn_box", null, "[b]Cardboard box[/b]\n\nPick it up (E), then E again to get under it."),
-				_row("A creature, 25 m in front", "spawn_creature", null, "[b]Creature[/b]\n\n25 m in front of P1, facing them."),
-				_row("Binoculars for both", "binoculars", null, "[b]Binoculars[/b]\n\nHold RMB / LT to look."),
-				_row("Naresh, next to P1", "spawn_naresh", null, "[b]Naresh[/b]\n\nNext to P1 (moved there if he's already about), following P1. Hold V / D-Up looking at something to give him a job."),
-				_row("Naresh: a random act now", "naresh_act", null, "[b]A random act[/b]\n\nOne of the acts that fits right now, announced 3 s before as usual."),
-				_row("Naresh: arm the refuel mistake", "naresh_mistake", null, "[b]The scripted mistake[/b]\n\nThe next time he's told to refuel, he picks up the empty can instead, and says he checked it twice."),
-			]
-		"World":
-			var rows: Array = [_header("Mood (sky, fog, birds, traffic, creatures' light)")]
+			var rows: Array = [_header("The van"),
+				_row("Bring the van here, fixed", "van_here", null, _about("Bring the van here", "Parks it near P1 with the handbrake on. Everything works.")),
+				_row("Fix the van", "van_fix", null, _about("Fix the van", "Full tank, coolant, battery and tyres. Damage gone, tarp off, back on its wheels.")),
+				_row("Both get in", "van_seat", null, _about("Both get in", "P1 drives, P2 sits beside.")),
+				_header("Add things"),
+				_row("Full fuel can", "spawn_can", 1.0, _about("Full fuel can", "In front of P1.")),
+				_row("Cardboard box to hide in", "spawn_box", null, _about("Cardboard box", "In front of P1. Press E to pick it up, E again to get under it.")),
+				_row("Creature, 25 m away", "spawn_creature", null, _about("Creature", "In front of P1, looking at them.")),
+				_row("Binoculars for both", "binoculars", null, _about("Binoculars", "Hold the right mouse button or LT to look.")),
+				_row("Naresh, beside P1", "spawn_naresh", null, _about("Naresh", "He follows P1. Hold V or D-pad up to give him a job.")),
+				_header("Light and weather")]
 			for m in MOODS:
-				rows.append(_row(m[1], "mood", m[0], "[b]Mood %.2f[/b]\n\n1 is the bright start; the way out falls to 0.6 at the coast; dusk and night come later." % m[0]))
+				rows.append(_row(m[1], "mood", m[0], _about(m[1], "%s\n\nThe story may change it back." % m[2])))
 			var st := get_tree().get_first_node_in_group("storm") as Storm
 			if st != null:
-				rows.append(_header("The storm"))
-				rows.append(_row("Storm: %s" % ("on (turn off)" if st.intensity > 0.01 else "off (turn on)"), "storm_toggle", null, "[b]The storm[/b]\n\nRain, fog to ~60 m, lightning, gusts, a wet road."))
-				rows.append(_row("A full gust now", "storm_gust", 1.0, "[b]A full gust[/b]\n\nAcross the wind. It tips the van above ~45 km/h; under 25 km/h it never can."))
-				rows.append(_row("Lightning now", "storm_flash", null, "[b]Lightning[/b]\n\nA flash, thunder a moment later."))
-			return rows
-		"Gyms":
-			var rows: Array = [_row("The game world", "load", "", "[b]The game world[/b]\n\nReloads the world (the session starts over).")]
-			rows.append(_header("Test maps"))
-			for g in GymBuilder.GYMS:
-				rows.append(_row(g, "load", g, "[b]Gym: %s[/b]\n\nA small test map for one mechanic. Reloads the scene." % g))
+				rows.append(_row("Stop the storm" if st.intensity > 0.01 else "Start the storm", "storm_toggle", null, _about("The storm", "Rain, thick fog, lightning, wind and a wet road.")))
+			if boot.gym != "":
+				rows.append(_header("Practice map"))
+				rows.append(_row("Back to the game", "load", "", _about("Back to the game", "Starts the world again.")))
 			return rows
 	return []
 
@@ -470,8 +552,7 @@ func _refresh() -> void:
 		var idx := _list.add_item(("   " + r["text"]) if not r["header"] else String(r["text"]).to_upper())
 		if r["header"]:
 			_list.set_item_selectable(idx, false)
-			_list.set_item_disabled(idx, true)
-			_list.set_item_custom_fg_color(idx, Color(0.95, 0.78, 0.30))
+			_list.set_item_custom_fg_color(idx, (LIGHT if light_look else DARK).soft)
 	var sel: int = _sel.get(tab, -1)
 	if sel < 0 or sel >= _rows.size() or _rows[sel]["header"]:
 		sel = _first_selectable(0, 1)
@@ -482,10 +563,9 @@ func _refresh() -> void:
 func _update_context() -> void:
 	var st: Story = boot.story
 	var p1: PlayerRig = boot.players[0]
-	var mood := get_tree().get_first_node_in_group("mood") as Mood
-	_context.text = "%s   ·   P1 near: %s   ·   objective: %s   ·   mood %.2f   ·   %d fps" % [
-		"gym: " + boot.gym if boot.gym != "" else "game world", SaveGame.nearest_place(boot, p1.global_position),
-		st.objective_text(0), mood.value if mood != null else 1.0, Engine.get_frames_per_second()]
+	_context.text = "%sP1 is near %s   ·   Now: %s   ·   %d fps" % [
+		"Practice map   ·   " if boot.gym != "" else "", SaveGame.nearest_place(boot, p1.global_position),
+		st.objective_text(0), Engine.get_frames_per_second()]
 	_status.text = _note
 
 
@@ -561,20 +641,26 @@ func activate() -> void:
 func run(action: String, arg = null) -> void:
 	var p1: PlayerRig = boot.players[0]
 	var c: Camper = boot.camper
+	if action in ["teleport", "jump", "puzzle", "van_seat", "van_here"]:
+		_let_go_all()
 	match action:
 		"teleport":
 			teleport_to(String(arg))
-			_note = "Teleported both players to %s." % _place_name(String(arg))
+			_note = "You're both at: %s." % _place_name(String(arg))
+			_clear_messages()
 		"skip":
 			boot.story.skip()
-			_note = "Objective: " + boot.story.objective_text(0)
+			_note = "Now: " + boot.story.objective_text(0)
 		"jump":
 			boot.story.jump_to(int(arg))
+			_fresh_kit()
 			reset_way_out(int(arg))
-			var where := go_to_step(String(boot.story.current()["id"]))
-			_note = "Objective: " + boot.story.objective_text(0) + ("   (you're at %s)" % where if where != "" else "")
+			go_to_step(String(boot.story.current()["id"]))
+			_note = "Now: " + boot.story.objective_text(0)
+			_clear_messages()
 		"puzzle":
 			_note = play_puzzle(int(arg))
+			_clear_messages()
 		"keep_holding":
 			boot.keep_holding = not boot.keep_holding
 			_note = "TAB keeps holding: %s." % ("on" if boot.keep_holding else "off")
@@ -583,21 +669,16 @@ func run(action: String, arg = null) -> void:
 			c.battery = 0.0
 			_note = "The battery's flat."
 		"van_here":
-			var fwd := -p1.global_transform.basis.z
-			fwd.y = 0.0
-			var at := van_spot(p1.global_position + fwd.normalized() * 8.0)
+			var at := _van_beside(p1)
 			van_to(at, p1.yaw)
 			c.repair_all()
-			_note = "The van is in front of P1, fixed, handbrake on."
+			var off := Vector2(at.x - p1.global_position.x, at.z - p1.global_position.z).length()
+			_note = "The van is here, fixed, handbrake on." if off <= 10.0 else "The van is %d m away, on the nearest clear ground. Fixed, handbrake on." % roundi(off)
 		"van_fix":
 			c.repair_all()
-			_note = "The van is fixed: fuel, heat, coolant, leaks, battery, tyres, creature damage."
+			_note = "The van is fixed."
 		"van_seat":
-			var q: PlayerRig = boot.players[1]
-			if p1.seat == null:
-				p1.enter_seat(c, c.seat_nodes["driver"], "driver")
-			if q.seat == null:
-				q.enter_seat(c, c.seat_nodes["passenger"], "passenger")
+			_seat_both()
 			_note = "Both in the van."
 		"van_out":
 			for p in boot.players:
@@ -617,7 +698,7 @@ func run(action: String, arg = null) -> void:
 			var can := FuelCan.create(FuelCan.CAPACITY * float(arg))
 			boot.world.add_child(can)
 			can.global_position = _in_front(p1, 2.0)
-			_note = "A %s can at P1's feet." % ("full" if float(arg) > 0.5 else "empty")
+			_note = "%s can is in front of P1." % ("A full" if float(arg) > 0.5 else "An empty")
 		"spawn_jug":
 			var jug := CoolantJug.new()
 			boot.world.add_child(jug)
@@ -634,12 +715,12 @@ func run(action: String, arg = null) -> void:
 			boot.world.add_child(cr)
 			cr.global_position = _in_front(p1, 25.0)
 			cr.rotation.y = p1.yaw
-			_note = "A creature 25 m in front of P1, facing them."
+			_note = "A creature is 25 m in front of P1."
 		"spawn_box":
 			var bx := CardboardBox.new()
 			boot.world.add_child(bx)
 			bx.global_position = _in_front(p1, 2.0)
-			_note = "A cardboard box at P1's feet (E to pick it up, E again to get under it)."
+			_note = "A cardboard box is in front of P1."
 		"spawn_naresh":
 			var at := _in_front(p1, 2.5)
 			if boot.naresh == null or not is_instance_valid(boot.naresh):
@@ -649,7 +730,7 @@ func run(action: String, arg = null) -> void:
 				boot.naresh.global_position = at
 				boot.naresh.reset_physics_interpolation()
 			boot.naresh.command(p1, "follow")
-			_note = "Naresh is next to P1, following. V / D-Up (hold) gives him jobs."
+			_note = "Naresh is following P1."
 		"naresh_act":
 			if boot.naresh == null:
 				_note = "No Naresh here: spawn him first."
@@ -664,7 +745,7 @@ func run(action: String, arg = null) -> void:
 		"binoculars":
 			for p in boot.players:
 				p.has_binoculars = true
-			_note = "Both have binoculars (hold RMB / LT)."
+			_note = "You both have binoculars."
 		"storm_toggle", "storm_gust", "storm_flash":
 			var st := get_tree().get_first_node_in_group("storm") as Storm
 			if st != null:
@@ -682,11 +763,52 @@ func run(action: String, arg = null) -> void:
 			var mood := get_tree().get_first_node_in_group("mood") as Mood
 			if mood != null:
 				mood.set_now(float(arg))
-			_note = "Mood %.2f." % float(arg)
+			_note = "The light has changed."
+			for m in MOODS:
+				if is_equal_approx(m[0], float(arg)):
+					_note = "Light: %s." % String(m[1]).to_lower()
 		"load":
 			Boot.gym_request = String(arg)
 			get_tree().paused = false
 			get_tree().reload_current_scene()
+
+
+func _seat_both() -> void:
+	var c: Camper = boot.camper
+	var p1: PlayerRig = boot.players[0]
+	var q: PlayerRig = boot.players[1]
+	if p1.seat == null:
+		p1.enter_seat(c, c.seat_nodes["driver"], "driver")
+	if q.seat == null:
+		q.enter_seat(c, c.seat_nodes["passenger"], "passenger")
+
+
+## Before any jump: whatever either player is in the middle of ends here (a
+## ladder, the crane, the water, a box, being taken, a delayed pull-back).
+func _let_go_all() -> void:
+	if Plant.on("menu_no_let_go"):
+		return
+	for tk in get_tree().get_nodes_in_group("taken"):
+		tk.cancel()
+	get_tree().call_group("menu_let_go", "let_go_all")
+	for p in boot.players:
+		(p as PlayerRig).let_go_of_everything()
+
+
+## Messages of the place you left don't follow you.
+func _clear_messages() -> void:
+	for p in boot.players:
+		(p as PlayerRig).clear_messages()
+
+
+## Every jump starts with full torches and phones (#8 and #10 then set their own).
+func _fresh_kit() -> void:
+	if Plant.on("kit_stays"):
+		return
+	for p: PlayerRig in boot.players:
+		p.flashlight_seconds = 600.0
+		p.phone_battery = 1.0
+		p._dead_beeped = false
 
 
 ## Bessi's steps (E): where each one happens, so a jump there puts you both
@@ -714,6 +836,7 @@ const STEP_PLACES := {
 
 const BINOCULAR_STEPS := ["photo", "roses", "naresh", "look_around", "batteries", "drum", "storm", "end_e",
 	"village", "fuel", "salt_pans", "swing", "tunnel", "mast", "end_f7", "drive_home"]
+
 ## Past the rail tunnel you'd have the flare gun (its gallery): a jump there
 ## hands it to P2, as it does the binoculars (the F7 sheet says "fire a
 ## flare" when the generator's noise brings two of them; after a jump there
@@ -721,7 +844,12 @@ const BINOCULAR_STEPS := ["photo", "roses", "naresh", "look_around", "batteries"
 const FLARE_STEPS := ["end_f6", "mast", "end_f7", "drive_home"]
 
 func go_to_step(id: String) -> String:
-	if boot.gym != "" or not STEP_PLACES.has(id):
+	if boot.gym != "":
+		return ""
+	if DRIVE_STEPS.has(id):
+		_drive_step(id)
+		return ""
+	if _way_out_step(id) or not STEP_PLACES.has(id):
 		return ""
 	var spec: Array = STEP_PLACES[id]
 	var poi: Dictionary = boot.builder.poi
@@ -781,9 +909,7 @@ func go_to_step(id: String) -> String:
 				var b := road.point(i)
 				van_to(a.lerp(b, inverse_lerp(a.z, b.z, -642.0)), atan2(a.x - b.x, a.z - b.z))
 				break
-		var litres := c.fuel
 		c.repair_all()
-		c.fuel = litres
 		at = c.global_transform * Vector3(-3.2, 0, -1.0)
 		spec = ["", "the van on the harbour road"]
 	elif id == "village":
@@ -834,7 +960,14 @@ func go_to_step(id: String) -> String:
 		at = poi[spec[0]]
 		van_to(van_spot(at + Vector3(-18, 0, 6)), 0.0)
 		c.repair_all()
-	teleport(at)
+	if id in ["storm", "end_e", "salt_pans", "end_f7", "drive_home"]:
+		_beside_van()
+	elif id == "mast":
+		land("mast_foot")
+	elif id == "naresh":
+		land("roses")
+	else:
+		teleport(at)
 	if id == "tunnel" and RailTunnel.last_lamp():
 		for pl: PlayerRig in boot.players:
 			var side := 2.1 if pl.index == 0 else 3.6
@@ -867,12 +1000,7 @@ func go_to_step(id: String) -> String:
 	if id in BINOCULAR_STEPS:
 		for p in boot.players:
 			(p as PlayerRig).has_binoculars = true
-	if id in FLARE_STEPS:
-		var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
-		var q := boot.players[1] as PlayerRig
-		if rt != null and rt.gun != null and is_instance_valid(rt.gun) and rt.gun.holders.is_empty() and q.held == null:
-			rt.gun.global_position = q.global_position + Vector3.UP
-			q.pick_up(rt.gun)
+	_hand_flare_gun(id)
 	# Naresh with you from the evidence on (before that he's in the rose, or not yet found)
 	var nz: Naresh = boot.naresh
 	if id == "fuel":
@@ -882,14 +1010,150 @@ func go_to_step(id: String) -> String:
 		var mood := get_tree().get_first_node_in_group("mood") as Mood
 		if mood != null:
 			mood.set_now(StormFront.MOOD)
-	if nz != null and is_instance_valid(nz) and id in ["look_around", "batteries", "drum", "storm", "end_e", "village", "fuel", "salt_pans", "swing", "tunnel", "mast", "end_f7"]:
-		var p1: PlayerRig = boot.players[0]
-		if nz.sitting:
-			nz.stand_from_seat(p1)
-		nz.global_position = safe_spot(p1.global_position + p1.global_transform.basis * Vector3(1.5, 0, 1.5))
-		nz.reset_physics_interpolation()
-		nz.command(p1, "follow")
+	if id in ["look_around", "batteries", "drum", "storm", "end_e", "village", "fuel", "salt_pans", "swing", "tunnel", "mast", "end_f7"]:
+		_naresh_beside()
 	return String(spec[1])
+
+
+func _hand_flare_gun(id: String) -> void:
+	if id in FLARE_STEPS:
+		var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+		var q := boot.players[1] as PlayerRig
+		if rt != null and rt.gun != null and is_instance_valid(rt.gun) and rt.gun.holders.is_empty() and q.held == null:
+			if rt.gun.stowed_in != null:
+				rt.gun.unstow()
+			rt.gun.global_position = q.global_position + Vector3.UP
+			q.pick_up(rt.gun)
+			rt.gun._refresh_prompt()
+
+
+func _naresh_beside() -> void:
+	var nz: Naresh = boot.naresh
+	if nz == null or not is_instance_valid(nz):
+		return
+	var p1: PlayerRig = boot.players[0]
+	if nz.sitting:
+		nz.stand_from_seat(p1)
+	var by: Vector3 = p1.global_position + p1.global_transform.basis * Vector3(1.5, 0, 1.5)
+	if p1.seat != null:
+		by = boot.camper.global_transform * Vector3(-3.2, 0, 2.0)
+	nz.global_position = safe_spot(by)
+	nz.reset_physics_interpolation()
+	nz.command(p1, "follow")
+
+
+## A story step on the road: the van there, both of you in it.
+func _drive_step(id: String) -> void:
+	var spec: Array = DRIVE_STEPS[id]
+	var st: Story = boot.story
+	for cr in get_tree().get_nodes_in_group("creature"):
+		(cr as Creature).back_to_post()
+	if id == "hide_van":
+		# the creature comes by itself round the first bend: the hill as first found
+		var gh := get_tree().get_first_node_in_group("ghat")
+		if gh != null:
+			gh.reset()
+		for f in ["ghat_glimpse", "first_attack", "first_attack_over"]:
+			st.flags.erase(f)
+	elif id in ["to_tower", "to_beach"]:
+		for f in ["ghat_glimpse", "first_attack", "first_attack_over"]:
+			st.flags[f] = true
+	var road: Route = boot.builder.network.road(spec[0])
+	var near := _at(spec[1])
+	var goal := _at(spec[3])
+	var i := int(road.nearest(near.x, near.z)["index"])
+	var to := int(road.nearest(goal.x, goal.z)["index"])
+	var way := 1 if to >= i else -1
+	if float(spec[2]) < 0.0 and to == i:
+		way = 1 if i > road.point_count() / 2 else -1       # short of a road's end, facing it
+	var left := absf(float(spec[2]))
+	var step := way if float(spec[2]) >= 0.0 else -way
+	while left > 0.0 and i + step >= 1 and i + step < road.point_count() - 1:
+		left -= road.point(i).distance_to(road.point(i + step))
+		i += step
+	var f := road.forward(i) * float(way)
+	van_to(road.point(i), atan2(-f.x, -f.z))
+	boot.camper.repair_all()
+	_beside_van()
+	_hand_flare_gun(id)          # hands must be free of the seat; getting in puts it on the rack
+	_seat_both()
+	var back := id.begins_with("end_f")
+	for p: PlayerRig in boot.players:
+		if back or id in ["to_tower", "to_beach", "the_end"]:
+			p.has_binoculars = true
+	if back:
+		_naresh_beside()
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood != null:
+		mood.set_now(float(spec[4]))
+
+
+## The way out's steps on foot. True if `id` is one of them.
+func _way_out_step(id: String) -> bool:
+	if id not in ["read_letter", "napin", "refuel", "pour_coolant", "wheel"]:
+		return false
+	var st: Story = boot.story
+	var poi: Dictionary = boot.builder.poi
+	var c: Camper = boot.camper
+	match id:
+		"read_letter":
+			var home: Transform3D = boot.builder.camper_spawn
+			van_to(home.origin, home.basis.get_euler().y)
+			c.repair_all()
+			c.fuel = 26.0
+			land("homestead")
+		"napin":
+			var wm := get_tree().get_first_node_in_group("windmill") as WindmillPower
+			wm.from_dict({"caught": true, "chest_open": false, "napin_taken": false})
+			st.flags["windmill_power"] = true
+			st.flags.erase("napin")
+			boot.map_state.lose_napin()
+			_van_before_gate()
+			land_at(poi["windmill"], poi["windmill_ladder"], 0.0, 1.5)
+		"refuel":
+			var road: Route = boot.builder.network.road("pump_house_road")
+			var j: Vector3 = poi["j2"]
+			var i := clampi(int(road.nearest(j.x, j.z)["index"]), 6, road.point_count() - 7)
+			van_to(road.point(i), atan2(-road.forward(i).x, -road.forward(i).z))
+			c.repair_all()
+			c.fuel = 12.0
+			land("gas_station")
+		"pour_coolant":
+			_van_at_works()
+			st.flags["leak_started"] = true
+			st.flags.erase("leak_fixed")
+			c.coolant_leak = true
+			land_at(c.global_position, poi["radiator_yard"], 0.0, 2.0)
+		"wheel":
+			var hut: Vector3 = poi["far_hut"]
+			land_at(hut, c.global_transform * Vector3(-3.2, 0, -1.0), 0.0, 3.0)
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	if mood != null:
+		mood.set_now(1.0)
+	return true
+
+
+func _van_at_works() -> void:
+	var sta := get_tree().get_first_node_in_group("cooling_station") as CoolingStation
+	var z := sta.global_transform.basis.z
+	van_to(van_spot(sta.global_transform * Vector3(1.5, 0, 15.0)), atan2(-z.x, -z.z))
+	boot.camper.repair_all()
+	van_jug(0.0)
+
+
+## On the lane, 30 m short of the junction gate, facing it.
+func _van_before_gate() -> void:
+	var lane: Route = boot.builder.network.road("home_lane")
+	var g: Vector3 = boot.builder.poi["windmill_gate"]
+	var gi := 0
+	for i in lane.point_count():
+		if lane.point(i).distance_to(g) < lane.point(gi).distance_to(g):
+			gi = i
+	var vi := gi
+	while vi > 0 and lane.point(vi).distance_to(g) < 30.0:
+		vi -= 1
+	van_to(lane.point(vi), atan2(-lane.forward(vi).x, -lane.forward(vi).z))
+	boot.camper.repair_all()
 
 
 ## The way-out puzzles at or after story step `i` back to how you first find
@@ -902,7 +1166,14 @@ func reset_way_out(i: int) -> void:
 		var node := get_tree().get_first_node_in_group(r[0])
 		if node != null and i <= st.index_of(r[1]):
 			node.reset()
+	# before Last Fuel nobody has binoculars yet: both pairs back in their places
+	if i <= st.index_of("bridge") and not Plant.on("bino_stay_taken"):
+		for p: PlayerRig in boot.players:
+			p.has_binoculars = false
+		BinocularPickup.put_all_back(get_tree())
 	var sta := get_tree().get_first_node_in_group("cooling_station") as CoolingStation
+	if sta != null and i > st.index_of("coolant") and i <= st.index_of("bridge"):
+		sta.put_loose_back()
 	if sta != null and i > st.index_of("coolant") and (photo < 0 or i < photo):
 		sta.solve_quietly()
 	# past the ramp: over it, the wheel back on; at the "wheel" step, just landed
@@ -973,7 +1244,7 @@ func van_jug(litres: float) -> void:
 func _puzzle(k: int) -> Array:
 	var e: Array = PUZZLES[k]
 	if e[1] == "village" and FishingVillage.use_harbour():
-		return ["Fish truck", "village", "", "Get the van past the broken truck on the harbour road."]
+		return ["The fish truck", "village", "", "A broken truck blocks the harbour road. Lift it with the crane and roll something under it, or find your own way past.\n\nYou start by the van with Naresh."]
 	return e
 
 
@@ -989,7 +1260,7 @@ func play_puzzle(k: int) -> String:
 		van_to(road.point(3), atan2(-road.forward(3).x, -road.forward(3).z))
 		boot.camper.repair_all()
 		teleport(boot.camper.global_transform * Vector3(-3.2, 0, -1.0))
-		run("van_seat")
+		_seat_both()
 		for p in boot.players:
 			(p as PlayerRig).has_binoculars = true
 	elif e[1] == "tower" and not Plant.on("jump_at_tower"):
@@ -1014,22 +1285,11 @@ func play_puzzle(k: int) -> String:
 		# as on a real run: the opening's puncture used the spare
 		boot.camper.spare_available = false
 		boot.camper.refresh_tyre_visuals()
-		teleport(boot.camper.global_transform * Vector3(-3.2, 0, -1.0))
+		land_at(boot.builder.poi["maze_gate"], boot.camper.global_transform * Vector3(-3.6, 0, -1.0), 0.0, 4.0)
 	if e[1] == "windmill":
-		# in the van on the lane, 30 m short of the junction gate, facing it
-		var lane: Route = boot.builder.network.road("home_lane")
-		var g: Vector3 = boot.builder.poi["windmill_gate"]
-		var gi := 0
-		for i in lane.point_count():
-			if lane.point(i).distance_to(g) < lane.point(gi).distance_to(g):
-				gi = i
-		var vi := gi
-		while vi > 0 and lane.point(vi).distance_to(g) < 30.0:
-			vi -= 1
-		van_to(lane.point(vi), atan2(-lane.forward(vi).x, -lane.forward(vi).z))
-		boot.camper.repair_all()
+		_van_before_gate()
 		teleport(boot.camper.global_transform * Vector3(-3.2, 0, -1.0))
-		run("van_seat")
+		_seat_both()
 	if e[1] == "bridge":
 		# in the van at the run-up, facing the ramp
 		var rj := get_tree().get_first_node_in_group("ramp_jump") as RampJump
@@ -1037,17 +1297,16 @@ func play_puzzle(k: int) -> String:
 		van_to(rj.van_start.origin, atan2(-fw.x, -fw.z))
 		boot.camper.repair_all()
 		teleport(boot.camper.global_transform * Vector3(-3.2, 0, -1.0))
-		run("van_seat")
+		_seat_both()
 	if e[1] == "coolant":
 		# the van just outside the yard's gate, where you'd pull in
-		var sta := get_tree().get_first_node_in_group("cooling_station") as CoolingStation
-		van_to(van_spot(sta.global_transform * Vector3(1.5, 0, 15.0)), atan2(-(sta.global_transform.basis.z).x, -(sta.global_transform.basis.z).z))
-		boot.camper.repair_all()
-		van_jug(0.0)
+		_van_at_works()
 		# the hose split on the way in (the van needs the coolant)
 		st.flags["leak_started"] = true
 		st.flags.erase("leak_fixed")
 		boot.camper.coolant_leak = true
+	if String(e[2]) == "lookout":
+		land("relay_box")
 	if e[0] == "The photo":
 		st.flags.erase("photo_sent")
 		st.flags.erase("photo_spot")
@@ -1065,7 +1324,7 @@ func play_puzzle(k: int) -> String:
 			# #7 (spec L0, measured 2026-12-01): at the lay-by (90 m out) the curve never reaches the tower's 0.62
 			# by itself (it stayed 1.0): the jump sets it (plant jump_bright keeps it 1.0)
 			mood.set_now(0.62 if e[1] == "tower" and not Plant.on("jump_bright") else 1.0)
-	return "%d. %s: reset, the story at its step, you're there." % [k + 1, where]
+	return "%d. %s is ready." % [k + 1, where]
 
 
 ## #8 (The photo): park the van cleanly in the south car park, drop both players
@@ -1391,7 +1650,121 @@ func _in_front(p: PlayerRig, dist: float) -> Vector3:
 ## Both players to a named place: somewhere each can stand near it (P2 a
 ## little to the side), out of the van if seated, facing the place.
 func teleport_to(key: String) -> void:
-	teleport(boot.builder.poi[key])
+	_let_go_all()
+	if Plant.on("menu_old_landing"):
+		teleport(boot.builder.poi[key])
+	else:
+		land(key)
+
+
+## A named place or a spot, as a spot.
+func _at(place: Variant) -> Vector3:
+	return place if place is Vector3 else boot.builder.poi[place]
+
+
+## Both side by side at a place, looking at what's there (FACING).
+func land(key: String) -> void:
+	var at: Vector3 = boot.builder.poi[key]
+	var f: Array = FACING.get(key, [])
+	if not f.is_empty() and (f[0] is Vector3 or boot.builder.poi.has(f[0])) and (f[1] is Vector3 or boot.builder.poi.has(f[1])):
+		if land_at(_at(f[0]), _at(f[1]), f[2], f[3]):
+			return
+	_land_open(at)
+
+
+## Side by side, looking at `look` from the side `from` is on, `back` metres
+## off it (0: at `from`). Tries further back and round it until both can stand
+## and see `clear` metres ahead.
+func land_at(look: Vector3, from: Vector3, back: float, clear: float) -> bool:
+	var out := Vector3(from.x - look.x, 0, from.z - look.z)
+	if out.length() < 0.5:
+		out = Vector3(0, 0, 1)
+	var dist := out.length() if back <= 0.0 else back
+	out = out.normalized()
+	for extra in [0.0, 1.5, 3.0, 5.0, 7.0]:
+		for turn in ([0.0, 8.0, -8.0, 16.0, -16.0] if dist > 25.0 else [0.0, 20.0, -20.0, 45.0, -45.0, 75.0, -75.0, 110.0, -110.0, 150.0, -150.0, 180.0]):
+			var o := out.rotated(Vector3.UP, deg_to_rad(turn if dist <= 25.0 else rad_to_deg(float(turn) * 0.25 / dist * 4.0)))
+			var mid := look + o * (dist + float(extra))
+			mid.y = from.y
+			if _pair(mid, -o, clear):
+				return true
+	_land_open(from)
+	return true
+
+
+## Somewhere near `at`, looking along the longest open view.
+func _land_open(at: Vector3) -> void:
+	for r in [0.0, 1.0, 2.0, 3.0, 4.5, 6.5, 9.0]:
+		for k in (1 if r == 0.0 else 8):
+			var mid: Vector3 = at + Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * float(r)
+			for clear in [12.0, 4.0]:
+				for d in 12:
+					var dir := Vector3(sin(TAU * d / 12.0), 0, -cos(TAU * d / 12.0))
+					if _pair(mid, dir, clear):
+						return
+	print("[menu] no clear landing at %s" % at)
+	teleport(at)
+
+
+## Both on their feet 1.1 m either side of `mid` (0.75 m where it's narrow),
+## facing `dir`, with `clear` metres free ahead. False if they don't fit.
+func _pair(mid: Vector3, dir: Vector3, clear: float) -> bool:
+	var right := dir.cross(Vector3.UP).normalized()
+	var space := (boot.players[0] as Node3D).get_world_3d().direct_space_state
+	var exclude := _player_rids()
+	for half in [1.1, 0.75]:
+		var feet: Array[Vector3] = []
+		for side in [-1.0, 1.0]:
+			var at := _feet_at(mid + right * float(side) * float(half), mid.y)
+			if at == Vector3.INF:
+				break
+			var free := true
+			for off in [-0.3, 0.0, 0.3]:
+				var eye: Vector3 = at + Vector3.UP * 1.55 + right * float(off)
+				if not space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * clear, 1 | 8, exclude)).is_empty():
+					free = false
+			if not free:
+				break
+			feet.append(at)
+		if feet.size() < 2 or absf(feet[0].y - feet[1].y) > 0.6:
+			continue
+		for i in boot.players.size():
+			var p: PlayerRig = boot.players[i]
+			if p.seat != null:
+				p.exit_vehicle()
+			p.global_position = feet[mini(i, 1)]
+			p.yaw = atan2(-dir.x, -dir.z)
+			p.rotation.y = p.yaw
+			p.pitch = 0.0
+			p.velocity = Vector3.ZERO
+			p._plan_vel = Vector2.ZERO
+			p.reset_physics_interpolation()
+		return true
+	return false
+
+
+## Out of the van, side by side on its left, looking the way it points.
+func _beside_van() -> void:
+	var t: Transform3D = boot.camper.global_transform
+	var fw := Vector3(-t.basis.z.x, 0, -t.basis.z.z).normalized()
+	for side in [-4.0, 4.0]:
+		for along in [-1.0, -3.0, 1.0, -5.0]:
+			if _pair(t * Vector3(side, 0, along), fw, 5.0):
+				return
+	teleport(t * Vector3(-3.2, 0, -1.0))
+
+
+## Clear, dry ground for the van close to a player: ahead, beside or behind.
+func _van_beside(p: PlayerRig) -> Vector3:
+	var fwd := -p.global_transform.basis.z
+	fwd = Vector3(fwd.x, 0, fwd.z).normalized()
+	for r in [5.0, 6.5, 8.0, 10.0]:
+		for a in [0.0, 90.0, -90.0, 180.0, 45.0, -45.0, 135.0, -135.0]:
+			var at := p.global_position + fwd.rotated(Vector3.UP, deg_to_rad(a)) * float(r)
+			var g := Landscape.ground(at.x, at.z)
+			if absf(g - p.global_position.y) < 2.5 and _van_fits(at):
+				return Vector3(at.x, g, at.z)
+	return van_spot(p.global_position)
 
 
 func teleport(at: Vector3) -> void:
@@ -1422,77 +1795,86 @@ var last_search := {}           ## why candidate spots were turned down (tests r
 
 func safe_spot(at: Vector3, avoid: Array[Vector3] = []) -> Vector3:
 	last_search = {"no_hit": 0, "steep": 0, "under": 0, "sea": 0, "taken": 0, "blocked": 0}
+	for r in [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0, 16.0, 22.0, 30.0]:
+		var n := 1 if r == 0.0 else 12
+		for k in n:
+			var a := TAU * k / n
+			var feet := _feet_at(at + Vector3(cos(a), 0, sin(a)) * float(r), at.y, avoid)
+			if feet != Vector3.INF:
+				return feet
+	return Vector3(at.x, Landscape.ground(at.x, at.z) + 0.3, at.z)
+
+
+func _player_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	for p in boot.players:
+		out.append((p as CollisionObject3D).get_rid())
+	return out
+
+
+func _turned_down(why: String) -> Vector3:
+	last_search[why] = int(last_search.get(why, 0)) + 1
+	return Vector3.INF
+
+
+## Where feet would stand at `xz` on the floor nearest height `y`; INF if a
+## player can't stand there.
+func _feet_at(xz: Vector3, y: float, avoid: Array[Vector3] = []) -> Vector3:
 	var space := (boot.players[0] as Node3D).get_world_3d().direct_space_state
+	var exclude := _player_rids()
+	var ground := Landscape.ground(xz.x, xz.z)
+	var top := maxf(y, ground) + 2.2
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(xz.x, top, xz.z), Vector3(xz.x, ground - 2.0, xz.z), 1 | 8, exclude)
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty():
+		return _turned_down("no_hit")
+	var feet: Vector3 = hit["position"]
+	if (hit["normal"] as Vector3).y < 0.7:
+		return _turned_down("steep")                  # too steep to stand on
+	if feet.y < ground - 0.3:
+		return _turned_down("under")                  # under the ground
+	if Landscape.coast_inland(feet.x, feet.z) < 2.0 and feet.y < Landscape.SEA_Y + 0.3:
+		return _turned_down("sea")                    # in the sea (inland ground can be lower)
+	for t in avoid:
+		if t.distance_to(feet) < 1.2:
+			return _turned_down("taken")
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.4
 	shape.height = PlayerRig.STAND_HEIGHT + 0.1
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
 	q.collision_mask = 1 | 8
-	var exclude: Array[RID] = []
-	for p in boot.players:
-		exclude.append((p as CollisionObject3D).get_rid())
 	q.exclude = exclude
-	for r in [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0, 16.0, 22.0, 30.0]:
-		var n := 1 if r == 0.0 else 12
-		for k in n:
-			var a := TAU * k / n
-			var xz: Vector3 = at + Vector3(cos(a), 0, sin(a)) * float(r)
-			var ground := Landscape.ground(xz.x, xz.z)
-			var top := maxf(at.y, ground) + 2.2
-			var ray := PhysicsRayQueryParameters3D.create(Vector3(xz.x, top, xz.z), Vector3(xz.x, ground - 2.0, xz.z), 1 | 8, exclude)
-			var hit := space.intersect_ray(ray)
-			if hit.is_empty():
-				last_search["no_hit"] += 1
-				continue
-			var feet: Vector3 = hit["position"]
-			if (hit["normal"] as Vector3).y < 0.7:
-				last_search["steep"] += 1
-				continue                              # too steep to stand on
-			if feet.y < ground - 0.3:
-				last_search["under"] += 1
-				continue                              # under the ground
-			if Landscape.coast_inland(feet.x, feet.z) < 2.0 and feet.y < Landscape.SEA_Y + 0.3:
-				last_search["sea"] += 1
-				continue                              # in the sea (inland ground can be lower)
-			var near_taken := false
-			for t in avoid:
-				if t.distance_to(feet) < 1.2:
-					near_taken = true
-			if near_taken:
-				last_search["taken"] += 1
-				continue
-			q.transform = Transform3D(Basis(), feet + Vector3.UP * (shape.height * 0.5 + 0.08))
-			var hits := space.intersect_shape(q, 1)
-			if hits.is_empty():
-				return feet + Vector3.UP * 0.08
-			last_search["blocked"] += 1
-			last_search["by"] = String((hits[0]["collider"] as Node).name) if hits[0]["collider"] is Node else "?"
-	return Vector3(at.x, Landscape.ground(at.x, at.z) + 0.3, at.z)
+	q.transform = Transform3D(Basis(), feet + Vector3.UP * (shape.height * 0.5 + 0.08))
+	var hits := space.intersect_shape(q, 1)
+	if hits.is_empty():
+		return feet + Vector3.UP * 0.08
+	last_search["by"] = String((hits[0]["collider"] as Node).name) if hits[0]["collider"] is Node else "?"
+	return _turned_down("blocked")
 
 
 ## Clear ground for the van near `at` (a box the van's size, on the ground).
 func van_spot(at: Vector3) -> Vector3:
+	for r in [0.0, 3.0, 6.0, 10.0, 15.0, 22.0]:
+		var n := 1 if r == 0.0 else 12
+		for k in n:
+			var a := TAU * k / n
+			var xz: Vector3 = at + Vector3(cos(a), 0, sin(a)) * float(r)
+			if _van_fits(xz):
+				return Vector3(xz.x, Landscape.ground(xz.x, xz.z), xz.z)
+	return at
+
+
+func _van_fits(at: Vector3) -> bool:
 	var space := (boot.players[0] as Node3D).get_world_3d().direct_space_state
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.8, 2.6, 6.6)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
 	q.collision_mask = 1 | 8
-	var exclude: Array[RID] = [(boot.camper as CollisionObject3D).get_rid()]
-	for p in boot.players:
-		exclude.append((p as CollisionObject3D).get_rid())
-	q.exclude = exclude
-	for r in [0.0, 3.0, 6.0, 10.0, 15.0, 22.0]:
-		var n := 1 if r == 0.0 else 12
-		for k in n:
-			var a := TAU * k / n
-			var xz: Vector3 = at + Vector3(cos(a), 0, sin(a)) * float(r)
-			var g := Landscape.ground(xz.x, xz.z)
-			q.transform = Transform3D(Basis(), Vector3(xz.x, g + 1.6, xz.z))
-			if space.intersect_shape(q, 1).is_empty():
-				return Vector3(xz.x, g, xz.z)
-	return at
+	q.exclude = _player_rids() + [(boot.camper as CollisionObject3D).get_rid()] as Array[RID]
+	q.transform = Transform3D(Basis(), Vector3(at.x, Landscape.ground(at.x, at.z) + 1.6, at.z))
+	return space.intersect_shape(q, 1).is_empty()
 
 
 func van_to(at: Vector3, yaw: float) -> void:

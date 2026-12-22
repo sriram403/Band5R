@@ -1,15 +1,17 @@
-# LIVE STATUS Dec 22 21.55 IST. F1 menu tested, proposal to the user. Work in main.
-User: polish each puzzle one last time, one thing at a time, texts, hints,
-messages and flow. First the F1 teleport and test menu: job in
-notes/polish/01_test_menu.md, faults in notes/polish/01_findings.md. User
-"swarm it" 21.49: four helpers wrote plans, notes/polish/plan_a to plan_d. No
-game code changed. NEXT: the user's A / B answers, then build. The full run has
-not been picked, it waits.
-Folders boat, dev, pr8 and commands are removed and the archive of their
-videos, pictures and logs was deleted on the user's word. Old notes that point
-to ../commands, ../dev or appdata/archive point to nothing now. Branches g20,
-g21, g22 and fix/pr8-rejoin stay here.
-GitHub main is at 5766a40. Later commits are local, ask before the next push.
+# LIVE STATUS Dec 22 22.17 IST. F1 test menu rebuilt, waits for the user's look.
+User: "all ur pick, but 5th u only get 20 at max, and reduce the unwanted and
+unnessassry option in the dev". Built 21.59 to 22.17 with three builders and a
+fresh reviewer. Four tabs, 36 places, 19 story moments, every puzzle row starts
+clean, every jump lets go first, light and dark. What changed, checks and
+plants: last entry of notes/CHANGE_LEDGER.md. Video appdata/videos/f1_menu.mp4.
+Plans: notes/polish/plan_a to plan_d. New play sheet: notes/TEST_PUZZLES.md,
+written from the code, #12 and #14 not yet played with it.
+NEXT: the user's OK on the menu, then ask about the push. Then part 2, the 16
+puzzles one at a time from the water works. Hints already found wrong are at
+the end of notes/polish/plan_d_sheet.md. The full run waits.
+Old notes that point to ../commands, ../dev or appdata/archive point to
+nothing now, all deleted on the user's word. Branches g20, g21, g22 and
+fix/pr8-rejoin stay here. GitHub main is at 5766a40, later commits are local.
 
 # LIVE STATUS Dec 22. g22 joined into main, local only.
 User "A" to the join, 21.23 IST. main was merged into g22 here, 14 files

@@ -40,6 +40,7 @@ var pieces: Array = []           ## every placed piece: {node, size, kind, rock,
 var trees: Array = []            ## casuarinas: {pos (trunk foot), cone_y (cone base), r, h (cone height), top}
 var shells: Array = []
 var shell_laid: Array[Vector3] = []   ## where each shell was laid (cw_shells_still)
+var _shell_xf: Array[Transform3D] = []   ## and how it lay, for reset()
 var covers: Array[Node3D] = []
 var boxes: Array[CardboardBox] = []
 var sign_n: Node3D = null
@@ -525,7 +526,8 @@ func _build_dressing() -> void:
 				Vector3(at.x, _ground.call(at.x, at.z) + 0.025, at.z))
 			s.freeze = true
 		shells.append(s)
-		shell_laid.append(s.position)     # this node sits at the world's origin: local = world (tests)
+		_shell_xf.append(s.transform)
+		shell_laid.append(s.position)    # this node sits at the world's origin: local = world (tests)
 
 
 const SHELL_CLEAR := 0.6      ## a shell lies at least this far outside every solid piece's footprint (A1)
@@ -1361,6 +1363,12 @@ func reset(keep_story := false) -> void:
 			for k in range(st.notes.size() - 1, -1, -1):
 				if String(st.notes[k].get("id", "")) == "tower":
 					st.notes.remove_at(k)
+	# the shells where they were laid, set out again (loose, they creep on the slope). Not after a load: the save's
+	# own places stand
+	if not keep_story:
+		for k in mini(shells.size(), _shell_xf.size()):
+			if is_instance_valid(shells[k]):
+				(shells[k] as Carryable).put_back(global_transform * _shell_xf[k], not Plant.on("shell_rolls"))
 	# L6: the gulls back on the rail, the creak counter cleared
 	_gulls_home()
 	creaks = 0

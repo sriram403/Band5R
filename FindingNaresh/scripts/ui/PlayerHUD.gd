@@ -278,6 +278,7 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	p.prompt_changed.connect(_on_prompt)
 	p.message.connect(show_note)
 	p.speech.connect(show_speech)
+	p.messages_cleared.connect(clear_messages)
 
 
 func _bar(tag: String, col: Color) -> Control:
@@ -357,6 +358,13 @@ func dismiss_note() -> bool:
 	_note.visible = false
 	_note_time = 0.0
 	return true
+
+
+## Nothing left on screen from before (a menu jump): the note and the speech line.
+func clear_messages() -> void:
+	dismiss_note()
+	_speech.visible = false
+	_speech_t = 0.0
 
 
 func _step_text(row: Dictionary) -> String:

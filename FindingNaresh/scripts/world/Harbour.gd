@@ -15,6 +15,8 @@ var supported := false
 var guide := 0.0
 var last_guide_frame := -1
 var helm := Node3D.new()
+var _fresh := {}                 # crane and harbour as first built
+var _box_home: Array[Transform3D] = []
 @onready var machine: Node3D = $HarbourCrane
 
 
@@ -102,6 +104,47 @@ func _ready() -> void:
 	helm.add_child(Build.cyl(0.31, 0.12, teal, Vector3.ZERO, Vector3(90, 0, 0)))
 	helm.add_child(Build.box(Vector3(0.1, 0.54, 0.08), ochre, Vector3(0, 0, 0.08)))
 	helm.add_child(Build.cyl(0.055, 0.17, iron, Vector3(0, 0.22, 0.17), Vector3(90, 0, 0)))
+	# As first built, before any save is applied: what reset() goes back to.
+	add_to_group("fishing_harbour")
+	_fresh = {"crane": machine.checkpoint(), "transfer": checkpoint()}
+	for i in 2:
+		_box_home.append((get_node("FishBox%d" % i) as Node3D).transform)
+
+
+## F1 (Puzzles, or a story jump to the harbour or before): back to how you
+## first find it. The same order as a load: winches, crane, then the rest.
+func reset() -> void:
+	if Plant.on("harbour_no_reset"):
+		return
+	var boot := get_tree().current_scene
+	for p: PlayerRig in boot.players:
+		if p.crane == machine:
+			p.set_crane_cab(null, p.global_transform, true)
+	$TogetherSeat.clear_seats()
+	$PersonnelBasket.clear_seats()
+	for bay: Node3D in [$Workshop, $CartBay]:
+		bay.winch.amount = 0.0
+		bay.winch._moved()      # the trolley, is_done and the stops follow
+		bay.platform.reset_physics_interpolation()
+	machine.restore_checkpoint(_fresh.crane, boot.players)
+	$HarbourLife.listener.back_to_post()
+	restore_checkpoint(_fresh.transfer)
+	last_guide_frame = -1
+	# by name from the world: a box that rode on the van's rack hangs there now
+	for i in 2:
+		var crate := boot.world.find_child("FishBox%d" % i, true, false) as Carryable
+		if crate != null:
+			crate.put_back(global_transform * (_box_home[i] as Transform3D))
+	var nz: Naresh = boot.naresh
+	if nz != null and is_instance_valid(nz):
+		if nz.state == Naresh.State.TAKEN and nz.taken_near == Naresh.SIGNAL_DECK:
+			nz.riding_basket = false
+			nz.taken_near = ""
+			nz.state = Naresh.State.IDLE
+		nz.bird_walk = 0.0
+		nz.bird_after_work = false
+		nz.watching_bird = false
+		nz.rail_cooldown = -1.0
 
 
 func _snag(mark: float, bay: Node3D) -> String:

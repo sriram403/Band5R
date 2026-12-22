@@ -328,3 +328,23 @@ func unstow() -> void:
 	collision_mask = 1 | 2 | 8 | LAYER | 64
 	freeze = false
 	reset_physics_interpolation()
+
+
+## A puzzle's reset: out of any hand or rack and back to its first place
+## (world). Moved, never remade: online play lists the bodies once at the
+## start. `set_out`: frozen there until picked up. Never call it from a load.
+func put_back(at: Transform3D, set_out := false) -> void:
+	if Plant.on("loose_stay"):
+		return
+	for h in holders.duplicate():
+		h.drop_held()
+	if stowed_in != null:
+		unstow()
+	_thrown = false
+	global_transform = at
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_last_safe = at
+	freeze = set_out
+	sleeping = false
+	reset_physics_interpolation()

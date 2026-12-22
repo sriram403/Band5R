@@ -94,6 +94,7 @@ var _gate_lamp: MeshInstance3D
 var _lamp_off: Material
 var _lamp_on: Material
 var _crushed: Array = []
+var _moves: Array[Tween] = []     ## the gate's, the ladder's and the lid's
 var _viewed := false             ## someone has looked out from the walkway
 var wire: WindmillWire
 var _bump := [0.0, 0.0, 0.0, 0.0]        ## a butted foot's jump back (overshoot, dies away)
@@ -113,6 +114,7 @@ var _wxf := Transform3D.IDENTITY   ## where it stands (set before it is in the t
 ## space).
 func setup(xf: Transform3D, world: Node3D, gate_xf: Transform3D, fence_len: Array, lane: Array, ridge: Array, valley: Array) -> void:
 	add_to_group("windmill")
+	add_to_group("menu_let_go")
 	transform = xf
 	_wxf = xf
 	rng.randomize()
@@ -412,8 +414,7 @@ func _land(pivot: Vector3) -> void:
 ## The fall is over: the windmill stands again, still, and you're both
 ## back by the gate (S4: back to trying within a few seconds).
 func _restart() -> void:
-	falling = false
-	reset()
+	_fresh()             # not reset(): that forgets who was under it
 	var spot := global_transform * (LEVER_AT + Vector3(-2.5, 0, -4.0))     # the lane side of the lever
 	var i := 0
 	for p in get_tree().get_nodes_in_group("player"):
@@ -471,6 +472,7 @@ func _open_gate(open: bool, at_once := false) -> void:
 		Sfx.play3d("bong", _boom.global_position, 0.0)
 		Sfx.play3d("latch", _boom.global_position, 0.0)
 	var tw := create_tween()
+	_moves.append(tw)
 	tw.tween_interval(0.8)
 	tw.tween_property(_boom, "rotation:z", to, 3.0).set_trans(Tween.TRANS_SINE)
 
@@ -487,6 +489,7 @@ func _unroll_ladder() -> void:
 	_ladder_hang.visible = true
 	Sfx.play3d("hit_metal", _ladder_hang.global_position, 4.0)
 	var tw := create_tween()
+	_moves.append(tw)
 	tw.tween_property(_ladder_hang, "scale:y", 1.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		_ladder.collision_layer = 4
@@ -516,6 +519,7 @@ func _open_chest(p: PlayerRig) -> void:
 		chest_open = true
 		_napin_mesh.visible = not napin_taken         # in the open chest now
 		var tw := create_tween()
+		_moves.append(tw)
 		tw.tween_property(_lid, "rotation:x", deg_to_rad(80.0), 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		Sfx.play3d("latch", _lid.global_position, 0.0)
 		return
@@ -541,7 +545,7 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(d: Dictionary) -> void:
-	reset()
+	_fresh()             # not reset(): the story's flags are loaded already
 	if bool(d.get("caught", false)):
 		caught = true
 		power = 1.0
@@ -569,6 +573,29 @@ func from_dict(d: Dictionary) -> void:
 ## F1 (Puzzles, or a story jump to the windmill or before): still, braked,
 ## firm legs, the gate down, the ladder rolled up, the napin in its chest.
 func reset() -> void:
+	let_go_all()
+	_fresh()
+	var st = get_tree().current_scene.get("story")
+	if st != null and not Plant.on("windmill_flags_stay"):
+		st.flags.erase("windmill_power")
+		st.flags.erase("napin")
+
+
+## F1: a windmill coming down stands again at once, so its restart never
+## pulls anyone back; whoever was under it can see. Moves nobody.
+func let_go_all() -> void:
+	if falling:
+		_fresh()
+	for q in _crushed:
+		q.whiteout = 0.0
+		q.taken_hold = 0.0
+	_crushed.clear()
+
+
+func _fresh() -> void:
+	for tw in _moves:
+		tw.kill()              # the gate, ladder or lid still on its way
+	_moves.clear()
 	power = 0.0
 	caught = false
 	falling = false

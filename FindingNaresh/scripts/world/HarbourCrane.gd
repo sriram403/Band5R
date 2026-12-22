@@ -177,14 +177,19 @@ func _enter(p: PlayerRig) -> void:
 	p.set_crane_cab(self, global_transform * Transform3D(Basis(Vector3.UP, -0.18), Vector3(0, 1.82, 0)))
 
 
+## Out of the cab, beside its door. The load stays as it hangs.
+func leave(p: PlayerRig) -> void:
+	lever.rotation = Vector3.ZERO
+	pressed = ""
+	aimed = ""
+	wipers_on = false
+	driver = null
+	p.set_crane_cab(null, global_transform * Transform3D(Basis(), Vector3(0, 0.08, 2.35)))
+
+
 func drive(p: PlayerRig, _delta: float) -> void:
 	if p.dev.just_pressed("interact"):
-		lever.rotation = Vector3.ZERO
-		pressed = ""
-		aimed = ""
-		wipers_on = false
-		driver = null
-		p.set_crane_cab(null, global_transform * Transform3D(Basis(), Vector3(0, 0.08, 2.35)))
+		leave(p)
 		return
 	aimed = _aim(p.cam)
 	# Latch a button on press so looking back up never changes direction.

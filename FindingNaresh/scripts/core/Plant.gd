@@ -306,6 +306,15 @@ extends RefCounted
 ##   harbour_random_act    Allow a random act to interrupt a harbour wait.
 ##   harbour_auto_lift      A trolley approaching a grounded load lifts it by itself.
 ##   harbour_block_return   Put the box drum across the walk back from the axle winch.
+##   F1 menu (t_menu_replay, t_menu_let_go, t_menu_landing):
+##   windmill_flags_stay   #2 again keeps its story flags: the story runs on
+##   ramp_flag_stays       #5 again keeps its story flag
+##   harbour_no_reset      #12 again leaves the truck, winches and rescue as they were
+##   mast_flares_stay      #16 again keeps the flares used
+##   loose_stay            crates, can, shells and fish boxes stay where they were left
+##   kit_stays             torches and phones stay empty
+##   menu_no_let_go        a row leaves you on the ladder, in the crane, under the box
+##   menu_old_landing      the old teleport: P2 in P1's view, faces to a wall
 ##   workshop_double_turn  A second operator can double the drum speed.
 ##   workshop_wrong_side   Naresh works opposite the handle.
 ##   workshop_short_stop   The catch accepts a near miss instead of seating exactly.

@@ -1990,3 +1990,7 @@ happened, the fix, and the habit to keep.
 
 - 2026-12-22. Assumed passing puzzle_resets and step_jumps meant the F1 menu puts a finished puzzle back. They never set the story flags a real finish leaves, and step_jumps runs with the new harbour off. Real play skipped #2 and #5 and left the #12 truck moved. Habit: a reset check starts from a really finished state, flags included, in the world the player gets.
 - 2026-12-22. Relaunched a test pair while the first launch was still starting. Both used the same lane and one broke off. Habit: look for a running launcher, not only a running game, before a relaunch.
+
+- 2026-12-22. Assumed a player can always be put on a ladder in a test. P2 holds the flare gun at the mast and climbs only with free hands, so the case never started. Habit: check the starting state in the test itself (it did, and caught it).
+- 2026-12-22. Twenty-minute limit held by fixing the names between the pieces first (one brief with a contract), one owner per file, and cutting rows before placing them.
+- 2026-12-22. Same slip twice in one evening: a wait loop ran out and the next test started in the busy lane, killing the first. Habit: after a wait loop, start the next run only if the end line is really there (grep && start), never after the loop in any case.
