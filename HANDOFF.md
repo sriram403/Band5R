@@ -1,3 +1,9 @@
+# LIVE STATUS Dec 22 14.50 IST. #15 approved. #16 Gate 1 awaiting answers.
+User "approve it, start the radio mast proposal". Claude Opus 5.6 wrote it.
+See design/PUZZLE_CHANGES.md section 16. Record answers, then the role view
+(Gate 2). No build, push or merge. No runs active. Limits of #15 stay open
+in notes/jobs15/checks.md. Leave _shots14 and both .uid files untouched.
+
 # LIVE STATUS Dec 22 14.21 IST. #15 local g22, awaiting player review.
 User continued here on Claude Opus 5.6 after the Codex limit, 30 min cap.
 Fixed the flare snag and lightning underground. See notes/jobs15/checks.md.

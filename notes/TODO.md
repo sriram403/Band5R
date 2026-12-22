@@ -6,7 +6,8 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
-- [~] #15 The Last Lamp built on g22, awaiting player review. See notes/jobs15/checks.md.
+- [~] #16 Radio mast, Call Home. Gate 1 proposed Dec 22, awaiting answers. PUZZLE_CHANGES 16.
+- [x] #15 The Last Lamp approved Dec 22. Local 19df9df. See notes/jobs15/checks.md.
 - [x] #14 Estuary bridge approved Dec 20. Local 6b899e7. See jobs14/checks.md.
 - [x] #13 Salt pans approved Dec 19. Local de27f3d. See jobs13/checks.md.
 - [x] #12 companion flow on g22. home12 passed rescue through departure.

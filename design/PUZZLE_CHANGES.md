@@ -2420,3 +2420,46 @@ motion, stealth, audio, saves, bridge approach, downhill start, mast arrival
 and video. Faster only for isolated rules after comparison. Measure first
 pass. Verify carry, rack, counts and ending credit without a mast jump.
 Preserve online. Local split-screen and solo now. No full run.
+
+#15 approved by the user Dec 22, local 19df9df.
+
+## 16. Call Home, the radio mast. Dec 22, Claude Opus 5.6
+
+Gate 1, awaiting answers. 10/10. Estimate 6-9 minutes for a first try, over
+the 4 minutes RETURN.md gives it. From RadioMast.gd, t_mast, F7 in
+TEST_MILESTONE_F.md and 20 frames of ../main/appdata/videos/f7.mp4 (2:01).
+No new play.
+
+Now: P2 stands at the choke from 0:12 to the end of the video. Three dishes
+are the same hold-and-let-go. The climb is optional. The two creatures never
+matter in the video. Only one dish needs a thought (Naresh turning wrong).
+
+The storm has caught up with them. Three dishes must face the tunnel, his
+home and the far watchtower. Each has its own trouble:
+1. Tunnel: a torn cable is wrapped round it. Top unhooks, ground turns.
+2. Home: the wind pushes it off. Ground brings it round in a lull, top drops
+   the pin. His mother's voice in the static, calling his name.
+3. Watchtower: hidden in cloud. Lightning shows it for a moment, or a flare.
+   Needs full power, the loudest.
+Power lever: low is quiet and slow, full is fast and loud (creatures come).
+Lightning: hair rises, the steel sings about 5 s before. Climber steps into
+the wire cage on the platform, ground throws the earth switch. Ignored, it
+blows the climber back onto the platform and swings the unpinned dish away.
+Naresh holds the talk button and says what they tell him, word for word.
+While he thinks of home the creatures lose interest. He never notices.
+Pinned dishes stay pinned. No restart. Taken players are fetched as usual.
+Without a climber it can still be done from the screen, slower. No flares
+needed. Naresh can still crank. Keep targets, no van on the hill, the clouds
+breaking and the walk down to the van (F7 decisions 1, 2).
+
+Repeats to flag: one sees / one turns (#1, #3, #4), noise draws creatures
+(#15), waiting for a lull (#13). New decisions: how loud to be, and when to
+stop and take cover. His family still never mention the friend (RETURN 3).
+
+1. A Naresh on the radio while both work, B he cranks a dish the wrong way.
+2. A lightning can hit the mast, B storm is only background.
+3. A power lever, quiet and slow or loud and fast, B always loud.
+4. A his mother answers in a few words, B static and one click.
+- S1. A yes, B no. Generator coughs, a head-butt kicks it back to life.
+- S2. A yes, B no. Afterwards all three can sit on the platform and watch
+  the storm leave.
