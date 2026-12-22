@@ -459,7 +459,7 @@
    ]
   },
   {
-   "name": "1.9 pump on; valve B slips twice, P2 turns it back each time",
+   "name": "1.9 pump on; valve B slips once, then the pipe plugs and they kick it clear",
    "max": 240,
    "do": [
     {
@@ -487,46 +487,33 @@
      ]
     },
     {
-     "do": "call",
-     "fn": "ww_wait_pressure_off"
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
     },
     {
      "do": "call",
-     "fn": "ww_fix_b"
-    },
-    {
-     "do": "call",
-     "fn": "ww_pump_until",
+     "fn": "ww_kick",
      "args": [
-      "slip_or_solved",
-      70
-     ]
-    },
-    {
-     "do": "call",
-     "fn": "ww_wait_pressure_off"
-    },
-    {
-     "do": "call",
-     "fn": "ww_fix_b"
-    },
-    {
-     "do": "call",
-     "fn": "ww_pump_until",
-     "args": [
-      "slip_or_solved",
-      70
+      0.88
      ]
     },
     {
      "do": "wait",
-     "s": 2.0
+     "s": 3.0
     }
    ],
    "expect": [
     {
      "name": "the blue tank full: the coolant jug at the tap",
-     "expr": "station().solved and station().slips == 2",
+     "expr": "station().solved and station().slips == 1 and station().kicks == 1",
      "within": 3
     }
    ]

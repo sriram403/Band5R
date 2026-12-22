@@ -1,0 +1,68 @@
+{
+ "1.0 F1 Puzzles: the water works": {
+  "date": "2026-12-22",
+  "game_s": 1.733,
+  "hash": "b8a0eb974fd70f30",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.1 the door is padlocked; Naresh's note on it": {
+  "date": "2026-12-22",
+  "game_s": 12.334,
+  "hash": "d781a28bcdfa216a",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.10 P2's jug off the van, filled at the tap, into the radiator": {
+  "date": "2026-12-22",
+  "game_s": 26.483,
+  "hash": "93f1aa83f4ce07c5",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.2 P1 climbs the water tower": {
+  "date": "2026-12-22",
+  "game_s": 13.2,
+  "hash": "ad9ec05f835bd4a6",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.3 round the catwalk to the key (the yard below)": {
+  "date": "2026-12-22",
+  "game_s": 4.617,
+  "hash": "fb394c187d85e167",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.4 back down and unlock the pump house": {
+  "date": "2026-12-22",
+  "game_s": 15.966,
+  "hash": "91b22b8074c57860",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.5 P1 pumps before the valves are set: the grey tank bursts on P2": {
+  "date": "2026-12-22",
+  "game_s": 13.883,
+  "hash": "8acd6d4c065019c4",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.6 P2 rinses off at the standpipe (in slow motion)": {
+  "date": "2026-12-22",
+  "game_s": 7.367,
+  "hash": "105aa72905dabebe",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.7 P2 sets the valves (no pumping: no gulp)": {
+  "date": "2026-12-22",
+  "game_s": 3.3,
+  "hash": "f85352f9e997ae8a",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.8 a valve turned while pumping: the gulp": {
+  "date": "2026-12-22",
+  "game_s": 9.917,
+  "hash": "551a77ec9a2aabc1",
+  "run": "puzzle1_20261222_231944_7480"
+ },
+ "1.9 pump on; valve B slips once, then the pipe plugs and they kick it clear": {
+  "date": "2026-12-22",
+  "game_s": 37.967,
+  "hash": "e946d2bb0034b76e",
+  "run": "puzzle1_20261222_231944_7480"
+ }
+}
