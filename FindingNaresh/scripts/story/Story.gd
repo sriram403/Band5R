@@ -237,6 +237,9 @@ func objective_text(player_index := -1) -> String:
 		var who := maxi(player_index, 0)
 		var s: Array = P1_OPENING if who == 0 else P2_OPENING
 		return s[mini(opening_steps[who], s.size() - 1)][0]
+	var st := _works()
+	if st != null and not Plant.on("ww_goal_stuck"):
+		return st.goal_text()
 	return current()["text"]
 
 
@@ -253,7 +256,17 @@ func hint_text(player_index := -1) -> String:
 			var ph := String(n.call("hint_for", player_index))
 			if ph != "":
 				return ph
+	var st := _works()
+	if st != null and not Plant.on("ww_hint_all"):
+		return st.hint_step()
 	return current()["hint"]
+
+
+## The water works while it is the goal: it words its own goal and hint, step by step.
+func _works() -> CoolingStation:
+	if opening_mode or not is_inside_tree() or not current()["id"] in ["coolant", "pour_coolant"]:
+		return null
+	return get_tree().get_first_node_in_group("cooling_station") as CoolingStation
 
 
 func _physics_process(delta: float) -> void:

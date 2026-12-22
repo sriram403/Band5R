@@ -57,7 +57,7 @@ const GYM_SCENARIOS := {"tyre": ["tyre"], "house": ["house"], "traffic": ["traff
 const SMOKE_GYM := ["mouse", "taps", "enter", "cockpit", "exit", "swap"]
 const SMOKE_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "audio", "dev", "mirrors", "map", "story", "power", "relay_kb", "climb", "look", "pad", "perf", "beach", "save"]
 const QUICK_GYM := ["gym", "mouse", "taps", "enter", "cockpit", "layout", "drive", "brake", "exit", "swap"]
-const QUICK_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "driveway", "audio", "dev", "mirrors", "map", "story", "windmill", "windmill_fall", "fun", "solo", "waterworks", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "relay", "relay_kb", "climb", "carry", "look", "pad", "teleports", "puzzle_resets", "perf", "save"]
+const QUICK_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "driveway", "audio", "dev", "mirrors", "map", "story", "windmill", "windmill_fall", "fun", "solo", "waterworks", "ww_polish", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "relay", "relay_kb", "climb", "carry", "look", "pad", "teleports", "puzzle_resets", "perf", "save"]
 
 
 func _ready() -> void:
@@ -2012,6 +2012,141 @@ func station() -> CoolingStation:
 ## Beat 3 end to end: the hose splits on the way in, the engine boils and
 ## cuts out, the valves and pump fill the blue tank, the coolant fixes the
 ## van, fragments and clues are found.
+## Final polish of #1 (2026-12-22): the words, one check per fault (plants ww_*).
+func t_ww_polish() -> void:
+	var st: Story = boot.story
+	var sta := station()
+	var c := camper()
+	var p := p1()
+	var q := p2()
+	var fx: Transform3D = sta.global_transform
+	sta.reset()
+	boot.dev_menu._van_at_works()
+	st.index = st.index_of("coolant")
+	st.flags["leak_started"] = true
+	st.flags.erase("leak_fixed")
+	c.coolant_leak = true
+	c.coolant_added = 0.0
+	c.temp = 60.0
+	var said := {"p": "", "q": ""}
+	p.message.connect(func(t: String, _s: float): said["p"] = t)
+	q.message.connect(func(t: String, _s: float): said["q"] = t)
+	var hud: PlayerHUD = boot.huds[0]
+	await place_player(p, fx * Vector3(0, 0.3, 60.0), 0.0)
+	await place_player(q, fx * Vector3(2.0, 0.3, 60.0), 0.0)
+	await wait(0.3)
+	check(st.objective_text().contains("boiling"), "far off: the goal is to reach the water works")
+	await place_player(q, fx * Vector3(2.5, 0.3, -1.6), 0.0)
+	await wait(0.3)
+	var h1 := st.hint_text(0)
+	check(st.objective_text() == "Get into the pump house", "in the yard the goal moves on: get into the pump house")
+	check(h1.contains("water tower") and not h1.contains("needle") and not h1.contains("tap"), "the hint is only the step you're on (the key)")
+	sta.key_taken = true
+	sta.key_by = 0
+	check(st.hint_text(0).contains("P1 has the key"), "with the key: the hint says who has it")
+	sta.unlock(null)
+	check(st.objective_text().contains("Fill the blue tank"), "the door open: the goal is the blue tank")
+	check(st.hint_text(0).contains("arrows") and not st.hint_text(0).contains("water tower"), "valves wrong: the hint is about the valves")
+	# a valve under pressure with nothing in the blue tank
+	sta.pressure = 0.5
+	sta._turn("a", q)
+	check(String(said["q"]).contains("under pressure"), "a valve turned under pressure explains itself, blue tank empty: '%s'" % said["q"])
+	sta.fill["coolant"] = 0.3
+	sta.pressure = 0.5
+	sta._turn("b", q)
+	check(String(said["q"]).contains("surges back out"), "the first real gulp gets the full explanation")
+	sta.fill["coolant"] = 0.3
+	check(st.hint_text(0).contains("needle"), "valves right: the hint is about the pump")
+	sta.slips = 1
+	sta.valve_b = "overflow"
+	check(st.hint_text(0).contains("B slips"), "B slipped: the hint is about B")
+	# the names on the tanks, clear of the sight glass
+	var low := 99.0
+	for l in sta.find_children("*", "Label3D", true, false):
+		if (l as Label3D).text in ["SLUDGE", "COOLANT MIX"]:
+			low = minf(low, (l as Label3D).position.y)
+	check(low > 3.8 + 0.2, "the tanks' names stand clear above the sight glass (%.2f m)" % low)
+	await place_player(q, fx * Vector3(7.7, 0.3, -5.6), 0.0)
+	look_at_point(q, fx * Vector3(7.7, 2.8, 5.0))
+	await wait(0.3)
+	await shot("wwp_signs")
+	# full, no jug anywhere near
+	var jug := boot.world.find_child("HouseCoolantJug", true, false) as CoolantJug
+	if jug.stowed_in != null:
+		jug.unstow()
+	jug.put_back(Transform3D(Basis(), fx * Vector3(0, 0.5, 200.0)))
+	await place_player(p, fx * Vector3(-3.5, 0.3, 3.7), 0.0)
+	await face_point(p, boot.builder.poi["pump_handle"], 1.5, fx.basis * Vector3(0, 0, -1))
+	await wait(0.3)
+	sta.valve_a = "b"
+	sta.valve_b = "coolant"
+	sta._update_pointers()
+	sta._solve()
+	await wait(0.5)
+	var note: String = hud._note_text.text
+	check(hud._note.visible and note.contains("blue tank is full") and note.contains("turbine"), "tank full: the tank and the turbine are both on screen")
+	check(note.contains("look round the pump house") and not note.contains("P2's house"), "no jug: it nudges you round the pump house")
+	log_line("at the pump, full: '%s'" % p.prompt_text)
+	check(not p.prompt_text.contains("press as") and p.prompt_text.contains("full"), "the pump stops asking for strokes")
+	check(st.hint_text(0).contains("look round the pump house"), "the hint nudges the same way")
+	await shot("wwp_full")
+	await face_point(q, fx * CoolingStation.COOLANT_TAP, 1.1, fx.basis * Vector3(0, 0, -1))
+	await wait(0.4)
+	log_line("at the tap: '%s'" % q.prompt_text)
+	check(q.prompt_text.contains("Try the pump house"), "the tap nudges the same way")
+	await shot("wwp_tap")
+	# the radiator, hot, with the split hose
+	var grille := c.global_transform * (Vector3(0, 1.45, -3.9) + Vector3(0, Camper.BODY_Y, 0))
+	var front := -c.global_transform.basis.z
+	await face_point(p, grille, 1.8, front)
+	c.temp = 118.0
+	await wait(0.3)
+	await tap(KEY_E)
+	await wait(0.3)
+	check(String(said["p"]).contains("WHOOSH") and String(said["p"]).contains("cool down") and not String(said["p"]).contains("hissing stops"), "the hot cap's advice is true with a split hose")
+	c.temp = 60.0
+	# the old can: named right when empty, and it works
+	var oil := boot.world.find_child("LeakyOilCan", true, false) as LeakyCan
+	await place_player(p, fx * Vector3(-7.7, 0.3, 5.5), 0.0)
+	await face_point(p, oil.global_position + Vector3.UP * 0.15, 1.2, fx.basis * Vector3(1, 0, 0))
+	await wait(0.3)
+	await tap(KEY_E)
+	await wait(0.4)
+	check(p.held == oil, "P1 picks the old can up off the bench")
+	await wait(0.2)
+	await face_point(p, grille, 1.8, front)
+	await wait(0.4)
+	log_line("at the grille, the can empty: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("old oil can is empty"), "an empty can is called what it is")
+	await face_point(p, fx * CoolingStation.COOLANT_TAP, 1.1, fx.basis * Vector3(0, 0, -1))
+	await wait(0.3)
+	key(KEY_E, true)
+	await wait(4.6)
+	key(KEY_E, false)
+	check(oil.litres > 3.5, "the old can fills at the tap (%.1f L)" % oil.litres)
+	check(st.hint_text(0).contains("grille"), "filled: the hint sends you to the grille")
+	await face_point(p, grille, 1.8, front)
+	await wait(0.3)
+	key(KEY_E, true)
+	await wait(2.6)
+	key(KEY_E, false)
+	await wait(0.6)
+	check(not c.coolant_leak and st.current()["id"] == "to_bridge", "the old can's coolant seals the hose")
+	check(st.objective_text().contains("bridge"), "after it the story words its own goal again")
+	# and off again
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(false)
+	var from := c.global_position
+	key(KEY_W, true)
+	await wait(3.0)
+	key(KEY_W, false)
+	log_line("drove %.1f m, %.0f C" % [c.global_position.distance_to(from), c.temp])
+	check(c.engine_on and c.global_position.distance_to(from) > 3.0, "the van drives on")
+	c.set_parking_brake(true)
+
+
 func t_waterworks() -> void:
 	var b: LevelBuilder = boot.builder
 	var st: Story = boot.story

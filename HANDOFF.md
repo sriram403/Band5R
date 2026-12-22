@@ -1,3 +1,11 @@
+# LIVE STATUS Dec 22. Water works polish built, awaits the user's look.
+User "B, A": 13 min with video, all picks. Nine word and sign fixes in, tested,
+committed locally. Not pushed: needs the user's yes. Video
+appdata/videos/wwpolish.mp4. What changed and checks: last entry of
+notes/CHANGE_LEDGER.md. No runs active.
+NEXT: the user's OK, the push question, then puzzle 2, the windmill, the same
+way: propose in about 5 minutes, ask the user for every time limit.
+
 # LIVE STATUS Dec 22 22.27 IST. Water works proposal sent, waits for answers.
 F1 menu approved by the user ("menu is good, push main to github") and pushed,
 GitHub main is at ee7e0b2. Later game changes need their own yes.

@@ -6,6 +6,15 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   ww_hint_all    hold H gives the whole water works solution at once
+##   ww_goal_stuck  the goal says the engine is boiling until the tank is full
+##   ww_text_lost   the full tank's text wipes the turbine's off the screen
+##   ww_sign_low    the tanks' names sit behind their sight glasses
+##   ww_jug_house   no jug: only P2's house is named
+##   ww_quiet_turn  a valve turned under pressure with the blue tank empty says nothing
+##   ww_hiss_text   split hose: wait until the hissing stops (it never does)
+##   ww_pump_on     the pump asks for more after the tank is full
+##   ww_jug_word    an empty oil can is called the jug
 ##   noise_far     hums nobody can hear are worked out again (mast_fps)
 ##   noise_bursts  every hum fills its whole buffer at once again (mast_fps)
 ##   far_detail_off  every far-off board and rail is drawn again (mast_fps, far_detail)

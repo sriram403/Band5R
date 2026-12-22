@@ -2256,3 +2256,13 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - Check manifest: menu_replay, menu_let_go, menu_landing (--ma-part=0|1), dev, puzzle_resets, teleports,
   bessi_jumps, cw_jump, ghat_menu, harbour_save. Plants through --method-fixture=: windmill_flags_stay,
   ramp_flag_stays, harbour_no_reset, mast_flares_stay, loose_stay, kit_stays, menu_no_let_go, menu_old_landing.
+
+## 2026-12-22. Final polish part 2, #1 the water works: the words
+- What: goal and hold-H hint go step by step (CoolingStation.goal_text, hint_step, asked by Story). The full tank and
+  the turbine are one message. Tank names above the sight glass. No jug: look round the pump house. A valve turned
+  under pressure with the blue tank empty explains itself. Hot radiator with a split hose: engine off, let it cool.
+  The pump says the tank is full. An empty can or pot is called by its name.
+- Could break: anything that reads the coolant goal text from Story.objectives (HUD and hint only today), the turbine
+  text on its own (now only with the tank's), online: messages go out as before, not tested online.
+- Check manifest: ww_polish (32 s) and waterworks. Plants through --method-fixture=: ww_hint_all, ww_goal_stuck,
+  ww_text_lost, ww_sign_low, ww_jug_house, ww_quiet_turn, ww_hiss_text, ww_pump_on, ww_jug_word. All nine seen to fail.

@@ -1996,3 +1996,5 @@ happened, the fix, and the habit to keep.
 - 2026-12-22. Same slip twice in one evening: a wait loop ran out and the next test started in the busy lane, killing the first. Habit: after a wait loop, start the next run only if the end line is really there (grep && start), never after the loop in any case.
 
 - 2026-12-22. Told the user a proposal would take 45 minutes instead of asking. They cut it to 5 ("don't decide the proposal time, ask me"). It fitted: read the texts, one walk in one lane, stills in the other. Habit: ask for the time first, offer the short one, and keep a play-and-propose stage to minutes.
+
+- 2026-12-22. Planted nine faults in one run and one check still passed: the new "tank is full" line hid the old prompt. Read the list of failures against the list of plants, never just "it failed". Fixed the plant, seen to fail alone.

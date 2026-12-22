@@ -86,6 +86,7 @@ var co_op := 1
 
 var _oil_can: LeakyCan = null
 var _lever := 0.0             ## s left in the current stroke (0 = the lever is up, ready)
+var _gulp_told := false       ## the long explanation of a gulp has been shown
 var _gurgled := false         ## the three-quarters gurgle, once per filling
 var _needle: Node3D
 var _lamp_green: MeshInstance3D
@@ -120,6 +121,7 @@ const TOWER := Vector3(-12.0, 0, -6.0)       ## the water tower (LevelLandmarks)
 const KEY_POS := Vector3(-12.0 + 4.62, 15.6, -6.0)   ## on the tank wall, facing the yard
 const TAP_POS := Vector3(0.6, 0, 7.6)        ## the yard's standpipe
 const COOLANT_TAP := Vector3(9.9, 0.85, 2.8)   ## the brass tap at the blue tank's foot (beside its sight glass)
+const SIGN_Y := 4.55                         ## the tanks' names, clear above the sight glass (its top is 3.8)
 const FILL_PER_S := 1.0                      ## litres a second into a jug at the tap
 const BENCH_FRAG := Vector3(-8.75, 1.05, 5.1)  ## the fragment, by his mug on the bench
 const BENCH_CAN := Vector3(-8.8, 0.95, 5.55)   ## the leaky oil can
@@ -249,7 +251,7 @@ func _turn(which: String, p) -> void:
 	Sfx.play3d("latch", global_transform * at, -2.0)
 	Sfx.play3d("creak", global_transform * at, -8.0, 0.2)
 	if not solved and (pressure > 0.2 or flowing()):
-		_gulp(p, "Glug: turned under pressure, water surges back out of the blue tank into the grey one." if gulps == 0 else "Glug: blue water back into the grey tank.")
+		_gulp(p, "Glug: turned under pressure, water surges back out of the blue tank into the grey one." if (gulps == 0 if Plant.on("ww_quiet_turn") else not _gulp_told) else "Glug: blue water back into the grey tank.")
 
 
 ## A fifth of the blue tank back into the grey one.
@@ -257,7 +259,10 @@ func _gulp(p, text: String) -> void:
 	gulps += 1
 	var moved := minf(fill["coolant"], GULP_BLUE)
 	if moved <= 0.0:
+		if p != null and not Plant.on("ww_quiet_turn"):
+			p.say("The pipes kick: you turned it under pressure. With water in the blue tank, that would surge into the grey one.", 4.0)
 		return
+	_gulp_told = _gulp_told or p != null
 	fill["coolant"] -= moved
 	if groan <= 0.0:
 		fill["waste"] = minf(1.0, fill["waste"] + GULP_GREY * moved / GULP_BLUE)
@@ -354,9 +359,53 @@ func _solve() -> void:
 	Sfx.play3d("bong", global_transform * COOLANT_TANK, 0.0, 0.0)
 	var text := "The blue tank is full of coolant mix, right up to its brass tap."
 	if not _container_near():
-		text += "\n\nNothing to carry it in, though. The coolant jug was at P2's house."
+		text += "\n\nNothing to carry it in, though. The coolant jug was at P2's house." if Plant.on("ww_jug_house") else "\n\nNothing to carry it in, though. Have a look round the pump house."
 	for p in get_tree().get_nodes_in_group("player"):
-		p.say(text, 6.0)
+		# one box: two said at once, and the second wiped the turbine's off the screen
+		if (p as Node3D).global_position.distance_to(global_position) < 120.0 and not Plant.on("ww_text_lost"):
+			p.say(text + "\n\n" + PowerLine.STARTS, 10.0)
+		else:
+			p.say(text, 6.0)
+
+
+## The goal line, a step at a time (Story asks while this puzzle is the goal).
+func goal_text() -> String:
+	if solved:
+		return "Pour the coolant into the van's radiator"
+	if door_open:
+		return "Fill the blue tank: one pumps, one works the valves"
+	if _someone_here():
+		return "Get into the pump house"
+	return "The engine is boiling! Get coolant from the water works"
+
+
+## Hold H: only the step you're on, in Naresh's words where he wrote it.
+func hint_step() -> String:
+	if solved:
+		for n in get_tree().get_nodes_in_group("carryable"):
+			if n is CoolantJug and n.litres > 0.05 and (n as Node3D).global_position.distance_to(global_position) < 90.0:
+				return "Carry it to the front of the van and hold E / X at the grille. If the engine's hot, let it cool first."
+		if _container_near():
+			return "Naresh's note on the tap: \"Bring your own can.\" The coolant jug will do. Hold E / X with it at the blue tank's brass tap."
+		return "Naresh's note on the tap: \"Bring your own can.\" Have a look round the pump house. Then hold E / X with it at the blue tank's brass tap."
+	if door_open:
+		if slips > 0 and valve_b == "overflow":
+			return "Naresh's note by valve B: \"B slips back on its own once the water's flowing. Stand by it. Shout STOP before you turn anything.\""
+		if route() != "coolant":
+			return "Naresh's note by the pump: \"Water to the BLUE tank: that's the coolant.\" At the valves: follow the pipes. The yellow arrows show which way the water goes."
+		return "Naresh's note by the pump: \"One push every time the handle comes back up. Don't rush it. Keep the needle in the GREEN.\""
+	if key_taken:
+		return "P%d has the key. Unlock the pump house door, on the yard side." % (key_by + 1)
+	if _someone_here():
+		return "Naresh's note on the door: \"LOCKED. Key's up the water tower, on the walkway round the top.\""
+	return "The water works is on Pump House Road: a brick pump house, two tanks and a tall water tower. Stop by the yard."
+
+
+func _someone_here() -> bool:
+	for p in get_tree().get_nodes_in_group("player"):
+		if (p as Node3D).global_position.distance_to(global_position) < 45.0:
+			return true
+	return false
 
 
 # --- the key, the door, the standpipe -------------------------------------------
@@ -415,6 +464,7 @@ func reset() -> void:
 	_lever = 0.0
 	solved = false
 	slips = 0
+	_gulp_told = false
 	key_taken = false
 	key_by = -1
 	door_open = false
@@ -536,7 +586,7 @@ func _build_pipes() -> void:
 		for c in world_tank.get_children():
 			if c is MeshInstance3D:
 				(c as MeshInstance3D).material_override = ToonMat.make(Color(0.34, 0.56, 0.86))
-	var stencil := Build.label3d("COOLANT MIX", COOLANT_TANK + Vector3(0, 3.6, -2.25), Vector3(0, 180, 0), 0.34, Color(0.95, 0.95, 0.95))
+	var stencil := Build.label3d("COOLANT MIX", COOLANT_TANK + Vector3(0, SIGN_Y if not Plant.on("ww_sign_low") else 3.6, -2.25), Vector3(0, 180, 0), 0.34, Color(0.95, 0.95, 0.95))
 	add_child(stencil)
 
 
@@ -562,7 +612,10 @@ func _build_pump() -> void:
 			return "Pump stalled - wait"
 		if clog > 0.0:
 			return "The lever's slack - sludge in the line"
+		if solved and not Plant.on("ww_pump_on"):
+			return ""
 		return "Pump (press as the lever comes up)")
+	area.set_meta("blocked_fn", func() -> String: return "The pump: the blue tank is full" if solved and not Plant.on("ww_pump_on") else "")
 	add_child(area)
 	# relief valve steam
 	_puff = CPUParticles3D.new()
@@ -788,7 +841,7 @@ func _build_sludge() -> void:
 	_hatch.position = WASTE_TANK + Vector3(0, 5.62, 0)
 	add_child(_hatch)
 	_hatch.add_child(Build.cyl(0.6, 0.12, grey, Vector3.ZERO, Vector3.ZERO, 14, "Hatch"))
-	add_child(Build.label3d("SLUDGE", WASTE_TANK + Vector3(0, 3.6, -2.25), Vector3(0, 180, 0), 0.34, Color(0.95, 0.95, 0.95)))
+	add_child(Build.label3d("SLUDGE", WASTE_TANK + Vector3(0, SIGN_Y if not Plant.on("ww_sign_low") else 3.6, -2.25), Vector3(0, 180, 0), 0.34, Color(0.95, 0.95, 0.95)))
 	var mud := StandardMaterial3D.new()
 	mud.albedo_color = Color(0.36, 0.30, 0.22)
 	mud.roughness = 0.3
@@ -844,7 +897,11 @@ func _build_coolant_tap() -> void:
 			return "The coolant tap: dry until the blue tank is full"
 		if _container_near():
 			return "The coolant tap: hold the coolant jug to it"
-		return "The coolant tap: you need something to carry it in (the coolant jug, P2's)")
+		if Plant.on("ww_jug_house"):
+			return "The coolant tap: you need something to carry it in (the coolant jug, P2's)"
+		if _oil_can != null and is_instance_valid(_oil_can) and _oil_can.global_position.distance_to(global_transform * BENCH_CAN) > 1.0:
+			return "The coolant tap: hold the old oil can to it"
+		return "The coolant tap: find something to carry it in. Try the pump house")
 	area.set_meta("held_prompt_fn", func(_p, item) -> String:
 		if not item is CoolantJug:
 			return ""

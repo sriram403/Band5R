@@ -12,6 +12,8 @@ extends Node3D
 ## not by the water works. `hut_powered` stays false.
 
 const POLE_H := 7.0
+## The water works says it with "the blue tank is full" (`CoolingStation._solve`).
+const STARTS := "Down by the river the old turbine shudders and starts to turn. One by one, lamps flicker on along the road, north towards the bridge."
 const WAVE := 0.6                ## s between one lamp and the next lighting
 const TURBINE_SPIN := 4.0        ## rad/s once running
 const C_POLE := Color(0.40, 0.30, 0.22)
@@ -188,10 +190,9 @@ func power_on() -> void:
 	powered = true
 	_t = 0.0
 	Sfx.play3d("bang", wheel.global_position, -4.0)
-	for n in get_tree().get_nodes_in_group("player"):
-		var q := n as PlayerRig
-		if q.global_position.distance_to(wheel.global_position) < 120.0:
-			q.say("Down by the river the old turbine shudders and starts to turn. One by one, lamps flicker on along the poles beside the road, north towards the bridge.", 8.0)
+	if Plant.on("ww_text_lost"):
+		for n in get_tree().get_nodes_in_group("player"):
+			(n as PlayerRig).say(STARTS, 8.0)
 
 
 ## F2: the storm brings the line down: every lamp dark, the hut dead.

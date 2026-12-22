@@ -67,3 +67,15 @@ Seen in the game (S) or read in the code (R):
 
 Pictures: FindingNaresh/_shots_b/test_live_ww_*.png.
 Questions sent: hints by step, goal by step, the can, the build time.
+
+## Build, Dec 22, started 22.33 IST, limit 13 min with the video
+
+User "B, A": 13 min with video; hint by step, goal by step, nudge to look round the pump house.
+
+Built: all nine. Checks ww_polish 0 failures, all nine planted faults caught;
+waterworks, puzzle_resets, menu_replay, power and story 0 failures. The old can
+to the van and driving on are now played by ww_polish; the drive in and the
+relief valve by waterworks. Not checked: online play.
+Video appdata/videos/wwpolish.mp4 (tools/live/make_wwpolish.py). The door, the
+nearly full tank and the missing jug are set by code in it.
+Awaiting the user's OK and push yes, then puzzle 2.

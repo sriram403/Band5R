@@ -630,7 +630,7 @@ func _build_service() -> void:
 		if attack != null and attack.tarped:
 			return "The net is over the bonnet. Pull it off first."
 		if item.litres <= 0.05:
-			return "The jug is empty"
+			return "The %s is empty" % ("jug" if Plant.on("ww_jug_word") else item.item_name)
 		return "Hold to pour coolant into the radiator  -  coolant %d%%" % int(coolant * 100.0))
 	rad.set_meta("pour", true)
 	rad.set_meta("held_action", func(_p, item, dt: float, _first: bool):
@@ -1769,7 +1769,7 @@ func _blow_cap(p) -> void:
 	var huds = get_tree().current_scene.get("huds")
 	if huds != null and (p as PlayerRig).index < (huds as Array).size():
 		(huds[(p as PlayerRig).index] as PlayerHUD).steam_flash(1.4)
-	(p as PlayerRig).say("WHOOSH! Boiling steam blasts out of the radiator. You jump back with a yelp. (Wait until the hissing stops.)", 5.0)
+	(p as PlayerRig).say("WHOOSH! Boiling steam blasts out of the radiator. You jump back with a yelp. " + ("(Wait until the hissing stops.)" if not coolant_leak or Plant.on("ww_hiss_text") else "(Engine off, and let it cool down first.)"), 5.0)
 
 
 ## E at the radiator with empty hands: the cap. Hot, it blows (S2).

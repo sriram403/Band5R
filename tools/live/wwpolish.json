@@ -1,0 +1,215 @@
+{
+ "name": "wwpolish",
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "1 the goal and the hint at the locked door; the tank names",
+   "max": 60,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The water works"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:ww_at(2.5, 0.2, -1.6)",
+     "arrive": 0.5,
+     "max": 20
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(7.7, 4.0, 3.0)"
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:ww_at(1.0, 0.2, 2.1)",
+     "arrive": 0.6,
+     "max": 20
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:ww_at(-0.62, 1.3, 2.1)"
+    },
+    {
+     "do": "hold",
+     "key": "H",
+     "s": 3.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "the goal: get into the pump house",
+     "expr": "boot.story.objective_text() == 'Get into the pump house'",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "2 the door open (by code): the hint for the valves, then for the pump",
+   "max": 90,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "station().unlock(null)"
+    },
+    {
+     "do": "wait",
+     "s": 1.2
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:ww_at(-1.6, 0.2, 2.1)",
+     "arrive": 0.5,
+     "max": 15
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:ww_at(-3.5, 0.2, 3.7)",
+     "arrive": 0.4,
+     "max": 15
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:ww_at(-3.5, 1.2, 5.2)"
+    },
+    {
+     "do": "hold",
+     "key": "H",
+     "s": 3.0
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(2.5, 1.05, -3.0)"
+    },
+    {
+     "do": "call",
+     "fn": "ww_pump_strokes",
+     "args": [
+      2
+     ]
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 4.0
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:ww_at(8.0, 0.3, -1.6)",
+      0.0
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 0.3
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(8.0, 1.05, -3.0)"
+    },
+    {
+     "do": "call",
+     "fn": "ww_wait_pressure_off"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.5
+    },
+    {
+     "do": "hold",
+     "key": "H",
+     "s": 3.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "both valves to the blue tank",
+     "expr": "station().route() == 'coolant'",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "3 the last strokes (the tank nearly full and the jug gone, by code): one message",
+   "max": 60,
+   "do": [
+    {
+     "do": "walk",
+     "who": 2,
+     "to": "expr:ww_at(9.9, 0.2, 1.75)",
+     "arrive": 0.4,
+     "max": 15
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(9.9, 0.8, 2.8)"
+    },
+    {
+     "do": "eval",
+     "expr": "boot.world.find_child('HouseCoolantJug', true, false).unstow()"
+    },
+    {
+     "do": "eval",
+     "expr": "boot.world.find_child('HouseCoolantJug', true, false).put_back(Transform3D(Basis(), ww_at(0, 0.5, 200)))"
+    },
+    {
+     "do": "eval",
+     "expr": "station().set('slips', 2)"
+    },
+    {
+     "do": "eval",
+     "expr": "station().fill.merge({'coolant': 0.95}, true)"
+    },
+    {
+     "do": "call",
+     "fn": "ww_pump_until",
+     "args": [
+      "slip_or_solved",
+      15
+     ]
+    },
+    {
+     "do": "wait",
+     "s": 7.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "full",
+     "expr": "station().solved",
+     "within": 1
+    }
+   ]
+  }
+ ]
+}
