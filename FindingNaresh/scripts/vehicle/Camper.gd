@@ -132,6 +132,7 @@ var _hiss: NoiseLoop
 var _glug: AudioStreamPlayer3D
 var _pour_t := 0.0
 var coolant_added := 0.0
+var _stood := 0.0                  ## s since the leaking engine was switched off
 var coolant := 1.0                 ## 0..1 of the cooling system's fill; the split hose drains it
 ## Opening puncture: one front-left wheel, one spare, a short physical swap.
 var tyre_flat := false
@@ -1321,7 +1322,9 @@ func _update_visuals(delta: float, speed: float, fwd_speed: float) -> void:
 		if _steam.amount != puffs:
 			_steam.amount = puffs
 	if _hiss:
-		_hiss.target = (0.9 if engine_on else 0.4) if coolant_leak else (0.3 if temp > TEMP_WARN else 0.0)
+		# the split hose: a hiss while it runs, down to a quiet simmer once it stands
+		_stood = 0.0 if engine_on or not coolant_leak or Plant.on("ww_hiss_on") else _stood + delta
+		_hiss.target = (0.9 if engine_on else lerpf(0.4, 0.06, clampf(_stood / 12.0, 0.0, 1.0))) if coolant_leak else (0.3 if temp > TEMP_WARN else 0.0)
 		# boiled dry: a kettle on the boil until it cools below the warning
 		if boiled_dry and temp > TEMP_WARN:
 			_hiss.target = 1.0

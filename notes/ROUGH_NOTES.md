@@ -2000,3 +2000,5 @@ happened, the fix, and the habit to keep.
 - 2026-12-22. Planted nine faults in one run and one check still passed: the new "tank is full" line hid the old prompt. Read the list of failures against the list of plants, never just "it failed". Fixed the plant, seen to fail alone.
 
 - 2026-12-22. Water works polish took 14 min 40 s of a 13 min limit. Code and tests were done after 5; the video took the rest: three failed takes (crates in the walk's way twice, a helper started the wrong way once) and recording runs at about a quarter of real speed. Habit: play a new walk once without recording first, and count 4 minutes per minute of video.
+
+- 2026-12-22. Put `save` in a list with five other scenarios: 0 failures, but only 2 of 6 ran (save reloads the scene, the rest are dropped). Habit: compare the number of scenarios in the summary with the number asked, and run save on its own.

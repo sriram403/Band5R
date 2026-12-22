@@ -6,6 +6,12 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   ww_no_block    the glass pipe never plugs
+##   ww_kick_any    any turn of B clears the plug, however weak
+##   ww_solo_drop   the needle falls at once after TAB
+##   ww_shutter_stays  a reset leaves the shutter open
+##   ww_block_unsaved  a save forgets the plug
+##   ww_hiss_on     the split hose hisses on at full strength with the engine off
 ##   ww_hint_all    hold H gives the whole water works solution at once
 ##   ww_goal_stuck  the goal says the engine is boiling until the tank is full
 ##   ww_text_lost   the full tank's text wipes the turbine's off the screen

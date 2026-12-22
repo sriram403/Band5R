@@ -634,7 +634,11 @@ func _pump_house(root: Node3D, brick: Material) -> void:
 	var rx := -0.5 - t * 0.5
 	for w in [[Vector3(9.0, h, t), Vector3(-5.0, h * 0.5, 7.5 - t * 0.5), "PumpHouseBack"],
 			[Vector3(t, h, 7.0), Vector3(-9.5 + t * 0.5, h * 0.5, 4.0), "PumpHouseLeft"],
-			[Vector3(9.0, h, t), Vector3(-5.0, h * 0.5, 0.5 + t * 0.5), "PumpHouseFront"],
+			# the front, round the shutter's gap (x -6.0 .. -1.2, y 1.0 .. 2.5; CoolingStation hangs it)
+			[Vector3(3.5, h, t), Vector3(-7.75, h * 0.5, 0.5 + t * 0.5), "PumpHouseFront"],
+			[Vector3(0.7, h, t), Vector3(-0.85, h * 0.5, 0.5 + t * 0.5), "PumpHouseFrontR"],
+			[Vector3(4.8, 1.0, t), Vector3(-3.6, 0.5, 0.5 + t * 0.5), "PumpHouseSill"],
+			[Vector3(4.8, h - 2.5, t), Vector3(-3.6, (h + 2.5) * 0.5, 0.5 + t * 0.5), "PumpHouseHead"],
 			[Vector3(t, h, z0 - 0.5), Vector3(rx, h * 0.5, (0.5 + z0) * 0.5), "PumpHouseRightA"],
 			[Vector3(t, h, 7.5 - z1), Vector3(rx, h * 0.5, (z1 + 7.5) * 0.5), "PumpHouseRightB"],
 			[Vector3(t, h - PH_DOOR_H, PH_DOOR_W), Vector3(rx, (h + PH_DOOR_H) * 0.5, (z0 + z1) * 0.5), "PumpHouseLintel"]]:
@@ -698,6 +702,23 @@ func _tower_catwalk(tower: Node3D, body: StaticBody3D) -> void:
 	body.add_child(_cyl_shape(tower.position + Vector3(0, 17.5, 0), 4.6, 6.0))
 	Ladder.make(tower, Vector3(0, 0, 6.25), y + 0.1, Vector3(0, 0, -1), Vector3(0, y + 0.1, 5.2), "TowerLadder")
 	poi["water_tower_catwalk"] = facility_xf * (tower.position + Vector3(0, y + 0.2, 5.2))
+
+
+## White development blocks (the user, 2026-12-22): everything plain goes
+## near-white or pale grey, so colour is left to what the puzzle uses.
+func _dev_blocks(root: Node3D, keep: Node) -> void:
+	const PALE := ["Yard", "PumpHouseFloor", "PumpHouseRoof", "ShedRoof", "TankRoof", "TankCap", "Rail", "RailMid", "RailPost", "Catwalk", "Intake", "TankFeed", "Leg0", "Leg1", "Leg2", "Leg3", "Workbench", "ToolShed"]
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		if keep.is_ancestor_of(n):
+			continue
+		var m := n as MeshInstance3D
+		var nm := String(m.name) + "|" + String(m.get_parent().name)
+		if nm.contains("Bulb") or nm.contains("Mug") or nm.contains("Kettle") or nm.contains("ToolBox"):
+			continue
+		var pale := false
+		for k in PALE:
+			pale = pale or nm.contains(k)
+		m.material_override = ToonMat.dev(Color(0.80, 0.82, 0.85) if pale else Color(0.96, 0.96, 0.97))
 
 
 ## The Bessi water works: pump house, tanks and pipes down to the river. The
@@ -784,6 +805,7 @@ func _water_facility(at: Vector3) -> void:
 		if absf(fx) < 3:
 			continue
 		root.add_child(Build.cyl(0.05, 2.0, ToonMat.make(C_STEEL), Vector3(fx, 1.0, 10.0), Vector3.ZERO, 5, "FencePost"))
+	_dev_blocks(root, station)
 	world.add_child(root)
 	poi["facility"] = pos
 	poi["pump_handle"] = root.transform * (CoolingStation.PUMP_POS + Vector3(0, 0.9, 0))

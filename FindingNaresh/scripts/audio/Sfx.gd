@@ -18,7 +18,7 @@ const FAMILIES := {
 	"bong": "bong_", "ui_move": "select_", "ui_ok": "confirmation_", "ui_back": "back_",
 	"ui_error": "error_", "tick": "tick_", "pluck": "pluck_", "glass": "glass_",
 	# made here (tools/gen/sludge.py): the water works' sludge tank
-	"squelch": "squelch_", "gurgle": "gurgle_", "groan": "groan_", "splat": "splat_",
+	"squelch": "squelch_", "gurgle": "gurgle_", "groan": "groan_", "splat": "splat_", "gulp": "gulp_",
 	# made here (tools/gen/maze_sounds.py): the barn maze
 	"bell": "bell_", "caw": "caw_", "moo": "moo_", "sting": "sting_", "crack": "crack_",
 	# made here (tools/gen/problem_sounds.py): the ghat's Problem

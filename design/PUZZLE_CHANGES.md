@@ -301,7 +301,11 @@ fragment by his mug; the gear steps skippable; S5-S7 all in.
 
 ---
 
-### Round 3: the blockage (2026-12-22), idea accepted, plan awaits approval
+### Round 3: the blockage (2026-12-22), built, awaits the user's play
+
+User "recs, start the build": all picks, 25 min. As built: the shutter is in the
+front wall, so the pumper turns round to see the yard and the turbine. Blocks
+have a grid but no rounded edges.
 
 User: the look is ugly, the sounds irritate, the difficulty is fine, "something
 missing for that puzzle to be a puzzle". Then "ur picks": the blockage idea, the

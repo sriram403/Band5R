@@ -97,7 +97,23 @@ def splat():
     return slap * 1.6 + thump * 1.2 + rain * 0.5
 
 
+def gulp(seed):
+    """One pump stroke: a soft deep swallow of water, no metal in it."""
+    r = np.random.default_rng(seed)
+    tt = t(0.42)
+    f = 95 + 75 * np.sin(np.pi * np.minimum(1, tt / 0.26)) ** 2
+    tone = np.sin(2 * np.pi * np.cumsum(f) / RATE)
+    env = np.minimum(1, tt * 28) * np.exp(-tt * 8.5)
+    x = tone * env + 0.22 * np.sin(4 * np.pi * np.cumsum(f) / RATE) * env
+    for k in range(3):
+        x += bubble(tt, 0.13 + 0.06 * k + r.uniform(0, 0.02), r.uniform(190, 260)) * 0.16
+    x += lowpass(r.standard_normal(len(tt)), 0.03) * env * 0.5
+    return x * np.minimum(1, (0.42 - tt) * 14)
+
+
 if __name__ == "__main__":
+    for i in range(3):
+        write("gulp_%d.wav" % (i + 1), gulp(31 + i))
     for i in range(3):
         write("squelch_%d.wav" % (i + 1), squelch(11 + i))
     write("gurgle_1.wav", gurgle())

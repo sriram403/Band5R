@@ -2266,3 +2266,15 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
   text on its own (now only with the tank's), online: messages go out as before, not tested online.
 - Check manifest: ww_polish (32 s) and waterworks. Plants through --method-fixture=: ww_hint_all, ww_goal_stuck,
   ww_text_lost, ww_sign_low, ww_jug_house, ww_quiet_turn, ww_hiss_text, ww_pump_on, ww_jug_word. All nine seen to fail.
+
+## 2026-12-22. #1 the water works, round 3: the blockage, sounds, white blocks
+- What: valve B slips once (was twice). At 80 % the new glass pipe plugs. B to the overflow, rush the pump into the
+  red, snap B back: it clears, water bursts, 8 s of rain (rinses), the new front shutter opens. A near miss needs
+  0.12 less next time. After TAB the needle waits 3 s. New note ww_glass. Pump stroke: gulp_1..3.wav (made in
+  tools/gen/sludge.py) instead of the creak, pitch follows the pressure. The van's split hose sinks to a simmer 12 s
+  after the engine stops. ToonMat.dev: near-white blocks with a one metre grid, water works only.
+- Could break: saves made mid-puzzle by older builds (second slip gone, the plug comes at 80 %), anything pumping the
+  blue tank full by itself with co_op 1, the pump house front wall (a gap now), the van's hiss elsewhere.
+- Not covered: online play, how the sounds feel (no ear), a first-time player finding the answer.
+- Check manifest: ww_block (40 s), waterworks, ww_polish, walk puzzle1. Plants: ww_no_block, ww_kick_any,
+  ww_solo_drop, ww_shutter_stays, ww_block_unsaved, ww_hiss_on.

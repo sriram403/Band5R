@@ -1,3 +1,10 @@
+# LIVE STATUS Dec 22. Water works round 3 built, awaits the user's play.
+The blockage, new pump and van sounds, white blocks. Started 23.10, 25 min limit.
+Video appdata/videos/wwblock.mp4. Play.bat, New game, F1, Puzzles, row 1. What
+changed and checks: last entry of notes/CHANGE_LEDGER.md. Not pushed, ask first.
+NEXT: the user's words on play, sound and blocks. White blocks on the other
+puzzles only if they say yes. Then puzzle 2.
+
 # LIVE STATUS Dec 22 23.02 IST. Water works round 3 plan sent, awaits approval.
 The user dislikes its look and sounds and finds it lacks a real puzzle. Idea
 accepted (the blockage), the plan is in design/PUZZLE_CHANGES.md section 1,

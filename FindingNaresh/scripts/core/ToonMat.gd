@@ -34,6 +34,39 @@ static func make(color: Color, outline := 0.014, rough := 0.92, emission := Colo
 	return m
 
 
+static var _grid: ImageTexture = null
+
+## A development block: near-white (or `tint`), with a faint one-metre grid laid
+## over it in world space. The look until the stylised final art (2026-12-22).
+static func dev(tint := Color(0.95, 0.95, 0.96), outline := 0.006) -> StandardMaterial3D:
+	var key := "dev|%s|%.4f" % [tint.to_html(), outline]
+	if _cache.has(key):
+		return _cache[key]
+	if _grid == null:
+		var im := Image.create(256, 256, true, Image.FORMAT_RGB8)
+		im.fill(Color.WHITE)
+		for k in 256:
+			for w in 3:
+				im.set_pixel(k, w, Color(0.80, 0.81, 0.84))
+				im.set_pixel(w, k, Color(0.80, 0.81, 0.84))
+			im.set_pixel(k, 128, Color(0.91, 0.92, 0.94))
+			im.set_pixel(128, k, Color(0.91, 0.92, 0.94))
+		im.generate_mipmaps()
+		_grid = ImageTexture.create_from_image(im)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.albedo_texture = _grid
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.9
+	m.metallic_specular = 0.0
+	if outline > 0.0:
+		m.next_pass = _outline(outline)
+	_cache[key] = m
+	return m
+
+
 ## Flat unshaded colour, used for road paint, signage and UI-ish surfaces.
 static func flat(color: Color, outline := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
