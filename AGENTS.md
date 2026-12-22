@@ -134,6 +134,8 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 
 ## Two copies of the project
 
+- **Now (2026-12-22): only `main/` is in use.** `dev`, `boat` and `pr8` are removed, `commands` follows. Their
+  recordings and logs are in `main/appdata/archive/<folder>`. Make a second copy only when a long run needs it.
 - Folders (2026-11-20): everything lives in `D:/mine/Agentics/T3_Code_Works/FindingNaresh/`: `main/` (was `MPG`), `dev/` (was `MPG_dev`), `speed_replay/`, `extras/` (referee, review logs / shots). Old notes saying `MPG` / `../MPG_dev` mean `main` / `../dev`.
 - `main` (branch `main`): the long test runs, pushes.
 - `dev` (branch per milestone part, e.g. `e3`): building the next part.
