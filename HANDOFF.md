@@ -1,4 +1,6 @@
-# LIVE STATUS Dec 22. #16 Call Home built on local g22, awaiting player review.
+# LIVE STATUS Dec 22. #16 Call Home approved, the last puzzle of the talk.
+User "okay all good here, what's next". Offered the slow hill fix, then the merge
+and one full run. Await the pick. Notes below are from the build.
 User "go with 60 minutes, start the build". Started 14.59, stop 15.59 IST.
 Claude Opus 5.6 built and checked it alone, no independent review.
 New: puzzles/CallHome.gd, world/MastSeats.gd. Old mast stays online and with
