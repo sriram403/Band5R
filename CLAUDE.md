@@ -103,10 +103,12 @@ architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
 - **Helper accounts (user, 2026-12-12).** Every helper inherits the parent account.
   Work uses work, personal uses personal. This overrides personal-first and quota
   fallback instructions. Never cross accounts without the user's explicit approval.
-- **Current game roles (user, 2026-12-12).** Follow game-dev and the model roster in
-  two-model-research. GPT 6.3 Astra plans, builds, tests and reviews. Use fresh GPT
-  children on low or medium, Standard. No Claude or unrequested switches. Preserve
-  the one-plan approach and use a separate fresh reviewer for delegated builds.
+- **Current game roles (user, 2026-12-22).** Follow game-dev and the library model roster.
+  Claude Opus 5.6 plans, builds, tests and reviews on medium. No unrequested switches.
+  Preserve the one-plan approach and use a separate fresh reviewer for delegated builds.
+- **Time budget first (user, 2026-12-22).** Before larger work give a finish time and why,
+  from past job times. The user picks it, a shorter one or a first-principles cut. Hold it.
+  Stop at the limit in a working state and report. See project-memory coordination.
 - **Three gates for every new part (the
   user, 2026-12-01, `game-dev` §1.2):** (1) the proposal (10 / 10, repeats, S-ideas, questions) -> accepted -> (2) the
   role view: one section per job title (game designer, level designer, environment artist, ...), each with what we'll

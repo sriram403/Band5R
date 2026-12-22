@@ -2465,7 +2465,7 @@ stop and take cover. His family still never mention the friend (RETURN 3).
 - S2. A yes, B no. Afterwards all three can sit on the platform and watch
   the storm leave.
 
-### Gate 2 role view, Dec 22, Claude Opus 5.6. AWAITING ANSWERS
+### Gate 2 approved Dec 22, Claude Opus 5.6. User takes A on 1-14 and 15B, Claude builds
 
 Read from source plus f7.mp4 1:40 to the end. Nothing run. "Unproven" = not seen
 in a game.

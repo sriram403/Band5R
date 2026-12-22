@@ -1,4 +1,10 @@
-# LIVE STATUS Dec 22. #16 Gate 2 role view shown, awaiting answers.
+# LIVE STATUS Dec 22. #16 Gate 2 approved, awaiting the time budget choice.
+A on 1-14, 15B: Claude Opus 5.6 builds on medium. Offered A 60 min, B 35 min
+(no sitting together, planted faults or restart save check), C cut together.
+Log times: #14 about 30 min, #15 about 50 min of active work, both with gaps.
+Start test plan step 1 once the user picks. No game push or merge.
+
+# LIVE STATUS Dec 22. #16 Gate 2 role view shown.
 Claude Opus 5.6 wrote it from source, no runs. See design/PUZZLE_CHANGES.md
 section 16, 15 A / B picks, facts, call text and test plan. Record the replies
 there, then build in the order of the test plan. Pick 15 decides who builds.
