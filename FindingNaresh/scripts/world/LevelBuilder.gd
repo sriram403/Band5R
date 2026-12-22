@@ -81,7 +81,7 @@ func build() -> Node3D:
 		amb.add_water(Vector3(sp.x, Landscape.ground(sp.x, sp.z) + 1.0, sp.z), world)
 	_lap("landmarks", t)
 	# F7: the mast's finale (after every place its dishes point at exists)
-	var mast := RadioMast.new()
+	var mast: RadioMast = CallHome.new() if CallHome.call_home() else RadioMast.new()
 	mast.name = "RadioMastFinale"
 	world.add_child(mast)
 	mast.setup(self)

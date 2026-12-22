@@ -288,6 +288,9 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	var out: Array = []
 	if col == self and job == "salt":
 		return _salt_orders()
+	var mast := get_tree().get_first_node_in_group("call_home")
+	if mast != null and job_target == mast.radio and (col == self or col == mast.radio) and not mast.cues(self).is_empty():
+		return mast.cues(self)
 	if col == self:
 		if job == "bell" and job_step == 1:
 			out.append_array(_bell_cues())
@@ -367,6 +370,11 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 		else:
 			out.append({"id": "get_in", "label": "Get in the back"})
 		return out
+	# #16: he's waiting for his line; from the deck you can't see him, so call it down
+	if mast != null and not mast.cues(self).is_empty():
+		return mast.cues(self)
+	if mast != null and mast.can_come_up(self, p):
+		return [{"id": "follow", "label": "Come up here!"}]
 	out.append({"id": "go", "label": "Go and wait there"})
 	return out
 
@@ -609,6 +617,9 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		say("I can't get down! Come and get me!", true)
 		return
 	if state == State.KNOCKED:
+		return
+	if id == "call_cue":
+		get_tree().call_group("call_home", "cue")
 		return
 	var bt := get_tree().get_first_node_in_group("bessi_tasks")
 	if bt != null and bt.has_method("block_naresh_command") and bt.block_naresh_command(self, id, target):
@@ -921,6 +932,9 @@ func _follow(delta: float) -> void:
 			elif _walk_to(harbour.to_global(BIRD_RAIL), 2.0, 0.55, delta):
 				_face(harbour.get_node("Kingfisher/Bird").global_position, delta)
 			return
+	var mast := get_tree().get_first_node_in_group("call_home")
+	if mast != null and mast.guide(self, delta):
+		return
 	if leader.bench != null and leader.bench.invite(self, delta):
 		return
 	# they got into the van: in the back with them

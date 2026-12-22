@@ -95,10 +95,12 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 	var town_pump := boot.world.get_node_or_null("TownFuel/WorkingPump") as FuelSource
 	var bridge = boot.get_tree().get_first_node_in_group("estuary_boat_bridge")
 	var tunnel = boot.get_tree().get_first_node_in_group("rail_tunnel")
+	var mast = boot.get_tree().get_first_node_in_group("call_home")
 	var pans := boot.get_tree().get_first_node_in_group("salt_pans") as SaltPans
 	var out := {
 		"estuary": bridge.save_bridge() if bridge else {},
 		"rail_tunnel": tunnel.save_tunnel() if tunnel else {},
+		"call_home": mast.save_mast() if mast else {},
 		"salt_ride": pans.save_ride() if pans else {},
 		"version": VERSION,
 		"meta": {
@@ -141,7 +143,8 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		if boot.naresh != null and (boot.naresh.planning_enabled or not boot.naresh.plan_template.is_empty()):
 			data.plan = boot._order_checkpoint()
 		var in_gallery: bool = tunnel != null and tunnel.lamp != null and (tunnel.inside(boot.players[0].global_position) or tunnel.inside(boot.players[1].global_position))
-		if (in_gallery and not Plant.on("tunnel_solo")) or crane.driver != null or (boot.naresh != null and boot.naresh.planning_enabled):
+		var at_mast: bool = mast != null and mast.running and (mast.foot.distance_to(boot.players[0].global_position) < 60.0 or mast.foot.distance_to(boot.players[1].global_position) < 60.0)
+		if at_mast or (in_gallery and not Plant.on("tunnel_solo")) or crane.driver != null or (boot.naresh != null and boot.naresh.planning_enabled):
 			data.owner = boot.kbm_owner
 			data.holds = [boot.devices[0].kept, boot.devices[1].kept]
 		out.harbour = Marshalls.variant_to_base64(data)
@@ -369,6 +372,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	boot.get_tree().call_group("salt_pans", "load_ride", d.get("salt_ride", {}), boot.players)
 	boot.get_tree().call_group("estuary_boat_bridge", "load_bridge", d.get("estuary", {}), boot.players)
 	boot.get_tree().call_group("rail_tunnel", "load_tunnel", d.get("rail_tunnel", {}))
+	boot.get_tree().call_group("call_home", "load_mast", d.get("call_home", {}))
 	# #7 (job 4): after everything is back, a mid-puzzle watchtower save resets the puzzle itself (CoastWatch.after_load)
 	boot.get_tree().call_group("coast_watch", "after_load", d)
 	# #9 (Q7): a mid-puzzle Five Roses save resets open roses & live seal while preserving brushed sand carvings

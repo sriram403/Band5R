@@ -1,5 +1,18 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 22. Radio mast, local g22
+
+CallHome extends RadioMast for the local game: 7 m deck, dishes on their own
+posts, torn cable, wind and pin, two-way wheels, power lever, earth switch,
+wire cage, lightning, the radio call, Naresh's ladder climb and the edge
+seats. Shared code touched: Naresh (cue on the wheel, "Come up here!",
+following up a ladder), SaveGame (call_home, solo holds at the mast),
+StormFront (draws off once the mast is done, light no longer held down),
+Story hint, LevelBuilder choice. Risks: follow behaviour elsewhere, the light
+on the drive home, saves without call_home, StormFront after a jump back.
+Tests: mast16, mast_end, mast_orders1-3, mast_rules, mast_creatures,
+mast_save, and mast + home with --legacy-mast. See jobs16/checks.md.
+
 ## Dec 21. Rail tunnel, local g22
 
 The Last Lamp adds moving light and exposure, slots, the two signal bells,

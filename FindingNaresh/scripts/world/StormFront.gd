@@ -30,6 +30,8 @@ var _rain_nodes: Array[Node3D] = []
 var _glow_mat: StandardMaterial3D
 var _thunder: AudioStreamPlayer
 var _thunder_in := -1.0
+var _gone := 0.0
+var _at := Vector3.ZERO
 ## F2: the storm sits over the old way: the Beach Road from this front, the
 ## ghat, and Pump House Road from J3 to the bridge. Samples of those roads,
 ## every ~10 m; the storm is full within ZONE_IN m of one, gone by ZONE_OUT.
@@ -53,6 +55,7 @@ func setup(b) -> void:
 	root = Node3D.new()
 	root.name = "StormFront"
 	root.position = Vector3(at.x, 0, at.z)
+	_at = root.position
 	root.basis = Basis.looking_at(-dir, Vector3.UP)     # its face (+Z) towards Bessi
 	b.world.add_child(root)
 	b.poi["storm_front"] = root.position
@@ -163,6 +166,10 @@ func _physics_process(delta: float) -> void:
 				start(st, true)
 		return
 	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	# #16: once the mast is done the storm is over: it draws off, the light may come back
+	if (st.flags.has("mast_done") or st.flags.has("naresh_home_done")) and not Plant.on("mast_light"):
+		_leave(delta)
+		return
 	if mood != null and mood.target > MOOD:
 		mood.target = MOOD
 	_flash_t -= delta
@@ -173,6 +180,20 @@ func _physics_process(delta: float) -> void:
 		_thunder_in -= delta
 		if _thunder_in < 0.0:
 			_thunder.play()
+
+
+## Away inland and thinner, about two minutes from start to gone.
+func _leave(delta: float) -> void:
+	if not root.visible:
+		return
+	_gone = minf(1.0, _gone + delta / 120.0)
+	root.position = _at + root.basis.z * -900.0 * _gone
+	_cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cloud_mat.albedo_color.a = 1.0 - _gone
+	for r in _rain_nodes:
+		r.visible = _gone < 0.4
+	if _gone >= 1.0:
+		root.visible = false
 
 
 ## S3 (#11): progressive storm foreshadowing on boat heaves 1..3 — reveals distant
@@ -203,6 +224,8 @@ func foreshadow_step(step: int) -> void:
 ## a jump tells it too, so it's seen).
 func start(st: Story, tell: bool) -> void:
 	started = true
+	_gone = 0.0
+	root.position = _at
 	st.flags["storm_on"] = true
 	root.visible = true
 	if _cloud_mat != null:
@@ -277,6 +300,8 @@ func _dead_end() -> void:
 func match_story() -> void:
 	var st := get_tree().get_first_node_in_group("story") as Story
 	if st != null and st.flags.has("storm_on"):
+		if started and _gone > 0.0 and not st.flags.has("mast_done"):
+			start(st, false)        # back before the mast: the storm is over the road again
 		return
 	if started:
 		_blow(false)

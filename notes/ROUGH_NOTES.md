@@ -1,5 +1,19 @@
 # Rough notes: everything learned, as it happens
 
+Dec 22 #16. Assumed a generator noise of 160 m would reach creatures placed
+150 m off. They stand 51 m lower, so the real distance was 167 m and it only
+worked when they had wandered closer. Measure distances in 3D on a hill.
+E on a control drops a held item unless the control has a held action. The
+flare gun was dropped at the choke. Give every new control one.
+The deck hides Naresh from the climber, so "look at him" orders fail from up
+there. Test an order from where the player really stands.
+The light was set once when the mast was done and a load put the grey back.
+A state that must last is kept up every tick, not set once.
+Lightning said one thing to everyone last and hid the climber's own message.
+At a low frame rate a released key lands late. Wait for the effect, not frames.
+Running the power loud for two minutes got P2 taken at the desk. That is the
+puzzle working. The walk has to turn it down between dishes, as a player would.
+
 Dec 20 #14. The landing is at positive local Z and lower road indices.
 Opening the rail on higher indices left the walk to the van blocked.
 The staged drive missed that. Use both the rail probe and the walk back.

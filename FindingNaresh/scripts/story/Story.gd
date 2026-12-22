@@ -192,7 +192,7 @@ func setup(b: Node) -> void:
 			"done": func(): return _player_near("mast_foot", 30.0)},
 		# F7, the finale: point the dishes home
 		{"id": "mast", "text": "Point the mast's three dishes, as the plaque says",
-			"hint": "First the generator: one pulls the cord while the other holds the choke. It's loud: they'll come. The plaque names each dish's target; the red beacons mark them (climb the mast to see them all, and tag them). Each dish's crank turns it one way, round and round; the screen shows what it sees. Let go with it on its beacon and it locks.",
+			"hint": "One climbs, one stays on the hill. The generator first: hold the choke, pull the cord. The desk turns the dishes either way and shows what they see. Quiet power is slow, loud power brings them. When the steel sings: the climber into the wire cage, someone on the earth switch. Naresh wants the radio." if CallHome.call_home() else "First the generator: one pulls the cord while the other holds the choke. It's loud: they'll come. The plaque names each dish's target; the red beacons mark them (climb the mast to see them all, and tag them). Each dish's crank turns it one way, round and round; the screen shows what it sees. Let go with it on its beacon and it locks.",
 			"done": func(): return flags.has("mast_done")},
 		{"id": "end_f7", "text": "Down to the van, and take Naresh home",
 			"hint": "His home is on the ridge to the west, where the coast road ends.",

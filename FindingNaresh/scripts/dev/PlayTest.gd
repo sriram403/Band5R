@@ -18146,6 +18146,707 @@ func t_tunnel() -> void:
 	rt.watcher.dormant = false
 
 
+## #16 Call Home. `mast16` is the recorded walk; the rest are its checks.
+func _hill() -> CallHome:
+	return get_tree().get_first_node_in_group("call_home") as CallHome
+
+
+## Stand still first: aimed while still gliding, the view ends off the thing.
+func _aim(who: PlayerRig, at: Vector3) -> void:
+	await wait(0.25)
+	await look_at_point(who, at)
+	await physics_frames(5)
+
+
+## P2 (the pad) works a dish round to its beacon the way a player would.
+func _pad_dish(m: CallHome, k: int, stop := 1.0, max_s := 40.0) -> bool:
+	var q := p2()
+	var w: Workable = m.cranks[k] if m.err(k) > 0.0 else m.wheels_left[k]
+	if not await pad_walk_to(q, w.stand_point(), 0.3, 25.0):
+		log_line("dish %d: P2 stuck at %s" % [k + 1, q.global_position - m.foot])
+		return false
+	await _aim(q, w.global_position)
+	pad_button(JOY_BUTTON_X, true)
+	var ok := await until(func(): return absf(m.err(k)) <= stop or m.locked[k], max_s)
+	pad_button(JOY_BUTTON_X, false)
+	await physics_frames(4)
+	log_line("dish %d now %.1f deg off, prompt '%s'" % [k + 1, m.err(k), q.prompt_text])
+	return ok
+
+
+func _pad_use(q: PlayerRig, at: Vector3, stand: Vector3) -> bool:
+	if not await pad_walk_to(q, stand, 0.35, 25.0):
+		return false
+	await _aim(q, at)
+	await pad_tap(JOY_BUTTON_X)
+	log_line("P2 used %s, holds %s" % [q.prompt_text, q.held])
+	return true
+
+
+func _climb_up(m: CallHome, p: PlayerRig) -> bool:
+	var foot_at := m.ladder.global_transform * m.ladder.exit_bottom
+	var ok := await walk_to(p, foot_at, "the ladder", 0.4, 25.0)
+	await _aim(p, m.ladder.global_position + Vector3.UP * 1.4)
+	await tap(KEY_E)
+	key(KEY_W, true)
+	var up := await until(func(): return m.up_top(p) and p.ladder == null, 16.0)
+	key(KEY_W, false)
+	return ok and up
+
+
+## P2 to the two boards by the generator and back, round the ladder and the cord.
+func _to_boards(m: CallHome) -> void:
+	if p2().global_position.x < m.foot.x + 2.5:
+		await pad_walk_to(p2(), m.foot + Vector3(1.9, 0, 2.3), 0.6, 12.0)
+	if p2().global_position.x < m.foot.x + 4.5:
+		await pad_walk_to(p2(), m.foot + Vector3(3.6, 0, 4.2), 0.6, 12.0)
+
+
+func _from_boards(m: CallHome) -> void:
+	if p2().global_position.x > m.foot.x + 4.5:
+		await pad_walk_to(p2(), m.foot + Vector3(3.6, 0, 4.2), 0.6, 12.0)
+	await pad_walk_to(p2(), m.foot + Vector3(1.9, 0, 2.3), 0.6, 12.0)
+
+
+func _pad_power(m: CallHome, on: bool) -> void:
+	await _to_boards(m)
+	await _pad_use(p2(), boot.builder.poi.mast_power, boot.builder.poi.mast_power + Vector3(0, -1.0, 1.0))
+	check(m.full_power == on, "P2 %s the power" % ("pushes up" if on else "pulls down"))
+
+
+## One of them close to the desk: P2 turns and fires a flare, as a player would.
+func _flare_guard(m: CallHome) -> void:
+	var q := p2()
+	if not q.held is FlareGun or (q.held as FlareGun).flares_left() < 2:
+		return
+	for cr in m.creatures:
+		var d := cr.global_position.distance_to(q.global_position)
+		if d < 45.0 and cr.scared_t <= 0.0:
+			await look_at_point(q, cr.global_position + Vector3.UP * 1.6)
+			await wait(0.8)
+			await shot("mast_they_come")
+			await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+			await wait(1.0)
+			log_line("flare at a creature %.0f m off, runs %s, left %d" % [d, cr.scared_t > 0.0, (q.held as FlareGun).flares_left()])
+			return
+
+
+## P1 asks Naresh for the line on the wheel, from wherever P1 stands.
+func _cue(m: CallHome, text: String) -> bool:
+	var ready := await until(func(): return m.cue_text() == text, 25.0)
+	if not ready:
+		log_line("cue '%s' never came: part '%s' line %d pending %s on radio %s power %s" % [text, m.call_part, m.call_i, m.pending, m.on_radio(nz()), m.powered()])
+		return false
+	await wait(0.8)
+	await naresh_job(p1(), nz().global_position + Vector3.UP * 1.1, "call_cue")
+	await until(func(): return m.cue_text() != text, 1.5)
+	log_line("cue '%s': now part '%s' line %d '%s' said %s, wheel %s sel %d" % [text, m.call_part, m.call_i, m.cue_text(), m.said, p1().wheel_jobs, p1().wheel_sel])
+	return m.cue_text() != text
+
+
+func t_mast16() -> void:
+	boot._on_joy_changed(0, true)
+	var m := _hill()
+	var p := p1()
+	var q := p2()
+	var picked := await menu_pick("Puzzles", "The radio mast")
+	await wait(0.8)
+	var n := nz()
+	check(picked and m != null and boot.story.current().id == "mast" and not m.running, "F1 puzzle 16 starts under the mast")
+	if not picked or m == null:
+		return
+	log_line("targets from the foot: %s" % [m.targets.map(func(t): return t - m.foot)])
+	await look_at_point(p, m.foot + Vector3(0, 16, 0))
+	await _aim(q, m.cranks[1].global_position)
+	await wait(1.2)
+	await shot("mast_start")
+	# the generator: P2 on the choke, P1 on the cord
+	if not await pad_walk_to(q, m.choke.stand_point(), 0.35, 20.0):
+		check(false, "P2 walks to the choke")
+		return
+	await _aim(q, m.choke.global_position)
+	pad_button(JOY_BUTTON_X, true)
+	await walk_to(p, m.cord.stand_point(), "the cord", 0.35, 20.0)
+	await _aim(p, m.cord.global_position)
+	await wait(0.4)
+	await hold_physics(KEY_E, 1.7)
+	pad_button(JOY_BUTTON_X, false)
+	await wait(0.4)
+	check(m.running and not m.full_power, "choke and cord: the generator runs, quiet")
+	if not m.running:
+		await shot("mast_cord")
+		return
+	await walk_to(p, m.radio.stand_point() + Vector3(0.9, 0, 0.6), "the radio", 0.4, 15.0)
+	var told := await naresh_job(p, m.radio.global_position, "hold")
+	check(told, "Naresh is sent to the radio")
+	# quiet: dish 1 comes round and jerks to a stop on its cable
+	await _pad_dish(m, 0, 29.0, 20.0)
+	await shot("mast_cable")
+	check(m.err(0) > 27.0 and not m.cable_free, "the torn cable holds dish 1 short")
+	await look_at_point(p, m.foot + Vector3(0, 22, 0))
+	await until(func(): return m.warn >= 0.0, 25.0)
+	await wait(1.0)
+	await shot("mast_sings")
+	var hit := await until(func(): return m.strikes == 1, 12.0)
+	await physics_frames(3)
+	await shot("mast_first_strike")
+	check(hit and not m.last_blown, "the first strike lands with everyone on the ground")
+	await wait(1.5)
+	check(await _climb_up(m, p), "P1 climbs the ladder onto the deck")
+	await look_at_point(p, m.targets[1])
+	await wait(0.6)
+	await shot("mast_deck_view")
+	await walk_to(p, m.hook.stand_point(), "the cable hook", 0.35, 12.0)
+	await _aim(p, m.hook.global_position)
+	await wait(0.4)
+	await shot("mast_hook")
+	await hold_physics(KEY_E, 2.0)
+	check(m.cable_free, "P1 unhooks the torn cable")
+	# loud and fast from here
+	await _pad_power(m, true)
+	await _from_boards(m)
+	await _pad_dish(m, 0)
+	check(await until(func(): return m.locked[0], 4.0), "dish 1 holds on the tunnel")
+	await shot("mast_dish1")
+	check(await _cue(m, "Is anyone there?"), "Naresh asks what to say, P1 tells him")
+	await shot("mast_call1")
+	await _pad_power(m, false)
+	# the cough
+	await until(func(): return m.coughing, 14.0)
+	check(m.coughing, "the generator coughs once")
+	await pad_walk_to(q, m.cord.stand_point(), 0.35, 20.0)
+	await _aim(q, m.cord.global_position)
+	pad_button(JOY_BUTTON_X, true)
+	await wait(1.6)
+	pad_button(JOY_BUTTON_X, false)
+	check(not m.coughing, "a pull on the cord brings it back")
+	await _pad_power(m, true)
+	await _from_boards(m)
+	# the missed strike: nobody in the cage, nobody at the switch
+	await walk_to(p, m.pin.stand_point(), "the pin", 0.35, 12.0)
+	await _aim(p, m.pin.global_position)
+	await pad_walk_to(q, m.wheels_left[1].stand_point(), 0.35, 20.0)
+	await _aim(q, m.wheels_left[1].global_position)
+	await until(func(): return m.warn >= 0.0, 40.0)
+	await _flare_guard(m)
+	await shot("mast_warned")
+	await until(func(): return m.strikes == 2, 14.0)
+	await wait(0.5)
+	await shot("mast_blown")
+	check(m.last_blown and m.up_top(p) and m.locked[0] and m.err(0) == 0.0, "missed: P1 is knocked flat on the deck, the pinned dish stays")
+	await until(func(): return p.knocked_t <= 0.0, 6.0)
+	await wait(0.6)
+	check(m.up_top(p), "P1 is still up on the deck")
+	# dish 2: round in a lull, the pin at the top
+	await walk_to(p, m.pin.stand_point(), "the pin again", 0.35, 12.0)
+	await _aim(p, m.pin.global_position)
+	for go in 5:
+		await _flare_guard(m)
+		await until(func(): return not m.gusting() and m.wind_t < CallHome.GUST_S + 1.0, 15.0)
+		if await _pad_dish(m, 1, 2.0, 5.5):
+			await hold_physics(KEY_E, 0.9)
+		if m.locked[1]:
+			break
+	await shot("mast_pin")
+	check(m.locked[1], "P1 drops the pin with dish 2 on the house")
+	check(await _cue(m, "Tell her you're all right"), "Mother is on the radio, P1 cues him")
+	await shot("mast_mother")
+	await _pad_power(m, false)
+	# the last strike, met properly
+	await until(func(): return m.warn >= 0.0, 45.0)
+	var cage := m.foot + m.cage_at
+	await walk_to(p, m.foot + Vector3(1.6, 20, -0.8), "round the mast", 0.6, 6.0)
+	await walk_to(p, cage, "the cage", 0.4, 5.0)
+	await look_at_point(p, m.foot + Vector3(0, 21, 1.0))
+	await _pad_use(q, boot.builder.poi.mast_earth, boot.builder.poi.mast_earth + Vector3(0, -1.0, 1.0))
+	var ready := m.earthed and m.in_cage(p) and m.warn > 0.0
+	await shot("mast_cage")
+	var before := m.err(2)
+	await until(func(): return m.strikes == 3, 14.0)
+	await wait(0.4)
+	check(ready and not m.last_blown and absf(m.err(2) - before) < 0.1, "cage and earth switch in time: nobody hurt, nothing moves")
+	await wait(1.0)
+	await _aim(q, boot.builder.poi.mast_earth)
+	await pad_tap(JOY_BUTTON_X)
+	await wait(0.3)
+	check(not m.earthed and m.powered(), "the switch goes back, no new start needed")
+	await _mast_finish(m)
+
+
+## The last part alone: dish 3 by flare, the last call, three on the edge.
+func t_mast_end() -> void:
+	boot._on_joy_changed(0, true)
+	var m := _hill()
+	boot.dev_menu.play_puzzle(15)
+	await wait(0.6)
+	var n := nz()
+	m._start(true)
+	m.full_power = true
+	m.coughed = true
+	m.struck = [true, true, true]
+	m._lock(0, false)
+	m._lock(1, false)
+	p1().global_position = m.foot + Vector3(1.0, 20.2, 2.4)
+	n.global_position = m.radio.stand_point()
+	n.start_hold_quietly(m.radio)
+	n.leader = p1()
+	await wait(0.6)
+	log_line("P2 holds %s" % [p2().held])
+	await pad_walk_to(p2(), m.choke.stand_point(), 0.35, 20.0)
+	await _aim(p2(), m.choke.global_position)
+	pad_button(JOY_BUTTON_X, true)
+	await wait(1.0)
+	log_line("P2 at the choke '%s' holds %s" % [p2().prompt_text, p2().held])
+	pad_button(JOY_BUTTON_X, false)
+	m.full_power = false
+	await _pad_power(m, true)
+	m.full_power = false
+	check(p2().held is FlareGun, "P2 works the choke and the lever with the flare gun in the other hand")
+	await _mast_finish(m)
+
+
+func _mast_finish(m: CallHome) -> void:
+	var p := p1()
+	var q := p2()
+	var n := nz()
+	log_line("P2 holds %s, flares used %s" % [q.held, boot.story.flags.get("flares_used", 0)])
+	if q.held == null:
+		# (put down or knocked out of the hand on the way: walk back for it)
+		var gun: FlareGun = (get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel).gun
+		log_line("the gun lies at %s" % [gun.global_position - m.foot])
+		var from := q.global_position - gun.global_position
+		from.y = 0.0
+		await pad_walk_to(q, gun.global_position + from.normalized() * 1.1, 0.4, 15.0)
+		await _aim(q, gun.global_position + Vector3.UP * 0.05)
+		await pad_tap(JOY_BUTTON_X)
+	await _pad_power(m, true)
+	# dish 3: a flare lights the cloud round the tower
+	await look_at_point(p, m.targets[2])
+	await wait(1.0)
+	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await wait(1.6)
+	check(m.shown > 5.0, "P2's flare lights the cloud")
+	await shot("mast_tower")
+	await _from_boards(m)
+	await _pad_dish(m, 2)
+	check(await until(func(): return m.locked[2] and boot.story.flags.has("mast_done"), 5.0), "dish 3 holds at full power: all three")
+	await shot("mast_done")
+	check(await _cue(m, "Say we're bringing you home"), "the last line is cued")
+	check(await until(func(): return boot.story.flags.has("mast_call"), 25.0), "the call ends")
+	log_line("the call: %s" % [m.said])
+	# up on the edge together
+	await naresh_job(p, n.global_position + Vector3.UP * 1.1, "follow")
+	await until(func(): return n.state == Naresh.State.FOLLOW, 1.5)
+	check(n.state == Naresh.State.FOLLOW and n.leader == p, "P1 calls Naresh up from the deck")
+	await walk_to(p, m.foot + Vector3(-1.7, 20, 1.2), "round to the edge", 0.5, 8.0)
+	await walk_to(p, m.seats._place(-1, false).origin, "the edge", 0.5, 8.0)
+	await _aim(p, m.seats.global_transform * Vector3(-0.8, 0.7, 0.2))
+	await wait(0.3)
+	await shot("mast_edge")
+	await tap(KEY_E)
+	await wait(0.3)
+	check(p.bench == m.seats, "P1 sits on the edge")
+	if q.held != null:
+		q.drop_held()
+	await pad_walk_to(q, m.ladder.global_transform * m.ladder.exit_bottom + Vector3(0.9, 0, 0.6), 0.5, 25.0)
+	var sat := await until(func(): return n.bench == m.seats, 35.0)
+	check(sat, "Naresh climbs up and sits in the middle")
+	log_line("Naresh at %s climb %.1f state %d" % [n.global_position - m.foot, m.climb_h, n.state])
+	await pad_walk_to(q, m.ladder.global_transform * m.ladder.exit_bottom, 0.35, 10.0)
+	await _aim(q, m.ladder.global_position + Vector3.UP * 1.4)
+	await physics_frames(3)
+	await pad_tap(JOY_BUTTON_X)
+	pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+	await until(func(): return m.up_top(q) and q.ladder == null, 16.0)
+	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	await wait(0.2)
+	await pad_walk_to(q, m.foot + Vector3(-1.7, 20, 1.2), 0.5, 8.0)
+	await pad_walk_to(q, m.seats._place(1, false).origin, 0.5, 8.0)
+	await _aim(q, m.seats.global_transform * Vector3(0.8, 0.7, 0.2))
+	await wait(0.3)
+	await pad_tap(JOY_BUTTON_X)
+	await wait(0.4)
+	check(q.bench == m.seats and p.bench == m.seats and n.bench == m.seats, "all three on the edge")
+	await wait(3.0)
+	await look_at_point(p, n.global_position + Vector3.UP * 0.5)
+	await wait(2.0)
+	await shot("mast_three")
+	await look_at_point(q, n.global_position + Vector3.UP * 0.5)
+	await look_at_point(p, m.targets[1])
+	await wait(2.0)
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	check(mood.target >= 0.7, "the light is coming back (%.2f, now %.2f)" % [mood.target, mood.value])
+	await wait(4.0)
+
+
+## Every order of the dishes, with no climber, no flares and no Naresh.
+func t_mast_orders1() -> void:
+	await _mast_orders([[0, 1, 2], [2, 1, 0]])
+
+
+func t_mast_orders2() -> void:
+	await _mast_orders([[0, 2, 1], [1, 2, 0]])
+
+
+func t_mast_orders3() -> void:
+	await _mast_orders([[1, 0, 2], [2, 0, 1]])
+
+
+func _mast_orders(orders: Array) -> void:
+	var m := _hill()
+	var st: Story = boot.story
+	for order in orders:
+		boot.dev_menu.play_puzzle(15)
+		await wait(0.4)
+		var n := nz()
+		n.global_position = m.foot + Vector3(40, 3, 40)
+		n.command(p1(), "wait")
+		check(not m.running and m.locked.count(true) == 0 and not m.cable_free, "replay starts clean")
+		m._start(true)
+		m.set_power(true)
+		for cr in m.creatures:
+			cr.global_position = m.foot + Vector3(-300, 5, 300)
+		for k: int in order:
+			await _rules_dish(m, k)
+			check(m.locked[k], "order %s: dish %d holds with nobody up top" % [order, k + 1])
+			if m.coughing:
+				(m._gen.get_meta("on_headbutt") as Callable).call(p1())
+		await physics_frames(3)
+		check(st.flags.has("mast_done") and m.pending == ["first", "home", "last"], "order %s: done, the call still to be had" % [order])
+
+
+func t_mast_rules() -> void:
+	var m := _hill()
+	# quiet power doesn't hold dish 3; the wind can't move a pinned dish
+	boot.dev_menu.play_puzzle(15)
+	await wait(0.4)
+	m._start(false)
+	m.struck = [true, true, true]
+	m._set_err(2, 0.5)
+	await wait(2.0)
+	check(not m.locked[2], "quiet power doesn't hold dish 3")
+	m._set_err(1, 0.5)
+	m._lock(1, true)
+	m.wind_t = 0.0
+	await wait(3.0)
+	check(m.err(1) == 0.0, "a gust doesn't move the pinned dish (%.2f)" % m.err(1))
+	check(m.dishes[0].global_position.y > m.foot.y + RadioMast.PLAT_Y + 1.0 and m.hook.global_position.y > m.foot.y + RadioMast.PLAT_Y, "the dishes stand above the deck, in reach")
+	# nothing strikes while someone is on the ladder
+	m.struck = [false, false, false]
+	m.strikes = 1
+	p1().global_position = m.ladder.point_at(10.0)
+	p1().start_climb(m.ladder)
+	m.warn = 0.3
+	await wait(2.5)
+	check(m.strikes == 1 and p1().ladder == m.ladder, "no strike while anyone is on the ladder")
+	p1().ladder = null
+	p1().global_position = m.foot + Vector3(-3, 0.5, 5)
+
+
+func _rules_dish(m: CallHome, k: int) -> void:
+	for go in 60:
+		if m.locked[k]:
+			return
+		if m.coughing:
+			m._clear_cough()
+		var e := m.err(k)
+		if k == 0 and not m.cable_free:
+			# rock it on the cable: in until it catches, a little back, in again
+			await _rules_hold(m.cranks[0], func(): return m._last_dir == -1 or m.cable_free, 20.0)
+			await _rules_hold(m.wheels_left[0], func(): return m.err(0) > CallHome.CABLE.x + 5.0, 2.0)
+			continue
+		if k == 1:
+			# leant on the wheel through the gust, let go in the lull
+			var leaning := func(): return m.locked[1] or (not m.gusting() and absf(m.err(1)) < 1.2)
+			var t := 0.0
+			while t < 20.0 and not leaning.call() and not m.coughing:
+				if m.err(1) < 0.5:
+					m.wheels_left[1].work_by(p1(), 1.0 / 60.0)
+				elif m.err(1) > 1.5:
+					m.cranks[1].work_by(p1(), 1.0 / 60.0)
+				await physics_frames(1)
+				t += 1.0 / 60.0
+			await until(func(): return m.locked[1] or m.gusting(), 4.0)
+			continue
+		var w: Workable = m.cranks[k] if e > 0.0 else m.wheels_left[k]
+		await _rules_hold(w, func(): return absf(m.err(k)) < 1.0 or m.locked[k], 14.0)
+		await until(func(): return m.locked[k] or (k == 1 and m.gusting()) or absf(m.err(k)) > 3.5, 4.0)
+
+
+func _rules_hold(w: Workable, done: Callable, secs: float) -> void:
+	var t := 0.0
+	while t < secs and not done.call():
+		w.work_by(p1(), 1.0 / 60.0)
+		await physics_frames(1)
+		t += 1.0 / 60.0
+
+
+## The noise brings them to the hill (never to the van), talk sends them off.
+func t_mast_creatures() -> void:
+	var m := _hill()
+	boot.dev_menu.play_puzzle(15)
+	await wait(0.5)
+	for pl in boot.players:
+		pl.global_position = m.foot + Vector3(-1.5 + pl.index * 2.0, 20.2, 2.0)
+	nz().global_position = m.radio.stand_point()
+	nz().start_hold_quietly(m.radio)
+	m._start(true)
+	m.struck = [true, true, true]
+	var cr: Creature = m.creatures[1]
+	var van := camper().global_position
+	await wait(6.0)
+	var quiet_d := cr.global_position.distance_to(m._gen.global_position)
+	check(cr.state == Creature.State.WANDER, "quiet power: they don't hear it (%.0f m off)" % quiet_d)
+	m.set_power(true)
+	await wait(14.0)
+	log_line("creature at %s goal %s state %d susp %.2f scared %.1f lure %.1f talk %.1f power %s detours %d" % [cr.global_position - m.foot, cr.goal_now - m.foot, cr.state, cr.suspicion, cr.scared_t, cr._lure_t, m.talking, m.powered(), cr.unstick_sidesteps])
+	var loud_d := cr.global_position.distance_to(m._gen.global_position)
+	check(loud_d < quiet_d - 15.0 and cr.van_interest <= 0.0 and cr.state != Creature.State.VAN, "loud power: they come to the hill, not the van (%.0f m, was %.0f)" % [loud_d, quiet_d])
+	check(not camper().heat_lockout and camper().global_position.distance_to(van) < 2.0, "the van is left alone")
+	cr.global_position = m.radio.global_position + Vector3(14, 1, 14)
+	m.pending = ["first"]
+	await until(func(): return m.cue_text() != "", 5.0)
+	m.cue()
+	var from := cr.global_position.distance_to(m.radio.global_position)
+	await wait(4.0)
+	var off := cr.global_position.distance_to(m.radio.global_position)
+	check(off > from + 4.0, "they drift off while he talks (%.0f to %.0f m)" % [from, off])
+	await wait(9.0)
+	check(cr.global_position.distance_to(m.radio.global_position) < off + 4.0 and cr.state != Creature.State.WANDER, "and come back when he stops")
+	check(nz().state == Naresh.State.JOB, "Naresh is still on the button")
+
+
+## Saves at five points, each through text and back; nothing strikes for 20 s.
+func t_mast_save() -> void:
+	var m := _hill()
+	boot.dev_menu.play_puzzle(15)
+	await wait(0.5)
+	var p := p1()
+	var n := nz()
+	m._start(true)
+	m.set_power(true)
+	for cr in m.creatures:
+		cr.global_position = m.foot + Vector3(-300, 5, 300)
+	# 1: on the ladder, dish 1 on its cable, a warning running
+	m.snatches = 3
+	m._set_err(0, 41.0)
+	p.global_position = m.ladder.point_at(12.0)
+	p.start_climb(m.ladder)
+	m.warn = 3.0
+	m.struck[0] = true
+	await _mast_reload(m)
+	check(p.ladder == m.ladder and m.snatches == 3 and absf(m.err(0) - 41.0) < 1.0 and m.full_power, "saved on the ladder: still on it, the dish where it was")
+	check(m.warn < 0.0 and m.grace > 18.0 and not m.struck[0], "no strike for 20 s after a load, and it still owes one")
+	p.ladder = null
+	p.global_position = m.foot + Vector3(-1.5, 20.2, 2.0)
+	# 2: cable off, dish 1 pinned, Naresh at the button waiting for his line
+	m._free_cable("")
+	m._set_err(0, 0.4)
+	m._lock(0, true)
+	n.global_position = m.radio.stand_point()
+	n.command(p, "hold", m.radio)
+	await until(func(): return m.cue_text() != "", 6.0)
+	await _mast_reload(m)
+	await wait(1.0)
+	check(m.locked[0] and m.on_radio(n) and m.cue_text() == "Is anyone there?", "saved mid-call: he still waits for his line (%s)" % m.cue_text())
+	m.cue()
+	# 3: coughing, earth switch thrown
+	m.coughed = true
+	m.coughing = true
+	m.set_earth(true)
+	await _mast_reload(m)
+	check(m.coughing and m.earthed and not m.powered(), "saved with the generator sulking and the switch thrown")
+	m._clear_cough()
+	m.set_earth(false)
+	# 4: solo, P1 parked on a wheel with TAB, dish 3
+	await place_player(p, m.cranks[2].stand_point() + Vector3(0, 0.3, 0), 0.0)
+	await look_at_point(p, m.cranks[2].global_position)
+	await wait(0.3)
+	key(KEY_E, true)
+	await wait(0.6)
+	var solo_can := m.solo()
+	await tap(KEY_TAB)
+	key(KEY_E, false)
+	await wait(0.3)
+	var e := m.err(2)
+	await wait(0.6)
+	check(solo_can and m.cranks[2].holding_now() and m.err(2) < e - 3.0, "solo: TAB leaves P1 turning the wheel")
+	await _mast_reload(m)
+	await wait(0.6)
+	check(boot.kbm_owner == 1 and m.cranks[2].holding_now(), "reload keeps P1 turning")
+	await tap(KEY_TAB)
+	await wait(0.4)
+	m.grace = 0.0
+	m.struck = [false, false, false]
+	m.strikes = 1
+	m.wait_strike = 0.0
+	await wait(0.2)
+	check(m.warn > 8.0, "solo: the warning lasts 10 s (%.1f)" % m.warn)
+	m.warn = -1.0
+	# 5: done, sat on the edge
+	for k in 3:
+		if not m.locked[k]:
+			m._lock(k, true)
+	await wait(0.3)
+	p.global_position = m.seats._place(-1, false).origin
+	await physics_frames(20)
+	m.seats._sit(p)
+	n.global_position = m.foot + Vector3(-1.6, 20.2, 1.0)
+	n.command(p, "follow")
+	check(await until(func(): return n.bench == m.seats, 8.0), "Naresh sits down beside P1")
+	await _mast_reload(m)
+	check(p.bench == m.seats and n.bench == m.seats and boot.story.flags.has("mast_done") and m.pending.has("last"), "saved on the edge: both still sit there, the last call still to come")
+	# up again and down the ladder after P1
+	p.global_position = m.foot + Vector3(0, 0.5, 9)
+	m.seats.stand(p)
+	p.global_position = m.foot + Vector3(0, 0.5, 9)
+	n.follow_quietly(p)
+	check(await until(func(): return n.global_position.y < m.foot.y + 2.0 and m.climb_h < 0.0, 25.0), "he climbs down after P1")
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	await wait(2.0)
+	var front := get_tree().get_first_node_in_group("storm_front") as StormFront
+	check(mood.target >= 0.7 and front._gone > 0.0, "the light stays on its way back (%.2f), the storm draws off" % mood.target)
+	boot.dev_menu.play_puzzle(15)
+	await wait(1.0)
+	check(mood.target <= 0.31 and not m.running and m.locked.count(true) == 0, "playing it again brings the storm back")
+
+
+## Up from the road after the tunnel, the gun in hand; afterwards down to the van and off home.
+func t_mast_join() -> void:
+	var m := _hill()
+	await place_player(p1(), m.foot + Vector3(-3, 0.5, 5), 0.0)
+	await wait(0.6)
+	check(not m._rain.emitting and not m._cloud_root.visible, "on the way out: no storm on the hill, no cloud at the far tower")
+	await place_player(p1(), boot.builder.poi["mast_road"] + Vector3.UP * 1.5, 0.0)
+	var st: Story = boot.story
+	var poi: Dictionary = boot.builder.poi
+	boot.dev_menu.run("jump", st.index_of("end_f6"))
+	await wait(0.8)
+	var p := p1()
+	var gun: FlareGun = (get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel).gun
+	gun.global_position = p2().global_position + Vector3.UP
+	p2().pick_up(gun)
+	log_line("at %s, P2 holds %s" % [st.current()["id"], p2().held])
+	check(st.current()["id"] == "end_f6" and p2().held is FlareGun and not m.running, "out of the tunnel, P2 with the flare gun")
+	var road: Vector3 = poi["mast_road"]
+	boot.dev_menu.van_to(boot.dev_menu.van_spot(road), 0.0)
+	var to: Vector3 = (poi["mast_foot"] - road)
+	await place_player(p, road + Vector3(to.x, 0, to.z).normalized() * 9.0 + Vector3.UP * 1.5, 0.0)
+	nz().global_position = p.global_position + Vector3(1.5, 0.3, 0)
+	nz().command(p, "follow")
+	key(KEY_SHIFT, true)
+	var up := await _walk_round(p, poi["mast_foot"], 3.0)
+	key(KEY_SHIFT, false)
+	check(up and st.current()["id"] == "mast", "walk up from the road: the mast's step begins")
+	m._start(true)
+	m.struck = [true, true, true]
+	for k in 3:
+		m._lock(k, true)
+	await until(func(): return st.current()["id"] == "end_f7", 3.0)
+	check(st.current()["id"] == "end_f7", "all three: down to the van")
+	key(KEY_SHIFT, true)
+	var down := await _walk_round(p, camper().global_transform * Vector3(-2.6, 0, 0), 3.0)
+	key(KEY_SHIFT, false)
+	var near := await until(func(): return nz().global_position.distance_to(p.global_position) < 8.0, 25.0)
+	check(down and near, "back down at the van, Naresh with them")
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	await wait(4.0)
+	check(mood.target >= 0.7 and mood.value > 0.45, "the light is up at the van (%.2f)" % mood.value)
+
+
+## Across open wood: a step to the side of whatever is in the way.
+func _walk_round(p: PlayerRig, to: Vector3, near: float) -> bool:
+	for go in 14:
+		var at := p.global_position
+		var d := Vector3(to.x - at.x, 0, to.z - at.z)
+		if d.length() < near:
+			return true
+		p.yaw = atan2(-d.x, -d.z)
+		key(KEY_W, true)
+		var t := 0.0
+		var mark := at
+		while t < 40.0:
+			await wait(0.25)
+			t += 0.25
+			d = Vector3(to.x - p.global_position.x, 0, to.z - p.global_position.z)
+			p.yaw = atan2(-d.x, -d.z)
+			if d.length() < near or p.global_position.distance_to(mark) < 0.3:
+				break
+			mark = p.global_position
+		log_line("round %d: %.0f m to go, at %s" % [go, d.length(), p.global_position])
+		if d.length() < near:
+			key(KEY_W, false)
+			return true
+		p.yaw += (PI * 0.5 if go % 2 == 0 else -PI * 0.5)
+		await wait(0.6)
+	key(KEY_W, false)
+	return false
+
+
+## A save written by one game and read by the next (two separate games).
+const RESTART := "res://../appdata/mast16/restart.json"
+
+
+func t_mast_file_a() -> void:
+	var m := _hill()
+	boot.dev_menu.play_puzzle(15)
+	await wait(0.5)
+	m._start(true)
+	m.set_power(true)
+	m._free_cable("")
+	m._lock(0, true)
+	m._set_err(2, 33.0)
+	nz().global_position = m.radio.stand_point()
+	nz().command(p1(), "hold", m.radio)
+	await until(func(): return m.cue_text() != "", 6.0)
+	p1().global_position = m.foot + Vector3(-1.5, 20.2, 2.0)
+	await wait(0.5)
+	var f := FileAccess.open(ProjectSettings.globalize_path(RESTART), FileAccess.WRITE)
+	f.store_string(JSON.stringify(SaveGame.collect(boot)))
+	f.close()
+	check(true, "saved mid-call for the next game")
+
+
+func t_mast_file_b() -> void:
+	var m := _hill()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path(RESTART)))
+	SaveGame.apply(boot, d)
+	await wait(1.5)
+	check(m.running and m.locked == [true, false, false] and m.full_power and m.cable_free and absf(m.err(2) - 33.0) < 1.0, "a new game: dishes, cable and power as they were")
+	check(m.up_top(p1()) and m.on_radio(nz()) and m.cue_text() == "Is anyone there?", "P1 on the deck, Naresh waiting for his line")
+	check(m.grace > 15.0 and m.warn < 0.0, "nothing strikes for the first 20 s")
+
+
+## Frames per second with the storm, the loud generator and the desk's screen.
+func t_mast_fps() -> void:
+	var m: RadioMast = _hill() if CallHome.call_home() else get_tree().get_first_node_in_group("radio_mast")
+	boot.dev_menu.play_puzzle(15)
+	await wait(0.5)
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if m is CallHome:
+		m._start(true)
+		(m as CallHome).set_power(true)
+	p1().global_position = m.foot + Vector3(-1.5, 20.2, 2.0)
+	await look_at_point(p1(), m.targets[2])
+	await look_at_point(p2(), m.cranks[1].global_position)
+	await wait(2.0)
+	var n0 := Engine.get_process_frames()
+	var t0 := Time.get_ticks_usec()
+	await wait(8.0)
+	var fps := (Engine.get_process_frames() - n0) * 1000000.0 / float(Time.get_ticks_usec() - t0)
+	log_line("mast fps %.0f" % fps)
+	check(fps >= 110.0, "frame rate in the storm at the desk and on the deck: %.0f" % fps)
+
+
+func _mast_reload(m: CallHome) -> void:
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	m._reset()
+	m.full_power = false
+	SaveGame.apply(boot, saved)
+	await physics_frames(8)
+
+
 ## Hold E on a dish crank until the dish is within `tol` degrees of its
 ## target, then let go (a player watching the screen).
 func mast_turn(m: RadioMast, k: int, tol := 1.2, max_s := 60.0) -> bool:

@@ -1,3 +1,13 @@
+# LIVE STATUS Dec 22. #16 Call Home built on local g22, awaiting player review.
+User "go with 60 minutes, start the build". Started 14.59, stop 15.59 IST.
+Claude Opus 5.6 built and checked it alone, no independent review.
+New: puzzles/CallHome.gd, world/MastSeats.gd. Old mast stays online and with
+--legacy-mast. Evidence and limits in notes/jobs16/checks.md. Video
+appdata/videos/mast16/mast16.mp4. Play.bat > F1 > Puzzles > 16.
+Took 57 of the 60 min. Full walk 0 failures. Open: frame rate 50 to 55 on the
+hill, target 110 (old mast 65), so mast_fps fails; in POLISH.md.
+Next: player feedback. No push or merge. Leave _shots14 and every *.gd.uid.
+
 # LIVE STATUS Dec 22. #16 Gate 2 approved, awaiting the time budget choice.
 A on 1-14, 15B: Claude Opus 5.6 builds on medium. Offered A 60 min, B 35 min
 (no sitting together, planted faults or restart save check), C cut together.

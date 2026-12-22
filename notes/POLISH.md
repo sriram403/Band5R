@@ -100,6 +100,12 @@ labels and hook stand from both views, and add detail to the tidal basin.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- Dec 22 #16. Frame rate on the radio mast hill 50 to 55, target 110; the old
+  mast there gives 65. The wide forest view costs most (5,480 draw calls).
+  Try joining far trees first. Check: mast_fps, which fails now.
+- Dec 22 #16. Old mast run without a window: script error in
+  Homecoming._end_card after the home scenario. File not changed by #16.
+
 - Dec 21 #15. appdata/tunnel15/walk1.log. Sky radiance warning on load,
   self_list errors after the daylight shot at shutdown. No failed checks.
   Check the viewing angle over the lamp wheel and how much of the near

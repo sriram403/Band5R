@@ -609,29 +609,37 @@ behind the right-hand wall, and something walks in there. It follows noise.
 7. **P2:** out by the far door and into the van.
 8. *Try your own way:* no lamp, no gun, Naresh on the winch, bells yourself.
 
-### 16. The radio mast (the finale)
+### 16. The radio mast: Call Home
 
 **Getting there:** F1 → Puzzles → **16. The radio mast**. P2 has the flare gun.
 
-**The idea:** start the generator, then point three dishes at three far
-blinking red lights. The noise brings creatures.
+**The idea:** one climbs, one works the hill, Naresh holds the radio. Three
+dishes to point: the tunnel, Naresh's home and a far tower hidden in cloud.
+Any order works.
 
-1. **P2:** hold X on the generator's choke. **P1:** hold E on the pull
-   cord.
-   - **You should see:** it roars into life, three red lights start
-     blinking far away, and the screen on the desk lights up.
-2. **P2:** stand guard and fire a flare (RB) at any creature that gets
-   close.
-3. *Optional:* climb the mast and tag the lights (T).
-4. **P1:** hold E on the "dish 1" crank. Let go when its red light is in
-   the middle of the screen.
-   - **You should see:** its lamp turns green.
-5. **Dish 2 is Naresh's:** V on the crank, **"Hold"**. He turns it the
-   wrong way, so give him V → "Let go of it", then V → "Hold" again. When
-   it's centred, V on **him** → "Wait here".
-6. **P1:** dish 3, like dish 1.
-   - **You should see:** "The mast hums... the clouds break over the West
-     Road."
+1. **P2:** hold X on the choke. **P1:** hold E on the pull cord.
+   - **You should see:** it settles to a low hum and the screen lights up.
+2. **P1:** look at the radio, V → "Hold the talk button".
+3. **P2:** turn dish 1 with the right-hand grip (X) until it jerks to a stop.
+   - **You should see:** the steel sings, the desk lamps flicker, lightning
+     hits the mast while you're both on the ground.
+4. **P1:** climb the ladder, unhook the torn cable (E).
+5. **P2:** push the power lever up (loud and fast: they'll come), bring dish 1
+   onto the tunnel, let go. Pull the power down again.
+6. **P1:** Naresh looks round for his words: hold V, let go on the line.
+7. The generator coughs once: pull its cord or head-butt it.
+8. **Dish 2:** power up, turn left when the red streamers hang down (a lull).
+   **P1** drops the pin at the top while it's on the house.
+9. **When the steel sings:** P1 into the wire cage, P2 throws the earth switch.
+   Throw it back afterwards.
+10. **Dish 3:** power up, fire a flare (RB) or wait for lightning to open the
+    cloud, turn it onto the red light and let go.
+    - **You should see:** the rain stops and the light slowly comes back.
+11. Cue the last line. Then P1: V, "Come up here!", and sit on the open edge
+    (E). Naresh climbs up and sits in the middle. P2 drops the gun and joins.
+
+**Also try:** miss a lightning strike on purpose; do it with nobody up top
+(rock dish 1 back and forth, hold dish 2 against the wind); solo with TAB.
 
 ---
 
