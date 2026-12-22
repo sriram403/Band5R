@@ -1,3 +1,8 @@
+# LIVE STATUS Dec 22. #16 Gate 1 all A. Gate 2 role view in a new thread.
+User "ur pics, show me the role by role plan in a new thread". Show the role
+view and test plan from design/PUZZLE_CHANGES.md section 16, then wait.
+No build, push or merge. No runs active. Leave _shots14 and both .uid files.
+
 # LIVE STATUS Dec 22 14.50 IST. #15 approved. #16 Gate 1 awaiting answers.
 User "approve it, start the radio mast proposal". Claude Opus 5.6 wrote it.
 See design/PUZZLE_CHANGES.md section 16. Record answers, then the role view

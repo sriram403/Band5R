@@ -18,3 +18,9 @@ and freedom to switch jobs or improvise.
 ## 2026-12-22. The Last Lamp approved
 
 User approved #15 after the recorded walk and asked for the #16 proposal.
+
+## 2026-12-22. Call Home, Gate 1
+
+User "ur pics" accepts all A. Naresh makes the radio call, lightning can hit
+the mast, quiet or loud power lever, his mother answers in a few words, the
+head-butt restarts the generator, all three can watch the storm leave.

@@ -2425,7 +2425,8 @@ Preserve online. Local split-screen and solo now. No full run.
 
 ## 16. Call Home, the radio mast. Dec 22, Claude Opus 5.6
 
-Gate 1, awaiting answers. 10/10. Estimate 6-9 minutes for a first try, over
+Gate 1 approved Dec 22, user "ur pics" takes A on 1-4, S1 and S2.
+Gate 2 role view next. 10/10. Estimate 6-9 minutes for a first try, over
 the 4 minutes RETURN.md gives it. From RadioMast.gd, t_mast, F7 in
 TEST_MILESTONE_F.md and 20 frames of ../main/appdata/videos/f7.mp4 (2:01).
 No new play.
