@@ -2002,3 +2002,9 @@ happened, the fix, and the habit to keep.
 - 2026-12-22. Water works polish took 14 min 40 s of a 13 min limit. Code and tests were done after 5; the video took the rest: three failed takes (crates in the walk's way twice, a helper started the wrong way once) and recording runs at about a quarter of real speed. Habit: play a new walk once without recording first, and count 4 minutes per minute of video.
 
 - 2026-12-22. Put `save` in a list with five other scenarios: 0 failures, but only 2 of 6 ran (save reloads the scene, the rest are dropped). Habit: compare the number of scenarios in the summary with the number asked, and run save on its own.
+
+- 2026-12-22. Assumed, and told the user, that steady pumping with valve B turned away brings the needle to the red. Reality: in the round 3 build it could not, the needle sank and only rushed strokes got there. Fix: the overflow now lets go of less (OVERFLOW_FALL 0.30 -> 0.05), so the build matches what was said, and ww_block checks it (plant ww_needle_sinks). Habit: check the numbers in the code before explaining how to play.
+
+- 2026-12-22. Assumed the test's rushing pumper would still stop in the red after that change. Reality: the overflow fell slower, so it overshot. Fix: it rushes first and ends on steady strokes (ww_rush_to). Habit: when a game number changes, look at once for test players tuned to the old one.
+
+- 2026-12-22. The user finished water works round 3 but had to ask how. Lesson: a new trick is taught by the world, by a small mistake that happens early by itself and shows the effect, which the players later repeat on purpose. Not by a hint on the screen.

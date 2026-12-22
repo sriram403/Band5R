@@ -43,10 +43,17 @@ extends Node3D
 ## ROUND 3, THE BLOCKAGE (the user, 2026-12-22): at four fifths a plug of sludge
 ## sticks in the glass pipe past valve B. Steady pumping only builds pressure
 ## against it. It takes what the notes forbid: B to the overflow so the water
-## runs, the pump RUSHED up to the red, then B snapped to the blue tank. The
+## runs, the needle pumped up to the red, then B snapped to the blue tank. The
 ## running water slams into the plug (`_kick`). A near miss shifts it and the
 ## next needs less. It clears: water bursts from the blue tank and rains on the
 ## yard, and the pump house's shutter bangs open.
+
+## ROUND 4, THE MISTAKE TEACHES (the user, 2026-12-22): a small clot sits in the
+## glass from the start and blocks nothing. B slips, the partner pumps on, the
+## needle climbs, B is turned back: the pipe bangs, the clot shoots through the
+## glass and blue water is lost (`_shoot`). Turned gently it only wobbles. The
+## same rough scratch is on the dial (green meets red) and on B's stop on the
+## overflow side; an old splash lies by the glass. No text gives the kick away.
 
 signal solved_changed
 
@@ -57,7 +64,7 @@ const STROKE_RISE := 0.14     ## pressure per stroke, in rhythm
 const RUSHED_RISE := 0.24     ## pressure per stroke pressed before the lever is back up
 const RUSH_WINDOW := 0.3      ## a press with more than this much of the stroke left is rushed
 const LEAK_FALL := 0.10       ## pressure lost per second, always
-const OVERFLOW_FALL := 0.30   ## the overflow route has a free outlet: pressure never builds
+const OVERFLOW_FALL := 0.05   ## the overflow lets a little go: steady pumping still climbs, slowly
 const FILL_RATE := 1.0 / 15.0 ## blue tank per second of water moving in the green (~15 s)
 const GREY_RATE := 0.5        ## grey tank per second of water moving its way (~2 s)
 const GREY_DRAIN := 0.02      ## the grey tank seeps back down when nothing flows
@@ -74,8 +81,11 @@ const BLOCK_AT := 0.8         ## blue-tank level at which the pipe past B plugs
 const KICK_NEED := 0.85       ## pressure at the turn that clears it (the red starts here)
 const KICK_NEAR := 0.60       ## from here the plug shifts...
 const KICK_EASE := 0.12       ## ...and each shift takes this much off what's needed
+const SPLASH_Y := 0.215
+const CLOT_NEED := 0.40       ## pressure at the turn that shoots the small clot through
 const RAIN_S := 8.0
 const SOLO_WAIT := 3.0        ## s the needle waits after TAB, so one player can do both halves
+const CLOT_Z := -1.1            ## where the small clot sits in the glass
 const GLASS_X := 10.5         ## the glass pipe: on the way up to the blue tank
 
 ## Which outlet each valve points at. Correct: A -> "b" (on to valve B), B -> "coolant".
@@ -102,7 +112,11 @@ var blocked := false          ## the plug is in the glass pipe
 var cleared := false          ## it has been blown out
 var shifts := 0               ## near misses that moved it
 var kicks := 0
+var clot := true              ## the small clot is still in the glass
 var shutter_open := false
+var _clot: Node3D
+var _clot_shake := 0.0
+var _clot_tw: Tween
 var _clearing := false
 var _wait_t := 0.0
 var _rain_t := 0.0
@@ -217,7 +231,7 @@ func _physics_process(delta: float) -> void:
 	if _wait_t <= 0.0:
 		pressure -= LEAK_FALL * delta
 		if r == "overflow":
-			pressure -= OVERFLOW_FALL * delta
+			pressure -= (0.30 if Plant.on("ww_needle_sinks") else OVERFLOW_FALL) * delta
 	pressure = clampf(pressure, 0.0, 1.1)
 	if pressure >= 1.0:
 		_pop()
@@ -297,15 +311,36 @@ func _turn(which: String, p) -> void:
 		if which == "b" and route() == "coolant":
 			_kick(p)
 		elif pressure > 0.2 and p != null:
-			p.say("The pipes kick. In the glass, the brown lump shivers." if which == "b" else "The pipes kick, but nowhere near the lump.", 4.0)
+			p.say("The pipes kick, and the water runs off down the other pipe." if which == "b" else "The pipes kick, but nowhere near the lump.", 4.0)
 		return
+	if clot and which == "b" and route() == "coolant" and fill["coolant"] > 0.0 and not solved and not _clearing:
+		if pressure >= CLOT_NEED and not Plant.on("ww_clot_stays"):
+			_shoot()
+			_gulp(p, "BANG! The pipe jumps, a clot of muck shoots down the glass, and water surges back out of the blue tank into the grey one.")
+			return
+		if pressure > 0.1:
+			_clot_shake = 1.2
 	if not solved and not _clearing and (pressure > 0.2 or flowing()):
 		_gulp(p, "Glug: turned under pressure, water surges back out of the blue tank into the grey one." if (gulps == 0 if Plant.on("ww_quiet_turn") else not _gulp_told) else "Glug: blue water back into the grey tank.")
+
+
+## B turned to the blue tank with the needle up: the bang runs down the
+## joints and takes the small clot with it.
+func _shoot() -> void:
+	clot = false
+	_clot.visible = true
+	_tell_inside("A bang under the floor. The pipes jump.", 3.0)
+	var tw := _bang_joints()
+	_clot_tw = tw
+	tw.parallel().tween_property(_clot, "position:z", 0.0, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func(): _clot.visible = clot)
 
 
 ## The pipe past B plugs with sludge.
 func _block() -> void:
 	blocked = true
+	clot = false
+	_clot.visible = false
 	Sfx.play3d("gurgle", global_transform * Vector3(GLASS_X, 0.6, -0.8), 0.0, 0.05, 0.7)
 	Sfx.play3d("hit_soft", global_transform * Vector3(GLASS_X, 0.6, -0.8), 0.0)
 	for p in get_tree().get_nodes_in_group("player"):
@@ -318,6 +353,8 @@ func _block() -> void:
 func _kick(p) -> void:
 	var hit := pressure
 	if hit < 0.2:
+		if p != null:
+			p.say("Barely a gurgle. The lump doesn't move.", 3.0)
 		return
 	kicks += 1
 	pressure = 0.15
@@ -326,21 +363,18 @@ func _kick(p) -> void:
 	if hit >= need or Plant.on("ww_kick_any"):
 		_clear()
 		return
-	var text := "A cough in the pipe. The lump doesn't care: the water was hardly running."
+	var text := "A cough in the pipe. The lump shivers and stays put."
 	if hit >= KICK_NEAR:
 		shifts += 1
-		text = "THUD! The lump jumps along the glass, and sticks again. Nearly. A bit more pressure."
+		text = "THUD! The lump jumps along the glass, and sticks again."
 	Sfx.play3d("hit_metal_heavy" if hit >= KICK_NEAR else "hit_soft", at, -8.0, 0.05, 0.8)
 	if p != null:
 		p.say(text, 4.0)
 	_tell_inside("A thump under the floor, and the needle drops.", 3.0)
 
 
-## The kick runs down the pipe, joint by joint, and takes the plug with it.
-func _clear() -> void:
-	blocked = false
-	cleared = true
-	_clearing = true
+## The joints jump one after the other, a clang each.
+func _bang_joints() -> Tween:
 	var tw := create_tween()
 	for k in _joints.size():
 		var j := _joints[k]
@@ -350,8 +384,19 @@ func _clear() -> void:
 			jt.tween_property(j, "scale", Vector3.ONE * 1.7, 0.06)
 			jt.tween_property(j, "scale", Vector3.ONE, 0.25))
 		tw.tween_interval(0.12)
+	return tw
+
+
+## The kick runs down the pipe, joint by joint, and takes the plug with it.
+func _clear() -> void:
+	blocked = false
+	cleared = true
+	_clearing = true
+	var tw := _bang_joints()
 	tw.parallel().tween_property(_plug, "position:z", 2.6, 0.2)
 	tw.tween_callback(func():
+		if not _clearing:
+			return        # a reset or a load came in between
 		_clearing = false
 		if not solved:
 			fill["coolant"] = 1.0
@@ -534,12 +579,12 @@ func hint_step() -> String:
 			return "Naresh's note on the tap: \"Bring your own can.\" The coolant jug will do. Hold E / X with it at the blue tank's brass tap."
 		return "Naresh's note on the tap: \"Bring your own can.\" Have a look round the pump house. Then hold E / X with it at the blue tank's brass tap."
 	if blocked:
-		if kicks == 0:
-			return "Pressure, but no flow. Look at the glass pipe past valve B. What made the pipes kick before?"
-		return "Water that's already running hits the lump harder. Let it run away through B first, get the needle up to the red, then snap B back."
+		if Plant.on("ww_hint_tells"):
+			return "Let it run away through B first, get the needle up to the red, then snap B back."
+		return "Look around the yard and the pump house."
 	if door_open:
 		if slips > 0 and valve_b == "overflow":
-			return "Naresh's note by valve B: \"B slips back on its own once the water's flowing. Stand by it. Shout STOP before you turn anything.\""
+			return "Naresh's note by valve B: \"B slips back on its own once the water's flowing. Stand by it and put it straight back.\""
 		if route() != "coolant":
 			return "Naresh's note by the pump: \"Water to the BLUE tank: that's the coolant.\" At the valves: follow the pipes. The yellow arrows show which way the water goes."
 		return "Naresh's note by the pump: \"One push every time the handle comes back up. Don't rush it. Keep the needle in the GREEN.\""
@@ -621,6 +666,8 @@ func reset() -> void:
 	_clearing = false
 	shifts = 0
 	kicks = 0
+	clot = true
+	_place_clot()
 	shutter_open = Plant.on("ww_shutter_stays") and shutter_open
 	_rain_t = 0.0
 	_wait_t = 0.0
@@ -667,6 +714,8 @@ func solve_quietly() -> void:
 	solved = true
 	blocked = false
 	cleared = true
+	clot = false
+	_place_clot()
 	shutter_open = true
 	key_taken = true
 	door_open = true
@@ -684,7 +733,7 @@ func _sync_line() -> void:
 func to_dict() -> Dictionary:
 	return {"valve_a": valve_a, "valve_b": valve_b, "fill_waste": fill["waste"],
 		"fill_coolant": 1.0 if _clearing else fill["coolant"], "solved": solved or _clearing, "slips": slips,
-		"blocked": blocked and not Plant.on("ww_block_unsaved"), "cleared": cleared, "shifts": shifts, "kicks": kicks,
+		"blocked": blocked and not Plant.on("ww_block_unsaved"), "cleared": cleared, "shifts": shifts, "kicks": kicks, "clot": clot or Plant.on("ww_clot_unsaved"),
 		"key_taken": key_taken, "key_by": key_by, "door_open": door_open}
 
 
@@ -702,6 +751,8 @@ func from_dict(d: Dictionary, collected: Array) -> void:
 	cleared = bool(d.get("cleared", solved))
 	shifts = int(d.get("shifts", 0))
 	kicks = int(d.get("kicks", 0))
+	clot = bool(d.get("clot", slips == 0)) and not blocked and not cleared
+	_place_clot()
 	shutter_open = solved
 	_clearing = false
 	door_open = bool(d.get("door_open", not d.has("key_taken")))
@@ -906,6 +957,9 @@ func _update_visuals(delta: float) -> void:
 		# up at rest; a stroke takes it down and back up
 		var u := 1.0 - _lever / STROKE if _lever > 0.0 else 0.0
 		_handle.rotation.x = -0.45 + 0.9 * sin(PI * u)
+	_clot_shake = maxf(0.0, _clot_shake - delta)
+	if clot:
+		_clot.position.z = CLOT_Z + (0.07 * sin(_clot_shake * 22.0) * _clot_shake if _clot_shake > 0.0 else 0.0)
 	if _plug:
 		var push := clampf(pressure, 0.0, 1.0) if route() == "coolant" else 0.0
 		_plug.visible = blocked or _clearing
@@ -1136,6 +1190,13 @@ func _build_blockage() -> void:
 	_plug.add_child(Build.sphere(0.21, mud, Vector3.ZERO, Vector3(1.05, 1.05, 1.7), "Lump"))
 	_plug.add_child(Build.sphere(0.15, mud, Vector3(0.03, 0.05, 0.27), Vector3.ONE, "Lump2"))
 	_plug.add_child(Build.sphere(0.13, mud, Vector3(-0.04, -0.02, -0.3), Vector3.ONE, "Lump3"))
+	_clot = Node3D.new()
+	_clot.name = "Clot"
+	add_child(_clot)
+	_clot.add_child(Build.sphere(0.17, mud, Vector3(0, 0.05, 0), Vector3(1.0, 1.0, 1.1), "Clot1"))
+	_clot.add_child(Build.sphere(0.10, mud, Vector3(0.05, 0.10, 0.16), Vector3.ONE, "Clot2"))
+	_place_clot()
+	_build_marks()
 	var ring := ToonMat.dev(Color(0.50, 0.53, 0.58))
 	for at in [Vector3(B_POS.x + 0.6, PIPE_Y, B_POS.z), Vector3(GLASS_X, PIPE_Y, B_POS.z + 0.3), Vector3(GLASS_X, PIPE_Y, -1.6), Vector3(GLASS_X, PIPE_Y, 0.0), Vector3(GLASS_X, PIPE_Y, 1.4)]:
 		var j := Node3D.new()
@@ -1161,6 +1222,55 @@ func _build_blockage() -> void:
 	_rain_loop.volume_db = -10.0
 	_rain_loop.position = Vector3(3.0, 3.0, 0.0)
 	add_child(_rain_loop)
+
+
+func _place_clot() -> void:
+	if _clot_tw != null:
+		_clot_tw.kill()
+	for j in _joints:
+		j.scale = Vector3.ONE
+	_clot.position = Vector3(GLASS_X, PIPE_Y, CLOT_Z)
+	_clot.visible = clot
+
+
+## What someone who is stuck finds: the same rough scratch on the dial, where
+## the green meets the red, and on valve B's stop on the overflow side; an old
+## brown splash by the glass pipe.
+func _build_marks() -> void:
+	if Plant.on("ww_no_marks"):
+		return
+	var a := deg_to_rad(lerpf(135.0, -135.0, GREEN_HI + 0.005)) + PI * 0.5
+	var panel := _needle.get_parent() as Node3D
+	_scratch(panel, Transform3D(Basis(Vector3.BACK, a - PI * 0.5), Vector3(cos(a) * 0.3, 0.12 + sin(a) * 0.3, 0.094)), 0.8, "DialScratch")
+	# B's two stops: a steel tab under each end of the arrow's swing
+	var steel := ToonMat.dev(Color(0.70, 0.73, 0.77))
+	for out in [Vector3(1, 0, 0), Vector3(-0.15, 0, -1).normalized()]:
+		var b := Basis((out as Vector3).cross(Vector3.UP), out, Vector3.UP)
+		var tab := Node3D.new()
+		tab.transform = Transform3D(b, B_POS + Vector3(0, 0.99, 0) + (out as Vector3) * 0.36)
+		add_child(tab)
+		tab.add_child(Build.box(Vector3(0.24, 0.52, 0.03), steel, Vector3.ZERO, Vector3.ZERO, "Stop"))
+		if out != Vector3(1, 0, 0):
+			_scratch(tab, Transform3D(Basis(), Vector3(0, 0.14, 0.019)), 1.0, "ValveScratch")
+	var old := StandardMaterial3D.new()
+	old.albedo_color = Color(0.40, 0.29, 0.19)
+	old.roughness = 0.9
+	for s in [[-0.55, -0.75, 0.26, 1.5], [-0.82, -0.52, 0.15, 1.2], [-0.42, -1.0, 0.13, 1.1], [-1.55, -0.6, 0.06, 1.2], [-1.0, -1.35, 0.05, 1.0], [-0.35, -1.45, 0.16, 1.0], [-1.25, -0.95, 0.10, 1.4], [-0.75, 0.15, 0.12, 1.0], [0.55, -0.55, 0.30, 1.3], [0.95, -0.9, 0.12, 1.1]]:
+		var d := Build.cyl(s[2], 0.012, old, Vector3(GLASS_X + s[0], SPLASH_Y, s[1]), Vector3(0, 40.0 * s[2] * 10.0, 0), 22, "OldSplash")
+		d.scale = Vector3(s[3], 1.0, 1.0)
+		add_child(d)
+
+
+## Two rough strokes and one across, as if with a nail.
+func _scratch(to: Node3D, at: Transform3D, size: float, tag: String) -> void:
+	var n := Node3D.new()
+	n.name = tag
+	n.transform = at.scaled_local(Vector3(size, size, 1.0))
+	to.add_child(n)
+	var ink := ToonMat.flat(Color(0.36, 0.33, 0.31))
+	n.add_child(Build.box(Vector3(0.008, 0.20, 0.004), ink, Vector3(-0.022, 0.0, 0), Vector3(0, 0, 7), "S1"))
+	n.add_child(Build.box(Vector3(0.006, 0.17, 0.004), ink, Vector3(0.024, 0.012, 0), Vector3(0, 0, -4), "S2"))
+	n.add_child(Build.box(Vector3(0.007, 0.13, 0.004), ink, Vector3(0.0, -0.01, 0), Vector3(0, 0, 66), "S3"))
 
 
 func _spray(n: int, life: float, at: Vector3, r: float, mat: Material, v0: float, v1: float, spread: float, dir: Vector3) -> CPUParticles3D:
@@ -1214,11 +1324,11 @@ func _build_notes() -> void:
 	# on a stake beside B, clear of the wheel (its use zone)
 	add_child(Build.cyl(0.03, 0.9, ToonMat.make(Color(0.48, 0.34, 0.22)), B_POS + Vector3(0.85, 0.45, -0.03), Vector3.ZERO, 6, "NoteStake"))
 	NareshNote.make(self, "ww_valve_b", B_POS + Vector3(0.85, 0.85, 0.0), 0.0,
-		"B slips back on its own once the water's flowing. Stand by it. Shout STOP before you turn anything. - N")
+		"B slips back on its own once the water's flowing. Stand by it and put it straight back. - N")
 	# by the glass pipe, facing whoever stands at valve B
 	add_child(Build.cyl(0.03, 0.9, ToonMat.dev(Color(0.62, 0.65, 0.69)), Vector3(10.03, 0.45, 0.35), Vector3.ZERO, 6, "NoteStake"))
 	NareshNote.make(self, "ww_glass", Vector3(10.0, 0.85, 0.35), -90.0,
-		"This bit clogs. I did everything my own note says not to. Worked. - N")
+		"This bit clogs. I was careful with it all morning. Careful did nothing. - N")
 	NareshNote.make(self, "ww_tap", COOLANT_TAP + Vector3(-0.55, 0.45, 0.28), 180.0,
 		"Coolant comes out here once the blue tank's full. Bring your own can. We used our water bottles. Don't. - N")
 	add_child(Build.cyl(0.03, 0.9, ToonMat.make(Color(0.48, 0.34, 0.22)), TAP_POS + Vector3(-0.8, 0.45, 0.03), Vector3.ZERO, 6, "NoteStake"))

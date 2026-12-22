@@ -301,7 +301,29 @@ fragment by his mug; the gear steps skippable; S5-S7 all in.
 
 ---
 
-### Round 3: the blockage (2026-12-22), built, awaits the user's play
+### Round 4: the mistake teaches the kick (2026-12-22), built, awaits the user's play
+
+User, after finishing round 3: they had to ask how. Their point: teach it through
+the world, and through a mistake the players later repeat on purpose. No hint on
+the screen. Then "your picks, 20 min, start the build", and "swarm it".
+
+1. A small clot of muck sits in the glass pipe from the start. It blocks nothing.
+2. The mistake: B slips once, the partner pumps on, the needle climbs. Turn B
+   back with the needle at 0.40 or more: the pipe bangs, the clot shoots down the
+   glass, and blue water is lost. Turned gently, the clot only wobbles.
+3. Later the big plug sticks in the same glass. The same thing, done on purpose
+   and harder (0.85, the start of the red), clears it.
+4. For someone stuck: the same rough scratch on the dial, where green meets red,
+   and on valve B's stop on the overflow side. An old brown splash by the glass.
+5. The texts say only what happened, never "more pressure". Hold H while it is
+   blocked says only "Look around the yard and the pump house."
+6. With B turned away, steady pumping now climbs slowly to the red. In round 3 it
+   sank and only rushing got there, so point 3 of round 3 below no longer holds.
+
+Not known yet: whether first-time players work it out, and how it sounds. Online
+play not tested. Checks: last entry of notes/CHANGE_LEDGER.md.
+
+### Round 3: the blockage (2026-12-22), built, played by the user, led to round 4
 
 User "recs, start the build": all picks, 25 min. As built: the shutter is in the
 front wall, so the pumper turns round to see the yard and the turbine. Blocks

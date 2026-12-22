@@ -1,0 +1,246 @@
+{
+ "name": "wwclot",
+ "setup": [
+  {
+   "do": "eval",
+   "expr": "boot._on_joy_changed(0, true)"
+  }
+ ],
+ "steps": [
+  {
+   "name": "1 the mistake: B slips, he pumps on, B is turned back",
+   "max": 60,
+   "do": [
+    {
+     "do": "menu",
+     "tab": "Puzzles",
+     "row": "The water works"
+    },
+    {
+     "do": "eval",
+     "expr": "station().unlock(null)"
+    },
+    {
+     "do": "eval",
+     "expr": "station().set('valve_a', 'b')"
+    },
+    {
+     "do": "eval",
+     "expr": "station().set('valve_b', 'coolant')"
+    },
+    {
+     "do": "eval",
+     "expr": "station()._update_pointers()"
+    },
+    {
+     "do": "eval",
+     "expr": "station().fill.merge({'coolant': 0.27}, true)"
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:ww_at(-3.5, 0.3, 3.7)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:ww_at(-3.5, 1.6, 5.2)"
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:ww_at(9.2, 0.3, -2.2)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(10.5, 0.45, -0.8)"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "call",
+     "fn": "ww_pump_strokes",
+     "args": [
+      2
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:ww_at(8.0, 0.3, -4.7)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(8.3, 0.9, -2.6)"
+    },
+    {
+     "do": "call",
+     "fn": "ww_pump_until",
+     "args": [
+      "slip_or_solved",
+      20
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "ww_pump_strokes",
+     "args": [
+      4
+     ]
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.15
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(10.2, 0.5, -1.0)"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "the clot shot through",
+     "expr": "not station().clot and station().valve_b == 'coolant'",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "2 the pipe plugs; looking round",
+   "max": 60,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "station().fill.merge({'coolant': 0.74}, true)"
+    },
+    {
+     "do": "call",
+     "fn": "ww_pump_until",
+     "args": [
+      "slip_or_solved",
+      20
+     ]
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:ww_at(9.2, 0.3, -2.2)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(10.5, 0.45, -0.8)"
+    },
+    {
+     "do": "wait",
+     "s": 2.5
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p2",
+      "expr:ww_at(8.0, 0.3, -4.7)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(8.0, 0.95, -3.5)"
+    },
+    {
+     "do": "wait",
+     "s": 3.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "plugged",
+     "expr": "station().blocked",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "3 the same mistake on purpose",
+   "max": 60,
+   "do": [
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(8.0, 1.05, -3.0)"
+    },
+    {
+     "do": "pad_tap",
+     "btn": "X"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "call",
+     "fn": "ww_kick",
+     "args": [
+      0.86
+     ]
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(10.2, 0.5, -1.0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    },
+    {
+     "do": "look",
+     "who": 2,
+     "at": "expr:ww_at(10.5, 5.5, 5.0)"
+    },
+    {
+     "do": "wait",
+     "s": 4.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "full, the shutter open",
+     "expr": "station().solved and station().shutter_open",
+     "within": 1
+    }
+   ]
+  }
+ ]
+}

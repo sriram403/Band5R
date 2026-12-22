@@ -57,7 +57,7 @@ const GYM_SCENARIOS := {"tyre": ["tyre"], "house": ["house"], "traffic": ["traff
 const SMOKE_GYM := ["mouse", "taps", "enter", "cockpit", "exit", "swap"]
 const SMOKE_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "audio", "dev", "mirrors", "map", "story", "power", "relay_kb", "climb", "look", "pad", "perf", "beach", "save"]
 const QUICK_GYM := ["gym", "mouse", "taps", "enter", "cockpit", "layout", "drive", "brake", "exit", "swap"]
-const QUICK_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "driveway", "audio", "dev", "mirrors", "map", "story", "windmill", "windmill_fall", "fun", "solo", "waterworks", "ww_polish", "ww_block", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "relay", "relay_kb", "climb", "carry", "look", "pad", "teleports", "puzzle_resets", "perf", "save"]
+const QUICK_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "driveway", "audio", "dev", "mirrors", "map", "story", "windmill", "windmill_fall", "fun", "solo", "waterworks", "ww_polish", "ww_block", "ww_clot", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "relay", "relay_kb", "climb", "carry", "look", "pad", "teleports", "puzzle_resets", "perf", "save"]
 
 
 func _ready() -> void:
@@ -810,7 +810,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "ww_polish", "ww_block", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses9_world", "roses9_mech", "roses", "evidence", "bessi_jumps", "shutter", "shutter10_world", "shutter10_mech", "boat", "boat11_world", "boat11_mech", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "ww_polish", "ww_block", "ww_clot", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses9_world", "roses9_mech", "roses", "evidence", "bessi_jumps", "shutter", "shutter10_world", "shutter10_mech", "boat", "boat11_world", "boat11_mech", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -2045,7 +2045,7 @@ func t_ww_block() -> void:
 	check(sta.blocked and not sta.solved, "at four fifths the glass pipe plugs")
 	if not sta.blocked:
 		return
-	check(st.objective_text().contains("Clear the pipe") and st.hint_text(0).contains("glass pipe"), "the goal and the hint are about the pipe")
+	check(st.objective_text().contains("Clear the pipe") and st.hint_text(0).contains("Look around the yard and the pump house") and not st.hint_text(0).contains("needle"), "the goal is the pipe; the hint only says look around")
 	var lvl: float = sta.fill["coolant"]
 	await ww_pump_strokes(4)
 	check(sta.fill["coolant"] == lvl and sta.pressure > 0.5 and sta._lamp_green.material_override == sta._mat_off, "pumping on builds pressure, no flow, the lamp dark")
@@ -2064,10 +2064,10 @@ func t_ww_block() -> void:
 	await physics_frames(5)
 	pad_button(JOY_BUTTON_X, false)
 	check(sta.valve_b == "overflow" and sta.fill["coolant"] == lvl, "B to the overflow: the blue tank keeps its water")
-	# steady strokes can't get there on the overflow
+	# steady strokes get there on the overflow, slowly
 	var top := 0.0
 	var t := 0.0
-	while t < 6.0:
+	while t < 9.0 and top < 0.86:
 		if sta._lever <= 0.02:
 			key(KEY_E, true)
 			await get_tree().physics_frame
@@ -2075,7 +2075,10 @@ func t_ww_block() -> void:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		top = maxf(top, sta.pressure)
-	check(top < CoolingStation.KICK_NEAR, "steady strokes don't do it on the overflow (best %.2f)" % top)
+	check(top >= CoolingStation.KICK_NEED, "B turned away: steady strokes lift the needle to the scratch (best %.2f in %.1f s)" % [top, t])
+	await shot("wwb_scratches")
+	sta.pressure = 0.0
+	await wait(0.7)
 	await ww_kick(0.3)
 	check(sta.blocked and sta.shifts == 0 and sta.kicks == 1, "too weak: a cough")
 	if not sta.blocked:
@@ -2126,6 +2129,89 @@ func t_ww_block() -> void:
 	await shot("wwb_yard")
 	sta.reset()
 	check(not sta.shutter_open and not sta.blocked and not sta.cleared and sta._shutter.rotation.x == 0.0, "a reset puts the shutter and the pipe back")
+	boot._on_joy_changed(0, false)
+
+
+## Round 4 (2026-12-22): the mistake that teaches the kick, and the marks.
+func t_ww_clot() -> void:
+	var sta := station()
+	var p := p1()
+	var q := p2()
+	var fx: Transform3D = sta.global_transform
+	sta.reset()
+	boot.dev_menu._van_at_works()
+	boot._on_joy_changed(0, true)
+	if boot.paused:
+		boot._toggle_pause()
+	boot.story.index = boot.story.index_of("coolant")
+	await wait(0.3)
+	sta.unlock(null)
+	sta.co_op = 1
+	sta.valve_a = "b"
+	sta.valve_b = "coolant"
+	sta._update_pointers()
+	check(sta.clot and sta._clot.visible, "a small clot sits in the glass from the start")
+	for n in ["DialScratch", "ValveScratch", "OldSplash"]:
+		check(sta.find_child(n, true, false) != null, "there is a " + n)
+	await face_point(p, boot.builder.poi["pump_handle"], 1.5, fx.basis * Vector3(0, 0, -1))
+	await place_player(q, fx * Vector3(9.0, 0.3, -2.0), 0.0)
+	look_at_point(q, fx * Vector3(10.5, 0.45, -0.8))
+	await wait(0.3)
+	await shot("wwc_start")
+	await face_point(q, boot.builder.poi["valve_b"], 1.6, fx.basis * Vector3(0, 0, -1))
+	await wait(0.3)
+	await shot("wwc_valve")
+	# gently: it stays
+	sta.fill["coolant"] = 0.25
+	sta.valve_b = "overflow"
+	sta.pressure = 0.25
+	sta._turn("b", null)
+	check(sta.clot and sta._clot_shake > 0.0, "turned with the needle low: the clot only wobbles")
+	# the slip, the partner pumps on, the needle climbs, B turned back
+	sta.fill["coolant"] = 0.31
+	sta.pressure = 0.5
+	await ww_pump_until("slip_or_solved", 20.0)
+	check(sta.slips == 1 and sta.valve_b == "overflow", "B slips by itself")
+	var was: float = sta.pressure
+	await ww_pump_strokes(4)
+	check(sta.pressure > was, "pumping on after the slip, the needle climbs (%.2f -> %.2f)" % [was, sta.pressure])
+	var said := {"q": ""}
+	q.message.connect(func(t: String, _s: float): said["q"] = t)
+	var lvl: float = sta.fill["coolant"]
+	pad_button(JOY_BUTTON_X, true)
+	await physics_frames(5)
+	pad_button(JOY_BUTTON_X, false)
+	await wait(0.62)
+	await shot("wwc_shoot")
+	await wait(0.8)
+	check(not sta.clot and not sta._clot.visible, "B turned back with the needle up: the clot is gone from the glass")
+	check(sta.fill["coolant"] < lvl - 0.05, "and it cost blue water")
+	check(String(said["q"]).contains("clot") and not String(said["q"]).contains("pressure"), "the words say only what happened: '%s'" % said["q"])
+	# a careful pair: the pump stops the moment B slips, B is put straight back 2 s later
+	sta.reset()
+	sta.unlock(null)
+	sta.valve_a = "b"
+	sta.valve_b = "coolant"
+	sta._update_pointers()
+	sta.fill["coolant"] = 0.31
+	sta.pressure = 0.5
+	await ww_pump_until("slip_or_solved", 20.0)
+	await wait(2.0)
+	log_line("careful pair: the needle %.2f two seconds after the slip" % sta.pressure)
+	sta._turn("b", null)
+	check(not sta.clot, "a careful pair, B put straight back in 2 s: the clot still shoots")
+	await wait(1.5)
+	sta.from_dict(sta.to_dict(), boot.story.collected)
+	check(not sta.clot and not sta._clot.visible, "a save remembers the clot is gone")
+	sta.reset()
+	check(sta.clot and sta._clot.visible, "a reset puts it back")
+	# a reset while the big lump is on its way out: the puzzle stays reset
+	sta.blocked = true
+	sta._clear()
+	await wait(0.2)
+	sta.reset()
+	await wait(1.2)
+	check(not sta.solved and sta.fill["coolant"] == 0.0, "a reset in the middle of the burst stays a reset")
 	boot._on_joy_changed(0, false)
 
 
@@ -23168,12 +23254,12 @@ func ww_fix_b() -> bool:
 	return sta.valve_b == "coolant"
 
 
-## P1 at the pump, by keys: rushed strokes until the needle passes `to`.
+## P1 at the pump, by keys: rushed strokes, the last ones steady, until the needle passes `to`.
 func ww_rush_to(to: float, max_s := 12.0) -> bool:
 	var sta := station()
 	var t := 0.0
 	while t < max_s and sta.pressure < to:
-		if sta.pressure < 0.74 and sta._lever < 0.42 and sta.stalled <= 0.0 and sta.clog <= 0.0:
+		if sta._lever < (0.42 if sta.pressure < to - 0.2 else 0.02) and sta.stalled <= 0.0 and sta.clog <= 0.0:
 			key(KEY_E, true)
 			await physics_frames(2)
 			key(KEY_E, false)

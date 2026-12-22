@@ -8,6 +8,11 @@ extends RefCounted
 ## game reads them only at the line each plant breaks; nothing judges by them.
 ##   ww_no_block    the glass pipe never plugs
 ##   ww_kick_any    any turn of B clears the plug, however weak
+##   ww_clot_stays  the small clot never shoots through the glass
+##   ww_clot_unsaved  a save puts the small clot back
+##   ww_no_marks    no scratches, no old splash
+##   ww_needle_sinks  steady pumping on the overflow can't lift the needle
+##   ww_hint_tells  hold H gives the kick away
 ##   ww_solo_drop   the needle falls at once after TAB
 ##   ww_shutter_stays  a reset leaves the shutter open
 ##   ww_block_unsaved  a save forgets the plug

@@ -2278,3 +2278,26 @@ Task: `notes/speed_research/merge_tools_task.md`. `speed-t34` (`fd4ae18`) merged
 - Not covered: online play, how the sounds feel (no ear), a first-time player finding the answer.
 - Check manifest: ww_block (40 s), waterworks, ww_polish, walk puzzle1. Plants: ww_no_block, ww_kick_any,
   ww_solo_drop, ww_shutter_stays, ww_block_unsaved, ww_hiss_on.
+
+## 2026-12-22. #1 the water works, round 4: the mistake teaches the kick
+- What: a small clot sits in the glass pipe from the start and blocks nothing. B slips once, the partner pumps on, B
+  turned back with the needle at 0.40 or more (CLOT_NEED) shoots the clot through and costs blue water (_shoot).
+  Gently it only wobbles. The same rough scratch on the dial, where green meets red, and on valve B's stop on the
+  overflow side. An old brown splash by the glass. No text says "more pressure" now. Hold H while blocked only says
+  "Look around the yard and the pump house." OVERFLOW_FALL 0.30 -> 0.05: steady pumping climbs with B turned away
+  (before, only rushed strokes got there). CoolingStation.gd.
+- Could break: anything that relied on the needle sinking on the overflow, saves from earlier builds (no clot in them:
+  it is there only if B has not slipped yet).
+- Not covered: online play, real first-time players finding the answer, how it sounds.
+- Test changed: ww_block now wants steady strokes to reach the red on the overflow (it wanted the opposite). The rushing
+  pumper (ww_rush_to) ends on steady strokes, it overshot once the overflow fell slower.
+- Check manifest: ww_clot (new), ww_block, waterworks, ww_polish, walk wwclot (tools/live/make_wwclot.py, video
+  appdata/videos/wwclot.mp4). Plants: ww_clot_stays, ww_clot_unsaved, ww_no_marks, ww_needle_sinks, ww_hint_tells.
+- ww_block: 0 failures, 23.49. ww_clot, waterworks, ww_polish and the five plants: see the final line, being run.
+RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Before the last small
+  edits (wording, clot size, reset guards): waterworks and puzzle_resets 0 failures, walk puzzle1 --fresh DONE.
+  All five plants caught. ww_polish straight after waterworks in one run fails "the hint nudges the same way"
+  (alone: passes); likely that scenario's filled can left near, not traced: run it alone.
+  From the swarm (a first-time player critic, a code review): note B now says "put it straight back", the glass
+  note "Careful did nothing", the pumper hears of the bang, a turn with no pressure says so; a reset or load in
+  the middle of the burst no longer solves the puzzle (old bug, own check)

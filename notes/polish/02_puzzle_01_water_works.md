@@ -79,3 +79,29 @@ relief valve by waterworks. Not checked: online play.
 Video appdata/videos/wwpolish.mp4 (tools/live/make_wwpolish.py). The door, the
 nearly full tank and the missing jug are set by code in it.
 Awaiting the user's OK and push yes, then puzzle 2.
+
+## Round 3, Dec 22, started 23.10 IST: the blockage
+
+Design and as built: design/PUZZLE_CHANGES.md section 1, round 3. The user
+finished it, but had to ask how to clear the pipe.
+
+## Round 4, Dec 22, started 23.45 IST, limit 20 min: the mistake teaches the kick
+
+User: teach through the world, and through a mistake they later repeat on
+purpose, no hint on the screen. "your picks, 20 min, start the build", then
+"swarm it".
+
+Built: a small clot in the glass from the start. B slips once, the partner pumps
+on, B turned back with the needle up shoots the clot through and costs blue
+water; gently it wobbles. The same scratch on the dial and on valve B's stop, an
+old splash by the glass. No text gives it away, hold H only says to look around
+the yard and the pump house. Steady pumping with B turned away now climbs.
+Details: design/PUZZLE_CHANGES.md section 1, round 4.
+
+Checks: ww_block 0 failures at 23.49. ww_clot (new), its five planted faults and
+the other water works tests: see the final line RESULTS R4 in
+notes/CHANGE_LEDGER.md. Not checked: online play, real first-time
+players, how it sounds.
+Video appdata/videos/wwclot.mp4 (tools/live/make_wwclot.py). The door, the valves and the blue tank's level are set by code in it.
+Awaiting the user's play and OK. Nothing after ee7e0b2 is pushed, that needs
+their yes. Then puzzle 2.

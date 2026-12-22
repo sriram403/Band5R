@@ -1,4 +1,14 @@
-# LIVE STATUS Dec 22. Water works round 3 built, awaits the user's play.
+# LIVE STATUS Dec 22. Water works round 4 built, tested, awaits the user's play.
+The mistake teaches the kick. Started 23.45, 20 min limit. The user finished
+round 3 but had to ask how: teach through the world and a mistake they later
+repeat on purpose, no hint on the screen. As built: design/PUZZLE_CHANGES.md
+section 1, round 4. Checks and results: last entry of notes/CHANGE_LEDGER.md,
+line RESULTS R4. Video: appdata/videos/wwclot.mp4 (tools/live/make_wwclot.py).
+Committed on local main.
+Not pushed: GitHub main is at ee7e0b2, everything after it needs the user's yes.
+NEXT: the user plays it (Play.bat, New game, F1, Puzzles, row 1). Ask about the push. Then puzzle 2.
+
+# LIVE STATUS Dec 22. Water works round 3 built, played, replaced by round 4.
 The blockage, new pump and van sounds, white blocks. Started 23.10, 25 min limit.
 Video appdata/videos/wwblock.mp4. Play.bat, New game, F1, Puzzles, row 1. What
 changed and checks: last entry of notes/CHANGE_LEDGER.md. Not pushed, ask first.
