@@ -16,6 +16,15 @@ still beautiful and fun around him, just much less so. The players are never tol
 this; they should feel it through the colour, weather, traffic, sound and events, and
 realise it on the drive home, the moment before the final notification.
 
+## Rail tunnel decision (2026-12-21, approved concept)
+
+Both players guide danger through the dark. The moving inspection lamp
+draws the creature and can expose a friend. The gate winch makes noise.
+Naresh can operate either bell on cue. Players can tap the rails as a lure
+and a free Naresh can echo a rhythm once. The lamp coasts. Slots show
+movement. A hidden player can redirect pursuit. The gate can rest on the
+roof. Restore mid-puzzle. All 14 Gate 2 picks in design/PUZZLE_CHANGES.md §15.
+
 ## Fishing village decision (2026-12-12)
 
 [Gate 1 for #12](design/PUZZLE_CHANGES.md#12-the-fishing-village) supersedes the

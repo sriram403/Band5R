@@ -1,5 +1,18 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Dec 21. Rail tunnel, local g22
+
+The Last Lamp adds moving light and exposure, slots, the two signal bells,
+rail taps, hand and roof contact, companion orders and tunnel saves. The
+local jump now starts before the gallery. Preserve NetCoop and the legacy
+route. Risks are lure priority, wrong-side access, item and order loss,
+false crossings and replay. See jobs15/checks.md for the check manifest.
+Early setup must use local transforms. A restored grip must survive the
+first tick without sounding the winch again.
+Dec 22. Creature._flee_dir (gallery watcher only) and StormFront._flash
+(all lightning, dimmed while the mood is dark underground). Check lamp_flee,
+plants tunnel_flee and tunnel_flash.
+
 ## Dec 19. Estuary, local g22
 
 EstuaryBridge extends SwingBridge for the local game. EstuaryRope,

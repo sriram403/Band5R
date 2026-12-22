@@ -2349,3 +2349,74 @@ full-size swing and recovery before character detail. Normal speed for motion,
 solo, orders, saves, #13 arrival including pursuit, F1, departure toward tunnel
 and recorded walk. Fast only for isolated rules after matching normal speed.
 Measure first run. No full run. Retain old checks pending explicit reconciliation.
+
+## 15. The Last Lamp, Dec 20. GPT-6.3 Astra
+
+10/10. Allow 5–8 minutes for a first crossing including scouting and a return
+for the gun. Estimate only. Sampled the old ../main/appdata/videos/f6.mp4
+at 0:15, 1:30, 2:45, 4:00 (P1 view barely changes), 4:20 (two shots left),
+4:40 (drive and winch), 4:55, 5:10 and 6:06. No new play or verification.
+
+Current g22 source. Story follows the locked bridge to tunnel_in. DevMenu
+jump parks ~25 m before gate, already past the first door (~60 m before).
+RailTunnel has two forks either side of a held winch, watcher confined to
+patrol duty, second fork red case. Keep real van clearance as progress.
+FlareGun has three shared shots, 80 m, 90 s. Preserve handover, rack and
+remaining shots into the mast. Homecoming counts discovery even if empty.
+DevMenu later jumps supply a gun and cannot prove real continuity.
+Keep optional downhill push start, alternate solutions, solo switching,
+either player in either job, #14 and online intact.
+
+A cable carries an inspection lamp above the gallery. The road wheel moves
+it both ways. Its rattling rollers draw the watcher. Darkness hides the
+scout but the lamp can expose them. Sight slots show shadows and travel.
+Unlike #12 horn noise or #14 hauling, the useful light brings danger with
+it and the partners must decide where to let it pass.
+
+| Moment | Road player | Gallery player |
+|---|---|---|
+| Both out | Try the wheel, see eyes follow | Find cover at the first fork and signal when clear |
+| Pass | Run the lamp beyond cover then stop | Let both go by, slip behind to the winch |
+| Optional detour | Bring the lamp back past the second recess once the scout is hidden | Duck in for the gun, return behind the watcher |
+| Crossing | Cue Naresh at the bell, drive once clear | Raise the noisy gate, hold through crossing, leave by far door |
+
+At the road signal box trace two wires. Select the near or far bell, then
+strike. Players can try either, ask Naresh to perform each action on cue
+or skip it. Near draws the watcher back from the winch and clears the far
+exit. The wrong bell can send it across the scout's route. A visible target
+beats a sound. Break sight, hide, redirect or spend a flare. No reset.
+Keep quiet passage, existing Naresh winch option and human takeover possible.
+Leave controls set between switches. No perfect timing or fixed sequence.
+
+Gate 1 approved Dec 21, user "do it" accepts all four A picks.
+1. A moving lamp and noisy winch. B fixed lamps and quiet winch.
+2. A selectable bells for Naresh. B existing winch job only.
+3. A S1 tap the rail to lure by hand. B omit.
+4. A S2 Naresh quietly returns a player's tap rhythm once when free. B omit.
+
+### Gate 2 approved, Dec 21. User "ur pics" accepts all 14 A recommendations
+
+| Job | A | B | Check |
+|---|---|---|---|
+| 1 Game designer | Lamp coasts briefly then stops | Stops instantly | Reverse near cover, solo swap |
+| 2 Level designer | F1 just before first doorway | Keep jump near gate | Compare bridge arrival, reach both exits |
+| 3 Environment artist | Narrow viewing slots along wall | One broad barred window | Track watcher from wheel, no path through wall |
+| 4 Creature designer | Follow last credible sound after losing sight | Search last sighting first | Visible target, hidden target, flare overrides both |
+| 5 Companion designer | Select and strike separately on cue | Strike immediately on selection | Wrong bell, correction, human takeover, winch |
+| 6 Animator | Naresh quietly finger-taps his reply | Uses the rail at full volume | One reply while free, no loop or interrupted order |
+| 7 Lighting designer | Sliding pool of light with dark recesses | Narrow forward beam | Exposure, cover, dark arrows, split views and frame rate |
+| 8 Sound designer | Distinct high and low bells | Same pitch, different directions | Identify both from both positions, visual movement too |
+| 9 Writer | Worn railway labels for destinations | Number the bells | Deduce wire routes without a solution prompt |
+| 10 UI designer | Physical cues first, optional hint | Always show sound direction | Muted and single-view play |
+| 11 Gameplay programmer | Gate rests on roof then descends clear | Safety catch raises it again | Early release, reverse, no false crossing |
+| 12 Save programmer | Restore in place including orders and danger | Return to last safe stop with inventory | Reload mid-lure, under gate, after shot, after crossing |
+| 13 Tester | Show wrong bell and recovery | Clean review video | Run both routes regardless |
+| 14 Producer | Prove full gallery interaction first | Start with bell orders | Proceed only after a playable pass |
+
+Current t_tunnel uses dormant watcher and placement for parts. Keep those
+checks. Add uninterrupted real-input route with active patrol, quiet and
+manual alternatives, solo switching and order correction. Normal speed for
+motion, stealth, audio, saves, bridge approach, downhill start, mast arrival
+and video. Faster only for isolated rules after comparison. Measure first
+pass. Verify carry, rack, counts and ending credit without a mast jump.
+Preserve online. Local split-screen and solo now. No full run.

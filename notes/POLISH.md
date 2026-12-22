@@ -100,6 +100,11 @@ labels and hook stand from both views, and add detail to the tidal basin.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- Dec 21 #15. appdata/tunnel15/walk1.log. Sky radiance warning on load,
+  self_list errors after the daylight shot at shutdown. No failed checks.
+  Check the viewing angle over the lamp wheel and how much of the near
+  bell label is hidden when Naresh stands at the box.
+
 - [ ] #13. Dec 13 salt_heaps had mirror camera interpolation warnings.
   The earlier split-screen captures reported 7 to 9 resources still in
   use at exit. No failed gameplay check attributable to those warnings.

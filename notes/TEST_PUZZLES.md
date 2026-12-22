@@ -585,27 +585,29 @@ red brake lever off.
 4. **You should see:** the bolts drop and the barriers go. The yellow
    float on the tide post rises the longer you take.
 
-### 15. The rail tunnel
+### 15. The rail tunnel: The Last Lamp
 
 **Getting there:** F1 → Puzzles → **15. The rail tunnel**.
 
-**The idea:** a steel gate blocks the road. Its winch is in a pitch-dark
-side passage with a creature in it. P2 sneaks in (and finds the flare gun);
-P1 drives through.
+**The idea:** a steel gate blocks the road. Its winch is in a dark passage
+behind the right-hand wall, and something walks in there. It follows noise.
 
-1. Headlights (L) and torches on.
-   - **You should see:** the gate ahead, and a doorway marked SERVICE
-     GALLERY in the wall on the right.
-2. **P2:** torch off, crouch (B), go in. Step into the short side passages
-   when the creature comes. A quick torch flash reads the "GATE >>" arrows.
-3. **P2:** go past the FLOOD GATE WINCH to the next side passage. The red
-   case at its end holds the flare gun (X). RB fires it, which scares
-   creatures off for 90 s (you have 3 flares).
-4. **P2:** back at the winch, hold X. **P1:** drive under the gate. **P2:**
-   let go, walk on to the second doorway, and get in.
-5. *Optional, the push start:* past the tunnel, on the downhill, engine off
-   (X), then Van → **Flatten the battery**. Let the handbrake off (Space),
-   and press X once it's rolling.
+1. **P1:** tap the rail on the right wall twice (E). Naresh taps back.
+   - **You should see:** through the slots, the creature turn to the noise.
+2. **P1:** at the yellow wheel, hold E on the EXIT side. The lamp rolls down
+   the passage and the creature follows it.
+3. **P2:** torch off (Y), in through the door on the right, hide in the
+   first side passage.
+4. **P1:** look at the bell box further on, V → **Wait by the bells**. Then V
+   on Naresh to set near or far, and again to strike. Near brings the creature
+   back past P2's hiding place. Far sends it the wrong way.
+5. **P2:** once it has passed, go on. The red case in the second side passage
+   holds the flare gun (X). RB fires it (3 flares, also needed at the mast).
+6. **P2:** at the winch hold X, gun in the other hand is fine. **P1:** drive
+   under, then whistle (Q) for Naresh. Let go early and the gate rests on the
+   roof.
+7. **P2:** out by the far door and into the van.
+8. *Try your own way:* no lamp, no gun, Naresh on the winch, bells yourself.
 
 ### 16. The radio mast (the finale)
 

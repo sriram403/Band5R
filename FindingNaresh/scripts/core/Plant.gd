@@ -6,6 +6,16 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   tunnel_flee   a flare sends the watcher into the wall
+##   tunnel_flash  storm lightning lights the tunnel through the rock
+##   tunnel_deaf   ignore gallery distractions
+##   tunnel_crush  let the gate fall through the van
+##   tunnel_echo   ignore the quiet reply
+##   tunnel_solo   forget parked actions on reload
+##   tunnel_grip   restore the helper without the first tick of holding
+##   tunnel_box    use the origin for the striker during setup
+##   tunnel_replay keep an empty case on replay
+##   tunnel_route  leave the watcher without a route after the torch test
 ##   estuary_rail   no opening between road and dock
 ##   estuary_order  offer unusable hold command on catch
 ##   estuary_catch  parked wheel lets the bridge drift

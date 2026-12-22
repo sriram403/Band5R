@@ -367,6 +367,8 @@ func _tunnel(road_name: String) -> void:
 	var portal := ToonMat.make(Color(0.46, 0.40, 0.36))
 	const IN_W := 5.4        # half-width inside
 	const IN_H := 6.2        # clear height
+	var gallery_doors := RailTunnel.door_indices(road)
+	var slots := RailTunnel.last_lamp() and not gallery_doors.is_empty() and road_name == "coast_road"
 	var runs: Array = []
 	var start := -1
 	for i in road.point_count() + 1:
@@ -390,9 +392,20 @@ func _tunnel(road_name: String) -> void:
 				# F6: the right-hand wall is left open where the service gallery's
 				# doors go (RailTunnel builds the doorways)
 				var door := false
-				for d in RailTunnel.door_indices(road):
+				for d in gallery_doors:
 					door = door or (sd > 0.0 and d >= i and d < j)
 				if door:
+					continue
+				if slots and sd > 0 and i > gallery_doors[0] and j <= gallery_doors[1]:
+					# Eye-height sight slot. Even crouched (1.05 m) nobody fits.
+					for span in [Vector2(0, 1.22), Vector2(2.12, IN_H)]:
+						var size := Vector3(RailTunnel.WALL, span.y - span.x, seg_len)
+						var part := Build.solid_box(size, concrete)
+						part.transform = xf.translated_local(Vector3(IN_W + size.x * 0.5, (span.x + span.y) * 0.5, 0))
+						root.add_child(part)
+					var post := Build.solid_box(Vector3(RailTunnel.WALL, 0.92, 0.13), concrete)
+					post.transform = xf.translated_local(Vector3(IN_W + 0.3, 1.67, (seg_len - 0.3) * 0.5))
+					root.add_child(post)
 					continue
 				var wx := xf.translated_local(Vector3(sd * (IN_W + 0.3), IN_H * 0.5, 0))
 				var w := Build.box(Vector3(0.6, IN_H, seg_len), concrete)
@@ -416,6 +429,15 @@ func _tunnel(road_name: String) -> void:
 				root.add_child(e)
 				body.add_child(_box_shape(Vector3(34.0, fill, seg_len), fx))
 			i = j
+		# Keep the two painted arrows and the winch bolted to solid wall.
+		if slots and run[0] <= gallery_doors[0] and run[1] >= gallery_doors[1]:
+			var gate_index := (int(gallery_doors[0]) + int(gallery_doors[1])) / 2
+			var half := RailTunnel.DOOR_OUT / 2
+			for idx in [gate_index - half, gate_index, gate_index + half]:
+				var backing := Build.solid_box(Vector3(RailTunnel.WALL, 0.96, 1.8), concrete)
+				var center := road.point(idx) + road.right(idx) * (IN_W + 0.3) + Vector3.UP * 1.67
+				backing.transform = Transform3D(Basis.looking_at(road.forward(idx), Vector3.UP), center)
+				root.add_child(backing)
 		# portal faces at both ends
 		for end in [[a0, 1.0], [a1, -1.0]]:
 			var pi: int = end[0]

@@ -58,6 +58,8 @@ var _following := false
 ## Walks its patrol and never drifts to Naresh (one shut in the tunnel's
 ## gallery would press against the wall towards him in the van).
 var keeps_post := false
+var _lure_at := Vector3.ZERO
+var _lure_t := 0.0
 ## A flare (FlareGun): it runs from it and keeps away, ignoring everything.
 var scared_t := 0.0
 var _scare_from := Vector3.ZERO
@@ -385,6 +387,10 @@ func set_beams_shown(on: bool) -> void:
 ## Back to nothing on its mind, as at the start (a story jump or load puts
 ## it back at its post: FishingVillage.match_story).
 func calm() -> void:
+	_lure_t = 0.0
+	if _gallery() != null:
+		seen_now.clear()
+		_sight_t = 0.0
 	suspicion = 0.0
 	state = State.WANDER
 	target = null
@@ -416,6 +422,10 @@ func back_to_post() -> void:
 
 ## A flare went up at `from`: run, and stay away `seconds`.
 func scare(from: Vector3, seconds: float) -> void:
+	_lure_t = 0.0
+	if _gallery() != null:
+		seen_now.clear()
+		_detour_t = 0.0
 	scared_t = seconds
 	_scare_from = from
 	suspicion = 0.0
@@ -426,6 +436,124 @@ func scare(from: Vector3, seconds: float) -> void:
 	for t in tk:
 		if t.has_method("cancel") and t.get("creature") == self:
 			t.cancel()
+
+
+## Straight away from the flare. In the gallery that line runs into a wall
+## (it caught on the sight slots after 1.4 m), so there it runs down the
+## middle of the passage, away from the flare, to the far end.
+func _flee_dir(away: Vector3) -> Vector3:
+	var straight := away.normalized() if away.length() > 0.1 else Vector3.RIGHT
+	var rt := _gallery()
+	if rt == null or Plant.on("tunnel_flee"):
+		return straight
+	var i := int(rt.road.nearest(global_position.x, global_position.z)["index"])
+	var way := 1 if away.dot(rt.road.forward(i)) >= 0.0 else -1
+	var k := clampi(i + way * 2, int(rt.doors[0]), int(rt.doors[1]))
+	var to := rt.road.point(k) + rt.road.right(k) * rt._off - global_position
+	to.y = 0.0
+	return to.normalized() if to.length() > 0.5 else Vector3.ZERO
+
+
+## Only the gallery watcher. The coast keeper also keeps its post.
+func _gallery() -> RailTunnel:
+	if not keeps_post or not is_inside_tree() or not RailTunnel.last_lamp():
+		return null
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	return rt if rt != null and rt.watcher == self else null
+
+
+func _in_gallery(rt: RailTunnel, pos: Vector3) -> bool:
+	var i := int(rt.road.nearest(pos.x, pos.z)["index"])
+	if i < rt.doors[0] - 2 or i > rt.doors[1] + 2:
+		return false
+	var side := (pos - rt.road.point(i)).dot(rt.road.right(i))
+	return side >= RailTunnel.IN_W + RailTunnel.WALL and side <= rt._off + RailTunnel.GAL_W * 0.5 + RailTunnel.BRANCH
+
+
+## Keep the latest cue even during a chase. It only takes effect out of sight.
+func tunnel_lure(at: Vector3, kind: String) -> void:
+	if dormant or passive or scared_t > 0.0 or _gallery() == null:
+		return
+	if kind not in ["lamp", "tap", "bell", "winch"]:
+		return
+	_lure_at = at
+	_lure_t = _flat_dist(at) / float(SPEED[State.SEARCH]) + ATTEND
+
+
+func _follow_lure(delta: float) -> void:
+	_lure_t = maxf(0.0, _lure_t - delta)
+	if not seen_now.is_empty():
+		return
+	if state != State.CURIOUS or last_noticed.distance_to(_lure_at) > 2.0:
+		_detour_t = 0.0
+	target = null
+	state = State.CURIOUS
+	suspicion = 0.6
+	_notice(_lure_at)
+	if _flat_dist(_lure_at) <= 1.5:
+		_lure_t = minf(_lure_t, ATTEND)
+	if _lure_t <= 0.0:
+		suspicion = 0.2
+		_noticed_t = ATTEND
+
+
+func tunnel_save() -> Dictionary:
+	var seen := []
+	for p in seen_now:
+		if is_instance_valid(p):
+			seen.append(p.index)
+	return {
+		"pos": SaveGame._v(global_position), "yaw": rotation.y, "velocity": SaveGame._v(velocity),
+		"patrol": _pi, "state": state, "suspicion": suspicion,
+		"target": target.index if is_instance_valid(target) else -1, "seen": seen,
+		"last": SaveGame._v(last_noticed), "noticed": _noticed_t, "box": _box_notice,
+		"sight": _sight_t, "lost": _lost_t, "search": _search_t,
+		"item": SaveGame._v(_item_at), "item_age": GameClock.ms() - _item_ms,
+		"lure": SaveGame._v(_lure_at), "lure_t": _lure_t,
+		"scare": SaveGame._v(_scare_from), "scared": scared_t,
+		"mark": [] if _stuck_mark == Vector3.INF else SaveGame._v(_stuck_mark),
+		"stuck": _stuck_t, "detour": SaveGame._v(_detour), "detour_t": _detour_t,
+		"side": _detour_side, "detours": _detours,
+	}
+
+
+func tunnel_load(d: Dictionary) -> void:
+	back_to_post()
+	_heard_id = Hearing.last_id()
+	_item_ms = GameClock.ms() - int(d.get("item_age", 99999))
+	_item_at = SaveGame._to_v(d.get("item", []), Vector3.ZERO)
+	seen_now.clear()
+	global_position = SaveGame._to_v(d.get("pos", []), global_position)
+	rotation.y = float(d.get("yaw", 0.0))
+	velocity = SaveGame._to_v(d.get("velocity", []), Vector3.ZERO)
+	_pi = clampi(int(d.get("patrol", 0)), 0, maxi(0, patrol.size() - 1))
+	state = int(d.get("state", State.WANDER)) as State
+	suspicion = float(d.get("suspicion", 0.0))
+	for p in get_tree().get_nodes_in_group("player"):
+		if p.index == int(d.get("target", -1)):
+			target = p as PlayerRig
+		for idx in d.get("seen", []):
+			if p.index == int(idx):
+				seen_now.append(p)
+	if state == State.TAKE and target == null:
+		_give_up()
+	last_noticed = SaveGame._to_v(d.get("last", []), global_position)
+	_noticed_t = float(d.get("noticed", 99.0))
+	_box_notice = bool(d.get("box", false))
+	_sight_t = float(d.get("sight", 0.0))
+	_lost_t = float(d.get("lost", 0.0))
+	_search_t = float(d.get("search", 0.0))
+	_lure_at = SaveGame._to_v(d.get("lure", []), Vector3.ZERO)
+	_lure_t = float(d.get("lure_t", 0.0))
+	_scare_from = SaveGame._to_v(d.get("scare", []), Vector3.ZERO)
+	scared_t = float(d.get("scared", 0.0))
+	_stuck_mark = SaveGame._to_v(d.get("mark", []), Vector3.INF)
+	_stuck_t = float(d.get("stuck", 0.0))
+	_detour = SaveGame._to_v(d.get("detour", []), Vector3.ZERO)
+	_detour_t = float(d.get("detour_t", 0.0))
+	_detour_side = float(d.get("side", 1.0))
+	_detours = int(d.get("detours", 0))
+	reset_physics_interpolation()
 
 
 func _physics_process(delta: float) -> void:
@@ -441,10 +569,10 @@ func _physics_process(delta: float) -> void:
 		away.y = 0.0
 		var v := Vector3.ZERO
 		if away.length() < FLEE:
-			v = (away.normalized() if away.length() > 0.1 else Vector3.RIGHT) * float(SPEED[State.SEARCH])
+			v = _flee_dir(away) * float(SPEED[State.SEARCH])
 			rotation.y = lerp_angle(rotation.y, atan2(-v.x, -v.z), 1.0 - exp(-delta * 8.0))
 		velocity = Vector3(v.x, velocity.y - GRAVITY * delta if not is_on_floor() else 0.0, v.z)
-		move_and_slide()
+		_walk_confined()
 		_show(delta)
 		_heard_id = Hearing.last_id()
 		return
@@ -471,6 +599,8 @@ func _physics_process(delta: float) -> void:
 		_look(_sight_t)
 		_sight_t = 0.0
 	_listen()
+	if _lure_t > 0.0:
+		_follow_lure(delta)
 	if _noticed_t > 1.0 and state != State.TAKE and not _going_to_look():
 		suspicion = maxf(0.0, suspicion - FALL * delta)
 	if state == State.TAKE:
@@ -518,6 +648,7 @@ func _look(dt: float) -> void:
 	var eye := global_position + Vector3.UP * (HEIGHT - 0.27)
 	var fwd := head_forward() if sight_head else -global_transform.basis.z
 	var space := get_world_3d().direct_space_state
+	var rt := _gallery()
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
 		if p.seat != null or not _can_take(p):
@@ -525,6 +656,11 @@ func _look(dt: float) -> void:
 		var to := p.global_position - global_position
 		var d := to.length()
 		var reach: float = minf(p.sight_range(light), sight_cap)
+		if rt != null:
+			if d > PlayerRig.SIGHT_TORCH or not _in_gallery(rt, p.global_position):
+				continue
+			if not p.in_box and rt.lights_player(p.global_position):
+				reach = minf(PlayerRig.SIGHT_TORCH, sight_cap)
 		# a box is a box, but a box that moves gets looked at from as far as
 		# it would see you standing ("that box moved")
 		var box_reach := 0.0
@@ -540,6 +676,7 @@ func _look(dt: float) -> void:
 				var mid := p.global_position + Vector3.UP * (p.eye_height * 0.55)
 				if rad_to_deg(atan2(mid.y - eye.y, Vector2(mid.x - eye.x, mid.z - eye.z).length())) > sight_up_deg:
 					continue
+		if d > CLOSE_SENSE or rt != null:
 			# the head ray follows the head: peeking puts it out past the cover
 			if not _line_clear(space, eye, p, p.head.global_position + Vector3.UP * 0.1) \
 					and not _line_clear(space, eye, p, p.global_position + Vector3.UP * (p.eye_height * 0.55)):
@@ -555,7 +692,7 @@ func _look(dt: float) -> void:
 		var near := clampf((d - 10.0) / maxf(reach - 10.0, 1.0), 0.0, 1.0)
 		suspicion = minf(1.0, suspicion + lerpf(RISE_NEAR, RISE_EDGE, near) * dt)
 		_notice(p.global_position)
-		if target == null or target == p or d < global_position.distance_to(target.global_position):
+		if target == null or target == p or (rt != null and not seen_now.has(target)) or d < global_position.distance_to(target.global_position):
 			target = p
 	if target != null and seen_now.has(target):
 		_lost_t = 0.0
@@ -611,6 +748,9 @@ func _listen() -> void:
 		_heard_id = maxi(_heard_id, int(s["id"]))
 		var pos: Vector3 = s["pos"]
 		if pos.distance_to(global_position) <= float(s["radius"]):
+			var rt := _gallery()
+			if rt != null and (not seen_now.is_empty() or not _in_gallery(rt, pos)):
+				continue
 			# the engine running only draws it to the van; the horn does both
 			if s["what"] == "engine":
 				if hears_van:
@@ -734,7 +874,7 @@ func _move(delta: float) -> void:
 		State.TAKE:
 			# it only knows where you are while it can see you
 			goal = target.global_position if seen_now.has(target) else last_noticed
-			if global_position.distance_to(target.global_position) < CATCH:
+			if global_position.distance_to(target.global_position) < CATCH and (_gallery() == null or seen_now.has(target)):
 				var p := target
 				state = State.WANDER
 				suspicion = 0.2
@@ -745,6 +885,8 @@ func _move(delta: float) -> void:
 					took.emit(p)
 					Taken.take(p, self)
 	_dir_speed = -1.0
+	if _lure_t > 0.0 and seen_now.is_empty():
+		_dir_speed = float(SPEED[State.SEARCH])
 	var face := Vector3.INF
 	if director.is_valid() and state == State.WANDER and _noticed_t >= ATTEND:
 		var dd: Dictionary = director.call()
@@ -810,7 +952,17 @@ func _move(delta: float) -> void:
 	velocity.x = v.x
 	velocity.z = v.z
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	_walk_confined()
+
+
+## The doors open onto the road. A chase, sidestep or flare must never
+## push the watcher through one. Leave unrelated creatures unchanged.
+func _walk_confined() -> void:
+	var before := global_position
 	move_and_slide()
+	var rt := _gallery()
+	if rt != null and not _in_gallery(rt, global_position):
+		global_position = Vector3(before.x, global_position.y, before.z)
 
 
 ## Straight at the goal unless that has stopped working: then sideways (the
@@ -829,7 +981,7 @@ func _unstick(v: Vector3, delta: float) -> Vector3:
 		return v
 	_stuck_t = 0.0
 	_detours += 1
-	if _detours > 3:
+	if _detours > 3 and _gallery() == null:
 		# sidesteps don't free it: it's caught in something (one stood frozen
 		# in the shed's crate stack in a long test run, no direction free):
 		# a hop back the way it came, out of it

@@ -241,6 +241,8 @@ func objective_text(player_index := -1) -> String:
 
 
 func hint_text(player_index := -1) -> String:
+	if not opening_mode and current()["id"] == "tunnel" and RailTunnel.last_lamp():
+		return "Service gallery on the right. Listen to the lamp wheels and watch the slots. Try the rail and trace the bell wires. The gate winch needs a steady hand until the van clears."
 	if opening_mode:
 		var who := maxi(player_index, 0)
 		var s: Array = P1_OPENING if who == 0 else P2_OPENING

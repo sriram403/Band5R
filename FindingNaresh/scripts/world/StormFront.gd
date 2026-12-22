@@ -231,10 +231,13 @@ func start(st: Story, tell: bool) -> void:
 func _flash() -> void:
 	flashes += 1
 	last_flash_ms = Time.get_ticks_msec()
+	# underground no sky light gets in (it lit the rail tunnel through the rock)
+	var mood := get_tree().get_first_node_in_group("mood") as Mood
+	var open := 1.0 if mood == null or Plant.on("tunnel_flash") else 1.0 - clampf(mood.dark, 0.0, 1.0)
 	var tw := create_tween()
-	tw.tween_property(_flash_light, "light_energy", 2.2, 0.05)
+	tw.tween_property(_flash_light, "light_energy", 2.2 * open, 0.05)
 	tw.tween_property(_flash_light, "light_energy", 0.0, 0.12)
-	tw.tween_property(_flash_light, "light_energy", 1.6, 0.05)
+	tw.tween_property(_flash_light, "light_energy", 1.6 * open, 0.05)
 	tw.tween_property(_flash_light, "light_energy", 0.0, 0.25)
 	var tg := create_tween()
 	tg.tween_property(_glow_mat, "albedo_color:a", 0.55, 0.05)

@@ -420,6 +420,35 @@ read it before starting something similar.**
 
 ## Assumed -> reality -> fix (my mistakes, so I don't make them twice)
 
+- Dec 22 #15. Assumed the clean2 flare failure (26 m, was 32) was a loose
+  number. lamp_flee showed the watcher fleeing diagonally into the slotted
+  wall, 1.4 m in 3 s. It now flees along the passage. Habit: when a pass and
+  a fail differ on the same code, repeat that one moment from many spots.
+
+- Dec 22 #15. take1 had one bright frame underground. The storm front's
+  light has no shadow, so lightning lit the tunnel through the rock. Scaled
+  by the mood's dark. Habit: ask about the odd frame in a video grid.
+
+- Dec 21 #15. clean1 chained the old torch test before the new saves.
+  The torch test emptied patrol and never restored it. On the next jump
+  the watcher returned home beside the winch and Naresh was taken. Restore
+  and check both patrol ends. A first batch of plants also left keyboard
+  ownership changed. Start each wheel test on P1.
+
+- Dec 21 #15. save1 staged grab from 33 m away and the snag rule released
+  it. Move the staged item to the actual hand, verify before and after
+  saving. The unassisted walk picked it up from the case correctly.
+
+- Dec 21 #15. The signal box setup runs before world tree entry, so global
+  locations came back zero in rules1. Build from local transforms. rules2
+  removed those errors. A test used rail height for the player's feet.
+  They fell between taps and lost aim (rules2 target null). Stand on the
+  floor and settle before aiming, then check both presses reached the rail.
+
+- Dec 21 #15. Assumed --resolution 1920x1080 would give the full area.
+  base.log reported 1920x1061. Stopped. Use private fullscreen from the
+  start and check the reported size before accepting a rendered walk.
+
 - Dec 13, #12. Assumed the character reel covered a normal solution.
   memory12 placed all three people. rescue12 also positioned and alerted
   the patrol and covered the van. The uninterrupted operation from the

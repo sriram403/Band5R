@@ -744,10 +744,24 @@ func go_to_step(id: String) -> String:
 		c.repair_all()
 		at = c.global_transform * Vector3(-3.2, 0, -1.0)
 	elif id == "tunnel":
-		# in the tunnel, ~25 m short of the gate, facing it
+		# Stop before the first service door so both players see the approach.
 		var road: Route = boot.builder.network.road("coast_road")
 		var gate: Vector3 = poi["tunnel_gate"]
 		var i0 := int(road.nearest(gate.x, gate.z)["index"]) - 13
+		if RailTunnel.last_lamp():
+			var tunnel := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+			i0 = int(tunnel.doors[0]) - 5
+			tunnel.load_tunnel({})
+			for carrier in tunnel.gun.holders.duplicate():
+				carrier.drop_held()
+			tunnel.gun.unstow()
+			if not Plant.on("tunnel_replay"):
+				tunnel.gun.global_transform = Transform3D(Basis.IDENTITY, poi.flare_gun)
+			tunnel.gun.linear_velocity = Vector3.ZERO
+			tunnel.gun.angular_velocity = Vector3.ZERO
+			tunnel.gun.reset_physics_interpolation()
+			boot.story.flags.erase("flares_used")
+			boot.story.flags.erase("flare_gun_found")
 		van_to(road.point(i0), atan2(-road.forward(i0).x, -road.forward(i0).z))
 		c.repair_all()
 		at = c.global_transform * Vector3(-3.0, 0, -1.0)
@@ -821,6 +835,15 @@ func go_to_step(id: String) -> String:
 		van_to(van_spot(at + Vector3(-18, 0, 6)), 0.0)
 		c.repair_all()
 	teleport(at)
+	if id == "tunnel" and RailTunnel.last_lamp():
+		for pl: PlayerRig in boot.players:
+			var side := 2.1 if pl.index == 0 else 3.6
+			pl.global_position = safe_spot(c.global_transform * Vector3(side, 0, -3.6))
+			var ahead: Vector3 = poi["gallery_door"] - pl.global_position
+			pl.yaw = atan2(-ahead.x, -ahead.z)
+			pl.rotation.y = pl.yaw
+			pl.pitch = 0.0
+			pl.reset_physics_interpolation()
 	if id == "swing" and SwingBridge.boat_crossing():
 		var landing = get_tree().get_first_node_in_group("estuary_boat_bridge")
 		var mate: PlayerRig = boot.players[1]

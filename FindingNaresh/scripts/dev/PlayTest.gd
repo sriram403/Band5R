@@ -17626,6 +17626,394 @@ func t_swing() -> void:
 
 ## F6, the old rail tunnel: the flood gate, the dark gallery, the flare gun,
 ## the push start. `tools/run_test.sh tunnel`
+func t_lamp_rules() -> void:
+	if boot.kbm_owner != 0:
+		await tap(KEY_TAB)
+	boot.dev_menu.play_puzzle(14)
+	await wait(0.8)
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	var poi: Dictionary = boot.builder.poi
+	var p := p1()
+	var n := nz()
+	var w := rt.watcher
+	var c := camper()
+	var r := rt.road
+	var i := rt.gate_i
+	var box = rt.signals_box
+	check(boot.story.current().id=="tunnel" and r.nearest(c.position.x,c.position.z).index < rt.doors[0],"jump before gallery door")
+	check(rt.lights_player(rt.lamp.floor_at) and not rt.lights_player(rt.lamp.floor_at+r.right(i)*2.4),"pool exposes passage but not cover")
+	await place_player(p, poi.tap_rail - r.right(i)*1.4 - Vector3.UP*0.81,0)
+	n.global_position = p.global_position-r.forward(i)*2
+	await wait(0.5)
+	await look_at_point(p,poi.tap_rail)
+	await tap(KEY_E)
+	await wait(0.22)
+	await tap(KEY_E)
+	await wait(1.8)
+	check(w._lure_t>0 and w._lure_at.distance_to(poi.tap_rail)<3,"a tapped rail draws the watcher")
+	check(rt.taps.replies==2,"Naresh quietly echoes two beats once (heard %d)" % rt.taps.replies)
+	await place_player(p,poi.lamp_stand + Vector3.UP*0.1,0)
+	await wait(0.4)
+	await look_at_point(p,poi.lamp_far)
+	key(KEY_E,true)
+	await wait(2.0)
+	key(KEY_E,false)
+	var progress: float = rt.lamp.travel
+	await wait(0.65)
+	check(progress>7 and rt.lamp.travel>progress+0.4 and rt.lamp.speed==0,"wheel moves lamp and coasts %.1f to %.1f m" % [progress,rt.lamp.travel])
+	await look_at_point(p,poi.lamp_near)
+	key(KEY_E,true)
+	await wait(0.75)
+	key(KEY_E,false)
+	await wait(0.6)
+	check(rt.lamp.travel<progress,"wheel reverses")
+	var near := w.global_position
+	box.select_bell(true)
+	box.strike()
+	await wait(1.6)
+	check((w.global_position-near).dot(r.forward(i))>2,"far bell leads patrol away")
+	box.select_bell(false)
+	box.strike()
+	var far := w.global_position
+	await wait(1.6)
+	check((w.global_position-far).dot(r.forward(i)) < -2,"near bell reverses pursuit")
+	n.global_position = box.stand_point()
+	n.command(p,"bell_wait",box)
+	await wait(0.5)
+	n.command(p,"bell_far",box)
+	check(n.job=="bell" and n.job_step==1 and box.far_selected and box.strikes==2,"Naresh sets without ringing")
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	var old_pos := w.global_position
+	var saved_travel: float = rt.lamp.travel
+	rt.load_tunnel({})
+	SaveGame.apply(boot,snap)
+	check(w.global_position.distance_to(old_pos)<0.1 and w._lure_t>0 and absf(rt.lamp.travel-saved_travel)<0.01 and n.job=="bell" and box.far_selected,"journal restores chase, wheel and pending order")
+	n.command(p,"bell_strike",box)
+	check(box.strikes==3 and box.last_far,"Naresh strikes on cue")
+	box._toggle(p)
+	check(n.job!="bell" and not box.far_selected,"player takes over the signal box")
+	rt.winch.work_by(p,3.0)
+	check(w._lure_at.distance_to(rt.winch.stand_point())<0.1,"noisy winch draws patrol")
+	boot.dev_menu.van_to(r.point(i),atan2(-r.forward(i).x,-r.forward(i).z))
+	await wait(2.5)
+	check(rt._roof and rt.winch.amount>0.45 and not boot.story.flags.has("gate_through"),"gate rests on roof without counting a crossing")
+	var roof_save: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	SaveGame.apply(boot,roof_save)
+	await wait(0.2)
+	check(rt._roof and rt.winch.amount>0.45,"reload under gate")
+	boot.dev_menu.van_to(r.point(i-6),atan2(-r.forward(i).x,-r.forward(i).z))
+	await wait(3.2)
+	check(rt.winch.amount==0 and not boot.story.flags.has("gate_through"),"backing clear lets gate descend")
+	rt.gun.global_position = p.hold_point(rt.gun)
+	p.pick_up(rt.gun)
+	rt.gun.fire(p)
+	var gun_save: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	p.drop_held()
+	SaveGame.apply(boot,gun_save)
+	check(p.held==rt.gun and rt.gun.flares_left()==2 and boot.story.flags.has("flare_gun_found"),"held flare gun, ending credit and ammunition survive load")
+	p.drop_held()
+
+
+
+func _gallery_leg(q: PlayerRig, point: Vector3, label: String, radius := 0.4) -> bool:
+	var ok := await pad_walk_to(q, point, radius, 30)
+	await physics_frames(6)
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	log_line("gallery %s scout %s watcher %s state %d" % [label, q.global_position, rt.watcher.global_position,rt.watcher.state])
+	if not ok:
+		await shot("stuck_"+label)
+		check(false,"walk to "+label)
+	return ok
+
+
+func t_lamp15() -> void:
+	boot._on_joy_changed(0,true)
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	var poi: Dictionary = boot.builder.poi
+	var r := rt.road
+	var i := rt.gate_i
+	var p := p1()
+	var q := p2()
+	var c := camper()
+	var box = rt.signals_box
+	var picked := await menu_pick("Puzzles","The rail tunnel")
+	await wait(0.8)
+	var n := nz()
+	check(picked and boot.story.current().id=="tunnel","F1 puzzle 15 starts at gallery")
+	if not picked:
+		return
+	await tap(KEY_F)
+	await pad_tap(JOY_BUTTON_Y)
+	await look_at_point(q,poi.gallery_door+Vector3.UP*2.55)
+	await shot("lamp_entry")
+	if not await walk_to(p,poi.tap_rail-r.right(i)*1.45,"rail",0.35,6):
+		return
+	await look_at_point(p,poi.tap_rail)
+	await tap(KEY_E)
+	await wait(0.22)
+	await tap(KEY_E)
+	await look_at_point(q,n.global_position+Vector3.UP)
+	await wait(1.6)
+	await shot("lamp_reply")
+	check(rt.taps.replies==2,"Naresh copies the rhythm")
+	if not await walk_to(p,poi.lamp_stand,"wheel",0.28,14):
+		return
+	await look_at_point(p,poi.lamp_far)
+	await look_at_point(q,poi.gallery_door+Vector3.UP*1.5)
+	await shot("lamp_wheel")
+	key(KEY_E,true)
+	var moved := await until(func(): return rt.lamp.travel>=32,8)
+	check(moved,"lamp passes first fork")
+	if not moved:
+		key(KEY_E,false)
+		return
+	var door := int(rt.doors[0])
+	var side := r.right(door)
+	if not await _gallery_leg(q,poi.gallery_door,"door",0.25):
+		key(KEY_E,false)
+		return
+	if not await _gallery_leg(q,r.point(door)+side*rt._off,"inside",0.3):
+		key(KEY_E,false)
+		return
+	await look_at_point(q,rt.lamp.floor_at+Vector3.UP*2.3)
+	await shot("lamp_pass")
+	await pad_tap(JOY_BUTTON_Y)
+	if not await _gallery_leg(q,poi.gallery_fork_1,"fork1",0.28):
+		key(KEY_E,false)
+		return
+	key(KEY_E,false)
+	if not await _gallery_leg(q,poi.gallery_fork_1+side*4.1,"cover"):
+		return
+	await look_at_point(q,poi.gallery_fork_1+Vector3.UP)
+	var start: Vector3 = box.stand_point()-r.right(i)*1.0-r.forward(i)*0.75
+	if not await walk_to(p,start,"signal box",0.32,10):
+		return
+	await look_at_point(p,poi.tunnel_striker)
+	await shot("lamp_box")
+	var order := await naresh_job(p,poi.tunnel_striker,"bell_wait")
+	var ready := await until(func(): return n.job=="bell" and n.job_step==1,10)
+	check(order and ready,"Naresh reaches the bells")
+	if not ready:
+		await shot("lamp_order")
+		return
+	await naresh_job(p,n.global_position+Vector3.UP,"bell_far")
+	await naresh_job(p,n.global_position+Vector3.UP,"bell_strike",true)
+	check(box.last_far and box.strikes==1,"wrong bell draws watcher toward flare case")
+	await wait(1)
+	await naresh_job(p,n.global_position+Vector3.UP,"bell_near")
+	await naresh_job(p,n.global_position+Vector3.UP,"bell_strike",true)
+	check(not box.last_far and box.strikes==2,"corrected bell draws it back")
+	await shot("lamp_recall")
+	await look_at_point(p,poi.lamp_stand+Vector3.UP*1.45)
+	if not await walk_to(p,poi.lamp_stand,"watch through slot",0.35,10):
+		return
+	var passed := false
+	for step in 210:
+		await look_at_point(p,rt.watcher.global_position+Vector3.UP*1.45)
+		if step % 30 == 0:
+			log_line("watcher at %s" % rt.watcher.position)
+		if (rt.watcher.position-poi.gallery_fork_1).dot(r.forward(i)) < -5:
+			passed = true
+			break
+		await wait(0.1)
+	check(passed and q.seat==null,"patrol passes hidden scout")
+	if not passed:
+		await shot("lamp_patrol")
+		return
+	await look_at_point(p,poi.gallery_door+Vector3.UP*1.5)
+	await pad_tap(JOY_BUTTON_Y)
+	if not await _gallery_leg(q,poi.gallery_fork_1,"leave_cover",0.3):
+		return
+	if not await _gallery_leg(q,poi.gallery_fork_2,"fork2",0.3):
+		return
+	if not await _gallery_leg(q,poi.flare_gun-r.right(i+15)*1.4,"case"):
+		return
+	await look_at_point(q,rt.gun.global_position+Vector3.UP*0.09)
+	await shot("lamp_case")
+	await pad_tap(JOY_BUTTON_X)
+	check(q.held==rt.gun,"walk to case and take flare gun")
+	if q.held!=rt.gun:
+		return
+	if not await _gallery_leg(q,poi.gallery_fork_2,"return",0.3):
+		return
+	await look_at_point(q,rt.winch.global_position)
+	if not await _gallery_leg(q,rt.winch.stand_point()+r.right(i)*0.5,"winch",0.35):
+		return
+	await look_at_point(q,rt.watcher.global_position+Vector3.UP)
+	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await wait(0.35)
+	await shot("lamp_flare")
+	check(rt.watcher.scared_t>0 and rt.gun.flares_left()==2,"flare buys a crossing")
+	await look_at_point(q,rt.winch.global_position)
+	pad_button(JOY_BUTTON_X,true)
+	await wait(2.7)
+	check(rt.winch.amount>0.95 and q.held==rt.gun,"hold winch with gun in other hand")
+	await shot("lamp_lift")
+	if rt.winch.amount<0.95:
+		pad_button(JOY_BUTTON_X,false)
+		return
+	key(KEY_SHIFT,true)
+	var driver := await walk_in_driver(p)
+	key(KEY_SHIFT,false)
+	check(driver,"return to driver door")
+	if not driver:
+		pad_button(JOY_BUTTON_X,false)
+		return
+	await engine_on()
+	await tap(KEY_L)
+	await drive_until(r,i+12,func(): return boot.story.flags.has("gate_through"),32,31,0)
+	key(KEY_W,false)
+	check(boot.story.flags.has("gate_through"),"van clears gate")
+	await shot("lamp_across")
+	await tap(KEY_E)
+	await wait(0.4)
+	await tap(KEY_Q)
+	var back := await until(func(): return n.job=="" and (n.position-r.point(i)).dot(r.forward(i))>0,12)
+	pad_button(JOY_BUTTON_X,false)
+	check(back,"Naresh returns through raised gate")
+	if not back:
+		await shot("lamp_whistle")
+		return
+	await look_at_point(p,n.global_position+Vector3.UP)
+	var exit := int(rt.doors[1])
+	await look_at_point(q,poi.gallery_far_door+Vector3.UP*1.5)
+	if not await _gallery_leg(q,r.point(exit)+r.right(exit)*rt._off,"far_door",0.28):
+		return
+	if not await _gallery_leg(q,poi.gallery_far_door-r.right(exit),"road"):
+		return
+	var boarded := await pad_in_passenger(q)
+	check(boarded and rt.gun.stowed_in!=null and rt.gun.flares_left()==2,"far door to passenger seat stows two flares")
+	var seated := await walk_in_driver(p)
+	var aboard := await until(func(): return n.state==Naresh.State.SEATED,12)
+	check(seated and aboard,"everyone aboard")
+	await shot("lamp_depart")
+	if not seated or not aboard:
+		return
+	await engine_on()
+	await drive_until(r,rt.run.y+19,func(): return false,45,42,0)
+	key(KEY_W,false)
+	check(boot.story.current().id=="end_f6" and not rt.inside(c.position),"out to radio hill")
+	await shot("lamp_daylight")
+
+
+
+func t_lamp_save() -> void:
+	boot.dev_menu.play_puzzle(14)
+	await wait(0.7)
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	var poi: Dictionary = boot.builder.poi
+	var p := p1()
+	var n := nz()
+	var w := rt.watcher
+	var box = rt.signals_box
+	check(poi.tunnel_striker.distance_to(box.global_position)<1.0 and poi.tunnel_selector.distance_to(box.global_position)<1.0 and poi.bell_near.distance_to(poi.gallery_door)<9 and poi.bell_far.distance_to(poi.gallery_far_door)<9,"bell cables and controls follow tunnel transforms")
+	n.global_position = rt.winch.stand_point()
+	n.command(p,"hold",rt.winch)
+	await wait(3.4)
+	box.select_bell(true)
+	box.strike()
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	n.command(p,"follow")
+	SaveGame.apply(boot,saved)
+	await physics_frames(6)
+	check(n.job=="hold" and rt.winch.amount>0.99 and w._lure_at.distance_to(poi.bell_far)<0.1,"Naresh holds without replaying winch noise on load")
+	n.command(p,"follow")
+	boot.dev_menu.play_puzzle(14)
+	await wait(0.6)
+	await place_player(p,rt.winch.stand_point()+rt.road.right(rt.gate_i)*0.5,0)
+	await wait(0.4)
+	await look_at_point(p,rt.winch.global_position)
+	rt.gun.global_position = p.hold_point(rt.gun)
+	rt.gun.reset_physics_interpolation()
+	p.pick_up(rt.gun)
+	rt.gun.fire(p)
+	await wait(0.5)
+	await look_at_point(p,rt.winch.global_position)
+	key(KEY_E,true)
+	await wait(2.8)
+	await tap(KEY_TAB)
+	key(KEY_E,false)
+	await wait(0.4)
+	check(boot.kbm_owner==1 and p.dev.kept.has("interact") and p.held==rt.gun and rt.winch.amount>0.99,"solo Tab parks the winch hand with flare gun")
+	saved = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	await tap(KEY_TAB)
+	p.drop_held()
+	await wait(0.4)
+	SaveGame.apply(boot,saved)
+	await wait(0.6)
+	log_line("restored owner %d keys %s held %s using %s gate %.3f" % [boot.kbm_owner,p.dev.kept,p.held,p._using,rt.winch.amount])
+	check(boot.kbm_owner==1 and p.dev.kept.has("interact") and p.held==rt.gun and rt.winch.amount>0.99,"reload restores solo owner and active grip")
+	await tap(KEY_TAB)
+	await wait(0.5)
+	check(rt.winch.amount<0.95,"switching back lets the gate fall")
+	boot.dev_menu.play_puzzle(14)
+	await wait(0.5)
+	check(rt.gun.holders.is_empty() and rt.gun.position.distance_to(poi.flare_gun)<0.6 and rt.gun.flares_left()==3 and not boot.story.flags.has("flare_gun_found") and rt.winch.amount==0,"replay restores the case and closed gate")
+
+
+## A flare must always clear the passage: fired from the case, the winch and
+## the first fork with the watcher on either side, it keeps moving away.
+func t_lamp_flee() -> void:
+	boot.dev_menu.play_puzzle(14)
+	await wait(0.7)
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	var poi: Dictionary = boot.builder.poi
+	var r := rt.road
+	var i := rt.gate_i
+	var w := rt.watcher
+	var worst := 99.0
+	var spots := {"case": poi.flare_gun, "winch": rt.winch.stand_point(), "fork1": poi.gallery_fork_1}
+	for spot in spots:
+		var from: Vector3 = spots[spot]
+		for off: int in [-14, -9, 5, 9]:
+			for lateral: float in [-0.6, 0.6]:
+				var k := clampi(int(r.nearest(from.x, from.z)["index"]) + off, int(rt.doors[0]) + 1, int(rt.doors[1]) - 1)
+				if mini(absi(k - int(rt.doors[0])), absi(k - int(rt.doors[1]))) < 9:
+					continue
+				w.calm()
+				w.scared_t = 0.0
+				w.global_position = r.point(k) + r.right(k) * (rt._off + lateral) + Vector3.UP * 0.1
+				w.velocity = Vector3.ZERO
+				w.reset_physics_interpolation()
+				await physics_frames(4)
+				w.scare(from, 90.0)
+				var at := w.global_position
+				await wait(1.5)
+				var gone := absf((w.global_position - at).dot(r.forward(k)))
+				worst = minf(worst, gone)
+				log_line("flee %s off %d side %.1f ran %.1f m, wall %s" % [spot, off, lateral, gone, w.is_on_wall()])
+	var front := get_tree().get_first_node_in_group("storm_front") as StormFront
+	if front != null and front._flash_light != null:
+		front._flash()
+		var lit := 0.0
+		for f in 12:
+			await physics_frames(1)
+			lit = maxf(lit, front._flash_light.light_energy)
+		check(lit < 0.1, "lightning outside doesn't light the tunnel (%.2f)" % lit)
+	else:
+		check(false, "the storm front is there to test")
+	w.scared_t = 0.0
+	w.back_to_post()
+	check(worst > 3.5, "a flare always sends the watcher down the passage (least %.1f m in 1.5 s)" % worst)
+
+
+func t_lamp_approach() -> void:
+	boot.dev_menu.run("jump",boot.story.index_of("end_f5"))
+	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+	var road := rt.road
+	var start := rt.run.x-58
+	boot.dev_menu.van_to(road.point(start),atan2(-road.forward(start).x,-road.forward(start).z))
+	await wait(0.6)
+	await seat_p1_driver()
+	check(boot.story.current().id=="end_f5","approach starts on bridge departure goal")
+	var before := camper().fuel
+	await engine_on()
+	await drive_until(road,rt.doors[0]-5,func(): return false,55,45,0)
+	key(KEY_W,false)
+	check(boot.story.current().id=="tunnel" and camper().fuel<before and rt.inside(camper().position) and rt.winch.amount==0,"drive through portal triggers dark gallery with fuel carried forward")
+
+
+
 func t_tunnel() -> void:
 	var st: Story = boot.story
 	var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
@@ -17670,6 +18058,7 @@ func t_tunnel() -> void:
 	await shot("gallery_fork_torch")
 	# the creature sees a torch from far off, not you in the dark
 	var cr := rt.watcher
+	var saved_patrol := cr.patrol
 	cr.dormant = false
 	cr.patrol = PackedVector3Array()
 	var fi: int = rt.doors[0] + (rt.gate_i - rt.doors[0]) / 2 + 12      # ~24 m on from the first fork
@@ -17751,6 +18140,9 @@ func t_tunnel() -> void:
 	check(c.engine_on, "rolling at %.0f km/h: it bump-starts" % kmh())
 	p.force_exit = true
 	await physics_frames(3)
+	if not Plant.on("tunnel_route"):
+		rt.watcher.patrol = saved_patrol
+	check(rt.watcher.patrol.size()==2,"watcher keeps both patrol ends after the torch test")
 	rt.watcher.dormant = false
 
 

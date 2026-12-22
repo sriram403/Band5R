@@ -289,6 +289,8 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	if col == self and job == "salt":
 		return _salt_orders()
 	if col == self:
+		if job == "bell" and job_step == 1:
+			out.append_array(_bell_cues())
 		if job == "bridge" and job_step > 0:
 			out.append(_bridge_cue())
 		if state == State.SEATED:
@@ -307,6 +309,10 @@ func jobs_for(p: PlayerRig, col: Object, _point: Vector3) -> Array:
 	var camper: Camper = null
 	var filler := false
 	while n != null:
+		if n.is_in_group("tunnel_signals"):
+			if job == "bell" and job_target == n and job_step == 1:
+				return _bell_cues()
+			return [{"id": "bell_wait", "label": "Wait by the bells"}]
 		if n.is_in_group("estuary_catch") and not Plant.on("estuary_order"):
 			return []
 		if n is Workable and n.is_in_group("estuary_chain"):
@@ -623,6 +629,23 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		say("I'm holding it. Give me a shout.")
 		return
 	var was_seated := state == State.SEATED
+	if id in ["bell_near", "bell_far", "bell_strike"]:
+		if state == State.JOB and job == "bell" and job_step == 1 and is_instance_valid(job_target):
+			if _flat_dist(job_target.stand_point()) > 0.65:
+				say("Give me a moment!", true)
+			elif id == "bell_strike":
+				job_target.strike()
+			else:
+				job_target.select_bell(id == "bell_far")
+				say("Far set!" if id == "bell_far" else "Near set!", true)
+		return
+	if id == "bell_wait":
+		while is_instance_valid(target) and not target.is_in_group("tunnel_signals"):
+			target = target.get_parent()
+		if target == null:
+			return
+		_wave_t = 0.0
+		id = "bell"
 	if id == "bridge_pull":
 		if job == "bridge" and state == State.JOB and job_step > 0:
 			_bridge_pull()
@@ -682,11 +705,11 @@ func command(p: PlayerRig, id: String, target: Node = null, point := Vector3.ZER
 		"let_go":
 			say("Letting go!")
 			state = State.FOLLOW if leader != null else State.IDLE
-		"carry", "store", "refuel", "hold", "work", "get_in", "salt", "bridge":
+		"carry", "store", "refuel", "hold", "work", "get_in", "salt", "bridge", "bell":
 			if was_seated and id != "get_in":
 				_get_out()
 			_was_following = leader != null
-			if id == "bridge" and held != null:
+			if id in ["bridge", "bell"] and held != null:
 				drop_held()
 			if id == "salt":
 				leader = p
@@ -939,7 +962,68 @@ func _do_job(delta: float) -> void:
 		"get_in": _job_get_in(delta)
 		"salt": _job_salt(delta)
 		"bridge": _job_bridge(delta)
+		"bell": _job_bell(delta)
+		"gallery_exit": _job_gallery_exit(delta)
 		_: _job_done("")
+
+
+func _bell_cues() -> Array:
+	return [{"id": "bell_strike", "label": "Strike " + ("far" if job_target.far_selected else "near")},
+		{"id": "bell_near", "label": "Set near"}, {"id": "bell_far", "label": "Set far"}]
+
+
+func _job_bell(delta: float) -> void:
+	var spot: Vector3 = job_target.stand_point()
+	if _flat_dist(spot) > 0.65:
+		job_step = 0
+	if job_step == 0:
+		if not _walk_to(spot, JOG, 0.35, delta):
+			return
+		job_step = 1
+		say("I'm at the bells. Say when!", true)
+	_face(job_target.global_position, delta)
+	_stand(delta)
+
+
+func tunnel_load(order: Dictionary, box: Node3D, winch: Workable) -> void:
+	if state in [State.SEATED, State.TAKEN, State.KNOCKED]:
+		return
+	if state == State.JOB and job_target in [box, winch]:
+		release_quietly()
+	if order.is_empty():
+		return
+	release_quietly()
+	for p in get_tree().get_nodes_in_group("player"):
+		if p.index == int(order.get("leader", -1)):
+			leader = p
+	job = str(order.job)
+	job_target = winch if job == "hold" else box
+	_has_target = true
+	_was_following = leader != null
+	state = State.JOB
+	job_step = int(order.step)
+
+
+func _job_gallery_exit(delta: float) -> void:
+	var rt: RailTunnel = job_target.tunnel
+	# A closed gate puts the way round well outside his local path search.
+	# Walk to the first door and cross the gallery just as the scout did.
+	# If the gate is still lifted, try the short route first.
+	if job_step == 0:
+		var past := rt.road.point(rt.gate_i + 2) + rt.road.right(rt.gate_i + 2) * 3.0
+		if rt.winch_height() >= 0.45 or (global_position - rt.road.point(rt.gate_i)).dot(rt.road.forward(rt.gate_i)) > 0.0:
+			if _walk_to(past, JOG, 0.5, delta):
+				_job_done("Coming!")
+			return
+		job_step = 1
+	var i := int(rt.doors[0] if job_step <= 2 else rt.doors[1])
+	var offset := RailTunnel.IN_W - 1.0 if job_step in [1, 4] else rt._off
+	var at := rt.road.point(i) + rt.road.right(i) * offset
+	if _walk_to(at, JOG, 0.4, delta):
+		if job_step < 4:
+			job_step += 1
+		else:
+			_job_done("Here I am!")
 
 
 func _bridge_cue() -> Dictionary:
@@ -1489,6 +1573,21 @@ func react_whistle(whistler: PlayerRig) -> void:
 	bird_after_work = false
 	watching_bird = false
 	last_whistle_react_ms = GameClock.ms()
+	if state == State.JOB and job in ["bell", "hold"]:
+		var rt := get_tree().get_first_node_in_group("rail_tunnel") as RailTunnel
+		if rt != null and rt.signals_box != null and rt._story != null and rt._story.flags.has("gate_through") and job_target in [rt.signals_box, rt.winch]:
+			var leaving_winch := job_target == rt.winch
+			var at_station := job_step == 1
+			follow_quietly(whistler)
+			if at_station:
+				state = State.JOB
+				job = "gallery_exit"
+				job_step = 3 if leaving_winch else 0
+				job_target = rt.signals_box
+				_has_target = true
+				_was_following = true
+			say("Coming!", true)
+			return
 	_wave_t = 1.8
 	_wave_target = whistler.global_position
 	if state == State.TAKEN and taken_near == SIGNAL_DECK and not Plant.on("harbour_lost_call"):
@@ -1589,7 +1688,7 @@ func _update_social_pose(delta: float) -> void:
 			arm_r.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
 		return
 	# Two-handed chain/lever grip pose while actively holding a Workable (#10)
-	if state == State.JOB and job in ["hold", "bridge"] and is_instance_valid(job_target) and job_step >= 1:
+	if state == State.JOB and job in ["hold", "bridge", "bell"] and is_instance_valid(job_target) and job_step >= 1:
 		_social_active = true
 		var kh := 1.0 - exp(-delta * 10.0)
 		var arm_l := _mesh_root.get_node_or_null("ArmL") as Node3D
@@ -2038,7 +2137,7 @@ func _random_acts(delta: float) -> void:
 	# never in a timed puzzle step: a calm zone, or a crank / lever / door
 	# he was told to hold or work (one let go of the mast's dish 2 mid-turn,
 	# 2026-10-14; the world has no calm zones)
-	if _in_calm_zone() or (state == State.JOB and job in ["hold", "work", "salt", "bridge"]):
+	if _in_calm_zone() or (state == State.JOB and job in ["hold", "work", "salt", "bridge", "bell", "gallery_exit"]):
 		act_t = RETRY_ACT
 		return
 	var pick := _choose_act()

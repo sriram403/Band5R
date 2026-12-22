@@ -1,3 +1,25 @@
+# LIVE STATUS Dec 22 14.21 IST. #15 local g22, awaiting player review.
+User continued here on Claude Opus 5.6 after the Codex limit, 30 min cap.
+Fixed the flare snag and lightning underground. See notes/jobs15/checks.md.
+Watch appdata/videos/tunnel15/tunnel15.mp4. Play.bat > F1 > Puzzles > 15.
+Next: player feedback, then #16 Gate 1 if approved. No push or merge.
+Leave _shots14, PersonnelBasket.gd.uid and SaltCart.gd.uid untouched.
+
+# LIVE STATUS Dec 21 17.06 IST. #15 both gates approved, local build underway.
+User "ur pics" accepts 14 A picks. See notes/jobs15/PLAN.md. Base run
+stopped on window trim. Use private fullscreen. Keep untracked files below.
+
+# LIVE STATUS Dec 21 17.04 IST. #15 Gate 1 approved. Await Gate 2.
+User "do it" accepts all four A choices. GPT-6.3 Astra prepared the role
+view in design/PUZZLE_CHANGES.md section 15. Record replies before build.
+Same g22 scope and restrictions below. Notes only. No game run.
+
+# LIVE STATUS Dec 20 13.45 IST. #15 Gate 1 awaiting answers.
+Started 13.44 on commands/g22 b9ab205. GPT-6.3 Astra inspected F6 source
+and sampled ../main/appdata/videos/f6.mp4. See design/PUZZLE_CHANGES.md
+section 15. Record answers there before role view. No gameplay edits or runs.
+Keep restrictions and untracked files below.
+
 # LIVE STATUS Dec 20 13.43 IST. #14 approved. #15 rail tunnel Gate 1 next.
 User chose A to approve the bridge and move on. Local commands/g22 6b899e7.
 Inspect F6, the approach from the bridge and the exit toward the radio mast.

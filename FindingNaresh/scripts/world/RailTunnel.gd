@@ -40,6 +40,25 @@ var _story: Story
 var _off := 0.0                   ## the gallery's middle, metres right of the road's
 var _concrete: Material
 var _dark_mat: Material
+var lamp
+var signals_box
+var taps
+var _roof := false
+var _winding := false
+var _restoring := false
+
+
+static func last_lamp() -> bool:
+	return NetCoop.wanted() == "" and not OS.get_cmdline_user_args().has("--legacy-tunnel")
+
+
+func lure(at: Vector3, kind: String) -> void:
+	if watcher != null and not Plant.on("tunnel_deaf"):
+		watcher.tunnel_lure(at, kind)
+
+
+func lights_player(pos: Vector3) -> bool:
+	return lamp != null and lamp.lights_player(pos)
 
 
 ## Flat ground where the gallery's two side passages run: they reach 9 m out
@@ -106,6 +125,13 @@ func setup(b) -> void:
 	_gate(b)
 	_winch_room(b)
 	_watcher(b)
+	if last_lamp():
+		lamp = preload("res://scripts/world/TunnelLamp.gd").new()
+		signals_box = preload("res://scripts/world/TunnelSignals.gd").new()
+		taps = preload("res://scripts/world/TunnelTaps.gd").new()
+		for device in [lamp, signals_box, taps]:
+			b.world.add_child(device)
+			device.setup(self, b)
 	b.poi["tunnel_gate"] = road.point(gate_i)
 	b.poi["gallery_door"] = road.point(doors[0]) + road.right(doors[0]) * (IN_W - 1.0)
 	b.poi["gallery_far_door"] = road.point(doors[1]) + road.right(doors[1]) * (IN_W - 1.0)
@@ -274,15 +300,99 @@ func _winch_room(b) -> void:
 	var at := p + r * (_off - GAL_W * 0.5 + 0.35) + Vector3.UP * 1.0
 	winch.transform = Transform3D(Basis.looking_at(-r, Vector3.UP), at)     # its +Z (where you stand) into the gallery
 	winch.on_amount = func(a: float):
+		if lamp != null and not _restoring:
+			var rising := a > winch_height() + 0.00001
+			if rising and not _winding:
+				lure(winch.stand_point(), "winch")
+			if rising != _winding or int(a * 10) != int(winch_height() * 10):
+				Sfx.play3d("hit_metal_heavy", at, -6.0, 0.05, 0.72)
+			_winding = rising
+			a = _support(a)
+			winch.amount = a
 		wheel.rotation.z = -a * TAU * 3.0
 		gate.position.y = road.point(gate_i).y + a * (IN_H - 1.6)
 	winch.set_meta("tag_name", "the gate winch")
+	if last_lamp():
+		winch.set_meta("held_prompt_fn", func(_p, item):
+			return "Hold up the gate" if item is FlareGun else "")
+		winch.set_meta("held_action", func(p, item, dt, _pressed):
+			if item is FlareGun:
+				winch.work_by(p, dt))
 	b.world.add_child(winch)
 	var lbl := Build.label3d("FLOOD GATE WINCH", at + Vector3.UP * 1.2 + r * 0.05, Vector3.ZERO, 0.14, Color(0.95, 0.9, 0.75))
 	lbl.transform = Transform3D(Basis.looking_at(-r, Vector3.UP), at + Vector3.UP * 1.2)   # text faces +Z: aim -Z away from the reader
 	lbl.shaded = true
 	b.world.add_child(lbl)
 	b.poi["gate_winch"] = at
+
+
+func winch_height() -> float:
+	return (gate.position.y - road.point(gate_i).y) / (IN_H - 1.6)
+
+
+## Project the tilted van hull onto the gate normal. Only a descending
+## gate can meet the rack from above. Driving at a closed gate never lifts it.
+func _support(a: float) -> float:
+	if a > winch_height() + 0.00001 or Plant.on("tunnel_crush"):
+		_roof = false
+		return a
+	var van: Camper = get_tree().current_scene.get("camper")
+	if van == null or van.global_position.distance_squared_to(gate.position) > 64.0:
+		_roof = false
+		return a
+	var hull := van.get_node("Hull") as CollisionShape3D
+	var half := (hull.shape as BoxShape3D).size * 0.5
+	var xf := gate.global_transform.affine_inverse() * hull.global_transform
+	var extent := xf.basis.x.abs() * half.x + xf.basis.y.abs() * half.y + xf.basis.z.abs() * half.z
+	var top := hull.global_position.y + extent.y + 0.18
+	if absf(xf.origin.z) > extent.z + 0.16 or absf(xf.origin.x) > IN_W + extent.x or (not _roof and gate.position.y < top - 0.16):
+		_roof = false
+		return a
+	var floor_amount := (top - road.point(gate_i).y) / (IN_H - 1.6)
+	if not _roof and a <= floor_amount:
+		Sfx.play3d("hit_metal_heavy", gate.position)
+	_roof = a <= floor_amount
+	return maxf(a, floor_amount)
+
+
+func save_tunnel() -> Dictionary:
+	if lamp == null:
+		return {}
+	var carrier := -1
+	for p in get_tree().current_scene.players:
+		if p.held == gun:
+			carrier = p.index
+	return {"lamp": lamp.save_state(), "signals": signals_box.save_state(),
+		"watcher": watcher.tunnel_save(), "gate": winch.amount, "roof": _roof,
+		"carrier": carrier, "winding": _winding,
+		"grip": carrier >= 0 and get_tree().current_scene.players[carrier]._using == winch}
+
+
+func load_tunnel(d: Dictionary) -> void:
+	if lamp == null:
+		return
+	lamp.load_state(d.get("lamp", {}))
+	watcher.tunnel_load(d.get("watcher", {}))
+	taps.clear()
+	winch._hands.clear()
+	winch._last_hands.clear()
+	_restoring = true
+	winch.amount = float(d.get("gate", 0.0))
+	winch.on_amount.call(winch.amount)
+	_restoring = false
+	_winding = d.get("winding", false)
+	_roof = d.get("roof", false)
+	signals_box.load_state(d.get("signals", {}))
+	var helper: Naresh = get_tree().current_scene.naresh
+	if helper != null and helper.job_target == winch and helper.job == "hold" and helper.job_step == 1 and not Plant.on("tunnel_grip"):
+		winch._hands.append(helper)
+	var who := int(d.get("carrier", -1))
+	if who >= 0 and who < get_tree().current_scene.players.size() and gun != null and gun.stowed_in == null:
+		var pl: PlayerRig = get_tree().current_scene.players[who]
+		pl.pick_up(gun)
+		if pl.held == gun and d.get("grip", false) and pl.global_position.distance_to(winch.position) < 3.0:
+			pl._using = winch
+			winch._hands.append(pl)
 
 
 func _watcher(b) -> void:
