@@ -40,3 +40,30 @@ before the next one starts.
 Build within the time the user picks. Every fault gets a check that fails with
 the fault put back. Rerun menu_replay, puzzle_resets and the water works tests.
 Short video. Then the user's OK, then puzzle 2.
+
+## Proposal, Dec 22 22.27 IST, awaiting the user's answers
+
+The user capped this stage at 5 minutes. All texts were read in the code, one
+scripted walk and one set of stills were run. Not played: the drive in, the
+relief valve bang, one player walking off, the oil can carried to the van,
+driving on.
+
+Seen in the game (S) or read in the code (R):
+
+1. S. Hold H gives the whole solution at once, all steps, before any note is read.
+2. S. Tank full: the turbine text and the tank text come in the same moment, the
+   second replaces the first. Nobody reads about the turbine and the lamps.
+   PowerLine.power_on, then CoolingStation._solve.
+3. S. The dark level glass runs through the words SLUDGE and COOLANT MIX.
+4. S. No jug near: it names only P2's house, never the old can on the bench.
+   The tap says the same.
+5. S. A valve turned under pressure with the blue tank empty: no word at all, and
+   it uses up the long first explanation (gulps counts before the check).
+6. S. Opening the hot radiator says "wait until the hissing stops". With the hose
+   split it never stops (hiss 0.4 at 60 C, engine off).
+7. S. Goal says "The engine is boiling!" until the tank is full.
+8. S. Tank full, the pump still says "Pump (press as the lever comes up)".
+9. R. An empty oil can at the radiator says "The jug is empty".
+
+Pictures: FindingNaresh/_shots_b/test_live_ww_*.png.
+Questions sent: hints by step, goal by step, the can, the build time.

@@ -1994,3 +1994,5 @@ happened, the fix, and the habit to keep.
 - 2026-12-22. Assumed a player can always be put on a ladder in a test. P2 holds the flare gun at the mast and climbs only with free hands, so the case never started. Habit: check the starting state in the test itself (it did, and caught it).
 - 2026-12-22. Twenty-minute limit held by fixing the names between the pieces first (one brief with a contract), one owner per file, and cutting rows before placing them.
 - 2026-12-22. Same slip twice in one evening: a wait loop ran out and the next test started in the busy lane, killing the first. Habit: after a wait loop, start the next run only if the end line is really there (grep && start), never after the loop in any case.
+
+- 2026-12-22. Told the user a proposal would take 45 minutes instead of asking. They cut it to 5 ("don't decide the proposal time, ask me"). It fitted: read the texts, one walk in one lane, stills in the other. Habit: ask for the time first, offer the short one, and keep a play-and-propose stage to minutes.

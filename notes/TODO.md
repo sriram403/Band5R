@@ -8,13 +8,12 @@ being built and tested), so this always shows where the work is right now.
 ## Right now
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
-- [~] Final polish, part 1: the F1 test menu rebuilt Dec 22, tested. Waits for
-      the user's look (appdata/videos/f1_menu.mp4) and the push question.
-- [~] Final polish, part 2, puzzle 1, the water works: play and propose.
+- [x] Final polish, part 1: the F1 test menu. Approved and pushed at ee7e0b2, Dec 22.
+- [~] Final polish, part 2, puzzle 1, the water works: proposal sent, awaiting answers.
       notes/polish/02_puzzle_01_water_works.md.
 - [ ] Final polish, part 2: the 16 puzzles in order, texts, hints, messages, flow.
 - [x] commands folder removed, archive deleted, main pushed at 5766a40, Dec 22.
-- [ ] Ask the user: the next push, and the one full run of the whole game.
+- [ ] Ask the user: the one full run of the whole game.
 - [x] #16 Radio mast, Call Home. Built 2be1651, approved Dec 22 ("okay all good here"). See notes/jobs16/checks.md.
 - [x] #15 The Last Lamp approved Dec 22. Local 19df9df. See notes/jobs15/checks.md.
 - [x] #14 Estuary bridge approved Dec 20. Local 6b899e7. See jobs14/checks.md.

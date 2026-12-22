@@ -1,4 +1,12 @@
-# LIVE STATUS Dec 22 22.17 IST. F1 test menu rebuilt, waits for the user's look.
+# LIVE STATUS Dec 22 22.27 IST. Water works proposal sent, waits for answers.
+F1 menu approved by the user ("menu is good, push main to github") and pushed,
+GitHub main is at ee7e0b2. Later game changes need their own yes.
+Nine small faults and the questions: end of
+notes/polish/02_puzzle_01_water_works.md. No game change made, no runs active.
+The user sets every time limit: ask first, never announce one.
+NEXT: the user's answers, then build in the time they pick.
+
+# LIVE STATUS Dec 22 22.17 IST. F1 test menu rebuilt, approved and pushed.
 User: "all ur pick, but 5th u only get 20 at max, and reduce the unwanted and
 unnessassry option in the dev". Built 21.59 to 22.17 with three builders and a
 fresh reviewer. Four tabs, 36 places, 19 story moments, every puzzle row starts
