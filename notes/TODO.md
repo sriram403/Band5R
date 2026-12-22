@@ -10,6 +10,8 @@ being built and tested), so this always shows where the work is right now.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
 - [~] Final polish, part 1: the F1 test menu rebuilt Dec 22, tested. Waits for
       the user's look (appdata/videos/f1_menu.mp4) and the push question.
+- [~] Final polish, part 2, puzzle 1, the water works: play and propose.
+      notes/polish/02_puzzle_01_water_works.md.
 - [ ] Final polish, part 2: the 16 puzzles in order, texts, hints, messages, flow.
 - [x] commands folder removed, archive deleted, main pushed at 5766a40, Dec 22.
 - [ ] Ask the user: the next push, and the one full run of the whole game.

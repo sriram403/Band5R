@@ -6,8 +6,10 @@ clean, every jump lets go first, light and dark. What changed, checks and
 plants: last entry of notes/CHANGE_LEDGER.md. Video appdata/videos/f1_menu.mp4.
 Plans: notes/polish/plan_a to plan_d. New play sheet: notes/TEST_PUZZLES.md,
 written from the code, #12 and #14 not yet played with it.
-NEXT: the user's OK on the menu, then ask about the push. Then part 2, the 16
-puzzles one at a time from the water works. Hints already found wrong are at
+Saved as 67747b8. User picked A and A at 22.20: push only after they have tried
+the menu, and start the water works in a new thread.
+NEXT: notes/polish/02_puzzle_01_water_works.md, play and propose, no game change.
+One puzzle at a time. Hints already found wrong are at
 the end of notes/polish/plan_d_sheet.md. The full run waits.
 Old notes that point to ../commands, ../dev or appdata/archive point to
 nothing now, all deleted on the user's word. Branches g20, g21, g22 and

@@ -1,0 +1,42 @@
+# Final polish, part 2, puzzle 1: the water works
+
+User, Dec 22 2026: "we gonna polish one last time of each puzzle this should
+also cover the text and messages we get the hints, the puzzle flow, nothing
+major but lot of minor intricate details, let's do this the same way one thing
+at a time". On Dec 22 the user picked A: start with the water works, in a new
+thread.
+
+The 16 puzzles go in journey order, one at a time. Each waits for the user's OK
+before the next one starts.
+
+## This stage: play and propose, change nothing in the game
+
+1. Read what the puzzle is today: design/PUZZLE_CHANGES.md section 1,
+   scripts/puzzles/CoolingStation.gd, the coolant and pour_coolant steps in
+   scripts/story/Story.gd, notes/TEST_PUZZLES.md puzzle 1.
+2. Play it in watched runs as two players, from F1, Puzzles, row 1. Also from
+   the drive in, where the hose bursts, to the coolant poured in and driving on.
+   Do the wrong things too: valve at the wrong time, needle out of the green, no
+   jug, one player walking off.
+3. Collect every word a player meets, in order: goals, hold H hints, notes,
+   prompts, pop-ups, what the sound and the machines tell them. For each: is it
+   true, short, in Naresh's voice where he wrote it, seen at the right moment,
+   readable from where you stand?
+4. Look at the flow: what each player does each minute, any dead wait, anything
+   unclear, anything that does not show it worked. Small details, not a redesign.
+5. Pictures from both players' eyes of each key moment, looked at one by one.
+6. Send a short list of what to polish, then numbered A / B questions with a
+   pick and a time for the build. Stop for the answer.
+
+## Known already
+
+- The play sheet found no wrong step in puzzle 1, by reading only.
+- F1 row 1 starts it clean: tank, valves, crates, oil can, torches, phones.
+- Hints that are wrong in other puzzles are listed at the end of
+  notes/polish/plan_d_sheet.md (parts 3 and 4). Leave those for their own turn.
+
+## After the answer
+
+Build within the time the user picks. Every fault gets a check that fails with
+the fault put back. Rerun menu_replay, puzzle_resets and the water works tests.
+Short video. Then the user's OK, then puzzle 2.
