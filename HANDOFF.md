@@ -1,3 +1,10 @@
+# LIVE STATUS Dec 22 23.02 IST. Water works round 3 plan sent, awaits approval.
+The user dislikes its look and sounds and finds it lacks a real puzzle. Idea
+accepted (the blockage), the plan is in design/PUZZLE_CHANGES.md section 1,
+round 3. NEXT: record the answers there, build only after a yes, in the time the
+user picks. White development blocks now, stylised looks at the final build.
+The nine fixes (72bf65a) are local. No push yes was given. No runs active.
+
 # LIVE STATUS Dec 22. Water works polish built, awaits the user's look.
 User "B, A": 13 min with video, all picks. Nine word and sign fixes in, tested,
 committed locally. Not pushed: needs the user's yes. Video

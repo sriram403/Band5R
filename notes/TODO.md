@@ -9,7 +9,7 @@ being built and tested), so this always shows where the work is right now.
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
 - [x] Final polish, part 1: the F1 test menu. Approved and pushed at ee7e0b2, Dec 22.
-- [~] Final polish, part 2, puzzle 1, the water works: built, tested, awaits the user's OK and push yes.
+- [~] Final polish, part 2, puzzle 1, the water works: nine fixes built. Round 3 (the blockage, sounds, white blocks) awaits approval.
       notes/polish/02_puzzle_01_water_works.md.
 - [ ] Final polish, part 2: the 16 puzzles in order, texts, hints, messages, flow.
 - [x] commands folder removed, archive deleted, main pushed at 5766a40, Dec 22.

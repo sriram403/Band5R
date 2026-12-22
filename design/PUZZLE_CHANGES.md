@@ -301,6 +301,41 @@ fragment by his mug; the gear steps skippable; S5-S7 all in.
 
 ---
 
+### Round 3: the blockage (2026-12-22), idea accepted, plan awaits approval
+
+User: the look is ugly, the sounds irritate, the difficulty is fine, "something
+missing for that puzzle to be a puzzle". Then "ur picks": the blockage idea, the
+pump creak is the worst sound, 5 min for this plan. Look: real looks wait for
+the final build and will be STYLISED, not realistic. Now: clean, good-looking
+white development blocks.
+
+What was missing: solved once, then repeated. No aha, and the payoff is a text.
+
+The idea: Naresh's note says don't rush the pump and never turn a valve while
+pumping. To clear a plug of sludge you do both, on purpose, together.
+
+1. As now to about 80 % of the blue tank, with ONE slip of valve B (at 34 %).
+2. At 80 % the pipe past B plugs. Blue stops rising. The glass section shows a
+   brown lump, the joint before it swells and drips. Inside: needle climbs, FLOW
+   lamp dark, the stroke sounds dull.
+3. Clearing it: B to the overflow so water runs, the pumper RUSHES (steady
+   strokes cannot hold it there: +0.23 a second against -0.40), the needle goes
+   past the top of the green, B is snapped to the blue tank. The running water
+   slams into the plug.
+4. Kick strength = pressure at the turn. Under 0.60: a cough. 0.60 to 0.85: the
+   plug shifts, stays shifted, the next one needs less. 0.85 to 1.0: it goes.
+   1.0: relief valve bangs, 3.5 s, as now. Never stuck for good.
+5. Payoff: the kick runs along the pipe joint by joint, the plug shoots into the
+   tank, water bursts from its top and rains about 8 s (rinses sludge off), a new
+   shutter in the pump house's yard wall bangs open, turbine and lamps start.
+6. Then the tap, the jug and the radiator as now.
+
+Rules: valve A never clears it. Solo TAB must still work: after a switch the
+needle waits 3 s. Saves keep the plug, its shift and the shutter; finished saves
+stay finished. F1 puts it all back. Online untouched and untested, say so.
+Repeat to flag: #11 the boat also has pushes on a shared beat. Different here:
+each of you sees only half of it.
+
 ## 2. The windmill: *agreed* (2026-10-07), being built
 
 ### Your answers (2026-10-07)
