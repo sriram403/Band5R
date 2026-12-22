@@ -3,7 +3,8 @@
 # at once (lanes a and b, the ghat gym's shortest scenario) while tools/method/focus_watch.ps1 samples the foreground
 # window every ~50 ms. PASS = no focus, overlap or new cursor limits.
 #   tools/method/focus_check.sh              the clean game: must PASS
-#   tools/method/focus_check.sh focus_grab   the planted bug: must FAIL (the launch grab)
+#   tools/method/focus_check.sh focus_grab   simulated grab, success if detected
+#   tools/method/focus_check.sh late_test_input   success if both games refuse capture
 # ~50 s. Watch it: notes/focus/<tag>_watch.log grows a line at every change.
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"

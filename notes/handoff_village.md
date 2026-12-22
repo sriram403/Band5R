@@ -138,6 +138,21 @@ fixes preserve Follow on block/load and Replace on load. Clean edit12, solo12,
 follow12 passed. Minimized spectator d110a8a installed. Viewer foreground and
 brief cursor restriction during manual viewer use confirmed fine by user.
 All four planted failures verified, E1 and smoke results above. Main and dev gameplay untouched.
+**Background tests, 2026-12-12.** Use headless tests or tools/run_game.sh on a private Windows desktop. Verify [test desktop] in rendered test logs. Stop if isolation fails. No SHOW, direct Godot windows, global input or focus hand-back. Check each working copy before launching. Rendered --playtest runs start a separate, minimized Finding Naresh spectator by default. Click its taskbar icon or use Alt+Tab to watch. Never activate it for the user. Minimize to stop requesting pictures, or close it without stopping the game. Headless and --nodraw runs have no viewer.
+
+
+## Live 2026-12-12, started 4.29 pm IST
+
+Separate ../commands on g22 from 1bd834e. No changes to dev. First job in
+../commands/notes/jobs12/first.md. Visual comparison completed.
+Baseline in main/FindingNaresh/_shots/test_live_{base12,v12,follow12,both12,pad12,together12}.png.
+GYM=naresh bash tools/run_test.sh live. No connected pad. V on Naresh
+opened Follow me / Wait here, then he followed P1. In a fresh game with
+the test pad connected, D-Up opened P2's wheel. P1 strafed and P2 backed
+away together. Naresh moved from (-3,35) to (-6.9,38.9) following P2.
+Both heard him. InputDevice -> PlayerRig wheel -> Naresh.jobs_for ->
+CommandWheel in each PlayerHUD -> Naresh.command -> FOLLOW -> _walk_to.
+The old t_naresh moves P2 away. Keep it for regression only.
 
 **Rejected 2026-12-12.** The local g21 overhead demo is separate from the game.
 Do not merge it or cite its 38 checks as proof of the feature. The promised rebuild

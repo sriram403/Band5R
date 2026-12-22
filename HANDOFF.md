@@ -1,3 +1,11 @@
+# LIVE STATUS Dec 22. g22 joined into main, local only.
+User "A" to the join, 21.23 IST. main was merged into g22 here, 14 files
+clashed, tested, then main moved forward to the same commit. Game code is the
+same as g22 at 307b4bc. Test launchers follow main (no SHOW, private desktop
+only). #12 to #16 and the speed fix are now in main. Not pushed, no branch or
+folder removed. Next, ask first: the one full run, then the push.
+Leave _shots14 and every *.gd.uid.
+
 # LIVE STATUS Dec 22. Radio hill speed done, local g22.
 Started 21.04 IST with a 25 min limit, done inside it. mast_fps 132, 129, 127
 (was 50 to 56, target 110). FarDetail.gd and NoiseLoop.gd. Evidence in

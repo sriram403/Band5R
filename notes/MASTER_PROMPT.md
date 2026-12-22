@@ -5,6 +5,10 @@ See design/PUZZLE_CHANGES.md §15 and notes/jobs15/checks.md for the
 local tunnel. TEST_MILESTONE_F.md F6 describes the original version.
 
 **Previous.** #12 on commands/g22. home12 passed rescue through safe repeat, work and departure. See repeat12 for two whistle recalls, afterjob12 for the post-winch detour and wander12 for the no-order rescue. Await player review.
+
+**Background tests, 2026-12-12.** Use headless tests or tools/run_game.sh on a private Windows desktop. Verify [test desktop] in rendered test logs. Stop if isolation fails. No SHOW, direct Godot windows, global input or focus hand-back. Check each working copy before launching. Rendered --playtest runs start a separate, minimized Finding Naresh spectator by default. Click its taskbar icon or use Alt+Tab to watch. Never activate it for the user. Minimize to stop requesting pictures, or close it without stopping the game. Headless and --nodraw runs have no viewer.
+
+
 See [the handoff](handoff_village.md) and
 [Right now](TODO.md). Gate 2 approved. Split-screen command playground first.
 The overhead prototype was rejected. The first-person command playground was accepted. The crane is local on g22.

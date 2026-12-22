@@ -1,6 +1,6 @@
 #!/bin/sh
 # Automated runs use a private Windows desktop. Use the logs and screenshots
-# in FindingNaresh/_shots to watch progress. Only explicit SHOW is interactive.
+# in FindingNaresh/_shots to watch progress.
 #   tools/run_test.sh                  smoke, ~3 min: base gym controls + one short world check per system
 #   tools/run_test.sh ghat,ghat_menu   just these scenarios (after a fix: the ones for the change)
 #   tools/run_test.sh set:puzzles      one area: set:opening / gyms / puzzles / creatures / driving / world
@@ -9,7 +9,6 @@
 #                                      a timeout, a closed window, a PC restart): the scenarios
 #                                      it finished are skipped, their results kept
 #   python tools/gen/layout_check.py  road check (no game window)
-#   SHOW=1 tools/run_test.sh drive     on screen, with sound, to watch it
 #   GYM=base tools/run_test.sh         in a gym (test map) instead of the world
 #   ARGS="--extent=4000" tools/run_test.sh perf   extra game arguments
 #   NO_CHECK=1 tools/run_test.sh ...              skip the compile check first
@@ -86,11 +85,7 @@ for line in $(test_plan "$PLAN"); do
 	echo "==== launch $(date)" >> "$seg_log"
 	# stdout also into the segment's log (Godot's own log is replaced each launch);
 	# a resumed segment adds to what it logged before
-	if [ -n "$SHOW" ]; then
-		timeout "${TIMEOUT:-3600}" "$DIR/run_game.sh" --resolution 1600x900 $ENGINE_ARGS -- "--playtest=$scen" $g $ARGS "--progress=$PROGRESS" --show 2>&1 | tee -a "$seg_log"
-	else
-		timeout "${TIMEOUT:-3600}" "$DIR/run_game.sh" --resolution 1600x900 --position 4000,0 $ENGINE_ARGS -- "--playtest=$scen" $g $ARGS --refocus=0 "--progress=$PROGRESS" 2>&1 | tee -a "$seg_log"
-	fi
+	timeout "${TIMEOUT:-3600}" "$DIR/run_game.sh" --resolution 1600x900 --position 4000,0 $ENGINE_ARGS -- "--playtest=$scen" $g $ARGS --refocus=0 "--progress=$PROGRESS" 2>&1 | tee -a "$seg_log"
 	# Finished only if it got to its summary line; otherwise it crashed or hung
 	# (killed by the timeout): stop, so `resume` carries on from its last scenario.
 	if ! awk '/^==== launch/ { f = 0 } /==== [0-9]+ failure\(s\) ====/ { f = 1 } END { exit !f }' "$seg_log"; then

@@ -41,6 +41,9 @@ Viewer check, Dec 12. Run tools/test_spectator_tick.ps1 without a window. A
 denied frame or missing file must not interrupt the next refresh. Keep the last
 picture and never raise a dialog on the user's desktop.
 
+**Background tests, 2026-12-12.** Use headless tests or tools/run_game.sh on a private Windows desktop. Verify [test desktop] in rendered test logs. Stop if isolation fails. No SHOW, direct Godot windows, global input or focus hand-back. Check each working copy before launching. Rendered --playtest runs start a separate, minimized Finding Naresh spectator by default. Click its taskbar icon or use Alt+Tab to watch. Never activate it for the user. Minimize to stop requesting pictures, or close it without stopping the game. Headless and --nodraw runs have no viewer.
+
+
 **Current: v7 (2026-11-17: the speed research's result, signed by Claude and GPT with reservations; see the end).**
 v6's "long runs after every push" was replaced by the project's milestone-only full run (CLAUDE.md, 2026-10-14).
 Each version keeps what worked in the one before and names what it wasted.

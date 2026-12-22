@@ -7,7 +7,8 @@ being built and tested), so this always shows where the work is right now.
 
 ## Right now
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
-- [ ] Ask the user: join g22 into main (files clash), then the one full run.
+- [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
+- [ ] Ask the user: the one full run of the whole game in main, then the push.
 - [x] #16 Radio mast, Call Home. Built 2be1651, approved Dec 22 ("okay all good here"). See notes/jobs16/checks.md.
 - [x] #15 The Last Lamp approved Dec 22. Local 19df9df. See notes/jobs15/checks.md.
 - [x] #14 Estuary bridge approved Dec 20. Local 6b899e7. See jobs14/checks.md.
@@ -24,6 +25,8 @@ being built and tested), so this always shows where the work is right now.
 - [x] #12 Character moments accepted 6a86032. See appdata/videos/characters12.mp4.
 - [x] #12 Optional basket rescue accepted 276e068. All local stages accepted.
       Await merge and push decisions. See appdata/videos/rescue12.mp4.
+- [x] Minimized spectator for rendered playtests on main and g22. See TESTING_METHOD.md.
+- [x] Desktop isolation verified on main and g22. See TESTING_METHOD.md before running older copies.
       See notes/handoff_village.md for existing evidence and limits.
 - [x] #11 The upturned boat, g20, 2026-12-12. Approved, merged and pushed at 953c069.
       See notes/boat/job4_result.md and notes/boat/drum_release_result.md.

@@ -481,6 +481,10 @@ read it before starting something similar.**
   User reported confinement. Boot set testing after the gym mouse capture
   branch. Launches paused and cause sent to the thread handling safe tests.
   Check actual cursor state during startup as well as window placement.
+- 2026-12-12 #12. A live gym launch without a connected controller opened
+  solo. Use the existing test pad connection before checking both views.
+  Early live requests sent while the world loaded were discarded at ready.
+  Wait for the current launch's live ready line before sending inputs.
 - #12. Assumed an isolated overhead scene proved the command feature. It replaced the
   real cameras, movement and actors. The user rejected it. Verify both real player
   views and one command before expanding tests. A promise in a final reply starts
@@ -1979,3 +1983,7 @@ happened, the fix, and the habit to keep.
   `meta_hover_started` / `meta_clicked` from injected mouse events (couldn't prove they work, so not relied on).
   Fix: Boot works out the entry under the mouse from the line positions (`_menu_entry_at`); checked with injected
   events (hover finds every entry, click opens Settings, click / right-click step a value, Back returns).
+
+- 2026-12-12. Assumed hiding a gym window protected input. Boot captured the cursor before setting testing. Set it before world creation, isolate the process before startup and check cursor bounds as well as focus.
+
+- 2026-12-12. Assumed native ShowWindow initialized the viewer. The real frame was valid but the viewer was blank. Use Form.Show with activation disabled until shown, then allow user activation. Check the actual client area, not only the source picture.
