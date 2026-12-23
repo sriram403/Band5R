@@ -77,7 +77,8 @@ python tools/live.py --walk "tools/live/$w.json" "$@" | tee "$out" | sed -uE -f 
 rc=${PIPESTATUS[0]}
 tools/method/stop_lane.sh "$LANE" --own
 # autoq (2026-11-17): a FAILED walk qualifies its resume point by itself (new games, child mode); never inside a
-# qualification / probe child (AUTOQ_CHILD=1), never with AUTOQ=0 (staged proofs)
+# qualification / probe child (AUTOQ_CHILD=1). Only with AUTOQ=1 since 2026-12-23: it started extra games by itself
+# (the user may be playing) and its last try here saved nothing
 run=$(grep -m1 "^RUN " "$out" | awk '{print $2}')
 # adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
 if [ -n "$run" ]; then
@@ -93,7 +94,7 @@ case "$rc" in
 5|6|7) refl=${refl#REFUSED }; END="REFUSED ${refl:-client exit $rc}"; END="${END:0:200}" ;;
 *) END="FAILED client exit $rc${res:+: ${res:0:160}}" ;;
 esac
-if [ "$rc" = 1 ] && [ "$AUTOQ_CHILD" != 1 ] && [ "$AUTOQ" != 0 ] && [ -n "$run" ]; then
+if [ "$rc" = 1 ] && [ "$AUTOQ_CHILD" != 1 ] && [ "$AUTOQ" = 1 ] && [ -n "$run" ]; then
 	python tools/method/autoq.py "$w" --run "$run"
 fi
 exit $rc

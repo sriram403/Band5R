@@ -2327,6 +2327,10 @@ RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Be
   Check: python tools/method/runner_check.py (16 of 16, nine planted faults).
 - The user's own game (Play.bat) is no longer taken for a lane-a test, so a walk's stop cannot close it.
   Check: python tools/method/guard_check.py (the old code fails its first line).
+- Walks: the walk file is checked before a launch, its conditions are tried before step 1, the last lines name this
+  run's own failure. Mark a condition "late": true when it can only work later: expect that for coast12, follow12,
+  load12, orders12, pull12, turn12, workshop12. Extra games after a failed walk only with AUTOQ=1. Old resume points
+  are void. Check: python tools/method/walk_lint_check.py (42 s).
 - Hooks: the test reminder shows once per session; the hand-off gate with the old GPT rules is off.
 - Could break: anything that read the old text on the screen (VERBOSE=1 brings it back), rig_run.sh on a typo.
 - To do in the real game: run_test.sh mood,save and smoke; one played walk; one recorded walk.
