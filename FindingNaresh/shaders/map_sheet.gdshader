@@ -8,7 +8,10 @@ uniform vec2 centre = vec2(0.5);
 uniform float zoom = 1.0;
 
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	// whole numbers only: the sine kind gave neighbours different values and the cloud square edges
+	uvec2 q = uvec2(ivec2(p) + 4096) * uvec2(1597334673u, 3812015801u);
+	uint h = (q.x ^ q.y) * 1597334673u;
+	return float(h >> 8u) / 16777215.0;
 }
 
 float noise(vec2 p) {
