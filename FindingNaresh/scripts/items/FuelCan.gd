@@ -6,18 +6,23 @@ extends Carryable
 ## player can tell a can is empty without being told. A slot down its sides
 ## shows the petrol inside.
 ##
-## Pouring (the user, 2026-12-23): it is lifted beside the van's filler, its
-## spout goes into the neck, it tips further as it empties, and the petrol is
-## seen running. Let go and it comes back upright.
+## Pouring (the user, 2026-12-23): first the cap comes off and hangs on its
+## strap. Into the van it is held along the flank, broad side to whoever pours,
+## and tips further as it empties; under a tap it is held up with its open neck
+## below the spout. The petrol is seen running from the one mouth into the other
+## and the bar in its side moves. Let go: upright, cap back on.
 
 const CAPACITY := 20.0
 const EMPTY_MASS := 2.0
 const KG_PER_L := 0.8
 
-const SPOUT_TIP := Vector3(-0.22, 0.66, 0)   ## the spout's mouth, in the can's own frame
+const SPOUT_TIP := Vector3(-0.161, 0.546, 0) ## the neck's mouth, in the can's own frame ...
+const NECK := Vector3(-0.454, 0.891, 0)      ## ... and the way it points
 const TILT_FULL := 68.0                      ## degrees over when it starts to run ...
 const TILT_EMPTY := 108.0                    ## ... and for the last drop
-const LIFT_S := 0.35                         ## s from the button to the first petrol
+const TILT_FILL := -16.0                     ## under a tap: leaning back, the mouth up
+const LIFT_S := 0.42                         ## s from the button to the first petrol: cap off, can in place
+const CAP_S := 0.28                          ## s for the cap to come off or go back on
 const SLOT_LOW := 0.07                       ## the level slot, bottom and height
 const SLOT_H := 0.34
 
@@ -27,7 +32,14 @@ var _pour_s := 0.0               ## s it has been at the filler
 var _flow_t := 0.0               ## > 0: petrol ran in the last moments
 var _phase := 0.0
 var _levels: Array[MeshInstance3D] = []
-var _stream: MeshInstance3D = null
+var _stream: Array[MeshInstance3D] = []
+var _cap: Node3D = null
+var _strap: MeshInstance3D = null
+var _cap_k := 0.0                ## 0 screwed on .. 1 hanging on its strap
+var _ask_t := 0.0                ## > 0: somebody is pouring from it or filling it now ...
+var _ask_s := 0.0                ## ... for this many s
+var _tap: Node3D = null          ## the tap it is held under, and where the spout ends in its frame
+var _tap_at := Vector3.ZERO
 var _van: Camper = null          ## the van being poured into
 
 
@@ -62,6 +74,32 @@ func label() -> String:
 	return "fuel can (%d L)" % int(round(litres))
 
 
+## Asked every tick petrol is wanted out of or into it: true once it is open.
+func open_up() -> bool:
+	_ask_t = 0.1
+	return _ask_s >= LIFT_S
+
+
+## Hold it under a tap: `at` is the spout's end in the tap's own frame. True once petrol can run.
+func under_tap(tap: Node3D, at: Vector3) -> bool:
+	_tap = tap
+	_tap_at = at
+	return open_up()
+
+
+func filled(amount: float) -> void:
+	litres += amount
+	_update_mass()
+	_refresh_prompt()
+	if amount > 0.0005:
+		_flow_t = 0.12
+
+
+## Petrol goes, or is about to go, from it into a van.
+func pouring_out() -> bool:
+	return _tap == null and _van != null and (_ask_t > 0.0 or _pour_s > 0.0)
+
+
 ## Pour up to `amount` litres out; returns how much actually came out.
 func pour(amount: float) -> float:
 	if not holders.is_empty() and not two_handed and _pour_s < LIFT_S:
@@ -86,38 +124,90 @@ func _tell_story() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_ask_t = maxf(0.0, _ask_t - delta)
+	_ask_s = _ask_s + delta if _ask_t > 0.0 else 0.0
+	if _tap != null and (not is_instance_valid(_tap) or (_ask_t <= 0.0 and _tip <= 0.0)):
+		_tap = null
+	var at_filler := pouring and not holders.is_empty()
+	if at_filler or (_ask_t > 0.0 and _tap == null):
+		_van = _near_van()
+	if at_filler:
+		_pour_s += delta
+	else:
+		_pour_s = 0.0
 	if not two_handed:
-		var at_filler := pouring and not holders.is_empty()
-		if at_filler:
-			_van = _near_van()
-			_pour_s += delta
-		else:
-			_pour_s = 0.0
-		_tip = move_toward(_tip, 1.0 if at_filler and _van != null else 0.0, delta / 0.45)
+		var tipped := (_ask_t > 0.0 and not holders.is_empty()) if _tap != null else (at_filler and _van != null)
+		_tip = move_toward(_tip, 1.0 if tipped else 0.0, delta / 0.40)
 		_phase += delta * (2.0 + minf(linear_velocity.length(), 5.0) * 1.3)
 	super._physics_process(delta)
 
 
 func _process(delta: float) -> void:
 	_flow_t = maxf(0.0, _flow_t - delta)
-	if _stream == null:
+	var k := move_toward(_cap_k, 1.0 if _ask_t > 0.0 or _pour_s > 0.0 else 0.0, delta / CAP_S)
+	if k != _cap_k:
+		if _cap_k == 0.0 or k == 0.0:
+			Sfx.play3d("click", global_position, -8.0)
+		_cap_k = k
+		_pose_cap()
+	_draw_stream()
+
+
+## The cap: three quarters of a turn and up off the neck, then over the side onto its strap.
+func _pose_cap() -> void:
+	if _cap == null:
 		return
-	var on := _flow_t > 0.0 and pouring and _van != null and is_instance_valid(_van)
-	_stream.visible = on
-	if not on:
-		return
-	# from the spout down into the neck, wavering a little
-	var a := global_transform * SPOUT_TIP
-	var b := _van.filler_point()
+	var off := clampf(_cap_k / 0.5, 0.0, 1.0)
+	var over := smoothstep(0.5, 1.0, _cap_k)
+	var on := SPOUT_TIP + NECK * (0.006 + 0.055 * off)
+	_cap.position = on.lerp(Vector3(-0.222, 0.385, 0.0), over)
+	_cap.basis = Basis(Vector3.BACK, deg_to_rad(lerpf(27.0, 90.0, over))) * Basis(Vector3.UP, off * TAU * 0.75)
+	lay(_strap, Vector3(-0.150, 0.455, 0.0), _cap.position)
+
+
+## Puts a 1 m long rod from `a` to `b` (its parent's frame), `w` times as thick.
+static func lay(rod: MeshInstance3D, a: Vector3, b: Vector3, w := 1.0) -> void:
 	var d := b - a
-	var l := d.length()
-	if l < 0.02 or l > 0.8:
-		_stream.visible = false
-		return
-	var y := d / l
+	var l := maxf(d.length(), 0.001)
+	var y := d / l if d.length() > 0.001 else Vector3.UP
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	var w := 1.0 + sin(_phase * 9.0) * 0.2
-	_stream.global_transform = Transform3D(Basis(x * w, y * l, x.cross(y) * w), (a + b) * 0.5)
+	rod.transform = Transform3D(Basis(x * w, y * l, x.cross(y) * w), (a + b) * 0.5)
+
+
+## Where petrol leaves it: the low edge of the tipped mouth.
+func _lip() -> Vector3:
+	return global_transform * (SPOUT_TIP + Vector3(-0.891, -0.454, 0) * 0.026)
+
+
+## From the one mouth into the other: out over the lip, then falling, wavering a little.
+func _draw_stream() -> void:
+	if _stream.is_empty():
+		return
+	var on := _flow_t > 0.0
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
+	if on and _tap != null and is_instance_valid(_tap):
+		a = _tap.to_global(_tap_at)
+		b = global_transform * (SPOUT_TIP - NECK * 0.02)
+		# only while the open neck really is under the spout
+		on = Vector2(a.x - b.x, a.z - b.z).length() < 0.05 and a.y > b.y and a.y - b.y < 0.6
+	elif on and _van != null and is_instance_valid(_van):
+		a = _lip()
+		b = _van.filler_point() + Vector3.UP * 0.008
+		on = a.distance_to(b) < 0.6
+	else:
+		on = false
+	var n := _stream.size()
+	var from := a
+	for i in n:
+		var rod := _stream[i]
+		rod.visible = on
+		if not on:
+			continue
+		var t := float(i + 1) / n
+		var to := Vector3(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t * t), lerpf(a.z, b.z, t))
+		lay(rod, from, to, 1.0 + sin(_phase * 9.0 - i * 0.9) * 0.15)
+		from = to
 
 
 func _near_van() -> Camper:
@@ -128,20 +218,36 @@ func _near_van() -> Camper:
 	return null
 
 
-## At the filler: end-on to the van, spout towards it, further over the emptier it is.
+## At the filler: along the van's flank, broad side to whoever pours, further over the emptier it is.
+## Under a tap: broad side to whoever fills it, leaning back so the mouth looks up.
 func _pour_basis() -> Basis:
-	var out := -_van.global_transform.basis.x
-	out.y = 0.0
-	out = out.normalized()
+	if _tap != null:
+		var z := _tap.global_basis.z.normalized()
+		return Basis(Vector3.UP.cross(z), Vector3.UP, z) * Basis(Vector3.BACK, deg_to_rad(TILT_FILL))
+	var ahead := -_van.global_transform.basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
 	var tilt := lerpf(TILT_EMPTY, TILT_FULL, clampf(litres / CAPACITY, 0.0, 1.0)) + sin(_phase * 2.2) * 1.4
-	return Basis(out, Vector3.UP, out.cross(Vector3.UP)) * Basis(Vector3.BACK, deg_to_rad(tilt))
+	return Basis(ahead, Vector3.UP, ahead.cross(Vector3.UP)) * Basis(Vector3.BACK, deg_to_rad(tilt))
+
+
+func _placed() -> bool:
+	return (_tap != null and is_instance_valid(_tap)) or (_van != null and is_instance_valid(_van))
 
 
 func _hold_target(p) -> Vector3:
-	if two_handed or not pouring or _van == null or not is_instance_valid(_van):
+	if two_handed or not _placed():
+		return super._hold_target(p)
+	if _tap != null:
+		if _ask_t <= 0.0:
+			return super._hold_target(p)
+		# it sinks a little as it gets heavy
+		var under := _tap.to_global(_tap_at) + Vector3.DOWN * (0.13 + 0.05 * clampf(litres / CAPACITY, 0.0, 1.0))
+		return under - _pour_basis() * SPOUT_TIP
+	if not pouring:
 		return super._hold_target(p)
 	var out := -_van.global_transform.basis.x
-	var mouth := _van.filler_point() + out * 0.09 + Vector3.UP * 0.11
+	var mouth := _van.filler_point() + out * 0.13 + Vector3.UP * 0.23
 	return mouth - _pour_basis() * SPOUT_TIP
 
 
@@ -151,7 +257,7 @@ func _hold_basis(yaw: float) -> Basis:
 	# carried: an empty one swings, a full one barely moves
 	var sway := deg_to_rad(lerpf(8.0, 2.0, heaviness())) * clampf(linear_velocity.length() / 3.0, 0.0, 1.0)
 	var carry := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, sin(_phase) * sway)
-	if _tip <= 0.0 or _van == null or not is_instance_valid(_van):
+	if _tip <= 0.0 or not _placed():
 		return carry
 	var k := smoothstep(0.0, 1.0, _tip)
 	return Basis(carry.get_rotation_quaternion().slerp(_pour_basis().get_rotation_quaternion(), k))
@@ -174,29 +280,47 @@ func _build() -> void:
 		add_child(Build.box(Vector3(0.19, 0.022, 0.022), dark, Vector3(0.05, 0.525, hz), Vector3.ZERO, "Grip"))
 	for hx in [-0.035, 0.135]:
 		add_child(Build.box(Vector3(0.025, 0.08, 0.12), dark, Vector3(hx, 0.49, 0), Vector3.ZERO, "GripPost"))
-	# the neck, its cap hanging open, and the spout, leaning to -X
-	add_child(Build.cyl(0.038, 0.07, dark, Vector3(-0.125, 0.475, 0), Vector3(0, 0, 27), 12, "Neck"))
-	add_child(Build.cyl(0.021, 0.17, pale, Vector3(-0.18, 0.577, 0), Vector3(0, 0, 27), 10, "Spout"))
-	add_child(Build.cyl(0.027, 0.02, dark, SPOUT_TIP + Vector3(0.004, -0.008, 0), Vector3(0, 0, 27), 10, "SpoutLip"))
-	add_child(Build.cyl(0.036, 0.022, dark, Vector3(-0.13, 0.42, 0.092), Vector3(90, 0, 0), 12, "Cap"))
-	# the level slot: both faces and the narrow end that faces whoever pours
-	var slots := [[Vector3(0.145, 0, 0.0835), Vector3(0.042, SLOT_H, 0.006)], [Vector3(0.145, 0, -0.0835), Vector3(0.042, SLOT_H, 0.006)],
-		[Vector3(0.181, 0, 0), Vector3(0.006, SLOT_H, 0.05)]]
+	# a short wide neck leaning to -X, open under a cap that hangs on a strap
+	var hole := ToonMat.make(Color(0.03, 0.03, 0.04), 0.0)
+	add_child(Build.cyl(0.034, 0.11, dark, SPOUT_TIP - NECK * 0.057, Vector3(0, 0, 27), 14, "Neck"))
+	add_child(Build.cyl(0.040, 0.016, pale, SPOUT_TIP - NECK * 0.009, Vector3(0, 0, 27), 16, "NeckLip"))
+	add_child(Build.cyl(0.030, 0.004, hole, SPOUT_TIP, Vector3(0, 0, 27), 16, "NeckHole"))
+	_cap = Node3D.new()
+	_cap.name = "Cap"
+	add_child(_cap)
+	_cap.add_child(Build.cyl(0.046, 0.030, dark, Vector3.ZERO, Vector3.ZERO, 14, "CapDisc"))
+	_cap.add_child(Build.box(Vector3(0.075, 0.016, 0.016), pale, Vector3(0, 0.021, 0), Vector3.ZERO, "CapGrip"))
+	_strap = Build.cyl(0.005, 1.0, dark, Vector3.ZERO, Vector3.ZERO, 6, "Strap")
+	add_child(_strap)
+	_pose_cap()
+	# the level window, framed: both faces and the narrow end
+	var slots := [[Vector3(0.145, 0, 0.0835), Vector3(0.055, SLOT_H, 0.006)], [Vector3(0.145, 0, -0.0835), Vector3(0.055, SLOT_H, 0.006)],
+		[Vector3(0.181, 0, 0), Vector3(0.006, SLOT_H, 0.07)]]
 	for e in slots:
 		var at: Vector3 = e[0]
 		var sz: Vector3 = e[1]
-		add_child(Build.box(sz, pale, at + Vector3(0, SLOT_LOW + SLOT_H * 0.5, 0), Vector3.ZERO, "Slot"))
-		var lv := Build.box(Vector3(maxf(0.0105, sz.x - 0.008), SLOT_H, maxf(0.0105, sz.z - 0.008)), petrol, at, Vector3.ZERO, "Level")
+		var mid := at + Vector3(0, SLOT_LOW + SLOT_H * 0.5, 0)
+		var rim := Vector3(0.003 if sz.x < 0.01 else sz.x + 0.013, SLOT_H + 0.008, 0.003 if sz.z < 0.01 else sz.z + 0.013)
+		add_child(Build.box(rim, dark, mid, Vector3.ZERO, "SlotRim"))
+		add_child(Build.box(sz, pale, mid, Vector3.ZERO, "Slot"))
+		var lv := Build.box(Vector3(maxf(0.0105, sz.x - 0.010), SLOT_H, maxf(0.0105, sz.z - 0.010)), petrol, at, Vector3.ZERO, "Level")
 		add_child(lv)
 		_levels.append(lv)
-	_stream = Build.cyl(0.013, 1.0, ToonMat.make(Color(0.80, 0.12, 0.12), 0.0, 0.4, Color(0.25, 0.02, 0.02)), Vector3.ZERO, Vector3.ZERO, 8, "Stream")
-	_stream.top_level = true
-	_stream.visible = false
-	_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_stream)
+	_build_stream()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = Vector3(0.36, 0.52, 0.17)
 	cs.shape = sh
 	cs.position = Vector3(0, 0.26, 0)
 	add_child(cs)
+
+
+func _build_stream() -> void:
+	var wet := ToonMat.make(Color(0.80, 0.12, 0.12), 0.0, 0.4, Color(0.25, 0.02, 0.02))
+	for i in 7:
+		var rod := Build.cyl(0.014, 1.0, wet, Vector3.ZERO, Vector3.ZERO, 8, "Stream")
+		rod.top_level = true
+		rod.visible = false
+		rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rod)
+		_stream.append(rod)

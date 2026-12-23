@@ -1787,10 +1787,10 @@ func t_carry() -> void:
 	check(p.prompt_text.contains("pour"), "the filler offers to pour when you hold a can")
 	var f0 := c.fuel
 	key(KEY_E, true)
-	await wait(3.0)
+	await wait(3.5)            # the cap comes off first (List 5 no. 21), then 5 L a second
 	key(KEY_E, false)
 	await physics_frames(3)
-	log_line("poured %.1f L in 3 s; can now %.1f L" % [c.fuel - f0, full.litres])
+	log_line("poured %.1f L in 3.5 s; can now %.1f L" % [c.fuel - f0, full.litres])
 	check(c.fuel - f0 > 12.0 and full.litres < 6.0, "holding E pours the can into the tank")
 	check(p.held == full, "pouring keeps the can in your hands")
 
@@ -4580,6 +4580,73 @@ func t_station() -> void:
 	check(c.fuel > 20.0 and can.litres < 4.0 and st.flags.has("town_fuel_filled"), "the petrol goes into the van")
 	await shot("station_poured")
 	await _loot_and_mend(p1())
+
+
+## List 5 no. 21: under the shed drum's tap and at the van's filler the cap comes
+## off first, the neck is under the stream, the bar moves; let go and it is shut.
+func t_l5_fuel() -> void:
+	var p := p1()
+	var c := camper()
+	var house: HouseInterior = boot.builder.p2_interior
+	var src := house.drum
+	var can := FuelCan.create(0.0)
+	boot.world.add_child(can)
+	can.global_position = p.global_position + Vector3.UP
+	await place_player(p, src.to_global(Vector3(0, 0.1, 2.0)), 0.0)
+	p.pick_up(can)
+	await face_point(p, src.to_global(Vector3(0, 1.0, 0.75)), 1.1, src.global_basis.z)
+	await wait(0.5)
+	check(p.held == can and can._cap_k == 0.0, "the can is carried with its cap on")
+	await shot("fuel_tap_before")
+	key(KEY_E, true)
+	await physics_frames(12)
+	check(can._cap_k > 0.2 and can.litres <= 0.01, "the cap comes off before any petrol runs")
+	await wait(1.8)
+	var mouth := can.global_transform * FuelCan.SPOUT_TIP
+	var tap_end := src.to_global(FuelSource.TAP_END)
+	var seen := p.cam.unproject_position(mouth) / Vector2(p.cam.get_viewport().get_visible_rect().size)
+	log_line("under the tap: mouth %.3f m aside, %.2f m below, at %s of the view, %.1f L" % [Vector2(mouth.x - tap_end.x, mouth.z - tap_end.z).length(), tap_end.y - mouth.y, seen, can.litres])
+	check(can._cap_k == 1.0 and can._stream[0].visible and can.litres > 3.0, "the petrol runs into the open can")
+	check(seen.x > 0.25 and seen.x < 0.75 and seen.y > 0.2 and seen.y < 0.8, "the neck and the stream are in good view")
+	await shot("fuel_tap_running")
+	key(KEY_E, false)
+	await wait(0.7)
+	check(can._cap_k == 0.0 and not can._stream[0].visible, "let go: the stream stops, the cap is on")
+	await shot("fuel_tap_after")
+	# into the van
+	can.litres = 15.0
+	can._update_mass()
+	c.fuel = 10.0
+	c.set_parking_brake(true)
+	await face_point(p, c.filler_point(), 1.3, -c.global_basis.x)
+	await wait(0.6)
+	await shot("fuel_van_before")
+	key(KEY_E, true)
+	await wait(1.6)
+	log_line("at the van: lip %.2f m from the neck, tank %.1f L, can %.1f L" % [can._lip().distance_to(c.filler_point()), c.fuel, can.litres])
+	check(can._stream[0].visible and c.fuel > 13.0 and p.held == can, "the petrol runs from the can into the van's neck")
+	await shot("fuel_van_running")
+	key(KEY_E, false)
+	await wait(0.8)
+	check(can._cap_k == 0.0 and not can._stream[0].visible, "let go at the van: the can is shut again")
+	await shot("fuel_van_after")
+	p.drop_held()
+	can.queue_free()
+	# a drum rolled up beside the van: its hose reaches the neck
+	var drum := FuelDrum.create_drum(30.0)
+	boot.world.add_child(drum)
+	drum.global_position = c.filler_stand() - c.global_basis.x * 0.1 - c.global_basis.z * 1.0 + Vector3.UP * 0.1
+	await wait(0.6)
+	await face_point(p, c.filler_point(), 1.5, -c.global_basis.x)
+	var was := c.fuel
+	key(KEY_E, true)
+	await wait(1.6)
+	await shot("fuel_drum_running")
+	check(c.fuel > was + 3.0 and drum._stream[0].visible, "the drum is pumped into the van through its hose")
+	key(KEY_E, false)
+	await wait(0.4)
+	drum.queue_free()
+	await physics_frames(2)
 
 
 ## The shop's reward (the user, 2026-12-23): in through the broken window, the
