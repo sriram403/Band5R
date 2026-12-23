@@ -57,7 +57,7 @@ Catalog of the rest: `D:\mine\Agentics\Skills\README.md`.
 ## 5. Rules that bite here
 - **Talk to the user:** plain everyday words, **NO technical detail** (no file, function, branch, commit, or tool names) — **EXCEPT always give the exact clickable launcher / folder path (`Play.bat`) to play-test what you built!** — **NO emoji**, every update opens with **time left on the current task** + model & level, choices in ONE marked **`Your call:`** block (A / B + pick).
 - **Half-hour report while working** (the user's rule, 2026-12-08): every **30 minutes** on any job over 30 min, 3–5 plain bullets (`Past half hour -> Now -> Next half hour -> Need from you`). Use `schedule` (1800 s) so you never miss it!
-- **GitHub push account:** `sriram403` is the PC's default and this repo is tied to it (2026-12-24): just push, never switch accounts.
+- **GitHub push account:** `sriram403` is the PC's default and this repo is tied to it (2026-12-24): just push, no switching needed.
 - **Watch every run** while it runs; **resume from the failed step**; **test bench after 2–3 failed fixes**.
 - **No merge into `main`, no push, no deletes without user OK** (commit by exact file name `git add -- <files>` with `Co-Authored-By: Gemini 4 Neon <noreply@google.com>`).
 - **Nothing on C:.** Keep `TODO.md`, `ROUGH_NOTES.md`, `CHANGE_LEDGER.md`, `POLISH.md`, and this file's LIVE STATUS current.
