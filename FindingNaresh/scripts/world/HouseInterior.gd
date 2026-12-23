@@ -13,6 +13,14 @@ var battery_pack: BatteryPack
 var fuel_can: FuelCan
 var coolant_jug: CoolantJug
 var drum: FuelSource
+var _decor: Node3D                 ## the still parts, joined into a few meshes
+var _swings := {}                  ## door name -> the tween turning it
+var _settling: Array = []          ## doors at rest, not solid yet
+
+const WHITE := Color(0.90, 0.90, 0.92)
+const COAL := Color(0.17, 0.17, 0.19)
+const RED := Color(0.80, 0.07, 0.06)
+const WALL_H := 6.2
 
 
 func _ready() -> void:
@@ -20,70 +28,26 @@ func _ready() -> void:
 
 
 func _part(size: Vector3, pos: Vector3, color: Color, nm: String) -> StaticBody3D:
-	var part := Build.solid_box(size, ToonMat.make(color), pos, Vector3.ZERO, nm)
+	var part := Build.solid_box(size, _mat(color), pos, Vector3.ZERO, nm)
 	add_child(part)
 	return part
 
 
 func _build() -> void:
-	var wall := Color(0.80, 0.86, 0.90)
-	var inside := Color(0.86, 0.82, 0.72)
-	var wood := Color(0.43, 0.30, 0.21)
-	_part(Vector3(10.4, 0.35, 8.4), Vector3(0, -0.18, 0), inside, "GroundFloor")
-	# Front opening, front door and three remaining walls.
-	# The upstairs left bay has an actual opening from y=3.9 to 5.4.
-	_part(Vector3(4.1, 3.9, 0.3), Vector3(-3.15, 1.95, 4), wall, "FrontLeftLow")
-	_part(Vector3(4.1, 0.8, 0.3), Vector3(-3.15, 5.8, 4), wall, "FrontLeftHigh")
-	_part(Vector3(1.7, 1.5, 0.3), Vector3(-4.3, 4.65, 4), wall, "WindowLeftJamb")
-	_part(Vector3(0.8, 1.5, 0.3), Vector3(-1.5, 4.65, 4), wall, "WindowRightJamb")
-	_part(Vector3(4.1, 6.2, 0.3), Vector3(3.15, 3.1, 4), wall, "FrontRight")
-	_part(Vector3(2.2, 3.8, 0.3), Vector3(0, 4.3, 4), wall, "FrontOverDoor")
-	_part(Vector3(10.4, 6.2, 0.3), Vector3(0, 3.1, -4), wall, "BackWall")
-	for x in [-5.1, 5.1]:
-		_part(Vector3(0.3, 6.2, 8.3), Vector3(x, 3.1, 0), wall, "SideWall")
+	var wall := WHITE
+	var inside := Color(0.66, 0.66, 0.69)
+	var wood := Color(0.34, 0.34, 0.37)
+	_decor = Node3D.new()
+	_decor.name = "Decor"
+	add_child(_decor)
+	_shell(inside)
 	_build_stairs(inside, wood, wall)
-	_part(Vector3(10.8, 0.3, 8.8), Vector3(0, 6.35, 0), Color(0.37, 0.39, 0.44), "Roof")
-	# Four slim blue frame pieces leave a clear sightline to the road.
-	var blue := ToonMat.make(Color(0.36, 0.60, 0.78))
-	for x in [-3.35, -1.65]:
-		add_child(Build.box(Vector3(0.09, 1.45, 0.08), blue, Vector3(x, 4.65, 4.19), Vector3.ZERO, "WindowFrame"))
-	for y in [3.93, 5.38]:
-		add_child(Build.box(Vector3(1.78, 0.08, 0.08), blue, Vector3(-2.5, y, 4.19), Vector3.ZERO, "WindowFrame"))
-	_part(Vector3(2.4, 0.8, 1.1), Vector3(-3.4, 3.65, -1.8), wood, "UpstairsDesk")
-	var map_on_desk := Build.box(Vector3(0.75, 0.02, 0.55), ToonMat.make(Color(0.94, 0.88, 0.66)),
-		Vector3(-3.9, 4.08, -1.7), Vector3.ZERO, "PaperMapOnDesk")
-	add_child(map_on_desk)
-	# the one paper map (puzzle #2): taken from here, then always in someone's pocket
-	var desk := Build.interact_area(Vector3(0.9, 0.55, 0.5), Vector3(-3.9, 4.15, -0.95),
-		"Take the paper map", func(p):
-			var ms = get_tree().current_scene.get("map_state")
-			# only -1 is "on the desk"; -2 is the map fallen at the watchtower (#7, review #9: one owner value)
-			if ms != null and (ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)):
-				ms.holder = p.index
-				ms.changed.emit()
-				map_on_desk.visible = false
-				Sfx.play3d("paper_close", p.global_position + Vector3.UP, -2.0)
-				p.say("The paper map. Naresh has pencilled a ring round the windmill. It's yours to carry now: M opens it.", 6.0),
-		"MapDesk")
-	desk.set_meta("prompt_fn", func(_p) -> String:
-		var ms = get_tree().current_scene.get("map_state")
-		map_on_desk.visible = ms == null or ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)
-		return "Take the paper map" if map_on_desk.visible else "")
-	add_child(desk)
-	add_child(Build.box(Vector3(0.42, 0.12, 0.55), ToonMat.make(Color(0.36, 0.26, 0.18)),
-		Vector3(-2.8, 4.1, -1.7), Vector3.ZERO, "HouseJournal"))
-	add_child(Build.interact_area(Vector3(0.65, 0.55, 0.5), Vector3(-2.8, 4.15, -0.95),
-		"Read the travel journal note", func(p):
-			p.say("The travel journal is kept in the camper. Three Memory Fragments make one Rose; writing a save spends one Rose. There are no automatic checkpoints.", 10.0),
-		"JournalNote"))
-	_part(Vector3(1.6, 2.5, 0.16), Vector3(0, 1.25, 4.12), wood, "FrontDoor")
-	# the use zone wraps both faces, so the door opens from inside as well
-	var handle := Build.interact_area(Vector3(2.0, 2.6, 1.3), Vector3(0, 1.3, 4.12),
-		"Open front door", func(_p):
-			front_open = not front_open
-			_show_doors(),
-		"FrontDoorHandle")
-	add_child(handle)
+	_outside()
+	_downstairs()
+	_upstairs()
+	# the front door opens outward: nobody stands in its way in the narrow hall
+	_door("FrontDoor", "Front door", Vector3(-0.64, 0.02, 4.02), 1.28, 2.32, 1.0, -108.0,
+		func(): front_open = not front_open)
 	# Kitchen drawer reveals a physical packet that can be carried and fitted.
 	_part(Vector3(2.8, 1.0, 0.85), Vector3(-3.0, 0.5, -2.7), wood, "KitchenCounter")
 	_build_drawer()
@@ -97,14 +61,14 @@ func _build() -> void:
 	_part(Vector3(5.2, 3.2, 0.25), Vector3(sx, 1.6, -3), shed_wall, "ShedBack")
 	for x in [sx - 1.8, sx + 1.8]:
 		_part(Vector3(1.5, 3.2, 0.25), Vector3(x, 1.6, 3), Color(0.86, 0.87, 0.88), "ShedFront")
-	_part(Vector3(1.5, 2.5, 0.14), Vector3(sx, 1.25, 3.1), wood, "ShedDoor")
-	var shed_handle := Build.interact_area(Vector3(1.7, 2.6, 1.3), Vector3(sx, 1.3, 3.1),
-		"Open shed door", func(_p):
-			shed_open = not shed_open
-			_show_doors(),
-		"ShedDoorHandle")
-	add_child(shed_handle)
+	# a pair of doors that fold right back against the front, wide enough for a can
+	_part(Vector3(2.1, 0.6, 0.23), Vector3(sx, 2.82, 3), wood, "ShedLintel")
+	for side in [1.0, -1.0]:
+		_door("ShedDoor" if side > 0.0 else "ShedDoorRight", "Shed door", Vector3(sx - side * 1.04, 0.05, 3.17), 1.03, 2.44, side, -side * 160.0,
+			func(): shed_open = not shed_open)
 	P2Garage.build(self, sx)
+	Build.join(_decor)
+	_show_doors(true)
 	drum = FuelSource.new()
 	drum.name = "FuelDrum"
 	add_child(drum)
@@ -132,7 +96,7 @@ func from_dict(d: Dictionary) -> void:
 	shed_open = bool(d.get("shed_open", false))
 	drawer_open = bool(d.get("drawer_open", false))
 	drum.litres = float(d.get("drum_litres", drum.litres))
-	_show_doors()
+	_show_doors(true)
 	if drawer_open:
 		get_node("BatteryDrawer").position.z = DRAWER_OUT
 		_retire_drawer_handle()
@@ -224,14 +188,356 @@ func _place_batteries() -> void:
 	battery_pack.reset_physics_interpolation()
 
 
-## Doors and their prompts follow the open/closed state.
-func _show_doors() -> void:
-	for pair in [["FrontDoor", front_open, "front door"], ["ShedDoor", shed_open, "shed door"]]:
-		var door := get_node(pair[0]) as StaticBody3D
-		var open: bool = pair[1]
-		door.visible = not open
-		door.collision_layer = 0 if open else 1
-		get_node(pair[0] + "Handle").set_meta("prompt", ("Close " if open else "Open ") + pair[2])
+## A door leaf on its hinge: panels, a handle on both faces and a use zone that
+## moves with it. `side` +1: hinged on its left, seen from outside.
+func _door(nm: String, label: String, hinge: Vector3, w: float, h: float, side: float, swing: float, toggle: Callable) -> void:
+	var leaf := StaticBody3D.new()
+	leaf.name = nm
+	leaf.position = hinge
+	leaf.set_meta("swing", swing)
+	add_child(leaf)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(w, h, 0.06)
+	cs.shape = shape
+	cs.position = Vector3(side * w * 0.5, h * 0.5, 0)
+	leaf.add_child(cs)
+	var dark := _mat(COAL)
+	var trim := _mat(Color(0.30, 0.30, 0.33))
+	var steel := _mat(Color(0.75, 0.76, 0.79))
+	leaf.add_child(Build.box(shape.size, dark, cs.position, Vector3.ZERO, "Leaf"))
+	for z in [-1.0, 1.0]:
+		for y in [0.27, 0.73]:
+			leaf.add_child(Build.box(Vector3(w - 0.34, h * 0.36, 0.02), trim, Vector3(side * w * 0.5, h * y, z * 0.035), Vector3.ZERO, "Panel"))
+		leaf.add_child(Build.box(Vector3(0.06, 0.2, 0.015), steel, Vector3(side * (w - 0.09), 1.04, z * 0.036), Vector3.ZERO, "Plate"))
+		leaf.add_child(Build.box(Vector3(0.03, 0.03, 0.07), steel, Vector3(side * (w - 0.09), 1.08, z * 0.075), Vector3.ZERO, "HandleStem"))
+		leaf.add_child(Build.box(Vector3(0.15, 0.026, 0.026), steel, Vector3(side * (w - 0.14), 1.08, z * 0.112), Vector3.ZERO, "HandleBar"))
+	for y in [0.25, h - 0.25]:
+		leaf.add_child(Build.cyl(0.018, 0.14, steel, Vector3(0, y, 0.035), Vector3.ZERO, 8, "Hinge"))
+	Build.join(leaf)
+	var zone := Build.interact_area(Vector3(w, h, 0.36), cs.position, "Open " + label.to_lower(), func(_p):
+		toggle.call()
+		_show_doors(), "Handle")
+	leaf.add_child(zone)
+
+
+## Doors and their prompts follow the open/closed state; `now` puts them there
+## at once (a loaded save), otherwise they swing on their hinges.
+func _show_doors(now := false) -> void:
+	for row in [["FrontDoor", front_open, "front door"], ["ShedDoor", shed_open, "shed door"], ["ShedDoorRight", shed_open, "shed door"]]:
+		var door := get_node(row[0]) as StaticBody3D
+		var open: bool = row[1]
+		var to: float = deg_to_rad(float(door.get_meta("swing"))) if open else 0.0
+		door.get_node("Handle").set_meta("prompt", ("Close " if open else "Open ") + row[2])
+		if _swings.has(door.name):
+			(_swings[door.name] as Tween).kill()
+			_swings.erase(door.name)
+		if now:
+			door.rotation.y = to
+			door.reset_physics_interpolation()
+			door.collision_layer = 1
+			continue
+		if is_equal_approx(door.rotation.y, to):
+			continue
+		# it passes anyone in its way while it moves, and is solid again at rest
+		door.collision_layer = 0
+		var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		_swings[door.name] = tw
+		tw.tween_property(door, "rotation:y", to, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func():
+			_swings.erase(door.name)
+			_settling.append(door))
+		if row[0] != "ShedDoorRight":
+			Sfx.play3d("door_open" if open else "door_close", door.global_position + Vector3.UP, -6.0)
+
+
+## A door that has stopped turns solid once nobody stands in it.
+func _physics_process(_dt: float) -> void:
+	for door in _settling.duplicate():
+		if _swings.has(door.name):
+			_settling.erase(door)
+			continue
+		var cs := door.get_child(0) as CollisionShape3D
+		for ch in door.get_children():
+			if ch is CollisionShape3D:
+				cs = ch
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = cs.shape
+		q.transform = cs.global_transform
+		q.collision_mask = 2
+		if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			door.collision_layer = 1
+			_settling.erase(door)
+
+
+func _mat(c: Color) -> StandardMaterial3D:
+	return ToonMat.make(c, 0.0)
+
+
+## A still block of the house or its furniture; solid ones block the way.
+func _block(size: Vector3, pos: Vector3, c: Color, solid := false, rot := Vector3.ZERO, nm := "Block") -> void:
+	_decor.add_child(Build.solid_box(size, _mat(c), pos, rot, nm) if solid else Build.box(size, _mat(c), pos, rot, nm))
+
+
+## One outer wall, in pieces that meet edge to edge and never overlap (two faces
+## in one plane flicker). `cols`: [from, to, [[hole bottom, hole top], ...]].
+func _wall(along_x: bool, at: float, cols: Array, nm: String) -> void:
+	for c in cols:
+		var y := -0.04
+		for hole in c[2] + [[WALL_H, WALL_H]]:
+			if hole[0] > y + 0.001:
+				var w: float = c[1] - c[0]
+				var mid: float = (c[0] + c[1]) * 0.5
+				var h: float = hole[0] - y
+				_block(Vector3(w, h, 0.3) if along_x else Vector3(0.3, h, w),
+					Vector3(mid, y + h * 0.5, at) if along_x else Vector3(at, y + h * 0.5, mid), WHITE, true, Vector3.ZERO, nm)
+			y = hole[1]
+
+
+## Frame, bars, sill and glass of a window; `n` points outside, `mid` is on the
+## wall's middle plane. No glass in the one P2 watches the lane from.
+func _window(mid: Vector3, w: float, h: float, n: Vector3, glass := true) -> void:
+	var win := Node3D.new()
+	win.name = "Window"
+	win.position = mid
+	win.rotation.y = atan2(n.x, n.z)
+	_decor.add_child(win)
+	var trim := _mat(Color(0.36, 0.36, 0.39))
+	for face in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			win.add_child(Build.box(Vector3(0.1, h + 0.2, 0.05), trim, Vector3(sx * (w * 0.5 + 0.045), 0, face * 0.17), Vector3.ZERO, "Side"))
+		win.add_child(Build.box(Vector3(w, 0.1, 0.05), trim, Vector3(0, h * 0.5 + 0.045, face * 0.17), Vector3.ZERO, "Head"))
+		win.add_child(Build.box(Vector3(w + 0.3, 0.06, 0.2), trim, Vector3(0, -h * 0.5 - 0.02, face * 0.24), Vector3.ZERO, "Sill"))
+	# curtains drawn back, inside
+	for sx in [-1.0, 1.0]:
+		win.add_child(Build.box(Vector3(0.26, h + 0.3, 0.07), _mat(Color(0.52, 0.52, 0.56)), Vector3(sx * (w * 0.5 + 0.2), 0, -0.25), Vector3.ZERO, "Curtain"))
+	win.add_child(Build.box(Vector3(w + 0.9, 0.035, 0.035), _mat(COAL), Vector3(0, h * 0.5 + 0.19, -0.25), Vector3.ZERO, "CurtainRod"))
+	if not glass:
+		return
+	win.add_child(Build.box(Vector3(0.05, h, 0.05), trim, Vector3.ZERO, Vector3.ZERO, "BarV"))
+	win.add_child(Build.box(Vector3(w, 0.05, 0.045), trim, Vector3(0, h * 0.12, 0), Vector3.ZERO, "BarH"))
+	var pane := StandardMaterial3D.new()
+	pane.albedo_color = Color(0.78, 0.82, 0.87, 0.2)
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pane.roughness = 0.2
+	win.add_child(Build.solid_box(Vector3(w, h, 0.012), pane, Vector3.ZERO, Vector3.ZERO, "Glass"))
+
+
+func _lamp(at: Vector3, energy: float, reach: float) -> void:
+	var l := OmniLight3D.new()
+	l.name = "RoomLight"
+	l.position = at
+	l.light_color = Color(1.0, 0.88, 0.72)
+	l.light_energy = energy
+	l.omni_range = reach
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 60.0
+	l.distance_fade_length = 20.0
+	add_child(l)
+
+
+## Floor, four walls with real window openings, ceiling and pitched roof.
+func _shell(inside: Color) -> void:
+	_block(Vector3(10.4, 0.35, 8.4), Vector3(0, -0.18, 0), inside, true, Vector3.ZERO, "GroundFloor")
+	_wall(true, 4.0, [[-4.95, -3.35, []], [-3.35, -1.65, [[1.05, 2.3], [3.9, 5.4]]], [-1.65, -0.74, []],
+		[-0.74, 0.74, [[-0.04, 2.42]]], [0.74, 1.75, []], [1.75, 3.25, [[1.05, 2.3], [4.2, 5.4]]], [3.25, 4.95, []]], "FrontWall")
+	_wall(true, -4.0, [[-4.95, -4.1, []], [-4.1, -2.7, [[1.5, 2.5], [4.5, 5.55]]], [-2.7, 4.95, []]], "BackWall")
+	_wall(false, -5.1, [[-4.15, -0.9, []], [-0.9, 0.4, [[4.2, 5.4]]], [0.4, 1.0, []], [1.0, 2.2, [[1.2, 2.3]]], [2.2, 4.15, []]], "SideWall")
+	_wall(false, 5.1, [[-4.15, 4.15, []]], "SideWall")
+	_block(Vector3(10.3, 0.2, 8.1), Vector3(0, 6.24, 0), WHITE, true, Vector3.ZERO, "Ceiling")
+	_window(Vector3(-2.5, 1.675, 4), 1.7, 1.25, Vector3.BACK)
+	_window(Vector3(-2.5, 4.65, 4), 1.7, 1.5, Vector3.BACK, false)
+	_window(Vector3(2.5, 1.675, 4), 1.5, 1.25, Vector3.BACK)
+	_window(Vector3(2.5, 4.8, 4), 1.5, 1.2, Vector3.BACK)
+	_window(Vector3(-3.4, 2.0, -4), 1.4, 1.0, Vector3.FORWARD)
+	_window(Vector3(-3.4, 5.025, -4), 1.4, 1.05, Vector3.FORWARD)
+	_window(Vector3(-5.1, 4.8, -0.25), 1.3, 1.2, Vector3.LEFT)
+	_window(Vector3(-5.1, 1.75, 1.6), 1.2, 1.1, Vector3.LEFT)
+	# the front door's frame, in the wall
+	for x in [-0.695, 0.695]:
+		_block(Vector3(0.09, 2.42, 0.34), Vector3(x, 1.2, 4.0), Color(0.55, 0.55, 0.58), true, Vector3.ZERO, "DoorPost")
+	_block(Vector3(1.3, 0.07, 0.34), Vector3(0, 2.385, 4.0), Color(0.55, 0.55, 0.58), false, Vector3.ZERO, "DoorHead")
+
+
+func _outside() -> void:
+	var rise := HomeYard.roof(_decor, Vector3(0, WALL_H, 0), 10.5, 8.3, 0.5)
+	_block(Vector3(0.8, 2.4, 0.8), Vector3(-1.3, WALL_H + rise - 0.3, -1.4), Color(0.5, 0.5, 0.53), false, Vector3.ZERO, "Chimney")
+	_block(Vector3(1.0, 0.16, 1.0), Vector3(-1.3, WALL_H + rise + 0.95, -1.4), COAL, false, Vector3.ZERO, "ChimneyCap")
+	# porch roof on two brackets, a lamp and a letter box by the door
+	_block(Vector3(2.5, 0.12, 1.5), Vector3(0, 2.95, 4.86), COAL, false, Vector3(10, 0, 0), "PorchRoof")
+	for x in [-1.1, 1.1]:
+		_block(Vector3(0.08, 0.08, 1.35), Vector3(x, 2.6, 4.62), Color(0.55, 0.55, 0.58), false, Vector3(-38, 0, 0), "PorchBracket")
+	_block(Vector3(0.14, 0.24, 0.14), Vector3(1.0, 2.05, 4.23), Color(0.95, 0.93, 0.88), false, Vector3.ZERO, "PorchLamp")
+	_block(Vector3(0.3, 0.36, 0.12), Vector3(1.25, 1.3, 4.21), COAL, false, Vector3.ZERO, "LetterBox")
+	_lamp(Vector3(1.0, 2.05, 4.6), 0.8, 4.5)
+	# downpipes at the front corners
+	for x in [-5.12, 5.12]:
+		_decor.add_child(Build.cyl(0.05, 6.0, _mat(Color(0.5, 0.5, 0.53)), Vector3(x, 3.1, 4.21), Vector3.ZERO, 10, "Downpipe"))
+
+
+## Kitchen at the back, a table in the middle, a sofa by the side window and the
+## things you leave by a front door. The way from kitchen to door to stairs is free.
+func _downstairs() -> void:
+	var mid := Color(0.52, 0.52, 0.56)
+	var pale := Color(0.84, 0.84, 0.87)
+	# behind the counter: a raised shelf to the wall, with what is used every day
+	_block(Vector3(2.78, 1.2, 0.72), Vector3(-3.0, 0.6, -3.489), pale, true, Vector3.ZERO, "BackShelf")
+	for k in 3:
+		_decor.add_child(Build.cyl(0.06, 0.17 + 0.04 * k, _mat(mid), Vector3(-4.1 + 0.16 * k, 1.29 + 0.02 * k, -3.4), Vector3.ZERO, 12, "Jar"))
+	_decor.add_child(Build.cyl(0.11, 0.2, _mat(COAL), Vector3(-1.95, 1.3, -3.35), Vector3.ZERO, 14, "Kettle"))
+	for at in [Vector3(-4.05, 1.05, -2.5), Vector3(-3.92, 1.05, -2.68)]:
+		_decor.add_child(Build.cyl(0.04, 0.1, _mat(pale), at, Vector3.ZERO, 12, "Mug"))
+	_block(Vector3(0.4, 0.03, 0.26), Vector3(-1.95, 1.016, -2.65), pale, false, Vector3(0, 12, 0), "BreadBoard")
+	_block(Vector3(0.24, 0.12, 0.12), Vector3(-1.95, 1.09, -2.65), mid, false, Vector3(0, 12, 0), "Loaf")
+	# cooker and fridge
+	_block(Vector3(0.7, 0.92, 0.68), Vector3(-1.13, 0.46, -3.5), pale, true, Vector3.ZERO, "Cooker")
+	_block(Vector3(0.54, 0.4, 0.02), Vector3(-1.13, 0.42, -3.152), COAL, false, Vector3.ZERO, "OvenDoor")
+	for x in [-1.3, -0.96]:
+		_decor.add_child(Build.cyl(0.11, 0.02, _mat(COAL), Vector3(x, 0.93, -3.45), Vector3.ZERO, 16, "Ring"))
+	_decor.add_child(Build.cyl(0.12, 0.15, _mat(mid), Vector3(-0.96, 1.015, -3.45), Vector3.ZERO, 16, "Pot"))
+	_block(Vector3(0.72, 1.8, 0.7), Vector3(-0.3, 0.9, -3.48), Color(0.9, 0.9, 0.92), true, Vector3.ZERO, "Fridge")
+	_block(Vector3(0.7, 0.015, 0.01), Vector3(-0.3, 1.2, -3.126), COAL, false, Vector3.ZERO, "FridgeGap")
+	_block(Vector3(0.03, 0.4, 0.04), Vector3(-0.58, 0.95, -3.11), COAL, false, Vector3.ZERO, "FridgeHandle")
+	# the table, one chair pushed back, the other tucked in
+	_table(Vector3(1.55, 0, -1.3), Vector2(1.4, 0.8), 0.74, mid)
+	_chair(Vector3(0.95, 0, -0.6), 168.0)
+	_chair(Vector3(1.75, 0, -2.0), 4.0)
+	_decor.add_child(Build.cyl(0.13, 0.02, _mat(pale), Vector3(1.0, 0.755, -1.1), Vector3.ZERO, 18, "Plate"))
+	_decor.add_child(Build.cyl(0.04, 0.1, _mat(COAL), Vector3(1.3, 0.79, -1.15), Vector3.ZERO, 12, "Mug"))
+	_block(Vector3(0.34, 0.012, 0.25), Vector3(1.85, 0.75, -1.4), pale, false, Vector3(0, 17, 0), "Newspaper")
+	_decor.add_child(Build.cyl(0.008, 0.9, _mat(COAL), Vector3(1.55, 2.62, -1.3), Vector3.ZERO, 6, "Cord"))
+	_decor.add_child(Build.cone(0.24, 0.2, _mat(COAL), Vector3(1.55, 2.1, -1.3), Vector3.ZERO, 18, "LampShade"))
+	_lamp(Vector3(1.0, 1.95, -0.9), 1.1, 7.0)
+	# the sofa under the side window, a rug and a low table with a book
+	_block(Vector3(0.85, 0.42, 1.9), Vector3(-4.5, 0.21, 1.6), mid, true, Vector3.ZERO, "SofaSeat")
+	_block(Vector3(0.24, 0.45, 1.9), Vector3(-4.8, 0.645, 1.6), mid, false, Vector3.ZERO, "SofaBack")
+	for z in [0.55, 2.65]:
+		_block(Vector3(0.9, 0.62, 0.2), Vector3(-4.5, 0.31, z), Color(0.46, 0.46, 0.5), true, Vector3.ZERO, "SofaArm")
+	_block(Vector3(0.14, 0.36, 0.4), Vector3(-4.56, 0.62, 2.2), pale, false, Vector3(0, 8, -18), "Cushion")
+	_block(Vector3(0.5, 0.05, 0.9), Vector3(-4.38, 0.446, 1.05), COAL, false, Vector3(0, 6, 0), "Blanket")
+	_block(Vector3(1.9, 0.016, 2.3), Vector3(-3.1, 0.004, 1.7), COAL, false, Vector3(0, 3, 0), "Rug")
+	# by the front door: mat, coats on their hooks, boots
+	_block(Vector3(0.9, 0.02, 0.55), Vector3(0, 0.006, 3.4), Color(0.3, 0.3, 0.33), false, Vector3.ZERO, "DoorMat")
+	_block(Vector3(0.62, 0.08, 0.03), Vector3(1.17, 1.8, 3.834), mid, false, Vector3.ZERO, "HookBoard")
+	_block(Vector3(0.26, 0.95, 0.12), Vector3(1.03, 1.3, 3.75), COAL, false, Vector3(0, 0, 2), "Coat")
+	_block(Vector3(0.24, 0.8, 0.1), Vector3(1.33, 1.37, 3.76), pale, false, Vector3(0, 0, -2), "Coat")
+	for k in 2:
+		_block(Vector3(0.1, 0.24, 0.12), Vector3(1.05 + 0.15 * k, 0.12, 3.72), COAL, false, Vector3(0, 9 * k, 0), "Boot")
+		_block(Vector3(0.1, 0.08, 0.26), Vector3(1.05 + 0.15 * k, 0.04, 3.65), COAL, false, Vector3(0, 9 * k, 0), "BootFoot")
+	# photographs up the side of the stairs
+	for k in 3:
+		_block(Vector3(0.03, 0.34, 0.27), Vector3(2.734, 1.5 + 0.06 * (k % 2), 0.5 - 0.5 * k), COAL, false, Vector3.ZERO, "PhotoFrame")
+		_block(Vector3(0.01, 0.26, 0.19), Vector3(2.716, 1.5 + 0.06 * (k % 2), 0.5 - 0.5 * k), pale, false, Vector3.ZERO, "Photo")
+
+
+func _table(at: Vector3, size: Vector2, h: float, c: Color) -> void:
+	_block(Vector3(size.x, 0.05, size.y), at + Vector3(0, h - 0.025, 0), c, true, Vector3.ZERO, "TableTop")
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			_block(Vector3(0.06, h - 0.05, 0.06), at + Vector3(x * (size.x * 0.5 - 0.06), (h - 0.05) * 0.5, z * (size.y * 0.5 - 0.06)), c, false, Vector3.ZERO, "Leg")
+
+
+## A chair whose back is at +Z of itself; only the seat is solid.
+func _chair(at: Vector3, yaw: float) -> void:
+	var c := Node3D.new()
+	c.name = "Chair"
+	c.position = at
+	c.rotation_degrees.y = yaw
+	_decor.add_child(c)
+	var m := _mat(COAL)
+	c.add_child(Build.solid_box(Vector3(0.42, 0.05, 0.42), m, Vector3(0, 0.45, 0), Vector3.ZERO, "Seat"))
+	for x in [-0.185, 0.185]:
+		c.add_child(Build.box(Vector3(0.04, 0.42, 0.04), m, Vector3(x, 0.21, -0.185), Vector3.ZERO, "Leg"))
+		c.add_child(Build.box(Vector3(0.04, 0.42, 0.04), m, Vector3(x, 0.21, 0.185), Vector3.ZERO, "Leg"))
+		c.add_child(Build.box(Vector3(0.04, 0.45, 0.04), m, Vector3(x, 0.7, 0.185), Vector3.ZERO, "Post"))
+	for y in [0.65, 0.85]:
+		c.add_child(Build.box(Vector3(0.33, 0.08, 0.025), m, Vector3(0, y, 0.185), Vector3.ZERO, "Slat"))
+
+
+## A bedroom with the desk under the back window: the map and the journal lie
+## open in the light of the one red lamp in the house.
+func _upstairs() -> void:
+	var f := UP - 0.005                # the floor's top
+	var mid := Color(0.52, 0.52, 0.56)
+	var pale := Color(0.84, 0.84, 0.87)
+	var paper := Color(0.95, 0.94, 0.90)
+	_table(Vector3(-3.4, f, -3.45), Vector2(1.9, 0.78), 0.75, mid)
+	_block(Vector3(0.44, 0.5, 0.66), Vector3(-2.74, f + 0.45, -3.47), mid, false, Vector3.ZERO, "DeskDrawers")
+	for y in [0.32, 0.55]:
+		_block(Vector3(0.38, 0.19, 0.02), Vector3(-2.74, f + y, -3.135), pale, false, Vector3.ZERO, "DeskDrawer")
+	_chair(Vector3(-3.36, f, -2.78), 14.0)
+	var top := f + 0.75
+	# the lamp: foot, stem and a shade that throws its light down on the papers
+	_decor.add_child(Build.cyl(0.09, 0.03, _mat(COAL), Vector3(-3.4, top + 0.015, -3.7), Vector3.ZERO, 16, "LampFoot"))
+	_decor.add_child(Build.cyl(0.012, 0.36, _mat(COAL), Vector3(-3.4, top + 0.2, -3.7), Vector3.ZERO, 8, "LampStem"))
+	_decor.add_child(Build.cone(0.17, 0.18, ToonMat.make(RED, 0.0, 0.9, Color(0.35, 0.02, 0.02)), Vector3(-3.4, top + 0.45, -3.66), Vector3.ZERO, 20, "DeskLampShade"))
+	_decor.add_child(Build.sphere(0.045, ToonMat.make(Color(1, 0.95, 0.85), 0.0, 0.9, Color(1, 0.9, 0.7)), Vector3(-3.4, top + 0.35, -3.66), Vector3.ONE, "Bulb"))
+	_lamp(Vector3(-3.4, top + 0.42, -3.3), 1.5, 4.5)
+	# a shelf of books, a wardrobe, the bed under the front window and a suitcase
+	_block(Vector3(0.3, 1.5, 0.9), Vector3(-4.8, f + 0.75, -1.75), mid, true, Vector3.ZERO, "BookCase")
+	for r in 3:
+		for k in 5:
+			_block(Vector3(0.05, 0.22 + 0.03 * ((k * 2 + r) % 3), 0.05 + 0.02 * ((k + r) % 2)),
+				Vector3(-4.63, f + 0.3 + 0.42 * r, -2.08 + 0.11 * k + 0.05 * r), COAL if (k + r) % 3 else pale, false, Vector3.ZERO, "Book")
+	_block(Vector3(0.58, 1.95, 1.2), Vector3(-4.66, f + 0.975, 1.75), mid, true, Vector3.ZERO, "Wardrobe")
+	_block(Vector3(0.01, 1.8, 0.015), Vector3(-4.366, f + 0.98, 1.75), COAL, false, Vector3.ZERO, "WardrobeGap")
+	for z in [1.67, 1.83]:
+		_block(Vector3(0.03, 0.16, 0.025), Vector3(-4.355, f + 1.0, z), COAL, false, Vector3.ZERO, "WardrobeHandle")
+	_block(Vector3(2.0, 0.3, 1.0), Vector3(1.65, f + 0.15, 3.22), COAL, true, Vector3.ZERO, "BedFrame")
+	_block(Vector3(1.94, 0.2, 0.94), Vector3(1.65, f + 0.4, 3.22), Color(0.9, 0.9, 0.92), true, Vector3.ZERO, "Mattress")
+	_block(Vector3(1.3, 0.1, 1.02), Vector3(1.36, f + 0.5, 3.2), mid, false, Vector3(0, 3, 1), "Duvet")
+	_block(Vector3(0.36, 0.13, 0.6), Vector3(2.38, f + 0.56, 3.24), WHITE, false, Vector3(0, -6, 8), "Pillow")
+	_block(Vector3(0.7, 0.24, 0.46), Vector3(4.2, f + 0.12, 3.4), COAL, true, Vector3(0, 14, 0), "Suitcase")
+	_block(Vector3(1.9, 0.016, 1.5), Vector3(-2.7, f + 0.009, -0.6), Color(0.42, 0.42, 0.46), false, Vector3(0, -4, 0), "Rug")
+	_lamp(Vector3(0.2, 5.6, 0.6), 0.6, 6.0)
+	# --- the paper map, unfolded: the pencilled ring round the windmill in red
+	var map_on_desk := Node3D.new()
+	map_on_desk.name = "PaperMapOnDesk"
+	map_on_desk.position = Vector3(-3.88, top + 0.006, -3.4)
+	map_on_desk.rotation_degrees.y = 5.0
+	add_child(map_on_desk)
+	map_on_desk.add_child(Build.box(Vector3(0.72, 0.008, 0.52), _mat(paper), Vector3.ZERO, Vector3.ZERO, "Sheet"))
+	for x in [-0.18, 0.0, 0.18]:
+		map_on_desk.add_child(Build.box(Vector3(0.004, 0.003, 0.52), _mat(Color(0.6, 0.6, 0.62)), Vector3(x, 0.005, 0), Vector3.ZERO, "Fold"))
+	for row in [[-0.2, 0.1, 0.3, 24.0], [0.03, -0.01, 0.28, 34.0], [0.2, -0.12, 0.2, 5.0]]:
+		map_on_desk.add_child(Build.box(Vector3(row[2], 0.004, 0.012), _mat(COAL), Vector3(row[0], 0.006, row[1]), Vector3(0, row[3], 0), "Road"))
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.05
+	ring.outer_radius = 0.064
+	map_on_desk.add_child(Build.node(ring, _mat(RED), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3(0.17, 0.006, -0.12)), "Ring"))
+	# the one paper map (puzzle #2): taken from here, then always in someone's pocket
+	var desk := Build.interact_area(Vector3(0.8, 0.3, 0.7), Vector3(-3.88, top + 0.13, -3.38),
+		"Take the paper map", func(p):
+			var ms = get_tree().current_scene.get("map_state")
+			# only -1 is "on the desk"; -2 is the map fallen at the watchtower (#7, review #9: one owner value)
+			if ms != null and (ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)):
+				ms.holder = p.index
+				ms.changed.emit()
+				map_on_desk.visible = false
+				Sfx.play3d("paper_close", p.global_position + Vector3.UP, -2.0)
+				p.say("The paper map. Naresh has pencilled a ring round the windmill. It's yours to carry now: M opens it.", 6.0),
+		"MapDesk")
+	desk.set_meta("prompt_fn", func(_p) -> String:
+		var ms = get_tree().current_scene.get("map_state")
+		map_on_desk.visible = ms == null or ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)
+		return "Take the paper map" if map_on_desk.visible else "")
+	add_child(desk)
+	# --- the journal, open at the last page written, a red ribbon in it
+	var book := Node3D.new()
+	book.name = "HouseJournal"
+	book.position = Vector3(-2.9, top, -3.36)
+	book.rotation_degrees.y = -9.0
+	add_child(book)
+	book.add_child(Build.box(Vector3(0.46, 0.012, 0.32), _mat(COAL), Vector3(0, 0.006, 0), Vector3.ZERO, "Cover"))
+	for sx in [-1.0, 1.0]:
+		book.add_child(Build.box(Vector3(0.21, 0.022, 0.29), _mat(paper), Vector3(sx * 0.108, 0.025, 0), Vector3(0, 0, sx * -3.0), "Page"))
+		for k in 6:
+			book.add_child(Build.box(Vector3(0.15 - 0.03 * (k % 3), 0.003, 0.005), _mat(mid), Vector3(sx * 0.108, 0.037, -0.1 + 0.038 * k), Vector3(0, 0, sx * -3.0), "Line"))
+	book.add_child(Build.box(Vector3(0.014, 0.004, 0.4), _mat(RED), Vector3(0.0, 0.034, 0.04), Vector3.ZERO, "Ribbon"))
+	add_child(Build.interact_area(Vector3(0.6, 0.3, 0.7), Vector3(-2.88, top + 0.13, -3.38),
+		"Read the travel journal note", func(p):
+			p.say("The travel journal is kept in the camper. Three Memory Fragments make one Rose; writing a save spends one Rose. There are no automatic checkpoints.", 10.0),
+		"JournalNote"))
 
 
 ## Stairs up the right-hand wall. Their foot is at z = FOOT with 1.6 m of floor
@@ -260,20 +566,21 @@ func _build_stairs(inside: Color, wood: Color, wall: Color) -> void:
 	# the walking surface: one smooth slab (the treads are only visual)
 	var run := FOOT - TOP
 	var angle := atan2(UP, run)
-	add_child(Build.solid_box(Vector3(sw, 0.12, sqrt(run * run + UP * UP)), ToonMat.make(wood),
+	add_child(Build.solid_box(Vector3(sw, 0.12, sqrt(run * run + UP * UP)), _mat(wood),
 		Vector3(sx, UP * 0.5 - 0.06 / cos(angle), (FOOT + TOP) * 0.5), Vector3(rad_to_deg(angle), 0, 0), "StairRamp"))
 	for k in 16:
 		var z := FOOT - (float(k) + 0.5) * run / 16.0
-		add_child(Build.box(Vector3(sw, 0.06, run / 16.0), ToonMat.make(wood),
+		add_child(Build.box(Vector3(sw, 0.06, run / 16.0), _mat(wood),
 			Vector3(sx, _stair_y(z) + 0.05, z), Vector3.ZERO, "Stair%02d" % k))
 	# the open side of the flight, closed in underneath and railed 1 m above
 	# the treads, in half-metre steps
-	var rail := ToonMat.make(wood.lightened(0.15))
+	var rail := _mat(wood.lightened(0.15))
 	var z0 := FOOT
 	while z0 > TOP + 0.01:
 		var z1 := maxf(z0 - 0.5, TOP)
-		var h := _stair_y(z1) + 1.0
-		add_child(Build.solid_box(Vector3(0.1, h, z0 - z1), ToonMat.make(wall),
+		# it ends under the upper floor, where the banister takes over
+		var h := minf(_stair_y(z1) + 1.0, 3.07)
+		add_child(Build.solid_box(Vector3(0.1, h, z0 - z1), _mat(wall),
 			Vector3(STAIR_X0 - 0.05, h * 0.5, (z0 + z1) * 0.5), Vector3.ZERO, "StairSide"))
 		z0 = z1
 	# under the landing: wall up to the floor above, so the landing is open on top
@@ -281,5 +588,5 @@ func _build_stairs(inside: Color, wood: Color, wall: Color) -> void:
 	# upstairs railings round the hole: along its left side and across its front
 	add_child(Build.solid_box(Vector3(0.1, 1.0, run), rail,
 		Vector3(STAIR_X0 - 0.05, UP + 0.5, (FOOT + TOP) * 0.5), Vector3.ZERO, "Banister"))
-	add_child(Build.solid_box(Vector3(sw + 0.1, 1.0, 0.1), rail,
-		Vector3(sx, UP + 0.5, FOOT - 0.05), Vector3.ZERO, "BanisterFront"))
+	add_child(Build.solid_box(Vector3(sw, 0.98, 0.1), rail,
+		Vector3(sx + 0.05, UP + 0.49, FOOT - 0.052), Vector3.ZERO, "BanisterFront"))

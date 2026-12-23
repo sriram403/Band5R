@@ -4421,6 +4421,46 @@ func t_house_world() -> void:
 	await shot("p2_home_window")
 
 
+## The friend's house (the user, 2026-12-23): doors turn on their hinges and
+## block or free the way, a save keeps them, and the desk upstairs gives the map.
+func t_house_doors() -> void:
+	var house := (boot.world.get_node_or_null("P2Home") if boot.world.has_node("P2Home") else boot.world.get_node_or_null("OpeningHouse")) as HouseInterior
+	check(house != null, "the friend's house is here")
+	if house == null:
+		return
+	var p := p1()
+	var side := house.global_basis * Vector3(0, 0, 1)
+	if house.front_open:
+		house.front_open = false
+		house._show_doors(true)
+	await physics_frames(3)
+	var space := p.get_world_3d().direct_space_state
+	var way := PhysicsRayQueryParameters3D.create(house.to_global(Vector3(0, 1.2, 2.5)), house.to_global(Vector3(0, 1.2, 5.5)), 1)
+	check(not space.intersect_ray(way).is_empty(), "the shut front door blocks the way")
+	var door := house.get_node("FrontDoor") as Node3D
+	await go_to(p, house.to_global(Vector3(0, 1.2, 4.0)), 1.5, -side)
+	log_line("inside the front door: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("Open front door"), "the front door offers to open from inside")
+	await tap(KEY_E)
+	await wait(0.3)
+	var half := absf(rad_to_deg(door.rotation.y))
+	await wait(0.8)
+	var full := absf(rad_to_deg(door.rotation.y))
+	log_line("front door: %.0f degrees on the way, %.0f at rest" % [half, full])
+	check(half > 5.0 and half < full - 5.0 and full > 85.0 and door.visible, "the front door swings on its hinge and stays in sight")
+	check(space.intersect_ray(way).is_empty(), "the open front door leaves the way free")
+	var d := house.to_dict()
+	house.front_open = false
+	house._show_doors(true)
+	house.from_dict(d)
+	check(house.front_open and absf(rad_to_deg(door.rotation.y)) > 85.0, "a loaded save finds the front door open")
+	# the desk: both papers can be aimed at from the free floor before it
+	for row in [["MapDesk", "map"], ["JournalNote", "journal"]]:
+		await go_to(p, (house.get_node(row[0]) as Node3D).global_position, 1.2, side)
+		log_line("at the desk, %s: '%s'" % [row[1], p.prompt_text])
+		check(p.prompt_text.contains(row[1]) or (row[1] == "map" and boot.map_state.holder != -1), "the %s on the desk can be reached" % row[1])
+
+
 func mouse_button(b: MouseButton, down: bool) -> void:
 	if not _gate_send("mouse", b, 1.0 if down else 0.0):
 		return
@@ -5525,7 +5565,7 @@ func t_fun() -> void:
 ## P2 to the upstairs desk and E on the map (teleported: the walked
 ## opening walks it).
 func _take_desk_map(house: Node3D) -> void:
-	await go_to(p2(), house.to_global(Vector3(-3.9, 4.15, -0.95)), 1.2, house.global_transform.basis.z)
+	await go_to(p2(), (house.get_node("MapDesk") as Node3D).global_position, 1.2, house.global_transform.basis.z)
 	await tap(KEY_E)
 	await wait(0.3)
 
@@ -15276,8 +15316,8 @@ func t_opening_p2() -> void:
 	ok = await walk_to(p, H.call(Vector3(1.5, 0, -3.2)), "off the landing")
 	ok = ok and await walk_to(p, H.call(Vector3(-2.5, 0, 2.9)), "the upstairs window")
 	check(ok and p.global_position.y > house.global_position.y + 3.0, "P2 walks from the landing to the window, upstairs")
-	ok = await walk_to(p, H.call(Vector3(-3.6, 0, 0.0)), "the desk with the map")
-	await look_at_point(p, house.to_global(Vector3(-3.9, 4.15, -0.95)))
+	ok = await walk_to(p, H.call(Vector3(-3.9, 0, -1.9)), "the desk with the map")
+	await look_at_point(p, (house.get_node("MapDesk") as Node3D).global_position)
 	await wait(0.2)
 	log_line("at the desk: '%s'" % p.prompt_text)
 	await tap(KEY_E)
@@ -26420,6 +26460,7 @@ func t_looks() -> void:
 			"home": node = boot.world.get_node("Homestead")
 			"van": node = camper()._body_root
 			"block": node = boot.world.get_node_or_null("RoadBlockWest")
+			"p2": node = boot.world.get_node_or_null("P2Home") if boot.world.has_node("P2Home") else boot.world.get_node_or_null("OpeningHouse")
 			"block2": node = boot.world.get_node_or_null("RoadBlockTower")
 			"fleet": node = _fleet()
 			"house": node = boot.world.get_node("P2Home") if boot.world.has_node("P2Home") else boot.world.get_node_or_null("OpeningHouse")
