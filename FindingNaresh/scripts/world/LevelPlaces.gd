@@ -124,16 +124,13 @@ func _town() -> void:
 	# the town's cars come from the traffic table (_traffic)
 
 
-## Every ordinary car from the table, and the one lorry waiting in its lay-by
-## on the lane up to J1 (it pulls out ahead of the van once).
+## Every ordinary car from the table, and the one truck waiting in its track
+## off the lane up to J1 (it cuts the van up once).
 func _traffic() -> void:
 	traffic = Traffic.build(world, network, TRAFFIC, self)
 	var lane := network.road("home_lane")
 	var at := int(lane.nearest(LORRY_AT.x, LORRY_AT.y)["index"])
-	var lorry := Lorry.new()
-	lorry.name = "Lorry"
-	lorry.configure(lane, at, mini(at + 110, lane.point_count() - 2), at, 1)
-	world.add_child(lorry)
+	Lorry.place(world, lane, at, at + LORRY_RUN, "Lorry")
 	poi["lorry"] = lane.point(at)
 
 

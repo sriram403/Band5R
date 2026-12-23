@@ -138,8 +138,10 @@ const TRAFFIC := [
 	["valley_road", 34, -34, 1, "ValleyCar%d", 2, 1],
 	["ridge_track", 20, -20, 1, "RidgeCar%d", 0],
 ]
-## The one lorry's lay-by, on the lane from P2's home up to J1.
-const LORRY_AT := Vector2(-548, 1340)
+## The one truck's two tracks off the lane from P2's home up to J1: the mouth it
+## pulls out of, and how many lane samples (2 m) on the one it leaves by.
+const LORRY_AT := Vector2(-532, 1440)
+const LORRY_RUN := 108
 const TOWN_FUEL := Vector3(-1250, 0, 1598)     ## forecourt meets the lane verge
 const WINDMILL := Vector3(-640, 0, 990)
 const LOOKOUT := Vector3(-340, 0, 665)

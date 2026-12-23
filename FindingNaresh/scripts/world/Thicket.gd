@@ -18,9 +18,9 @@ static func grow(parent: Node3D, center: Vector3, radius: float, seed: int, nm :
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var bark := ToonMat.make(Color(0.36, 0.25, 0.17), 0.012)
-	var leaf := [ToonMat.make(Color(0.27, 0.50, 0.22), 0.012), ToonMat.make(Color(0.33, 0.57, 0.25), 0.012),
-		ToonMat.make(Color(0.22, 0.42, 0.22), 0.012)]
-	var bush := ToonMat.make(Color(0.30, 0.46, 0.20), 0.012)
+	var leaf := [SnowMat.tree(Color(0.27, 0.50, 0.22), 0.012), SnowMat.tree(Color(0.33, 0.57, 0.25), 0.012),
+		SnowMat.tree(Color(0.22, 0.42, 0.22), 0.012)]
+	var bush := SnowMat.tree(Color(0.30, 0.46, 0.20), 0.012)
 	var rockm := ToonMat.make(Color(0.52, 0.50, 0.46), 0.01)
 	var body := StaticBody3D.new()
 	body.name = "ThicketBody"

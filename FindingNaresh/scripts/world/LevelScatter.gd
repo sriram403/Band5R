@@ -54,6 +54,8 @@ func _scatter() -> void:
 	for cp in Landscape.coast:
 		coast_x0 = minf(coast_x0, cp.x)
 	coast_x0 -= Landscape.BEACH_W + 10.0
+	_clear_setup()
+	var dropped := {}                # places in tree_pts whose tree is left out
 	for _i in attempts:
 		var x := rng.randf_range(-half, half)
 		var z := rng.randf_range(-half, half)
@@ -125,25 +127,37 @@ func _scatter() -> void:
 
 		var skip_cp := _in_bessi_carpark(x, z) or _in_roses_corridor(x, z)
 		var y := lerpf(lerpf(g_h[gk], g_h[gk + 1], tx), lerpf(g_h[gk + gn], g_h[gk + gn + 1], tx), tz) if inside else _h(x, z)
+		# left out after its random numbers are drawn: every other tree stays put
+		var size := 1.0
+		if not skip_cp and kind < 0.80:
+			size = 0.0 if _kept_clear(x, z, false) else _edge_size(x, z, d, forest)
+			if size <= 0.0:
+				dropped[tree_pts.size()] = true
+		elif not skip_cp:
+			skip_cp = _kept_clear(x, z, true)
 		if kind < 0.46:
 			var s := rng.randf_range(0.85, 1.5)
 			var yaw := rng.randf_range(0, TAU)
 			var pcol := C_LEAF_A.lerp(C_LEAF_C, rng.randf())
-			if not skip_cp:
+			s *= size
+			if not skip_cp and size > 0.0:
 				trunks.append(_xf(Vector3(x, y + 1.5 * s, z), yaw, Vector3(s, s, s)))
 				pines.append(_xf(Vector3(x, y + 5.4 * s, z), yaw, Vector3(s, s, s)))
 				pine_cols.append(pcol)
 				_tile_shape(bodies, colliders, x, z, _cylinder(0.55 * s, 6.0 * s), Vector3(x, y + 3.0, z))
+			if not skip_cp:
 				tree_pts.append(Vector3(x, y, z))
 		elif kind < 0.80:
 			var s2 := rng.randf_range(0.9, 1.7)
 			var yaw2 := rng.randf_range(0, TAU)
 			var bcol := C_LEAF_B.lerp(C_LEAF_A, rng.randf())
-			if not skip_cp:
+			s2 *= size
+			if not skip_cp and size > 0.0:
 				trunks.append(_xf(Vector3(x, y + 1.6 * s2, z), yaw2, Vector3(s2, s2, s2)))
 				blobs.append(_xf(Vector3(x, y + 4.2 * s2, z), yaw2, Vector3(s2, s2 * 0.85, s2)))
 				blob_cols.append(bcol)
 				_tile_shape(bodies, colliders, x, z, _cylinder(0.6 * s2, 6.0 * s2), Vector3(x, y + 3.0, z))
+			if not skip_cp:
 				tree_pts.append(Vector3(x, y, z))
 		elif kind < 0.90:
 			var s3 := rng.randf_range(0.5, 2.4)
@@ -179,7 +193,9 @@ func _scatter() -> void:
 			lists[i].assign(c[i])
 		_replay_colliders(bodies, colliders, c[13], c[14], c[15])
 	else:
-		_undergrowth(tree_pts, colliders, bushes, bush_cols, logs)
+		_undergrowth(tree_pts, colliders, bushes, bush_cols, logs, dropped)
+		var singles := _first_trees(bodies, colliders, trunks, pines, pine_cols)
+		print("[World] wood edge: %d trees left out, %d single ones added" % [dropped.size(), singles])
 		Landscape.cache["scatter"] = [trunks, pines, pine_cols, blobs, blob_cols, rocks, rock_cols, bushes, bush_cols,
 			reeds, flowers, flower_cols, logs, _shape_log, _link_log, _link_len]
 	Landscape.scatter_pines = pines
@@ -236,10 +252,10 @@ func _scatter() -> void:
 	# everywhere, every frame.
 	world.add_child(_tiled("Trunks", trunk_mesh, ToonMat.make(C_TRUNK, 0.02), trunks, [], 1500.0))
 	# SnowMat: snow settles on their tops as the world whitens (puzzle #3)
-	world.add_child(_tiled("Pines", pine_mesh, SnowMat.make(Color.WHITE, 0.035, 0.92, 0.3), pines, pine_cols, 1500.0))
-	world.add_child(_tiled("Canopies", blob_mesh, SnowMat.make(Color.WHITE, 0.035, 0.92, -0.1), blobs, blob_cols, 1500.0))
+	world.add_child(_tiled("Pines", pine_mesh, SnowMat.tree(Color.WHITE), pines, pine_cols, 1500.0))
+	world.add_child(_tiled("Canopies", blob_mesh, SnowMat.tree(Color.WHITE), blobs, blob_cols, 1500.0))
 	world.add_child(_tiled("Rocks", rock_mesh, SnowMat.make(Color.WHITE, 0.02), rocks, rock_cols, 900.0))
-	world.add_child(_tiled("Bushes", bush_mesh, SnowMat.make(Color.WHITE, 0.02, 0.92, -0.05), bushes, bush_cols, 700.0))
+	world.add_child(_tiled("Bushes", bush_mesh, SnowMat.tree(Color.WHITE, 0.02), bushes, bush_cols, 700.0))
 	var log_mesh := CylinderMesh.new()
 	log_mesh.top_radius = 0.26
 	log_mesh.bottom_radius = 0.32
@@ -250,6 +266,116 @@ func _scatter() -> void:
 	world.add_child(_tiled("Reeds", reed_mesh, ToonMat.make(Color(0.46, 0.58, 0.28), 0.0), reeds, [], 450.0))
 	world.add_child(_tiled("Wildflowers", flower_mesh, ToonMat.make(Color.WHITE, 0.0), flowers, flower_cols, 350.0, false))
 	world.add_child(colliders)
+
+
+# --- kept clear: every place where a side road leaves another, and the truck's
+# tracks. And how the wood begins along the lane up to the windmill.
+
+const MOUTH_R := 24.0            ## m round a side road's mouth without a tree, bush or rock
+const CROSSING_R := 16.0         ## the same at the big junctions, bushes and rocks only (their woods hold the van in)
+const TRACK_R := 5.0             ## m either side of a truck track's middle
+var _mouths: Array[Vector2] = []
+var _crossings: Array[Vector2] = []
+var _tracks := PackedVector2Array()
+var _track_box := Rect2()
+
+
+func _clear_setup() -> void:
+	_mouths.clear()
+	_crossings.clear()
+	_tracks.clear()
+	var big: Array[Vector2] = [J1, J2, J3, GHAT_PASS, NARESH_JN]
+	for r in network.roads:
+		if r.closed:
+			continue
+		for e in [r.start_point(), r.end_point()]:
+			var p := Vector2(e.x, e.z)
+			if big.any(func(q: Vector2) -> bool: return q.distance_to(p) < 30.0):
+				_crossings.append(p)
+			else:
+				_mouths.append(p)
+	var lane := network.road("home_lane")
+	var at := int(lane.nearest(LORRY_AT.x, LORRY_AT.y)["index"])
+	for c in Lorry.keeps_clear(lane, at, at + LORRY_RUN):
+		var s := 0.0
+		while s < c.get_baked_length():
+			var q := c.sample_baked(s)
+			_tracks.append(Vector2(q.x, q.z))
+			s += 2.0
+	_track_box = Rect2(_tracks[0], Vector2.ZERO)
+	for q in _tracks:
+		_track_box = _track_box.expand(q)
+	_track_box = _track_box.grow(TRACK_R + 3.0)
+
+
+## `small`: a bush or a rock, which the big junctions keep away too.
+func _kept_clear(x: float, z: float, small: bool) -> bool:
+	var p := Vector2(x, z)
+	for m in _mouths:
+		if absf(m.x - x) < MOUTH_R and p.distance_to(m) < MOUTH_R:
+			return true
+	if small:
+		for m in _crossings:
+			if absf(m.x - x) < CROSSING_R and p.distance_to(m) < CROSSING_R:
+				return true
+	if _track_box.has_point(p):
+		for q in _tracks:
+			if p.distance_squared_to(q) < TRACK_R * TRACK_R:
+				return true
+	return false
+
+
+## The land either side of the lane from P2's home to the windmill junction.
+const EDGE_LAND := Rect2(-840, 790, 520, 880)
+
+
+## A wood begins with single trees and saplings and thickens over 100 to 200 m
+## (the user, 2026-12-23). 0 = no tree here after all, else its size.
+func _edge_size(x: float, z: float, road_d: float, forest: float) -> float:
+	if not EDGE_LAND.has_point(Vector2(x, z)):
+		return 1.0
+	var in_m := minf(minf(x - EDGE_LAND.position.x, EDGE_LAND.end.x - x), minf(z - EDGE_LAND.position.y, EDGE_LAND.end.y - z))
+	var w := clampf(in_m / 60.0, 0.0, 1.0)
+	var deep := smoothstep(0.25, 0.95, forest)
+	var off := smoothstep(18.0, 110.0, road_d)
+	var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+	if h > lerpf(1.0, lerpf(0.4, 1.0, deep) * lerpf(0.45, 1.0, off), w):
+		return 0.0
+	var h2 := fposmod(h * 97.31, 1.0)
+	return lerpf(1.0, lerpf(0.45, 1.0, clampf(deep * off * 0.7 + h2 * 0.5, 0.0, 1.0)), w)
+
+
+## The first single trees out in the open beside that lane, and the few that
+## hide the end of the track the truck leaves by. Own random numbers.
+func _first_trees(bodies: Dictionary, parent: Node3D, trunks: Array[Transform3D], pines: Array[Transform3D], cols: Array[Color]) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SCATTER_SEED + 33
+	var lane := network.road("home_lane")
+	var a := int(lane.nearest(LORRY_AT.x, LORRY_AT.y)["index"])
+	var spots: Array[Vector3] = []       # x, z, size
+	for k in 260:
+		var i := rng.randi_range(a - 50, lane.point_count() - 12)
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		var p := lane.point(i) + lane.right(i) * side * lerpf(12.0, 110.0, pow(rng.randf(), 0.8))
+		var size := rng.randf_range(0.3, 0.75) if rng.randf() < 0.75 else rng.randf_range(0.8, 1.15)
+		if rng.randf() < 0.12 + 0.75 * smoothstep(0.03, 0.6, _forest(p.x, p.z)):
+			spots.append(Vector3(p.x, p.z, size))
+	for c in [Vector2(47, -40), Vector2(66, -14)]:
+		for k in 15:
+			var q := Lorry._at(lane, a + LORRY_RUN, c.x + rng.randf_range(-13, 13), c.y + rng.randf_range(-11, 11))
+			spots.append(Vector3(q.x, q.z, rng.randf_range(0.75, 1.3)))
+	var n := 0
+	for s in spots:
+		if Landscape.road_distance(s.x, s.y) < 11.0 or _in_clearing(s.x, s.y) or _kept_clear(s.x, s.y, false):
+			continue
+		var y := _h(s.x, s.y)
+		var yaw := rng.randf_range(0, TAU)
+		trunks.append(_xf(Vector3(s.x, y + 1.5 * s.z, s.y), yaw, Vector3.ONE * s.z))
+		pines.append(_xf(Vector3(s.x, y + 5.4 * s.z, s.y), yaw, Vector3.ONE * s.z))
+		cols.append(C_LEAF_A.lerp(C_LEAF_C, rng.randf()))
+		_tile_shape(bodies, parent, s.x, s.y, _cylinder(0.55 * s.z, 6.0 * s.z), Vector3(s.x, y + 3.0 * s.z, s.y))
+		n += 1
+	return n
 
 
 ## Keep the Bessi south car park and its road-loop approach clear of scattered
@@ -286,7 +412,7 @@ static func _in_roses_corridor(x: float, z: float) -> bool:
 ## (brambly bushes, now and then a fallen log), so the van always stops
 ## against growth, never an invisible wall. Never across a road or the river.
 ## Its own random numbers: the trees themselves stay exactly as before.
-func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transform3D], bush_cols: Array[Color], logs: Array[Transform3D]) -> void:
+func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transform3D], bush_cols: Array[Color], logs: Array[Transform3D], dropped := {}) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SCATTER_SEED + 77
 	const CELL := 12.0
@@ -339,18 +465,23 @@ func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transfo
 			links += 1
 			var mid := (a + b) * 0.5
 			var q := snappedf(len, 0.5)
+			# a tree of the pair left out, or a track between them: nothing here
+			var gone: bool = dropped.has(i) or dropped.has(j)
+			for u in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				gone = gone or _kept_clear(lerpf(a.x, b.x, u), lerpf(a.z, b.z, u), false)
 			if not shapes.has(q):
 				var box := BoxShape3D.new()
 				box.size = Vector3(0.7, 1.8, q)
 				shapes[q] = box
-			var sb := _van_body(bodies, parent, mid.x, mid.z)
-			var owner_id := sb.create_shape_owner(sb)
-			sb.shape_owner_add_shape(owner_id, shapes[q])
 			var dir := Vector3(flat.x, 0, flat.y).normalized()
-			var link_xf := Transform3D(Basis.looking_at(dir, Vector3.UP), mid + Vector3.UP * 0.7)
-			sb.shape_owner_set_transform(owner_id, link_xf)
-			_link_log.append(link_xf)
-			_link_len.append(q)
+			if not gone:
+				var sb := _van_body(bodies, parent, mid.x, mid.z)
+				var owner_id := sb.create_shape_owner(sb)
+				sb.shape_owner_add_shape(owner_id, shapes[q])
+				var link_xf := Transform3D(Basis.looking_at(dir, Vector3.UP), mid + Vector3.UP * 0.7)
+				sb.shape_owner_set_transform(owner_id, link_xf)
+				_link_log.append(link_xf)
+				_link_len.append(q)
 			# what you see there: a bramble or two, a fallen log now and then
 			var side := Vector3(-dir.z, 0, dir.x)
 			var nb := 1 if len < 6.0 else 2
@@ -359,14 +490,18 @@ func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transfo
 				var bp := a.lerp(b, u) + side * rng.randf_range(-0.6, 0.6)
 				var s := rng.randf_range(0.7, 1.25)
 				bp.y = Landscape.ground(bp.x, bp.z) + 0.3 * s
-				bushes.append(_xf(bp, rng.randf_range(0, TAU), Vector3(s * 1.1, s * 0.75, s)))
-				bush_cols.append(C_LEAF_C.lerp(C_LEAF_B, rng.randf() * 0.7).darkened(rng.randf_range(0.0, 0.15)))
+				var bxf := _xf(bp, rng.randf_range(0, TAU), Vector3(s * 1.1, s * 0.75, s))
+				var bcol := C_LEAF_C.lerp(C_LEAF_B, rng.randf() * 0.7).darkened(rng.randf_range(0.0, 0.15))
+				if not gone and not _kept_clear(bp.x, bp.z, true):
+					bushes.append(bxf)
+					bush_cols.append(bcol)
 			if len > 4.0 and rng.randf() < 0.12:
 				var lp := mid + side * rng.randf_range(-0.8, 0.8)
 				lp.y = Landscape.ground(lp.x, lp.z) + 0.22
 				var ll := len * rng.randf_range(0.6, 0.9)
 				var lb := Basis.looking_at(dir.rotated(Vector3.UP, rng.randf_range(-0.25, 0.25)), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-				logs.append(Transform3D(lb.scaled_local(Vector3(1, ll, 1)), lp))
+				if not gone:
+					logs.append(Transform3D(lb.scaled_local(Vector3(1, ll, 1)), lp))
 	print("[World] undergrowth: %d trees, %d links" % [pts.size(), links])
 
 
