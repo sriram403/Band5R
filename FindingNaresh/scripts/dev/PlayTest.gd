@@ -5657,6 +5657,53 @@ func t_wm_look2() -> void:
 	w.reset()
 
 
+## List 5, 22-24: the switch house's door on its hinge with E, in and out of
+## it on foot, the yard from where you stand, the menu's order.
+func t_l5_windmill() -> void:
+	var w := wm()
+	w.reset()
+	check(DevMenu.PUZZLES[0][1] == "windmill" and DevMenu.PUZZLES[1][1] == "coolant", "the jump menu: the windmill first, then the water works")
+	var hut := w.wire.get_node("SwitchHouse") as Node3D
+	var door := hut.get_node("Door") as Node3D
+	var p := p1()
+	var hx := hut.global_transform
+	await place_player(p, _on_ground(hx * Vector3(-0.6, 0, -2.9)), 0.0)
+	await look_at_point(p, hx * Vector3(-0.6, 1.3, -1.2))
+	await wait(0.2)
+	log_line("at the switch house: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("Open the switch house"), "looking at the door offers to open it")
+	await shot("l5_wm_door_shut")
+	await tap(KEY_E)
+	await wait(1.1)
+	check(absf(door.rotation.y) > 1.5, "E swings the door open (%.0f deg)" % rad_to_deg(door.rotation.y))
+	await shot("l5_wm_door_open")
+	var ok := await walk_to(p, hx * Vector3(-0.6, 0, 0.3), "into the switch house", 0.4, 6.0)
+	check(ok, "P1 walks in through the doorway")
+	await look_at_point(p, hx * Vector3(1.0, 1.2, 1.7))
+	await shot("l5_wm_inside")
+	ok = await walk_to(p, hx * Vector3(-0.45, 0, -2.9), "out of the switch house", 0.4, 6.0)
+	check(ok, "... and out again")
+	await look_at_point(p, (door.get_node("Handle") as Node3D).global_position)
+	await wait(0.2)
+	check(p.prompt_text.contains("Close the switch house"), "the open door offers to close ('%s')" % p.prompt_text)
+	await tap(KEY_E)
+	await wait(1.3)
+	check(absf(door.rotation.y) < 0.02 and (door as StaticBody3D).collision_layer == 1, "E shuts it, solid again")
+	await place_player(p, boot.builder.poi["windmill_lever"], 0.0)
+	await look_at_point(p, w.global_transform * Vector3(0, 6.0, 0))
+	await shot("l5_wm_yard_from_lever")
+	await look_at_point(p, hx * Vector3(0.5, 2.0, -1.2))
+	await shot("l5_wm_hut_from_lever")
+	await place_player(p, _on_ground(w.global_transform * Vector3(1.5, 0, -8.5)), 0.0)
+	await look_at_point(p, w.global_transform * Vector3(-7.5, 0.8, -6.0))
+	await shot("l5_wm_bench_side")
+	await look_at_point(p, w.global_transform * Vector3(0, 9.0, 0))
+	await shot("l5_wm_lattice")
+	await place_player(p, boot.builder.poi["windmill_stile"] + Vector3.UP * 0.3, 0.0)
+	await look_at_point(p, w.global_transform * Vector3(0, 9.0, 0))
+	await shot("l5_wm_from_stile")
+
+
 ## Solo testing (the user, 2026-10-07): one keyboard, no controller. P1
 ## holds the windmill's lever, TAB: P1 keeps holding (the fan keeps winding
 ## up, P1's screen says HOLDING) while the keyboard walks P2; TAB back and
@@ -26603,7 +26650,7 @@ func _menu_loose(k: int) -> Array:
 func _menu_finish(k: int) -> void:
 	var st: Story = boot.story
 	match k:
-		1:
+		0:
 			var wm := get_tree().get_first_node_in_group("windmill") as WindmillPower
 			wm.from_dict({"caught": true, "chest_open": true, "napin_taken": true})
 			st.flags["windmill_power"] = true
@@ -26670,7 +26717,7 @@ func t_menu_replay() -> void:
 			check(absf(p.flashlight_seconds - torch_want) < 5.0, "%s: P%d's torch %.0f s (want %.0f)" % [tag, p.index + 1, p.flashlight_seconds, torch_want])
 			check(absf(p.phone_battery - phone_want) < 0.03, "%s: P%d's phone %.2f (want %.2f)" % [tag, p.index + 1, p.phone_battery, phone_want])
 		match k:
-			1:
+			0:
 				check(not wm.caught and not wm.napin_taken and not boot.map_state.napin, "%s: the windmill still, the napin in its chest" % tag)
 			4:
 				check(not (get_tree().get_first_node_in_group("ramp_jump") as RampJump).jumped, "%s: not jumped" % tag)
@@ -26729,11 +26776,11 @@ func _menu_pair() -> BinocularPickup:
 func _menu_windmill_save() -> void:
 	var st: Story = boot.story
 	var wm := get_tree().get_first_node_in_group("windmill") as WindmillPower
-	boot.dev_menu.run("puzzle", 1)
+	boot.dev_menu.run("puzzle", 0)
 	await wait(0.5)
-	_menu_finish(1)
+	_menu_finish(0)
 	var d: Dictionary = SaveGame.collect(boot)
-	boot.dev_menu.run("puzzle", 1)
+	boot.dev_menu.run("puzzle", 0)
 	await wait(0.5)
 	check(not wm.caught, "the windmill fresh before the load")
 	SaveGame.apply(boot, d)

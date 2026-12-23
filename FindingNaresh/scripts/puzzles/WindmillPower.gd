@@ -122,6 +122,7 @@ func setup(xf: Transform3D, world: Node3D, gate_xf: Transform3D, fence_len: Arra
 	_green = ToonMat.make(Color(0.3, 1.0, 0.4), 0.008, 0.9, Color(0.2, 1.0, 0.3) * 2.0)
 	_off = ToonMat.make(Color(0.2, 0.2, 0.2), 0.008)
 	_build_tower()
+	_build_yard()
 	_build_lever()
 	_build_ladder()
 	_build_chest()
@@ -666,9 +667,9 @@ func sliding_leg() -> int:
 # --- building --------------------------------------------------------------------
 
 func _build_tower() -> void:
-	var steel := ToonMat.make(Color(0.44, 0.40, 0.36), 0.012)
-	var rust := ToonMat.make(Color(0.55, 0.33, 0.22), 0.012)
-	var stone := ToonMat.make(Color(0.58, 0.56, 0.52), 0.01)
+	var steel := ToonMat.make(Color(0.42, 0.43, 0.46), 0.012)
+	var rust := ToonMat.make(Color(0.24, 0.24, 0.26), 0.012)
+	var stone := ToonMat.make(Color(0.70, 0.70, 0.72), 0.01)
 	tower = Node3D.new()
 	tower.name = "Tower"
 	add_child(tower)
@@ -736,12 +737,11 @@ func _build_tower() -> void:
 	tb.sync_to_physics = false
 	tower.add_child(tb)
 	var neck_h := WALK_Y - 0.2 - NECK_FROM
-	tower.add_child(Build.cyl(NECK_R, neck_h, rust, Vector3(0, NECK_FROM + neck_h * 0.5, 0), Vector3.ZERO, 20, "Neck"))
+	tower.add_child(Build.cyl(0.38, neck_h, rust, Vector3(0, NECK_FROM + neck_h * 0.5, 0), Vector3.ZERO, 20, "Neck"))
 	_cyl_shape(tb, NECK_R, neck_h, Vector3(0, NECK_FROM + neck_h * 0.5, 0))
 	tower.add_child(Build.cyl(1.55, 0.7, steel, Vector3(0, COLLAR_Y, 0), Vector3.ZERO, 16, "Collar"))
-	for y in [11.0, 15.0, 19.0]:
-		tower.add_child(Build.cyl(NECK_R + 0.06, 0.2, steel, Vector3(0, y, 0), Vector3.ZERO, 20, "Band"))
-	var deck := ToonMat.make(Color(0.40, 0.36, 0.30), 0.012)
+	_build_lattice(steel)
+	var deck := ToonMat.make(Color(0.34, 0.34, 0.37), 0.012)
 	var wl := WALK_BACK - WALK_FRONT
 	var wz := (WALK_BACK + WALK_FRONT) * 0.5
 	tower.add_child(Build.box(Vector3(WALK_HALF * 2.0, 0.2, wl), deck, Vector3(0, WALK_Y - 0.1, wz), Vector3.ZERO, "Walkway"))
@@ -755,7 +755,7 @@ func _build_tower() -> void:
 			var st := Build.cyl(0.07, sd.length(), steel, Vector3.ZERO, Vector3.ZERO, 6, "Strut")
 			st.transform = Transform3D(Basis(Quaternion(Vector3.UP, sd.normalized())), (top + bot) * 0.5)
 			tower.add_child(st)
-	var rail := ToonMat.make(Color(0.75, 0.22, 0.16), 0.01)
+	var rail := ToonMat.make(Color(0.88, 0.88, 0.90), 0.01)
 	var gap_w := 1.2
 	var back_w := WALK_HALF - gap_w * 0.5
 	# the back rail has a gap in the middle where the ladder hangs
@@ -769,19 +769,19 @@ func _build_tower() -> void:
 		tower.add_child(Build.box(Vector3(sz.x, 0.05, sz.z), rail, at, Vector3.ZERO, "MidRail"))
 		_box_shape(tb, sz, at)
 	# the head: gearbox housing, a tail vane up behind it
-	var red := ToonMat.make(Color(0.68, 0.24, 0.20), 0.012)
-	tower.add_child(Build.box(Vector3(1.8, 1.7, 3.2), red, Vector3(0, WALK_Y + 1.2, -0.6), Vector3.ZERO, "Head"))
+	var housing := ToonMat.make(Color(0.20, 0.20, 0.22), 0.012)
+	tower.add_child(Build.box(Vector3(1.8, 1.7, 3.2), housing, Vector3(0, WALK_Y + 1.2, -0.6), Vector3.ZERO, "Head"))
 	_box_shape(tb, Vector3(1.8, 1.7, 3.2), Vector3(0, WALK_Y + 1.2, -0.6))
 	tower.add_child(Build.cyl(0.35, 2.4, steel, Vector3(0, HUB_Y, -2.4), Vector3(90, 0, 0), 10, "Shaft"))
 	tower.add_child(Build.box(Vector3(0.12, 0.12, 5.6), steel, Vector3(0, WALK_Y + 2.7, 3.4), Vector3.ZERO, "TailBoom"))
-	tower.add_child(Build.box(Vector3(0.08, 2.4, 3.0), red, Vector3(0, WALK_Y + 3.0, 6.0), Vector3.ZERO, "TailVane"))
+	tower.add_child(Build.box(Vector3(0.08, 2.4, 3.0), housing, Vector3(0, WALK_Y + 3.0, 6.0), Vector3.ZERO, "TailVane"))
 	tower.add_child(Build.label3d("POWER CO-OP\nNo. 3", Vector3(0.92, WALK_Y + 1.2, -0.6), Vector3(0, 90, 0), 0.22, Color(0.95, 0.92, 0.8)))
 	# the fan
 	rotor = Node3D.new()
 	rotor.name = "Rotor"
 	rotor.position = Vector3(0, HUB_Y, ROTOR_Z)
 	tower.add_child(rotor)
-	var blade := ToonMat.make(Color(0.90, 0.88, 0.82), 0.012)
+	var blade := ToonMat.make(Color(0.92, 0.92, 0.94), 0.012)
 	rotor.add_child(Build.cyl(1.1, 0.5, steel, Vector3.ZERO, Vector3(90, 0, 0), 16, "Hub"))
 	for b in BLADES:
 		var h := Node3D.new()
@@ -794,6 +794,225 @@ func _build_tower() -> void:
 		var a := TAU * (b + 0.5) / BLADES
 		var seg := Build.box(Vector3(2.2, 0.1, 0.08), steel, Vector3(-sin(a), cos(a), 0) * (FAN_R - 0.3), Vector3(0, 0, rad_to_deg(a)), "Ring")
 		rotor.add_child(seg)
+
+
+## The lattice (List 5, 23): four corner chords from the collar to the
+## walkway with rings and crossed bracing, and a braced frame between the legs
+## above head height. All of it hangs on the tower, so it leans and falls too.
+## The legs' feet slide 0.5 m; up at 4.6 m that is 0.17 m, inside the leg.
+func _build_lattice(steel: Material) -> void:
+	var f := Node3D.new()
+	f.name = "Lattice"
+	tower.add_child(f)
+	var light := ToonMat.make(Color(0.74, 0.75, 0.78), 0.008)
+	var corner := func(k: int, y: float) -> Vector3:
+		var sx := 1.0 if k == 0 or k == 3 else -1.0
+		var sz := 1.0 if k < 2 else -1.0
+		var h := lerpf(FOOT, LEG_TOP, y / COLLAR_Y) if y < COLLAR_Y else lerpf(LEG_TOP, 0.85, (y - COLLAR_Y) / (WALK_Y - 0.2 - COLLAR_Y))
+		return Vector3(sx * h, y, sz * h)
+	var top := WALK_Y - 0.2
+	for k in 4:
+		_bar(f, corner.call(k, COLLAR_Y), corner.call(k, top), 0.09, steel)
+	var ys := [4.6, 6.9]
+	for i in 6:
+		ys.append(lerpf(COLLAR_Y + 0.3, top, (i + 1) / 6.0))
+	for i in ys.size():
+		for k in 4:
+			var n := (k + 1) % 4
+			_bar(f, corner.call(k, ys[i]), corner.call(n, ys[i]), 0.055, steel)
+			if i + 1 < ys.size():
+				_bar(f, corner.call(k, ys[i]), corner.call(n, ys[i + 1]), 0.035, light)
+				_bar(f, corner.call(n, ys[i]), corner.call(k, ys[i + 1]), 0.035, light)
+	# stays from the head's roof out to the tail vane, a hub cap behind the fan
+	for sx in [-0.7, 0.7]:
+		_bar(f, Vector3(sx, WALK_Y + 2.05, -0.2), Vector3(0, WALK_Y + 3.6, 5.2), 0.03, light)
+	for z in [-1.7, -0.6, 0.5]:
+		f.add_child(Build.box(Vector3(1.86, 1.76, 0.1), steel, Vector3(0, WALK_Y + 1.2, z), Vector3.ZERO, "HeadRib"))
+	Build.join(f)
+
+
+func _bar(root: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void:
+	var d := b - a
+	var m := Build.cyl(r, d.length(), mat, Vector3.ZERO, Vector3.ZERO, 6, "Bar")
+	m.transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), (a + b) * 0.5)
+	root.add_child(m)
+
+
+## The yard round the windmill (List 5, 23): a small power site somebody kept
+## going by hand. Kept clear: the lever's side (a 5 m gateway, both leaves
+## standing open), the legs, the ladder at the back. Two stretches of fence
+## are down, so nobody is penned in when the windmill comes over.
+func _build_yard() -> void:
+	var y := Node3D.new()
+	y.name = "Yard"
+	add_child(y)
+	var white := ToonMat.make(Color(0.90, 0.90, 0.92), 0.008)
+	var grey := ToonMat.make(Color(0.55, 0.56, 0.59), 0.01)
+	var steel := ToonMat.make(Color(0.42, 0.43, 0.46), 0.008)
+	var coal := ToonMat.make(Color(0.17, 0.17, 0.19), 0.01)
+	# gravel, and the paler tracks feet have worn into it
+	_ground_patch(-9.4, 10.4, -13.4, 9.4, 0.04, ToonMat.make(Color(0.50, 0.50, 0.52), 0.0))
+	var worn := ToonMat.make(Color(0.66, 0.65, 0.65), 0.0)
+	_ground_track([Vector3(0, 0, -17.2), Vector3(0.2, 0, -13.5), Vector3(-0.2, 0, -8.0), Vector3(0.1, 0, -3.0), Vector3(-0.1, 0, 5.4)], 1.3, 0.065, worn)
+	_ground_track([Vector3(0.6, 0, -13.0), Vector3(2.2, 0, -12.2), Vector3(3.9, 0, -11.9)], 1.0, 0.08, worn)
+	_ground_track([Vector3(-0.3, 0, -8.8), Vector3(-3.0, 0, -9.6), Vector3(-6.4, 0, -9.4)], 0.8, 0.08, worn)
+	# the fence
+	for run in [[2.7, -13.5, 10.5, -13.5, 3], [10.5, -13.5, 10.5, 9.5, 9], [10.5, 9.5, 2.4, 9.5, 3], [-1.4, 9.5, -9.5, 9.5, 3],
+			[-9.5, 9.5, -9.5, 7.2, 1], [-9.5, 3.6, -9.5, -13.5, 6], [-9.5, -13.5, -2.7, -13.5, 3]]:
+		_yard_fence(y, Vector3(run[0], 0, run[1]), Vector3(run[2], 0, run[3]), run[4], white, steel)
+	# the two stretches that are down: rails and a post in the gravel
+	for d in [[Vector3(-9.6, 0, 7.0), Vector3(-9.2, 0, 4.1)], [Vector3(2.1, 0, 9.4), Vector3(-1.0, 0, 9.9)]]:
+		for o in [0.0, 0.35]:
+			var a: Vector3 = d[0] + Vector3(o, 0, o)
+			var b: Vector3 = d[1] + Vector3(o * 0.4, 0, o * 1.3)
+			a.y = _local_ground(a) + 0.09
+			b.y = _local_ground(b) + 0.09
+			_bar(y, a, b, 0.03, steel)
+	# the gateway: stout posts, both leaves swung out and left open
+	for sx in [-1.0, 1.0]:
+		var hinge := Vector3(sx * 2.7, 0, -13.5)
+		hinge.y = _local_ground(hinge)
+		y.add_child(Build.solid_box(Vector3(0.2, 2.2, 0.2), coal, hinge + Vector3(0, 0.8, 0), Vector3.ZERO, "GatePost"))
+		var end := Vector3(sx * 3.25, 0, -15.9)
+		end.y = _local_ground(end)
+		for hy in [0.3, 0.75, 1.3]:
+			_bar(y, hinge + Vector3(0, hy + 0.05, -0.1), end + Vector3(0, hy - (0.08 if sx < 0.0 else 0.0), 0), 0.035, steel)
+		_bar(y, hinge + Vector3(0, 0.35, -0.1), end + Vector3(0, 1.28, 0), 0.03, steel)
+		_bar(y, end + Vector3(0, 0.2, 0), end + Vector3(0, 1.34, 0), 0.04, steel)
+		_span_shape(y, hinge, end, 1.3)
+	var sign_at := Vector3(-2.7, _local_ground(Vector3(-2.7, 0, -13.5)) + 1.6, -13.62)
+	y.add_child(Build.box(Vector3(1.1, 0.5, 0.04), white, sign_at, Vector3(0, 0, 1.5), "Sign"))
+	y.add_child(Build.label3d("POWER CO-OP\nWINDMILL No. 3", sign_at + Vector3(0, 0, -0.03), Vector3(0, 180, 0), 0.13, Color(0.12, 0.12, 0.14)))
+	# slabs under the footings
+	for k in 4:
+		var c := _foot_local(k)
+		y.add_child(Build.box(Vector3(2.5, 0.4, 2.5), grey, Vector3(c.x, -0.11, c.z), Vector3.ZERO, "Slab"))
+	# spare fan blades laid on sleepers down the left side
+	var sp := _spot(-8.3, -5.6)
+	for z in [-1.7, 1.7]:
+		y.add_child(Build.box(Vector3(1.5, 0.18, 0.2), coal, sp + Vector3(0, 0.09, z), Vector3.ZERO, "Sleeper"))
+	for b in 3:
+		y.add_child(Build.box(Vector3(0.9, 0.05, 4.7), white, sp + Vector3(-0.05 + b * 0.09, 0.21 + b * 0.06, 0.1 * b), Vector3(0, -2.0 + b * 2.5, 0), "SpareBlade"))
+	_box_body(y, Vector3(1.3, 0.4, 4.8), sp + Vector3(0, 0.2, 0))
+	# the workbench: a vice, a toolbox, a spanner, a gear he was cleaning
+	var wb := _spot(-7.6, -10.6)
+	y.add_child(Build.solid_box(Vector3(2.2, 0.1, 0.8), white, wb + Vector3(0, 0.88, 0), Vector3.ZERO, "BenchTop"))
+	for lx in [-0.95, 0.95]:
+		for lz in [-0.3, 0.3]:
+			y.add_child(Build.box(Vector3(0.1, 1.0, 0.1), coal, wb + Vector3(lx, 0.36, lz), Vector3.ZERO, "BenchLeg"))
+	y.add_child(Build.box(Vector3(2.0, 0.05, 0.6), coal, wb + Vector3(0, 0.3, 0), Vector3.ZERO, "BenchShelf"))
+	_box_body(y, Vector3(2.2, 0.85, 0.8), wb + Vector3(0, 0.43, 0))
+	y.add_child(Build.box(Vector3(0.2, 0.22, 0.32), steel, wb + Vector3(0.8, 1.04, 0.2), Vector3.ZERO, "Vice"))
+	y.add_child(Build.box(Vector3(0.5, 0.24, 0.24), coal, wb + Vector3(-0.7, 1.05, -0.12), Vector3(0, 14, 0), "Toolbox"))
+	y.add_child(Build.box(Vector3(0.36, 0.02, 0.05), steel, wb + Vector3(-0.1, 0.94, 0.22), Vector3(0, 31, 0), "Spanner"))
+	y.add_child(Build.cyl(0.2, 0.08, steel, wb + Vector3(0.25, 0.97, -0.08), Vector3.ZERO, 12, "Gear"))
+	# a big old gear wheel against the bench's end, a drum of cable, two oil drums
+	var gw := _spot(-5.9, -11.6)
+	y.add_child(Build.solid_cyl(0.6, 0.16, steel, gw + Vector3(0, 0.09, 0), Vector3(0, 0, 4), "GearWheel"))
+	y.add_child(Build.cyl(0.18, 0.26, coal, gw + Vector3(0, 0.12, 0), Vector3(0, 0, 4), 10, "GearHub"))
+	var cd := _spot(-7.0, 7.4)
+	for z in [-0.35, 0.35]:
+		y.add_child(Build.cyl(0.65, 0.07, grey, cd + Vector3(0, 0.64, z), Vector3(90, 0, 0), 16, "DrumSide"))
+	y.add_child(Build.cyl(0.42, 0.66, coal, cd + Vector3(0, 0.64, 0), Vector3(90, 0, 0), 14, "CableTurns"))
+	_box_body(y, Vector3(1.2, 1.25, 0.8), cd + Vector3(0, 0.62, 0))
+	for o in [[8.9, 3.0], [9.4, 3.9]]:
+		var od := _spot(o[0], o[1])
+		y.add_child(Build.solid_cyl(0.3, 0.9, coal, od + Vector3(0, 0.45, 0), Vector3.ZERO, "OilDrum"))
+		y.add_child(Build.cyl(0.31, 0.05, steel, od + Vector3(0, 0.6, 0), Vector3.ZERO, 14, "Hoop"))
+	# the transformer behind the switch house, on its slab: fins, insulators
+	var tr := _spot(8.9, -4.6)
+	y.add_child(Build.solid_box(Vector3(1.9, 0.5, 1.6), white, tr + Vector3(0, -0.05, 0), Vector3.ZERO, "TransformerSlab"))
+	y.add_child(Build.solid_box(Vector3(1.1, 1.2, 0.8), grey, tr + Vector3(0, 0.8, 0), Vector3.ZERO, "Transformer"))
+	for i in 6:
+		for z in [-0.48, 0.48]:
+			y.add_child(Build.box(Vector3(0.05, 0.95, 0.16), steel, tr + Vector3(-0.45 + i * 0.18, 0.78, z), Vector3.ZERO, "Fin"))
+	for i in 3:
+		y.add_child(Build.cyl(0.07, 0.3, white, tr + Vector3(-0.35 + i * 0.35, 1.54, 0), Vector3.ZERO, 8, "Insulator"))
+	Build.join(y)
+
+
+## A place on the ground in the yard (local).
+func _spot(x: float, z: float) -> Vector3:
+	return Vector3(x, _local_ground(Vector3(x, 0, z)), z)
+
+
+func _box_body(root: Node3D, size: Vector3, at: Vector3) -> void:
+	var b := StaticBody3D.new()
+	b.name = "Solid"
+	root.add_child(b)
+	_box_shape(b, size, at)
+
+
+## A solid sheet `h` high standing on the ground from a to b.
+func _span_shape(root: Node3D, a: Vector3, b: Vector3, h: float) -> void:
+	var d := b - a
+	var body := StaticBody3D.new()
+	body.name = "Span"
+	body.transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (a + b) * 0.5 + Vector3.UP * h * 0.5)
+	root.add_child(body)
+	_box_shape(body, Vector3(0.08, h, d.length()), Vector3.ZERO)
+
+
+func _yard_fence(root: Node3D, a: Vector3, b: Vector3, n: int, post: Material, wire_mat: Material) -> void:
+	var prev := Vector3.ZERO
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		p.y = _local_ground(p)
+		var h := 1.25 + 0.06 * sin(p.x * 3.1 + p.z * 1.7)        # each its own height, a little out of plumb
+		root.add_child(Build.box(Vector3(0.1, h + 0.3, 0.1), post, p + Vector3(0, (h - 0.3) * 0.5, 0),
+			Vector3(2.0 * sin(p.z * 2.3), 0, 2.0 * cos(p.x * 1.9)), "FencePost"))
+		if i > 0:
+			for w in [0.35, 0.72, 1.1]:
+				_bar(root, prev + Vector3.UP * w, p + Vector3.UP * w, 0.018, wire_mat)
+			_span_shape(root, prev, p, 1.2)
+		prev = p
+
+
+## A thin sheet lying on the ground, following it metre by metre.
+func _ground_patch(x0: float, x1: float, z0: float, z1: float, lift: float, mat: Material) -> void:
+	var nx := int(ceil(x1 - x0))
+	var nz := int(ceil(z1 - z0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(i: int, j: int) -> Vector3:
+		return _spot(lerpf(x0, x1, float(i) / nx), lerpf(z0, z1, float(j) / nz)) + Vector3.UP * lift
+	for i in nx:
+		for j in nz:
+			for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				st.add_vertex(at.call(i + c[0], j + c[1]))
+	_lay(st, mat, "Gravel")
+
+
+## A worn track along `pts`, `w` wide, narrowing at its ends.
+func _ground_track(pts: Array, w: float, lift: float, mat: Material) -> void:
+	var line: Array = []
+	for i in pts.size() - 1:
+		var steps := int(ceil((pts[i + 1] as Vector3).distance_to(pts[i]) / 0.7))
+		for s in steps:
+			line.append((pts[i] as Vector3).lerp(pts[i + 1], float(s) / steps))
+	line.append(pts[pts.size() - 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var edge: Array = []
+	for i in line.size():
+		var d: Vector3 = line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
+		var side := Vector3(-d.z, 0, d.x).normalized()        # to the right, walking along it
+		var u := float(i) / (line.size() - 1)
+		var half := w * 0.5 * (0.35 + 0.65 * minf(1.0, minf(u, 1.0 - u) * 6.0)) * (1.0 + 0.15 * sin(i * 1.9))
+		var l: Vector3 = line[i] - side * half
+		var r: Vector3 = line[i] + side * half
+		edge.append([_spot(l.x, l.z) + Vector3.UP * lift, _spot(r.x, r.z) + Vector3.UP * lift])
+	for i in edge.size() - 1:
+		for v in [edge[i][0], edge[i + 1][0], edge[i + 1][1], edge[i][0], edge[i + 1][1], edge[i][1]]:
+			st.add_vertex(v)
+	_lay(st, mat, "WornTrack")
+
+
+func _lay(st: SurfaceTool, mat: Material, nm: String) -> void:
+	st.generate_normals()
+	var m := Build.node(st.commit(), mat, Transform3D.IDENTITY, nm)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
 
 
 func _cyl_shape(body: CollisionObject3D, r: float, h: float, at: Vector3) -> void:
@@ -879,7 +1098,7 @@ func _build_chest() -> void:
 	box.rotation_degrees = Vector3(0, 180, 0)          # its front faces the ladder
 	tower.add_child(box)
 	var redm := ToonMat.make(Color(0.78, 0.18, 0.14), 0.012)
-	var yellow := ToonMat.make(Color(0.95, 0.78, 0.2), 0.012)
+	var yellow := ToonMat.make(Color(0.92, 0.92, 0.94), 0.012)
 	box.add_child(Build.box(Vector3(0.9, 0.5, 0.6), redm, Vector3(0, 0.25, 0), Vector3.ZERO, "ChestBox"))
 	for bx in [-0.32, 0.32]:
 		box.add_child(Build.box(Vector3(0.06, 0.52, 0.62), yellow, Vector3(bx, 0.25, 0), Vector3.ZERO, "Band"))
@@ -939,7 +1158,7 @@ func _build_gate(world: Node3D, xf: Transform3D, fence_len: Array) -> void:
 	world.add_child(gate)          # x across the lane, -z up the lane
 	var steel := ToonMat.make(Color(0.32, 0.33, 0.35), 0.01)
 	var concrete := ToonMat.make(Color(0.62, 0.61, 0.58), 0.01)
-	var yellow := ToonMat.make(Color(0.92, 0.72, 0.15), 0.01)
+	var yellow := ToonMat.make(Color(0.45, 0.46, 0.49), 0.01)
 	var white := ToonMat.make(Color(0.95, 0.95, 0.92), 0.01)
 	var redm := ToonMat.make(Color(0.80, 0.14, 0.12), 0.01)
 	var half := GATE_HALF

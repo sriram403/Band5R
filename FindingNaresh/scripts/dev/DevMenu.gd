@@ -25,8 +25,8 @@ const TAB_NAMES := ["Puzzles", "Places", "Story", "Tools"]
 ## back to how you first find it, sets the story to its step and puts you
 ## there. [name, story step, place ("" = the step's own place), what it is]
 const PUZZLES := [
-	["The water works", "coolant", "facility", "One pumps, one turns the valves, and neither sees the other's side. Fill the blue tank for coolant.\n\nYou start by the van at the gate."],
 	["The windmill", "windmill", "", "One holds the lever, the other head-butts the sliding legs back. Then climb up for the map pin.\n\nYou start in the van at the closed gate."],
+	["The water works", "coolant", "facility", "One pumps, one turns the valves, and neither sees the other's side. Fill the blue tank for coolant.\n\nYou start by the van at the gate."],
 	["The barn maze", "choose_road", "maze_gate", "Optional. One guides from the top of the silo, the other walks the hedges. Snow comes halfway.\n\nYou start by the van at the barn."],
 	["The lookout boards", "choose_road", "lookout", "Optional. One finds pictures through the binoculars, the other solves riddles and sets the dials.\n\nYou start at the box with the dials."],
 	["The ramp jump", "bridge", "", "Jump the river at about 60 km/h, then get your wheel out of the hut and back on.\n\nYou start in the van on the run-up."],
@@ -59,7 +59,7 @@ const PLACES := [
 	]],
 	["The way out", [
 		["j1", "Junction by the windmill", "Valley Road or Ridge Track."],
-		["windmill", "Windmill", "Puzzle 2."],
+		["windmill", "Windmill", "Puzzle 1."],
 		["windmill_top", "Top of the windmill", "The chest with the map pin."],
 		["dock", "Mirror Lake dock", "Valley Road. Naresh's bench."],
 		["billboard", "Billboard", "Valley Road. \"Bessi and the 5 Roses\"."],
@@ -69,7 +69,7 @@ const PLACES := [
 		["lookout", "Lookout", "Ridge Track. Puzzle 4."],
 		["lookout_deck", "Top of the lookout", "The binoculars are here."],
 		["gas_station", "Last Fuel", "Dead pumps, with fuel cans behind the kiosk."],
-		["facility", "Water works", "Puzzle 1."],
+		["facility", "Water works", "Puzzle 2."],
 		["ramp_foot", "Ramp", "Puzzle 5. Naresh's note is on the post."],
 		["bridge_far", "Over the river", "Where the van lands, by the hut."],
 		["j3", "Foot of the hill road", "Puzzle 6 starts here."],
