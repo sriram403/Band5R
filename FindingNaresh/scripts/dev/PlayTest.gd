@@ -25823,6 +25823,26 @@ func t_cab() -> void:
 		c.toggle_engine()
 
 
+## Pictures only (looks, space "fleet"): one of every vehicle in a row, 5 m apart,
+## on a plate high over the map.
+func _fleet() -> Node3D:
+	var root := boot.world.get_node_or_null("Fleet") as Node3D
+	if root != null:
+		return root
+	root = Node3D.new()
+	root.name = "Fleet"
+	root.position = Vector3(0, 400, 0)
+	root.add_child(Build.box(Vector3(60, 0.2, 40), ToonMat.make(Color(0.5, 0.5, 0.52)), Vector3(0, -0.1, 0), Vector3.ZERO, "Plate"))
+	var kinds := ["hatch", "estate", "pickup", "van", "truck", "tanker", "crane", "tractor"]
+	for k in kinds.size():
+		var one := Node3D.new()
+		one.position.x = k * 5.0
+		root.add_child(one)
+		TrafficCar.build_body(one, kinds[k], TrafficCar.PAINT[[0, 2, 3, 0, 3, 4, 0, 2][k]])
+	boot.world.add_child(root)
+	return root
+
+
 ## Pictures from any spot, listed in a file (LOOKS=<path>, or appdata/looks.json):
 ## [{"tag", "space": "home" | "van" | "world" | "block" | "block2", "from": [x, y, z], "to": [x, y, z], "ortho": m}].
 ## Every building with a footing stands in the ground at all four corners (the user, 2026-12-23: houses floated),
@@ -25892,6 +25912,7 @@ func t_looks() -> void:
 			"van": node = camper()._body_root
 			"block": node = boot.world.get_node_or_null("RoadBlockWest")
 			"block2": node = boot.world.get_node_or_null("RoadBlockTower")
+			"fleet": node = _fleet()
 		if node != null:
 			xf = node.global_transform
 		var a: Array = row["from"]

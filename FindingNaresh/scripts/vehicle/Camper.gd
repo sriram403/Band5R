@@ -352,7 +352,16 @@ func _build_body() -> void:
 		g.add_child(Build.box(Vector3(0.24, 0.12, 0.92), black, Vector3(s * 1.01, 0.96, -3.32), Vector3.ZERO, "WingSkirt"))
 		for k in 3:
 			g.add_child(Build.box(Vector3(0.02, 0.05, 0.34), black, Vector3(s * 1.115, 1.22 + k * 0.10, -3.24), Vector3(-8, 0, 0), "Vent"))
-	g.add_child(Build.box(Vector3(0.50, 0.05, 0.62), black, Vector3(0, 1.665, -3.34), Vector3.ZERO, "Scoop"))
+	# shut: a rounded lip, thin seams where the lid meets the wings, two clips
+	g.add_child(Build.cyl(0.08, 1.94, red, Vector3(0, 1.58, -3.77), Vector3(0, 0, 90), 14, "BonnetLip"))
+	g.add_child(Build.box(Vector3(1.72, 0.014, 0.02), black, Vector3(0, 1.495, -3.77), Vector3.ZERO, "BonnetSeam"))
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.box(Vector3(0.014, 0.012, 0.76), black, Vector3(s * 0.86, 1.658, -3.38), Vector3.ZERO, "BonnetSeam"))
+		g.add_child(Build.box(Vector3(0.07, 0.13, 0.03), steel, Vector3(s * 0.62, 1.50, -3.845), Vector3.ZERO, "BonnetClip"))
+	g.add_child(Build.box(Vector3(0.50, 0.05, 0.46), red, Vector3(0, 1.665, -3.40), Vector3.ZERO, "Scoop"))
+	g.add_child(Build.box(Vector3(0.42, 0.018, 0.02), black, Vector3(0, 1.674, -3.63), Vector3.ZERO, "ScoopMouth"))
+	# the black strip between bonnet and windscreen
+	g.add_child(Build.box(Vector3(2.20, 0.06, 0.34), black, Vector3(0, 1.66, -3.00), Vector3.ZERO, "Cowl"))
 	# face: a black panel, slats, two big round lamps in steel rings
 	g.add_child(Build.box(Vector3(2.02, 0.50, 0.06), black, Vector3(0, 1.22, -3.77), Vector3.ZERO, "Grille"))
 	for k in 4:
@@ -367,10 +376,18 @@ func _build_body() -> void:
 		g.add_child(Build.cyl(0.035, 0.72, black, Vector3(s * 0.48, 1.12, -3.91), Vector3.ZERO, 8, "BullBar"))
 		g.add_child(Build.box(Vector3(0.09, 0.09, 0.10), red, Vector3(s * 0.86, 0.70, -3.95), Vector3.ZERO, "Hook"))
 	g.add_child(Build.cyl(0.035, 0.98, black, Vector3(0, 1.47, -3.91), Vector3(0, 0, 90), 8, "BullBar"))
-	g.add_child(Build.box(Vector3(2.24, 1.06, 0.06), glass, Vector3(0, 2.16, -2.98), Vector3(-18, 0, 0), "Windscreen"))
+	# the windscreen leans back, foot on the bonnet, head on the roof (2026-12-23:
+	# it leaned forward over the bonnet and looked like a lid standing open)
+	g.add_child(Build.box(Vector3(2.14, 1.06, 0.06), glass, Vector3(0, 2.16, -2.96), Vector3(18, 0, 0), "Windscreen"))
 	for s in [-1.0, 1.0]:
-		g.add_child(Build.box(Vector3(0.09, 1.10, 0.10), black, Vector3(s * 1.09, 2.16, -2.98), Vector3(-18, 0, 0), "ScreenPost"))
-	g.add_child(Build.box(Vector3(2.24, 0.14, 0.34), black, Vector3(0, 2.66, -2.83), Vector3(-18, 0, 0), "Visor"))
+		g.add_child(Build.box(Vector3(0.09, 1.08, 0.10), black, Vector3(s * 1.10, 2.16, -2.96), Vector3(18, 0, 0), "ScreenPost"))
+		# the small three-cornered window between that post and the door
+		var corner := PrismMesh.new()
+		corner.size = Vector3(0.32, 0.98, 0.04)
+		corner.left_to_right = 0.0
+		g.add_child(Build.node(corner, glass, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s * 1.12, 2.15, -2.96)), "CornerGlass"))
+	g.add_child(Build.box(Vector3(2.12, 0.16, 0.14), white, Vector3(0, 2.62, -2.77), Vector3.ZERO, "Header"))
+	g.add_child(Build.box(Vector3(2.16, 0.05, 0.22), black, Vector3(0, 2.69, -2.90), Vector3(-8, 0, 0), "Visor"))
 
 	# light bar over the cab: four round lamps on a black rail
 	g.add_child(Build.box(Vector3(1.90, 0.06, 0.08), black, Vector3(0, 2.78, -2.62), Vector3.ZERO, "LightRail"))
@@ -378,8 +395,9 @@ func _build_body() -> void:
 		g.add_child(Build.cyl(0.125, 0.12, black, Vector3(-0.72 + k * 0.48, 2.90, -2.64), Vector3(90, 0, 0), 14, "SpotRing"))
 		g.add_child(Build.cyl(0.10, 0.13, ToonMat.make(Color(0.97, 0.96, 0.90), 0.0, 0.2), Vector3(-0.72 + k * 0.48, 2.90, -2.645), Vector3(90, 0, 0), 14, "Spot"))
 	# snorkel up the screen post, passenger side
-	g.add_child(Build.box(Vector3(0.11, 1.55, 0.11), black, Vector3(1.20, 2.10, -2.94), Vector3(-6, 0, 0), "Snorkel"))
-	g.add_child(Build.box(Vector3(0.17, 0.20, 0.20), black, Vector3(1.20, 2.94, -3.04), Vector3.ZERO, "SnorkelHead"))
+	g.add_child(Build.box(Vector3(0.10, 1.30, 0.10), black, Vector3(1.20, 2.19, -2.97), Vector3(18, 0, 0), "Snorkel"))
+	g.add_child(Build.box(Vector3(0.18, 0.13, 0.22), black, Vector3(1.15, 1.56, -3.19), Vector3.ZERO, "SnorkelFoot"))
+	g.add_child(Build.box(Vector3(0.17, 0.20, 0.20), black, Vector3(1.20, 2.88, -2.78), Vector3.ZERO, "SnorkelHead"))
 
 	# roof: rack, a folded roof tent, a crate, two cans, the awning on its side
 	var rack := Node3D.new()
@@ -482,8 +500,8 @@ func cycle_wipers() -> void:
 func _build_wipers() -> void:
 	var glass := Node3D.new()
 	glass.name = "Wipers"
-	glass.position = Vector3(0, 2.16, -2.98)
-	glass.rotation_degrees = Vector3(-18, 0, 0)
+	glass.position = Vector3(0, 2.16, -2.96)
+	glass.rotation_degrees = Vector3(18, 0, 0)
 	_body_root.add_child(glass)
 	var black := ToonMat.make(Color(0.08, 0.08, 0.09))
 	for x in [-0.62, 0.18]:

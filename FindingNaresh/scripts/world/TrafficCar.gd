@@ -229,11 +229,15 @@ var look := 0                    ## which of KINDS / PAINT
 
 ## Puts a vehicle's meshes under `n` (nose at -Z, wheels on y = 0) and returns
 ## its size. The windows are dark, the lamps lit: it's a grey winter's day.
+## Each body is one side view cut out of a slab (wheel arches included), with the
+## windows laid on it (2026-12-23: the old windscreens leaned out over the nose).
+## _ready finds the parts that move by place: lamps at y 0.74, tails at 0.76.
 static func build_body(n: Node3D, kind: String, col: Color) -> Vector3:
 	var paint := ToonMat.make(col)
 	var dark := ToonMat.make(Color(0.13, 0.13, 0.15))
 	var glass := ToonMat.make(Color(0.20, 0.24, 0.29), 0.0, 0.3)
 	var steel := ToonMat.make(Color(0.55, 0.56, 0.59))
+	var white := ToonMat.make(Color(0.88, 0.88, 0.90))
 	var lamp := ToonMat.make(Color(1.0, 0.96, 0.82), 0.0, 0.4, Color(1.0, 0.92, 0.70))
 	var tail := ToonMat.make(Color(0.62, 0.08, 0.09), 0.0, 0.4, Color(0.45, 0.02, 0.02))
 	var w := 1.7
@@ -246,24 +250,53 @@ static func build_body(n: Node3D, kind: String, col: Color) -> Vector3:
 			if kind != "hatch":
 				l = 4.5
 				axles = [-1.45, 1.4]
-			n.add_child(Build.box(Vector3(w, 0.52, l), paint, Vector3(0, 0.62, 0), Vector3.ZERO, "Body"))
-			n.add_child(Build.box(Vector3(w + 0.04, 0.16, l + 0.12), dark, Vector3(0, 0.38, 0), Vector3.ZERO, "Sill"))
-			var z0 := -l * 0.5 + 1.15                 # foot of the windscreen
-			var z1 := l * 0.5 - 0.12
-			if kind == "pickup":
-				z1 = 0.55
-				for s in [-1.0, 1.0]:
-					n.add_child(Build.box(Vector3(0.08, 0.34, 1.6), paint, Vector3(s * 0.8, 1.02, 1.4), Vector3.ZERO, "BedSide"))
-				n.add_child(Build.box(Vector3(w, 0.34, 0.08), paint, Vector3(0, 1.02, 2.2), Vector3.ZERO, "TailGate"))
-				n.add_child(Build.box(Vector3(1.2, 0.5, 1.0), steel, Vector3(0, 1.1, 1.3), Vector3(0, 8, 0), "Load"))
-			var mid := (z0 + z1) * 0.5 + 0.12
-			n.add_child(Build.box(Vector3(w - 0.24, 0.56, z1 - z0 - 0.35), glass, Vector3(0, 1.13, mid), Vector3.ZERO, "Glass"))
-			n.add_child(Build.box(Vector3(w - 0.20, 0.10, z1 - z0 - 0.45), paint, Vector3(0, 1.44, mid + 0.04), Vector3.ZERO, "Roof"))
-			n.add_child(Build.box(Vector3(w - 0.26, 0.05, 0.75), glass, Vector3(0, 1.13, z0 + 0.10), Vector3(48, 0, 0), "Windscreen"))
-			for z in ([mid, z1 - 0.1] if kind != "pickup" else [z1 - 0.1]):
-				n.add_child(Build.box(Vector3(w - 0.19, 0.56, 0.10), paint, Vector3(0, 1.13, z), Vector3.ZERO, "Pillar"))
+			var f := -l * 0.5
+			var b := l * 0.5
+			var c := f + 1.15                         # foot of the windscreen
+			var bed := kind == "pickup"
+			var pts := [Vector2(b, 0.36), Vector2(b - 0.04, 0.28)]
+			pts.append_array(_arch(axles[1], r, 0.41, 0.28))
+			pts.append_array(_arch(axles[0], r, 0.41, 0.28))
+			pts.append_array([Vector2(f + 0.04, 0.28), Vector2(f, 0.36), Vector2(f, 0.80), Vector2(f + 0.10, 0.87), Vector2(c, 0.96)])
+			pts.append_array([Vector2(0.60, 0.97), Vector2(0.60, 0.82), Vector2(b, 0.82)] if bed else [Vector2(b - 0.06, 0.98), Vector2(b, 0.90)])
+			n.add_child(_slab(pts, w, paint, "Body"))
+			n.add_child(Build.box(Vector3(w - 0.64, 0.46, l - 0.3), dark, Vector3(0, 0.50, 0), Vector3.ZERO, "Under"))
+			# the cabin: painted, its windows a hair proud of it
+			var roof_end: Array = {"hatch": [Vector2(b - 0.55, 1.48), Vector2(b - 0.42, 1.44), Vector2(b - 0.08, 0.94)],
+				"estate": [Vector2(b - 0.27, 1.48), Vector2(b - 0.17, 1.44), Vector2(b - 0.05, 0.94)],
+				"pickup": [Vector2(0.40, 1.48), Vector2(0.49, 1.44), Vector2(0.56, 0.94)]}[kind]
+			var cabin := [Vector2(c - 0.02, 0.94), Vector2(c + 0.62, 1.44), Vector2(c + 0.80, 1.48)]
+			cabin.append_array(roof_end)
+			n.add_child(_slab(cabin, w - 0.10, paint, "Cabin", 0.22))
+			var gw := w - 0.08 - 2.0 * 0.22 * 0.06      # the windows start 6 cm above the cabin's foot
+			var post := c + (1.35 if not bed else 1.45)
+			n.add_child(_slab([Vector2(c + 0.18, 1.0), Vector2(c + 0.62, 1.36), Vector2(post - 0.05, 1.36), Vector2(post - 0.05, 1.0)], gw, glass, "DoorGlass", 0.22))
+			if kind == "hatch":
+				n.add_child(_slab([Vector2(post + 0.05, 1.0), Vector2(post + 0.05, 1.36), Vector2(b - 0.56, 1.36), Vector2(b - 0.36, 1.0)], gw, glass, "BackGlass", 0.22))
+			elif kind == "estate":
+				n.add_child(_slab([Vector2(post + 0.05, 1.0), Vector2(post + 0.05, 1.36), Vector2(post + 0.90, 1.36), Vector2(post + 0.90, 1.0)], gw, glass, "BackGlass", 0.22))
+				n.add_child(_slab([Vector2(post + 1.0, 1.0), Vector2(post + 1.0, 1.36), Vector2(b - 0.32, 1.36), Vector2(b - 0.26, 1.0)], gw, glass, "LoadGlass", 0.22))
+			n.add_child(_pane(Vector2(c + 0.07, 1.01), Vector2(c + 0.57, 1.40), w - 0.38, glass, "Windscreen"))
+			n.add_child(_pane((roof_end[1] as Vector2).lerp(roof_end[2], 0.08), (roof_end[1] as Vector2).lerp(roof_end[2], 0.80), w - 0.42, glass, "RearGlass"))
+			for s in [-1.0, 1.0]:
+				for z in ([c + 0.10, post] if kind != "estate" else [c + 0.10, post, post + 0.95]):
+					n.add_child(Build.box(Vector3(0.012, 0.52, 0.015), dark, Vector3(s * w * 0.5, 0.68, z), Vector3.ZERO, "Seam"))
+				n.add_child(Build.box(Vector3(0.03, 0.03, 0.16), dark, Vector3(s * w * 0.5, 0.88, post - 0.16), Vector3.ZERO, "Handle"))
+				n.add_child(Build.box(Vector3(0.17, 0.12, 0.09), dark, Vector3(s * (w * 0.5 + 0.04), 1.04, c + 0.26), Vector3.ZERO, "Mirror"))
+				if bed:
+					n.add_child(Build.box(Vector3(0.08, 0.30, b - 0.56), paint, Vector3(s * (w * 0.5 - 0.04), 0.95, (b + 0.56) * 0.5), Vector3.ZERO, "BedSide"))
+			n.add_child(Build.box(Vector3(w + 0.04, 0.17, 0.16), dark, Vector3(0, 0.43, f - 0.01), Vector3.ZERO, "Bumper"))
+			n.add_child(Build.box(Vector3(w + 0.04, 0.17, 0.16), dark, Vector3(0, 0.43, b + 0.01), Vector3.ZERO, "Bumper"))
+			n.add_child(Build.box(Vector3(0.74, 0.14, 0.04), dark, Vector3(0, 0.70, f - 0.005), Vector3.ZERO, "Grille"))
+			n.add_child(Build.box(Vector3(0.50, 0.11, 0.02), white, Vector3(0, 0.44, f - 0.095), Vector3.ZERO, "Plate"))
+			n.add_child(Build.box(Vector3(0.50, 0.11, 0.02), white, Vector3(0, 0.62, b + 0.01), Vector3.ZERO, "Plate"))
+			if bed:
+				n.add_child(Build.box(Vector3(w, 0.30, 0.08), paint, Vector3(0, 0.95, b - 0.04), Vector3.ZERO, "TailGate"))
+				n.add_child(Build.box(Vector3(1.1, 0.42, 0.9), steel, Vector3(0, 1.03, 1.35), Vector3(0, 8, 0), "Load"))
 			if kind == "estate":
-				n.add_child(Build.box(Vector3(1.0, 0.34, 1.3), dark, Vector3(0, 1.67, mid + 0.1), Vector3.ZERO, "RoofBox"))
+				for z in [-0.1, 1.0]:
+					n.add_child(Build.box(Vector3(1.30, 0.05, 0.06), dark, Vector3(0, 1.505, z), Vector3.ZERO, "RoofBar"))
+				n.add_child(Build.box(Vector3(0.9, 0.28, 1.6), dark, Vector3(0, 1.67, 0.45), Vector3.ZERO, "RoofBox"))
 		"tractor":                 # and its trailer of straw
 			l = 5.8
 			h = 2.2
@@ -271,10 +304,16 @@ static func build_body(n: Node3D, kind: String, col: Color) -> Vector3:
 			var tf := -l * 0.5
 			n.add_child(Build.box(Vector3(0.7, 0.62, 1.4), paint, Vector3(0, 0.98, tf + 0.75), Vector3.ZERO, "Hood"))
 			n.add_child(Build.box(Vector3(1.5, 0.2, 0.18), dark, Vector3(0, 0.74, tf + 0.1), Vector3.ZERO, "Weight"))
+			for k in 4:
+				n.add_child(Build.box(Vector3(0.72, 0.03, 0.03), dark, Vector3(0, 0.84 + k * 0.11, tf + 0.045), Vector3.ZERO, "Slat"))
 			n.add_child(Build.cyl(0.05, 0.8, dark, Vector3(0.25, 1.65, tf + 0.7), Vector3.ZERO, 8, "Exhaust"))
 			n.add_child(Build.box(Vector3(1.1, 0.7, 1.0), paint, Vector3(0, 0.95, tf + 1.95), Vector3.ZERO, "CabLow"))
 			n.add_child(Build.box(Vector3(1.05, 0.75, 0.95), glass, Vector3(0, 1.68, tf + 1.95), Vector3.ZERO, "CabGlass"))
 			n.add_child(Build.box(Vector3(1.2, 0.1, 1.15), paint, Vector3(0, 2.1, tf + 1.95), Vector3.ZERO, "CabRoof"))
+			for s in [-1.0, 1.0]:
+				for z in [1.50, 2.40]:
+					n.add_child(Build.box(Vector3(0.08, 0.80, 0.08), paint, Vector3(s * 0.51, 1.67, tf + z), Vector3.ZERO, "Post"))
+				n.add_child(Build.box(Vector3(0.42, 0.06, 1.0), paint, Vector3(s * 0.70, 1.41, tf + 2.1), Vector3.ZERO, "Mudguard"))
 			n.add_child(Build.box(Vector3(0.12, 0.12, 0.9), dark, Vector3(0, 0.6, tf + 2.9), Vector3.ZERO, "Drawbar"))
 			n.add_child(Build.box(Vector3(w, 0.2, 2.7), dark, Vector3(0, 0.76, l * 0.5 - 1.35), Vector3.ZERO, "Trailer"))
 			n.add_child(Build.box(Vector3(w - 0.1, 0.85, 2.5), ToonMat.make(Color(0.80, 0.79, 0.74)), Vector3(0, 1.28, l * 0.5 - 1.35), Vector3.ZERO, "Straw"))
@@ -282,48 +321,162 @@ static func build_body(n: Node3D, kind: String, col: Color) -> Vector3:
 				n.add_child(Build.cyl(0.36, 0.22, dark, Vector3(s * 0.62, 0.36, tf + 0.7), Vector3(0, 0, 90), 14, "Wheel"))
 				n.add_child(Build.cyl(0.68, 0.32, dark, Vector3(s * 0.70, 0.68, tf + 2.1), Vector3(0, 0, 90), 18, "BigWheel"))
 				n.add_child(Build.cyl(0.32, 0.34, steel, Vector3(s * 0.71, 0.68, tf + 2.1), Vector3(0, 0, 90), 12, "Hub"))
-				n.add_child(Build.cyl(0.36, 0.22, dark, Vector3(s * 0.74, 0.36, l * 0.5 - 1.2), Vector3(0, 0, 90), 14, "Wheel"))
-		"truck", "tanker", "crane", "van":
-			w = 2.15
-			l = 6.2 if kind != "van" else 4.9
-			h = 2.9 if kind != "van" else 2.3
-			r = 0.44 if kind != "van" else 0.36
-			axles = [-l * 0.5 + 1.0, l * 0.5 - 1.2]
+				n.add_child(Build.cyl(0.33, 0.22, dark, Vector3(s * 0.74, 0.33, l * 0.5 - 1.2), Vector3(0, 0, 90), 14, "Wheel"))
+		"van":
+			w = 1.95
+			l = 4.9
+			h = 2.3
+			r = 0.36
+			axles = [-1.45, 1.25]
 			var f := -l * 0.5
-			n.add_child(Build.box(Vector3(w - 0.1, 0.24, l), dark, Vector3(0, 0.62, 0), Vector3.ZERO, "Chassis"))
-			if kind == "van":
-				w = 1.95
-				n.add_child(Build.box(Vector3(w, 1.55, l - 1.35), paint, Vector3(0, 1.42, 0.62), Vector3.ZERO, "Box"))
-				n.add_child(Build.box(Vector3(w, 0.66, 1.4), paint, Vector3(0, 0.98, f + 0.7), Vector3.ZERO, "Nose"))
-				n.add_child(Build.box(Vector3(w - 0.12, 0.05, 1.1), glass, Vector3(0, 1.72, f + 1.05), Vector3(50, 0, 0), "Windscreen"))
-				n.add_child(Build.box(Vector3(w + 0.02, 0.5, 0.8), glass, Vector3(0, 1.72, f + 1.85), Vector3.ZERO, "DoorGlass"))
-			else:
-				n.add_child(Build.box(Vector3(w, 0.95, 1.7), paint, Vector3(0, 1.2, f + 0.85), Vector3.ZERO, "CabLow"))
-				n.add_child(Build.box(Vector3(w - 0.1, 0.75, 1.5), glass, Vector3(0, 2.0, f + 0.92), Vector3.ZERO, "CabGlass"))
-				n.add_child(Build.box(Vector3(w, 0.16, 1.7), paint, Vector3(0, 2.42, f + 0.9), Vector3.ZERO, "CabRoof"))
-				for s in [-1.0, 1.0]:
-					n.add_child(Build.box(Vector3(0.10, 0.75, 0.12), paint, Vector3(s * (w * 0.5 - 0.06), 2.0, f + 0.16), Vector3.ZERO, "Pillar"))
-					n.add_child(Build.box(Vector3(0.10, 0.75, 0.3), paint, Vector3(s * (w * 0.5 - 0.06), 2.0, f + 1.55), Vector3.ZERO, "Pillar"))
-				if kind == "truck":
-					n.add_child(Build.box(Vector3(w, 2.0, l - 2.0), ToonMat.make(Color(0.88, 0.88, 0.90)), Vector3(0, 1.8, 0.95), Vector3.ZERO, "Box"))
-					n.add_child(Build.box(Vector3(w + 0.03, 0.22, l - 2.0), paint, Vector3(0, 1.35, 0.95), Vector3.ZERO, "Band"))
-				elif kind == "tanker":
-					n.add_child(Build.cyl(0.95, l - 2.1, steel, Vector3(0, 1.75, 0.95), Vector3(90, 0, 0), 18, "Tank"))
-					for z in [-0.6, 0.95, 2.5]:
-						n.add_child(Build.cyl(0.98, 0.1, dark, Vector3(0, 1.75, z), Vector3(90, 0, 0), 18, "Hoop"))
+			var b := l * 0.5
+			var pts := [Vector2(b, 0.32)]
+			pts.append_array(_arch(axles[1], r, 0.45, 0.32))
+			pts.append_array(_arch(axles[0], r, 0.45, 0.32))
+			pts.append_array([Vector2(f + 0.04, 0.32), Vector2(f, 0.42), Vector2(f, 0.94), Vector2(f + 0.12, 1.06), Vector2(f + 0.62, 1.22),
+				Vector2(f + 1.30, 2.10), Vector2(f + 1.55, 2.24), Vector2(b - 0.10, 2.24), Vector2(b, 2.12)])
+			n.add_child(_slab(pts, w, paint, "Body", 0.04))
+			n.add_child(Build.box(Vector3(w - 0.64, 0.5, l - 0.3), dark, Vector3(0, 0.55, 0), Vector3.ZERO, "Under"))
+			n.add_child(_slab([Vector2(f + 1.00, 1.32), Vector2(f + 1.44, 1.94), Vector2(f + 2.12, 1.94), Vector2(f + 2.12, 1.32)], w - 0.06, glass, "DoorGlass", 0.04))
+			n.add_child(_pane(Vector2(f + 0.69, 1.31), Vector2(f + 1.25, 2.035), w - 0.34, glass, "Windscreen"))
+			n.add_child(Build.box(Vector3(w + 0.04, 0.22, 0.16), dark, Vector3(0, 0.46, f - 0.01), Vector3.ZERO, "Bumper"))
+			n.add_child(Build.box(Vector3(w + 0.04, 0.20, 0.16), dark, Vector3(0, 0.45, b + 0.01), Vector3.ZERO, "Bumper"))
+			n.add_child(Build.box(Vector3(0.86, 0.20, 0.04), dark, Vector3(0, 0.77, f - 0.005), Vector3.ZERO, "Grille"))
+			n.add_child(Build.box(Vector3(0.50, 0.11, 0.02), white, Vector3(0, 0.47, f - 0.095), Vector3.ZERO, "Plate"))
+			n.add_child(Build.box(Vector3(0.02, 1.50, 0.02), dark, Vector3(0, 1.36, b), Vector3.ZERO, "Seam"))
+			n.add_child(Build.box(Vector3(0.05, 0.20, 0.04), dark, Vector3(0.10, 1.12, b + 0.01), Vector3.ZERO, "Handle"))
+			for s in [-1.0, 1.0]:
+				n.add_child(Build.box(Vector3(0.62, 0.50, 0.03), glass, Vector3(s * 0.44, 1.72, b), Vector3.ZERO, "RearGlass"))
+				for z in [f + 0.92, f + 2.20, f + 3.40]:
+					n.add_child(Build.box(Vector3(0.02, 0.78 if z < 0.0 else 0.34, 0.015), dark, Vector3(s * (w * 0.5 - 0.02), 0.86 if z < 0.0 else 1.08, z), Vector3.ZERO, "Seam"))
+				n.add_child(Build.box(Vector3(0.02, 0.03, 2.3), dark, Vector3(s * (w * 0.5 - 0.035), 1.25, 1.15), Vector3.ZERO, "SlideRail"))
+				n.add_child(Build.box(Vector3(0.03, 0.04, 0.18), dark, Vector3(s * (w * 0.5 - 0.02), 1.16, f + 2.04), Vector3.ZERO, "Handle"))
+				n.add_child(Build.box(Vector3(0.18, 0.24, 0.09), dark, Vector3(s * (w * 0.5 + 0.03), 1.44, f + 0.98), Vector3.ZERO, "Mirror"))
+		"truck", "tanker", "crane":
+			w = 2.15
+			l = 6.2
+			h = 2.9
+			r = 0.44
+			axles = [-2.1, 1.9]
+			var f := -l * 0.5
+			var b := l * 0.5
+			n.add_child(Build.box(Vector3(1.3, 0.26, l - 0.2), dark, Vector3(0, 0.66, 0.05), Vector3.ZERO, "Chassis"))
+			n.add_child(Build.box(Vector3(1.3, 0.62, 1.5), dark, Vector3(0, 0.76, f + 0.85), Vector3.ZERO, "Engine"))
+			# the cab stands over the front wheels
+			var cab := [Vector2(f + 1.70, 0.50)]
+			cab.append_array(_arch(axles[0], r, 0.55, 0.50))
+			cab.append_array([Vector2(f, 0.50), Vector2(f, 1.45), Vector2(f + 0.18, 2.50), Vector2(f + 0.35, 2.66), Vector2(f + 1.62, 2.66), Vector2(f + 1.70, 2.56)])
+			n.add_child(_slab(cab, w, paint, "Cab", 0.03))
+			n.add_child(_slab([Vector2(f + 0.32, 1.50), Vector2(f + 0.45, 2.30), Vector2(f + 1.22, 2.30), Vector2(f + 1.22, 1.50)], w - 0.04, glass, "DoorGlass", 0.03))
+			n.add_child(_pane(Vector2(f + 0.02, 1.56), Vector2(f + 0.16, 2.40), w - 0.30, glass, "Windscreen"))
+			n.add_child(Build.box(Vector3(1.30, 0.30, 0.04), dark, Vector3(0, 1.16, f - 0.005), Vector3.ZERO, "Grille"))
+			for k in 2:
+				n.add_child(Build.box(Vector3(1.24, 0.03, 0.03), steel, Vector3(0, 1.11 + k * 0.10, f - 0.025), Vector3.ZERO, "Slat"))
+			n.add_child(Build.box(Vector3(w + 0.02, 0.26, 0.20), dark, Vector3(0, 0.50, f + 0.02), Vector3.ZERO, "Bumper"))
+			n.add_child(Build.box(Vector3(0.50, 0.11, 0.02), white, Vector3(0, 0.51, f - 0.085), Vector3.ZERO, "Plate"))
+			n.add_child(Build.box(Vector3(w - 0.1, 0.22, 0.10), dark, Vector3(0, 0.76, b - 0.05), Vector3.ZERO, "TailBar"))
+			for s in [-1.0, 1.0]:
+				for z in [f + 0.24, f + 1.32]:
+					n.add_child(Build.box(Vector3(0.02, 1.05 if z < f + 1.0 else 1.3, 0.015), dark, Vector3(s * (w * 0.5 - 0.012), 1.68 if z < f + 1.0 else 1.78, z), Vector3.ZERO, "Seam"))
+				n.add_child(Build.box(Vector3(0.03, 0.04, 0.18), dark, Vector3(s * (w * 0.5 - 0.01), 1.34, f + 1.16), Vector3.ZERO, "Handle"))
+				n.add_child(Build.box(Vector3(0.12, 0.42, 0.08), dark, Vector3(s * (w * 0.5 + 0.10), 1.95, f + 0.16), Vector3.ZERO, "Mirror"))
+				n.add_child(Build.box(Vector3(0.14, 0.03, 0.04), dark, Vector3(s * (w * 0.5 + 0.01), 2.12, f + 0.20), Vector3.ZERO, "MirrorArm"))
+				# between the wheels: a tank one side, a tool box the other, a flap behind
+				if s > 0.0:
+					n.add_child(Build.cyl(0.24, 0.9, steel, Vector3(0.80, 0.62, -0.55), Vector3(90, 0, 0), 14, "FuelTank"))
 				else:
-					n.add_child(Build.box(Vector3(w, 0.4, l - 2.0), steel, Vector3(0, 0.98, 0.95), Vector3.ZERO, "Deck"))
-					n.add_child(Build.box(Vector3(0.7, 1.0, 0.7), dark, Vector3(0, 1.6, 0.1), Vector3.ZERO, "Turret"))
-					n.add_child(Build.box(Vector3(0.3, 0.3, 3.4), paint, Vector3(0, 2.5, 1.6), Vector3(14, 0, 0), "Boom"))
-					n.add_child(Build.box(Vector3(0.9, 0.7, 0.9), steel, Vector3(0, 1.95, 3.1), Vector3.ZERO, "Basket"))
-					n.add_child(Build.box(Vector3(0.9, 0.14, 0.24), ToonMat.make(Color(1.0, 0.62, 0.18), 0.0, 0.4, Color(1.0, 0.5, 0.1)), Vector3(0, 2.58, f + 0.7), Vector3.ZERO, "Beacon"))
+					n.add_child(Build.box(Vector3(0.36, 0.40, 0.7), dark, Vector3(-0.82, 0.62, -0.55), Vector3.ZERO, "ToolBox"))
+				n.add_child(Build.box(Vector3(0.30, 0.42, 0.03), dark, Vector3(s * (w * 0.5 - 0.17), 0.46, axles[1] + 0.58), Vector3.ZERO, "MudFlap"))
+			if kind == "truck":
+				n.add_child(Build.box(Vector3(w, 1.90, 4.25), white, Vector3(0, 1.92, 0.96), Vector3.ZERO, "Box"))
+				n.add_child(Build.box(Vector3(w + 0.03, 0.20, 4.28), paint, Vector3(0, 1.12, 0.96), Vector3.ZERO, "Band"))
+				n.add_child(Build.box(Vector3(0.02, 1.60, 0.02), dark, Vector3(0, 2.02, 3.09), Vector3.ZERO, "Seam"))
+				for s in [-1.0, 1.0]:
+					n.add_child(Build.cyl(0.02, 1.60, steel, Vector3(s * 0.22, 2.02, 3.105), Vector3.ZERO, 6, "DoorBar"))
+			elif kind == "tanker":
+				n.add_child(Build.cyl(0.95, 3.9, steel, Vector3(0, 1.84, 0.88), Vector3(90, 0, 0), 20, "Tank"))
+				for z in [-1.07, 2.83]:
+					n.add_child(Build.sphere(0.95, steel, Vector3(0, 1.84, z), Vector3(1.0, 1.0, 0.16), "TankEnd"))
+				for z in [-0.6, 0.88, 2.36]:
+					n.add_child(Build.cyl(0.97, 0.08, dark, Vector3(0, 1.84, z), Vector3(90, 0, 0), 20, "Hoop"))
+					n.add_child(Build.box(Vector3(1.3, 0.34, 0.16), dark, Vector3(0, 0.94, z), Vector3.ZERO, "Saddle"))
+				n.add_child(Build.cyl(0.24, 0.12, dark, Vector3(0, 2.82, 0.15), Vector3.ZERO, 14, "Hatch"))
+			else:                      # the council's lift: flat deck, arm folded back, basket on the deck, feet down
+				n.add_child(Build.box(Vector3(w, 0.16, 4.25), steel, Vector3(0, 0.99, 0.96), Vector3.ZERO, "Deck"))
+				n.add_child(Build.cyl(0.42, 0.24, dark, Vector3(0, 1.19, -0.55), Vector3.ZERO, 16, "TurnTable"))
+				n.add_child(Build.box(Vector3(0.46, 1.10, 0.50), paint, Vector3(0, 1.84, -0.55), Vector3.ZERO, "Turret"))
+				n.add_child(_pane(Vector2(-0.75, 2.42), Vector2(2.15, 2.02), 0.30, paint, "Boom", 0.28))
+				n.add_child(_pane(Vector2(1.9, 2.055), Vector2(2.45, 1.98), 0.20, dark, "BoomTip", 0.18))
+				n.add_child(Build.box(Vector3(1.0, 0.06, 0.8), dark, Vector3(0, 1.12, 2.55), Vector3.ZERO, "BasketFloor"))
+				for y in [1.45, 1.98]:
+					for s in [-1.0, 1.0]:
+						n.add_child(Build.box(Vector3(0.05, 0.05, 0.8), dark, Vector3(s * 0.48, y, 2.55), Vector3.ZERO, "BasketRail"))
+						n.add_child(Build.box(Vector3(1.0, 0.05, 0.05), dark, Vector3(0, y, 2.55 + s * 0.38), Vector3.ZERO, "BasketRail"))
+				for s in [-1.0, 1.0]:
+					for z in [2.17, 2.93]:
+						n.add_child(Build.box(Vector3(0.05, 0.90, 0.05), dark, Vector3(s * 0.48, 1.55, z), Vector3.ZERO, "BasketPost"))
+					for z in [-1.15, 2.72]:
+						n.add_child(Build.box(Vector3(0.12, 0.90, 0.12), steel, Vector3(s * 1.02, 0.48, z), Vector3.ZERO, "Leg"))
+						n.add_child(Build.box(Vector3(0.30, 0.05, 0.30), dark, Vector3(s * 1.02, 0.03, z), Vector3.ZERO, "Foot"))
+				n.add_child(Build.box(Vector3(0.9, 0.12, 0.22), ToonMat.make(Color(1.0, 0.62, 0.18), 0.0, 0.4, Color(1.0, 0.5, 0.1)), Vector3(0, 2.72, f + 0.7), Vector3.ZERO, "Beacon"))
 	for s in [-1.0, 1.0]:
 		for z in axles:
-			n.add_child(Build.cyl(r, 0.24, dark, Vector3(s * (w * 0.5 - 0.08), r, z), Vector3(0, 0, 90), 14, "Wheel"))
-			n.add_child(Build.cyl(r * 0.5, 0.26, steel, Vector3(s * (w * 0.5 - 0.07), r, z), Vector3(0, 0, 90), 10, "Hub"))
+			n.add_child(Build.cyl(r, 0.24, dark, Vector3(s * (w * 0.5 - 0.13), r, z), Vector3(0, 0, 90), 18, "Wheel"))
+			n.add_child(Build.cyl(r * 0.56, 0.26, steel, Vector3(s * (w * 0.5 - 0.125), r, z), Vector3(0, 0, 90), 12, "Hub"))
 		n.add_child(Build.box(Vector3(0.32, 0.17, 0.06), lamp, Vector3(s * (w * 0.5 - 0.27), 0.74, -l * 0.5 - 0.03), Vector3.ZERO, "Lamp"))
 		n.add_child(Build.box(Vector3(0.26, 0.16, 0.06), tail, Vector3(s * (w * 0.5 - 0.2), 0.76, l * 0.5 + 0.03), Vector3.ZERO, "Tail"))
 	return Vector3(w, h, l)
+
+
+## A wheel arch for a side view, back to front: up from the sill `y0`, over the axle, down.
+static func _arch(z: float, axle: float, r: float, y0: float) -> Array:
+	var out := [Vector2(z + r, y0)]
+	for k in 11:
+		var a := PI * k / 10.0
+		if axle + sin(a) * r > y0 + 0.01:
+			out.append(Vector2(z + cos(a) * r, axle + sin(a) * r))
+	out.append(Vector2(z - r, y0))
+	return out
+
+
+## A flat piece lying from a to b in the side view (z, y).
+static func _pane(a: Vector2, b: Vector2, width: float, mat: Material, nm: String, thick := 0.03) -> MeshInstance3D:
+	var d := b - a
+	return Build.box(Vector3(width, thick, d.length()), mat, Vector3(0, (a.y + b.y) * 0.5, (a.x + b.x) * 0.5),
+		Vector3(rad_to_deg(atan2(-d.y, d.x)), 0, 0), nm)
+
+
+## A side view (z, y) given a width; `lean`: how far each side leans in per metre up.
+static func _slab(view: Array, width: float, mat: Material, nm: String, lean := 0.0) -> MeshInstance3D:
+	var pts := PackedVector2Array(view)
+	var area := 0.0
+	var low := INF
+	for k in pts.size():
+		var q := pts[(k + 1) % pts.size()]
+		area += pts[k].x * q.y - q.x * pts[k].y
+		low = minf(low, pts[k].y)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(p: Vector2, s: float) -> Vector3:
+		return Vector3(s * (width * 0.5 - lean * (p.y - low)), p.y, p.x)
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, out: Vector3) -> void:
+		var nrm := (b - a).cross(c - a).normalized()
+		var turn := nrm.dot(out) > 0.0           # Godot's front is clockwise
+		for v: Vector3 in ([a, c, b] if turn else [a, b, c]):
+			st.set_normal(nrm if turn else -nrm)
+			st.set_uv(Vector2(v.z, v.y))
+			st.add_vertex(v)
+	var idx := Geometry2D.triangulate_polygon(pts)
+	for s: float in [-1.0, 1.0]:
+		for k in range(0, idx.size(), 3):
+			tri.call(at.call(pts[idx[k]], s), at.call(pts[idx[k + 1]], s), at.call(pts[idx[k + 2]], s), Vector3(s, 0, 0))
+	for k in pts.size():
+		var p := pts[k]
+		var q := pts[(k + 1) % pts.size()]
+		var out := Vector3(0, -(q.x - p.x), q.y - p.y) * signf(area)
+		tri.call(at.call(p, -1.0), at.call(p, 1.0), at.call(q, 1.0), out)
+		tri.call(at.call(p, -1.0), at.call(q, 1.0), at.call(q, -1.0), out)
+	return Build.node(st.commit(), mat, Transform3D.IDENTITY, nm)
 
 
 ## How wide a strip ahead it watches: its own lane, not the one beside it.
