@@ -3625,7 +3625,8 @@ func t_van_feel() -> void:
 		check(c.flat_index() == (0 if left else 1), "the %s front wheel is the flat one" % ("left" if left else "right"))
 		if not c.engine_on:
 			c.toggle_engine()
-		await wait(1.5)
+		await wait(1.0)
+		await seat_p1_driver()     # moving the van put everyone out
 		c.set_parking_brake(false)
 		c.freeze = false
 		var from := c.global_transform
