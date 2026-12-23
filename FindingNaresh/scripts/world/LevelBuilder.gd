@@ -383,7 +383,7 @@ func _road_blocks() -> void:
 		[[[-7.8, 0.6], [-30.0, 4.0], [-78.0, 2.0], [-132.0, 10.0]], [[8.6, 0.4], [34.0, 1.5], [80.0, 2.0], [135.0, 1.0]]])
 	var tower := network.road("tower_road")
 	RoadBlock.place(self, tower, tower.point_count() - 26, -1, RoadBlock.TRUCK, "RoadBlockTower",
-		[[[-7.8, 0.4], [-34.0, 3.0], [-62.0, 0.0]], [[7.8, 0.4], [32.0, 1.5], [62.0, 1.0]]])
+		[[[-7.8, 0.4], [-34.0, 3.0], [-62.0, 0.0]], [[7.8, 0.4], [32.0, 1.5], [70.0, 1.0]]], 1)   # that end stands in plain sight of the lane: fence, no clump (List 4, 33)
 
 
 func _environment() -> WorldEnvironment:

@@ -21,7 +21,7 @@ var _t := 0.0
 static var force := false               ## tests that drive the closed roads
 
 
-static func place(b, road: Route, i: int, way: int, what: String, nm: String, fences: Array) -> RoadBlock:
+static func place(b, road: Route, i: int, way: int, what: String, nm: String, fences: Array, bare := -1) -> RoadBlock:
 	var r := RoadBlock.new()
 	r.kind = what
 	r.name = nm
@@ -37,7 +37,8 @@ static func place(b, road: Route, i: int, way: int, what: String, nm: String, fe
 			pts.append(r.transform * Vector3(p[0], 0, p[1]))
 		Fence.build(b.world, pts, 4100 + k + (50 if what == TRUCK else 0), nm + "Fence%d" % k)
 		var last: Vector3 = pts[-1]
-		Thicket.grow(b.world, last, 8.0, 4200 + k + (50 if what == TRUCK else 0), nm + "Thicket%d" % k)
+		if k != bare:
+			Thicket.grow(b.world, last, 8.0, 4200 + k + (50 if what == TRUCK else 0), nm + "Thicket%d" % k)
 		k += 1
 	return r
 

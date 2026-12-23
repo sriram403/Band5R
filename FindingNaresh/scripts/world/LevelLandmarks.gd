@@ -158,9 +158,10 @@ func _windmill(at: Vector3) -> void:
 			after.append(verge[k])
 		dist += seg
 	Fence.build(world, before, 7401, "MeadowFenceNorth")
+	# the fence itself runs on where a dark clump stood in front of the side track (the user, List 4, 33)
+	after.append((after[after.size() - 1] as Vector3) + (pos - g).normalized() * 14.0)
 	Fence.build(world, after, 7402, "MeadowFenceSouth")
 	_stile(s0, along)
-	Thicket.grow(world, (after[after.size() - 1] as Vector3) + (pos - g).normalized() * 6.0, 8.0, 7403, "MeadowThicket")
 	poi["windmill_stile"] = s0
 	world.add_child(puzzle)
 	poi["windmill"] = pos

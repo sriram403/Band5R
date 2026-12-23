@@ -77,7 +77,7 @@ func _p2_home() -> void:
 	var near := _snap(lane, Vector2(P2_HOME.x, P2_HOME.z))
 	var h := HouseInterior.new()
 	h.name = "P2Home"
-	h.position = Vector3(P2_HOME.x, _h(P2_HOME.x, P2_HOME.z), P2_HOME.z)
+	h.position = Vector3(P2_HOME.x, _h(P2_HOME.x, P2_HOME.z) + 0.07, P2_HOME.z)   # floors were level with the ground: grass flickered through
 	var to := near - h.position
 	to.y = 0.0
 	h.basis = Basis.looking_at(-to, Vector3.UP)
