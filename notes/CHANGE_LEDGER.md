@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Test speed, first pass, 2026-12-23 (the user: every test, not only the road test)
+
+Measured, busy PC: a start costs ~25 s before any test (about 9 to 13 s engine and scripts, ~16 s world). FAST=1 gives ~2x in
+the small base map but under 1x in the world, with or without drawing: there physics (~6 ms) and scripts (~6-12 ms) a step
+are the limit. Done: every launch reuses the worked-out ground (16.1 -> 6.9 s; NO_CACHE=1 for afresh); the road test ends
+each drive once the van has stood half a second. Not done: the other ~218 tests' own waits, the cost a step, engine start.
+Smoke was only half run (stopped); its one failure, mood's old count of 12 cars, is corrected and passes.
+
 ## List 2 from the user's play, 2026-12-23 (swarm, 10 min)
 
 Van: CabPanel.gd (dials with coolant, lamps, ten buttons you look at and click, roof lamp), no gauges, role line or key

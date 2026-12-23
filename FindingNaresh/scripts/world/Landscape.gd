@@ -551,7 +551,10 @@ static func cache_open() -> void:
 	if OS.get_user_data_dir().to_upper().begins_with("C:"):
 		return
 	_cache_path = "user://world_cache.bin" if args.is_empty() else "user://world_cache_test.bin"
-	var parts := PackedStringArray([str(EXTENT), str(FishingVillage.use_harbour()), " ".join(args)])
+	# which test runs does not change the world; any other argument might
+	var own := Array(args).filter(func(a: String) -> bool:
+		return not (a == "--world-cache" or a == "--nodraw" or a.begins_with("--playtest=") or a.begins_with("--progress=") or a.begins_with("--refocus=")))
+	var parts := PackedStringArray([str(EXTENT), str(FishingVillage.use_harbour()), " ".join(PackedStringArray(own))])
 	for dir in ["res://scripts/world", "res://scripts/puzzles", "res://scripts/core"]:
 		for f in DirAccess.get_files_at(dir):
 			if not f.ends_with(".uid"):

@@ -113,6 +113,10 @@ fi
 # engine arguments go before the -- (Godot's own), game arguments after it
 [ -n "$FAST" ] && ENGINE_ARGS="--fixed-fps 60 --disable-vsync --max-fps 0 $ENGINE_ARGS"
 [ -n "$ENGINE_ARGS" ] && echo "engine args: $ENGINE_ARGS"
+# the worked-out ground and forest are reused between launches until a world,
+# puzzle or core script changes; NO_CACHE=1 works them out afresh
+WORLD_CACHE=--world-cache
+[ -n "$NO_CACHE" ] && WORLD_CACHE=
 n=0
 while IFS= read -r line <&3; do
 	n=$((n + 1))
@@ -127,7 +131,7 @@ while IFS= read -r line <&3; do
 	echo "==== launch $(date)" >> "$seg_log"
 	# the whole output into the segment's log (Godot's own log is replaced each launch);
 	# a resumed segment adds to what it logged before
-	timeout "${TIMEOUT:-3600}" "$GAME_CMD" --resolution 1600x900 --position 4000,0 $ENGINE_ARGS -- "--playtest=$scen" ${gym:+"--gym=$gym"} $ARGS --refocus=0 "--progress=$PROGRESS" 2>&1 3<&- | tee -a "$seg_log" | screen
+	timeout "${TIMEOUT:-3600}" "$GAME_CMD" --resolution 1600x900 --position 4000,0 $ENGINE_ARGS -- "--playtest=$scen" ${gym:+"--gym=$gym"} $ARGS $WORLD_CACHE --refocus=0 "--progress=$PROGRESS" 2>&1 3<&- | tee -a "$seg_log" | screen
 	[ "$scen" = live ] && { echo "live: ended (no scenarios, no verdict)"; exit 0; }
 	# Finished only if it got to its summary line; otherwise it crashed or hung
 	# (killed by the timeout): stop, so `resume` carries on from its last scenario.

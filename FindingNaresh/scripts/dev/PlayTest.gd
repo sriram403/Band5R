@@ -13541,7 +13541,7 @@ func t_mood() -> void:
 	await wait(0.4)
 	var g := [sun.light_energy, env.adjustment_saturation, amb.liveliness, tr.count_on("home_lane")]
 	log_line("mood 1.0 -> 0.6: sun %.2f -> %.2f, saturation %.2f -> %.2f, liveliness %.2f -> %.2f, lane cars %d -> %d" % [b[0], g[0], b[1], g[1], b[2], g[2], b[3], g[3]])
-	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 12,
+	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 3,
 		"greyer: less sun, less colour, quieter, no traffic")
 	await shot("mood_grey")
 	mood.set_now(0.3)
@@ -25851,7 +25851,13 @@ func t_home_block() -> void:
 				c.toggle_engine()
 			c.set_parking_brake(false)
 			key(KEY_W, true)
-			await physics_frames(60 * 6)
+			# six seconds at most: done once it has stood against something for half a second, or is through
+			var stood := 0
+			for k in 60 * 6:
+				await physics_frames(1)
+				stood = stood + 1 if k > 60 and c.linear_velocity.length() < 0.3 else 0
+				if stood >= 30 or (rb.global_transform.affine_inverse() * c.global_position).z < -4.0:
+					break
 			key(KEY_W, false)
 			var l: Vector3 = rb.global_transform.affine_inverse() * c.global_position
 			var ok := l.z > 0.5

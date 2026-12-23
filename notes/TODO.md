@@ -12,6 +12,7 @@ being built and tested), so this always shows where the work is right now.
 - [~] Final polish, part 2, from the start: the user plays and says what to change, the start up to the first puzzle first. notes/polish/04_from_the_start.md.
       - [~] List 1 (menu, closed roads, sky, home, van, traffic): built Dec 23, waiting for the user's play.
       - [~] List 2 (van buttons and dials, traffic, tree, loading, online menu): built Dec 23, waiting for the user's play.
+      - [~] Test speed: go through every test (starts, waits, cost a step). First pass in the ledger, Dec 23.
       - [ ] Horizon stutter: measure with the mirrors on and off.
       - [ ] Everything on the screen becomes physical (goal line, hints, warnings).
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
