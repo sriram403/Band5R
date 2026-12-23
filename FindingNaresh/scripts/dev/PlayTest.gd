@@ -28779,6 +28779,18 @@ func _lag_switch(what: String, on: bool) -> void:
 		"traffic":
 			for e in (boot.builder.traffic as Traffic).entries:
 				(e["car"] as Node).set_physics_process(not on and e["car"].active)
+		"cars":
+			for e in (boot.builder.traffic as Traffic).entries:
+				for m in (e["car"] as Node).find_children("*", "MeshInstance3D", true, false):
+					m.set_layer_mask(0 if on else 1)
+		"lamps":
+			for l in w.find_children("*", "OmniLight3D", true, false) + w.find_children("*", "SpotLight3D", true, false):
+				if not l.has_meta("lag"):
+					l.set_meta("lag", l.visible)
+				l.visible = l.get_meta("lag") and not on
+		"tunnels":
+			for n in w.find_children("Ramp_*", "", true, false) + w.find_children("Turning_*", "", true, false):
+				if n is Node3D: n.visible = not on
 		"weather":
 			for g in ["weather", "mood"]:
 				get_tree().get_first_node_in_group(g).set_process(not on)
@@ -28841,6 +28853,8 @@ func _lag_tick(physics: bool) -> void:
 		else:
 			e[0]._process(get_process_delta_time())
 		var us := Time.get_ticks_usec() - a
+		if us > 3000 and e[0] is TrafficCar:
+			log_line("LAG call %.1f ms: %s, lead gap %.1f, toot %.1f, horn %s, sleep %.2f" % [us / 1000.0, _car_says(e[0]), e[0]._lead_gap, e[0]._toot_t, e[0]._horn != null, e[0]._sleep_t])
 		var k := "%s %s" % [e[3], "physics" if physics else "frame"]
 		if not _lag_cost.has(k):
 			_lag_cost[k] = [0.0, 0.0, 0, 0]

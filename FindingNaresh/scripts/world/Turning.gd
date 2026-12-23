@@ -77,6 +77,9 @@ static func open(b, k: String) -> Turning:
 	t.side = row[2]
 	t.track = b.network.road("turning_" + k)
 	t._build(b, float(row[3]))
+	for d: int in [1, -1]:            # now, not when the first car needs it: 13 ms each, a stutter
+		t.line(d, true)
+		t.line(d, false)
 	return t
 
 

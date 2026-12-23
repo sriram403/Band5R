@@ -5,7 +5,7 @@ l5_tyre, l5_queue, l5_roadtyre, l5_shedcan, windmill, windmill_fall, menu_replay
 traffic_world, traffic_count. traffic_life passed, then failed twice from its own set-up (fixed in the test, not run again).
 opening_full NEVER passed in one go: every part passed in some run, the last failures were the test's driver. Stopped at the user's word.
 Real faults the runs found, fixed: queue at home's side track; a car parked against the van's back doors; an overtaker swinging into the van.
-OPEN, FIRST: Quiet PC, first drive (lag, one run): 69 fps, 13.1 % of frames over 20 ms; after List 4 it was 90 fps and 1.1 %. Cause not looked for yet: suspects are the 20 cars, 11 lamps, the tunnels.
+OPEN, FIRST: Quiet PC, first drive (lag, one run): 69 fps, 13.1 % of frames over 20 ms; after List 4 it was 90 fps and 1.1 %. First pass done 00.35: side road paths worked out while loading (13 ms freezes), small car parts without shadows and not drawn far off, far cars tick in turns. Measured only while the user's own game ran: 52 and 56 fps before, 60 after; slow frames 24 and 33 % before, 16 % after. MEASURE AGAIN on a quiet PC. Traffic checks not run after it. Next suspects: lamps (52 to 63 with them off, same run), 100 ms physics frames in the first 4 s.
 Test drivers now brake for the car in front (AutoDriver.careful, set by drive_until).
 NOT run: look, smoke, two PCs. Not sent online: switch house door, loose wheel, surprise car.
 Ask the user: the journal in the van still costs a Rose to save, the pause menu saves free: keep or drop.

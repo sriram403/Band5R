@@ -23,7 +23,7 @@ const VAN_REACT := 1.0         ## s: the van in front suddenly braking takes the
 const REACT := 0.8              ## s before a driver acts on something new
 const HARD_BRAKE := 7.5         ## m/s2, the most a car brakes
 const LOOK_EVERY := 0.1         ## s between a driver's looks at the road
-const FAR := 260.0              ## m from everyone: moved every third tick only
+const FAR := 170.0              ## m from everyone: moved every third tick only
 const VAN_HALF := 3.43          ## the van from bumper to rear doors, half
 const VAN_MID := 0.52           ## m its middle lies ahead of the van's origin
 const CRASH_FROM := 2.8         ## m/s closing (10 km/h): below it just a touch
@@ -205,7 +205,13 @@ func _ready() -> void:
 			b.visible = false
 			add_child(b)
 			_blinks.append(b)
+	# small parts: no shadow of their own, not drawn where nobody can make them out (800 draws a frame for 20 cars)
+	for m: MeshInstance3D in _wheels + _tails + _lamps + _blinks:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = 200.0 if m in _wheels else 140.0 if m in _blinks else 260.0
 	_look_t = randf() * LOOK_EVERY
+	_skip = randi() % 6              # the far ones take turns, not all in one tick
+	_sleep_t = randf() * 0.5
 	_position_on_road()
 
 
@@ -786,12 +792,13 @@ func _physics_process(delta: float) -> void:
 		_near_van = near != null and near.global_position.distance_to(global_position) < 60.0
 	if _asleep:
 		return
-	if _far:
+	var every := 6 if spur == Spur.AWAY and not visible else 3 if _far else 1
+	if every > 1:
 		_skip += 1
-		if _skip < 3:
+		if _skip < every:
 			return
 		_skip = 0
-		delta *= 3.0
+		delta *= float(every)
 	_look_t -= delta
 	_looked = _look_t <= 0.0
 	if _looked:
