@@ -74,6 +74,9 @@ var _charger_led: MeshInstance3D
 var _mirrors: Array[SubViewport] = []
 var _mirror_turn := 0
 var _mirror_frame := 0
+var _mirror_env: Environment = null
+const MIRROR_FOLLOWS: Array[StringName] = [&"ambient_light_energy", &"adjustment_saturation", &"adjustment_brightness",
+	&"fog_light_color", &"fog_depth_begin", &"fog_depth_end", &"fog_density", &"fog_sky_affect", &"fog_height", &"fog_height_density"]
 const NAV_MIDDLE := [Vector3(0.02, 1.72, -2.52), Vector3(-18, 22, 0)]
 const NAV_ASIDE := [Vector3(0.50, 1.66, -2.40), Vector3(-14, 62, 0)]
 ## Starts low on purpose: the lamp comes on around Last Fuel, where the pumps
@@ -1700,10 +1703,11 @@ func _process(_delta: float) -> void:
 	_update_mirrors()
 
 
-## Each mirror is a whole extra view of the world (shadows included), with a
-## fixed cost however little it shows. They take turns: one mirror is redrawn
-## every second frame, so each updates ~24 times a second at 144 fps (drawing
-## all three every frame took 144 fps down to 58; one per frame, to 109).
+## Each mirror is a whole extra view of the world, with a fixed cost however
+## little it shows. They take turns: one mirror is redrawn every second frame
+## (one every frame was tried on 2026-12-23: 2.7 ms more a frame on a busy PC
+## and hardly steadier). What a palm-sized glass can't show is left out
+## (_mirror_look).
 func _update_mirrors() -> void:
 	var occupied := driver != null or passenger != null
 	if not occupied or _mirrors.is_empty():
@@ -1717,7 +1721,23 @@ func _update_mirrors() -> void:
 	var sv := _mirrors[_mirror_turn]
 	var cam := sv.get_child(0) as Camera3D
 	cam.global_transform = get_global_transform_interpolated() * (cam.get_meta("local") as Transform3D)
+	cam.environment = _mirror_look()
 	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## The world's own light, sky and fog, without the corner shading and glow
+## (each a few full passes per view). Follows the weather and the hour.
+func _mirror_look() -> Environment:
+	var env := get_world_3d().environment
+	if env == null:
+		return null
+	if _mirror_env == null:
+		_mirror_env = env.duplicate() as Environment
+		_mirror_env.ssao_enabled = false
+		_mirror_env.glow_enabled = false
+	for k in MIRROR_FOLLOWS:
+		_mirror_env.set(k, env.get(k))
+	return _mirror_env
 
 
 func swing_nav() -> void:
