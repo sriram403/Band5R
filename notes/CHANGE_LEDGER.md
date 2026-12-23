@@ -10,6 +10,11 @@ Could break: frame rate (more cars awake; not measured, the PC was busy), nuts b
 Checks: jack_road fails with plant jack_no_brake (7 failures), passes clean at five places; tyre, tyre_care, cab; traffic_count;
 traffic_life's hop. traffic_world expects 13 and 11 cars (the table changed on purpose). pull_off split off, switched off with point 12.
 
+Traffic jam, same evening: cars went round the queue at a side track and stood nose to tail with it. Now nobody overtakes within 130 m
+of their own side track; one stuck there is put away unseen, or squeezes past after 12 s if watched. A side track takes one car at a
+time and each trip took 20 to 28 s: with nobody within 110 m (in) or 150 m (out) and out of sight it is at once.
+traffic_life now takes its car out of whatever side track it is in first. Could break: a car vanishing in sight (checked from the verge).
+
 ## List 4 from the user's play, 2026-12-23 (swarm, 30 min, twelve builders)
 
 Start: Start.gd + Start.tscn show our own page about 2 s after launch, scripts load behind it; the ground is reworked only when one of

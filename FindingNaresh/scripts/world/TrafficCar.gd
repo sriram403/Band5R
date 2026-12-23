@@ -39,6 +39,7 @@ var spur := Spur.NONE           ## on a side turning: going in, out of sight, co
 const REST := Vector2(3.0, 9.0) ## s a car stays away in a shed: longer and the road looks empty
 var _shift := Vector3.ZERO      ## how far off the side track's line it was as it turned in
 var _shift_s := 0.0
+var _stuck_t := 0.0
 var rest := 0.0                 ## s it still stays away
 var held := false               ## waits at the give-way line until told (Traffic, the station)
 var hurry := false
@@ -556,8 +557,17 @@ func _come_out() -> void:
 	_give_way = float(s) * Turning.STEP
 	if traffic != null:
 		traffic.last_out = 0.0
+	# nobody sees the track: it is at the lane already, and the track free again soon
+	if not _anyone_within(150.0) and not _seen(_line_point(_line, _give_way)) and not _seen(_line_point(_line, _line_s)):
+		_line_s = maxf(_line_s, _give_way)
 	_show(true)
+	_position_on_road()
 	reset_physics_interpolation()
+
+
+func _shed_unseen() -> bool:
+	# a post or a passing car hides it for a moment only: with somebody near it drives all the way
+	return not _anyone_within(110.0) and not _seen(_pos) and not _seen(_line_point(_line, _line_end))
 
 
 ## Straight into `t`'s shed, out of the way (tests).
@@ -601,8 +611,8 @@ func _drive_spur(delta: float) -> void:
 			var free := true
 			for c in _at.parked:
 				free = free and (c == self or not c.visible)
-			for c in _all:           # let the one that wants in go first
-				free = free and not (c.route == route and c != self and c._mouth() == _at and c.spur == Spur.NONE and c.active \
+			for c in _all:           # let the one that wants in go first, but not for ever
+				free = free and not (rest > -6.0 and c.route == route and c != self and c._mouth() == _at and c.spur == Spur.NONE and c.active \
 					and absf(c.progress - float(_at.i)) < 30.0)
 			if free and (not _anyone_within(45.0) if visible else not _seen(_line_point(_at.line(direction, true), INF))):
 				_come_out()
@@ -619,10 +629,16 @@ func _drive_spur(delta: float) -> void:
 		var was := waiting
 		waiting = false
 		for n in _hits(_probe_pose(3.5), Vector3(half_width * 2.0, 1.1, 3.5), false):
+			if n is TrafficCar and _stuck_t > 12.0:
+				continue             # watched, so it can't be put away: it squeezes past
 			if not (n is TrafficCar and (n as TrafficCar).spur == Spur.AWAY and not n.visible):
 				waiting = true
 				if was and speed < 0.1 and not n is TrafficCar:
 					honk()
+	# one that came round the queue stands nose to tail with it, and neither can go: a jam (2026-12-23)
+	_stuck_t = _stuck_t + delta if spur == Spur.ARRIVING and (waiting or _stuck_t > 12.0) else 0.0
+	if _stuck_t > 5.0 and _looked and _shed_unseen():
+		_line_s = _line_end
 	if _touch_t > 0.0:
 		_touch_t -= delta
 		waiting = true
@@ -639,6 +655,8 @@ func _drive_spur(delta: float) -> void:
 	if spur == Spur.ARRIVING:
 		if off_road():
 			_blink = 0
+		if _looked and off_road() and _shed_unseen():      # out of sight already: in the shed
+			_line_s = _line_end
 		if _line_end - _line_s < 0.15:
 			speed = 0.0
 			spur = Spur.AWAY
@@ -1037,6 +1055,9 @@ func _overtaking(left_m: float) -> void:
 			and not (_lead is TrafficCar and (_lead as TrafficCar)._over > 0)
 		_follow_t = _follow_t + LOOK_EVERY if slow_one else 0.0
 		if temper == Temper.SLOW or limping or _over_rest > 0.0 or _follow_t < (1.5 if temper == Temper.FAST else 4.0):
+			return
+		if _mouth() != null and left_m < 130.0 and _lead is TrafficCar:
+			_over_rest = 2.0         # nobody goes round the queue at the side track
 			return
 		_over_who = _lead
 		if _way_clear(left_m):

@@ -14574,6 +14574,12 @@ func t_traffic_life() -> void:
 	check(cars.size() == tr.entries.size(), "every car has its own name")
 	await place_player(p1(), lane.point(t.i - 10) + lane.right(t.i - 10) * 9.0 + Vector3.UP * 0.4, 0.0)
 	await look_at_point(p1(), lane.point(t.i) - lane.right(t.i) * 12.0)
+	if car._at != null:          # it may be parked in, or turning into, another side track
+		car._at.parked.erase(car)
+		if car._at.moving == car:
+			car._at.moving = null
+	car.spur = TrafficCar.Spur.NONE
+	car._show(true)
 	car.progress = float(t.i - 34)
 	car.direction = 1
 	car._turn_at = -1.0
