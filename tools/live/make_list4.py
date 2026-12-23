@@ -121,8 +121,9 @@ walk = {"name": "list4", "setup": [ev("boot._on_joy_changed(0, true)")], "steps"
     step("6 the friend's house", put(P1, ground(of(HOUSE, -4.5, 0, 13)), of(HOUSE, 1.5, 2.8, 4)) + put(P2, ground(of(HOUSE, 8.5, 0, 8.5)), of(HOUSE, 8.5, 1.4, 3)) + [wait(2.5)]
          + put(P1, ground(of(HOUSE, 0, 0, 6.0)), of(HOUSE, 0, 1.3, 4.12)) + put(P2, ground(of(HOUSE, 8.5, 0, 5.0)), of(HOUSE, 8.5, 1.3, 3.1))
          + [wait(0.6), tap("E"), {"do": "pad_tap", "btn": "X"}, wait(2.2)]
-         + put(P1, of(HOUSE, -3.2, 3.5, 1.2), of(HOUSE, -3.4, 4.1, -1.8)) + put(P2, of(HOUSE, 8.5, 0.2, 2.2), of(HOUSE, 8.5, 0.6, -1.7))
-         + [look(P1, part(HOUSE, "UpstairsDesk")), wait(3.0)]
+         + put(P1, of(HOUSE, -2.6, 3.5, 0.6), of(HOUSE, -3.3, 4.1, -3.4)) + put(P2, of(HOUSE, 8.5, 0.2, 2.2), of(HOUSE, 8.5, 0.6, -1.7))
+         + [wait(1.5)] + put(P1, of(HOUSE, -3.3, 3.5, -2.0), of(HOUSE, -3.3, 4.1, -3.4))
+         + [look(P1, part(HOUSE, "PaperMapOnDesk")), wait(2.2)]
          + put(P1, of(HOUSE, -3.0, 0.2, -0.7), of(HOUSE, -3.0, 0.85, -1.95))
          + [look(P1, part(HOUSE, "DrawerHandle")), wait(0.7), tap("E"), wait(2.4)]),
     step("7 messages on both phones", [ev("boot.story.begin_opening()"), wait(0.3), ev("p1().set_phone_open(true)"), ev("p2().set_phone_open(true)"), wait(5.5),

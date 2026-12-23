@@ -923,7 +923,7 @@
     },
     {
      "do": "eval",
-     "expr": "p1().set('global_position', (boot.world.get_node('P2Home').global_transform * Vector3(-3.2, 3.5, 1.2)))"
+     "expr": "p1().set('global_position', (boot.world.get_node('P2Home').global_transform * Vector3(-2.6, 3.5, 0.6)))"
     },
     {
      "do": "eval",
@@ -939,7 +939,7 @@
     },
     {
      "do": "eval",
-     "expr": "[p1().set('yaw', atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).z), 0)), p1().set('pitch', atan2((((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).y, Vector2((((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).x, (((boot.world.get_node('P2Home').global_transform * Vector3(-3.4, 4.1, -1.8))) - p1().head.global_position).z).length()))]"
+     "expr": "[p1().set('yaw', atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).z), 0)), p1().set('pitch', atan2((((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).y, Vector2((((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).x, (((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).z).length()))]"
     },
     {
      "do": "eval",
@@ -962,12 +962,36 @@
      "expr": "[p2().set('yaw', atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).z)), p2().set('rotation', Vector3(0, atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).z), 0)), p2().set('pitch', atan2((((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).y, Vector2((((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).x, (((boot.world.get_node('P2Home').global_transform * Vector3(8.5, 0.6, -1.7))) - p2().head.global_position).z).length()))]"
     },
     {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
      "do": "eval",
-     "expr": "[p1().set('yaw', atan2(-((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).x, -((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).x, -((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).z), 0)), p1().set('pitch', atan2(((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).y, Vector2(((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).x, ((boot.world.get_node('P2Home').find_child('UpstairsDesk', true, false).global_position) - p1().head.global_position).z).length()))]"
+     "expr": "p1().set('global_position', (boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 3.5, -2.0)))"
+    },
+    {
+     "do": "eval",
+     "expr": "p1().set('velocity', Vector3(0, 0, 0))"
+    },
+    {
+     "do": "eval",
+     "expr": "p1().reset_physics_interpolation()"
     },
     {
      "do": "wait",
-     "s": 3.0
+     "s": 0.15
+    },
+    {
+     "do": "eval",
+     "expr": "[p1().set('yaw', atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).x, -(((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).z), 0)), p1().set('pitch', atan2((((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).y, Vector2((((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).x, (((boot.world.get_node('P2Home').global_transform * Vector3(-3.3, 4.1, -3.4))) - p1().head.global_position).z).length()))]"
+    },
+    {
+     "do": "eval",
+     "expr": "[p1().set('yaw', atan2(-((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).x, -((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).x, -((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).z), 0)), p1().set('pitch', atan2(((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).y, Vector2(((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).x, ((boot.world.get_node('P2Home').find_child('PaperMapOnDesk', true, false).global_position) - p1().head.global_position).z).length()))]"
+    },
+    {
+     "do": "wait",
+     "s": 2.2
     },
     {
      "do": "eval",
