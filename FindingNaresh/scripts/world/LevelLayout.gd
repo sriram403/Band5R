@@ -108,7 +108,7 @@ const MOUNDS := [
 
 const HOMESTEAD := Vector3(-1600, 0, 1480)   ## P1's home
 const P2_HOME := Vector3(-490, 0, 1590)
-## Side turnings with a shed at the end, where the lane's cars come from and go
+## Side turnings down into an underground road, where the lane's cars come from and go
 ## to (world/Turning.gd): [road, sample, side (+1 right of its direction), bends
 ## off along (+1) or against (-1) that direction]. They lie between the houses.
 const TURNINGS := {
