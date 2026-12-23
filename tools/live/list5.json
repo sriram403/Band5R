@@ -467,7 +467,43 @@
     },
     {
      "do": "wait",
-     "s": 3.0
+     "s": 1.5
+    },
+    {
+     "do": "eval",
+     "expr": "p1().set('force_exit', true)"
+    },
+    {
+     "do": "eval",
+     "expr": "p2().set('force_exit', true)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "eval",
+     "expr": "p1().set('global_position', _on_ground(camper().to_global(Vector3(5.2, 0, -5.4))))"
+    },
+    {
+     "do": "eval",
+     "expr": "p1().set('velocity', Vector3(0, 0, 0))"
+    },
+    {
+     "do": "eval",
+     "expr": "p1().reset_physics_interpolation()"
+    },
+    {
+     "do": "wait",
+     "s": 0.15
+    },
+    {
+     "do": "eval",
+     "expr": "[p1().set('yaw', atan2(-((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).x, -((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).x, -((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).z), 0)), p1().set('pitch', atan2(((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).y, Vector2(((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).x, ((camper().to_global(Vector3(1.0, 0.3, -2.0))) - p1().head.global_position).z).length()))]"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
     }
    ],
    "expect": [
@@ -573,11 +609,15 @@
     {
      "do": "hold",
      "key": "W",
-     "s": 0.9
+     "s": 1.1
+    },
+    {
+     "do": "eval",
+     "expr": "[p1().set('yaw', atan2(-((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).x, -((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).z)), p1().set('rotation', Vector3(0, atan2(-((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).x, -((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).z), 0)), p1().set('pitch', atan2(((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).y, Vector2(((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).x, ((wm().wire.get_node('SwitchHouse').global_transform * Vector3(1.0, 1.2, 1.7)) - p1().head.global_position).z).length()))]"
     },
     {
      "do": "wait",
-     "s": 2.0
+     "s": 2.5
     }
    ],
    "expect": [

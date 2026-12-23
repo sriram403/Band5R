@@ -1,5 +1,36 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 5 from the user's play, 2026-12-23, night (eight builders, cut off by the account's limit; joined and finished by one)
+
+Start: the loading page's words are the menu's own (Start.words), its black fades off the running game (Boot.open_curtain).
+Pause menu: Save game, three slots, no Rose; a full slot asks once more; written beside the old file and read back first.
+Settings apply while paused, the torch's shadow and the title picture too. The journal's pop-up no longer explains Roses.
+Side tracks: a ramp and a black tunnel in place of the sheds (Turning.gd), the Keeper stops players and the van before it.
+Traffic: 20 cars on the lane, moved in unseen to where the players are heading (_feed), a car tucked in behind a truck, a fast one
+on the side you don't look at (_surprise, every 150 to 270 s at most, from 60 s of driving). A mesh without an index lost its faces in
+Build.join: the truck's front.
+Small things (tape, batteries): close in the hand, no body while held, _lift over the drawn road, _catch when they went through the ground.
+Homes: warm lamps in every room of the friend's house and garage. Road works sign new. The friend's house 11 cm over its middle (the
+lawn behind lies 8 cm higher and came through the floor). Batteries further back in the drawer: its front hid them.
+Tyre: the flat comes off into the hands; loose nuts rattle, then the wheel flies off, rolls on and falls over, the hub digs in.
+Fuel: the cap comes off first, the can stands under the tap in view, the petrol is seen; a drum has a hand pump and hose.
+Windmill: yard with fence, gateway, bench, spare blades, transformer, lattice tower; the switch house is a room with a real door; the
+lookout board stands on its roof. It is first in the jump menu; the story already had it first.
+Could break: frame rate (more cars, 11 lamps, lattice: it did, 90 to 69 fps on the first drive, see HANDOFF), a calm station, online play (surprise car, door of the
+switch house, loose wheel not sent), old saves with the windmill's yard.
+Changed expectations, from the user's asks: car counts (20, 16), 5 to 8 cars a minute, pause menu entries, jump menu order; traffic_life counts
+only steps that can be seen (the last metres down in the tunnel are skipped when nobody is within 110 m); opening_full drives on the left.
+Faults the checks found: the tape fell through the road and was put back in the shop 3 km away (the user's "gone"); lawn in the
+friend's kitchen; the rolled off wheel stayed upright; a wheel left by one test was hit by the van in the next.
+Queue at home's side track (up to five cars, over 25 s): the new tunnel track is 145 m, one car at a time at 4.5 m/s held it 30 s. Now the
+next one follows once the first is 26 m in (Turning.lets_in), 7 m/s past the bend; one inside that waited 12 s goes first.
+A car stopped 0.6 to 2 m behind the standing van shut off its back doors (jack, spare): it now backs up to 5.5 m (TrafficCar._held_up, VAN_ROOM).
+A car overtaking the one that waits behind the van swung back in and hit the van: it now goes round both (_van_in_the_way).
+Test faults: the can was put down while still tipped from pouring; traffic_life set the van down on a truck; van_crash took a car from a tunnel;
+the wheel change aimed once while the van rocked (_at_tyre now looks again and steps aside).
+[crash] lines in the log now say speeds, lane place and way of both. Test drivers brake for the car in front (AutoDriver.careful).
+Checks: l5_queue, l5_roadtyre (three changes in traffic), l5_shedcan, l5_standing, l5_start, l5_homes, l5_items, l5_fuel, l5_tyre, l5_sideroads, l5_traffic, l5_windmill. Results: HANDOFF.md.
+
 ## After List 4, 2026-12-23: jack, handbrake button, empty road
 
 TyreChange: the jack going under sets the handbrake (off, the van dropped at a fifth of the lift and the jack was thrown 0.75 m out);

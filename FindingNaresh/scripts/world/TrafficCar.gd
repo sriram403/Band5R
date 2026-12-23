@@ -518,7 +518,7 @@ func _mouth() -> Turning:
 
 ## Off the lane into the turning, once there is a gap and nobody is coming out.
 func _turn_in(t: Turning) -> bool:
-	if t.moving != null and t.moving != self or t.parked.size() > 5 or not t.gap(self, direction, false, 5.0 if _gap_t < 10.0 else 3.0):
+	if not t.lets_in(self) or t.parked.size() > 5 or not t.gap(self, direction, false, 5.0 if _gap_t < 10.0 else 3.0):
 		return false
 	_gap_t = 0.0
 	_at = t
@@ -669,7 +669,7 @@ func _drive_spur(delta: float) -> void:
 				_come_out()
 		return
 	var len := _line_end - _line_s
-	var top := 4.5
+	var top := 4.5 if _line_s < 22.0 else 7.0      # brisker once round the corner, down the ramp
 	if spur == Spur.LEAVING and _line_s < _give_way + 0.05:
 		_gap_t += delta if speed < 0.1 else 0.0
 		if _looked:
@@ -713,7 +713,8 @@ func _drive_spur(delta: float) -> void:
 			spur = Spur.AWAY
 			_blink = 0
 			rest = randf_range(REST.x, REST.y)
-			_at.moving = null
+			if _at.moving == self:
+				_at.moving = null
 			_at.parked.append(self)
 			direction = -1 if _at == ends[1] else 1
 			_turn_at = -1.0
@@ -846,7 +847,7 @@ func _drive_lane(delta: float) -> void:
 		if _over == 0:
 			_blink = 1 if t.crosses(direction) else 2
 		if _looked:
-			_looked_ok = (t.moving == null or t.moving == self) and t.gap(self, direction, false, 5.0)
+			_looked_ok = t.lets_in(self) and t.gap(self, direction, false, 5.0)
 		if _looked_ok:                 # nobody to wait for: straight in
 			to_end = maxf(to_end, 4.0)
 	if creep:
@@ -888,6 +889,8 @@ func _drive_lane(delta: float) -> void:
 
 
 var _brake_rate := 2.5
+var _back_ok := false
+const VAN_ROOM := 5.5             ## m a waiting car leaves behind the standing van, to work at its back doors
 
 
 ## The speed the driver wants now, from what they have seen; sets how hard
@@ -1139,7 +1142,11 @@ func _overtaking(left_m: float) -> void:
 		2:
 			_over_v = minf(maxf(cruise, _lead_speed_of(_over_who) + 5.0), 24.0)
 			var clear := _lead_half_of(_over_who) + body_half
-			if along < -(clear + 5.0):
+			if along < -(clear + 5.0) and _van_in_the_way():
+				# the one it passed was waiting behind the standing van: round that too, not back in and into it
+				_over_who = get_tree().get_first_node_in_group("camper") as Camper
+				_over_t = 0.0
+			elif along < -(clear + 5.0):
 				_over = 3
 				_goal = 0.0
 				_blink = 2
@@ -1167,6 +1174,14 @@ func _overtaking(left_m: float) -> void:
 				_over = 0
 				_over_rest = 5.0
 				_blink = 0
+
+
+func _van_in_the_way() -> bool:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or van == _over_who or _van_sample(van) < 0 or _lead_speed_of(van) > speed - 3.0:
+		return false
+	var m := _along_to(van)
+	return m > -(VAN_HALF + body_half) and m < VAN_HALF + body_half + 8.0 + speed * 2.0 and absf(_side_of(van) - lane_offset) < 2.4
 
 
 func _lead_half_of(n: Node3D) -> float:
@@ -1278,6 +1293,14 @@ func _held_up(delta: float) -> void:
 	_wait_t += delta
 	if _wait_t > 1.5 and _toot_t <= 0.0:
 		honk()
+	# too close behind a van that stopped: the jack and the spare hang on its back doors, nobody got at them (2026-12-24)
+	if b is Camper and _wait_t > 1.2 and speed < 0.05 and _lead_gap < VAN_ROOM and (b as Camper).linear_velocity.length() < 0.5:
+		if _looked:
+			_back_ok = _clear_behind()
+		if _back_ok:
+			progress -= float(direction) * 1.2 * delta / Route.SAMPLE_SPACING
+			_lead_gap += 1.2 * delta
+			return
 	_try_t -= delta
 	if _wait_t > 3.0 and speed < 0.1 and _try_t <= 0.0:
 		_try_t = 0.7
@@ -1574,7 +1597,10 @@ func _touch_van(delta: float) -> void:
 			speed = 0.0
 		return
 	_hit_rest = 0.8
-	print("[crash] %s and the van, closing %.1f m/s" % [name, closing])
+	var vi := int(route.nearest(van.global_position.x, van.global_position.z)["index"])
+	print("[crash] %s and the van, closing %.1f m/s. Car: %.1f m/s, way %d, sample %.0f, %.1f m left of the middle, over %d, wreck %d, spur %d. Van: %.1f m/s, sample %d, %.1f m left the car's way" % [
+		name, closing, speed, direction, progress, _lat_of(_pos, clampi(int(progress), 0, route.point_count() - 1)), _over, wreck, spur,
+		van.linear_velocity.dot(h), vi, _lat_of(van.global_position, vi) if vi >= 0 else 99.0])
 	var local := van.to_local(Vector3(p.x, van.global_position.y, p.z))
 	var damage := van.get_node_or_null("VanDamage")
 	if damage != null:

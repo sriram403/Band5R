@@ -1,3 +1,17 @@
+# LIVE STATUS Dec 23, 00.30 IST (Dec 24). List 5 built and joined on main, waiting for the user's play. NOT pushed (ask).
+Eight helpers, cut off by the account limit; joined, tested and finished by one. What and why: "List 5" in notes/CHANGE_LEDGER.md.
+Video: appdata/videos/list5.mp4. Passed on the joined game: l5_start, l5_homes, l5_items, l5_fuel, l5_sideroads, l5_windmill, l5_traffic, l5_standing,
+l5_tyre, l5_queue, l5_roadtyre, l5_shedcan, windmill, windmill_fall, menu_replay, tyre, tyre_care, jack_road, van_crash, save, house, pickups, station,
+traffic_world, traffic_count. traffic_life passed, then failed twice from its own set-up (fixed in the test, not run again).
+opening_full NEVER passed in one go: every part passed in some run, the last failures were the test's driver. Stopped at the user's word.
+Real faults the runs found, fixed: queue at home's side track; a car parked against the van's back doors; an overtaker swinging into the van.
+OPEN, FIRST: Quiet PC, first drive (lag, one run): 69 fps, 13.1 % of frames over 20 ms; after List 4 it was 90 fps and 1.1 %. Cause not looked for yet: suspects are the 20 cars, 11 lamps, the tunnels.
+Test drivers now brake for the car in front (AutoDriver.careful, set by drive_until).
+NOT run: look, smoke, two PCs. Not sent online: switch house door, loose wheel, surprise car.
+Ask the user: the journal in the van still costs a Rose to save, the pause menu saves free: keep or drop.
+Worktrees: lagfix, coop-menu, twelve of List 4 and eight of List 5 are merged: ask before removing.
+NEXT: the windmill puzzle in a new thread: proposal first (notes/polish/03_puzzle_02_windmill.md). Fixes from the user's play come before it.
+
 # LIVE STATUS Dec 23, 22.36 IST. Jack, handbrake button and traffic fixed after the user's play. NOT pushed (ask).
 Jack: jumped out part way up when the handbrake was off (now set as the jack goes under); its spot was sunk in a rising verge and gave
 no button at the red jack point. E on a dashboard button works it. More cars, short rests out of sight. The 1 m hop is gone.

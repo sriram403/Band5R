@@ -115,10 +115,11 @@ walk = {"name": "list5", "setup": [ev("boot._on_joy_changed(0, true)")], "steps"
     step("4 the tape in the shop", put(P1, ground(of(TOWN, 3.35, 0, -8.4)), TOWN + ".tape.global_position") + [wait(1.5), E, wait(1.5), ev("p1().drop_held()"), wait(0.8)]),
     step("5 traffic from the wheel", lane_van(240) + both_in() + [{"do": "drive", "road": "home_lane", "kmh": 45, "max": 26}, wait(0.5)]),
     step("6 loose nuts", lane_van(420) + [ev("camper().puncture(true, camper().to_global(Vector3(2.0, 0, -3.0)))"), ev(T + ".set('hub', 'wheel')"), ev(T + ".nuts.assign([0.0, 0.0, 1.0, 1.0, 1.0])"),
-         ev("camper().refresh_tyre_visuals()")] + both_in() + [{"do": "hold", "key": "W", "s": 8.0}, wait(3.0)]),
+         ev("camper().refresh_tyre_visuals()")] + both_in() + [{"do": "hold", "key": "W", "s": 8.0}, wait(1.5)]
+         + out() + put(P1, ground("camper().to_global(Vector3(5.2, 0, -5.4))"), "camper().to_global(Vector3(1.0, 0.3, -2.0))") + [wait(3.5)]),
     step("7 the windmill", out() + put(P1, "boot.builder.poi['windmill_lever']", WM + ".global_transform * Vector3(0, 7, 0)")
          + put(P2, ground(WM + ".global_transform * Vector3(1.5, 0, -8.5)"), WM + ".global_transform * Vector3(-7.5, 0.8, -6)") + [wait(3.0)]
-         + put(P1, ground(HUT + ".global_transform * Vector3(-0.6, 0, -2.9)"), HUT + ".global_transform * Vector3(-0.6, 1.3, -1.2)") + [wait(0.8), E, wait(1.4), {"do": "hold", "key": "W", "s": 0.9}, wait(2.0)]),
+         + put(P1, ground(HUT + ".global_transform * Vector3(-0.6, 0, -2.9)"), HUT + ".global_transform * Vector3(-0.6, 1.3, -1.2)") + [wait(0.8), E, wait(1.4), {"do": "hold", "key": "W", "s": 1.1}, look(P1, HUT + ".global_transform * Vector3(1.0, 1.2, 1.7)"), wait(2.5)]),
     step("8 saving", [tap("ESCAPE"), wait(1.0), tap("DOWN"), wait(0.6), tap("ENTER"), wait(1.0), tap("ENTER"), wait(2.0), tap("ESCAPE"), wait(0.5), tap("ESCAPE"), wait(0.5)]),
 ]}
 out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "list5.json")

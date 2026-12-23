@@ -4086,6 +4086,7 @@ func t_l5_tyre() -> void:
 		key(KEY_W, false)
 		return
 	var off_at := w.global_position
+	var ahead := -c.global_basis.z
 	await wait(0.7)
 	await shot("l5_wheel_rolls")
 	await _van_pic("l5_wheel_off", Vector3(5.0, 1.6, 2.0), Vector3(1.0, 0.0, -5.0))
@@ -4098,7 +4099,7 @@ func t_l5_tyre() -> void:
 		if q > 6 and absf(w.global_basis.z.y) > 0.7 and w.linear_velocity.length() < 0.1:
 			break
 	check(c.global_basis.y.y > 0.9, "the van still stands (up %.2f, %.1f m over the ground)" % [c.global_basis.y.y, c.global_position.y - Landscape.ground(c.global_position.x, c.global_position.z)])
-	check(w.global_position.distance_to(off_at) > 8.0 and c.to_local(w.global_position).z < -3.0, "the wheel rolled on ahead (%.1f m)" % w.global_position.distance_to(off_at))
+	check((w.global_position - off_at).dot(ahead) > 8.0 and (w.global_position - c.global_position).dot(ahead) > 3.0, "the wheel rolled on ahead (%.1f m)" % w.global_position.distance_to(off_at))
 	check(absf(w.global_basis.z.y) > 0.7, "and fell over (axle up %.2f, %.1f m/s)" % [w.global_basis.z.y, w.linear_velocity.length()])
 	t.from_dict(t.to_dict(), c.tyre_stage)
 	check(String(t.hub) == "empty" and t.nuts_off() == 5, "a save keeps the bare hub (%s)" % t.state())
@@ -4109,17 +4110,24 @@ func t_l5_tyre() -> void:
 	await face_point(p, w.global_position, 1.5)
 	await tap(KEY_E)
 	check(p.held == w, "the wheel is picked up ('%s')" % p.prompt_text)
+	# it comes to rest anywhere, also askew on the verge: fitted on the level (jack_road has the hills)
+	boot.dev_menu.van_to(lane.point(420) - lane.right(420) * 2.0, atan2(-f.x, -f.z))
+	c.set_parking_brake(true)
+	await wait(1.0)
+	check(String(t.hub) == "empty", "the hub is still bare")
 	t.place_jack()
 	for q in 40:                   # cranked up, not thrown up
 		t.raised = float(q + 1) / 40.0
 		await physics_frames(2)
 	await wait(0.3)
-	if p.held == w:
-		p.drop_held()              # the walk back, in one step
-		await _at_tyre(p, "wheel")
-		w.global_position = p.hold_point(w)
-		p.pick_up(w)
-		await wait(0.2)
+	p.drop_held()                  # the walk back, in one step
+	await _at_tyre(p, "wheel")
+	w.global_transform = Transform3D(Basis(Vector3.UP, p.yaw), p.hold_point(w))
+	w.linear_velocity = Vector3.ZERO
+	w.angular_velocity = Vector3.ZERO
+	w.reset_physics_interpolation()
+	p.pick_up(w)
+	await wait(0.2)
 	await tap(KEY_E)
 	await wait(0.3)
 	check(String(t.hub) == "wheel", "and goes back on the hub (%s)" % t.state())
@@ -4133,6 +4141,9 @@ func t_l5_tyre() -> void:
 	await hold_physics(KEY_E, 1.4)
 	check(t.nuts[0] <= 0.0, "its nuts are there to be tightened (%s)" % [t.nuts])
 	p.drop_held()
+	for left in ["LostWheel*", "FlatWheel*"]:          # nothing stays on the road for the next test's cars
+		for n in boot.world.find_children(left, "", true, false):
+			n.queue_free()
 	c.tyre_flat = false
 	c.spare_available = true
 	t.raised = 0.0
@@ -4294,7 +4305,12 @@ func _change_tyre(p: PlayerRig, looks: bool) -> void:
 	await tap(KEY_E)
 	await wait(0.4)
 	check(p.held == null and String(t.hub) == "wheel", "the spare goes on the hub (%s)" % t.state())
-	await face_point(p, (t.brace as Node3D).to_global(Vector3(0.12, 0.15, 0.0)), 1.3, t.outward())
+	# from the side; with something lying there (the spilled planks) a person steps round it
+	for turn: float in [0.0, 0.7, -0.7, 1.2]:
+		await face_point(p, (t.brace as Node3D).to_global(Vector3(0.12, 0.15, 0.0)), 1.3, (t.outward() as Vector3).rotated(Vector3.UP, turn))
+		if p.prompt_text.contains("brace"):
+			break
+		log_line("no brace from %.1f rad round, '%s'" % [turn, p.prompt_text])
 	log_line("brace on the ground at %s (van's own), '%s', ray on %s" % [c.to_local((t.brace as Node3D).global_position), p.prompt_text, p.ray.get_collider()])
 	await shot("tyre_brace_down")
 	await tap(KEY_E)
@@ -4325,7 +4341,27 @@ func _turn_nuts(p: PlayerRig, off: bool) -> void:
 
 
 func _at_tyre(p: PlayerRig, what: String, side := Vector3.ZERO) -> void:
-	await _look_at(p, camper().tyre.point(what), camper().tyre.outward() if side == Vector3.ZERO else side)
+	var t: Variant = camper().tyre
+	for turn: float in [0.0, 0.5, -0.5, 0.9]:       # something in the way there: a step to the side
+		var at: Vector3 = t.point(what)
+		await _look_at(p, at, ((t.outward() if side == Vector3.ZERO else side) as Vector3).rotated(Vector3.UP, turn))
+		# the van rocks and traffic nudges it: eyes stay on the thing, as a person's do
+		var now: Vector3 = t.point(what)
+		var off := Vector2(p.global_position.x - now.x, p.global_position.z - now.z).length()
+		if now.distance_to(at) < 0.03 and absf(off - 1.5) < 0.25:
+			return
+		var q := PhysicsShapeQueryParameters3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = 0.6
+		q.shape = ball
+		q.collision_mask = p.collision_mask
+		q.exclude = [p.get_rid()]
+		q.transform = Transform3D(Basis(), p.global_position + Vector3.UP * 0.9)
+		var near := []
+		for h in p.get_world_3d().direct_space_state.intersect_shape(q, 8):
+			near.append(String((h["collider"] as Node).get_path()).trim_prefix("/root/Main/"))
+		log_line("at the %s: it moved %.2f m while I looked, I stand %.2f m off (1.5 asked), van %.2f m/s, beside me %s" % [what, now.distance_to(at), off,
+			camper().linear_velocity.length(), near])
 
 
 ## Stand 1.5 m off and, once the feet are down, look exactly at the point: a nut takes a true look.
@@ -4747,6 +4783,9 @@ func t_l5_items() -> void:
 		await _l5_down_up(p, tape, _on_ground(t.to_global(Vector3(1.2, 0.0, -8.0))), t.to_global(Vector3(1.2, 0.0, -9.0)), 0.07, "shop floor")
 		var r: Route = boot.builder.route
 		await _l5_down_up(p, tape, _on_ground(r.point(130)), _on_ground(r.point(131)) - Vector3.UP * 0.3, 0.05, "road")
+		var home: Route = boot.builder.network.road("home_lane")
+		await _l5_down_up(p, tape, _on_ground(home.point(240)), _on_ground(home.point(241)) - Vector3.UP * 0.3, 0.05, "lane by town")
+		await _l5_down_up(p, tape, _on_ground(home.point(240) + home.right(240) * 12.0), _on_ground(home.point(241) + home.right(241) * 12.0) - Vector3.UP * 0.3, -0.01, "grass")
 		if p.held != null:
 			p.drop_held()
 		tape.put_back(t.global_transform * Transform3D(Basis(), TownFuel.TAPE_AT))
@@ -4817,7 +4856,12 @@ func _l5_down_up(p: PlayerRig, it: Carryable, stand: Vector3, look: Vector3, dra
 	await look_at_point(p, look)
 	await wait(0.4)
 	await tap(KEY_E)
-	await wait(1.5)
+	var fall := PackedStringArray()
+	for q in 45:
+		await physics_frames(2)
+		if q < 24:
+			fall.append("%.2f" % (it.global_position.y - Landscape.ground(it.global_position.x, it.global_position.z)))
+	log_line("its height as it falls: %s; mask %d" % [" ".join(fall), it.collision_mask])
 	var up := it.global_position.y - Landscape.ground(it.global_position.x, it.global_position.z)
 	log_line("%s on the %s: its middle %.3f m over the ground, %.2f m from the player" % [it.item_name, where, up, it.global_position.distance_to(p.global_position)])
 	check(p.held == null and up > drawn + 0.015 and up < drawn + 0.12, "put down on the %s it lies on top, in sight" % where)
@@ -4846,8 +4890,9 @@ func t_van_crash() -> void:
 	# a real one: an oncoming car meets the van in its lane
 	var lane: Route = boot.builder.network.road("home_lane")
 	var car := boot.world.get_node("TownCar1") as TrafficCar
-	car.progress = 125.0
-	car.direction = -1
+	# wherever the traffic has it now (in a tunnel, moved to where the players are): onto the lane here
+	boot.builder.traffic.flow = false
+	car.enter_lane(125.0, -1, car.ends[0], car.ends[1])
 	car.speed = 11.0
 	c.global_transform = Transform3D(Basis.looking_at(lane.forward(105), Vector3.UP), lane.point(105) + lane.right(105) * 2.4 + Vector3.UP * 0.8)
 	c.linear_velocity = lane.forward(105) * 12.0
@@ -15300,6 +15345,11 @@ func t_traffic_life() -> void:
 	for k in ["TownCar0", "TownCar1", "TownCar2", "TownCar3", "SlowCar0", "FastCar1"]:
 		if cars.has(k):
 			(cars[k] as TrafficCar).put_away(tr.turnings["town_end"] if k != "TownCar0" else tr.turnings["home"], 999.0)
+	# there are more cars since List 5: none where the van is set down (it landed on a truck, 2026-12-24)
+	for k in cars:
+		var other := cars[k] as TrafficCar
+		if other != fast and other.route == lane and absf(other.progress - 420.0) < 90.0 and other.spur != TrafficCar.Spur.AWAY:
+			other.put_away(tr.turnings["mill"], 999.0)
 	await seat_p1_driver()
 	if not c.engine_on:
 		c.toggle_engine()
@@ -15434,6 +15484,64 @@ func t_l5_sideroads() -> void:
 	check(heard.any(func(x: String) -> bool: return x.contains("Naresh")), "the driver says why: %s" % str(heard))
 	await shot("l5_side_van")
 	p1().speech.disconnect(on_say)
+	tr.flow = true
+	c_away()
+
+
+## A van that stands on the lane, straight, askew, or half on the verge: whoever comes up behind it stops or goes
+## round it (2026-12-23: a fast one drove into the van standing on its bare hub, at 60 km/h).
+func t_l5_standing() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	tr.flow = false
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	c_away()
+	await wait(1.0)                  # the mood switches the cars on first
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(false)
+	var car := boot.world.get_node("FastCar1") as TrafficCar
+	car.set_active(true)
+	var slow := boot.world.get_node("TownCar1") as TrafficCar
+	var dmg := c.get_node("VanDamage")
+	var i := 420
+	var f := lane.forward(i)
+	for row in [["straight", 2.0, 0.0], ["askew", 2.6, 0.5], ["askew out", 1.2, -0.5], ["half on the verge", 4.4, 0.15], ["on the verge, tail in", 5.4, 0.6], ["one waits behind it", 2.0, 0.0]]:
+		var b := Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP).rotated(Vector3.UP, float(row[2]))
+		var at := lane.point(i) - lane.right(i) * float(row[1])
+		c.global_transform = Transform3D(b, at + Vector3.UP * 0.8)
+		c.linear_velocity = Vector3.ZERO
+		c.angular_velocity = Vector3.ZERO
+		c.freeze = false
+		c.set_parking_brake(true)
+		c.reset_physics_interpolation()
+		await place_player(p1(), at - lane.right(i) * 9.0 + Vector3.UP * 0.4, 0.0)
+		await place_player(p2(), at - lane.right(i) * 11.0 + Vector3.UP * 0.4, 0.0)
+		var before: int = dmg.hits.size()
+		car.enter_lane(float(i) - 110.0, 1, tr.turnings["home"], tr.turnings["mill"])
+		car.speed = 19.0
+		if row[0] == "one waits behind it":        # overtaken just before it gets to the van (2026-12-24)
+			slow.set_active(true)
+			slow.enter_lane(float(i) - 62.0, 1, tr.turnings["home"], tr.turnings["mill"])
+			slow.cruise = 7.0
+			slow.speed = 7.0
+		var said := PackedStringArray()
+		var t0 := clk()
+		var past := false
+		var n := 0
+		while el_ms(t0) < 22000.0:
+			await physics_frames(12)
+			n += 1
+			var gap := (float(i) - car.progress) * Route.SAMPLE_SPACING
+			if gap < 70.0 and gap > -5.0 and said.size() < 60:
+				said.append("%.0f:%.0f%s%d%s" % [gap, car.speed, "v" if car._lead == c else "-", car._over, "" if absf(car._dodge) < 0.3 else "/%.1f" % car._dodge])
+			past = gap < -15.0
+			if past or dmg.hits.size() > before or (car.speed < 0.1 and n > 25):
+				break
+		log_line("%s: %s" % [row[0], " ".join(said)])
+		check(dmg.hits.size() == before, "%s: the car behind does not run into the standing van (%s)" % [row[0], "went round it" if past else "stands %.0f m behind" % ((float(i) - car.progress) * Route.SAMPLE_SPACING)])
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
 	tr.flow = true
 	c_away()
 
@@ -16810,11 +16918,139 @@ func go_to(p: PlayerRig, target: Vector3, dist: float, side := Vector3.ZERO) -> 
 
 ## Drive P1's van along `path` with the keyboard until `done` or the stop index,
 ## then brake to a halt and set the handbrake. Returns the seconds driven.
+func _car_says(c: TrafficCar) -> String:
+	var l := c._lead
+	return "%s at %.0f way %d, %.1f m/s, spur %s, wreck %s, turn %.2f, over %d, dodge %.1f, touch %.1f, wait %.0f, dist %.1f m; its lead %s gap %.1f v %.1f%s" % [c.name,
+		c.progress, c.direction, c.speed, c.spur, c.wreck, c._turn, c._over, c._dodge, c._touch_t, c._wait_t,
+		c._pos.distance_to(camper().global_position), l.name if is_instance_valid(l) else "nobody", c._lead_gap, c._lead_v,
+		(" <- " + _car_says(l as TrafficCar)) if l is TrafficCar and (l as TrafficCar)._lead != c and (l as TrafficCar).speed < 1.0 else ""]
+
+
+## The drive from the station to the roadworks and past, in the traffic: nobody stands in the road for long.
+func t_l5_roadtyre() -> void:
+	var c := camper()
+	var t: Variant = c.tyre
+	var p := p1()
+	var lane: Route = boot.builder.network.road("home_lane")
+	for n in 3:
+		if p.seat != null:
+			p.force_exit = true
+			await physics_frames(3)
+		p.drop_held()
+		c.tyre_flat = false
+		c.spare_available = true
+		t.flat_on_back = false
+		t.tools_home()
+		c.refresh_tyre_visuals()
+		var i: int = [505, 512, 440][n]
+		var f := lane.forward(i)
+		boot.dev_menu.van_to(lane.point(i) - lane.right(i) * (2.0 + 0.7 * n), atan2(-f.x, -f.z))
+		await wait(1.5)
+		c.puncture(true, c.to_global(Vector3(-2.0, 0, -3.0)))
+		c.set_parking_brake(true)
+		await wait(0.5)
+		log_line("road tyre, round %d at %d: %s" % [n, i, t.state()])
+		var near := func() -> float:
+			var best := INF
+			for k: TrafficCar in TrafficCar._all:
+				var at: Vector3 = c.global_transform.affine_inverse() * k._pos
+				if k.visible and k.active and at.z > 0.0 and absf(at.x) < 1.6:
+					best = minf(best, at.z - k.body_half - 2.9)
+			return best
+		if n == 0:                       # one that has pulled up right behind
+			var k := boot.world.get_node("TownCar1") as TrafficCar
+			boot.builder.traffic.flow = false
+			var hind := float(i) - (2.9 + 2.0 + k.body_half) / Route.SAMPLE_SPACING
+			k.enter_lane(hind, 1, k.ends[0], k.ends[1])
+			k.speed = 0.0
+			await physics_frames(3)
+			log_line("a car stands %.1f m behind the van" % near.call())
+			boot.builder.traffic.flow = true
+		await wait(5.0)
+		check(float(near.call()) > 3.5, "round %d: there is room to work behind the van (%.1f m)" % [n, near.call()])
+		await _change_tyre(p, false)
+		check(not c.tyre_flat, "round %d: the wheel is changed on the road, in the traffic" % n)
+		await wait(0.5)
+		for w in get_tree().get_nodes_in_group("carryable"):
+			if w is SpareWheel and w.name.begins_with("FlatWheel"):
+				w.queue_free()
+
+
+## The can filled at the drum, put down inside the garage door, is taken again later (opening_full, short).
+func t_l5_shedcan() -> void:
+	var house = boot.world.get_node("P2Home")
+	var side: Vector3 = house.global_basis * Vector3(0, 0, 1)
+	var p := p2()
+	var can: FuelCan = house.fuel_can
+	await tap(KEY_TAB, 0.2)
+	await go_to(p, can.global_position + Vector3.UP * 0.2, 1.4, side)
+	await tap(KEY_E)
+	check(p.held == can, "the can is taken from beside the bench")
+	await go_to(p, house.drum.to_global(Vector3(0, 0.85, 0.75)), 1.25, side)
+	await hold_physics(KEY_E, 4.0)
+	await go_to(p, house.to_global(Vector3(7.4, 0.3, 0.6)), 1.2, side)
+	await wait(1.0)
+	await tap(KEY_E)
+	for k in 3:
+		await wait(1.0)
+		log_line("can %s (in the house %s), tilt %.2f, held %s" % [can.global_position, house.to_local(can.global_position), can.global_basis.y.y, p.held])
+	await place_player(p, house.to_global(Vector3(-2.5, 3.35, 2.4)), 0.0)
+	await wait(3.0)
+	for turn: float in [0.0, 0.5, -0.5]:
+		await go_to(p, can.global_position + Vector3.UP * 0.2, 1.4, side.rotated(Vector3.UP, turn))
+		await wait(0.3)
+		log_line("round %.1f: '%s', I am at %s, ray on %s, can %s" % [turn, p.prompt_text, house.to_local(p.global_position), p.ray.get_collider(), house.to_local(can.global_position)])
+		await shot("l5_shedcan_%d" % int(turn * 10.0))
+	check(can.global_basis.y.y > 0.95, "put down, the full can stands (%.2f)" % can.global_basis.y.y)
+	await go_to(p, can.global_position + Vector3.UP * 0.2, 1.4, side)
+	await tap(KEY_E)
+	check(p.held == can, "and is taken again")
+	p.drop_held()
+	await tap(KEY_TAB, 0.2)          # the keys back to P1
+
+
+func t_l5_queue() -> void:
+	var c := camper()
+	var lane: Route = boot.builder.network.road("home_lane")
+	var town := boot.world.get_node("TownFuel") as Node3D
+	var from := int(lane.nearest(town.global_position.x, town.global_position.z)["index"]) + 8
+	await seat_p1_driver()
+	c.fuel = 40.0
+	c.global_transform = Transform3D(Basis(Vector3.UP, atan2(-lane.forward(from).x, -lane.forward(from).z)), lane.point(from) - lane.right(from) * 2.0 + Vector3.UP * 0.9)
+	c.linear_velocity = Vector3.ZERO
+	c.snap_visuals()
+	c.engine_on = true
+	c.set_parking_brake(false)
+	var stood := {}
+	var longest := [0.0, ""]
+	var watch := func() -> bool:
+		for k: TrafficCar in TrafficCar._all:
+			var still := k.visible and k.active and k.spur == TrafficCar.Spur.NONE and k.speed < 0.2
+			stood[k] = float(stood.get(k, 0.0)) + 1.0 / 60.0 if still else 0.0
+			if k.route == lane and not k is Lorry and float(stood[k]) > float(longest[0]):
+				longest[0] = stood[k]
+				longest[1] = k.name
+			if absf(float(stood[k]) - 8.0) < 0.01 or absf(float(stood[k]) - 25.0) < 0.01:
+				log_line("stands in the road for %.0f s: %s, gap wait %.0f" % [stood[k], _car_says(k), k._gap_t])
+				var t := k._mouth()
+				if t != null and k._gap_t > 1.0:
+					var m := t.moving
+					log_line("  the side road %s: %d parked, gap %s, on it: %s" % [t.key, t.parked.size(), t.gap(k, k.direction, false, 3.0),
+						"nobody" if m == null else "%s spur %d at %.1f of %.1f m, gives way at %.1f, %.1f m/s, waiting %s, looked ok %s, held %s, far %s, asleep %s, gap wait %.0f, own gap %s" % [m.name, m.spur,
+						m._line_s, m._line_end, m._give_way, m.speed, m.waiting, m._looked_ok, m.held, m._far, m._asleep, m._gap_t, t.gap(m, m.direction, true, 3.0)]])
+		return false
+	var s := await drive_until(lane, 505, watch, 110.0)
+	var at := int(lane.nearest(c.global_position.x, c.global_position.z)["index"])
+	check(float(longest[0]) < 20.0, "no car on the home road stands still for 20 s (longest %s, %.0f s)" % [longest[1], longest[0]])
+	check(at >= 495, "the drive from the station to the roadworks is not stopped by a jam (%.0f s, from %d to %d of 505)" % [s, from, at])
+
+
 func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, target_kmh := -1.0, lane := -1.8, look_min := 4) -> float:
 	var c := camper()
 	c.freeze = false
 	var ad := AutoDriver.new(self, path, c)
 	ad.lane = lane    # keep left, as the town cars do
+	ad.careful = true
 	if look_min < 4:
 		ad.look_min = look_min
 		ad.look_gain = 0.25
@@ -16835,7 +17071,9 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 		if left < 14:
 			tk = minf(tk, 10.0)
 		ad.step(tk)
-		stuck = stuck + 1.0 / 60.0 if kmh() < 2.0 else 0.0
+		if ad.behind and kmh() < 2.0 and Engine.get_physics_frames() % 300 == 0:
+			log_line("queue: van at sample %d behind %s" % [ad.idx, _car_says(ad.who)])
+		stuck = stuck + (0.2 if ad.behind else 1.0) / 60.0 if kmh() < 2.0 else 0.0      # in a queue: wait longer
 		if ad.idx >= stop_idx or done.call() or (stuck > 8.0 and t > 10.0):
 			break
 	van_goal = {}
@@ -16913,6 +17151,7 @@ func t_opening_full() -> void:
 		await go_to(p2(), house.drum.to_global(Vector3(0, 0.85, 0.75)), 1.25, side)
 		await hold_physics(KEY_E, 5.5)
 		await go_to(p2(), house.to_global(Vector3(7.4, 0.3, 0.6)), 1.2, side)
+		await wait(1.0)   # it is upright in the hands again after the pouring
 		await tap(KEY_E)  # put it down inside the shed door
 	await wait(0.4)
 	check(st.opening_steps[1] == 3 and house.fuel_can.litres > 19.0, "P2 fills the shed can from the drum")
@@ -17007,7 +17246,8 @@ func t_opening_full() -> void:
 	var pts := PackedVector3Array()
 	var cur_i := int(lane.nearest(c.global_position.x, c.global_position.z)["index"])
 	for i in range(cur_i, arc_in_i, 2):
-		pts.append(lane.point(i))
+		# on the left like everybody, there is traffic now; to the middle for the turn
+		pts.append(lane.point(i) - lane.right(i) * 2.0 * clampf(float(arc_in_i - i) / 4.0, 0.0, 1.0))   # waiting in the middle it stood nose to nose with one turning too
 	for k in 12:
 		var s := float(k + 1) / 12.0
 		pts.append(arc_in.lerp(bottom, s).lerp(bottom.lerp(arc_out, s), s))
@@ -18525,6 +18765,10 @@ class AutoDriver:
 	var off_time := 0.0
 	var steer_switches := 0
 	var _last_steer := 0
+	## brakes for whoever is in front, as a person does
+	var careful := false
+	var behind := false
+	var who: TrafficCar
 
 	func _init(test: PlayTest, r: Route, c: Camper) -> void:
 		t = test
@@ -18580,8 +18824,31 @@ class AutoDriver:
 				# a hairpin: crawl round it like a driver would
 				target = lerp(35.0, 18.0, clampf((bend - 1.3) / 1.2, 0.0, 1.0))
 		var v := van.linear_velocity.length() * 3.6
+		behind = false
+		if careful:
+			var room := _room()
+			if room < target:
+				behind = true
+				target = room
 		t.key(KEY_W, v < target)
-		t.key(KEY_S, v > target + 8.0)
+		t.key(KEY_S, v > target + (2.0 if behind else 8.0))
+
+	## km/h that still stops behind the car in front
+	func _room() -> float:
+		var best := INF
+		for c in TrafficCar._all:
+			if not c.active or not c.visible or c._pos.distance_to(van.global_position) > 70.0:
+				continue
+			var local := van.global_transform.affine_inverse() * c._pos
+			var gap := -local.z - 4.0 - c.body_half
+			if gap < -1.0 or absf(local.x) > 1.5 + gap * 0.03:
+				continue
+			var its := maxf(0.0, c._heading.dot(-van.global_basis.z) * c.speed)
+			var ok := 3.6 * (its + sqrt(2.0 * 3.0 * maxf(gap - 4.0, 0.0)) - (0.5 if gap < 4.0 else 0.0))
+			if ok < best:
+				best = ok
+				who = c
+		return maxf(best, 0.0)
 
 	func release() -> void:
 		for k in [KEY_W, KEY_A, KEY_S, KEY_D]:

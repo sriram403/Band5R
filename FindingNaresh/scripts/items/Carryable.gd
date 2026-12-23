@@ -29,6 +29,7 @@ var small := false
 var in_hand := Vector3(0.15, -0.14, -0.50)   ## where, in the eyes' frame
 const DRAWN := 256               ## layer: floors drawn a few cm over the real ground, solid for small things only
 const PUT_CLEAR := 0.6           ## s a small thing put down falls past its holder's body
+var _above := false              ## it was over the ground a tick ago (not in a tunnel)
 var _lift := 0.0                 ## m the drawn road stands over the ground here
 var _v_last := 0.0               ## m/s one tick ago, and ...
 var _v_in := 0.0                 ## ... the faster of the last two ticks: how hard a contact really was
@@ -138,7 +139,21 @@ func _find_lift() -> void:
 	_stand_on(lift)
 
 
+## The ground is a skin without thickness, and a roll of tape is 5 cm: whatever just went through it is
+## laid back on top (List 5 no. 9: it fell through the road and was put back in the shop, kilometres off).
+func _catch() -> void:
+	var g := Landscape.ground(global_position.x, global_position.z)
+	var y := global_position.y
+	if _above and y < g and y > g - 1.0:
+		global_position.y = g + _lift + 0.03
+		linear_velocity = Vector3(linear_velocity.x * 0.5, 0.0, linear_velocity.z * 0.5)
+		reset_physics_interpolation()
+	_above = global_position.y >= g
+
+
 func _stand_on(lift: float) -> void:
+	if is_equal_approx(lift, _lift):
+		return                       # moved every tick, its shape fell through the thin ground
 	_lift = lift
 	for c in get_children():
 		if c is CollisionShape3D:
@@ -232,6 +247,7 @@ func _physics_process(delta: float) -> void:
 	if holders.is_empty():
 		if small and not sleeping and not freeze and (_lift > 0.0 or linear_velocity.length() > 0.5):
 			_find_lift()             # thrown or rolling: onto the road, or off it
+			_catch()
 		return
 	var target := Vector3.ZERO
 	var yaw := 0.0

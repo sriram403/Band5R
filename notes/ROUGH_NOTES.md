@@ -1,3 +1,14 @@
+## 2026-12-24, the wheel change that failed somewhere else each time
+Assumed: a test that fails at a new step each run is a clumsy test. Reality: a real fault, a car parked against the van's back doors.
+Habit: when a check fails at random, cut out that one step, repeat it in the real place, and log what stands beside the player.
+
+## 2026-12-23, night, the tape that was gone
+Assumed: a thin thing put down vanishes because the drawn road covers it. Reality: that, and it also fell through the ground skin, and
+the safety net put it back where it last lay, kilometres away. Habit: after putting a thing down, measure where it is a second later.
+
+## 2026-12-23, night, helpers cut off by the limit
+Assumed: a helper's "60 %" is what is left to do. Reality: all eight parts were written, only not committed. Habit: read the diff, not the status line.
+
 ## 2026-12-23, the jack
 Assumed: tyre gym passing means the jack works. Reality: the gym is flat, the brake was always on and the test aimed at a hidden point.
 Habit: test a job on the real road, on a hill, with the step a player forgets, aiming at the thing they see.

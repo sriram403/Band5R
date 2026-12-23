@@ -464,6 +464,19 @@ func crosses(d: int) -> bool:
 	return side * float(d) > 0.0
 
 
+## May `who` drive in? The track is one car wide, but the next one follows on behind the first: one at a time
+## held the lane up for 30 s a car, five in a queue (2026-12-24). Not while one inside has long wanted out.
+func lets_in(who: TrafficCar) -> bool:
+	if moving == null or moving == who:
+		return true
+	if moving.spur != TrafficCar.Spur.ARRIVING or moving._line_s < 26.0 or moving.waiting:
+		return false
+	for c in parked:
+		if c.rest < -12.0:
+			return false
+	return true
+
+
 ## Is there a gap for `who`? Merging also needs its own lane clear behind it.
 func gap(who: TrafficCar, d: int, merging: bool, secs: float) -> bool:
 	for c in TrafficCar._all:
