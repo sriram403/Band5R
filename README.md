@@ -46,7 +46,8 @@ See `FUTURE.md` for ideas planned after the demo.
 ## Running it
 
 Double-click **`Play.bat`**. The world takes several seconds to generate. The title menu
-offers **New game / Load game / Settings / Quit** (W/S or arrows + Enter; D-pad + A on a pad).
+offers **New game / Play online / Load game / Settings / Quit** (Play online: Steam or an address; see
+`notes/ONLINE_STEAM_TEST.md`) (W/S or arrows + Enter; D-pad + A on a pad).
 
 **Settings** (title or pause menu; A/D or Left/Right change a row, saved at once): graphics
 preset (High / Balanced / Low), edge smoothing, shadows, ambient shading, frame rate,

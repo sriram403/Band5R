@@ -57,6 +57,8 @@ extends RefCounted
 ##   salt_phone     using the phone also drives the windbreak
 ##   salt_short     the visible beam stops at 99 metres
 ##   salt_chase     the far line ignores an escape after detection
+##   stale_rejoin    the host keeps the previous joiner's controls after disconnect
+##   invite_interrupt a Steam invite can replace offline play
 ##   heat_always     the van heats even when nothing is interested
 ##   fog_short       the fog ends 40 m short of the pass (as before #6)
 ##   seen_h2         Problem watches from hairpin 2 (the user's first ask)

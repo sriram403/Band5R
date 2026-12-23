@@ -152,6 +152,12 @@ labels and hook stand from both views, and add detail to the tidal basin.
 - #12 crane gym, lift12 and handling12. Resource warnings on shutdown after
   successful recordings. Cab post partly covers ballast from the driver's seat.
 
+- **Menu waits (user felt it, measured 2026-12-19):** Main menu / Leave to main menu rebuild the world: 4.5 s
+  (scatter 1.9 s, terrain 1.0 s, undergrowth 0.6 s, landmarks 0.45 s, roads 0.3 s); Host / Join build the online
+  map in 3.1-3.5 s. A Loading screen now shows at once (0.05 s). **Done 2026-12-19:** the ground and trees are kept
+  between rebuilds (LevelBuilder.keep_scenery): Main menu 1.1 s, Leave 1.3 s. Still open: Host / Join 3.1 s (the
+  online map is built fresh) and the first start. Check: `_local/rebuild_speed.gd`.
+
 - 2026-12-12 #12 g22. Beach dusk split screen 21 fps alongside Naresh,
   64 fps alone vs target 110. See commands/appdata/alone12.log. Cause unknown.
   Driving 26.9 alongside, 86.3 alone. No change to the targets.
@@ -228,3 +234,6 @@ at the polish stage, if still needed. Each: what, where seen, what is known.
 
 ## #12 command playground 2026-12-12
 Parked #12 playground observations. Avatars can overlap props, the crate and levers snap, and peripheral tags can clip. Check contact, animation and labels when integrating harbour assets.
+
+- 2026-12-20 PR 8 headless localhost walk, 100 ms. ENet warned about a 1444-byte unreliable packet
+  above the 1392-byte limit. Both sides finished. Check packet size during network polish.

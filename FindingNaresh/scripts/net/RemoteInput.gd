@@ -34,8 +34,18 @@ func _init() -> void:
 	pad = -99
 
 
+## What Player 2 really plays with on their PC (they tell us when they join): the button names in their hints.
+var shown_kind: int = Kind.PAD
+
+
 func label() -> String:
 	return "Online player"
+
+
+func glyph(action: String) -> String:
+	if shown_kind == Kind.KBM:
+		return InputDevice.keyboard().glyph(action)
+	return super.glyph(action)
 
 
 func feed(p: Dictionary) -> void:
