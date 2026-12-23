@@ -3599,13 +3599,14 @@ func t_tyre_care() -> void:
 	c.tyre_flat = false
 	c.spare_available = true
 	t.flat_on_back = false
+	t.tools_home()
 	c.refresh_tyre_visuals()
 	c.set_parking_brake(true)
 	await wait(1.5)
 	await _van_pic("tyre_back", Vector3(0.15, 1.9, 5.3), Vector3(0, 1.45, 3.1))
 	await _van_pic("tyre_rack", Vector3(-0.2, 1.65, 4.6), Vector3(-0.1, 0.85, 3.2))
 	await _van_pic("tyre_jack", Vector3(-0.6, 1.75, 4.0), Vector3(-0.6, 1.53, 3.1))
-	await _van_pic("tyre_brace", Vector3(0.8, 1.75, 4.0), Vector3(0.78, 1.47, 3.1))
+	await _van_pic("tyre_brace", Vector3(0.6, 1.75, 4.0), Vector3(0.58, 1.47, 3.1))
 	await _van_pic("tyre_round", Vector3(2.4, 0.9, -2.3), Vector3(1.1, 0.42, -1.95))
 	c.puncture(true, c.to_global(Vector3(2.0, 0, -3.0)))
 	await wait(1.0)
@@ -3616,7 +3617,7 @@ func t_tyre_care() -> void:
 	await _at_tyre(p, "nut0")
 	var on_nut := p.prompt_text
 	var mid: Vector3 = ((t.point("nut0") as Vector3) + (t.point("nut1") as Vector3)) * 0.5
-	await face_point(p, mid, 1.5, t.outward())
+	await _look_at(p, mid, t.outward())
 	var between := p.prompt_text
 	check(on_nut.contains("Undo the nut") and not between.contains("the nut"), "the brace offers a nut only when you look at it ('%s', between two: '%s')" % [on_nut, between])
 	await _at_tyre(p, "nut0")
@@ -3624,7 +3625,7 @@ func t_tyre_care() -> void:
 	await wait(0.4)
 	await _van_pic("tyre_brace_on", Vector3(1.9, 0.75, -2.5), Vector3(1.2, 0.38, -1.95))
 	var first: float = t.nuts[0]
-	await face_point(p, mid, 1.5, t.outward())
+	await _look_at(p, mid, t.outward())
 	var held_at: Array = (t.nuts as Array).duplicate()
 	await wait(0.8)
 	var still: bool = (t.nuts as Array) == held_at
@@ -3655,6 +3656,12 @@ func t_tyre_care() -> void:
 			await tap(KEY_E)
 			await physics_frames(4)
 			check((item.stowed_in == c.storage_slots[k]) == (k == own), "%s at place %d: %s" % [item.kind, k, "goes in" if k == own else "does not go in"])
+			if p.held == null and k != own:       # put down there: pick it up again for the next place
+				p.pick_up(item)
+		item.unstow()                             # the next one finds the places empty
+		item.global_position = p.global_position + back * 2.0
+	jug.stow(c.storage_slots[2])
+	can.stow(c.storage_slots[0])
 	await _van_pic("tyre_rack_full", Vector3(-0.2, 1.65, 4.6), Vector3(-0.1, 0.85, 3.2))
 	jug.queue_free()
 	can.queue_free()
@@ -3876,7 +3883,17 @@ func _turn_nuts(p: PlayerRig, off: bool) -> void:
 
 
 func _at_tyre(p: PlayerRig, what: String, side := Vector3.ZERO) -> void:
-	await face_point(p, camper().tyre.point(what), 1.5, camper().tyre.outward() if side == Vector3.ZERO else side)
+	await _look_at(p, camper().tyre.point(what), camper().tyre.outward() if side == Vector3.ZERO else side)
+
+
+## Stand 1.5 m off and, once the feet are down, look exactly at the point: a nut takes a true look.
+func _look_at(p: PlayerRig, at: Vector3, side: Vector3) -> void:
+	await face_point(p, at, 1.5, side)
+	await wait(0.2)
+	var d := at - p.head.global_position
+	p.yaw = atan2(-d.x, -d.z)
+	p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	await physics_frames(3)
 
 
 ## Teleport check of the fixed world puncture. The opening story arms it later;
