@@ -2817,9 +2817,10 @@ func _cab_controls() -> bool:
 	# partner's mouse arrives as both together, whatever device they play on.
 	var mouse := dev.kind == InputDevice.Kind.KBM or (dev is RemoteInput and dev.held("throw") and dev.held("map_place"))
 	var action := "map_place" if mouse else "interact"
-	if cab_hover != "horn" or not dev.held(action):
+	# E works the button you look at too: it used to throw you out of the van (the user, 2026-12-23)
+	if cab_hover != "horn" or not (dev.held(action) or dev.held("interact")):
 		_cab_horn = false
-	var clicked := cab_hover != "" and dev.just_pressed(action)
+	var clicked := cab_hover != "" and (dev.just_pressed(action) or dev.just_pressed("interact"))
 	if clicked:
 		if cab_hover == "horn":
 			_cab_horn = true

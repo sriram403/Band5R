@@ -96,6 +96,8 @@ func _physics_process(delta: float) -> void:
 		visiting = false
 		if off > 80.0:
 			_met = false
+			if called != null:
+				called.creep = false
 			if called != null and called.spur == TrafficCar.Spur.LEAVING:
 				called.held = false
 			called = null
@@ -106,9 +108,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if v < 0.4 and float(n["dist"]) > 5.0:
 		visiting = true
-	if not PULL_OFF or not visiting or van.driver == null or not van.engine_on or _met:
+	if not PULL_OFF or not visiting or _met:
 		return
-	# the engine runs: somebody at a turning beside the station is about to set off too
+	# somebody at a turning beside the station waits to set off too
 	var way := 1 if -van.global_basis.z.dot(lane.forward(int(n["index"]))) > 0.35 else -1
 	if v < 0.4 and called == null:
 		for d in [way, -way]:
@@ -120,14 +122,22 @@ func _physics_process(delta: float) -> void:
 					c.rest = 0.0
 					_call_t = 0.0
 					return
+	if van.driver == null or not van.engine_on:
+		return
+	# the engine runs: it comes slowly along the lane, and is there as the van pulls off
 	_call_t += delta
+	if called != null and called.held:
+		called.held = false
+		called.creep = true
 	if called != null and v <= 0.7 and _call_t > 30.0:      # nobody pulls off: it doesn't wait for ever
 		called.held = false
+		called.creep = false
 		called = null
 		_met = true
 	if called != null and v > 0.7:
 		_met = true
 		called.held = false
+		called.creep = false
 		called.hurry = true
 
 

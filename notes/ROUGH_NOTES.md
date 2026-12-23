@@ -1,3 +1,7 @@
+## 2026-12-23, the jack
+Assumed: tyre gym passing means the jack works. Reality: the gym is flat, the brake was always on and the test aimed at a hidden point.
+Habit: test a job on the real road, on a hill, with the step a player forgets, aiming at the thing they see.
+
 ## 2026-12-23, twelve builders, two test games
 Assumed: more builders make it faster. Reality: two games at a time was the limit, most waited about 9 minutes for one turn.
 Habit: join early and test the joined game once, instead of a run for each builder.

@@ -123,17 +123,20 @@ const TURNINGS := {
 ## Traffic, per stretch of road: [road, from, to, cars, node name pattern, temper
 ## (0 ordinary, 1 slow, 2 fast), first number]. From and to: a turning, or a
 ## sample (2 m apart, negative = from the road's end) where it turns round.
-## Two drive past the station, the slow and the fast one stay east of it; most
-## come and go by P2's house (the user, 2026-12-23). None after J2 (Traffic.gd).
+## Five drive past the station, two stay east of it, six come and go by P2's
+## house (the user, 2026-12-23: with four before the roadworks it looked empty). None after J2 (Traffic.gd).
 const TRAFFIC := [
 	["home_lane", "home", "town_east", 1, "TownCar%d", 0],
 	["home_lane", "town_west", "town_end", 1, "TownCar%d", 0, 1],
+	["home_lane", "home", "town_end", 1, "TownCar%d", 0, 2],
+	["home_lane", "home", "town_end", 1, "TownCar%d", 0, 3],
 	["home_lane", "town_east", "town_end", 1, "SlowCar%d", 1],
 	["home_lane", "town_east", "town_end", 1, "FastCar%d", 2],
+	["home_lane", "home", "town_end", 1, "FastCar%d", 2, 1],
 	["home_lane", "works", "p2", 2, "LaneCar%d", 0],
 	["home_lane", "works", "mill", 1, "LaneCar%d", 0, 2],
 	["home_lane", "works", "mill", 1, "SlowCar%d", 1, 1],
-	["home_lane", "works", "mill", 2, "FastCar%d", 2, 1],
+	["home_lane", "works", "mill", 2, "FastCar%d", 2, 2],
 	["valley_road", 20, -20, 1, "ValleyCar%d", 0],
 	["valley_road", 34, -34, 1, "ValleyCar%d", 2, 1],
 	["ridge_track", 20, -20, 1, "RidgeCar%d", 0],

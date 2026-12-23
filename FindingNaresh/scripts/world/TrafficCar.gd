@@ -30,15 +30,19 @@ const CRASH_FROM := 2.8         ## m/s closing (10 km/h): below it just a touch
 enum Temper { NORMAL, SLOW, FAST }
 enum Spur { NONE, ARRIVING, AWAY, LEAVING }
 enum Wreck { NONE, SLIDE, STAND, BACK, REJOIN, ROADSIDE }
-const SLEEP_BEYOND := 600.0     ## m from every player and the van: stand still
+const SLEEP_BEYOND := 1100.0    ## m from every player and the van: stand still (600 kept the cars past town asleep: none came to the home road)
 
 var route: Route
 var traffic: Traffic
 var ends: Array = [null, null]  ## the Turning at `first` and at `last`, or null: it turns round there
 var spur := Spur.NONE           ## on a side turning: going in, out of sight, coming out
+const REST := Vector2(3.0, 9.0) ## s a car stays away in a shed: longer and the road looks empty
+var _shift := Vector3.ZERO      ## how far off the side track's line it was as it turned in
+var _shift_s := 0.0
 var rest := 0.0                 ## s it still stays away
 var held := false               ## waits at the give-way line until told (Traffic, the station)
 var hurry := false
+var creep := false              ## comes slowly past the station until the van there pulls off
 var _at: Turning
 var _line := PackedVector3Array()
 var _line_s := 0.0              ## m driven along it
@@ -510,7 +514,7 @@ func _mouth() -> Turning:
 
 ## Off the lane into the turning, once there is a gap and nobody is coming out.
 func _turn_in(t: Turning) -> bool:
-	if t.moving != null and t.moving != self or t.parked.size() > 3 or not t.gap(self, direction, false, 5.0 if _gap_t < 10.0 else 3.0):
+	if t.moving != null and t.moving != self or t.parked.size() > 5 or not t.gap(self, direction, false, 5.0 if _gap_t < 10.0 else 3.0):
 		return false
 	_gap_t = 0.0
 	_at = t
@@ -522,6 +526,9 @@ func _turn_in(t: Turning) -> bool:
 	for c in t.parked:
 		standing += 1 if c.visible else 0
 	_line_end = float(_line.size() - 1) * Turning.STEP - 1.5 - body_half - Turning.SLOT * float(standing)
+	# from where it is, not from the middle of its lane: that was a hop of up to 1 m
+	_shift = _pos - (_line_point(_line, _line_s + body_half * 0.6) + _line_point(_line, _line_s - body_half * 0.6)) * 0.5
+	_shift_s = _line_s
 	_over = 0
 	_pass = {}
 	_dodge = 0.0
@@ -623,6 +630,8 @@ func _drive_spur(delta: float) -> void:
 		top = minf(top, sqrt(maxf(0.0, 3.0 * len)))
 	elif _line_s > _give_way + 6.0:
 		top = 8.0
+	if creep:
+		top = minf(top, 4.0)
 	speed = move_toward(speed, 0.0 if waiting else top, (HARD_BRAKE if waiting else 2.2 if top > speed else 4.0) * delta)
 	_line_s = minf(_line_s + speed * delta, _line_end)
 	progress = clampf(float(_at.i) + (_pos - route.point(_at.i)).dot(route.forward(_at.i)) / Route.SAMPLE_SPACING, 0.0, float(route.point_count() - 2))
@@ -634,7 +643,7 @@ func _drive_spur(delta: float) -> void:
 			speed = 0.0
 			spur = Spur.AWAY
 			_blink = 0
-			rest = randf_range(12.0, 40.0)
+			rest = randf_range(REST.x, REST.y)
 			_at.moving = null
 			_at.parked.append(self)
 			direction = -1 if _at == ends[1] else 1
@@ -769,6 +778,8 @@ func _drive_lane(delta: float) -> void:
 			_looked_ok = (t.moving == null or t.moving == self) and t.gap(self, direction, false, 5.0)
 		if _looked_ok:                 # nobody to wait for: straight in
 			to_end = maxf(to_end, 4.0)
+	if creep:
+		target = minf(target, 4.0)
 	if hurry and speed > 10.5:
 		hurry = false
 	if to_end < target:
@@ -1777,6 +1788,8 @@ func _position_on_road() -> void:
 		var fore := _line_point(_line, _line_s + body_half * 0.6)
 		var aft := _line_point(_line, _line_s - body_half * 0.6)
 		_pos = (fore + aft) * 0.5
+		if spur == Spur.ARRIVING:
+			_pos += _shift * (1.0 - smoothstep(0.0, 9.0, _line_s - _shift_s))
 		var h := (fore - aft).normalized()
 		_heading = Vector3(h.x, 0.0, h.z).normalized()
 		global_transform = Transform3D(Basis.looking_at(h, Vector3.UP), _pos)

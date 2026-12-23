@@ -1,3 +1,10 @@
+# LIVE STATUS Dec 23, 22.36 IST. Jack, handbrake button and traffic fixed after the user's play. NOT pushed (ask).
+Jack: jumped out part way up when the handbrake was off (now set as the jack goes under); its spot was sunk in a rising verge and gave
+no button at the red jack point. E on a dashboard button works it. More cars, short rests out of sight. The 1 m hop is gone.
+Checks: jack_road (new, plant jack_no_brake), cab, traffic_count (new), pull_off (new, split off traffic_life). Details: "After List 4" in the ledger.
+OPEN: point 12 (Traffic.PULL_OFF false): the called car stands far up in its shed and sets off when the van does, 97 m off; it must
+be at the mouth before the engine starts. Also sea bands on the map, start 20 to 27 s, coarse smoke puffs. jack not sent online.
+
 # LIVE STATUS Dec 23, 22.12 IST. List 4 built and joined on main, waiting for the user's play. NOT pushed (ask).
 Built by twelve helpers in 30 min (21.40 to 22.10). What and why: "List 4" in notes/CHANGE_LEDGER.md. Video: appdata/videos/list4.mp4.
 Passed on the joined game: opening_full, house, house_doors, house_world, pickups, station, tyre, tyre_care, van_feel, phone_van, lorry_world, lag, map_bake, start;

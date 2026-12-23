@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## After List 4, 2026-12-23: jack, handbrake button, empty road
+
+TyreChange: the jack going under sets the handbrake (off, the van dropped at a fifth of the lift and the jack was thrown 0.75 m out);
+its spot follows a rising verge and reaches over the red jack point (E there gave no button and dropped the jack).
+PlayerRig: E on a dashboard button works it, else E gets you out. Traffic: 13 lane cars (was 10), five of them past the station, 3 to
+9 s in a shed (was 12 to 40), awake within 1100 m (was 600). TrafficCar._turn_in eases from where the car is: step 1.03 -> 0.19 m.
+Could break: frame rate (more cars awake; not measured, the PC was busy), nuts beside the taller jack spot, a calm station.
+Checks: jack_road fails with plant jack_no_brake (7 failures), passes clean at five places; tyre, tyre_care, cab; traffic_count;
+traffic_life's hop. traffic_world expects 13 and 11 cars (the table changed on purpose). pull_off split off, switched off with point 12.
+
 ## List 4 from the user's play, 2026-12-23 (swarm, 30 min, twelve builders)
 
 Start: Start.gd + Start.tscn show our own page about 2 s after launch, scripts load behind it; the ground is reworked only when one of

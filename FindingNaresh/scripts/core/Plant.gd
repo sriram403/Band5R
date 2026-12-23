@@ -75,6 +75,7 @@ extends RefCounted
 ##   seat_compare    hold-your-breath looks for a seat equal to the van (never matches)
 ##   endless_window  every window visit that gives you away restarts its search
 ##   leave_sees      once it gives up it still sees and takes people
+##   jack_no_brake   the jack goes under without the handbrake: it jumps out part way up
 ##   no_breath_lock  B (the pad's handbrake) toggles the handbrake while you hold your breath
 ##   cap_text        the radiator's status text hides "Open the radiator cap"
 ##   marks_unsaved   the van's marks aren't saved

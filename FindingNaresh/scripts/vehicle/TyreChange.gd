@@ -18,6 +18,7 @@ const HIGH := 0.92             ## `raised` from which a wheel goes on or comes o
 const NUT_RING := SpareWheel.NUT_RING
 const NUT_OUT := 0.196         ## m from the wheel's centre to a tight nut
 const JACK_Z := -1.33          ## van frame: right behind the front wheel
+const JACK_TALL := 1.20         ## m the jack's spot reaches up: over the red jack point
 const POINT_Y := 0.40          ## body frame: the underside of the jack point
 
 var c: Camper
@@ -135,7 +136,7 @@ func _build_areas() -> void:
 	_wheel_area.set_meta("held_action", _held_wheel_use)
 	add_child(_wheel_area)
 
-	_jack_area = Build.interact_area(Vector3(0.80, 0.50, 0.32), Vector3.ZERO, "Jack", _press_jack, "JackArea")
+	_jack_area = Build.interact_area(Vector3(0.80, JACK_TALL, 0.32), Vector3.ZERO, "Jack", _press_jack, "JackArea")
 	_jack_area.set_meta("prompt_fn", func(p) -> String:
 		if p.seat != null or not jack_placed():
 			return ""
@@ -204,7 +205,7 @@ func can_turn(k: int) -> bool:
 
 
 func _can_place(item) -> bool:
-	return item.kind == "jack" and active and not jack_placed() and c.linear_velocity.length() < 0.3
+	return item.kind == "jack" and active and not jack_placed() and c.linear_velocity.length() < 0.8      # a parked van on a hill still trembles at 0.2 to 0.3
 
 
 func _want_dir() -> float:
@@ -290,6 +291,10 @@ func place_jack() -> void:
 	if not _alive(jack):
 		return
 	jack_side = side()
+	# a van on the jack is held: without the handbrake it dropped a fifth of the way
+	# up and the jack jumped out from under it (the user, 2026-12-23)
+	if not Plant.on("jack_no_brake"):
+		c.set_parking_brake(true)
 	_put_spot()
 	jack.stow(_spot)
 	Sfx.play3d("hit_metal", _spot_at, -4.0)
@@ -422,6 +427,7 @@ func on_the_rim() -> bool:
 ## Off the jack with a thump: the handbrake let go, or the van was moved.
 func fall_off() -> void:
 	var was := raised
+	print("[tyre] off the jack at %.2f: brake %s, moved %.2f m, %.1f m/s" % [raised, c.parking_brake, c.global_position.distance_to(_van_at), c.linear_velocity.length()])
 	raised = 0.0
 	Sfx.play3d("bang", wheel_centre(), 2.0)
 	Sfx.play3d("hit_metal_heavy", _spot_at, 0.0)
@@ -620,7 +626,10 @@ func _place_areas() -> void:
 	if active or jack_placed():
 		var js := jack_side if jack_placed() else side()
 		var at := _spot_at if jack_placed() else c.global_transform * Vector3(js * 1.0, -0.72, JACK_Z)
-		_jack_area.global_transform = Transform3D(b, at + b.x * js * 0.27 + b.y * 0.25)
+		var mid := at + b.x * js * 0.27 + b.y * (JACK_TALL * 0.5 - 0.1)
+		if not jack_placed():        # on a verge that rises beside the van the spot lay under the grass
+			mid.y = maxf(mid.y, _ground(at + b.x * js * 0.5).y + JACK_TALL * 0.5 - 0.1)
+		_jack_area.global_transform = Transform3D(b, mid)
 	for k in NUTS:
 		var on := active and hub != "empty" and (nuts[k] < 1.0 if hub == "flat" else nuts[k] > 0.0)
 		_switch(_nut_areas[k], on)

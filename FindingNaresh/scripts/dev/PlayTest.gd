@@ -14442,7 +14442,7 @@ func t_traffic_world() -> void:
 	var tr: Traffic = boot.builder.traffic
 	var counts := [tr.count_on("home_lane"), tr.count_on("valley_road"), tr.count_on("ridge_track"), tr.count_on("pump_house_road"), tr.count_on("ghat_road")]
 	log_line("traffic per road (lane, valley, ridge, pump house, ghat): %s" % str(counts))
-	check(counts == [10, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
+	check(counts == [13, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
 	var lo := boot.world.get_node_or_null("Lorry") as Lorry
 	if lo != null and lo.phase != Lorry.Phase.PARKED:
 		log_line("the lorry was %s (an earlier drive set it off): back to its lay-by" % Lorry.Phase.keys()[lo.phase])
@@ -14453,7 +14453,102 @@ func t_traffic_world() -> void:
 	tr.density = 0.5
 	var half := tr.count_on("home_lane")
 	tr.density = 1.0
-	check(half == 8 and tr.count_on("home_lane") == 10, "the mood dial takes cars off the road and puts them back")
+	check(half == 11 and tr.count_on("home_lane") == 13, "the mood dial takes cars off the road and puts them back")
+
+
+## The jack on real roads, with the handbrake forgotten (the user, 2026-12-23: the jack jumped out from under
+## the van while cranking): it stays under the sill all the way up, and the van stays on it.
+func t_jack_road() -> void:
+	var c := camper()
+	var t: Variant = c.tyre
+	var p := p1()
+	var lane: Route = boot.builder.network.road("home_lane")
+	var stood := c.global_transform
+	for i: int in [300, 420, 640, 420, 420]:
+		if p.seat != null:
+			p.force_exit = true
+			await physics_frames(3)
+		p.drop_held()
+		c.tyre_flat = false
+		c.spare_available = true
+		t.active = false
+		t.raised = 0.0
+		t.tools_home()
+		c.refresh_tyre_visuals()
+		var f := lane.forward(i)
+		boot.dev_menu.van_to(lane.point(i) - lane.right(i) * 2.0, atan2(-f.x, -f.z))
+		await wait(1.5)
+		c.puncture(true, c.to_global(Vector3(2.0, 0, -3.0)))
+		await wait(0.5)
+		p.pick_up(t.jack)
+		await _look_at(p, c._body_root.to_global(Vector3(0.98, 0.54, -1.33)), t.outward())
+		check(p.prompt_text.contains("Put the jack"), "road %d: the red jack point on the van takes the jack ('%s')" % [i, p.prompt_text])
+		await _at_tyre(p, "jack")
+		if i != 420:                 # a hill: without the brake the van rolls off, as it should
+			c.set_parking_brake(false)
+		await physics_frames(2)
+		await tap(KEY_E)
+		if not t.jack_placed():
+			log_line("not placed: held %s, tyre %s, player %s in the van's frame, ray on %s" % [p.held, t.state(), c.to_local(p.global_position), p.ray.get_collider()])
+			await shot("jack_no_%d" % i)
+		check(t.jack_placed(), "road %d: the jack goes under the sill ('%s', van %.2f m/s)" % [i, p.prompt_text, c.linear_velocity.length()])
+		await wait(0.3)
+		await _at_tyre(p, "jack")
+		await hold_physics(KEY_E, 5.4)
+		check(t.jack_placed() and t.raised > 0.92, "road %d: cranked right up and the jack still stands there (%.2f, brake %s)" % [i, t.raised, c.parking_brake])
+		if i == 420:
+			await _van_pic("jack_road", Vector3(3.2, 1.0, -3.2), Vector3(0.9, 0.3, -1.4))
+		await wait(3.0)
+		check(t.jack_placed() and t.raised > 0.92, "road %d: and stays up" % i)
+	c.tyre_flat = false
+	t.raised = 0.0
+	t.tools_home()
+	c.refresh_tyre_visuals()
+	c.global_transform = stood
+	c.reset_physics_interpolation()
+
+
+## How many cars somebody standing by the lane meets in a minute (the user, 2026-12-23: "not that much of a car
+## on the road" after they were given side tracks to go to). Shown cars only.
+func t_traffic_count() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var lane: Route = boot.builder.network.road("home_lane")
+	c_away()
+	var tr: Traffic = boot.builder.traffic
+	_ts_set(3.0)
+	await wait(2.0)
+	var total := 0
+	var spots := {"P2's house": 630, "on the way to town": 110, "east of town": 330, "windmill road": 760}
+	for nm: String in spots:
+		var i: int = spots[nm]
+		await place_player(p1(), lane.point(i) + lane.right(i) * 9.0 + Vector3.UP * 0.4, 0.0)
+		await place_player(p2(), lane.point(i) + lane.right(i) * 10.5 + Vector3.UP * 0.4, 0.0)
+		var side := {}
+		var by := 0
+		var near := 0.0
+		for _k in 240:
+			await wait(0.25)
+			for e in tr.entries:
+				var car: TrafficCar = e["car"]
+				if car.route != lane or not car.visible:
+					side.erase(car)
+					continue
+				if car.global_position.distance_to(p1().global_position) < 200.0:
+					near += 1.0 / 240.0
+				var s := signf(car.progress - float(i))
+				if side.has(car) and side[car] != s:
+					by += 1
+				side[car] = s
+		total += by
+		if by < 2:
+			for e in tr.entries:
+				var car: TrafficCar = e["car"]
+				if car.route == lane:
+					log_line("  %s at %.0f way %d %.1f m/s %s rest %.0f waiting %s lead %s" % [car.name, car.progress, car.direction, car.speed, TrafficCar.Spur.keys()[car.spur], car.rest, car.waiting, car._lead])
+		log_line("traffic count, %s: %d went by in a minute, %.1f within 200 m on average" % [nm, by, near])
+		check(by >= 2, "cars go by %s (%d in a minute)" % [nm, by])
+	log_line("traffic count, all four: %d" % total)
+	_ts_set(1.0)
 
 
 ## Where the cars come from and go to, and two things to mind (List 4, points
@@ -14472,7 +14567,7 @@ func t_traffic_life() -> void:
 	# 15: LaneCar0 turns off past P2's house, with somebody watching from the verge
 	var car: TrafficCar = cars["LaneCar0"]
 	var t: Turning = tr.turnings["p2"]
-	for k in ["LaneCar1", "LaneCar2", "SlowCar1", "FastCar3", "FastCar4"]:
+	for k in ["LaneCar1", "LaneCar2", "SlowCar1", "FastCar2", "FastCar3"]:
 		var o := cars.get(k) as TrafficCar
 		if o != null:
 			o.put_away(tr.turnings["works"], 999.0)
@@ -14536,7 +14631,7 @@ func t_traffic_life() -> void:
 	check(out and car.spur == TrafficCar.Spur.NONE and step < 0.4 and car.direction < 0 and side > 1.0, "and comes back out into its own lane, no jump")
 	# 13: somebody close behind at speed; the brake pedal
 	var fast: TrafficCar = cars["FastCar0"]
-	for k in ["TownCar0", "TownCar1", "SlowCar0"]:
+	for k in ["TownCar0", "TownCar1", "TownCar2", "TownCar3", "SlowCar0", "FastCar1"]:
 		if cars.has(k):
 			(cars[k] as TrafficCar).put_away(tr.turnings["town_end"] if k != "TownCar0" else tr.turnings["home"], 999.0)
 	await seat_p1_driver()
@@ -14580,19 +14675,44 @@ func t_traffic_life() -> void:
 	log_line("braked hard: last hit %.1f m/s, hits %d, car %s" % [dmg.last_hit, dmg.hits.size() - before, TrafficCar.Wreck.keys()[fast.wreck]])
 	await shot("brake_check")
 	check(dmg.hits.size() > before and dmg.last_hit > TrafficCar.CRASH_FROM, "brake-check it and it runs into the van, and the damage shows")
-	# 12: off the forecourt without looking
+	fast._set_wreck(TrafficCar.Wreck.NONE)
+	fast._heal()
+	c_away()
+
+
+## Point 12: off the forecourt without looking, and somebody is there.
+func t_pull_off() -> void:
 	if not Traffic.PULL_OFF:
 		log_line("the car at the pull-off is switched off (Traffic.PULL_OFF): not tested")
-		fast._set_wreck(TrafficCar.Wreck.NONE)
-		fast._heal()
-		c_away()
 		return
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	var cars := {}
+	for e in tr.entries:
+		cars[String(e["car"].name)] = e["car"]
+	for k in ["TownCar2", "TownCar3", "SlowCar0", "FastCar1"]:
+		(cars[k] as TrafficCar).put_away(tr.turnings["town_end"], 999.0)
+	var fast: TrafficCar = cars["FastCar0"]
+	var dmg := c.get_node("VanDamage")
+	var before := 0
+	var secs := 0.0
+	var at := 0
+	var f := Vector3.ZERO
+	await seat_p1_driver()
+	c.set_parking_brake(false)
+	c.freeze = false
 	fast.put_away(tr.turnings["town_end"], 999.0)
 	fast._heal()
 	fast._set_wreck(TrafficCar.Wreck.NONE)
 	var tc: TrafficCar = cars["TownCar0"]
 	tc.put_away(tr.turnings["town_east"], 999.0)
 	(cars["TownCar1"] as TrafficCar).put_away(tr.turnings["town_west"], 999.0)
+	tr._met = false
+	tr.called = null
+	if c.engine_on:
+		c.toggle_engine()
 	at = int(lane.nearest(tr.station.x, tr.station.z)["index"])
 	f = lane.forward(at)
 	var r := lane.right(at)
@@ -14604,7 +14724,12 @@ func t_traffic_life() -> void:
 	c.reset_physics_interpolation()
 	await wait(20.0)             # it drives up the track first
 	log_line("at the station: engine %s, visiting %s, called %s, car at %.1f m/s, %.0f m off" % [c.engine_on, tr.visiting, tr.called, tc.speed, tc._pos.distance_to(c.global_position)])
-	check(tr.called == tc and tc.held and tc.speed < 0.3, "with the van's engine running a car stands ready at the turning")
+	check(tr.called == tc and tc.held and tc.speed < 0.3, "while the van stands at the station a car stands ready at the turning")
+	c.toggle_engine()            # start, and pull off as soon as it runs, as a player does
+	while secs < 60.0 and not c.engine_on:
+		await get_tree().physics_frame
+		secs += 1.0 / 60.0
+	await wait(1.5)
 	before = dmg.hits.size()
 	key(KEY_W, true)
 	key(KEY_D, false)
@@ -14613,6 +14738,8 @@ func t_traffic_life() -> void:
 	while secs < 9.0 and dmg.hits.size() == before:
 		await get_tree().physics_frame
 		secs += 1.0 / 60.0
+		if int(secs * 60.0) % 30 == 0:
+			log_line("  %.1f s: van %.1f m/s, car %.1f m/s, %.0f m off, %s, creep %s hurry %s lead %s" % [secs, c.linear_velocity.length(), tc.speed, tc._pos.distance_to(c.global_position), TrafficCar.Spur.keys()[tc.spur], tc.creep, tc.hurry, tc._lead])
 		if tc.speed > 0.5 and tc._seen(tc._pos):
 			warned += 1.0 / 60.0
 		if secs > 2.2:              # in the lane now: slowly, along it
@@ -26927,6 +27054,24 @@ func t_cab() -> void:
 	c.set_headlights(false)
 	if c.engine_on:
 		c.toggle_engine()
+	# E on a button works that button (the user, 2026-12-23: tried the handbrake and was thrown out of the van)
+	for b in c.cab.buttons:
+		if String(b.get_meta("cab_id")) == "handbrake":
+			await _look_seated(p, b.global_position)
+	await physics_frames(4)
+	var on := c.parking_brake
+	await tap(KEY_E)
+	await wait(0.4)
+	check(p.seat != null and c.parking_brake != on, "E while looking at the handbrake works the handbrake, you stay in (seated %s, brake %s -> %s)" % [p.seat != null, on, c.parking_brake])
+	if p.seat == null:
+		await seat_p1_driver()
+	c.set_parking_brake(true)
+	await _look_seated(p, c.cab.global_transform * Vector3(-0.3, 2.6, -6.0))
+	await physics_frames(4)
+	log_line("looking at no button: '%s'" % p.cab_hover)
+	await tap(KEY_E)
+	await wait(0.4)
+	check(p.seat == null, "E while looking at nothing still gets you out")
 
 
 ## Pictures only (looks, space "fleet"): one of every vehicle in a row, 5 m apart,
