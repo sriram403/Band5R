@@ -2120,15 +2120,21 @@ func t_map_bake() -> void:
 		g.visibility_range_end = ends[g]
 	var small := all.duplicate() as Image
 	small.resize(1600, 1600, Image.INTERPOLATE_LANCZOS)
-	small.save_png("%s/map_bake.png" % ProjectSettings.globalize_path("res://_shots"))
+	small.save_png(ProjectSettings.globalize_path("res://").path_join("../appdata/map_bake.png"))
 	all.generate_mipmaps()
-	var tex := PortableCompressedTexture2D.new()
-	tex.keep_compressed_buffer = true
-	tex.create_from_image(all, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, 0.6)
 	DirAccess.make_dir_recursive_absolute(PaperMap.PICTURE.get_base_dir())
-	var err := ResourceSaver.save(tex, PaperMap.PICTURE)
-	var kb := FileAccess.get_file_as_bytes(PaperMap.PICTURE).size() / 1024
-	log_line("map picture: %s, %d KB" % [all.get_size(), kb])
+	var tex: PortableCompressedTexture2D
+	var err := OK
+	var kb := 0
+	for q in [0.4, 0.2, 0.08]:       # the best that stays small
+		tex = PortableCompressedTexture2D.new()
+		tex.keep_compressed_buffer = true
+		tex.create_from_image(all, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, q)
+		err = ResourceSaver.save(tex, PaperMap.PICTURE)
+		kb = FileAccess.get_file_as_bytes(PaperMap.PICTURE).size() / 1024
+		log_line("map picture: %s, quality %.2f, %d KB" % [all.get_size(), q, kb])
+		if kb < 3500:
+			break
 	check(err == OK and kb > 100 and kb < 3500, "the picture from above is saved (%d KB)" % kb)
 	PaperMap.picture = tex
 
