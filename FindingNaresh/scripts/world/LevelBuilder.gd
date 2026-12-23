@@ -39,6 +39,8 @@ func build() -> Node3D:
 
 	world.add_child(_environment())
 	world.add_child(_sun())
+	Landscape.cache_open()
+	t = _lap("disk cache (%s)" % ("used" if Landscape.cache_hit else "not used"), t)
 	world.add_child(Landscape.build_terrain())
 	t = _lap("terrain", t)
 	var lift := 0.0
@@ -53,6 +55,8 @@ func build() -> Node3D:
 
 	_scatter()
 	t = _lap("scatter", t)
+	Landscape.cache_close()
+	t = _lap("disk cache closed", t)
 	_backdrop()
 	_landmarks()
 	_signage()
@@ -79,7 +83,7 @@ func build() -> Node3D:
 		var a := TAU * k / 6.0
 		var sp := lake + Vector3(cos(a), 0, sin(a)) * shore_r * 0.85
 		amb.add_water(Vector3(sp.x, Landscape.ground(sp.x, sp.z) + 1.0, sp.z), world)
-	_lap("landmarks", t)
+	t = _lap("landmarks", t)
 	# F7: the mast's finale (after every place its dishes point at exists)
 	var mast: RadioMast = CallHome.new() if CallHome.call_home() else RadioMast.new()
 	mast.name = "RadioMastFinale"
@@ -115,7 +119,10 @@ func build() -> Node3D:
 	var far := FarDetail.new()
 	far.name = "FarDetail"
 	world.add_child(far)
+	_lap("mast, home, weather", t)
+	t = Time.get_ticks_msec()
 	far.setup(world)
+	_lap("far detail", t)
 	return world
 
 

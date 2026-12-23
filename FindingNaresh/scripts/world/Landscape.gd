@@ -531,8 +531,88 @@ const SKIRT := 6.0
 static var _normals := PackedVector3Array()
 static var _colors := PackedColorArray()
 
+## The solved ground and the scatter come out the same on every start, so they
+## are kept on disk (user://, never C:) and only worked out again when any
+## world script changed. Test runs (any command line argument) work everything
+## out themselves, unless they ask for the cache with --world-cache.
+static var cache := {}
+static var cache_hit := false
+static var _cache_path := ""
+static var _cache_key := ""
+
+
+static func cache_open() -> void:
+	cache = {}
+	cache_hit = false
+	_cache_path = ""
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty() and not args.has("--world-cache"):
+		return
+	if OS.get_user_data_dir().to_upper().begins_with("C:"):
+		return
+	_cache_path = "user://world_cache.bin" if args.is_empty() else "user://world_cache_test.bin"
+	var parts := PackedStringArray([str(EXTENT), str(FishingVillage.use_harbour()), " ".join(args)])
+	for dir in ["res://scripts/world", "res://scripts/puzzles", "res://scripts/core"]:
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".uid"):
+				parts.append(f + FileAccess.get_md5(String(dir).path_join(f)))
+	_cache_key = "\n".join(parts).md5_text()
+	if not FileAccess.file_exists(_cache_path):
+		return
+	var file := FileAccess.open(_cache_path, FileAccess.READ)
+	if file == null or file.get_pascal_string() != _cache_key:
+		return
+	var got: Variant = file.get_var()
+	if got is Dictionary and (got as Dictionary).has_all(["grid", "scatter"]):
+		cache = got
+		cache_hit = true
+
+
+## After the scatter: write what was worked out, and let the memory go.
+static func cache_close() -> void:
+	if _cache_path != "" and not cache_hit and cache.has_all(["grid", "scatter"]):
+		var tmp := _cache_path + ".tmp"
+		var file := FileAccess.open(tmp, FileAccess.WRITE)
+		if file != null:
+			file.store_pascal_string(_cache_key)
+			file.store_var(cache)
+			var ok := file.get_error() == OK
+			file.close()
+			if ok:
+				DirAccess.rename_absolute(tmp, _cache_path)
+	cache = {}
+	cache_hit = false
+	_cache_path = ""
+
+
+static func _grid_from_cache() -> void:
+	var g: Array = cache["grid"]
+	grid_n = g[0]
+	grid_h = g[1]
+	grid_road_d = g[2]
+	grid_road_h = g[3]
+	grid_river_d = g[4]
+	grid_river_h = g[5]
+	grid_gravel = g[6]
+	grid_tunnel = g[7]
+	_normals = g[8]
+	_colors = g[9]
+
 
 static func build_terrain() -> StaticBody3D:
+	if cache_hit:
+		_grid_from_cache()
+	else:
+		_work_out_ground()
+		if _cache_path != "":
+			# copies: a later build resizes these very arrays in place
+			cache["grid"] = [grid_n, grid_h.duplicate(), grid_road_d.duplicate(), grid_road_h.duplicate(),
+				grid_river_d.duplicate(), grid_river_h.duplicate(), grid_gravel.duplicate(), grid_tunnel.duplicate(),
+				_normals.duplicate(), _colors.duplicate()]
+	return _ground_body()
+
+
+static func _work_out_ground() -> void:
 	_solve_grid()
 	if not height_fn.is_valid() and not coast.is_empty() and FishingVillage.use_harbour():
 		preload("res://scripts/world/Harbour.gd").excavate(grid_n, _grid_origin(), STEP, grid_h)
@@ -565,6 +645,10 @@ static func build_terrain() -> StaticBody3D:
 			# alpha: where snow may settle (not on the road, where the tyres run)
 			_colors[k].a = clampf(grid_road_d[k] - ROAD_HALF + 0.5, 0.0, 1.0)
 
+
+static func _ground_body() -> StaticBody3D:
+	var n := grid_n
+	var count := n * n
 	# The ground colours were chosen when the terrain was (wrongly) lit from
 	# below; now it takes the full sun, albedo 0.6 keeps the approved
 	# brightness. SnowMat: snow settles as the world whitens (puzzle #3),

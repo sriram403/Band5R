@@ -112,8 +112,8 @@ const P2_HOME := Vector3(-490, 0, 1590)
 ## end), cars, node name pattern]. Samples are 2 m apart. Busy through town,
 ## a couple on to J1, fewer on each road after, none after J2 (Traffic.gd).
 const TRAFFIC := [
-	["home_lane", 4, 500, 9, "TownCar%d"],     # past P1's house, round at the closed road, back to town
-	["home_lane", 560, -1, 3, "LaneCar%d"],
+	["home_lane", 4, 500, 2, "TownCar%d"],     # only the odd car that missed the diversion board (the user, 2026-12-23)
+	["home_lane", 560, -1, 1, "LaneCar%d"],
 	["valley_road", 20, -20, 2, "ValleyCar%d"],
 	["ridge_track", 20, -20, 1, "RidgeCar%d"],
 ]

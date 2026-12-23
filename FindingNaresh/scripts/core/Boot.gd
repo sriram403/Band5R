@@ -105,7 +105,9 @@ func _ready() -> void:
 	# Main runs as PROCESS_MODE_ALWAYS so the pause menu keeps working; the
 	# simulation itself must stay pausable or ESC would not actually stop it.
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	var t_enter := Time.get_ticks_msec()
 	add_child(world)
+	print("[Boot] world entered the tree in %d ms" % (Time.get_ticks_msec() - t_enter))
 
 	map_state = MapState.new()
 	map_state.name = "MapState"
@@ -156,6 +158,7 @@ func _ready() -> void:
 
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	print("[Boot] world built in %d ms" % (Time.get_ticks_msec() - t0))
+	_log_first_picture(t0)
 	print("[Boot] user data: %s" % OS.get_user_data_dir())
 	if OS.get_user_data_dir().to_upper().begins_with("C:"):
 		push_warning("User data is on C:. Launch with Play.bat so it stays in MPG/appdata.")
@@ -189,6 +192,13 @@ func _ready() -> void:
 		net.name = "NetCoop"
 		net.boot = self
 		add_child(net)
+
+
+## The load as the player feels it: until the first picture is really drawn.
+func _log_first_picture(t0: int) -> void:
+	await RenderingServer.frame_post_draw
+	print("[Boot] load total %.1f s (first picture), %.1f s since the game started" % [
+		(Time.get_ticks_msec() - t0) / 1000.0, Time.get_ticks_msec() / 1000.0])
 
 
 # --- world ---------------------------------------------------------------------

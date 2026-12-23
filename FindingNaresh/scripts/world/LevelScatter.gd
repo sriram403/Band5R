@@ -7,7 +7,14 @@ extends "res://scripts/world/LevelLayout.gd"
 const SCATTER_TILE := 500.0
 
 
+## Every scatter collider as numbers, for the disk cache (Landscape.cache).
+var _shape_log := PackedFloat32Array()      # tile x, z, sphere?, radius, height, position
+var _link_log: Array[Transform3D] = []
+var _link_len := PackedFloat32Array()
+
+
 func _scatter() -> void:
+	var cached := Landscape.cache_hit
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SCATTER_SEED
 
@@ -34,7 +41,7 @@ func _scatter() -> void:
 
 	var half := Landscape.EXTENT * 0.5 - 15.0
 	# the same density as the first 1.6 km valley, whatever the world size
-	var attempts := int(24000.0 * pow(Landscape.EXTENT / 1600.0, 2.0))
+	var attempts := 0 if cached else int(24000.0 * pow(Landscape.EXTENT / 1600.0, 2.0))
 	# Hot loop (150 000 tries at 4 km): the grid lookups are done by hand, once
 	# per try for all three layers, and the coastline is only asked about near
 	# the coast. Same tests, same order, same random numbers: the same forest.
@@ -165,7 +172,16 @@ func _scatter() -> void:
 
 	var logs: Array[Transform3D] = []
 	var t_under := Time.get_ticks_msec()
-	_undergrowth(tree_pts, colliders, bushes, bush_cols, logs)
+	if cached:
+		var c: Array = Landscape.cache["scatter"]
+		var lists: Array[Array] = [trunks, pines, pine_cols, blobs, blob_cols, rocks, rock_cols, bushes, bush_cols, reeds, flowers, flower_cols, logs]
+		for i in lists.size():
+			lists[i].assign(c[i])
+		_replay_colliders(bodies, colliders, c[13], c[14], c[15])
+	else:
+		_undergrowth(tree_pts, colliders, bushes, bush_cols, logs)
+		Landscape.cache["scatter"] = [trunks, pines, pine_cols, blobs, blob_cols, rocks, rock_cols, bushes, bush_cols,
+			reeds, flowers, flower_cols, logs, _shape_log, _link_log, _link_len]
 	Landscape.scatter_pines = pines
 	Landscape.scatter_blobs = blobs
 	print("[World] undergrowth %d ms" % (Time.get_ticks_msec() - t_under))
@@ -331,7 +347,10 @@ func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transfo
 			var owner_id := sb.create_shape_owner(sb)
 			sb.shape_owner_add_shape(owner_id, shapes[q])
 			var dir := Vector3(flat.x, 0, flat.y).normalized()
-			sb.shape_owner_set_transform(owner_id, Transform3D(Basis.looking_at(dir, Vector3.UP), mid + Vector3.UP * 0.7))
+			var link_xf := Transform3D(Basis.looking_at(dir, Vector3.UP), mid + Vector3.UP * 0.7)
+			sb.shape_owner_set_transform(owner_id, link_xf)
+			_link_log.append(link_xf)
+			_link_len.append(q)
 			# what you see there: a bramble or two, a fallen log now and then
 			var side := Vector3(-dir.z, 0, dir.x)
 			var nb := 1 if len < 6.0 else 2
@@ -366,10 +385,43 @@ func _van_body(bodies: Dictionary, parent: Node3D, x: float, z: float) -> Static
 ## A scatter collider: a shape straight on its tile's body, no node of its own
 ## (about 59 000 of them at 4 km; a CollisionShape3D each took ~0.7 s to make).
 func _tile_shape(bodies: Dictionary, parent: Node3D, x: float, z: float, shape: Shape3D, at: Vector3) -> void:
+	var ball := shape as SphereShape3D
+	var tube := shape as CylinderShape3D
+	_shape_log.append_array(PackedFloat32Array([x, z, 1.0 if ball != null else 0.0,
+		ball.radius if ball != null else tube.radius, 0.0 if ball != null else tube.height, at.x, at.y, at.z]))
 	var sb := _tile_body(bodies, parent, x, z)
 	var owner_id := sb.create_shape_owner(sb)
 	sb.shape_owner_add_shape(owner_id, shape)
 	sb.shape_owner_set_transform(owner_id, Transform3D(Basis(), at))
+
+
+## The same colliders again, from the disk cache's numbers.
+func _replay_colliders(bodies: Dictionary, parent: Node3D, nums: PackedFloat32Array, links: Array, lens: PackedFloat32Array) -> void:
+	for i in range(0, nums.size(), 8):
+		var shape: Shape3D
+		if nums[i + 2] > 0.5:
+			var ball := SphereShape3D.new()
+			ball.radius = nums[i + 3]
+			shape = ball
+		else:
+			shape = _cylinder(nums[i + 3], nums[i + 4])
+		var sb := _tile_body(bodies, parent, nums[i], nums[i + 1])
+		var owner_id := sb.create_shape_owner(sb)
+		sb.shape_owner_add_shape(owner_id, shape)
+		sb.shape_owner_set_transform(owner_id, Transform3D(Basis(), Vector3(nums[i + 5], nums[i + 6], nums[i + 7])))
+	var van_bodies := {}
+	var boxes := {}
+	for i in links.size():
+		var q := lens[i]
+		if not boxes.has(q):
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.7, 1.8, q)
+			boxes[q] = box
+		var xf: Transform3D = links[i]
+		var vb := _van_body(van_bodies, parent, xf.origin.x, xf.origin.z)
+		var link_owner := vb.create_shape_owner(vb)
+		vb.shape_owner_add_shape(link_owner, boxes[q])
+		vb.shape_owner_set_transform(link_owner, xf)
 
 
 func _cylinder(radius: float, height: float) -> CylinderShape3D:
@@ -414,7 +466,9 @@ func _tiled(nm: String, mesh: Mesh, mat: Material, xforms: Array, colors: Array,
 	for t in keys:
 		var mmi := _multi("%s%d" % [nm, t], mesh, mat, by_tile[t][0], by_tile[t][1])
 		mmi.visibility_range_end = range_end
-		mmi.visibility_range_end_margin = range_end * 0.1
+		# a tile that is fading is drawn see-through, all its trees at once: on
+		# the far horizon a short fade keeps fewer tiles in that state
+		mmi.visibility_range_end_margin = range_end * (0.04 if range_end >= 1500.0 else 0.1)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if not shadows:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

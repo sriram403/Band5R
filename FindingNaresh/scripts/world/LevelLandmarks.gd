@@ -1471,7 +1471,6 @@ func _info_board(road_name: String, i: int, offset: float, text: String) -> void
 
 func _signage() -> void:
 	var picks := [
-		{"road": "home_lane", "i": 40, "text": "BESSI\n6 km", "side": 1.0},
 		{"road": "home_lane", "i": 330, "text": "TOWN\nFUEL", "side": 1.0},
 		{"road": "ghat_road", "i": 40, "text": "HAIRPIN\nBENDS", "side": 1.0},
 		{"road": "beach_road", "i": 60, "text": "BESSI\nBEACH", "side": 1.0},

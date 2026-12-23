@@ -96,7 +96,17 @@ var _wheels: Array[VehicleWheel3D] = []
 var _wheel_meshes: Array[Node3D] = []
 var _teleport_hold := 0.0            ## s after a teleport before it may freeze again
 var _wheel_spin := 0.0
-var _needles := {}
+var _needles := {}                 ## "nav_label" and "temp" (CabPanel's needle): the checks read them
+var cab: Node3D                    ## the dash, its buttons and the roof lamp (CabPanel.gd)
+var cab_light_on := false
+var wiper_mode := 0                ## 0 by themselves in rain, 1 on, 2 off (until the rain is over)
+var _wheel_anchor: Array[Vector3] = []
+var _wheel_drop: Array[float] = [] ## m from the wheel's mount down to the drawn wheel's centre; NAN = place it at once
+var _lamp_faces: Array[MeshInstance3D] = []
+var _tail_faces: Array[MeshInstance3D] = []
+var _tail_state := -1              ## 0 dark, 1 tail light, 2 braking
+var _lamp_state := -1
+var _braking := false
 var _steering_wheel: Node3D
 var _headlight_nodes: Array[Node3D] = []
 var _body_root: Node3D
@@ -234,6 +244,8 @@ func _build_wheels() -> void:
 		wheel.wheel_roll_influence = 0.22
 		add_child(wheel)
 		_wheels.append(wheel)
+		_wheel_anchor.append(w["pos"] as Vector3)
+		_wheel_drop.append(NAN)
 
 		var holder := Node3D.new()
 		holder.name = "Spin"
@@ -381,9 +393,10 @@ func _build_body() -> void:
 
 	# headlights
 	for hs in [-1.0, 1.0]:
-		var lamp := Build.cyl(0.20, 0.10, ToonMat.make(Color(0.98, 0.96, 0.86), 0.012, 0.2),
-			Vector3(hs * 0.78, 1.22, -3.81), Vector3(90, 0, 0), 18, "Lamp")
+		var lamp := Build.cyl(0.20, 0.10, _lamp_mat(false),
+			Vector3(hs * 0.78, 1.22, -3.81), Vector3(90, 0, 0), 18, "LampL" if hs < 0.0 else "LampR")
 		g.add_child(lamp)
+		_lamp_faces.append(lamp)
 		var sl := SpotLight3D.new()
 		sl.name = "Headlight"
 		sl.position = Vector3(hs * 0.78, 1.20, -3.82)
@@ -399,9 +412,52 @@ func _build_body() -> void:
 		g.add_child(sl)
 		_headlight_nodes.append(sl)
 	for ts in [-1.0, 1.0]:
-		g.add_child(Build.box(Vector3(0.26, 0.14, 0.06), ToonMat.make(Color(0.75, 0.12, 0.14), 0.01, 0.3),
-			Vector3(ts * 0.88, 1.42, 2.96 if Plant.on("tail_flush") else 2.985), Vector3.ZERO, "TailLightL" if ts < 0.0 else "TailLightR"))   # proud of the doors (coplanar at 2.96 they flickered, 2026-11-10)
-	Build.join(g, ["DoorL", "DoorR", "Lamp", "TailLightL", "TailLightR", "Spare"])
+		var tail := Build.box(Vector3(0.26, 0.14, 0.06), _tail_mat(0),
+			Vector3(ts * 0.88, 1.42, 2.96 if Plant.on("tail_flush") else 2.985), Vector3.ZERO, "TailLightL" if ts < 0.0 else "TailLightR")   # proud of the doors (coplanar at 2.96 they flickered, 2026-11-10)
+		g.add_child(tail)
+		_tail_faces.append(tail)
+	Build.join(g, ["DoorL", "DoorR", "LampL", "LampR", "TailLightL", "TailLightR", "Spare"])
+
+
+func _lamp_mat(lit: bool) -> StandardMaterial3D:
+	if lit:
+		return ToonMat.make(Color(1.0, 0.97, 0.88), 0.012, 0.2, Color(1.0, 0.95, 0.82))
+	return ToonMat.make(Color(0.50, 0.50, 0.50), 0.012, 0.2)
+
+
+func _tail_mat(state: int) -> StandardMaterial3D:
+	match state:
+		2: return ToonMat.make(Color(1.0, 0.14, 0.12), 0.01, 0.3, Color(1.0, 0.08, 0.05))
+		1: return ToonMat.make(Color(0.75, 0.10, 0.11), 0.01, 0.3, Color(0.32, 0.02, 0.02))
+	return ToonMat.make(Color(0.34, 0.05, 0.06), 0.01, 0.3)
+
+
+## The bulbs follow the battery: left on, they die with it (and come back once
+## the engine has put some charge in).
+func _update_lights() -> void:
+	var lit := headlights_on and battery > 0.02
+	for l in _headlight_nodes:
+		if l.visible != lit:
+			l.visible = lit
+	if _lamp_state != int(lit):
+		_lamp_state = int(lit)
+		for m in _lamp_faces:
+			m.material_override = _lamp_mat(lit)
+	var tail := 2 if _braking and battery > 0.02 else int(lit)
+	if _tail_state != tail:
+		_tail_state = tail
+		for m in _tail_faces:
+			m.material_override = _tail_mat(tail)
+	if battery <= 0.02:
+		cab_light_on = false
+
+
+func toggle_cab_light() -> void:
+	cab_light_on = not cab_light_on and battery > 0.02
+
+
+func cycle_wipers() -> void:
+	wiper_mode = 2 if wipers_on or wiper_mode == 1 else 1
 
 
 ## Two wiper arms on the outside of the windscreen, parked flat along its foot.
@@ -424,7 +480,9 @@ func _build_wipers() -> void:
 
 
 func _update_wipers(delta: float) -> void:
-	wipers_on = engine_on and battery > 0.02 and wet > 0.2
+	if wiper_mode == 2 and wet < 0.05:
+		wiper_mode = 0          # switched off in the last rain: the next one starts them again
+	wipers_on = engine_on and battery > 0.02 and (wiper_mode == 1 or (wiper_mode == 0 and wet > 0.2))
 	if wipers_on or _wipe_t > 0.0:
 		_wipe_t += delta / WIPE_PERIOD
 		if _wipe_t >= 1.0:
@@ -447,26 +505,21 @@ func _build_interior() -> void:
 	# z -1.80, eye 0.62 above it, so eye y = 1.98):
 	#   windscreen bottom  ~18 deg below the horizon: road visible from ~6 m out
 	#   whole dash         below that line, so nothing floats across the road
-	#   gauge cluster      ~20..29 deg below, readable with a glance down
 	g.add_child(Build.box(Vector3(2.10, 0.60, 0.50), dashmat, Vector3(0, 1.30, -2.62), Vector3.ZERO, "Dash"))
 	g.add_child(Build.box(Vector3(0.10, 0.10, 0.55), dashmat, Vector3(-0.62, 1.36, -2.42), Vector3(28, 0, 0), "Column"))
-	var cluster := Node3D.new()
-	cluster.name = "Cluster"
-	cluster.position = Vector3(-0.62, 1.685, -2.49)
-	cluster.rotation_degrees = Vector3(-30, 0, 0)
-	g.add_child(cluster)
-	# backing plate the dials are mounted on, behind them rather than over them
-	cluster.add_child(Build.box(Vector3(0.36, 0.17, 0.03), ToonMat.make(Color(0.20, 0.21, 0.24), 0.008), Vector3(-0.02, -0.01, -0.03), Vector3.ZERO, "Backplate"))
-	_needles["speed"] = _gauge(cluster, Vector3(-0.060, 0.0, 0), 0.062, Color(0.93, 0.92, 0.88), "km/h")
-	_needles["fuel"] = _gauge(cluster, Vector3(0.068, 0.024, 0), 0.036, Color(0.90, 0.88, 0.80), "FUEL")
-	_needles["temp"] = _gauge(cluster, Vector3(0.068, -0.052, 0), 0.036, Color(0.90, 0.88, 0.80), "TEMP")
+	cab = preload("res://scripts/vehicle/CabPanel.gd").new()
+	cab.setup(self)
+	g.add_child(cab)
+	_needles["temp"] = cab.needles["temp"]
 
-	# warning lamps
-	_needles["lamp_fuel"] = _lamp(cluster, Vector3(-0.155, 0.045, 0.012), Color(0.95, 0.65, 0.15))
-	_needles["lamp_temp"] = _lamp(cluster, Vector3(-0.155, 0.0, 0.012), Color(0.90, 0.20, 0.18))
-	_needles["lamp_batt"] = _lamp(cluster, Vector3(-0.155, -0.045, 0.012), Color(0.30, 0.85, 0.55))
-	_needles["lamp_park"] = _lamp(cluster, Vector3(0.132, 0.058, 0.012), Color(0.95, 0.18, 0.16))
-	cluster.add_child(Build.label3d("P", Vector3(0.132, 0.058, 0.02), Vector3.ZERO, 0.014, Color(1, 1, 1)))
+	# Black boxes over the wheels and a firewall. The tyres stand higher than the
+	# floor (top about 1.06, steered they reach in to x 0.63), so from the seats
+	# they showed through it. The boxes end just under the seat cushions.
+	var tub := ToonMat.make(Color(0.05, 0.05, 0.06), 0.0)
+	for s in [-1.0, 1.0]:
+		for wz in [-WHEELBASE, WHEELBASE]:
+			g.add_child(Build.box(Vector3(0.50, 0.46, 1.08), tub, Vector3(s * 0.835, 0.97, wz), Vector3.ZERO, "WheelTub"))
+	g.add_child(Build.box(Vector3(2.14, 0.92, 0.06), tub, Vector3(0, 1.18, -2.86), Vector3.ZERO, "Firewall"))
 
 	# steering wheel
 	_steering_wheel = Node3D.new()
@@ -529,7 +582,7 @@ func _build_interior() -> void:
 		a.set_meta("callback", func(p):
 			if p.phone_battery < 0.35 and not p.phone_charging:
 				p.start_phone_charging(self))
-	var dash_area := Build.interact_area(Vector3(0.65, 0.55, 0.65), Vector3(0.0, 0.04, 0.08), "", func(_p): pass, "PhoneChargerDash")
+	var dash_area := Build.interact_area(Vector3(0.22, 0.12, 0.14), Vector3(0.04, 0.03, 0.03), "", func(_p): pass, "PhoneChargerDash")
 	wire_fn.call(dash_area)
 	charger.add_child(dash_area)
 	for side_i in [-1.0, 1.0]:
@@ -554,43 +607,6 @@ func _build_interior() -> void:
 	g.add_child(Build.cyl(0.05, 0.62, ToonMat.make(Color(0.55, 0.56, 0.58)), Vector3(-0.55, 1.10, 0.30), Vector3.ZERO, 8, "TableLeg"))
 	g.add_child(Build.box(Vector3(0.70, 0.70, 0.60), wood, Vector3(0.72, 1.13, 0.10), Vector3.ZERO, "Cupboard"))
 	g.add_child(Build.box(Vector3(0.26, 0.05, 0.34), ToonMat.make(Color(0.72, 0.24, 0.28), 0.01), Vector3(-0.55, 1.49, 0.30), Vector3(0, 18, 0), "Journal"))
-
-	# warm interior light; the cab needs its own or the dash reads as a black slab
-	for lp in [Vector3(0, 2.40, 1.20), Vector3(0, 2.30, -1.60)]:
-		var il := OmniLight3D.new()
-		il.name = "InteriorLight"
-		il.position = lp
-		il.light_color = Color(1.0, 0.92, 0.78)
-		il.light_energy = 0.75
-		il.omni_range = 4.0
-		il.omni_attenuation = 1.6
-		il.shadow_enabled = false
-		g.add_child(il)
-
-
-func _gauge(parent: Node3D, pos: Vector3, radius: float, face_col: Color, tag: String) -> Node3D:
-	var g := Node3D.new()
-	g.name = "Gauge" + tag
-	g.position = pos
-	parent.add_child(g)
-	g.add_child(Build.cyl(radius, 0.02, ToonMat.make(Color(0.14, 0.14, 0.16), 0.008), Vector3(0, 0, -0.012), Vector3(90, 0, 0), 20, "Bezel"))
-	g.add_child(Build.cyl(radius * 0.88, 0.012, ToonMat.flat(face_col), Vector3(0, 0, 0.0), Vector3(90, 0, 0), 20, "Face"))
-	g.add_child(Build.label3d(tag, Vector3(0, -radius * 0.45, 0.012), Vector3.ZERO, radius * 0.34, Color(0.25, 0.25, 0.30)))
-	var needle := Node3D.new()
-	needle.name = "Needle"
-	needle.position = Vector3(0, 0, 0.016)
-	g.add_child(needle)
-	var n := Build.box(Vector3(0.012, radius * 0.82, 0.008), ToonMat.flat(Color(0.82, 0.14, 0.16)), Vector3(0, radius * 0.34, 0), Vector3.ZERO, "Pin")
-	needle.add_child(n)
-	return needle
-
-
-func _lamp(parent: Node3D, pos: Vector3, col: Color) -> MeshInstance3D:
-	var m := Build.cyl(0.011, 0.01, ToonMat.flat(col.darkened(0.72)), pos, Vector3(90, 0, 0), 10, "Lamp")
-	parent.add_child(m)
-	m.set_meta("on_color", col)
-	m.set_meta("off_color", col.darkened(0.72))
-	return m
 
 
 func _build_seats() -> void:
@@ -1216,6 +1232,7 @@ func _physics_process(delta: float) -> void:
 			swap_roles()
 			return
 
+	_braking = brake_in > 0.05 and (fwd_speed > 0.6 or not engine_on)      # else the pedal is reverse
 	drive_forces(delta, throttle_in, brake_in, steer_in)
 	_update_parked(delta, speed)
 	_safety_net(delta)
@@ -1323,6 +1340,8 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 		rpm_norm = maxf(0.0, rpm_norm - 1.8 * delta)
 		if headlights_on:
 			battery = maxf(0.0, battery - 0.004 * delta)
+		if cab_light_on:
+			battery = maxf(0.0, battery - 0.0005 * delta)
 	if _audio:
 		var thr := 0.0
 		if driver != null and driver.dev != null and engine_on:
@@ -1368,16 +1387,12 @@ func _update_visuals(delta: float, speed: float, fwd_speed: float) -> void:
 	_wheel_spin = wrapf(_wheel_spin + roll * delta / WHEEL_RADIUS, 0.0, TAU)
 	for i in _wheel_meshes.size():
 		_wheel_meshes[i].rotation.x = -_wheel_spin
+	_rest_wheels(delta)
 	if _steering_wheel:
 		_steering_wheel.rotation_degrees.z = -rad_to_deg(_steer) * 3.6
 
 	var kmh := speed * 3.6
-	_set_needle("speed", remap(clampf(kmh, 0.0, 140.0), 0.0, 140.0, 140.0, -140.0))
-	_set_needle("fuel", remap(fuel / FUEL_CAPACITY, 0.0, 1.0, 60.0, -60.0))
-	_set_needle("temp", remap((temp - TEMP_AMBIENT) / (TEMP_MAX - TEMP_AMBIENT), 0.0, 1.0, 60.0, -60.0))
-
-	_set_lamp("lamp_fuel", fuel / FUEL_CAPACITY < 0.18)
-	_set_lamp("lamp_temp", temp > TEMP_WARN)
+	cab.tick(delta, kmh)
 	if start_fail_t > 0.0:
 		start_fail_t -= delta
 	if _steam:
@@ -1410,15 +1425,7 @@ func _update_visuals(delta: float, speed: float, fwd_speed: float) -> void:
 			_glug.play()
 		elif not flowing and _glug.playing:
 			_glug.stop()
-	_set_lamp("lamp_batt", not engine_on and battery > 0.02)
-	# the bulbs follow the battery: left on, they die with it (and come back
-	# once the engine has put some charge in)
-	var lit := headlights_on and battery > 0.02
-	if not _headlight_nodes.is_empty() and _headlight_nodes[0].visible != lit:
-		for l in _headlight_nodes:
-			l.visible = lit
-	_set_lamp("lamp_park", parking_brake and battery > 0.02)
-
+	_update_lights()
 	_update_wipers(delta)
 	_update_nav_screen(delta)
 	_nav_timer -= delta
@@ -1474,22 +1481,47 @@ searching..."
 	return "%s  %.2f km\n%s\nODO %.1f km" % [String(st["type"]).to_upper(), to.length() * 0.001, dir, odometer * 0.001]
 
 
-func _set_needle(key: String, deg: float) -> void:
-	var n: Node3D = _needles.get(key)
-	if key == "temp" and Plant.on("needle_stuck"):
-		deg = 40.0
-	if n:
-		n.rotation_degrees.z = deg
+## Draws each wheel standing on the ground you see. The physics wheel stops on
+## the collider, but the road is drawn a few cm above it, and a frozen van's
+## wheels are not moved at all. In the air they hang at full reach.
+func _rest_wheels(delta: float) -> void:
+	var space := get_world_3d().direct_space_state
+	var up := global_transform.basis.y.normalized()
+	for i in _wheels.size():
+		var radius := WHEEL_RADIUS
+		if i == 0 and tyre_stage < 5:
+			if wheel_off:
+				radius *= 0.5            # the bare hub
+			elif tyre_flat:
+				radius *= 0.76
+		var mount := global_transform * _wheel_anchor[i]
+		var from := mount + up * 0.2
+		var q := PhysicsRayQueryParameters3D.create(from, mount - up * 1.1, collision_mask & ~LevelBuilder.VAN_BLOCK, [get_rid()])
+		var hit := space.intersect_ray(q)
+		var drop := WHEEL_REST
+		if not hit.is_empty():
+			var at: Vector3 = hit["position"]
+			var n: Vector3 = hit["normal"]
+			var d := from.distance_to(at) - 0.2 - _road_raise(at) * up.y - radius / maxf(n.dot(up), 0.75)
+			if d < WHEEL_REST + 0.12:
+				drop = maxf(d, -0.05)
+		_wheel_drop[i] = drop if is_nan(_wheel_drop[i]) else lerpf(_wheel_drop[i], drop, 1.0 - exp(-25.0 * delta))
+		var centre := mount - up * _wheel_drop[i]
+		_wheel_meshes[i].global_position = centre
+		if i == 0 and _bare_hub != null:
+			_bare_hub.global_position = centre
 
 
-func _set_lamp(key: String, on: bool) -> void:
-	var m: MeshInstance3D = _needles.get(key)
-	if m == null:
-		return
-	var want: Color = m.get_meta("on_color") if on else m.get_meta("off_color")
-	var mat := m.material_override as StandardMaterial3D
-	if mat and mat.albedo_color != want:
-		m.material_override = ToonMat.flat(want)
+## How far the drawn road lies above the ground's collider here (Landscape.build_road).
+func _road_raise(at: Vector3) -> float:
+	var off := Landscape.road_distance(at.x, at.z)
+	if off > Landscape.ROAD_HALF + Landscape.SHOULDER or Landscape.grid_n <= 0:
+		return 0.0
+	var road_y := Landscape._grid_sample(Landscape.grid_road_h, at.x, at.z, NAN)
+	if is_nan(road_y):
+		return 0.0
+	var raise := road_y + (0.055 if off <= Landscape.ROAD_HALF else 0.03) - at.y
+	return raise if raise > 0.0 and raise < 0.2 else 0.0      # else: a bridge deck, a kerb, another level
 
 
 ## Raycast-wheel brakes still let a van creep a few cm/s on a steep grade. Once
@@ -1601,6 +1633,7 @@ func snap_visuals() -> void:
 	sleeping = false
 	_parked_t = 0.0
 	_teleport_hold = 1.0
+	_wheel_drop.fill(NAN)
 	reset_physics_interpolation()
 	for n in find_children("*", "Node3D", true, false):
 		(n as Node3D).reset_physics_interpolation()
@@ -2000,5 +2033,4 @@ func fix_leak() -> void:
 
 func set_headlights(on: bool) -> void:
 	headlights_on = on
-	for l in _headlight_nodes:
-		l.visible = on and battery > 0.02
+	_update_lights()

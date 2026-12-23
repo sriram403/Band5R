@@ -617,13 +617,13 @@ func _update_hint(delta: float, seated: bool) -> void:
 		if d.kind == InputDevice.Kind.PAD:
 			match ctx:
 				"foot": text = "Stick move · Right stick look · L3 sprint · A jump · B crouch (+LT peek) · Y flashlight · X use · RB throw · RT tag · L3 whistle · D-Down map"
-				"driver": text = "RT go · LT brake/reverse · Stick steer · B handbrake · D-Up engine · D-Left lights · A swing the nav · L3 horn"
-				_: text = "Right stick look around · RT tag · A swing the nav to you · D-Left lights · LB swap seats when stopped"
+				"driver": text = "RT go · LT brake/reverse · Stick steer"
+				_: text = "Right stick look around · RT tag"
 		else:
 			match ctx:
 				"foot": text = "WASD move · Mouse look · Shift sprint · Space jump · Ctrl crouch (+RMB peek) · F flashlight · E use · LMB throw · T tag · Q whistle · M map"
-				"driver": text = "W go · S brake/reverse · A/D steer · Space handbrake · X engine · L lights · N swing the nav · Q horn"
-				_: text = "Mouse look around · T tag · N swing the nav to you · L lights · C swap seats when stopped"
+				"driver": text = "W go · S brake/reverse · A/D steer"
+				_: text = "Mouse look around · T tag"
 	if text != "" and player.has_binoculars and ctx != "driver":
 		text += " · %s binoculars" % d.glyph("zoom")
 	if text != "" and ctx != "driver" and get_tree().get_first_node_in_group("naresh") != null:

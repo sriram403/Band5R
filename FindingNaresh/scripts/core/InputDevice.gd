@@ -44,6 +44,8 @@ const KEYS := {
 	"journal": KEY_J, "menu_up": KEY_UP, "menu_down": KEY_DOWN, "menu_ok": KEY_ENTER,
 	# in the van: swing the nav screen between the middle and the passenger
 	"nav_swing": KEY_N,
+	# in the van: wipers and the inside light (on a pad: their dashboard buttons)
+	"wipers": KEY_B, "cab_light": KEY_K,
 	# the way out: tag a spot for your partner; binocular zoom / peek (held)
 	"tag": KEY_T,
 	# the driver's horn (heard 150 m away, by everything)
@@ -164,6 +166,8 @@ func glyph(action: String) -> String:
 		"journal": return "J"
 		"phone": return "P"
 		"nav_swing": return "N"
+		"wipers": return "B"
+		"cab_light": return "K"
 		"menu_ok": return "Enter"
 		"menu_back": return "J"
 		"throw": return "LMB"

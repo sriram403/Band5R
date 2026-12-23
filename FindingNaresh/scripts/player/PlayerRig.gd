@@ -478,6 +478,10 @@ func _physics_process(delta: float) -> void:
 		_butt_wind -= delta
 		if _butt_wind <= 0.0:
 			_strike()
+	if seat != null and _cab_controls():
+		if seat != null:
+			_seated(delta)
+		return
 	if seat != null and can_push():
 		_push_controls(delta)
 		if seat == null:
@@ -976,8 +980,11 @@ func _scan() -> void:
 		var lp := _legup_partner()
 		if lp != null:
 			text = "[%s]  Leg-up off P%d's back" % [dev.glyph("jump"), lp.index + 1]
-	if seat != null and text == "":
+	if seat != null and (text == "" or cab_hover != ""):
 		text = _seated_prompt()
+		if cab_hover != "":
+			target = null
+			snatch = null
 
 	if text != prompt_text:
 		prompt_text = text
@@ -2649,20 +2656,128 @@ func _can_exit() -> bool:
 	return vehicle == null or vehicle.linear_velocity.length() < EXIT_MAX_SPEED
 
 
-## What to show while seated: only what you can do right now, and nothing at
-## all while the van is moving, so the road view stays clean.
+## Dashboard button -> the action whose key does the same thing.
+const CAB_KEYS := {"ignition": "ignition", "handbrake": "handbrake", "headlights": "headlights",
+	"wipers": "wipers", "cab_light": "cab_light", "nav": "nav_swing", "horn": "horn",
+	"swap_seat": "swap_seat", "journal": "journal", "get_out": "interact"}
+const CAB_AIM := 0.061             ## rad (3.5 degrees): how near the centre of the view a button must be
+var cab_hover := ""                ## the dashboard button this player is looking at
+var _cab_horn := false             ## the horn button is being held down
+
+
+## While seated: only the button you're looking at, and its key.
 func _seated_prompt() -> String:
-	var parts: Array[String] = []
-	if seat_role == "driver" and not vehicle.engine_on:
-		parts.append("[%s]  Start engine" % dev.glyph("ignition"))
-	if vehicle.linear_velocity.length() < 1.0:
-		parts.append("[%s]  %s" % [dev.glyph("handbrake"), "Release handbrake" if vehicle.parking_brake else "Pull handbrake"])
-	if _can_exit():
-		parts.append("[%s]  Get out" % dev.glyph("interact"))
-		parts.append("[%s]  Swap seats" % dev.glyph("swap_seat"))
-	if _van_parked():
-		parts.append("[%s]  Journal" % dev.glyph("journal"))
-	return "     ".join(parts)
+	var cab := _cab()
+	if cab == null or cab_hover == "":
+		return ""
+	var label := String(cab.call("label_for", cab_hover))
+	var key := dev.glyph(String(CAB_KEYS[cab_hover]))
+	return label if key == "?" else "[%s]  %s" % [key, label]
+
+
+func _cab() -> Node3D:
+	if vehicle == null:
+		return null
+	var c: Variant = vehicle.get("cab")
+	return c as Node3D if is_instance_valid(c) else null
+
+
+func _set_cab_hover(id: String) -> void:
+	if id == cab_hover:
+		return
+	cab_hover = id
+	var cab := _cab()
+	if cab == null:
+		return
+	# the van shows one lit button: letting go of mine gives it back to my partner's
+	var lit := id
+	if lit == "":
+		var other: PlayerRig = vehicle.passenger if seat_role == "driver" else vehicle.driver
+		if other != null and other != self:
+			lit = other.cab_hover
+	cab.call("hover", lit)
+
+
+## The button nearest the centre of the view, "" for none.
+func _find_cab_button() -> String:
+	var cab := _cab()
+	if cab == null or map_open or plan_open or phone_open or journal_open or wheel_open or phone_charging or zoom > 1.2:
+		return ""
+	# from the seat, not the camera: the camera is a frame behind a moving van
+	var view := seat.global_transform * Transform3D(Basis.from_euler(Vector3(pitch, _seat_yaw, 0)), Vector3(0, SEATED_EYE, 0))
+	var best := ""
+	var best_a := CAB_AIM
+	for b in cab.get("buttons"):
+		var n := b as Node3D
+		if n == null or not n.is_visible_in_tree():
+			continue
+		var id := String(n.get_meta("cab_id", ""))
+		# the passenger has no ignition or horn, by key or by button
+		if not CAB_KEYS.has(id) or (seat_role != "driver" and id in ["ignition", "horn"]):
+			continue
+		var a := (-view.basis.z).angle_to(n.global_position - view.origin)
+		if a < best_a:
+			best_a = a
+			best = id
+	return best
+
+
+## Dashboard buttons: look at one and click (pad: the interact button).
+## True when a press was used up, so nothing else reads it this tick.
+func _cab_controls() -> bool:
+	_set_cab_hover(_find_cab_button())
+	if not journal_open:
+		if dev.just_pressed("wipers"):
+			_press_cab("wipers")
+		if dev.just_pressed("cab_light"):
+			_press_cab("cab_light")
+	# "map_place" is the left mouse button alone ("throw" is also G). An online
+	# partner's mouse arrives as both together, whatever device they play on.
+	var mouse := dev.kind == InputDevice.Kind.KBM or (dev is RemoteInput and dev.held("throw") and dev.held("map_place"))
+	var action := "map_place" if mouse else "interact"
+	if cab_hover != "horn" or not dev.held(action):
+		_cab_horn = false
+	var clicked := cab_hover != "" and dev.just_pressed(action)
+	if clicked:
+		if cab_hover == "horn":
+			_cab_horn = true
+			_cab().call("press", "horn")
+		else:
+			_press_cab(cab_hover)
+	if _cab_horn and vehicle.attack != null:
+		vehicle.attack.honk_for(0.1)
+	return clicked
+
+
+## Does what the button's key does, under the same conditions.
+func _press_cab(id: String) -> void:
+	var cab := _cab()
+	if cab != null:
+		cab.call("press", id)
+	match id:
+		"ignition":
+			vehicle.toggle_engine()
+		"handbrake":
+			if vehicle.breath_lock != self or Plant.on("no_breath_lock"):
+				vehicle.set_parking_brake(not vehicle.parking_brake)
+		"headlights":
+			vehicle.set_headlights(not vehicle.headlights_on)
+		"wipers":
+			if vehicle.has_method("cycle_wipers"):
+				vehicle.cycle_wipers()
+		"cab_light":
+			if vehicle.has_method("toggle_cab_light"):
+				vehicle.toggle_cab_light()
+		"nav":
+			vehicle.swing_nav()
+		"swap_seat":
+			vehicle.swap_roles()
+		"journal":
+			if _van_parked():
+				_open_journal()
+		"get_out":
+			if _can_exit():
+				exit_vehicle()
 
 
 func _find_interactable(col: Object) -> Node:
@@ -2762,6 +2877,8 @@ func enter_seat(v, seat_node: Node3D, role: String) -> void:
 
 
 func exit_vehicle() -> void:
+	_set_cab_hover("")
+	_cab_horn = false
 	if seat == null:
 		return
 	var v = vehicle

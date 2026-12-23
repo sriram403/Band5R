@@ -224,6 +224,7 @@ const VAN := [
 	["Engine on or off", ["X"], ["D-pad up"]], ["Handbrake", ["Space"], ["B"]],
 	["Headlights", ["L"], ["D-pad left"]], ["Horn", ["Q"], ["L3"]],
 	["Swap seats", ["C"], ["LB"]], ["Turn the nav screen", ["N"], ["A"]],
+	["Wipers", ["B"], []], ["Cabin light", ["K"], []],
 	["Get out", ["E"], ["X"]], ["Tip the van back up", ["R"], ["View"]],
 ]
 const BOTH := [
@@ -238,7 +239,7 @@ func _controls() -> void:
 	_text("Controls", Vector2(72, 44), 40, PALE, true)
 	_table("On foot", ON_FOOT, Vector2(72, 120))
 	_table("In the van", VAN, Vector2(712, 120))
-	_table("Any time", BOTH, Vector2(712, 506))
+	_table("Any time", BOTH, Vector2(712, 572))
 	var h := get_viewport_rect().size.y
 	var r := Rect2(72, h - 128, 200, 46)
 	_rect(Rect2(72, h - 120, 5, 30), RED)

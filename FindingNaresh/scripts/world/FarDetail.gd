@@ -8,12 +8,15 @@ extends Node
 ## Lamps, glows and see-through things are left alone: a far light still shows
 ## below one pixel.
 
+const PER_FRAME := 600
 const MIN_RANGE := 250.0     # nothing nearer than this is ever dropped
 
 var _pieces: Array[MeshInstance3D] = []
 var _sizes := PackedFloat32Array()      # what the piece covers: sqrt(longest x middle side)
 var _radii := PackedFloat32Array()
 var _applied := -1.0                    # pixels per metre at 1 m the ranges are set for; 0 = all drawn
+
+var _next := 1 << 30                    # the next piece to set; past the end = all set
 
 
 func setup(world: Node) -> void:
@@ -46,6 +49,7 @@ func all_drawn() -> bool:
 func _process(_dt: float) -> void:
 	if _pieces.is_empty():
 		return
+	_apply_some()
 	var need := 0.0
 	for p in get_tree().get_nodes_in_group("player"):
 		var rig := p as PlayerRig
@@ -65,7 +69,16 @@ func _apply(px: float) -> void:
 	if px == _applied:
 		return
 	_applied = px
-	for i in _pieces.size():
+	_next = 0
+
+
+## A few hundred pieces a frame: all 5 900 in one frame is a hitch.
+func _apply_some() -> void:
+	var px := _applied
+	var upto := mini(_next + PER_FRAME, _pieces.size())
+	var from := _next
+	_next = upto
+	for i in range(from, upto):
 		var g := _pieces[i]
 		if is_instance_valid(g):
 			g.visibility_range_end = 0.0 if px <= 0.0 else maxf(MIN_RANGE, _sizes[i] * px + _radii[i])

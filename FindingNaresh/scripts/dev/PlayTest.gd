@@ -55,7 +55,7 @@ const GYM_SCENARIOS := {"tyre": ["tyre"], "house": ["house"], "traffic": ["traff
 ## base gym and one short world check per system. The long playthroughs are
 ## in the sets and in full (tools/test_plan.sh).
 const SMOKE_GYM := ["mouse", "taps", "enter", "cockpit", "exit", "swap"]
-const SMOKE_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "audio", "dev", "mirrors", "map", "story", "power", "relay_kb", "climb", "look", "pad", "perf", "beach", "save"]
+const SMOKE_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "audio", "dev", "mirrors", "map", "story", "power", "relay_kb", "climb", "look", "cab", "pad", "perf", "beach", "save"]
 const QUICK_GYM := ["gym", "mouse", "taps", "enter", "cockpit", "layout", "drive", "brake", "exit", "swap"]
 const QUICK_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "driveway", "audio", "dev", "mirrors", "map", "story", "windmill", "windmill_fall", "fun", "solo", "waterworks", "ww_polish", "ww_block", "ww_clot", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "relay", "relay_kb", "climb", "carry", "look", "pad", "teleports", "puzzle_resets", "perf", "save"]
 
@@ -3108,7 +3108,7 @@ func t_fixes() -> void:
 	check(absf(c._wheel_spin - spin0) < 0.001, "the wheels do not turn while the van stands still")
 	await wait(0.3)
 	log_line("seated prompt: '%s'" % p.prompt_text.replace("\n", " / "))
-	check(p.prompt_text.contains("Release handbrake"), "the seated prompt offers the handbrake")
+	check(c.cab.label_for("handbrake").contains("Release") and not p.prompt_text.contains("Swap seats"), "the handbrake button says release, and no list of keys is on the screen")
 	await tap(KEY_SPACE)
 	await physics_frames(3)
 	check(not c.parking_brake, "Space lets the handbrake off")
@@ -13397,10 +13397,19 @@ func t_traffic() -> void:
 	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP),
 		road.point(i) + left * TrafficCar.LANE_OFFSET + Vector3.UP * 0.8)
 	c.snap_visuals()
-	await wait(14.0)
-	log_line("traffic blocked: index %.1f speed %.1f m/s, separation %.1f m" % [car.progress, car.speed, car.global_position.distance_to(c.global_position)])
-	check(car.waiting and car.speed < 1.0 and car.global_position.distance_to(c.global_position) > 3.0,
-		"the car keeps left and stops behind a parked van")
+	var saw_stop := false
+	var went_round := false
+	var near_m := 99.0
+	var bt := 0.0
+	while bt < 40.0 and not went_round:
+		await get_tree().physics_frame
+		bt += 1.0 / 60.0
+		var gap := car.global_position.distance_to(c.global_position)
+		near_m = minf(near_m, gap)
+		saw_stop = saw_stop or (car.waiting and car.speed < 1.0 and gap > 3.0 and gap < 16.0)
+		went_round = saw_stop and (car.global_position - c.global_position).dot(f) * float(car.direction) > 8.0
+	log_line("traffic blocked %.0f s: index %.1f speed %.1f m/s, nearest %.1f m" % [bt, car.progress, car.speed, near_m])
+	check(saw_stop and went_round and near_m > 1.9, "the car stops behind a parked van, then drives round it without touching")
 	var stopped := car.progress
 	c.global_position = Vector3(0, 0.8, 30)
 	c.snap_visuals()
@@ -13443,12 +13452,12 @@ func t_traffic_world() -> void:
 	await physics_frames(2)
 	var lane: Route = boot.builder.network.road("home_lane")
 	var cars: Array[TrafficCar] = []
-	for k in 4:
+	for k in 2:
 		var car := boot.world.get_node_or_null("TownCar%d" % k) as TrafficCar
 		if car != null:
 			cars.append(car)
-	check(cars.size() == 4, "cars and trucks patrol Homestead Lane")
-	if cars.size() < 4:
+	check(cars.size() == 2, "the odd car still patrols Homestead Lane")
+	if cars.size() < 2:
 		return
 	# someone near the town (cars stand still with nobody within 600 m), off
 	# the road so they don't stop for you
@@ -13464,15 +13473,14 @@ func t_traffic_world() -> void:
 			"%s keeps to its left lane" % car.name)
 	var starts: Array = cars.map(func(k: TrafficCar) -> Vector3: return k.global_position)
 	await wait(3.0)
-	# with twelve on the lane one may be waiting behind another (2026-12-23)
-	var moved := range(4).filter(func(k: int) -> bool: return cars[k].global_position.distance_to(starts[k]) > 5.0).size()
+	var moved := range(2).filter(func(k: int) -> bool: return cars[k].global_position.distance_to(starts[k]) > 5.0).size()
 	log_line("town traffic: %s speed %.1f waiting=%s progress %.1f" % [cars[0].global_position, cars[0].speed, cars[0].waiting, cars[0].progress])
-	check(moved >= 3, "the town cars move along the lane (%d of 4)" % moved)
+	check(moved >= 1, "the town cars move along the lane (%d of 2)" % moved)
 	# the table: fewer on each road after J1, none after J2; the lorry waits
 	var tr: Traffic = boot.builder.traffic
 	var counts := [tr.count_on("home_lane"), tr.count_on("valley_road"), tr.count_on("ridge_track"), tr.count_on("pump_house_road"), tr.count_on("ghat_road")]
 	log_line("traffic per road (lane, valley, ridge, pump house, ghat): %s" % str(counts))
-	check(counts == [12, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
+	check(counts == [3, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
 	var lo := boot.world.get_node_or_null("Lorry") as Lorry
 	if lo != null and lo.phase != Lorry.Phase.PARKED:
 		log_line("the lorry was %s (an earlier drive set it off): back to its lay-by" % Lorry.Phase.keys()[lo.phase])
@@ -13483,7 +13491,7 @@ func t_traffic_world() -> void:
 	tr.density = 0.5
 	var half := tr.count_on("home_lane")
 	tr.density = 1.0
-	check(half == 7 and tr.count_on("home_lane") == 12, "the mood dial takes cars off the road and puts them back")
+	check(half == 2 and tr.count_on("home_lane") == 3, "the mood dial takes cars off the road and puts them back")
 
 
 ## The mood dial: one number greys the sky, fog, sun and colours, quietens
@@ -16006,9 +16014,13 @@ func t_hud_text() -> void:
 	var h1: PlayerHUD = boot.huds[0]
 	var h2: PlayerHUD = boot.huds[1]
 	check(h1.get_global_rect().size.x < 900.0, "hud_text: the split view is on (P1's half %.0f px wide)" % h1.get_global_rect().size.x)
+	for cb in c.cab.buttons:
+		if String(cb.get_meta("cab_id")) == "handbrake":
+			await _look_seated(p1(), cb.global_position)
+	await physics_frames(4)
 	var pr: Label = h1._prompt
 	log_line("hud_text: P1 prompt '%s', label %s in HUD %s" % [p1().prompt_text, pr.get_global_rect(), h1.get_global_rect()])
-	check(p1().prompt_text.length() > 40, "hud_text: the driver's key line is up (engine off, handbrake on)")
+	check(p1().prompt_text.contains("Release handbrake"), "hud_text: the driver's key line is up (looking at the handbrake button)")
 	check(h1.get_global_rect().encloses(pr.get_global_rect()), "hud_text: the driver's key line stays inside P1's half")
 	var split := false
 	for item in pr.text.split("     "):
@@ -25544,6 +25556,58 @@ func t_menu_hide() -> void:
 	check(st.flags.has("first_attack") and st.current()["id"] == "hide_van", "Hide the van: something sees you on the hill road, the step still to do")
 
 
+## Turns a seated player's head (not the body) at a point.
+func _look_seated(p: PlayerRig, target: Vector3) -> void:
+	var d := p.seat.global_transform.affine_inverse() * target - Vector3(0, PlayerRig.SEATED_EYE, 0)
+	p._seat_yaw = atan2(-d.x, -d.z)
+	p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	await physics_frames(4)
+
+
+## The van's buttons (the user, 2026-12-23): every one can be aimed at from the
+## driver's seat, names its key, and a click does what the key does.
+func t_cab() -> void:
+	var c := camper()
+	await reset_camper(6)
+	await seat_p1_driver()
+	var p := p1()
+	await wait(0.4)
+	check(p.prompt_text == "" or p.prompt_text.count("[") <= 1, "no list of keys on the screen in the seat ('%s')" % p.prompt_text)
+	await shot("cab_ahead")
+	var seen := {}
+	for b in c.cab.buttons:
+		var id := String(b.get_meta("cab_id"))
+		if seen.has(id) or id == "get_out" and b.position.x > 0.0:
+			continue
+		var d: Vector3 = b.global_position - p.cam.global_position
+		await _look_seated(p, b.global_position)
+		await physics_frames(4)
+		seen[id] = p.prompt_text
+		log_line("cab button %s at %.2f m: '%s'" % [id, d.length(), p.prompt_text])
+		check(p.prompt_text != "" and p.prompt_text.count("[") == 1, "looking at %s names it and its key" % id)
+		if id in ["ignition", "nav"]:
+			await shot("cab_" + id)
+		if id in ["ignition", "handbrake", "headlights", "wipers", "cab_light", "nav"]:
+			var before := [c.engine_on, c.parking_brake, c.headlights_on, c.wiper_mode, c.cab_light_on, c.nav_aside]
+			mouse_button(MOUSE_BUTTON_LEFT, true)
+			await wait(0.1)
+			mouse_button(MOUSE_BUTTON_LEFT, false)
+			await wait(1.6 if id == "ignition" else 0.4)
+			var after := [c.engine_on, c.parking_brake, c.headlights_on, c.wiper_mode, c.cab_light_on, c.nav_aside]
+			var n := 0
+			for k in before.size():
+				n += int(before[k] != after[k])
+			check(n == 1, "a click on %s changes that one thing (%s -> %s)" % [id, before, after])
+	check(seen.size() >= 9, "all the buttons are there (%s)" % str(seen.keys()))
+	await _look_seated(p, c.cab.global_transform * Vector3(-0.3, 1.55, -2.6))
+	await shot("cab_dash")
+	await _look_seated(p, c.cab.global_transform * Vector3(-0.95, 1.0, -2.3))
+	await shot("cab_feet")
+	c.set_headlights(false)
+	if c.engine_on:
+		c.toggle_engine()
+
+
 ## Pictures from any spot, listed in a file (LOOKS=<path>, or appdata/looks.json):
 ## [{"tag", "space": "home" | "van" | "world" | "block" | "block2", "from": [x, y, z], "to": [x, y, z], "ortho": m}].
 func t_looks() -> void:
@@ -25852,7 +25916,7 @@ func t_home_traffic() -> void:
 			stuck[car] = (float(stuck.get(car, 0.0)) + 0.5) if car.speed < 0.2 else 0.0
 			worst = maxf(worst, float(stuck[car]))
 	log_line("in 70 s: %d drove past the drive, longest standstill %.1f s, %d vehicles" % [passes, worst, cars.size()])
-	check(passes >= 3 and passes <= 14, "something drives past the house every now and then")
+	check(passes >= 1 and passes <= 6, "something drives past the house every now and then")
 	check(worst < 12.0, "and the traffic keeps moving")
 
 
