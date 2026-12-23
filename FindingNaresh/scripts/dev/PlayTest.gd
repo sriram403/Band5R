@@ -4740,6 +4740,76 @@ func t_house_doors() -> void:
 		check(p.prompt_text.contains(row[1]) or (row[1] == "map" and boot.map_state.holder != -1), "the %s on the desk can be reached" % row[1])
 
 
+## List 5 no. 16 and 17: the friend's house is lit warm and leaks no light through its walls; the road works sign reads
+## from the lane. The front door is opened and walked through with real keys.
+func t_l5_homes() -> void:
+	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
+	var sign_board := boot.world.get_node_or_null("RoadworksNails/WarningBoard") as Node3D
+	check(house != null and sign_board != null, "the friend's house and the road works sign are on the map")
+	if house == null or sign_board == null:
+		return
+	var p := p1()
+	var out := house.global_basis * Vector3(0, 0, 1)
+	var lamps := house.find_children("*", "OmniLight3D", true, false)
+	var shadows := 0
+	var cold := 0
+	for l: OmniLight3D in lamps:
+		shadows += 1 if l.shadow_enabled else 0
+		cold += 1 if l.light_color.b > 0.75 * l.light_color.r else 0
+	check(lamps.size() >= 9 and cold == 0 and shadows == 1, "%d warm lamps in the house and garage, %d of them with a shadow" % [lamps.size(), shadows])
+	# what goes through the walls onto the ground outside (the porch lamp is meant to)
+	var leak := 0.0
+	for ix in range(-14, 24):
+		for iz in range(-12, 13):
+			var q := Vector3(ix * 0.5, 0, iz * 0.5)
+			if (absf(q.x) < 5.25 and absf(q.z) < 4.15) or (q.x > 5.9 and q.x < 11.1 and absf(q.z) < 3.1):
+				continue
+			var sum := 0.0
+			for l: OmniLight3D in lamps:
+				var at := house.to_local(l.global_position)
+				var d := at.distance_to(q)
+				if not l.shadow_enabled and at.z < 4.0 and d < l.omni_range:
+					sum += l.light_energy * pow(1.0 - pow(d / l.omni_range, 4.0), 2.0) / d * at.y / d
+			leak = maxf(leak, sum)
+	log_line("most lamplight through a wall on the ground: %.3f" % leak)
+	check(leak < 0.15, "no lamp shines through the walls onto the ground")
+	if house.front_open:
+		house.front_open = false
+		house._show_doors(true)
+	await place_player(p, house.to_global(Vector3(0, 0.2, 7.5)), atan2(out.x, out.z))
+	await wait(0.4)
+	await shot("l5_home_outside")
+	await go_to(p, house.to_global(Vector3(0, 1.2, 4.0)), 1.6, out)
+	await tap(KEY_E)
+	await wait(1.0)
+	check(house.front_open, "E opens the front door")
+	await place_player(p, house.to_global(Vector3(0, 0.15, 5.4)), atan2(out.x, out.z))
+	await hold_physics(KEY_W, 1.2)
+	check(house.to_local(p.global_position).z < 3.6, "you walk in through it")
+	for row in [["kitchen", Vector3(-0.6, 0.1, 2.0), Vector3(-2.2, 1.2, -3.0)], ["sofa", Vector3(0.2, 0.1, -0.2), Vector3(-4.2, 1.0, 1.8)],
+			["stairs", Vector3(2.0, 0.1, 3.2), Vector3(4.2, 2.4, -0.5)], ["bed", Vector3(-1.2, 3.4, -0.8), Vector3(2.4, 4.0, 3.3)],
+			["desk", Vector3(-1.2, 3.4, 0.4), Vector3(-3.3, 4.3, -3.4)], ["garage", Vector3(9.7, 0.1, 2.3), Vector3(7.0, 1.3, -1.6)]]:
+		await place_player(p, house.to_global(row[1]), 0.0)
+		await look_at_point(p, house.to_global(row[2]))
+		await wait(0.3)
+		await shot("l5_home_%s" % row[0])
+	# the sign, from 14 m before it on the left half of the lane and from beside it
+	var lane: Route = boot.builder.network.road("home_lane")
+	var i := Roadworks.AT + roundi(-74.0 / Route.SAMPLE_SPACING)
+	var stand := lane.point(i) - lane.right(i) * 2.0
+	var face := sign_board.global_basis.z
+	check(face.dot((stand - sign_board.global_position).normalized()) > 0.8, "the sign faces whoever comes up the lane")
+	check(absf(sign_board.global_position.y - Landscape.ground(sign_board.global_position.x, sign_board.global_position.z)) < 0.1, "it stands on the ground of the verge")
+	await place_player(p, _on_ground(stand), 0.0)
+	await look_at_point(p, sign_board.global_position + Vector3.UP * 1.9)
+	await wait(0.3)
+	await shot("l5_sign_lane")
+	await place_player(p, _on_ground(sign_board.global_position + face * 4.0 + sign_board.global_basis.x * 1.5), 0.0)
+	await look_at_point(p, sign_board.global_position + Vector3.UP * 1.8)
+	await wait(0.3)
+	await shot("l5_sign_near")
+
+
 func mouse_button(b: MouseButton, down: bool) -> void:
 	if not _gate_send("mouse", b, 1.0 if down else 0.0):
 		return

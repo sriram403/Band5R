@@ -29,6 +29,7 @@ func _house(at: Vector3, face: Vector3, size: Vector3, wall_col: Color, roof_col
 	var front := size.z * 0.5
 	root.add_child(Build.box(Vector3(1.5, 2.5, 0.14), HomeYard.white(), Vector3(0, 1.25, front + 0.02), Vector3.ZERO, "DoorFrame"))
 	root.add_child(Build.box(Vector3(1.2, 2.3, 0.2), HomeYard.coal(), Vector3(0, 1.15, front + 0.05), Vector3.ZERO, "Door"))
+	root.add_child(Build.box(Vector3(0.15, 0.24, 0.13), HomeYard.lit(), Vector3(0.98, 2.05, front + 0.07), Vector3.ZERO, "DoorLamp"))
 	root.add_child(Build.box(Vector3(2.4, 0.16, 1.5), HomeYard.coal(), Vector3(0, 2.75, front + 0.6), Vector3(9, 0, 0), "Hood"))
 	for sx in [-1.0, 1.0]:
 		HomeYard.window(root, Vector3(sx * size.x * 0.31, 1.55, front + 0.03), Vector2(1.2, 1.1))
@@ -107,6 +108,10 @@ func _p2_home() -> void:
 
 ## A few houses along the lane and the town fuel station.
 func _town() -> void:
+	# someone is home: the lit panes of every house (one shared material) glow under the grey sky
+	var pane := HomeYard.lit()
+	pane.emission = Color(1.0, 0.64, 0.30)
+	pane.emission_energy_multiplier = 0.85
 	var lane := network.road("home_lane")
 	var cols := [Color(0.90, 0.90, 0.91), Color(0.60, 0.61, 0.64), Color(0.80, 0.81, 0.83), Color(0.42, 0.43, 0.47)]
 	var k := 0

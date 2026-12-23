@@ -84,8 +84,8 @@ static func _red() -> StandardMaterial3D:
 # --- the works -------------------------------------------------------------------
 
 static func _warning(b, lane: Route, root: Node3D) -> void:
-	_board(_put(root, "WarningBoard", _p(b, lane, -60.0, -6.7), _b(lane, -60.0, 4.0)), "ROAD WORKS", "ONE LANE  60 m")
-	_board(_put(root, "KeepLeftBoard", _p(b, lane, DIG_A - 1.3, 3.8), _b(lane, DIG_A - 1.3, -5.0)), "KEEP LEFT", "<<<")
+	_warning_sign(_put(root, "WarningBoard", _p(b, lane, -60.0, -6.7), _b(lane, -60.0, 4.0)))
+	_keep_left(_put(root, "KeepLeftBoard", _p(b, lane, DIG_A - 1.3, 3.8), _b(lane, DIG_A - 1.3, -5.0)))
 	# cones lead over from the right-hand edge to the open lane; one was blown over
 	var row := [[-35.0, 4.7], [-30.2, 4.2], [-25.8, 3.75], [-21.5, 3.1], [-17.6, 2.75], [-14.3, 2.2]]
 	for k in row.size():
@@ -99,14 +99,68 @@ static func _warning(b, lane: Route, root: Node3D) -> void:
 		_cone(_put(root, "Cone", _p(b, lane, float(q[0]), float(q[1])), _b(lane, float(q[0]), 20.0)))
 
 
-static func _board(n: Node3D, big: String, small: String) -> void:
-	for s in [-1.0, 1.0]:
-		n.add_child(Build.box(Vector3(0.08, 1.9, 0.08), _dark(), Vector3(s * 0.8, 0.85, -0.07), Vector3.ZERO, "Leg"))
-	n.add_child(Build.solid_box(Vector3(2.2, 1.15, 0.06), _white(), Vector3(0, 1.45, 0), Vector3.ZERO, "Plate"))
-	for row in [[big, 1.66, 0.33], [small, 1.2, 0.25]]:
-		var l := Build.label3d(str(row[0]), Vector3(0, float(row[1]), 0.05), Vector3.ZERO, float(row[2]), Color(0.10, 0.10, 0.12))
-		l.outline_size = 0
-		n.add_child(l)
+## A road sign's face: a white plate with a black edge, its front at z = 0.03.
+static func _plate(n: Node3D, size: Vector2, y: float) -> void:
+	n.add_child(Build.solid_box(Vector3(size.x, size.y, 0.03), _dark(), Vector3(0, y, 0), Vector3.ZERO, "PlateEdge"))
+	n.add_child(Build.box(Vector3(size.x - 0.09, size.y - 0.09, 0.03), _white(), Vector3(0, y, 0.015), Vector3.ZERO, "Plate"))
+
+
+static func _words(n: Node3D, text: String, y: float, size: float) -> void:
+	var l := Build.label3d(text, Vector3(0, y, 0.045), Vector3.ZERO, size, Color(0.08, 0.08, 0.10))
+	l.outline_size = 0
+	n.add_child(l)
+
+
+## A flat bar of a drawn symbol, `turn` degrees anticlockwise.
+static func _bar(n: Node3D, size: Vector2, at: Vector2, turn := 0.0) -> void:
+	n.add_child(Build.box(Vector3(size.x, size.y, 0.015), _dark(), Vector3(at.x, at.y, 0.031), Vector3(0, 0, turn), "Symbol"))
+
+
+## The crew's warning on the verge: two steel posts set in the ground, the
+## triangle with the digging man, and below it what comes and how far off.
+static func _warning_sign(n: Node3D) -> void:
+	var steel := ToonMat.make(Color(0.50, 0.51, 0.54))
+	for x in [-0.38, 0.38]:
+		n.add_child(Build.cyl(0.038, 2.86, steel, Vector3(x, 0.93, -0.06), Vector3.ZERO, 10, "Post"))
+		n.add_child(Build.box(Vector3(0.30, 0.34, 0.30), steel, Vector3(x, -0.09, -0.06), Vector3.ZERO, "PostFoot"))
+	for y in [1.46, 1.96]:
+		n.add_child(Build.box(Vector3(1.6, 0.05, 0.03), steel, Vector3(0, y, -0.03), Vector3.ZERO, "Clamp"))
+	_plate(n, Vector2(2.0, 0.95), 1.71)
+	_words(n, "ROAD WORKS", 1.92, 0.26)
+	_words(n, "60 m", 1.54, 0.38)
+	var tri := Node3D.new()
+	tri.name = "Triangle"
+	tri.position.y = 2.22
+	n.add_child(tri)
+	for e in [[Vector3(1.05, 0.91, 0.03), 0.455, 0.0, _dark()], [Vector3(0.80, 0.693, 0.03), 0.419, 0.015, _white()]]:
+		var pm := PrismMesh.new()
+		pm.size = e[0]
+		tri.add_child(Build.node(pm, e[3], Transform3D(Basis(), Vector3(0, e[1], e[2])), "Face"))
+	_bar(tri, Vector2(0.045, 0.20), Vector2(-0.12, 0.21), -14.0)
+	_bar(tri, Vector2(0.045, 0.20), Vector2(-0.03, 0.21), 14.0)
+	_bar(tri, Vector2(0.08, 0.20), Vector2(-0.045, 0.37), -20.0)
+	tri.add_child(Build.cyl(0.042, 0.015, _dark(), Vector3(0.01, 0.515, 0.031), Vector3(90, 0, 0), 14, "Head"))
+	_bar(tri, Vector2(0.032, 0.14), Vector2(0.03, 0.385), 27.0)
+	_bar(tri, Vector2(0.024, 0.27), Vector2(0.10, 0.285), 43.0)
+	var heap := PrismMesh.new()
+	heap.size = Vector3(0.20, 0.10, 0.015)
+	tri.add_child(Build.node(heap, _dark(), Transform3D(Basis(), Vector3(0.21, 0.165, 0.031)), "Heap"))
+	var body := StaticBody3D.new()
+	body.name = "PostsBody"
+	body.add_child(HomeYard._col(Vector3(0.9, 1.3, 0.14), Vector3(0, 0.62, -0.06)))
+	n.add_child(body)
+
+
+## A low sign on its own feet at the head of the works: keep left, with an arrow.
+static func _keep_left(n: Node3D) -> void:
+	for x in [-0.55, 0.55]:
+		n.add_child(Build.box(Vector3(0.06, 1.5, 0.05), _dark(), Vector3(x, 0.79, -0.05), Vector3.ZERO, "Leg"))
+		n.add_child(Build.box(Vector3(0.10, 0.08, 0.70), _dark(), Vector3(x, 0.04, -0.05), Vector3.ZERO, "Foot"))
+	_plate(n, Vector2(1.6, 0.85), 1.30)
+	_words(n, "KEEP LEFT", 1.50, 0.23)
+	_bar(n, Vector2(0.74, 0.075), Vector2(0.04, 1.15))
+	_bar(n, Vector2(0.28, 0.075), Vector2(-0.27, 1.232), 45.0)
+	_bar(n, Vector2(0.28, 0.075), Vector2(-0.27, 1.068), -45.0)
 
 
 static func _cone(n: Node3D) -> void:
