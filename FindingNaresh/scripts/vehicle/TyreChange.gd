@@ -1,0 +1,754 @@
+extends Node3D
+## Changing a wheel by hand, for one or two people: the jack and the brace off the
+## back doors, the jack under the sill and cranked, five nuts one by one, the flat
+## off, another wheel on, nuts, down. The state is what is physically there (`hub`,
+## `nuts`, `raised`), never a list of steps, so the order is the players' own.
+## Camper decides which wheel it is (flat_index) and how the van drives on it.
+
+const JACK := preload("res://scripts/items/Jack.gd")
+const BRACE := preload("res://scripts/items/WheelBrace.gd")
+
+const NUTS := 5
+const NUT_TIME := 1.2          ## s on the brace for one nut
+const UP_TIME := 5.0           ## s of cranking for one person
+const DOWN_TIME := 3.0
+const TURNS := 10.0            ## turns of the crank from ground to clear
+const CLEAR := 0.51            ## m the hub's centre stands over the ground, jacked up
+const HIGH := 0.92             ## `raised` from which a wheel goes on or comes off
+const NUT_RING := 0.145
+const NUT_OUT := 0.21          ## m from the wheel's centre to a tight nut
+const JACK_Z := -1.33          ## van frame: right behind the front wheel
+const POINT_Y := 0.40          ## body frame: the underside of the jack point
+
+var c: Camper
+var hub := "wheel"             ## on the hub: "wheel", "flat" or "empty"
+var nuts: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]     ## 0 tight .. 1 off
+var raised := 0.0              ## 0 on the ground .. 1 hanging clear
+var spare_out := false         ## the spare is off its mount, not on the hub yet
+var active := false            ## a wheel is being changed
+var jack: Carryable
+var brace: Carryable
+var jack_side := 1.0           ## which sill the jack stands under: -1 left, 1 right
+
+var _jack_clamp: Node3D
+var _brace_clamp: Node3D
+var _spot: Node3D              ## where the jack stands under the sill
+var _spot_at := Vector3.ZERO
+var _van_at := Vector3.ZERO    ## the van's place when the jack went under
+var _base_r: float = 0.44       ## m the hub stood over the ground before the jack
+var _dir := 1.0                ## which way this press cranks
+var _clicks := 0
+var _tilted := false
+var _wheel_area: Area3D
+var _jack_area: Area3D
+var _nut_areas: Array[Area3D] = []
+var _nut_nodes: Array[Node3D] = []
+var _studs: Array[Node3D] = []
+var _fall: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]    ## 0 leaving the stud .. 1 on the ground
+var _pile: Array[Vector3] = []
+var _piled := false
+var _pile_van := Vector3.ZERO
+var _look: Node3D              ## the brace as drawn on a nut
+var _work_nut := -1
+var _work_t := 0.0
+var _flat_roll := 0.0
+var _missing_t := 0.0
+
+
+func setup(van: Camper) -> void:
+	c = van
+	name = "TyreChange"
+	var black := ToonMat.make(Color(0.10, 0.10, 0.11), 0.006)
+	var red := ToonMat.make(Color(0.86, 0.10, 0.10), 0.006)
+	var steel := ToonMat.make(Color(0.55, 0.57, 0.60), 0.0, 0.4)
+	for s: float in [-1.0, 1.0]:
+		c._body_root.add_child(Build.box(Vector3(0.10, 0.28, 0.12), red,
+			Vector3(s * 0.98, POINT_Y + 0.14, JACK_Z), Vector3.ZERO, "JackPoint"))
+	# the tools on the back doors, under the windows
+	_jack_clamp = _clamp("JackClamp", Vector3(-0.56, 1.49, 3.08), black, -0.16, 0.16)
+	_brace_clamp = _clamp("BraceClamp", Vector3(0.40, 1.54, 3.05), black, 0.02, 0.19)
+	_clamp_area(_jack_clamp, "jack", "JackClampArea", Vector3(0.90, 0.24, 0.34), Vector3(-0.46, 1.55, 3.14))
+	_clamp_area(_brace_clamp, "brace", "BraceClampArea", Vector3(0.44, 0.40, 0.34), Vector3(0.62, 1.60, 3.14))
+	_spot = Node3D.new()
+	_spot.name = "JackSpot"
+	add_child(_spot)
+	_build_areas()
+	for k in NUTS:
+		var n := Node3D.new()
+		n.name = "LooseNut%d" % k
+		n.add_child(Build.cyl(0.027, 0.04, black, Vector3.ZERO, Vector3(0, 0, 90), 6, "Hex"))
+		n.visible = false
+		add_child(n)
+		_nut_nodes.append(n)
+		var stud := Build.cyl(0.010, 0.15, steel, Vector3.ZERO, Vector3(0, 0, 90), 8, "Stud%d" % k)
+		stud.visible = false
+		add_child(stud)
+		_studs.append(stud)
+		_pile.append(Vector3.ZERO)
+	_look = BRACE.make_look()
+	_look.visible = false
+	add_child(_look)
+	tools_home()
+
+
+func _clamp(nm: String, pos: Vector3, mat: Material, x0: float, x1: float) -> Node3D:
+	var n := Node3D.new()
+	n.name = nm
+	n.position = pos
+	c._body_root.add_child(n)
+	for x: float in [x0, x1]:
+		c._body_root.add_child(Build.box(Vector3(0.05, 0.05, 0.12), mat, pos + Vector3(x, -0.03, -0.02), Vector3.ZERO, nm + "Hook"))
+	return n
+
+
+func _clamp_area(slot: Node3D, which: String, nm: String, size: Vector3, pos: Vector3) -> void:
+	var tool_name := "jack" if which == "jack" else "wheel brace"
+	var tool_kind := "jack" if which == "jack" else "wheel_brace"
+	var a := Build.interact_area(size, pos, tool_name, func(p): _take(p, c.stowed_item(slot)), nm)
+	a.set_meta("prompt_fn", func(p) -> String:
+		return "Take the " + tool_name if p.seat == null and c.stowed_item(slot) != null else "")
+	a.set_meta("held_prompt_fn", func(_p, item) -> String:
+		return "Put the %s back" % tool_name if item.kind == tool_kind and c.stowed_item(slot) == null else "")
+	a.set_meta("held_action", func(_p, item, _dt: float, first: bool):
+		if first and item.kind == tool_kind and c.stowed_item(slot) == null:
+			item.stow(slot)
+			Sfx.play3d("latch", slot.global_position, -4.0))
+	c._body_root.add_child(a)          # direct child: a seated player's look passes through it
+
+
+func _build_areas() -> void:
+	_wheel_area = Build.interact_area(Vector3(0.36, 0.95, 0.95), Vector3.ZERO, "Wheel", _press_wheel, "WheelArea")
+	_wheel_area.set_meta("prompt_fn", func(p) -> String:
+		return "Pull the wheel off" if p.seat == null and can_pull() else "")
+	_wheel_area.set_meta("blocked_fn", func(p) -> String:
+		if p.seat != null or can_pull():
+			return ""
+		if hub == "empty":
+			return "Bare hub"
+		return "Flat tyre" if hub == "flat" else "Wheel")
+	_wheel_area.set_meta("held_prompt_fn", _held_wheel_prompt)
+	_wheel_area.set_meta("held_action", _held_wheel_use)
+	add_child(_wheel_area)
+
+	_jack_area = Build.interact_area(Vector3(0.80, 0.50, 0.32), Vector3.ZERO, "Jack", _press_jack, "JackArea")
+	_jack_area.set_meta("prompt_fn", func(p) -> String:
+		if p.seat != null or not jack_placed():
+			return ""
+		if raised <= 0.0 and hub == "wheel":
+			return "Take the jack"
+		return "Crank the jack up" if _want_dir() > 0.0 else "Crank the jack down")
+	_jack_area.set_meta("blocked_fn", func(p) -> String:
+		return "Jack point" if p.seat == null and not jack_placed() else "")
+	_jack_area.set_meta("hold_fn", func(_p, dt: float): crank(_dir, dt))
+	_jack_area.set_meta("held_prompt_fn", func(_p, item) -> String:
+		return "Put the jack under the sill" if _can_place(item) else "")
+	_jack_area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
+		if first and _can_place(item):
+			place_jack())
+	add_child(_jack_area)
+
+	for k in NUTS:
+		var a := Build.interact_area(Vector3(0.12, 0.13, 0.13), Vector3.ZERO, "Wheel nut", func(_p): pass, "NutArea%d" % k)
+		a.set_meta("prompt_fn", func(_p) -> String: return "")
+		a.set_meta("blocked_fn", func(p) -> String:
+			if p.seat != null:
+				return ""
+			return "Bare stud" if nuts[k] >= 1.0 else "Wheel nut")
+		a.set_meta("held_prompt_fn", func(p, item) -> String:
+			return _held_wheel_prompt(p, item))
+		a.set_meta("held_action", _held_wheel_use)
+		add_child(a)
+		_nut_areas.append(a)
+
+
+# --- what can be done -----------------------------------------------------------
+
+func side() -> float:
+	return -1.0 if c.flat_index() == 0 else 1.0
+
+
+func jack_placed() -> bool:
+	return _alive(jack) and jack.stowed_in == _spot
+
+
+func nuts_off() -> int:
+	var n := 0
+	for u in nuts:
+		if u >= 1.0:
+			n += 1
+	return n
+
+
+func can_pull() -> bool:
+	return active and hub == "flat" and raised >= HIGH and nuts_off() == NUTS
+
+
+func can_fit(item) -> bool:
+	return active and hub == "empty" and raised >= HIGH and (item.kind == "spare_wheel" or item.kind == "van_wheel")
+
+
+## A nut turns off while the flat is on, and on once another wheel is. After the
+## ramp the old ones are sheared: nothing to turn until new ones are found.
+func can_turn(k: int) -> bool:
+	if not active:
+		return false
+	if hub == "flat":
+		return nuts[k] < 1.0
+	return hub == "wheel" and nuts[k] > 0.0 and (c.nuts_found or not c.wheel_off)
+
+
+func _can_place(item) -> bool:
+	return item.kind == "jack" and active and not jack_placed() and c.linear_velocity.length() < 0.3
+
+
+func _want_dir() -> float:
+	return 1.0 if hub != "wheel" and raised < 1.0 else -1.0
+
+
+func _alive(it) -> bool:          # untyped: it may be a freed one
+	return is_instance_valid(it) and not it.is_queued_for_deletion()
+
+
+# --- doing it -------------------------------------------------------------------
+
+func _take(p, item) -> void:
+	if item == null:
+		return
+	p.pick_up(item)
+	if p.held == item:
+		item.global_position = p.hold_point(item)
+		item.linear_velocity = Vector3.ZERO
+		item.reset_physics_interpolation()
+
+
+func _press_wheel(_p) -> void:
+	pull_wheel()
+
+
+## The nut this player is looking at that the brace can turn now, or -1.
+func _aim_nut(p) -> int:
+	var eye: Transform3D = p.head.global_transform
+	var best := -1
+	var best_a := 0.11
+	for k in NUTS:
+		if can_turn(k):
+			var a := (-eye.basis.z).angle_to(_nut_seat(k).origin - eye.origin)
+			if a < best_a:
+				best_a = a
+				best = k
+	return best
+
+
+func _held_wheel_prompt(p, item) -> String:
+	if can_fit(item):
+		return "Put the wheel on"
+	if item.kind == "wheel_brace" and _aim_nut(p) >= 0:
+		return "Undo the nut" if hub == "flat" else "Tighten the nut"
+	if item.kind == "wheel_brace" and can_pull():
+		return "Pull the wheel off"
+	return "Put the jack under the sill" if _can_place(item) else ""
+
+
+func _held_wheel_use(p, item, dt: float, first: bool) -> void:
+	if item.kind == "wheel_brace":
+		var k := _aim_nut(p)       # keep holding and look at the next one: the brace goes there
+		if k >= 0:
+			turn_nut(k, dt)
+			return
+	if not first:
+		return
+	if can_fit(item):
+		fit_wheel(p, item)
+	elif item.kind == "wheel_brace" and can_pull():
+		p.drop_held()
+		pull_wheel()
+	elif _can_place(item):
+		place_jack()
+
+
+func _press_jack(p) -> void:
+	if not jack_placed():
+		return
+	if raised <= 0.0 and hub == "wheel":
+		_take(p, jack)
+		return
+	_dir = _want_dir()
+
+
+func place_jack() -> void:
+	if not _alive(jack):
+		return
+	jack_side = side()
+	_put_spot()
+	jack.stow(_spot)
+	Sfx.play3d("hit_metal", _spot_at, -4.0)
+
+
+func _put_spot() -> void:
+	_spot_at = _ground(c.global_transform * Vector3(jack_side * 1.0, 0.0, JACK_Z))
+	_van_at = c.global_position
+	_base_r = standing_radius()
+	_pose_spot()
+
+
+func _pose_spot() -> void:
+	var b := c.global_basis.orthonormalized()
+	if jack_side < 0.0:
+		b = b * Basis(Vector3.UP, PI)       # the crank always points out from the van
+	_spot.global_transform = Transform3D(b, _spot_at)
+
+
+## One tick on the crank. dir 1 lifts, -1 lowers.
+func crank(dir: float, dt: float) -> void:
+	if not jack_placed() or (dir < 0.0 and raised <= 0.0) or (dir > 0.0 and raised >= 1.0):
+		return
+	if raised <= 0.0:
+		_base_r = standing_radius()
+		_van_at = c.global_position
+	raised = clampf(raised + dir * dt / (UP_TIME if dir > 0.0 else DOWN_TIME), 0.0, 1.0)
+	var click := int(raised * TURNS)
+	if click != _clicks:
+		_clicks = click
+		Sfx.play3d("click", _spot_at + Vector3.UP * 0.2, -6.0, 0.05, 0.8 + raised * 0.3)
+	if raised <= 0.0:
+		Sfx.play3d("hit_soft", wheel_centre(), -4.0)
+		_settle()
+	elif raised >= 1.0:
+		Sfx.play3d("creak", wheel_centre(), -6.0)
+	_changed()
+
+
+## One tick of the brace on nut k.
+func turn_nut(k: int, dt: float) -> void:
+	if not can_turn(k):
+		return
+	if _work_nut != k or _work_t <= 0.0:
+		Sfx.play3d("click", _nut_seat(k).origin, -6.0)
+	_work_nut = k
+	_work_t = 0.12
+	var before := nuts[k]
+	if hub == "flat":
+		nuts[k] = minf(1.0, before + dt / NUT_TIME)
+		if before < 0.02:
+			Sfx.play3d("creak", _nut_seat(k).origin, -8.0, 0.05, 1.3)
+		if nuts[k] >= 1.0:
+			_fall[k] = 0.0
+			_work_t = 0.0
+			Sfx.play3d("hit_metal", _nut_seat(k).origin, -10.0, 0.1, 1.6)
+	else:
+		nuts[k] = maxf(0.0, before - dt / NUT_TIME)
+		if nuts[k] <= 0.0:
+			_work_t = 0.0
+			Sfx.play3d("creak", _nut_seat(k).origin, -4.0, 0.05, 1.5)
+	if int(before * 5.0) != int(nuts[k] * 5.0):
+		Sfx.play3d("tick", _nut_seat(k).origin, -8.0)
+	_changed()
+
+
+func pull_wheel() -> void:
+	if not can_pull():
+		return
+	hub = "empty"
+	var w := SpareWheel.make_flat()
+	w.name = "FlatWheel"
+	get_tree().get_first_node_in_group("world_root").add_child(w)
+	var at := _ground(c.global_transform * Vector3(side() * 1.95, 0.0, -Camper.WHEELBASE - 1.25))
+	w.global_transform = Transform3D(c.global_basis.orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5), at + Vector3.UP * 0.30)
+	w.reset_physics_interpolation()
+	Sfx.play3d("hit_soft", wheel_centre(), 0.0)
+	_changed()
+
+
+func fit_wheel(p, item) -> void:
+	if not can_fit(item):
+		return
+	var own: bool = item.kind == "van_wheel"
+	if p != null and p.held == item:
+		p.drop_held()
+	item.queue_free()
+	hub = "wheel"
+	if not own:
+		c.spare_available = false
+		spare_out = false
+	Sfx.play3d("hit_metal_heavy", wheel_centre(), -4.0)
+	_changed()
+
+
+func take_spare(p) -> void:
+	var wheel := SpareWheel.new()
+	wheel.name = "OpeningSpareWheel"
+	get_tree().get_first_node_in_group("world_root").add_child(wheel)
+	wheel.global_position = c.global_transform * Vector3(0, 0.9, 4.1)
+	spare_out = true
+	p.pick_up(wheel)
+	_changed()
+
+
+## Off the jack with a thump: the handbrake let go, or the van was moved.
+func fall_off() -> void:
+	var was := raised
+	raised = 0.0
+	Sfx.play3d("bang", wheel_centre(), 2.0)
+	Sfx.play3d("hit_metal_heavy", _spot_at, 0.0)
+	Hearing.emit(c.global_position, Hearing.DOOR, "thump")
+	_leave_jack(true)
+	_settle()
+	if not c.freeze:
+		c.apply_impulse(Vector3.DOWN * 900.0 * was, wheel_centre() - c.global_position)
+	_changed()
+
+
+## The jack stays on the road where it stood, a loose thing again.
+func _leave_jack(tipped: bool) -> void:
+	if not jack_placed():
+		return
+	var out := c.global_basis.orthonormalized().x * jack_side
+	jack.unstow()
+	jack.call("pose", JACK.FOLDED, 0.0)
+	var b := _spot.global_basis
+	if tipped:
+		b = b * Basis(Vector3.RIGHT, PI * 0.5)
+	jack.global_transform = Transform3D(b, _ground(_spot_at + out * 0.75) + Vector3.UP * 0.15)
+	jack.linear_velocity = Vector3.ZERO
+	jack.reset_physics_interpolation()
+
+
+## Let the physics find the van's new stance; the handbrake freezes it again.
+func _settle() -> void:
+	c.freeze = false
+	c.sleeping = false
+	c._parked_t = 0.0
+
+
+func _changed() -> void:
+	if active and hub == "wheel" and raised <= 0.0 and nuts.max() <= 0.0:
+		c.tyre_flat = false
+		c.wheel_off = false
+		Sfx.play3d("latch", c.global_position, -4.0)
+	c.tyre_stage = stage()
+	c.refresh_tyre_visuals()
+
+
+## The old six steps, for the story, the saves and the tests that read them.
+func stage() -> int:
+	if not c.tyre_flat:
+		return 0
+	if hub == "wheel":
+		return 5
+	if hub == "empty":
+		return 4
+	if raised >= HIGH:
+		return 3 if nuts_off() == NUTS else 2
+	return 1 if spare_out or jack_placed() else 0
+
+
+## Camper's flat was changed from outside (a puncture, a load, the menu, Naresh).
+func sync() -> void:
+	if not c.tyre_flat:
+		if active or raised > 0.0:
+			if raised > 0.0:
+				_settle()
+			active = false
+			hub = "wheel"
+			raised = 0.0
+			nuts.fill(0.0)
+			_piled = false
+		if not c.spare_available:
+			spare_out = false
+	elif not active:
+		active = true
+		hub = "empty" if c.wheel_off else "flat"
+		nuts.fill(1.0 if c.wheel_off else 0.0)
+		_fall.fill(1.0)
+		_piled = false
+		raised = 0.0
+
+
+## The wheel torn off by the ramp, whatever was going on before.
+func torn_off() -> void:
+	active = false
+
+
+## Both tools on their clamps (new ones if they are lost).
+func tools_home() -> void:
+	if not _alive(jack):
+		jack = JACK.new()
+		jack.name = "VanJack"
+		_jack_clamp.add_child(jack)
+	if not _alive(brace):
+		brace = BRACE.new()
+		brace.name = "VanWheelBrace"
+		_brace_clamp.add_child(brace)
+	if jack.stowed_in != _jack_clamp:
+		jack.stow(_jack_clamp)
+	if brace.stowed_in != _brace_clamp:
+		brace.stow(_brace_clamp)
+	jack.call("pose", JACK.FOLDED, 0.0)
+	brace.call("show_in_hand", true)
+
+
+# --- each tick ------------------------------------------------------------------
+
+## The radius the van stands on at this wheel now.
+func standing_radius() -> float:
+	if hub == "flat":
+		return Camper.WHEEL_RADIUS * 0.76
+	return Camper.WHEEL_RADIUS * (0.5 if hub == "empty" else 1.0)
+
+
+## How far the jack holds the wheel's centre over where it would stand.
+func rise() -> float:
+	if raised <= 0.0:
+		return 0.0
+	var r := standing_radius()
+	return maxf(lerpf(_base_r, CLEAR, _shown()), r) - r
+
+
+## Lifts a little with each turn of the crank, not in one glide.
+func _shown() -> float:
+	var w := raised * TURNS
+	return clampf((floorf(w) + smoothstep(0.0, 1.0, w - floorf(w))) / TURNS, 0.0, 1.0)
+
+
+func wheel_centre() -> Vector3:
+	return c._wheel_meshes[c.flat_index()].global_position
+
+
+func tick(delta: float, speed: float) -> void:
+	_tools(delta)
+	if jack_placed():
+		var moved := c.global_position.distance_to(_van_at) > 0.35
+		if raised > 0.0 and (moved or speed > 0.8 or (not c.parking_brake and raised > 0.2)):
+			fall_off()
+		elif raised <= 0.0 and moved:
+			_leave_jack(false)
+	_pose_van()
+	if jack_placed():
+		_pose_spot()
+		var gap := (c._body_root.global_transform * Vector3(jack_side * 0.98, POINT_Y, JACK_Z)).y - _spot_at.y
+		jack.call("pose", gap - (0.0 if raised > 0.0 else 0.03), raised * TURNS * TAU)
+	_place_areas()
+	_draw_nuts(delta, speed)
+	if active and hub == "flat" and speed > 0.6:
+		_flat_roll += speed * delta
+		if _flat_roll > TAU * Camper.WHEEL_RADIUS * 0.76:       # the slack side comes round
+			_flat_roll = 0.0
+			Sfx.play3d("hit_soft", wheel_centre(), clampf(-8.0 + speed, -8.0, 4.0), 0.1, 0.7)
+			if not c.freeze:
+				c.apply_impulse(c.global_basis.y * 260.0, wheel_centre() - c.global_position)
+
+
+## A tool gone for good (an old save, a fall out of the world) is back on its clamp.
+func _tools(delta: float) -> void:
+	if is_instance_valid(jack) and is_instance_valid(brace):
+		_missing_t = 0.0
+		return
+	_missing_t += delta
+	if _missing_t < 0.5:
+		return
+	_missing_t = 0.0
+	if not is_instance_valid(jack):
+		jack = JACK.new()
+		jack.name = "VanJack"
+		_jack_clamp.add_child(jack)
+		jack.stow(_jack_clamp)
+	if not is_instance_valid(brace):
+		brace = BRACE.new()
+		brace.name = "VanWheelBrace"
+		_brace_clamp.add_child(brace)
+		brace.stow(_brace_clamp)
+
+
+func _pose_van() -> void:
+	if raised <= 0.0:
+		if _tilted:
+			_tilted = false
+			c._body_root.rotation = Vector3.ZERO
+			c._body_root.position = Vector3(0, Camper.BODY_Y, 0)
+		return
+	_tilted = true
+	# this corner up most, its neighbours a third of it, the far one down a touch
+	var lift := (CLEAR - _base_r + 0.04) * _shown()
+	c._body_root.position = Vector3(0, Camper.BODY_Y + lift * 0.35, 0)
+	c._body_root.rotation = Vector3(lift * 0.325 / Camper.WHEELBASE, 0, jack_side * lift * 0.325)
+
+
+func _place_areas() -> void:
+	var b := c.global_basis.orthonormalized()
+	var out := b.x * side()
+	_switch(_wheel_area, active)
+	_switch(_jack_area, active or jack_placed())
+	if active:
+		_wheel_area.global_transform = Transform3D(b, wheel_centre())
+	if active or jack_placed():
+		var js := jack_side if jack_placed() else side()
+		var at := _spot_at if jack_placed() else c.global_transform * Vector3(js * 1.0, -0.72, JACK_Z)
+		_jack_area.global_transform = Transform3D(b, at + b.x * js * 0.27 + b.y * 0.25)
+	for k in NUTS:
+		var on := active and hub != "empty" and (nuts[k] < 1.0 if hub == "flat" else nuts[k] > 0.0)
+		_switch(_nut_areas[k], on)
+		if on:
+			_nut_areas[k].global_transform = Transform3D(b, _nut_seat(k).origin + out * 0.03)
+
+
+func _switch(a: Area3D, on: bool) -> void:
+	var layer := 4 if on else 0
+	if a.collision_layer != layer:
+		a.collision_layer = layer
+
+
+## Where nut k sits when tight (world), turned with the wheel. +X points out.
+func _nut_seat(k: int) -> Transform3D:
+	var holder := c._wheel_meshes[c.flat_index()]
+	var ang := TAU * (k + 0.5) / NUTS
+	var b := holder.global_basis.orthonormalized()
+	var at := holder.global_position + b * Vector3(side() * NUT_OUT, sin(ang) * NUT_RING, cos(ang) * NUT_RING)
+	return Transform3D(b * Basis(Vector3.UP, PI) if side() < 0.0 else b, at)
+
+
+func _draw_nuts(delta: float, speed: float) -> void:
+	_work_t = maxf(0.0, _work_t - delta)
+	var working := active and _work_t > 0.0 and _work_nut >= 0
+	_look.visible = working
+	if _alive(brace):
+		brace.call("show_in_hand", not working)
+	# driven off with nuts out: they came along, and lie by the wheel at the next stop
+	if _piled and c.global_position.distance_to(_pile_van) > 1.5:
+		_piled = false
+	if active and not _piled and speed < 0.3:
+		_lay_pile()
+	for k in NUTS:
+		var node := _nut_nodes[k]
+		_studs[k].visible = active
+		if not active:
+			node.visible = false
+			continue
+		var seat := _nut_seat(k)
+		var out := seat.basis.x
+		_studs[k].global_transform = Transform3D(seat.basis * Basis(Vector3.BACK, PI * 0.5), seat.origin - out * 0.04)
+		if nuts[k] < 1.0:
+			node.visible = true
+			var turned := Basis(Vector3.RIGHT, nuts[k] * TAU * 3.0)
+			node.global_transform = Transform3D(seat.basis * turned, seat.origin + out * 0.06 * nuts[k])
+			if working and k == _work_nut:
+				_look.global_transform = Transform3D(seat.basis * turned, seat.origin + out * (0.06 * nuts[k] - 0.02))
+			continue
+		# off: down to the little heap beside the wheel (new ones wait in your pocket)
+		node.visible = _piled and not c.wheel_off
+		_fall[k] = minf(1.0, _fall[k] + delta / 0.35)
+		var from := seat.origin + out * 0.06
+		var at := from.lerp(_pile[k], _fall[k])
+		at.y = lerpf(from.y, _pile[k].y, _fall[k] * _fall[k])
+		node.global_transform = Transform3D(Basis(Vector3.UP, k * 1.3) * Basis(Vector3.BACK, PI * 0.5 * _fall[k]), at)
+
+
+func _lay_pile() -> void:
+	_piled = true
+	_pile_van = c.global_position
+	for k in NUTS:
+		var a := k * 2.4
+		var r := 0.03 + 0.022 * k
+		_pile[k] = _ground(c.global_transform * Vector3(side() * 1.55 + cos(a) * r, 0.0, -Camper.WHEELBASE - 0.55 + sin(a) * r)) + Vector3.UP * 0.02
+
+
+## The ground you see at this spot.
+func _ground(at: Vector3) -> Vector3:
+	var g := c._on_ground(at)
+	return g + Vector3.UP * c._road_raise(g)
+
+
+# --- saves and tests ------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	return {"hub": hub, "nuts": nuts.duplicate(), "raised": raised, "spare_out": spare_out,
+		"jack_side": jack_side, "base_r": _base_r}
+
+
+## After Camper's own flags are back. `old_stage`: a save from before the nuts.
+func from_dict(d: Dictionary, old_stage: int) -> void:
+	active = false
+	raised = 0.0
+	spare_out = false
+	sync()
+	if not c.tyre_flat:
+		hub = "wheel"
+		nuts.fill(0.0)
+	elif d.is_empty():
+		spare_out = old_stage >= 1 and old_stage < 5 and c.spare_available and not c.wheel_off
+		if old_stage >= 4 and not c.wheel_off:
+			hub = "wheel" if old_stage == 5 else "empty"
+			nuts.fill(1.0)
+	else:
+		hub = String(d.get("hub", hub))
+		var list: Array = d.get("nuts", [])
+		for k in mini(list.size(), NUTS):
+			nuts[k] = float(list[k])
+		raised = float(d.get("raised", 0.0))
+		spare_out = bool(d.get("spare_out", false))
+	jack_side = float(d.get("jack_side", side()))
+	_base_r = float(d.get("base_r", standing_radius()))
+	c.tyre_stage = stage()
+	c.refresh_tyre_visuals()
+	# a save made mid-lift: the jack itself comes back with the items (put_tool)
+
+
+## "jack", "brace" or "spot" while a tool hangs or stands on the van, else "".
+func slot_of(it: Node) -> String:
+	if it == null or not it is Carryable:
+		return ""
+	var s := (it as Carryable).stowed_in
+	if s == null:
+		return ""
+	return "jack" if s == _jack_clamp else ("brace" if s == _brace_clamp else ("spot" if s == _spot else ""))
+
+
+func put_tool(it: Carryable, where: String) -> void:
+	match where:
+		"jack": it.stow(_jack_clamp)
+		"brace": it.stow(_brace_clamp)
+		"spot":
+			var r := _base_r
+			_put_spot()
+			_base_r = r
+			it.stow(_spot)
+
+
+## Any loaded jack or brace is this van's; without the jack nothing is held up.
+func adopt_tools() -> void:
+	for n in get_tree().get_nodes_in_group("carryable"):
+		var it := n as Carryable
+		if not _alive(it):
+			continue
+		if it.kind == "jack":
+			jack = it
+		elif it.kind == "wheel_brace":
+			brace = it
+	if raised > 0.0 and not jack_placed():
+		raised = 0.0
+	_changed()
+
+
+## Where to aim (world): "nut0".."nut4", "wheel", "jack", "jack_clamp",
+## "brace_clamp", "spare".
+func point(what: String) -> Vector3:
+	if what.begins_with("nut"):
+		return _nut_seat(clampi(int(what.trim_prefix("nut")), 0, NUTS - 1)).origin
+	match what:
+		"jack":
+			var js := jack_side if jack_placed() else side()
+			return c.global_transform * Vector3(js * 1.35, -0.50, JACK_Z)
+		"jack_clamp": return c._body_root.global_transform * Vector3(-0.46, 1.55, 3.20)
+		"brace_clamp": return c._body_root.global_transform * Vector3(0.62, 1.60, 3.20)
+		"spare": return c._body_root.global_transform * Vector3(0, 2.05, 3.25)
+	# off the middle, so the nuts' own zones are not in the way
+	return wheel_centre() + c.global_basis.orthonormalized() * Vector3(side() * 0.17, 0.0, -0.30)
+
+
+## The way to stand off from the van at the wheel.
+func outward() -> Vector3:
+	return c.global_basis.orthonormalized().x * side()
+
+
+func state() -> Dictionary:
+	return {"active": active, "hub": hub, "nuts_off": nuts_off(), "raised": raised, "jack_placed": jack_placed(),
+		"spare_out": spare_out, "side": side(), "stage": stage()}

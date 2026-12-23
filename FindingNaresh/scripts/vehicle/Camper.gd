@@ -95,7 +95,9 @@ var _steer := 0.0
 var _wheels: Array[VehicleWheel3D] = []
 var _wheel_meshes: Array[Node3D] = []
 var _teleport_hold := 0.0            ## s after a teleport before it may freeze again
-var _wheel_spin := 0.0
+var _wheel_spin := 0.0             ## rad rolled by a round wheel, from the ground covered and nothing else
+var _spins: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _roll_from := Vector3.INF      ## where the van was when the wheels were last turned
 var _needles := {}                 ## "nav_label" and "temp" (CabPanel's needle): the checks read them
 var cab: Node3D                    ## the dash, its buttons and the roof lamp (CabPanel.gd)
 var cab_light_on := false
@@ -144,16 +146,22 @@ var _pour_t := 0.0
 var coolant_added := 0.0
 var _stood := 0.0                  ## s since the leaking engine was switched off
 var coolant := 1.0                 ## 0..1 of the cooling system's fill; the split hose drains it
-## Opening puncture: one front-left wheel, one spare, a short physical swap.
+## A puncture is a front wheel, either side; the ramp takes the front left one off
+## (flat_index). The change itself, by hand, is TyreChange.gd.
 var tyre_flat := false
 ## The ramp jump's landing: the front-left wheel gone, the van on its hub. The
-## tyre service works as for a flat, from the jack, with no nuts to undo; it
+## wheel change works as for a flat, with no nuts to undo; it
 ## needs new nuts (`nuts_found`) from the far hut's toolbox.
 var wheel_off := false
 var nuts_found := false
-var _bare_hub: Node3D
+var _bare_hub: Node3D               ## the front left one; _hubs has both front wheels
+var _hubs: Array[Node3D] = []
+var tyre: Node3D                    ## TyreChange.gd: jack, brace, nuts and what is on the hub
+const FLAT_LOCK := 0.42             ## rad the flat drags the front wheels round to its own side
+const FLAT_CRAWL := 2.6             ## m/s: all the engine manages against a flat
+const FLAT_BRAKE := 60.0            ## drag of the flat above a crawl
 var spare_available := true
-var tyre_stage := 0                 ## 0 spare, 1 jack, 2 nuts, 3 flat off, 4 spare on, 5 jack down
+var tyre_stage := 0                 ## told by TyreChange: 0 spare, 1 jack, 2 nuts, 3 flat off, 4 wheel on, 5 nuts and jack down
 var tyre_work := 0.0
 var _spare_mesh: Node3D
 const COOLANT_DRAIN := 0.03        ## per second through the split hose (engine running)
@@ -204,6 +212,10 @@ func _ready() -> void:
 	add_child(attack)
 	_audio = EngineAudio.new()
 	add_child(_audio)
+	for f: String in ["res://scripts/vehicle/VanDamage.gd", "res://scripts/vehicle/FillerGauge.gd"]:
+		if ResourceLoader.exists(f):
+			var part: Node = (load(f) as GDScript).new()
+			add_child(part)
 
 
 # --- construction --------------------------------------------------------------
@@ -258,6 +270,9 @@ func _build_wheels() -> void:
 		for k in 5:         # dark holes round the hub: you can see it turn
 			var ha := TAU * k / 5.0
 			holder.add_child(Build.cyl(0.035, 0.32, tyre, Vector3(side * 0.03, sin(ha) * 0.145, cos(ha) * 0.145), Vector3(0, 0, 90), 6, "HubHole"))
+		for k in 5:
+			var na := TAU * (k + 0.5) / 5.0
+			holder.add_child(Build.cyl(0.027, 0.04, tyre, Vector3(side * 0.21, sin(na) * 0.145, cos(na) * 0.145), Vector3(0, 0, 90), 6, "Nut%d" % k))
 		_wheel_meshes.append(holder)
 
 
@@ -620,8 +635,10 @@ func _build_seats() -> void:
 
 		# The prompt volume sits just outside the door so the ray can reach it.
 		var area := Build.interact_area(
-			Vector3(0.7, 1.8, 1.6),
-			Vector3(sx * 2.35, 1.40, -1.80),
+			# above the wheel arch and close to the door: lower and thicker, it
+			# caught the look of someone working on the wheel below
+			Vector3(0.30, 1.20, 1.6),
+			Vector3(signf(sx) * 1.27, 1.74, -1.80),
 			"Sit in the %s seat" % ("driver's" if role == "driver" else "passenger"),
 			func(p: PlayerRig): _try_seat(p, role),
 			"SeatPrompt_" + role)
@@ -669,7 +686,7 @@ func _build_service() -> void:
 			if fuel >= FUEL_CAPACITY - 0.1:
 				return "Tank is full"
 			return ""
-		return "Fuel filler  -  %d of %d L. Bring a fuel can." % [int(fuel), int(FUEL_CAPACITY)])
+		return "Fuel filler")
 	inlet.set_meta("hold_fn", func(_p, dt: float):
 		var d := _nearby_fuel_drum()
 		if d != null and fuel < FUEL_CAPACITY - 0.1:
@@ -822,40 +839,61 @@ func _build_service() -> void:
 		_body_root.add_child(area)
 
 
-func puncture() -> void:
+## `drags`: ripped open, it hauls the van round to its side and nobody drives on
+## (the nail road). A creature's slow puncture still lets you limp away.
+var flat_drags := true
+## `over`: what it ran over (world); the front wheel nearer to it goes. Else the right.
+func puncture(drags := true, over := Vector3.INF) -> void:
 	if tyre_flat:
 		return
+	flat_drags = drags
+	flat_left = over.is_finite() and to_local(over).x < 0.0
 	tyre_flat = true
 	refresh_tyre_visuals()
-	Sfx.play3d("hit_metal_heavy", global_position + global_transform.basis * Vector3(-1.0, 0, -WHEELBASE), 2.0)
-	for pl in get_tree().get_nodes_in_group("player"):
-		pl.say("A tyre bursts. The van pulls left and struggles for speed. Park with the handbrake, then take the spare off the rear door.", 7.0)
+	var at := _wheels[flat_index()].global_position
+	Sfx.play3d("bang", at, 8.0)
+	Sfx.play3d("hit_metal_heavy", at, 2.0)
+	Hearing.emit(at, Hearing.DOOR, "thump")
+
+
+## The wheel in trouble, always a front one: the punctured side, the ramp's left. The van
+## pulls towards it (the user, 2026-12-23: left flat, left; right flat, right).
+var flat_left := false
+func flat_index() -> int:
+	return 0 if wheel_off or flat_left else 1
 
 
 ## The landing: the wheel's off and gone. See `RampJump`.
 func snap_wheel() -> void:
 	tyre_flat = true
 	wheel_off = true
-	tyre_stage = 1
 	tyre_work = 0.0
+	tyre.torn_off()
 	refresh_tyre_visuals()
 
 
+## Call after changing tyre_flat / wheel_off / spare_available.
 func refresh_tyre_visuals() -> void:
+	tyre.sync()
+	tyre_stage = tyre.stage()
 	_apply_grip()
-	var r := WHEEL_RADIUS * (0.78 if tyre_flat else 1.0)
-	if wheel_off and tyre_stage < 5:
-		r = WHEEL_RADIUS * 0.5          # down on the bare hub
-	_wheels[0].wheel_radius = r
-	# from stage 5 the round spare is on the hub, the van still on the jack
-	_wheel_meshes[0].scale = Vector3(1.0, 0.76, 0.76) if tyre_flat and tyre_stage < 5 else Vector3.ONE
-	_wheel_meshes[0].visible = tyre_stage != 4 and not (wheel_off and tyre_stage < 5)
-	if _bare_hub != null:
-		_bare_hub.visible = wheel_off and tyre_stage < 5
-	_spare_mesh.visible = spare_available and (tyre_stage == 0 or wheel_off)
-	var jack := _body_root.get_node_or_null("WheelJack") as Node3D
-	if jack != null:
-		jack.visible = tyre_flat and tyre_stage >= 2
+	var hub: String = tyre.hub
+	for i in 2:
+		var mine := i == flat_index() and tyre_flat
+		var r := WHEEL_RADIUS
+		if mine and hub == "flat":
+			r *= 0.78
+		elif mine and hub == "empty":
+			r *= 0.5          # down on the bare hub
+		_wheels[i].wheel_radius = r
+		var holder := _wheel_meshes[i]
+		holder.visible = not (mine and hub == "empty")
+		_hubs[i].visible = mine and hub == "empty"
+		# the rubber sags and bulges, the steel in it stays round
+		(holder.get_node("Tyre") as Node3D).scale = Vector3(0.76, 1.1, 0.76) if mine and hub == "flat" else Vector3.ONE
+		for k in 5:           # the ones being worked on are TyreChange's
+			(holder.get_node("Nut%d" % k) as Node3D).visible = not mine
+	_spare_mesh.visible = spare_available and not tyre.spare_out
 
 
 ## A wet road (the storm): every tyre grips less, so gusts shove the van
@@ -871,113 +909,54 @@ func _apply_grip() -> void:
 	var mul := lerpf(1.0, WET_GRIP, wet)
 	for i in _wheels.size():
 		var dry := 3.1 if i < 2 else 3.6
-		if i == 0 and tyre_flat:
+		if i == flat_index() and tyre_flat:
 			dry = 0.7 if wheel_off else 1.0
 		_wheels[i].wheel_friction_slip = dry * mul
 
 
-## The punctured wheel comes off as a real, carryable thing, dropped by the hub.
-func _drop_flat_wheel() -> void:
-	var w := SpareWheel.make_flat()
-	w.name = "FlatWheel"
-	get_tree().get_first_node_in_group("world_root").add_child(w)
-	# lying flat just behind the wheel arch, out of the way of the hub
-	w.global_transform = Transform3D(global_basis * Basis(Vector3.RIGHT, PI * 0.5),
-		global_transform * Vector3(-2.1, 0.5, -WHEELBASE + 1.5))
-	w.reset_physics_interpolation()
-
-
-func _tyre_parked() -> bool:
-	return linear_velocity.length() < 0.8 and parking_brake
-
-
 func _build_tyre_service() -> void:
-	var spare := Build.interact_area(Vector3(0.9, 1.0, 0.9), Vector3(0, 2.05, 3.25), "", func(p):
-		if tyre_flat and tyre_stage == 0 and spare_available and _tyre_parked():
-			var wheel := SpareWheel.new()
-			wheel.name = "OpeningSpareWheel"
-			get_tree().get_first_node_in_group("world_root").add_child(wheel)
-			wheel.global_position = global_transform * Vector3(0, 0.9, 4.1)
-			p.pick_up(wheel)
-			tyre_stage = 1
-			_spare_mesh.visible = false, "SpareMount")
+	var spare := Build.interact_area(Vector3(0.9, 0.9, 0.5), Vector3(0, 2.10, 3.15), "", func(p):
+		if _spare_ready():
+			tyre.take_spare(p), "SpareMount")
 	spare.set_meta("prompt_fn", func(_p) -> String:
-		return "Take the spare wheel" if tyre_flat and tyre_stage == 0 and spare_available and _tyre_parked() else "")
+		return "Take the spare wheel" if _spare_ready() else "")
 	spare.set_meta("blocked_fn", func() -> String:
-		if tyre_flat and tyre_stage == 0 and not spare_available:
-			return "No spare on the back: the flat stays until you find another wheel"
-		return "Park and set the handbrake before changing the wheel" if tyre_flat and tyre_stage == 0 and not _tyre_parked() else "")
-	# puzzle #3: a spare from the barn maze's chest goes on the empty mount
+		return "No spare on the back" if tyre_flat and not spare_available else "")
+	# back onto the empty mount: one not needed after all, or (puzzle #3) the
+	# spare from the barn maze's chest
 	spare.set_meta("held_prompt_fn", func(_p, item) -> String:
-		return "Hold to mount the spare on the back" if item.kind == "spare_wheel" and not spare_available and not tyre_flat else "")
-	spare.set_meta("held_action", func(p, item, dt: float, _first: bool):
-		if item.kind == "spare_wheel" and not spare_available and not tyre_flat:
-			tyre_work += dt
+		return "Hold to mount the spare on the back" if item.kind == "spare_wheel" and _mount_empty() else "")
+	spare.set_meta("held_action", func(p, item, dt: float, first: bool):
+		if item.kind == "spare_wheel" and _mount_empty():
+			tyre_work = dt if first else tyre_work + dt
 			if tyre_work >= 2.0:
 				p.drop_held()
 				item.queue_free()
 				tyre_work = 0.0
-				tyre_stage = 0
 				spare_available = true
-				refresh_tyre_visuals()
-				p.say("The spare's on the back. One more flat you can fix.", 3.0))
+				tyre.spare_out = false
+				Sfx.play3d("latch", _spare_mesh.global_position, -2.0)
+				refresh_tyre_visuals())
 	_body_root.add_child(spare)
 
-	# the bare hub, for when the wheel has gone off down the road
-	_bare_hub = Build.cyl(WHEEL_RADIUS * 0.5, 0.2, ToonMat.make(Color(0.42, 0.40, 0.38), 0.015, 0.5), Vector3.ZERO, Vector3(0, 0, 90), 12, "BareHub")
-	_bare_hub.visible = false
-	_wheels[0].add_child(_bare_hub)      # on the wheel's node, so it rides the suspension
-	var jack_visual := Build.box(Vector3(0.5, 0.45, 0.55), ToonMat.make(Color(0.90, 0.66, 0.16)), Vector3(-1.30, 0.25, -WHEELBASE), Vector3.ZERO, "WheelJack")
-	jack_visual.visible = false
-	_body_root.add_child(jack_visual)
-	var nuts := Build.interact_area(Vector3(0.7, 0.9, 1.0), Vector3(-1.55, 0.48, -WHEELBASE), "", func(_p):
-		if tyre_flat and tyre_stage == 1 and _tyre_parked():
-			tyre_stage = 4 if wheel_off else 2          # no wheel to take off
-			refresh_tyre_visuals()
-		elif tyre_flat and tyre_stage == 3 and _tyre_parked():
-			tyre_stage = 4
-			refresh_tyre_visuals()
-			_drop_flat_wheel()
-		elif tyre_flat and tyre_stage == 5 and _tyre_parked():
-			tyre_stage = 0
-			tyre_flat = false
-			wheel_off = false
-			refresh_tyre_visuals(), "WheelNuts")
-	nuts.set_meta("prompt_fn", func(_p) -> String:
-		if not tyre_flat or not _tyre_parked(): return ""
-		if tyre_stage == 1: return "Set the jack under the front left sill"
-		if tyre_stage == 2: return "Hold to loosen the wheel nuts"
-		if tyre_stage == 3: return "Pull off the flat wheel"
-		if tyre_stage == 4: return "Bring a wheel here" if wheel_off else "Bring the spare wheel here"
-		if tyre_stage == 5: return "Lower and remove the jack"
-		return "")
-	nuts.set_meta("hold_fn", func(_p, dt: float):
-		if tyre_flat and tyre_stage == 2 and _tyre_parked():
-			tyre_work += dt
-			if tyre_work >= 6.0:
-				tyre_work = 0.0
-				tyre_stage = 3)
-	nuts.set_meta("held_prompt_fn", func(_p, item) -> String:
-		if not tyre_flat or tyre_stage != 4 or not _tyre_parked():
-			return ""
-		if item.kind != "spare_wheel" and item.kind != "van_wheel":
-			return ""
-		if wheel_off and not nuts_found:
-			return "The old nuts sheared off. It needs new ones"
-		return "Hold to fit the wheel" if item.kind == "van_wheel" else "Hold to fit the spare wheel")
-	nuts.set_meta("held_action", func(p, item, dt: float, _first: bool):
-		if tyre_flat and tyre_stage == 4 and (item.kind == "spare_wheel" or item.kind == "van_wheel") and _tyre_parked() and (nuts_found or not wheel_off):
-			tyre_work += dt
-			if tyre_work >= 6.0:
-				var own: bool = item.kind == "van_wheel"
-				p.drop_held()
-				item.queue_free()
-				tyre_work = 0.0
-				tyre_stage = 5
-				if not own:
-					spare_available = false
-				refresh_tyre_visuals())
-	_body_root.add_child(nuts)
+	# the bare hubs, for when the wheel is off
+	for i in 2:
+		var hub := Build.cyl(WHEEL_RADIUS * 0.5, 0.2, ToonMat.make(Color(0.42, 0.42, 0.43), 0.015, 0.5), Vector3.ZERO, Vector3(0, 0, 90), 12, "BareHub")
+		hub.visible = false
+		_wheels[i].add_child(hub)      # on the wheel's node, so it rides the suspension
+		_hubs.append(hub)
+	_bare_hub = _hubs[0]
+	tyre = preload("res://scripts/vehicle/TyreChange.gd").new()
+	add_child(tyre)
+	tyre.setup(self)
+
+
+func _spare_ready() -> bool:
+	return tyre_flat and spare_available and not tyre.spare_out and linear_velocity.length() < 0.8
+
+
+func _mount_empty() -> bool:
+	return not spare_available or bool(tyre.spare_out)
 
 
 ## Nearby unheld FuelDrum resting next to the filler cap (within 2.6 m horizontally)
@@ -1044,8 +1023,8 @@ func naresh_fix_tyre() -> void:
 	if not tyre_flat:
 		return
 	tyre_flat = false
-	tyre_stage = 0
 	tyre_work = 0.0
+	wheel_off = false
 	spare_available = false
 	refresh_tyre_visuals()
 
@@ -1239,6 +1218,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_condition(delta, speed, throttle_in)
 	_update_visuals(delta, speed, fwd_speed)
+	tyre.tick(delta, speed)
 	_update_phone_charger()
 	_check_pedestrians(speed)
 	if attack != null:
@@ -1254,9 +1234,17 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	var lock: float = lerp(STEER_MAX, STEER_MIN, clampf(speed / 24.0, 0.0, 1.0))
 	var target := steer_in * lock
 	var rate := STEER_SPEED if absf(steer_in) > 0.05 else STEER_RETURN
-	_steer = move_toward(_steer, target, rate * lock * delta)
+	# A flat drags the van round to its own side, whatever the driver does; the
+	# steering wheel is pulled round in their hands. Less lock at speed: no roll.
+	var dragged := tyre_flat and not wheel_off and flat_drags
+	var to_flat := -1.0 if flat_index() == 0 else 1.0      # our steering: + is right
+	if dragged and speed > 0.15:
+		var pull := lerpf(FLAT_LOCK, 0.05, clampf((speed - FLAT_CRAWL) / 7.0, 0.0, 1.0))
+		_steer = move_toward(_steer, pull * to_flat + steer_in * 0.05, 1.6 * clampf(speed, 0.0, 1.0) * delta)
+	else:
+		_steer = move_toward(_steer, target, rate * lock * delta)
 	# Godot's `steering` is positive-left; our input is positive-right.
-	steering = -_steer + (0.055 if tyre_flat and speed > 2.0 else 0.0)
+	steering = -_steer + (0.055 if wheel_off and speed > 2.0 else 0.0) - (0.055 * to_flat if tyre_flat and not wheel_off and not flat_drags and speed > 2.0 else 0.0)
 
 	# engine
 	var out := 0.0
@@ -1270,6 +1258,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# nose is -Z, so drive forces are negated here rather than flipping the mesh.
 	if tyre_flat:
 		out *= 0.52
+	if dragged:
+		out *= clampf(1.0 - speed / FLAT_CRAWL, 0.0, 1.0)
 	if attack != null:
 		out *= attack.power()
 	engine_force = -out
@@ -1283,6 +1273,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 		b = BRAKE_FORCE * brake_in * lerpf(1.0, WET_BRAKE, wet)
 	if not engine_on or throttle_in < 0.01:
 		b += IDLE_DRAG
+	if dragged:
+		b += lerpf(3.0, FLAT_BRAKE, clampf((speed - FLAT_CRAWL) / 1.0, 0.0, 1.0))
 	# Drive-away: pulling off (or reversing) with the engine running lets the
 	# handbrake off. Otherwise it holds, and nothing else does: no hidden
 	# auto-hold, so a van left with it off rolls down any slope.
@@ -1380,13 +1372,8 @@ func _grade() -> float:
 	return maxf(0.0, -global_transform.basis.z.y)
 
 
-func _update_visuals(delta: float, speed: float, fwd_speed: float) -> void:
-	# Signed, with a dead zone: a parked van's physics jitter used to keep the
-	# wheels turning slowly forever. Locked by the handbrake, they don't turn.
-	var roll := fwd_speed if absf(fwd_speed) > 0.2 and not freeze and not parking_brake else 0.0
-	_wheel_spin = wrapf(_wheel_spin + roll * delta / WHEEL_RADIUS, 0.0, TAU)
-	for i in _wheel_meshes.size():
-		_wheel_meshes[i].rotation.x = -_wheel_spin
+func _update_visuals(delta: float, speed: float, _fwd_speed: float) -> void:
+	_roll_wheels()
 	_rest_wheels(delta)
 	if _steering_wheel:
 		_steering_wheel.rotation_degrees.z = -rad_to_deg(_steer) * 3.6
@@ -1481,6 +1468,38 @@ searching..."
 	return "%s  %.2f km\n%s\nODO %.1f km" % [String(st["type"]).to_upper(), to.length() * 0.001, dir, odometer * 0.001]
 
 
+## The wheels turn by the ground the van has really covered along its own nose:
+## engine or no engine, forwards or back. Locked by the handbrake they slide.
+## Under ROLL_STEP nothing turns yet, so a standing van's trembling never adds up.
+const ROLL_STEP := 0.004
+
+func _roll_wheels() -> void:
+	if freeze or parking_brake or not _roll_from.is_finite():
+		_roll_from = global_position
+		return
+	var d := -global_transform.basis.z.dot(global_position - _roll_from)
+	if absf(d) < ROLL_STEP:
+		return
+	_roll_from = global_position
+	if absf(d) > 3.0:
+		return                # put somewhere else, not driven
+	_wheel_spin = wrapf(_wheel_spin + d / WHEEL_RADIUS, 0.0, TAU)
+	for i in _spins.size():
+		var r: float = tyre.standing_radius() if i == flat_index() and tyre_flat else WHEEL_RADIUS
+		_spins[i] = wrapf(_spins[i] + d / r, 0.0, TAU)
+
+
+## How a drawn wheel is turned. Set outright: Godot spins the wheel's own node
+## as well, by its own reckoning, and the two together looked like nonsense.
+func _wheel_basis(i: int) -> Basis:
+	var b := global_transform.basis.orthonormalized()
+	if i < 2:
+		b = b * Basis(Vector3.UP, steering)
+	if tyre_flat and i == flat_index() and String(tyre.hub) == "wheel" and tyre.nuts_off() > 0 and linear_velocity.length() > 0.3:
+		b = b * Basis(Vector3.BACK, sin(_spins[i]) * 0.09)      # loose on its studs
+	return b * Basis(Vector3.RIGHT, -_spins[i])
+
+
 ## Draws each wheel standing on the ground you see. The physics wheel stops on
 ## the collider, but the road is drawn a few cm above it, and a frozen van's
 ## wheels are not moved at all. In the air they hang at full reach.
@@ -1489,11 +1508,10 @@ func _rest_wheels(delta: float) -> void:
 	var up := global_transform.basis.y.normalized()
 	for i in _wheels.size():
 		var radius := WHEEL_RADIUS
-		if i == 0 and tyre_stage < 5:
-			if wheel_off:
-				radius *= 0.5            # the bare hub
-			elif tyre_flat:
-				radius *= 0.76
+		var lifted := 0.0
+		if i == flat_index() and tyre_flat:
+			radius = tyre.standing_radius()
+			lifted = tyre.rise()           # hanging, the van on the jack
 		var mount := global_transform * _wheel_anchor[i]
 		var from := mount + up * 0.2
 		var q := PhysicsRayQueryParameters3D.create(from, mount - up * 1.1, collision_mask & ~LevelBuilder.VAN_BLOCK, [get_rid()])
@@ -1506,10 +1524,10 @@ func _rest_wheels(delta: float) -> void:
 			if d < WHEEL_REST + 0.12:
 				drop = maxf(d, -0.05)
 		_wheel_drop[i] = drop if is_nan(_wheel_drop[i]) else lerpf(_wheel_drop[i], drop, 1.0 - exp(-25.0 * delta))
-		var centre := mount - up * _wheel_drop[i]
-		_wheel_meshes[i].global_position = centre
-		if i == 0 and _bare_hub != null:
-			_bare_hub.global_position = centre
+		var centre := mount - up * (_wheel_drop[i] - lifted)
+		_wheel_meshes[i].global_transform = Transform3D(_wheel_basis(i), centre)
+		if i < _hubs.size():
+			_hubs[i].global_transform = Transform3D(_wheel_basis(i) * Basis(Vector3.BACK, PI * 0.5), centre)
 
 
 ## How far the drawn road lies above the ground's collider here (Landscape.build_road).
@@ -1579,6 +1597,9 @@ func _safety_net(delta: float) -> void:
 ## The developer menu's "fix everything": fuel, heat, coolant, leaks, the
 ## battery, a flat tyre, whatever a creature did, and back on its wheels.
 func repair_all() -> void:
+	var dmg := get_node_or_null("VanDamage")
+	if dmg != null:
+		dmg.call("repair_all")
 	fuel = FUEL_CAPACITY
 	temp = TEMP_NORMAL
 	coolant = 1.0
@@ -1590,8 +1611,9 @@ func repair_all() -> void:
 	tyre_flat = false
 	wheel_off = false
 	nuts_found = false
-	tyre_stage = 0
 	spare_available = true
+	tyre.spare_out = false
+	tyre.tools_home()
 	refresh_tyre_visuals()
 	if attack != null:
 		attack.reset()
@@ -1634,6 +1656,7 @@ func snap_visuals() -> void:
 	_parked_t = 0.0
 	_teleport_hold = 1.0
 	_wheel_drop.fill(NAN)
+	_roll_from = Vector3.INF
 	reset_physics_interpolation()
 	for n in find_children("*", "Node3D", true, false):
 		(n as Node3D).reset_physics_interpolation()

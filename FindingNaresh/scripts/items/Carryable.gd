@@ -23,6 +23,8 @@ var pouring := false             ## tipped spout-down at a filler (set by the ho
 var _last_safe := Transform3D()  ## last place it was seen resting, for the safety net
 var _thrown := false             ## thrown and not yet landed: its landing is loud
 var _safe_t := 0.0
+var _v_last := 0.0               ## m/s one tick ago, and ...
+var _v_in := 0.0                 ## ... the faster of the last two ticks: how hard a contact really was
 
 const MAX_SPEED := 30.0          ## m/s; nothing a player does should go faster
 
@@ -136,8 +138,22 @@ func throw_from(p, dir: Vector3) -> void:
 		var d := dir.normalized()
 		d.y = maxf(d.y, -0.15)
 		linear_velocity = d.normalized() * speed + Vector3.UP * 1.8
+		if kind == "rock" and p is PlayerRig:
+			linear_velocity = _lob(p as PlayerRig, dir, speed)
 		_thrown = true
 		angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)) * (1.0 - heaviness())
+
+
+## A rock lands where you look: from the hand to the point under the crosshair, with the arc for its own fall
+## (thrown flat at the middle of a window 3 m off it dropped onto the wall below). Past 8 m it falls short.
+func _lob(p: PlayerRig, dir: Vector3, speed: float) -> Vector3:
+	var eye: Vector3 = p.head.global_position
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + dir.normalized() * 8.0)
+	q.exclude = [p.get_rid(), get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var to: Vector3 = (hit["position"] if not hit.is_empty() else eye + dir.normalized() * 8.0) - global_position
+	var t := maxf(to.length() / speed, 0.05)
+	return to / t + Vector3.UP * 4.9 * t
 
 
 ## A shell is aimed (S3: at the gulls, your partner, the van): it leaves the hand (0.4 m right of and below the eye)
@@ -155,6 +171,8 @@ func _crosshair_dir(p: PlayerRig, dir: Vector3) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_v_in = maxf(_v_last, linear_velocity.length())
+	_v_last = linear_velocity.length()
 	if _clear_of != null:
 		_clear_of_t -= delta
 		if _clear_of_t <= 0.0:
@@ -172,7 +190,7 @@ func _physics_process(delta: float) -> void:
 	var target := Vector3.ZERO
 	var yaw := 0.0
 	for p in holders:
-		target += p.hold_point(self)
+		target += _hold_target(p)
 		yaw += p.yaw
 	target /= holders.size()
 	yaw /= holders.size()
@@ -198,9 +216,7 @@ func _physics_process(delta: float) -> void:
 	linear_velocity = linear_velocity.lerp(desired, clampf(response * delta, 0.0, 1.0))
 
 	# turn to face the same way as the holder, upright - or tipped over to pour
-	var want := Basis(Vector3.UP, yaw)
-	if pouring:
-		want = want * Basis(Vector3.FORWARD, deg_to_rad(-110.0))
+	var want := _hold_basis(yaw)
 	var err := (want * global_transform.basis.orthonormalized().inverse()).get_rotation_quaternion()
 	var ang := err.get_angle()
 	if ang > PI:
@@ -209,11 +225,25 @@ func _physics_process(delta: float) -> void:
 		angular_velocity = angular_velocity.lerp(err.get_axis() * ang * lerpf(10.0, 4.0, h), clampf(10.0 * delta, 0.0, 1.0))
 
 
+## Where this holder wants it, and how it is turned there (the fuel can pours its own way).
+func _hold_target(p) -> Vector3:
+	return p.hold_point(self)
+
+
+func _hold_basis(yaw: float) -> Basis:
+	var want := Basis(Vector3.UP, yaw)
+	if pouring:
+		want = want * Basis(Vector3.FORWARD, deg_to_rad(-110.0))
+	return want
+
+
 ## Knocks and thuds: louder the harder it lands, metal for cans, wood for crates.
 var _last_hit_t := 0
 
 
 func _on_hit(_body: Node) -> void:
+	if _body != null and _body.has_meta("on_hit"):       # glass and the like: told what hit it and how fast
+		(_body.get_meta("on_hit") as Callable).call(self, maxf(_v_in, linear_velocity.length()))
 	var v := linear_velocity.length()
 	var now := GameClock.ms()
 	if (v < 1.5 and not _thrown) or now - _last_hit_t < 150 or stowed_in != null:
@@ -230,6 +260,7 @@ func _on_hit(_body: Node) -> void:
 	match kind:
 		"fuel_can": key = "hit_metal_heavy" if mass > 10.0 else "hit_metal"
 		"crate": key = "hit_wood"
+		"rock": key = "hit_wood_heavy"
 	Sfx.play3d(key, global_position, clampf(-18.0 + v * 3.0, -18.0, 0.0))
 	if holders.is_empty():
 		# a thrown thing lands loudly: throw one to pull a creature away. The

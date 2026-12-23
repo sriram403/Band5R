@@ -17,7 +17,32 @@ static func build(b, root: Node3D) -> void:
 	_garage(root)
 	_tent(b, root)
 	_yard(b, root)
+	# stone under everything that stands: down past the lowest ground at its edges
+	footing(b, root, Vector2(0, 0), Vector2(11.3, 8.3), 0.0)
+	footing(b, root, Vector2(-2.4, 5.2), Vector2(5.6, 2.3), 0.0)
+	footing(b, root, Vector2(-10.0, 1.0), Vector2(6.6, 6.0), 0.0)
 	Build.join(root)
+
+
+## The ground along the edges of a footprint (root-local centre and size),
+## measured from the root: [lowest, highest].
+static func ground_under(b, root: Node3D, at: Vector2, size: Vector2) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	for ix in 5:
+		for iz in 5:
+			var g: float = _g(b, root, at.x + size.x * (ix * 0.25 - 0.5), at.y + size.y * (iz * 0.25 - 0.5)).y
+			lo = minf(lo, g)
+			hi = maxf(hi, g)
+	return Vector2(lo, hi)
+
+
+## A concrete footing under a building, its top at `top`, reaching into the
+## ground below the lowest corner. Nothing built on a slope shows daylight.
+static func footing(b, root: Node3D, at: Vector2, size: Vector2, top: float) -> void:
+	var low := minf(ground_under(b, root, at, size).x, top) - 0.6
+	root.add_child(Build.solid_box(Vector3(size.x + 0.24, top - low, size.y + 0.24), ToonMat.make(Color(0.50, 0.51, 0.54)),
+		Vector3(at.x, (top + low) * 0.5, at.y), Vector3.ZERO, "Footing"))
 
 
 static func _m(c: Color, o := 0.012) -> StandardMaterial3D:

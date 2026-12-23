@@ -2,10 +2,16 @@ class_name TrafficCar
 extends AnimatableBody3D
 
 ## Ordinary traffic (placed from the table in `LevelLayout.TRAFFIC` by
-## `Traffic`). Cars follow one road's sampled centreline, keep left, slow
-## down behind anything in their lane, stop for it when it is close (the van,
-## another car, a person on foot), honk and drive round it, and make a three-point turn
-## at the ends of their patrol. Far from everyone they sleep.
+## `Traffic`). Cars follow one road's sampled centreline, keep left, follow or
+## stop for what is in their lane (the van, another car, a person on foot), toot
+## and drive round it, and make a three-point turn at the ends of their patrol.
+## Far from everyone they sleep.
+## People drive them (the user, 2026-12-23: the road needs watching): slow ones
+## crawl, fast ones come up behind, blink, toot and overtake when the other lane
+## is clear. They look ten times a second, need REACT to see something new and
+## brake no harder than HARD_BRAKE, so pulling out in front of one gets you hit.
+## A hit shoves the van, crumples the car and leaves it standing with its
+## hazards on; then it limps on, or to the verge if it was a hard one.
 
 const CRUISE := 9.0             ## m/s, about 32 km/h
 const TURN_SPEED := 2.4         ## m/s in the three-point turn
@@ -13,7 +19,15 @@ const TURN_SPEED := 2.4         ## m/s in the three-point turn
 ## verge, so a 2.24 m van driven down the middle still passes with room to spare.
 const LANE_OFFSET := 2.4
 const LOOK_AHEAD := 9.0        ## m; anything this close ahead in the lane: stop
-const SLOW_AHEAD := 32.0        ## m; anything this close ahead: half speed
+const REACT := 0.8              ## s before a driver acts on something new
+const HARD_BRAKE := 7.5         ## m/s2, the most a car brakes
+const LOOK_EVERY := 0.1         ## s between a driver's looks at the road
+const FAR := 260.0              ## m from everyone: moved every third tick only
+const VAN_HALF := 3.43          ## the van from bumper to rear doors, half
+const VAN_MID := 0.52           ## m its middle lies ahead of the van's origin
+const CRASH_FROM := 2.8         ## m/s closing (10 km/h): below it just a touch
+enum Temper { NORMAL, SLOW, FAST }
+enum Wreck { NONE, SLIDE, STAND, BACK, REJOIN, ROADSIDE }
 const SLEEP_BEYOND := 600.0     ## m from every player and the van: stand still
 
 var route: Route
@@ -55,6 +69,76 @@ var _wheels: Array[Node3D] = []
 var _wheel_basis: Array[Basis] = []
 var _tails: Array[MeshInstance3D] = []
 static var _brake_mat: Material
+static var _amber_mat: Material
+static var _all: Array[TrafficCar] = []
+static var _van_at_frame := -99  ## the van's sample on `_van_at_route`, shared by all cars
+static var _van_at_route: Route
+static var _van_at := -1
+
+var temper := Temper.NORMAL
+var cruise := CRUISE
+var mass_kg := 1250.0
+var _paint := Color.WHITE
+var _lamps: Array[MeshInstance3D] = []
+var _blinks: Array[MeshInstance3D] = []   ## right front, right rear, left front, left rear
+var _blink := 0                  ## 0 off, 1 right, 2 left, 3 all (hazards)
+var _blink_t := 0.0
+var _braking := false
+var _steer_now := 0.0
+var _pos := Vector3.ZERO         ## where it is put this tick (the body itself follows after the physics step)
+var _way := 1.0                  ## -1 while reversing
+var _look_t := 0.0
+var _looked := false
+var _far := false
+var _skip := 0
+var _near_van := false
+var _top := CRUISE               ## what the road ahead allows
+var _goal := 0.0                 ## where it wants _dodge to be
+var _dodge_v := 0.0
+# what is in its way: node, bumper-to-bumper m, m/s along its way, room to leave
+var _lead: Node3D
+var _lead_gap := INF
+var _lead_v := 0.0
+var _lead_half := 2.0
+var _lead_room := 4.0
+var _lead_t := 0.0
+var _lead_rank := INF
+var _notice := 0.0
+# overtaking: 0 no, 1 blinking, 2 out, 3 going back in, 4 given up, dropping back
+var _over := 0
+var _over_t := 0.0
+var _over_who: Node3D
+var _over_v := 0.0
+var _over_rest := 0.0
+var _follow_t := 0.0
+var _squeeze := 0.0
+# after a crash
+var wreck := Wreck.NONE
+var limping := false
+var _dead := false
+var _wreck_t := 0.0
+var _hit_rest := 0.0
+var _touch_t := 0.0
+var _vel := Vector3.ZERO
+var _spin := 0.0
+var _wp := Vector3.ZERO
+var _wh := Vector3.FORWARD
+var _lat := 0.0
+var _err := 0.0
+var _back_m := 0.0
+var _dents: Node3D
+# the road's frame at _load_frame's sample
+var _fp := Vector3.ZERO
+var _ff := Vector3.FORWARD
+var _fl := Vector3.LEFT
+
+
+func _enter_tree() -> void:
+	_all.append(self)
+
+
+func _exit_tree() -> void:
+	_all.erase(self)
 
 
 func configure(r: Route, a: int, b: int, start: int, way: int) -> void:
@@ -80,12 +164,54 @@ func _ready() -> void:
 			_wheel_basis.append(m.basis)
 		elif m.mesh is BoxMesh and m.position.z > body_half and absf(m.position.y - 0.76) < 0.01:
 			_tails.append(m)
+		elif m.mesh is BoxMesh and m.position.z < -body_half and absf(m.position.y - 0.74) < 0.01:
+			_lamps.append(m)
+	# the parts that never move by themselves become a few meshes
+	var keep: Array = []
+	var moving: Array[MeshInstance3D] = []
+	moving.append_array(_wheels)
+	moving.append_array(_tails)
+	moving.append_array(_lamps)
+	for k in moving.size():
+		moving[k].name = "Part%d" % k
+		keep.append("Part%d" % k)
+	Build.join(self, keep)
+	if _amber_mat == null:
+		_amber_mat = ToonMat.make(Color(1.0, 0.62, 0.18), 0.0, 0.4, Color(1.0, 0.5, 0.1))
+	for sx in [1.0, -1.0]:
+		for sz in [-1.0, 1.0]:
+			var b := Build.box(Vector3(0.12, 0.15, 0.10), _amber_mat,
+				Vector3(float(sx) * (half_width - 0.03), 0.76, float(sz) * (body_half + 0.03)), Vector3.ZERO, "Blinker")
+			b.visible = false
+			add_child(b)
+			_blinks.append(b)
+	_look_t = randf() * LOOK_EVERY
 	_position_on_road()
+
+
+## What sort of driver this is (Traffic, from the table).
+func set_temper(t: int) -> void:
+	temper = t as Temper
+	match temper:
+		Temper.SLOW: cruise = 6.4
+		Temper.FAST: cruise = 21.0
+		_: cruise = 12.0
+	if route != null and route.surface == "gravel":
+		cruise = minf(cruise, 9.0)
+
+
+func _kind() -> String:
+	match temper:
+		Temper.SLOW: return "tractor" if look % 2 == 0 else "truck"
+		Temper.FAST: return "hatch" if look % 2 == 0 else "estate"
+	return KINDS[look % KINDS.size()]
 
 
 ## The body and its collision. A lorry builds its own.
 func _build() -> void:
-	var size := build_body(self, KINDS[look % KINDS.size()], PAINT[(look * 5 + 1) % PAINT.size()])
+	_paint = PAINT[(look * 5 + 1) % PAINT.size()]
+	var size := build_body(self, _kind(), _paint)
+	mass_kg = 1250.0 if size.z < 4.8 else 3500.0
 	body_half = size.z * 0.5
 	half_width = size.x * 0.5
 	var cs := CollisionShape3D.new()
@@ -138,6 +264,25 @@ static func build_body(n: Node3D, kind: String, col: Color) -> Vector3:
 				n.add_child(Build.box(Vector3(w - 0.19, 0.56, 0.10), paint, Vector3(0, 1.13, z), Vector3.ZERO, "Pillar"))
 			if kind == "estate":
 				n.add_child(Build.box(Vector3(1.0, 0.34, 1.3), dark, Vector3(0, 1.67, mid + 0.1), Vector3.ZERO, "RoofBox"))
+		"tractor":                 # and its trailer of straw
+			l = 5.8
+			h = 2.2
+			axles = []
+			var tf := -l * 0.5
+			n.add_child(Build.box(Vector3(0.7, 0.62, 1.4), paint, Vector3(0, 0.98, tf + 0.75), Vector3.ZERO, "Hood"))
+			n.add_child(Build.box(Vector3(1.5, 0.2, 0.18), dark, Vector3(0, 0.74, tf + 0.1), Vector3.ZERO, "Weight"))
+			n.add_child(Build.cyl(0.05, 0.8, dark, Vector3(0.25, 1.65, tf + 0.7), Vector3.ZERO, 8, "Exhaust"))
+			n.add_child(Build.box(Vector3(1.1, 0.7, 1.0), paint, Vector3(0, 0.95, tf + 1.95), Vector3.ZERO, "CabLow"))
+			n.add_child(Build.box(Vector3(1.05, 0.75, 0.95), glass, Vector3(0, 1.68, tf + 1.95), Vector3.ZERO, "CabGlass"))
+			n.add_child(Build.box(Vector3(1.2, 0.1, 1.15), paint, Vector3(0, 2.1, tf + 1.95), Vector3.ZERO, "CabRoof"))
+			n.add_child(Build.box(Vector3(0.12, 0.12, 0.9), dark, Vector3(0, 0.6, tf + 2.9), Vector3.ZERO, "Drawbar"))
+			n.add_child(Build.box(Vector3(w, 0.2, 2.7), dark, Vector3(0, 0.76, l * 0.5 - 1.35), Vector3.ZERO, "Trailer"))
+			n.add_child(Build.box(Vector3(w - 0.1, 0.85, 2.5), ToonMat.make(Color(0.80, 0.79, 0.74)), Vector3(0, 1.28, l * 0.5 - 1.35), Vector3.ZERO, "Straw"))
+			for s in [-1.0, 1.0]:
+				n.add_child(Build.cyl(0.36, 0.22, dark, Vector3(s * 0.62, 0.36, tf + 0.7), Vector3(0, 0, 90), 14, "Wheel"))
+				n.add_child(Build.cyl(0.68, 0.32, dark, Vector3(s * 0.70, 0.68, tf + 2.1), Vector3(0, 0, 90), 18, "BigWheel"))
+				n.add_child(Build.cyl(0.32, 0.34, steel, Vector3(s * 0.71, 0.68, tf + 2.1), Vector3(0, 0, 90), 12, "Hub"))
+				n.add_child(Build.cyl(0.36, 0.22, dark, Vector3(s * 0.74, 0.36, l * 0.5 - 1.2), Vector3(0, 0, 90), 14, "Wheel"))
 		"truck", "tanker", "crane", "van":
 			w = 2.15
 			l = 6.2 if kind != "van" else 4.9
@@ -188,6 +333,8 @@ func _probe_width() -> float:
 
 ## Out on the road, or put away (mood curve): hidden, no collision, no driving.
 func set_active(on: bool) -> void:
+	if on == active:
+		return
 	active = on
 	visible = on
 	collision_layer = 1 if on else 0
@@ -204,33 +351,72 @@ func _physics_process(delta: float) -> void:
 	if _sleep_t <= 0.0:
 		_sleep_t = 0.5
 		_asleep = not _anyone_within(SLEEP_BEYOND)
+		_far = _asleep or not _anyone_within(FAR)
+		if _far and (limping or (wreck == Wreck.ROADSIDE and _wreck_t > 60.0)):
+			_heal()
+		var near := get_tree().get_first_node_in_group("camper") as Camper
+		_near_van = near != null and near.global_position.distance_to(global_position) < 60.0
 	if _asleep:
 		return
+	if _far:
+		_skip += 1
+		if _skip < 3:
+			return
+		_skip = 0
+		delta *= 3.0
+	_look_t -= delta
+	_looked = _look_t <= 0.0
+	if _looked:
+		_look_t = LOOK_EVERY
+	_hit_rest -= delta
+	_horn_tick(delta)
 	var was := speed
-	if _turn >= 0.0:
+	if wreck != Wreck.NONE:
+		_drive_wreck(delta)
+	elif _turn >= 0.0:
 		_drive_turn(delta)
 	else:
 		_drive_lane(delta)
+	if _near_van:
+		_touch_van(delta)
 	_position_on_road()
-	_show_brakes(waiting or _pause > 0.0 or speed < was - 0.5 * delta)
+	if not _far:
+		_show_brakes(waiting or _pause > 0.0 or speed < was - 0.5 * delta)
+		_show_blinkers(delta)
 
 
 func _drive_lane(delta: float) -> void:
 	var stop_at := float(last if direction > 0 else first)
 	var left_m := (stop_at - progress) * float(direction) * Route.SAMPLE_SPACING
-	if left_m < 40.0:
+	if left_m < 110.0:
 		if _turn_at < 0.0:
 			_turn_at = _find_turn(stop_at)
 		left_m = (_turn_at - progress) * float(direction) * Route.SAMPLE_SPACING
-	if _pass.is_empty():
-		waiting = _blocked(LOOK_AHEAD)
-		slowing = not waiting and _blocked(SLOW_AHEAD)
+	if _looked:
+		if _pass.is_empty():
+			_look(left_m)
+		else:
+			waiting = _pass_blocked()
+			slowing = true
+	if _touch_t > 0.0:                # just touched something: stand a moment
+		_touch_t -= delta
+		waiting = true
+	var target := 0.0
+	var rate := 3.0 if temper == Temper.FAST or _over == 2 else 2.0
+	if not _pass.is_empty():
+		target = 0.0 if waiting else 3.2
+		if target < speed:
+			rate = 12.0 if waiting else 5.0
 	else:
-		waiting = _pass_blocked()
-		slowing = true
-	var target := 0.0 if waiting else 3.2 if not _pass.is_empty() else CRUISE * (0.5 if slowing else 1.0)
-	target = minf(target, sqrt(maxf(0.0, 2.0 * 2.5 * left_m)) + 0.15)
-	speed = move_toward(speed, target, (12.0 if waiting else 2.0 if target > speed else 5.0) * delta)
+		target = _follow(delta)
+		if target < speed:
+			rate = _brake_rate
+	var to_end := sqrt(maxf(0.0, 2.0 * 2.5 * left_m)) + 0.15
+	if to_end < target:
+		target = to_end
+		if speed > target:
+			rate = maxf(rate, 5.0)
+	speed = move_toward(speed, target, rate * delta)
 	_held_up(delta)
 	var step := minf(speed * delta, maxf(left_m, 0.0))
 	progress += float(direction) * step / Route.SAMPLE_SPACING
@@ -242,62 +428,418 @@ func _drive_lane(delta: float) -> void:
 			_pass = {}
 			_dodge = 0.0
 			_slope = 0.0
+			_dodge_v = 0.0
+			_goal = 0.0
+			_forget()
 	elif left_m <= 0.05:
 		speed = 0.0
 		_start_turn()
 	else:
-		# whatever is left of a turn's last few centimetres
-		var was := _dodge
-		_dodge = move_toward(_dodge, 0.0, step * 0.12)
-		_slope = (_dodge - was) / step if step > 0.001 else 0.0
+		# sideways only as fast as the wheels can take it there
+		var most := minf(2.2, speed * 0.28)
+		var want := clampf((_goal - _dodge) * 1.3, -most, most)
+		_dodge_v = clampf(move_toward(_dodge_v, want, 4.0 * delta), -most, most)
+		_dodge += _dodge_v * delta
+		_slope = _dodge_v / speed if speed > 0.3 else 0.0
 
 
-## Stood behind something: toot, then try to drive round it.
-func _held_up(delta: float) -> void:
+var _brake_rate := 2.5
+
+
+## The speed the driver wants now, from what they have seen; sets how hard
+## they brake for it. Something new counts only after REACT.
+func _follow(delta: float) -> float:
+	_brake_rate = 2.5
+	var top := _top
+	if _over == 2:
+		top = maxf(_over_v, 4.0) if _dodge < -1.0 else minf(_top, _lead_speed_of(_over_who) + 1.0)
+	elif _over == 4:
+		top = maxf(0.0, _lead_speed_of(_over_who) - 4.0)
+		_brake_rate = 6.0
+	if _touch_t > 0.0:
+		_brake_rate = HARD_BRAKE
+		return 0.0
+	if _lead == null:
+		waiting = false
+		slowing = false
+		_notice = 0.0
+		return top
+	_lead_gap -= (speed - _lead_v) * delta
+	_lead_t += delta
+	if _lead_t < REACT:
+		return minf(top, speed + 0.01)
+	var g := _lead_gap
+	if g < 0.4 and speed > 2.5 and _lead is PlayerRig:
+		(_lead as PlayerRig).knock(_heading * speed * 0.9 + Vector3.UP * 2.5, self)
+		honk()
+		_touch_t = 3.0
+	var need := 0.0
+	var want := top
+	if _lead_v < -1.0:                 # coming at it in its own lane
+		if g / (speed - _lead_v) < 4.5:
+			need = 6.0
+			want = 0.0
+			honk()
+	else:
+		var closing := speed - _lead_v
+		if closing > 0.0:
+			need = closing * closing / (2.0 * maxf(g - _lead_room, 0.3))
+		want = clampf(_lead_v + (g - _lead_room - speed * (0.8 if temper == Temper.FAST else 1.2)) * 0.6, 0.0, top)
+	waiting = _lead_v < 1.0 and g < LOOK_AHEAD
+	if waiting and _lead_v > -1.0 and g < _lead_room + 1.0:
+		want = 0.0
+	slowing = not waiting and want < top - 1.0
+	_notice = _notice + delta if need > 1.2 else maxf(0.0, _notice - delta * 0.5)
+	if want < speed and _notice >= REACT:
+		_brake_rate = clampf(need * 1.25, 2.5, HARD_BRAKE)
+	return minf(want, top)
+
+
+func _lead_speed_of(n: Node3D) -> float:
+	if not is_instance_valid(n):
+		return 0.0
+	if n is TrafficCar:
+		return (n as TrafficCar).speed
+	return maxf(0.0, (n as Camper).linear_velocity.dot(_heading)) if n is Camper else 0.0
+
+
+func _forget() -> void:
+	_lead = null
+	_lead_gap = INF
+	_lead_t = 0.0
+	_notice = 0.0
+	_follow_t = 0.0
+
+
+# --- looking at the road, ten times a second
+
+func _look(left_m: float) -> void:
+	_load_frame(progress)
+	_top = _road_speed()
+	var was := _lead
+	_lead = null
+	_lead_gap = INF
+	_lead_rank = INF
+	for c in _all:
+		if c == self or c.route != route or not c.active:
+			continue
+		var along := (c.progress - progress) * float(direction) * Route.SAMPLE_SPACING
+		if along < -4.0 or along > 120.0:
+			continue
+		var half := c.body_half
+		var wide := c.half_width
+		var room := 3.5
+		var v := c.speed if c.direction == direction else -c.speed
+		if c.wreck != Wreck.NONE or (c._turn >= 0.0 and c._turn_s > 0.01):
+			half += 1.5 if c.wreck == Wreck.NONE else 0.4
+			wide = 2.6 if c.wreck == Wreck.NONE else 1.4
+			room = 7.0
+			v = 0.0
+		_consider(c, along, _lat_of(c._pos, int(c.progress)), half, wide, v, room)
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van != null and van.global_position.distance_to(_pos) < 125.0:
+		var i := _van_sample(van)
+		if i >= 0:
+			var f := _along(i)
+			var nose := -van.global_basis.z
+			var mid := van.global_position + nose * VAN_MID
+			var co := minf(absf(nose.dot(f)), 1.0)
+			var si := sqrt(1.0 - co * co)
+			var v := van.linear_velocity.dot(f)
+			_consider(van, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (mid - route.point(i)).dot(f),
+				_lat_of(mid, i), VAN_HALF * co + 1.12 * si, 1.12 * co + VAN_HALF * si, v, lerpf(7.0, 4.0, clampf(v / 4.0, 0.0, 1.0)))
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null or p.seat != null or p.global_position.distance_to(_pos) > 45.0:
+			continue
+		var i := int(route.nearest(p.global_position.x, p.global_position.z)["index"])
+		if i >= 0 and absf(p.global_position.y - route.point(i).y) < 3.0:
+			_consider(p, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (p.global_position - route.point(i)).dot(_along(i)),
+				_lat_of(p.global_position, i), 0.4, 0.4, 0.0, 3.5)
+	if _lead != was:
+		_lead_t = 0.0 if was == null else minf(_lead_t, REACT * 0.5)      # already watching: quicker
+		_follow_t = 0.0
+		if _lead == null:
+			_notice = 0.0
+	# out of the way of somebody coming head on; else its own business
+	if _lead != null and _lead_v < -1.0 and _lead_t >= REACT and _over < 2:
+		_goal = 1.3
+		return
+	_overtaking(left_m)
+	if _over < 2:
+		_goal = _corner_cut()
+
+
+## Is this thing in the strip it drives in, or wants to? Keeps the most pressing.
+func _consider(n: Node3D, along: float, lat: float, half: float, wide: float, v: float, room: float) -> void:
+	var gap := along - half - body_half
+	if gap < -1.0:
+		return
+	var reach := wide + half_width + 0.25
+	var here := absf(lat - lane_offset - _dodge) < reach
+	if _over >= 2 and n == _over_who:
+		if not here or gap > 2.5:
+			return
+	elif not here and absf(lat - lane_offset - _goal) >= reach:
+		return
+	var rank := gap + v * 2.0
+	if rank < _lead_rank:
+		_lead_rank = rank
+		_lead = n
+		_lead_gap = gap
+		_lead_v = v
+		_lead_half = half
+		_lead_room = room
+
+
+func _along(i: int) -> Vector3:
+	var f := route.forward(i) * float(direction)
+	f.y = 0.0
+	return f.normalized()
+
+
+## Metres left of the road's middle, the way this car goes.
+func _lat_of(p: Vector3, i: int) -> float:
+	var f := _along(i)
+	var d := p - route.point(i)
+	return d.x * f.z - d.z * f.x
+
+
+func _van_sample(van: Camper) -> int:
+	var now := Engine.get_physics_frames()
+	if _van_at_route != route or absi(now - _van_at_frame) > 4:
+		_van_at_frame = now
+		_van_at_route = route
+		var n := route.nearest(van.global_position.x, van.global_position.z)
+		_van_at = int(n["index"]) if float(n["dist"]) < 9.0 else -1
+	return _van_at
+
+
+## As fast as the bends ahead allow, seen early enough to brake for them.
+func _road_speed() -> float:
+	var top := cruise * (0.5 if limping else 1.0)
+	var i := int(progress)
+	var grip := 4.5 if temper == Temper.FAST else 3.0
+	for k in 4:
+		var at := i + direction * (k * 9)
+		var bend := _along(clampi(at, 0, route.point_count() - 1)).angle_to(_along(clampi(at + direction * 8, 0, route.point_count() - 1)))
+		if bend > 0.03:
+			top = minf(top, sqrt(grip * 16.0 / bend + 5.0 * float(k) * 18.0))
+	return maxf(top, 4.0)
+
+
+## Fast drivers cut some right-hand bends, a hand's width over the middle.
+func _corner_cut() -> float:
+	if temper != Temper.FAST or (int(progress) / 60 + look) % 3 != 0:
+		return 0.0
+	var i := clampi(int(progress) + direction * 4, 0, route.point_count() - 1)
+	var j := clampi(i + direction * 8, 0, route.point_count() - 1)
+	var a := _along(i)
+	var b := _along(j)
+	if b.dot(Vector3(a.z, 0.0, -a.x)) > -0.11 or _oncoming(90.0):
+		return 0.0
+	return -1.9
+
+
+# --- overtaking something slow, van or car
+
+func _overtaking(left_m: float) -> void:
+	_over_rest -= LOOK_EVERY
+	_over_t += LOOK_EVERY
+	if _over == 0:
+		_blink = 0
+		var slow_one := _lead != null and _lead_t > REACT and _lead_v > 1.5 and _lead_v < _top - 2.5 \
+			and _lead_gap < speed * 1.6 + 10.0 and not _lead is PlayerRig \
+			and not (_lead is TrafficCar and (_lead as TrafficCar)._over > 0)
+		_follow_t = _follow_t + LOOK_EVERY if slow_one else 0.0
+		if temper == Temper.SLOW or limping or _over_rest > 0.0 or _follow_t < (1.5 if temper == Temper.FAST else 4.0):
+			return
+		_over_who = _lead
+		if _way_clear(left_m):
+			_over = 1
+			_over_t = 0.0
+			_blink = 1
+			if _over_who is Camper:
+				honk()
+		else:
+			_over_rest = 0.5
+		return
+	if not is_instance_valid(_over_who):
+		_over = 3
+	var along := _along_to(_over_who) if _over != 3 else 0.0
+	match _over:
+		1:
+			if _over_t >= 1.6:
+				if _lead == _over_who and _way_clear(left_m):
+					_over = 2
+					_over_t = 0.0
+					_squeeze = 0.0
+					_goal = -(LANE_OFFSET * 2.0 - 0.2)
+				else:
+					_over = 0
+					_over_rest = 1.5
+		2:
+			_over_v = minf(maxf(cruise, _lead_speed_of(_over_who) + 5.0), 24.0)
+			var clear := _lead_half_of(_over_who) + body_half
+			if along < -(clear + 5.0):
+				_over = 3
+				_goal = 0.0
+				_blink = 2
+			elif along > -1.0 and (_over_t > 14.0 or _head_on(_over_v * 2.0 + 20.0, 2.0)):
+				_over = 4
+				_over_t = 0.0
+			elif along > -clear and along < clear and _dodge < -2.0:
+				# it is coming over: toot, move out as far as the verge allows
+				var edge := absf(_side_of(_over_who) - lane_offset - _dodge) - half_width - 1.12
+				_squeeze = _squeeze + LOOK_EVERY if edge < 0.5 else 0.0
+				if _squeeze > 0.6:
+					_goal = -(lane_offset + Landscape.ROAD_HALF + 0.4)
+					honk()
+		4:
+			if along > _lead_half_of(_over_who) + body_half + 2.5:
+				_over = 3
+				_goal = 0.0
+				_blink = 2
+			elif _over_t > 6.0:
+				_over = 2
+				_over_t = 0.0
+		3:
+			_goal = 0.0
+			if absf(_dodge) < 0.3:
+				_over = 0
+				_over_rest = 5.0
+				_blink = 0
+
+
+func _lead_half_of(n: Node3D) -> float:
+	return (n as TrafficCar).body_half if n is TrafficCar else VAN_HALF
+
+
+func _along_to(n: Node3D) -> float:
+	if n is TrafficCar:
+		return ((n as TrafficCar).progress - progress) * float(direction) * Route.SAMPLE_SPACING
+	var mid := n.global_position - n.global_basis.z * VAN_MID
+	return (mid - _pos).dot(_heading)
+
+
+func _side_of(n: Node3D) -> float:
+	return _lat_of(n.global_position, clampi(int(progress + _along_to(n) * float(direction) / Route.SAMPLE_SPACING), 0, route.point_count() - 1))
+
+
+## Straight enough to see, long enough, nobody coming, nobody passing it from
+## behind and a gap to go back into.
+func _way_clear(left_m: float) -> bool:
+	var v := _lead_speed_of(_over_who)
+	var fast := minf(maxf(cruise, v + 5.0), 24.0)
+	var secs := (_lead_gap + 2.0 * _lead_half + 2.0 * body_half + 7.0) / maxf(fast - v, 2.0) + 2.0
+	var far := fast * secs
+	if left_m < far + 60.0:
+		return false
+	var f := _along(int(progress))
+	var k := 10
+	while float(k) * Route.SAMPLE_SPACING < far:
+		if f.dot(_along(clampi(int(progress) + direction * k, 0, route.point_count() - 1))) < 0.86:
+			return false
+		k += 10
+	if _head_on(far, secs):
+		return false
+	var lead_at := _lead_gap + _lead_half + body_half
+	for c in _all:
+		if c == self or c == _over_who or c.route != route or not c.active or c.direction != direction:
+			continue
+		var along := (c.progress - progress) * float(direction) * Route.SAMPLE_SPACING
+		if along > lead_at and along < lead_at + _lead_half + body_half * 2.0 + c.body_half + 14.0:
+			return false
+		if c._over == 2 and along > -60.0 and along < 10.0:
+			return false
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van != null and van != _over_who and _van_sample(van) >= 0:
+		var along := _along_to(van)
+		if along > lead_at and along < lead_at + _lead_half + body_half * 2.0 + VAN_HALF + 14.0:
+			return false
+	return true
+
+
+## Anybody in the other lane whom it would meet within `far` m and `secs` s?
+func _head_on(far: float, secs: float) -> bool:
+	for c in _all:
+		if c == self or c == _over_who or c.route != route or not c.active:
+			continue
+		if c.direction == direction and c._turn < 0.0 and c.wreck == Wreck.NONE:
+			continue
+		var along := (c.progress - progress) * float(direction) * Route.SAMPLE_SPACING
+		if along > -5.0 and along < far + c.speed * secs + 20.0:
+			return true
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or van == _over_who:
+		return false
+	var i := _van_sample(van)
+	if i < 0:
+		return false
+	var v := -van.linear_velocity.dot(_along(i))
+	if v < 0.5 and _lat_of(van.global_position, i) > 1.0:
+		return false
+	var to := (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING
+	# fast drivers cut it fine: you may have to brake for them
+	return to > -5.0 and to < (far + maxf(v, 0.0) * secs) * (0.8 if temper == Temper.FAST else 1.0) + 20.0
+
+
+# --- horn, and driving round what stands there
+
+func honk() -> void:
+	if _toot >= 0.0 or _toot_t > 5.0:
+		return
+	_toot_t = 6.0
+	if _horn == null:
+		_horn = NoiseLoop.new()
+		_horn.kind = NoiseLoop.Kind.HORN
+		_horn.volume_db = -5.0
+		_horn.position = Vector3(0, 0.8, -body_half)
+		add_child(_horn)
+	_toot = 0.0
+
+
+func _horn_tick(delta: float) -> void:
+	_toot_t -= delta
 	if _toot >= 0.0:
 		_toot += delta
 		_horn.target = 1.0 if _toot < 0.18 or (_toot > 0.36 and _toot < 0.56) else 0.0
 		if _toot > 0.6:
 			_toot = -1.0
+			_horn.target = 0.0
+
+
+## Stood behind something: toot, then try to drive round it.
+func _held_up(delta: float) -> void:
 	if not waiting:
 		_wait_t = 0.0
-		_toot_t = 1.5
 		return
 	var b := _blocker()
-	if b == null:
+	if b == null or not _pass.is_empty():
 		return
 	_wait_t += delta
-	_toot_t -= delta
-	if _toot_t <= 0.0:
-		_toot_t = 6.0
-		if _horn == null:
-			_horn = NoiseLoop.new()
-			_horn.kind = NoiseLoop.Kind.HORN
-			_horn.volume_db = -5.0
-			_horn.position = Vector3(0, 0.8, -body_half)
-			add_child(_horn)
-		_toot = 0.0
+	if _wait_t > 1.5 and _toot_t <= 0.0:
+		honk()
 	_try_t -= delta
 	if _wait_t > 3.0 and speed < 0.1 and _try_t <= 0.0:
 		_try_t = 0.7
 		_plan_pass(b)
 
 
-## The van or person right ahead; null if it is another car (queue behind it).
+## The van, a person or a wreck right ahead; null if it is another car (queue behind it).
 func _blocker() -> Node3D:
-	var best: Node3D = null
-	var near := INF
-	for n in _hits(_probe_pose(LOOK_AHEAD), Vector3(_probe_width() + 0.4, 1.1, LOOK_AHEAD), false):
-		var d := n.global_position.distance_to(global_position)
-		if d < near:
-			near = d
-			best = n
-	return null if best is TrafficCar else best
+	if _lead is TrafficCar and (_lead as TrafficCar).wreck == Wreck.NONE:
+		return null
+	return _lead
 
 
 func _plan_pass(b: Node3D) -> void:
-	var v: Variant = b.get("linear_velocity") if b is Camper else b.get("velocity")
-	if v is Vector3 and (v as Vector3).length() > 1.0:
+	var v := Vector3.ZERO
+	if b is Camper:
+		v = (b as Camper).linear_velocity
+	elif b is CharacterBody3D:
+		v = (b as CharacterBody3D).velocity
+	if v.length() > 1.0:
 		return
 	var fr := _frame(progress)
 	var f: Vector3 = fr[1]
@@ -308,8 +850,15 @@ func _plan_pass(b: Node3D) -> void:
 	if b is Camper:
 		var c := absf(b.global_basis.z.normalized().dot(f))
 		var sn := sqrt(maxf(0.0, 1.0 - c * c))
-		hw = 1.15 * c + 2.7 * sn
-		hl = 2.7 * c + 1.15 * sn
+		hw = 1.15 * c + VAN_HALF * sn
+		hl = VAN_HALF * c + 1.15 * sn
+		d -= b.global_basis.z.normalized() * VAN_MID
+	elif b is TrafficCar:
+		var o := b as TrafficCar
+		var oc := absf(o._heading.dot(f))
+		var os := sqrt(maxf(0.0, 1.0 - oc * oc))
+		hw = o.half_width * oc + o.body_half * os
+		hl = o.body_half * oc + o.half_width * os
 	var gap := d.dot(f) - hl - body_half
 	if gap < 1.5:
 		return
@@ -321,7 +870,7 @@ func _plan_pass(b: Node3D) -> void:
 	for side: float in sides:
 		if absf(side) > most:
 			continue
-		if side < 1.0 and _oncoming(gap + 50.0):
+		if side < 1.0 and _oncoming(gap + 110.0):
 			continue
 		_pass = {"from": _dodge, "to": side - lane_offset, "s": 0.0, "in": maxf(gap, 3.0),
 			"out": gap + hl * 2.0 + body_half * 2.0 + 1.0}
@@ -441,6 +990,8 @@ func _start_turn() -> void:
 	_tl = fr[2]
 	_turn = 0.0
 	_turn_s = 0.0
+	_over = 0
+	_blink = 1
 	_dodge = 0.0
 	_slope = 0.0
 	_pause = 1.2
@@ -448,8 +999,8 @@ func _start_turn() -> void:
 
 func _drive_turn(delta: float) -> void:
 	slowing = false
-	waiting = false
 	if _pause > 0.0:
+		waiting = false
 		_pause -= delta
 		speed = 0.0
 		return
@@ -459,14 +1010,17 @@ func _drive_turn(delta: float) -> void:
 	for leg in _legs:
 		leg_start = leg_end
 		leg_end += leg.x
+		_way = leg.z
 		if _turn_s < leg_end - 0.001:
 			break
 	# nobody in the way: the whole sweep before setting off, then what comes next
 	var reach := _turn_len if _turn_s < 0.01 else minf(_turn_s + 3.0, _turn_len)
-	var at := _turn_s + 0.4
-	while at <= reach + 0.4 and not waiting:
-		waiting = not _turn_free(fr, minf(at, reach), false)
-		at += 1.3
+	if _looked:
+		waiting = false
+		var at := _turn_s + 0.4
+		while at <= reach + 0.4 and not waiting:
+			waiting = not _turn_free(fr, minf(at, reach), false)
+			at += 1.3
 	var top := TURN_SPEED
 	if leg_end < _turn_len - 0.01:
 		top = minf(top, sqrt(2.0 * 2.0 * maxf(leg_end - _turn_s, 0.0)) + 0.1)
@@ -485,15 +1039,263 @@ func _drive_turn(delta: float) -> void:
 		_turn = -1.0
 		_turn_at = -1.0
 		direction = -direction
+		_way = 1.0
+		_dodge_v = 0.0
+		_goal = 0.0
+		_forget()
 		var now := _frame(progress)
 		_dodge = (p - (now[0] as Vector3)).dot(now[2]) - lane_offset
 
 
-func _show_brakes(on: bool) -> void:
-	if _brake_mat == null:
-		_brake_mat = ToonMat.make(Color(1.0, 0.1, 0.08), 0.0, 0.4, Color(1.0, 0.06, 0.04))
+# --- crashes
+
+## The van against this car, both as boxes seen from above. Caught just before
+## they meet (at 90 km/h they close 40 cm a tick) and turned into a shove.
+func _touch_van(delta: float) -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null:
+		return
+	var vf := -van.global_basis.z
+	vf.y = 0.0
+	vf = vf.normalized()
+	var mid := van.global_position + vf * VAN_MID
+	var d := mid - _pos
+	if absf(d.y) > 2.8:
+		return
+	d.y = 0.0
+	if d.length_squared() > 144.0:
+		return
+	var h := _wh if wreck != Wreck.NONE else _heading
+	h.y = 0.0
+	h = h.normalized()
+	var hs := Vector3(-h.z, 0.0, h.x)
+	var vs := Vector3(-vf.z, 0.0, vf.x)
+	var best := -INF
+	var n := h
+	for k in 4:
+		var a := h if k == 0 else hs if k == 1 else vf if k == 2 else vs
+		var along := d.dot(a)
+		var gap := absf(along) - body_half * absf(h.dot(a)) - half_width * absf(hs.dot(a)) \
+			- VAN_HALF * absf(vf.dot(a)) - 1.12 * absf(vs.dot(a))
+		if gap > best:
+			best = gap
+			n = a if along >= 0.0 else -a
+	if best > 1.2:
+		return
+	# where they meet: the van's nearest point to the car, then the car's to that
+	var q := mid + vf * clampf(-d.dot(vf), -VAN_HALF, VAN_HALF) + vs * clampf(-d.dot(vs), -1.12, 1.12)
+	var c := q - _pos
+	var p := _pos + h * clampf(c.dot(h), -body_half, body_half) + hs * clampf(c.dot(hs), -half_width, half_width)
+	var mine := _vel if wreck == Wreck.SLIDE else h * speed * (-1.0 if wreck == Wreck.BACK else _way)
+	var arm := p - van.global_position
+	arm.y = 0.0
+	var theirs := van.linear_velocity + van.angular_velocity.cross(arm)
+	var closing := (mine - theirs).dot(n)
+	if closing < 0.25 or best > closing * delta * 1.5 + 0.03:
+		return
+	if van.freeze:
+		if closing < 1.0:
+			speed = 0.0
+			_touch_t = maxf(_touch_t, 1.0)
+			return
+		van.freeze = false
+		van._parked_t = 0.0
+	var push := 1.15 * closing / (1.0 / mass_kg + 1.0 / van.mass)
+	van.sleeping = false
+	van.apply_impulse(n * push, arm * 0.5 + Vector3.UP * -0.3)
+	var after := mine - n * push / mass_kg
+	after.y = 0.0
+	if closing < CRASH_FROM or _hit_rest > 0.0:
+		if wreck == Wreck.SLIDE:
+			_vel = after
+		elif wreck == Wreck.NONE:
+			speed = clampf(after.dot(h), 0.0, speed)
+			_touch_t = 2.0
+			honk()
+		else:
+			speed = 0.0
+		return
+	_hit_rest = 0.8
+	print("[crash] %s and the van, closing %.1f m/s" % [name, closing])
+	var local := van.to_local(Vector3(p.x, van.global_position.y, p.z))
+	var damage := van.get_node_or_null("VanDamage")
+	if damage != null:
+		damage.call("struck", closing, local)
+	else:
+		Sfx.play3d("bang", p, 2.0)
+	_crumple(Vector3((p - _pos).dot(hs), 0.0, -(p - _pos).dot(h)))
+	_dead = _dead or closing > 14.0
+	_vel = after
+	_spin = clampf((p - _pos).cross(-n * push).y / (mass_kg * (body_half * body_half + half_width * half_width) / 3.0) * 0.6, -3.5, 3.5)
+	_wp = _pos
+	_wh = h
+	_set_wreck(Wreck.SLIDE)
+	_turn = -1.0
+	_turn_at = -1.0
+	_pause = 0.0
+	_pass = {}
+	_over = 0
+	_way = 1.0
+	_forget()
+
+
+func _set_wreck(w: Wreck) -> void:
+	wreck = w
+	_wreck_t = 0.0
+	_blink = 3 if w != Wreck.NONE else 0
+	if w == Wreck.STAND:
+		_back_m = randf_range(10.0, 17.0)      # s it stands there first
+
+
+func _drive_wreck(delta: float) -> void:
+	_wreck_t += delta
+	waiting = wreck != Wreck.REJOIN and wreck != Wreck.BACK
+	slowing = false
+	match wreck:
+		Wreck.SLIDE:
+			_vel = _vel.move_toward(Vector3.ZERO, 6.5 * delta)
+			_wp += _vel * delta
+			_wh = _wh.rotated(Vector3.UP, _spin * delta)
+			_spin = move_toward(_spin, 0.0, 3.0 * delta)
+			speed = _vel.length()
+			if _looked:
+				_find_place()
+			if speed < 0.05 and absf(_spin) < 0.05:
+				speed = 0.0
+				_find_place()
+				_set_wreck(Wreck.STAND)
+		Wreck.STAND:
+			speed = 0.0
+			if _wreck_t > 1.0 and _toot_t <= 0.0:
+				honk()
+			if _wreck_t > _back_m and _looked:
+				_wreck_t = _back_m - 1.0          # look again in a second
+				if not _blocked(3.0):
+					_start_rejoin()
+				elif _clear_behind():
+					_set_wreck(Wreck.BACK)
+					_back_m = 3.5
+		Wreck.BACK:
+			if _looked and not _clear_behind():
+				_back_m = 0.0
+			speed = move_toward(speed, 1.2 if _back_m > 0.3 else 0.0, 1.5 * delta)
+			_wp -= _wh * speed * delta
+			_back_m -= speed * delta
+			if _back_m <= 0.3 and speed < 0.1:
+				_find_place()
+				if _blocked(2.5):
+					_set_wreck(Wreck.STAND)
+				else:
+					_start_rejoin()
+		Wreck.REJOIN:
+			var side := (Landscape.ROAD_HALF + 1.5) if _dead else lane_offset
+			if _looked:
+				_touch_t = 0.3 if _blocked(3.0) else 0.0
+			waiting = _touch_t > 0.0
+			speed = move_toward(speed, 0.0 if waiting else 1.6 if _dead else 2.6, (6.0 if waiting else 1.0) * delta)
+			var turn_to := clampf((side - _lat) * 0.3, -0.6, 0.6)
+			_err = move_toward(_err, turn_to, speed * delta / 4.5)
+			_lat += speed * sin(_err) * delta
+			progress = clampf(progress + float(direction) * speed * cos(_err) * delta / Route.SAMPLE_SPACING, float(first), float(last))
+			_load_frame(progress)
+			_wp = _fp + _fl * _lat
+			_wh = _ff * cos(_err) + _fl * sin(_err)
+			var there := absf(side - _lat) < 0.2 and absf(_err) < 0.08
+			if _dead:
+				if there or _wreck_t > 60.0:
+					speed = 0.0
+					_set_wreck(Wreck.ROADSIDE)
+			elif there or (_wreck_t > 60.0 and absf(_err) < 0.7):
+				_dodge = _lat - lane_offset
+				_dodge_v = 0.0
+				_goal = 0.0
+				limping = true
+				_touch_t = 0.0
+				_set_wreck(Wreck.NONE)
+		Wreck.ROADSIDE:
+			speed = 0.0
+
+
+## Where on the road it came to lie, and which way it now points.
+func _find_place() -> void:
+	var i := int(route.nearest(_wp.x, _wp.z)["index"])
+	if i < 0:
+		return
+	var f := route.forward(i)
+	direction = 1 if f.dot(_wh) >= 0.0 else -1
+	progress = clampf(float(i) + (_wp - route.point(i)).dot(f) / Route.SAMPLE_SPACING, float(first), float(last))
+
+
+func _start_rejoin() -> void:
+	_find_place()
+	_load_frame(progress)
+	_lat = (_wp - _fp).dot(_fl)
+	_err = atan2(_wh.dot(_fl), _wh.dot(_ff))
+	_touch_t = 0.0
+	_set_wreck(Wreck.REJOIN)
+
+
+func _clear_behind() -> bool:
+	return _hits(Transform3D(Basis.looking_at(_heading, Vector3.UP), _pos + Vector3.UP * 0.95 - _heading * (body_half + 1.0)),
+		Vector3(half_width * 2.0, 1.1, 2.0), true).is_empty()
+
+
+## The dent: a panel bent up, the bumper hanging, the lamp on that corner dead.
+func _crumple(at: Vector3) -> void:
+	if _dents == null:
+		_dents = Node3D.new()
+		_dents.name = "Dents"
+		add_child(_dents)
+	if _dents.get_child_count() > 8:
+		return
+	var paint := ToonMat.make(_paint)
+	var dark := ToonMat.make(Color(0.13, 0.13, 0.15))
+	var side := 1.0 if at.x >= 0.0 else -1.0
+	var end := 1.0 if at.z >= 0.0 else -1.0
+	var w := half_width * 2.0
+	if absf(at.z) > body_half - 0.7:
+		_dents.add_child(Build.box(Vector3(w * 0.82, 0.05, 0.8), paint, Vector3(side * 0.08, 1.02, end * (body_half - 0.38)), Vector3(end * 24.0, side * 7.0, side * 5.0), "BentPanel"))
+		_dents.add_child(Build.box(Vector3(w * 0.9, 0.16, 0.10), dark, Vector3(side * 0.12, 0.34, end * (body_half + 0.12)), Vector3(0, end * side * 6.0, -side * 11.0), "HangingBumper"))
+		_dents.add_child(Build.box(Vector3(0.5, 0.36, 0.07), dark, Vector3(side * (half_width - 0.35), 0.72, end * (body_half + 0.05)), Vector3(end * 14.0, side * 18.0, 0), "Crushed"))
+		for m in (_lamps if end < 0.0 else _tails):
+			if signf(m.position.x) == side:
+				m.visible = false
+	else:
+		_dents.add_child(Build.box(Vector3(0.06, 0.42, 1.1), paint, Vector3(side * (half_width + 0.03), 0.66, at.z), Vector3(4, side * 7.0, side * 12.0), "BentPanel"))
+		_dents.add_child(Build.box(Vector3(0.07, 0.10, 1.3), dark, Vector3(side * (half_width + 0.04), 0.72, at.z + 0.1), Vector3(5, 0, 0), "Scrape"))
+
+
+## Out of everybody's sight for a while: it has been to the garage.
+func _heal() -> void:
+	limping = false
+	_dead = false
+	if _dents != null:
+		_dents.queue_free()
+		_dents = null
+	for m in _lamps:
+		m.visible = true
 	for m in _tails:
-		m.material_overlay = _brake_mat if on else null
+		m.visible = true
+	if wreck == Wreck.ROADSIDE:
+		_start_rejoin()
+
+
+func _show_blinkers(delta: float) -> void:
+	_blink_t = fmod(_blink_t + delta, 0.7)
+	var lit := _blink_t < 0.38
+	for k in _blinks.size():
+		var on := lit and (_blink == 3 or (_blink == 1 and k < 2) or (_blink == 2 and k >= 2))
+		if _blinks[k].visible != on:
+			_blinks[k].visible = on
+
+
+func _show_brakes(on: bool) -> void:
+	if on != _braking:
+		_braking = on
+		if _brake_mat == null:
+			_brake_mat = ToonMat.make(Color(1.0, 0.1, 0.08), 0.0, 0.4, Color(1.0, 0.06, 0.04))
+		for m in _tails:
+			m.material_overlay = _brake_mat if on else null
 	var steer := 0.0
 	if _turn >= 0.0:
 		steer = -0.5
@@ -501,11 +1303,12 @@ func _show_brakes(on: bool) -> void:
 			steer = 0.5
 	else:
 		steer = clampf(_slope * 0.6, -0.5, 0.5)
+	if absf(steer - _steer_now) < 0.004:
+		return
+	_steer_now = lerpf(_steer_now, steer, 0.08)
+	var yaw := Basis(Vector3.UP, _steer_now)
 	for k in _wheels.size():
-		var was := _wheels[k].get_meta("steer", 0.0) as float
-		var yaw := lerpf(was, steer, 0.08)
-		_wheels[k].set_meta("steer", yaw)
-		_wheels[k].basis = Basis(Vector3.UP, yaw) * _wheel_basis[k]
+		_wheels[k].basis = yaw * _wheel_basis[k]
 
 
 func _anyone_within(r: float) -> bool:
@@ -562,37 +1365,51 @@ func _frame(at: float) -> Array:
 	return [route.point(i).lerp(route.point(i + 1), t), f, Vector3(f.z, 0.0, -f.x)]
 
 
+## The same as `_frame`, into members: nothing is allocated each tick.
+func _load_frame(at: float) -> void:
+	var i := clampi(int(at), first, last - 1)
+	var t := clampf(at - float(i), 0.0, 1.0)
+	_ff = route.forward(i).lerp(route.forward(i + 1), t) * float(direction)
+	_ff.y = 0.0
+	_ff = _ff.normalized()
+	_fl = Vector3(_ff.z, 0.0, -_ff.x)
+	_fp = route.point(i).lerp(route.point(i + 1), t)
+
+
 ## Height of what a tyre stands on: the road, or the ground beside it.
-func _surface(p: Vector3, fr: Array) -> float:
-	var d := p - (fr[0] as Vector3)
-	var at := progress + d.dot(fr[1]) * float(direction) / Route.SAMPLE_SPACING
+func _surface(p: Vector3) -> float:
+	var d := p - _fp
+	var at := progress + d.dot(_ff) * float(direction) / Route.SAMPLE_SPACING
 	var i := clampi(floori(at), 0, route.point_count() - 2)
 	var y := lerpf(route.point(i).y, route.point(i + 1).y, clampf(at - float(i), 0.0, 1.0)) + 0.05
-	var out := absf(d.dot(fr[2])) - (Landscape.GRAVEL_HALF if route.surface == "gravel" else Landscape.ROAD_HALF)
+	var out := absf(d.dot(_fl)) - (Landscape.GRAVEL_HALF if route.surface == "gravel" else Landscape.ROAD_HALF)
 	return y if out <= 0.0 else lerpf(y, Landscape.ground(p.x, p.z), clampf(out / 0.8, 0.0, 1.0))
 
 
 func _position_on_road() -> void:
 	if route == null:
 		return
-	var fr := _frame(progress)
-	var p: Vector3 = fr[0]
-	if _turn >= 0.0:
+	_load_frame(progress)
+	var p := _fp
+	if wreck != Wreck.NONE:
+		p = _wp
+		_heading = _wh
+	elif _turn >= 0.0:
 		var pose := _turn_pose([_origin, _tf, _tl], _turn_s)
 		p = pose[0]
 		_heading = pose[1]
 	else:
-		var l: Vector3 = fr[2]
-		p += l * (lane_offset + _dodge)
-		_heading = ((fr[1] as Vector3) + l * _slope).normalized()
+		p += _fl * (lane_offset + _dodge)
+		_heading = (_ff + _fl * _slope).normalized()
 	# stand on the four tyres
 	var side := Vector3(-_heading.z, 0.0, _heading.x) * (half_width - 0.08)
 	var axle := _heading * body_half * 0.6
-	var fl := _surface(p + axle - side, fr)
-	var fr_y := _surface(p + axle + side, fr)
-	var bl := _surface(p - axle - side, fr)
-	var br := _surface(p - axle + side, fr)
-	p.y = (fl + fr_y + bl + br) * 0.25
-	var nose := axle * 2.0 + Vector3.UP * (fl + fr_y - bl - br) * 0.5
-	var across := side * 2.0 + Vector3.UP * (fr_y + br - fl - bl) * 0.5
+	var fl := _surface(p + axle - side)
+	var fr := _surface(p + axle + side)
+	var bl := _surface(p - axle - side)
+	var br := _surface(p - axle + side)
+	p.y = (fl + fr + bl + br) * 0.25
+	_pos = p
+	var nose := axle * 2.0 + Vector3.UP * (fl + fr - bl - br) * 0.5
+	var across := side * 2.0 + Vector3.UP * (fr + br - fl - bl) * 0.5
 	global_transform = Transform3D(Basis.looking_at(nose.normalized(), across.cross(nose).normalized()), p)

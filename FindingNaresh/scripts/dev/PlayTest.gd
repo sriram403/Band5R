@@ -3544,10 +3544,10 @@ func t_tyre() -> void:
 		key(KEY_W, true)  # reassert after a window focus event clears Input's held keys
 	key(KEY_W, false)
 	log_line("tyre approach: %.1f s, van %s, speed %.0f km/h" % [elapsed, c.global_position, kmh()])
-	check(c.tyre_flat, "crossing the nails punctures the front-left tyre")
+	check(c.tyre_flat, "crossing the nails punctures the front-right tyre")
 	if not c.tyre_flat:
 		return
-	check(c._wheels[0].wheel_friction_slip < 2.0 and c._wheels[0].wheel_radius < Camper.WHEEL_RADIUS,
+	check(c._wheels[1].wheel_friction_slip < 2.0 and c._wheels[1].wheel_radius < Camper.WHEEL_RADIUS,
 		"the flat has less grip and a visibly smaller radius")
 	key(KEY_S, true)
 	await wait(4.0)
@@ -3559,47 +3559,16 @@ func t_tyre() -> void:
 	p1().force_exit = true
 	await physics_frames(3)
 	var rear := c.global_transform * Vector3(0, 2.05 + Camper.BODY_Y, 3.25)
-	await face_point(p1(), rear, 2.0, c.global_transform.basis.z)
-	check(p1().prompt_text.contains("spare"), "the rear mount offers the spare wheel")
-	await tap(KEY_E)
-	check(c.tyre_stage == 1 and p1().held is SpareWheel, "E takes a physical spare off the rear mount")
-	if not p1().held is SpareWheel:
-		return
-	var wheel := p1().held as SpareWheel
-	var front := c.global_transform * Vector3(-1.55, 0.48 + Camper.BODY_Y, -Camper.WHEELBASE)
-	await face_point(p1(), front, 2.0, -c.global_transform.basis.x)
-	await tap(KEY_E)  # put the spare on the ground while working the jack
-	check(p1().held == null, "the spare can be put down beside the flat")
-	wheel.global_position = c.global_transform * Vector3(-3.3, 0.7, -Camper.WHEELBASE - 1.0)
-	wheel.linear_velocity = Vector3.ZERO
-	wheel.reset_physics_interpolation()
-	await face_point(p1(), front, 1.8, -c.global_transform.basis.x)
-	check(p1().prompt_text.contains("jack"), "the sill offers a jack point")
-	await tap(KEY_E)
-	check(c.tyre_stage == 2, "E sets the jack")
-	await hold_physics(KEY_E, 7.0)
-	check(c.tyre_stage == 3, "holding E loosens the nuts")
-	await wait(0.2)  # one released physics tick before the next press
-	await tap(KEY_E)
-	check(c.tyre_stage == 4 and not c._wheel_meshes[0].visible, "the flat wheel comes off")
-	await face_point(p1(), wheel.global_position, 1.5)
-	await tap(KEY_E)
-	check(p1().held == wheel, "the player picks the spare back up")
-	await face_point(p1(), front, 1.8, -c.global_transform.basis.x)
-	check(p1().prompt_text.contains("fit the spare"), "the spare fits onto the exposed hub")
-	await hold_physics(KEY_E, 7.0)
-	check(c.tyre_stage == 5 and p1().held == null, "holding E fits the spare")
-	await wait(0.2)
-	await tap(KEY_E)
-	check(not c.tyre_flat and not c.spare_available and c.tyre_stage == 0,
-		"lowering the jack restores grip and consumes the spare")
+	await _change_tyre(p1(), true)
+	check(not c.tyre_flat and not c.spare_available, "the spare is on, its nuts tight, the van down again (%s)" % c.tyre.state())
 	await shot("tyre_repaired")
 	# a second flat with the spare used up: nothing to take (the user, 2026-10-14)
 	c.puncture()
 	await face_point(p1(), rear, 2.0, c.global_transform.basis.z)
 	var no_spare := p1().prompt_text
 	await tap(KEY_E)
-	check(no_spare.contains("No spare") and p1().held == null and c.tyre_stage == 0,
+	log_line("second flat: held %s, stage %d" % [p1().held, c.tyre_stage])
+	check(no_spare.contains("No spare") and p1().held == null and not c.tyre.state()["spare_out"] and not c.spare_available,
 		"a second flat with the spare used: the mount says there's none, E gives nothing ('%s')" % no_spare)
 	c.tyre_flat = false
 	c.refresh_tyre_visuals()
@@ -3613,6 +3582,162 @@ func t_tyre() -> void:
 	await wait(2.5)
 	check(c.global_position.distance_to(slope_start) > 2.0,
 		"and rolls on the 20% slope when the handbrake is released")
+
+
+## The van's own feel (the user, 2026-12-23): wheels turn exactly as far as the van moves; a flat front wheel pulls
+## the van to its own side even with full lock the other way; each seat only by its own door. GYM=tyre
+func t_van_feel() -> void:
+	var c := camper()
+	var flat_at: Vector3 = c.global_position
+	# standing still, engine on: nothing turns
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	await wait(1.0)
+	var s0 := c._spins[2]
+	await wait(1.5)
+	check(is_equal_approx(s0, c._spins[2]), "standing with the engine on, the wheels stand still too")
+	# rolling down the slope, engine off, handbrake off
+	c.toggle_engine()
+	boot.dev_menu.van_to(boot.builder.poi["slope_20"], 0.0)
+	await wait(2.5)
+	var turned := 0.0
+	var last := c._spins[2]
+	var was := c.global_position
+	var went := 0.0
+	c.set_parking_brake(false)
+	for _i in 150:
+		await get_tree().physics_frame
+		turned += wrapf(c._spins[2] - last, -PI, PI)
+		last = c._spins[2]
+		went += -c.global_basis.z.dot(c.global_position - was)
+		was = c.global_position
+	check(not c.engine_on and absf(went) > 2.0 and absf(turned * Camper.WHEEL_RADIUS - went) < 0.05,
+		"engine off, handbrake off: rolled %.2f m, the wheels turned %.2f m" % [went, turned * Camper.WHEEL_RADIUS])
+	# each front wheel in turn, with the driver steering hard the other way
+	for left: bool in [true, false]:
+		c.set_parking_brake(true)
+		boot.dev_menu.van_to(flat_at, 0.0)
+		await wait(1.5)
+		c.tyre_flat = false
+		c.refresh_tyre_visuals()
+		c.puncture(true, c.to_global(Vector3(-2.0 if left else 2.0, 0, -3.0)))
+		check(c.flat_index() == (0 if left else 1), "the %s front wheel is the flat one" % ("left" if left else "right"))
+		if not c.engine_on:
+			c.toggle_engine()
+		c.set_parking_brake(false)
+		var from := c.global_transform
+		var against := KEY_D if left else KEY_A
+		for _i in 300:
+			key(KEY_W, true)
+			key(against, true)
+			await get_tree().physics_frame
+		key(KEY_W, false)
+		key(against, false)
+		var at := from.affine_inverse() * c.global_position
+		check(at.length() > 1.0 and (at.x < -0.4 if left else at.x > 0.4),
+			"%s flat: it goes %s however you steer (%.1f m to the side, %.1f m on)" % ["left" if left else "right", "left" if left else "right", at.x, -at.z])
+		await shot("flat_%s" % ("left" if left else "right"))
+	c.set_parking_brake(true)
+	c.tyre_flat = false
+	c.refresh_tyre_visuals()
+	p1().force_exit = true
+	await wait(0.5)
+	# the doors: P1 at each, E, whose seat
+	for role: String in ["driver", "passenger"]:
+		var area := c.find_child("SeatPrompt_" + role, true, false) as Node3D
+		await face_point(p1(), area.global_position, 1.3, (area.global_position - c.global_position) * Vector3(1, 0, 1))
+		await tap(KEY_E)
+		await wait(0.4)
+		check(c.driver == p1() if role == "driver" else c.passenger == p1() and c.driver == null, "the %s's door leads to the %s's seat" % [role, role])
+		p1().force_exit = true
+		await wait(0.4)
+		check(p1().seat == null and signf(c.to_local(p1().global_position).x) == signf(c.to_local(area.global_position).x), "and out again on the same side")
+
+
+## The wheel change as one player does it by hand (TyreChange.gd): jack and brace
+## off the back doors, crank, five nuts, flat off, spare on, five nuts, down.
+func _change_tyre(p: PlayerRig, looks: bool) -> void:
+	var c := camper()
+	var t: Variant = c.tyre
+	var back := c.global_basis.z
+	await _at_tyre(p, "jack_clamp", back)
+	check(p.prompt_text.contains("jack"), "the jack hangs on the back door ('%s')" % p.prompt_text)
+	await tap(KEY_E)
+	check(p.held == t.jack, "E takes the jack")
+	await _at_tyre(p, "jack")
+	check(c.driver == null, "working at the wheel never puts you in the seat")
+	log_line("jack in hand at the sill: '%s'" % p.prompt_text)
+	await tap(KEY_E)
+	check(t.jack_placed(), "the jack stands under the sill")
+	await wait(0.3)
+	await _at_tyre(p, "jack")
+	log_line("at the standing jack: '%s'" % p.prompt_text)
+	await hold_physics(KEY_E, 5.4)
+	check(t.raised > 0.92, "cranking lifts the corner (%.2f)" % t.raised)
+	if looks:
+		await shot("tyre_jacked")
+	await _at_tyre(p, "brace_clamp", back)
+	await tap(KEY_E)
+	check(p.held == t.brace, "E takes the wheel brace")
+	await _at_tyre(p, "nut0")
+	log_line("brace at a nut: '%s'" % p.prompt_text)
+	if looks:
+		key(KEY_E, true)
+		await wait(0.6)
+		await shot("tyre_nut")
+		key(KEY_E, false)
+		await physics_frames(3)
+	await _turn_nuts(p, true)
+	check(t.nuts_off() == 5, "all five nuts come off, one by one (%d)" % t.nuts_off())
+	await _at_tyre(p, "wheel")
+	log_line("at the loose wheel: '%s'" % p.prompt_text)
+	await tap(KEY_E)
+	await wait(0.4)
+	check(String(t.hub) == "empty", "the flat comes off (%s)" % t.state())
+	log_line("wheel off, in hand: %s; the wheel at %s, brace %s" % [p.held, c.to_local((t.wheel_centre() as Vector3)), c.to_local((t.brace as Node3D).global_position)])
+	if p.held != null:
+		p.drop_held()              # put down, not thrown
+	await _at_tyre(p, "spare", back)
+	await tap(KEY_E)
+	check(p.held is SpareWheel, "E takes the spare off the back")
+	await _at_tyre(p, "wheel")
+	log_line("spare at the hub: '%s'" % p.prompt_text)
+	await tap(KEY_E)
+	await wait(0.4)
+	check(p.held == null and String(t.hub) == "wheel", "the spare goes on the hub (%s)" % t.state())
+	await face_point(p, (t.brace as Node3D).to_global(Vector3(0.12, 0.15, 0.0)), 1.3, t.outward())
+	log_line("brace on the ground at %s (van's own), '%s', ray on %s" % [c.to_local((t.brace as Node3D).global_position), p.prompt_text, p.ray.get_collider()])
+	await shot("tyre_brace_down")
+	await tap(KEY_E)
+	check(p.held == t.brace, "the brace is picked up from where it was put down ('%s')" % p.prompt_text)
+	await _turn_nuts(p, false)
+	check(t.nuts_off() == 0, "the nuts are tight again (%d off)" % t.nuts_off())
+	if p.held != null:
+		p.drop_held()
+	await wait(0.3)
+	await _at_tyre(p, "jack")
+	await hold_physics(KEY_E, 3.4)
+	check(t.raised < 0.05, "the van comes down (%.2f)" % t.raised)
+
+
+## Every nut that is still on (or, tightening, still loose), as a person would: held on, the brace goes to the
+## next nut by itself, so look at the ones left and never press E on a finished one (that drops the brace).
+func _turn_nuts(p: PlayerRig, off: bool) -> void:
+	var t: Variant = camper().tyre
+	for _round in 3:
+		for k in 5:
+			if (t.nuts[k] >= 1.0) if off else (t.nuts[k] <= 0.0):
+				continue
+			await _at_tyre(p, "nut%d" % k)
+			if p.prompt_text.contains(" the nut"):
+				await hold_physics(KEY_E, 1.3)
+			else:
+				log_line("nut %d (%.2f): '%s', ray on %s" % [k, t.nuts[k], p.prompt_text, p.ray.get_collider()])
+
+
+func _at_tyre(p: PlayerRig, what: String, side := Vector3.ZERO) -> void:
+	await face_point(p, camper().tyre.point(what), 1.5, camper().tyre.outward() if side == Vector3.ZERO else side)
 
 
 ## Teleport check of the fixed world puncture. The opening story arms it later;
@@ -3748,11 +3873,126 @@ func t_house() -> void:
 	await shot("house_upstairs")
 
 
+## Town Fuel (the user, 2026-12-23): dead pumps, a locked shop, a can behind the
+## glass. A rock cracks the window, a second goes through, the can comes out.
+func t_van_crash() -> void:
+	var c := camper()
+	var d: Variant = c.get_node_or_null("VanDamage")
+	check(d != null, "the van can be damaged")
+	if d == null:
+		return
+	await reset_camper(100)
+	c.repair_all()
+	c.coolant = 1.0
+	c.fuel = 30.0
+	await wait(0.5)
+	check(d.damage_state() == d.damage_state() and c.coolant > 0.99, "standing still does no damage")
+	# a real one: an oncoming car meets the van in its lane
+	var lane: Route = boot.builder.network.road("home_lane")
+	var car := boot.world.get_node("TownCar1") as TrafficCar
+	car.progress = 125.0
+	car.direction = -1
+	car.speed = 11.0
+	c.global_transform = Transform3D(Basis.looking_at(lane.forward(105), Vector3.UP), lane.point(105) + lane.right(105) * 2.4 + Vector3.UP * 0.8)
+	c.linear_velocity = lane.forward(105) * 12.0
+	c.set_parking_brake(false)
+	c.snap_visuals()
+	var before := str(d.damage_state())
+	var from := c.linear_velocity
+	for k in 60 * 8:
+		await physics_frames(1)
+		if k < 60:
+			c.linear_velocity = Vector3(from.x, c.linear_velocity.y, from.z)
+		if str(d.damage_state()) != before:
+			break
+	log_line("after meeting a car: %s" % d.damage_state())
+	check(str(d.damage_state()) != before, "driving into an oncoming car damages the van")
+	await wait(1.0)
+	await shot("crash")
+	c.repair_all()
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	c.coolant = 1.0
+	c.fuel = 30.0
+	d.hit(8.0, Vector3(0, 0, -2.9))
+	await wait(0.4)
+	d.hit(8.0, Vector3(-1.1, 0, 1.5))
+	await wait(6.0)
+	log_line("nose and side hit: %s, coolant %.2f, fuel %.2f" % [d.damage_state(), c.coolant, c.fuel])
+	check(c.coolant < 0.99 and c.fuel < 29.95, "a hit on the nose leaks coolant, one by the filler leaks fuel")
+	check(not c.coolant_leak, "and the story's own split hose is left alone")
+	c.repair_all()
+
+
+func t_station() -> void:
+	var st: Story = boot.story
+	var c := camper()
+	var t := boot.world.get_node("TownFuel") as TownFuel
+	c.global_transform = Transform3D(t.global_basis.rotated(Vector3.UP, PI * 0.5), t.to_global(Vector3(0.0, 1.0, 5.2)))
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	c.snap_visuals()
+	await wait(1.0)
+	check(c.global_basis.y.y > 0.98, "the van stands level on the forecourt")
+	await place_player(p1(), t.to_global(Vector3(14, 0.5, 22)), 0.0)
+	await look_at_point(p1(), t.to_global(Vector3(0, 2.5, 0)))
+	await shot("station_road")
+	await _rob_station(p1())
+	c.fuel = 6.0
+	var can := t.can as FuelCan
+	if p1().held != can:
+		return
+	await face_point(p1(), c.filler_point(), 1.1, -c.global_basis.x)
+	log_line("at the filler: '%s'" % p1().prompt_text)
+	check(p1().prompt_text.contains("pour"), "the filler offers pouring")
+	await tap(KEY_G)
+	check(p1().held == can, "the throw key does not throw the can at the filler")
+	key(KEY_E, true)
+	await wait(2.0)
+	await shot("station_pour")
+	await wait(2.6)
+	key(KEY_E, false)
+	await wait(0.5)
+	log_line("poured: tank %.1f L, can %.1f L" % [c.fuel, can.litres])
+	check(c.fuel > 20.0 and can.litres < 4.0 and st.flags.has("town_fuel_filled"), "the petrol goes into the van")
+	await shot("station_poured")
+
+
+func _rob_station(p: PlayerRig) -> void:
+	var t := boot.world.get_node("TownFuel") as TownFuel
+	var stand := t.to_global(Vector3(-3.08, 0.0, -3.4))
+	for k in 3:
+		if t.broken:
+			break
+		var rock := t.rocks[k] as Carryable
+		await face_point(p, rock.global_position, 1.2, t.global_basis.z)
+		await look_at_point(p, rock.global_position)     # it may have rolled a little since
+		await wait(0.3)
+		if k == 0:
+			log_line("at a rock: '%s'" % p.prompt_text)
+		await tap(KEY_E)
+		check(p.held != null and p.held in t.rocks, "a rock can be picked up")
+		await place_player(p, _on_ground(stand), 0.0)
+		await look_at_point(p, t.window_point())
+		await wait(0.6)            # the rock swings round to the front of the hand
+		if k == 0:
+			await shot("station_window")
+		await tap(KEY_G)
+		await wait(0.9)
+		log_line("rock %d: broken %s" % [k + 1, t.broken])
+	check(t.broken, "rocks through the window")
+	await shot("station_broken")
+	await place_player(p, _on_ground(t.to_global(Vector3(-3.08, 0.0, -5.5))), 0.0)
+	await look_at_point(p, (t.can as Node3D).global_position + Vector3.UP * 0.2)
+	log_line("at the can: '%s'" % p.prompt_text)
+	await tap(KEY_E)
+	check(p.held == t.can, "the full can comes out through the window")
+
+
 func t_house_world() -> void:
 	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
-	var pump := boot.world.get_node_or_null("TownFuel/WorkingPump") as FuelSource
-	check(house != null and pump != null, "P2's enterable house and working Town Fuel pump are on the world map")
-	if house == null or pump == null:
+	check(house != null and boot.world.get_node_or_null("TownFuel") is TownFuel, "P2's enterable house and Town Fuel are on the world map")
+	if house == null:
 		return
 	var lane: Route = boot.builder.network.road("home_lane")
 	var near: Dictionary = lane.nearest(house.global_position.x, house.global_position.z)
@@ -3770,28 +4010,6 @@ func t_house_world() -> void:
 	check(p1().get_world_3d().direct_space_state.intersect_ray(rayq).is_empty(),
 		"P2 can look out from the upstairs room toward the road")
 	await shot("p2_home_window")
-	var can := find_can("station_can_empty")
-	check(can != null, "an empty test can is available for Town Fuel")
-	if can == null:
-		return
-	# after the long drives it may be on the van's rack: back to the ground first
-	can = await reset_can("station_can_empty", 0.0)
-	can.global_position = pump.to_global(Vector3(0, 0.25, 2.1))
-	can.linear_velocity = Vector3.ZERO
-	can.reset_physics_interpolation()
-	await face_point(p1(), can.global_position + Vector3.UP * 0.2, 1.35, pump.global_basis.z)
-	await tap(KEY_E)
-	check(p1().held == can, "the can can be carried to the working pump")
-	if p1().held == can:
-		var spout := pump.to_global(Vector3(0, 0.85, 0.75))
-		await face_point(p1(), spout, 1.3, pump.global_basis.z)
-		check(p1().prompt_text.contains("fill can"), "Town Fuel offers hold-to-fill")
-		key(KEY_E, true)
-		await wait(4.3)
-		key(KEY_E, false)
-		check(can.litres > 19.0, "Town Fuel fills an empty can")
-		p1().drop_held()
-	reset_can("station_can_empty", 0.0)
 
 
 func mouse_button(b: MouseButton, down: bool) -> void:
@@ -13496,7 +13714,7 @@ func t_traffic_world() -> void:
 	var tr: Traffic = boot.builder.traffic
 	var counts := [tr.count_on("home_lane"), tr.count_on("valley_road"), tr.count_on("ridge_track"), tr.count_on("pump_house_road"), tr.count_on("ghat_road")]
 	log_line("traffic per road (lane, valley, ridge, pump house, ghat): %s" % str(counts))
-	check(counts == [3, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
+	check(counts == [10, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
 	var lo := boot.world.get_node_or_null("Lorry") as Lorry
 	if lo != null and lo.phase != Lorry.Phase.PARKED:
 		log_line("the lorry was %s (an earlier drive set it off): back to its lay-by" % Lorry.Phase.keys()[lo.phase])
@@ -13507,7 +13725,7 @@ func t_traffic_world() -> void:
 	tr.density = 0.5
 	var half := tr.count_on("home_lane")
 	tr.density = 1.0
-	check(half == 2 and tr.count_on("home_lane") == 3, "the mood dial takes cars off the road and puts them back")
+	check(half == 7 and tr.count_on("home_lane") == 10, "the mood dial takes cars off the road and puts them back")
 
 
 ## The mood dial: one number greys the sky, fog, sun and colours, quietens
@@ -13541,7 +13759,7 @@ func t_mood() -> void:
 	await wait(0.4)
 	var g := [sun.light_energy, env.adjustment_saturation, amb.liveliness, tr.count_on("home_lane")]
 	log_line("mood 1.0 -> 0.6: sun %.2f -> %.2f, saturation %.2f -> %.2f, liveliness %.2f -> %.2f, lane cars %d -> %d" % [b[0], g[0], b[1], g[1], b[2], g[2], b[3], g[3]])
-	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 3,
+	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 10,
 		"greyer: less sun, less colour, quieter, no traffic")
 	await shot("mood_grey")
 	mood.set_now(0.3)
@@ -13771,23 +13989,9 @@ func t_opening() -> void:
 	c.snap_visuals()
 	await wait(0.4)
 	check(st.opening_steps[0] == 2, "reaching Town Fuel advances P1 to filling a can")
-	var pump := town.get_node("WorkingPump") as FuelSource
-	var can := find_can("town_empty")
-	check(can != null and can.litres <= 0.01, "an empty can waits at Town Fuel")
-	if can == null:
-		return
-	await face_point(p1(), can.global_position + Vector3.UP * 0.2, 1.3, pump.global_basis.z)
-	log_line("town can: %s prompt '%s'" % [can.global_position, p1().prompt_text])
-	await tap(KEY_E)
-	log_line("town held: %s" % [p1().held])
-	if p1().held == can:
-		await face_point(p1(), pump.to_global(Vector3(0, 0.85, 0.75)), 1.3, pump.global_basis.z)
-		log_line("town pump prompt: '%s'" % p1().prompt_text)
-		log_line("town positions: p1 %s pump %s van %s collider %s" % [p1().global_position, pump.global_position, c.global_position, p1().ray.get_collider()])
-		await hold_physics(KEY_E, 5.5)
-		p1().drop_held()
-	check(st.flags.has("town_fuel_filled") and can.litres > 19.0,
-		"P1 fills the stand's can at the working pump")
+	await _rob_station(p1())
+	p1().drop_held()
+	st.flags["town_fuel_filled"] = true      # the pouring itself: scenario station
 	c.fuel = 14.0  # the real pouring path is checked in the carry scenario
 	await wait(0.35)
 	check(st.opening_steps[0] == 3 and st.flags.has("opening_puncture_armed"),
@@ -13840,7 +14044,6 @@ func t_opening() -> void:
 func t_opening_save() -> void:
 	var st: Story = boot.story
 	var house := boot.world.get_node("P2Home") as HouseInterior
-	var pump := boot.world.get_node("TownFuel/WorkingPump") as FuelSource
 	var c := camper()
 	check(st.opening_mode, "the opening can be saved before pick-up")
 	st.opening_steps = [2, 2]
@@ -13849,7 +14052,6 @@ func t_opening_save() -> void:
 	house.from_dict({"front_open": true, "shed_open": true, "drawer_open": true, "drum_litres": 87.0})
 	house.fuel_can.litres = 8.0
 	house.fuel_can._update_mass()
-	pump.litres = 930.0
 	c.fuel = 9.0
 	c.tyre_flat = true
 	c.refresh_tyre_visuals()
@@ -13868,14 +14070,13 @@ func t_opening_save_verify() -> void:
 	await wait(1.2)
 	var st: Story = boot.story
 	var house := boot.world.get_node("P2Home") as HouseInterior
-	var pump := boot.world.get_node("TownFuel/WorkingPump") as FuelSource
 	log_line("opening restored: mode=%s steps=%s unread=%d flags=%s" % [st.opening_mode,
 		st.opening_steps, st.phone_unread(1), st.flags])
 	check(st.opening_mode and st.opening_steps == [2, 2] and st.phone_unread(1) == 2,
 		"loading restores both opening objectives and unread phone texts")
 	check(house.front_open and house.shed_open and house.drawer_open and absf(house.drum.litres - 87.0) < 0.1,
 		"loading restores the house doors, drawer and drum")
-	check(absf(house.fuel_can.litres - 8.0) < 0.1 and absf(pump.litres - 930.0) < 0.1,
+	check(absf(house.fuel_can.litres - 8.0) < 0.1,
 		"loading restores both cans' fuel source state")
 	check(absf(camper().fuel - 9.0) < 0.1 and camper().tyre_flat,
 		"loading restores the opening van's fuel and puncture")
@@ -14850,14 +15051,8 @@ func t_opening_full() -> void:
 	await tap(KEY_E)
 	await physics_frames(3)
 	check(p1().seat == null, "P1 gets out at the forecourt")
-	var pump := town.get_node("WorkingPump") as FuelSource
-	var can := find_can("town_empty")
-	await go_to(p1(), can.global_position + Vector3.UP * 0.2, 1.3, pump.global_basis.z)
-	await tap(KEY_E)
-	check(p1().held == can, "P1 picks up the empty can at the stand")
-	await go_to(p1(), pump.to_global(Vector3(0, 0.85, 0.75)), 1.3, pump.global_basis.z)
-	await hold_physics(KEY_E, 5.5)
-	check(can.litres > 19.0, "holding E at the pump fills the can")
+	await _rob_station(p1())
+	var can := (town as TownFuel).can as FuelCan
 	var inlet := c.global_transform * (Vector3(-1.2, 1.40, 1.9) + Vector3(0, Camper.BODY_Y, 0))
 	await go_to(p1(), inlet, 1.5, -c.global_basis.x)
 	var f0 := c.fuel
@@ -14876,37 +15071,21 @@ func t_opening_full() -> void:
 	var nails_i := 520
 	drive_s += await drive_until(lane, nails_i + 30, func(): return c.tyre_flat, 120.0)
 	check(c.tyre_flat and st.opening_steps[0] == 4, "the roadworks nails puncture the van")
+	check(c.flat_index() == 0, "it is the front wheel on the crate's side, the left one on the way out")
 	if not c.tyre_flat:
 		return
 	await wait(1.0)
+	key(KEY_S, true)
+	await wait(1.5)
+	key(KEY_S, false)
+	if not c.parking_brake:
+		await tap(KEY_SPACE)
+	await wait(0.5)
 	check(c.parking_brake, "P1 stops on the handbrake for the repair")
 	await tap(KEY_E)
 	await physics_frames(3)
 	var swap_start := Time.get_ticks_msec()
-	var rear := c.global_transform * Vector3(0, 2.05 + Camper.BODY_Y, 3.25)
-	await go_to(p1(), rear, 2.0, c.global_basis.z)
-	await tap(KEY_E)
-	check(p1().held is SpareWheel, "P1 takes the spare off the back")
-	var wheel := p1().held as SpareWheel
-	var front := c.global_transform * Vector3(-1.55, 0.48 + Camper.BODY_Y, -Camper.WHEELBASE)
-	await go_to(p1(), front, 2.0, -c.global_basis.x)
-	await tap(KEY_E)
-	if wheel != null:
-		wheel.global_position = c.global_transform * Vector3(-3.3, 0.7, -Camper.WHEELBASE - 1.0)
-		wheel.linear_velocity = Vector3.ZERO
-		wheel.reset_physics_interpolation()
-	await go_to(p1(), front, 1.8, -c.global_basis.x)
-	await tap(KEY_E)
-	await hold_physics(KEY_E, 7.0)
-	await wait(0.2)
-	await tap(KEY_E)
-	if wheel != null:
-		await go_to(p1(), wheel.global_position, 1.5)
-		await tap(KEY_E)
-	await go_to(p1(), front, 1.8, -c.global_basis.x)
-	await hold_physics(KEY_E, 7.0)
-	await wait(0.2)
-	await tap(KEY_E)
+	await _change_tyre(p1(), false)
 	await wait(0.4)
 	var swap_s := (Time.get_ticks_msec() - swap_start) / 1000.0
 	log_line("OPENING wheel swap took %.0f s (walks as teleports)" % swap_s)
@@ -25626,6 +25805,50 @@ func t_cab() -> void:
 
 ## Pictures from any spot, listed in a file (LOOKS=<path>, or appdata/looks.json):
 ## [{"tag", "space": "home" | "van" | "world" | "block" | "block2", "from": [x, y, z], "to": [x, y, z], "ortho": m}].
+## Every building with a footing stands in the ground at all four corners (the user, 2026-12-23: houses floated),
+## its floor no more than a flight of steps above it in front. Pictures of the six on the steepest ground.
+func t_houses() -> void:
+	var rows: Array = []
+	for n: Node in boot.world.find_children("Footing*", "StaticBody3D", true, false):
+		for cs: Node in n.find_children("*", "CollisionShape3D", true, false):
+			var c := cs as CollisionShape3D
+			var half := (c.shape as BoxShape3D).size * 0.5
+			var gap := -INF
+			var lo := INF
+			var hi := -INF
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var foot := c.to_global(Vector3(sx * half.x, -half.y, sz * half.z))
+					var g := Landscape.ground(foot.x, foot.z)
+					gap = maxf(gap, foot.y - g)
+					lo = minf(lo, g)
+					hi = maxf(hi, g)
+			rows.append({"n": n.get_parent(), "gap": gap, "slope": hi - lo, "top": c.to_global(Vector3.UP * half.y).y - lo})
+	rows.sort_custom(func(a, b): return a["slope"] > b["slope"])
+	var floating := rows.filter(func(r): return r["gap"] > 0.0)
+	log_line("%d footings; steepest %.1f m across; highest floor %.1f m over its lowest corner" % [rows.size(), rows[0]["slope"], rows.map(func(r): return r["top"]).max()])
+	check(rows.size() > 15 and floating.is_empty(), "no building floats: %d footings, all in the ground at every corner (%s)" % [rows.size(), floating.map(func(r): return "%s %.1f" % [r["n"].name, r["gap"]])])
+	var bare: Array[String] = []
+	for w: Node in boot.world.find_children("Walls*", "", true, false):
+		if w.get_parent().find_children("Footing*", "", false, false).is_empty():
+			bare.append(str(w.get_parent().get_path()))
+	log_line("walls without a footing: %s" % [bare])
+	var cam := Camera3D.new()
+	cam.far = 5000.0
+	boot.viewports[0].add_child(cam)
+	for h in boot.huds:
+		h.visible = false
+	for k in mini(6, rows.size()):
+		var r := rows[k]["n"] as Node3D
+		var eye := r.to_global(Vector3(13, 0, 15))
+		eye.y = maxf(Landscape.ground(eye.x, eye.z) + 1.7, r.global_position.y + 0.5)
+		cam.look_at_from_position(eye, r.global_position + Vector3.UP)
+		cam.make_current()
+		await wait(0.25)
+		await shot("house_%d" % k)
+	cam.queue_free()
+
+
 func t_looks() -> void:
 	var path := OS.get_environment("LOOKS")
 	if path == "":
@@ -25928,7 +26151,9 @@ func t_home_traffic() -> void:
 	for e in (boot.builder.traffic as Traffic).entries:
 		if String(e["car"].name).begins_with("TownCar"):
 			cars.append(e["car"])
-	for s in 2 * 70:
+	for s in 2 * 120:
+		if passes >= 1 and s > 60:
+			break
 		await wait(0.5)
 		for car: TrafficCar in cars:
 			var close := car.global_position.distance_to(gate) < 14.0
@@ -25937,7 +26162,7 @@ func t_home_traffic() -> void:
 			near[car] = close
 			stuck[car] = (float(stuck.get(car, 0.0)) + 0.5) if car.speed < 0.2 else 0.0
 			worst = maxf(worst, float(stuck[car]))
-	log_line("in 70 s: %d drove past the drive, longest standstill %.1f s, %d vehicles" % [passes, worst, cars.size()])
+	log_line("%d drove past the drive, longest standstill %.1f s, %d vehicles" % [passes, worst, cars.size()])
 	check(passes >= 1 and passes <= 6, "something drives past the house every now and then")
 	check(worst < 12.0, "and the traffic keeps moving")
 

@@ -25,7 +25,7 @@ var _dial_text: Array[Label3D] = []
 var _dial_mats: Array[StandardMaterial3D] = []
 var _digits: Label3D
 var _hover := ""
-var _press_t: Dictionary = {}         ## id -> seconds of the press left
+var _press_t: Dictionary = {}         ## button node's name -> seconds of the press left
 var _cab_light: OmniLight3D
 var _cab_bulb: StandardMaterial3D
 
@@ -217,6 +217,7 @@ func _build_journal() -> void:
 func _build_door(side: float) -> void:
 	var b := _holder(self, "get_out", "Get out", Vector3(side * 1.02, 1.35, -1.90))
 	b.name = "Btn_get_out_L" if side < 0.0 else "Btn_get_out_R"
+	b.set_meta("door_role", "driver" if side < 0.0 else "passenger")     # each their own door
 	b.rotation_degrees = Vector3(0, -side * 90.0, 0)      # local +Z into the cab
 	b.add_child(Build.box(Vector3(0.22, 0.13, 0.012), ToonMat.make(GREY, 0.006), Vector3.ZERO, Vector3.ZERO, "Plate"))
 	var cap := _cap(b)
@@ -283,19 +284,25 @@ func tick(delta: float, speed_kmh: float) -> void:
 	for b in buttons:
 		var id: String = b.get_meta("cab_id")
 		var on := _is_on(id)
-		var left: float = _press_t.get(id, 0.0)
+		var left: float = _press_t.get(b.name, 0.0)
 		var depth := TRAVEL * 0.5 if on else 0.0
 		if left > 0.0:
 			depth = maxf(depth, TRAVEL * sin(PI * left / PRESS_TIME))
 		var cap: Node3D = b.get_meta("cap")
 		cap.position.z = -depth
 		var key: StandardMaterial3D = b.get_meta("mat")
-		_glow(key, id == _hover, 0.22)
+		_glow(key, _at_door(b) if b.has_meta("door_role") else id == _hover, 0.22)
 		if b.has_meta("strip"):
 			var strip: StandardMaterial3D = b.get_meta("strip")
 			_glow(strip, on and power, 1.3)
-	for id: String in _press_t.keys():
-		_press_t[id] = maxf(0.0, float(_press_t[id]) - delta)
+	for nm: StringName in _press_t.keys():
+		_press_t[nm] = maxf(0.0, float(_press_t[nm]) - delta)
+
+
+## Whoever sits at this door is looking at its handle.
+func _at_door(b: Node3D) -> bool:
+	var who: PlayerRig = _c.driver if String(b.get_meta("door_role")) == "driver" else _c.passenger
+	return who != null and who.cab_hover == "get_out"
 
 
 func _turn(key: String, deg: float, delta: float) -> void:
@@ -327,8 +334,8 @@ func _is_on(id: String) -> bool:
 
 func press(id: String) -> void:
 	for b in buttons:
-		if b.get_meta("cab_id") == id:
-			_press_t[id] = PRESS_TIME
+		if b.get_meta("cab_id") == id and (not b.has_meta("door_role") or _at_door(b)):
+			_press_t[b.name] = PRESS_TIME
 			Sfx.play3d("click", b.global_position, -10.0)
 			return
 

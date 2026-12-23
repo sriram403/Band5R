@@ -54,7 +54,7 @@ const WAY_OUT_RESETS := [["windmill", "windmill"], ["barn_maze", "choose_road"],
 const PLACES := [
 	["The opening", [
 		["homestead", "Home", "P1's house, with the van outside."],
-		["town_fuel", "Town Fuel", "The pump that works."],
+		["town_fuel", "Town Fuel", "Dead pumps, a locked shop."],
 		["p2_home", "P2's house", "P2's home, at the top of the steep drive."],
 	]],
 	["The way out", [
@@ -103,7 +103,7 @@ const PLACES := [
 ## place not here looks along its longest open view.
 const FACING := {
 	"homestead": ["letter", "camper_spawn", 9.0, 5.0],
-	"town_fuel": ["town_fuel", "town_empty", 7.0, 3.0],
+	"town_fuel": ["town_fuel", "town_can", 7.0, 3.0],
 	"p2_home": ["p2_home", "p2_drive_mid", 11.0, 5.0],
 	"j1": ["windmill", "j1", 0.0, 8.0],
 	"windmill": ["windmill", "windmill_lever", 10.0, 4.0],

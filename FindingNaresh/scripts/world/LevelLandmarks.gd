@@ -808,6 +808,7 @@ func _radio_mast(at: Vector3) -> void:
 	for seg in 7:
 		root.add_child(Build.cyl(0.6 - seg * 0.06, h / 7.0, steel if seg % 2 == 0 else white, Vector3(0, h / 7.0 * (seg + 0.5), 0), Vector3.ZERO, 6, "Seg"))
 	root.add_child(Build.solid_box(Vector3(4.0, 2.8, 3.0), ToonMat.make(Color(0.70, 0.70, 0.66)), Vector3(4.0, 1.4, 0), Vector3.ZERO, "Hut"))
+	HomeYard.footing(self, root, Vector2(4, 0), Vector2(4, 3), 0.0)
 	var beacon := Spinner.new()
 	beacon.name = "Beacon"
 	beacon.blink_period = 1.6
@@ -1471,7 +1472,7 @@ func _info_board(road_name: String, i: int, offset: float, text: String) -> void
 
 func _signage() -> void:
 	var picks := [
-		{"road": "home_lane", "i": 330, "text": "TOWN\nFUEL", "side": 1.0},
+		{"road": "home_lane", "i": 140, "text": "TOWN\nFUEL", "side": 1.0},
 		{"road": "ghat_road", "i": 40, "text": "HAIRPIN\nBENDS", "side": 1.0},
 		{"road": "beach_road", "i": 60, "text": "BESSI\nBEACH", "side": 1.0},
 		{"road": "coast_road", "i": 300, "text": "FISHING\nVILLAGE", "side": -1.0},

@@ -240,7 +240,7 @@ func _telegraph(s: int) -> void:
 			Sfx.play3d("bang", van.global_transform * Vector3(0, 0.8, -3.0), -4.0)
 			_tell("The engine coughs and loses power. Get it away from here.")
 		3:
-			van.puncture()
+			van.puncture(false)
 
 
 ## Players in the van or near it hear it.

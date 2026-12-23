@@ -40,3 +40,16 @@ everything up" (the Road to Bessi board), "cars and trucks come by, not so busy"
 6. The homestead board is gone. The boards at Last Fuel and the water works stay
    until the user gets there.
 7. Cars, pickups, vans, trucks pass the drive, about one every 12 seconds.
+
+## List 3, Dec 23, 20.04 (played up to the friend's house)
+1. Lag at the horizon: first. 2. Each seat uses only its own door.
+3. Houses on the ground. 4. Wheels turn exactly as the van moves, engine off too.
+5. Careful driving: all three mirrors matter, one or two careless seconds can mean
+   a crash; oncoming traffic when overtaking; a crash damages the van, fuel and
+   coolant leak.
+6. Town Fuel looks like a station, emptied (the cold?). Door shut, a window: a rock
+   through it, take the can, pour it there. Filling must be visible, the filler clear.
+7. Nail road: it makes sense, nails clearly there, no way round, not seen in time.
+   After the puncture the van only pulls right, so they stop.
+8. Tyre change done over: the jack is fetched and cranked, nuts turn one by one,
+   progress is seen on the thing itself, E never puts you in the seat there.

@@ -27,10 +27,10 @@ var photo_texture: Texture2D = null
 
 const P1_OPENING := [
 	["Read the message from Naresh's mother (P / D-pad right)", "The phone opens with P or D-pad right. Messages arrive by themselves."],
-	["Start the van and drive to Town Fuel", "The fuel lamp is on. X / D-pad up starts the engine; release the handbrake before driving."],
-	["Fill a can at Town Fuel, then pour it into the van", "Take the empty can from the stand. Hold E / X at the working pump, then at the van's filler."],
-	["Drive to P2; mind the roadworks", "A warning sign and loose nails are past town. P2 is waiting beyond them."],
-	["Swap the punctured tyre", "Take the spare from the rear. Set the jack at the flat, hold E / X on the nuts, lift the flat off, fit the spare, lower the jack."],
+	["Start the van and drive to the petrol station in town", "The fuel lamp is on. X / D-pad up starts the engine; release the handbrake before driving."],
+	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Look in through its windows. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
+	["Drive on to P2", "Along the lane, past the roadworks. P2's house is up the steep drive."],
+	["Swap the punctured tyre", "The jack, the wheel brace and the spare all hang on the back doors."],
 	["Park on P2's steep drive with the handbrake", "The drive is steep enough to roll the van. Space or B sets the handbrake."],
 	["Stow P2's fuel can and coolant jug on the rack", "Carry each to the rear rack and press E / X. Cans fit any slot; the jug only fits the right-hand one."],
 	["Wait for P2, then set off together", "Both of you need to be in the van before the shared journey begins."],

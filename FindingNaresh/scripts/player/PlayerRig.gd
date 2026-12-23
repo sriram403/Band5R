@@ -2270,7 +2270,7 @@ func _scan_holding() -> void:
 		prompt_changed.emit(text)
 	current_target = ctx
 
-	if dev.just_pressed("throw"):
+	if dev.just_pressed("throw") and not (ctx != null and ctx.has_meta("pour")):     # at the filler a can is poured, never thrown
 		throw_held()
 		return
 	if dev.just_pressed("interact"):
@@ -2715,6 +2715,8 @@ func _find_cab_button() -> String:
 		# the passenger has no ignition or horn, by key or by button
 		if not CAB_KEYS.has(id) or (seat_role != "driver" and id in ["ignition", "horn"]):
 			continue
+		if String(n.get_meta("door_role", seat_role)) != seat_role:
+			continue             # the other seat's door
 		var a := (-view.basis.z).angle_to(n.global_position - view.origin)
 		if a < best_a:
 			best_a = a

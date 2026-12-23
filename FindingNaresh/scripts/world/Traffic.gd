@@ -15,25 +15,31 @@ var density := 1.0:
 
 
 ## Table rows: [road, first sample, last sample (negative = that many from
-## the road's end), cars, optional node name pattern with one %d].
+## the road's end), cars, optional node name pattern with one %d, optional
+## temper (0 ordinary, 1 slow tractor or loaded truck, 2 fast), optional number
+## the names start from].
 static func build(world: Node3D, network: RoadNetwork, table: Array) -> Traffic:
 	var t := Traffic.new()
 	t.name = "Traffic"
 	world.add_child(t)
-	for row in table:
+	for ri in table.size():
+		var row: Array = table[ri]
 		var r: Route = network.by_name.get(String(row[0]))
 		if r == null:
 			continue
 		var a: int = row[1]
 		var b: int = row[2] if int(row[2]) > 0 else r.point_count() - 2 + int(row[2])
 		var n: int = row[3]
+		var temper: int = row[5] if row.size() > 5 else 0
+		var from: int = row[6] if row.size() > 6 else 0
 		for k in n:
 			var car := TrafficCar.new()
-			car.name = (String(row[4]) % k) if row.size() > 4 else "Car_%s_%d_%d" % [row[0], a, k]
-			# spread along the stretch, alternate directions
-			var start := a + int(float(b - a) * (float(k) + 0.5) / float(n))
-			car.configure(r, a, b, start, 1 if k % 2 == 0 else -1)
+			car.name = (String(row[4]) % (from + k)) if row.size() > 4 else "Car_%s_%d_%d" % [row[0], a, k]
+			# spread along the stretch (each row a little further), alternate directions
+			var part := fposmod((float(k) + 0.5) / float(n) + 0.13 * float(ri), 1.0)
+			car.configure(r, a, b, a + int(float(b - a) * clampf(part, 0.05, 0.95)), 1 if (k + ri) % 2 == 0 else -1)
 			car.look = t.entries.size()
+			car.set_temper(temper)
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k})
 	return t

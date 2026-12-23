@@ -14,6 +14,16 @@ func _house(at: Vector3, face: Vector3, size: Vector3, wall_col: Color, roof_col
 	var to := face - pos
 	to.y = 0.0
 	root.basis = Basis.looking_at(-to, Vector3.UP)      # front (+Z) faces `face`
+	# The floor lies level with the highest ground at the walls. Where the hill
+	# climbs steeply behind, the house is dug into it, so the door stays near the
+	# ground in front. A footing fills whatever is left open below.
+	var foot := Vector2(size.x, size.z)
+	var under := HomeYard.ground_under(self, root, Vector2.ZERO, foot)
+	if under.y - under.x > 0.15:
+		var ahead := HomeYard.ground_under(self, root, Vector2(0, size.z * 0.5 + 0.5), Vector2(size.x, 1.0))
+		root.position.y += minf(under.y, ahead.y + 0.6) + 0.1
+	HomeYard.footing(self, root, Vector2.ZERO, foot, 0.0)
+	_door_steps(root, size.z * 0.5)
 	root.add_child(Build.solid_box(size, ToonMat.make(wall_col), Vector3(0, size.y * 0.5, 0), Vector3.ZERO, "Walls"))
 	HomeYard.roof(root, Vector3(0, size.y, 0), size.x, size.z, 0.5)
 	var front := size.z * 0.5
@@ -30,6 +40,38 @@ func _house(at: Vector3, face: Vector3, size: Vector3, wall_col: Color, roof_col
 	return root
 
 
+## Steps from the ground up to a door in the middle of the front (+Z), where
+## the floor is above the ground there. You walk up a slope laid over them.
+func _door_steps(root: Node3D, front: float) -> void:
+	const TREAD := 0.32
+	const LANDING := 1.1
+	var n := 0
+	var drop := 0.0
+	for _k in 4:                       # the ground falls or climbs under the steps: settle on it
+		drop = -HomeYard.ground_under(self, root, Vector2(0, front + LANDING + n * TREAD), Vector2(1.9, 0.2)).x
+		n = clampi(ceili(drop / 0.18) - 1, 0, 24)
+	if drop < 0.15:
+		return
+	var stone := ToonMat.make(Color(0.56, 0.57, 0.60))
+	var rise := drop / (n + 1)
+	root.add_child(Build.solid_box(Vector3(2.0, drop + 0.5, LANDING), stone,
+		Vector3(0, -(drop + 0.5) * 0.5, front + LANDING * 0.5), Vector3.ZERO, "Landing"))
+	for k in n:
+		var top := -rise * (k + 1)
+		var tall := drop + top + 0.5
+		root.add_child(Build.box(Vector3(1.9, tall, TREAD), stone,
+			Vector3(0, top - tall * 0.5, front + LANDING + TREAD * (k + 0.5)), Vector3.ZERO, "Step"))
+	if n == 0:
+		return
+	var a := Vector3(0, 0, front + LANDING)
+	var c := Vector3(0, -drop, front + LANDING + n * TREAD + 0.2)
+	var slope := Basis.looking_at(c - a, Vector3.UP)
+	var body := StaticBody3D.new()
+	body.name = "StepsBody"
+	body.add_child(_box_shape(Vector3(1.9, 0.3, a.distance_to(c)), Transform3D(slope, (a + c) * 0.5 - slope.y * 0.15)))
+	root.add_child(body)
+
+
 func _p2_home() -> void:
 	var lane := network.road("home_lane")
 	var near := _snap(lane, Vector2(P2_HOME.x, P2_HOME.z))
@@ -40,6 +82,9 @@ func _p2_home() -> void:
 	to.y = 0.0
 	h.basis = Basis.looking_at(-to, Vector3.UP)
 	world.add_child(h)
+	# under the house and the shed beside it, just below their floors
+	HomeYard.footing(self, h, Vector2.ZERO, Vector2(10.4, 8.4), -0.05)
+	HomeYard.footing(self, h, Vector2(8.5, 0), Vector2(5.2, 6.2), -0.05)
 	poi["p2_home"] = h.position
 	poi["p2_window"] = h.position + h.basis * Vector3(-2.5, 4.65, 4.0)
 	# A constructed, drivable approach climbs roughly one metre in five from
@@ -67,43 +112,15 @@ func _town() -> void:
 	var k := 0
 	for i in range(82, 480, 22):
 		if absi(i - 330) < 20:
-			continue           # the fuel station's frontage
+			continue           # the town sign's stretch
 		var side := 1.0 if k % 2 == 0 else -1.0
 		var p := lane.point(i) + lane.right(i) * side * 20.0
+		if Vector2(p.x - TOWN_FUEL.x, p.z - TOWN_FUEL.z).length() < 26.0:
+			k += 1             # the fuel station's own ground
+			continue
 		_house(p, lane.point(i), Vector3(8, 5, 7), cols[k % cols.size()], Color(0.62, 0.30, 0.24) if k % 3 else Color(0.34, 0.36, 0.40), "TownHouse%d" % k)
 		k += 1
-	var fuel := Node3D.new()
-	fuel.name = "TownFuel"
-	var pos := TOWN_FUEL
-	pos.y = _h(pos.x, pos.z)
-	fuel.position = pos
-	var to_road := _snap(lane, Vector2(pos.x, pos.z)) - pos
-	to_road.y = 0.0
-	fuel.basis = Basis.looking_at(-to_road, Vector3.UP)
-	var white := ToonMat.make(Color(0.94, 0.93, 0.88))
-	var green := ToonMat.make(Color(0.20, 0.55, 0.35))
-	var body := StaticBody3D.new()
-	fuel.add_child(body)
-	fuel.add_child(Build.box(Vector3(16, 0.15, 12), ToonMat.make(Color(0.40, 0.40, 0.42)), Vector3(0, 0.08, 0), Vector3.ZERO, "Forecourt"))
-	fuel.add_child(Build.box(Vector3(12, 0.5, 7), white, Vector3(0, 4.6, 0), Vector3.ZERO, "Canopy"))
-	fuel.add_child(Build.box(Vector3(12.2, 0.3, 7.2), green, Vector3(0, 4.25, 0), Vector3.ZERO, "Stripe"))
-	for px in [2.0]:
-		fuel.add_child(Build.box(Vector3(0.8, 1.6, 0.5), green, Vector3(px, 0.95, 0), Vector3.ZERO, "Pump"))
-		body.add_child(_box_shape(Vector3(0.8, 1.6, 0.5), Transform3D(Basis(), Vector3(px, 0.95, 0))))
-	var pump := FuelSource.new()
-	pump.name = "WorkingPump"
-	pump.source_name = "Town Fuel pump"
-	pump.pump_style = true
-	pump.litres = 1000.0
-	fuel.add_child(pump)
-	pump.position = Vector3(-2.0, 0, 0)
-	for cx in [-5.0, 5.0]:
-		fuel.add_child(Build.cyl(0.2, 4.4, white, Vector3(cx, 2.2, 0), Vector3.ZERO, 8, "Column"))
-		body.add_child(_cyl_shape(Vector3(cx, 2.2, 0), 0.2, 4.4))
-	fuel.add_child(Build.solid_box(Vector3(8, 3.4, 5), white, Vector3(0, 1.7, -9), Vector3.ZERO, "Shop"))
-	fuel.add_child(Build.label3d("TOWN FUEL  -  OPEN", Vector3(0, 4.6, 3.55), Vector3.ZERO, 0.5, Color(0.15, 0.40, 0.25)))
-	world.add_child(fuel)
-	poi["town_fuel"] = pos
+	TownFuel.build(self)               # sets poi["town_fuel"]
 	# the town's cars come from the traffic table (_traffic)
 
 
@@ -120,52 +137,9 @@ func _traffic() -> void:
 	poi["lorry"] = lane.point(at)
 
 
-## Fixed opening puncture, after Town Fuel and before P2's turning. It works
-## once, any time during the opening; after the pick-up (and in older route
-## tests) the road is safe to drive.
+## The opening puncture, after Town Fuel and before P2's turning.
 func _roadworks() -> void:
-	var lane := network.road("home_lane")
-	var i := 520
-	var p := lane.point(i)
-	var f := lane.forward(i)
-	var r := lane.right(i)
-	var root := Node3D.new()
-	root.name = "RoadworksNails"
-	root.position = p
-	world.add_child(root)
-	var trap := Area3D.new()
-	trap.name = "PunctureArea"
-	trap.collision_layer = 0
-	trap.collision_mask = 8
-	trap.monitoring = true
-	trap.position.y = 0.35
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(10.0, 0.8, 10.0)
-	cs.shape = box
-	trap.add_child(cs)
-	trap.body_entered.connect(func(body: Node3D):
-		if not body is Camper:
-			return
-		var story := trap.get_tree().get_first_node_in_group("story") as Story
-		# any time during the opening (refuelled or not); tests can arm it outside it
-		var live: bool = story != null and (story.opening_mode or story.flags.has("opening_puncture_armed"))
-		if not live or story.flags.has("opening_puncture_done"):
-			return
-		story.flags["opening_puncture_done"] = true
-		body.puncture())
-	root.add_child(trap)
-	var spill := Build.nail_spill(7.5)
-	spill.basis = Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP)   # cones on the approach
-	spill.position.y = 0.04
-	root.add_child(spill)
-	var sign_pos := p - f * 30.0 - r * 7.0
-	sign_pos.y = _h(sign_pos.x, sign_pos.z)
-	root.add_child(Build.box(Vector3(0.14, 2.2, 0.14), ToonMat.make(C_WOOD),
-		sign_pos - p + Vector3.UP * 1.1, Vector3.ZERO, "WarningPost"))
-	root.add_child(Build.label3d("ROADWORKS\nLOOSE NAILS", sign_pos - p + Vector3.UP * 2.5,
-		Vector3.ZERO, 0.6, Color(1.0, 0.78, 0.2)))
-	poi["roadworks_nails"] = p
+	Roadworks.build(self)
 
 
 ## Bessi beach: irregular coastal casuarina clumps behind the promenade
@@ -285,8 +259,9 @@ func _salt_pans() -> void:
 		root.add_child(Build.box(Vector3(76, 0.7, 1.2), dike, Vector3(0, 0.35, -37.5 + k * 15), Vector3.ZERO, "Dike"))
 	# salt heaps and the watchman's hut
 	for k in 3:
-		root.add_child(Build.cone(2.5, 2.2, salt, Vector3(44, 1.1, -20 + k * 12), Vector3.ZERO, 8, "SaltHeap"))
+		root.add_child(Build.cone(2.5, 2.2, salt, HomeYard._g(self, root, 44, -20 + k * 12, 1.0), Vector3.ZERO, 8, "SaltHeap"))
 	root.add_child(Build.solid_box(Vector3(3, 2.6, 3), ToonMat.make(Color(0.70, 0.64, 0.56)), Vector3(46, 1.3, 22), Vector3.ZERO, "Hut"))
+	HomeYard.footing(self, root, Vector2(46, 22), Vector2(3, 3), 0.0)
 	poi["salt_pans"] = c
 
 

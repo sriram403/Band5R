@@ -2394,7 +2394,7 @@ func _do_act(delta: float) -> void:
 			if v == null or not v.tyre_flat:
 				_act_back("")
 				return
-			var at := v.global_transform * Vector3(-2.2, -0.6, -Camper.WHEELBASE)
+			var at: Vector3 = v.tyre.point("wheel") + v.tyre.outward() * 1.0
 			if _flat_dist(at) > 0.8:
 				_walk_to(at, WALK, 0.7, delta)
 				_act_data["work"] = 0.0

@@ -85,6 +85,9 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 			e["litres"] = it.litres
 		if stowed.has(it.name):
 			e["slot"] = stowed[it.name]
+		var tool_at: String = c.tyre.slot_of(it)
+		if tool_at != "":
+			e["tool_at"] = tool_at
 		items.append(e)
 	var station := boot.get_tree().get_first_node_in_group("cooling_station") as CoolingStation
 	var windmill := boot.get_tree().get_first_node_in_group("windmill") as WindmillPower
@@ -114,7 +117,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 			"odometer": c.odometer, "leak": c.coolant_leak, "lockout": c.heat_lockout,
 			"headlights": c.headlights_on, "tarp": c.attack.tarped, "coolant_added": c.coolant_added, "coolant": c.coolant,
 			"park_brake": c.parking_brake, "tyre_flat": c.tyre_flat, "wheel_off": c.wheel_off, "nuts_found": c.nuts_found,
-			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work,
+			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
 			"spare_available": c.spare_available,
 			"boiled_dry": c.boiled_dry, "marks": [] if Plant.on("marks_unsaved") else c.marks.duplicate(true),
 		},
@@ -205,6 +208,9 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	c.engine_on = false
 	c.parking_brake = bool(cd.get("park_brake", true))
 	c.tyre_flat = bool(cd.get("tyre_flat", false))
+	c.get_node("VanDamage").call("restore", cd.get("damage", {}))
+	c.flat_drags = bool(cd.get("flat_drags", true))
+	c.flat_left = bool(cd.get("flat_left", false))
 	c.wheel_off = bool(cd.get("wheel_off", false))
 	c.nuts_found = bool(cd.get("nuts_found", false))
 	c.tyre_stage = int(cd.get("tyre_stage", 0))
@@ -212,7 +218,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	c.spare_available = bool(cd.get("spare_available", true))
 	c.boiled_dry = bool(cd.get("boiled_dry", false))
 	c.set_marks((cd.get("marks", []) as Array).duplicate(true))
-	c.refresh_tyre_visuals()
+	c.tyre.from_dict(cd.get("tyre", {}), c.tyre_stage)
 	c.set_headlights(bool(cd.get("headlights", false)))
 	c.attack.set_tarp(bool(cd.get("tarp", false)))
 	c.snap_visuals()
@@ -289,6 +295,9 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		it.reset_physics_interpolation()
 		if e.has("slot"):
 			it.stow(c.storage_slots[int(e["slot"])])
+		elif e.has("tool_at"):
+			c.tyre.put_tool(it, String(e["tool_at"]))
+	c.tyre.adopt_tools()
 	# the ramp's wheel in the hut was made again above: the puzzle must know it
 	# (it lost track: a reset after a load left the old wheel lying there)
 	if ramp and not Plant.on("wheel_unlinked"):
@@ -397,6 +406,10 @@ static func _make_item(e: Dictionary) -> Carryable:
 			return SpareWheel.make_flat()
 		"van_wheel":
 			return SpareWheel.make_van_wheel()
+		"jack":
+			return preload("res://scripts/items/Jack.gd").new()
+		"wheel_brace":
+			return preload("res://scripts/items/WheelBrace.gd").new()
 		"batteries":
 			return BatteryPack.new()
 	return null

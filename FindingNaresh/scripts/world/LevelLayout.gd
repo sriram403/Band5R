@@ -112,10 +112,18 @@ const P2_HOME := Vector3(-490, 0, 1590)
 ## end), cars, node name pattern]. Samples are 2 m apart. Busy through town,
 ## a couple on to J1, fewer on each road after, none after J2 (Traffic.gd).
 const TRAFFIC := [
-	["home_lane", 4, 500, 2, "TownCar%d"],     # only the odd car that missed the diversion board (the user, 2026-12-23)
-	["home_lane", 560, -1, 1, "LaneCar%d"],
-	["valley_road", 20, -20, 2, "ValleyCar%d"],
-	["ridge_track", 20, -20, 1, "RidgeCar%d"],
+	# [..., temper (0 ordinary, 1 slow, 2 fast), first number]. Quiet past P1's house (one car), busy
+	# from there to the town (the user, 2026-12-23). Nobody turns by the roadworks (samples 495-545).
+	["home_lane", 4, 200, 1, "TownCar%d", 0],
+	["home_lane", 75, 490, 2, "TownCar%d", 0, 1],
+	["home_lane", 92, 464, 1, "SlowCar%d", 1],
+	["home_lane", 66, 478, 2, "FastCar%d", 2],
+	["home_lane", 552, -1, 2, "LaneCar%d", 0],
+	["home_lane", 578, -26, 1, "SlowCar%d", 1, 1],
+	["home_lane", 565, -14, 1, "FastCar%d", 2, 2],
+	["valley_road", 20, -20, 1, "ValleyCar%d", 0],
+	["valley_road", 34, -34, 1, "ValleyCar%d", 2, 1],
+	["ridge_track", 20, -20, 1, "RidgeCar%d", 0],
 ]
 ## The one lorry's lay-by, on the lane from P2's home up to J1.
 const LORRY_AT := Vector2(-548, 1340)
@@ -146,10 +154,10 @@ const BESSI_CARPARK := Vector3(1843, 0, 856)     ## south beach car park beside 
 const PADS := [
 	{"pos": FACILITY, "radius": 22.0, "blend": 14.0},
 	{"pos": GAS_STATION, "radius": 14.0, "blend": 10.0},
-	{"pos": HOMESTEAD, "radius": 20.0, "blend": 12.0},
+	{"pos": HOMESTEAD, "radius": 26.0, "blend": 12.0},   # the canvas garage and the yard stand on it too
 	{"pos": MAZE_YARD, "radius": 64.0, "blend": 12.0},   # the barn and its maze (puzzle #3), one level
 	{"pos": P2_HOME, "radius": 16.0, "blend": 10.0, "height_offset": 10.2, "driveway": true},
-	{"pos": TOWN_FUEL, "radius": 14.0, "blend": 10.0},
+	{"pos": Vector3(-1250, 0, 1610), "radius": 20.0, "blend": 6.0},   # behind TOWN_FUEL: level under all 26 x 18 m of it, and off the lane
 	{"pos": NARESH_HOME, "radius": 18.0, "blend": 10.0},
 	{"pos": FISHING_VILLAGE, "radius": 30.0, "blend": 12.0},
 	{"pos": SALT_PANS, "radius": 42.0, "blend": 12.0},
