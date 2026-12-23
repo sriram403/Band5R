@@ -68,18 +68,14 @@ static func _solid(g: Node3D, size: Vector3, at: Vector3) -> void:
 	g.add_child(body)
 
 
-## One wide sectional garage door; the way in is the small door in the middle of it.
+## One wide sectional garage door; the way in is the pair of doors in the middle of it (HouseInterior.gd).
 static func _front(g: Node3D, white: Material, grey: Material, dark: Material) -> void:
-	# fill beside and over the small door (it hung in a bare gap)
-	for s in [-1.0, 1.0]:
-		g.add_child(Build.solid_box(Vector3(0.29, 3.2, 0.21), white, Vector3(0.905 * s, 1.6, 2.99), Vector3.ZERO, "DoorPost"))
-	g.add_child(Build.solid_box(Vector3(1.52, 0.68, 0.21), white, Vector3(0, 2.86, 2.99), Vector3.ZERO, "DoorHead"))
 	# the big door's sections: pressed ribs either side of the small door
 	for s in [-1.0, 1.0]:
 		for y in [0.10, 0.70, 1.30, 1.90, 2.50]:
-			g.add_child(Build.box(Vector3(1.38, 0.05, 0.03), grey, Vector3(1.50 * s, y, 3.135), Vector3.ZERO, "Section"))
+			g.add_child(Build.box(Vector3(0.95, 0.05, 0.03), grey, Vector3(1.72 * s, y, 3.135), Vector3.ZERO, "Section"))
 		for y in [0.40, 1.00, 1.60, 2.20]:
-			g.add_child(Build.box(Vector3(1.10, 0.34, 0.03), white, Vector3(1.50 * s, y, 3.132), Vector3.ZERO, "Panel"))
+			g.add_child(Build.box(Vector3(0.75, 0.34, 0.03), white, Vector3(1.72 * s, y, 3.132), Vector3.ZERO, "Panel"))
 		g.add_child(Build.box(Vector3(0.12, 2.75, 0.10), dark, Vector3(2.28 * s, 1.36, 3.16), Vector3.ZERO, "DoorFrame"))
 		# the rails it rolls up on, seen from inside
 		g.add_child(Build.box(Vector3(0.05, 2.5, 0.06), grey, Vector3(2.22 * s, 1.3, 2.80), Vector3.ZERO, "Rail"))
