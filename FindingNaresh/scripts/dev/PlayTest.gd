@@ -4606,6 +4606,105 @@ func t_pickups() -> void:
 	check(not p.flashlight.visible, "F puts it out as before")
 
 
+## List 5 no. 8-15: the tape put down in the shop and on the road is still there; small things sit still in the hand;
+## the journal leaves the desk when taken; the van's charger counts with lamps.
+func t_l5_items() -> void:
+	var p := p1()
+	await fresh_hands()
+	var t := boot.world.get_node_or_null("TownFuel") as TownFuel
+	if t != null and is_instance_valid(t.tape):
+		var tape := t.tape
+		tape.put_back(t.global_transform * Transform3D(Basis(), TownFuel.TAPE_AT), true)
+		await place_player(p, _on_ground(t.to_global(Vector3(3.35, 0.0, -8.5))), 0.0)
+		await look_at_point(p, tape.global_position)
+		await wait(0.3)
+		await shot("l5_tape_counter")
+		await tap(KEY_E)
+		check(p.held == tape, "E takes the tape")
+		await wait(0.4)
+		check(await _l5_shake(p) < 0.01, "the tape sits still in the hand over the counter")
+		await shot("l5_tape_hand")
+		await _l5_down_up(p, tape, _on_ground(t.to_global(Vector3(1.2, 0.0, -8.0))), t.to_global(Vector3(1.2, 0.0, -9.0)), 0.07, "shop floor")
+		var r: Route = boot.builder.route
+		await _l5_down_up(p, tape, _on_ground(r.point(130)), _on_ground(r.point(131)) - Vector3.UP * 0.3, 0.05, "road")
+		if p.held != null:
+			p.drop_held()
+		tape.put_back(t.global_transform * Transform3D(Basis(), TownFuel.TAPE_AT))
+	var house := boot.world.get_node_or_null("OpeningHouse") as HouseInterior
+	if house != null:
+		var out := house.global_basis.z
+		house.journal_taken = false
+		house._show_journal()
+		await place_player(p, house.to_global(Vector3(-2.75, HouseInterior.UP + 0.05, -2.45)), 0.0)
+		await look_at_point(p, house.get_node("JournalNote").global_position)
+		await wait(0.2)
+		await shot("l5_journal_there")
+		await tap(KEY_E)
+		await physics_frames(3)
+		check(house.journal_taken and not house.get_node("HouseJournal").visible, "taking the journal takes the book off the desk")
+		await shot("l5_journal_taken")
+		if not house.drawer_open:
+			await face_point(p, house.to_global(Vector3(-3.0, 0.85, -1.92)), 1.0, out)
+			await tap(KEY_E)
+			await wait(0.7)
+		if is_instance_valid(house.battery_pack):
+			await face_point(p, house.battery_pack.global_position + Vector3.UP * 0.03, 0.9, out)
+			await shot("l5_batteries_drawer")
+			await tap(KEY_E)
+			await wait(0.4)
+			check(p.held is BatteryPack and await _l5_shake(p) < 0.01, "the batteries sit still in the hand over the drawer")
+			p.pitch = -0.1
+			await wait(0.2)
+			await shot("l5_batteries_hand")
+	await fresh_hands()
+	var c := camper()
+	await seat_p1_driver()
+	p.phone_battery = 0.1
+	p.start_phone_charging(c)
+	await _look_seated(p, c.phone_charger_anchor())
+	await wait(5.0)
+	var lit := c._charger_lamps.filter(func(l): return l.get_meta("on", false)).size()
+	log_line("charger lamps lit half way: %d" % lit)
+	check(lit == 3 or lit == 2, "about half the charger's lamps are lit half way")
+	await shot("l5_charger")
+	p.cancel_phone_charging(false)
+
+
+## How far (m) the held thing moves in the eyes' frame over half a second.
+func _l5_shake(p: PlayerRig) -> float:
+	if p.held == null:
+		return 1.0
+	var box := AABB(p.head.to_local(p.held.global_position), Vector3.ZERO)
+	for k in 30:
+		await get_tree().physics_frame
+		if p.held == null:
+			return 1.0
+		box = box.expand(p.head.to_local(p.held.global_position))
+	log_line("%s in the hand: moved %.4f m at %s" % [p.held.item_name, box.size.length(), box.position])
+	return box.size.length()
+
+
+## Put down with E, seen lying on the floor that is drawn (`drawn` m over the ground), and taken again.
+func _l5_down_up(p: PlayerRig, it: Carryable, stand: Vector3, look: Vector3, drawn: float, where: String) -> void:
+	var d := look - stand
+	await place_player(p, stand, atan2(-d.x, -d.z))
+	if p.held == null:
+		p.pick_up(it)
+	await look_at_point(p, look)
+	await wait(0.4)
+	await tap(KEY_E)
+	await wait(1.5)
+	var up := it.global_position.y - Landscape.ground(it.global_position.x, it.global_position.z)
+	log_line("%s on the %s: its middle %.3f m over the ground, %.2f m from the player" % [it.item_name, where, up, it.global_position.distance_to(p.global_position)])
+	check(p.held == null and up > drawn + 0.015 and up < drawn + 0.12, "put down on the %s it lies on top, in sight" % where)
+	await look_at_point(p, it.global_position)
+	await wait(0.2)
+	await shot("l5_down_" + where.replace(" ", "_"))
+	check(p.prompt_text.contains(it.item_name), "and offers itself again")
+	await tap(KEY_E)
+	check(p.held == it, "and is taken again")
+
+
 ## Town Fuel (the user, 2026-12-23): dead pumps, a locked shop, a can behind the
 ## glass. A rock cracks the window, a second goes through, the can comes out.
 func t_van_crash() -> void:

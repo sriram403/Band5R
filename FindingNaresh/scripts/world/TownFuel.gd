@@ -27,6 +27,8 @@ const SHELF := 0.75              ## top of the display shelf behind the glass
 const CAN_PANE := 1              ## the pane the can stands behind
 const CANOPY_Y := 4.2            ## m clear under the canopy
 
+const TAPE_AT := Vector3(3.35, 1.095, -9.42)   ## on its mat on the counter
+
 const TAP := 3.0                 ## m/s, for a rock: slower than this only knocks
 const SMASH := 11.0              ## at once; between the two: first a star, then through
 
@@ -407,9 +409,9 @@ func _inside() -> void:
 	add_child(Build.solid_box(Vector3(2.6, 0.06, 0.75), _black(), Vector3(3.0, 1.03, -9.6), Vector3.ZERO, "CounterTop"))
 	add_child(Build.box(Vector3(0.42, 0.24, 0.36), steel, Vector3(2.5, 1.18, -9.65), Vector3(0, 6, 0), "Till"))
 	add_child(Build.box(Vector3(0.38, 0.06, 0.26), _black(), Vector3(2.52, 1.09, -9.9), Vector3(0, 6, 0), "TillDrawer"))
-	# the stool behind it, on its side
-	add_child(Build.cyl(0.19, 0.05, _black(), Vector3(3.9, 0.26, -10.9), Vector3(80, 20, 0), 12, "StoolSeat"))
-	add_child(Build.cyl(0.03, 0.55, steel, Vector3(3.8, 0.22, -11.15), Vector3(80, 20, 0), 8, "StoolLeg"))
+	# (a stool lay behind it by the second can: its steel leg read as a tool to take. Gone: List 5 no. 11)
+	# the white cutting mat the tape lies on, square to the counter's edge
+	add_child(Build.box(Vector3(0.42, 0.006, 0.30), white, TAPE_AT + Vector3(0, -0.032, 0), Vector3.ZERO, "TapeMat"))
 	for e in [[1.4, -8.1, 20.0], [0.6, -8.9, -35.0], [2.2, -8.4, 70.0]]:
 		add_child(Build.box(Vector3(0.21, 0.004, 0.30), ToonMat.make(Color(0.90, 0.90, 0.89), 0.0), Vector3(float(e[0]), 0.076, float(e[1])), Vector3(0, float(e[2]), 0), "Sheet"))
 
@@ -460,14 +462,33 @@ func _clutter() -> void:
 		add_child(Build.cyl(0.012, 0.5, _black(), bed + Vector3(float(e[0]), 0.33, float(e[1])), Vector3(float(e[2]), 0, float(e[2])), 5, "DeadStalk"))
 
 
+## The shop floor and the forecourt are drawn 6-7 cm over the ground everything stands on: a roll of tape
+## (5 cm) put down there lay inside them, gone (List 5 no. 9). Solid for small things only.
+func _drawn_floors() -> void:
+	var body := StaticBody3D.new()
+	body.name = "DrawnFloors"
+	body.collision_layer = Carryable.DRAWN
+	body.collision_mask = 0
+	var mid := Vector3((SHOP_L + SHOP_R) * 0.5, 0.07 - 0.25, (FRONT + BACK) * 0.5)
+	for e in [[Vector3(SHOP_R - SHOP_L, 0.5, FRONT - BACK), mid], [Vector3(26, 0.5, 16), Vector3(0, 0.06 - 0.25, 1.4)]]:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = e[0]
+		cs.shape = sh
+		cs.position = e[1]
+		body.add_child(cs)
+	_live.add_child(body)
+
+
 ## The cans and the rocks lie in the world itself, like every loose thing.
 func _items(b) -> void:
+	_drawn_floors()
 	can = _put_can(b, FuelCan.CAPACITY, "town_can", Vector3(_panes[CAN_PANE].x, SHELF + 0.01, FRONT - 0.52), 0.22)
 	spare = _put_can(b, 16.0, "town_spare", Vector3(3.2, 0.09, -10.5), -0.5)
 	tape = Tape.new()
 	tape.name = "TownTape"
 	b.world.add_child(tape)
-	tape.position = transform * Vector3(3.35, 1.10, -9.42)
+	tape.position = transform * TAPE_AT
 	tape.rotation.y = rotation.y + 0.6
 	var spots := [[5.7, -5.2, 1.0], [6.9, -4.7, 1.15], [8.3, -4.9, 0.9], [4.9, -4.3, 1.05], [-6.6, -5.1, 1.1]]
 	for i in spots.size():

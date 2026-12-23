@@ -72,6 +72,7 @@ var _nav: Node3D
 var _nav_t := 0.0                  ## 0 = middle, 1 = aside (animated)
 var _charger_areas: Array[Area3D] = []
 var _charger_led: MeshInstance3D
+var _charger_lamps: Array[MeshInstance3D] = []   ## five on the charger: how full the phone is
 var _mirrors: Array[SubViewport] = []
 var _mirror_turn := 0
 var _mirror_frame := 0
@@ -601,10 +602,17 @@ func _build_interior() -> void:
 	g.add_child(charger)
 	var usb_dark := ToonMat.make(Color(0.12, 0.13, 0.15), 0.008)
 	var usb_metal := ToonMat.make(Color(0.68, 0.70, 0.74), 0.008, 0.4)
-	charger.add_child(Build.cyl(0.028, 0.05, usb_metal, Vector3(0.0, 0.0, -0.02), Vector3(90, 0, 0), 10, "SocketRim"))
-	charger.add_child(Build.cyl(0.022, 0.06, usb_dark, Vector3(0.0, 0.0, 0.015), Vector3(90, 0, 0), 10, "PlugBody"))
-	_charger_led = Build.sphere(0.009, ToonMat.flat(Color(0.24, 0.95, 0.44)), Vector3(0.0, 0.018, 0.045), Vector3.ONE, "ChargerLED")
+	_charger_led = Build.sphere(0.009, ToonMat.flat(Color(0.93, 0.93, 0.94)), Vector3(0.0, 0.018, 0.045), Vector3.ONE, "ChargerLED")
 	charger.add_child(_charger_led)
+	# its face on the dash (z -0.01 here): a white plate, the black socket, a row of five lamps
+	# that light one by one while a phone charges (List 5 no. 13: no panel on the screen)
+	charger.add_child(Build.box(Vector3(0.12, 0.058, 0.03), ToonMat.make(Color(0.93, 0.93, 0.94), 0.0), Vector3(0, -0.009, 0.0), Vector3.ZERO, "Plate"))
+	charger.add_child(Build.cyl(0.013, 0.006, usb_dark, Vector3(-0.030, 0.004, 0.017), Vector3(90, 0, 0), 14, "Socket"))
+	_charger_led.position = Vector3(0.030, 0.004, 0.015)
+	for k in 5:
+		var lamp := Build.sphere(0.008, ToonMat.flat(Color(0.12, 0.12, 0.13)), Vector3(-0.044 + 0.022 * k, -0.025, 0.015), Vector3.ONE, "ChargeLamp%d" % k)
+		charger.add_child(lamp)
+		_charger_lamps.append(lamp)
 	# Small coiled black USB cord hung flat on the dash face beside the socket
 	var cord := TorusMesh.new()
 	cord.inner_radius = 0.024
@@ -1915,6 +1923,7 @@ func _update_phone_charger() -> void:
 		return
 	var need := false
 	var active_charging := false
+	var full := 0.0
 	for n in get_tree().get_nodes_in_group("player"):
 		var pl := n as PlayerRig
 		if pl != null:
@@ -1922,16 +1931,22 @@ func _update_phone_charger() -> void:
 				need = true
 			if pl.phone_charging:
 				active_charging = true
+				full = maxf(full, 1.0 - pl.phone_charge_left / PlayerRig.PHONE_CHARGE_S)
 	var want_layer := 4 if need else 0
 	for a in _charger_areas:
 		if a.collision_layer != want_layer:
 			a.collision_layer = want_layer
 	if _charger_led != null:
 		var pulse := active_charging and fmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.4
-		var col := Color(0.98, 0.82, 0.22) if pulse else (Color(0.24, 0.95, 0.44) if battery > 0.02 else Color(0.25, 0.25, 0.28))
+		var col := Color(0.86, 0.08, 0.10) if pulse else (Color(0.93, 0.93, 0.94) if battery > 0.02 else Color(0.25, 0.25, 0.28))
 		var mat := _charger_led.material_override as StandardMaterial3D
 		if mat == null or mat.albedo_color != col:
 			_charger_led.material_override = ToonMat.flat(col)
+	for k in _charger_lamps.size():
+		var on := active_charging and full * 5.0 >= float(k)
+		if on != bool(_charger_lamps[k].get_meta("on", false)):
+			_charger_lamps[k].set_meta("on", on)
+			_charger_lamps[k].material_override = ToonMat.flat(Color(0.86, 0.08, 0.10) if on else Color(0.12, 0.12, 0.13))
 
 
 func set_parking_brake(on: bool) -> void:

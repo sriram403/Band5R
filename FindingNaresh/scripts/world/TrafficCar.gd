@@ -688,6 +688,8 @@ func _line_point(l: PackedVector3Array, s: float) -> Vector3:
 
 ## Can anybody see a car that stands there? Near by always counts.
 func _seen(p: Vector3) -> bool:
+	if _at != null and _at.dark(p):      # deep in the tunnel: black, whoever looks in
+		return false
 	for n in get_tree().get_nodes_in_group("player"):
 		var eye := (n as Node3D).global_position + Vector3.UP * 1.6
 		var d := eye.distance_to(p)

@@ -9,9 +9,13 @@ func _ready() -> void:
 	item_name = "roll of tape"
 	kind = "tape"
 	mass = 0.3
+	small = true
+	in_hand = Vector3(0.19, -0.15, -0.58)
 	angular_damp = 4.0
-	add_child(Build.cyl(0.080, 0.050, ToonMat.make(Color(0.86, 0.87, 0.89), 0.006), Vector3.ZERO, Vector3.ZERO, 20, "Tape"))
-	add_child(Build.cyl(0.047, 0.053, ToonMat.make(Color(0.80, 0.08, 0.10), 0.0), Vector3.ZERO, Vector3.ZERO, 16, "Core"))
+	# black cloth tape with a red label round its hole: told apart on the white mat and on the grey floor
+	add_child(Build.cyl(0.080, 0.050, ToonMat.make(Color(0.13, 0.13, 0.15), 0.006), Vector3.ZERO, Vector3.ZERO, 24, "Tape"))
+	add_child(Build.cyl(0.060, 0.053, ToonMat.make(Color(0.80, 0.08, 0.10), 0.0), Vector3.ZERO, Vector3.ZERO, 20, "Label"))
+	add_child(Build.cyl(0.046, 0.0545, ToonMat.make(Color(0.93, 0.93, 0.94), 0.0), Vector3.ZERO, Vector3.ZERO, 16, "Core"))
 	add_child(Build.cyl(0.039, 0.056, ToonMat.make(Color(0.05, 0.05, 0.06), 0.0), Vector3.ZERO, Vector3.ZERO, 16, "Hole"))
 	add_child(Build.box(Vector3(0.05, 0.046, 0.003), ToonMat.make(Color(0.95, 0.95, 0.96), 0.004), Vector3(0.03, 0, 0.081), Vector3(0, 6, 0), "LooseEnd"))
 	var cs := CollisionShape3D.new()

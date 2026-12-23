@@ -12,6 +12,7 @@ func _ready() -> void:
 	item_name = "torch batteries"
 	kind = "batteries"
 	mass = 0.3
+	small = true
 	for z in [-0.0175, 0.0175]:
 		var c := make_cell()
 		c.position = Vector3(0, CELL_R, z)
@@ -38,11 +39,3 @@ static func make_cell() -> Node3D:
 	n.add_child(Build.cyl(CELL_R * 0.92, CELL_L, tin, Vector3.ZERO, lie, 16, "Tin"))
 	n.add_child(Build.cyl(0.005, 0.004, tin, Vector3(-CELL_L * 0.5 - 0.002, 0, 0), lie, 10, "Nub"))
 	return n
-
-
-## Small things are held up close, where you can see what they are.
-func _hold_target(p) -> Vector3:
-	if not p is PlayerRig:
-		return super._hold_target(p)
-	var xf: Transform3D = (p as PlayerRig).head.global_transform
-	return xf * Vector3(0.13, -0.19, -0.48)

@@ -35,9 +35,10 @@ func _ready() -> void:
 	var black := ToonMat.make(Color(0.13, 0.13, 0.14), 0.0)
 	var grey := ToonMat.make(Color(0.55, 0.56, 0.58), 0.0)
 	var lie := Vector3(0, 0, 90)
-	add_child(Build.cyl(0.0215, TUBE, black, Vector3.ZERO, lie, 18, "Tube"))
-	for x in [-0.05, -0.025, 0.0, 0.025]:
-		add_child(Build.cyl(0.0228, 0.007, grey, Vector3(x, 0, 0), lie, 18, "Grip"))
+	var white := ToonMat.make(Color(0.92, 0.92, 0.93), 0.0)
+	add_child(Build.cyl(0.0215, TUBE, white, Vector3.ZERO, lie, 18, "Tube"))
+	for x in [-0.045, 0.045]:         # two plain black rings, no clutter
+		add_child(Build.cyl(0.0225, 0.010, black, Vector3(x, 0, 0), lie, 18, "Grip"))
 	add_child(Build.cyl(0.034, 0.045, black, Vector3(-TUBE * 0.5 - 0.022, 0, 0), lie, 20, "Head"))
 	add_child(Build.box(Vector3(0.022, 0.008, 0.012), ToonMat.make(Color(0.80, 0.09, 0.10), 0.0), Vector3(-0.066, 0.025, 0), Vector3.ZERO, "Switch"))
 	var lens := Vector3(-TUBE * 0.5 - 0.046, 0, 0)
@@ -51,10 +52,10 @@ func _ready() -> void:
 	add_child(Build.cyl(0.0180, 0.003, ToonMat.make(Color(0.03, 0.03, 0.03), 0.0), Vector3(TUBE * 0.5 + 0.0015, 0, 0), lie, 18, "Hole"))
 	_cap = Node3D.new()
 	_cap.name = "TailCap"
-	_cap.add_child(Build.cyl(0.0235, 0.024, grey, Vector3(0.012, 0, 0), lie, 18, "Cap"))
+	_cap.add_child(Build.cyl(0.0235, 0.024, black, Vector3(0.012, 0, 0), lie, 18, "Cap"))
 	for k in 4:
 		var a := TAU * k / 4.0
-		_cap.add_child(Build.box(Vector3(0.020, 0.005, 0.005), black, Vector3(0.012, cos(a) * 0.0235, sin(a) * 0.0235), Vector3.ZERO, "Knurl"))
+		_cap.add_child(Build.box(Vector3(0.020, 0.005, 0.005), white, Vector3(0.012, cos(a) * 0.0235, sin(a) * 0.0235), Vector3.ZERO, "Knurl"))
 	add_child(_cap)
 	for k in 2:
 		var c := BatteryPack.make_cell()
