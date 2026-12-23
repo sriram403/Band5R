@@ -3785,6 +3785,7 @@ func t_tyre() -> void:
 ## rack fits only its own place, the old flat rides on the back, and with no spare left the van still gets on. GYM=tyre
 func t_tyre_care() -> void:
 	var c := camper()
+	var stood := c.global_transform
 	var t: Variant = c.tyre
 	var p := p1()
 	if p.seat != null:
@@ -3901,6 +3902,9 @@ func t_tyre_care() -> void:
 	c.spare_available = true
 	t.flat_on_back = false
 	c.refresh_tyre_visuals()
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = stood      # as it was found: van_feel measures from here
 
 
 ## A picture from a place in the van's own frame, by a camera of its own.

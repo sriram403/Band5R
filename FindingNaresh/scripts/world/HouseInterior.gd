@@ -215,7 +215,8 @@ func _door(nm: String, label: String, hinge: Vector3, w: float, h: float, side: 
 	for y in [0.25, h - 0.25]:
 		leaf.add_child(Build.cyl(0.018, 0.14, steel, Vector3(0, y, 0.035), Vector3.ZERO, 8, "Hinge"))
 	Build.join(leaf)
-	var zone := Build.interact_area(Vector3(w, h, 0.36), cs.position, "Open " + label.to_lower(), func(_p):
+	# a little past the free edge: the crack between a pair of doors gave no prompt
+	var zone := Build.interact_area(Vector3(w + 0.06, h, 0.36), cs.position + Vector3(side * 0.03, 0, 0), "Open " + label.to_lower(), func(_p):
 		toggle.call()
 		_show_doors(), "Handle")
 	leaf.add_child(zone)
