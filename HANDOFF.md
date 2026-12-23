@@ -1,11 +1,11 @@
 # LIVE STATUS Dec 23, 21.03 IST. List 3 built, waiting for the user's play.
 Lag at the horizon, own doors, houses, wheels, crashes, Town Fuel, nail road, tyre change by hand.
 Local commits on main, NOT pushed (ask). What and why: "List 3" in notes/CHANGE_LEDGER.md.
-Passed: opening_full (last run 0 failures), opening_save, station, tyre (its last check changed after, not rerun), van_feel, van_crash,
+Passed: opening_full (last run 0 failures), opening_save, tyre, van_feel, van_crash,
 houses, far_join, traffic_world, mood, smoke but for two: ignition click (failed in the full smoke, passes in two shorter reruns, cause
 unproven) and beach frame rate (wants 110; 90 in smoke, 20 to 45 later with another game on the PC: decide on a quiet PC).
 Quiet PC, same drive: 74 -> 80 fps, frames over 20 ms 10.6 -> 4.7 %.
-OPEN: ramp hut, P2 can't climb in off P1's back (a23c3f8 fails too); the shed can pick-up missed once in three openings;
+OPEN: station test, the first of three rocks gives no prompt there (it does in opening_full), cause unknown; ramp hut, P2 can't climb in off P1's back (a23c3f8 fails too); the shed can pick-up missed once in three openings;
 first 3 s of driving still uneven; tyre change not sent online; home_traffic not run; no video made.
 Worktrees lagfix and coop-menu are merged: ask before removing.
 
