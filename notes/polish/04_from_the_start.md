@@ -21,4 +21,22 @@ stage".
   it up again when the user reaches the windmill.
 
 ## The user's points, first stretch
-None yet.
+
+### List 1, Dec 23, 2026 (limit 40 minutes)
+The user's words, cut short: "block the player so they cannot go in opposite
+direction", "a fully professional menu ... the whole menu is a game, or we are
+seeing the first frame of the game inside the menu", "it shouldn't be sunny ...
+overcast ... the snow hasn't started yet", "create a tent for the van ... make
+the house look like a house ... lived-in", "make the van cooler", "throw
+everything up" (the Road to Bessi board), "cars and trucks come by, not so busy".
+
+1. Menu over the live game: New game, Load, Settings, Controls, Quit. New game
+   hides it and the view glides into player 1. No loading in between.
+2. The wrong way is shut at both ends: a fallen tree on West Road, a council
+   truck across Tower Road. Both cleared once the storm is on, for the way home.
+3. Sky closed and grey, old snow lying in patches, none falling.
+4. The van under a canvas garage. New house, garage, yard, drive, town houses.
+5. New van look. Walking inside it: dropped, nothing to do in there (the user).
+6. The homestead board is gone. The boards at Last Fuel and the water works stay
+   until the user gets there.
+7. Cars, pickups, vans, trucks pass the drive, about one every 12 seconds.

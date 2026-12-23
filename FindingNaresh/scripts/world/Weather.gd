@@ -3,8 +3,8 @@ extends Node
 
 ## The weather across the journey (puzzle #3, the user 2026-10-08,
 ## design/PUZZLE_CHANGES.md #3 "The weather across the journey"):
-## - clouds from the start (the opening: building, the sun through the gaps),
-##   heavier from the windmill on; far-off thunder now and then;
+## - a closed grey sky from the start and old snow in patches (the user,
+##   2026-12-23: "not sunny at all"); far-off thunder now and then;
 ## - a light, pretty snowfall while you travel from the windmill (J1) to the
 ##   ghat; at the barn maze, heavy snow from its middle until the feed chest
 ##   (`heavy_target`, set by BarnMaze), then a clear spell of sun;
@@ -20,14 +20,18 @@ const FLAKES := 4000             ## per player, at full (the maze's heavy snow)
 const FLAKE_UP := 9.0            ## m above the player the flakes start
 const HEAVY_EASE := 0.1          ## per s: the snow comes on in ~10 s
 const COVER_EASE := 0.004        ## per s: the world whitens over minutes
+## The user, 2026-12-23: never sunny on the way out. A closed grey sky from the
+## start and the last fall's snow in patches; new snow only from the windmill.
+const OVERCAST := 0.95
+const OLD_SNOW := 0.36
 const MAZE_NEAR := 140.0         ## m from the maze: its own sky
 
 var heavy_target := 0.0          ## 0..1, the maze's heavy snow (BarnMaze sets it)
 var heavy := 0.0
-var clouds := 0.45               ## 0..1 cloud cover now (eased)
-var cloud_dark := 0.0
+var clouds := OVERCAST               ## 0..1 cloud cover now (eased)
+var cloud_dark := 0.2
 var falling := 0.0               ## 0..1 the light snow now (eased)
-var snow_cover := 0.0            ## 0..1 how white the world is
+var snow_cover := OLD_SNOW            ## 0..1 how white the world is
 var clear_t := 0.0               ## s left of the clear spell after the maze
 var frozen := false              ## tests: hold the values as set
 
@@ -60,7 +64,7 @@ func _ready() -> void:
 	_thunder.volume_db = -16.0
 	_thunder.pitch_scale = 0.75
 	add_child(_thunder)
-	_set_cover(0.0)
+	_set_cover(snow_cover)
 
 
 func clear_spell(seconds: float) -> void:
@@ -84,22 +88,19 @@ func wanted() -> Array:
 		return [0.0, 0.0, 0.0, 0.0]            # the drive home: clear sun
 	if _flag("storm_on"):
 		return [0.9, 0.3, 0.0, 0.0]            # the storm has it (Storm.gd)
-	var c := 0.45
-	var dk := 0.0
+	var c := 0.45 if Plant.on("sunny_start") else OVERCAST
+	var dk := 0.2
 	var fall := 0.0
-	var cover := 0.0
+	var cover := OLD_SNOW
 	if stage <= 0.951:                         # past the windmill
-		c = 0.65
-		dk = 0.1
+		dk = 0.25
 		fall = LIGHT
 	if _flag("maze_done") or stage <= 0.851:   # after the maze, or at Last Fuel
-		c = 0.72
-		cover = 0.3
+		cover = 0.42
 	if stage <= 0.851:
-		cover = 0.45
+		cover = 0.5
 	if stage <= 0.781:                         # the bridge
-		c = 0.8
-		dk = 0.2
+		dk = 0.3
 		cover = 0.75
 	if stage <= 0.701:                         # over the ghat pass: down to the coast
 		c = 0.85

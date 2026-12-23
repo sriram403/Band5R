@@ -2301,3 +2301,19 @@ RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Be
   From the swarm (a first-time player critic, a code review): note B now says "put it straight back", the glass
   note "Careful did nothing", the pumper hears of the bang, a turn with no pressure says so; a reset or load in
   the middle of the burst no longer solves the puzzle (old bug, own check)
+
+## 2026-12-23. The start: menu, closed roads, grey sky, home yard, van, traffic
+- What: MenuScreen.gd (new) draws every menu page over a live view (Boot.show_title, glide 1.8 s). GameSettings: pad
+  look speed, up/down turned round, render scale, brightness, view width, volume. RoadBlock.gd (new) on West Road and
+  Tower Road, open once storm_on / naresh_home_done / end_reached. Weather OVERCAST 0.95, OLD_SNOW 0.36. HomeYard.gd
+  (new): house, garage, canvas garage with the van in it. Camper body rebuilt, collision and seats unchanged.
+  TrafficCar bodies, 9 cars on the home lane. Build.join: still pieces joined per material.
+- Could break: saves made at the old van spot (they restore their own spot), anything that finds a van part by name
+  (only the doors, lamps, tail lights, spare keep theirs), routes round the back of the home, the mood's early light.
+- Check manifest: title, home_block, home_traffic, home_cost, weather, looks (pictures), walk wwstart. Plants:
+  title_cut, block_gone, sunny_start, no_join.
+- Results: title (split screen with a pad included), home_block, home_traffic, home_cost, opening, story, solo, carry,
+  weather's looks: pass. Walk wwstart recorded: appdata/videos_b/wwstart.mp4. All four plants caught.
+- Open: the snow drive wants 110 frames, got 61 to 69 on a busy PC (the version before got 22 there, busier still).
+  Measure again on a quiet PC. Not run: creatures round the van, tarp, smoke, online.
+- Tests changed: carry walks over the open yard; traffic counts 12 on the lane (7 at half), 3 of 4 cars must move.

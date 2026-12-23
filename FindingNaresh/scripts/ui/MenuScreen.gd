@@ -1,0 +1,283 @@
+class_name MenuScreen
+extends Control
+
+## Every menu screen (the user, 2026-12-23: "a fully professional menu"):
+## title, load, settings, controls, pause and the quit question. It only
+## draws what Boot holds (`menu`, `menu_sel`, the rows) and says which entry
+## is under the mouse; Boot does the rest. On the title the live game stands
+## behind it. Black, white, and red only on the entry you are on.
+
+const RED := Color(0.86, 0.12, 0.16)
+const INK := Color(0.045, 0.045, 0.055, 0.86)
+const PALE := Color(0.96, 0.96, 0.97)
+const SOFT := Color(0.74, 0.75, 0.78)
+const FAINT := Color(0.56, 0.57, 0.61)
+
+var boot: Node
+var _panel: ColorRect
+var _dim: ColorRect
+var _page: Control
+var _rows: Array[Rect2] = []
+var _font: SystemFont
+var _bold: SystemFont
+
+
+func _init(b: Node) -> void:
+	boot = b
+	name = "Overlay"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = _face(400)
+	_bold = _face(700)
+
+
+static func _face(weight: int) -> SystemFont:
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial", "sans-serif"])
+	f.font_weight = weight
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	return f
+
+
+func _ready() -> void:
+	_dim = ColorRect.new()
+	_dim.color = Color(0.02, 0.02, 0.03, 0.45)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dim)
+	_panel = ColorRect.new()
+	_panel.color = INK
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_panel)
+	get_viewport().size_changed.connect(func(): refresh())
+
+
+## Which entry is under a point of the screen, or -1.
+func entry_at(p: Vector2) -> int:
+	for i in _rows.size():
+		if _rows[i].has_point(p):
+			return i
+	return -1
+
+
+func refresh() -> void:
+	if _panel == null:
+		return
+	if _page != null:
+		remove_child(_page)
+		_page.queue_free()
+	_page = Control.new()
+	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_page)
+	_rows.clear()
+	var h := get_viewport_rect().size.y
+	_dim.visible = boot.started
+	var wide := 560.0
+	match String(boot.menu):
+		"title": _title()
+		"pause": _list("Paused", boot.pause_note)
+		"load":
+			wide = 760.0
+			_load()
+		"settings":
+			wide = 800.0
+			_settings()
+		"controls":
+			wide = 1330.0
+			_controls()
+		"quit_confirm": _list("Quit without saving?", "Everything since your last journal entry will be lost.")
+	_panel.position = Vector2.ZERO
+	_panel.size = Vector2(wide, h)
+
+
+func _text(t: String, at: Vector2, size: int, col := PALE, bold := false, width := 0.0, right := false) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.position = at
+	l.add_theme_font_override("font", _bold if bold else _font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if width > 0.0:
+		l.size.x = width
+		l.custom_minimum_size.x = width
+		if right:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		else:
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_page.add_child(l)
+	return l
+
+
+func _rect(r: Rect2, col: Color) -> void:
+	var c := ColorRect.new()
+	c.position = r.position
+	c.size = r.size
+	c.color = col
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(c)
+
+
+## Big entries, one under the other. Returns the y after the last.
+func _entries(items: Array, y: float, off: Array = []) -> float:
+	for i in items.size():
+		var sel: bool = i == boot.menu_sel
+		var r := Rect2(72, y, 440, 52)
+		if sel:
+			_rect(Rect2(72, y + 11, 5, 30), RED)
+		var col := PALE if sel else SOFT
+		if i in off:
+			col = Color(FAINT, 0.6)
+		_text(String(items[i]), Vector2(96, y + 6), 30, col, sel)
+		_rows.append(r)
+		y += 54.0
+	return y
+
+
+func _foot(t: String) -> void:
+	_text(t, Vector2(72, get_viewport_rect().size.y - 62.0), 16, FAINT)
+
+
+func _title() -> void:
+	var h := get_viewport_rect().size.y
+	_text("FINDING", Vector2(70, 92), 74, PALE, true)
+	_text("NARESH", Vector2(70, 164), 74, PALE, true)
+	_text("Bessi and the 5 Roses", Vector2(74, 262), 22, SOFT)
+	_entries(boot._menu_items(), 350)
+	# who plays with what
+	var pad: bool = boot.devices.size() > 1 and boot.devices[1].kind == InputDevice.Kind.PAD
+	_text("Player 1", Vector2(74, h - 160), 17, FAINT)
+	_text("Keyboard and mouse", Vector2(168, h - 160), 17, PALE)
+	_text("Player 2", Vector2(74, h - 132), 17, FAINT)
+	_text("Controller" if pad else "Plug in a controller, or press TAB to swap", Vector2(168, h - 132), 17, PALE)
+	_foot("Up / Down  choose      Enter / A  select")
+
+
+func _list(head: String, note: String) -> void:
+	_text(head, Vector2(72, 150), 44, PALE, true, 460.0)
+	var y := 240.0
+	if note != "":
+		_text(note, Vector2(74, 215 if head.length() < 12 else 262), 19, SOFT, false, 430.0)
+		y = 350.0
+	_entries(boot._menu_items(), y)
+	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
+
+
+func _load() -> void:
+	_text("Load game", Vector2(72, 92), 44, PALE, true)
+	_text("Entries you wrote in the travel journal.", Vector2(74, 156), 19, SOFT)
+	var items: Array = boot._menu_items()
+	var y := 226.0
+	for i in items.size():
+		var sel: bool = i == boot.menu_sel
+		var slot: bool = i < SaveGame.SLOTS
+		var r := Rect2(72, y, 616, 64 if slot else 50)
+		var empty: bool = slot and not SaveGame.exists(i)
+		if sel:
+			_rect(Rect2(72, y + 8, 5, r.size.y - 16), RED)
+		_text(String(items[i]), Vector2(96, y + (18 if slot else 10)), 22, Color(FAINT, 0.7) if empty else (PALE if sel else SOFT), sel, 580.0)
+		_rows.append(r)
+		y += r.size.y + 10.0
+	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
+
+
+func _settings() -> void:
+	_text("Settings", Vector2(72, 44), 40, PALE, true)
+	var rows: Array = boot._settings_rows()
+	var y := 104.0
+	for i in rows.size():
+		if boot.SETTINGS_HEADS.has(i):
+			y += 8.0
+			_text(String(boot.SETTINGS_HEADS[i]).to_upper(), Vector2(74, y), 15, FAINT, true)
+			y += 25.0
+		var sel: bool = i == boot.menu_sel
+		var last: bool = i == rows.size() - 1
+		if last:
+			y += 16.0
+		if sel:
+			_rect(Rect2(72, y, 656, 36), Color(1, 1, 1, 0.09))
+			_rect(Rect2(72, y, 5, 36), RED)
+		_text(String(rows[i][0]), Vector2(96, y + 5), 21, PALE if sel else SOFT, sel)
+		if not last:
+			_text(String(rows[i][1]), Vector2(380, y + 5), 21, PALE, sel, 290.0, true)
+			if sel:
+				_text("<", Vector2(352, y + 5), 21, SOFT, true)
+				_text(">", Vector2(692, y + 5), 21, SOFT, true)
+		_rows.append(Rect2(72, y, 656, 38))
+		y += 39.0
+	_foot("Left / Right  change      Esc / B  back      Saved as you change them")
+
+
+## [what, keyboard and mouse, controller]. Checked against the real bindings
+## by the menu test (InputDevice.KEYS / BUTTONS).
+const ON_FOOT := [
+	["Move", ["W", "A", "S", "D"], ["Left stick"]], ["Look", ["Mouse"], ["Right stick"]],
+	["Use, pick up, hold", ["E"], ["X"]], ["Jump", ["Space"], ["A"]], ["Crouch", ["Ctrl"], ["B"]],
+	["Run", ["Shift"], ["L3"]], ["Head-butt, throw", ["G", "Left click"], ["RB"]],
+	["Binoculars", ["Right click"], ["LT"]], ["Torch", ["F"], ["Y"]],
+	["Whistle", ["Q"], ["L3"]], ["Mark a spot", ["T", "Middle click"], ["RT"]],
+	["Ask Naresh to do a job", ["V"], ["D-pad up"]],
+]
+const VAN := [
+	["Drive, brake, reverse", ["W", "S"], ["RT", "LT"]], ["Steer", ["A", "D"], ["Left stick"]],
+	["Engine on or off", ["X"], ["D-pad up"]], ["Handbrake", ["Space"], ["B"]],
+	["Headlights", ["L"], ["D-pad left"]], ["Horn", ["Q"], ["L3"]],
+	["Swap seats", ["C"], ["LB"]], ["Turn the nav screen", ["N"], ["A"]],
+	["Get out", ["E"], ["X"]], ["Tip the van back up", ["R"], ["View"]],
+]
+const BOTH := [
+	["Map", ["M"], ["D-pad down"]], ["Phone", ["P"], ["D-pad right"]],
+	["Journal, in the parked van", ["J"], ["RB"]], ["What to do next", ["H"], ["R3"]],
+	["Pause", ["Esc"], ["Menu"]], ["Swap player, playing alone", ["Tab"], []],
+	["Split-screen layout", ["F2"], []], ["Fullscreen", ["F11"], []],
+]
+
+
+func _controls() -> void:
+	_text("Controls", Vector2(72, 44), 40, PALE, true)
+	_table("On foot", ON_FOOT, Vector2(72, 120))
+	_table("In the van", VAN, Vector2(712, 120))
+	_table("Any time", BOTH, Vector2(712, 506))
+	var h := get_viewport_rect().size.y
+	var r := Rect2(72, h - 128, 200, 46)
+	_rect(Rect2(72, h - 120, 5, 30), RED)
+	_text("Back", Vector2(96, h - 124), 28, PALE, true)
+	_rows.append(r)
+	_foot("Esc / B  back")
+
+
+func _table(head: String, rows: Array, at: Vector2) -> void:
+	_text(head.to_upper(), at, 15, FAINT, true)
+	_text("KEYBOARD", at + Vector2(236, 0), 15, FAINT, true)
+	_text("CONTROLLER", at + Vector2(430, 0), 15, FAINT, true)
+	var y := at.y + 27.0
+	for row in rows:
+		_text(String(row[0]), Vector2(at.x, y + 2), 18, SOFT)
+		var x := at.x + 236.0
+		for k in row[1]:
+			x += _cap(String(k), Vector2(x, y)) + 6.0
+		x = at.x + 430.0
+		for k in row[2]:
+			x += _cap(String(k), Vector2(x, y)) + 6.0
+		y += 33.0
+
+
+## A key cap: a thin box round the key's name. Returns its width.
+func _cap(t: String, at: Vector2) -> float:
+	var w := maxf(28.0, _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0)
+	var p := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.07)
+	sb.border_color = Color(1, 1, 1, 0.38)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	p.add_theme_stylebox_override("panel", sb)
+	p.position = at
+	p.size = Vector2(w, 27)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(p)
+	var l := _text(t, at + Vector2(0, 2), 16, PALE, false, w)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return w

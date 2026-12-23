@@ -176,3 +176,48 @@ static func nail_spill(width := 7.0) -> Node3D:
 		root.add_child(cyl(0.125, 0.09, white, c + Vector3(0, 0.36, 0), Vector3.ZERO, 12, "ConeBand"))
 		root.add_child(box(Vector3(0.44, 0.04, 0.44), orange, c + Vector3(0, 0.02, 0), Vector3.ZERO, "ConeFoot"))
 	return root
+
+
+## Joins the still meshes under `root` into one mesh per material: a place made
+## of a few hundred blocks costs a few draws instead of thousands (2026-12-23:
+## the first house and van took 3300 draws a frame). Bodies, lights, labels,
+## hidden or scripted meshes and those named in `keep` stay as they are.
+static func join(root: Node3D, keep: Array = []) -> int:
+	if Plant.on("no_join"):
+		return 0
+	var sets := {}
+	_join_scan(root, Transform3D.IDENTITY, keep, sets)
+	var joined := 0
+	for k in sets:
+		var list: Array = sets[k]
+		if list.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var first: MeshInstance3D = list[0][0]
+		for e in list:
+			for si in (e[0] as MeshInstance3D).mesh.get_surface_count():
+				st.append_from((e[0] as MeshInstance3D).mesh, si, e[1])
+		var mi := node(st.commit(), first.material_override, Transform3D.IDENTITY, "Joined")
+		mi.cast_shadow = first.cast_shadow
+		mi.layers = first.layers
+		root.add_child(mi, true)
+		for e in list:
+			(e[0] as Node).free()
+		joined += list.size()
+	return joined
+
+
+static func _join_scan(n: Node, xf: Transform3D, keep: Array, sets: Dictionary) -> void:
+	for ch in n.get_children():
+		if not ch is Node3D or String(ch.name) in keep or not ch.visible or ch.get_script() != null:
+			continue
+		var at: Transform3D = xf * (ch as Node3D).transform
+		var mi := ch as MeshInstance3D
+		if mi != null and mi.mesh != null and mi.material_override != null and mi.get_child_count() == 0 and mi.visibility_range_end == 0.0:
+			var key := "%d|%d|%d" % [mi.material_override.get_instance_id(), mi.cast_shadow, mi.layers]
+			if not sets.has(key):
+				sets[key] = []
+			sets[key].append([mi, at])
+		else:
+			_join_scan(ch, at, keep, sets)

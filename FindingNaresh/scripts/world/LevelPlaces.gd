@@ -14,13 +14,18 @@ func _house(at: Vector3, face: Vector3, size: Vector3, wall_col: Color, roof_col
 	var to := face - pos
 	to.y = 0.0
 	root.basis = Basis.looking_at(-to, Vector3.UP)      # front (+Z) faces `face`
-	var roof := ToonMat.make(roof_col)
 	root.add_child(Build.solid_box(size, ToonMat.make(wall_col), Vector3(0, size.y * 0.5, 0), Vector3.ZERO, "Walls"))
-	var half := size.z * 0.5 + 0.4
-	for sd in [-1.0, 1.0]:
-		root.add_child(Build.box(Vector3(size.x + 1.2, 0.4, half / cos(deg_to_rad(32.0))), roof,
-			Vector3(0, size.y + half * 0.31, sd * half * 0.5), Vector3(32.0 * sd, 0, 0), "Roof"))
-	root.add_child(Build.box(Vector3(1.2, 2.4, 0.2), ToonMat.make(Color(0.36, 0.30, 0.26)), Vector3(0, 1.2, size.z * 0.5 + 0.05), Vector3.ZERO, "Door"))
+	HomeYard.roof(root, Vector3(0, size.y, 0), size.x, size.z, 0.5)
+	var front := size.z * 0.5
+	root.add_child(Build.box(Vector3(1.5, 2.5, 0.14), HomeYard.white(), Vector3(0, 1.25, front + 0.02), Vector3.ZERO, "DoorFrame"))
+	root.add_child(Build.box(Vector3(1.2, 2.3, 0.2), HomeYard.coal(), Vector3(0, 1.15, front + 0.05), Vector3.ZERO, "Door"))
+	root.add_child(Build.box(Vector3(2.4, 0.16, 1.5), HomeYard.coal(), Vector3(0, 2.75, front + 0.6), Vector3(9, 0, 0), "Hood"))
+	for sx in [-1.0, 1.0]:
+		HomeYard.window(root, Vector3(sx * size.x * 0.31, 1.55, front + 0.03), Vector2(1.2, 1.1))
+		if size.y > 4.5:
+			HomeYard.window(root, Vector3(sx * size.x * 0.22, size.y - 0.95, front + 0.03), Vector2(1.0, 0.9), 0.0, false)
+	root.add_child(Build.box(Vector3(0.8, 2.6, 0.8), HomeYard.grey(), Vector3(size.x * 0.28 * (1.0 if roof_col.r > 0.5 else -1.0), size.y + 2.4, -0.8), Vector3.ZERO, "Chimney"))
+	Build.join(root)
 	world.add_child(root)
 	return root
 
@@ -58,9 +63,9 @@ func _p2_home() -> void:
 ## A few houses along the lane and the town fuel station.
 func _town() -> void:
 	var lane := network.road("home_lane")
-	var cols := [Color(0.92, 0.86, 0.70), Color(0.86, 0.72, 0.62), Color(0.78, 0.84, 0.76), Color(0.90, 0.90, 0.86)]
+	var cols := [Color(0.90, 0.90, 0.91), Color(0.60, 0.61, 0.64), Color(0.80, 0.81, 0.83), Color(0.42, 0.43, 0.47)]
 	var k := 0
-	for i in range(170, 470, 22):
+	for i in range(82, 480, 22):
 		if absi(i - 330) < 20:
 			continue           # the fuel station's frontage
 		var side := 1.0 if k % 2 == 0 else -1.0

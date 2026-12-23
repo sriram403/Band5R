@@ -52,19 +52,99 @@ func _ready() -> void:
 
 ## The body and its collision. A lorry builds its own.
 func _build() -> void:
-	var body := ToonMat.make(Color(0.76, 0.72, 0.55) if direction > 0 else Color(0.42, 0.56, 0.70))
-	var dark := ToonMat.make(Color(0.18, 0.25, 0.30))
-	add_child(Build.box(Vector3(1.65, 0.65, 3.6), body, Vector3(0, 0.45, 0), Vector3.ZERO, "Body"))
-	add_child(Build.box(Vector3(1.4, 0.65, 1.8), dark, Vector3(0, 1.05, -0.1), Vector3.ZERO, "Cabin"))
-	for x in [-0.75, 0.75]:
-		for z in [-1.1, 1.1]:
-			add_child(Build.cyl(0.34, 0.18, dark, Vector3(x, 0.23, z), Vector3(0, 0, 90), 10, "Wheel"))
+	var size := build_body(self, KINDS[look % KINDS.size()], PAINT[(look * 5 + 1) % PAINT.size()])
+	body_half = size.z * 0.5
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.7, 1.5, 3.7)
+	box.size = size
 	cs.shape = box
-	cs.position = Vector3(0, 0.75, 0)
+	cs.position = Vector3(0, size.y * 0.5, 0)
 	add_child(cs)
+
+
+const KINDS := ["hatch", "estate", "truck", "hatch", "pickup", "van", "estate", "tanker"]
+const PAINT := [Color(0.90, 0.90, 0.92), Color(0.20, 0.20, 0.23), Color(0.58, 0.60, 0.64), Color(0.38, 0.40, 0.44), Color(0.74, 0.75, 0.78)]
+var look := 0                    ## which of KINDS / PAINT
+
+
+## Puts a vehicle's meshes under `n` (nose at -Z, wheels on y = 0) and returns
+## its size. The windows are dark, the lamps lit: it's a grey winter's day.
+static func build_body(n: Node3D, kind: String, col: Color) -> Vector3:
+	var paint := ToonMat.make(col)
+	var dark := ToonMat.make(Color(0.13, 0.13, 0.15))
+	var glass := ToonMat.make(Color(0.20, 0.24, 0.29), 0.0, 0.3)
+	var steel := ToonMat.make(Color(0.55, 0.56, 0.59))
+	var lamp := ToonMat.make(Color(1.0, 0.96, 0.82), 0.0, 0.4, Color(1.0, 0.92, 0.70))
+	var tail := ToonMat.make(Color(0.62, 0.08, 0.09), 0.0, 0.4, Color(0.45, 0.02, 0.02))
+	var w := 1.7
+	var l := 3.8
+	var h := 1.5
+	var r := 0.33
+	var axles := [-1.2, 1.15]
+	match kind:
+		"hatch", "estate", "pickup":
+			if kind != "hatch":
+				l = 4.5
+				axles = [-1.45, 1.4]
+			n.add_child(Build.box(Vector3(w, 0.52, l), paint, Vector3(0, 0.62, 0), Vector3.ZERO, "Body"))
+			n.add_child(Build.box(Vector3(w + 0.04, 0.16, l + 0.12), dark, Vector3(0, 0.38, 0), Vector3.ZERO, "Sill"))
+			var z0 := -l * 0.5 + 1.15                 # foot of the windscreen
+			var z1 := l * 0.5 - 0.12
+			if kind == "pickup":
+				z1 = 0.55
+				for s in [-1.0, 1.0]:
+					n.add_child(Build.box(Vector3(0.08, 0.34, 1.6), paint, Vector3(s * 0.8, 1.02, 1.4), Vector3.ZERO, "BedSide"))
+				n.add_child(Build.box(Vector3(w, 0.34, 0.08), paint, Vector3(0, 1.02, 2.2), Vector3.ZERO, "TailGate"))
+				n.add_child(Build.box(Vector3(1.2, 0.5, 1.0), steel, Vector3(0, 1.1, 1.3), Vector3(0, 8, 0), "Load"))
+			var mid := (z0 + z1) * 0.5 + 0.12
+			n.add_child(Build.box(Vector3(w - 0.24, 0.56, z1 - z0 - 0.35), glass, Vector3(0, 1.13, mid), Vector3.ZERO, "Glass"))
+			n.add_child(Build.box(Vector3(w - 0.20, 0.10, z1 - z0 - 0.45), paint, Vector3(0, 1.44, mid + 0.04), Vector3.ZERO, "Roof"))
+			n.add_child(Build.box(Vector3(w - 0.26, 0.05, 0.75), glass, Vector3(0, 1.13, z0 + 0.10), Vector3(48, 0, 0), "Windscreen"))
+			for z in ([mid, z1 - 0.1] if kind != "pickup" else [z1 - 0.1]):
+				n.add_child(Build.box(Vector3(w - 0.19, 0.56, 0.10), paint, Vector3(0, 1.13, z), Vector3.ZERO, "Pillar"))
+			if kind == "estate":
+				n.add_child(Build.box(Vector3(1.0, 0.34, 1.3), dark, Vector3(0, 1.67, mid + 0.1), Vector3.ZERO, "RoofBox"))
+		"truck", "tanker", "crane", "van":
+			w = 2.15
+			l = 6.2 if kind != "van" else 4.9
+			h = 2.9 if kind != "van" else 2.3
+			r = 0.44 if kind != "van" else 0.36
+			axles = [-l * 0.5 + 1.0, l * 0.5 - 1.2]
+			var f := -l * 0.5
+			n.add_child(Build.box(Vector3(w - 0.1, 0.24, l), dark, Vector3(0, 0.62, 0), Vector3.ZERO, "Chassis"))
+			if kind == "van":
+				w = 1.95
+				n.add_child(Build.box(Vector3(w, 1.55, l - 1.35), paint, Vector3(0, 1.42, 0.62), Vector3.ZERO, "Box"))
+				n.add_child(Build.box(Vector3(w, 0.66, 1.4), paint, Vector3(0, 0.98, f + 0.7), Vector3.ZERO, "Nose"))
+				n.add_child(Build.box(Vector3(w - 0.12, 0.05, 1.1), glass, Vector3(0, 1.72, f + 1.05), Vector3(50, 0, 0), "Windscreen"))
+				n.add_child(Build.box(Vector3(w + 0.02, 0.5, 0.8), glass, Vector3(0, 1.72, f + 1.85), Vector3.ZERO, "DoorGlass"))
+			else:
+				n.add_child(Build.box(Vector3(w, 0.95, 1.7), paint, Vector3(0, 1.2, f + 0.85), Vector3.ZERO, "CabLow"))
+				n.add_child(Build.box(Vector3(w - 0.1, 0.75, 1.5), glass, Vector3(0, 2.0, f + 0.92), Vector3.ZERO, "CabGlass"))
+				n.add_child(Build.box(Vector3(w, 0.16, 1.7), paint, Vector3(0, 2.42, f + 0.9), Vector3.ZERO, "CabRoof"))
+				for s in [-1.0, 1.0]:
+					n.add_child(Build.box(Vector3(0.10, 0.75, 0.12), paint, Vector3(s * (w * 0.5 - 0.06), 2.0, f + 0.16), Vector3.ZERO, "Pillar"))
+					n.add_child(Build.box(Vector3(0.10, 0.75, 0.3), paint, Vector3(s * (w * 0.5 - 0.06), 2.0, f + 1.55), Vector3.ZERO, "Pillar"))
+				if kind == "truck":
+					n.add_child(Build.box(Vector3(w, 2.0, l - 2.0), ToonMat.make(Color(0.88, 0.88, 0.90)), Vector3(0, 1.8, 0.95), Vector3.ZERO, "Box"))
+					n.add_child(Build.box(Vector3(w + 0.03, 0.22, l - 2.0), paint, Vector3(0, 1.35, 0.95), Vector3.ZERO, "Band"))
+				elif kind == "tanker":
+					n.add_child(Build.cyl(0.95, l - 2.1, steel, Vector3(0, 1.75, 0.95), Vector3(90, 0, 0), 18, "Tank"))
+					for z in [-0.6, 0.95, 2.5]:
+						n.add_child(Build.cyl(0.98, 0.1, dark, Vector3(0, 1.75, z), Vector3(90, 0, 0), 18, "Hoop"))
+				else:
+					n.add_child(Build.box(Vector3(w, 0.4, l - 2.0), steel, Vector3(0, 0.98, 0.95), Vector3.ZERO, "Deck"))
+					n.add_child(Build.box(Vector3(0.7, 1.0, 0.7), dark, Vector3(0, 1.6, 0.1), Vector3.ZERO, "Turret"))
+					n.add_child(Build.box(Vector3(0.3, 0.3, 3.4), paint, Vector3(0, 2.5, 1.6), Vector3(14, 0, 0), "Boom"))
+					n.add_child(Build.box(Vector3(0.9, 0.7, 0.9), steel, Vector3(0, 1.95, 3.1), Vector3.ZERO, "Basket"))
+					n.add_child(Build.box(Vector3(0.9, 0.14, 0.24), ToonMat.make(Color(1.0, 0.62, 0.18), 0.0, 0.4, Color(1.0, 0.5, 0.1)), Vector3(0, 2.58, f + 0.7), Vector3.ZERO, "Beacon"))
+	for s in [-1.0, 1.0]:
+		for z in axles:
+			n.add_child(Build.cyl(r, 0.24, dark, Vector3(s * (w * 0.5 - 0.08), r, z), Vector3(0, 0, 90), 14, "Wheel"))
+			n.add_child(Build.cyl(r * 0.5, 0.26, steel, Vector3(s * (w * 0.5 - 0.07), r, z), Vector3(0, 0, 90), 10, "Hub"))
+		n.add_child(Build.box(Vector3(0.32, 0.17, 0.06), lamp, Vector3(s * (w * 0.5 - 0.27), 0.74, -l * 0.5 - 0.03), Vector3.ZERO, "Lamp"))
+		n.add_child(Build.box(Vector3(0.26, 0.16, 0.06), tail, Vector3(s * (w * 0.5 - 0.2), 0.76, l * 0.5 + 0.03), Vector3.ZERO, "Tail"))
+	return Vector3(w, h, l)
 
 
 ## How wide a strip ahead it watches: its own lane, not the one beside it.
@@ -158,4 +238,4 @@ func _position_on_road() -> void:
 		if lane_offset > Landscape.ROAD_HALF:
 			var g := Landscape.ground(p.x, p.z)
 			p.y = lerpf(p.y, g, clampf((lane_offset - Landscape.ROAD_HALF) / 1.5, 0.0, 1.0))
-	global_transform = Transform3D(Basis.looking_at(_heading, Vector3.UP), p + Vector3.UP * 0.13)
+	global_transform = Transform3D(Basis.looking_at(_heading, Vector3.UP), p + Vector3.UP * 0.03)

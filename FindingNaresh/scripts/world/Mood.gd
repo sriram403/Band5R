@@ -28,6 +28,9 @@ const LOOKS := {
 	"fog_end": [700.0, 1100.0, 1500.0],
 }
 
+const OVER_TOP := Color(0.52, 0.55, 0.60)
+const OVER_HZ := Color(0.76, 0.79, 0.83)
+
 var value := 1.0
 var fog_boost := 0.0             ## 0..1 local fog on top (the ghat hairpins), set by Ghat
 ## 0..1 the storm on top (set by Storm): rain fog closing in to ~60 m, the
@@ -39,8 +42,8 @@ var flash := 0.0
 var dark := 0.0
 ## The weather (set by Weather): cloud cover 0..1, how dark the clouds are,
 ## and the barn maze's heavy snow 0..1 (white fog closing in to ~15 m).
-var clouds := 0.45
-var cloud_dark := 0.0
+var clouds := 0.95
+var cloud_dark := 0.2
 var snow := 0.0                  ## the heaviest anyone has (the sun dims for it)
 ## Round 3 (the user, 2026-10-13): the blizzard is each player's own: the
 ## walker in the maze sees ~15 m, the guide on the silo still sees the maze.
@@ -118,21 +121,25 @@ func _way_out() -> void:
 func apply() -> void:
 	_shown = value
 	_shown_storm = _extras()
+	# a closed sky: flat grey light, soft shadows, little colour
+	var over := smoothstep(0.7, 0.95, clouds) * (1.0 - storm)
 	if _sky != null:
 		var dark := Color(0.12, 0.13, 0.16)
 		var top := (_blend("sky_top") as Color).lerp(Color(0.46, 0.50, 0.56), clouds * 0.35).lerp(dark, storm * 0.85).lerp(FLASH_COL, flash * 0.5)
 		var hz := (_blend("sky_horizon") as Color).lerp(Color(0.74, 0.76, 0.79), clouds * 0.4).lerp(STORM_FOG_COL, storm * 0.9).lerp(FLASH_COL, flash * 0.7)
+		top = top.lerp(OVER_TOP, over * 0.9)
+		hz = hz.lerp(OVER_HZ, over * 0.9)
 		_sky.set_shader_parameter("sky_top", top)
 		_sky.set_shader_parameter("sky_horizon", hz)
 		_sky.set_shader_parameter("ground_horizon", hz.darkened(0.25))
 		_sky.set_shader_parameter("cover", clampf(maxf(clouds, storm), 0.0, 1.0))
 		_sky.set_shader_parameter("cloud_dark", clampf(maxf(cloud_dark, storm * 0.8) + (1.0 - value) * 0.3, 0.0, 1.0))
 	if _env != null:
-		_env.fog_light_color = _blend("fog")
+		_env.fog_light_color = (_blend("fog") as Color).lerp(OVER_HZ, over * 0.85)
 		_env.fog_depth_begin = lerpf(_blend("fog_begin"), 3.0, fog_boost)
 		_env.fog_depth_end = lerpf(_blend("fog_end"), 40.0, fog_boost)
 		if fog_boost > 0.0:
-			_env.fog_light_color = _blend("fog").lerp(Color(0.72, 0.74, 0.76), fog_boost)
+			_env.fog_light_color = _env.fog_light_color.lerp(Color(0.72, 0.74, 0.76), fog_boost)
 		if mist > 0.0:
 			_env.fog_depth_begin = lerpf(_env.fog_depth_begin, MIST_FOG[0], mist)
 			_env.fog_depth_end = lerpf(_env.fog_depth_end, 300.0 if Plant.on("mist_thick") else MIST_FOG[1], mist)
@@ -147,11 +154,12 @@ func apply() -> void:
 		_env.fog_sky_affect = 0.85 * storm        # the sky melts into the rain
 		if flash > 0.0:
 			_env.fog_light_color = _env.fog_light_color.lerp(FLASH_COL, flash * 0.6)
-		_env.ambient_light_energy = (_blend("ambient") * (1.0 - 0.35 * storm) + flash * 1.4) * (1.0 - 0.92 * dark)
-		_env.adjustment_saturation = _blend("saturation") * (1.0 - 0.25 * storm)
+		_env.ambient_light_energy = (_blend("ambient") * (1.0 - 0.35 * storm) + flash * 1.4 + 0.22 * over) * (1.0 - 0.92 * dark)
+		_env.adjustment_saturation = _blend("saturation") * (1.0 - 0.25 * storm) * (1.0 - 0.36 * over)
 	if _sun != null:
-		_sun.light_energy = _blend("sun") * (1.0 - 0.7 * storm) * (1.0 - 0.9 * dark) * (1.0 - 0.22 * clouds - 0.5 * snow)
-		_sun.light_color = _blend("sun_color")
+		_sun.light_energy = _blend("sun") * (1.0 - 0.7 * storm) * (1.0 - 0.9 * dark) * (1.0 - 0.22 * clouds - 0.5 * snow) * (1.0 - 0.52 * over)
+		_sun.light_color = (_blend("sun_color") as Color).lerp(Color(0.86, 0.91, 1.0), over)
+		_sun.shadow_opacity = 1.0 - 0.5 * over
 	_apply_players()
 	var amb := get_parent().get_node_or_null("Ambience") as Ambience
 	if amb != null:

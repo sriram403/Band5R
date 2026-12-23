@@ -1,0 +1,427 @@
+{
+ "name": "wwstart",
+ "setup": [],
+ "steps": [
+  {
+   "name": "1 the menu and its pages",
+   "max": 60,
+   "do": [
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:boot.builder.player_spawns[0].origin",
+      0.0
+     ]
+    },
+    {
+     "do": "eval",
+     "expr": "boot.show_title()"
+    },
+    {
+     "do": "wait",
+     "s": 4.0
+    },
+    {
+     "do": "tap",
+     "key": "DOWN"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "DOWN"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "ENTER"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "tap",
+     "key": "ESCAPE"
+    },
+    {
+     "do": "wait",
+     "s": 0.6
+    },
+    {
+     "do": "tap",
+     "key": "DOWN"
+    },
+    {
+     "do": "wait",
+     "s": 0.4
+    },
+    {
+     "do": "tap",
+     "key": "ENTER"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "tap",
+     "key": "ESCAPE"
+    },
+    {
+     "do": "wait",
+     "s": 0.8
+    }
+   ],
+   "expect": [
+    {
+     "name": "back on the title",
+     "expr": "boot.menu == 'title'",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "2 New game, straight into the yard",
+   "max": 60,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "boot.set('menu_sel', 0)"
+    },
+    {
+     "do": "tap",
+     "key": "ENTER"
+    },
+    {
+     "do": "wait",
+     "s": 3.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "the game is on",
+     "expr": "boot.started and boot.split.visible",
+     "within": 3
+    }
+   ]
+  },
+  {
+   "name": "3 round the yard",
+   "max": 70,
+   "do": [
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(0, 0, 0)) + Vector3(0, 3, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 2.5
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(-12, 0, 15)) + Vector3(0, 1.5, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "walk",
+     "who": 1,
+     "to": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(-6.5, 0, 19)) + Vector3(0, 0, 0)",
+     "max": 14
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(0, 0, 4)) + Vector3(0, 2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 2.5
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(-12, 0, 15)) + Vector3(0, 1.6, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 2.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(-14, 0, 30)) + Vector3(0, 1.5, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "in the yard",
+     "expr": "p1().seat == null",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "4 the van out of its tent",
+   "max": 60,
+   "do": [
+    {
+     "do": "call",
+     "fn": "seat_p1_driver",
+     "args": []
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "eval",
+     "expr": "camper().toggle_engine()"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "eval",
+     "expr": "camper().set_parking_brake(false)"
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "until",
+     "expr": "float(boot.builder.network.nearest(camper().global_position.x, camper().global_position.z)['dist']) < 5.0",
+     "max": 14
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "hold",
+     "key": "S",
+     "s": 0.9
+    },
+    {
+     "do": "wait",
+     "s": 1.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "on the lane",
+     "expr": "float(boot.builder.network.nearest(camper().global_position.x, camper().global_position.z)['dist']) < 8.0",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "5 the lane, people passing",
+   "max": 60,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "p1().set('force_exit', true)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "eval",
+     "expr": "c_away()"
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(-4, 0, 30)) + Vector3(0, 0.3, 0)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(25, 0, 42)) + Vector3(0, 1.5, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 9.0
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('Homestead').global_transform * Vector3(-25, 0, 42)) + Vector3(0, 1.5, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 9.0
+    }
+   ],
+   "expect": [
+    {
+     "name": "still there",
+     "expr": "boot.started",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "6 West Road, the fallen tree",
+   "max": 60,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "p1().set('force_exit', true)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:_on_ground(boot.world.get_node('RoadBlockWest').global_transform * Vector3(1.5, 0, 17)) + Vector3(0, 0.3, 0)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('RoadBlockWest').global_transform * Vector3(0, 0, 0)) + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 3.0
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('RoadBlockWest').global_transform * Vector3(14, 0, 0)) + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('RoadBlockWest').global_transform * Vector3(-14, 0, 0)) + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "the tree holds",
+     "expr": "(boot.world.get_node('RoadBlockWest').global_transform.affine_inverse() * p1().global_position).z > -1.0",
+     "within": 1
+    }
+   ]
+  },
+  {
+   "name": "7 Tower Road, the council truck",
+   "max": 60,
+   "do": [
+    {
+     "do": "eval",
+     "expr": "p1().set('force_exit', true)"
+    },
+    {
+     "do": "wait",
+     "s": 0.2
+    },
+    {
+     "do": "call",
+     "fn": "place_player",
+     "args": [
+      "p1",
+      "expr:_on_ground(boot.world.get_node('RoadBlockTower').global_transform * Vector3(1.5, 0, 17)) + Vector3(0, 0.3, 0)",
+      0.0
+     ]
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('RoadBlockTower').global_transform * Vector3(0, 0, 0)) + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 3.0
+    },
+    {
+     "do": "down",
+     "key": "W"
+    },
+    {
+     "do": "wait",
+     "s": 3.5
+    },
+    {
+     "do": "up",
+     "key": "W"
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('RoadBlockTower').global_transform * Vector3(14, 0, 0)) + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    },
+    {
+     "do": "look",
+     "who": 1,
+     "at": "expr:_on_ground(boot.world.get_node('RoadBlockTower').global_transform * Vector3(-14, 0, 0)) + Vector3(0, 1.2, 0)"
+    },
+    {
+     "do": "wait",
+     "s": 1.5
+    }
+   ],
+   "expect": [
+    {
+     "name": "the truck holds",
+     "expr": "(boot.world.get_node('RoadBlockTower').global_transform.affine_inverse() * p1().global_position).z > -1.0",
+     "within": 1
+    }
+   ]
+  }
+ ]
+}

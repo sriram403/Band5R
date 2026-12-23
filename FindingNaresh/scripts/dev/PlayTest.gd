@@ -1284,15 +1284,11 @@ func t_crash() -> void:
 
 ## Screens and places that only need looking at.
 func t_look() -> void:
-	boot.menu = "title"
-	boot.menu_sel = 0
-	boot._refresh_overlay()
-	boot.overlay.visible = true
+	boot.show_title()
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Load game", "Settings", "Quit"], "the title menu offers New game / Load game / Settings / Quit")
+	check(boot._menu_items() == ["New game", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Load game / Settings / Controls / Quit")
 	await shot("title")
-	boot.menu = ""
-	boot.overlay.visible = false
+	boot._begin(true)
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
 	check(get_tree().paused, "ESC pauses")
@@ -1339,7 +1335,7 @@ func t_look() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
 	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 3
+	boot.menu_sel = 4
 	boot._menu_accept()
 	check(boot.menu == "quit_confirm", "quitting with unsaved progress asks first")
 	await tap(KEY_ESCAPE)
@@ -1702,8 +1698,9 @@ func t_carry() -> void:
 	await shot("carry_holding")
 	log_line("while holding: '%s'" % p.prompt_text)
 	# carry it across open ground, sprint held
-	# turn away from the garage wall and carry it across the open yard
-	p.yaw = wrapf(p.yaw + PI, -PI, PI)
+	# out on the open yard (the canvas garage stands beside the can since 2026-12-23), towards the lane
+	var home: Node3D = boot.world.get_node("Homestead")
+	await place_player(p, _on_ground(home.to_global(Vector3(-3.0, 0, 20.0))), home.global_rotation.y + PI)
 	p.pitch = 0.0
 	await wait(0.5)
 	var start := p.global_position
@@ -12495,8 +12492,8 @@ func t_weather() -> void:
 		var want: Array = w.wanted()
 		got.append(want)
 		log_line("%s: clouds %.2f dark %.2f snow falling %.2f cover %.2f" % [sg[1], want[0], want[1], want[2], want[3]])
-	check(float(got[0][2]) == 0.0 and float(got[0][0]) > 0.3 and float(got[0][0]) < 0.6, "the opening: clouds building, no snow")
-	check(float(got[1][2]) > 0.05 and float(got[1][3]) == 0.0, "from the windmill: light snow falling, nothing lying yet")
+	check(float(got[0][2]) == 0.0 and float(got[0][0]) >= 0.9 and float(got[0][3]) > 0.1, "the opening: a closed grey sky, old snow in patches, none falling")
+	check(float(got[1][2]) > 0.05 and float(got[1][3]) < 0.4, "from the windmill: light snow falling, still only patches lying")
 	check(float(got[2][3]) > 0.3 and float(got[3][3]) > float(got[2][3]), "after: the world whitens more and more (Last Fuel %.2f, the bridge %.2f)" % [got[2][3], got[3][3]])
 	check(float(got[4][2]) == 0.0 and float(got[4][3]) == 0.0, "over the ghat: the snow stops and melts on the way to the coast")
 	st.flags["naresh_home_done"] = true
@@ -12505,7 +12502,7 @@ func t_weather() -> void:
 	# pictures, the values set straight away
 	w.frozen = true
 	var p := p1()
-	for sg in [[1.0, "p2_home", 0.45, 0.0, 0.0, 0.0], [0.95, "j1", 0.65, 0.1, 0.16, 0.0], [0.85, "j2", 0.72, 0.1, 0.16, 0.45], [0.78, "bridge", 0.8, 0.2, 0.16, 0.75]]:
+	for sg in [[1.0, "p2_home", 0.95, 0.2, 0.0, 0.36], [0.95, "j1", 0.95, 0.25, 0.16, 0.36], [0.85, "j2", 0.95, 0.25, 0.16, 0.5], [0.78, "bridge", 0.95, 0.3, 0.16, 0.75]]:
 		mood.set_now(float(sg[0]))
 		w.clouds = sg[2]
 		w.cloud_dark = sg[3]
@@ -13440,7 +13437,7 @@ func t_traffic_world() -> void:
 		var car := boot.world.get_node_or_null("TownCar%d" % k) as TrafficCar
 		if car != null:
 			cars.append(car)
-	check(cars.size() == 4, "four cars patrol the town part of Homestead Lane")
+	check(cars.size() == 4, "cars and trucks patrol Homestead Lane")
 	if cars.size() < 4:
 		return
 	# someone near the town (cars stand still with nobody within 600 m), off
@@ -13455,16 +13452,17 @@ func t_traffic_world() -> void:
 		var offset := car.global_position - lane.point(i)
 		check(offset.dot(lane.right(i)) * float(car.direction) < -1.0,
 			"%s keeps to its left lane" % car.name)
-	var start := cars[0].global_position
+	var starts: Array = cars.map(func(k: TrafficCar) -> Vector3: return k.global_position)
 	await wait(3.0)
+	# with twelve on the lane one may be waiting behind another (2026-12-23)
+	var moved := range(4).filter(func(k: int) -> bool: return cars[k].global_position.distance_to(starts[k]) > 5.0).size()
 	log_line("town traffic: %s speed %.1f waiting=%s progress %.1f" % [cars[0].global_position, cars[0].speed, cars[0].waiting, cars[0].progress])
-	check(cars[0].global_position.distance_to(start) > 5.0,
-		"the town cars move along the lane")
+	check(moved >= 3, "the town cars move along the lane (%d of 4)" % moved)
 	# the table: fewer on each road after J1, none after J2; the lorry waits
 	var tr: Traffic = boot.builder.traffic
 	var counts := [tr.count_on("home_lane"), tr.count_on("valley_road"), tr.count_on("ridge_track"), tr.count_on("pump_house_road"), tr.count_on("ghat_road")]
 	log_line("traffic per road (lane, valley, ridge, pump house, ghat): %s" % str(counts))
-	check(counts == [6, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
+	check(counts == [12, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
 	var lo := boot.world.get_node_or_null("Lorry") as Lorry
 	if lo != null and lo.phase != Lorry.Phase.PARKED:
 		log_line("the lorry was %s (an earlier drive set it off): back to its lay-by" % Lorry.Phase.keys()[lo.phase])
@@ -13475,7 +13473,7 @@ func t_traffic_world() -> void:
 	tr.density = 0.5
 	var half := tr.count_on("home_lane")
 	tr.density = 1.0
-	check(half == 3 and tr.count_on("home_lane") == 6, "the mood dial takes cars off the road and puts them back")
+	check(half == 7 and tr.count_on("home_lane") == 12, "the mood dial takes cars off the road and puts them back")
 
 
 ## The mood dial: one number greys the sky, fog, sun and colours, quietens
@@ -13509,7 +13507,7 @@ func t_mood() -> void:
 	await wait(0.4)
 	var g := [sun.light_energy, env.adjustment_saturation, amb.liveliness, tr.count_on("home_lane")]
 	log_line("mood 1.0 -> 0.6: sun %.2f -> %.2f, saturation %.2f -> %.2f, liveliness %.2f -> %.2f, lane cars %d -> %d" % [b[0], g[0], b[1], g[1], b[2], g[2], b[3], g[3]])
-	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 6,
+	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 12,
 		"greyer: less sun, less colour, quieter, no traffic")
 	await shot("mood_grey")
 	mood.set_now(0.3)
@@ -15132,6 +15130,7 @@ func t_journey() -> void:
 func t_routes() -> void:
 	var b: LevelBuilder = boot.builder
 	wm_open_gate()       # the junction gate (puzzle #2) is up, as after the windmill
+	RoadBlock.force = true      # West Road and Tower Road cleared, as on the way home
 	# the roads, not the traffic: the auto-driver doesn't dodge cars, and what
 	# ran before decides whether the town cars are out (mood 0.6: all gone)
 	var mood := get_tree().get_first_node_in_group("mood") as Mood
@@ -25533,3 +25532,374 @@ func t_menu_hide() -> void:
 	await drive_until(up, up.point_count() - 2, func() -> bool: return st.flags.has("first_attack"), 45.0)
 	log_line("hide the van: step %s, attack %s" % [st.current()["id"], st.flags.has("first_attack")])
 	check(st.flags.has("first_attack") and st.current()["id"] == "hide_van", "Hide the van: something sees you on the hill road, the step still to do")
+
+
+## Pictures from any spot, listed in a file (LOOKS=<path>, or appdata/looks.json):
+## [{"tag", "space": "home" | "van" | "world" | "block" | "block2", "from": [x, y, z], "to": [x, y, z], "ortho": m}].
+func t_looks() -> void:
+	var path := OS.get_environment("LOOKS")
+	if path == "":
+		path = ProjectSettings.globalize_path("res://").path_join("../appdata/looks.json")
+	var list = JSON.parse_string(FileAccess.get_file_as_string(path))
+	check(list is Array and not (list as Array).is_empty(), "there is a list of pictures to take")
+	if not list is Array:
+		return
+	var cam := Camera3D.new()
+	cam.far = 5000.0
+	cam.near = 0.06
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	boot.viewports[0].add_child(cam)
+	for h in boot.huds:
+		h.visible = false
+	for row in list:
+		var xf := Transform3D.IDENTITY
+		var node: Node3D = null
+		match String(row.get("space", "home")):
+			"home": node = boot.world.get_node("Homestead")
+			"van": node = camper()._body_root
+			"block": node = boot.world.get_node_or_null("RoadBlockWest")
+			"block2": node = boot.world.get_node_or_null("RoadBlockTower")
+		if node != null:
+			xf = node.global_transform
+		var a: Array = row["from"]
+		var b: Array = row["to"]
+		var from := xf * Vector3(a[0], a[1], a[2])
+		var to := xf * Vector3(b[0], b[1], b[2])
+		cam.fov = float(row.get("fov", 62.0))
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL if row.has("ortho") else Camera3D.PROJECTION_PERSPECTIVE
+		if row.has("ortho"):
+			cam.size = float(row["ortho"])
+		var up := Vector3.UP if absf((to - from).normalized().y) < 0.99 else -xf.basis.z
+		cam.global_transform = Transform3D(Basis.looking_at(to - from, up), from)
+		var base: Environment = (boot.world.get_node("Environment") as WorldEnvironment).environment
+		cam.environment = base
+		if row.has("ortho"):
+			var e := base.duplicate() as Environment
+			e.fog_enabled = false
+			cam.environment = e
+		cam.current = true
+		await wait(float(row.get("wait", 0.5)))
+		await shot("look_" + String(row["tag"]))
+	cam.queue_free()
+	p1().cam.current = true
+	for h in boot.huds:
+		h.visible = true
+
+
+## The title menu (2026-12-23): the live game stands behind it, every page
+## opens, the controls page tells the truth, and New game glides into P1's eyes.
+func t_title() -> void:
+	var p := p1()
+	if p.seat != null:
+		p.force_exit = true
+		await physics_frames(3)
+	c_away()                  # an earlier scenario may have driven it off
+	await place_player(p, boot.builder.player_spawns[0].origin, boot.builder.player_spawns[0].basis.get_euler().y)
+	await wait(0.4)
+	boot.show_title()
+	await wait(0.6)
+	check(boot.title_view.visible and not boot.split.visible and boot.overlay.visible, "the title shows the live game, the players' views are off")
+	var van_at: Vector2 = boot.title_cam.unproject_position(camper().global_position + Vector3.UP * 0.6)
+	var scr: Vector2 = Vector2(boot.title_cam.get_viewport().size)
+	log_line("the van on the title: %.0f, %.0f of %s" % [van_at.x, van_at.y, scr])
+	check(van_at.x > scr.x * 0.42 and van_at.x < scr.x * 0.8 and not boot.title_cam.is_position_behind(camper().global_position), "the van stands clear of the menu")
+	await shot("title_1")
+	var at := p.global_position
+	key(KEY_W, true)
+	await wait(0.6)
+	key(KEY_W, false)
+	check(p.global_position.distance_to(at) < 0.05, "W in the menu doesn't walk the player off behind it")
+	boot.menu_sel = 0
+	boot._refresh_overlay()
+	# every page, by keyboard
+	for pg in [["load", 1], ["settings", 2], ["controls", 3]]:
+		boot.menu_sel = int(pg[1])
+		await tap(KEY_ENTER)
+		check(boot.menu == pg[0] and boot.overlay._rows.size() == boot._menu_items().size(), "%s opens, every entry can be pointed at" % pg[0])
+		await wait(0.2)
+		await shot("title_" + String(pg[0]))
+		if pg[0] == "settings":
+			var low: Rect2 = boot.overlay._rows[-1]
+			check(low.end.y < boot.overlay.get_viewport_rect().size.y - 62.0, "the settings fit above the foot line")
+			var was: float = boot.settings.fov_add
+			boot._settings_adjust(6, 1)
+			check(p.base_fov == Boot.FOV_SOLO + was + 2.0 or boot.layout != Boot.Layout.SOLO, "field of view changes the view at once")
+			boot._settings_adjust(6, -1)
+			var v0: float = boot.settings.volume
+			boot._settings_adjust(12, -1)
+			check(AudioServer.get_bus_volume_db(0) < linear_to_db(maxf(v0, 0.0001)) - 0.1 or v0 <= 0.0, "volume turns the game down")
+			boot._settings_adjust(12, 1)
+			boot._settings_adjust(11, 1)
+			check(boot.devices[0].invert_y, "the up and down look can be turned round")
+			boot._settings_adjust(11, -1)
+		await tap(KEY_ESCAPE)
+		check(boot.menu == "title", "Esc comes back to the title")
+	# the controls page against the real bindings
+	var names := {"use": "interact", "jump": "jump", "crouch": "crouch", "run": "sprint", "head-butt": "throw", "torch": "flashlight",
+		"whistle": "whistle", "mark": "tag", "ask": "command", "engine": "ignition", "handbrake": "handbrake", "headlights": "headlights",
+		"horn": "horn", "swap seats": "swap_seat", "turn the nav": "nav_swing", "tip": "recover", "map": "map", "phone": "phone", "journal": "journal", "what to do": "hint"}
+	var pad_names := {"X": JOY_BUTTON_X, "A": JOY_BUTTON_A, "B": JOY_BUTTON_B, "Y": JOY_BUTTON_Y, "L3": JOY_BUTTON_LEFT_STICK, "R3": JOY_BUTTON_RIGHT_STICK,
+		"LB": JOY_BUTTON_LEFT_SHOULDER, "RB": JOY_BUTTON_RIGHT_SHOULDER, "D-pad up": JOY_BUTTON_DPAD_UP, "D-pad down": JOY_BUTTON_DPAD_DOWN,
+		"D-pad left": JOY_BUTTON_DPAD_LEFT, "D-pad right": JOY_BUTTON_DPAD_RIGHT, "View": JOY_BUTTON_BACK}
+	var wrong := ""
+	var matched := 0
+	for row in MenuScreen.ON_FOOT + MenuScreen.VAN + MenuScreen.BOTH:
+		for n in names:
+			if String(row[0]).to_lower().begins_with(n):
+				matched += 1
+				var act: String = names[n]
+				if OS.get_keycode_string(InputDevice.KEYS[act]).to_lower() != String(row[1][0]).to_lower():
+					wrong += " %s: key %s;" % [row[0], OS.get_keycode_string(InputDevice.KEYS[act])]
+				var b: String = row[2][0]
+				if pad_names.has(b) and InputDevice.BUTTONS.get(act, -1) != pad_names[b]:
+					wrong += " %s: pad %s;" % [row[0], b]
+	check(wrong == "" and matched >= 20, "the controls page matches the real controls (%d rows)%s" % [matched, wrong])
+	# point and click on New game, then the glide
+	var r: Rect2 = boot.overlay._rows[0]
+	check(boot._menu_entry_at(r.get_center()) == 0, "New game is where it is drawn")
+	boot.menu_sel = 0
+	var t0 := clk()
+	await tap(KEY_ENTER)
+	check(not boot.started and boot.title_view.visible, "New game glides, it doesn't cut")
+	var steps := 0.0
+	var last: Vector3 = boot.title_cam.global_position
+	var shots := 0
+	while boot.title_view.visible and el_ms(t0) < 6000.0:
+		await get_tree().process_frame
+		steps = maxf(steps, boot.title_cam.global_position.distance_to(last))
+		last = boot.title_cam.global_position
+		if shots == 0 and boot._glide > 0.5:
+			shots = 1
+			await shot("title_glide")
+	var gap := last.distance_to(p.cam.global_position)
+	log_line("glide: %.1f s, last step %.2f m from P1's eyes, largest step %.2f m" % [el_ms(t0) / 1000.0, gap, steps])
+	check(boot.started and boot.split.visible and gap < 0.4, "the glide ends in P1's eyes and the game is on")
+	await wait(0.3)
+	await shot("title_after")
+	at = p.global_position
+	key(KEY_W, true)
+	await wait(0.6)
+	key(KEY_W, false)
+	check(p.global_position.distance_to(at) > 0.5, "and P1 can walk at once")
+	# the user, 2026-12-23: "do we still have the split screen": with a pad, New game ends in two views
+	var was_layout: int = boot.layout
+	boot._on_joy_changed(0, true)
+	boot.show_title()
+	await wait(0.4)
+	boot.menu_sel = 0
+	await tap(KEY_ENTER)
+	t0 = clk()
+	while not boot.started and el_ms(t0) < 6000.0:
+		await get_tree().process_frame
+	await wait(0.4)
+	check(boot.split.visible and boot.views[0].visible and boot.views[1].visible and absf(boot.views[0].size.x - boot.views[1].size.x) < 8.0, "with a pad, New game ends in two equal views")
+	await shot("title_split")
+	await tap(KEY_F2)
+	await wait(0.2)
+	check(boot.layout != Boot.Layout.SIDE_BY_SIDE, "F2 changes the split")
+	boot._on_joy_changed(0, false)
+	check(boot.paused, "pulling the pad out pauses the game")
+	if boot.paused:
+		boot._toggle_pause()
+	boot._set_layout(was_layout)
+
+
+## The start (2026-12-23): out from under the canvas onto the lane, and the
+## wrong way shut: West Road's tree, Tower Road's truck, the fences beside them.
+func t_home_block() -> void:
+	RoadBlock.force = false
+	var c := camper()
+	var b: LevelBuilder = boot.builder
+	var home: Node3D = boot.world.get_node("Homestead")
+	# both doors and the back rack can be reached inside the tent
+	c.global_transform = b.camper_spawn
+	c.linear_velocity = Vector3.ZERO
+	c.reset_physics_interpolation()
+	c.set_parking_brake(true)
+	await wait(1.0)
+	check(c.global_transform.basis.y.y > 0.99 and c.global_position.distance_to(b.camper_spawn.origin) < 0.6, "the van stands level under the canvas")
+	for sp in [[Vector3(-2.7, 0, -1.8), Vector3(-1.46, 1.4, -1.8), "driver"], [Vector3(2.7, 0, -1.8), Vector3(1.46, 1.4, -1.8), "passenger"], [Vector3(0.0, 0, 5.0), Vector3(0.0, 0.95, 3.5), "ack"]]:
+		var stand: Vector3 = c._body_root.global_transform * sp[0]
+		await place_player(p1(), _on_ground(stand), 0.0)
+		await wait(0.4)
+		var moved := Vector2(p1().global_position.x - stand.x, p1().global_position.z - stand.z).length()
+		await look_at_point(p1(), c._body_root.global_transform * sp[1])
+		await wait(0.2)
+		check(moved < 0.25 and (sp[2] == "ack" or p1().prompt_text.to_lower().contains(String(sp[2]))), "in the tent, room to stand at the %s ('%s')" % ["rack" if sp[2] == "ack" else sp[2], p1().prompt_text])
+	# drive out by keys: straight down the drive to the lane
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(false)
+	var from := c.global_position
+	key(KEY_W, true)
+	var t := 0
+	var lane: Route = b.network.road("home_lane")
+	while t < 60 * 14 and float(b.network.nearest(c.global_position.x, c.global_position.z)["dist"]) > 3.0:
+		await physics_frames(1)
+		t += 1
+	key(KEY_W, false)
+	key(KEY_S, true)
+	await physics_frames(50)
+	key(KEY_S, false)
+	log_line("out of the tent: %.1f m in %.1f s" % [c.global_position.distance_to(from), t / 60.0])
+	check(t < 60 * 14, "the van drives out of the tent and down to the lane")
+	# the blocks and their fences
+	for nm in ["RoadBlockWest", "RoadBlockTower"]:
+		var rb: RoadBlock = boot.world.get_node(nm)
+		check(not rb.open and rb._shut.visible, "%s is shut at the start" % nm)
+		var held := 0
+		var xs := [0.0, -5.5, 5.5, -10.0, 10.0, -45.0, 45.0, -140.0, 143.0] if nm == "RoadBlockWest" else [0.0, -6.0, 6.0, 25.0, -69.0, 69.0]
+		for x in xs:
+			var at: Vector3 = rb.global_transform * Vector3(x, 0, 24.0)
+			var to: Vector3 = rb.global_transform * Vector3(x, 0, -20.0)
+			boot.dev_menu.van_to(boot.dev_menu.van_spot(at), atan2(-(to - at).x, -(to - at).z))
+			c.repair_all()
+			await physics_frames(20)
+			await seat_p1_driver()
+			if not c.engine_on:
+				c.toggle_engine()
+			c.set_parking_brake(false)
+			key(KEY_W, true)
+			await physics_frames(60 * 6)
+			key(KEY_W, false)
+			var l: Vector3 = rb.global_transform.affine_inverse() * c.global_position
+			var ok := l.z > 0.5
+			log_line("%s at %.0f m: the van ended %.1f m %s it" % [nm, x, absf(l.z), "short of" if ok else "PAST"])
+			held += 1 if ok else 0
+			key(KEY_S, true)
+			await physics_frames(30)
+			key(KEY_S, false)
+		check(held == xs.size(), "%s: the van never gets past (%d of %d)" % [nm, held, xs.size()])
+		# on foot, over the tree or the truck, running and jumping
+		p1().force_exit = true
+		await physics_frames(3)
+		var past := 0
+		for x in [0.0, 4.0, -6.5, 7.6, 12.0]:
+			await place_player(p1(), _on_ground(rb.global_transform * Vector3(x, 0, 3.0)), rb.global_rotation.y)
+			key(KEY_W, true)
+			for k in 5:
+				await tap(KEY_SPACE)
+				await wait(0.5)
+			key(KEY_W, false)
+			if (rb.global_transform.affine_inverse() * p1().global_position).z < -1.2:
+				past += 1
+				log_line("%s: on foot past it at %.1f" % [nm, x])
+		check(past == 0, "%s: nobody climbs over it on foot either" % nm)
+	# on the way home both are cleared, and a load finds them so
+	boot.story.flags["storm_on"] = true
+	await wait(1.5)
+	for nm in ["RoadBlockWest", "RoadBlockTower"]:
+		var rb: RoadBlock = boot.world.get_node(nm)
+		check(rb.open and not rb._shut.visible and rb._cleared.visible, "%s is cleared on the way home" % nm)
+		var at: Vector3 = rb.global_transform * Vector3(0, 0, -24.0)
+		var to: Vector3 = rb.global_transform * Vector3(0, 0, 10.0)
+		boot.dev_menu.van_to(boot.dev_menu.van_spot(at), atan2(-(to - at).x, -(to - at).z))
+		c.repair_all()
+		await physics_frames(20)
+		await seat_p1_driver()
+		if not c.engine_on:
+			c.toggle_engine()
+		c.set_parking_brake(false)
+		key(KEY_W, true)
+		await physics_frames(60 * 5)
+		key(KEY_W, false)
+		var l: Vector3 = rb.global_transform.affine_inverse() * c.global_position
+		check(l.z > 3.0, "%s: the van drives through from the far side (%.1f m)" % [nm, l.z])
+		await shot("cleared_" + nm)
+		key(KEY_S, true)
+		await physics_frames(60)
+		key(KEY_S, false)
+	boot.story.flags.erase("storm_on")
+	p1().force_exit = true
+	await wait(1.2)
+	check(not (boot.world.get_node("RoadBlockWest") as RoadBlock).open, "a new start finds the road shut again")
+
+
+## The lane past P1's house (2026-12-23): how often something drives by, what
+## kinds, and that nothing gets stuck.
+func t_home_traffic() -> void:
+	var md := get_tree().get_first_node_in_group("mood") as Mood
+	md.set_now(1.0)
+	c_away()
+	await place_player(p1(), boot.builder.player_spawns[0].origin, 0.0)
+	var gate: Vector3 = boot.builder.network.road("home_lane").point(17)
+	var near := {}
+	var passes := 0
+	var stuck := {}
+	var worst := 0.0
+	var cars := []
+	for e in (boot.builder.traffic as Traffic).entries:
+		if String(e["car"].name).begins_with("TownCar"):
+			cars.append(e["car"])
+	for s in 2 * 70:
+		await wait(0.5)
+		for car: TrafficCar in cars:
+			var close := car.global_position.distance_to(gate) < 14.0
+			if close and not near.get(car, false):
+				passes += 1
+			near[car] = close
+			stuck[car] = (float(stuck.get(car, 0.0)) + 0.5) if car.speed < 0.2 else 0.0
+			worst = maxf(worst, float(stuck[car]))
+	log_line("in 70 s: %d drove past the drive, longest standstill %.1f s, %d vehicles" % [passes, worst, cars.size()])
+	check(passes >= 3 and passes <= 14, "something drives past the house every now and then")
+	check(worst < 12.0, "and the traffic keeps moving")
+
+
+## The van out of the traffic's way.
+func c_away() -> void:
+	var c := camper()
+	c.global_transform = boot.builder.camper_spawn
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	c.reset_physics_interpolation()
+
+
+## What the start costs (2026-12-23): the same standing view with one group
+## hidden at a time, all in one game, so other programs weigh on each the same.
+func t_home_cost() -> void:
+	var w := get_tree().get_first_node_in_group("weather") as Weather
+	w.set_process(false)
+	var b: LevelBuilder = boot.builder
+	await place_player(p1(), b.player_spawns[0].origin, 0.0)
+	await place_player(p2(), b.player_spawns[1].origin, 0.0)
+	await look_at_point(p1(), b.poi["title_look"])
+	await look_at_point(p2(), b.poi["title_look"])
+	var groups := {"all": [], "home": [boot.world.get_node("Homestead")], "van": [camper()], "blocks": [boot.world.get_node("RoadBlockWest"), boot.world.get_node("RoadBlockTower")], "cars": []}
+	for e in (b.traffic as Traffic).entries:
+		groups["cars"].append(e["car"])
+	groups["far detail"] = [boot.world.get_node("FarDetail")]
+	groups["sun shadow"] = []
+	groups["clear sky"] = []
+	groups["all again"] = []
+	var sun: DirectionalLight3D = boot.world.get_node("Sun")
+	var c0: float = w.clouds
+	var vp := [boot.viewports[0].get_viewport_rid(), boot.viewports[1].get_viewport_rid()]
+	for v in vp:
+		RenderingServer.viewport_set_measure_render_time(v, true)
+	for g in groups:
+		for n in groups[g]:
+			n.visible = false
+		sun.shadow_enabled = g != "sun shadow"
+		w.clouds = 0.3 if g == "clear sky" else c0
+		await wait(0.8)
+		var n := 0
+		var gpu := 0.0
+		var cpu := 0.0
+		var t := 0.0
+		while t < 2.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			n += 1
+			for v in vp:
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(v)
+				cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
+		if g == "all":
+			var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			check(draws < 3200, "the start is cheap to draw (%d draws)" % draws)
+		log_line("cost without %s: %.0f fps, gpu %.1f ms, cpu draw %.1f ms, physics %.1f ms, process %.1f ms, %d draws" % [g, n / t, gpu / n, cpu / n,
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		for x in groups[g]:
+			x.visible = true
+	w.set_process(true)

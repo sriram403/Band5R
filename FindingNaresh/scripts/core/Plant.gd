@@ -6,6 +6,10 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   title_cut      New game cuts to the player instead of gliding (title)
+##   no_join        the house and van stay thousands of separate pieces (home_cost)
+##   block_gone     the closed roads at the start stand open (home_block)
+##   sunny_start    the opening sky is half clear again (weather)
 ##   ww_no_block    the glass pipe never plugs
 ##   ww_kick_any    any turn of B clears the plug, however weak
 ##   ww_clot_stays  the small clot never shoots through the glass

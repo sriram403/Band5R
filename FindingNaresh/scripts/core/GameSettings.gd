@@ -25,6 +25,12 @@ var ambient_shading := true
 var frame_limit := 0
 var fullscreen := false
 var mouse_sens := 1.0
+var pad_sens := 1.0
+var invert_y := false
+var render_scale := 1.0            ## of the window's resolution, the 3D picture only
+var brightness := 1.0
+var fov_add := 0.0                 ## degrees on top of each layout's own field of view
+var volume := 1.0
 
 
 func load_file() -> void:
@@ -32,6 +38,12 @@ func load_file() -> void:
 	if cfg.load(PATH) != OK:
 		return
 	mouse_sens = float(cfg.get_value("input", "mouse_sensitivity", mouse_sens))
+	pad_sens = clampf(float(cfg.get_value("input", "controller_sensitivity", pad_sens)), 0.4, 2.5)
+	invert_y = bool(cfg.get_value("input", "invert_y", invert_y))
+	render_scale = clampf(float(cfg.get_value("graphics", "render_scale", render_scale)), 0.5, 1.0)
+	brightness = clampf(float(cfg.get_value("graphics", "brightness", brightness)), 0.7, 1.4)
+	fov_add = clampf(float(cfg.get_value("graphics", "fov_add", fov_add)), -10.0, 20.0)
+	volume = clampf(float(cfg.get_value("sound", "volume", volume)), 0.0, 1.0)
 	anti_aliasing = clampi(int(cfg.get_value("graphics", "anti_aliasing", anti_aliasing)), 0, AA_NAMES.size() - 1)
 	shadows = clampi(int(cfg.get_value("graphics", "shadows", shadows)), 0, SHADOW_NAMES.size() - 1)
 	ambient_shading = bool(cfg.get_value("graphics", "ambient_shading", ambient_shading))
@@ -43,6 +55,12 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(PATH)                     # keep any keys this version doesn't know
 	cfg.set_value("input", "mouse_sensitivity", mouse_sens)
+	cfg.set_value("input", "controller_sensitivity", pad_sens)
+	cfg.set_value("input", "invert_y", invert_y)
+	cfg.set_value("graphics", "render_scale", render_scale)
+	cfg.set_value("graphics", "brightness", brightness)
+	cfg.set_value("graphics", "fov_add", fov_add)
+	cfg.set_value("sound", "volume", volume)
 	cfg.set_value("graphics", "anti_aliasing", anti_aliasing)
 	cfg.set_value("graphics", "shadows", shadows)
 	cfg.set_value("graphics", "ambient_shading", ambient_shading)
@@ -75,6 +93,7 @@ func set_preset(i: int) -> void:
 ## Graphics on the players' views, the sun and the environments.
 func apply_graphics(boot: Node) -> void:
 	for v: SubViewport in boot.viewports:
+		v.scaling_3d_scale = render_scale
 		match anti_aliasing:
 			0:
 				v.msaa_3d = Viewport.MSAA_4X
@@ -110,6 +129,7 @@ func apply_graphics(boot: Node) -> void:
 			envs.append(p.cam.environment)
 	for e in envs:
 		e.ssao_enabled = ambient_shading
+		e.adjustment_brightness = brightness
 
 
 ## Window mode and frame-rate cap.
@@ -127,3 +147,8 @@ func apply_display() -> void:
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
+
+
+## The whole game's loudness.
+func apply_sound() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))

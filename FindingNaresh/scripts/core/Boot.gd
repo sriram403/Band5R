@@ -29,8 +29,12 @@ var huds: Array[PlayerHUD] = []
 var viewports: Array[SubViewport] = []
 
 var split: BoxContainer
-var overlay: Control
-var overlay_text: RichTextLabel
+var overlay: MenuScreen
+var title_view: SubViewportContainer   ## the live game behind the title menu (TitleCam)
+var title_cam: Camera3D
+var _glide := -1.0                 ## 0..1 from the title's view into P1's eyes, else -1
+const GLIDE_S := 1.8
+const TITLE_FOV := 46.0
 var started := false
 var paused := false
 var kbm_owner := 0                 ## which player the keyboard/mouse drives
@@ -177,6 +181,9 @@ func _ready() -> void:
 	if not testing and not shot_mode:
 		settings.apply_graphics(self)
 		settings.apply_display()
+		settings.apply_sound()
+	if menu == "title" and not started:
+		show_title()
 	if net_mode != "":
 		var net := NetCoop.new()
 		net.name = "NetCoop"
@@ -252,7 +259,16 @@ func _assign_devices() -> void:
 	_apply_kbm_owner()
 
 
+## Controller speed and the up / down direction, on every device.
+func _look_settings() -> void:
+	for d in devices:
+		d.invert_y = settings.invert_y
+		if d.kind == InputDevice.Kind.PAD:
+			d.look_sensitivity = settings.pad_sens
+
+
 func _apply_kbm_owner() -> void:
+	_look_settings()
 	for i in devices.size():
 		var d := devices[i]
 		if d.kind == InputDevice.Kind.KBM:
@@ -260,6 +276,9 @@ func _apply_kbm_owner() -> void:
 			d.look_sensitivity = mouse_sens
 		else:
 			d.active = true
+	if title_view != null and title_view.visible:
+		for d in devices:
+			d.active = false
 
 
 func _load_settings() -> void:
@@ -354,81 +373,80 @@ func _build_ui() -> void:
 		sv.add_child(hud)
 		huds.append(hud)
 
-	overlay = Control.new()
-	overlay.name = "Overlay"
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay = MenuScreen.new(self)
 	add_child(overlay)
 
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.04, 0.07, 0.86)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(dim)
 
-	overlay_text = RichTextLabel.new()
-	overlay_text.bbcode_enabled = true
-	overlay_text.fit_content = false
-	overlay_text.scroll_active = false
-	overlay_text.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay_text.offset_left = 90
-	overlay_text.offset_right = -90
-	overlay_text.offset_top = 60
-	overlay_text.offset_bottom = -50
-	overlay_text.add_theme_font_size_override("normal_font_size", 17)
-	overlay_text.add_theme_font_size_override("bold_font_size", 17)
-	overlay_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(overlay_text)
+## The title: the game itself, already running, seen from the yard. Its own
+## camera over the players' views; New game glides it into P1's eyes.
+func show_title() -> void:
+	started = false
+	menu = "title"
+	menu_sel = 0
+	for d in devices:
+		d.active = false             # nobody walks off behind the menu
+	if title_view == null:
+		title_view = SubViewportContainer.new()
+		title_view.name = "TitleView"
+		title_view.stretch = true
+		title_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		title_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(title_view)
+		move_child(title_view, overlay.get_index())
+		var sv := SubViewport.new()
+		sv.name = "TitleViewport"
+		sv.msaa_3d = viewports[0].msaa_3d
+		sv.screen_space_aa = viewports[0].screen_space_aa
+		sv.positional_shadow_atlas_size = 2048
+		title_view.add_child(sv)
+		title_cam = Camera3D.new()
+		title_cam.name = "TitleCam"
+		title_cam.fov = TITLE_FOV
+		title_cam.near = 0.06
+		title_cam.far = 5000.0
+		title_cam.cull_mask = PlayerRig.cull_mask_for(0)
+		title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		sv.add_child(title_cam)
+		title_cam.current = true
+	title_view.visible = true
+	split.visible = false
+	overlay.visible = true
+	overlay.modulate.a = 1.0
+	_glide = -1.0
+	_title_frame(0.0)
+	_refresh_overlay()
+
+
+## Where the title camera stands: the yard, the van on the right of the menu.
+func title_pose() -> Transform3D:
+	if not builder.poi.has("title_eye"):
+		return players[0].cam.global_transform
+	var eye: Vector3 = builder.poi["title_eye"]
+	return Transform3D(Basis.looking_at(builder.poi["title_look"] - eye, Vector3.UP), eye)
+
+
+func _title_frame(delta: float) -> void:
+	var pose := title_pose()
+	# a breath of movement, so the picture is alive
+	var t := Time.get_ticks_msec() * 0.001
+	pose.origin += pose.basis.x * sin(t * 0.21) * 0.16 + pose.basis.y * sin(t * 0.33) * 0.05
+	if _glide < 0.0:
+		title_cam.global_transform = pose
+		title_cam.fov = TITLE_FOV
+		return
+	_glide = minf(1.0, _glide + delta / GLIDE_S)
+	var k := smoothstep(0.0, 1.0, _glide)
+	var to: Transform3D = players[0].cam.global_transform
+	title_cam.global_transform = pose.interpolate_with(to, k)
+	title_cam.fov = lerpf(TITLE_FOV, players[0].cam.fov, k)
+	overlay.modulate.a = 1.0 - smoothstep(0.0, 0.25, _glide)
+	if _glide >= 1.0:
+		_in_game()
 
 
 func _refresh_overlay() -> void:
-	if overlay_text == null:
-		return
-	var items := _menu_items()
-	var menu_txt := ""
-	for i in items.size():
-		var sel := i == menu_sel
-		var label: String = items[i]
-		if menu == "load" and i < SaveGame.SLOTS and not SaveGame.exists(i):
-			label = "[color=#777777]%s[/color]" % label
-		menu_txt += ("[color=#ffcf6b]>  %s  <[/color]" if sel else "%s") % label + "\n"
-	var nav := "[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]Enter[/color] select  ·  mouse: point + click  ·  pad: D-pad + A"
-	match menu:
-		"pause":
-			var note := "[color=#ffcf6b]%s[/color]\n\n" % pause_note if pause_note != "" else ""
-			overlay_text.text = "[center]" + note + "[font_size=30]PAUSED[/font_size]\n\n%s\n%s\n\nMouse sensitivity  [color=#ffcf6b]%.2f[/color]   ([color=#9fd8ff][lb][/color] lower  ·  [color=#9fd8ff][rb][/color] higher)\n[color=#9fd8ff]TAB[/color] switch player  ·  [color=#9fd8ff]F2[/color] layout  ·  [color=#9fd8ff]F11[/color] fullscreen  ·  [color=#9fd8ff]ESC[/color] resume[/center]" % [menu_txt, nav, mouse_sens]
-			return
-		"load":
-			overlay_text.text = "[center][font_size=30]LOAD A JOURNAL ENTRY[/font_size]\n\n%s\n%s  ·  ESC back[/center]" % [menu_txt, nav]
-			return
-		"settings":
-			overlay_text.text = "[center][font_size=30]SETTINGS[/font_size]\n\n%s\n[color=#9fd8ff]W/S or Up/Down[/color] choose  ·  [color=#9fd8ff]A/D or Left/Right[/color] change  ·  [color=#9fd8ff]ESC[/color] back  ·  mouse: click / right-click or wheel  ·  pad: D-pad, B back\n\n[color=#aaaaaa]Low preset: for playing while another program (such as a local AI model) is using the graphics card.\nSettings are saved as you change them.[/color][/center]" % menu_txt
-			return
-		"quit_confirm":
-			overlay_text.text = "[center][font_size=26]Quit without saving?[/font_size]\n\nEverything since your last journal entry will be lost.\n\n%s\n%s[/center]" % [menu_txt, nav]
-			return
-	var pad_note := ""
-	if devices.size() > 1 and devices[1].kind != InputDevice.Kind.PAD:
-		pad_note = "\n[color=#ffcf6b]No controller detected.[/color] Solo view: you play one player full screen. Press [b]TAB[/b] to jump to the other player, [b]F2[/b] for split-screen. Plug a controller in at any time and it becomes Player 2 with split-screen automatically."
-	overlay_text.text = """[center][font_size=34][color=#ff6b7d]FINDING NARESH[/color] — Bessi and the 5 Roses[/font_size]
-[font_size=18][color=#9fd8ff]DEMO BUILD  ·  milestone A[/color][/font_size]
-
-[font_size=22]%s[/font_size]%s[/center]
-[b]INPUT ASSIGNMENT[/b]
-  Player 1 — %s
-  Player 2 — %s%s
-
-[b]ON FOOT[/b]   (keyboard)  WASD move · Mouse look · Shift sprint · Ctrl crouch · Space jump · [color=#9fd8ff]E[/color] interact · F flashlight · LMB throw · M map · H hint
-[b]ON FOOT[/b]   (pad)       Left stick move · Right stick look · L3 sprint · B crouch · A jump · [color=#9fd8ff]X[/color] interact · Y flashlight · RB throw · D-Down map · R3 hint
-
-[b]DRIVING[/b]   (keyboard)  W throttle · S brake / reverse · A/D steer · Space handbrake · [color=#9fd8ff]X[/color] ignition · L headlights · C swap seats · E get out · J journal
-[b]DRIVING[/b]   (pad)       RT throttle · LT brake / reverse · Left stick steer · B handbrake · D-Up ignition · D-Left headlights · LB swap seats · X get out · D-Right journal
-
-[b]OTHER[/b]  [lb] / [rb] mouse sensitivity · TAB switch player (solo) · F2 layout · F11 fullscreen · R right a tipped van · ESC pause""" % [
-		menu_txt, nav,
-		devices[0].label() if devices.size() > 0 else "-",
-		devices[1].label() if devices.size() > 1 else "-",
-		pad_note]
+	if overlay != null:
+		overlay.refresh()
 
 
 # --- loop ----------------------------------------------------------------------
@@ -455,6 +473,8 @@ func _process(_delta: float) -> void:
 		_shot_sequence()
 		return
 
+	if title_view != null and title_view.visible:
+		_title_frame(_delta)
 	if not started:
 		return
 
@@ -462,10 +482,27 @@ func _process(_delta: float) -> void:
 		_teleport_to_camper()
 
 
-func _begin() -> void:
+## Into the game. From the title the camera glides into P1's eyes first: no
+## loading, the game was there all along. A load goes straight in.
+func _begin(at_once := false) -> void:
+	menu = ""
+	if title_view != null and title_view.visible and not at_once and not Plant.on("title_cut"):
+		if _glide < 0.0:
+			_glide = 0.0
+		return
+	_in_game()
+
+
+func _in_game() -> void:
+	_glide = -1.0
 	started = true
 	menu = ""
+	if title_view != null:
+		title_view.visible = false
+	split.visible = true
 	overlay.visible = false
+	overlay.modulate.a = 1.0
+	_apply_kbm_owner()
 	if not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	mark_saved()
@@ -476,14 +513,16 @@ func _begin() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			return ["New game", "Load game", "Settings", "Quit"]
+			return ["New game", "Load game", "Settings", "Controls", "Quit"]
 		"pause":
-			return ["Resume", "Load game", "Settings", "Quit"]
+			return ["Resume", "Load game", "Settings", "Controls", "Quit"]
 		"settings":
 			var out := []
 			for r in _settings_rows():
-				out.append("%s:   [lb] %s [rb]" % r if r[1] != "" else r[0])
+				out.append("%s: %s" % r if r[1] != "" else r[0])
 			return out
+		"controls":
+			return ["Back"]
 		"load":
 			var out := []
 			for i in SaveGame.SLOTS:
@@ -512,13 +551,15 @@ func _menu_accept() -> void:
 				0: _begin()
 				1: _open_menu("load", "title")
 				2: _open_menu("settings", "title")
-				3: get_tree().quit()
+				3: _open_menu("controls", "title")
+				4: get_tree().quit()
 		"pause":
 			match item_i:
 				0: _toggle_pause()
 				1: _open_menu("load", "pause")
 				2: _open_menu("settings", "pause")
-				3:
+				3: _open_menu("controls", "pause")
+				4:
 					if is_dirty():
 						_open_menu("quit_confirm", "pause")
 					else:
@@ -533,6 +574,8 @@ func _menu_accept() -> void:
 				_menu_back()
 			elif SaveGame.exists(item_i):
 				load_slot(item_i)
+		"controls":
+			_menu_back()
 		"quit_confirm":
 			if item_i == 0:
 				_menu_back()
@@ -543,14 +586,15 @@ func _menu_accept() -> void:
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm", "settings":
+		"load", "quit_confirm", "settings", "controls":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
 			# land on the entry we came from (Settings / Load), not the top
 			var items := _menu_items()
 			for i in items.size():
-				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game"):
+				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
+						or (came_from == "controls" and items[i] == "Controls"):
 					menu_sel = i
 			_refresh_overlay()
 		"pause":
@@ -564,17 +608,26 @@ func _open_menu(m: String, from: String) -> void:
 	_refresh_overlay()
 
 
-## The Settings menu: [label, value shown]; the last row is "Back".
+## The Settings menu: [label, value shown]; the last row is "Back". The headings
+## stand over the row with that number.
+const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 12: "Sound"}
+
 func _settings_rows() -> Array:
 	var s := settings
 	return [
 		["Graphics preset", s.preset_name()],
 		["Edge smoothing", GameSettings.AA_NAMES[s.anti_aliasing]],
 		["Shadows", GameSettings.SHADOW_NAMES[s.shadows]],
-		["Ambient shading", "On" if s.ambient_shading else "Off"],
+		["Soft corner shading", "On" if s.ambient_shading else "Off"],
+		["Render resolution", "%d %%" % roundi(s.render_scale * 100.0)],
+		["Brightness", "%d %%" % roundi(s.brightness * 100.0)],
+		["Field of view", "%d" % roundi(FOV_SOLO + s.fov_add)],
 		["Frame rate", GameSettings.FPS_NAMES[s.frame_limit]],
 		["Fullscreen", "On" if s.fullscreen else "Off"],
 		["Mouse sensitivity", "%.2f" % mouse_sens],
+		["Controller sensitivity", "%.2f" % s.pad_sens],
+		["Up and down look", "Inverted" if s.invert_y else "Normal"],
+		["Volume", "%d %%" % roundi(s.volume * 100.0)],
 		["Back", ""],
 	]
 
@@ -594,17 +647,38 @@ func _settings_adjust(row: int, dir: int) -> void:
 		3:
 			s.ambient_shading = not s.ambient_shading
 		4:
-			s.frame_limit = wrapi(s.frame_limit + dir, 0, GameSettings.FPS_NAMES.size())
+			s.render_scale = clampf(snappedf(s.render_scale + dir * 0.1, 0.1), 0.5, 1.0)
 		5:
-			s.fullscreen = not s.fullscreen
+			s.brightness = clampf(snappedf(s.brightness + dir * 0.05, 0.05), 0.7, 1.4)
 		6:
+			s.fov_add = clampf(s.fov_add + dir * 2.0, -10.0, 20.0)
+			_set_layout(layout)
+		7:
+			s.frame_limit = wrapi(s.frame_limit + dir, 0, GameSettings.FPS_NAMES.size())
+		8:
+			s.fullscreen = not s.fullscreen
+		9:
 			_step_sensitivity(dir)
 			return
+		10:
+			s.pad_sens = clampf(snappedf(s.pad_sens + dir * 0.1, 0.1), 0.4, 2.5)
+			_look_settings()
+		11:
+			s.invert_y = not s.invert_y
+			_look_settings()
+		12:
+			s.volume = clampf(snappedf(s.volume + dir * 0.1, 0.1), 0.0, 1.0)
+			s.apply_sound()
 		_:
 			return
 	Sfx.play_ui("ui_move")
 	s.save()
 	s.apply_graphics(self)
+	if title_view != null:
+		var tv := title_view.get_child(0) as SubViewport
+		tv.msaa_3d = viewports[0].msaa_3d
+		tv.screen_space_aa = viewports[0].screen_space_aa
+		tv.scaling_3d_scale = viewports[0].scaling_3d_scale
 	if not testing:                  # play-tests keep their fixed frame rate and window
 		s.apply_display()
 	_refresh_overlay()
@@ -620,7 +694,7 @@ func _apply_load(d: Dictionary) -> void:
 	if d.is_empty():
 		return
 	SaveGame.apply(self, d)
-	_begin()
+	_begin(true)
 	for p in players:
 		p.say("You open the travel journal and read back the day. (Loaded: %s)" % d.get("meta", {}).get("place", "?"), 5.0)
 
@@ -679,32 +753,9 @@ func _menu_mouse(event: InputEvent) -> void:
 		_menu_accept()
 
 
-## Which menu entry is under a point on the screen, or -1. The entries are one line each in the overlay text,
-## so: find the first entry's line, then each entry's line runs to the next line's top.
+## Which menu entry is under a point on the screen, or -1.
 func _menu_entry_at(p: Vector2) -> int:
-	var r := overlay_text.get_global_rect()
-	if not r.has_point(p):
-		return -1
-	var items := _menu_items()
-	if items.is_empty():
-		return -1
-	var tags := RegEx.create_from_string("\\[/?[a-z_]+(=[^\\]]*)?\\]")
-	var first_plain: String = tags.sub(str(items[0]).replace("[lb]", "[").replace("[rb]", "]"), "", true)
-	var at := overlay_text.get_parsed_text().find(first_plain)
-	if at < 0:
-		return -1
-	var first := overlay_text.get_character_line(at)
-	var y := p.y - r.position.y
-	var count := overlay_text.get_line_count()
-	for i in items.size():
-		var line := first + i
-		if line >= count:
-			break
-		var top := float(overlay_text.get_line_offset(line))
-		var bottom := float(overlay_text.get_line_offset(line + 1)) if line + 1 < count else top + 30.0
-		if y >= top and y < bottom:
-			return i
-	return -1
+	return overlay.entry_at(p)
 
 
 func _input(event: InputEvent) -> void:
@@ -802,7 +853,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm", "settings"]:
+				if menu in ["load", "quit_confirm", "settings", "controls"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
@@ -998,6 +1049,7 @@ func _set_layout(l: int) -> void:
 		f = FOV_STACKED
 	elif l == Layout.SOLO:
 		f = FOV_SOLO
+	f += settings.fov_add
 	for p in players:
 		p.base_fov = f        # the rig sets cam.fov every frame (binocular zoom)
 		if p.cam:

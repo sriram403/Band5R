@@ -242,82 +242,147 @@ func _build_wheels() -> void:
 		holder.add_child(t)
 		var side: float = signf(float(w["pos"].x))
 		holder.add_child(Build.cyl(WHEEL_RADIUS * 0.46, 0.30, hub, Vector3(side * 0.03, 0, 0), Vector3(0, 0, 90), 12, "Hub"))
-		# fender flare over each wheel, so they read as part of the van
-		_body_root.add_child(Build.box(Vector3(0.22, 0.14, 1.30),
-			ToonMat.make(Color(0.32, 0.34, 0.38)),
-			Vector3(side * 1.18, -BODY_Y + 0.30, w["pos"].z), Vector3.ZERO, "Fender"))
+		holder.add_child(Build.cyl(WHEEL_RADIUS * 0.20, 0.33, ToonMat.make(Color(0.74, 0.09, 0.12), 0.01), Vector3(side * 0.03, 0, 0), Vector3(0, 0, 90), 10, "HubCap"))
+		for k in 5:         # dark holes round the hub: you can see it turn
+			var ha := TAU * k / 5.0
+			holder.add_child(Build.cyl(0.035, 0.32, tyre, Vector3(side * 0.03, sin(ha) * 0.145, cos(ha) * 0.145), Vector3(0, 0, 90), 6, "HubHole"))
 		_wheel_meshes.append(holder)
 
 
 ## Panelled construction: thin slabs so the interior surfaces are real geometry
 ## and the van reads correctly from inside as well as outside.
+## The look (the user, 2026-12-23, "make the van cooler"): an old overland
+## camper. Black underneath, a red band and nose, a white top with rounded
+## edges, wheel arches, a bull bar, a light bar and a loaded roof. Every
+## surface the game uses (doors, filler, bonnet top, rack, spare) is where it was.
 func _build_body() -> void:
-	var shell := ToonMat.make(Color(0.94, 0.90, 0.80))
-	var accent := ToonMat.make(Color(0.20, 0.58, 0.62))
-	var patch := ToonMat.make(Color(0.86, 0.55, 0.22))
-	var dark := ToonMat.make(Color(0.28, 0.30, 0.34))
+	var white := ToonMat.make(Color(0.93, 0.93, 0.94))
+	var red := ToonMat.make(Color(0.74, 0.09, 0.12))
+	var black := ToonMat.make(Color(0.13, 0.13, 0.15))
+	var dark := ToonMat.make(Color(0.25, 0.26, 0.29))
+	var steel := ToonMat.make(Color(0.62, 0.64, 0.67), 0.012, 0.4)
 	var glass := _glass()
 
 	var g := Node3D.new()
 	g.name = "Shell"
 	_body_root.add_child(g)
 
-	# floor / roof
+	# floor / roof, the roof's long edges rounded off
 	g.add_child(Build.box(Vector3(2.24, 0.12, 5.80), dark, Vector3(0, 0.72, 0), Vector3.ZERO, "Floor"))
-	g.add_child(Build.box(Vector3(2.30, 0.12, 5.60), shell, Vector3(0, 2.62, 0.05), Vector3.ZERO, "Roof"))
-
-	# side walls, split so there is a window band you can actually see out of
+	g.add_child(Build.box(Vector3(2.06, 0.14, 5.60), white, Vector3(0, 2.63, 0.05), Vector3.ZERO, "Roof"))
 	for s in [-1.0, 1.0]:
 		var x: float = s * 1.12
-		g.add_child(Build.box(Vector3(0.10, 0.72, 5.80), shell, Vector3(x, 1.14, 0), Vector3.ZERO, "LowerWall"))
-		g.add_child(Build.box(Vector3(0.10, 0.42, 5.80), shell, Vector3(x, 2.35, 0), Vector3.ZERO, "UpperWall"))
-		# stripe
-		g.add_child(Build.box(Vector3(0.12, 0.22, 5.60), accent, Vector3(x, 1.02, 0), Vector3.ZERO, "Stripe"))
-		# window band: glass + pillars
+		g.add_child(Build.cyl(0.15, 5.60, white, Vector3(s * 1.03, 2.55, 0.05), Vector3(90, 0, 0), 14, "RoofEdge"))
+		g.add_child(Build.box(Vector3(0.04, 0.05, 5.60), black, Vector3(s * 1.18, 2.42, 0.05), Vector3.ZERO, "Gutter"))
+		# side walls, split so there is a window band you can actually see out of
+		g.add_child(Build.box(Vector3(0.10, 0.40, 5.80), black, Vector3(x, 0.94, 0), Vector3.ZERO, "Skirt"))
+		g.add_child(Build.box(Vector3(0.12, 0.30, 5.80), red, Vector3(x, 1.29, 0), Vector3.ZERO, "Band"))
+		g.add_child(Build.box(Vector3(0.13, 0.05, 5.80), white, Vector3(x, 1.12, 0), Vector3.ZERO, "Pinstripe"))
+		g.add_child(Build.box(Vector3(0.10, 0.08, 5.80), white, Vector3(x, 1.47, 0), Vector3.ZERO, "WindowSill"))
+		g.add_child(Build.box(Vector3(0.10, 0.34, 5.80), white, Vector3(x, 2.33, 0), Vector3.ZERO, "UpperWall"))
+		# window band: glass + pillars, black so the windows read as one strip
 		g.add_child(Build.box(Vector3(0.04, 0.66, 5.60), glass, Vector3(x, 1.83, 0), Vector3.ZERO, "SideGlass"))
 		for pz in [-2.84, -1.15, 0.55, 2.75]:
-			g.add_child(Build.box(Vector3(0.12, 0.70, 0.14), shell, Vector3(x, 1.83, pz), Vector3.ZERO, "Pillar"))
-		# a mismatched repair panel, one side only
-		if s < 0:
-			g.add_child(Build.box(Vector3(0.06, 0.60, 1.30), patch, Vector3(x - 0.05, 1.20, 1.30), Vector3.ZERO, "RepairPanel"))
+			g.add_child(Build.box(Vector3(0.12, 0.70, 0.12 if pz != 2.75 else 0.30), black, Vector3(x, 1.83, pz), Vector3.ZERO, "Pillar"))
+		# the cab door: its seams and handle
+		for dz in [-2.62, -1.12]:
+			g.add_child(Build.box(Vector3(0.135, 0.66, 0.025), black, Vector3(x, 1.16, dz), Vector3.ZERO, "DoorSeam"))
+		g.add_child(Build.box(Vector3(0.05, 0.05, 0.22), steel, Vector3(s * 1.20, 1.38, -1.32), Vector3.ZERO, "DoorHandle"))
+		g.add_child(Build.box(Vector3(0.24, 0.07, 1.30), steel, Vector3(s * 1.20, 0.66, -0.55), Vector3.ZERO, "SideStep"))
+		# wheel arches: half a ring of short black slabs
+		for wz in [-WHEELBASE, WHEELBASE]:
+			for k in 9:
+				var ang := PI * (float(k) + 0.5) / 9.0
+				g.add_child(Build.box(Vector3(0.20, 0.10, 0.24), black,
+					Vector3(s * 1.17, 0.66 + sin(ang) * 0.50 + 0.02, wz + cos(ang) * 0.66), Vector3(rad_to_deg(ang) - 90.0, 0, 0) * -1.0, "Arch"))
+		# rounded back corners
+		g.add_child(Build.cyl(0.10, 1.70, white, Vector3(s * 1.07, 1.72, 2.87), Vector3.ZERO, 12, "Corner"))
 
 	# rear wall + doors
-	g.add_child(Build.box(Vector3(2.24, 1.90, 0.10), shell, Vector3(0, 1.70, 2.90), Vector3.ZERO, "Rear"))
-	g.add_child(Build.box(Vector3(0.96, 1.20, 0.06), accent, Vector3(-0.53, 1.45, 2.96), Vector3.ZERO, "DoorL"))
-	g.add_child(Build.box(Vector3(0.96, 1.20, 0.06), accent, Vector3(0.53, 1.45, 2.96), Vector3.ZERO, "DoorR"))
-	# spare wheel on the back
-	_spare_mesh = Build.cyl(0.44, 0.26, ToonMat.make(Color(0.15, 0.15, 0.17)), Vector3(0.0, 2.05, 3.10), Vector3(90, 0, 0), 16, "Spare")
+	g.add_child(Build.box(Vector3(2.14, 1.90, 0.10), white, Vector3(0, 1.70, 2.90), Vector3.ZERO, "Rear"))
+	g.add_child(Build.box(Vector3(2.24, 0.40, 0.12), black, Vector3(0, 0.94, 2.90), Vector3.ZERO, "RearSkirt"))
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.box(Vector3(0.98, 1.30, 0.06), white, Vector3(s * 0.52, 1.50, 2.96), Vector3.ZERO, "DoorL" if s < 0.0 else "DoorR"))
+		g.add_child(Build.box(Vector3(1.00, 0.30, 0.07), red, Vector3(s * 0.52, 1.29, 2.963), Vector3.ZERO, "RearBand"))
+		g.add_child(Build.box(Vector3(0.62, 0.42, 0.02), black, Vector3(s * 0.56, 1.86, 2.985), Vector3.ZERO, "RearGlass"))
+		g.add_child(Build.box(Vector3(0.05, 0.22, 0.05), steel, Vector3(s * 0.08, 1.34, 3.01), Vector3.ZERO, "RearHandle"))
+	# spare wheel on the back, a steel hub with a red centre
+	_spare_mesh = Build.cyl(0.44, 0.26, ToonMat.make(Color(0.12, 0.12, 0.14)), Vector3(0.0, 2.05, 3.10), Vector3(90, 0, 0), 20, "Spare")
+	_spare_mesh.add_child(Build.cyl(0.25, 0.28, steel, Vector3.ZERO, Vector3.ZERO, 14, "SpareHub"))
+	_spare_mesh.add_child(Build.cyl(0.10, 0.31, red, Vector3.ZERO, Vector3.ZERO, 10, "SpareCap"))
 	g.add_child(_spare_mesh)
 
-	# nose: bonnet high enough to meet the windscreen, so the driver's sightline
-	# starts just above the dash instead of into bodywork
-	# Two-tone nose: a cream bonnet filled the bottom of the windscreen with a
-	# glaring white slab from the driver's seat.
-	g.add_child(Build.box(Vector3(2.20, 0.72, 0.90), accent, Vector3(0, 1.30, -3.32), Vector3.ZERO, "Bonnet"))
-	g.add_child(Build.box(Vector3(2.20, 0.40, 0.30), dark, Vector3(0, 0.72, -3.80), Vector3.ZERO, "Bumper"))
-	g.add_child(Build.box(Vector3(2.10, 0.40, 0.10), ToonMat.make(Color(0.55, 0.58, 0.60)), Vector3(0, 1.20, -3.78), Vector3.ZERO, "Grille"))
+	# nose: the bonnet's top stays high enough to meet the windscreen, so the
+	# driver's sightline starts just above the dash instead of into bodywork
+	# (red, not white: a pale bonnet glared across the bottom of the windscreen)
+	g.add_child(Build.box(Vector3(1.96, 0.72, 0.90), red, Vector3(0, 1.30, -3.32), Vector3.ZERO, "Bonnet"))
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.cyl(0.14, 0.90, red, Vector3(s * 0.97, 1.52, -3.32), Vector3(90, 0, 0), 14, "BonnetEdge"))
+		g.add_child(Build.box(Vector3(0.20, 0.52, 0.90), red, Vector3(s * 1.01, 1.24, -3.32), Vector3.ZERO, "Wing"))
+		g.add_child(Build.box(Vector3(0.24, 0.12, 0.92), black, Vector3(s * 1.01, 0.96, -3.32), Vector3.ZERO, "WingSkirt"))
+		for k in 3:
+			g.add_child(Build.box(Vector3(0.02, 0.05, 0.34), black, Vector3(s * 1.115, 1.22 + k * 0.10, -3.24), Vector3(-8, 0, 0), "Vent"))
+	g.add_child(Build.box(Vector3(0.50, 0.05, 0.62), black, Vector3(0, 1.665, -3.34), Vector3.ZERO, "Scoop"))
+	# face: a black panel, slats, two big round lamps in steel rings
+	g.add_child(Build.box(Vector3(2.02, 0.50, 0.06), black, Vector3(0, 1.22, -3.77), Vector3.ZERO, "Grille"))
+	for k in 4:
+		g.add_child(Build.box(Vector3(0.98, 0.045, 0.05), steel, Vector3(0, 1.06 + k * 0.11, -3.81), Vector3.ZERO, "Slat"))
+	g.add_child(Build.sphere(0.075, red, Vector3(0, 1.23, -3.85), Vector3(1, 1, 0.5), "Badge"))
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.cyl(0.255, 0.10, steel, Vector3(s * 0.78, 1.22, -3.78), Vector3(90, 0, 0), 20, "LampRing"))
+	# bumper and bull bar, winch in the middle, two hooks
+	g.add_child(Build.box(Vector3(2.24, 0.26, 0.26), black, Vector3(0, 0.74, -3.80), Vector3.ZERO, "Bumper"))
+	g.add_child(Build.cyl(0.11, 0.5, steel, Vector3(0, 0.90, -3.86), Vector3(0, 0, 90), 12, "Winch"))
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.cyl(0.035, 0.72, black, Vector3(s * 0.48, 1.12, -3.91), Vector3.ZERO, 8, "BullBar"))
+		g.add_child(Build.box(Vector3(0.09, 0.09, 0.10), red, Vector3(s * 0.86, 0.70, -3.95), Vector3.ZERO, "Hook"))
+	g.add_child(Build.cyl(0.035, 0.98, black, Vector3(0, 1.47, -3.91), Vector3(0, 0, 90), 8, "BullBar"))
 	g.add_child(Build.box(Vector3(2.24, 1.06, 0.06), glass, Vector3(0, 2.16, -2.98), Vector3(-18, 0, 0), "Windscreen"))
-	g.add_child(Build.box(Vector3(2.24, 0.14, 0.34), shell, Vector3(0, 2.66, -2.83), Vector3(-18, 0, 0), "Visor"))
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.box(Vector3(0.09, 1.10, 0.10), black, Vector3(s * 1.09, 2.16, -2.98), Vector3(-18, 0, 0), "ScreenPost"))
+	g.add_child(Build.box(Vector3(2.24, 0.14, 0.34), black, Vector3(0, 2.66, -2.83), Vector3(-18, 0, 0), "Visor"))
 
-	# roof rack, ladder, awning: makes the silhouette read as "improvised camper"
+	# light bar over the cab: four round lamps on a black rail
+	g.add_child(Build.box(Vector3(1.90, 0.06, 0.08), black, Vector3(0, 2.78, -2.62), Vector3.ZERO, "LightRail"))
+	for k in 4:
+		g.add_child(Build.cyl(0.125, 0.12, black, Vector3(-0.72 + k * 0.48, 2.90, -2.64), Vector3(90, 0, 0), 14, "SpotRing"))
+		g.add_child(Build.cyl(0.10, 0.13, ToonMat.make(Color(0.97, 0.96, 0.90), 0.0, 0.2), Vector3(-0.72 + k * 0.48, 2.90, -2.645), Vector3(90, 0, 0), 14, "Spot"))
+	# snorkel up the screen post, passenger side
+	g.add_child(Build.box(Vector3(0.11, 1.55, 0.11), black, Vector3(1.20, 2.10, -2.94), Vector3(-6, 0, 0), "Snorkel"))
+	g.add_child(Build.box(Vector3(0.17, 0.20, 0.20), black, Vector3(1.20, 2.94, -3.04), Vector3.ZERO, "SnorkelHead"))
+
+	# roof: rack, a folded roof tent, a crate, two cans, the awning on its side
 	var rack := Node3D.new()
 	rack.name = "Rack"
 	g.add_child(rack)
-	for rz in [-1.6, -0.2, 1.2, 2.4]:
-		rack.add_child(Build.box(Vector3(2.20, 0.08, 0.10), dark, Vector3(0, 2.74, rz), Vector3.ZERO, "Bar"))
+	for rz in [-1.9, -0.8, 0.3, 1.4, 2.4]:
+		rack.add_child(Build.box(Vector3(2.10, 0.05, 0.07), black, Vector3(0, 2.75, rz), Vector3.ZERO, "Bar"))
 	for rs in [-1.0, 1.0]:
-		rack.add_child(Build.box(Vector3(0.08, 0.20, 4.30), dark, Vector3(rs * 1.06, 2.78, 0.4), Vector3.ZERO, "Rail"))
-	rack.add_child(Build.box(Vector3(1.10, 0.45, 0.80), patch, Vector3(-0.4, 3.00, -0.6), Vector3(0, 8, 0), "RoofCrate"))
-	rack.add_child(Build.cyl(0.20, 1.60, ToonMat.make(Color(0.30, 0.55, 0.70)), Vector3(0.6, 2.98, 1.4), Vector3(90, 0, 0), 10, "RolledAwning"))
+		rack.add_child(Build.box(Vector3(0.05, 0.05, 4.70), black, Vector3(rs * 1.04, 2.95, 0.15), Vector3.ZERO, "Rail"))
+		for rz in [-2.1, -0.9, 0.3, 1.4, 2.4]:
+			rack.add_child(Build.box(Vector3(0.05, 0.22, 0.05), black, Vector3(rs * 1.04, 2.84, rz), Vector3.ZERO, "RailPost"))
+	rack.add_child(Build.box(Vector3(1.50, 0.30, 2.00), dark, Vector3(-0.18, 2.94, 1.00), Vector3.ZERO, "RoofTent"))
+	rack.add_child(Build.box(Vector3(1.54, 0.05, 2.04), white, Vector3(-0.18, 3.10, 1.00), Vector3.ZERO, "RoofTentLid"))
+	for tz in [0.45, 1.55]:
+		rack.add_child(Build.box(Vector3(1.56, 0.34, 0.06), red, Vector3(-0.18, 2.95, tz), Vector3.ZERO, "Strap"))
+	rack.add_child(Build.box(Vector3(0.95, 0.42, 0.72), ToonMat.make(Color(0.60, 0.61, 0.64)), Vector3(-0.40, 2.99, -0.75), Vector3(0, 6, 0), "RoofCrate"))
+	rack.add_child(Build.box(Vector3(0.97, 0.05, 0.10), black, Vector3(-0.40, 3.12, -0.75), Vector3(0, 6, 0), "CrateStrap"))
+	for k in 2:
+		rack.add_child(Build.box(Vector3(0.18, 0.44, 0.34), dark, Vector3(0.52 + k * 0.24, 3.00, -0.80), Vector3.ZERO, "RoofCan"))
+	rack.add_child(Build.box(Vector3(0.22, 0.05, 1.45), steel, Vector3(0.83, 2.98, 1.0), Vector3.ZERO, "SandLadder"))
+	rack.add_child(Build.cyl(0.11, 2.60, dark, Vector3(1.24, 2.60, 0.55), Vector3(90, 0, 0), 12, "RolledAwning"))
 	for lz in range(5):
-		g.add_child(Build.box(Vector3(0.44, 0.05, 0.05), dark, Vector3(1.14, 1.05 + lz * 0.40, 2.55), Vector3.ZERO, "LadderRung"))
+		g.add_child(Build.box(Vector3(0.05, 0.05, 0.44), black, Vector3(1.22, 0.95 + lz * 0.36, 2.52), Vector3.ZERO, "LadderRung"))
 	for ls in [-1.0, 1.0]:
-		g.add_child(Build.box(Vector3(0.05, 1.90, 0.05), dark, Vector3(1.14 + ls * 0.20, 1.85, 2.55), Vector3.ZERO, "LadderRail"))
+		g.add_child(Build.box(Vector3(0.05, 1.90, 0.05), black, Vector3(1.22, 1.75, 2.52 + ls * 0.20), Vector3.ZERO, "LadderRail"))
+	# mud flaps
+	for s in [-1.0, 1.0]:
+		g.add_child(Build.box(Vector3(0.34, 0.36, 0.03), black, Vector3(s * 1.0, 0.50, 2.66), Vector3.ZERO, "MudFlap"))
 
 	# headlights
 	for hs in [-1.0, 1.0]:
 		var lamp := Build.cyl(0.20, 0.10, ToonMat.make(Color(0.98, 0.96, 0.86), 0.012, 0.2),
-			Vector3(hs * 0.78, 1.20, -3.78), Vector3(90, 0, 0), 12, "Lamp")
+			Vector3(hs * 0.78, 1.22, -3.81), Vector3(90, 0, 0), 18, "Lamp")
 		g.add_child(lamp)
 		var sl := SpotLight3D.new()
 		sl.name = "Headlight"
@@ -336,6 +401,7 @@ func _build_body() -> void:
 	for ts in [-1.0, 1.0]:
 		g.add_child(Build.box(Vector3(0.26, 0.14, 0.06), ToonMat.make(Color(0.75, 0.12, 0.14), 0.01, 0.3),
 			Vector3(ts * 0.88, 1.42, 2.96 if Plant.on("tail_flush") else 2.985), Vector3.ZERO, "TailLightL" if ts < 0.0 else "TailLightR"))   # proud of the doors (coplanar at 2.96 they flickered, 2026-11-10)
+	Build.join(g, ["DoorL", "DoorR", "Lamp", "TailLightL", "TailLightR", "Spare"])
 
 
 ## Two wiper arms on the outside of the windscreen, parked flat along its foot.

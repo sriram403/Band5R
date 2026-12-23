@@ -280,24 +280,37 @@ func _one_mound(m: Dictionary, x: float, z: float) -> float:
 
 
 func _spawns() -> void:
-	var lane := network.road("home_lane")
-	var i := 14                      # just up the lane from the homestead gate
-	var p := lane.point(i)
-	var f := lane.forward(i)
-	var r := lane.right(i)
-	var basis := Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP)
-	camper_spawn = Transform3D(basis, p + r * 1.7 + Vector3.UP * 0.80)
+	# the van stands under the canvas garage beside the house, nose to the lane
+	var home := (world.get_node("Homestead") as Node3D).transform
+	var at := home * (HomeYard.TENT + Vector3(0, 0, 0.6))
+	at.y = _h(at.x, at.z) + 0.80
+	camper_spawn = Transform3D(Basis.looking_at(home.basis.z, Vector3.UP), at)
 	poi["camper_spawn"] = camper_spawn.origin
 
-	# Stand off the van's rear quarter, looking past it up the lane, so the
-	# first view shows the camper, the road and the way ahead.
-	var look_at := p + f * 7.0 + r * 1.7
+	# the title menu's view: the van under its canvas, right of the menu
+	var eye := home * Vector3(-9.5, 0, 29.5)
+	eye.y = _h(eye.x, eye.z) + 1.75
+	poi["title_eye"] = eye
+	poi["title_look"] = home * Vector3(-13.6, 2.2, 13.0)
+
+	# Out on the yard in front of it: the van, the house and the porch in view.
+	var look_at := home * Vector3(-8.6, 0, 9.0)
 	for k in 2:
-		var pos := p + r * (7.5 + k * 2.2) - f * (7.0 + k * 1.2)
+		var pos := home * Vector3(-6.6 + k * 1.8, 0, 26.5 + k * 0.8)
 		pos.y = _h(pos.x, pos.z) + 0.25
 		var to := look_at - pos
 		to.y = 0.0
 		player_spawns.append(Transform3D(Basis.looking_at(to, Vector3.UP), pos))
+
+
+## The two roads that lead the wrong way at the start (world/RoadBlock.gd).
+## Fence corners are in each block's own frame: [across, along].
+func _road_blocks() -> void:
+	RoadBlock.place(self, network.road("west_road"), network.road("west_road").point_count() - 22, -1, RoadBlock.TREE, "RoadBlockWest",
+		[[[-7.8, 0.6], [-30.0, 4.0], [-78.0, 2.0], [-132.0, 10.0]], [[8.6, 0.4], [34.0, 1.5], [80.0, 2.0], [135.0, 1.0]]])
+	var tower := network.road("tower_road")
+	RoadBlock.place(self, tower, tower.point_count() - 26, -1, RoadBlock.TRUCK, "RoadBlockTower",
+		[[[-7.8, 0.4], [-34.0, 3.0], [-62.0, 0.0]], [[7.8, 0.4], [32.0, 1.5], [62.0, 1.0]]])
 
 
 func _environment() -> WorldEnvironment:
@@ -447,7 +460,7 @@ func _landmarks() -> void:
 	world.add_child(rail)
 	rail.setup(self)
 	_naresh_home()
-	_info_board("home_lane", 22, 9.0, "HOMESTEAD\nRoad to Bessi: the lane runs east\nthrough town, then north to the\nwindmill: VALLEY RD or RIDGE TRACK")
+	_road_blocks()
 	_info_board("pump_house_road", 12, -9.0, "LAST FUEL - J2\nPump House Rd north to the\nwater works and the old bridge.\nBESSI is across the river.")
 	_info_board("pump_house_road", 150, -10.0, "BESSI WATER CO.\nPump station & cooling works\nAuthorised visitors only")
 	# #4: the patrol's pictures on the landmarks, once they all stand

@@ -33,6 +33,7 @@ static func build(world: Node3D, network: RoadNetwork, table: Array) -> Traffic:
 			# spread along the stretch, alternate directions
 			var start := a + int(float(b - a) * (float(k) + 0.5) / float(n))
 			car.configure(r, a, b, start, 1 if k % 2 == 0 else -1)
+			car.look = t.entries.size()
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k})
 	return t

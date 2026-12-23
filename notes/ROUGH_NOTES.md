@@ -1,5 +1,17 @@
 # Rough notes: everything learned, as it happens
 
+Dec 23 #5. Assumed a test run with 0 failures ran everything asked. "mood,save"
+  ran only save and said nothing. Habit: compare the number of scenarios run
+  with the number asked; the runner itself must do it (next job).
+Dec 23 #4. Assumed the frame rate said what my change cost (86, then 128).
+  The same old build also gave 129 once the PC was quieter: an endless disk
+  search and Unreal were running. Compare both versions in the same minutes, or
+  count draws (5020 to 2546), which other programs can't move.
+Dec 23 #3. Assumed scenarios can be joined freely in one test run. "opening"
+  puts the whole game in opening mode, so "story" fails beside it, and "title"
+  after "carry" found the van gone. Habit: opening, story and title each in a
+  fresh game, and a scenario puts back what it changes (my pad check left the
+  game paused and the traffic test after it failed).
 Dec 23 #2. Assumed the power dial was readable, as in the October video. The
 lookout puzzle, built later, hangs its white board over it, and every windmill
 check still passed. Habit: after building a later puzzle, look again from where

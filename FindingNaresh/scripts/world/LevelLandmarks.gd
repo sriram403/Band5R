@@ -5,6 +5,9 @@ extends "res://scripts/world/LevelPlaces.gd"
 ## the water works, the radio mast, the broken bridge, the Five Roses) and the
 ## road signs and info boards.
 
+## Where P1's drive meets the lane (a sample of home_lane).
+const DRIVE_AT := 17
+
 func _homestead() -> void:
 	var lane := network.road("home_lane")
 	var origin := HOMESTEAD
@@ -17,32 +20,7 @@ func _homestead() -> void:
 	root.position = origin
 	root.basis = Basis.looking_at(-to_lane, Vector3.UP)   # front door faces the lane
 
-	var wall := ToonMat.make(Color(0.93, 0.88, 0.74))
-	var roof := ToonMat.make(Color(0.78, 0.34, 0.26))
-	var trim := ToonMat.make(Color(0.36, 0.52, 0.68))
-
-	root.add_child(Build.solid_box(Vector3(11, 5, 8), wall, Vector3(0, 2.5, 0), Vector3.ZERO, "House"))
-	root.add_child(Build.box(Vector3(12.6, 0.5, 5.4), roof, Vector3(0, 6.2, -1.55), Vector3(-34, 0, 0), "Roof1"))
-	root.add_child(Build.box(Vector3(12.6, 0.5, 5.4), roof, Vector3(0, 6.2, 1.55), Vector3(34, 0, 0), "Roof2"))
-	root.add_child(Build.box(Vector3(1.2, 2.6, 0.2), trim, Vector3(-2.5, 1.3, 4.05), Vector3.ZERO, "Door"))
-	root.add_child(Build.box(Vector3(1.8, 1.4, 0.2), trim, Vector3(2.0, 3.0, 4.05), Vector3.ZERO, "Window"))
-	root.add_child(Build.solid_cyl(0.5, 3.0, ToonMat.make(Color(0.6, 0.35, 0.3)), Vector3(3.6, 6.4, -1.0), Vector3.ZERO, "Chimney"))
-	# porch
-	root.add_child(Build.solid_box(Vector3(5.0, 0.25, 2.2), ToonMat.make(C_WOOD), Vector3(-1.5, 0.12, 5.2), Vector3.ZERO, "Porch"))
-	for px in [-3.8, 0.8]:
-		root.add_child(Build.cyl(0.1, 2.6, ToonMat.make(C_WOOD), Vector3(px, 1.3, 6.1), Vector3.ZERO, 6, "PorchPost"))
-	root.add_child(Build.box(Vector3(5.4, 0.2, 2.6), roof, Vector3(-1.5, 2.7, 5.2), Vector3(8, 0, 0), "PorchRoof"))
-
-	root.add_child(Build.solid_box(Vector3(7, 3.4, 6), ToonMat.make(Color(0.72, 0.70, 0.66)), Vector3(-10, 1.7, 1.0), Vector3.ZERO, "Garage"))
-	root.add_child(Build.box(Vector3(7.6, 0.4, 6.6), roof, Vector3(-10, 3.6, 1.0), Vector3(-6, 0, 0), "GarageRoof"))
-	# washing line and a vegetable patch make it look lived in
-	for lx in [6.5, 12.5]:
-		root.add_child(Build.cyl(0.06, 2.2, ToonMat.make(C_WOOD), Vector3(lx, 1.1, -2.0), Vector3.ZERO, 6, "LinePost"))
-	root.add_child(Build.box(Vector3(6.0, 0.02, 0.02), ToonMat.make(Color(0.9, 0.9, 0.9)), Vector3(9.5, 2.1, -2.0), Vector3.ZERO, "Line"))
-	var cloth := [Color(0.85, 0.35, 0.35), Color(0.95, 0.85, 0.40), Color(0.45, 0.65, 0.90)]
-	for ci in 3:
-		root.add_child(Build.box(Vector3(0.9, 0.9, 0.03), ToonMat.make(cloth[ci], 0.008), Vector3(7.8 + ci * 1.6, 1.6, -2.0), Vector3.ZERO, "Laundry"))
-	root.add_child(Build.box(Vector3(5.0, 0.18, 3.0), ToonMat.make(Color(0.40, 0.30, 0.22)), Vector3(9.0, 0.09, 4.0), Vector3.ZERO, "VegPatch"))
+	HomeYard.build(self, root)
 
 	# the parents' letter, weighed down on a crate by the porch steps
 	var crate_pos := Vector3(1.6, 0, 6.8)
@@ -57,11 +35,14 @@ func _homestead() -> void:
 
 	var mb := Node3D.new()
 	mb.name = "Mailbox"
-	mb.position = Vector3(1.0, 0, 14.0)
-	mb.add_child(Build.cyl(0.09, 1.3, ToonMat.make(C_WOOD), Vector3(0, 0.65, 0), Vector3.ZERO, 8, "Post"))
-	mb.add_child(Build.box(Vector3(0.4, 0.35, 0.6), ToonMat.make(Color(0.85, 0.75, 0.30)), Vector3(0, 1.45, 0), Vector3.ZERO, "Box"))
+	var mb_at := lane.point(DRIVE_AT + 6) + (origin - lane.point(DRIVE_AT + 6)).normalized() * 6.2
+	mb_at.y = _h(mb_at.x, mb_at.z)
+	mb.transform = root.transform.affine_inverse() * Transform3D(root.basis, mb_at)
+	mb.add_child(Build.box(Vector3(0.12, 1.3, 0.12), HomeYard.grey(), Vector3(0, 0.65, 0), Vector3.ZERO, "Post"))
+	mb.add_child(Build.box(Vector3(0.4, 0.35, 0.6), HomeYard.coal(), Vector3(0, 1.45, 0), Vector3.ZERO, "Box"))
 	root.add_child(mb)
 	world.add_child(root)
+	HomeYard.drive(self, root, lane.point(DRIVE_AT))
 	poi["homestead"] = origin
 	poi["letter"] = root.transform * (crate_pos + Vector3(0, 0.62, 0))
 
