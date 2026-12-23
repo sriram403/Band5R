@@ -3907,6 +3907,123 @@ func t_tyre_care() -> void:
 	c.global_transform = stood      # as it was found: van_feel measures from here
 
 
+## List 5, points 18 to 20 (the user, 2026-12-23): the wheel pulled off is in your hands; driving off on loose nuts
+## it wobbles, comes off and rolls on, and can be fetched and fitted again; nothing cuts through the dash. GYM=tyre
+func t_l5_tyre() -> void:
+	var c := camper()
+	var stood := c.global_transform
+	var t: Variant = c.tyre
+	var p := p1()
+	if p.seat != null:
+		p.force_exit = true
+		await physics_frames(3)
+	p.drop_held()
+	c.tyre_flat = false
+	c.spare_available = true
+	t.flat_on_back = false
+	t.tools_home()
+	c.refresh_tyre_visuals()
+	var lane: Route = boot.builder.network.road("home_lane")
+	var f := lane.forward(420)
+	boot.dev_menu.van_to(lane.point(420) - lane.right(420) * 2.0, atan2(-f.x, -f.z))
+	await wait(1.5)
+	for aside in 2:
+		await _van_pic("l5_dash_%d" % aside, Vector3(0.15, 1.98, -1.75), Vector3(0.15, 1.55, -2.40))
+		c.swing_nav()
+		await wait(0.5)
+	# 18: the flat on the jack, its nuts undone, the brace in hand
+	c.puncture(true, c.to_global(Vector3(2.0, 0, -3.0)))
+	t.place_jack()
+	t.raised = 1.0
+	t.nuts.fill(1.0)
+	await wait(0.4)
+	p.pick_up(t.brace)
+	await _at_tyre(p, "wheel")
+	await tap(KEY_E)
+	await wait(0.6)
+	check(p.held is SpareWheel and (p.held as SpareWheel).flat and String(t.hub) == "empty", "E pulls the flat off into the hands (%s)" % p.held)
+	var brace: Node3D = t.brace
+	check(brace.global_position.distance_to(p.global_position) < 2.5 and brace.is_visible_in_tree(), "the brace lies beside them (%s in the van's frame)" % c.to_local(brace.global_position))
+	await shot("l5_flat_in_hands")
+	await _van_pic("l5_brace_down", Vector3(3.6, 1.0, -2.6), Vector3(1.6, -0.5, -1.3))
+	if p.held != null:
+		var flat: Node = p.held
+		p.drop_held()
+		flat.queue_free()
+	# 19: a good wheel on, two nuts tight, off the jack, and away
+	t.hub = "wheel"
+	t.nuts.assign([0.0, 0.0, 1.0, 1.0, 1.0])
+	c.spare_available = false
+	t.raised = 0.0
+	t._settle()
+	t._changed()
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	var from := c.global_position
+	var warned := false
+	for _i in 720:
+		key(KEY_W, true)
+		await get_tree().physics_frame
+		warned = warned or bool(t.warned)
+		if String(t.hub) == "empty":
+			break
+	var ran := from.distance_to(c.global_position)
+	check(warned and String(t.hub) == "empty" and ran > 8.0, "two nuts hold it %.1f m: it rattles first (%s), then comes off" % [ran, warned])
+	var w := boot.world.find_child("LostWheel*", true, false) as SpareWheel
+	check(w != null, "the wheel is a thing on the road")
+	if w == null:
+		key(KEY_W, false)
+		return
+	var off_at := w.global_position
+	await wait(0.7)
+	await shot("l5_wheel_rolls")
+	await _van_pic("l5_wheel_off", Vector3(5.0, 1.6, 2.0), Vector3(1.0, 0.0, -5.0))
+	await wait(2.0)
+	check(c.linear_velocity.length() < 0.5, "the van drags on its hub and stops, W held down (%.1f m/s)" % c.linear_velocity.length())
+	key(KEY_W, false)
+	c.set_parking_brake(true)
+	await wait(4.0)
+	check(w.global_position.distance_to(off_at) > 8.0 and c.to_local(w.global_position).z < -3.0, "the wheel rolled on ahead (%.1f m)" % w.global_position.distance_to(off_at))
+	check(absf(w.global_basis.z.y) > 0.7, "and fell over (axle up %.2f, %.1f m/s)" % [w.global_basis.z.y, w.linear_velocity.length()])
+	t.from_dict(t.to_dict(), c.tyre_stage)
+	check(String(t.hub) == "empty" and t.nuts_off() == 5, "a save keeps the bare hub (%s)" % t.state())
+	# fetched and fitted again
+	p.force_exit = true
+	await physics_frames(3)
+	await _van_pic("l5_bare_hub", Vector3(3.2, 0.6, -3.6), Vector3(1.1, -0.2, -1.95))
+	await face_point(p, w.global_position, 1.5)
+	await tap(KEY_E)
+	check(p.held == w, "the wheel is picked up ('%s')" % p.prompt_text)
+	t.place_jack()
+	t.raised = 1.0
+	await wait(0.3)
+	if p.held == w:
+		p.drop_held()              # the walk back, in one step
+		await _at_tyre(p, "wheel")
+		w.global_position = p.hold_point(w)
+		p.pick_up(w)
+		await wait(0.2)
+	await tap(KEY_E)
+	await wait(0.3)
+	check(String(t.hub) == "wheel", "and goes back on the hub (%s)" % t.state())
+	p.drop_held()
+	p.pick_up(t.brace)
+	await _at_tyre(p, "nut0")
+	await hold_physics(KEY_E, 1.4)
+	check(t.nuts[0] <= 0.0, "its nuts are there to be tightened (%s)" % [t.nuts])
+	p.drop_held()
+	c.tyre_flat = false
+	c.spare_available = true
+	t.raised = 0.0
+	t.tools_home()
+	c.refresh_tyre_visuals()
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = stood
+	c.reset_physics_interpolation()
+
+
 ## A picture from a place in the van's own frame, by a camera of its own.
 func _van_pic(tag: String, from: Vector3, to: Vector3) -> void:
 	var cam := Camera3D.new()
@@ -4041,8 +4158,14 @@ func _change_tyre(p: PlayerRig, looks: bool) -> void:
 	await wait(0.4)
 	check(String(t.hub) == "empty", "the flat comes off (%s)" % t.state())
 	log_line("wheel off, in hand: %s; the wheel at %s, brace %s" % [p.held, c.to_local((t.wheel_centre() as Vector3)), c.to_local((t.brace as Node3D).global_position)])
+	# List 5, point 18 (the user, 2026-12-23): the wheel pulled off goes into the hands, not onto the ground
+	check(p.held is SpareWheel and (p.held as SpareWheel).flat, "the flat is in the hands that pulled it off (%s)" % p.held)
 	if p.held != null:
-		p.drop_held()              # put down, not thrown
+		var off: Carryable = p.held
+		p.drop_held()              # put down out of the way, ahead of the van
+		off.global_position = c.global_transform * Vector3(float(t.side()) * 1.95, 0.0, -Camper.WHEELBASE - 1.25)
+		off.linear_velocity = Vector3.ZERO
+		off.reset_physics_interpolation()
 	await _at_tyre(p, "spare", back)
 	await tap(KEY_E)
 	check(p.held is SpareWheel, "E takes the spare off the back")

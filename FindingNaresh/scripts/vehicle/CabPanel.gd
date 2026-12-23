@@ -155,7 +155,7 @@ func _lamp(parent: Node3D, key: String, tag: String, pos: Vector3, col: Color) -
 func _build_console() -> void:
 	var p := Node3D.new()
 	p.name = "Switches"
-	p.position = Vector3(0, 1.41, -2.33)
+	p.position = Vector3(0, 1.41, -2.298)      # 3 cm further in sank the top of the buttons into the dash
 	p.rotation_degrees = Vector3(-35, 0, 0)
 	add_child(p)
 	p.add_child(Build.box(Vector3(0.74, 0.23, 0.05), ToonMat.make(GREY, 0.008), Vector3(0, 0, -0.025), Vector3.ZERO, "Panel"))

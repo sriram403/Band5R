@@ -98,6 +98,48 @@ static func make_van_wheel() -> SpareWheel:
 	return w
 
 
+var _roll_t := -1.0             ## s it has been rolling by itself, -1: it is not
+var _roll_from: Node3D          ## the van it came off, passed through until it is clear
+
+
+## Off a moving van: it runs on upright at `v`, slows, and falls over.
+func roll_off(v: Vector3, van: Node3D) -> void:
+	_roll_t = 0.0
+	_roll_from = van
+	add_collision_exception_with(van)
+	angular_damp = 0.05
+	linear_damp = 0.05
+	linear_velocity = v
+	angular_velocity = Vector3.UP.cross(v) / 0.44
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if _roll_from != null and (not is_instance_valid(_roll_from) or global_position.distance_to(_roll_from.global_position) > 4.0):
+		if is_instance_valid(_roll_from):
+			remove_collision_exception_with(_roll_from)
+		_roll_from = null
+	if _roll_t < 0.0:
+		return
+	_roll_t += delta
+	var axle := global_basis.z.normalized()
+	var level := Vector3(axle.x, 0.0, axle.z)
+	var speed := linear_velocity.length()
+	var over := _roll_t > 9.0 or (_roll_t > 0.4 and speed < 1.3) or level.length() < 0.5
+	if over or not holders.is_empty() or stowed_in != null:
+		_roll_t = -1.0
+		angular_damp = 0.8
+		linear_damp = 0.1
+		if over and holders.is_empty():
+			angular_velocity += Vector3.UP.cross(axle).normalized() * 2.5      # tips onto its side
+		return
+	if _roll_t > 2.5:
+		angular_damp = 0.6
+		linear_damp = 0.4
+	# a turning wheel keeps itself upright
+	angular_velocity = axle * angular_velocity.dot(axle) + axle.cross(level.normalized()) * 8.0
+
+
 func _ready() -> void:
 	super._ready()
 	var look := Node3D.new()        # the van's own wheel; its outer face is +Z here
