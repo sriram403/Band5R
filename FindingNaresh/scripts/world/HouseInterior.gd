@@ -67,6 +67,8 @@ func _build() -> void:
 		_door("ShedDoor" if side > 0.0 else "ShedDoorRight", "Shed door", Vector3(sx - side * 1.04, 0.05, 3.17), 1.03, 2.44, side, -side * 160.0,
 			func(): shed_open = not shed_open)
 	P2Garage.build(self, sx)
+	_lamp(Vector3(sx, 0, 0) + P2Garage.LAMP_AT + Vector3.DOWN * 0.16, 1.5, 4.2)
+	_lamp(Vector3(sx, 0, 0) + P2Garage.BENCH_LAMP_AT + Vector3(0.1, -0.06, 0), 0.6, 1.7)
 	Build.join(_decor)
 	_show_doors(true)
 	drum = FuelSource.new()
@@ -322,13 +324,63 @@ func _window(mid: Vector3, w: float, h: float, n: Vector3, glass := true) -> voi
 	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pane.roughness = 0.2
 	win.add_child(Build.solid_box(Vector3(w, h, 0.012), pane, Vector3.ZERO, Vector3.ZERO, "Glass"))
+	# lamplight in the glass, by day too; one-sided, so from inside you look out clear
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(w, h)
+	win.add_child(Build.node(sheet, _window_glow(), Transform3D(Basis(), Vector3(0, 0, 0.012)), "Glow"))
 
 
-func _lamp(at: Vector3, energy: float, reach: float) -> void:
+static var _glow_mat: StandardMaterial3D = null
+
+static func _window_glow() -> StandardMaterial3D:
+	if _glow_mat == null:
+		_glow_mat = StandardMaterial3D.new()
+		_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glow_mat.albedo_color = Color(1.0, 0.76, 0.44, 0.42)
+		_glow_mat.render_priority = 1
+	return _glow_mat
+
+
+## Lamp cloth and bulbs, lit from within.
+static func _shade_mat() -> StandardMaterial3D:
+	return ToonMat.make(Color(0.96, 0.86, 0.70), 0.0, 0.9, Color(0.62, 0.42, 0.22))
+
+
+static func _bulb_mat() -> StandardMaterial3D:
+	return ToonMat.make(Color(1, 0.95, 0.85), 0.0, 0.9, Color(1, 0.9, 0.7))
+
+
+## A cloth shade, wider at the bottom. It throws no shadow: the bulb is in it.
+static func shade(r: float, h: float, at: Vector3) -> MeshInstance3D:
+	var m := CylinderMesh.new()
+	m.top_radius = r * 0.62
+	m.bottom_radius = r
+	m.height = h
+	m.radial_segments = 20
+	m.rings = 1
+	var mi := Build.node(m, _shade_mat(), Transform3D(Basis(), at), "LampShade")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## A lamp hanging from the ceiling at height `top`; `at` is the middle of its shade.
+func _pendant(at: Vector3, top: float, r := 0.22) -> void:
+	_decor.add_child(Build.cyl(0.055, 0.03, _mat(COAL), Vector3(at.x, top - 0.015, at.z), Vector3.ZERO, 12, "CeilingRose"))
+	_decor.add_child(Build.cyl(0.008, top - at.y, _mat(COAL), Vector3(at.x, (top + at.y) * 0.5, at.z), Vector3.ZERO, 6, "Cord"))
+	_decor.add_child(shade(r, r * 0.95, at))
+
+
+## A room's light. Without a shadow a light goes through walls: its reach ends
+## before the ground outside (t_l5_homes measures it). Only the one over the
+## kitchen table has a shadow.
+func _lamp(at: Vector3, energy: float, reach: float, shadow := false) -> void:
 	var l := OmniLight3D.new()
+	l.shadow_enabled = shadow
+	l.distance_fade_shadow = 30.0
 	l.name = "RoomLight"
 	l.position = at
-	l.light_color = Color(1.0, 0.88, 0.72)
+	l.light_color = Color(1.0, 0.80, 0.56)      # warm white, about 2800 K
 	l.light_energy = energy
 	l.omni_range = reach
 	l.distance_fade_enabled = true
@@ -368,7 +420,8 @@ func _outside() -> void:
 	_block(Vector3(2.5, 0.12, 1.5), Vector3(0, 2.95, 4.86), COAL, false, Vector3(10, 0, 0), "PorchRoof")
 	for x in [-1.1, 1.1]:
 		_block(Vector3(0.08, 0.08, 1.35), Vector3(x, 2.6, 4.62), Color(0.55, 0.55, 0.58), false, Vector3(-38, 0, 0), "PorchBracket")
-	_block(Vector3(0.14, 0.24, 0.14), Vector3(1.0, 2.05, 4.23), Color(0.95, 0.93, 0.88), false, Vector3.ZERO, "PorchLamp")
+	_block(Vector3(0.14, 0.24, 0.14), Vector3(1.0, 2.05, 4.23), Color(0.95, 0.93, 0.88), false, Vector3.ZERO, "PorchLampBack")
+	_decor.add_child(Build.box(Vector3(0.10, 0.17, 0.03), _bulb_mat(), Vector3(1.0, 2.05, 4.31), Vector3.ZERO, "PorchLamp"))
 	_block(Vector3(0.3, 0.36, 0.12), Vector3(1.25, 1.3, 4.21), COAL, false, Vector3.ZERO, "LetterBox")
 	_lamp(Vector3(1.0, 2.05, 4.6), 0.8, 4.5)
 	# downpipes at the front corners
@@ -406,9 +459,19 @@ func _downstairs() -> void:
 	_decor.add_child(Build.cyl(0.13, 0.02, _mat(pale), Vector3(1.0, 0.755, -1.1), Vector3.ZERO, 18, "Plate"))
 	_decor.add_child(Build.cyl(0.04, 0.1, _mat(COAL), Vector3(1.3, 0.79, -1.15), Vector3.ZERO, 12, "Mug"))
 	_block(Vector3(0.34, 0.012, 0.25), Vector3(1.85, 0.75, -1.4), pale, false, Vector3(0, 17, 0), "Newspaper")
-	_decor.add_child(Build.cyl(0.008, 0.9, _mat(COAL), Vector3(1.55, 2.62, -1.3), Vector3.ZERO, 6, "Cord"))
-	_decor.add_child(Build.cone(0.24, 0.2, _mat(COAL), Vector3(1.55, 2.1, -1.3), Vector3.ZERO, 18, "LampShade"))
-	_lamp(Vector3(1.0, 1.95, -0.9), 1.1, 7.0)
+	_pendant(Vector3(1.55, 2.06, -1.3), 3.07, 0.25)
+	_lamp(Vector3(1.55, 1.92, -1.3), 1.5, 6.5, true)
+	# over the kitchen counter, over the low end of the rug, by the front door
+	_pendant(Vector3(-2.6, 2.36, -2.0), 3.07, 0.17)
+	_lamp(Vector3(-2.6, 2.22, -2.0), 1.3, 3.6)
+	_pendant(Vector3(-2.9, 2.42, 1.4), 3.07, 0.26)
+	_lamp(Vector3(-2.9, 2.25, 1.4), 1.4, 3.9)
+	_decor.add_child(Build.cyl(0.16, 0.10, _shade_mat(), Vector3(-0.5, 3.02, 2.5), Vector3.ZERO, 18, "HallLamp"))
+	_lamp(Vector3(-0.5, 2.6, 2.5), 1.0, 3.5)
+	# on the wall half way up the stairs
+	_block(Vector3(0.05, 0.16, 0.10), Vector3(4.925, 3.1, -0.1), COAL, false, Vector3.ZERO, "WallLampPlate")
+	_decor.add_child(shade(0.10, 0.18, Vector3(4.79, 3.14, -0.1)))
+	_lamp(Vector3(3.7, 3.1, -0.1), 1.0, 3.3)
 	# the sofa under the side window, a rug and a low table with a book
 	_block(Vector3(0.85, 0.42, 1.9), Vector3(-4.5, 0.21, 1.6), mid, true, Vector3.ZERO, "SofaSeat")
 	_block(Vector3(0.24, 0.45, 1.9), Vector3(-4.8, 0.645, 1.6), mid, false, Vector3.ZERO, "SofaBack")
@@ -490,7 +553,15 @@ func _upstairs() -> void:
 	_block(Vector3(0.36, 0.13, 0.6), Vector3(2.38, f + 0.56, 3.24), WHITE, false, Vector3(0, -6, 8), "Pillow")
 	_block(Vector3(0.7, 0.24, 0.46), Vector3(4.2, f + 0.12, 3.4), COAL, true, Vector3(0, 14, 0), "Suitcase")
 	_block(Vector3(1.9, 0.016, 1.5), Vector3(-2.7, f + 0.009, -0.6), Color(0.42, 0.42, 0.46), false, Vector3(0, -4, 0), "Rug")
-	_lamp(Vector3(0.2, 5.6, 0.6), 0.6, 6.0)
+	_pendant(Vector3(-0.6, 5.56, 0.3), 6.14, 0.27)
+	_lamp(Vector3(-0.6, 5.4, 0.3), 1.4, 5.2)
+	# the bedside table and its lamp, by the pillow
+	_block(Vector3(0.38, 0.46, 0.38), Vector3(2.98, f + 0.23, 3.38), mid, true, Vector3.ZERO, "BedsideTable")
+	_block(Vector3(0.30, 0.15, 0.015), Vector3(2.98, f + 0.33, 3.184), pale, false, Vector3.ZERO, "BedsideDrawer")
+	_decor.add_child(Build.cyl(0.06, 0.02, _mat(COAL), Vector3(2.98, f + 0.47, 3.38), Vector3.ZERO, 14, "BedsideFoot"))
+	_decor.add_child(Build.cyl(0.012, 0.20, _mat(COAL), Vector3(2.98, f + 0.57, 3.38), Vector3.ZERO, 8, "BedsideStem"))
+	_decor.add_child(shade(0.12, 0.16, Vector3(2.98, f + 0.72, 3.38)))
+	_lamp(Vector3(2.98, f + 0.90, 3.3), 0.7, 2.6)
 	# --- the paper map, unfolded: the pencilled ring round the windmill in red
 	var map_on_desk := Node3D.new()
 	map_on_desk.name = "PaperMapOnDesk"

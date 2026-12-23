@@ -12,6 +12,9 @@ extends RefCounted
 const JUG_AT := Vector3(1.92, 0.665, -0.55)    ## on the shelf, from the garage's middle
 const CAN_AT := Vector3(-1.32, 0.04, -0.35)    ## on the floor by the bench
 
+const LAMP_AT := Vector3(0.1, 2.55, 0.2)       ## the shade of the lamp in the middle
+const BENCH_LAMP_AT := Vector3(-1.98, 2.18, -1.35)  ## the one over the bench
+
 
 static func build(house: Node3D, sx: float) -> void:
 	var g := Node3D.new()
@@ -26,6 +29,7 @@ static func build(house: Node3D, sx: float) -> void:
 	_bench(g, pale, grey, dark)
 	_shelf(g, white, pale, grey, dark)
 	_generator(g, white, grey, dark)
+	_lamps(g, grey, dark)
 	# the car's place: a dark stain and two drips, just proud of the floor (its top is at 0.025)
 	for e in [[Vector3(0.05, 0.028, 0.75), 0.34, 0.8], [Vector3(0.42, 0.028, 1.12), 0.10, 1.0], [Vector3(-0.35, 0.028, 1.3), 0.06, 1.0]]:
 		var stain := Build.cyl(e[1], 0.004, ToonMat.make(Color(0.20, 0.20, 0.21), 0.0), e[0], Vector3.ZERO, 18, "OilStain")
@@ -54,6 +58,16 @@ static func build(house: Node3D, sx: float) -> void:
 	sh.add_child(Build.cyl(0.016, 1.05, pale, Vector3(0, 0.86, 0), Vector3.ZERO, 8, "Shaft"))
 	sh.add_child(Build.box(Vector3(0.14, 0.03, 0.03), dark, Vector3(0, 1.39, 0), Vector3.ZERO, "Grip"))
 	g.add_child(sh)
+
+
+## A tin lamp on its flex from the roof (its underside is at 3.125), and one
+## on an arm over the tool board. Their light: HouseInterior.
+static func _lamps(g: Node3D, grey: Material, dark: Material) -> void:
+	g.add_child(Build.cyl(0.008, 3.125 - LAMP_AT.y, dark, Vector3(LAMP_AT.x, (3.125 + LAMP_AT.y) * 0.5, LAMP_AT.z), Vector3.ZERO, 6, "Flex"))
+	g.add_child(HouseInterior.shade(0.24, 0.18, LAMP_AT))
+	g.add_child(Build.box(Vector3(0.40, 0.025, 0.025), dark, Vector3(-2.175, 2.28, -1.35), Vector3.ZERO, "LampArm"))
+	g.add_child(Build.box(Vector3(0.03, 0.12, 0.08), grey, Vector3(-2.36, 2.28, -1.35), Vector3.ZERO, "LampPlate"))
+	g.add_child(HouseInterior.shade(0.11, 0.13, BENCH_LAMP_AT))
 
 
 static func _solid(g: Node3D, size: Vector3, at: Vector3) -> void:
