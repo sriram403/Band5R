@@ -3926,7 +3926,20 @@ func t_van_crash() -> void:
 	log_line("nose and side hit: %s, coolant %.2f, fuel %.2f" % [d.damage_state(), c.coolant, c.fuel])
 	check(c.coolant < 0.99 and c.fuel < 29.95, "a hit on the nose leaks coolant, one by the filler leaks fuel")
 	check(not c.coolant_leak, "and the story's own split hose is left alone")
+	# the size of the damage follows the vehicle
+	var broken := func() -> int: return d.parts.filter(func(p) -> bool: return p.state == 1).size()
 	c.repair_all()
+	d.hit(8.0, Vector3(0.4, 0, -2.9), 1250.0)
+	var by_car: int = broken.call()
+	await wait(0.3)
+	await shot("crash_car")
+	c.repair_all()
+	d.hit(8.0, Vector3(0.4, 0, -2.9), 3500.0)
+	var by_truck: int = broken.call()
+	log_line("at 8 m/s: a car breaks %d parts, a truck %d" % [by_car, by_truck])
+	check(by_car == 1 and by_truck >= 4, "a car does little, a truck a lot at the same speed")
+	c.repair_all()
+	check(broken.call() == 0, "everything is whole after a repair")
 
 
 func t_station() -> void:
@@ -3961,6 +3974,70 @@ func t_station() -> void:
 	log_line("poured: tank %.1f L, can %.1f L" % [c.fuel, can.litres])
 	check(c.fuel > 20.0 and can.litres < 4.0 and st.flags.has("town_fuel_filled"), "the petrol goes into the van")
 	await shot("station_poured")
+	await _loot_and_mend(p1())
+
+
+## The shop's reward (the user, 2026-12-23): in through the broken window, the
+## roll of tape off the counter, out by the door, and the van's broken parts mended.
+func _loot_and_mend(p: PlayerRig) -> void:
+	var t := boot.world.get_node("TownFuel") as TownFuel
+	var c := camper()
+	var d: Variant = c.get_node("VanDamage")
+	if p.held != null:
+		p.drop_held()
+	t.hit_window(12.0, 3)
+	await place_player(p, _on_ground(t.to_global(Vector3(2.31, 0.0, -5.2))), 0.0)
+	await look_at_point(p, t.to_global(Vector3(2.31, 1.3, -9.0)))
+	key(KEY_W, true)
+	for k in 5:
+		await tap(KEY_SPACE)
+		await wait(0.45)
+	key(KEY_W, false)
+	await wait(0.2)
+	log_line("after jumping at the window: %s in the shop's frame" % t.to_local(p.global_position))
+	check(t._is_inside(p), "a player gets into the shop through the broken window")
+	await place_player(p, _on_ground(t.to_global(Vector3(3.35, 0.0, -8.5))), 0.0)
+	await look_at_point(p, t.tape.global_position)
+	await wait(0.3)
+	log_line("at the counter: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("tape"), "the roll of tape on the counter offers itself")
+	await shot("station_tape")
+	await tap(KEY_E)
+	check(p.held == t.tape, "the tape is picked up")
+	# a truck on the nose: what broke asks for tape, and only tape mends it
+	c.repair_all()
+	d.hit(8.0, Vector3(-0.7, 0, -2.9), 3500.0)
+	check(d.parts[4].state == 1 and d.parts[0].state == 1, "a truck on the nose breaks the bumper loose and a headlamp")
+	var bumper := c._body_root.to_global(Vector3(-0.70, 0.62, -3.95))
+	p.drop_held()
+	await face_point(p, bumper, 1.4, -c.global_basis.z)
+	await look_at_point(p, bumper)
+	await wait(0.2)
+	log_line("bumper, empty hands: '%s'" % p.prompt_text)
+	await hold_physics(KEY_E, 4.6)
+	check(d.parts[4].state == 1, "without tape nothing is mended")
+	await shot("van_broken")
+	p.pick_up(t.tape)
+	await face_point(p, bumper, 1.4, -c.global_basis.z)
+	await look_at_point(p, bumper)
+	await wait(0.3)
+	log_line("bumper, with the tape: '%s'" % p.prompt_text)
+	await hold_physics(KEY_E, 4.6)
+	check(d.parts[4].state == 2 and p.held == t.tape, "holding the tape on it mends the bumper")
+	var lamp := c._body_root.to_global(Vector3(-0.80, 1.22, -3.90))
+	await face_point(p, lamp, 1.3, -c.global_basis.z)
+	await look_at_point(p, lamp)
+	await wait(0.2)
+	log_line("lamp, with the tape: '%s'" % p.prompt_text)
+	await hold_physics(KEY_E, 4.6)
+	check(d.parts[0].state == 2, "and the headlamp")
+	await shot("van_taped")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(d.damage_state()))
+	c.repair_all()
+	check(d.parts[4].state == 0, "repaired, it is whole again")
+	d.restore(kept)
+	check(d.parts[4].state == 2 and d.parts[0].state == 2 and d.parts[1].state == 1, "a save keeps what is broken and what is taped")
+	c.repair_all()
 
 
 func _rob_station(p: PlayerRig) -> void:
@@ -3975,6 +4052,7 @@ func _rob_station(p: PlayerRig) -> void:
 		await wait(0.3)
 		if k == 0:
 			log_line("at a rock: '%s'" % p.prompt_text)
+			check(p.prompt_text.contains("rock"), "the first rock offers itself")
 		await tap(KEY_E)
 		check(p.held != null and p.held in t.rocks, "a rock can be picked up")
 		await place_player(p, _on_ground(stand), 0.0)
@@ -25884,6 +25962,8 @@ func t_looks() -> void:
 	boot.viewports[0].add_child(cam)
 	for h in boot.huds:
 		h.visible = false
+	if OS.get_environment("LOOKS_HIT") != "":          # the van after a truck: what broke
+		camper().get_node("VanDamage").call("hit", 8.0, Vector3(-0.5, 0, -2.9), 3500.0)
 	for row in list:
 		var xf := Transform3D.IDENTITY
 		var node: Node3D = null
@@ -25892,6 +25972,7 @@ func t_looks() -> void:
 			"van": node = camper()._body_root
 			"block": node = boot.world.get_node_or_null("RoadBlockWest")
 			"block2": node = boot.world.get_node_or_null("RoadBlockTower")
+			"town": node = boot.world.get_node("TownFuel")
 		if node != null:
 			xf = node.global_transform
 		var a: Array = row["from"]

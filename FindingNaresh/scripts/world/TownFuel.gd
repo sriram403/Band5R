@@ -5,10 +5,13 @@ extends Node3D
 ## A price sign by the road, a canopy over two pump islands, a glazed shop with
 ## one red can of petrol standing in the window. The door is locked. Anything
 ## hard and heavy enough goes through the glass: one of the rocks lying about,
-## a can, a head. A second can stands behind the counter, so nobody is stuck.
+## a can, a head. A second can stands behind the counter, so nobody is stuck, and a roll
+## of tape lies on it, for whoever climbs in: it mends the van.
 ## Local frame: +Z faces the lane, the shop at the back.
 
 const Rock = preload("res://scripts/items/Rock.gd")
+
+const Tape = preload("res://scripts/items/TapeRoll.gd")
 
 const FRONT := -6.5              ## z of the shop's glazed front
 const BACK := -12.0
@@ -38,6 +41,7 @@ class Pane:
 
 var can: FuelCan = null          ## the one in the window
 var spare: FuelCan = null        ## behind the counter
+var tape: Carryable = null       ## on the counter
 var broken := false              ## a pane is out
 var door_open := false
 var rocks: Array[Carryable] = []
@@ -400,7 +404,7 @@ func _inside() -> void:
 	add_child(Build.box(Vector3(0.26, 0.18, 0.2), _black(), Vector3(-4.3, 1.11, BACK + 0.28), Vector3(0, -14, 0), "Box"))
 	# the counter, its till open and empty
 	add_child(Build.solid_box(Vector3(2.5, 1.0, 0.65), white, Vector3(3.0, 0.5, -9.6), Vector3.ZERO, "Counter"))
-	add_child(Build.box(Vector3(2.6, 0.06, 0.75), _black(), Vector3(3.0, 1.03, -9.6), Vector3.ZERO, "CounterTop"))
+	add_child(Build.solid_box(Vector3(2.6, 0.06, 0.75), _black(), Vector3(3.0, 1.03, -9.6), Vector3.ZERO, "CounterTop"))
 	add_child(Build.box(Vector3(0.42, 0.24, 0.36), steel, Vector3(2.5, 1.18, -9.65), Vector3(0, 6, 0), "Till"))
 	add_child(Build.box(Vector3(0.38, 0.06, 0.26), _black(), Vector3(2.52, 1.09, -9.9), Vector3(0, 6, 0), "TillDrawer"))
 	# the stool behind it, on its side
@@ -444,7 +448,7 @@ func _clutter() -> void:
 	_text(self, "ICE", Vector3(-7.79, 0.55, -9.1), -94.0, 0.34)
 	# bins: one by an island, one blown over
 	add_child(Build.solid_cyl(0.24, 0.8, _black(), Vector3(-1.35, 0.4, 1.75), Vector3.ZERO, "Bin"))
-	add_child(Build.solid_cyl(0.24, 0.8, _black(), Vector3(6.1, 0.24, -4.2), Vector3(90, 63, 0), "BinDown"))
+	add_child(Build.solid_cyl(0.24, 0.8, _black(), Vector3(10.6, 0.24, -3.4), Vector3(90, 63, 0), "BinDown"))
 	# the flower bed, its kerb broken: where the rocks come from
 	var bed := Vector3(7.7, 0, -6.3)
 	add_child(Build.sphere(1.0, ToonMat.make(Color(0.25, 0.25, 0.27), 0.0), bed, Vector3(1.6, 0.16, 0.8), "Soil"))
@@ -460,6 +464,11 @@ func _clutter() -> void:
 func _items(b) -> void:
 	can = _put_can(b, FuelCan.CAPACITY, "town_can", Vector3(_panes[CAN_PANE].x, SHELF + 0.01, FRONT - 0.52), 0.22)
 	spare = _put_can(b, 16.0, "town_spare", Vector3(3.2, 0.09, -10.5), -0.5)
+	tape = Tape.new()
+	tape.name = "TownTape"
+	b.world.add_child(tape)
+	tape.position = transform * Vector3(3.35, 1.10, -9.42)
+	tape.rotation.y = rotation.y + 0.6
 	var spots := [[5.7, -5.2, 1.0], [6.9, -4.7, 1.15], [8.3, -4.9, 0.9], [4.9, -4.3, 1.05], [-6.6, -5.1, 1.1]]
 	for i in spots.size():
 		var at: Vector3 = transform * Vector3(float(spots[i][0]), 0, float(spots[i][1]))
