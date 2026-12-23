@@ -1,12 +1,20 @@
-# LIVE STATUS Dec 22. Water works round 4 built, tested, awaits the user's play.
+# LIVE STATUS Dec 23. Water works approved. Next: puzzle 2, the windmill, new thread.
+The user, Dec 23: "all good", all my picks. That is a yes to push everything up
+to and with this commit. Later game changes need their own yes.
+Development blocks going forward, on each puzzle as it is reached: white, black
+and red, not only white (the user: "keep it in this theme: white, black, red").
+Red only at the focal point. Now: ToonMat.dev(tint). The water works itself has
+white and grey blocks with red wheels and pump. Final look stylised, later.
+NEXT: the windmill in its own thread, the same way as puzzle 1: play it, propose
+in about 5 minutes, wait for the user's picks and their time limit, build, video.
+No runs active.
+
+# LIVE STATUS Dec 22. Water works round 4 built and tested, approved Dec 23.
 The mistake teaches the kick. Started 23.45, 20 min limit. The user finished
 round 3 but had to ask how: teach through the world and a mistake they later
 repeat on purpose, no hint on the screen. As built: design/PUZZLE_CHANGES.md
 section 1, round 4. Checks and results: last entry of notes/CHANGE_LEDGER.md,
 line RESULTS R4. Video: appdata/videos/wwclot.mp4 (tools/live/make_wwclot.py).
-Committed on local main.
-Not pushed: GitHub main is at ee7e0b2, everything after it needs the user's yes.
-NEXT: the user plays it (Play.bat, New game, F1, Puzzles, row 1). Ask about the push. Then puzzle 2.
 
 # LIVE STATUS Dec 22. Water works round 3 built, played, replaced by round 4.
 The blockage, new pump and van sounds, white blocks. Started 23.10, 25 min limit.

@@ -103,5 +103,4 @@ the other water works tests: see the final line RESULTS R4 in
 notes/CHANGE_LEDGER.md. Not checked: online play, real first-time
 players, how it sounds.
 Video appdata/videos/wwclot.mp4 (tools/live/make_wwclot.py). The door, the valves and the blue tank's level are set by code in it.
-Awaiting the user's play and OK. Nothing after ee7e0b2 is pushed, that needs
-their yes. Then puzzle 2.
+Approved by the user Dec 23, push approved too. Then puzzle 2.

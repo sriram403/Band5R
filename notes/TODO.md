@@ -9,11 +9,13 @@ being built and tested), so this always shows where the work is right now.
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
 - [x] Final polish, part 1: the F1 test menu. Approved and pushed at ee7e0b2, Dec 22.
-- [~] Final polish, part 2, puzzle 1, the water works: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
-      notes/polish/02_puzzle_01_water_works.md. Nothing after ee7e0b2 is pushed, needs the user's yes.
+- [~] Final polish, part 2, puzzle 2, the windmill: new thread, Dec 23. Propose first (about 5 min), then the user picks and sets the time.
+      Development blocks in white, black and red from here on, red only at the focal point.
+- [x] Final polish, part 2, puzzle 1, the water works: approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
+      notes/polish/02_puzzle_01_water_works.md. Push approved Dec 23.
       - [x] Round 3 played by the user, Dec 22: finished it, but had to ask how.
-      - [~] Round 4: built and tested, awaits the user's play, see RESULTS R4 in notes/CHANGE_LEDGER.md.
-      - [ ] Round 4: the user's play and OK.
+      - [x] Round 4: built and tested, see RESULTS R4 in notes/CHANGE_LEDGER.md.
+      - [x] Round 4: the user's OK, Dec 23.
 - [ ] Final polish, part 2: the 16 puzzles in order, texts, hints, messages, flow.
 - [x] commands folder removed, archive deleted, main pushed at 5766a40, Dec 22.
 - [ ] Ask the user: the one full run of the whole game.
