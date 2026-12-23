@@ -56,7 +56,7 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			car.look = t.entries.size()
 			car.set_temper(temper)
 			world.add_child(car)
-			t.entries.append({"car": car, "n": n, "k": k})
+			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
 	return t
 
 
@@ -90,6 +90,14 @@ func _physics_process(delta: float) -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null:
 		return
+	_clock += delta
+	if flow:
+		_feed_t -= delta
+		if _feed_t <= 0.0:
+			_feed_t = FEED_EVERY
+			_feed(van)
+		if SURPRISE:
+			_surprise(van, delta)
 	var off := Vector2(van.global_position.x - station.x, van.global_position.z - station.z).length()
 	var v := van.linear_velocity.length()
 	if off > STATION_R:
@@ -146,3 +154,347 @@ func may_leave(t: Turning, car: TrafficCar) -> bool:
 	if not visiting or car == called:
 		return true
 	return last_out > 75.0 or not t.key in ["town_west", "town_east"]
+
+
+# --- a busy road round the players (the user, 2026-12-23: always somebody in view or about to come)
+
+## The lane is 1.9 km long, too long for its few cars to fill. So a car that is far off and out of
+## everybody's sight is moved on to where the players are heading, just as far off and out of sight.
+## Nobody sees one go or come: `_hidden` asks for solid ground in between, whichever way they look.
+const FEED_EVERY := 0.5
+const AWAY_M := 250.0            ## m from everybody, at least, to come or go
+const REACH_M := 660.0           ## m, the farthest it looks for a place
+const STANDING_GAP := 9.0        ## s between two cars each way past somebody who stands
+const ONCOMING_GAP := 8.0        ## s between two oncoming ones while you drive
+const CALM := 5.0                ## times longer while the van stands at the station
+const BEHIND_TRUCK := 7.0        ## m of air between a truck and the car hidden behind it
+
+## Now and then a fast one comes while the driver looks the other way (the user's trick): looking left it
+## is oncoming, looking right it comes up from behind. Out of sight at first, so the mirror or a look ahead shows it.
+const SURPRISE := true
+const SURPRISE_REST := Vector2(150.0, 270.0)     ## s until the next
+const SURPRISE_AWAY := 150.0     ## m
+
+var flow := true:                ## off: every car keeps to its own stretch of the table (tests)
+	set(v):
+		flow = v
+		if not v:
+			_to_table()
+var last_surprise := 0           ## 1 it was oncoming, -1 from behind, 0 none yet
+var surprise_car: TrafficCar
+var _surprise_rest := 0.0
+var _drive_t := 0.0              ## s driven so far
+var _aside_t := 0.0              ## s the driver has looked to one side
+var _aside := 0
+var _clock := 0.0
+var _feed_t := 0.0
+var _turn_of := 0
+var _due := {}                   ## which player and way -> when the next one is due
+var _placed := {}                ## car -> when it was last moved
+var _rids: Array[RID] = []
+
+
+func _to_table() -> void:
+	for e in entries:
+		var car: TrafficCar = e["car"]
+		car.ends = e["ends"]
+		car.first = e["first"]
+		car.last = e["last"]
+		car._turn_at = -1.0
+		var home: Turning = car.ends[0]
+		if home == null:
+			continue
+		if (car.spur != TrafficCar.Spur.NONE and not car._at in car.ends) \
+				or (car.spur == TrafficCar.Spur.NONE and (car.progress < float(car.first) or car.progress > float(car.last))):
+			car.put_away(home, 2.0)
+
+
+## Where people look from: both players and the van's mirrors.
+func _eyes(van: Camper) -> Array[Vector3]:
+	var out: Array[Vector3] = [van.global_position + Vector3.UP * 1.8]
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := (n as Node3D).global_position + Vector3.UP * 1.6
+		if p.distance_to(out[0]) > 5.0:
+			out.append(p)
+	return out
+
+
+## At least `away` m off, and solid ground or a building between it and every eye.
+func _hidden(p: Vector3, eyes: Array[Vector3], away: float) -> bool:
+	for eye in eyes:
+		if eye.distance_to(p) < away:
+			return false
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if _rids.is_empty():
+		_rids.append(van.get_rid())
+		for c in TrafficCar._all:
+			_rids.append(c.get_rid())
+	var space := van.get_world_3d().direct_space_state
+	for eye in eyes:
+		var across := (p - eye).cross(Vector3.UP).normalized() * 1.6
+		for o: Vector3 in [Vector3.UP * 3.0, across + Vector3.UP * 2.2, -across + Vector3.UP * 2.2, Vector3.UP * 0.9]:
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, p + o, 1, _rids)).is_empty():
+				return false
+	return true
+
+
+## The people on the lane: [sample, m/s along the lane]. Both in the van count once.
+func _people(van: Camper, lane: Route) -> Array:
+	var out := []
+	for eye in _eyes(van):
+		var on_van := eye.distance_to(van.global_position) < 5.0
+		if on_van and van.driver == null and out.is_empty() and _nobody_near(van):
+			continue
+		var n := lane.nearest(eye.x, eye.z)
+		if int(n["index"]) < 0:
+			continue
+		var i := int(n["index"])
+		if out.any(func(q: Array) -> bool: return absi(int(q[0]) - i) < 60):
+			continue
+		out.append([i, van.linear_velocity.dot(lane.forward(i)) if on_van else 0.0])
+	return out
+
+
+func _nobody_near(van: Camper) -> bool:
+	for n in get_tree().get_nodes_in_group("player"):
+		if (n as Node3D).global_position.distance_to(van.global_position) < 40.0:
+			return false
+	return true
+
+
+func _feed(van: Camper) -> void:
+	var lane: Route = (turnings["home"] as Turning).road
+	var people := _people(van, lane)
+	if people.is_empty() or density <= 0.0:
+		return
+	_relieve()
+	_turn_of = (_turn_of + 1) % people.size()
+	var at: int = people[_turn_of][0]
+	var v: float = people[_turn_of][1]
+	var eyes := _eyes(van)
+	for d: int in [1, -1]:
+		var key := "%d %d" % [_turn_of, d]
+		if _clock < float(_due.get(key, 0.0)):
+			continue
+		var driving := absf(v) > 4.0
+		var want := TrafficCar.Temper.NORMAL
+		var side := -d                # which way along the lane from here it starts
+		var gap := ONCOMING_GAP if driving else STANDING_GAP
+		if driving and signf(v) == float(d):
+			# somebody ahead to catch up with; with enough of those, a fast one from behind
+			gap = 4.0
+			if _ahead(at, d) < 3:
+				side = d
+				want = TrafficCar.Temper.SLOW if absf(v) < 14.0 or randf() < 0.6 else TrafficCar.Temper.NORMAL
+			else:
+				gap = 25.0
+				want = TrafficCar.Temper.FAST
+		elif not visiting:
+			var dice := randf()
+			want = TrafficCar.Temper.SLOW if dice < 0.22 else TrafficCar.Temper.FAST if dice < 0.38 else TrafficCar.Temper.NORMAL
+		var car := _spare(want, lane, people, eyes)
+		var ok := false
+		if car != null:
+			ok = _bring(car, lane, at, side, d, eyes, AWAY_M)
+			if not ok and side == -d:
+				ok = _from_track(car, at, d)
+		if ok and side == -d and car.temper == TrafficCar.Temper.SLOW and car.spur == TrafficCar.Spur.NONE:
+			_tuck_in(car, lane, people, eyes)
+		_due[key] = _clock + (gap * randf_range(0.6, 1.4) * (CALM if visiting else 1.0) / maxf(density, 0.2) if ok else 1.0)
+
+
+func _ahead(at: int, d: int) -> int:
+	var c := 0
+	for e in entries:
+		var car: TrafficCar = e["car"]
+		var m := (car.progress - float(at)) * float(d) * Route.SAMPLE_SPACING
+		if car.active and car.route == (turnings["home"] as Turning).road and car.direction == d and car.spur == TrafficCar.Spur.NONE and m > 0.0 and m < 480.0:
+			c += 1
+	return c
+
+
+## A car nobody will miss: away in a track, or far off, out of sight and not on its way here.
+func _spare(want: int, lane: Route, people: Array, eyes: Array[Vector3]) -> TrafficCar:
+	var best: TrafficCar
+	var best_s := 0.0
+	for e in entries:
+		var car: TrafficCar = e["car"]
+		if car.route != lane or not car.active or car == called or car == surprise_car and _clock - float(_placed.get(car, -99.0)) < 60.0:
+			continue
+		if car.wreck != TrafficCar.Wreck.NONE or car._turn >= 0.0 or _clock - float(_placed.get(car, -99.0)) < 12.0:
+			continue
+		var near := INF
+		var coming := false
+		for q: Array in people:
+			var m := (float(q[0]) - car.progress) * Route.SAMPLE_SPACING
+			near = minf(near, absf(m))
+			coming = coming or (absf(m) < 700.0 and (car.cruise * float(car.direction) - float(q[1])) * signf(m) > 0.5)
+		var s := near
+		if car.spur == TrafficCar.Spur.AWAY:
+			if car.visible or (near < 400.0 and car.rest > -3.0):
+				continue
+			s += 1000.0
+		elif car.spur != TrafficCar.Spur.NONE or coming:
+			continue
+		if visiting and car.temper == TrafficCar.Temper.FAST:
+			continue
+		if car.temper == want:
+			s += 5000.0
+		if s > best_s and (car.spur == TrafficCar.Spur.AWAY or _hidden(car._pos, eyes, AWAY_M)):
+			best = car
+			best_s = s
+	return best
+
+
+## Puts it on the lane, on the `side` of sample `at`, going `d`. False: no place out of sight.
+func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Array[Vector3], away: float) -> bool:
+	var stretch := _stretch(at, d)
+	if stretch.is_empty():
+		return false
+	var m := away + randf() * 25.0
+	while m < REACH_M:
+		var i := at + side * int(m / Route.SAMPLE_SPACING)
+		m += 28.0
+		if _free(car, lane, i, d) and _hidden(lane.point(i), eyes, away):
+			car.enter_lane(float(i), d, stretch[0], stretch[1])
+			_placed[car] = _clock
+			return true
+	return false
+
+
+## Room on the lane at sample `i` for one going `d`: no mouth, no other car, nothing standing there.
+func _free(car: TrafficCar, lane: Route, i: int, d: int) -> bool:
+	if i < 14 or i > lane.point_count() - 14:
+		return false
+	if d > 0 and i > (turnings["mill"] as Turning).i - 60 or d < 0 and i < (turnings["home"] as Turning).i + 60:
+		return false
+	for k in turnings:
+		if absi((turnings[k] as Turning).i - i) < 12:
+			return false
+	for c in TrafficCar._all:
+		if c == car or c.route != lane or not c.active or c.off_road():
+			continue
+		var m := absf(c.progress - float(i)) * Route.SAMPLE_SPACING
+		if m < (32.0 if c.direction == d else 90.0 if c._over > 0 else 0.0):
+			return false
+	var f := lane.forward(i) * float(d)
+	var p := lane.point(i) - lane.right(i) * float(d) * TrafficCar.LANE_OFFSET + Vector3.UP * 1.3
+	return car._hits(Transform3D(Basis.looking_at(f, Vector3.UP), p), Vector3(2.4, 1.2, 9.0), true).is_empty()
+
+
+## Between which turnings a car going `d` past sample `at` drives: most go on to the end, some turn off
+## earlier. Empty: too many are waiting at the end already.
+func _stretch(at: int, d: int) -> Array:
+	var home: Turning = turnings["home"]
+	var mill: Turning = turnings["mill"]
+	var to: Turning = mill if d > 0 else home
+	if _bound(to) >= 2:
+		if d < 0 or at > mill.i - 60:
+			return []
+		to = null                     # on past the windmill
+	if randf() < 0.3:
+		for k: String in turnings:
+			var t: Turning = turnings[k]
+			var m := (t.i - at) * d
+			if m > 40 and m < 200 and _bound(t) == 0 and not (visiting and k.begins_with("town_")):
+				to = t
+				break
+	return [home, to] if d > 0 else [to, mill]
+
+
+## How many are at this turning's mouth, on its track or near and heading for it.
+func _bound(t: Turning) -> int:
+	var c := 1 if t.moving != null else 0
+	for e in entries:
+		var car: TrafficCar = e["car"]
+		if car.active and car.route == t.road and car.spur == TrafficCar.Spur.NONE and car._mouth() == t and absf(car.progress - float(t.i)) < 130.0:
+			c += 1
+	return c
+
+
+## No queue at a side track: whoever finds one ahead drives on.
+func _relieve() -> void:
+	for e in entries:
+		var car: TrafficCar = e["car"]
+		var t: Turning = car._mouth() if car.active and car.route == (turnings["home"] as Turning).road and car.spur == TrafficCar.Spur.NONE else null
+		if t == null or t.key in ["home", "mill"]:
+			continue
+		var m := (float(t.i) - car.progress) * float(car.direction) * Route.SAMPLE_SPACING
+		if m > 70.0 and m < 260.0 and _bound(t) >= 2:
+			car.set_stretch(turnings["home"], turnings["mill"])
+
+
+## No place out of sight on the lane: it comes out of the nearest side track instead.
+func _from_track(car: TrafficCar, at: int, d: int) -> bool:
+	var best: Turning
+	for k: String in turnings:
+		var t: Turning = turnings[k]
+		var m := (at - t.i) * d
+		if m < 30 or m > 330 or (visiting and k.begins_with("town_")) or t.moving != null or not t.parked.is_empty():
+			continue
+		if best == null or m < (at - best.i) * d:
+			best = t
+	var stretch := _stretch(at, d)
+	if best == null or stretch.is_empty():
+		return false
+	stretch[0 if d > 0 else 1] = best
+	car.set_stretch(stretch[0], stretch[1])
+	car.put_away(best, 0.5)
+	_placed[car] = _clock
+	return true
+
+
+## A car close behind a truck, where you don't see it until you are out.
+func _tuck_in(truck: TrafficCar, lane: Route, people: Array, eyes: Array[Vector3]) -> void:
+	if randf() > 0.6:
+		return
+	var car := _spare(TrafficCar.Temper.NORMAL, lane, people, eyes)
+	if car == null or car.temper == TrafficCar.Temper.SLOW:
+		return
+	var at := truck.progress - float(truck.direction) * (truck.body_half + car.body_half + BEHIND_TRUCK) / Route.SAMPLE_SPACING
+	if at < 14.0 or at > float(lane.point_count() - 14) or not _hidden(lane.point(int(at)), eyes, AWAY_M):
+		return
+	for c in TrafficCar._all:
+		if c != car and c != truck and c.route == lane and c.active and not c.off_road() and c.direction == truck.direction \
+				and absf(c.progress - at) * Route.SAMPLE_SPACING < 14.0:
+			return
+	car.enter_lane(at, truck.direction, truck.ends[0], truck.ends[1])
+	car.speed = truck.speed
+	_placed[car] = _clock
+
+
+func _surprise(van: Camper, delta: float) -> void:
+	_surprise_rest -= delta
+	var v := van.linear_velocity.length()
+	if van.driver == null or v < 7.0:
+		_aside_t = 0.0
+		return
+	_drive_t += delta
+	var yaw := van.driver._seat_yaw              # + is left
+	var now := 0 if absf(yaw) < 0.45 else 1 if yaw > 0.0 else -1
+	_aside_t = _aside_t + delta if now != 0 and now == _aside else 0.0
+	_aside = now
+	if _aside_t < 0.3 or _drive_t < 60.0 or _surprise_rest > 0.0 or now == last_surprise:
+		return
+	if Vector2(van.global_position.x - station.x, van.global_position.z - station.z).length() < 300.0:
+		return
+	_surprise_rest = 0.5                          # no place just now: look again soon
+	var lane: Route = (turnings["home"] as Turning).road
+	var n := lane.nearest(van.global_position.x, van.global_position.z)
+	if int(n["index"]) < 0 or float(n["dist"]) > 6.0:
+		return
+	var i := int(n["index"])
+	var along := van.linear_velocity.dot(lane.forward(i))
+	if absf(along) < 6.0:
+		return
+	var way := 1 if along > 0.0 else -1
+	var eyes := _eyes(van)
+	var car := _spare(TrafficCar.Temper.FAST, lane, [[i, along]], eyes)
+	if car == null or car.temper == TrafficCar.Temper.SLOW:
+		return
+	if not _bring(car, lane, i, way * now, -way * now, eyes, SURPRISE_AWAY):
+		return
+	car.cruise = 23.0 if now > 0 else 27.0
+	surprise_car = car
+	last_surprise = now
+	_surprise_rest = randf_range(SURPRISE_REST.x, SURPRISE_REST.y)

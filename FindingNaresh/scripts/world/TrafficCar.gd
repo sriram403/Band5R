@@ -496,6 +496,9 @@ static func _slab(view: Array, width: float, mat: Material, nm: String, lean := 
 		var out := Vector3(0, -(q.x - p.x), q.y - p.y) * signf(area)
 		tri.call(at.call(p, -1.0), at.call(p, 1.0), at.call(q, 1.0), out)
 		tri.call(at.call(p, -1.0), at.call(q, 1.0), at.call(q, -1.0), out)
+	# with an index, like Godot's own boxes: Build.join drops the faces of a mesh without one as soon as it
+	# meets one that has it (the truck's cab with the band on its box: no front from the side)
+	st.index()
 	return Build.node(st.commit(), mat, Transform3D.IDENTITY, nm)
 
 
@@ -589,6 +592,54 @@ func put_away(t: Turning, for_s: float) -> void:
 	t.parked.append(self)
 	_show(false)
 	_position_on_road()
+
+
+## Onto the lane at sample `at`, going `way`, already rolling. Only where nobody can see it, nor
+## where it was (Traffic looks). `a`, `z`: the turnings it goes between, null = the lane's own end.
+func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
+	if _at != null:
+		_at.parked.erase(self)
+		if _at.moving == self:
+			_at.moving = null
+	_at = null
+	set_stretch(a, z)
+	set_temper(temper)               # its own pace again
+	_heal()
+	spur = Spur.NONE
+	direction = way
+	progress = at
+	_turn = -1.0
+	_pass = {}
+	_dodge = 0.0
+	_dodge_v = 0.0
+	_slope = 0.0
+	_goal = 0.0
+	_over = 0
+	_over_who = null
+	_over_rest = 0.0
+	_blink = 0
+	_pause = 0.0
+	_touch_t = 0.0
+	_gap_t = 0.0
+	_stuck_t = 0.0
+	held = false
+	hurry = false
+	creep = false
+	waiting = false
+	_forget()
+	_top = _road_speed()
+	speed = _top
+	_sleep_t = 0.0
+	_show(true)
+	_position_on_road()
+	reset_physics_interpolation()
+
+
+func set_stretch(a: Turning, z: Turning) -> void:
+	ends = [a, z]
+	first = a.i if a != null else 12
+	last = z.i if z != null else route.point_count() - 12
+	_turn_at = -1.0
 
 
 func _show(on: bool) -> void:
