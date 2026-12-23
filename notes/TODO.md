@@ -14,9 +14,13 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 2 (van buttons and dials, traffic, tree, loading, online menu): built Dec 23, waiting for the user's play.
       - [~] Test speed: go through every test (starts, waits, cost a step). First pass in the ledger, Dec 23.
       - [~] List 3 (lag, doors, houses, wheels, crashes, Town Fuel, nail road, tyre change): built Dec 23, waiting for the user's play.
+      - [~] List 4 (35 points, up to the windmill road): built Dec 23, waiting for the user's play.
+      - [ ] List 4, 12: the car that catches the van pulling off from the station (Traffic.PULL_OFF is false: it arrives too late).
+      - [ ] Sea in the map picture shows bands; smoke puffs are coarse grey balls close up.
+      - [ ] Later, whole game (design only): search rooms and buildings for coolant and cans; nails or a sharp branch puncture again.
       - [x] Horizon stutter: far places were drawn piece by piece; joined (FarJoin.gd), measured on a quiet PC, Dec 23.
       - [ ] The first 3 s of driving off still have 30-40 ms frames (physics 20-30 ms).
-      - [ ] Ramp hut: P2 can't climb in off P1's back on the crate (older than List 3).
+      - [ ] Ramp hut: the climb works (ramp_climb, 5 of 5); the old `ramp` test sets P2 down inside P1, move that spot.
       - [ ] Tyre change is not sent to the other PC in online play.
       - [ ] Everything on the screen becomes physical (goal line, hints, warnings).
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.

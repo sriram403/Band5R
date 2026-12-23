@@ -1,3 +1,10 @@
+## 2026-12-23, twelve builders, two test games
+Assumed: more builders make it faster. Reality: two games at a time was the limit, most waited about 9 minutes for one turn.
+Habit: join early and test the joined game once, instead of a run for each builder.
+
+## 2026-12-23, "the bush"
+Assumed: a bush in the way is scatter. Reality: it was a clump placed by hand at a fence's end. Habit: look at both.
+
 ## 2026-12-23, thin things vanish into the road
 Assumed: a thing lying on the ground is seen. Reality: the drawn road is 5.5 cm above the ground things rest on, so the
 wheel brace lay inside it. Habit: anything small that can be put down gets a body thicker than 11 cm, and a picture on tarmac.

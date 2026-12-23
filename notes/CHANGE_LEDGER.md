@@ -1,5 +1,27 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 4 from the user's play, 2026-12-23 (swarm, 30 min, twelve builders)
+
+Start: Start.gd + Start.tscn show our own page about 2 s after launch, scripts load behind it; the ground is reworked only when one of
+its own scripts changes. Vehicles: windscreens lean back (they leaned over the bonnet, so it looked open), all body shapes new.
+Tyre: nuts in holes, a flat with the same tyre pressed level, a nut turns only when looked at, own shaped places for cans and jug,
+old flat hangs on the back, no spare = the van limps on. VanDamage: parts break by the weight of the hitter, tape (TapeRoll.gd, in the
+Town Fuel shop) mends them, small dial, small filler flap. Friend's house: new outside and rooms, hinged doors, desk under a window with
+map and journal in the lamp's light, floors 7 cm above the ground (grass came through: the flicker). Garage: P2Garage.gd. Batteries as
+D cells, a sliding drawer, torch fitted in the hand (TorchFit.gd). Phone: home screen, chat, van page with locks (DoorLocks.gd).
+Map: picture from above (scenes/map/valley_from_above.res), cloud over the unexplored, new zoom.
+Traffic: seven side tracks with sheds, cars turn in and out. Windmill road: truck from a real track, thinner wood edge, patchy snow,
+two hand-placed clumps replaced by fence.
+Could break: old saves with something in the third rack place, van-blocking growth near the windmill road, beach pin tests (pencil when
+zoomed), anything that expects Main.tscn first. After a change to the world: `ARGS="--method-fixture=far_join_off,far_detail_off"
+tools/run_test.sh map_bake`, then commit the picture.
+Changed expectations, all from the user's asks: lorry (new behaviour), car counts, waits for sliding drawer and torch, aim points in the
+moved house, Naresh's box in the crate, title pages picked by name.
+Faults the checks found: the crack between the garage doors gave no prompt; a fallen bin blocked the station's first rock; headlamp and
+bumper tape zones overlapped; tyre_care left the van on the slope and upset van_feel.
+Trap: tools' compile check no longer reads PlayTest.gd. Use: tools/run_game.sh --headless --check-only --script res://scripts/dev/PlayTest.gd
+Results: HANDOFF.md, top entry.
+
 ## List 3 from the user's play, 2026-12-23 (swarm)
 
 Built: TownFuel.gd (shut station, breakable panes, rocks, can pouring), FillerGauge.gd (marked gauge by the filler),

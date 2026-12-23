@@ -14493,6 +14493,8 @@ func t_traffic_life() -> void:
 	while secs < 40.0 and car.spur != TrafficCar.Spur.AWAY:
 		await get_tree().physics_frame
 		secs += 1.0 / 60.0
+		if car._pos.distance_to(last_at) > maxf(step, 0.4):
+			log_line("step %.2f m at %.1f s, %.1f m/s, %s, line %.1f, sample %.1f" % [car._pos.distance_to(last_at), secs, car.speed, TrafficCar.Spur.keys()[car.spur], car._line_s, car.progress])
 		step = maxf(step, car._pos.distance_to(last_at))
 		last_at = car._pos
 		if shots == 0 and car.spur == TrafficCar.Spur.ARRIVING and car._line_s > 20.0:
@@ -14533,7 +14535,7 @@ func t_traffic_life() -> void:
 	log_line("came out in %.1f s, largest step %.2f m, %.1f m right of the middle, way %d" % [secs, step, side, car.direction])
 	check(out and car.spur == TrafficCar.Spur.NONE and step < 0.4 and car.direction < 0 and side > 1.0, "and comes back out into its own lane, no jump")
 	# 13: somebody close behind at speed; the brake pedal
-	var fast: TrafficCar = cars["FastCar2"]
+	var fast: TrafficCar = cars["FastCar0"]
 	for k in ["TownCar0", "TownCar1", "SlowCar0"]:
 		if cars.has(k):
 			(cars[k] as TrafficCar).put_away(tr.turnings["town_end"] if k != "TownCar0" else tr.turnings["home"], 999.0)
@@ -14542,7 +14544,7 @@ func t_traffic_life() -> void:
 		c.toggle_engine()
 	c.set_parking_brake(false)
 	c.freeze = false
-	var at := 400
+	var at := clampi(400, fast.first + 25, fast.last - 60)      # on its own stretch: outside it a car is held at the end
 	var f := lane.forward(at)
 	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(at) - lane.right(at) * TrafficCar.LANE_OFFSET + Vector3.UP * 0.8)
 	c.linear_velocity = f * 14.0

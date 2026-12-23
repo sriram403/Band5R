@@ -1,3 +1,16 @@
+# LIVE STATUS Dec 23, 22.12 IST. List 4 built and joined on main, waiting for the user's play. NOT pushed (ask).
+Built by twelve helpers in 30 min (21.40 to 22.10). What and why: "List 4" in notes/CHANGE_LEDGER.md. Video: appdata/videos/list4.mp4.
+Passed on the joined game: opening_full, house, house_doors, house_world, pickups, station, tyre, tyre_care, van_feel, phone_van, lorry_world, lag, map_bake, start;
+traffic_life but for one check. van_crash, cab, map, map_zoom, photo8_mech, opening, lorry (gym), home_traffic, ramp_climb passed before joining only.
+Quiet PC, first drive: 90 fps, 1.1 % of frames over 20 ms (was 92 and 1.7 %); the slow ones sit in the first second (physics 20 to 29 ms).
+OPEN: a car hops 1 m sideways as it leaves the lane for a side track (traffic_life fails on it; suspect: TrafficCar._turn_in sets _dodge to 0);
+point 12, the car that catches the van at the station (Traffic.PULL_OFF false, it arrives too late); traffic_world after traffic_life finds 0 of 2 town
+cars (suspect: put away by the test before; alone it passed before joining); the start is about 27 s on a busy PC, only the logo is gone early.
+Not run: smoke, opening_p2, opening_save, home_block and gate_bypass (two clumps became fence), ramp, two PCs, map with a pad.
+Ask the user: point 18, the red ring round the van's filler was taken for the "emergency-looking thing"; right?
+Worktrees: lagfix, coop-menu and the twelve in .claude/worktrees are merged: ask before removing. Swarm scripts: appdata/swarm.
+NEXT: the user plays, then the push question.
+
 # LIVE STATUS Dec 23, 21.38 IST. List 4 given, goes to a new thread, swarm.
 The list: "List 4" in notes/polish/04_from_the_start.md (35 points, up to the windmill road). List 3 played and pushed (9330167).
 Measured on a quiet PC: drive 92 fps, 1.7 % of frames over 20 ms. Slow start: before our own loading begins, the scripts are

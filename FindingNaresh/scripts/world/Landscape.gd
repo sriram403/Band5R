@@ -533,7 +533,7 @@ static var _colors := PackedColorArray()
 
 ## Everything the roads, the ground and the scatter take a number from. They are worked out before any
 ## place, puzzle or car is built, so other scripts can't change them. The "start" test finds a missing one.
-const GROUND_SCRIPTS := ["Landscape", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment",
+const GROUND_SCRIPTS := ["Landscape", "Lorry", "Turning", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment",
 	"Harbour", "FishingVillage", "Bessi", "CoastWatch", "RailTunnel"]
 
 ## The solved ground and the scatter come out the same on every start, so they
