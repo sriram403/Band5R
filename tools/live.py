@@ -19,6 +19,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "method"))
+import walk_end  # noqa: E402
 # T4 v2 lanes: LANE=b -> appdata/playtest_b and appdata/live_run_b.log (lane a: the usual folders).
 # LIVE_DIR overrides the folder (only the misroute control uses it: the lane check then refuses).
 LANE = os.environ.get("LANE", "")
@@ -26,6 +27,9 @@ LIVE = os.environ.get("LIVE_DIR") or os.path.join(HERE, "..", "appdata", "playte
 # the game's output when started as: tools/run_test.sh live > appdata/live_run.log
 LOG = os.path.join(HERE, "..", "appdata", "live_run%s.log" % ("_" + LANE if LANE else ""))
 SEEN = os.path.join(LIVE, "log_seen")
+# the dry check's window in the game's log ("[dry] <expression's place>" ... "[dry] end"): an error printed inside it
+# belongs to that expression, and is judged with the others (dry_step), never as an error of the walk
+DRY = {"at": None, "errors": []}
 
 
 def lane_ok():
@@ -54,10 +58,13 @@ def new_errors() -> list:
             seen = int(open(SEEN).read() or 0)
         except ValueError:
             seen = 0
-    with open(LOG, encoding="utf-8", errors="replace") as f:
-        f.seek(seen if seen <= os.path.getsize(LOG) else 0)
-        lines = f.read().splitlines()
-        pos = f.tell()
+    with open(LOG, "rb") as f:
+        pos = seen if seen <= os.path.getsize(LOG) else 0
+        f.seek(pos)
+        data = f.read()
+        data = data[:data.rfind(b"\n") + 1]         # whole lines only: the rest of a half-written one comes next time
+        pos += len(data)
+        lines = data.decode("utf-8", errors="replace").splitlines()
     with open(SEEN, "w") as f:
         f.write(str(pos))
     # errors only, with the "at:" line that follows one (a WARNING's "at:"
@@ -65,7 +72,15 @@ def new_errors() -> list:
     out = []
     after_error = False
     for ln in lines:
-        if "ERROR" in ln:
+        if ln.startswith("[walk] "):
+            DRY["at"] = None                         # a step's line: whatever the dry check did, it is over
+        if ln.startswith("[dry] "):
+            DRY["at"] = None if ln.startswith("[dry] end") else ln[len("[dry] "):]
+            after_error = False
+        elif DRY["at"] is not None:
+            if "ERROR" in ln:
+                DRY["errors"].append((DRY["at"], ln.strip()))
+        elif "ERROR" in ln:
             after_error = True
             if not out or out[-1] != ln:
                 out.append(ln)
@@ -75,6 +90,45 @@ def new_errors() -> list:
         else:
             after_error = False
     return out[:12]
+
+
+def dry_merge(problems, errors):
+    """The dry check's list: the game's own problems plus the errors only its log shows (one line per place)."""
+    out = [dict(p) for p in problems]
+    seen = {p.get("where") for p in out}
+    for where, ln in errors:
+        if where not in seen:
+            seen.add(where)
+            out.append({"where": where, "expr": "", "error": ln})
+    return out
+
+
+def dry_step(run_dir):
+    """The game has tried the walk's expressions and holds still for our word (dry.json): add what its log shows,
+    answer in dry_verdict.json. -> True once answered."""
+    p = os.path.join(run_dir, "dry.json")
+    if not os.path.exists(p):
+        return False
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+    except (ValueError, OSError):
+        return False
+    problems = dry_merge(d.get("problems", []), DRY["errors"])
+    tmp = os.path.join(run_dir, "dry_verdict.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"verdict": "STOP" if problems else "OK", "problems": problems}, f)
+    os.replace(tmp, os.path.join(run_dir, "dry_verdict.json"))
+    return True
+
+
+def dry_lines(problems):
+    """What a person reads when the dry check stops a walk."""
+    out = ["REFUSED (walk): the dry check stopped it before step 1: %d expression(s) don't work in the game" % len(problems)]
+    for i, p in enumerate(problems, 1):
+        out.append("  %d. %s: %s%s" % (i, p.get("where"), p.get("error"), "   [%s]" % p["expr"] if p.get("expr") else ""))
+    out.append("  (one that can only work later in the walk: add \"late\": true to that expect / until)")
+    return out
 
 
 def resume_step(walk: dict, ident: dict):
@@ -250,6 +304,13 @@ def main() -> int:
         except (ValueError, OSError):
             pass
     cid = max(last + 1, int(time.time() * 10) % 1000000000)
+    if walk is not None:
+        try:                             # an earlier run's lines are never this run's (the game starts the file anew)
+            os.remove(os.path.join(LIVE, "walk.log"))
+        except OSError:
+            pass
+        new_errors()                     # only errors from now on (read before the walk is sent: none of its own lost)
+        DRY.update(at=None, errors=[])
     tmp = os.path.join(LIVE, "cmd.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         msg = {"id": cid, "cmds": cmds, "quit": quit_after}
@@ -307,8 +368,7 @@ def main() -> int:
             gate_state = {"k": k, "prun": prun, "rrun": os.path.join(LIVE, "points", run_id), "l2": False, "l3": False,
                           "l2f": False, "repair": repair, "l3_on": l3_on}
     end_seen = None
-    if walk is not None:
-        new_errors()                     # only errors from now on
+    lines, aborted, dry_done = [], "", False
     while time.time() - t0 < timeout:
         time.sleep(0.1)
         if walk is not None:
@@ -321,8 +381,13 @@ def main() -> int:
                     if (ln.startswith("FAILED ") or ln.startswith("DONE ")) and " in " in ln and end_seen is None:
                         end_seen = time.time()
                 shown = len(lines)
+            # dry.json is looked for BEFORE the log is read: what the log says of the dry check is then all there
+            dry_ready = not dry_done and os.path.exists(os.path.join(LIVE, "points", run_id, "dry.json"))
             errs = new_errors()
+            if dry_ready:
+                dry_done = dry_step(os.path.join(LIVE, "points", run_id))
             if errs:
+                aborted = aborted or errs[0]
                 with open(os.path.join(LIVE, "abort"), "w", encoding="utf-8") as f:
                     f.write(errs[0])
             if gate_state:
@@ -339,9 +404,12 @@ def main() -> int:
             return 2
         if int(res.get("id", -2)) == cid:
             if walk is not None:
+                if res.get("refused") == "dry check":
+                    print("\n".join(dry_lines(res.get("problems", []))), flush=True)
+                    return 7
                 if gate_state:
                     gate_final(gate_state)
-                print("RESULT:", "ok" if res.get("ok") else "FAILED at %s: %s" % (res.get("failed_step"), res.get("fail")))
+                print("RESULT:", "ok" if res.get("ok") else "FAILED at %s: %s" % walk_end.why_failed(res, lines, aborted))
                 print("run %s; inputs sent %s, dropped by the gate %s, held at the failure picture %s" % (
                     res.get("run"), res.get("input_sends"), res.get("blocked_sends"), res.get("held_at_shot")))
                 if res.get("shot"):
@@ -378,7 +446,8 @@ def main() -> int:
             for e in new_errors():
                 print("ERROR in log:", e)
             return 0 if all(r.get("ok", True) for r in res.get("results", [])) else 1
-    print("no answer in %.0f s (is the game running? tools/run_test.sh live)" % timeout)
+    print("no answer in %.0f s%s (is the game running? tools/run_test.sh live)" % (
+        timeout, ", last step begun: %s" % (walk_end.begun(lines) or "none") if walk is not None else ""))
     return 2
 
 

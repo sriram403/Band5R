@@ -14,7 +14,7 @@ extends RefCounted
 ##   state                         just the state
 ##   eval   expr                   an expression on PlayTest (instant), its value back
 ##   wait   s
-##   until  expr, max          wait till an expression on PlayTest is true (e.g. "creature_to_naresh() < 15")
+##   until  expr, max, late    wait till an expression on PlayTest is true (e.g. "creature_to_naresh() < 15")
 ##   tap / hold / down / up   key ("E", "F1", "SPACE", ...), s for hold
 ##   pad_tap / pad_hold  btn ("A","B","X","Y","LB","RB","UP","DOWN","LEFT","RIGHT","BACK","L3","R3"), s
 ##   pad_axis  axis ("LX","LY","RX","RY","LT","RT"), v
@@ -30,7 +30,8 @@ extends RefCounted
 ## plays a planned walk's steps back to back, not waiting for the client. A
 ## walk: {"name", "setup": [cmds, run every time], "steps": [{"name", "needs":
 ## [watch names], "do": [cmds], "expect": [{"name", "expr", "within" (s),
-## "watch" (true: checked alongside the next steps; else waited for here)}],
+## "watch" (true: checked alongside the next steps; else waited for here),
+## "late" (true: only works later in the walk, so the dry check reads it but doesn't try it)}],
 ## "allow": [what's fine in this step: "taken", "naresh_still", or a line
 ## like "Found a way round!"]}]}. A watcher checks every 0.1 s, alongside the
 ## actions: the open watches and the always-on rules (Naresh stuck while he
@@ -277,6 +278,87 @@ func _eval(code: String):
 	return r
 
 
+## A walk's true / false expression -> [is it true, what is wrong with it ("" = nothing)]. A failed evaluation comes back
+## from _eval as text, and bool(text) is a script error: it broke the whole walk off with no reason ("FAILED at None").
+func _truth(code: String) -> Array:
+	var v = _eval(code)
+	if v is bool or v is int or v is float:
+		return [bool(v), ""]
+	if v == null:
+		return [false, ""]           # nothing there yet: not true yet
+	if v is String and (String(v).begins_with("error: ") or String(v).begins_with("parse error: ")):
+		return [false, String(v)]
+	return [false, "gives %s, not true / false" % type_string(typeof(v))]
+
+
+## --- the dry check (2026-12-23) ------------------------------------------------
+## Before step 1 (after the setup, before a resume's restore) every expression of the walk is READ, and those of the
+## expect / until / drive-until conditions are also tried once: an expression that errors (a property that doesn't
+## exist: 35 s into a recording once) stops the walk here, all of them listed together. False is fine. Never tried:
+## `eval` actions and "expr:" targets (read only), a condition marked "late": true (it can only work later in the walk),
+## and the test helpers in DRY_CHANGES, which change the test's own state.
+## The engine reports some errors in the log only (a missing node or meta), so each try is announced there ("[dry] <where>")
+## and tools/live.py, which reads the log, has the last word (dry.json -> dry_verdict.json) while the world stands still.
+const DRY_CHANGES := ["tw_clean(", "tw_p1_never_box(", "snag_replay(", "set_meta(", ".set(", ".call(", ".callv("]
+
+
+## The expressions in a list of actions, added to out as [where, expression, try it too].
+func _dry_cmds(cmds: Array, at: String, out: Array) -> void:
+	for k in cmds.size():
+		var c: Dictionary = cmds[k]
+		var what := String(c.get("do", ""))
+		var where := "%s, action %d (%s)" % [at, k + 1, what]
+		var late := bool(c.get("late", false))
+		if what == "eval":
+			out.append([where, String(c.get("expr", "")), false])
+		elif what == "until":
+			out.append([where, String(c.get("expr", "false")), not late])
+		elif what == "drive" and c.has("until"):
+			out.append([where, String(c["until"]), not late])
+		var targets: Array = [c.get("at"), c.get("to")]
+		targets.append_array(c.get("args", []))
+		for t in targets:
+			if t is String and String(t).begins_with("expr:"):
+				out.append([where, String(t).substr(5), false])
+
+
+## -> the expressions that don't work: [{"where", "expr", "error"}] (nothing is awaited: no game time passes).
+func _dry_check(walk: Dictionary) -> Array:
+	var items: Array = []
+	_dry_cmds(walk.get("setup", []), "setup", items)
+	var steps: Array = walk.get("steps", [])
+	for i in steps.size():
+		var st: Dictionary = steps[i]
+		var at := "step %d \"%s\"" % [i + 1, String(st.get("name", ""))]
+		_dry_cmds(st.get("do", []), at, items)
+		for e in st.get("expect", []):
+			items.append(["%s, expect \"%s\"" % [at, String(e.get("name", ""))], String(e.get("expr", "true")), not bool(e.get("late", false))])
+	var problems: Array = []
+	var tried := 0
+	for it in items:
+		var where := String(it[0])
+		var code := String(it[1])
+		var ex := Expression.new()
+		if ex.parse(code) != OK:
+			problems.append({"where": where, "expr": code, "error": "can't be read: " + ex.get_error_text()})
+			continue
+		var try_it := bool(it[2])
+		for w in DRY_CHANGES:
+			if code.contains(String(w)):
+				try_it = false
+		if not try_it:
+			continue
+		tried += 1
+		print("[dry] " + where)
+		var v = ex.execute([], pt, false)
+		if ex.has_execute_failed():
+			problems.append({"where": where, "expr": code, "error": ex.get_error_text()})
+		elif v != null and not (v is bool or v is int or v is float):
+			problems.append({"where": where, "expr": code, "error": "gives %s, not true / false" % type_string(typeof(v))})
+	print("[dry] end: %d expressions read, %d tried, %d problem(s)" % [items.size(), tried, problems.size()])
+	return problems
+
+
 func _who(c: Dictionary) -> PlayerRig:
 	return pt.p2() if int(c.get("who", 1)) == 2 else pt.p1()
 
@@ -373,7 +455,11 @@ func _do(c: Dictionary) -> Dictionary:
 			# wait at once; before, the run idled to this wait's max (up to 150 s) with the inputs cut and the world
 			# going on. Plant `until_ignores_fail` = the old loop; check v8fix/until_fail (tools/live/v8untilfail.json)
 			while PlayTest.gms() - g0 < int(mx * 1000.0) and (_fail == "" or Plant.on("until_ignores_fail")):
-				if bool(_eval(String(c.get("expr", "false")))):
+				var chk := _truth(String(c.get("expr", "false")))
+				if String(chk[1]) != "":
+					r["error"] = String(chk[1])
+					break
+				if bool(chk[0]):
 					r["ok"] = true
 					break
 				await pt.wait(0.1)
@@ -498,7 +584,7 @@ func _do(c: Dictionary) -> Dictionary:
 			var to := _v3(c.get("to"))
 			var stop := road.point_count() - 2 if to == Vector3.INF else int(road.nearest(to.x, to.z)["index"])
 			var cond := String(c.get("until", "false"))
-			await pt.drive_until(road, stop, func() -> bool: return bool(_eval(cond)), float(c.get("max", 120.0)), float(c.get("kmh", -1.0)), float(c.get("lane", -1.8)))
+			await pt.drive_until(road, stop, func() -> bool: return bool(_truth(cond)[0]), float(c.get("max", 120.0)), float(c.get("kmh", -1.0)), float(c.get("lane", -1.8)))
 			pt.key(KEY_W, false)
 		"shot":
 			var nm := "live_" + String(c.get("name", "x"))
@@ -947,6 +1033,18 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 			return {"ok": false, "fail": "stage: REFUSED before setup (no world change, no input): " + elig, "log": []}
 	for c in walk.get("setup", []):
 		await _do(c)
+	# the dry check: every expression read, the conditions tried, before step 1 (no game time passes meanwhile)
+	var tree0 := pt.get_tree()
+	var was_paused := tree0.paused
+	tree0.paused = true
+	_json_out(rdir + "/dry.json", {"problems": _dry_check(walk)})
+	var dv = await _gate_verdict(rdir + "/dry_verdict.json")
+	tree0.paused = was_paused
+	if typeof(dv) != TYPE_DICTIONARY or String(dv.get("verdict", "")) != "OK":
+		_walk_running = false
+		var found: Array = dv.get("problems", []) if typeof(dv) == TYPE_DICTIONARY else [{"where": "the dry check", "expr": "", "error": "no answer from tools/live.py in 30 s"}]
+		return {"ok": false, "refused": "dry check", "fail": "dry check: %d expression(s) don't work" % found.size(),
+			"problems": found, "run": _run, "log": []}
 	var gate := {}
 	if start > 0:
 		# T4 v2: the point is named by its ID ("<run>/<i>"), checked by the client (identity, refusal
@@ -1229,7 +1327,8 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 					_say("  walk: %s gave up after %d sidestep(s)" % [pk, int(r.get("sidesteps", 0))])
 					_fail_stuck(pk)
 				else:
-					_failed("%s: '%s' did not work %s" % [nm, String(c.get("do", "")), JSON.stringify(c)], "do", "%d:%s" % [st.get("do", []).find(c), String(c.get("do", ""))])
+					var err := " (%s)" % String(r["error"]) if r.has("error") else ""
+					_failed("%s: '%s' did not work%s %s" % [nm, String(c.get("do", "")), err, JSON.stringify(c)], "do", "%d:%s" % [st.get("do", []).find(c), String(c.get("do", ""))])
 		for e in st.get("expect", []):
 			if _fail != "":
 				break
@@ -1241,7 +1340,10 @@ func _run_walk(walk: Dictionary, from: String, msg: Dictionary = {}) -> Dictiona
 				continue
 			while _fail == "" and not ctx["passed"].has(w["name"]):
 				# v8 fix round (GPT results audit #9): expect deadlines on GAME time (a busy PC stalls the wall clock)
-				if bool(_eval(w["expr"])):
+				var chk := _truth(String(w["expr"]))
+				if String(chk[1]) != "":
+					_failed("%s: '%s' can't be checked: %s (%s)" % [nm, w["name"], chk[1], w["expr"]], "expect", String(w["name"]))
+				elif bool(chk[0]):
 					ctx["passed"][w["name"]] = true
 					_say("PASS %s (%.1f s)" % [w["name"], (PlayTest.gms() - int(w["from_g"])) / 1000.0])
 					_outcomes.append([_cur_i, "PASS", String(w["name"])])
@@ -1494,7 +1596,10 @@ func _watcher(ctx: Dictionary) -> void:
 			_failed("step %s took longer than its limit" % ctx["step_name"], "limit", String(ctx["step_name"]))
 			break
 		for w in watches.duplicate():
-			if bool(_eval(w["expr"])):
+			var chk := _truth(String(w["expr"]))
+			if String(chk[1]) != "":
+				_failed("%s: '%s' can't be checked: %s (%s) (watched)" % [w["step"], w["name"], chk[1], w["expr"]], "watch", String(w["name"]))
+			elif bool(chk[0]):
 				ctx["passed"][w["name"]] = true
 				watches.erase(w)
 				_say("PASS %s (%.1f s, watched)" % [w["name"], (PlayTest.gms() - int(w.get("from_g", PlayTest.gms()))) / 1000.0])
