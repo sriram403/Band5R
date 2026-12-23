@@ -102,3 +102,29 @@ filled or empty; nails or a sharp branch can puncture again. Keep in design, do 
 **Answered.** What is behind the closed road at P2's house: it is the way home, opened once the storm is on.
 **Ours from before.** Station's first rock without a prompt, shed can missed once, ignition click missed once, ramp hut
 climb, uneven first 3 s of driving, nail road fences with the van, home_traffic test, beach speed, a video.
+
+## List 5 (the user, 2026-12-23, 23.10, after playing; 30 min, then a new thread for the windmill puzzle)
+
+**Start and menu.** 1. The words on the loading page (title and the rest) are the same as in the menu: keep them standing, only the
+loading bar goes, and the real game behind fades in slowly in place of the background; no black moment. 2. A save option in the game.
+3. Every setting changes the running game at once (graphics above all).
+**Side roads.** 4. Cars line up at their sheds "like zombies". Make it a road that goes down underground, which only they use: whoever of
+us goes that way is stopped, and says in a message bubble that they should go and get Naresh.
+**Traffic.** 5. The road is much too empty: constantly vehicles, both ways, real traffic, not a jam. The thinking: if you don't overtake
+you are slow; if you overtake all the time you may get hit. Look in the mirrors and ahead; a car can be hidden behind an oncoming
+truck. Only good drivers survive. 6. A trick to try: while a player looks to one side, bring in a fast vehicle on the side they are not
+looking at, never in front of their eyes. Not annoying. 7. Trucks seen from the side: the front hood is invisible.
+**Station and things to pick up.** 8. The tape must be noticed (it merges with its surroundings), not shouted. 9. Tape put down (to open
+a door) is gone for good: fix. 10. The tape jitters when picked up from the desk. 11. By the second, 16 litre fuel point lies a
+spanner-like thing that looks as if you could take it: makes no sense. 12. The battery must be noticed too; in the hand it hangs low
+and catches on things. 13. The screen part of putting the batteries in the charger is ugly: clean it. 14. All things to collect are
+easy to notice. 15. Taking the journal: the book itself disappears from its place.
+**Homes and sign.** 16. Every home is lit warm and cosy inside; the world must never be dull. 17. The road work sign (lane, 60 m): keep
+it, make it decent.
+**Tyre and van.** 18. The wheel pulled off goes into the hands, not onto the ground. 19. Driving off with loose nuts: the wheel flies off
+and rolls on a way. 20. Something clips through under the nav panel, above the cabin button.
+**Fuel.** 21. Pouring into the can is still not clear, the can is held far too low: the bar and the sinking can are good, but the cap
+must open first and the liquid be seen going in.
+**Windmill.** 22. E on the door really opens it, and the doorway is clear. 23. The whole windmill place looks too simple: build it
+properly, to suit its puzzle. 24. Order: the windmill comes first, then the water works, in the jump menu and in the story.
+Dropped by the user: a push off the nails.
