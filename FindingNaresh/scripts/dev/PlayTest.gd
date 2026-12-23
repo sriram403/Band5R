@@ -3805,6 +3805,206 @@ func t_roadworks() -> void:
 	c.refresh_tyre_visuals()
 
 
+## The nail road has no way round (the user, 2026-12-23): the van driven hard at the field fences on both sides stays
+## on its side, and a search with a ball as wide as the van finds no gap past the works.
+func t_roadworks_fences() -> void:
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	c.tyre_flat = false
+	c.fuel = 40.0
+	c.coolant_leak = false
+	var on := lane.forward(Roadworks.AT)
+	on.y = 0.0
+	on = on.normalized()
+	for k in 2:
+		var fence: Node = boot.world.get_node_or_null("RoadworksFence%d" % k)
+		check(fence != null, "fence %d stands" % k)
+		if fence == null:
+			continue
+		var posts: Array = fence.get_meta("posts")
+		for share in [0.12, 0.6]:
+			var i := clampi(int(posts.size() * float(share)), 0, posts.size() - 2)
+			var mid: Vector3 = (posts[i] + posts[i + 1]) * 0.5
+			var along: Vector3 = posts[i + 1] - posts[i]
+			var n := Vector3(-along.z, 0, along.x).normalized()
+			if n.dot(on) < 0.0:
+				n = -n
+			var from := mid - n * 8.0
+			from.y = Landscape.ground(from.x, from.z) + 0.9
+			await seat_p1_driver()
+			c.freeze = false
+			c.set_parking_brake(false)
+			c.linear_velocity = Vector3.ZERO
+			c.angular_velocity = Vector3.ZERO
+			c.global_transform = Transform3D(Basis.looking_at(n, Vector3.UP), from)
+			c.snap_visuals()
+			if not c.engine_on:
+				c.toggle_engine()
+			await physics_frames(10)
+			c.linear_velocity = n * 9.0
+			key(KEY_W, true)
+			var near := -99.0
+			for f in 150:
+				await get_tree().physics_frame
+				near = maxf(near, (c.global_position - mid).dot(n))
+			key(KEY_W, false)
+			if near < -5.5:
+				await shot("roadworks_fence_%d_%d" % [k, i])
+			log_line("fence %d, span %d of %d: the van's middle came to %.1f m from it" % [k, i, posts.size() - 1, -near])
+			check(near < 0.0, "the van does not get through fence %d at span %d" % [k, i])
+			check(near > -5.5, "and it really got to fence %d at span %d" % [k, i])
+	p1().force_exit = true
+	await physics_frames(3)
+	c.set_parking_brake(true)
+	# the search: 1 m squares, a ball of 1 m radius over the ground; the open lane itself counts as shut
+	var exc: Array[RID] = [c.get_rid(), p1().get_rid(), p2().get_rid()]
+	for e in (boot.builder.traffic as Traffic).entries:
+		exc.append((e["car"] as CollisionObject3D).get_rid())
+	var ball := SphereShape3D.new()
+	ball.radius = 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 1 | LevelBuilder.VAN_BLOCK
+	q.exclude = exc
+	var space := c.get_world_3d().direct_space_state
+	var mid := lane.point(Roadworks.AT)
+	var right := on.cross(Vector3.UP)
+	const R := 130
+	var start := Vector2i(0, -45)       # (across, along)
+	var came := {start: start}
+	var open: Array[Vector2i] = [start]
+	var head := 0
+	var end := Vector2i(9999, 0)
+	while head < open.size():
+		var at := open[head]
+		head += 1
+		if at.y > 30 and absi(at.x) < 40:
+			end = at
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var to: Vector2i = at + d
+			if came.has(to) or absi(to.x) > R or absi(to.y) > R:
+				continue
+			var w := mid + right * to.x + on * to.y
+			if to.y >= -1 and to.y <= 2 and absi(to.x) <= 5:
+				continue
+			w.y = Landscape.ground(w.x, w.z) + 1.35
+			q.transform = Transform3D(Basis(), w)
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			came[to] = at
+			open.append(to)
+	var way: Array = []
+	var wide := 0
+	var p := end
+	while end.x != 9999 and p != start:
+		way.append(p)
+		wide = maxi(wide, absi(p.x))
+		p = came[p]
+	log_line("looked at %d squares; the way round: %s" % [came.size(), "none" if way.is_empty() else "%d m long, up to %d m off the lane" % [way.size(), wide]])
+	for i in range(0, way.size(), 6):
+		var g: Vector2i = way[i]
+		log_line("  way round: %d m right, %d m along" % [g.x, g.y])
+	check(end.x == 9999, "there is no way round the nails for something as wide as the van")
+
+
+## The climb into the ramp's far hut off a crouched partner on the crate, from where people stand (2026-12-23).
+func t_ramp_climb() -> void:
+	var r := rj()
+	boot._on_joy_changed(0, true)          # P2 on the pad
+	r.break_shutter(false)
+	var hut := r.hut
+	var p := p1()
+	var q := p2()
+	p.force_exit = true
+	q.force_exit = true
+	await physics_frames(3)
+	var inv := hut.global_transform.affine_inverse()
+	var ws := signf(r._window.x)
+	var crate: Crate = boot.world.find_child("HutCrate", true, false)
+	# [the crate's middle from the wall's middle line, P2 behind the crate, P2 to the side]
+	for tr in [[0.95, 0.75, 0.0], [0.7, 0.75, 0.0], [1.2, 0.75, 0.0], [0.95, 0.7, 0.45], [0.93, 0.12, 0.0]]:
+		var out := 2.0 + float(tr[0])
+		crate.linear_velocity = Vector3.ZERO
+		crate.angular_velocity = Vector3.ZERO
+		crate.global_transform = hut.global_transform * Transform3D(Basis(), Vector3(ws * out, 0.1, 0))
+		await wait(0.5)
+		await place_player(p, crate.global_position + Vector3(0, 0.75, 0), 0.0)
+		var look := hut.global_transform * Vector3(ws * 1.8, 3.0, 0)
+		await look_at_point(p, look)
+		key(KEY_CTRL, true)
+		await wait(0.3)
+		await place_player(q, hut.global_transform * Vector3(ws * (out + float(tr[1])), 0.4, float(tr[2])), 0.0)
+		await look_at_point(q, look)
+		await wait(0.4)
+		log_line("climb %s: P1 at %s, P2 at %s, '%s'" % [tr, inv * p.global_position, inv * q.global_position, q.prompt_text])
+		pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+		pad_button(JOY_BUTTON_A, true)
+		var line := ""
+		var top := -9.0
+		for f in 100:
+			await get_tree().physics_frame
+			if f == 6:
+				pad_button(JOY_BUTTON_A, false)
+			var l := inv * q.global_position
+			top = maxf(top, l.y)
+			if f % 5 == 0 and f < 75:
+				line += " (%.2f, %.2f; %.1f)" % [l.x * ws, l.y, q.velocity.y]
+			if r.in_hut(q) and l.y < 0.4:
+				break
+		pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+		log_line("climb path (out, up; speed):%s | highest %.2f" % [line, top])
+		key(KEY_CTRL, false)
+		check(r.in_hut(q), "P2 is in the hut off P1's back (%s)" % str(tr))
+		await wait(0.2)
+	await shot("ramp_climb_end")
+
+
+## Small presses that were missed once each: the shed can and the van's ignition, over and over.
+func t_press_repeat() -> void:
+	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
+	var can := house.fuel_can
+	var got := 0
+	for k in 12:
+		await go_to(p1(), can.global_position + Vector3.UP * 0.2, 1.4, house.global_basis.z)
+		await physics_frames(2 + k)
+		var said := p1().prompt_text
+		await tap(KEY_E)
+		var ok := p1().held == can
+		got += int(ok)
+		if not ok:
+			log_line("can try %d missed: '%s', aimed at %s, can at %s, asleep %s" % [k, said, p1().ray.get_collider(), can.global_position, can.sleeping])
+		else:
+			p1().drop_held()
+		await physics_frames(10 + k * 3)
+	check(got == 12, "the shed can comes up on every press (%d of 12)" % got)
+	var c := camper()
+	await reset_camper(6)
+	c.fuel = 40.0
+	c.temp = Camper.TEMP_AMBIENT
+	await seat_p1_driver()
+	var b: Node3D = null
+	for x in c.cab.buttons:
+		if String(x.get_meta("cab_id")) == "ignition":
+			b = x
+	await _look_seated(p1(), b.global_position)
+	var clicks := 0
+	for k in 16:
+		await physics_frames(3 + k % 5)
+		var was: bool = c.engine_on
+		var over := p1().cab_hover
+		mouse_button(MOUSE_BUTTON_LEFT, true)
+		await wait(0.03 + 0.01 * k)
+		mouse_button(MOUSE_BUTTON_LEFT, false)
+		await physics_frames(5)
+		clicks += int(c.engine_on != was)
+		if c.engine_on == was:
+			log_line("click %d missed: looked at '%s' then '%s', prompt '%s'" % [k, over, p1().cab_hover, p1().prompt_text])
+	check(clicks == 16, "the ignition answers every click (%d of 16)" % clicks)
+	p1().force_exit = true
+	await physics_frames(3)
+
+
 func t_house() -> void:
 	var house := boot.world.get_node_or_null("OpeningHouse") as HouseInterior
 	check(house != null and boot.gym == "house", "the enterable P2 house loads in its own gym")
@@ -26451,7 +26651,7 @@ func t_home_cost() -> void:
 		RenderingServer.viewport_set_measure_render_time(v, true)
 	for g in groups:
 		for n in groups[g]:
-			n.visible = false
+			_cost_shown(n, false)
 		sun.shadow_enabled = g != "sun shadow"
 		w.clouds = 0.3 if g == "clear sky" else c0
 		await wait(0.8)
@@ -26473,8 +26673,19 @@ func t_home_cost() -> void:
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		for x in groups[g]:
-			x.visible = true
+			_cost_shown(x, true)
 	w.set_process(true)
+
+
+## Hidden and back; FarDetail is no thing to hide but a rule (small far pieces left out): off = every piece drawn.
+func _cost_shown(n: Node, on: bool) -> void:
+	if n is FarDetail:
+		n.set_process(on)
+		(n as FarDetail)._apply(0.0)       # back on, its own tick sets the ranges again
+		while (n as FarDetail)._next < (n as FarDetail).count():
+			(n as FarDetail)._apply_some()
+	else:
+		n.visible = on
 
 
 ## The stutter on the first drive (2026-12-23): P1 drives from home along the home lane by keys, eyes on the horizon,
