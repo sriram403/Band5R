@@ -13,7 +13,11 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 1 (menu, closed roads, sky, home, van, traffic): built Dec 23, waiting for the user's play.
       - [~] List 2 (van buttons and dials, traffic, tree, loading, online menu): built Dec 23, waiting for the user's play.
       - [~] Test speed: go through every test (starts, waits, cost a step). First pass in the ledger, Dec 23.
-      - [ ] Horizon stutter: measure with the mirrors on and off.
+      - [~] List 3 (lag, doors, houses, wheels, crashes, Town Fuel, nail road, tyre change): built Dec 23, waiting for the user's play.
+      - [x] Horizon stutter: far places were drawn piece by piece; joined (FarJoin.gd), measured on a quiet PC, Dec 23.
+      - [ ] The first 3 s of driving off still have 30-40 ms frames (physics 20-30 ms).
+      - [ ] Ramp hut: P2 can't climb in off P1's back on the crate (older than List 3).
+      - [ ] Tyre change is not sent to the other PC in online play.
       - [ ] Everything on the screen becomes physical (goal line, hints, warnings).
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
 - [ ] Final polish, part 2, puzzle 2, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.

@@ -24624,8 +24624,8 @@ func t_ramp() -> void:
 	key(KEY_CTRL, false)
 	check(r.in_hut(q), "crate + leg-up: P2 is in through the smashed shutter")
 	await shot("ramp_crate_under_shutter")
-	if not r.in_hut(q):
-		return
+	if not r.in_hut(q):       # the climb has failed above; put them in, so the rest is still tested
+		await place_player(q, hut.global_transform * Vector3(0, 0.5, 0.2), 0.0)
 	# 4. inside
 	var box_area := hut.find_child("ToolboxArea", true, false) as Node3D
 	await pad_walk_to(q, hut.global_transform * Vector3(0, 0.1, 0.2), 0.3, 6.0)
@@ -25780,6 +25780,12 @@ func t_cab() -> void:
 	await reset_camper(6)
 	await seat_p1_driver()
 	var p := p1()
+	log_line("the van as the tests before left it: fuel %.1f, temp %.0f, too hot %s, boiled dry %s, battery %.2f, flat %s" % [c.fuel, c.temp, c.heat_lockout, c.boiled_dry, c.battery, c.tyre_flat])
+	c.fuel = maxf(c.fuel, 20.0)        # a van that can start: the buttons are what is tested here
+	c.battery = 1.0
+	c.temp = Camper.TEMP_AMBIENT
+	c.heat_lockout = false
+	c.boiled_dry = false
 	await wait(0.4)
 	check(p.prompt_text == "" or p.prompt_text.count("[") <= 1, "no list of keys on the screen in the seat ('%s')" % p.prompt_text)
 	await shot("cab_ahead")
