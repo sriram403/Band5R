@@ -267,7 +267,7 @@ func _build_parts() -> void:
 		parts.append(p)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
-		_lamp_part(parts[LAMP_L + i], camper._lamp_faces[i], -1.0, 0.19, Vector3(0.42, 0.42, 0.40), 0.30)
+		_lamp_part(parts[LAMP_L + i], camper._lamp_faces[i], -1.0, 0.19, Vector3(0.42, 0.42, 0.20), 0.15)
 		_lamp_part(parts[TAIL_L + i], camper._tail_faces[i], 1.0, 0.075, Vector3(0.40, 0.34, 0.40), 0.18)
 		var m := parts[MIRROR_L + i]
 		var glass := root.get_node("MirrorL" if i == 0 else "MirrorR") as Node3D
@@ -332,7 +332,7 @@ func _lamp_part(p: Part, face: MeshInstance3D, way: float, r: float, reach: Vect
 ## A zone at the part, there only while it is broken.
 func _part_area(p: Part, size: Vector3, at: Vector3) -> void:
 	p.area = Build.interact_area(size, at, "", func(_p): pass, "Tape_" + p.name.replace(" ", "_"))
-	p.area.set_meta("see_through", true)        # empty hands aim past it, at the door or the radiator
+	p.area.set_meta("see_through", p.name == "mirror")      # empty hands aim past it, at the cab door
 	p.area.set_meta("blocked_fn", func() -> String: return "Broken %s, needs tape" % p.name)
 	p.area.set_meta("held_prompt_fn", func(who, item) -> String:
 		return "Hold to tape the %s" % p.name if _can_tape(who, item) else "")
