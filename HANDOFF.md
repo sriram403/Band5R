@@ -1,4 +1,4 @@
-# LIVE STATUS Dec 23, 00.30 IST (Dec 24). List 5 built and joined on main, waiting for the user's play. NOT pushed (ask).
+# LIVE STATUS Dec 24, 00.40 IST. List 5 built and joined on main, pushed at the user's word. Next: the stutter (their pick B, 10 min), in a new thread.
 Eight helpers, cut off by the account limit; joined, tested and finished by one. What and why: "List 5" in notes/CHANGE_LEDGER.md.
 Video: appdata/videos/list5.mp4. Passed on the joined game: l5_start, l5_homes, l5_items, l5_fuel, l5_sideroads, l5_windmill, l5_traffic, l5_standing,
 l5_tyre, l5_queue, l5_roadtyre, l5_shedcan, windmill, windmill_fall, menu_replay, tyre, tyre_care, jack_road, van_crash, save, house, pickups, station,
@@ -10,7 +10,7 @@ Test drivers now brake for the car in front (AutoDriver.careful, set by drive_un
 NOT run: look, smoke, two PCs. Not sent online: switch house door, loose wheel, surprise car.
 Ask the user: the journal in the van still costs a Rose to save, the pause menu saves free: keep or drop.
 Worktrees: lagfix, coop-menu, twelve of List 4 and eight of List 5 are merged: ask before removing.
-NEXT: the windmill puzzle in a new thread: proposal first (notes/polish/03_puzzle_02_windmill.md). Fixes from the user's play come before it.
+NEXT: 1. the stutter: lamps, first seconds, a clean measurement, the traffic checks. 2. what the user names from their play. 3. the windmill puzzle: proposal first (notes/polish/03_puzzle_02_windmill.md). Fixes from the user's play come before it.
 
 # LIVE STATUS Dec 23, 22.36 IST. Jack, handbrake button and traffic fixed after the user's play. NOT pushed (ask).
 Jack: jumped out part way up when the handbrake was off (now set as the jack goes under); its spot was sunk in a rising verge and gave
