@@ -127,7 +127,7 @@ func _town() -> void:
 ## Every ordinary car from the table, and the one lorry waiting in its lay-by
 ## on the lane up to J1 (it pulls out ahead of the van once).
 func _traffic() -> void:
-	traffic = Traffic.build(world, network, TRAFFIC)
+	traffic = Traffic.build(world, network, TRAFFIC, self)
 	var lane := network.road("home_lane")
 	var at := int(lane.nearest(LORRY_AT.x, LORRY_AT.y)["index"])
 	var lorry := Lorry.new()
