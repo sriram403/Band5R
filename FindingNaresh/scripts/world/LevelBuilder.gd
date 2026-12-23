@@ -136,6 +136,12 @@ func build() -> Node3D:
 	t = Time.get_ticks_msec()
 	far.setup(world)
 	_lap("far detail", t)
+	t = Time.get_ticks_msec()
+	var joined := FarJoin.new()
+	joined.name = "FarJoin"
+	joined.setup(world)
+	world.add_child(joined)
+	_lap("far joined", t)
 	return world
 
 
