@@ -11,6 +11,9 @@ being built and tested), so this always shows where the work is right now.
 - [x] Final polish, part 1: the F1 test menu. Approved and pushed at ee7e0b2, Dec 22.
 - [~] Final polish, part 2, from the start: the user plays and says what to change, the start up to the first puzzle first. notes/polish/04_from_the_start.md.
       - [~] List 1 (menu, closed roads, sky, home, van, traffic): built Dec 23, waiting for the user's play.
+      - [~] List 2 (van buttons and dials, traffic, tree, loading, online menu): built Dec 23, waiting for the user's play.
+      - [ ] Horizon stutter: measure with the mirrors on and off.
+      - [ ] Everything on the screen becomes physical (goal line, hints, warnings).
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
 - [ ] Final polish, part 2, puzzle 2, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.
       Development blocks in white, black and red from here on, red only at the focal point.

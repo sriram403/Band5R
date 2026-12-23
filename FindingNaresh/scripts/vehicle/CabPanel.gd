@@ -69,9 +69,9 @@ func _build_binnacle() -> void:
 	b.rotation_degrees = Vector3(-24, 0, 0)     # square to the driver's eye
 	add_child(b)
 	var shell := ToonMat.make(GREY, 0.008)
-	b.add_child(Build.box(Vector3(0.46, 0.175, 0.05), shell, Vector3(0, 0, -0.03), Vector3.ZERO, "Shell"))
-	b.add_child(Build.box(Vector3(0.44, 0.165, 0.004), ToonMat.make(BLACK, 0.0), Vector3(0, 0, -0.003), Vector3.ZERO, "Plate"))
-	b.add_child(Build.box(Vector3(0.47, 0.012, 0.085), shell, Vector3(0, 0.091, -0.012), Vector3.ZERO, "Hood"))
+	b.add_child(Build.box(Vector3(0.57, 0.175, 0.05), shell, Vector3(0.055, 0, -0.03), Vector3.ZERO, "Shell"))
+	b.add_child(Build.box(Vector3(0.55, 0.165, 0.004), ToonMat.make(BLACK, 0.0), Vector3(0.055, 0, -0.003), Vector3.ZERO, "Plate"))
+	b.add_child(Build.box(Vector3(0.58, 0.012, 0.085), shell, Vector3(0.055, 0.091, -0.012), Vector3.ZERO, "Hood"))
 
 	var speedo := _dial(b, "speed", Vector3.ZERO, 0.080)
 	for i in 11:
@@ -85,6 +85,7 @@ func _build_binnacle() -> void:
 
 	_small_dial(b, "fuel", Vector3(-0.152, 0.024, 0), "E", "F", "FUEL", true)
 	_small_dial(b, "temp", Vector3(0.152, 0.024, 0), "C", "H", "TEMP", false)
+	_small_dial(b, "coolant", Vector3(0.264, 0.024, 0), "E", "F", "COOLANT", true)
 
 	_lamp(b, "fuel", "FUEL", Vector3(-0.180, -0.048, 0.002), RED)
 	_lamp(b, "battery", "BATT", Vector3(-0.124, -0.048, 0.002), RED)
@@ -255,6 +256,7 @@ func tick(delta: float, speed_kmh: float) -> void:
 	_turn("fuel", _part_angle(_c.fuel / Camper.FUEL_CAPACITY), delta)
 	var heat := (_c.temp - Camper.TEMP_AMBIENT) / (Camper.TEMP_MAX - Camper.TEMP_AMBIENT)
 	_turn("temp", 40.0 if Plant.on("needle_stuck") else _part_angle(heat), delta)
+	_turn("coolant", _part_angle(_c.coolant), delta)
 	var shown := str(roundi(absf(speed_kmh))) if power else ""
 	if _digits.text != shown:
 		_digits.text = shown

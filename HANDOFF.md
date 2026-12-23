@@ -1,3 +1,9 @@
+# LIVE STATUS Dec 23, 19.42 IST. List 2 built, the user plays it.
+Van buttons and dials, traffic, fallen pines, faster loading, online menu merged.
+Local, not pushed (ask). Tests and gaps: "List 2" in notes/CHANGE_LEDGER.md.
+OPEN: horizon stutter unproven (suspect: the van's mirrors, every second frame);
+the rest of the on-screen text must become physical (AGENTS.md, The game).
+
 # LIVE STATUS Dec 23, 16.24 IST. List 1 built, the user plays it.
 Menu over the live game, both wrong ways shut, grey sky, new home, van and
 traffic. Local commit, not pushed: game pushes need the user's yes. What, tests

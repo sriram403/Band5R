@@ -66,6 +66,8 @@ blocks: white, black and red, red only at the focal point. Final look later.
   that it worked.
 - Lived in: placed as a person or nature would leave it, no rows or grids. A
   cramped space gets bigger.
+- Nothing on the screen: every reading and control is a physical thing in the world
+  (the user, 2026-12-23). Only a looked-at button shows its name and key.
 - Teach through the world, not with text on the screen. Instructions are in
   Naresh's words (his notes on the way out, his voice from Bessi on).
 

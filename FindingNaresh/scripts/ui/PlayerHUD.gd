@@ -20,11 +20,8 @@ var tag_arrow_at := {}
 var _prompt: Label
 var _who: Label
 var _role: Label
-var _gauges: VBoxContainer
-var _speed: Label
 var _fuel: Label
 var _temp: Label
-var _bars: Dictionary = {}
 var _hint: Label
 var _warn: Label
 var _note: PanelContainer
@@ -43,8 +40,6 @@ var speech_text := ""              ## the last line heard (tests read it)
 ## to learn them, and come back if you have been away for a while.
 var _hint_age := {"foot": 0.0, "driver": 0.0, "passenger": 0.0}
 const HINT_SECONDS := 14.0
-const TEMP_OK := Color(0.45, 0.78, 0.95)
-const TEMP_HOT := Color(0.95, 0.35, 0.28)
 
 
 func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
@@ -100,21 +95,6 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	_role = _label(15, Color(1, 1, 1, 0.72))
 	_role.position = Vector2(18, 34)
 	add_child(_role)
-
-	_gauges = VBoxContainer.new()
-	_gauges.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_gauges.offset_left = 18
-	_gauges.offset_top = -126
-	_gauges.offset_bottom = -18
-	_gauges.add_theme_constant_override("separation", 3)
-	_gauges.visible = false
-	add_child(_gauges)
-
-	_speed = _label(30, Color(1, 1, 1, 0.95))
-	_gauges.add_child(_speed)
-	_gauges.add_child(_bar("FUEL", Color(0.95, 0.78, 0.30)))
-	_gauges.add_child(_bar("TEMP", TEMP_OK))
-	_gauges.add_child(_bar("COOL", Color(0.35, 0.75, 0.90)))
 
 	_hint = _label(15, Color(1, 1, 1, 0.80))
 	# Bottom right leaves the objective at top left and the gauges at bottom
@@ -279,26 +259,6 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	p.message.connect(show_note)
 	p.speech.connect(show_speech)
 	p.messages_cleared.connect(clear_messages)
-
-
-func _bar(tag: String, col: Color) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var l := _label(13, Color(1, 1, 1, 0.7))
-	l.text = tag
-	l.custom_minimum_size = Vector2(44, 0)
-	row.add_child(l)
-	var back := ColorRect.new()
-	back.color = Color(0, 0, 0, 0.45)
-	back.custom_minimum_size = Vector2(140, 12)
-	row.add_child(back)
-	var fill := ColorRect.new()
-	fill.color = col
-	fill.size = Vector2(140, 12)
-	fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	back.add_child(fill)
-	_bars[tag] = fill
-	return row
 
 
 func _label(sz: int, col: Color) -> Label:
@@ -513,25 +473,12 @@ func _process(delta: float) -> void:
 	_crosshair.visible = not phone_full and not player.map_open and not player.plan_open and not player.journal_open
 	var seated := player.seat != null
 	_update_hint(delta, seated)
-	_gauges.visible = seated
 	if seated:
-		_role.text = "%s  ·  %s" % [
-			"DRIVER" if player.seat_role == "driver" else "NAVIGATOR",
-			("engine on" if camper.engine_on else "engine off")]
-		var kmh := camper.linear_velocity.length() * 3.6
-		# a parked van settling on its springs should read 0, not 1-2
-		_speed.text = "%3.0f km/h" % (kmh if kmh >= 1.5 else 0.0)
-		_set_bar("FUEL", camper.fuel / Camper.FUEL_CAPACITY)
-		_set_bar("TEMP", (camper.temp - Camper.TEMP_AMBIENT) / (Camper.TEMP_MAX - Camper.TEMP_AMBIENT))
-		_set_bar("COOL", camper.coolant)
+		# speed, fuel, heat and coolant are dials on the dash (the user, 2026-12-23: nothing on the screen)
+		_role.text = ""
 		# #6 (agreed 2026-11-09, point 7): while a Problem is interested the heat
 		# shows only on the dash needle and as steam from the grille
 		var problem_on := camper.attack != null and camper.attack.interested() and not Plant.on("hud_heat")
-		for tag in ["TEMP", "COOL"]:
-			var fill: ColorRect = _bars.get(tag)
-			if fill != null:
-				fill.get_parent().get_parent().visible = not problem_on
-		(_bars["TEMP"] as ColorRect).color = TEMP_HOT if camper.temp > Camper.TEMP_WARN else TEMP_OK
 		var w := ""
 		if camper.start_fail_t > 0.0:
 			w = camper.start_fail
@@ -613,7 +560,7 @@ func _update_hint(delta: float, seated: bool) -> void:
 	_hint_age[ctx] = _hint_age[ctx] + delta
 	var d := player.dev
 	var text := ""
-	if _hint_age[ctx] < HINT_SECONDS and d != null:
+	if _hint_age[ctx] < HINT_SECONDS and d != null and not seated:     # nothing on the screen in the van
 		if d.kind == InputDevice.Kind.PAD:
 			match ctx:
 				"foot": text = "Stick move · Right stick look · L3 sprint · A jump · B crouch (+LT peek) · Y flashlight · X use · RB throw · RT tag · L3 whistle · D-Down map"
@@ -749,13 +696,6 @@ func set_breath(on: bool, level: float, text: String) -> void:
 ## The breath bar's text, or "" when it's not up (tests read it).
 func breath_text() -> String:
 	return _breath_lbl.text if _breath_box != null and _breath_box.visible else ""
-
-
-func _set_bar(tag: String, v: float) -> void:
-	var fill: ColorRect = _bars.get(tag)
-	if fill:
-		fill.anchor_right = clampf(v, 0.0, 1.0)
-		fill.offset_right = 0
 
 
 ## Sludge round the edges of a covered player's view: brown, thicker at the

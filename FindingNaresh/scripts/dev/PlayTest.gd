@@ -2998,7 +2998,7 @@ func t_feedback() -> void:
 	c.spring_leak()
 	await wait(5.0)
 	log_line("coolant after 5 s with a split hose: %.0f%%" % (c.coolant * 100.0))
-	check(c.coolant < 0.9 and boot.huds[0]._bars.has("COOL"), "a coolant gauge drains through the split hose")
+	check(c.coolant < 0.9 and absf(rad_to_deg(angle_difference((c.cab.needles["coolant"] as Node3D).rotation.z, deg_to_rad(c.cab._part_angle(c.coolant))))) < 6.0, "the coolant dial on the dash drains through the split hose")
 	c.coolant_leak = false
 	c.coolant = 1.0
 	c.temp = Camper.TEMP_NORMAL
@@ -5139,10 +5139,8 @@ func _ghat_heat_run(label: String, kmh: float, follow_on: bool) -> void:
 			if c.temp > Camper.TEMP_WARN + 2.0 and not hud_seen:
 				hud_seen = true
 				var hud: PlayerHUD = boot.huds[0]
-				var temp_row: Control = (hud._bars["TEMP"] as Control).get_parent().get_parent()
-				var cool_row: Control = (hud._bars["COOL"] as Control).get_parent().get_parent()
-				check(not temp_row.visible and not cool_row.visible and not hud._warn.text.contains("ENGINE HOT") and c._steam.emitting,
-					"%s: hot with it watching: no TEMP / COOL bars, no 'ENGINE HOT' banner; the grille steams (warn '%s')" % [label, hud._warn.text])
+				check(not hud._warn.text.contains("ENGINE HOT") and c._steam.emitting,
+					"%s: hot with it watching: no 'ENGINE HOT' banner; the grille steams (warn '%s')" % [label, hud._warn.text])
 		last_temp = c.temp
 		if boil_t < 0.0 and c.boiled_dry:
 			boil_t = t
