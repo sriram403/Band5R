@@ -20,7 +20,8 @@ in code (no hand-made scenes beyond `scenes/Main.tscn` running `Boot.gd`).
 GitHub: <https://github.com/sriram403/Band5R> (branch `main`). **Push only as
 the `sriram403` account, never `sriram-lexbolt`** (both are in this PC's
 credential manager; the repo's local git config pins
-`credential.https://github.com.username = sriram403`; check it before a push). The user is
+`credential.https://github.com.username = sriram403` and, since 2026-12-24, a helper that
+always gives that login, whichever account is active; a fresh clone needs both again). The user is
 **sriram**; refer to them as "the user"/"you", pronouns
 they/them.
 
