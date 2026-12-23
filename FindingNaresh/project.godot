@@ -12,11 +12,13 @@ config_version=5
 
 config/name="Finding Naresh: Bessi and the 5 Roses"
 config/description="Two-player cooperative road-trip adventure. Prototype stage."
-run/main_scene="res://scenes/Main.tscn"
+run/main_scene="res://scenes/Start.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="FindingNaresh"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/image="res://scenes/boot_picture.png"
 
 [display]
 
