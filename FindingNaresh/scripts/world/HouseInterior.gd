@@ -86,33 +86,17 @@ func _build() -> void:
 	add_child(handle)
 	# Kitchen drawer reveals a physical packet that can be carried and fitted.
 	_part(Vector3(2.8, 1.0, 0.85), Vector3(-3.0, 0.5, -2.7), wood, "KitchenCounter")
-	# the drawer: a front panel and a shallow tray behind it that slides out
-	var drawer := Node3D.new()
-	drawer.name = "BatteryDrawer"
-	drawer.position = Vector3(-3.0, 0.82, -2.20)
-	var drawer_wood := ToonMat.make(Color(0.62, 0.44, 0.29))
-	drawer.add_child(Build.box(Vector3(0.85, 0.24, 0.05), drawer_wood, Vector3.ZERO, Vector3.ZERO, "Front"))
-	drawer.add_child(Build.box(Vector3(0.8, 0.03, 0.46), drawer_wood, Vector3(0, -0.1, -0.25), Vector3.ZERO, "Tray"))
-	add_child(drawer)
-	var pull := Build.interact_area(Vector3(1.1, 0.55, 0.5), Vector3(-3.0, 0.85, -1.92),
-		"Open kitchen drawer", func(_p):
-			if drawer_open:
-				return
-			drawer_open = true
-			drawer.position.z += 0.42
-			_retire_drawer_handle()
-			_place_batteries(),
-		"DrawerHandle")
-	add_child(pull)
+	_build_drawer()
 	# Shed: an enclosed workspace with a door on its front face.
 	var sx := 8.5
-	_part(Vector3(5.2, 0.25, 6.2), Vector3(sx, -0.1, 0), wood, "ShedFloor")
-	_part(Vector3(5.2, 0.25, 6.2), Vector3(sx, 3.25, 0), wood, "ShedRoof")
+	var shed_wall := Color(0.74, 0.75, 0.77)
+	_part(Vector3(5.2, 0.25, 6.2), Vector3(sx, -0.1, 0), Color(0.52, 0.53, 0.55), "ShedFloor")
+	_part(Vector3(5.2, 0.25, 6.2), Vector3(sx, 3.25, 0), Color(0.37, 0.39, 0.44), "ShedRoof")
 	for x in [sx - 2.5, sx + 2.5]:
-		_part(Vector3(0.25, 3.2, 6.1), Vector3(x, 1.6, 0), wood, "ShedSide")
-	_part(Vector3(5.2, 3.2, 0.25), Vector3(sx, 1.6, -3), wood, "ShedBack")
+		_part(Vector3(0.25, 3.2, 6.1), Vector3(x, 1.6, 0), shed_wall, "ShedSide")
+	_part(Vector3(5.2, 3.2, 0.25), Vector3(sx, 1.6, -3), shed_wall, "ShedBack")
 	for x in [sx - 1.8, sx + 1.8]:
-		_part(Vector3(1.5, 3.2, 0.25), Vector3(x, 1.6, 3), wood, "ShedFront")
+		_part(Vector3(1.5, 3.2, 0.25), Vector3(x, 1.6, 3), Color(0.86, 0.87, 0.88), "ShedFront")
 	_part(Vector3(1.5, 2.5, 0.14), Vector3(sx, 1.25, 3.1), wood, "ShedDoor")
 	var shed_handle := Build.interact_area(Vector3(1.7, 2.6, 1.3), Vector3(sx, 1.3, 3.1),
 		"Open shed door", func(_p):
@@ -120,6 +104,7 @@ func _build() -> void:
 			_show_doors(),
 		"ShedDoorHandle")
 	add_child(shed_handle)
+	P2Garage.build(self, sx)
 	drum = FuelSource.new()
 	drum.name = "FuelDrum"
 	add_child(drum)
@@ -127,12 +112,14 @@ func _build() -> void:
 	fuel_can = FuelCan.create(0.0)
 	fuel_can.name = "HouseFuelCan"
 	add_child(fuel_can)
-	fuel_can.position = Vector3(sx - 1.1, 0.2, 0.1)
+	fuel_can.position = Vector3(sx, 0, 0) + P2Garage.CAN_AT
+	fuel_can.rotation_degrees.y = 28.0
 	coolant_jug = CoolantJug.new()
 	coolant_jug.name = "HouseCoolantJug"
 	coolant_jug.litres = CoolantJug.CAPACITY * 0.5
 	add_child(coolant_jug)
-	coolant_jug.position = Vector3(sx + 1.1, 0.2, 0.1)
+	coolant_jug.position = Vector3(sx, 0, 0) + P2Garage.JUG_AT
+	coolant_jug.rotation_degrees.y = -62.0
 
 
 func to_dict() -> Dictionary:
@@ -147,10 +134,71 @@ func from_dict(d: Dictionary) -> void:
 	drum.litres = float(d.get("drum_litres", drum.litres))
 	_show_doors()
 	if drawer_open:
-		get_node("BatteryDrawer").position.z = -1.78
+		get_node("BatteryDrawer").position.z = DRAWER_OUT
 		_retire_drawer_handle()
 		# a save made before they were taken still has them in the drawer
 		battery_pack = get_tree().current_scene.find_child("HouseBatteries", true, false) as BatteryPack
+
+
+## The counter's top row of drawers. The middle one is real: a box with sides
+## and a floor that slides out on E, the batteries lying in it among the usual.
+const DRAWER_IN := -2.25          ## z of its front, shut and ...
+const DRAWER_OUT := -1.78         ## ... pulled out
+const DRAWER_S := 0.5             ## s to slide
+
+
+func _build_drawer() -> void:
+	var white := ToonMat.make(Color(0.88, 0.88, 0.87))
+	var inner := ToonMat.make(Color(0.72, 0.72, 0.72))
+	var dark := ToonMat.make(Color(0.15, 0.15, 0.17))
+	var drawer := Node3D.new()
+	drawer.name = "BatteryDrawer"
+	drawer.position = Vector3(-3.0, 0.82, DRAWER_IN)
+	add_child(drawer)
+	drawer.add_child(Build.box(Vector3(0.85, 0.24, 0.03), white, Vector3.ZERO, Vector3.ZERO, "Front"))
+	drawer.add_child(Build.box(Vector3(0.78, 0.02, 0.48), inner, Vector3(0, -0.095, -0.255), Vector3.ZERO, "Tray"))
+	for x in [-0.385, 0.385]:
+		drawer.add_child(Build.box(Vector3(0.018, 0.15, 0.48), white, Vector3(x, -0.03, -0.255), Vector3.ZERO, "Side"))
+	drawer.add_child(Build.box(Vector3(0.752, 0.13, 0.018), white, Vector3(0, -0.02, -0.486), Vector3.ZERO, "Back"))
+	# what else lives in it: tape, a folded bill, a screwdriver, matches
+	drawer.add_child(Build.cyl(0.045, 0.022, dark, Vector3(-0.27, -0.074, -0.17), Vector3.ZERO, 16, "Tape"))
+	drawer.add_child(Build.cyl(0.026, 0.024, inner, Vector3(-0.27, -0.074, -0.17), Vector3.ZERO, 12, "TapeHole"))
+	drawer.add_child(Build.box(Vector3(0.15, 0.004, 0.21), white, Vector3(0.25, -0.082, -0.18), Vector3(0, 14, 0), "Bill"))
+	drawer.add_child(Build.cyl(0.013, 0.09, dark, Vector3(0.22, -0.066, -0.30), Vector3(0, 0, 90), 10, "DriverGrip"))
+	drawer.add_child(Build.cyl(0.004, 0.10, inner, Vector3(0.315, -0.066, -0.30), Vector3(0, 0, 90), 8, "DriverShaft"))
+	drawer.add_child(Build.box(Vector3(0.055, 0.016, 0.036), dark, Vector3(-0.17, -0.077, -0.30), Vector3(0, 25, 0), "Matches"))
+	_drawer_pull(drawer, Vector3(0, 0.02, 0.03), dark)
+	# its neighbours and the cupboard doors below, on the counter's face
+	for x in [-0.91, 0.91]:
+		var at := Vector3(-3.0 + x, 0.82, DRAWER_IN)
+		add_child(Build.box(Vector3(0.85, 0.24, 0.03), white, at, Vector3.ZERO, "DrawerFront"))
+		_drawer_pull(self, at + Vector3(0, 0.02, 0.03), dark)
+	for x in [-0.91, 0.0, 0.91]:
+		add_child(Build.box(Vector3(0.85, 0.55, 0.03), white, Vector3(-3.0 + x, 0.385, DRAWER_IN), Vector3.ZERO, "CupboardDoor"))
+		_drawer_pull(self, Vector3(-3.0 + x, 0.59, DRAWER_IN + 0.03), dark)
+	add_child(Build.interact_area(Vector3(1.1, 0.55, 0.5), Vector3(-3.0, 0.85, -1.92),
+		"Open kitchen drawer", func(_p):
+			if drawer_open:
+				return
+			drawer_open = true
+			_retire_drawer_handle()
+			_place_batteries()
+			Sfx.play3d("click", drawer.global_position, -8.0)
+			create_tween().tween_method(_slide_drawer, DRAWER_IN, DRAWER_OUT, DRAWER_S).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC),
+		"DrawerHandle"))
+
+
+func _drawer_pull(root: Node3D, at: Vector3, mat: Material) -> void:
+	root.add_child(Build.box(Vector3(0.18, 0.018, 0.018), mat, at + Vector3(0, 0, 0.012), Vector3.ZERO, "Pull"))
+	for x in [-0.07, 0.07]:
+		root.add_child(Build.box(Vector3(0.014, 0.014, 0.03), mat, at + Vector3(x, 0, -0.005), Vector3.ZERO, "PullFoot"))
+
+
+## The batteries ride out with the drawer, until somebody has them.
+func _slide_drawer(z: float) -> void:
+	(get_node("BatteryDrawer") as Node3D).position.z = z
+	if is_instance_valid(battery_pack) and battery_pack.freeze and battery_pack.holders.is_empty():
+		battery_pack.position.z = z + BATTERIES_IN_DRAWER
 
 
 ## An open drawer has nothing more to offer, and its handle zone would sit over
@@ -161,6 +209,9 @@ func _retire_drawer_handle() -> void:
 	handle.set_meta("prompt", "")
 
 
+const BATTERIES_IN_DRAWER := -0.20   ## m behind the drawer's front
+
+
 ## The spare cells lie in the pulled-out drawer tray, held there until picked up.
 func _place_batteries() -> void:
 	battery_pack = BatteryPack.new()
@@ -168,7 +219,8 @@ func _place_batteries() -> void:
 	battery_pack.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	battery_pack.freeze = true
 	add_child(battery_pack)
-	battery_pack.position = Vector3(-3.0, 0.74, -1.98)
+	battery_pack.position = Vector3(-3.0, 0.736, DRAWER_IN + BATTERIES_IN_DRAWER)
+	battery_pack.rotation_degrees.y = 17.0
 	battery_pack.reset_physics_interpolation()
 
 

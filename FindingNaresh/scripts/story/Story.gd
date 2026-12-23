@@ -460,7 +460,7 @@ func gear_checklist() -> Array:
 				jug = jug or item.name == "HouseCoolantJug"
 	var batteries: bool = house != null and house.drawer_open and boot.players[1].flashlight_seconds > 0.0
 	return [["the red fuel can, filled from the drum in the shed", can],
-		["the blue coolant jug from the shed", jug],
+		["the white coolant jug from the shed", jug],
 		["torch batteries (kitchen drawer)", batteries or opening_steps[1] >= 2]]
 
 

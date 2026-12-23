@@ -50,7 +50,7 @@ const EPISODE_S := {"ramp": 240.0, "c2_more": 90.0, "ghat_heat": 660.0, "ghat_lo
 ## Quick runs basic input/vehicle mechanics in the base gym, then checks the
 ## story, map, puzzle, save/load and rendering in the real world by teleport.
 ## Gyms with their own scenarios (the base gym runs QUICK_GYM).
-const GYM_SCENARIOS := {"tyre": ["tyre"], "house": ["house"], "traffic": ["traffic", "lorry"], "tagging": ["tagging"], "binoculars": ["binoculars"], "stealth": ["stealth", "taken", "hiding"], "creature": ["van"], "naresh": ["naresh"], "photo": ["photo_gym"], "storm": ["storm_gym"]}
+const GYM_SCENARIOS := {"tyre": ["tyre"], "house": ["house", "pickups"], "traffic": ["traffic", "lorry"], "tagging": ["tagging"], "binoculars": ["binoculars"], "stealth": ["stealth", "taken", "hiding"], "creature": ["van"], "naresh": ["naresh"], "photo": ["photo_gym"], "storm": ["storm_gym"]}
 ## Smoke (tools/run_test.sh with no arguments, ~3 min): the controls in the
 ## base gym and one short world check per system. The long playthroughs are
 ## in the sets and in full (tools/test_plan.sh).
@@ -3821,10 +3821,12 @@ func t_house() -> void:
 	check(house.drawer_open and house.battery_pack != null, "opening the drawer reveals a physical battery pack")
 	if house.battery_pack == null:
 		return
-	await face_point(p, house.battery_pack.global_position + Vector3.UP * 0.2, 1.3, Vector3(0, 0, 1))
+	await wait(0.6)           # the drawer slides out (List 4 no. 22), the cells are small: aimed at themselves
+	await face_point(p, house.battery_pack.global_position + Vector3.UP * 0.05, 1.3, Vector3(0, 0, 1))
 	await tap(KEY_E)
 	check(p.held is BatteryPack, "the batteries can be carried")
 	await tap(KEY_F)
+	await wait(2.4)           # fitting them is seen now
 	check(p.held == null and p.flashlight.visible and p.flashlight_seconds > 590.0,
 		"F fits the cells and lights the torch for ten minutes")
 	var front := house.to_global(Vector3(0, 1.3, 4.48))
@@ -3876,6 +3878,74 @@ func t_house() -> void:
 	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
 	check(hit.is_empty(), "the upstairs window has a clear view toward the lane")
 	await shot("house_upstairs")
+
+
+## List 4 no. 22: the drawer slides out with the batteries in it, and fitting them is seen: cap off, cells in,
+## cap on, and only then the light.
+func t_pickups() -> void:
+	var house := boot.world.get_node_or_null("OpeningHouse") as HouseInterior
+	check(house != null, "the friend's house loads in its gym")
+	if house == null:
+		return
+	house.from_dict({"drawer_open": false})
+	var p := p1()
+	if p.held != null:
+		p.drop_held()
+	p.flashlight.visible = false
+	p.beam.visible = false
+	p.flashlight_seconds = 0.0
+	# an earlier scenario may have emptied it: shut again, its handle back
+	var drawer := house.get_node("BatteryDrawer") as Node3D
+	drawer.position.z = HouseInterior.DRAWER_IN
+	var handle := house.get_node("DrawerHandle") as Area3D
+	handle.collision_layer = 4
+	handle.set_meta("prompt", "Open kitchen drawer")
+	await face_point(p, house.to_global(Vector3(-3.0, 0.85, -1.92)), 1.0, Vector3(0, 0, 1))
+	await shot("pick_drawer_shut")
+	await tap(KEY_E)
+	var z_mid := drawer.position.z
+	await wait(0.7)
+	log_line("the drawer: just after E %.2f, then %.2f" % [z_mid, drawer.position.z])
+	check(z_mid < HouseInterior.DRAWER_OUT - 0.02 and absf(drawer.position.z - HouseInterior.DRAWER_OUT) < 0.01, "the drawer slides out, it does not jump")
+	var pack := house.battery_pack
+	check(pack != null and absf(pack.position.z - drawer.position.z - HouseInterior.BATTERIES_IN_DRAWER) < 0.01, "the batteries ride out in the drawer")
+	if pack == null:
+		return
+	await face_point(p, pack.global_position + Vector3.UP * 0.05, 1.0, Vector3(0, 0, 1))
+	check(p.prompt_text.contains("batteries"), "looking into the drawer offers the batteries")
+	await shot("pick_drawer_open")
+	await tap(KEY_E)
+	await wait(0.6)
+	check(p.held is BatteryPack, "E takes them")
+	p.pitch = -0.12
+	await wait(0.2)
+	await shot("pick_pack_in_hand")
+	await tap(KEY_F)
+	var fit := p.torch_fit
+	check(is_instance_valid(fit) and p.held == null and not p.flashlight.visible, "F starts fitting them; no light yet")
+	if not is_instance_valid(fit):
+		return
+	var cap_off := 0.0
+	var outside := false
+	var early := false
+	var pics := [0.62, 0.80, 1.20, 1.90, 2.05]
+	while is_instance_valid(fit) and not fit.is_queued_for_deletion():
+		cap_off = maxf(cap_off, fit._cap.position.x)
+		outside = outside or fit._cells[1].position.x > 0.1
+		early = early or (p.flashlight.visible and fit.t < TorchFit.LIGHT_AT)
+		if fit.t > 1.0 and fit.t < 1.1:
+			tap(KEY_F)            # an impatient press in the middle changes nothing
+		if not pics.is_empty() and fit.t >= float(pics[0]):
+			await shot("pick_fit_%d" % (6 - pics.size()))
+			pics.pop_front()
+		await get_tree().process_frame
+	check(cap_off > 0.11 and outside, "the cap comes off and the cells are seen outside")
+	check(not early, "the light waits for the cap")
+	await wait(0.3)
+	check(p.flashlight.visible and p.flashlight_seconds > 590.0 and not is_instance_valid(p.torch_fit), "then the torch is lit, for ten minutes")
+	await shot("pick_lit")
+	await tap(KEY_F)
+	check(not p.flashlight.visible, "F puts it out as before")
 
 
 ## Town Fuel (the user, 2026-12-23): dead pumps, a locked shop, a can behind the
@@ -13919,7 +13989,7 @@ func t_opening_skip() -> void:
 	jug.stow(c.storage_slots[2])
 	await wait(0.3)
 	body = st.message_body(msg)
-	check(body.contains("[x] the blue coolant jug") and body.contains("[  ] the red fuel can"), "the jug on the rack ticks its line")
+	check(body.contains("[x] the white coolant jug") and body.contains("[  ] the red fuel can"), "the jug on the rack ticks its line")
 	# P1 at P2's house (the van on the drive), both in, the can left behind
 	await van_to(boot.builder.poi["p2_home"])
 	st.opening_steps[0] = 5
@@ -13964,7 +14034,8 @@ func t_opening() -> void:
 	check(house.drawer_open and house.battery_pack != null, "P2 finds batteries in the kitchen drawer")
 	if house.battery_pack == null:
 		return
-	await face_point(p2(), house.battery_pack.global_position + Vector3.UP * 0.2, 1.3, side)
+	await wait(0.6)
+	await face_point(p2(), house.battery_pack.global_position + Vector3.UP * 0.05, 1.3, side)
 	await tap(KEY_E)
 	await tap(KEY_F)
 	await wait(0.35)
@@ -14817,7 +14888,7 @@ func t_opening_p2() -> void:
 	if house.battery_pack == null:
 		return
 	log_line("batteries at %s (house local %s)" % [house.battery_pack.global_position, house.to_local(house.battery_pack.global_position)])
-	await look_at_point(p, house.battery_pack.global_position + Vector3.UP * 0.1)
+	await look_at_point(p, house.battery_pack.global_position + Vector3.UP * 0.05)
 	log_line("looking at the batteries: '%s'" % p.prompt_text)
 	await tap(KEY_E)
 	check(p.held is BatteryPack, "P2 picks the batteries up")
@@ -14825,6 +14896,7 @@ func t_opening_p2() -> void:
 	log_line("holding the batteries: '%s'" % p.prompt_text)
 	check(p.prompt_text.contains(p.dev.glyph("flashlight")), "the prompt says which key fits the batteries")
 	await tap(KEY_F)
+	await wait(2.4)
 	check(p.flashlight.visible and p.held == null, "F fits the batteries and the torch comes on")
 	await shot("p2_torch_on")
 	# out of the front door
@@ -15007,9 +15079,11 @@ func t_opening_full() -> void:
 	await go_to(p2(), house.to_global(Vector3(-3.0, 0.85, -1.92)), 1.5, side)
 	await tap(KEY_E)
 	if house.battery_pack != null:
-		await go_to(p2(), house.battery_pack.global_position + Vector3.UP * 0.2, 1.3, side)
+		await wait(0.6)
+		await go_to(p2(), house.battery_pack.global_position + Vector3.UP * 0.05, 1.3, side)
 		await tap(KEY_E)
 		await tap(KEY_F)
+		await wait(2.4)
 	await wait(0.4)
 	check(st.opening_steps[1] == 2 and p2().flashlight.visible, "P2 fits the batteries and the torch works")
 	await go_to(p2(), house.to_global(Vector3(0, 1.3, 4.48)), 1.5, side)
@@ -25892,6 +25966,7 @@ func t_looks() -> void:
 			"van": node = camper()._body_root
 			"block": node = boot.world.get_node_or_null("RoadBlockWest")
 			"block2": node = boot.world.get_node_or_null("RoadBlockTower")
+			"house": node = boot.world.get_node("P2Home") if boot.world.has_node("P2Home") else boot.world.get_node_or_null("OpeningHouse")
 		if node != null:
 			xf = node.global_transform
 		var a: Array = row["from"]

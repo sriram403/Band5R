@@ -63,16 +63,21 @@ func _refresh_prompt() -> void:
 func _build() -> void:
 	for c in get_children():
 		c.queue_free()
-	var blue := ToonMat.make(Color(0.20, 0.36, 0.62), 0.012)
+	var body := ToonMat.make(Color(0.52, 0.54, 0.57), 0.012)
+	var red := ToonMat.make(Color(0.78, 0.09, 0.11), 0.0)
 	var dark := ToonMat.make(Color(0.18, 0.18, 0.20), 0.01)
 	_vis = Node3D.new()
 	_vis.name = "DrumVisual"
 	_vis.position = Vector3(0, 0.425, 0)
 	add_child(_vis)
-	_vis.add_child(Build.cyl(ROLL_RADIUS, 0.85, blue, Vector3.ZERO, Vector3.ZERO, 14, "Drum"))
+	_vis.add_child(Build.cyl(ROLL_RADIUS, 0.85, body, Vector3.ZERO, Vector3.ZERO, 14, "Drum"))
 	for y_off in [-0.225, 0.225]:
 		_vis.add_child(Build.cyl(0.31, 0.04, dark, Vector3(0, y_off, 0), Vector3.ZERO, 14, "Hoop"))
-	_vis.add_child(Build.cyl(0.05, 0.04, dark, Vector3(0.15, 0.445, 0), Vector3.ZERO, 8, "Bung"))
+	# rolled rims standing over a sunk lid, a big bung and a small one across from it
+	for y_off in [-0.415, 0.415]:
+		_vis.add_child(Build.cyl(0.308, 0.03, dark, Vector3(0, y_off, 0), Vector3.ZERO, 18, "Rim"))
+	_vis.add_child(Build.cyl(0.045, 0.03, red, Vector3(0.17, 0.44, 0), Vector3.ZERO, 12, "Bung"))
+	_vis.add_child(Build.cyl(0.022, 0.024, dark, Vector3(-0.17, 0.437, 0), Vector3.ZERO, 10, "SmallBung"))
 	var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()
 	sh.radius = ROLL_RADIUS
