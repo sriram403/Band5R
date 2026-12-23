@@ -169,7 +169,7 @@ static func _generator(g: Node3D, white: Material, grey: Material, dark: Materia
 	g.add_child(Build.box(Vector3(0.26, 0.34, 0.10), white, Vector3(1.44, 1.52, -2.82), Vector3.ZERO, "SwitchBox"))
 	g.add_child(Build.box(Vector3(0.05, 0.10, 0.05), dark, Vector3(1.50, 1.54, -2.755), Vector3(20, 0, 0), "Lever"))
 	# the hose: from the drum's back end to the generator's own tank
-	_run(g, [Vector3(0.20, 0.66, -2.16), Vector3(0.45, 0.50, -2.22), Vector3(0.62, 0.55, -2.28), Vector3(0.80, 0.52, -2.30)], 0.012, dark)
+	_run(g, [Vector3(0.14, 0.70, -2.13), Vector3(0.45, 0.50, -2.22), Vector3(0.62, 0.55, -2.28), Vector3(0.80, 0.52, -2.30)], 0.012, dark)
 
 
 static func _run(g: Node3D, pts: Array, r: float, mat: Material) -> void:
