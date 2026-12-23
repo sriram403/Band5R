@@ -68,10 +68,10 @@ func setup(van: Camper) -> void:
 	# the tools on the back doors, under the windows
 	_jack_clamp = _clamp("JackClamp", Vector3(-0.68, 1.50, 3.08), black, -0.09, 0.09)
 	# the brace lies level, socket down at the outer end, so its whole shape shows on the white door
-	_brace_clamp = _clamp("BraceClamp", Vector3(0.94, 1.32, 3.06), black, -0.24, -0.07, 0.265)
+	_brace_clamp = _clamp("BraceClamp", Vector3(0.72, 1.32, 3.06), black, -0.24, -0.07, 0.265)
 	_brace_clamp.rotation_degrees.z = 90.0
 	_clamp_area(_jack_clamp, "jack", "JackClampArea", Vector3(0.90, 0.26, 0.34), Vector3(-0.60, 1.55, 3.14))
-	_clamp_area(_brace_clamp, "brace", "BraceClampArea", Vector3(0.50, 0.36, 0.34), Vector3(0.78, 1.47, 3.14))
+	_clamp_area(_brace_clamp, "brace", "BraceClampArea", Vector3(0.50, 0.36, 0.34), Vector3(0.58, 1.47, 3.14))
 	_spot = Node3D.new()
 	_spot.name = "JackSpot"
 	add_child(_spot)
@@ -233,7 +233,7 @@ func _press_wheel(_p) -> void:
 
 ## The very nut this player looks at, if the brace can turn it now, or -1. Looking
 ## between two nuts, or at one that is done, turns none (the user, 2026-12-23).
-const ON_NUT := 0.045            ## m the look may pass from the nut's middle (the nut and its hole)
+const ON_NUT := 0.055            ## m the look may pass from the nut's middle (the nut and its hole)
 
 func _aim_nut(p) -> int:
 	var eye: Transform3D = p.head.global_transform
@@ -776,7 +776,7 @@ func point(what: String) -> Vector3:
 			var js := jack_side if jack_placed() else side()
 			return c.global_transform * Vector3(js * 1.35, -0.50, JACK_Z)
 		"jack_clamp": return c._body_root.global_transform * Vector3(-0.60, 1.55, 3.20)
-		"brace_clamp": return c._body_root.global_transform * Vector3(0.78, 1.50, 3.20)
+		"brace_clamp": return c._body_root.global_transform * Vector3(0.58, 1.50, 3.20)
 		"spare": return c._body_root.global_transform * Vector3(0, 2.05, 3.25)
 	# off the middle, so the nuts' own zones are not in the way
 	return wheel_centre() + c.global_basis.orthonormalized() * Vector3(side() * 0.17, 0.0, -0.30)

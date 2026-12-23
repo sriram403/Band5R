@@ -897,14 +897,14 @@ func _build_rack_place(rack: Node3D, x: float, what: String) -> void:
 		return
 	var z := -0.17
 	var high_board := 0.72 if what == "can" else 0.52
-	rack.add_child(Build.box(Vector3(foot.x + 0.04, high_board, 0.012), white, Vector3(x, 0.03 + high_board * 0.5, z), Vector3.ZERO, "ShapeBoard"))
+	rack.add_child(Build.box(Vector3(foot.x + 0.055, high_board, 0.012), white, Vector3(x, 0.03 + high_board * 0.5, z), Vector3.ZERO, "ShapeBoard"))
 	z += 0.008
 	var parts: Array = [[Vector3(0.26, 0.36, 0.006), Vector3(0, 0.22, 0), 0.0], [Vector3(0.10, 0.08, 0.006), Vector3(0.06, 0.44, 0), 0.0],
 		[Vector3(0.06, 0.12, 0.006), Vector3(-0.08, 0.44, 0), 0.0]]
 	if what == "can":
 		parts = [[Vector3(0.36, 0.44, 0.006), Vector3(0, 0.26, 0), 0.0], [Vector3(0.19, 0.022, 0.006), Vector3(0.05, 0.565, 0), 0.0],
 			[Vector3(0.025, 0.09, 0.006), Vector3(-0.03, 0.52, 0), 0.0], [Vector3(0.025, 0.09, 0.006), Vector3(0.13, 0.52, 0), 0.0],
-			[Vector3(0.05, 0.26, 0.006), Vector3(-0.155, 0.57, 0.001), 27.0]]
+			[Vector3(0.05, 0.17, 0.006), Vector3(-0.15, 0.53, 0.001), 27.0]]
 	for q in parts:
 		rack.add_child(Build.box(q[0], shape, Vector3(x, 0, z) + (q[1] as Vector3), Vector3(0, 0, q[2]), "Shape"))
 
