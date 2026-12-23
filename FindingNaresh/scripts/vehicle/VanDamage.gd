@@ -1,11 +1,12 @@
 extends Node3D
 
 ## What a crash does to the van (the user, 2026-12-23: careless driving has to
-## show). The Camper adds this as a child. A hit bends panels; a harder one
-## splits the coolant hose at the nose or the fuel line on the left side; a very
-## hard one does both and kills a headlamp. Both drip, leave a trail on the road
-## (you see it in the mirrors) and a puddle where the van stands, and both are
-## taped up by hand, at the hole.
+## show). The Camper adds this as a child. A hit leaves small scratches and
+## breaks parts: a lamp goes dark, a mirror or the bumper hangs loose. How much
+## follows the speed and the weight of what it met: a car is minor (a part, a
+## leak at most), a truck major (the whole corner, both leaks). Leaks drip,
+## leave a trail on the road and a puddle where the van stands. Parts and leaks
+## are mended by hand with a roll of tape (items/TapeRoll.gd), nothing else.
 ## The story's own split hose is `camper.coolant_leak`; this never touches it.
 
 const TOUCH := 2.8              ## m/s (10 km/h): less than this leaves nothing
@@ -15,6 +16,8 @@ const FUEL_PER_S := 1.0 / 12.0  ## L a second out of the fuel line
 const FUEL_HOLE := 6.0          ## L: the hole is above these last ones
 const COOLANT_PER_S := 0.004    ## 0..1 of the cooling system a second
 const COOLANT_HOLE := 0.45      ## what stays below the split: hot, but it still drives
+const CAR_KG := 1250.0          ## what the speeds above are meant for
+const TRUCK_KG := 2500.0        ## from here on a hit is a major one; below it never is
 const TAPE_S := 4.0             ## s of holding to wrap it
 const WRAPS := 5
 const SPOTS := 72               ## drips on the ground, the oldest used again
@@ -26,6 +29,22 @@ const COOLANT_COL := Color(0.80, 0.07, 0.10)
 const FUEL_COL := Color(0.05, 0.05, 0.06)
 
 enum Leak { NONE, OPEN, TAPED }
+enum { LAMP_L, LAMP_R, MIRROR_L, MIRROR_R, BUMPER, TAIL_L, TAIL_R }
+
+## A part that can break off its mounts: 0 whole, 1 broken, 2 taped back.
+class Part:
+	var name := ""
+	var state := 0
+	var taped := 0.0
+	var at := Vector3.ZERO            ## in the body's frame
+	var nodes: Array[Node3D] = []
+	var home: Array[Transform3D] = []
+	var pivot := Vector3.ZERO
+	var hang := Basis.IDENTITY        ## how it hangs when broken
+	var askew := Basis.IDENTITY       ## how it sits when taped
+	var shards: Node3D = null         ## what shows of a lamp without its glass
+	var tape: Array[Node3D] = []
+	var area: Area3D = null
 
 ## One leaking place: 0 the coolant hose, 1 the fuel line.
 class Hole:
@@ -43,11 +62,11 @@ class Hole:
 var camper: Camper
 var holes: Array[Hole] = []
 var hits: Array = []                 ## [level, x, y, z] of each visible dent (saved)
-var lamps_out: Array[bool] = [false, false]
+var parts: Array[Part] = []
 var last_hit := 0.0                  ## m/s of the last one (tests, the log)
 var _dents: Node3D
-var _dead_lamps: Array[Node3D] = [null, null]
-var _lamp_energy: Array[float] = [7.0, 7.0]
+var _bumper: Node3D = null           ## scratches on the nose sit on it and hang with it
+var _marks: Array[Node3D] = []
 var _steam: CPUParticles3D
 var _spots: MultiMesh
 var _spot_n := 0
@@ -71,6 +90,7 @@ func _ready() -> void:
 	camper._body_root.add_child(_dents)
 	_build_hole(HOSE, COOLANT_COL, "CoolantLeak", Vector3(0.75, -0.02, -4.1), Vector3(0.8, 0.5, 0.7))
 	_build_hole(PIPE, FUEL_COL, "FuelLeak", Vector3(-1.38, -0.02, 0.75), Vector3(0.7, 0.6, 0.7))
+	_build_parts()
 	_build_steam()
 	_build_spots()
 
@@ -86,10 +106,11 @@ func _physics_process(delta: float) -> void:
 		# a landing or a bump is mostly up and down; a stop put in by hand
 		# (a teleport, a reset) touches nothing
 		if flat > TOUCH and flat > absf(dv.y) * 1.2 and _touching():
+			var kg := _hitter_kg()
 			var away := camper.global_basis.inverse() * -dv
 			away.y = 0.0
 			var k := minf(1.12 / maxf(absf(away.x), 0.001), 2.9 / maxf(absf(away.z), 0.001))
-			struck(flat, away * k)
+			struck(flat, away * k, kg)
 	_v3 = _v2
 	_v2 = _v1
 	_v1 = v
@@ -107,22 +128,65 @@ func _touching() -> bool:
 	return false
 
 
-## A hit felt by the van or told by a car: `speed` m/s closing, where in the van's frame.
-func struck(speed: float, local_point: Vector3) -> void:
+## The weight of what the hull touches; 0 for a wall, a tree, the ground.
+func _hitter_kg() -> float:
+	var st := PhysicsServer3D.body_get_direct_state(camper.get_rid())
+	if st == null:
+		return 0.0
+	var kg := 0.0
+	for i in st.get_contact_count():
+		var o := st.get_contact_collider_object(i)
+		if o is CharacterBody3D or o == null:
+			continue
+		if "mass_kg" in o:
+			kg = maxf(kg, float(o.get("mass_kg")))
+		elif o is RigidBody3D:
+			kg = maxf(kg, (o as RigidBody3D).mass)
+	return kg
+
+
+## The vehicle nearest to the van: a caller that names no weight is the one touching it.
+func _nearest_kg() -> float:
+	var best := 11.0
+	var kg := CAR_KG
+	for n in get_tree().get_nodes_in_group("traffic_car"):
+		var d := (n as Node3D).global_position.distance_to(camper.global_position)
+		if d < best and "mass_kg" in n:
+			best = d
+			kg = float(n.get("mass_kg"))
+	return kg
+
+
+## A hit felt by the van or told by a car: `speed` m/s closing, where in the
+## van's frame, `kg` how heavy the other one is (left out: found; 0: a wall).
+func struck(speed: float, local_point: Vector3, kg := -1.0) -> void:
 	if _rest > 0.0:
 		return
-	hit(speed, local_point)
+	hit(speed, local_point, _nearest_kg() if kg < 0.0 else kg)
 
 
-func hit(speed: float, local_point: Vector3) -> void:
+## 0 nothing, 1 scratches and at most one small part, 2 also a leak, 3 the whole corner.
+static func level_of(speed: float, kg: float) -> int:
 	if speed < TOUCH:
+		return 0
+	if kg > 0.0:
+		speed *= clampf(sqrt(kg / CAR_KG), 0.4, 2.0)
+	var level := 1 if speed < MEDIUM else 2 if speed < HEAVY else 3
+	if kg >= TRUCK_KG:
+		return maxi(level, 2)
+	return level if kg <= 0.0 else mini(level, 2)
+
+
+func hit(speed: float, local_point: Vector3, kg := CAR_KG) -> void:
+	var level := level_of(speed, kg)
+	if level == 0:
 		return
 	_rest = 0.7
 	last_hit = speed
-	var level := 1 if speed < MEDIUM else 2 if speed < HEAVY else 3
 	var at := _on_skin(local_point)
-	var front := at.z < -1.0
-	print("[crash] the van was hit at %.1f m/s, level %d, at %s" % [speed, level, at])
+	var front := at.z < -2.9
+	var rear := at.z > 2.9
+	print("[crash] the van was hit at %.1f m/s by %.0f kg, level %d, at %s" % [speed, kg, level, at])
 	var where := camper._body_root.global_transform * at
 	match level:
 		1:
@@ -138,71 +202,187 @@ func hit(speed: float, local_point: Vector3) -> void:
 	if hits.size() < 10:
 		var h := [level, at.x, at.y, at.z]
 		hits.append(h)
-		_build_dent(h)
+		_build_scratches(h)
+	# the parts nearest to it give way
+	var left := at.x < 0.0
+	if front:
+		_break(LAMP_L if left else LAMP_R)
+		if level == 3 or (level == 2 and (kg >= TRUCK_KG or speed >= HEAVY)):
+			_break(BUMPER)
+		if level == 3:
+			_break(LAMP_R if left else LAMP_L)
+			_break(MIRROR_L if left else MIRROR_R)
+	elif rear:
+		_break(TAIL_L if left else TAIL_R)
+		if level == 3:
+			_break(TAIL_R if left else TAIL_L)
+	elif at.z < 0.0 or level == 3:
+		_break(MIRROR_L if left else MIRROR_R)
 	if level == 3 or (level == 2 and front):
 		_open(0)
 	if level == 3 or (level == 2 and not front):
 		_open(1)
-	if level == 3:
-		_kill_lamp(0 if at.x < 0.0 else 1)
 
 
 ## The nearest place on the bodywork, in the body's frame.
 func _on_skin(p: Vector3) -> Vector3:
 	if p.z < -2.4:
-		return Vector3(clampf(p.x, -0.95, 0.95), 0.95, -3.95)
+		return Vector3(clampf(p.x, -0.95, 0.95), 0.76, -3.935)
 	if p.z > 2.5:
-		return Vector3(clampf(p.x, -0.95, 0.95), 1.0, 3.0)
-	return Vector3(1.19 if p.x >= 0.0 else -1.19, 1.12, clampf(p.z, -2.6, 2.3))
+		return Vector3(clampf(p.x, -0.95, 0.95), 1.0, 2.995)
+	return Vector3(1.188 if p.x >= 0.0 else -1.188, 1.10, clampf(p.z, -2.6, 2.3))
 
 
-func _build_dent(h: Array) -> void:
-	var level := int(h[0])
+## A few thin scratches where it touched, none longer than a hand.
+func _build_scratches(h: Array) -> void:
 	var at := Vector3(float(h[1]), float(h[2]), float(h[3]))
-	var dark := ToonMat.make(Color(0.13, 0.13, 0.15))
-	var bare := ToonMat.make(Color(0.62, 0.64, 0.67), 0.012, 0.4)
-	var red := ToonMat.make(Color(0.74, 0.09, 0.12))
+	var bare := ToonMat.make(Color(0.70, 0.72, 0.75), 0.0, 0.3)
 	var n := Node3D.new()
+	n.name = "Scratches"
+	var on := _dents
 	n.position = at
 	# its own +Z looks out of the bodywork
 	if absf(at.z) < 2.9:
 		n.rotation.y = PI * 0.5 * signf(at.x)
 	elif at.z < 0.0:
 		n.rotation.y = PI
-	_dents.add_child(n)
+		if _bumper != null:
+			on = _bumper
+			n.position = at - parts[BUMPER].home[0].origin
+	on.add_child(n)
+	_marks.append(n)
 	var tilt := -1.0 if hits.size() % 2 == 0 else 1.0
-	for k in 3:
-		n.add_child(Build.box(Vector3(0.75 - k * 0.17, 0.022, 0.02), bare, Vector3(k * 0.06 * tilt, 0.10 - k * 0.075, 0.04), Vector3(0, 0, tilt * (4.0 + k * 3.0)), "Scrape"))
-	if level < 2:
-		return
-	n.add_child(Build.box(Vector3(0.85, 0.40, 0.04), dark, Vector3(0, 0.02, 0.0), Vector3(9, tilt * 7.0, tilt * 4.0), "Hollow"))
-	n.add_child(Build.box(Vector3(0.62, 0.26, 0.03), red if absf(at.z) < 2.9 or at.z < 0.0 else bare, Vector3(tilt * 0.14, 0.22, 0.06), Vector3(-22, tilt * 10.0, tilt * 9.0), "BentPanel"))
-	if absf(at.z) >= 2.9:
-		# the bumper hangs from one end
-		n.add_child(Build.box(Vector3(1.7, 0.14, 0.08), dark, Vector3(-at.x * (1.0 if at.z > 0.0 else -1.0) * 0.5, -0.38, 0.10), Vector3(0, tilt * 4.0, tilt * 9.0), "HangingBumper"))
-	if level > 2:
-		n.add_child(Build.box(Vector3(0.45, 0.30, 0.03), bare, Vector3(-tilt * 0.35, 0.12, 0.10), Vector3(16, -tilt * 26.0, -tilt * 14.0), "TornPanel"))
+	for k in 2 + int(h[0]):
+		n.add_child(Build.box(Vector3(0.20 - k * 0.028, 0.006, 0.008), bare,
+			Vector3(k * 0.035 * tilt, 0.045 - k * 0.024, 0.0), Vector3(0, 0, tilt * (7.0 + k * 2.0)), "Scratch"))
 
 
-func _kill_lamp(i: int) -> void:
-	if lamps_out[i] or i >= camper._lamp_faces.size():
+# --- parts that break
+
+func _build_parts() -> void:
+	var root := camper._body_root
+	for k in 7:
+		var p := Part.new()
+		p.name = ["headlamp", "headlamp", "mirror", "mirror", "bumper", "tail lamp", "tail lamp"][k]
+		parts.append(p)
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		_lamp_part(parts[LAMP_L + i], camper._lamp_faces[i], -1.0, 0.19, Vector3(0.42, 0.42, 0.40), 0.30)
+		_lamp_part(parts[TAIL_L + i], camper._tail_faces[i], 1.0, 0.075, Vector3(0.40, 0.34, 0.40), 0.18)
+		var m := parts[MIRROR_L + i]
+		var glass := root.get_node("MirrorL" if i == 0 else "MirrorR") as Node3D
+		for c in root.get_children():
+			if c is MeshInstance3D and (c as Node3D).position.distance_to(glass.position) < 0.25:
+				m.nodes.append(c)
+		m.pivot = Vector3(s * 1.18, 1.80, -2.74)
+		m.at = m.pivot + Vector3(s * 0.10, -0.08, 0)
+		m.hang = Basis(Vector3.BACK, -s * deg_to_rad(105.0))      # down along the door, by its cable
+		m.askew = Basis(Vector3.BACK, -s * deg_to_rad(5.0))
+		for t in 3:
+			m.tape.append(_strip(Vector3(0.036, 0.066, 0.066), Vector3(s * (1.20 + t * 0.032), 1.80, -2.74), Vector3(5.0 * t - 5.0, 0, 0)))
+		_part_area(m, Vector3(0.50, 0.62, 0.55), Vector3(s * 1.42, 1.66, -2.74))
+	var b := parts[BUMPER]
+	for c in root.get_node("Shell").get_children():
+		if c is MeshInstance3D and is_equal_approx((c as MeshInstance3D).visibility_range_end, Camper.LOOSE_PART):
+			if String(c.name).begins_with("Bumper"):
+				_bumper = c
+				b.nodes.push_front(c)
+			else:
+				b.nodes.append(c)
+	b.pivot = Vector3(1.0, 0.74, -3.80)
+	b.at = Vector3(-0.75, 0.66, -3.95)
+	b.hang = Basis(Vector3.BACK, deg_to_rad(10.0)) * Basis(Vector3.UP, deg_to_rad(-3.0))   # the left end down and out
+	b.askew = Basis(Vector3.BACK, deg_to_rad(1.6))
+	for x in [-0.72, -0.62]:
+		b.tape.append(_strip(Vector3(0.075, 0.36, 0.30), Vector3(x, 0.74, -3.80), Vector3(0, 0, 4.0 if x < -0.7 else -5.0)))
+	_part_area(b, Vector3(0.95, 0.56, 0.60), Vector3(-0.68, 0.62, -4.16))
+	for p in parts:
+		for n in p.nodes:
+			p.home.append(n.transform)
+		_set_part(p, 0)
+
+
+func _strip(size: Vector3, at: Vector3, rot: Vector3) -> Node3D:
+	var n := Build.box(size, ToonMat.make(Color(0.90, 0.90, 0.91), 0.004), at, rot, "Tape")
+	n.visible = false
+	camper._body_root.add_child(n)
+	return n
+
+
+## A lamp: its glass goes, a dark socket with splinters stays; mended, tape in a cross.
+func _lamp_part(p: Part, face: MeshInstance3D, way: float, r: float, reach: Vector3, out: float) -> void:
+	p.nodes.append(face)
+	p.pivot = face.position
+	p.at = face.position + Vector3(0, 0, way * 0.05)
+	p.shards = Node3D.new()
+	p.shards.name = "BrokenLamp"
+	p.shards.position = face.position
+	camper._body_root.add_child(p.shards)
+	p.shards.add_child(Build.cyl(r, 0.06, ToonMat.make(Color(0.06, 0.06, 0.07)), Vector3.ZERO, Vector3(90, 0, 0), 14, "Socket"))
+	for k in 5:
+		var a := TAU * (float(k) + 0.3) / 5.0
+		p.shards.add_child(Build.box(Vector3(r * 0.5, r * 0.36, 0.012), ToonMat.make(Color(0.80, 0.82, 0.85), 0.0, 0.2),
+			Vector3(cos(a) * r * 0.74, sin(a) * r * 0.74, way * 0.045), Vector3(0, 0, rad_to_deg(a) + 20.0), "Shard"))
+	for k in 2:
+		p.tape.append(_strip(Vector3(r * 2.3, 0.045 if r > 0.1 else 0.028, 0.012),
+			face.position + Vector3(0, 0, way * (0.058 if r > 0.1 else 0.036) + way * 0.006 * k), Vector3(0, 0, 42.0 if k == 0 else -47.0)))
+	_part_area(p, reach, face.position + Vector3(signf(face.position.x) * 0.06, 0, way * (out + reach.z * 0.5)))
+
+
+## A zone at the part, there only while it is broken.
+func _part_area(p: Part, size: Vector3, at: Vector3) -> void:
+	p.area = Build.interact_area(size, at, "", func(_p): pass, "Tape_" + p.name.replace(" ", "_"))
+	p.area.set_meta("see_through", true)        # empty hands aim past it, at the door or the radiator
+	p.area.set_meta("blocked_fn", func() -> String: return "Broken %s, needs tape" % p.name)
+	p.area.set_meta("held_prompt_fn", func(who, item) -> String:
+		return "Hold to tape the %s" % p.name if _can_tape(who, item) else "")
+	p.area.set_meta("held_action", func(who, item, dt: float, _first: bool): _tape_part(p, who, item, dt))
+	camper._body_root.add_child(p.area)
+
+
+func _break(i: int) -> void:
+	var p := parts[i]
+	if p.state == 1 or p.nodes.is_empty():
 		return
-	lamps_out[i] = true
-	var face := camper._lamp_faces[i]
-	face.visible = false
-	var light := camper._headlight_nodes[i] as SpotLight3D
-	_lamp_energy[i] = light.light_energy
-	light.light_energy = 0.0
-	var broken := Node3D.new()
-	broken.name = "BrokenLamp"
-	broken.position = Vector3(face.position.x, face.position.y, face.position.z)
-	_dents.add_child(broken)
-	broken.add_child(Build.cyl(0.19, 0.06, ToonMat.make(Color(0.06, 0.06, 0.07)), Vector3.ZERO, Vector3(90, 0, 0), 14, "Socket"))
-	for k in 4:          # what is left of the glass in its ring
-		var a := TAU * (float(k) + 0.3) / 4.0
-		broken.add_child(Build.box(Vector3(0.09, 0.07, 0.012), ToonMat.make(Color(0.80, 0.82, 0.85), 0.0, 0.2),
-			Vector3(cos(a) * 0.14, sin(a) * 0.14, -0.045), Vector3(0, 0, rad_to_deg(a) + 20.0), "Shard"))
-	_dead_lamps[i] = broken
+	p.taped = 0.0
+	_set_part(p, 1)
+	if i != BUMPER:
+		Sfx.play3d("glass", camper._body_root.global_transform * p.at, -4.0)
+
+
+func _set_part(p: Part, state: int) -> void:
+	p.state = state
+	var turn := p.hang if state == 1 else p.askew if state == 2 else Basis.IDENTITY
+	for k in p.nodes.size():
+		p.nodes[k].transform = Transform3D(turn, p.pivot - turn * p.pivot) * p.home[k]
+	if p.shards != null:
+		p.shards.visible = state == 1
+		p.nodes[0].visible = state != 1
+		var i := parts.find(p)
+		if i <= LAMP_R:
+			(camper._headlight_nodes[i] as SpotLight3D).light_energy = [7.0, 0.0, 4.5][state]
+	p.area.collision_layer = 4 if state == 1 else 0
+	for t in p.tape:
+		t.visible = state == 2
+
+
+func _can_tape(who: Node, item: Node) -> bool:
+	return item != null and String(item.get("kind")) == "tape" and who.get("seat") == null and camper.linear_velocity.length() <= 0.6
+
+
+func _tape_part(p: Part, who: Node, item: Node, dt: float) -> void:
+	if p.state != 1 or not _can_tape(who, item):
+		return
+	var was := floori(p.taped / TAPE_S * float(WRAPS))
+	p.taped += dt
+	var now := floori(p.taped / TAPE_S * float(WRAPS))
+	if now != was:
+		Sfx.play3d("paper_open", p.area.global_position, -4.0, 0.12, 1.5)
+	for k in p.tape.size():
+		p.tape[k].visible = float(now) / float(WRAPS) > float(k) / float(p.tape.size())
+	if p.taped >= TAPE_S:
+		_set_part(p, 2)
+		Sfx.play3d("latch", p.area.global_position, -8.0)
 
 
 # --- leaking
@@ -291,9 +471,9 @@ func _spot(from: Vector3, size: float, col: Color) -> int:
 
 # --- mending
 
-func _hold_tape(i: int, p: Node, dt: float) -> void:
+func _hold_tape(i: int, p: Node, item: Node, dt: float) -> void:
 	var h := holes[i]
-	if h.state != Leak.OPEN or p.get("seat") != null or camper.linear_velocity.length() > 0.6:
+	if h.state != Leak.OPEN or not _can_tape(p, item):
 		return
 	var was := floori(h.taped / TAPE_S * float(WRAPS))
 	h.taped += dt
@@ -311,15 +491,13 @@ func repair_all() -> void:
 	for i in holes.size():
 		holes[i].taped = 0.0
 		_set_hole(i, Leak.NONE)
-	for i in 2:
-		if lamps_out[i]:
-			lamps_out[i] = false
-			camper._lamp_faces[i].visible = true
-			(camper._headlight_nodes[i] as SpotLight3D).light_energy = _lamp_energy[i]
-		_dead_lamps[i] = null
+	for p in parts:
+		p.taped = 0.0
+		_set_part(p, 0)
 	hits.clear()
-	for c in _dents.get_children():
-		c.queue_free()
+	for m in _marks:
+		m.queue_free()
+	_marks.clear()
 	for i in SPOTS:
 		_spots.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
 	_steam.emitting = false
@@ -328,7 +506,7 @@ func repair_all() -> void:
 
 func damage_state() -> Dictionary:
 	return {"coolant": holes[0].state, "coolant_tape": holes[0].taped, "fuel": holes[1].state, "fuel_tape": holes[1].taped,
-		"hits": hits.duplicate(true), "lamps": [lamps_out[0], lamps_out[1]]}
+		"hits": hits.duplicate(true), "parts": parts.map(func(p: Part) -> int: return p.state)}
 
 
 func restore(d: Dictionary) -> void:
@@ -339,11 +517,10 @@ func restore(d: Dictionary) -> void:
 		var h: Array = e
 		if h.size() == 4:
 			hits.append(h.duplicate())
-			_build_dent(h)
-	var lamps: Array = d.get("lamps", [])
-	for i in mini(2, lamps.size()):
-		if bool(lamps[i]):
-			_kill_lamp(i)
+			_build_scratches(h)
+	var states: Array = d.get("parts", d.get("lamps", []))      # older saves knew only the headlamps
+	for i in mini(parts.size(), states.size()):
+		_set_part(parts[i], clampi(int(states[i]), 0, 2))
 	for i in 2:
 		var key := "coolant" if i == 0 else "fuel"
 		holes[i].taped = float(d.get(key + "_tape", 0.0))
@@ -393,12 +570,10 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 	h.root.add_child(drip)
 	h.drip = drip
 	var i := holes.size()
-	h.area = Build.interact_area(reach, Vector3(reach_at.x, at.y + reach_at.y + 0.02, reach_at.z), "Hold to tape the leak", func(_p): pass, nm + "Tape")
-	h.area.set_meta("prompt_fn", func(p) -> String:
-		if p.get("seat") != null or camper.linear_velocity.length() > 0.6:
-			return ""
-		return "Hold to tape the leak")
-	h.area.set_meta("hold_fn", func(p, dt: float): _hold_tape(i, p, dt))
+	h.area = Build.interact_area(reach, Vector3(reach_at.x, at.y + reach_at.y + 0.02, reach_at.z), "", func(_p): pass, nm + "Tape")
+	h.area.set_meta("blocked_fn", func() -> String: return "Leaking, needs tape")
+	h.area.set_meta("held_prompt_fn", func(p, item) -> String: return "Hold to tape the leak" if _can_tape(p, item) else "")
+	h.area.set_meta("held_action", func(p, item, dt: float, _first: bool): _hold_tape(i, p, item, dt))
 	camper._body_root.add_child(h.area)
 	holes.append(h)
 	_set_hole(i, Leak.NONE)

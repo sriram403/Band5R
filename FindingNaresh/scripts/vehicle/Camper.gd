@@ -25,6 +25,7 @@ const KNOCK_SPEED := 2.5
 const BUMP_START := 2.8
 
 const FUEL_CAPACITY := 70.0
+const LOOSE_PART := 900.0        ## m: marks a mesh that stays its own piece, so a crash can break it off (VanDamage)
 const FUEL_PER_KM := 2.5           ## game-readable, not realistic: ~17 km of driving on a tank (4 x 4 km map)
 const FUEL_IDLE_PER_S := 0.015       ## ~0.9 L a minute ticking over: switch off when you stop
 const IDLE_HEAT := 7.0                ## no airflow when standing: idling runs hotter than cruising
@@ -368,10 +369,12 @@ func _build_body() -> void:
 		g.add_child(Build.cyl(0.255, 0.10, steel, Vector3(s * 0.78, 1.22, -3.78), Vector3(90, 0, 0), 20, "LampRing"))
 	# bumper and bull bar, winch in the middle, two hooks
 	g.add_child(Build.box(Vector3(2.24, 0.26, 0.26), black, Vector3(0, 0.74, -3.80), Vector3.ZERO, "Bumper"))
+	(g.get_child(-1) as MeshInstance3D).visibility_range_end = LOOSE_PART
 	g.add_child(Build.cyl(0.11, 0.5, steel, Vector3(0, 0.90, -3.86), Vector3(0, 0, 90), 12, "Winch"))
 	for s in [-1.0, 1.0]:
 		g.add_child(Build.cyl(0.035, 0.72, black, Vector3(s * 0.48, 1.12, -3.91), Vector3.ZERO, 8, "BullBar"))
 		g.add_child(Build.box(Vector3(0.09, 0.09, 0.10), red, Vector3(s * 0.86, 0.70, -3.95), Vector3.ZERO, "Hook"))
+		(g.get_child(-1) as MeshInstance3D).visibility_range_end = LOOSE_PART
 	g.add_child(Build.cyl(0.035, 0.98, black, Vector3(0, 1.47, -3.91), Vector3(0, 0, 90), 8, "BullBar"))
 	# the windscreen leans back, foot on the bonnet, head on the roof (2026-12-23:
 	# it leaned forward over the bonnet and looked like a lid standing open)
