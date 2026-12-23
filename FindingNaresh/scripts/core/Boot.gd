@@ -35,6 +35,8 @@ var title_cam: Camera3D
 var _glide := -1.0                 ## 0..1 from the title's view into P1's eyes, else -1
 const GLIDE_S := 1.8
 const TITLE_FOV := 46.0
+var steam_friends: Array = []     ## the Steam friends listed in "Join" / "Invite a friend"
+var loading_note := ""            ## what the Loading page says it is doing
 var started := false
 var paused := false
 var kbm_owner := 0                 ## which player the keyboard/mouse drives
@@ -63,6 +65,8 @@ var pause_note := ""
 var shot_mode := false
 ## Automated play-test running: never grab the mouse (the window sits off screen).
 var testing := false
+## `-- --freemouse`: never lock the mouse into the window (two game windows side by side on one PC).
+var free_mouse := OS.get_cmdline_user_args().has("--freemouse")
 var opening_run := false
 ## Name of the gym (test map) loaded instead of the world, or "" for the game.
 ## From `-- --gym=<name>`, or set before reloading the scene (the dev menu does;
@@ -76,6 +80,7 @@ var _shot_n := 0
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	SteamLink.boot_ref = weakref(self)
 	if gym_request != "?":
 		gym = gym_request
 	else:
@@ -154,7 +159,8 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		if not testing and not shot_mode:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if not free_mouse:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	print("[Boot] world built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -310,6 +316,8 @@ func _step_sensitivity(dir: int) -> void:
 
 
 func _on_joy_changed(device: int, connected: bool) -> void:
+	if has_node("NetCoop"):
+		return      # online: each PC's player keeps the controls chosen in the Play online menu
 	if connected and devices.size() == 2 and devices[1].kind == InputDevice.Kind.KBM:
 		_set_p2_device(InputDevice.gamepad(device))
 		_set_layout(Layout.SIDE_BY_SIDE)
@@ -478,7 +486,34 @@ func _physics_process(_delta: float) -> void:
 		map_state.explore(where)
 
 
+## The Steam friend lists (Join, Invite a friend) update by themselves while open.
+const FRIENDS_REFRESH_S := 2.0
+var _friends_t := 0.0
+
+
+func _live_friend_lists(delta: float) -> void:
+	if menu != "steam_friends" and menu != "steam_invite":
+		_friends_t = 0.0
+		return
+	_friends_t += delta
+	if _friends_t < FRIENDS_REFRESH_S:
+		return
+	_friends_t = 0.0
+	var fresh: Array = SteamLink.friends_hosting() if menu == "steam_friends" else SteamLink.friends_to_invite()
+	if fresh == steam_friends:
+		return
+	# keep the highlight on the same friend (or on Back) when the list changes under it
+	var picked: Variant = steam_friends[menu_sel][1] if menu_sel < steam_friends.size() else null
+	steam_friends = fresh
+	menu_sel = steam_friends.size()          # Back
+	for i in steam_friends.size():
+		if steam_friends[i][1] == picked:
+			menu_sel = i
+	_refresh_overlay()
+
+
 func _process(_delta: float) -> void:
+	_live_friend_lists(_delta)
 	if shot_mode:
 		_shot_sequence()
 		return
@@ -490,6 +525,67 @@ func _process(_delta: float) -> void:
 
 	if not paused and Input.is_key_pressed(KEY_F3):
 		_teleport_to_camper()
+
+
+## "Play online": restart the scene as the small online map, hosting or joining (NetCoop reads the mode).
+func _start_online(mode: String) -> void:
+	NetCoop.menu_mode = mode
+	gym_request = "net"
+	reload_with_loading("Getting the online game ready...")
+
+
+## Online: the lobby page over the map, everything else held still until the host starts.
+func enter_lobby() -> void:
+	if paused:
+		_toggle_pause()
+	started = false
+	menu = "lobby"
+	menu_sel = 0
+	overlay.visible = true
+	get_tree().paused = true
+	if not free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_refresh_overlay()
+
+
+func leave_lobby() -> void:
+	get_tree().paused = false
+	started = true
+	menu = ""
+	overlay.visible = false
+	_refresh_overlay()          # the mouse stays free until you click into the game window
+
+
+## Back to the title menu without closing the game: the world is built fresh, as when the game starts.
+func to_main_menu() -> void:
+	gym_request = ""
+	reload_with_loading("Back to the main menu...")
+
+
+## Rebuilding the world takes ~4 s (roads, terrain, 53k trees; measured 2026-12-19): show "Loading" at once, so the
+## pick never looks frozen, then rebuild. Keys and clicks are ignored meanwhile (menu "loading").
+func reload_with_loading(what: String) -> void:
+	if menu == "loading":
+		return
+	menu = "loading"
+	overlay.visible = true
+	overlay.modulate.a = 1.0
+	loading_note = what
+	_refresh_overlay()
+	if not free_mouse and not testing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for i in 2:                      # let the loading screen reach the window before the long build
+		await get_tree().process_frame
+	get_tree().paused = false
+	if builder != null:
+		builder.keep_scenery()       # the ground and trees go straight into the next world (LevelBuilder)
+	get_tree().reload_current_scene()
+
+
+func _toggle_online_controls() -> void:
+	NetCoop.save_controls("kbm" if NetCoop.saved_controls() == "pad" else "pad")
+	Sfx.play_ui("ui_move")
+	_refresh_overlay()
 
 
 ## Into the game. From the title the camera glides into P1's eyes first: no
@@ -514,7 +610,8 @@ func _in_game() -> void:
 	overlay.modulate.a = 1.0
 	_apply_kbm_owner()
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if not free_mouse:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	mark_saved()
 
 
@@ -523,9 +620,27 @@ func _in_game() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			return ["New game", "Load game", "Settings", "Controls", "Quit"]
+			return ["New game", "Play together online", "Load game", "Settings", "Controls", "Quit"]
+		"online":
+			return ["Host a game", "Join a friend", "Play with:  %s" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
+		"steam_friends":
+			var out := []
+			for f in steam_friends:
+				out.append(String(f[0]))
+			out.append("Back")
+			return out
+		"steam_invite":
+			var out := []
+			for f in steam_friends:
+				out.append("%s  (%s)" % [f[0], f[2]])
+			out.append("Back")
+			return out
 		"pause":
-			return ["Resume", "Load game", "Settings", "Controls", "Quit"]
+			if has_node("NetCoop"):
+				return ["Resume", "Settings", "Controls", "Leave to main menu", "Quit"]
+			return ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"]
+		"lobby":
+			return (get_node("NetCoop") as NetCoop).lobby_items()
 		"settings":
 			var out := []
 			for r in _settings_rows():
@@ -541,6 +656,8 @@ func _menu_items() -> Array:
 			return out
 		"quit_confirm":
 			return ["Keep playing", "Quit without saving"]
+		"menu_confirm":
+			return ["Keep playing", "Main menu without saving"]
 	return []
 
 
@@ -559,17 +676,61 @@ func _menu_accept() -> void:
 		"title":
 			match item_i:
 				0: _begin()
-				1: _open_menu("load", "title")
-				2: _open_menu("settings", "title")
-				3: _open_menu("controls", "title")
-				4: get_tree().quit()
+				1:
+					if not testing:
+						SteamLink.start()        # Steam shows you in "Spacewar" from here; friends' joins reach this game
+					_open_menu("online", "title")
+				2: _open_menu("load", "title")
+				3: _open_menu("settings", "title")
+				4: _open_menu("controls", "title")
+				5: get_tree().quit()
+		"lobby":
+			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
+		"online":
+			var it := String(_menu_items()[item_i])
+			if it.begins_with("Play with"):
+				_toggle_online_controls()
+			else:
+				match it:
+					"Host a game":
+						if SteamLink.start():
+							_start_online("steamhost")
+						else:
+							Sfx.play_ui("ui_back")
+							_refresh_overlay()
+					"Join a friend":
+						if SteamLink.start():
+							steam_friends = SteamLink.friends_hosting()
+							_open_menu("steam_friends", "online")
+						else:
+							Sfx.play_ui("ui_back")
+							_refresh_overlay()
+					"Back": _menu_back()
+		"steam_friends":
+			if item_i < steam_friends.size():
+				_start_online("steamjoin=%d" % int(steam_friends[item_i][1]))
+			else:
+				_menu_back()
+		"steam_invite":
+			var net := get_node("NetCoop") as NetCoop
+			if item_i < steam_friends.size():
+				net.steam_invite(int(steam_friends[item_i][1]), String(steam_friends[item_i][0]))
+				_open_menu("lobby", "title")
+			else:
+				_menu_back()
 		"pause":
-			match item_i:
-				0: _toggle_pause()
-				1: _open_menu("load", "pause")
-				2: _open_menu("settings", "pause")
-				3: _open_menu("controls", "pause")
-				4:
+			match String(_menu_items()[item_i]):     # by name: the online pause menu has other entries
+				"Resume": _toggle_pause()
+				"Leave to main menu": (get_node("NetCoop") as NetCoop).leave()
+				"Main menu":
+					if is_dirty():
+						_open_menu("menu_confirm", "pause")
+					else:
+						to_main_menu()
+				"Load game": _open_menu("load", "pause")
+				"Settings": _open_menu("settings", "pause")
+				"Controls": _open_menu("controls", "pause")
+				"Quit":
 					if is_dirty():
 						_open_menu("quit_confirm", "pause")
 					else:
@@ -591,12 +752,17 @@ func _menu_accept() -> void:
 				_menu_back()
 			else:
 				get_tree().quit()
+		"menu_confirm":
+			if item_i == 0:
+				_menu_back()
+			else:
+				to_main_menu()
 
 
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm", "settings", "controls":
+		"load", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
@@ -604,7 +770,11 @@ func _menu_back() -> void:
 			var items := _menu_items()
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
-						or (came_from == "controls" and items[i] == "Controls"):
+						or (came_from == "controls" and items[i] == "Controls") \
+						or (came_from == "online" and items[i] == "Play together online") \
+						or (came_from == "steam_friends" and items[i] == "Join a friend") \
+						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
+						or (came_from == "menu_confirm" and items[i] == "Main menu"):
 					menu_sel = i
 			_refresh_overlay()
 		"pause":
@@ -696,8 +866,7 @@ func _settings_adjust(row: int, dir: int) -> void:
 
 func load_slot(slot: int) -> void:
 	SaveGame.pending_load = slot
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	reload_with_loading("Opening your journal entry...")
 
 
 func _apply_load(d: Dictionary) -> void:
@@ -769,6 +938,8 @@ func _menu_entry_at(p: Vector2) -> int:
 
 
 func _input(event: InputEvent) -> void:
+	if menu == "loading":
+		return
 	if event is InputEventMouseMotion and started and not paused:
 		for d in devices:
 			# screen_relative: real mouse pixels. `relative` is scaled by the
@@ -803,9 +974,15 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_settings_adjust(menu_sel, -1)
 						return
+					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
+						_toggle_online_controls()
+						return
 				KEY_RIGHT, KEY_D:
 					if menu == "settings":
 						_settings_adjust(menu_sel, 1)
+						return
+					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
+						_toggle_online_controls()
 						return
 		elif event is InputEventJoypadButton:
 			match (event as InputEventJoypadButton).button_index:
@@ -816,9 +993,13 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_LEFT:
 					if menu == "settings":
 						_settings_adjust(menu_sel, -1)
+					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
+						_toggle_online_controls()
 				JOY_BUTTON_DPAD_RIGHT:
 					if menu == "settings":
 						_settings_adjust(menu_sel, 1)
+					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
+						_toggle_online_controls()
 				JOY_BUTTON_A, JOY_BUTTON_START:
 					if menu == "pause" and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START:
 						_toggle_pause()
@@ -863,7 +1044,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm", "settings", "controls"]:
+				if menu in ["load", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
@@ -1032,7 +1213,7 @@ func _toggle_pause() -> void:
 	paused = not paused
 	overlay.visible = paused
 	if not testing:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused or free_mouse else Input.MOUSE_MODE_CAPTURED
 	get_tree().paused = paused
 	if not paused:
 		pause_note = ""

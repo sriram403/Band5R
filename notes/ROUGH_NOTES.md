@@ -499,6 +499,15 @@ read it before starting something similar.**
   User reported confinement. Boot set testing after the gym mouse capture
   branch. Launches paused and cause sent to the thread handling safe tests.
   Check actual cursor state during startup as well as window placement.
+
+- **2026-12-19, a new GDExtension add-on (GodotSteam).** Assumed: copying `addons/godotsteam` in is enough. Reality:
+  the `Steam` singleton and `SteamMultiplayerPeer` did not exist until an import ran (`.godot/extension_list.cfg` is
+  written then). Fix: `tools/run_game.sh --headless --import` after adding one (Play.bat does it on a fresh clone).
+  Habit: probe a new add-on's classes and methods headless before writing code against it.
+- **2026-12-19, cleaning up test games.** Assumed: stopping processes whose command line contains the check's name
+  only hits the games. Reality: it matched my own shell command too and killed it (the next edit never ran). Fix:
+  match the process NAME too (Godot*, python*). Habit: never kill by a pattern that also appears in the killing command.
+
 - 2026-12-12 #12. A live gym launch without a connected controller opened
   solo. Use the existing test pad connection before checking both views.
   Early live requests sent while the world loaded were discarded at ready.
@@ -2026,3 +2035,7 @@ happened, the fix, and the habit to keep.
 - 2026-12-22. Assumed the test's rushing pumper would still stop in the red after that change. Reality: the overflow fell slower, so it overshot. Fix: it rushes first and ends on steady strokes (ww_rush_to). Habit: when a game number changes, look at once for test players tuned to the old one.
 
 - 2026-12-22. The user finished water works round 3 but had to ask how. Lesson: a new trick is taught by the world, by a small mistake that happens early by itself and shows the effect, which the players later repeat on purpose. Not by a hint on the screen.
+
+- 2026-12-20 PR 8. A lobby survives disconnect, but a new player starts counting inputs from one.
+  Replace the host's remote device for each new session. Steam callbacks outlive the menu, so check
+  the current page before replacing a scene. Both failures reproduced in tools/check_online.gd.

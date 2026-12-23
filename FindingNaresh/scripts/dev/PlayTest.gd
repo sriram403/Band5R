@@ -1296,13 +1296,31 @@ func t_crash() -> void:
 func t_look() -> void:
 	boot.show_title()
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Load game / Settings / Controls / Quit")
+	check(boot._menu_items() == ["New game", "Play together online", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Play together online / Load game / Settings / Controls / Quit")
+	boot.menu_sel = 1
+	boot._menu_accept()
+	check(boot.menu == "online" and boot._menu_items().size() == 4 and boot._menu_items()[0] == "Host a game" and boot._menu_items()[1] == "Join a friend" and boot._menu_items()[3] == "Back", "Play online opens Host / Join / Controls / Back")
+	var ctl0 := NetCoop.saved_controls()
+	boot.menu_sel = 2
+	boot._menu_accept()
+	check(NetCoop.saved_controls() != ctl0 and boot._menu_items()[2].contains(NetCoop.controls_name(NetCoop.saved_controls())), "Controls switches between keyboard + mouse and controller")
+	boot._menu_accept()
+	check(NetCoop.saved_controls() == ctl0, "and back")
+	boot._menu_back()
+	check(boot.menu == "title" and boot._menu_items()[boot.menu_sel] == "Play together online", "Back returns to the title menu on Play online")
 	await shot("title")
 	boot._begin(true)
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
 	check(get_tree().paused, "ESC pauses")
-	check(boot.menu == "pause" and boot._menu_items()[1] == "Load game", "the pause menu offers Resume / Load / Quit")
+	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"], "the pause menu offers Resume / Load / Settings / Controls / Main menu / Quit")
+	boot.story.flags["test_progress"] = true
+	boot.menu_sel = 4
+	boot._menu_accept()
+	check(boot.menu == "menu_confirm", "Main menu with unsaved progress asks first")
+	await tap(KEY_ESCAPE)
+	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Main menu", "ESC keeps playing, back on Main menu")
+	boot.story.flags.erase("test_progress")
 	boot.menu_sel = 1
 	boot._menu_accept()
 	check(boot.menu == "load" and boot._menu_items().size() == SaveGame.SLOTS + 1, "Load game lists the three journal slots")
@@ -1345,7 +1363,7 @@ func t_look() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
 	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 4
+	boot.menu_sel = 5
 	boot._menu_accept()
 	check(boot.menu == "quit_confirm", "quitting with unsaved progress asks first")
 	await tap(KEY_ESCAPE)

@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Online menu joined with the new main menu, 2026-12-23 (branch coop-menu, not in main)
+
+Merge of pc/2026-12-19-online-menu. Title gains "Play together online" (Host a game / Join a friend / Play with / Back);
+lobby, friend lists, Loading and "Main menu" in pause drawn by MenuScreen; long friend lists scroll. Could break: menu
+order (title and pause; the `look` test was changed to match), mouse capture, loads (now through the Loading page).
+Tests: NONE run after the merge. Needed: look, smoke, tools/check_online.gd, pictures of each page, then two PCs.
+
 ## Dec 22. g22 joined into main (the user: A)
 
 14 files clashed, two of them game code (comments in Plant.gd, a guard in
@@ -222,6 +229,46 @@ New crane gym, cab control and rear sling on a truck pivoting about the front ax
 Shared player, Naresh and HUD changes risk foot controls and orders. lift12 passed
 seven steps with both views, test pad only. Original gym and smoke due before review.
 Exit cleanup warnings parked. No workshop or harbour integration yet.
+
+## Online co-op from the title menu, 2026-12-19 (branch pc/2026-12-19-online-menu, the user's ask)
+
+Title menu gains "Play online": Host a game, Join a game, Address (typed, remembered), Controls (keyboard + mouse
+or controller, each PC its own), Back. Picking Host / Join reloads into the online map (NetCoop.menu_mode, like
+`--net=`). Online only: the window you're not in reads no input; the mouse stays free until you click the game
+window, Alt lets it out again; a plugged-in controller no longer swaps devices mid-game. `--freemouse`: never lock
+the mouse. Could break: the title menu order (New game 0, Play online 1, Load 2, Settings 3, Quit 4), mouse capture
+in gyms, the scripted net test. Checked: `look` (menu checks added, 0 failures); host + join driven through the menu on
+the test desktop (both connected, mouse free); `tools/net_test.sh 100` (same numbers as before: P2 walk 13 ms, no
+starved frames).
+
+Lobby (same day): Host / Join lands on an ONLINE LOBBY page (players, status, this PC's address); the host's "Start the game" starts both; "Leave to main menu" (lobby, and the pause menu online in place of Load game) closes the connection and reloads to the title. The other player leaving sends you back to the lobby; a host that can't open the port says so there. --nettest skips the lobby. Checked: both sides driven through lobby / start / leave on the test desktop (PASS); net_test 100 unchanged (P2 walk 13 ms, 0 starved).
+
+P2's button hints (same day): the joiner sends its controls on connecting; the host's RemoteInput words P2's prompts with them (E on keyboard, X on a pad). Checked through the menu both ways (host printed E, then X).
+
+Main menu in the normal pause menu (same day): Resume / Main menu / Load game / Settings / Quit; unsaved progress asks first ("Back to the main menu without saving?"); the pause menu now picks by name. Could break: pause menu order in tests (t_look updated). Checked: look 0 failures; New game -> pause -> Main menu -> title -> New game again PASS.
+
+Steam (same day, the user's ask): GodotSteam GDExtension 4.24 in `FindingNaresh/addons/godotsteam` (Windows 64-bit
+files only; MIT; Valve-signed steam_api64.dll), app 480. `scripts/net/SteamLink.gd` (by name through
+Engine.get_singleton, so a copy without the add-on still runs). Play online: Host with Steam / Join a Steam friend /
+Host by address / Join by address / Address / Controls / Back (picked by name). Steam lobby: friends-only, 2 players;
+host = SteamMultiplayerPeer.create_host on lobby_created, joiner = create_client(lobby owner) on lobby_joined;
+Invite a Steam friend in the lobby; a friend's Steam "Join game" / accepted invite starts the join. Steam starts when
+Play online opens. Could break: the online menu order (tests now by name), the scripted net test (ENet, unchanged).
+Checked: look 0 failures; Steam host on this PC: real lobby + hosting + lobby page + invite list + leave PASS. Not
+checked: a second account joining (needs PC 2, sheet notes/ONLINE_STEAM_TEST.md).
+
+Later the same day: Play online is Host / Join / Controls / Back only (Steam; address only as launch flags);
+Steam's overlay invite window removed; invite list shows every friend with status and updates every 2 s; Loading
+screen before every world rebuild (Host / Join / Main menu / Leave / Load). Checked: look 0 failures, Steam host
+check PASS, Loading screen shot 0.05 s after the pick.
+
+Faster Main menu / Leave (2026-12-19): the ground and the trees, rocks and bushes (with their colliders) are lifted
+out of the old world before a rebuild and put straight into the new one (LevelBuilder.keep_scenery, called from
+Boot.reload_with_loading); the ground's height grid is kept as a copy. Main menu 4.5 s -> 1.1 s, Leave 4.5 s ->
+1.3 s; Host / Join unchanged (3.1 s, the online map). Could break: anything that changes a tree or the ground during
+play would now carry over to the next game (nothing does today); a gym built in between. Checked: kept world equals a
+fresh one (same ground grids, 94 516 colliders, 30 809 pines) after Main menu and after host -> Leave
+(`_local/rebuild_speed.gd`); `look` 0 failures; New game -> Main menu -> New game again PASS.
 
 ## #12 command playground evidence, 2026-12-12
 
@@ -2341,3 +2388,11 @@ RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Be
   1; smoke 23 scenarios, only two frame-rate checks failed on a busy PC. Rerun while ffmpeg ran: split-screen drive 92
   fps, passes; beach at dusk 96 (30 before). Beach and snow drive still to be measured on a quiet PC. One recorded
   walk through the new record_walk.sh still to be tried.
+
+## PR 8 reconnect and Steam invites (2026-12-20)
+
+Reset the host's remote controls, van acknowledgement and delayed sends on disconnect.
+Accept invites only from Play online or Join a friend so an offline game cannot be replaced.
+Risk is losing valid input or blocking a legitimate join. Both rows in ONLINE_STEAM_TEST.md failed before,
+passed after, and failed separately with their plants. Headless localhost walk at 100 ms finished on both
+sides with zero starved frames. Two-PC Steam join and rejoin still need a live test.

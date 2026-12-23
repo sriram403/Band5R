@@ -18,6 +18,7 @@ var _panel: ColorRect
 var _dim: ColorRect
 var _page: Control
 var _rows: Array[Rect2] = []
+var _top := 0                      ## first entry shown of a list too long for the screen
 var _font: SystemFont
 var _bold: SystemFont
 
@@ -72,7 +73,7 @@ func refresh() -> void:
 	add_child(_page)
 	_rows.clear()
 	var h := get_viewport_rect().size.y
-	_dim.visible = boot.started
+	_dim.visible = boot.started or boot.menu == "lobby"
 	var wide := 560.0
 	match String(boot.menu):
 		"title": _title()
@@ -86,6 +87,17 @@ func refresh() -> void:
 		"controls":
 			wide = 1330.0
 			_controls()
+		"online":
+			_list("Play together online", ("Steam: signed in as %s." % SteamLink.my_name()) if SteamLink.ok else "Steam: %s." % SteamLink.why)
+		"steam_friends":
+			_list("Join a friend", "Pick the friend who is hosting." if boot.steam_friends.size() > 0 else "No Steam friend is hosting right now. They appear here by themselves.")
+		"steam_invite":
+			_list("Invite a friend", "The invite arrives in their Steam chat." if boot.steam_friends.size() > 0 else "Your Steam friends list is empty.")
+		"lobby": _lobby()
+		"loading":
+			_text("Loading...", Vector2(72, 150), 44, PALE, true)
+			_text(boot.loading_note, Vector2(74, 215), 19, SOFT, false, 430.0)
+		"menu_confirm": _list("Back to the main menu without saving?", "Everything since your last journal entry will be lost.")
 		"quit_confirm": _list("Quit without saving?", "Everything since your last journal entry will be lost.")
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(wide, h)
@@ -121,7 +133,14 @@ func _rect(r: Rect2, col: Color) -> void:
 
 ## Big entries, one under the other. Returns the y after the last.
 func _entries(items: Array, y: float, off: Array = []) -> float:
+	# a long friend list scrolls: only the entries that fit, the chosen one always among them
+	var fit := maxi(1, int((get_viewport_rect().size.y - 90.0 - y) / 54.0))
+	_top = clampi(_top, maxi(0, boot.menu_sel - fit + 1), maxi(0, boot.menu_sel))
+	_top = mini(_top, maxi(0, items.size() - fit))
 	for i in items.size():
+		if i < _top or i >= _top + fit:
+			_rows.append(Rect2())
+			continue
 		var sel: bool = i == boot.menu_sel
 		var r := Rect2(72, y, 440, 52)
 		if sel:
@@ -162,6 +181,16 @@ func _list(head: String, note: String) -> void:
 		y = 350.0
 	_entries(boot._menu_items(), y)
 	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
+
+
+## Online, before the start: who is here, what we wait for.
+func _lobby() -> void:
+	_text("Online lobby", Vector2(72, 92), 44, PALE, true)
+	var tags := RegEx.create_from_string("\\[[^\\]]*\\]")      # the status carries text colours; this menu has its own
+	var note := tags.sub((boot.get_node("NetCoop") as NetCoop).lobby_status(), "", true)
+	_text(note, Vector2(74, 164), 19, SOFT, false, 430.0)
+	_entries(boot._menu_items(), 400)
+	_foot("Up / Down  choose      Enter / A  select")
 
 
 func _load() -> void:

@@ -37,6 +37,14 @@ var test_mode := false
 var capture := false                 ## --netcapture: save the window as JPG frames (the video)
 var other := 0                       ## the other game's peer id
 var connected := false
+var in_lobby := false                ## the lobby page is up (waiting for the other player / the host's Start)
+var failed := false                  ## the joiner couldn't reach the host
+var lobby_note := ""                 ## why we're back in the lobby ("The other player left.")
+var fail_reason := ""                ## why the connection couldn't open (shown in the lobby)
+var use_steam := false               ## through Steam (SteamLink) instead of an address
+var steam_lobby := 0                 ## the Steam lobby we made / joined
+var _steam_target := 0               ## the joiner: the friend's lobby to join
+var invite_note := ""                ## "Invite sent to ..." on the lobby page
 var me := 0                          ## my player index: host 0, joiner 1
 
 var _out: Array = []                 ## [due, method, args] packets held back by the fake lag
@@ -114,11 +122,68 @@ var _frame_n := 0
 var _frames_dir := ""
 
 
+## Set by the title menu's "Play online" (Boot._start_online) before the scene reloads: "host" or "join=<ip>".
+## Static, so it survives the reload; it stands in for the `--net=` launch flag.
+static var menu_mode := ""
+const PREFS_FILE := "user://online.cfg"      ## the online menu's choices: the address to join, the controls
+const RELEASE_KEY := KEY_ALT                  ## lets the mouse out of the window (a click puts it back)
+
+
 static func wanted() -> String:
+	if menu_mode == "off":
+		return ""                    # left an online game: back to the title menu, whatever the launch flags said
+	if menu_mode != "":
+		return menu_mode.get_slice("=", 0)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--net="):
 			return a.get_slice("=", 1)
 	return ""
+
+
+static func _pref(key: String, fallback: String) -> String:
+	var c := ConfigFile.new()
+	c.load(PREFS_FILE)
+	return str(c.get_value("online", key, fallback))
+
+
+static func _set_pref(key: String, value: String) -> void:
+	var c := ConfigFile.new()
+	c.load(PREFS_FILE)
+	c.set_value("online", key, value)
+	c.save(PREFS_FILE)
+
+
+## The last address typed in "Join a game" (this PC by default).
+static func saved_address() -> String:
+	return _pref("address", "127.0.0.1")
+
+
+static func save_address(a: String) -> void:
+	_set_pref("address", a)
+
+
+## What this PC's player plays with online: "kbm" (keyboard + mouse) or "pad" (a controller). `--netinput=` overrides.
+static func saved_controls() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--netinput="):
+			return a.get_slice("=", 1)
+	return _pref("controls", "kbm")
+
+
+static func save_controls(c: String) -> void:
+	_set_pref("controls", c)
+
+
+static func controls_name(c: String) -> String:
+	return "Controller" if c == "pad" else "Keyboard + mouse"
+
+
+## This PC's player's device, as chosen in the menu. A controller: the first one plugged in.
+static func make_local_device() -> InputDevice:
+	if saved_controls() == "pad":
+		var pads := Input.get_connected_joypads()
+		return InputDevice.gamepad(pads[0] if pads.size() > 0 else 0)
+	return InputDevice.keyboard()
 
 
 static func now() -> float:
@@ -139,11 +204,17 @@ func sim_now() -> float:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for a in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if menu_mode != "" and menu_mode != "off":
+		args.append("--net=" + menu_mode)
+	for a in args:
 		if a.begins_with("--net="):
 			var parts := a.substr(6).split("=")
-			is_host = parts[0] == "host"
-			if not is_host and parts.size() > 1 and parts[1] != "":
+			is_host = parts[0] in ["host", "steamhost"]
+			use_steam = parts[0].begins_with("steam")
+			if parts[0] == "steamjoin" and parts.size() > 1:
+				_steam_target = int(parts[1])
+			elif not is_host and parts.size() > 1 and parts[1] != "":
 				join_ip = parts[1]
 		elif a.begins_with("--lag="):
 			lag_ms = float(a.substr(6))
@@ -158,6 +229,8 @@ func _ready() -> void:
 			van_mode = "interp"
 	jitter_ms = lag_ms * 0.1
 	me = 0 if is_host else 1
+	if not test_mode and not boot.free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the mouse is yours until you click into this window
 	_list_things()
 	_setup_devices()
 	_setup_view()
@@ -189,18 +262,107 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_gone)
 	multiplayer.connected_to_server.connect(func(): _on_peer_connected(1))
-	multiplayer.connection_failed.connect(func(): _note("connection failed"))
-	var peer := _make_peer()
-	if peer == null:
-		_note("could not open the connection")
-		return
-	multiplayer.multiplayer_peer = peer
+	multiplayer.connection_failed.connect(func():
+		_note("connection failed")
+		failed = true
+		boot._refresh_overlay())
+	if use_steam:
+		if SteamLink.start():
+			_steam_begin()
+		else:
+			_open_failed(SteamLink.why)
+			return
+	else:
+		var peer := _make_peer()
+		if peer == null:
+			_open_failed("another game on this PC is already hosting" if is_host else "could not open the connection")
+			return
+		multiplayer.multiplayer_peer = peer
 	if test_mode:
 		script_node = load("res://scripts/net/NetScript.gd").new()
 		script_node.name = "NetScript"
 		script_node.set("net", self)
 		add_child(script_node)
-	_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, PORT, int(lag_ms)])
+	if use_steam:
+		_note("%s through Steam" % ("hosting" if is_host else "joining lobby %d" % _steam_target))
+	else:
+		_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, PORT, int(lag_ms)])
+	if not test_mode:
+		in_lobby = true                 # the scripted test plays straight away
+		boot.enter_lobby()
+
+
+func _open_failed(reason: String) -> void:
+	_note("could not open the connection: " + reason)
+	failed = true
+	fail_reason = reason
+	if not test_mode:
+		in_lobby = true
+		boot.enter_lobby()
+
+
+# --- Steam (SteamLink): a friends-only lobby; its owner is the host, the joiner connects to the owner's Steam ID ---
+
+func _steam_begin() -> void:
+	var st := SteamLink.steam()
+	if is_host:
+		st.connect("lobby_created", _on_steam_lobby_created)
+		st.call("createLobby", SteamLink.LOBBY_FRIENDS_ONLY, 2)
+	else:
+		st.connect("lobby_joined", _on_steam_lobby_joined)
+		st.call("joinLobby", _steam_target)
+
+
+func _on_steam_lobby_created(result: int, lobby_id: int) -> void:
+	if result != SteamLink.RESULT_OK:
+		_open_failed("Steam could not make a lobby (result %d)" % result)
+		return
+	steam_lobby = lobby_id
+	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
+	var err: int = peer.call("create_host", 0)
+	if err != OK:
+		_open_failed("Steam could not host (%s)" % error_string(err))
+		return
+	multiplayer.multiplayer_peer = peer
+	_note("Steam lobby %d ready" % lobby_id)
+	boot._refresh_overlay()
+
+
+func _on_steam_lobby_joined(lobby_id: int, _permissions: int, _locked: bool, response: int) -> void:
+	if response != SteamLink.ENTER_SUCCESS:
+		_open_failed("could not join the lobby (it may be full or closed; Steam code %d)" % response)
+		return
+	steam_lobby = lobby_id
+	var owner := int(SteamLink.steam().call("getLobbyOwner", lobby_id))
+	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
+	var err: int = peer.call("create_client", owner, 0)
+	if err != OK:
+		_open_failed("Steam could not connect (%s)" % error_string(err))
+		return
+	multiplayer.multiplayer_peer = peer
+	_note("in Steam lobby %d, connecting to %s" % [lobby_id, SteamLink.name_of(owner)])
+	boot._refresh_overlay()
+
+
+## Invite a friend into our Steam lobby: they get it in Steam chat; accepting it brings them in.
+func steam_invite(friend_id: int, friend_name: String) -> void:
+	if steam_lobby == 0:
+		return
+	var sent := bool(SteamLink.steam().call("inviteUserToLobby", steam_lobby, friend_id))
+	invite_note = ("Invite sent to %s. They accept it in Steam chat with the game open (or pick Play online > Join)." % friend_name) if sent else "Steam could not send the invite to %s." % friend_name
+	print("[steam] invite to %s (%d): %s" % [friend_name, friend_id, "sent" if sent else "FAILED"])
+
+
+func _exit_tree() -> void:
+	if use_steam and SteamLink.ok:
+		var st := SteamLink.steam()
+		if st.is_connected("lobby_created", _on_steam_lobby_created):
+			st.disconnect("lobby_created", _on_steam_lobby_created)
+		if st.is_connected("lobby_joined", _on_steam_lobby_joined):
+			st.disconnect("lobby_joined", _on_steam_lobby_joined)
+		if steam_lobby != 0:
+			st.call("leaveLobby", steam_lobby)
+			steam_lobby = 0
 
 
 ## THE SEAM (see the header): the one place that picks the connection. Swap ENet for a Steam peer here.
@@ -216,12 +378,112 @@ func _make_peer() -> MultiplayerPeer:
 func _on_peer_connected(id: int) -> void:
 	other = id
 	connected = true
+	lobby_note = ""
 	_note("connected to peer %d" % id)
+	if not is_host and local_dev != null:
+		send(&"rx_event", ["p2_controls", local_dev.kind])   # the host writes Player 2's hints with these buttons
+	boot._refresh_overlay()
 
 
 func _on_peer_gone(_id: int) -> void:
 	connected = false
+	_out.clear()
+	_last_due = 0.0
+	if is_host and not Plant.on("stale_rejoin"):
+		# The next joiner starts packet and press counts from one.
+		_reset_remote()
 	_note("the other game left")
+	if test_mode:
+		return
+	# back to the lobby: the host can wait for a player to join again, the joiner can only leave
+	lobby_note = "Player 2 left the game." if is_host else "The host left the game."
+	in_lobby = true
+	boot.enter_lobby()
+
+
+# --- the lobby ------------------------------------------------------------------------
+
+## The lobby page's lines (Boot draws them): who's here and what we're waiting for.
+func lobby_status() -> String:
+	var you := "[color=#ffcf6b](you)[/color]"
+	var here := "[color=#7dff9a]joined[/color]"
+	var waiting := "[color=#aaaaaa]waiting...[/color]"
+	var p1 := "Player 1 (host)   " + (you if is_host else here)
+	var p2 := "Player 2   " + (you if not is_host else (here if connected else waiting))
+	if use_steam and SteamLink.ok:
+		var other_name := _other_steam_name()
+		p1 = "Player 1 (host)   %s  %s" % [SteamLink.my_name() if is_host else other_name, you if is_host else here]
+		p2 = "Player 2   %s  %s" % [SteamLink.my_name() if not is_host else other_name, you if not is_host else (here if connected else waiting)]
+	var line := ""
+	if failed:
+		line = "Could not %s: %s. Leave and try again." % ["start hosting" if is_host else "join", fail_reason if fail_reason != "" else "no answer from the host" + ("" if use_steam else " at " + join_ip)]
+	elif is_host and use_steam and steam_lobby == 0:
+		line = "Making a Steam lobby..."
+	elif is_host:
+		line = "Player 2 is here. Start when you're both ready." if connected else "Waiting for Player 2 to join..."
+	elif lobby_note != "" and not connected:
+		line = "Leave to go back to the main menu."
+	else:
+		line = "Connected. Waiting for the host to start." if connected else ("Joining through Steam ..." if use_steam else "Connecting to %s ..." % join_ip)
+	var note := "[color=#ff9a6b]%s[/color]\n" % lobby_note if lobby_note != "" else ""
+	var addr := ""
+	if is_host and use_steam:
+		addr = "\n[color=#aaaaaa]Invite a friend below, or they open Play online > Join.[/color]"
+		if invite_note != "":
+			addr += "\n[color=#7dff9a]%s[/color]" % invite_note
+	elif is_host:
+		addr = "\n[color=#aaaaaa]Your friend joins with this PC's address: %s (same Wi-Fi), 127.0.0.1 on this PC.[/color]" % _lan_address()
+	return "%s%s\n%s\n\n%s%s" % [note, p1, p2, line, addr]
+
+
+func _other_steam_name() -> String:
+	if not connected or multiplayer.multiplayer_peer == null or not multiplayer.multiplayer_peer.has_method("get_steam_id_for_peer_id"):
+		return ""
+	return SteamLink.name_of(int(multiplayer.multiplayer_peer.call("get_steam_id_for_peer_id", other)))
+
+
+func lobby_items() -> Array:
+	if is_host and use_steam:
+		return ["Start the game", "Invite a friend", "Leave to main menu"]
+	return ["Start the game", "Leave to main menu"] if is_host else ["Leave to main menu"]
+
+
+func lobby_pick(i: int) -> void:
+	match String(lobby_items()[i]):
+		"Start the game":
+			if not connected:
+				Sfx.play_ui("ui_back")       # nobody to play with yet
+				return
+			send(&"rx_event", ["lobby_start", null])
+			_start_play()
+		"Invite a friend":
+			boot.steam_friends = SteamLink.friends_to_invite()
+			boot._open_menu("steam_invite", "lobby")
+		_:
+			leave()
+
+
+func _start_play() -> void:
+	in_lobby = false
+	lobby_note = ""
+	boot.leave_lobby()
+
+
+## Back to the title menu without quitting: close the connection and reload as the normal game.
+func leave() -> void:
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	menu_mode = "off"
+	Boot.gym_request = ""
+	boot.reload_with_loading("Back to the main menu...")
+
+
+static func _lan_address() -> String:
+	for a in IP.get_local_addresses():
+		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."):
+			return a
+	return "(not found)"
 
 
 func _note(s: String) -> void:
@@ -270,20 +532,26 @@ func _keep_collision(n: Node) -> void:
 		_keep_collision(c)
 
 
+func _reset_remote() -> void:
+	remote = RemoteInput.new()
+	remote.net = self
+	boot.devices[1] = remote
+	boot.players[1].dev = remote
+	boot.players[1].net_hold = false
+	_van_q = 0
+
+
 func _setup_devices() -> void:
 	if is_host:
-		remote = RemoteInput.new()
-		remote.net = self
-		boot.devices[1] = remote
-		boot.players[1].dev = remote
-		if test_mode:
-			var s := ScriptInput.new()
-			boot.devices[0] = s
-			boot.players[0].dev = s
+		_reset_remote()
+		# the host plays Player 1 with what the menu chose (or the test script)
+		var h: InputDevice = ScriptInput.new() if test_mode else make_local_device()
+		boot.devices[0] = h
+		boot.players[0].dev = h
 		local_dev = boot.devices[0]
 	else:
-		# the joiner plays Player 2 with its own keyboard (or the test script)
-		var d: InputDevice = ScriptInput.new() if test_mode else InputDevice.keyboard()
+		# the joiner plays Player 2 with what the menu chose (or the test script)
+		var d: InputDevice = ScriptInput.new() if test_mode else make_local_device()
 		boot.devices[1] = d
 		boot.players[1].dev = d
 		boot.devices[0].active = false
@@ -399,6 +667,13 @@ func rx_pong(t: float) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rx_event(what: String, data: Variant) -> void:
+	if what == "lobby_start" and not is_host:
+		_start_play()
+		return
+	if what == "p2_controls" and is_host and remote != null:
+		remote.shown_kind = int(data)
+		_note("Player 2 plays with %s" % ("keyboard + mouse" if remote.shown_kind == InputDevice.Kind.KBM else "a controller"))
+		return
 	if script_node != null and script_node.has_method("on_event"):
 		script_node.on_event(what, data)
 
@@ -426,7 +701,47 @@ func _physics_process(delta: float) -> void:
 		_van_tick(rec, delta)
 
 
+## Only the window you're in plays (two games on one PC): when this window loses focus, its player stops reading
+## the keyboard / controller / mouse, and starts fresh when you come back. The test script plays in the background.
+var _had_focus := true
+
+
+func _watch_focus() -> void:
+	if test_mode or local_dev == null:
+		return
+	# plays only in the window you're in, and not while a menu (the lobby, pause) is up
+	var focus := DisplayServer.window_is_focused() and boot.menu == ""
+	if focus == _had_focus:
+		return
+	_had_focus = focus
+	if focus:
+		local_dev.take_over()
+	else:
+		local_dev.kept.clear()
+		local_dev.active = false
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The mouse starts free: a click in the game window locks it in (that click does nothing else); Alt lets it out
+## again (to click the other game's window). A free mouse never turns the camera.
+func _input(event: InputEvent) -> void:
+	if test_mode or boot.free_mouse:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and boot.menu == "":
+		get_viewport().set_input_as_handled()     # a free mouse passing over the window doesn't turn the camera
+		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == RELEASE_KEY:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE \
+			and not get_tree().paused and boot.menu == "":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()     # this click only takes the mouse back: no throw
+
+
 func _process(delta: float) -> void:
+	_watch_focus()
 	_flush()
 	_ping_t -= delta
 	if connected and _ping_t <= 0.0:
