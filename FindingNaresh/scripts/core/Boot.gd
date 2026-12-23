@@ -50,12 +50,19 @@ const SENS_STEPS := [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1, 2.5]
 var mouse_sens := 1.0
 var settings := GameSettings.new()   ## the Settings menu's values (user://settings.cfg)
 var map_state: MapState
-## Menu shown on the overlay: "title", "load", "settings", "pause", "quit_confirm" or "".
+## Menu shown on the overlay: "title", "load", "save", "settings", "pause", "quit_confirm" or "".
 var menu := "title"
 var menu_sel := 0
 var menu_from := "title"          ## where "Back" in the load list returns to
 var _saved_sig := ""              ## story signature at the last save/load/new game
 var story: Story
+var save_note := ""               ## what the Save page says: saved, not saved, or why it can't be now
+var save_ask := -1                 ## the full slot that waits for a second press before it is written over
+var _curtain: ColorRect            ## the loading page's black, going slowly off the live game (open_curtain)
+var _curtain_t := 0.0
+const CURTAIN_HOLD := 0.3          ## the game's first pictures come in jerks: behind the black
+const CURTAIN_S := 2.0
+static var _opened := false        ## the first title of this start has been shown
 var _explore_t := 0.0
 ## A line shown on the pause screen until it is resumed (a controller dropped out).
 var pause_note := ""
@@ -197,6 +204,9 @@ func _ready() -> void:
 		settings.apply_sound()
 	if menu == "title" and not started:
 		show_title()
+		if not _opened:
+			open_curtain()
+		_opened = true
 	if net_mode != "":
 		var net := NetCoop.new()
 		net.name = "NetCoop"
@@ -419,6 +429,7 @@ func show_title() -> void:
 		sv.name = "TitleViewport"
 		sv.msaa_3d = viewports[0].msaa_3d
 		sv.screen_space_aa = viewports[0].screen_space_aa
+		sv.scaling_3d_scale = viewports[0].scaling_3d_scale
 		sv.positional_shadow_atlas_size = 2048
 		title_view.add_child(sv)
 		title_cam = Camera3D.new()
@@ -437,6 +448,36 @@ func show_title() -> void:
 	_glide = -1.0
 	_title_frame(0.0)
 	_refresh_overlay()
+
+
+## From the loading page to the title: its black stays, behind the menu's words, and fades off the running game.
+func open_curtain() -> void:
+	_drop_curtain()
+	_curtain = ColorRect.new()
+	_curtain.name = "Curtain"
+	_curtain.color = Color.BLACK
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_curtain)
+	move_child(_curtain, overlay.get_index())
+	_curtain_t = 0.0
+	_curtain_frame(0.0)
+
+
+func _curtain_frame(delta: float) -> void:
+	_curtain_t += minf(delta, 0.05)          # a long first frame must not swallow the fade
+	var open := smoothstep(0.0, 1.0, (_curtain_t - CURTAIN_HOLD) / CURTAIN_S)
+	_curtain.modulate.a = 1.0 - open
+	overlay.show_panel(open)
+	if open >= 1.0:
+		_drop_curtain()
+
+
+func _drop_curtain() -> void:
+	if _curtain != null:
+		_curtain.queue_free()
+		_curtain = null
+	overlay.show_panel(1.0)
 
 
 ## Where the title camera stands: the yard, the van on the right of the menu.
@@ -524,6 +565,8 @@ func _process(_delta: float) -> void:
 
 	if title_view != null and title_view.visible:
 		_title_frame(_delta)
+	if _curtain != null:
+		_curtain_frame(_delta)
 	if not started:
 		return
 
@@ -605,6 +648,7 @@ func _begin(at_once := false) -> void:
 
 func _in_game() -> void:
 	_glide = -1.0
+	_drop_curtain()
 	started = true
 	menu = ""
 	if title_view != null:
@@ -641,8 +685,8 @@ func _menu_items() -> Array:
 			return out
 		"pause":
 			if has_node("NetCoop"):
-				return ["Resume", "Settings", "Controls", "Leave to main menu", "Quit"]
-			return ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"]
+				return ["Resume", "Save game", "Settings", "Controls", "Leave to main menu", "Quit"]
+			return ["Resume", "Save game", "Load game", "Settings", "Controls", "Main menu", "Quit"]
 		"lobby":
 			return (get_node("NetCoop") as NetCoop).lobby_items()
 		"settings":
@@ -652,7 +696,7 @@ func _menu_items() -> Array:
 			return out
 		"controls":
 			return ["Back"]
-		"load":
+		"load", "save":
 			var out := []
 			for i in SaveGame.SLOTS:
 				out.append(SaveGame.summary(i))
@@ -669,8 +713,16 @@ func _menu_move(dir: int) -> void:
 	var n := _menu_items().size()
 	if n > 0:
 		menu_sel = wrapi(menu_sel + dir, 0, n)
+		_unask()
 		Sfx.play_ui("ui_move")
 		_refresh_overlay()
+
+
+## Moving off a full slot takes back the first press.
+func _unask() -> void:
+	if save_ask >= 0:
+		save_ask = -1
+		save_note = ""
 
 
 func _menu_accept() -> void:
@@ -731,6 +783,10 @@ func _menu_accept() -> void:
 						_open_menu("menu_confirm", "pause")
 					else:
 						to_main_menu()
+				"Save game":
+					save_note = save_block()
+					save_ask = -1
+					_open_menu("save", "pause")
 				"Load game": _open_menu("load", "pause")
 				"Settings": _open_menu("settings", "pause")
 				"Controls": _open_menu("controls", "pause")
@@ -749,6 +805,11 @@ func _menu_accept() -> void:
 				_menu_back()
 			elif SaveGame.exists(item_i):
 				load_slot(item_i)
+		"save":
+			if item_i >= SaveGame.SLOTS:
+				_menu_back()
+			else:
+				save_slot(item_i)
 		"controls":
 			_menu_back()
 		"quit_confirm":
@@ -766,7 +827,7 @@ func _menu_accept() -> void:
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
+		"load", "save", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
@@ -775,6 +836,7 @@ func _menu_back() -> void:
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
 						or (came_from == "controls" and items[i] == "Controls") \
+						or (came_from == "save" and items[i] == "Save game") \
 						or (came_from == "online" and items[i] == "Play together online") \
 						or (came_from == "steam_friends" and items[i] == "Join a friend") \
 						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
@@ -868,6 +930,43 @@ func _settings_adjust(row: int, dir: int) -> void:
 	_refresh_overlay()
 
 
+## Why the game can't be saved this moment, or "" when it can.
+func save_block() -> String:
+	if has_node("NetCoop"):
+		return "An online game can't be saved."
+	if gym != "":
+		return "This is a practice map. Only the real journey can be saved."
+	var wheels := false
+	for w in camper.get_children():
+		if w is VehicleWheel3D and w.is_in_contact():
+			wheels = true
+	if not wheels and camper.linear_velocity.length() > 2.0:
+		return "Can't save right now: the van is in the air. Let it land first."
+	for p in players:
+		if p.seat == null and not p.is_on_floor() and absf(p.velocity.y) > 2.0:
+			return "Can't save right now: Player %d is in the air. Land first." % (p.index + 1)
+	return ""
+
+
+## The Save page: write this slot. A full one asks first (press again).
+func save_slot(slot: int) -> void:
+	var no := save_block()
+	if no != "":
+		save_note = no
+		save_ask = -1
+	elif SaveGame.exists(slot) and save_ask != slot:
+		save_note = "Slot %d already holds a save. Press again to write over it." % (slot + 1)
+		save_ask = slot
+	else:
+		save_ask = -1
+		if SaveGame.write(self, slot):
+			mark_saved()
+			save_note = "Saved in slot %d, %s." % [slot + 1, SaveGame.when(slot)]
+		else:
+			save_note = "NOT saved: the file could not be written. Is the disk full?"
+	_refresh_overlay()
+
+
 func load_slot(slot: int) -> void:
 	SaveGame.pending_load = slot
 	reload_with_loading("Opening your journal entry...")
@@ -905,6 +1004,7 @@ func _menu_mouse(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if i >= 0 and i != menu_sel:
 			menu_sel = i
+			_unask()
 			Sfx.play_ui("ui_move")
 			_refresh_overlay()
 		return
@@ -1048,7 +1148,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite"]:
+				if menu in ["load", "save", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
