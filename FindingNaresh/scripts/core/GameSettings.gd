@@ -119,6 +119,8 @@ func apply_graphics(boot: Node) -> void:
 		else:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			sun.directional_shadow_max_distance = 120.0
+	for p in boot.players:
+		p.flashlight.shadow_enabled = shadows != 2
 	# the level's environment, and each player's copy of it (Mood makes one per camera)
 	var envs: Array[Environment] = []
 	var we := world.get_node_or_null("Environment") as WorldEnvironment

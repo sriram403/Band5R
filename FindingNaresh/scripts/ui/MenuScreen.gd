@@ -7,6 +7,7 @@ extends Control
 ## is under the mouse; Boot does the rest. On the title the live game stands
 ## behind it. Black, white, and red only on the entry you are on.
 
+const START := preload("res://scripts/core/Start.gd")      ## the loading page: the title's words are its words
 const RED := Color(0.86, 0.12, 0.16)
 const INK := Color(0.045, 0.045, 0.055, 0.86)
 const PALE := Color(0.96, 0.96, 0.97)
@@ -28,16 +29,14 @@ func _init(b: Node) -> void:
 	name = "Overlay"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = _face(400)
-	_bold = _face(700)
+	_font = START.face(400)
+	_bold = START.face(700)
 
 
-static func _face(weight: int) -> SystemFont:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial", "sans-serif"])
-	f.font_weight = weight
-	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	return f
+## The dark strip behind the entries, 0..1: it comes with the game behind it, not before.
+func show_panel(k: float) -> void:
+	if _panel != null:
+		_panel.modulate.a = k
 
 
 func _ready() -> void:
@@ -73,12 +72,13 @@ func refresh() -> void:
 	add_child(_page)
 	_rows.clear()
 	var h := get_viewport_rect().size.y
-	_dim.visible = boot.started or boot.menu == "lobby"
+	# in Settings the game beside the page stays undimmed: every change is seen as it is made
+	_dim.visible = (boot.started or boot.menu == "lobby") and boot.menu != "settings"
 	var wide := 560.0
 	match String(boot.menu):
 		"title": _title()
-		"pause": _list("Paused", boot.pause_note)
-		"load":
+		"pause": _list("Paused", boot.pause_note if boot.pause_note != "" else _last_save())
+		"load", "save":
 			wide = 760.0
 			_load()
 		"settings":
@@ -97,8 +97,8 @@ func refresh() -> void:
 		"loading":
 			_text("Loading...", Vector2(72, 150), 44, PALE, true)
 			_text(boot.loading_note, Vector2(74, 215), 19, SOFT, false, 430.0)
-		"menu_confirm": _list("Back to the main menu without saving?", "Everything since your last journal entry will be lost.")
-		"quit_confirm": _list("Quit without saving?", "Everything since your last journal entry will be lost.")
+		"menu_confirm": _list("Back to the main menu without saving?", "Everything since your last save will be lost.")
+		"quit_confirm": _list("Quit without saving?", "Everything since your last save will be lost.")
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(wide, h)
 
@@ -160,9 +160,7 @@ func _foot(t: String) -> void:
 
 func _title() -> void:
 	var h := get_viewport_rect().size.y
-	_text("FINDING", Vector2(70, 92), 74, PALE, true)
-	_text("NARESH", Vector2(70, 164), 74, PALE, true)
-	_text("Bessi and the 5 Roses", Vector2(74, 262), 22, SOFT)
+	START.words(_page)
 	_entries(boot._menu_items(), 350)
 	# who plays with what
 	var pad: bool = boot.devices.size() > 1 and boot.devices[1].kind == InputDevice.Kind.PAD
@@ -193,9 +191,19 @@ func _lobby() -> void:
 	_foot("Up / Down  choose      Enter / A  select")
 
 
+func _last_save() -> String:
+	var i := SaveGame.newest()
+	return "Not saved yet." if i < 0 else "Last save: %s, slot %d." % [SaveGame.when(i), i + 1]
+
+
+## Load game and Save game: the same three slots.
 func _load() -> void:
-	_text("Load game", Vector2(72, 92), 44, PALE, true)
-	_text("Entries you wrote in the travel journal.", Vector2(74, 156), 19, SOFT)
+	var saving: bool = boot.menu == "save"
+	_text("Save game" if saving else "Load game", Vector2(72, 92), 44, PALE, true)
+	var note := "Pick a save to go on from." if SaveGame.newest() >= 0 else "No saves yet. Save from the pause menu while you play."
+	if saving:
+		note = boot.save_note if boot.save_note != "" else "Pick a slot to save in."
+	_text(note, Vector2(74, 156), 19, PALE if saving and boot.save_note != "" else SOFT, saving and boot.save_note != "")
 	var items: Array = boot._menu_items()
 	var y := 226.0
 	for i in items.size():
@@ -205,7 +213,16 @@ func _load() -> void:
 		var empty: bool = slot and not SaveGame.exists(i)
 		if sel:
 			_rect(Rect2(72, y + 8, 5, r.size.y - 16), RED)
-		_text(String(items[i]), Vector2(96, y + (18 if slot else 10)), 22, Color(FAINT, 0.7) if empty else (PALE if sel else SOFT), sel, 580.0)
+		var col := Color(FAINT, 0.7) if empty and not (saving and sel) else (PALE if sel else SOFT)
+		if slot and not empty:
+			var m := SaveGame.meta(i)
+			_text("Slot %d   %s" % [i + 1, m.get("place", "can't be read")], Vector2(96, y + 5), 22, col, sel)
+			_text(SaveGame.when(i), Vector2(436, y + 7), 19, col, sel, 240.0, true)
+			var goal := _text(String(m.get("objective", "")), Vector2(96, y + 34), 16, FAINT, false, 580.0)
+			goal.autowrap_mode = TextServer.AUTOWRAP_OFF
+			goal.clip_text = true
+		else:
+			_text("Slot %d   empty" % (i + 1) if slot else String(items[i]), Vector2(96, y + (18 if slot else 10)), 22, col, sel)
 		_rows.append(r)
 		y += r.size.y + 10.0
 	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
@@ -235,7 +252,7 @@ func _settings() -> void:
 				_text(">", Vector2(692, y + 5), 21, SOFT, true)
 		_rows.append(Rect2(72, y, 656, 38))
 		y += 39.0
-	_foot("Left / Right  change      Esc / B  back      Saved as you change them")
+	_foot("Left / Right  change      Esc / B  back      Every change shows at once")
 
 
 ## [what, keyboard and mouse, controller]. Checked against the real bindings

@@ -5,7 +5,6 @@ extends Node
 ## Name no game class here except GameSettings: each one named is read before the page can show.
 
 const GAME := "res://scenes/Main.tscn"
-const PICTURE := "res://scenes/boot_picture.png"      ## the same picture the engine opens with (project.godot, boot_splash)
 const RED := Color(0.86, 0.12, 0.16)
 const LINE := Rect2(74, 330, 300, 4)                  ## where the red mark runs, under the name
 const MARK := 60.0
@@ -47,7 +46,31 @@ func _for_a_player() -> bool:
 	return true
 
 
-## The page: the picture, a red mark and one line of words.
+static func face(weight: int) -> SystemFont:
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial", "sans-serif"])
+	f.font_weight = weight
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	return f
+
+
+## The game's name. The title menu (ui/MenuScreen.gd) draws it with this too, so the words
+## stand still when the menu takes over from this page (the user, 2026-12-23).
+static func words(on: Control) -> void:
+	for w in [["FINDING", Vector2(70, 92), 74, Color(0.96, 0.96, 0.97), 700],
+			["NARESH", Vector2(70, 164), 74, Color(0.96, 0.96, 0.97), 700],
+			["Bessi and the 5 Roses", Vector2(74, 262), 22, Color(0.74, 0.75, 0.78), 400]]:
+		var l := Label.new()
+		l.text = w[0]
+		l.position = w[1]
+		l.add_theme_font_override("font", face(w[4]))
+		l.add_theme_font_size_override("font_size", w[2])
+		l.add_theme_color_override("font_color", w[3])
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		on.add_child(l)
+
+
+## The page: the game's name, a red mark and one line of words.
 static func page() -> Control:
 	var p := Control.new()
 	p.name = "StartPage"
@@ -56,17 +79,7 @@ static func page() -> Control:
 	back.color = Color.BLACK
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.add_child(back)
-	var pic := TextureRect.new()
-	pic.texture = load(PICTURE)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
-	p.add_child(pic)
-	var under := ColorRect.new()         # the picture's own still mark gives way to the moving one
-	under.color = Color.BLACK
-	under.position = LINE.position - Vector2(4, 4)
-	under.size = LINE.size + Vector2(8, 8)
-	p.add_child(under)
+	words(p)
 	var mark := ColorRect.new()
 	mark.name = "Mark"
 	mark.color = RED
@@ -77,9 +90,7 @@ static func page() -> Control:
 	note.name = "Note"
 	note.text = "Loading..."
 	note.position = Vector2(74, 350)
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial", "sans-serif"])
-	note.add_theme_font_override("font", f)
+	note.add_theme_font_override("font", face(400))
 	note.add_theme_font_size_override("font_size", 22)
 	note.add_theme_color_override("font_color", Color(0.74, 0.75, 0.78))
 	p.add_child(note)

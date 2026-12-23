@@ -1292,6 +1292,116 @@ func t_crash() -> void:
 	check(c.global_transform.basis.y.y > 0.9, "R puts the van back on its wheels")
 
 
+## List 5, points 1-3: the loading page's words stand still and its black fades off the running game; Save game in the
+## pause menu; settings change the running game while it is paused. Real keys.
+func t_l5_start() -> void:
+	for i in SaveGame.SLOTS:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path(i)))
+	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
+	var had_cfg := FileAccess.file_exists(GameSettings.PATH)
+	# 1: the same words in the same place, the black goes slowly, never back
+	boot.show_title()
+	boot.open_curtain()
+	var page: Control = (load("res://scripts/core/Start.gd") as GDScript).page()
+	boot.overlay.add_child(page)
+	page.visible = false
+	var same := 0
+	for a in page.get_children():
+		for b in boot.overlay._page.get_children():
+			if a is Label and b is Label and a.text == b.text:
+				var fa: SystemFont = a.get_theme_font("font")
+				var fb: SystemFont = b.get_theme_font("font")
+				if a.global_position.is_equal_approx(b.global_position) and a.get_theme_font_size("font_size") == b.get_theme_font_size("font_size") \
+						and fa.font_weight == fb.font_weight and fa.font_names == fb.font_names \
+						and a.get_theme_color("font_color") == b.get_theme_color("font_color"):
+					same += 1
+	page.queue_free()
+	check(same == 3, "the loading page's three lines stand in the same place, size, font and colour in the menu (%d)" % same)
+	check(boot._curtain != null and boot._curtain.modulate.a > 0.98 and boot._curtain.get_index() < boot.overlay.get_index(), "the menu starts on the loading page's black, its words in front")
+	await shot("l5_start_black")
+	var t0 := clk()
+	var last := 1.0
+	var steady := true
+	var half := false
+	while boot._curtain != null and el_ms(t0) < 9000.0:
+		steady = steady and boot._curtain.modulate.a <= last + 0.001
+		last = boot._curtain.modulate.a
+		if not half and last < 0.5:
+			half = true
+			await shot("l5_start_half")
+		await get_tree().process_frame
+	check(boot._curtain == null and half and steady and el_ms(t0) > 1200.0, "the black fades slowly off the game (%.1f s)" % (el_ms(t0) / 1000.0))
+	await shot("l5_start_open")
+	boot._begin(true)
+	# 2: Esc, down, Enter, Enter
+	await wait(0.5)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_DOWN)
+	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Save game", "Save game stands right under Resume")
+	await tap(KEY_ENTER)
+	check(boot.menu == "save" and boot.save_note == "", "it opens the three slots, nothing in the way: '%s'" % boot.save_note)
+	await tap(KEY_ENTER)
+	check(SaveGame.exists(0) and boot.save_note.begins_with("Saved in slot 1, today") and not boot.is_dirty(), "one press saves and says so: %s" % boot.save_note)
+	await shot("l5_start_saved")
+	var wrote := FileAccess.get_file_as_string(SaveGame.path(0))
+	camper().fuel += 1.0
+	await tap(KEY_ENTER)
+	check(boot.save_note.contains("Press again") and FileAccess.get_file_as_string(SaveGame.path(0)) == wrote, "a full slot asks first")
+	await tap(KEY_ENTER)
+	check(FileAccess.get_file_as_string(SaveGame.path(0)) != wrote and boot.save_note.begins_with("Saved"), "the second press writes over it")
+	camper().fuel -= 1.0
+	var at: Vector3 = p2().global_position
+	boot._toggle_pause()
+	await place_player(p2(), at + Vector3.UP * 9.0, 0.0)
+	await wait(0.6)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	check(boot.save_note.contains("Player 2 is in the air") and not SaveGame.exists(1), "in the air it says why it can't: %s" % boot.save_note)
+	await shot("l5_start_cant")
+	await tap(KEY_ESCAPE)
+	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Save game", "Esc goes back to the pause menu")
+	await shot("l5_start_pause")
+	# 3: each row, by the right-arrow key, while the game stands paused behind the page
+	await tap(KEY_DOWN)
+	await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	check(boot.menu == "settings" and not boot.overlay._dim.visible, "Settings leaves the game beside it undimmed")
+	var sun := boot.world.get_node("Sun") as DirectionalLight3D
+	var env := (boot.world.get_node("Environment") as WorldEnvironment).environment
+	var vp: SubViewport = boot.viewports[0]
+	var look := func() -> Array:
+		return [[vp.msaa_3d, vp.screen_space_aa, sun.directional_shadow_max_distance, env.ssao_enabled], [vp.msaa_3d, vp.screen_space_aa],
+			[sun.shadow_enabled, sun.directional_shadow_max_distance], env.ssao_enabled, vp.scaling_3d_scale, env.adjustment_brightness, p1().cam.fov,
+			boot.settings.frame_limit, boot.settings.fullscreen, boot.devices[0].look_sensitivity, boot.settings.pad_sens, boot.devices[0].invert_y,
+			AudioServer.get_bus_volume_db(0)]
+	for row in 13:
+		var was: Array = look.call()
+		var k := KEY_LEFT if row in [4, 12] else KEY_RIGHT          # these two start at their top
+		await tap(k)
+		check(str(look.call()[row]) != str(was[row]), "%s changes the running game at once" % boot._settings_rows()[row][0])
+		if row == 5:
+			await shot("l5_start_settings")
+		await tap(KEY_RIGHT if k == KEY_LEFT else KEY_LEFT)
+		await tap(KEY_DOWN)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_ESCAPE)
+	boot.settings = GameSettings.new()
+	boot.settings.apply_graphics(boot)
+	if had_cfg:
+		var f := FileAccess.open(GameSettings.PATH, FileAccess.WRITE)
+		f.store_string(cfg_before)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
+	boot.settings.load_file()
+	boot.mouse_sens = boot.settings.mouse_sens
+	boot._apply_kbm_owner()
+	boot._set_layout(boot.layout)
+
+
 ## Screens and places that only need looking at.
 func t_look() -> void:
 	boot.show_title()
@@ -1313,15 +1423,15 @@ func t_look() -> void:
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
 	check(get_tree().paused, "ESC pauses")
-	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"], "the pause menu offers Resume / Load / Settings / Controls / Main menu / Quit")
+	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Save game", "Load game", "Settings", "Controls", "Main menu", "Quit"], "the pause menu offers Resume / Save / Load / Settings / Controls / Main menu / Quit")
 	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 4
+	boot.menu_sel = 5
 	boot._menu_accept()
 	check(boot.menu == "menu_confirm", "Main menu with unsaved progress asks first")
 	await tap(KEY_ESCAPE)
 	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Main menu", "ESC keeps playing, back on Main menu")
 	boot.story.flags.erase("test_progress")
-	boot.menu_sel = 1
+	boot.menu_sel = 2
 	boot._menu_accept()
 	check(boot.menu == "load" and boot._menu_items().size() == SaveGame.SLOTS + 1, "Load game lists the three journal slots")
 	await tap(KEY_ESCAPE)
@@ -1331,7 +1441,7 @@ func t_look() -> void:
 	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
 	var had_cfg := FileAccess.file_exists(GameSettings.PATH)
 	var old := [boot.settings.anti_aliasing, boot.settings.shadows, boot.settings.ambient_shading, boot.settings.fullscreen]
-	boot.menu_sel = 2
+	boot.menu_sel = 3
 	boot._menu_accept()
 	check(boot.menu == "settings" and boot._menu_items()[-1] == "Back", "Settings opens from the pause menu")
 	await shot("settings")
@@ -1363,7 +1473,7 @@ func t_look() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
 	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 5
+	boot.menu_sel = 6
 	boot._menu_accept()
 	check(boot.menu == "quit_confirm", "quitting with unsaved progress asks first")
 	await tap(KEY_ESCAPE)

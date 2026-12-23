@@ -1,7 +1,7 @@
 class_name SaveGame
 extends RefCounted
 
-## Manual saves, written from the van's travel journal (one Memory Rose each).
+## Manual saves, written from the pause menu, or from the van's travel journal (one Memory Rose each).
 ## A save is one JSON file per slot under user:// (MPG/appdata on this machine),
 ## holding everything needed to put the world back: players, the van and its
 ## cargo, loose items, the paper map, story progress, fragments and puzzles.
@@ -37,20 +37,66 @@ static func read(slot: int) -> Dictionary:
 
 ## One line for menus: "Slot 1 - Pump House Road - get coolant - 14:02".
 static func summary(slot: int) -> String:
-	var d := read(slot)
-	if d.is_empty():
+	var m := meta(slot)
+	if m.is_empty():
 		return "Slot %d  -  empty" % (slot + 1)
-	var m: Dictionary = d.get("meta", {})
 	return "Slot %d  -  %s  -  %s  -  %s" % [slot + 1, m.get("place", "?"), m.get("objective", "?"), m.get("saved_at", "?")]
 
 
+## What a slot says about itself (place, objective, saved_at); {} for an empty or unreadable one.
+## Kept until the file changes: the menus ask on every key, and a save is a big file.
+static var _metas := {}
+
+static func meta(slot: int) -> Dictionary:
+	if not exists(slot):
+		return {}
+	var stamp := FileAccess.get_modified_time(path(slot))
+	if not _metas.has(slot) or _metas[slot][0] != stamp:
+		var d := read(slot)
+		var m := {}
+		if not d.is_empty():
+			m = {"place": "?", "objective": "?", "saved_at": "?"}
+			m.merge(d.get("meta", {}), true)
+		_metas[slot] = [stamp, m]
+	return _metas[slot][1]
+
+
+## "today, 2:02 pm" or "21 Dec, 2:02 pm".
+static func when(slot: int) -> String:
+	var at := String(meta(slot).get("saved_at", ""))
+	if at.length() < 16:
+		return "time unknown"
+	var hour := int(at.substr(11, 2))
+	var clock := "%d:%s %s" % [(hour + 11) % 12 + 1, at.substr(14, 2), "am" if hour < 12 else "pm"]
+	if at.left(10) == Time.get_date_string_from_system():
+		return "today, " + clock
+	const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+	return "%d %s, %s" % [int(at.substr(8, 2)), MONTHS[clampi(int(at.substr(5, 2)), 1, 12) - 1], clock]
+
+
+## The slot written last, or -1 with no save at all.
+static func newest() -> int:
+	var best := -1
+	for i in SLOTS:
+		if not meta(i).is_empty() and (best < 0 or String(meta(i)["saved_at"]) > String(meta(best)["saved_at"])):
+			best = i
+	return best
+
+
+## True only when the whole save is on the disk: written beside the old one, read back, then put in its place.
 static func write(boot: Node, slot: int) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
-	var f := FileAccess.open(path(slot), FileAccess.WRITE)
+	var text := JSON.stringify(collect(boot), "  ")
+	var fresh := path(slot) + ".new"
+	var f := FileAccess.open(fresh, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(collect(boot), "  "))
-	return true
+	f.store_string(text)
+	f.close()
+	if FileAccess.get_file_as_string(fresh) != text:
+		return false
+	_metas.erase(slot)
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(fresh), ProjectSettings.globalize_path(path(slot))) == OK
 
 
 static func _mood(boot: Node) -> float:
