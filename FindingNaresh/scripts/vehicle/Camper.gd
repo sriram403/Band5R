@@ -78,8 +78,8 @@ var _mirror_frame := 0
 var _mirror_env: Environment = null
 const MIRROR_FOLLOWS: Array[StringName] = [&"ambient_light_energy", &"adjustment_saturation", &"adjustment_brightness",
 	&"fog_light_color", &"fog_depth_begin", &"fog_depth_end", &"fog_density", &"fog_sky_affect", &"fog_height", &"fog_height_density"]
-const NAV_MIDDLE := [Vector3(0.02, 1.72, -2.52), Vector3(-18, 22, 0)]
-const NAV_ASIDE := [Vector3(0.50, 1.66, -2.40), Vector3(-14, 62, 0)]
+const NAV_MIDDLE := [Vector3(0.02, 1.735, -2.52), Vector3(-18, 22, 0)]
+const NAV_ASIDE := [Vector3(0.50, 1.735, -2.415), Vector3(-14, 62, 0)]
 ## Starts low on purpose: the lamp comes on around Last Fuel, where the pumps
 ## are dead but cans are lying about - the first refuel teaches the cans.
 var fuel := 26.0
@@ -586,6 +586,7 @@ func _build_interior() -> void:
 	_nav = nav
 	nav.add_child(Build.box(Vector3(0.40, 0.25, 0.04), ToonMat.make(Color(0.16, 0.17, 0.20), 0.01), Vector3.ZERO, Vector3.ZERO, "Bezel"))
 	nav.add_child(Build.box(Vector3(0.36, 0.21, 0.01), ToonMat.flat(Color(0.05, 0.13, 0.14)), Vector3(0, 0, 0.021), Vector3.ZERO, "Glass"))
+	nav.add_child(Build.cyl(0.012, 0.06, ToonMat.make(Color(0.16, 0.17, 0.20), 0.0), Vector3(0, -0.135, -0.01), Vector3.ZERO, 10, "Foot"))      # stands on the dash (top 1.60)
 	var navlabel := Build.label3d("", Vector3(0, 0, 0.03), Vector3.ZERO, 0.040, Color(0.50, 0.98, 0.82))
 	navlabel.outline_size = 0
 	nav.add_child(navlabel)
@@ -596,7 +597,7 @@ func _build_interior() -> void:
 	# players can also aim at it; side cab areas activate only when battery < 35%.
 	var charger := Node3D.new()
 	charger.name = "PhoneCharger"
-	charger.position = Vector3(0.0, 1.56, -2.42)
+	charger.position = Vector3(0.0, 1.56, -2.36)      # on the dash face (z -2.37), over the switches, under the nav
 	g.add_child(charger)
 	var usb_dark := ToonMat.make(Color(0.12, 0.13, 0.15), 0.008)
 	var usb_metal := ToonMat.make(Color(0.68, 0.70, 0.74), 0.008, 0.4)
@@ -604,13 +605,15 @@ func _build_interior() -> void:
 	charger.add_child(Build.cyl(0.022, 0.06, usb_dark, Vector3(0.0, 0.0, 0.015), Vector3(90, 0, 0), 10, "PlugBody"))
 	_charger_led = Build.sphere(0.009, ToonMat.flat(Color(0.24, 0.95, 0.44)), Vector3(0.0, 0.018, 0.045), Vector3.ONE, "ChargerLED")
 	charger.add_child(_charger_led)
-	# Small coiled black USB cord resting on the dash beside the socket
+	# Small coiled black USB cord hung flat on the dash face beside the socket
 	var cord := TorusMesh.new()
-	cord.inner_radius = 0.032
-	cord.outer_radius = 0.046
+	cord.inner_radius = 0.024
+	cord.outer_radius = 0.036
 	cord.rings = 14
 	cord.ring_segments = 6
-	charger.add_child(Build.node(cord, usb_dark, Transform3D(Basis(), Vector3(0.11, 0.01, 0.04)), "UsbCord"))
+	charger.add_child(Build.node(cord, usb_dark, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.11, -0.005, -0.002)), "UsbCord"))
+	charger.add_child(Build.cyl(0.005, 0.058, usb_dark, Vector3(0.049, -0.005, -0.002), Vector3(0, 0, 90), 8, "UsbLead"))
+	charger.add_child(Build.cyl(0.005, 0.03, usb_metal, Vector3(0.11, 0.013, 0.0), Vector3(90, 0, 0), 8, "UsbPeg"))
 	var wire_fn := func(a: Area3D) -> void:
 		a.set_meta("phone_charger", true)
 		a.set_meta("tag_name", "the van charger")
@@ -621,12 +624,12 @@ func _build_interior() -> void:
 		a.set_meta("callback", func(p):
 			if p.phone_battery < 0.35 and not p.phone_charging:
 				p.start_phone_charging(self))
-	var dash_area := Build.interact_area(Vector3(0.22, 0.12, 0.14), Vector3(0.04, 0.03, 0.03), "", func(_p): pass, "PhoneChargerDash")
+	var dash_area := Build.interact_area(Vector3(0.22, 0.10, 0.10), Vector3(0.04, 0.04, 0.0), "", func(_p): pass, "PhoneChargerDash")
 	wire_fn.call(dash_area)
 	charger.add_child(dash_area)
 	for side_i in [-1.0, 1.0]:
 		var side_area := Build.interact_area(Vector3(0.85, 1.40, 0.90),
-			Vector3(side_i * 1.38, -0.06, -0.52), "", func(_p): pass,
+			Vector3(side_i * 1.38, -0.06, -0.58), "", func(_p): pass,
 			"PhoneChargerSideL" if side_i < 0.0 else "PhoneChargerSideR")
 		wire_fn.call(side_area)
 		side_area.collision_layer = 0
@@ -986,7 +989,7 @@ func _apply_grip() -> void:
 	var mul := lerpf(1.0, WET_GRIP, wet)
 	for i in _wheels.size():
 		var dry := 3.1 if i < 2 else 3.6
-		if i == flat_index() and tyre_flat:
+		if i == flat_index() and tyre_flat and tyre.hub != "wheel":
 			dry = 0.7 if wheel_off else 1.0
 		_wheels[i].wheel_friction_slip = dry * mul
 
@@ -1337,7 +1340,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# steering wheel is pulled round in their hands. Less lock at speed: no roll.
 	# With no spare left it can be nursed on: slow, pulling, but it goes where you steer.
 	var rim: bool = tyre_flat and not wheel_off and tyre.on_the_rim()
-	var dragged := tyre_flat and not wheel_off and flat_drags and not rim
+	var bad: bool = tyre_flat and tyre.hub != "wheel"      # a good wheel on loose nuts drives, until it comes off
+	var dragged := bad and not wheel_off and flat_drags and not rim
 	var to_flat := -1.0 if flat_index() == 0 else 1.0      # our steering: + is right
 	if dragged and speed > 0.15:
 		var pull := lerpf(FLAT_LOCK, 0.05, clampf((speed - FLAT_CRAWL) / 7.0, 0.0, 1.0))
@@ -1345,7 +1349,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	else:
 		_steer = move_toward(_steer, target, rate * lock * delta)
 	# Godot's `steering` is positive-left; our input is positive-right.
-	steering = -_steer + (0.055 if wheel_off and speed > 2.0 else 0.0) - (0.055 * to_flat if tyre_flat and not wheel_off and not dragged and speed > 0.5 else 0.0)
+	steering = -_steer + (0.055 if bad and wheel_off and speed > 2.0 else 0.0) - (0.055 * to_flat if bad and not wheel_off and not dragged and speed > 0.5 else 0.0)
 
 	# engine
 	var out := 0.0
@@ -1357,7 +1361,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 			out = -REVERSE_FORCE * brake_in
 	# Measured: positive engine_force pushes this rig toward +Z, but the van's
 	# nose is -Z, so drive forces are negated here rather than flipping the mesh.
-	if tyre_flat:
+	if bad:
 		out *= 0.52
 	if dragged:
 		out *= clampf(1.0 - speed / FLAT_CRAWL, 0.0, 1.0)
@@ -1365,6 +1369,11 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 		out *= clampf(2.0 - speed * 2.0 / RIM_TOP, 0.0, 1.0)
 	if attack != null:
 		out *= attack.power()
+	if tyre.dug_in:              # down on the bare hub: it stops here, whatever the pedals say
+		if speed < 0.4 and throttle_in < 0.01 and brake_in < 0.01:
+			tyre.dug_in = false
+		else:
+			out = 0.0
 	engine_force = -out
 
 	var b := 0.0
@@ -1378,6 +1387,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 		b += IDLE_DRAG
 	if dragged:
 		b += lerpf(3.0, FLAT_BRAKE, clampf((speed - FLAT_CRAWL) / 1.0, 0.0, 1.0))
+	if tyre.dug_in:
+		b = maxf(b, FLAT_BRAKE)
 	# Drive-away: pulling off (or reversing) with the engine running lets the
 	# handbrake off. Otherwise it holds, and nothing else does: no hidden
 	# auto-hold, so a van left with it off rolls down any slope.
@@ -1895,7 +1906,7 @@ func _update_nav_screen(delta: float) -> void:
 
 ## World position of the dashboard phone charger socket (used for charging distance check).
 func phone_charger_anchor() -> Vector3:
-	return _body_root.global_transform * Vector3(0.0, 1.56, -2.42)
+	return _body_root.global_transform * Vector3(0.0, 1.56, -2.36)
 
 
 ## Enable cab-side charger reach areas only when at least one player needs a charge (< 35%).

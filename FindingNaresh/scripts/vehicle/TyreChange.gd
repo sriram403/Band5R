@@ -55,6 +55,10 @@ var _work_nut := -1
 var _work_t := 0.0
 var _flat_roll := 0.0
 var _missing_t := 0.0
+var dug_in := false            ## the wheel just came off: the bare hub drags the van to a stop
+var warned := false            ## it wobbles and rattles on loose nuts
+var _loose_run := 0.0          ## m driven on nuts that are not all tight
+var _rattle := 0.0
 
 
 func setup(van: Camper) -> void:
@@ -228,8 +232,8 @@ func _take(p, item) -> void:
 		item.reset_physics_interpolation()
 
 
-func _press_wheel(_p) -> void:
-	pull_wheel()
+func _press_wheel(p) -> void:
+	pull_wheel(p)
 
 
 ## The very nut this player looks at, if the brace can turn it now, or -1. Looking
@@ -272,8 +276,7 @@ func _held_wheel_use(p, item, dt: float, first: bool) -> void:
 	if can_fit(item):
 		fit_wheel(p, item)
 	elif item.kind == "wheel_brace" and can_pull():
-		p.drop_held()
-		pull_wheel()
+		pull_wheel(p)
 	elif _can_place(item):
 		place_jack()
 
@@ -361,18 +364,105 @@ func turn_nut(k: int, dt: float) -> void:
 	_changed()
 
 
-func pull_wheel() -> void:
+## Off the hub and into this player's hands; a brace they held goes down beside them.
+func pull_wheel(p) -> void:
 	if not can_pull():
 		return
+	if p.held != null:
+		var tool: Carryable = p.held
+		p.drop_held()
+		var beside := _ground(c.global_transform * Vector3(side() * 1.75, 0.0, -Camper.WHEELBASE + 0.95))
+		tool.global_transform = Transform3D(c.global_basis.orthonormalized(), beside + Vector3.UP * 0.06)
+		tool.linear_velocity = Vector3.ZERO
+		tool.angular_velocity = Vector3.ZERO
+		tool.reset_physics_interpolation()
 	hub = "empty"
 	var w := SpareWheel.make_flat()
 	w.name = "FlatWheel"
 	get_tree().get_first_node_in_group("world_root").add_child(w)
-	var at := _ground(c.global_transform * Vector3(side() * 1.95, 0.0, -Camper.WHEELBASE - 1.25))
-	w.global_transform = Transform3D(c.global_basis.orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5), at + Vector3.UP * 0.30)
+	w.global_transform = _off_hub(0.40)
 	w.reset_physics_interpolation()
+	p.pick_up(w)
 	Sfx.play3d("hit_soft", wheel_centre(), 0.0)
 	_changed()
+
+
+## A loose wheel's place `out` m outside the hub, its outer face (+Z) away from the van.
+func _off_hub(out: float) -> Transform3D:
+	var b := c.global_basis.orthonormalized()
+	return Transform3D(b * Basis(Vector3.UP, side() * PI * 0.5), wheel_centre() + b.x * side() * out)
+
+
+## Driving on nuts that are not all tight: with some tight it wobbles and rattles
+## first, then the wheel comes off. The fewer that hold, the sooner.
+func _run_loose(delta: float, speed: float) -> void:
+	warned = false
+	if not active or hub == "empty" or raised > 0.0 or nuts.max() <= 0.0:
+		_loose_run = 0.0
+		return
+	if speed < 0.5 or c.freeze:
+		return
+	_loose_run += speed * delta
+	var tight := 0
+	for u in nuts:
+		if u <= 0.0:
+			tight += 1
+	var last := 4.0 + 8.0 * tight        # m
+	if _loose_run >= last:
+		_come_off()
+		return
+	if _loose_run < last * 0.3:
+		return
+	warned = true
+	var worse := _loose_run / last
+	var holder := c._wheel_meshes[c.flat_index()]
+	holder.global_basis = Basis(c.global_basis.z.normalized(), sin(_loose_run * 4.5) * 0.10 * worse) * holder.global_basis
+	_rattle += speed * delta
+	if _rattle > 0.7:
+		_rattle = 0.0
+		Sfx.play3d("hit_metal", wheel_centre(), lerpf(-10.0, 0.0, worse), 0.15, 1.2)
+		c.apply_impulse(c.global_basis.y * 200.0 * worse, wheel_centre() - c.global_position)
+
+
+## The wheel runs on ahead by itself, the van goes down on the hub. Its nuts drop
+## out there, so it can all be put back on.
+func _come_off() -> void:
+	var was_flat := hub == "flat"
+	var w := SpareWheel.make_flat() if was_flat else SpareWheel.make_van_wheel()
+	w.name = "LostWheel"
+	get_tree().get_first_node_in_group("world_root").add_child(w)
+	w.global_transform = _off_hub(0.32)
+	w.reset_physics_interpolation()
+	if c.wheel_off:                      # the ramp's own wheel once more
+		var ramp := get_tree().get_first_node_in_group("ramp_jump")
+		if ramp != null:
+			ramp.set("van_wheel", w)
+	var v := c.linear_velocity
+	v.y = 0.0
+	w.roll_off(v.normalized() * maxf(v.length() * (0.7 if was_flat else 1.1), 3.5), c)
+	var at := wheel_centre()
+	hub = "empty"
+	nuts.fill(1.0)
+	_fall.fill(0.0)
+	_piled = false
+	_loose_run = 0.0
+	dug_in = true
+	Sfx.play3d("bang", at, 4.0)
+	Sfx.play3d("hit_metal_heavy", at, 2.0)
+	Hearing.emit(at, Hearing.DOOR, "thump")
+	c.apply_impulse(Vector3.DOWN * 700.0, at - c.global_position)
+	print("[tyre] the loose wheel came off at %.1f m/s" % c.linear_velocity.length())
+	_changed()
+
+
+## The bare hub scraping along the road.
+func _scrape(delta: float, speed: float) -> void:
+	if not dug_in or speed < 0.6:
+		return
+	_rattle += delta
+	if _rattle > 0.16:
+		_rattle = 0.0
+		Sfx.play3d("hit_metal_heavy", wheel_centre(), clampf(-10.0 + speed, -10.0, 0.0), 0.2, 0.8)
 
 
 func fit_wheel(p, item) -> void:
@@ -486,6 +576,7 @@ func stage() -> int:
 ## Camper's flat was changed from outside (a puncture, a load, the menu, Naresh).
 func sync() -> void:
 	if not c.tyre_flat:
+		dug_in = false
 		if active or raised > 0.0:
 			if raised > 0.0:
 				_settle()
@@ -508,6 +599,7 @@ func sync() -> void:
 ## The wheel torn off by the ramp, whatever was going on before.
 func torn_off() -> void:
 	active = false
+	dug_in = false
 
 
 ## Both tools on their clamps (new ones if they are lost).
@@ -568,6 +660,8 @@ func tick(delta: float, speed: float) -> void:
 		_pose_spot()
 		var gap := (c._body_root.global_transform * Vector3(jack_side * 0.98, POINT_Y, JACK_Z)).y - _spot_at.y
 		jack.call("pose", gap - (0.0 if raised > 0.0 else 0.03), raised * TURNS * TAU)
+	_run_loose(delta, speed)
+	_scrape(delta, speed)
 	_place_areas()
 	_draw_nuts(delta, speed)
 	if active and hub == "flat" and speed > 0.6:
@@ -681,7 +775,8 @@ func _draw_nuts(delta: float, speed: float) -> void:
 			continue
 		# off: down to the little heap beside the wheel (new ones wait in your pocket)
 		node.visible = _piled and not c.wheel_off
-		_fall[k] = minf(1.0, _fall[k] + delta / 0.35)
+		if _piled:                       # lost on the road: they drop out where the van stops
+			_fall[k] = minf(1.0, _fall[k] + delta / 0.35)
 		var from := seat.origin + out * 0.06
 		var at := from.lerp(_pile[k], _fall[k])
 		at.y = lerpf(from.y, _pile[k].y, _fall[k] * _fall[k])
@@ -714,6 +809,7 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary, old_stage: int) -> void:
 	active = false
 	raised = 0.0
+	dug_in = false
 	spare_out = false
 	flat_on_back = bool(d.get("flat_on_back", false))
 	sync()
