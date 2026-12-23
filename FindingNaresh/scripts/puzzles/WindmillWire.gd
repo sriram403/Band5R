@@ -21,6 +21,11 @@ var _lamps: Array = []           ## [MeshInstance3D head, OmniLight3D]
 var _lamp_off: Material
 var _lamp_on: Material
 var _window: MeshInstance3D
+var _door: StaticBody3D          ## the switch house's door leaf, on its hinge
+var _door_open := false
+var _door_move: Tween
+var _door_settle := false        ## stopped swinging: solid once nobody stands in it
+var _door_lamp: MeshInstance3D   ## over the door, lit once there is power
 var _window_off: Material
 var _window_on: Material
 var _hum: NoiseLoop
@@ -47,9 +52,9 @@ func setup(world: Node3D, hut_xf: Transform3D, cable_from: Vector3, gate_post: V
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 30120
 	_build_hut(hut_xf, rng)
-	var hut_top: Vector3 = hut_xf * Vector3(0.6, 2.9, 0.9)
+	var hut_top: Vector3 = hut_xf * Vector3(2.0, 3.25, 0.9)
 	# the cable along the ground from the leg's foot to the switch house's back
-	var back: Vector3 = hut_xf * Vector3(0, 0.15, 1.3)
+	var back: Vector3 = hut_xf * Vector3(0.6, 0.15, 1.95)
 	_ground_cable(cable_from, back)
 	# poles from the switch house to the gate, never quite in a line
 	var main: Array = [hut_top]
@@ -112,6 +117,7 @@ func _length(pts: Array) -> float:
 ## The fan has caught the wind: light up the switch house and send the spark.
 func power_on() -> void:
 	_window.material_override = _window_on
+	_door_lamp.material_override = _lamp_on
 	_hum.target = 0.6
 	_spark_d = 0.0
 	_gate_done = false
@@ -123,6 +129,7 @@ func set_on_now() -> void:
 	on = true
 	_spark_d = -1.0
 	_window.material_override = _window_on
+	_door_lamp.material_override = _lamp_on
 	_hum.target = 0.6
 	for i in _lamps.size():
 		_light(i, true, false)
@@ -134,6 +141,8 @@ func reset() -> void:
 	_gate_done = false
 	if _window:
 		_window.material_override = _window_off
+		_door_lamp.material_override = _lamp_off
+		_swing_door(false, true)
 		_hum.target = 0.0
 	for i in _lamps.size():
 		_light(i, false, false)
@@ -148,6 +157,8 @@ func set_dial(power: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _door_settle:
+		_settle_door()
 	if _spark_d < 0.0:
 		return
 	var before := _spark_d
@@ -379,29 +390,121 @@ func _ground_cable(a: Vector3, b: Vector3) -> void:
 		prev = p
 
 
-func _build_hut(xf: Transform3D, rng: RandomNumberGenerator) -> void:
+## E on the door: it swings on its hinge, outwards, and lets people pass
+## while it moves. `now`: there at once (a fresh start).
+func _swing_door(open: bool, now := false) -> void:
+	_door_open = open
+	_door.get_node("Handle").set_meta("prompt", ("Close" if open else "Open") + " the switch house door")
+	if _door_move != null:
+		_door_move.kill()
+		_door_move = null
+	var to := deg_to_rad(105.0) if open else 0.0
+	if now:
+		_door.rotation.y = to
+		_door.collision_layer = 1
+		_door_settle = false
+		return
+	_door.collision_layer = 0
+	_door_settle = false
+	_door_move = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_door_move.tween_property(_door, "rotation:y", to, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_door_move.tween_callback(func(): _door_settle = true)
+	Sfx.play3d("door_open" if open else "door_close", _door.global_position + Vector3.UP, -4.0)
+
+
+func _settle_door() -> void:
+	for p in get_tree().get_nodes_in_group("player"):
+		var at := _door.global_transform.affine_inverse() * (p as Node3D).global_position
+		if at.x > -0.4 and at.x < 1.4 and absf(at.z) < 0.42 and absf(at.y) < 2.2:
+			return
+	_door_settle = false
+	_door.collision_layer = 1
+
+
+## The switch house: a room you can walk into (it was a solid block with a
+## painted-on door). Front wall at z -1.2, doorway x -1.1 to -0.1. The lookout
+## puzzle's picture board stands on the roof ("board_at").
+func _build_hut(xf: Transform3D, _rng: RandomNumberGenerator) -> void:
 	var hut := Node3D.new()
 	hut.name = "SwitchHouse"
 	hut.transform = xf
+	hut.set_meta("board_at", Vector3(-0.1, 3.75, -1.05))
 	add_child(hut)
-	var brick := ToonMat.make(Color(0.62, 0.36, 0.28), 0.012)
-	var roofm := ToonMat.make(Color(0.30, 0.32, 0.35), 0.012)
-	var doorm := ToonMat.make(Color(0.24, 0.35, 0.30), 0.012)
-	hut.add_child(Build.solid_box(Vector3(2.6, 2.4, 2.4), brick, Vector3(0, 1.2, 0), Vector3.ZERO, "Walls"))
-	# a low brick base where the ground slopes, so it never floats
-	hut.add_child(Build.box(Vector3(2.8, 0.8, 2.6), ToonMat.make(Color(0.5, 0.45, 0.4), 0.012), Vector3(0, -0.25, 0), Vector3.ZERO, "Plinth"))
-	hut.add_child(Build.box(Vector3(3.0, 0.15, 2.9), roofm, Vector3(0, 2.5, 0.05), Vector3(-4, 0, 0), "Roof"))
-	hut.add_child(Build.box(Vector3(0.9, 1.9, 0.06), doorm, Vector3(-0.55, 0.95, -1.22), Vector3.ZERO, "Door"))
-	hut.add_child(Build.box(Vector3(0.12, 0.16, 0.08), ToonMat.make(Color(0.75, 0.62, 0.2), 0.006), Vector3(-0.2, 1.0, -1.26), Vector3.ZERO, "Padlock"))
-	_window_off = ToonMat.make(Color(0.18, 0.22, 0.26), 0.008)
-	_window_on = ToonMat.make(Color(1.0, 0.85, 0.5), 0.008, 0.9, Color(1.0, 0.75, 0.35) * 2.0)
-	_window = Build.box(Vector3(0.7, 0.5, 0.05), _window_off, Vector3(1.3, 1.5, -0.3), Vector3(0, 90, 0), "Window")
+	var wall := ToonMat.make(Color(0.86, 0.86, 0.88), 0.012)
+	var grey := ToonMat.make(Color(0.55, 0.56, 0.59), 0.01)
+	var coal := ToonMat.make(Color(0.17, 0.17, 0.19), 0.01)
+	var steel := ToonMat.make(Color(0.72, 0.73, 0.76), 0.006)
+	var s := Node3D.new()
+	s.name = "Shell"
+	hut.add_child(s)
+	# floor and plinth in one, then walls 0.16 thick round the doorway
+	s.add_child(Build.solid_box(Vector3(3.8, 0.9, 3.2), grey, Vector3(0.5, -0.39, 0.3), Vector3.ZERO, "Plinth"))
+	for w in [[Vector3(0.2, 2.4, 0.16), Vector3(-1.2, 1.2, -1.12)], [Vector3(2.4, 2.4, 0.16), Vector3(1.1, 1.2, -1.12)],
+			[Vector3(1.0, 0.32, 0.16), Vector3(-0.6, 2.24, -1.12)], [Vector3(3.6, 2.4, 0.16), Vector3(0.5, 1.2, 1.72)],
+			[Vector3(0.16, 2.4, 2.68), Vector3(-1.22, 1.2, 0.3)], [Vector3(0.16, 2.4, 2.68), Vector3(2.22, 1.2, 0.3)]]:
+		s.add_child(Build.solid_box(w[0], wall, w[1], Vector3.ZERO, "Wall"))
+	s.add_child(Build.solid_box(Vector3(4.0, 0.14, 3.5), coal, Vector3(0.5, 2.47, 0.3), Vector3.ZERO, "Roof"))
+	# the doorway: a dark frame standing proud, a sloped step up to it, worn pale
+	for fx in [-1.15, -0.05]:
+		s.add_child(Build.box(Vector3(0.1, 2.1, 0.24), coal, Vector3(fx, 1.05, -1.14), Vector3.ZERO, "Frame"))
+	s.add_child(Build.box(Vector3(1.2, 0.1, 0.24), coal, Vector3(-0.6, 2.11, -1.14), Vector3.ZERO, "FrameTop"))
+	s.add_child(Build.solid_box(Vector3(1.5, 0.3, 1.1), steel, Vector3(-0.6, -0.17, -1.72), Vector3(-11, 0, 0), "Step"))
+	# the lamp over the door on its bracket, under a tin shade
+	s.add_child(Build.box(Vector3(0.05, 0.05, 0.3), coal, Vector3(-0.6, 2.37, -1.33), Vector3.ZERO, "LampArm"))
+	s.add_child(Build.cone(0.19, 0.13, coal, Vector3(-0.6, 2.33, -1.48), Vector3.ZERO, 10, "LampShade"))
+	_door_lamp = Build.sphere(0.09, _lamp_off, Vector3(-0.6, 2.23, -1.48), Vector3.ONE, "DoorLamp")
+	hut.add_child(_door_lamp)
+	# the board's frame on the roof, and the post the wire leaves from
+	for bx in [-0.8, 0.6]:
+		s.add_child(Build.box(Vector3(0.09, 2.2, 0.09), coal, Vector3(bx, 3.6, -0.9), Vector3.ZERO, "BoardPost"))
+		s.add_child(Build.box(Vector3(0.06, 1.7, 0.06), coal, Vector3(bx, 3.2, -0.3), Vector3(-45, 0, 0), "BoardStay"))
+	s.add_child(Build.cyl(0.05, 0.75, coal, Vector3(2.0, 2.87, 0.9), Vector3.ZERO, 8, "WirePost"))
+	s.add_child(Build.cyl(0.09, 0.16, steel, Vector3(2.0, 3.18, 0.9), Vector3.ZERO, 8, "Insulator"))
+	# the cable's way in at the back: a pipe up the wall
+	s.add_child(Build.cyl(0.07, 1.3, coal, Vector3(0.6, 0.65, 1.88), Vector3.ZERO, 8, "Conduit"))
+	s.add_child(Build.box(Vector3(0.3, 0.3, 0.14), grey, Vector3(0.6, 1.35, 1.86), Vector3.ZERO, "CableBox"))
+	# inside: the switchboard on the back wall, a shelf of spares, a stool
+	for k in 3:
+		var cx := 0.0 + k * 0.72
+		s.add_child(Build.solid_box(Vector3(0.68, 1.8, 0.35), grey, Vector3(cx, 0.96, 1.46), Vector3.ZERO, "Cabinet"))
+		s.add_child(Build.box(Vector3(0.52, 0.5, 0.03), coal, Vector3(cx, 1.45, 1.27), Vector3.ZERO, "Panel"))
+		for m in 2:
+			s.add_child(Build.cyl(0.09, 0.03, wall, Vector3(cx - 0.12 + m * 0.24, 1.52, 1.25), Vector3(90, 0, 0), 12, "Meter"))
+		s.add_child(Build.box(Vector3(0.05, 0.28, 0.06), steel, Vector3(cx, 0.9, 1.25), Vector3(18, 0, 0), "Breaker"))
+	s.add_child(Build.box(Vector3(0.3, 0.04, 1.3), steel, Vector3(1.97, 1.05, -0.35), Vector3.ZERO, "Shelf"))
+	for k in 4:
+		s.add_child(Build.cyl(0.06, 0.14, wall if k % 2 == 0 else coal, Vector3(1.95, 1.14, -0.85 + k * 0.27 + (k % 2) * 0.05), Vector3.ZERO, 8, "Spare"))
+	s.add_child(Build.solid_cyl(0.17, 0.45, coal, Vector3(1.5, 0.28, 0.35), Vector3.ZERO, "Stool"))
+	# the door leaf: hinged on its left seen from outside, a handle both sides
+	_door = StaticBody3D.new()
+	_door.name = "Door"
+	_door.position = Vector3(-1.09, 0.08, -1.2)
+	hut.add_child(_door)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.98, 1.95, 0.06)
+	cs.shape = shape
+	cs.position = Vector3(0.49, 0.98, 0)
+	_door.add_child(cs)
+	_door.add_child(Build.box(shape.size, grey, cs.position, Vector3.ZERO, "Leaf"))
+	for z in [-1.0, 1.0]:
+		for y in [0.35, 1.6]:
+			_door.add_child(Build.box(Vector3(0.86, 0.1, 0.03), coal, Vector3(0.49, y, z * 0.04), Vector3.ZERO, "Batten"))
+		_door.add_child(Build.box(Vector3(0.04, 0.22, 0.04), steel, Vector3(0.88, 1.0, z * 0.09), Vector3.ZERO, "Grip"))
+		_door.add_child(Build.box(Vector3(0.08, 0.3, 0.02), steel, Vector3(0.88, 1.0, z * 0.04), Vector3.ZERO, "GripPlate"))
+	Build.join(_door)
+	_door.add_child(Build.interact_area(Vector3(1.0, 1.95, 0.36), cs.position, "Open the switch house door",
+		func(_p): _swing_door(not _door_open), "Handle"))
+	_window_off = ToonMat.make(Color(0.18, 0.18, 0.2), 0.008)
+	_window_on = ToonMat.make(Color(1.0, 0.95, 0.85), 0.008, 0.9, Color(1.0, 0.92, 0.75) * 2.0)
+	# a pane that shows on both sides of the side wall
+	_window = Build.box(Vector3(0.7, 0.5, 0.2), _window_off, Vector3(2.22, 1.65, 0.5), Vector3(0, 90, 0), "Window")
 	hut.add_child(_window)
-	hut.add_child(Build.label3d("WINDMILL No. 3\nSWITCH HOUSE", Vector3(0.45, 2.05, -1.23), Vector3(0, 180, 0), 0.11, Color(0.95, 0.92, 0.82)))
+	hut.add_child(Build.label3d("WINDMILL No. 3\nSWITCH HOUSE", Vector3(0.75, 2.12, -1.215), Vector3(0, 180, 0), 0.11, Color(0.95, 0.95, 0.95)))
 	# S6: the power dial, big enough to read from the lever
 	var dial := Node3D.new()
 	dial.name = "PowerDial"
-	dial.position = Vector3(0.55, 1.35, -1.24)
+	dial.position = Vector3(0.75, 1.4, -1.24)
 	dial.rotation_degrees = Vector3(0, 180, 0)
 	hut.add_child(dial)
 	dial.add_child(Build.cyl(0.42, 0.05, ToonMat.make(Color(0.95, 0.94, 0.88), 0.008), Vector3.ZERO, Vector3(90, 0, 0), 20, "Face"))
@@ -413,12 +516,13 @@ func _build_hut(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	dial.add_child(_needle)
 	_needle.add_child(Build.box(Vector3(0.025, 0.34, 0.01), ToonMat.flat(Color(0.8, 0.1, 0.1)), Vector3(0, 0.15, 0), Vector3.ZERO, "Needle"))
 	dial.add_child(Build.label3d("POWER", Vector3(0, -0.22, 0.03), Vector3.ZERO, 0.07, Color(0.15, 0.15, 0.15)))
-	# lived in: a bucket by the door, a rain barrel at the corner, a bench
-	hut.add_child(Build.cyl(0.16, 0.3, ToonMat.make(Color(0.45, 0.47, 0.5), 0.008), Vector3(-1.25, 0.15, -1.55), Vector3(0, 0, 8), 8, "Bucket"))
-	hut.add_child(Build.solid_cyl(0.35, 0.9, ToonMat.make(Color(0.35, 0.26, 0.18), 0.012), Vector3(-1.45, 0.45, 1.0), Vector3.ZERO, "RainBarrel"))
-	hut.add_child(Build.box(Vector3(1.2, 0.08, 0.35), _wood, Vector3(0.75, 0.45, -1.45), Vector3(0, -6, 0), "BenchTop"))
-	for bx in [0.3, 1.2]:
-		hut.add_child(Build.box(Vector3(0.08, 0.45, 0.3), _wood, Vector3(bx, 0.22, -1.45 + (bx - 0.75) * 0.1), Vector3.ZERO, "BenchLeg"))
+	# lived in: a bucket, a rain barrel at the corner, a bench under the dial
+	s.add_child(Build.cyl(0.16, 0.3, steel, Vector3(-1.75, 0.1, -0.7), Vector3(0, 0, 8), 8, "Bucket"))
+	s.add_child(Build.solid_cyl(0.35, 0.9, coal, Vector3(-1.75, 0.4, 0.9), Vector3.ZERO, "RainBarrel"))
+	s.add_child(Build.solid_box(Vector3(1.2, 0.08, 0.35), coal, Vector3(1.35, 0.4, -1.5), Vector3(0, -4, 0), "BenchTop"))
+	for bx in [0.9, 1.8]:
+		s.add_child(Build.box(Vector3(0.08, 0.6, 0.3), grey, Vector3(bx, 0.08, -1.5), Vector3.ZERO, "BenchLeg"))
+	Build.join(s)
 	_hum = NoiseLoop.new()
 	_hum.name = "SwitchHum"
 	_hum.kind = NoiseLoop.Kind.HUM

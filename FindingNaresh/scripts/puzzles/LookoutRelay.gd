@@ -194,6 +194,8 @@ func mount_plates(b) -> void:
 		var n: Vector3 = face["n"]
 		var at: Vector3 = face["at"]
 		at.y = 1.45
+		if hut.has_meta("board_at"):
+			at = hut.get_meta("board_at")      # on the roof: on the wall it hid the door and the dial
 		var hp := _plate_board("switch_house", 1.9)
 		hp.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), at + n * 0.08)
 		hut.add_child(hp)
