@@ -2337,3 +2337,7 @@ RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Be
 - Hooks: the test reminder shows once per session; the hand-off gate with the old GPT rules is off.
 - Could break: anything that read the old text on the screen (VERBOSE=1 brings it back), rig_run.sh on a typo.
 - To do in the real game: run_test.sh mood,save and smoke; one played walk; one recorded walk.
+- In the real game, Dec 23: mood,save ran 2 of 2; walk wwstart done; a walk with a planted mistake stopped before step
+  1; smoke 23 scenarios, only two frame-rate checks failed on a busy PC. Rerun while ffmpeg ran: split-screen drive 92
+  fps, passes; beach at dusk 96 (30 before). Beach and snow drive still to be measured on a quiet PC. One recorded
+  walk through the new record_walk.sh still to be tried.
