@@ -1,28 +1,15 @@
-"""PreToolUse hook (.claude/settings.json): when a command runs a walk, a test
-or a recording, put the matching rules from the testing skill's trigger table
-in front of the model (the user, 2026-11-10: a model loaded the skill and
-still restarted 10 trial plays from step 1). Silent for every other command.
-Reads the hook's JSON on stdin; prints JSON with additionalContext."""
+"""PreToolUse hook (.claude/settings.json): the first time in a session that a command starts a test, a walk or a
+recording, put the few rules that are easy to forget in front of the model. Once per session, then silent (it used to
+repeat on every run, with a resume rule that no longer held; rewritten 2026-12-23)."""
 import json
+import os
 import re
 import sys
 
-COMMON = ("Testing triggers (testing-and-verification §0, CLAUDE.md): say this run's cost in minutes; "
-          "WATCH it every few seconds (step, movement, errors), off plan -> stop it, look, tell the user; "
-          "never only read the end.")
-RULES = [
-    (r"record_walk\.sh|play_walk\.sh|live\.py\b.*--walk|live_all\.sh",
-     "WALK: it RESUMES from the last failed step by default (save points at every step). Use --fresh only "
-     "when the cause is before that step or for a final take; never restart from step 1 for a fix after it. "
-     "A video shows only the puzzle (no end credits); watch it yourself before sending it with times."),
-    (r"tools/method_run\.sh|tools/method/prove_\w+\.py",
-     "METHOD RUN: while fixing, only the changed scenarios; one full run at the milestone. Verdicts: "
-     "PASS / FAIL / INCOMPLETE / STALLED / TEST. A new issue gets its own check proved against its planted bug "
-     "(core/Plant.gd) + the clean game; add it to the manifest and notes/CHANGE_LEDGER.md."),
-    (r"tools/run_test(?:_headless)?\.sh",
-     "TEST: size it to the change (its own scenarios, not the full set); a full run only at a milestone. "
-     "Two or three failed fixes on one issue -> a test bench."),
-]
+TEXT = ("Testing (notes/TESTING_METHOD.md): run the change's own scenarios, not a set. Is the user playing? Then start "
+        "no game. Run in the background, wait for the end, look at the pictures, read the failures. "
+        "Scenarios done must equal scenarios asked. A video for the user is a --fresh take that you watched first.")
+STARTS = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*(?:bash\s+|sh\s+)?(?:\S*/)?tools/(?:run_test|play_walk|record_walk|looks|run_game)\.sh"
 
 
 def main() -> int:
@@ -31,14 +18,22 @@ def main() -> int:
     except ValueError:
         return 0
     cmd = str((data.get("tool_input") or {}).get("command", ""))
-    # only where the command RUNS it (a command's start, after ; & | ( or a NAME=value prefix),
-    # not where a commit message or an ls merely names it (it fired on those: noise teaches ignoring)
-    start = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*(?:bash\s+|sh\s+|python\s+)?(?:\S*/)?"
-    hits = [txt for pat, txt in RULES if re.search(start + "(?:" + pat + ")", cmd, re.M)]
-    if not hits:
+    if not re.search(STARTS, cmd, re.M):
         return 0
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
-                                             "additionalContext": " ".join([COMMON] + hits)}}))
+    seen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "appdata", "tmp", "hook_seen.txt")
+    sid = str(data.get("session_id", ""))
+    try:
+        with open(seen, encoding="utf-8") as f:
+            if sid and sid in f.read().split():
+                return 0
+    except OSError:
+        pass
+    try:
+        with open(seen, "a", encoding="utf-8") as f:
+            f.write(sid + "\n")
+    except OSError:
+        pass
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": TEXT}}))
     return 0
 
 

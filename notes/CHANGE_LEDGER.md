@@ -2317,3 +2317,16 @@ RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Be
 - Open: the snow drive wants 110 frames, got 61 to 69 on a busy PC (the version before got 22 there, busier still).
   Measure again on a quiet PC. Not run: creatures round the van, tarp, smoke, online.
 - Tests changed: carry walks over the open yard; traffic counts 12 on the lane (7 at half), 3 of 4 cars must move.
+
+## 2026-12-23. Rules, test runner, walks: corrected for today's model
+- Rules: AGENTS.md is the one page, CLAUDE.md points to it. Old rules, old status and the old testing versions are in
+  notes/archive/. Changed on purpose: runs are watched by the run itself, not by hand every few seconds; one video per
+  round; a planted fault for rules and logic, a picture for looks; game pushes always need the user's yes.
+- Runner (run_test.sh, PlayTest.gd's selection): save last in its own launch, asked order, INCOMPLETE when anything
+  asked did not finish, a wrong name stops before a launch, opening / story / title apart, PC load printed.
+  Check: python tools/method/runner_check.py (16 of 16, nine planted faults).
+- The user's own game (Play.bat) is no longer taken for a lane-a test, so a walk's stop cannot close it.
+  Check: python tools/method/guard_check.py (the old code fails its first line).
+- Hooks: the test reminder shows once per session; the hand-off gate with the old GPT rules is off.
+- Could break: anything that read the old text on the screen (VERBOSE=1 brings it back), rig_run.sh on a typo.
+- To do in the real game: run_test.sh mood,save and smoke; one played walk; one recorded walk.

@@ -1,5 +1,7 @@
 # How we work: first principles (user, 2026-09-27)
 
+The thinking behind `AGENTS.md`. Where the two differ, `AGENTS.md` is right.
+
 The user's way of getting things done, for every model (and person) working
 on this project. Adapted from Elon Musk's working principles (first-principles
 thinking and "the algorithm", as told in Walter Isaacson's biography) to
@@ -160,13 +162,9 @@ v5).
 - When a long run fails, read the ledger first: it usually names the
   cause (a gate across the road, undergrowth in the woods).
 
-## 12. Bug fixes go out at once (the user, 2026-10-14)
+## 12. (Replaced)
 
-- A solved bug, with its tests passing, is pushed straight away (merge,
-  push); no asking, no holding it for the next feature. New features and
-  puzzle changes still wait for the user's look.
-- Why: every new session must start from a game that is clean as far as
-  we know, not from a pile of fixes waiting on a decision.
+Pushing: see `AGENTS.md`. Game changes, fixes included, need the user's yes.
 
 ## 13. Realistic, and simple to read (the user, 2026-10-14)
 

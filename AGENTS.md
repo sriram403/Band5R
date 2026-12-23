@@ -1,191 +1,102 @@
-# Finding Naresh: instructions for AI models (GPT, Codex and others)
+# Finding Naresh: the rules, for every model
 
-The same as `CLAUDE.md` (keep the two in step). Start with `notes/MASTER_PROMPT.md` (how to resume, the user's rules, the
-architecture) and `notes/TODO.md` ("Right now"). Lessons: `notes/LESSONS.md`.
+Rewritten 2026-12-23 at the user's request (the old rules were made for older
+models). One home per rule. Newest word from the user wins. Older notes that say
+otherwise are history (`notes/archive/`).
 
-## How to work (the user's principles, `notes/PRINCIPLES.md`)
+**Start:** the top entry of `HANDOFF.md`, then only the files the task needs.
+Map: `notes/TODO.md` (open work), `notes/TESTING_METHOD.md` (how to test),
+`notes/MASTER_PROMPT.md` (how the game is built, technical traps),
+`design/PUZZLE_CHANGES.md` (what each puzzle is), `notes/POLISH.md` (parked).
+Before starting something similar to earlier work, search `notes/ROUGH_NOTES.md`
+and `notes/LESSONS.md` for the topic.
 
-- **Background tests (2026-12-12).** Use headless tests or tools/run_game.sh on a private Windows desktop. Verify [test desktop] in rendered test logs. Stop if isolation fails. No SHOW, direct Godot windows, global input or focus hand-back. Check each working copy before launching. Rendered --playtest runs start a separate, minimized Finding Naresh spectator by default. Click its taskbar icon or use Alt+Tab to watch. Never activate it for the user. Minimize to stop requesting pictures, or close it without stopping the game. Headless and --nodraw runs have no viewer.
+## Now (since 2026-12-23)
+The user plays from the start and names changes. Their list comes first, built in
+their order, then they play on (`notes/polish/04_from_the_start.md`). Development
+blocks: white, black and red, red only at the focal point. Final look later.
 
+## Safety
+- Nothing on C:, apart from the session's scratch folder. Start the game only
+  through `tools/run_test.sh`, `play_walk.sh`, `record_walk.sh`, `looks.sh` or
+  `run_game.sh`.
+- Tests run on the private desktop, muted. The log must say `[test desktop]`; if
+  it does not, stop. Never take the user's focus, mouse or keyboard.
+- The user's own game (Play.bat) is theirs: never close it. While they play, start
+  no game of your own unless they say so.
+- Two games at most on the PC. The second one runs with `LANE=b`.
+- **Pushing:** anything that carries game changes needs the user's yes each time.
+  Notes may go by themselves, after checking the push carries nothing else. Never
+  force. Push as sriram403 without switching the PC's active account.
+- Merges and deletes of things you did not make wait for the user. Never touch
+  `*.gd.uid` files you did not create.
+- Helpers use the parent's account. Models and roles: the library's `models.md`.
 
-- **First principles, not analogy.** Break a problem down to what is actually
-  true (measured, tested, in the code) and build the solution up from there.
-- **Never assume a limit you haven't tested**, especially on speed and cost.
-  Run the smallest experiment that answers it, then decide.
-- **The algorithm, in order:** question every requirement (who asked for
-  it?), delete what isn't needed, simplify, speed up the cycle, automate last.
-- **Keep the machine busy and the loop short:** build in the second copy
-  (`../dev`, a git worktree on its own branch) while long tests run here;
-  run the quick check for a change first, the long runs last.
-- **Measure, then decide.** Numbers before opinions; an unexplained result is
-  a question, not a pass.
-- **Own it:** test it, look at the screenshots, read the logs, write the
-  lesson down at once.
-- **Always record (the user, 2026-10-19): every change shown gets a
-  video, unless the user says no.**
-- **Never fire and forget (the user, 2026-10-20), for all testing.** Check
-  every run every few seconds while it runs (step, movement, errors); off
-  plan -> stop it at once, look, tell the user. Never only read the end.
-- **Never wait for an answer (the user, 2026-11-10).** A design choice that comes up while
-  building: build your recommended pick, note it, tell the user in a line ("my pick, say if you
-  want the other"), keep going. Stop and wait only for merges and deletes; follow the push rule below.
-- **Make it work first, polish later (the user, 2026-12-04; narrows the two rules below).** Like training a big
-  model to see that the task CAN be learned before shrinking it: first get the idea working at full scale. Fix now
-  only what stops a feature working or fails its checks. Any other error or oddity (engine warnings, a rare flake,
-  a small look issue) goes on the polish list (`notes/POLISH.md`, "Parked errors") with where it was seen, and is
-  drilled into at the polish stage, if still needed. Never spend game minutes hunting a non-blocking error.
-- **Fix what you see (the user, 2026-10-20).** An issue that BLOCKS the work
-  is fixed then and there; never offer "record / carry on as is" as an
-  option. Questions are for real choices only.
-- **Debug with pictures (the user, 2026-10-20).** Stuck or wrong: take a
-  shot of that moment from an angle that shows it, solve from what you see;
-  logs only support it.
-- **The check list grows, never fixed (the user, 2026-11-09).** Every issue
-  fixed (building, a watched run, the video, the user's play) gets its own
-  check that FAILS on it: plant the bug back (`core/Plant.gd`), run the clean
-  game, add it to the manifest and `notes/CHANGE_LEDGER.md`. Remove a check
-  only with the user's OK (FINAL.md port step 8).
-- **Test bench after 2-3 failed fixes (the user, 2026-10-20).** Move the
-  issue to a gym / bare scene, try causes from the most obvious (visible)
-  down one by one, then bring the fix back. "Note this" = a general rule.
-  Proactive: use the skills, update them yourself, tell the user in a line.
-- **Record the walkthrough (the user, 2026-10-05).** Keep writing the
-  test sheet; once its steps are written, play them as a watched run,
-  record it (`tools/record_walk.sh <walk>` -> `appdata/videos/`), watch it,
-  and send it with times and what to judge. The user verifies the video
-  first instead of playing straight away.
+## Working with the user
+- Short and plain: no code names, ids or jargon unless asked. Choices as A / B with
+  your pick, in the message itself. A fault is one plain line: what and the plan.
+- "Let's discuss" means discuss, don't build.
+- The user sets the time: ask, with a short option. Hold the limit, stop in a
+  working state, say what is left. Watch for loops (fix, run, new fault, again) and
+  say so instead of going round.
+- Small choices: take your pick, say it in a line, go on.
+- **A new part** (a new puzzle or place, not the user's change list) has three
+  gates: proposal, then who does what and how it is tested, then build. Lead with
+  the boldest version, let the user tone it down, mark your own ideas as
+  suggestions.
+- Say when an ask has no gameplay use or repeats an earlier puzzle.
+- Each round shown comes with one video, watched by you first, with times and what
+  to judge. Say what was not tested.
+- They report faults after closing the game: read `appdata/FindingNaresh/logs/`.
+- Agree the look of a new outside asset before using it. Credit it in `CREDITS.md`.
 
-- **Fit the world, propose first, add your own ideas (the user,
-  2026-10-05).** When the user asks for "a room", "water", "wind" and so
-  on, design it to belong to that puzzle and place, write it as a short
-  proposal for their review, then build. Add your own ideas or
-  improvements to theirs, marked as suggestions. Puzzles keep both players
-  on their toes (`notes/PRINCIPLES.md` 10, `design/PUZZLE_CHANGES.md`).
-- **Both out of the van, no repeats, fun mechanics (the user,
-  2026-10-06).** Every stop needs both players on foot, each with a job.
-  Reuse enjoyable mechanics with fresh decisions. Flag repeated solutions and
-  suggest alternatives. Keep both players involved during challenges. Allow quiet
-  moments together, harmless mistakes and playful experiments. Keep at least three
-  fun mechanics like the head-butt. Use game-polish when the project reaches polish.
-- **Built for humans (the user, 2026-10-07).** Look at every placed thing
-  from where a player stands before showing it: visible, reachable, notes
-  readable, nothing floating or sunk, blockers that really block (drive
-  round them). Every action shows visibly that it worked.
-- **Realistic, and simple to read (the user, 2026-10-14).** Everything
-  in the world works and looks as it would for real: weather (snow, rain,
-  sun), machines (a wrong code makes the box itself reset), tools
-  (binoculars about 8x, not 12x). Nothing appears out of nowhere. Every
-  message and proposal short and plain; questions as A / B.
-- **Hardest idea first, then tone down (the user, 2026-10-19).** When a
-  design is discussed before building, lead with the hardest, craziest
-  version you can think of (the 10 / 10); the user tones it down. Proposals
-  in plain words, no technical terms ("a barrier pole", not "a boom"; "a
-  weight on a string", not "a plumb bob"); never hide an answer behind a
-  question box.
-- **Lived in, never programmatic (the user, 2026-10-07).** Built things
-  look placed by a person; natural things sit as nature would leave them
-  (clumps, half-sunk rocks, no rows). A cramped space gets bigger.
-- **The change ledger; the full run only at a milestone checkpoint (the
-  user, 2026-10-08, changed 2026-10-14).** A bug fix or a puzzle tuned:
-  test that part alone, thoroughly (its own scenarios, its area set,
-  smoke), never the whole game. **No full run after a push.** The full
-  run is for the end of a whole milestone, e.g. once every puzzle is
-  tuned and looks right to the user: one final full run then. Every change
-  goes into `notes/CHANGE_LEDGER.md` as it lands (what changed, what it
-  could break, which tests cover it), so whoever does that final run can
-  match each failure to its change.
-- **Watch the user's real time (the user, 2026-10-14).** Know what a run
-  costs in minutes before starting it, and notice when work goes in a
-  loop (each run finds something -> fix -> push -> another run): stop and
-  tell the user instead of going round again, and offer a `brainstorm-together`
-  session (A / B; the user, 2026-12-01). Same when usage drains into tooling.
-- **Pushing (user, 2026-12-12).** Automatically commit and push project notes to the
-  existing remote. Check all outgoing commits first. If a push would also publish code,
-  builds or other unapproved work, ask first. Never force. Work-account gameplay changes
-  and fixes still need push approval. This supersedes earlier automatic code-push rules.
-- **Helper accounts (user, 2026-12-12).** Every helper inherits the parent account.
-  Work uses work, personal uses personal. This overrides personal-first and quota
-  fallback instructions. Never cross accounts without the user's explicit approval.
-- **Current game roles (user, 2026-12-22).** Follow game-dev and the library model roster.
-  Claude Opus 5.6 plans, builds, tests and reviews on medium. No unrequested switches.
-  Preserve the one-plan approach and use a separate fresh reviewer for delegated builds.
-- **Time budget first (user, 2026-12-22).** Before larger work give a finish time and why,
-  from past job times. The user picks it, a shorter one or a first-principles cut. Hold it.
-  Stop at the limit in a working state and report. See project-memory coordination.
-- **Three gates for every new part (the
-  user, 2026-12-01, `game-dev` §1.2):** (1) the proposal (10 / 10, repeats, S-ideas, questions) -> accepted -> (2) the
-  role view: one section per job title (game designer, level designer, environment artist, ...), each with what we'll
-  do + questions with picks + how it's tested, plus the test plan -> agreed -> (3) build. Look pictures wait for the
-  polish stage unless asked. A new thread loads every skill it names BEFORE
-  any work (the user, 2026-11-24). Skills: `two-model-research` §2, `project-memory` §4.
-- **Every agent handover (user, 2026-12-12).** Follow project-memory section 4.
-  Send FIRST, TASK, SKILLS, READ NEXT, DONE, SCOPE, NOW, STOP and KEY RULES to
-  every new thread, builder, tester and reviewer. Include enabled skill paths in the
-  launch message and read them in full first. Preserve the real player experience.
-- **One subagent per job (the user, 2026-12-01).** Every job handed to a child (a build, a fix round, a re-check,
-  an audit) is a NEW child started from its own task file in the notes (the job, absolute paths, rules, budget,
-  report shape), like a thread hand-over. Never send a new job to an old child: its context grows with every job.
-  Only a child whose turn failed mid-job gets a "carry on". **Small jobs (the user, 2026-12-03): a few items per
-  child (~30-60 min), many children in a row, never a whole multi-hour part in one child window.** Skill:
-  `project-memory` §0.
-- **No technical detail to the user (the user, 2026-12-01)** unless they ask: plain words, what a thing does and
-  what it costs; a break = one plain line (issue + plan). Questions and choices go in one marked block at the top
-  or bottom. Skill: `me`.
+## The game
+- Both players out of the van at every stop, each with a job. Both stay involved.
+  Quiet moments, harmless mistakes and playful experiments are welcome. Keep at
+  least three fun mechanics like the head-butt.
+- No repeated puzzles; a mechanic may return with fresh decisions.
+- Any solution that really works in the world counts. Never require one route,
+  tool or order because the walkthrough used it.
+- A thing asked for in plain words ("a room", "water") is designed to belong to
+  that place.
+- Real: weather, machines and tools behave as they would. Nothing pops out of
+  nowhere. Mistakes have visible consequences.
+- Built for people: look at every placed thing from where a player stands. Visible,
+  reachable, readable, on the ground; blockers really block. Every action shows
+  that it worked.
+- Lived in: placed as a person or nature would leave it, no rows or grids. A
+  cramped space gets bigger.
+- Teach through the world, not with text on the screen. Instructions are in
+  Naresh's words (his notes on the way out, his voice from Bessi on).
 
-## Two copies of the project
+## Building and testing
+- First principles: measure before deciding, never assume a limit, question and
+  delete before adding, quick check first and long run last.
+- Make it work first. Fix what blocks the work at once; park the rest in
+  `notes/POLISH.md` with where it was seen.
+- Test the change itself, then smoke. The full run is only for the end of a
+  milestone. Details: `notes/TESTING_METHOD.md`.
+- A run must stop itself when off plan. Wait for its end, then look at the pictures
+  and read the failures. No checking by hand every few seconds.
+- Something looks wrong: take a picture from an angle that shows it first.
+- After two failed fixes, move the fault to a bare test map and try causes one by one.
+- Every fault found gets a check that would catch it. Rules and logic: prove the
+  check on the fault put back (`core/Plant.gd`). Looks: a picture you looked at.
+- Never loosen a check to make it pass. Changing what it expects needs a reason in
+  the ledger; removing one needs the user's OK.
+- Frame rate: compare the old and new version in the same minutes. A busy PC proves
+  nothing.
+- Helpers: one fresh helper per small job, own files or own copy. A second reviewer
+  who did not build it checks delegated builds.
 
-- **Now (2026-12-22): only `main/` is in use.** `dev`, `boat`, `pr8` and `commands` are removed. Their
-  recordings and logs were deleted too (the user, Dec 22). Make a second copy only when a long run needs it.
-- Folders (2026-11-20): everything lives in `D:/mine/Agentics/T3_Code_Works/FindingNaresh/`: `main/` (was `MPG`), `dev/` (was `MPG_dev`), `speed_replay/`, `extras/` (referee, review logs / shots). Old notes saying `MPG` / `../MPG_dev` mean `main` / `../dev`.
-- `main` (branch `main`): the long test runs, pushes.
-- `dev` (branch per milestone part, e.g. `e3`): building the next part.
-  It has its own `appdata/` (tests there don't touch this copy's runs) and a
-  copy of `tools/godot` (not in git). Merge into `main` when the part is done.
-- Two game instances at once work on this PC (measured 2026-09-27: 112 fps
-  in one while the other ran the full world test). A frame-rate check that
-  fails while both run is rerun alone before it is believed.
-- Always check which folder a file is written to: a new file for the dev
-  branch written into `main` sat outside the branch (2026-09-27).
-- **Test tools (speed research, in main 2026-11-17): `notes/TESTING_METHOD.md` v7.** Ghat suite: `ROLE=final SPEED=fast tools/method_run.sh ghat` (fast + nodraw for heat / net only, two lanes); proofs: `python tools/method/prove_ghat.py <group>` (27 rows, each alone); judges `tools/method/t3_gate.py`; walks `tools/play_walk.sh` / `tools/record_walk.sh <w> --fresh` (fresh takes for acceptance); `LANE=b` a second game; `tools/method/stop_lane.sh`, `cpu_sampler.ps1` (note the CPU load beside every timing).
-- **Resume v1 (the user: A, 2026-11-17): a walk resumes SAME from a QUALIFIED point.** A save point restores exactly
-  (`scripts/dev/ResumeV1.gd`: bodies, vars, clocks as ages, hearing, a paused hold + final + release checks, seed-v1);
-  a point counts only with 2 SAME receipts (`FROM_POINT=<run>/<i> python tools/live.py --walk <w> --from "<step>"`), and
-  then a step whose ACTIONS changed resumes as REPAIR. Engine-on / held-item / crouch points stay refused. Qualified so
-  far: ghat step 14 (~4 of ~6.4 min saved per repair). **Auto-qualify (2026-11-24, branch `autoq`):** nobody
-  qualifies by hand: a FAILED `tools/play_walk.sh` run calls `tools/method/autoq.py` (nearest resumable point, 2 new
-  games, same outcome); the default rerun resumes / REPAIRs it or starts fresh with the reason; a new puzzle:
-  `python tools/method/restore_check.py <walk>`. Controls `tools/method/autoq_controls.py` (51); result
-  `notes/speed_research/autoq_result.md`. Controls `python tools/method/rv1_controls.py` (118); details
-  `notes/speed_research/resume_fix_result.md`. A tools or test-code change needs a new producer (identity binds them).
-
-## The user's rules in short (details in MASTER_PROMPT section 3)
-
-Nothing on C: · one part at a time, the user's test before gameplay pushes · "let's
-discuss" means discuss · notes current at every step · tests stay behind the
-user's windows · lessons written at once · at the end of a milestone,
-suggest a new thread, wait 3 min, then carry on (`project-memory` skill §4).
-
-## Remember mistakes; "update the md files" (the user, 2026-10-02)
-
-- **The mistake log.** Models don't learn while they work, so we simulate
-  it: whenever what you assumed meets a different reality, write it down at
-  once in `notes/ROUGH_NOTES.md`, section "Assumed -> reality -> fix": what
-  you assumed, what really happened, the fix, the habit to keep. **Read that
-  section before starting something similar.**
-- **Learnings go in the rough notes the moment they happen** (process, code,
-  game; small or big). Sorted lessons go in `notes/LESSONS.md`.
-- **"Update the md files"** means: update every file below that the change
-  touches, without being told which:
-  - `notes/ROUGH_NOTES.md` (learnings, the mistake log)
-  - `notes/LESSONS.md` (sorted lessons), `notes/TODO.md` ("Right now")
-  - `notes/MASTER_PROMPT.md` (status, rules), `notes/PRINCIPLES.md` (how we work)
-  - `notes/TESTING_METHOD.md` (versioned method), the current
-    `notes/TEST_MILESTONE_*.md` sheet, design pages when a decision changes
-  - `CLAUDE.md` and `AGENTS.md` (instructions for Claude and for GPT / other
-    models: keep the two in step)
-  - the user's skills library `D:\mine\Agentics\Skills` (general lessons
-    only, e.g. `game-dev`, `testing-and-verification`,
-    `first-principles-solving`): ask the user first, then follow that
-    folder's `AGENTS.md`. It is linked into `~/.claude/skills` and
-    `~/.agents/skills`, so there are no copies to update.
-  - Claude's memory (`memory/`), for rules about how to work
+## Notes
+- Each finished part: an entry in `notes/CHANGE_LEDGER.md` (what, what it could
+  break, tests, results), `HANDOFF.md` top entry, `notes/TODO.md`.
+- When something you assumed turns out wrong: assumed, reality, habit, at the top of
+  `notes/ROUGH_NOTES.md`, at once.
+- "Update the md files" means every note the change touches. "Note this" means a
+  general lesson.
+- Library skills change only with the user's approval; propose, then wait. Its
+  lessons list may be added to.
+- At the end of a milestone suggest a new thread. Hand-overs: the library's
+  `project-memory` skill.

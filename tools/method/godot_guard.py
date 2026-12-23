@@ -54,10 +54,19 @@ def norm_lane(lane):
     return "" if lane in ("", "a") else lane
 
 
+TEST_ARGS = ("--playtest", "--nettest", "--shot", "--write-movie", "--gym", "--headless", "--lane=")
+
+
+def is_players(cmdline):
+    """The user's own game (Play.bat: no test argument at all). It counts towards the two games at most, but it is
+    never a lane's game: a lane-a walk refused to start beside it, and its stop would have closed it (2026-12-23)."""
+    return not any(t in cmdline for t in TEST_ARGS)
+
+
 def mine(lines, lane):
-    """This copy's games in this lane."""
+    """This copy's test games in this lane (never the user's own game)."""
     root = ROOT.replace("\\", "/").lower()
-    return [ln for ln in games(lines) if root in ln.replace("\\", "/").lower() and lane_of(ln) == lane]
+    return [ln for ln in games(lines) if root in ln.replace("\\", "/").lower() and not is_players(ln) and lane_of(ln) == lane]
 
 
 def main(a):

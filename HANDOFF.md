@@ -2,9 +2,11 @@
 Menu over the live game, both wrong ways shut, grey sky, new home, van and
 traffic. Local commit, not pushed: game pushes need the user's yes. What, tests
 and gaps: last entry of notes/CHANGE_LEDGER.md. Video: appdata/videos_b/wwstart.mp4.
-NEXT while they play: the user asked to correct the old rules, test scripts and
-test methods, with a swarm. First known fault: run_test.sh "mood,save" ran only
-save and still said 0 failures (dropped without a word).
+Second job, the user's ask: rules, test scripts and methods corrected (four helpers).
+Rules now: AGENTS.md. Method: notes/TESTING_METHOD.md. Last entry of CHANGE_LEDGER.
+NEXT: the user plays and names changes. Push to main: yes, once they have played.
+When they are not playing: try the new scripts in the real game (list in the ledger).
+Waiting for the user: may the retired research tools be deleted (about 8700 lines).
 
 # LIVE STATUS Dec 23. Windmill paused. The user plays from the start.
 New way of polishing: the user plays the main build (Play.bat, New game) and says
