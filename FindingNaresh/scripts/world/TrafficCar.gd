@@ -19,6 +19,7 @@ const TURN_SPEED := 2.4         ## m/s in the three-point turn
 ## verge, so a 2.24 m van driven down the middle still passes with room to spare.
 const LANE_OFFSET := 2.4
 const LOOK_AHEAD := 9.0        ## m; anything this close ahead in the lane: stop
+const VAN_REACT := 1.0         ## s: the van in front suddenly braking takes them by surprise
 const REACT := 0.8              ## s before a driver acts on something new
 const HARD_BRAKE := 7.5         ## m/s2, the most a car brakes
 const LOOK_EVERY := 0.1         ## s between a driver's looks at the road
@@ -27,10 +28,24 @@ const VAN_HALF := 3.43          ## the van from bumper to rear doors, half
 const VAN_MID := 0.52           ## m its middle lies ahead of the van's origin
 const CRASH_FROM := 2.8         ## m/s closing (10 km/h): below it just a touch
 enum Temper { NORMAL, SLOW, FAST }
+enum Spur { NONE, ARRIVING, AWAY, LEAVING }
 enum Wreck { NONE, SLIDE, STAND, BACK, REJOIN, ROADSIDE }
 const SLEEP_BEYOND := 600.0     ## m from every player and the van: stand still
 
 var route: Route
+var traffic: Traffic
+var ends: Array = [null, null]  ## the Turning at `first` and at `last`, or null: it turns round there
+var spur := Spur.NONE           ## on a side turning: going in, out of sight, coming out
+var rest := 0.0                 ## s it still stays away
+var held := false               ## waits at the give-way line until told (Traffic, the station)
+var hurry := false
+var _at: Turning
+var _line := PackedVector3Array()
+var _line_s := 0.0              ## m driven along it
+var _line_end := 0.0
+var _give_way := 0.0            ## m along it where it looks before it goes
+var _looked_ok := false
+var _gap_t := 0.0
 var first := 0
 var last := 0
 var progress := 0.0            ## route sample index, including fractions
@@ -484,13 +499,192 @@ func _probe_width() -> float:
 	return 1.8
 
 
+## Off the lane, on a side turning: nobody on the lane has to mind it.
+func off_road() -> bool:
+	return spur == Spur.AWAY or (spur != Spur.NONE and absf(_lat_of(_pos, clampi(int(progress), 0, route.point_count() - 1))) > 4.0 + body_half)
+
+
+func _mouth() -> Turning:
+	return ends[1] if direction > 0 else ends[0]
+
+
+## Off the lane into the turning, once there is a gap and nobody is coming out.
+func _turn_in(t: Turning) -> bool:
+	if t.moving != null and t.moving != self or t.parked.size() > 3 or not t.gap(self, direction, false, 5.0 if _gap_t < 10.0 else 3.0):
+		return false
+	_gap_t = 0.0
+	_at = t
+	t.moving = self
+	spur = Spur.ARRIVING
+	_line = t.line(direction, true)
+	_line_s = (5.0 - (float(t.i - direction * Turning.LEAD) - progress) * float(direction)) * Route.SAMPLE_SPACING
+	var standing := 0
+	for c in t.parked:
+		standing += 1 if c.visible else 0
+	_line_end = float(_line.size() - 1) * Turning.STEP - 1.5 - body_half - Turning.SLOT * float(standing)
+	_over = 0
+	_pass = {}
+	_dodge = 0.0
+	_dodge_v = 0.0
+	_slope = 0.0
+	_goal = 0.0
+	return true
+
+
+## Out again, nose first (they turned in the yard behind the shed).
+func _come_out() -> void:
+	direction = -1 if _at == ends[1] else 1
+	spur = Spur.LEAVING
+	_at.parked.erase(self)
+	_at.moving = self
+	_line = _at.line(direction, false)
+	_line_s = 1.5 + body_half
+	_line_end = float(_line.size() - 1) * Turning.STEP - 5.0 * Route.SAMPLE_SPACING
+	_looked_ok = false
+	_gap_t = 0.0
+	# nose 5 m from the lane's middle
+	var s := _line.size() - 1
+	while s > 0 and absf(_lat_of(_line[s], _at.i)) < 5.0 + body_half:
+		s -= 1
+	_give_way = float(s) * Turning.STEP
+	if traffic != null:
+		traffic.last_out = 0.0
+	_show(true)
+	reset_physics_interpolation()
+
+
+## Straight into `t`'s shed, out of the way (tests).
+func put_away(t: Turning, for_s: float) -> void:
+	if _at != null:
+		_at.parked.erase(self)
+		if _at.moving == self:
+			_at.moving = null
+	_at = t
+	direction = -1 if t == ends[1] else 1
+	spur = Spur.AWAY
+	speed = 0.0
+	rest = for_s
+	progress = float(t.i)
+	_turn_at = -1.0
+	_line = t.line(direction, true)
+	_line_s = float(_line.size() - 1) * Turning.STEP - 1.5 - body_half
+	_line_end = _line_s
+	t.parked.append(self)
+	_show(false)
+	_position_on_road()
+
+
+func _show(on: bool) -> void:
+	visible = on and active
+	collision_layer = 1 if on and active else 0
+
+
+func _drive_spur(delta: float) -> void:
+	slowing = false
+	if spur == Spur.AWAY:
+		speed = 0.0
+		waiting = false
+		rest -= delta
+		if visible:
+			if _looked and not _seen(_pos):
+				_show(false)
+				_heal()
+		# inside the dark shed it may turn round unless somebody is near
+		if rest <= 0.0 and _looked and _at.moving == null and (traffic == null or traffic.may_leave(_at, self)):
+			var free := true
+			for c in _at.parked:
+				free = free and (c == self or not c.visible)
+			for c in _all:           # let the one that wants in go first
+				free = free and not (c.route == route and c != self and c._mouth() == _at and c.spur == Spur.NONE and c.active \
+					and absf(c.progress - float(_at.i)) < 30.0)
+			if free and (not _anyone_within(45.0) if visible else not _seen(_line_point(_at.line(direction, true), INF))):
+				_come_out()
+		return
+	var len := _line_end - _line_s
+	var top := 4.5
+	if spur == Spur.LEAVING and _line_s < _give_way + 0.05:
+		_gap_t += delta if speed < 0.1 else 0.0
+		if _looked:
+			_looked_ok = not held and _at.gap(self, direction, true, 5.0 if _gap_t < 10.0 else 3.0)
+		if not _looked_ok:
+			len = _give_way - _line_s
+	if _looked:
+		var was := waiting
+		waiting = false
+		for n in _hits(_probe_pose(3.5), Vector3(half_width * 2.0, 1.1, 3.5), false):
+			if not (n is TrafficCar and (n as TrafficCar).spur == Spur.AWAY and not n.visible):
+				waiting = true
+				if was and speed < 0.1 and not n is TrafficCar:
+					honk()
+	if _touch_t > 0.0:
+		_touch_t -= delta
+		waiting = true
+	if spur == Spur.ARRIVING or not _looked_ok:
+		top = minf(top, sqrt(maxf(0.0, 3.0 * len)))
+	elif _line_s > _give_way + 6.0:
+		top = 8.0
+	speed = move_toward(speed, 0.0 if waiting else top, (HARD_BRAKE if waiting else 2.2 if top > speed else 4.0) * delta)
+	_line_s = minf(_line_s + speed * delta, _line_end)
+	progress = clampf(float(_at.i) + (_pos - route.point(_at.i)).dot(route.forward(_at.i)) / Route.SAMPLE_SPACING, 0.0, float(route.point_count() - 2))
+	_blink = 1 if _at.crosses(direction) else 2
+	if spur == Spur.ARRIVING:
+		if off_road():
+			_blink = 0
+		if _line_end - _line_s < 0.15:
+			speed = 0.0
+			spur = Spur.AWAY
+			_blink = 0
+			rest = randf_range(12.0, 40.0)
+			_at.moving = null
+			_at.parked.append(self)
+			direction = -1 if _at == ends[1] else 1
+			_turn_at = -1.0
+	elif _line_s >= _line_end - 0.01:
+		# in its own lane, straight on from where it is
+		spur = Spur.NONE
+		_at.moving = null
+		_blink = 0
+		_turn_at = -1.0
+		progress = float(_at.i + direction * (Turning.LEAD - 0))
+		_load_frame(progress)
+		progress += (_pos - _fp).dot(_ff) * float(direction) / Route.SAMPLE_SPACING
+		_load_frame(progress)
+		_dodge = (_pos - _fp).dot(_fl) - lane_offset
+		_dodge_v = 0.0
+		_forget()
+
+
+func _line_point(l: PackedVector3Array, s: float) -> Vector3:
+	var at := clampf(s / Turning.STEP, 0.0, float(l.size() - 1) - 0.001)
+	return l[int(at)].lerp(l[int(at) + 1], at - floorf(at))
+
+
+## Can anybody see a car that stands there? Near by always counts.
+func _seen(p: Vector3) -> bool:
+	for n in get_tree().get_nodes_in_group("player"):
+		var eye := (n as Node3D).global_position + Vector3.UP * 1.6
+		var d := eye.distance_to(p)
+		if d < 18.0:
+			return true
+		if d > 260.0:
+			continue
+		var skip: Array[RID] = [get_rid()]
+		for o in [Vector3.UP * 0.8, Vector3.UP * 1.7]:
+			var q := PhysicsRayQueryParameters3D.create(eye, p + o, 1, skip)
+			var van := get_tree().get_first_node_in_group("camper") as Camper
+			if van != null:
+				q.exclude = [get_rid(), van.get_rid()]
+			if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				return true
+	return false
+
+
 ## Out on the road, or put away (mood curve): hidden, no collision, no driving.
 func set_active(on: bool) -> void:
 	if on == active:
 		return
 	active = on
-	visible = on
-	collision_layer = 1 if on else 0
+	_show(on and (spur != Spur.AWAY))
 	set_physics_process(on)
 	_toot = -1.0
 	if _horn != null:
@@ -526,11 +720,13 @@ func _physics_process(delta: float) -> void:
 	var was := speed
 	if wreck != Wreck.NONE:
 		_drive_wreck(delta)
+	elif spur != Spur.NONE:
+		_drive_spur(delta)
 	elif _turn >= 0.0:
 		_drive_turn(delta)
 	else:
 		_drive_lane(delta)
-	if _near_van:
+	if _near_van and visible:
 		_touch_van(delta)
 	_position_on_road()
 	if not _far:
@@ -543,7 +739,7 @@ func _drive_lane(delta: float) -> void:
 	var left_m := (stop_at - progress) * float(direction) * Route.SAMPLE_SPACING
 	if left_m < 110.0:
 		if _turn_at < 0.0:
-			_turn_at = _find_turn(stop_at)
+			_turn_at = _find_turn(stop_at) if _mouth() == null else stop_at - float(direction * Turning.LEAD)
 		left_m = (_turn_at - progress) * float(direction) * Route.SAMPLE_SPACING
 	if _looked:
 		if _pass.is_empty():
@@ -555,7 +751,7 @@ func _drive_lane(delta: float) -> void:
 		_touch_t -= delta
 		waiting = true
 	var target := 0.0
-	var rate := 3.0 if temper == Temper.FAST or _over == 2 else 2.0
+	var rate := 3.0 if hurry or temper == Temper.FAST or _over == 2 else 2.0
 	if not _pass.is_empty():
 		target = 0.0 if waiting else 3.2
 		if target < speed:
@@ -565,6 +761,16 @@ func _drive_lane(delta: float) -> void:
 		if target < speed:
 			rate = _brake_rate
 	var to_end := sqrt(maxf(0.0, 2.0 * 2.5 * left_m)) + 0.15
+	var t := _mouth()
+	if t != null and left_m < 45.0:
+		if _over == 0:
+			_blink = 1 if t.crosses(direction) else 2
+		if _looked:
+			_looked_ok = (t.moving == null or t.moving == self) and t.gap(self, direction, false, 5.0)
+		if _looked_ok:                 # nobody to wait for: straight in
+			to_end = maxf(to_end, 4.0)
+	if hurry and speed > 10.5:
+		hurry = false
 	if to_end < target:
 		target = to_end
 		if speed > target:
@@ -584,9 +790,12 @@ func _drive_lane(delta: float) -> void:
 			_dodge_v = 0.0
 			_goal = 0.0
 			_forget()
-	elif left_m <= 0.05:
-		speed = 0.0
-		_start_turn()
+	elif left_m <= (0.6 if _mouth() != null else 0.05):
+		if _mouth() == null:
+			speed = 0.0
+			_start_turn()
+		elif not _turn_in(_mouth()):
+			_gap_t += delta
 	else:
 		# sideways only as fast as the wheels can take it there
 		var most := minf(2.2, speed * 0.28)
@@ -628,6 +837,7 @@ func _follow(delta: float) -> float:
 		_touch_t = 3.0
 	var need := 0.0
 	var want := top
+	var van := _lead is Camper
 	if _lead_v < -1.0:                 # coming at it in its own lane
 		if g / (speed - _lead_v) < 4.5:
 			need = 6.0
@@ -637,14 +847,16 @@ func _follow(delta: float) -> float:
 		var closing := speed - _lead_v
 		if closing > 0.0:
 			need = closing * closing / (2.0 * maxf(g - _lead_room, 0.3))
-		want = clampf(_lead_v + (g - _lead_room - speed * (0.8 if temper == Temper.FAST else 1.2)) * 0.6, 0.0, top)
+		want = clampf(_lead_v + (g - _lead_room - speed * ((0.5 if temper == Temper.FAST else 0.8) if van else 0.8 if temper == Temper.FAST else 1.2)) * 0.6, 0.0, top)
 	waiting = _lead_v < 1.0 and g < LOOK_AHEAD
 	if waiting and _lead_v > -1.0 and g < _lead_room + 1.0:
 		want = 0.0
 	slowing = not waiting and want < top - 1.0
 	_notice = _notice + delta if need > 1.2 else maxf(0.0, _notice - delta * 0.5)
-	if want < speed and _notice >= REACT:
+	if want < speed and _notice >= (VAN_REACT if van else REACT):
 		_brake_rate = clampf(need * 1.25, 2.5, HARD_BRAKE)
+	elif van and need > 2.5 and speed > 6.0:
+		_brake_rate = 0.4                # not seen yet: the foot only comes off
 	return minf(want, top)
 
 
@@ -674,7 +886,7 @@ func _look(left_m: float) -> void:
 	_lead_gap = INF
 	_lead_rank = INF
 	for c in _all:
-		if c == self or c.route != route or not c.active:
+		if c == self or c.route != route or not c.active or c.off_road():
 			continue
 		var along := (c.progress - progress) * float(direction) * Route.SAMPLE_SPACING
 		if along < -4.0 or along > 120.0:
@@ -688,6 +900,12 @@ func _look(left_m: float) -> void:
 			wide = 2.6 if c.wreck == Wreck.NONE else 1.4
 			room = 7.0
 			v = 0.0
+		elif c.spur != Spur.NONE:          # turning off, or coming out
+			var co := c._heading.dot(_ff)
+			var si := sqrt(maxf(0.0, 1.0 - co * co))
+			half = c.body_half * absf(co) + c.half_width * si
+			wide = c.half_width * absf(co) + c.body_half * si
+			v = c.speed * co if absf(co) > 0.8 else 0.0
 		_consider(c, along, _lat_of(c._pos, int(c.progress)), half, wide, v, room)
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van != null and van.global_position.distance_to(_pos) < 125.0:
@@ -700,7 +918,7 @@ func _look(left_m: float) -> void:
 			var si := sqrt(1.0 - co * co)
 			var v := van.linear_velocity.dot(f)
 			_consider(van, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (mid - route.point(i)).dot(f),
-				_lat_of(mid, i), VAN_HALF * co + 1.12 * si, 1.12 * co + VAN_HALF * si, v, lerpf(7.0, 4.0, clampf(v / 4.0, 0.0, 1.0)))
+				_lat_of(mid, i), VAN_HALF * co + 1.12 * si, 1.12 * co + VAN_HALF * si, v, lerpf(7.0, 2.5, clampf(v / 4.0, 0.0, 1.0)))
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
 		if p == null or p.seat != null or p.global_position.distance_to(_pos) > 45.0:
@@ -772,6 +990,8 @@ func _van_sample(van: Camper) -> int:
 func _road_speed() -> float:
 	var top := cruise * (0.5 if limping else 1.0)
 	var i := int(progress)
+	if temper == Temper.FAST and traffic != null and _pos.distance_to(traffic.station) < 160.0:
+		top = minf(top, 12.0)              # past the station and its houses
 	var grip := 4.5 if temper == Temper.FAST else 3.0
 	for k in 4:
 		var at := i + direction * (k * 9)
@@ -898,7 +1118,7 @@ func _way_clear(left_m: float) -> bool:
 		return false
 	var lead_at := _lead_gap + _lead_half + body_half
 	for c in _all:
-		if c == self or c == _over_who or c.route != route or not c.active or c.direction != direction:
+		if c == self or c == _over_who or c.route != route or not c.active or c.direction != direction or c.off_road():
 			continue
 		var along := (c.progress - progress) * float(direction) * Route.SAMPLE_SPACING
 		if along > lead_at and along < lead_at + _lead_half + body_half * 2.0 + c.body_half + 14.0:
@@ -916,7 +1136,7 @@ func _way_clear(left_m: float) -> bool:
 ## Anybody in the other lane whom it would meet within `far` m and `secs` s?
 func _head_on(far: float, secs: float) -> bool:
 	for c in _all:
-		if c == self or c == _over_who or c.route != route or not c.active:
+		if c == self or c == _over_who or c.route != route or not c.active or c.off_road():
 			continue
 		if c.direction == direction and c._turn < 0.0 and c.wreck == Wreck.NONE:
 			continue
@@ -1277,6 +1497,11 @@ func _touch_van(delta: float) -> void:
 	else:
 		Sfx.play3d("bang", p, 2.0)
 	_crumple(Vector3((p - _pos).dot(hs), 0.0, -(p - _pos).dot(h)))
+	if spur != Spur.NONE:                  # half off the lane: it stops where it is
+		speed = 0.0
+		_touch_t = 4.0
+		honk()
+		return
 	_dead = _dead or closing > 14.0
 	_vel = after
 	_spin = clampf((p - _pos).cross(-n * push).y / (mass_kg * (body_half * body_half + half_width * half_width) / 3.0) * 0.6, -3.5, 3.5)
@@ -1547,6 +1772,15 @@ func _position_on_road() -> void:
 	if wreck != Wreck.NONE:
 		p = _wp
 		_heading = _wh
+	elif spur != Spur.NONE:
+		# both axles on the line
+		var fore := _line_point(_line, _line_s + body_half * 0.6)
+		var aft := _line_point(_line, _line_s - body_half * 0.6)
+		_pos = (fore + aft) * 0.5
+		var h := (fore - aft).normalized()
+		_heading = Vector3(h.x, 0.0, h.z).normalized()
+		global_transform = Transform3D(Basis.looking_at(h, Vector3.UP), _pos)
+		return
 	elif _turn >= 0.0:
 		var pose := _turn_pose([_origin, _tf, _tl], _turn_s)
 		p = pose[0]

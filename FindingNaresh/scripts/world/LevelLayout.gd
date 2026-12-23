@@ -108,19 +108,32 @@ const MOUNDS := [
 
 const HOMESTEAD := Vector3(-1600, 0, 1480)   ## P1's home
 const P2_HOME := Vector3(-490, 0, 1590)
-## Traffic, per stretch of road: [road, first sample, last sample (-1 = the
-## end), cars, node name pattern]. Samples are 2 m apart. Busy through town,
-## a couple on to J1, fewer on each road after, none after J2 (Traffic.gd).
+## Side turnings with a shed at the end, where the lane's cars come from and go
+## to (world/Turning.gd): [road, sample, side (+1 right of its direction), bends
+## off along (+1) or against (-1) that direction]. They lie between the houses.
+const TURNINGS := {
+	"home": ["home_lane", 7, -1.0, 1.0],
+	"town_west": ["home_lane", 159, -1.0, -1.0],
+	"town_east": ["home_lane", 203, 1.0, 1.0],
+	"town_end": ["home_lane", 467, 1.0, -1.0],
+	"works": ["home_lane", 560, 1.0, -1.0],
+	"p2": ["home_lane", 650, -1.0, 1.0],
+	"mill": ["home_lane", 860, 1.0, -1.0],
+}
+## Traffic, per stretch of road: [road, from, to, cars, node name pattern, temper
+## (0 ordinary, 1 slow, 2 fast), first number]. From and to: a turning, or a
+## sample (2 m apart, negative = from the road's end) where it turns round.
+## Two drive past the station, the slow and the fast one stay east of it; most
+## come and go by P2's house (the user, 2026-12-23). None after J2 (Traffic.gd).
 const TRAFFIC := [
-	# [..., temper (0 ordinary, 1 slow, 2 fast), first number]. Quiet past P1's house (one car), busy
-	# from there to the town (the user, 2026-12-23). Nobody turns by the roadworks (samples 495-545).
-	["home_lane", 4, 200, 1, "TownCar%d", 0],
-	["home_lane", 75, 490, 2, "TownCar%d", 0, 1],
-	["home_lane", 92, 464, 1, "SlowCar%d", 1],
-	["home_lane", 66, 478, 2, "FastCar%d", 2],
-	["home_lane", 552, -1, 2, "LaneCar%d", 0],
-	["home_lane", 578, -26, 1, "SlowCar%d", 1, 1],
-	["home_lane", 565, -14, 1, "FastCar%d", 2, 2],
+	["home_lane", "home", "town_east", 1, "TownCar%d", 0],
+	["home_lane", "town_west", "town_end", 1, "TownCar%d", 0, 1],
+	["home_lane", "town_east", "town_end", 1, "SlowCar%d", 1],
+	["home_lane", "town_east", "town_end", 1, "FastCar%d", 2],
+	["home_lane", "works", "p2", 2, "LaneCar%d", 0],
+	["home_lane", "works", "mill", 1, "LaneCar%d", 0, 2],
+	["home_lane", "works", "mill", 1, "SlowCar%d", 1, 1],
+	["home_lane", "works", "mill", 2, "FastCar%d", 2, 1],
 	["valley_road", 20, -20, 1, "ValleyCar%d", 0],
 	["valley_road", 34, -34, 1, "ValleyCar%d", 2, 1],
 	["ridge_track", 20, -20, 1, "RidgeCar%d", 0],

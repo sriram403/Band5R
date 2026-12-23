@@ -311,6 +311,8 @@ func _build_roads() -> void:
 	tower.append(Vector2(tp1.x, tp1.z))
 	_road("tower_road", tower, tp0.y, tp1.y)
 
+	Turning.lay(self)                   # where the lane's cars come from and go to
+
 	var rv := Route.new(PackedVector2Array(RIVER), false, base, NAN, NAN, 40)
 	rv.make_monotonic_descending()
 	river = rv
