@@ -1,17 +1,20 @@
 class_name PhonePanel
 extends Control
 
-## Per-player phone UI (handset Messages + Dead Battery screen, Photo Zoom
+## Per-player phone UI (handset: home screen, chat, van page; Dead Battery screen, Photo Zoom
 ## 1x..3x, live Camera Viewfinder with reference thumbnail & battery bar,
 ## Side-by-Side Review, and Recent Photo Gallery).
 ## Sized from the player's own viewport so it fits solo (1600x900) and
 ## side-by-side split-screen (800x900) with zero overlap over HUD banners.
 
-const SENDER_COLORS := {
-	"Naresh's mother": Color(1.0, 0.72, 0.55),
-	"P1": Color(1.0, 0.80, 0.42),
-	"P2": Color(0.55, 0.85, 1.0),
-}
+const APP_NAME := "Baat"               ## our own chat app ("a talk")
+const APPS := ["chat", "van", "camera", "photos"]
+const APP_LABELS := [APP_NAME, "Van", "Camera", "Photos"]
+const DOORS := ["driver", "passenger"]
+const INK := Color(0.10, 0.10, 0.10)
+const WALL := Color(0.86, 0.86, 0.86)
+const RED := Color(0.86, 0.08, 0.08)   ## only for what's unread
+const TYPING_S := 1.5
 const SHOWN := 6                      ## newest texts that fit; older ones scroll off the top
 
 var _built_sig := ""
@@ -32,9 +35,13 @@ var _batt_pill: PanelContainer
 var _batt_fill: ColorRect
 var _batt_lbl: Label
 var _footer: Label
-var _shown := -1
-var _built_w := 0.0
-var _built_pic := false
+var _clock_lbl: Label
+var _head: HBoxContainer
+var _page: Control                    ## home screen and van page
+var _live := ""                       ## the chat on screen, and how many of its texts are out
+var _live_n := 0
+var _typing := 0.0
+static var _clock_base := -1.0         ## minutes past midnight when the game was started
 
 # Photo Zoom overlay
 var _zoom_panel: PanelContainer
@@ -77,15 +84,15 @@ func _ready() -> void:
 	_build_viewfinder()
 	_build_review_overlay()
 	_build_gallery_overlay()
-	_hide_all_modes()
+	_show_only(null)
 
 
-func _hide_all_modes() -> void:
-	_phone.visible = false
-	_zoom_panel.visible = false
-	_viewfinder.visible = false
-	_review_panel.visible = false
-	_gallery_panel.visible = false
+## One page at a time, touched only when it changes: hiding and showing the
+## phone every frame made it lay itself out again each time (List 4, 25).
+func _show_only(page: Control) -> void:
+	for c: Control in [_phone, _zoom_panel, _viewfinder, _review_panel, _gallery_panel]:
+		if c.visible != (c == page):
+			c.visible = c == page
 
 
 func _make_box(bg: Color, border: Color, bw: int, radius: int, pad := 10) -> StyleBoxFlat:
@@ -103,7 +110,7 @@ func _build_badge() -> void:
 	_badge = Label.new()
 	_badge.position = Vector2(18, 104)
 	_badge.add_theme_font_size_override("font_size", 15)
-	_badge.add_theme_color_override("font_color", Color(1.0, 0.92, 0.58))
+	_badge.add_theme_color_override("font_color", Color(0.83, 0.83, 0.83))
 	_badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	_badge.add_theme_constant_override("outline_size", 4)
 	add_child(_badge)
@@ -113,87 +120,62 @@ func _build_handset() -> void:
 	_phone = PanelContainer.new()
 	_phone.name = "PhoneHandset"
 	_phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var body := StyleBoxFlat.new()
-	body.bg_color = Color(0.05, 0.06, 0.08)
-	body.border_color = Color(0.30, 0.32, 0.36)
-	body.set_border_width_all(6)
-	body.set_corner_radius_all(28)
-	body.set_content_margin_all(10)
+	var body := _make_box(Color(0.06, 0.06, 0.06), Color(0.32, 0.32, 0.32), 5, 30, 10)
 	body.shadow_color = Color(0, 0, 0, 0.45)
 	body.shadow_size = 14
 	_phone.add_theme_stylebox_override("panel", body)
 	add_child(_phone)
 
 	_screen_panel = PanelContainer.new()
-	_screen_glass_light = StyleBoxFlat.new()
-	_screen_glass_light.bg_color = Color(0.93, 0.94, 0.96)
-	_screen_glass_light.set_corner_radius_all(18)
-	_screen_glass_light.set_content_margin_all(0)
-	_screen_glass_dark = StyleBoxFlat.new()
-	_screen_glass_dark.bg_color = Color(0.08, 0.09, 0.11)
-	_screen_glass_dark.set_corner_radius_all(18)
-	_screen_glass_dark.set_content_margin_all(0)
+	_screen_glass_light = _make_box(WALL, WALL, 0, 20, 0)
+	_screen_glass_dark = _make_box(INK, INK, 0, 20, 0)
 	_screen_panel.add_theme_stylebox_override("panel", _screen_glass_light)
 	_phone.add_child(_screen_panel)
-
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	_screen_panel.add_child(column)
 
-	# Title bar with earpiece slot and battery indicator pill
+	# the dark top: clock and battery, and under them the page's own header
 	var bar := PanelContainer.new()
-	var bar_style := StyleBoxFlat.new()
-	bar_style.bg_color = Color(0.20, 0.36, 0.52)
-	bar_style.corner_radius_top_left = 18
-	bar_style.corner_radius_top_right = 18
-	bar_style.content_margin_top = 7
-	bar_style.content_margin_bottom = 8
-	bar_style.content_margin_left = 12
+	var bar_style := _make_box(INK, INK, 0, 0, 0)
+	bar_style.corner_radius_top_left = 20
+	bar_style.corner_radius_top_right = 20
+	bar_style.content_margin_top = 6
+	bar_style.content_margin_bottom = 7
+	bar_style.content_margin_left = 14
 	bar_style.content_margin_right = 12
 	bar.add_theme_stylebox_override("panel", bar_style)
 	column.add_child(bar)
-
 	var bar_col := VBoxContainer.new()
-	bar_col.add_theme_constant_override("separation", 4)
+	bar_col.add_theme_constant_override("separation", 5)
 	bar.add_child(bar_col)
-	var slot := ColorRect.new()
-	slot.color = Color(0.05, 0.06, 0.08)
-	slot.custom_minimum_size = Vector2(44, 5)
-	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	bar_col.add_child(slot)
-
-	var head_row := HBoxContainer.new()
-	head_row.add_theme_constant_override("separation", 6)
-	bar_col.add_child(head_row)
-	_header_title = Label.new()
-	_header_title.text = "Messages"
-	_header_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header_title.add_theme_font_size_override("font_size", 16)
-	_header_title.add_theme_color_override("font_color", Color(1, 1, 1))
-	head_row.add_child(_header_title)
-
+	var status := HBoxContainer.new()
+	status.custom_minimum_size.y = 20
+	bar_col.add_child(status)
+	_clock_lbl = _label("", 13, Color.WHITE)
+	_clock_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.add_child(_clock_lbl)
 	_batt_pill = PanelContainer.new()
-	_batt_pill.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.14, 0.22, 0.85), Color(0.45, 0.62, 0.78, 0.6), 1, 8, 4))
-	head_row.add_child(_batt_pill)
+	_batt_pill.add_theme_stylebox_override("panel", _make_box(INK, INK, 0, 4, 0))
+	status.add_child(_batt_pill)
 	var b_row := HBoxContainer.new()
 	b_row.add_theme_constant_override("separation", 5)
 	_batt_pill.add_child(b_row)
 	var b_back := ColorRect.new()
-	b_back.color = Color(0.22, 0.25, 0.28)
-	b_back.custom_minimum_size = Vector2(28, 10)
+	b_back.color = Color(0.36, 0.36, 0.36)
+	b_back.custom_minimum_size = Vector2(26, 10)
 	b_back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b_row.add_child(b_back)
 	_batt_fill = ColorRect.new()
-	_batt_fill.color = Color(0.32, 0.86, 0.48)
 	_batt_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	b_back.add_child(_batt_fill)
-	_batt_lbl = Label.new()
-	_batt_lbl.text = "16%"
-	_batt_lbl.add_theme_font_size_override("font_size", 12)
-	_batt_lbl.add_theme_color_override("font_color", Color(0.96, 0.97, 0.98))
+	_batt_lbl = _label("16%", 12, Color.WHITE)
 	b_row.add_child(_batt_lbl)
+	_head = HBoxContainer.new()
+	_head.add_theme_constant_override("separation", 9)
+	bar_col.add_child(_head)
 
-	# Messages thread container
+	# the chat: newest at the bottom, older ones slide off the top
 	_thread_pad = MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		_thread_pad.add_theme_constant_override("margin_" + side, 9)
@@ -204,13 +186,21 @@ func _build_handset() -> void:
 	clip.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_thread_pad.add_child(clip)
 	_thread = VBoxContainer.new()
-	_thread.add_theme_constant_override("separation", 7)
+	_thread.add_theme_constant_override("separation", 6)
 	_thread.alignment = BoxContainer.ALIGNMENT_END
 	_thread.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_thread.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	clip.add_child(_thread)
 
-	# Dead Battery screen (replaces thread when battery == 0%)
+	# home screen and van page are drawn, not laid out
+	_page = Control.new()
+	_page.name = "PhonePage"
+	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.clip_contents = true
+	_page.draw.connect(_draw_page)
+	column.add_child(_page)
+
+	# Dead Battery screen (replaces everything when battery == 0%)
 	_dead_box = CenterContainer.new()
 	_dead_box.name = "DeadBatteryScreen"
 	_dead_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -220,55 +210,386 @@ func _build_handset() -> void:
 	dead_col.add_theme_constant_override("separation", 14)
 	dead_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	_dead_box.add_child(dead_col)
-	# Empty red battery icon
 	var icon_row := HBoxContainer.new()
 	icon_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	icon_row.add_theme_constant_override("separation", 0)
 	dead_col.add_child(icon_row)
 	var batt_shell := PanelContainer.new()
 	batt_shell.custom_minimum_size = Vector2(78, 38)
-	batt_shell.add_theme_stylebox_override("panel", _make_box(Color(0.12, 0.08, 0.08), Color(0.92, 0.28, 0.24), 3, 6, 4))
+	batt_shell.add_theme_stylebox_override("panel", _make_box(INK, Color(0.8, 0.8, 0.8), 3, 6, 4))
 	icon_row.add_child(batt_shell)
-	var red_sliver := ColorRect.new()
-	red_sliver.color = Color(0.92, 0.24, 0.22)
-	red_sliver.custom_minimum_size = Vector2(7, 0)
-	red_sliver.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	batt_shell.add_child(red_sliver)
+	var sliver := ColorRect.new()
+	sliver.color = Color(0.8, 0.8, 0.8)
+	sliver.custom_minimum_size = Vector2(5, 0)
+	sliver.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	batt_shell.add_child(sliver)
 	var nub := ColorRect.new()
-	nub.color = Color(0.92, 0.28, 0.24)
+	nub.color = Color(0.8, 0.8, 0.8)
 	nub.custom_minimum_size = Vector2(6, 16)
 	nub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon_row.add_child(nub)
-
-	_dead_lbl = Label.new()
-	_dead_lbl.text = "BATTERY DEAD (0%)\nPlug into the van's dashboard charger."
+	_dead_lbl = _label("BATTERY DEAD (0%)\nPlug into the van's dashboard charger.", 16, Color(0.9, 0.9, 0.9))
 	_dead_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dead_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dead_lbl.custom_minimum_size = Vector2(240, 0)
-	_dead_lbl.add_theme_font_size_override("font_size", 16)
-	_dead_lbl.add_theme_color_override("font_color", Color(0.98, 0.52, 0.46))
 	dead_col.add_child(_dead_lbl)
 
-	# Footer bar
+	# Footer: what the buttons do
 	var foot_pad := MarginContainer.new()
-	foot_pad.add_theme_constant_override("margin_left", 10)
-	foot_pad.add_theme_constant_override("margin_right", 10)
-	foot_pad.add_theme_constant_override("margin_top", 4)
-	foot_pad.add_theme_constant_override("margin_bottom", 8)
+	for side in ["left", "right"]:
+		foot_pad.add_theme_constant_override("margin_" + side, 10)
+	foot_pad.add_theme_constant_override("margin_top", 5)
+	foot_pad.add_theme_constant_override("margin_bottom", 9)
 	column.add_child(foot_pad)
-	_footer = Label.new()
+	_footer = _label("", 13, Color(0.25, 0.25, 0.25))
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_footer.add_theme_font_size_override("font_size", 13)
-	_footer.add_theme_color_override("font_color", Color(0.32, 0.36, 0.42))
 	foot_pad.add_child(_footer)
+
+
+func _label(text: String, px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+# --- whose chat, what's new ------------------------------------------------------
+
+## Every text gets a time and its place in the order the first moment a phone
+## sees it (kept in the save with the text).
+static func stamp(story: Story) -> void:
+	var last := 0
+	var latest := 0.0
+	var todo: Array = []
+	for who in 2:
+		var msgs: Array = story.phone_threads[who]
+		for i in msgs.size():
+			var m: Dictionary = msgs[i]
+			if m.has("n"):
+				last = maxi(last, int(m["n"]))
+				latest = maxf(latest, float(m["at"]))
+			else:
+				m["seen"] = i < int(story.phone_seen[who])
+				todo.append(m)
+	# the phones' clock: the first text is at 9:12, then it runs as you play
+	var now := Time.get_ticks_msec() / 60000.0
+	if _clock_base < 0.0 or now + _clock_base < latest or (last == 0 and not todo.is_empty()):
+		_clock_base = maxf(latest, 552.0) - now
+	for m in todo:
+		last += 1
+		m["n"] = last
+		m["at"] = now + _clock_base
+
+
+static func clock_text(at: float) -> String:
+	return "%d:%02d" % [int(at / 60.0) % 24, int(at) % 60]
+
+
+static func unseen(story: Story, who: int, contact := "") -> int:
+	stamp(story)
+	var n := 0
+	for m in story.phone_threads[who]:
+		if not m.get("seen", false) and (contact == "" or m["from"] == contact):
+			n += 1
+	return n
+
+
+## Everyone who has written, the first one first.
+static func contacts(story: Story, who: int) -> Array:
+	var out: Array = []
+	for m in story.phone_threads[who]:
+		if not m["from"] in out:
+			out.append(m["from"])
+	return out
+
+
+## The chat to open on: a new photo, else the first new text, else the photo
+## you're looking for the place of, else the last one written.
+static func first_contact(story: Story, who: int, photo_job: bool) -> String:
+	stamp(story)
+	var best := ""
+	var best_rank := 0
+	for m in story.phone_threads[who]:
+		var fresh: bool = not m.get("seen", false)
+		var pic: bool = m.get("photo", false)
+		var rank := 4 if fresh and pic else (3 if fresh else (2 if pic and photo_job else 1))
+		if rank > best_rank or (rank == best_rank and rank == 1):
+			best = m["from"]
+			best_rank = rank
+	return best
+
+
+static func next_contact(story: Story, who: int, now: String) -> String:
+	var all := contacts(story, who)
+	return now if all.is_empty() else all[(all.find(now) + 1) % all.size()]
+
+
+## Both sides of one chat in order: [message, mine]. What I wrote sits in my
+## partner's thread, so both phones show the same talk.
+func _talk(story: Story, contact: String) -> Array:
+	var out: Array = []
+	var me := "P%d" % (player.index + 1)
+	for m in story.phone_threads[player.index]:
+		if m["from"] == contact:
+			out.append([m, false])
+	if contact == "P%d" % (2 - player.index):
+		for m in story.phone_threads[1 - player.index]:
+			if m["from"] == me:
+				out.append([m, true])
+	out.sort_custom(func(a, b) -> bool: return int(a[0]["n"]) < int(b[0]["n"]))
+	return out
+
+
+# --- the chat --------------------------------------------------------------------
+
+## One text: theirs white on the left, mine dark on the right, the time (and my
+## two ticks, white once read) in the corner; a photo above the words.
+func _bubble(m: Dictionary, mine: bool, text: String, width: float, photo: Texture2D = null) -> Control:
+	var bubble := PanelContainer.new()
+	var st := _make_box(Color(0.24, 0.24, 0.24) if mine else Color.WHITE, INK, 0, 12, 7)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	if mine:
+		st.corner_radius_top_right = 2
+	else:
+		st.corner_radius_top_left = 2
+	bubble.add_theme_stylebox_override("panel", st)
+	bubble.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 2)
+	bubble.add_child(inner)
+	if photo != null:
+		var pic := TextureRect.new()
+		pic.name = "Photo"
+		pic.texture = photo
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(width, width * 0.72)
+		inner.add_child(pic)
+	var body := _label(text, 14, Color.WHITE if mine else INK)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var need := body.get_theme_default_font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 4.0
+	body.custom_minimum_size.x = clampf(need, 62.0, width) if photo == null else width
+	inner.add_child(body)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_theme_constant_override("separation", 4)
+	inner.add_child(foot)
+	foot.add_child(_label(clock_text(float(m["at"])) if m.has("at") else "", 11, Color(0.75, 0.75, 0.75) if mine else Color(0.45, 0.45, 0.45)))
+	if mine:
+		var col := Color.WHITE if m.get("seen", false) else Color(0.55, 0.55, 0.55)
+		var ticks := Control.new()
+		ticks.custom_minimum_size = Vector2(17, 12)
+		ticks.draw.connect(func() -> void:
+			for x in [0.0, 5.0]:
+				ticks.draw_polyline(PackedVector2Array([Vector2(x + 1, 8), Vector2(x + 4, 11), Vector2(x + 10, 4)]), col, 1.6, true))
+		foot.add_child(ticks)
+	return bubble
+
+
+func _chip(text: String) -> Control:
+	var chip := PanelContainer.new()
+	var st := _make_box(Color(0.97, 0.97, 0.97), INK, 0, 8, 3)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	chip.add_theme_stylebox_override("panel", st)
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	chip.add_child(_label(text, 11, Color(0.4, 0.4, 0.4)))
+	return chip
+
+
+## The round picture: head and shoulders; a red dot if they've written.
+func _face(d: float, fresh: bool) -> Control:
+	var f := Control.new()
+	f.custom_minimum_size = Vector2(d, d)
+	f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	f.draw.connect(func() -> void:
+		var c := Vector2(d, d) * 0.5
+		f.draw_circle(c, d * 0.5, Color(0.72, 0.72, 0.72), true, -1.0, true)
+		f.draw_circle(c + Vector2(0, -d * 0.10), d * 0.17, Color.WHITE, true, -1.0, true)
+		var pts := PackedVector2Array()
+		for i in 17:
+			var a := PI + PI * i / 16.0
+			pts.append(c + Vector2(cos(a) * d * 0.29, d * 0.36 + sin(a) * d * 0.25))
+		f.draw_colored_polygon(pts, Color.WHITE)
+		if fresh:
+			f.draw_circle(Vector2(d * 0.88, d * 0.14), 5.0, RED, true, -1.0, true))
+	return f
+
+
+func _clear(box: Node) -> void:
+	# out at once: freed only at the end of the frame, old and new stood there
+	# together for a moment and the chat jumped (List 4, 25)
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+
+
+func _back_arrow() -> Control:
+	var a := Control.new()
+	a.custom_minimum_size = Vector2(10, 18)
+	a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	a.draw.connect(func() -> void:
+		a.draw_polyline(PackedVector2Array([Vector2(9, 2), Vector2(2, 9), Vector2(9, 16)]), Color.WHITE, 2.0, true))
+	return a
+
+
+func _update_chat(story: Story, w: float, delta: float) -> void:
+	var who := player.index
+	if player.phone_contact == "":
+		player.phone_contact = first_contact(story, who, player.is_photo_puzzle_active())
+	var contact := player.phone_contact
+	var talk := _talk(story, contact)
+	# a text that comes in while you read is typed first
+	if _live != contact:
+		_live = contact
+		_live_n = talk.size()
+		_typing = 0.0
+	elif talk.size() > _live_n:
+		_typing += delta
+		if talk[_live_n][1] or _typing >= TYPING_S:
+			_live_n += 1
+			_typing = 0.0
+	var typing := _typing > 0.0
+	var sig := "%s|%.0f|%d|%s|%s|%s" % [contact, w, _live_n, typing, story.photo_texture != null, story.checklist_sig()]
+	for e in talk.slice(0, _live_n):
+		if not e[1]:
+			e[0]["seen"] = true
+		sig += "1" if e[0].get("seen", false) else "0"
+	for c in contacts(story, who):
+		sig += "%s%d" % [c, unseen(story, who, c)]
+	if sig == _built_sig:
+		return
+	_built_sig = sig
+
+	_clear(_head)
+	_head.add_child(_back_arrow())
+	_head.add_child(_face(36.0, false))
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", -3)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_head.add_child(names)
+	var nm := _label(contact if contact != "" else APP_NAME, 16, Color.WHITE)
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	names.add_child(nm)
+	var last_at := float(talk[_live_n - 1][0]["at"]) if _live_n > 0 else 0.0
+	names.add_child(_label("typing..." if typing else ("last seen %s" % clock_text(last_at) if _live_n > 0 else ""), 11, Color(0.75, 0.75, 0.75)))
+	for c in contacts(story, who):
+		if c != contact:
+			_head.add_child(_face(24.0, unseen(story, who, c) > 0))
+
+	_clear(_thread)
+	_thread.add_child(_chip("Today"))
+	for e in talk.slice(maxi(0, _live_n - SHOWN), _live_n):
+		_thread.add_child(_bubble(e[0], e[1], story.message_body(e[0]), w - 96.0, story.photo_texture if e[0].get("photo", false) else null))
+	if typing:
+		_thread.add_child(_bubble({}, false, ". . .", w - 96.0))
+
+
+# --- the home screen and the van page ----------------------------------------------
+
+func _text(at: Vector2, text: String, px: int, color: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	_page.draw_string(get_theme_default_font(), at, text, align, width, px, color)
+
+
+func _round(r: Rect2, color: Color, radius: int, border := 0, border_color := Color.BLACK) -> void:
+	_page.draw_style_box(_make_box(color, border_color, border, radius, 0), r)
+
+
+func _draw_page() -> void:
+	var story := get_tree().get_first_node_in_group("story") as Story
+	if story == null:
+		return
+	var s := _page.size
+	if player.phone_mode == "van":
+		_draw_van(s)
+		return
+	_text(Vector2(0, s.y * 0.17), _clock_lbl.text, 44, INK, s.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var n := unseen(story, player.index)
+	var side := minf(78.0, s.y * 0.23)
+	for i in APPS.size():
+		var c := Vector2(s.x * (0.29 if i % 2 == 0 else 0.71), s.y * (0.40 if i < 2 else 0.77))
+		var r := Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+		var usable: bool = i < 2 or (player.can_use_camera() if APPS[i] == "camera" else not player.photo_gallery.is_empty())
+		if i == player.phone_pick:
+			_round(r.grow(6), Color(0, 0, 0, 0), 23, 3, INK)
+		_round(r, Color(0.16, 0.16, 0.16) if usable else Color(0.66, 0.66, 0.66), 18)
+		_icon(APPS[i], c, side / 78.0, Color.WHITE)
+		_text(Vector2(c.x - 60, r.end.y + 21), APP_LABELS[i], 13, INK if usable else Color(0.5, 0.5, 0.5), 120, HORIZONTAL_ALIGNMENT_CENTER)
+		if APPS[i] == "chat" and n > 0:
+			var b := Vector2(r.end.x - 4, r.position.y + 4)
+			_page.draw_circle(b, 11, RED, true, -1.0, true)
+			_text(b + Vector2(-11, 5), str(n), 13, Color.WHITE, 22, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _icon(id: String, c: Vector2, k: float, col: Color) -> void:
+	var dark := Color(0.16, 0.16, 0.16)
+	match id:
+		"chat":
+			# a plain speech bubble with three dots
+			_round(Rect2(c + Vector2(-23, -20) * k, Vector2(46, 32) * k), col, int(12 * k))
+			_page.draw_colored_polygon(PackedVector2Array([c + Vector2(-14, 9) * k, c + Vector2(-1, 9) * k, c + Vector2(-16, 22) * k]), col)
+			for x in [-10.0, 0.0, 10.0]:
+				_page.draw_circle(c + Vector2(x, -4) * k, 2.8 * k, dark, true, -1.0, true)
+		"van":
+			_round(Rect2(c + Vector2(-26, -17) * k, Vector2(52, 28) * k), col, int(6 * k))
+			for x in [-20.0, -4.0, 9.0]:
+				_page.draw_rect(Rect2(c + Vector2(x, -11) * k, Vector2(11, 9) * k), dark)
+			for x in [-14.0, 14.0]:
+				_page.draw_circle(c + Vector2(x, 12) * k, 7.5 * k, dark, true, -1.0, true)
+				_page.draw_circle(c + Vector2(x, 12) * k, 5.0 * k, col, true, -1.0, true)
+		"camera":
+			_round(Rect2(c + Vector2(-9, -20) * k, Vector2(18, 10) * k), col, int(3 * k))
+			_round(Rect2(c + Vector2(-24, -14) * k, Vector2(48, 32) * k), col, int(6 * k))
+			_page.draw_circle(c + Vector2(0, 2) * k, 10.0 * k, dark, true, -1.0, true)
+			_page.draw_circle(c + Vector2(0, 2) * k, 6.0 * k, col, true, -1.0, true)
+		"photos":
+			_round(Rect2(c + Vector2(-23, -19) * k, Vector2(46, 38) * k), col, int(5 * k))
+			_page.draw_circle(c + Vector2(11, -8) * k, 4.0 * k, dark, true, -1.0, true)
+			_page.draw_colored_polygon(PackedVector2Array([c + Vector2(-19, 14) * k, c + Vector2(-6, -7) * k, c + Vector2(5, 14) * k]), dark)
+			_page.draw_colored_polygon(PackedVector2Array([c + Vector2(6, 14) * k, c + Vector2(11, 2) * k, c + Vector2(19, 14) * k]), dark)
+
+
+func _padlock(c: Vector2, shut: bool, col: Color) -> void:
+	_page.draw_arc(c + Vector2(0 if shut else 7, -5), 6.0, PI, TAU, 16, col, 2.5, true)
+	_page.draw_line(c + Vector2(-6 if shut else 1, -5), c + Vector2(-6 if shut else 1, 1), col, 2.5)
+	if shut:
+		_page.draw_line(c + Vector2(6, -5), c + Vector2(6, 1), col, 2.5)
+	_round(Rect2(c + Vector2(-9, 0), Vector2(18, 14)), col, 3)
+
+
+func _draw_van(s: Vector2) -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null:
+		return
+	# the van from above, its nose up, a padlock at each cab door
+	var h := s.y * 0.50
+	var w := h * 0.52
+	var c := Vector2(s.x * 0.5, s.y * 0.30)
+	_round(Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)), Color.WHITE, 14, 3, INK)
+	_round(Rect2(c + Vector2(-w * 0.38, -h * 0.40), Vector2(w * 0.76, h * 0.13)), Color(0.45, 0.45, 0.45), 5)
+	_round(Rect2(c + Vector2(-w * 0.36, -h * 0.02), Vector2(w * 0.72, h * 0.44)), Color(0.86, 0.86, 0.86), 6)
+	for i in DOORS.size():
+		var side := -1.0 if i == 0 else 1.0
+		var locked: bool = van.door_locks.locked[DOORS[i]]
+		_page.draw_line(c + Vector2(side * w * 0.5, -h * 0.24), c + Vector2(side * w * 0.5, -h * 0.05), INK, 7.0)
+		_padlock(c + Vector2(side * (w * 0.5 + 28), -h * 0.17), locked, INK if locked else Color(0.55, 0.55, 0.55))
+		var r := Rect2(12, s.y * (0.61 if i == 0 else 0.80), s.x - 24, s.y * 0.165)
+		_round(r, Color.WHITE, 10, 3 if i == player.phone_pick else 0, INK)
+		var y := r.get_center().y + 5
+		_text(Vector2(r.position.x + 13, y), "Driver's door" if i == 0 else "Passenger door", 14, INK)
+		_text(Vector2(r.end.x - 150, y), "Locked" if locked else "Shut", 14, INK if locked else Color(0.45, 0.45, 0.45), 100, HORIZONTAL_ALIGNMENT_RIGHT)
+		_padlock(Vector2(r.end.x - 26, r.get_center().y - 2), locked, INK if locked else Color(0.55, 0.55, 0.55))
 
 
 func _build_zoom_overlay() -> void:
 	_zoom_panel = PanelContainer.new()
 	_zoom_panel.name = "PhotoZoomPanel"
 	_zoom_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_zoom_panel.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.06, 0.08, 0.95), Color(0.86, 0.78, 0.56, 0.85), 2, 14, 12))
+	_zoom_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.06, 0.06, 0.95), Color(0.73, 0.73, 0.73, 0.85), 2, 14, 12))
 	add_child(_zoom_panel)
 
 	var col := VBoxContainer.new()
@@ -281,13 +602,13 @@ func _build_zoom_overlay() -> void:
 	ttl.text = "NARESH'S PHOTO"
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ttl.add_theme_font_size_override("font_size", 16)
-	ttl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.66))
+	ttl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 	head.add_child(ttl)
 
 	_zoom_readout = Label.new()
 	_zoom_readout.text = "1.0x"
 	_zoom_readout.add_theme_font_size_override("font_size", 16)
-	_zoom_readout.add_theme_color_override("font_color", Color(0.68, 0.92, 1.0))
+	_zoom_readout.add_theme_color_override("font_color", Color(0.87, 0.87, 0.87))
 	head.add_child(_zoom_readout)
 
 	_zoom_clip = Control.new()
@@ -307,7 +628,7 @@ func _build_zoom_overlay() -> void:
 	_zoom_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_zoom_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_zoom_footer.add_theme_font_size_override("font_size", 14)
-	_zoom_footer.add_theme_color_override("font_color", Color(0.84, 0.88, 0.92))
+	_zoom_footer.add_theme_color_override("font_color", Color(0.88, 0.88, 0.88))
 	col.add_child(_zoom_footer)
 
 
@@ -323,18 +644,18 @@ func _build_viewfinder() -> void:
 	_vf_batt_box = PanelContainer.new()
 	_vf_batt_box.name = "ViewfinderBattery"
 	_vf_batt_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vf_batt_box.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.09, 0.82), Color(1, 1, 1, 0.35), 1, 8, 8))
+	_vf_batt_box.add_theme_stylebox_override("panel", _make_box(Color(0.07, 0.07, 0.07, 0.82), Color(1, 1, 1, 0.35), 1, 8, 8))
 	_viewfinder.add_child(_vf_batt_box)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	_vf_batt_box.add_child(hb)
 	var b_bg := ColorRect.new()
-	b_bg.color = Color(0.22, 0.24, 0.26)
+	b_bg.color = Color(0.24, 0.24, 0.24)
 	b_bg.custom_minimum_size = Vector2(56, 12)
 	b_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(b_bg)
 	_vf_batt_fill = ColorRect.new()
-	_vf_batt_fill.color = Color(0.34, 0.88, 0.48)
+	_vf_batt_fill.color = Color(0.57, 0.57, 0.57)
 	_vf_batt_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	b_bg.add_child(_vf_batt_fill)
 	_vf_batt_lbl = Label.new()
@@ -346,7 +667,7 @@ func _build_viewfinder() -> void:
 	_vf_thumb_box = PanelContainer.new()
 	_vf_thumb_box.name = "RefThumbnail"
 	_vf_thumb_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vf_thumb_box.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.06, 0.08, 0.88), Color(1, 1, 1, 0.82), 2, 6, 5))
+	_vf_thumb_box.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.06, 0.06, 0.88), Color(1, 1, 1, 0.82), 2, 6, 5))
 	_viewfinder.add_child(_vf_thumb_box)
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 3)
@@ -355,7 +676,7 @@ func _build_viewfinder() -> void:
 	tlbl.text = "NARESH'S PHOTO"
 	tlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tlbl.add_theme_font_size_override("font_size", 11)
-	tlbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.66))
+	tlbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 	tv.add_child(tlbl)
 	_vf_thumb_pic = TextureRect.new()
 	_vf_thumb_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -368,12 +689,12 @@ func _build_viewfinder() -> void:
 	_vf_footer_box = PanelContainer.new()
 	_vf_footer_box.name = "ViewfinderFooter"
 	_vf_footer_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vf_footer_box.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.09, 0.82), Color(1, 1, 1, 0.30), 1, 8, 7))
+	_vf_footer_box.add_theme_stylebox_override("panel", _make_box(Color(0.07, 0.07, 0.07, 0.82), Color(1, 1, 1, 0.30), 1, 8, 7))
 	_viewfinder.add_child(_vf_footer_box)
 	_vf_footer_lbl = Label.new()
 	_vf_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vf_footer_lbl.add_theme_font_size_override("font_size", 14)
-	_vf_footer_lbl.add_theme_color_override("font_color", Color(0.96, 0.97, 0.99))
+	_vf_footer_lbl.add_theme_color_override("font_color", Color(0.97, 0.97, 0.97))
 	_vf_footer_box.add_child(_vf_footer_lbl)
 
 
@@ -423,7 +744,7 @@ func _build_review_overlay() -> void:
 	_review_panel = PanelContainer.new()
 	_review_panel.name = "SideBySideReview"
 	_review_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_review_panel.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.06, 0.08, 0.96), Color(0.88, 0.84, 0.72, 0.85), 2, 14, 14))
+	_review_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.06, 0.06, 0.96), Color(0.81, 0.81, 0.81, 0.85), 2, 14, 14))
 	add_child(_review_panel)
 
 	var col := VBoxContainer.new()
@@ -445,11 +766,11 @@ func _build_review_overlay() -> void:
 	l_hdr.text = "YOUR PHOTO"
 	l_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l_hdr.add_theme_font_size_override("font_size", 16)
-	l_hdr.add_theme_color_override("font_color", Color(0.70, 0.92, 1.0))
+	l_hdr.add_theme_color_override("font_color", Color(0.87, 0.87, 0.87))
 	left_v.add_child(l_hdr)
 	var l_frame := PanelContainer.new()
 	l_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	l_frame.add_theme_stylebox_override("panel", _make_box(Color(0.02, 0.02, 0.03), Color(0.45, 0.75, 0.90, 0.8), 2, 6, 3))
+	l_frame.add_theme_stylebox_override("panel", _make_box(Color(0.02, 0.02, 0.03), Color(0.70, 0.70, 0.70, 0.8), 2, 6, 3))
 	left_v.add_child(l_frame)
 	_review_yours = TextureRect.new()
 	_review_yours.name = "ReviewYourPhoto"
@@ -469,11 +790,11 @@ func _build_review_overlay() -> void:
 	r_hdr.text = "NARESH'S PHOTO"
 	r_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	r_hdr.add_theme_font_size_override("font_size", 16)
-	r_hdr.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	r_hdr.add_theme_color_override("font_color", Color(0.81, 0.81, 0.81))
 	right_v.add_child(r_hdr)
 	var r_frame := PanelContainer.new()
 	r_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	r_frame.add_theme_stylebox_override("panel", _make_box(Color(0.02, 0.02, 0.03), Color(0.92, 0.80, 0.46, 0.8), 2, 6, 3))
+	r_frame.add_theme_stylebox_override("panel", _make_box(Color(0.02, 0.02, 0.03), Color(0.73, 0.73, 0.73, 0.8), 2, 6, 3))
 	right_v.add_child(r_frame)
 	_review_naresh = TextureRect.new()
 	_review_naresh.name = "ReviewNareshPhoto"
@@ -489,12 +810,12 @@ func _build_review_overlay() -> void:
 	_review_batt = Label.new()
 	_review_batt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_review_batt.add_theme_font_size_override("font_size", 14)
-	_review_batt.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
+	_review_batt.add_theme_color_override("font_color", Color(0.77, 0.77, 0.77))
 	bot.add_child(_review_batt)
 	_review_footer = Label.new()
 	_review_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_review_footer.add_theme_font_size_override("font_size", 14)
-	_review_footer.add_theme_color_override("font_color", Color(0.84, 0.88, 0.92))
+	_review_footer.add_theme_color_override("font_color", Color(0.88, 0.88, 0.88))
 	bot.add_child(_review_footer)
 
 
@@ -502,7 +823,7 @@ func _build_gallery_overlay() -> void:
 	_gallery_panel = PanelContainer.new()
 	_gallery_panel.name = "PhotoGalleryPanel"
 	_gallery_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gallery_panel.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.06, 0.08, 0.95), Color(0.55, 0.78, 0.92, 0.85), 2, 14, 12))
+	_gallery_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.06, 0.06, 0.95), Color(0.75, 0.75, 0.75, 0.85), 2, 14, 12))
 	add_child(_gallery_panel)
 
 	var col := VBoxContainer.new()
@@ -515,12 +836,12 @@ func _build_gallery_overlay() -> void:
 	ttl.text = "GALLERY"
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ttl.add_theme_font_size_override("font_size", 16)
-	ttl.add_theme_color_override("font_color", Color(0.72, 0.92, 1.0))
+	ttl.add_theme_color_override("font_color", Color(0.88, 0.88, 0.88))
 	head.add_child(ttl)
 	_gallery_count = Label.new()
 	_gallery_count.text = "Photo 1 / 1"
 	_gallery_count.add_theme_font_size_override("font_size", 15)
-	_gallery_count.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
+	_gallery_count.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96))
 	head.add_child(_gallery_count)
 
 	_gallery_pic = TextureRect.new()
@@ -535,59 +856,12 @@ func _build_gallery_overlay() -> void:
 	_gallery_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gallery_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gallery_footer.add_theme_font_size_override("font_size", 14)
-	_gallery_footer.add_theme_color_override("font_color", Color(0.84, 0.88, 0.92))
+	_gallery_footer.add_theme_color_override("font_color", Color(0.88, 0.88, 0.88))
 	col.add_child(_gallery_footer)
 
 
-## One text: sender in its colour over a rounded bubble; a photo above the
-## words if it carries one (Naresh's, E3).
-func _bubble(sender: String, text: String, width: float, photo: Texture2D = null) -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	var who := Label.new()
-	who.text = sender
-	who.add_theme_font_size_override("font_size", 12)
-	var tint: Color = SENDER_COLORS.get(sender, Color(0.75, 0.80, 0.85))
-	who.add_theme_color_override("font_color", tint.darkened(0.45))
-	box.add_child(who)
-	var bubble := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = tint.lerp(Color.WHITE, 0.55)
-	st.set_corner_radius_all(12)
-	st.corner_radius_top_left = 3
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	st.content_margin_top = 6
-	st.content_margin_bottom = 7
-	bubble.add_theme_stylebox_override("panel", st)
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 5)
-	bubble.add_child(inner)
-	if photo != null:
-		var pic := TextureRect.new()
-		pic.name = "Photo"
-		pic.texture = photo
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(width, width * 0.72)
-		inner.add_child(pic)
-	var body := Label.new()
-	body.text = text
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size.x = width
-	body.add_theme_font_size_override("font_size", 14)
-	body.add_theme_color_override("font_color", Color(0.10, 0.11, 0.13))
-	inner.add_child(body)
-	box.add_child(bubble)
-	return box
-
-
 func _battery_color(b: float) -> Color:
-	if b <= 0.085:
-		return Color(0.95, 0.28, 0.24)
-	if b <= 0.25:
-		return Color(0.98, 0.76, 0.24)
-	return Color(0.34, 0.88, 0.48)
+	return Color.WHITE if b > 0.25 else Color(0.72, 0.72, 0.72)
 
 
 func _safe_top_y() -> float:
@@ -605,7 +879,7 @@ func _process(delta: float) -> void:
 	if story == null:
 		return
 	var who := player.index
-	var unread := story.phone_unread(who)
+	var unread := maxi(unseen(story, who), story.phone_unread(who))
 	var g_phone := player.dev.glyph("phone") if player.dev else "P"
 	var batt_pct := roundi(clampf(player.phone_battery, 0.0, 1.0) * 100.0)
 	var batt_suffix := ""
@@ -615,37 +889,32 @@ func _process(delta: float) -> void:
 	_badge.visible = not player.phone_open and (not story.phone_threads[who].is_empty() or player.can_use_camera())
 
 	if not player.phone_open:
-		_hide_all_modes()
+		_show_only(null)
+		_live = ""
 		_disp_zoom = 1.0
 		return
 
-	story.mark_phone_read(who)
-
 	# Side-by-side review takes priority right after snapping during #8
 	if player.phone_review_tex != null:
-		_hide_all_modes()
+		_show_only(_review_panel)
 		_update_review(story)
-		return
-
-	if player.phone_is_dead() or player.phone_mode == "messages":
-		_hide_all_modes()
-		_update_handset(story, batt_pct)
+	elif player.phone_is_dead() or not player.phone_mode in ["zoom", "camera", "gallery"]:
+		if player.phone_mode == "messages":
+			story.mark_phone_read(who)
+		_show_only(_phone)
+		_update_handset(story, batt_pct, delta)
 	elif player.phone_mode == "zoom":
-		_hide_all_modes()
+		_show_only(_zoom_panel)
 		_update_zoom(delta, story)
 	elif player.phone_mode == "camera":
-		_hide_all_modes()
+		_show_only(_viewfinder)
 		_update_viewfinder(story, batt_pct)
-	elif player.phone_mode == "gallery":
-		_hide_all_modes()
-		_update_gallery()
 	else:
-		_hide_all_modes()
-		_update_handset(story, batt_pct)
+		_show_only(_gallery_panel)
+		_update_gallery()
 
 
-func _update_handset(story: Story, batt_pct: int) -> void:
-	_phone.visible = true
+func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 	var top_y := _safe_top_y()
 	var bot_margin := 114.0
 	var avail_h := maxf(300.0, size.y - top_y - bot_margin)
@@ -654,60 +923,67 @@ func _update_handset(story: Story, batt_pct: int) -> void:
 	_phone.size = Vector2(w, h)
 	_phone.position = Vector2(size.x - w - maxf(20.0, size.x * 0.03), 60.0 if Plant.on("p8_phone_overlap") else (top_y + (avail_h - h) * 0.5))
 
-	var dead := player.phone_is_dead()
-	var show_batt := player.phone_battery_active() or player.can_use_camera() or player.phone_battery < 0.999
-	_batt_pill.visible = show_batt
-	if show_batt:
-		_batt_fill.anchor_right = clampf(player.phone_battery, 0.0, 1.0)
-		_batt_fill.offset_right = 0
-		_batt_fill.color = _battery_color(player.phone_battery)
-		_batt_lbl.text = "%d%%" % batt_pct
+	_batt_fill.anchor_right = clampf(player.phone_battery, 0.0, 1.0)
+	_batt_fill.offset_right = 0
+	_batt_fill.color = _battery_color(player.phone_battery)
+	_batt_lbl.text = "%d%%" % batt_pct
+	_clock_lbl.text = clock_text(Time.get_ticks_msec() / 60000.0 + _clock_base)
 
 	var g_phone := player.dev.glyph("phone") if player.dev else "P"
 	var g_use := player.dev.glyph("interact") if player.dev else "E"
 	var g_mode := player.dev.glyph("zoom") if player.dev else "RMB"
+	var pad := player.dev != null and player.dev.kind == InputDevice.Kind.PAD
+	var g_next := "RB" if pad else "Wheel down"
+	var g_prev := "LB" if pad else "Wheel up"
 
+	var dead := player.phone_is_dead()
+	var chat := not dead and not player.phone_mode in ["home", "van"]
+	_thread_pad.visible = chat
+	_page.visible = not dead and not chat
+	_dead_box.visible = dead
+	_head.visible = not dead and player.phone_mode != "home"
+	var glass := _screen_glass_dark if dead else _screen_glass_light
+	if _screen_panel.get_theme_stylebox("panel") != glass:
+		_screen_panel.add_theme_stylebox_override("panel", glass)
+		_footer.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75) if dead else Color(0.25, 0.25, 0.25))
+	if not chat:
+		_live = ""
 	if dead:
-		_screen_panel.add_theme_stylebox_override("panel", _screen_glass_dark)
-		_header_title.text = "Phone"
-		_thread_pad.visible = false
-		_dead_box.visible = true
-		_footer.add_theme_color_override("font_color", Color(0.68, 0.72, 0.78))
 		_footer.text = "[%s] Put away" % g_phone
 		return
 
-	_screen_panel.add_theme_stylebox_override("panel", _screen_glass_light)
-	_header_title.text = "Messages"
-	_thread_pad.visible = true
-	_dead_box.visible = false
-	_footer.add_theme_color_override("font_color", Color(0.30, 0.34, 0.40))
-
 	var foot_parts: Array[String] = []
-	if player.has_story_photo(story):
-		foot_parts.append("[%s] Zoom photo" % g_use)
-	if player.can_use_camera():
-		foot_parts.append("[%s] Camera" % g_mode)
-	elif player.is_photo_puzzle_active() and player.index == 0:
-		foot_parts.append("P2 has the camera")
+	if chat:
+		_update_chat(story, w, delta)
+		if player.has_story_photo(story):
+			foot_parts.append("[%s] Zoom photo" % g_use)
+		if player.can_use_camera():
+			foot_parts.append("[%s] Camera" % g_mode)
+		elif player.is_photo_puzzle_active() and player.index == 0:
+			foot_parts.append("P2 has the camera")
+		if contacts(story, player.index).size() > 1:
+			foot_parts.append("[%s] Next chat" % g_next)
+		foot_parts.append("[%s] Home" % g_prev)
+	else:
+		_page.queue_redraw()
+		foot_parts.append("[%s] Choose" % ("LB/RB" if pad else "Wheel"))
+		if player.phone_mode == "van":
+			if _built_sig != "van":
+				_built_sig = "van"
+				_clear(_head)
+				_head.add_child(_back_arrow())
+				_head.add_child(_label("Van", 18, Color.WHITE))
+			var van := get_tree().get_first_node_in_group("camper") as Camper
+			var locked: bool = van != null and van.door_locks.locked[DOORS[player.phone_pick % DOORS.size()]]
+			foot_parts.append("[%s] %s" % [g_use, "Unlock" if locked else "Lock"])
+			foot_parts.append("[%s] Home" % g_mode)
+		else:
+			foot_parts.append("[%s] Open" % g_use)
 	foot_parts.append("[%s] Close" % g_phone)
-	_footer.text = " · ".join(foot_parts)
-
-	var msgs: Array = story.phone_threads[player.index]
-	var has_pic := story.photo_texture != null
-	var sig := story.checklist_sig()
-	if msgs.size() != _shown or absf(w - _built_w) > 1.0 or has_pic != _built_pic or sig != _built_sig:
-		_shown = msgs.size()
-		_built_sig = sig
-		_built_w = w
-		_built_pic = has_pic
-		for c in _thread.get_children():
-			c.queue_free()
-		for m in msgs.slice(maxi(0, msgs.size() - SHOWN)):
-			_thread.add_child(_bubble(m["from"], story.message_body(m), w - 66.0, story.photo_texture if m.get("photo", false) else null))
+	_footer.text = " · ".join(foot_parts.map(func(t: String) -> String: return t.replace(" ", "\u00a0").replace("-", "\u2011")))   # a key stays with its word
 
 
 func _update_zoom(delta: float, story: Story) -> void:
-	_zoom_panel.visible = true
 	var top_y := _safe_top_y()
 	var avail_h := maxf(320.0, size.y - top_y - 116.0)
 	var max_w := clampf(size.x * 0.78, 380.0, 820.0)
@@ -743,7 +1019,6 @@ func _update_zoom(delta: float, story: Story) -> void:
 
 
 func _update_viewfinder(story: Story, batt_pct: int) -> void:
-	_viewfinder.visible = true
 	_viewfinder.queue_redraw()
 
 	var inset_x := 28.0
@@ -789,7 +1064,6 @@ func _update_viewfinder(story: Story, batt_pct: int) -> void:
 
 
 func _update_review(story: Story) -> void:
-	_review_panel.visible = true
 	var top_y := _safe_top_y()
 	var avail_h := maxf(300.0, size.y - top_y - 116.0)
 	var pw := clampf(size.x * 0.92, 500.0, 1040.0)
@@ -818,7 +1092,6 @@ func _update_gallery() -> void:
 	if player.photo_gallery.is_empty():
 		player.phone_mode = "messages"
 		return
-	_gallery_panel.visible = true
 	var top_y := _safe_top_y()
 	var avail_h := maxf(320.0, size.y - top_y - 116.0)
 	var max_w := clampf(size.x * 0.78, 380.0, 820.0)

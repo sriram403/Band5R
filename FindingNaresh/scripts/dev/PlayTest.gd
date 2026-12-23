@@ -810,7 +810,7 @@ func _run() -> void:
 		_finish()
 		return
 	_read_progress()
-	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "ww_polish", "ww_block", "ww_clot", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses9_world", "roses9_mech", "roses", "evidence", "bessi_jumps", "shutter", "shutter10_world", "shutter10_mech", "boat", "boat11_world", "boat11_mech", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
+	var all := ["audio", "fixes", "dev", "mirrors", "feedback", "map", "story", "windmill", "windmill_fall", "fun", "solo", "gate_bypass", "wm_look", "wm_look2", "waterworks", "ww_polish", "ww_block", "ww_clot", "power", "ramp", "ramp_edges", "ramp_wedge", "ramp_load", "ghat", "ghat_menu", "tower", "maze", "maze_frights", "maze_r3", "maze_van", "maze_views", "weather", "relay", "relay_kb", "relay_views", "bino_zoom", "snowball", "overview", "tour", "climb", "carry", "journey", "mouse", "foot", "taps", "enter", "cockpit", "hud_text", "phone_van", "layout", "park", "solid", "crash", "look", "pad", "drive", "brake", "lap", "exit", "swap", "perf", "beach", "photo", "photo8_world", "photo8_mech", "roses9_world", "roses9_mech", "roses", "evidence", "bessi_jumps", "shutter", "shutter10_world", "shutter10_mech", "boat", "boat11_world", "boat11_mech", "storm", "storm_road", "decoy", "saltpans", "swing", "tunnel", "mast", "home", "step_jumps", "ts_clocks", "ts_parked", "ts_holds", "ts_spring", "ts_round", "v8_wait", "patrol_legs", "v8_stuckrule", "v8_padb", "save"]
 	if boot.gym != "":
 		all = GYM_SCENARIOS.get(boot.gym, ["gym"]).duplicate()
 	var selection := only
@@ -16259,6 +16259,107 @@ func t_hud_text() -> void:
 	check(texts.size() > 20 and bad.is_empty(), "hud_text: no text names a keyboard key without its pad button (%s)" % str(bad.slice(0, 4)))
 	boot._set_layout(layout0)
 	p2().force_exit = true
+	await physics_frames(3)
+
+
+## The phone's chat, home screen and van page with the real keys (P1) and a pad (P2); a locked door
+## doesn't open until it's unlocked, never keeps anyone in, and is saved (List 4, 27 + 28).
+func t_phone_van() -> void:
+	await reset_camper(6)
+	var c := camper()
+	var st: Story = boot.story
+	var layout0: int = boot.layout
+	var threads0: Array = st.phone_threads.duplicate(true)
+	var seen0: Array = st.phone_seen.duplicate()
+	boot._on_joy_changed(0, true)
+	boot._set_layout(Boot.Layout.SIDE_BY_SIDE)
+	c.parking_brake = true
+	c.door_locks.restore({})
+	var p := p1()
+	var q := p2()
+	await place_player(p, c.global_transform * Vector3(-3.0, 0.3, -1.8), 0.0)
+	await place_player(q, c.global_transform * Vector3(3.0, 0.3, -1.8), 0.0)
+	st.phone_threads = [[], []]
+	st.phone_seen = [0, 0]
+	st._send_phone(0, "Naresh's mother", "He's gone. He hasn't answered in four days. Please find him and bring him home.")
+	st._send_phone(0, "P2", "I'm free. Come get me. I'll get the gear ready.")
+	st._send_phone(1, "P1", "I'll come get you. Bring:", false, "gear")
+	await wait(0.2)
+	await tap(KEY_P)
+	await wait(0.3)
+	check(p.phone_open and p.phone_mode == "messages" and p.phone_contact == "Naresh's mother", "phone_van: P opens the first new chat (%s)" % p.phone_contact)
+	check(PhonePanel.unseen(st, 0) == 1, "phone_van: the other chat is still unread")
+	await shot("phone_chat_mother")
+	await tap(KEY_DOWN)
+	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	await wait(0.3)
+	check(p.phone_contact == "P2" and PhonePanel.unseen(st, 0) == 0, "phone_van: next chat is the friend's, all read")
+	check(q.phone_open and q.phone_contact == "P1", "phone_van: P2's pad opens P1's text")
+	await shot("phone_chat_both")
+	st._send_phone(0, "P2", "Found the torch batteries. I'll get the can ready.")
+	await wait(0.5)
+	check(boot.huds[0].phone_panel._typing > 0.0, "phone_van: a text that comes while you read is typed first")
+	await shot("phone_typing")
+	await wait(1.6)
+	check(PhonePanel.unseen(st, 0) == 0, "phone_van: then it is there and read")
+	await tap(KEY_UP)
+	await pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	check(p.phone_mode == "home" and q.phone_mode == "home", "phone_van: back to the home screen on both")
+	st._send_phone(0, "Naresh's mother", "Any news?")
+	await wait(0.2)
+	check(PhonePanel.unseen(st, 0) == 1 and st.phone_unread(0) == 1, "phone_van: a new text on the home screen stays unread")
+	await shot("phone_home")
+	await tap(KEY_DOWN)
+	await tap(KEY_E)
+	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad_tap(JOY_BUTTON_X)
+	check(p.phone_mode == "van" and q.phone_mode == "van", "phone_van: both open the van page")
+	check(not c.door_locks.locked["driver"] and not c.door_locks.locked["passenger"], "phone_van: unlocked to begin with")
+	await tap(KEY_E)
+	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad_tap(JOY_BUTTON_X)
+	await wait(0.5)
+	check(c.door_locks.locked["driver"] and c.door_locks.locked["passenger"], "phone_van: P1 locks the driver's door, P2 the passenger's")
+	check(c.door_locks.blinks >= 1, "phone_van: the lamps blink (%d)" % c.door_locks.blinks)
+	await shot("phone_van_locked")
+	var kept: Dictionary = c.door_locks.to_dict()
+	var file: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
+	check(file["camper"]["door_locks"] == kept, "phone_van: the locks are in the save (%s)" % file["camper"].get("door_locks"))
+	await tap(KEY_P)
+	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	# the doors: the first press only unlocks, the second gets you in
+	await look_at_point(p, c.global_transform * Vector3(-1.2, 1.4, -1.8))
+	await look_at_point(q, c.global_transform * Vector3(1.2, 1.4, -1.8))
+	await physics_frames(3)
+	check(p.prompt_text.contains("Locked") and q.prompt_text.contains("Locked"), "phone_van: both doors say locked ('%s' / '%s')" % [p.prompt_text, q.prompt_text])
+	await shot("phone_door_locked")
+	await tap(KEY_E)
+	await pad_tap(JOY_BUTTON_X)
+	await physics_frames(6)
+	check(p.seat == null and q.seat == null and not c.door_locks.locked["driver"] and not c.door_locks.locked["passenger"],
+		"phone_van: a locked door doesn't open, the phone unlocks it")
+	await tap(KEY_E)
+	await pad_tap(JOY_BUTTON_X)
+	await physics_frames(6)
+	check(p.seat != null and q.seat != null, "phone_van: unlocked, both get in")
+	# locked with you inside: you still get out
+	c.door_locks.set_lock("driver", true)
+	c.door_locks.set_lock("passenger", true)
+	await wait(0.6)
+	await tap(KEY_E)
+	await pad_tap(JOY_BUTTON_X)
+	await wait(0.4)
+	check(p.seat == null and q.seat == null, "phone_van: locked doors never keep anyone in")
+	c.door_locks.restore({})
+	for pl in [p, q]:
+		if pl.seat != null:
+			pl.force_exit = true
+	st.phone_threads = threads0
+	st.phone_seen = seen0
+	boot._on_joy_changed(0, false)
+	if boot.paused:                # a pad that drops out pauses the game
+		boot._toggle_pause()
+	boot._set_layout(layout0)
 	await physics_frames(3)
 
 
