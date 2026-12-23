@@ -53,3 +53,5 @@ everything up" (the Road to Bessi board), "cars and trucks come by, not so busy"
    After the puncture the van only pulls right, so they stop.
 8. Tyre change done over: the jack is fetched and cranked, nuts turn one by one,
    progress is seen on the thing itself, E never puts you in the seat there.
+9. Added 20.35: the flat is a front wheel, either one; left flat pulls left, right
+   flat pulls right; that wheel is the one changed.

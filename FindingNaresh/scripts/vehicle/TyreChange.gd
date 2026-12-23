@@ -153,7 +153,7 @@ func _build_areas() -> void:
 		a.set_meta("blocked_fn", func(p) -> String:
 			if p.seat != null:
 				return ""
-			return "Bare stud" if nuts[k] >= 1.0 else "Wheel nut")
+			return ("Bare stud" if c.nuts_found or not c.wheel_off else "Bare stud: the nut sheared off") if nuts[k] >= 1.0 else "Wheel nut")
 		a.set_meta("held_prompt_fn", func(p, item) -> String:
 			return _held_wheel_prompt(p, item))
 		a.set_meta("held_action", _held_wheel_use)

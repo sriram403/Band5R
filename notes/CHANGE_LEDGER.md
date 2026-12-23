@@ -1,5 +1,20 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 3 from the user's play, 2026-12-23 (swarm)
+
+Built: TownFuel.gd (shut station, breakable panes, rocks, can pouring), FillerGauge.gd (marked gauge by the filler),
+Roadworks.gd (hole in one lane, burst nail crate over the other, fences), TyreChange.gd + Jack.gd + WheelBrace.gd (all by
+hand), VanDamage.gd (crashes: lamp, fuel and coolant leaks), traffic with slow, ordinary and fast drivers that overtake,
+footings under every house, wheels turned by the ground covered, FarJoin.gd (far places drawn as 241 joined meshes, not
+4,579 pieces: the horizon lag). A flat is always a front wheel and pulls to its own side: at the nails the wheel nearest
+the crate, left on the way out (the user, same day). A creature's flat only drifts, so it never traps the players (my pick).
+Could break: ramp (same wheel), saves, old saves with a half-done wheel, online (the tyre change is not sent across).
+Changed expectations, with reasons: car counts (more traffic asked for); wheel steps are now physical; "second flat, step 0"
+became "nothing taken" (the jack may still stand there); pump filling removed from house_world (the station is dead).
+New checks: station, van_crash, houses, van_feel, lag, lag_census, far_join. Rolling check allows one tick: wheels are
+drawn a tick behind. Faults they found: the rock fell short of the window, the brace sank into the drawn road.
+Results: see HANDOFF.md, top entry.
+
 ## Test speed, first pass, 2026-12-23 (the user: every test, not only the road test)
 
 Measured, busy PC: a start costs ~25 s before any test (about 9 to 13 s engine and scripts, ~16 s world). FAST=1 gives ~2x in

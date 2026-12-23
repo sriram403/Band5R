@@ -24670,27 +24670,39 @@ func t_ramp() -> void:
 	# out to the van: first without the nuts
 	var ok := await walk_to(p, hut.global_transform * Vector3(0, 0.1, -3.2), "out by the door with the wheel", 0.5, 12.0)
 	check(ok, "out of the door with the wheel")
-	var front := c.global_transform * Vector3(-1.55, 0.48 + Camper.BODY_Y, -Camper.WHEELBASE)
-	await face_point(p, front, 1.8, -c.global_transform.basis.x)
-	await wait(0.3)
-	log_line("at the hub, no jack: '%s'" % p.prompt_text)
-	await tap(KEY_E)     # put the wheel down, set the jack
-	check(p.held == null, "the wheel put down by the hub")
+	# by hand, as the puncture (2026-12-23): jack up, wheel on; the nuts are the ones to be found
+	var t: Variant = c.tyre
+	var rear_dir := c.global_basis.z
+	p.drop_held()
+	await wait(0.2)
 	w.global_position = c.global_transform * Vector3(-3.3, 0.7, -Camper.WHEELBASE - 1.0)
 	w.linear_velocity = Vector3.ZERO
 	w.reset_physics_interpolation()
-	await face_point(p, front, 1.8, -c.global_transform.basis.x)
-	check(p.prompt_text.contains("jack"), "the sill offers the jack ('%s')" % p.prompt_text)
+	await _at_tyre(p, "jack_clamp", rear_dir)
 	await tap(KEY_E)
-	check(c.tyre_stage == 4, "the jack's set; no nuts to undo, the wheel's gone")
+	await _at_tyre(p, "jack")
+	log_line("jack at the torn-off side: '%s'" % p.prompt_text)
+	await tap(KEY_E)
+	await wait(0.3)
+	await _at_tyre(p, "jack")
+	await hold_physics(KEY_E, 5.4)
+	check(t.jack_placed() and t.raised > 0.92 and c.tyre_stage == 4, "the van is jacked up on the torn-off side (%s)" % t.state())
 	await face_point(p, w.global_position, 1.5)
 	await tap(KEY_E)
-	await face_point(p, front, 1.8, -c.global_transform.basis.x)
-	await wait(0.2)
-	log_line("the wheel at the hub, no nuts: '%s'" % p.prompt_text)
-	check(p.prompt_text.contains("sheared"), "without new nuts it says so")
-	await hold_physics(KEY_E, 7.0)
-	check(c.tyre_stage == 4 and p.held == w, "and the wheel stays in your hands")
+	check(p.held == w, "P1 lifts the wheel again")
+	await _at_tyre(p, "wheel")
+	log_line("the wheel at the hub: '%s'" % p.prompt_text)
+	var spare_was := c.spare_available
+	await tap(KEY_E)
+	await wait(0.4)
+	check(p.held == null and c.tyre_stage == 5 and c.spare_available == spare_was, "the van's own wheel hangs on its studs (the spare isn't used)")
+	await _at_tyre(p, "brace_clamp", rear_dir)
+	await tap(KEY_E)
+	check(p.held == t.brace, "P1 has the wheel brace")
+	await _at_tyre(p, "nut0")
+	log_line("brace at a bare stud, no nuts: '%s'" % p.prompt_text)
+	check(not p.prompt_text.contains("Tighten") and t.nuts_off() == 5, "without new nuts there is nothing to tighten")
+	await shot("ramp_no_nuts")
 	# P2 opens the toolbox
 	await pad_walk_to(q, hut.global_transform * Vector3(0, 0.1, 0.2), 0.3, 6.0)
 	await look_at_point(q, box_area.global_position)
@@ -24709,16 +24721,13 @@ func t_ramp() -> void:
 		on_bench = on_bench and it != null and absf(bl.x) < 1.5 and absf(bl.z) < 1.5 and bl.y > -0.3 and bl.y < 1.3
 	check(on_bench, "a can of fuel and a jug of coolant by the bench")
 	await shot("ramp_rewards")
-	# on it goes
-	await face_point(p, front, 1.8, -c.global_transform.basis.x)
-	await wait(0.2)
-	log_line("the wheel at the hub, with nuts: '%s'" % p.prompt_text)
-	check(p.prompt_text.contains("fit the wheel"), "now it fits")
-	var spare_was := c.spare_available
-	await hold_physics(KEY_E, 7.0)
-	check(c.tyre_stage == 5 and p.held == null and c.spare_available == spare_was, "the van's own wheel goes on (the spare isn't used)")
-	await wait(0.2)
-	await tap(KEY_E)
+	# the nuts on, the van down
+	await _turn_nuts(p, false)
+	check(t.nuts_off() == 0, "the new nuts go on (%d left)" % t.nuts_off())
+	if p.held != null:
+		p.drop_held()
+	await _at_tyre(p, "jack")
+	await hold_physics(KEY_E, 3.4)
 	check(not c.wheel_off and not c.tyre_flat and c._wheel_meshes[0].visible and not c._bare_hub.visible, "the jack down: the wheel's on")
 	await wait(0.5)
 	check(st.current()["id"] != "wheel", "the story moves on: %s" % st.current()["id"])
@@ -26526,16 +26535,16 @@ func t_lag_census() -> void:
 	for p in parts:
 		if p[1] is String: _lag_switch(p[1], true)
 		elif p[1] != null: p[1].visible = false
-		for k in 12: await get_tree().process_frame
+		for k in 5: await get_tree().process_frame
 		var cpu := 0.0
 		var draws := 0
 		var t := Time.get_ticks_usec()
-		for k in 24:
+		for k in 10:
 			await get_tree().process_frame
 			for v in vps:
 				cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
 			draws += int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-		out.append([(Time.get_ticks_usec() - t) / 24000.0, cpu / 24.0, draws / 24, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)), p[0]])
+		out.append([(Time.get_ticks_usec() - t) / 10000.0, cpu / 10.0, draws / 10, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)), p[0]])
 		if p[1] is String: _lag_switch(p[1], false)
 		elif p[1] != null: p[1].visible = true
 	out.sort_custom(func(a, b): return a[2] < b[2])

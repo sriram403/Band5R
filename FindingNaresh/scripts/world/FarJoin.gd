@@ -244,7 +244,7 @@ func _process(_dt: float) -> void:
 		_at.y += 1
 
 
-## Something in the square changed: join it again without whatever did.
+## Something in the square changed: it is joined again without whatever did.
 func _take_out(s: Square) -> void:
 	s.rebuilt += 1
 	var keep: Array = []
@@ -256,8 +256,12 @@ func _take_out(s: Square) -> void:
 	if Plant.on("far_join_stale"):
 		return
 	s.pieces = keep
+	_squares.erase(s)
 	if keep.is_empty():
-		_squares.erase(s)
 		s.mesh.queue_free()
-	else:
-		s.mesh.mesh = _joined(keep)
+		return
+	# in pieces again until the new one is worked out beside the game (done here it held one frame for 60 ms)
+	for p in keep:
+		_tie(p[0], null)
+	s.mesh.mesh = null
+	_todo.append(s)

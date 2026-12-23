@@ -1,3 +1,7 @@
+## 2026-12-23, thin things vanish into the road
+Assumed: a thing lying on the ground is seen. Reality: the drawn road is 5.5 cm above the ground things rest on, so the
+wheel brace lay inside it. Habit: anything small that can be put down gets a body thicker than 11 cm, and a picture on tarmac.
+
 # Rough notes: everything learned, as it happens
 
 Dec 23 #5. Assumed a test run with 0 failures ran everything asked. "mood,save"
