@@ -118,7 +118,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 			"headlights": c.headlights_on, "tarp": c.attack.tarped, "coolant_added": c.coolant_added, "coolant": c.coolant,
 			"park_brake": c.parking_brake, "tyre_flat": c.tyre_flat, "wheel_off": c.wheel_off, "nuts_found": c.nuts_found,
 			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
-			"spare_available": c.spare_available,
+			"spare_available": c.spare_available, "door_locks": c.door_locks.to_dict(),
 			"boiled_dry": c.boiled_dry, "marks": [] if Plant.on("marks_unsaved") else c.marks.duplicate(true),
 		},
 		"items": items,
@@ -207,6 +207,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	c.coolant = float(cd.get("coolant", 1.0))
 	c.engine_on = false
 	c.parking_brake = bool(cd.get("park_brake", true))
+	c.door_locks.restore(cd.get("door_locks", {}))
 	c.tyre_flat = bool(cd.get("tyre_flat", false))
 	c.get_node("VanDamage").call("restore", cd.get("damage", {}))
 	c.flat_drags = bool(cd.get("flat_drags", true))

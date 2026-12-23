@@ -78,7 +78,9 @@ var _plan_t := 0.0                     ## s since the plan was opened
 var _plan_vel := Vector2.ZERO          ## intended horizontal velocity (see _walk)
 var journal_open := false              ## reading the van's travel journal
 var phone_open := false                ## handset open (messages / photo zoom / camera / gallery)
-var phone_mode := "messages"           ## "messages" | "zoom" | "camera" | "gallery"
+var phone_mode := "messages"           ## "home" | "messages" | "van" | "zoom" | "camera" | "gallery"
+var phone_pick := 0                    ## the marked app (home) or door (van page)
+var phone_contact := ""                ## whose chat is up ("" = PhonePanel picks)
 var phone_zoom := 1.0                  ## 1.0..3.0 zoom inside Photo Zoom overlay
 var phone_battery := 1.0               ## 0..1; starts at 0.16 (4 snaps) for P2 during #8
 var photo_gallery: Array[ImageTexture] = []   ## recent snaps (up to 6, newest first)
@@ -534,7 +536,7 @@ func _physics_process(delta: float) -> void:
 			if pad_still:
 				do_whistle()
 	_command_controls(delta)
-	if seat != null and not map_open and dev.just_pressed("journal") and _van_parked():
+	if seat != null and not map_open and not phone_open and dev.just_pressed("journal") and _van_parked():
 		_open_journal()
 
 
@@ -1727,6 +1729,8 @@ func set_phone_open(open: bool) -> void:
 		return
 	phone_open = open
 	phone_mode = "messages"
+	phone_pick = 0
+	phone_contact = ""
 	phone_zoom = 1.0
 	phone_review_tex = null
 	phone_review_t = 0.0
@@ -1740,7 +1744,11 @@ func set_phone_open(open: bool) -> void:
 			prompt_changed.emit("")
 		var st := get_tree().get_first_node_in_group("story") as Story
 		if st != null:
-			st.mark_phone_read(index)
+			# a new message (or the photo you are here for) opens its chat; else the home screen
+			if PhonePanel.unseen(st, index) == 0 and st.phone_unread(index) == 0 and not is_photo_puzzle_active():
+				phone_mode = "home"
+			else:
+				st.mark_phone_read(index)
 		if phone_is_dead() and not _dead_beeped:
 			_trigger_phone_dead()
 
@@ -1827,6 +1835,39 @@ func _scan_phone_charger() -> Node:
 	return target
 
 
+## Next (+1) or previous (-1) on the phone: wheel down / up or the arrow keys, RB / LB on a pad.
+func _phone_step() -> int:
+	if dev.kind == InputDevice.Kind.PAD:
+		return int(dev.just_pressed("zoom_in")) - int(dev.just_pressed("zoom_out"))
+	return int(dev.just_pressed("zoom_out") or dev.just_pressed("menu_down")) - int(dev.just_pressed("zoom_in") or dev.just_pressed("menu_up"))
+
+
+func _phone_home() -> void:
+	phone_mode = "home"
+	phone_pick = 0
+	phone_contact = ""
+	Sfx.play_ui("ui_back", -8.0)
+
+
+func _phone_open_app() -> void:
+	match PhonePanel.APPS[phone_pick]:
+		"chat": phone_mode = "messages"
+		"van": phone_mode = "van"
+		"camera":
+			if not can_use_camera():
+				Sfx.play_ui("tick", -14.0)
+				return
+			phone_mode = "camera"
+		"photos":
+			if photo_gallery.is_empty():
+				Sfx.play_ui("tick", -14.0)
+				return
+			phone_mode = "gallery"
+			gallery_index = 0
+	phone_pick = 0
+	Sfx.play_ui("ui_move", -8.0)
+
+
 func _phone_controls(delta: float) -> void:
 	# Allow plugging into the van charger while the dead-battery screen is open;
 	# while the phone is alive (Messages / Zoom / Camera / Gallery), E/X always operates the phone.
@@ -1874,6 +1915,35 @@ func _phone_controls(delta: float) -> void:
 			elif dev.just_pressed("zoom") and can_use_camera():
 				phone_mode = "camera"
 				Sfx.play_ui("ui_move", -8.0)
+			else:
+				var step := _phone_step()
+				if step < 0 or dev.just_pressed("zoom"):
+					_phone_home()
+				elif step > 0:
+					phone_contact = PhonePanel.next_contact(st, index, phone_contact)
+					Sfx.play_ui("tick", -8.0)
+		"home":
+			var step := _phone_step()
+			if step != 0:
+				phone_pick = wrapi(phone_pick + step, 0, PhonePanel.APPS.size())
+				Sfx.play_ui("tick", -8.0)
+			elif dev.just_pressed("interact"):
+				_phone_open_app()
+			elif dev.just_pressed("zoom") and can_use_camera():
+				phone_mode = "camera"
+				Sfx.play_ui("ui_move", -8.0)
+		"van":
+			var van := get_tree().get_first_node_in_group("camper") as Camper
+			var step := _phone_step()
+			if step != 0:
+				phone_pick = wrapi(phone_pick + step, 0, PhonePanel.DOORS.size())
+				Sfx.play_ui("tick", -8.0)
+			elif dev.just_pressed("interact") and van != null:
+				var role: String = PhonePanel.DOORS[phone_pick]
+				van.door_locks.set_lock(role, not van.door_locks.locked[role])
+				Sfx.play_ui("ui_move", -8.0)
+			elif dev.just_pressed("zoom"):
+				_phone_home()
 		"zoom":
 			if dev.just_pressed("zoom_in"):
 				phone_zoom = minf(3.0, snappedf(phone_zoom + 0.3, 0.1))

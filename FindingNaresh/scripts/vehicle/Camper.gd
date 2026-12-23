@@ -102,6 +102,7 @@ var _wheel_spin := 0.0             ## rad rolled by a round wheel, from the grou
 var _spins: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _roll_from := Vector3.INF      ## where the van was when the wheels were last turned
 var _needles := {}                 ## "nav_label" and "temp" (CabPanel's needle): the checks read them
+var door_locks := DoorLocks.new()  ## the cab doors' locks, from the phone
 var cab: Node3D                    ## the dash, its buttons and the roof lamp (CabPanel.gd)
 var cab_light_on := false
 var wiper_mode := 0                ## 0 by themselves in rain, 1 on, 2 off (until the rain is over)
@@ -525,6 +526,9 @@ func _build_interior() -> void:
 	#   whole dash         below that line, so nothing floats across the road
 	g.add_child(Build.box(Vector3(2.10, 0.60, 0.50), dashmat, Vector3(0, 1.30, -2.62), Vector3.ZERO, "Dash"))
 	g.add_child(Build.box(Vector3(0.10, 0.10, 0.55), dashmat, Vector3(-0.62, 1.36, -2.42), Vector3(28, 0, 0), "Column"))
+	door_locks.name = "DoorLocks"
+	door_locks.van = self
+	add_child(door_locks)
 	cab = preload("res://scripts/vehicle/CabPanel.gd").new()
 	cab.setup(self)
 	g.add_child(cab)
@@ -645,6 +649,8 @@ func _build_seats() -> void:
 			"Sit in the %s seat" % ("driver's" if role == "driver" else "passenger"),
 			func(p: PlayerRig): _try_seat(p, role),
 			"SeatPrompt_" + role)
+		area.set_meta("prompt_fn", func(_p) -> String:
+			return door_locks.prompt(role, "Sit in the %s seat" % ("driver's" if role == "driver" else "passenger")))
 		area.set_meta("blocked_fn", func() -> String:
 			# under the tarp you can still get in and hide
 			var taken: PlayerRig = driver if role == "driver" else passenger
@@ -655,7 +661,7 @@ func _build_seats() -> void:
 			var taken: PlayerRig = driver if role == "driver" else passenger
 			if not (item is FlareGun) or taken != null:
 				return ""
-			return "Sit in the %s seat (the flare gun on the rack)" % ("driver's" if role == "driver" else "passenger"))
+			return door_locks.prompt(role, "Sit in the %s seat (the flare gun on the rack)" % ("driver's" if role == "driver" else "passenger")))
 		area.set_meta("held_action", func(p, item, _dt: float, first: bool):
 			if first and item is FlareGun:
 				_try_seat(p, role))
@@ -1080,6 +1086,8 @@ func _try_seat(p: PlayerRig, role: String) -> void:
 	if role == "driver" and driver != null:
 		return
 	if role == "passenger" and passenger != null:
+		return
+	if not door_locks.opens_for(role):
 		return
 	p.enter_seat(self, seat_nodes[role], role)
 
