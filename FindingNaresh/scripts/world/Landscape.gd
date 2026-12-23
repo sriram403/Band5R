@@ -531,9 +531,14 @@ const SKIRT := 6.0
 static var _normals := PackedVector3Array()
 static var _colors := PackedColorArray()
 
+## Everything the roads, the ground and the scatter take a number from. They are worked out before any
+## place, puzzle or car is built, so other scripts can't change them. The "start" test finds a missing one.
+const GROUND_SCRIPTS := ["Landscape", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment",
+	"Harbour", "FishingVillage", "Bessi", "CoastWatch", "RailTunnel"]
+
 ## The solved ground and the scatter come out the same on every start, so they
-## are kept on disk (user://, never C:) and only worked out again when any
-## world script changed. Test runs (any command line argument) work everything
+## are kept on disk (user://, never C:) and only worked out again when a
+## script they are made from changed (GROUND_SCRIPTS). Test runs (any command line argument) work everything
 ## out themselves, unless they ask for the cache with --world-cache.
 static var cache := {}
 static var cache_hit := false
@@ -555,10 +560,8 @@ static func cache_open() -> void:
 	var own := Array(args).filter(func(a: String) -> bool:
 		return not (a == "--world-cache" or a == "--nodraw" or a.begins_with("--playtest=") or a.begins_with("--progress=") or a.begins_with("--refocus=")))
 	var parts := PackedStringArray([str(EXTENT), str(FishingVillage.use_harbour()), " ".join(PackedStringArray(own))])
-	for dir in ["res://scripts/world", "res://scripts/puzzles", "res://scripts/core"]:
-		for f in DirAccess.get_files_at(dir):
-			if not f.ends_with(".uid"):
-				parts.append(f + FileAccess.get_md5(String(dir).path_join(f)))
+	for f: String in GROUND_SCRIPTS:
+		parts.append(f + FileAccess.get_md5("res://scripts/world/%s.gd" % f))
 	_cache_key = "\n".join(parts).md5_text()
 	if not FileAccess.file_exists(_cache_path):
 		return

@@ -25966,8 +25966,8 @@ func t_title() -> void:
 	boot.menu_sel = 0
 	boot._refresh_overlay()
 	# every page, by keyboard
-	for pg in [["load", 1], ["settings", 2], ["controls", 3]]:
-		boot.menu_sel = int(pg[1])
+	for pg in [["load", "Load game"], ["settings", "Settings"], ["controls", "Controls"]]:
+		boot.menu_sel = boot._menu_items().find(pg[1])     # by name: "Play together online" moved them down one
 		await tap(KEY_ENTER)
 		check(boot.menu == pg[0] and boot.overlay._rows.size() == boot._menu_items().size(), "%s opens, every entry can be pointed at" % pg[0])
 		await wait(0.2)
@@ -26056,6 +26056,40 @@ func t_title() -> void:
 	if boot.paused:
 		boot._toggle_pause()
 	boot._set_layout(was_layout)
+
+
+## The start of the game: our own picture, our own page before the scripts are read, then the game takes over
+## as before (List 4, point 1). And the kept ground: every script it is made from is watched for changes.
+func t_start() -> void:
+	var start: GDScript = load("res://scripts/core/Start.gd")
+	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/Start.tscn"
+		and ProjectSettings.get_setting("application/boot_splash/image") == start.PICTURE, "the game opens with our picture and our page")
+	log_line("busy PC: our page %.1f s after the start, scripts read %.1f s" % [start.page_ms / 1000.0, start.read_ms / 1000.0])
+	check(start.page_ms > 0 and start.page_ms < start.read_ms, "our page is up before the scripts are read")
+	check(get_tree().current_scene == boot and boot.name == "Main" and boot.scene_file_path == start.GAME, "the game has taken over from the page")
+	check(get_tree().root.get_node_or_null("Start") == null, "the page is gone")
+	# the page as the player sees it
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	layer.add_child(start.page())
+	await wait(0.2)
+	await shot("start_page")
+	layer.queue_free()
+	# the ground's makers: a class they name must be on the list, or be one that gives the ground no number
+	var harmless := ["Plant", "ToonMat", "SnowMat", "Build", "NetCoop", "CoolingStation", "Traffic"]
+	var missing := []
+	for f in ["Landscape", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment"]:
+		var code := FileAccess.get_file_as_string("res://scripts/world/%s.gd" % f)
+		if f == "LevelBuilder":
+			code = code.substr(code.find("func _build_roads"))
+			code = code.substr(0, code.find("\nfunc ", 10))
+		code = RegEx.create_from_string("#[^\n]*|\"[^\"\n]*\"").sub(code, "", true)
+		for c in ProjectSettings.get_global_class_list():
+			var n := String(c["class"])
+			if not (n in Landscape.GROUND_SCRIPTS or n in harmless) and RegEx.create_from_string("\\b%s\\b" % n).search(code) != null:
+				missing.append("%s in %s" % [n, f])
+	check(missing.is_empty(), "every script the ground is made from is watched for changes %s" % [missing])
 
 
 ## The start (2026-12-23): out from under the canvas onto the lane, and the

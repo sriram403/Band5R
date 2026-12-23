@@ -83,6 +83,7 @@ var _shot_n := 0
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	print("[Boot] begins %.1f s after the start" % (t0 / 1000.0))
 	SteamLink.boot_ref = weakref(self)
 	if gym_request != "?":
 		gym = gym_request
