@@ -1,5 +1,11 @@
 # Rough notes: everything learned, as it happens
 
+Dec 23 #2. Assumed the power dial was readable, as in the October video. The
+lookout puzzle, built later, hangs its white board over it, and every windmill
+check still passed. Habit: after building a later puzzle, look again from where
+the player stands at every older place it adds things to. The game saves live
+pictures while a file named watch is touched in its appdata/spectator folder.
+
 Dec 22 #16. Assumed a generator noise of 160 m would reach creatures placed
 150 m off. They stand 51 m lower, so the real distance was 167 m and it only
 worked when they had wandered closer. Measure distances in 3D on a hill.

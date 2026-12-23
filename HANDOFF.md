@@ -1,3 +1,9 @@
+# LIVE STATUS Dec 23 13.50 IST. Windmill proposal sent, waits for the picks.
+Played once, nothing in the game changed. The idea (the stuck leg), ten small
+faults and the questions: notes/polish/03_puzzle_02_windmill.md. NEXT: the
+user's picks and time limit, then build there. First trace the one failed step
+(the shove out of the van at the end of the run). No runs active.
+
 # LIVE STATUS Dec 23. Water works approved. Next: puzzle 2, the windmill, new thread.
 The user, Dec 23: "all good", all my picks. That is a yes to push everything up
 to and with this commit. Later game changes need their own yes.
