@@ -25999,3 +25999,375 @@ func t_home_cost() -> void:
 		for x in groups[g]:
 			x.visible = true
 	w.set_process(true)
+
+
+## The stutter on the first drive (2026-12-23): P1 drives from home along the home lane by keys, eyes on the horizon,
+## P2 beside them. One thing at a time is switched off for a few seconds and on again, in turns, in the same drive
+## (so the PC is equally busy for each). ARGS="--lag=all,mirrors,profile" picks the turns, "--lag_s=2.5" their length.
+func t_lag() -> void:
+	var turns := ["all", "mirrors"]
+	var turn_s := 2.5
+	var total_s := 34.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lag="):
+			turns = Array(a.trim_prefix("--lag=").split(","))
+		elif a.begins_with("--lag_s="):
+			turn_s = float(a.trim_prefix("--lag_s="))
+		elif a.begins_with("--lag_total="):
+			total_s = float(a.trim_prefix("--lag_total="))
+	var c := camper()
+	var lane: Route = boot.builder.network.road("home_lane")
+	var i0 := maxi(4, int(lane.nearest(c.global_position.x, c.global_position.z)["index"]))
+	var f := lane.forward(i0)
+	c.freeze = false
+	c.tyre_flat = false
+	c.fuel = 40.0
+	boot.story.flags["opening_puncture_done"] = true
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i0) + Vector3(-f.z, 0, f.x).normalized() * -1.8 + Vector3.UP * 0.8)
+	c.linear_velocity = Vector3.ZERO
+	c.snap_visuals()
+	await seat_p1_driver()
+	p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	await wait(1.0)
+	if not c.engine_on:
+		await tap(KEY_X)
+		await wait(1.0)
+	var vs := DisplayServer.window_get_vsync_mode()
+	var cap := Engine.max_fps
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var mark := {"phys": 0, "proc": 0, "pre": 0, "post": 0, "steps": 0}
+	var on_phys := func():
+		mark["steps"] += 1
+		if mark["phys"] == 0:
+			mark["phys"] = Time.get_ticks_usec()
+	var on_pre := func(): mark["pre"] = Time.get_ticks_usec()
+	var on_post := func(): mark["post"] = Time.get_ticks_usec()
+	get_tree().physics_frame.connect(on_phys)
+	RenderingServer.frame_pre_draw.connect(on_pre)
+	RenderingServer.frame_post_draw.connect(on_post)
+	var rows := {}
+	for t in turns:
+		rows[t] = {"ms": [], "phys": 0.0, "scripts": 0.0, "draw": 0.0, "steps": 0, "alt": 0.0, "draws": 0}
+	_lag_cost = {}
+	_lag_drive(lane, total_s + 3.0)
+	var vps := [boot.viewports[0].get_viewport_rid(), boot.viewports[1].get_viewport_rid()]
+	for v in vps:
+		RenderingServer.viewport_set_measure_render_time(v, true)
+	var sec: Array = []
+	var pipes := _lag_pipes()
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var turn := -1
+	var prev := 0.0
+	var worst: Array = []
+	while Time.get_ticks_usec() - t0 < total_s * 1e6:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var ms := (now - last) / 1000.0
+		last = now
+		var at := (now - t0) / 1e6
+		if turn >= 0 and fmod(at, turn_s) > 0.4 and mark["post"] > 0:
+			var r: Dictionary = rows[turns[turn % turns.size()]]
+			r["ms"].append(ms)
+			r["alt"] += absf(ms - prev)
+			r["phys"] += (now - mark["phys"]) / 1000.0 if mark["phys"] > 0 else 0.0
+			r["steps"] += mark["steps"]
+			r["scripts"] += (mark["pre"] - mark["proc"]) / 1000.0
+			r["draw"] += (mark["post"] - mark["pre"]) / 1000.0
+			r["draws"] += int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			var gpu := 0.0
+			var cpu := 0.0
+			for v in vps:
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(v)
+				cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
+			while sec.size() <= int(at):
+				sec.append([0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0])
+			var q: Array = sec[int(at)]
+			q[0] += 1
+			q[1] += ms
+			q[2] = maxf(q[2], ms)
+			q[3] += gpu
+			q[4] += cpu
+			q[5] += int(ms > 20.0)
+			q[6] += (mark["post"] - mark["pre"]) / 1000.0
+			var pn := _lag_pipes()
+			q[7] += pn - pipes
+			var new_pipes := pn - pipes
+			pipes = pn
+			worst.append([ms, at, turns[turn % turns.size()], (now - mark["phys"]) / 1000.0 if mark["phys"] > 0 else 0.0, (mark["pre"] - mark["proc"]) / 1000.0, (mark["post"] - mark["pre"]) / 1000.0, gpu, cpu, new_pipes])
+		prev = ms
+		mark["phys"] = 0
+		mark["steps"] = 0
+		mark["proc"] = now
+		var want := int(at / turn_s)
+		if want != turn:
+			if turn >= 0:
+				_lag_switch(turns[turn % turns.size()], false)
+			turn = want
+			_lag_switch(turns[turn % turns.size()], true)
+	_lag_switch(turns[turn % turns.size()], false)
+	get_tree().physics_frame.disconnect(on_phys)
+	RenderingServer.frame_pre_draw.disconnect(on_pre)
+	RenderingServer.frame_post_draw.disconnect(on_post)
+	for t in turns:
+		var r: Dictionary = rows[t]
+		var ms: Array = r["ms"]
+		if ms.is_empty():
+			continue
+		ms.sort()
+		var n := float(ms.size())
+		var sum := 0.0
+		for x in ms:
+			sum += x
+		log_line("LAG %-12s %5.1f fps | median %.1f  99%% %.1f  worst %.1f ms | over 20 ms %.1f %%, over 33 ms %.1f %% | frame to frame %.1f ms | physics %.1f (%.2f steps) scripts %.1f draw %.1f ms | %d draws" % [
+			t, n * 1000.0 / sum, ms[int(n * 0.5)], ms[int(n * 0.99)], ms[-1],
+			ms.filter(func(x): return x > 20.0).size() * 100.0 / n, ms.filter(func(x): return x > 33.4).size() * 100.0 / n,
+			r["alt"] / n, r["phys"] / n, r["steps"] / n, r["scripts"] / n, r["draw"] / n, int(r["draws"] / n)])
+	worst.sort_custom(func(a, b): return a[0] > b[0])
+	for w in worst.slice(0, 14):
+		log_line("LAG slow frame %.1f ms at %.1f s (%s): physics %.1f scripts %.1f draw %.1f (graphics card %.1f, views on the processor %.1f, new pipelines %d)" % w)
+	for i in sec.size():
+		var q: Array = sec[i]
+		if q[0] > 0:
+			log_line("LAG second %d: %d frames, mean %.1f worst %.1f ms, %d over 20; card %.1f, views cpu %.1f, draw %.1f, pipelines %d" % [i, q[0], q[1] / q[0], q[2], q[5], q[3] / q[0], q[4] / q[0], q[6] / q[0], q[7]])
+	var names := _lag_cost.keys()
+	names.sort_custom(func(a, b): return _lag_cost[a][0] > _lag_cost[b][0])
+	for k in names.slice(0, 24):
+		var v: Array = _lag_cost[k]
+		log_line("LAG cost %-34s %.3f ms a frame, worst call %.2f ms, %d nodes" % [k, v[0] / 1000.0 / maxf(1.0, v[2]), v[1] / 1000.0, v[3]])
+	DisplayServer.window_set_vsync_mode(vs)
+	Engine.max_fps = cap
+	while _lag_driving:
+		await get_tree().process_frame
+	check(c.global_position.distance_to(lane.point(i0)) > 150.0, "the van really drove the home lane (%.0f m)" % c.global_position.distance_to(lane.point(i0)))
+	p2().force_exit = true
+	p1().force_exit = true
+	await physics_frames(3)
+
+
+func _lag_pipes() -> int:
+	var n := 0
+	for i in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		n += int(RenderingServer.get_rendering_info(i))
+	return n
+
+
+var _lag_driving := false
+var _lag_cost := {}                # script -> [usec in all, worst call, frames, nodes]
+var _lag_nodes: Array = []
+
+
+func _lag_drive(lane: Route, s: float) -> void:
+	_lag_driving = true
+	await drive_until(lane, lane.point_count() - 30, func(): return false, s, 45.0)
+	_lag_driving = false
+
+
+## One suspect off (`on`), then back.
+func _lag_switch(what: String, on: bool) -> void:
+	var w: Node3D = boot.world
+	match what:
+		"mirrors":
+			camper().set_process(not on)
+			for sv in camper()._mirrors:
+				sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		"trees", "undergrowth":
+			for nm in (["Trunks", "Pines", "Canopies"] if what == "trees" else ["Bushes", "Reeds", "Wildflowers", "FallenLogs", "Rocks"]):
+				w.get_node(nm).visible = not on
+		"sunshadow":
+			(w.get_node("Sun") as DirectionalLight3D).shadow_enabled = not on
+		"fade":
+			for nm in ["Trunks", "Pines", "Canopies", "Bushes", "Rocks", "Reeds", "Wildflowers", "FallenLogs"]:
+				for g in w.get_node(nm).get_children():
+					(g as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED if on else GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		"traffic":
+			for e in (boot.builder.traffic as Traffic).entries:
+				(e["car"] as Node).set_physics_process(not on and e["car"].active)
+		"weather":
+			for g in ["weather", "mood"]:
+				get_tree().get_first_node_in_group(g).set_process(not on)
+		"fardetail":
+			w.get_node("FarDetail").set_process(not on)
+		"nojoin":
+			(w.get_node("FarJoin") as FarJoin).set_on(not on)
+		"space":
+			PhysicsServer3D.space_set_active(w.get_world_3d().space, not on)
+		"p2view":
+			boot.viewports[1].render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+		"hud":
+			for p in get_tree().get_nodes_in_group("player"):
+				p.set_process(not on)
+		"profile":
+			_lag_profile(on)
+
+
+## Every script's own tick, called and timed from here instead of by the engine (same order, same delta).
+func _lag_profile(on: bool) -> void:
+	if on:
+		_lag_nodes = []
+		for n: Node in get_tree().root.find_children("*", "", true, false):
+			if n == self or n.get_script() == null or not n.can_process():
+				continue
+			var ph := n.is_physics_processing() and n.has_method("_physics_process")
+			var pr := n.is_processing() and n.has_method("_process")
+			if ph or pr:
+				var nm: String = (n.get_script() as Script).resource_path.get_file()
+				_lag_nodes.append([n, ph, pr, nm])
+				for k in ["%s physics" % nm] if ph else []:
+					_lag_cost[k] = _lag_cost.get(k, [0.0, 0.0, 0, 0])
+				if ph: n.set_physics_process(false)
+				if pr: n.set_process(false)
+		for k in _lag_cost:
+			_lag_cost[k][3] = 0
+		for e in _lag_nodes:
+			for k in ["physics"] if e[1] else []:
+				_lag_cost["%s %s" % [e[3], k]][3] += 1
+		get_tree().physics_frame.connect(_lag_tick.bind(true))
+		get_tree().process_frame.connect(_lag_tick.bind(false))
+	else:
+		get_tree().physics_frame.disconnect(_lag_tick.bind(true))
+		get_tree().process_frame.disconnect(_lag_tick.bind(false))
+		for e in _lag_nodes:
+			if is_instance_valid(e[0]):
+				if e[1]: e[0].set_physics_process(true)
+				if e[2]: e[0].set_process(true)
+		_lag_nodes = []
+
+
+func _lag_tick(physics: bool) -> void:
+	var seen := {}
+	for e in _lag_nodes:
+		if not is_instance_valid(e[0]) or not e[1 if physics else 2]:
+			continue
+		var a := Time.get_ticks_usec()
+		if physics:
+			e[0]._physics_process(1.0 / Engine.physics_ticks_per_second)
+		else:
+			e[0]._process(get_process_delta_time())
+		var us := Time.get_ticks_usec() - a
+		var k := "%s %s" % [e[3], "physics" if physics else "frame"]
+		if not _lag_cost.has(k):
+			_lag_cost[k] = [0.0, 0.0, 0, 0]
+		var v: Array = _lag_cost[k]
+		v[0] += us
+		v[1] = maxf(v[1], us)
+		if not seen.has(k):
+			seen[k] = 0
+			v[2] += 1
+		seen[k] += 1
+		v[3] = maxi(v[3], seen[k])
+
+
+## What the slow stretch of the home lane is made of: the van stands there, each part of the world is hidden in turn.
+func t_lag_census() -> void:
+	var at := 0.55
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lag_at="):
+			at = float(a.trim_prefix("--lag_at="))
+	var c := camper()
+	var lane: Route = boot.builder.network.road("home_lane")
+	var i := int(lane.nearest(c.global_position.x, c.global_position.z)["index"]) + int(at * 350.0 / Route.SAMPLE_SPACING)
+	var f := lane.forward(i)
+	c.parking_brake = true
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) + Vector3.UP * 0.8)
+	c.snap_visuals()
+	await seat_p1_driver()
+	p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	await wait(2.0)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var vps := [boot.viewports[0].get_viewport_rid(), boot.viewports[1].get_viewport_rid()]
+	for v in vps:
+		RenderingServer.viewport_set_measure_render_time(v, true)
+	log_line("CENSUS far joined: %d pieces left joined, %d squares" % [(boot.world.get_node("FarJoin") as FarJoin).count(), (boot.world.get_node("FarJoin") as FarJoin)._squares.size()])
+	var parts: Array = [["(nothing)", null]]
+	for n: Node in boot.world.get_children():
+		if n is Node3D and (n as Node3D).visible:
+			var k: int = n.find_children("*", "GeometryInstance3D", true, false).size() + int(n is GeometryInstance3D)
+			if k >= 8:
+				parts.append(["%s [%d]" % [n.name, k], n])
+	for s in ["nojoin", "mirrors", "sunshadow", "traffic", "space"]:
+		parts.append([s, s])
+	parts.append(["(nothing) again", null])
+	var out: Array = []
+	for p in parts:
+		if p[1] is String: _lag_switch(p[1], true)
+		elif p[1] != null: p[1].visible = false
+		for k in 12: await get_tree().process_frame
+		var cpu := 0.0
+		var draws := 0
+		var t := Time.get_ticks_usec()
+		for k in 24:
+			await get_tree().process_frame
+			for v in vps:
+				cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
+			draws += int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		out.append([(Time.get_ticks_usec() - t) / 24000.0, cpu / 24.0, draws / 24, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)), p[0]])
+		if p[1] is String: _lag_switch(p[1], false)
+		elif p[1] != null: p[1].visible = true
+	out.sort_custom(func(a, b): return a[2] < b[2])
+	for o in out.slice(0, 40):
+		log_line("CENSUS %.1f ms a frame, views cpu %.1f, %d draws, %d objects without %s" % o)
+	for o in out:
+		if String(o[4]).begins_with("(") or not String(o[4]).contains("["):
+			log_line("CENSUS* %.1f ms a frame, views cpu %.1f, %d draws, %d objects without %s" % o)
+
+
+## The joined far places (world/FarJoin.gd) look like the pieces they are made of, and a piece that is moved leaves
+## the joined copy.
+func t_far_join() -> void:
+	var fj: FarJoin = boot.world.get_node("FarJoin")
+	var t := 0.0
+	while not (fj._todo.is_empty() and fj._tasks.is_empty()) and t < 20.0:
+		await wait(0.2)
+		t += 0.2
+	check(fj.count() > 3000, "the far places are joined (%d pieces in %d meshes)" % [fj.count(), fj._squares.size()])
+	var w := get_tree().get_first_node_in_group("weather") as Weather
+	w.set_process(false)
+	for nm in ["facility", "windmill", "fishing_village"]:
+		var at: Vector3 = boot.builder.poi[nm]
+		var best := at
+		for k in 12:                  # the highest ground 190 m off: the clearest view
+			var q := at + Vector3(sin(k * TAU / 12.0), 0, cos(k * TAU / 12.0)) * 190.0
+			q.y = Landscape.ground(q.x, q.z)
+			if k == 0 or q.y > best.y:
+				best = q
+		await place_player(p1(), best + Vector3.UP * 0.2, 0.0)
+		await look_at_point(p1(), at + Vector3.UP * 2.0)
+		await wait(0.6)
+		var pics: Array[Image] = []
+		for on in [true, false, true]:
+			fj.set_on(on)
+			await wait(0.2)
+			await RenderingServer.frame_post_draw
+			pics.append(boot.viewports[0].get_texture().get_image())
+			if pics.size() < 3:
+				await shot("far_join_%s_%s" % [nm, "joined" if on else "pieces"])
+		var d := _pic_diff(pics[0], pics[1])
+		var still := _pic_diff(pics[0], pics[2])
+		check(d < still + 0.002, "%s from 190 m looks the same joined and in pieces (%.3f %% of the picture differs, %.3f %% by itself)" % [nm, d * 100.0, still * 100.0])
+	w.set_process(true)
+	var piece: MeshInstance3D = fj._squares[0].pieces[0][0]
+	var n := fj.count()
+	var was := piece.position
+	piece.position += Vector3.UP * 3.0
+	await wait(3.0)
+	check(fj.count() == n - 1, "a piece that is moved leaves the joined copy (%d of %d still in it)" % [fj.count(), n])
+	piece.position = was
+
+
+## The share of the picture (every third pixel) that differs visibly.
+func _pic_diff(a: Image, b: Image) -> float:
+	var n := 0
+	var bad := 0
+	for y in range(0, a.get_height(), 3):
+		for x in range(0, a.get_width(), 3):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			n += 1
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.12:
+				bad += 1
+	return float(bad) / n
