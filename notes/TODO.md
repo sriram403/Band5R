@@ -9,7 +9,8 @@ being built and tested), so this always shows where the work is right now.
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
 - [x] Final polish, part 1: the F1 test menu. Approved and pushed at ee7e0b2, Dec 22.
-- [~] Final polish, part 2, puzzle 2, the windmill: proposal sent Dec 23, waits for the user's picks and time. notes/polish/03_puzzle_02_windmill.md.
+- [~] Final polish, part 2, from the start: the user plays and says what to change, the start up to the first puzzle first. notes/polish/04_from_the_start.md.
+- [ ] Final polish, part 2, puzzle 2, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.
       Development blocks in white, black and red from here on, red only at the focal point.
 - [x] Final polish, part 2, puzzle 1, the water works: approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
       notes/polish/02_puzzle_01_water_works.md. Push approved Dec 23.

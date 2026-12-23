@@ -1,3 +1,10 @@
+# LIVE STATUS Dec 23. Windmill paused. The user plays from the start.
+New way of polishing: the user plays the main build (Play.bat, New game) and says
+what to change, up to the first puzzle first. Change those, then they play on.
+Their list and the rules: notes/polish/04_from_the_start.md. The windmill proposal
+is unanswered and kept for when they reach it. NEXT: wait for their points.
+No runs active.
+
 # LIVE STATUS Dec 23 13.50 IST. Windmill proposal sent, waits for the picks.
 Played once, nothing in the game changed. The idea (the stuck leg), ten small
 faults and the questions: notes/polish/03_puzzle_02_windmill.md. NEXT: the

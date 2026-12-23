@@ -1,5 +1,7 @@
 # Final polish, part 2, puzzle 2: the windmill
 
+PAUSED Dec 23 by the user, no picks given. Bring it up when they reach the windmill.
+
 Same way as puzzle 1 (02_puzzle_01_water_works.md): play, propose, wait for the
 picks and the time limit, build, test, video. Nothing in the game changed yet.
 
