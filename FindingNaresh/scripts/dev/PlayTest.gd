@@ -3612,7 +3612,7 @@ func t_van_feel() -> void:
 		last = c._spins[2]
 		went += -c.global_basis.z.dot(c.global_position - was)
 		was = c.global_position
-	check(not c.engine_on and absf(went) > 2.0 and absf(turned * Camper.WHEEL_RADIUS - went) < 0.05,
+	check(not c.engine_on and absf(went) > 2.0 and absf(turned * Camper.WHEEL_RADIUS - went) < c.linear_velocity.length() / 60.0 + 0.02,     # drawn one tick behind
 		"engine off, handbrake off: rolled %.2f m, the wheels turned %.2f m" % [went, turned * Camper.WHEEL_RADIUS])
 	# each front wheel in turn, with the driver steering hard the other way
 	for left: bool in [true, false]:
@@ -3625,8 +3625,11 @@ func t_van_feel() -> void:
 		check(c.flat_index() == (0 if left else 1), "the %s front wheel is the flat one" % ("left" if left else "right"))
 		if not c.engine_on:
 			c.toggle_engine()
+		await wait(1.5)
 		c.set_parking_brake(false)
+		c.freeze = false
 		var from := c.global_transform
+		log_line("off with a flat: engine %s, fuel %.1f, driver %s, seat %s" % [c.engine_on, c.fuel, c.driver, p1().seat])
 		var against := KEY_D if left else KEY_A
 		for _i in 300:
 			key(KEY_W, true)
@@ -3635,6 +3638,7 @@ func t_van_feel() -> void:
 		key(KEY_W, false)
 		key(against, false)
 		var at := from.affine_inverse() * c.global_position
+		log_line("after: engine %s, force %.0f, brake %.1f, park %s, frozen %s, steer %.2f, %.1f km/h" % [c.engine_on, c.engine_force, c.brake, c.parking_brake, c.freeze, c._steer, kmh()])
 		check(at.length() > 1.0 and (at.x < -0.4 if left else at.x > 0.4),
 			"%s flat: it goes %s however you steer (%.1f m to the side, %.1f m on)" % ["left" if left else "right", "left" if left else "right", at.x, -at.z])
 		await shot("flat_%s" % ("left" if left else "right"))
