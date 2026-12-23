@@ -14820,9 +14820,9 @@ func t_lorry_world() -> void:
 	await look.call("3_truck_seen", eye.call(lo.first - 32), eye.call(lo.first + 2) - lane.right(lo.first) * 4.0)
 	await look.call("4_truck_track", eye.call(lo.first - 7) + Vector3.UP, lo.global_position + Vector3.UP * 0.5)
 	await look.call("5_lane_on", eye.call(lo.first + 10), eye.call(lo.first + 50))
-	await look.call("6_way_out", eye.call(lo.last - 14), Lorry._at(lane, lo.last, 14.0, 0.0) + Vector3.UP * (lane.point(lo.last).y + 0.5))
+	await look.call("6_way_out", eye.call(lo.last - 14), Lorry._spot_at(lane, lo.last, 14.0, 0.0) + Vector3.UP * (lane.point(lo.last).y + 0.5))
 	await look.call("7_to_junction", eye.call(lo.last + 20), eye.call(lo.last + 70))
-	var tree: Vector3 = Lorry._at(lane, lo.first, 45.0, 14.0)
+	var tree: Vector3 = Lorry._spot_at(lane, lo.first, 45.0, 14.0)
 	await look.call("8_snow", eye.call(lo.first + 4) + Vector3.UP * 2.0, tree + Vector3.UP * (lane.point(lo.first).y + 4.0))
 	# sent off from here, as if the van had come up behind
 	var jump := 0.0

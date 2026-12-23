@@ -362,7 +362,7 @@ func _first_trees(bodies: Dictionary, parent: Node3D, trunks: Array[Transform3D]
 			spots.append(Vector3(p.x, p.z, size))
 	for c in [Vector2(47, -40), Vector2(66, -14)]:
 		for k in 15:
-			var q := Lorry._at(lane, a + LORRY_RUN, c.x + rng.randf_range(-13, 13), c.y + rng.randf_range(-11, 11))
+			var q := Lorry._spot_at(lane, a + LORRY_RUN, c.x + rng.randf_range(-13, 13), c.y + rng.randf_range(-11, 11))
 			spots.append(Vector3(q.x, q.z, rng.randf_range(0.75, 1.3)))
 	var n := 0
 	for s in spots:

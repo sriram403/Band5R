@@ -58,7 +58,7 @@ static func _within(pts: Array, reach: float) -> Array:
 
 
 ## World point (y 0) `lat` m left of the lane's middle at sample i, `along` m on from there.
-static func _at(lane: Route, i: int, lat: float, along: float) -> Vector3:
+static func _spot_at(lane: Route, i: int, lat: float, along: float) -> Vector3:
 	var p := lane.point(i) - lane.right(i) * lat + lane.forward(i) * along
 	return Vector3(p.x, 0.0, p.z)
 
@@ -78,7 +78,7 @@ static func _smooth(pts: Array[Vector3]) -> Curve3D:
 static func _middle(lane: Route, i: int, track: Array) -> Curve3D:
 	var pts: Array[Vector3] = []
 	for q: Vector2 in track:
-		pts.append(_at(lane, i, q.x, q.y))
+		pts.append(_spot_at(lane, i, q.x, q.y))
 	return _smooth(pts)
 
 
@@ -125,21 +125,21 @@ func _lay_path() -> void:
 	var pts: Array[Vector3] = []
 	var out := _within(TRACK_OUT, deep)
 	for k in range(out.size() - 1, 0, -1):
-		pts.append(_at(route, first, out[k].x, out[k].y))
+		pts.append(_spot_at(route, first, out[k].x, out[k].y))
 	for u in [0.3, 0.55, 0.8, 1.0]:        # left into the lane
-		pts.append(_at(route, first, lerpf(12.0, LANE_OFFSET, 1.0 - (1.0 - u) * (1.0 - u)), CORNER * u * u))
+		pts.append(_spot_at(route, first, lerpf(12.0, LANE_OFFSET, 1.0 - (1.0 - u) * (1.0 - u)), CORNER * u * u))
 	var steps := int(CORNER / Route.SAMPLE_SPACING)
 	for i in range(first + steps + 2, last - steps - 1, 3):
-		pts.append(_at(route, i, LANE_OFFSET, 0.0))
+		pts.append(_spot_at(route, i, LANE_OFFSET, 0.0))
 	for u in [0.0, 0.2, 0.45, 0.7]:        # and left out of it
-		pts.append(_at(route, last, lerpf(LANE_OFFSET, 12.0, u * u), -CORNER * (1.0 - u) * (1.0 - u)))
+		pts.append(_spot_at(route, last, lerpf(LANE_OFFSET, 12.0, u * u), -CORNER * (1.0 - u) * (1.0 - u)))
 	var into := _within(TRACK_IN, deep)
 	for k in range(1, into.size()):
-		pts.append(_at(route, last, into[k].x, into[k].y))
+		pts.append(_spot_at(route, last, into[k].x, into[k].y))
 	_path = _smooth(pts)
-	_s0 = _path.get_closest_offset(_at(route, first, STAND, -1.0))
-	_s_lane = _path.get_closest_offset(_at(route, first, LANE_OFFSET, CORNER))
-	_s_turn = _path.get_closest_offset(_at(route, last, LANE_OFFSET, -CORNER))
+	_s0 = _path.get_closest_offset(_spot_at(route, first, STAND, -1.0))
+	_s_lane = _path.get_closest_offset(_spot_at(route, first, LANE_OFFSET, CORNER))
+	_s_turn = _path.get_closest_offset(_spot_at(route, last, LANE_OFFSET, -CORNER))
 	_s_end = _path.get_baked_length() - 4.0
 	_s = _s0
 
