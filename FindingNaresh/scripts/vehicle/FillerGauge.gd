@@ -2,13 +2,16 @@ extends Node3D
 
 ## The van's fuel filler, as on a real van (the user, 2026-12-23: the big framed
 ## red ring looked like an emergency button, the meter was far too big): a white
-## flap a hand wide with PETROL on it. It swings open when somebody comes with
-## petrol, the black cap hangs on its strap, the neck shows. Beside it a dial as
+## flap a hand wide with PETROL on it. It folds down when somebody comes with
+## petrol; when they pour, the black cap unscrews and hangs on its strap and the
+## neck, tilted up to take the stream, is open. Beside it a dial as
 ## big as a jam-jar lid: its red needle climbs while you pour. Full: it burps
 ## and dribbles. Camper adds this as a child after building itself.
 
 const AT := Vector3(-1.195, 1.40, 1.9)   ## on the left flank, in the body's frame
 const REACH := 2.8                       ## m: a can this near opens the flap
+const MOUTH := Vector3(0, 0.008, 0.022)   ## the neck's open end, in the hub's frame ...
+const NECK := Vector3(0, 0.574, 0.819)   ## ... and the way it points
 const DIAL := Vector3(0.33, 0.0, 0.0)    ## the dial, to the right of the neck
 const DIAL_R := 0.062
 const SWEEP := 120.0                     ## degrees either side of straight up
@@ -19,10 +22,12 @@ var _van: Camper = null
 var _hub: Node3D = null                  ## +Z out of the van, +X towards its rear
 var _flap: Node3D = null
 var _cap: Node3D = null
-var _strap: Node3D = null
+var _strap: MeshInstance3D = null
 var _needle: Node3D = null
 var _drops: CPUParticles3D = null
 var _k := 0.0                            ## flap: 0 shut, 1 open
+var _cap_k := 0.0                        ## cap: 0 screwed on, 1 hanging
+var _pour := false                       ## petrol comes, or is about to
 var _look_t := 0.0
 var _fuel_was := -1.0
 var _rising := 0.0
@@ -73,25 +78,25 @@ func _build() -> void:
 	var red := ToonMat.make(Color(0.80, 0.08, 0.10), 0.005)
 	# a shallow dark cup in the flank, the neck standing in it
 	_hub.add_child(Build.box(Vector3(0.205, 0.205, 0.02), black, Vector3(0, 0, 0.002), Vector3.ZERO, "Cup"))
-	_hub.add_child(Build.cyl(0.034, 0.03, grey, Vector3(0, 0, 0.022), Vector3(90, 0, 0), 18, "Neck"))
-	_hub.add_child(Build.cyl(0.027, 0.004, hole, Vector3(0, 0, 0.037), Vector3(90, 0, 0), 18, "Hole"))
+	_hub.add_child(Build.cyl(0.036, 0.05, grey, MOUTH - NECK * 0.025, Vector3(55, 0, 0), 18, "Neck"))
+	_hub.add_child(Build.cyl(0.029, 0.004, hole, MOUTH, Vector3(55, 0, 0), 18, "Hole"))
 
 	# the cap: in the neck, or hanging on its strap
 	_cap = Node3D.new()
 	_hub.add_child(_cap)
 	_cap.add_child(Build.cyl(0.038, 0.022, black, Vector3.ZERO, Vector3(90, 0, 0), 16, "CapDisc"))
 	_cap.add_child(Build.box(Vector3(0.058, 0.014, 0.014), grey, Vector3(0, 0, 0.015), Vector3.ZERO, "CapGrip"))
-	_strap = Build.box(Vector3(0.008, 0.10, 0.004), black, Vector3(0.055, -0.080, 0.030), Vector3(0, 0, 24), "Strap")
+	_strap = Build.cyl(0.004, 1.0, black, Vector3.ZERO, Vector3.ZERO, 6, "Strap")
 	_hub.add_child(_strap)
 
-	# the flap, hinged on the left
+	# the flap, hinged along its bottom: folded down it is out of the can's way
 	_flap = Node3D.new()
-	_flap.position = Vector3(-0.095, 0, 0.045)
+	_flap.position = Vector3(0, -0.095, 0.054)
 	_hub.add_child(_flap)
-	_flap.add_child(Build.box(Vector3(0.19, 0.19, 0.010), white, Vector3(0.095, 0, 0), Vector3.ZERO, "FlapPlate"))
-	_flap.add_child(Build.box(Vector3(0.010, 0.045, 0.012), black, Vector3(0.176, 0, 0.008), Vector3.ZERO, "Pull"))
+	_flap.add_child(Build.box(Vector3(0.19, 0.19, 0.010), white, Vector3(0, 0.095, 0), Vector3.ZERO, "FlapPlate"))
+	_flap.add_child(Build.box(Vector3(0.045, 0.010, 0.012), black, Vector3(0, 0.176, 0.008), Vector3.ZERO, "Pull"))
 	for side in 2:                 # on the outside, and again inside for whoever pours
-		var l := Build.label3d("PETROL", Vector3(0.088, 0.0, 0.0065 if side == 0 else -0.0065), Vector3(0, 180.0 * side, 0), 0.032, Color(0.10, 0.10, 0.12))
+		var l := Build.label3d("PETROL", Vector3(0.0, 0.088, 0.0065 if side == 0 else -0.0065), Vector3(180.0 * side, 0, 0), 0.032, Color(0.10, 0.10, 0.12))
 		l.outline_size = 0
 		_flap.add_child(l)
 
@@ -144,14 +149,16 @@ func _word(text: String, at: Vector3, size: float, col: Color) -> void:
 func _process(delta: float) -> void:
 	_look_t -= delta
 	if _look_t <= 0.0:
-		_look_t = 0.15
-		var want := _rising > 0.0 or _can_near()
+		_look_t = 0.05
+		var want := _can_near() or _rising > 0.0
 		if want != open:
 			open = want
 			Sfx.play3d("latch" if open else "click", _van.filler_point(), -8.0)
 	var k := move_toward(_k, 1.0 if open else 0.0, delta / 0.35)
-	if k != _k:
+	var ck := move_toward(_cap_k, 1.0 if _pour or _rising > 0.0 else 0.0, delta / 0.28)
+	if k != _k or ck != _cap_k:
 		_k = k
+		_cap_k = ck
 		_pose()
 	# the dial follows the tank
 	var fuel := _van.fuel
@@ -179,22 +186,29 @@ func _burp() -> void:
 ## Somebody close by with petrol in their hands, or a drum rolled up to it.
 func _can_near() -> bool:
 	var fp := _van.filler_point()
+	var near := false
+	_pour = false
 	for n in get_tree().get_nodes_in_group("carryable"):
 		var c := n as FuelCan
 		if c == null or c.stowed_in != null or (c.holders.is_empty() and not c is FuelDrum):
 			continue
 		if c.global_position.distance_to(fp) < REACH:
-			return true
-	return false
+			near = true
+			_pour = _pour or c.pouring_out()
+	return near
 
 
 func _pose() -> void:
 	var e := smoothstep(0.0, 1.0, _k)
-	_flap.rotation.y = deg_to_rad(-125.0 * e)
-	_cap.position = Vector3(0, 0, 0.030).lerp(Vector3(0.075, -0.150, 0.034), e)
-	_cap.rotation.z = deg_to_rad(-35.0 * e)
-	_strap.visible = e > 0.5
-	_cap.visible = e > 0.05            # shut: behind the flap
+	_flap.rotation.x = deg_to_rad(165.0 * e)
+	# the cap: round and out of the neck, then over to hang on its strap
+	var off := clampf(_cap_k / 0.5, 0.0, 1.0)
+	var over := smoothstep(0.5, 1.0, _cap_k)
+	_cap.position = (MOUTH + NECK * (0.010 + 0.05 * off)).lerp(Vector3(0.150, -0.055, 0.030), over)
+	_cap.basis = Basis(Vector3.RIGHT, deg_to_rad(-35.0 * (1.0 - over))) * Basis(Vector3.BACK, -off * TAU * 0.75)
+	_cap.visible = e > 0.3             # shut: behind the flap
+	_strap.visible = _cap.visible
+	FuelCan.lay(_strap, Vector3(0.095, 0.045, 0.012), _cap.position)
 
 
 func _show(litres: float) -> void:

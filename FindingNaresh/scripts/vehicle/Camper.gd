@@ -726,7 +726,7 @@ func _build_service() -> void:
 		return "Fuel filler")
 	inlet.set_meta("hold_fn", func(_p, dt: float):
 		var d := _nearby_fuel_drum()
-		if d != null and fuel < FUEL_CAPACITY - 0.1:
+		if d != null and fuel < FUEL_CAPACITY - 0.1 and d.open_up():
 			pour_fuel(d, dt))
 	inlet.set_meta("held_prompt_fn", func(_p, item) -> String:
 		if item.kind != "fuel_can":
@@ -738,7 +738,7 @@ func _build_service() -> void:
 		return "Hold to pour fuel  -  tank %d / %d L, can %d L" % [int(fuel), int(FUEL_CAPACITY), int(round(item.litres))])
 	inlet.set_meta("pour", true)
 	inlet.set_meta("held_action", func(_p, item, dt: float, _first: bool):
-		if item.kind == "fuel_can":
+		if item.kind == "fuel_can" and (not item is FuelDrum or item.litres <= 0.05 or item.open_up()):
 			pour_fuel(item, dt))
 	_body_root.add_child(inlet)
 

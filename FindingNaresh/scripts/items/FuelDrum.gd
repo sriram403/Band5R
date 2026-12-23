@@ -24,6 +24,13 @@ var _vis: Node3D = null
 var _roll_angle := 0.0
 var _roll_sound_dist := 0.0
 var _hit_cd := {}
+var _sight: Array[MeshInstance3D] = []   ## the petrol in the three windows down its side
+var _hose: Array[MeshInstance3D] = []    ## from the hand pump on its lid
+var _nozzle: MeshInstance3D = null
+
+const PUMP_TOP := Vector3(-0.17, 0.545, 0)     ## in the drum's own picture, its middle at 0
+const HOSE_REST := Vector3(-0.335, 0.20, 0.0)  ## the hose's end, hooked over the rim
+const SIGHT_H := 0.36
 
 
 static func create_drum(fill := DRUM_L) -> FuelDrum:
@@ -78,6 +85,30 @@ func _build() -> void:
 		_vis.add_child(Build.cyl(0.308, 0.03, dark, Vector3(0, y_off, 0), Vector3.ZERO, 18, "Rim"))
 	_vis.add_child(Build.cyl(0.045, 0.03, red, Vector3(0.17, 0.44, 0), Vector3.ZERO, 12, "Bung"))
 	_vis.add_child(Build.cyl(0.022, 0.024, dark, Vector3(-0.17, 0.437, 0), Vector3.ZERO, 10, "SmallBung"))
+	# a hand pump screwed into the small bung, with a hose: that is how petrol leaves a drum this heavy
+	_vis.add_child(Build.cyl(0.028, 0.12, dark, Vector3(-0.17, 0.485, 0), Vector3.ZERO, 12, "Pump"))
+	_vis.add_child(Build.box(Vector3(0.016, 0.016, 0.16), dark, Vector3(-0.17, 0.535, 0.06), Vector3.ZERO, "PumpHandle"))
+	_hose.clear()
+	for i in 10:
+		var rod := Build.cyl(0.012, 1.0, dark, Vector3.ZERO, Vector3.ZERO, 8, "Hose")
+		_vis.add_child(rod)
+		_hose.append(rod)
+	_nozzle = Build.cyl(0.016, 0.12, ToonMat.make(Color(0.86, 0.87, 0.89), 0.0), Vector3.ZERO, Vector3.ZERO, 10, "Nozzle")
+	_vis.add_child(_nozzle)
+	_pose_hose()
+	# three windows round its side show what is left
+	_sight.clear()
+	for i in 3:
+		var turn := Node3D.new()
+		turn.rotation.y = TAU * (i + 0.25) / 3.0
+		_vis.add_child(turn)
+		turn.add_child(Build.box(Vector3(0.07, SIGHT_H + 0.02, 0.01), dark, Vector3(0, 0, 0.299), Vector3.ZERO, "SightRim"))
+		turn.add_child(Build.box(Vector3(0.05, SIGHT_H, 0.01), ToonMat.make(Color(0.86, 0.87, 0.89), 0.0), Vector3(0, 0, 0.302), Vector3.ZERO, "Sight"))
+		var lv := Build.box(Vector3(0.04, SIGHT_H, 0.01), ToonMat.make(Color(0.10, 0.09, 0.10), 0.0), Vector3(0, 0, 0.305), Vector3.ZERO, "Level")
+		turn.add_child(lv)
+		_sight.append(lv)
+	_stream.clear()
+	_build_stream()
 	var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()
 	sh.radius = ROLL_RADIUS
@@ -85,6 +116,57 @@ func _build() -> void:
 	cs.shape = sh
 	cs.position = Vector3(0, 0.425, 0)
 	add_child(cs)
+
+
+func _update_mass() -> void:
+	super._update_mass()
+	var k := clampf(litres / DRUM_L, 0.0, 1.0)
+	for m in _sight:
+		m.visible = k > 0.003
+		m.scale.y = maxf(0.003, k)
+		m.position.y = SIGHT_H * (k - 1.0) * 0.5
+
+
+## It is pumped out through the hose: nobody tips a drum in the air.
+func _hold_basis(yaw: float) -> Basis:
+	return Basis(Vector3.UP, yaw)
+
+
+func _process(delta: float) -> void:
+	var was := _cap_k
+	_phase += delta * 2.0
+	super._process(delta)
+	if _cap_k > 0.0 or was > 0.0:
+		_pose_hose()
+
+
+## The nozzle just over the van's open neck.
+func _lip() -> Vector3:
+	return _van.filler_point() - _van.global_basis.x * 0.09 + Vector3.UP * 0.11
+
+
+## From the pump: hooked over the rim, or reaching across to the van's filler.
+func _pose_hose() -> void:
+	var e := smoothstep(0.0, 1.0, _cap_k)
+	var end := HOSE_REST
+	var point := Vector3.DOWN
+	if e > 0.0 and _van != null and is_instance_valid(_van):
+		var inv := _vis.global_transform.affine_inverse()
+		var to := (inv.basis * (_van.filler_point() - _lip())).normalized()
+		end = HOSE_REST.lerp(inv * _lip() - to * 0.12, e)
+		point = Vector3.DOWN.lerp(to, e).normalized()
+	var top := (PUMP_TOP + end) * 0.5
+	top.y = maxf(PUMP_TOP.y, end.y) + 0.10 + 0.08 * e
+	if e <= 0.0:
+		top.x = end.x
+	var from := PUMP_TOP
+	for i in _hose.size():
+		var t := float(i + 1) / _hose.size()
+		var to2 := PUMP_TOP.lerp(top, t).lerp(top.lerp(end, t), t)
+		lay(_hose[i], from, to2)
+		from = to2
+	var side := point.cross(Vector3.FORWARD if absf(point.z) < 0.9 else Vector3.RIGHT).normalized()
+	_nozzle.transform = Transform3D(Basis(side, point, side.cross(point)), end + point * 0.06)
 
 
 func reset_upright() -> void:
