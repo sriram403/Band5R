@@ -1,3 +1,10 @@
+# LIVE STATUS Dec 23, 21.38 IST. List 4 given, goes to a new thread, swarm.
+The list: "List 4" in notes/polish/04_from_the_start.md (35 points, up to the windmill road). List 3 played and pushed (9330167).
+Measured on a quiet PC: drive 92 fps, 1.7 % of frames over 20 ms. Slow start: before our own loading begins, the scripts are
+read: 5.7 s, of it 2.1 s test code, now left out (Boot.gd TEST_CODE). Left: 3.6 s of scripts (idea: an exported build with
+compiled scripts), then the world: 12.3 s the first time after any script change, 5.9 s after that (landmarks 2.0, scatter 1.3).
+The user's own start: 20.9 s, with other work running. Tell the user when to pause their other project and when to go on.
+
 # LIVE STATUS Dec 23, 21.03 IST. List 3 built, waiting for the user's play.
 Lag at the horizon, own doors, houses, wheels, crashes, Town Fuel, nail road, tyre change by hand.
 Local commits on main, NOT pushed (ask). What and why: "List 3" in notes/CHANGE_LEDGER.md.

@@ -73,6 +73,9 @@ var opening_run := false
 ## "" there means the game world). "?" = nothing requested yet.
 static var gym_request := "?"
 var gym := ""
+## Never named by its class: naming it made every start of the game read 1.2 MB of tests (2 s).
+const TEST_CODE := "res://scripts/dev/PlayTest.gd"
+
 var dev_menu: DevMenu
 var _frame := 0
 var _shot_n := 0
@@ -93,7 +96,7 @@ func _ready() -> void:
 		gym = "net"
 	if OS.get_cmdline_user_args().has("--nettest"):
 		testing = true                 # scripted: never grab the mouse
-		PlayTest.send_window_behind()
+		(load(TEST_CODE) as GDScript).send_window_behind()
 	shot_mode = OS.get_cmdline_args().has("--shot") or OS.get_cmdline_user_args().has("--shot")
 	var has_playtest := false
 	for a in OS.get_cmdline_user_args():
@@ -104,7 +107,7 @@ func _ready() -> void:
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
 		testing = not Plant.on("late_test_input")
-		PlayTest.send_window_behind()  # in place before the world build, not after
+		(load(TEST_CODE) as GDScript).send_window_behind()  # in place before the world build, not after
 	builder = GymBuilder.new(gym) if gym != "" else LevelBuilder.new()
 	world = builder.build()
 	# Main runs as PROCESS_MODE_ALWAYS so the pause menu keeps working; the
@@ -183,7 +186,7 @@ func _ready() -> void:
 			started = true
 			menu = ""
 			overlay.visible = false
-			var pt := PlayTest.new()
+			var pt = (load(TEST_CODE) as GDScript).new()
 			pt.boot = self
 			add_child(pt)
 	# the player's graphics and window choices; tests and captures keep the defaults

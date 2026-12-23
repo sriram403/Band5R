@@ -55,3 +55,50 @@ everything up" (the Road to Bessi board), "cars and trucks come by, not so busy"
    progress is seen on the thing itself, E never puts you in the seat there.
 9. Added 20.35: the flat is a front wheel, either one; left flat pulls left, right
    flat pulls right; that wheel is the one changed.
+
+## List 4, Dec 23, 21.30 (played on to the windmill road). Swarm, in a new thread
+The user's points, tidied. "Mock-up polish, not the final or graphical polish, but clear."
+
+**Speed.** 1. The start takes too long, mostly the Godot logo. 2. Verify there is no lag.
+
+**Vehicles.** 3. The van looks as if its bonnet (hood) stands open: fix the shape; look at every car, truck and other
+vehicle, nothing absurd on any. 4. Wheel nuts do not sit right: they must fit their holes. 5. A flat must look like the
+other tyres, only flat, not a black lump. 6. Back doors: jack and wheel brace must look clean and readable. 7. A nut turns
+only while you look at that nut. 8. Behind the van it must be plain where each thing goes: fuel can, coolant jug (now it
+looks as if they go anywhere). 9. Always a spare on the back; think through what happens with no spare left.
+
+**Damage and traffic.** 10. Damage shows as parts breaking and small scratches, not big ones; broken parts are mended only
+with tape. 11. Size of damage follows the vehicle: car minor, truck major. 12. Pulling off from the station, a vehicle
+comes up on that side: without looking in the side mirror the van is hit. 13. Other drivers think for themselves, but
+brake-check one at speed and it runs into you, and that damage shows. 14. Cars always buzz past while we are in the
+station: calm it. 15. Cars visibly go round in a loop, as both ends are shut: they need somewhere to go to and come from.
+16. The middle of the road near P2's house is empty: cars come and go there too, standing there must be a bad idea.
+17. The truck on the windmill road: not real now, it appears and vanishes. It should come from somewhere, brake-check the
+van, then tear off like an arrogant, crazy driver. The truck and the track itself must look real.
+
+**Town Fuel.** 18. The red emergency-looking thing on the wall does not belong to petrol: change it. 19. The fuel meter is
+far too big: realistic size. 20. The shop can be looted: tape in it, as a reward, to mend the van.
+(The nails: may stay as they are, the user scrapped clearing them.)
+
+**P2's (the friend's) house.** 21. Change the house; interior lived in. 22. Redo every thing you pick up. Battery size is
+wrong, the dryer (or drawer, the word is unclear) is bad, how the batteries go in the torch is unclear. 23. The desk stands
+in the middle upstairs: place it properly. 24. Map and journal are hard to find: where they are must be clear. 25. Doors
+are real doors; flicker (z-fighting) somewhere here or on the phone: find it. 26. P2's garage looks like a garage, and
+what is in it makes sense: coolant, empty can, why a red drum. Resources matter: nothing is just handed out.
+
+**Phone, both players.** 27. Messages like WhatsApp: icon and look. 28. "Put the door closing thing on the phone menu": an
+optional control to close and lock doors, for those who want the simulation.
+
+**Map.** 29. Rebuild it as a real top-down picture of our own world, places as they look from above. 30. Cloud over what is
+unexplored; it clears where you have been. 31. Remove "500 m", "Rose valley road map", "no pin yet / you can only look" and
+anything that tells what is coming: hint slightly only. Keep north and "M to put away". 32. Zoom in and out is bad: redo.
+
+**Road to the windmill.** 33. A green bush stands in front of the side road: remove it. 34. The forest begins all at once:
+let it thicken gradually. 35. Trees carry a little snow, not fully.
+
+**Whole game, for later (the user: "not gonna develop everything" now).** Searching rooms and buildings for coolant, cans,
+filled or empty; nails or a sharp branch can puncture again. Keep in design, do not build all of it now.
+
+**Answered.** What is behind the closed road at P2's house: it is the way home, opened once the storm is on.
+**Ours from before.** Station's first rock without a prompt, shed can missed once, ignition click missed once, ramp hut
+climb, uneven first 3 s of driving, nail road fences with the van, home_traffic test, beach speed, a video.
