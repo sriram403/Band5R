@@ -1,41 +1,5 @@
 # Lessons: building a game with AI models (and in general)
 
-Dec 20 #14. A van crossing alone missed a rail blocking the walk back
-from the landing. Prove the transition on foot, board all three, then
-drive. Check the actual command list too. A spring lever converted into
-a catch still offered Naresh a hold action that could do nothing.
-
-Dec 13 #13. Distinct data folders alone do not separate two tests.
-The lane stop tool reads the process arguments. Give simultaneous
-headless and recorded tests distinct lane arguments as well. When
-testing cover, sample what the eye actually sees along the road.
-
-Dec 13. Follow a rescue back through the original job and departure.
-Stopping at the first FOLLOW missed the corner where the companion
-hit the fish boxes. Test automatic distractions separately from alarms
-players trigger. A repeated animation need not repeat the penalty.
-
-Dec 13 rescue. The normal fetch radius (9 m) extends through a 7.2 m
-platform. Test someone waiting immediately below while the companion
-is still stranded. In a rescue walk allow naresh_taken only across
-capture and retrieval, keep human capture and movement alarms active,
-then assert the follower and the unchanged machinery.
-
-Dec 13. The same subtitle can be readable on foot and covered by the crane
-panel. Check it against the occupied screen area for each role. A direct
-journal round trip can check more seating combinations than the actual
-journal menu permits, so state which route was used.
-
-Dec 13 harbour. Test the actual path after a job and sweep the character
-through the snag as a separate check. Navigation sometimes avoids a planted
-obstacle. A support can arrest a descent, never raise a stationary load.
-Test early arrival with the sling attached. A save round trip in the same
-scene cannot prove saved targets point to the rebuilt objects.
-
-Dec 12 harbour. Require arrival at the intended blocker as well as zero
-speed. A projecting guardrail can otherwise pass a truck test. Place a
-witness on foot and repeat the drive with clearance to prove passage.
-
 What this project has taught us, so every model (and person) working on it
 knows **what to do and what not to do**. Written from Stage 1 to Milestone D
 (2026-09-23 to 2026-09-27); kept up to date from now on.
@@ -45,25 +9,6 @@ you learn it**, not at the end of a milestone or a full test run: a thread
 can be compacted or stop at any time and the detail is lost. Before moving to
 a new milestone or a new thread, read through what you did and add anything
 missing. Short entries: what happened, why, what to do instead.
-
-**From the watched runs (2026-10-02/03), the sorted ones:**
-- A test that turns a hazard off, places a player by code or hands over an
-  item to get past a step hides every bug in how that step really plays
-  (the gallery creature vs the van, the buried flare gun, the gun lost at
-  the van door: all behind `dormant`, `place_player`, given items).
-- When the same failure repeats after resumes, the cause is upstream: go
-  back to the step that set the situation up.
-- Look at the input before fixing what consumes it (Naresh's path "bug"
-  was the aim landing over deep water).
-- A shape cut into a grid needs a cell (better its diagonal) of margin.
-- Every wait gets a deadline; the watcher must not be the only thing that
-  can stop a run.
-- Check the tool before blaming the game, and make tools fail loudly.
-- **Short threads with good notes beat one long thread** (the user,
-  2026-10-04): every message resends the whole conversation, so a long
-  thread gets slow and costly, and its compaction drops detail by chance.
-  Keep the notes current, and at a natural break hand over: the next thread
-  starts by reading `notes/MASTER_PROMPT.md` (section 8).
 
 **Also (user, 2026-10-02):** every time an assumption meets a different
 reality, add *assumed -> reality -> fix -> habit* to the mistake log in
@@ -76,6 +21,22 @@ The engine-level details (exact Godot calls, numbers) are also in
 `MASTER_PROMPT.md` section 7; this file is the why and the habits.
 
 ---
+
+## Where a lesson goes
+
+- **Here:** the full detail, with this game's names and numbers, under its topic below. Never loose at the top or the end.
+- **`ROUGH_NOTES.md`:** the diary, newest at the top (assumed, reality, habit).
+- **The skills library:** only the general pattern, without this game's names, and only if it helps other work too.
+
+| Topic | Section |
+|---|---|
+| Talking and working with the user | 1 |
+| Working as a model, threads, rules | 2 |
+| Testing | 3 |
+| Game design, the user's play | 4 |
+| Godot and code | 5 |
+| Speed and smoothness | 6 |
+| This PC and the tools | 7 |
 
 ## 1. Working with the user
 
@@ -155,6 +116,16 @@ The engine-level details (exact Godot calls, numbers) are also in
   triangle looked like the diamond. Logs beat guesses.
 - **Numbers before assumptions.** Measure (scenario times, fps, distances in
   the log) before deciding what's slow or broken.
+- **Short threads with good notes beat one long thread** (the user,
+  2026-10-04): every message resends the whole conversation, so a long
+  thread gets slow and costly, and its compaction drops detail by chance.
+  Keep the notes current, and at a natural break hand over: the next thread
+  starts by reading `notes/MASTER_PROMPT.md` (section 8).
+- **Rules can combine into a loop (2026-10-14).** "Full run after every
+  push" plus "push every fix at once" = run, fix, push, run, without end.
+  Trace a cycle through any two rules that feed each other, and check
+  time spent against the user's real clock. Full runs only at milestone
+  checkpoints; a fix is tested on its own.
 
 ## 3. Testing a game
 
@@ -351,6 +322,54 @@ The engine-level details (exact Godot calls, numbers) are also in
   pans crossing passed alone and failed in order, because the watcher's
   pattern started somewhere else. A jump restarts the pattern.
 
+### From the watched runs (2026-10-02/03)
+
+- A test that turns a hazard off, places a player by code or hands over an
+  item to get past a step hides every bug in how that step really plays
+  (the gallery creature vs the van, the buried flare gun, the gun lost at
+  the van door: all behind `dormant`, `place_player`, given items).
+- When the same failure repeats after resumes, the cause is upstream: go
+  back to the step that set the situation up.
+- Look at the input before fixing what consumes it (Naresh's path "bug"
+  was the aim landing over deep water).
+- A shape cut into a grid needs a cell (better its diagonal) of margin.
+- Every wait gets a deadline; the watcher must not be the only thing that
+  can stop a run.
+- Check the tool before blaming the game, and make tools fail loudly.
+
+### Harbour, rescue and landing (December)
+
+- Dec 20 #14. A van crossing alone missed a rail blocking the walk back
+  from the landing. Prove the transition on foot, board all three, then
+  drive. Check the actual command list too. A spring lever converted into
+  a catch still offered Naresh a hold action that could do nothing.
+- Dec 13 #13. Distinct data folders alone do not separate two tests.
+  The lane stop tool reads the process arguments. Give simultaneous
+  headless and recorded tests distinct lane arguments as well. When
+  testing cover, sample what the eye actually sees along the road.
+- Dec 13. Follow a rescue back through the original job and departure.
+  Stopping at the first FOLLOW missed the corner where the companion
+  hit the fish boxes. Test automatic distractions separately from alarms
+  players trigger. A repeated animation need not repeat the penalty.
+- Dec 13 rescue. The normal fetch radius (9 m) extends through a 7.2 m
+  platform. Test someone waiting immediately below while the companion
+  is still stranded. In a rescue walk allow naresh_taken only across
+  capture and retrieval, keep human capture and movement alarms active,
+  then assert the follower and the unchanged machinery.
+- Dec 13. The same subtitle can be readable on foot and covered by the crane
+  panel. Check it against the occupied screen area for each role. A direct
+  journal round trip can check more seating combinations than the actual
+  journal menu permits, so state which route was used.
+- Dec 13 harbour. Test the actual path after a job and sweep the character
+  through the snag as a separate check. Navigation sometimes avoids a planted
+  obstacle. A support can arrest a descent, never raise a stationary load.
+  Test early arrival with the sling attached. A save round trip in the same
+  scene cannot prove saved targets point to the rebuilt objects.
+- Dec 12 harbour. Require arrival at the intended blocker as well as zero
+  speed. A projecting guardrail can otherwise pass a truck test. Place a
+  witness on foot and repeat the drive with clearance to prove passage.
+- #12 command playground, 2026-12-12. For split-screen, check the object both players need against each view's usable area. Compare saved delegation and manual work from identical starts separately from discovery.
+
 ## 4. Game design lessons (from the user's play)
 
 - **Give both players something to do, all the time.** The maze's hay dust
@@ -401,6 +420,16 @@ The engine-level details (exact Godot calls, numbers) are also in
   just ahead of the head counts too.
 - **The look ray sees through people:** E on your partner lost to a ladder
   behind them. Compare distances: the nearer one wins.
+
+### The ramp jump (2026-11-04)
+
+- **A world change moves the numbers:** a van's reset spot on a slope isn't a
+  rest. Put it on the handbrake, or it rolls and eats its own run-up.
+- **Measure before you promise a speed:** the bench (`ramp_bench`) gave the
+  real limits (57 short, 61 clean, 66 flat out); the proposal's gap didn't
+  hold up visually, so it changed. Tell the user when an agreed number moves.
+- **Don't fake only what physics can't do reliably:** the jump is real, the
+  wheel's path through a 1 m window is scripted.
 
 ## 5. Godot / GDScript habits that bit us
 
@@ -470,31 +499,9 @@ The engine-level details (exact Godot calls, numbers) are also in
   redirected through `tools/run_game.sh` / the .bat files).
 - **Test runs must not disturb the user:** the window opens off screen,
   muted, without focus (`tools/run_test.sh`).
-- The GitHub command-line tool isn't installed on this PC: CI results are on
-  the Actions page; say so rather than guessing.
+- The GitHub command-line tool (`gh`) works on this PC, signed in as `sriram403`.
 - Game logs (the user's own sessions too) are in `appdata/FindingNaresh/logs`:
   read them when a report can't be reproduced.
-
-- **Rules can combine into a loop (2026-10-14).** "Full run after every
-  push" plus "push every fix at once" = run, fix, push, run, without end.
-  Trace a cycle through any two rules that feed each other, and check
-  time spent against the user's real clock. Full runs only at milestone
-  checkpoints; a fix is tested on its own.
-
-## The ramp jump (2026-11-04)
-
-- **A world change moves the numbers:** a van's reset spot on a slope isn't a
-  rest. Put it on the handbrake, or it rolls and eats its own run-up.
-- **Measure before you promise a speed:** the bench (`ramp_bench`) gave the
-  real limits (57 short, 61 clean, 66 flat out); the proposal's gap didn't
-  hold up visually, so it changed. Tell the user when an agreed number moves.
-- **Don't fake only what physics can't do reliably:** the jump is real, the
-  wheel's path through a 1 m window is scripted.
-
-## #12 command playground 2026-12-12
-For split-screen, check the object both players need against each view's usable area. Compare saved delegation and manual work from identical starts separately from discovery.
-
-## 2026-12-12. Desktop input
-A hidden game can still confine the pointer. Isolate before process creation, then set test mode before building scenes. Simulate a focus grab to test the watcher safely.
+- Desktop input, 2026-12-12. A hidden game can still confine the pointer. Isolate before process creation, then set test mode before building scenes. Simulate a focus grab to test the watcher safely.
 
 - 2026-12-12. A separate minimized read-only viewer restores taskbar access while the game stays on its private desktop. Verify a changing image inside the restored window and confirm closing it leaves the game running.
