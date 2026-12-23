@@ -140,6 +140,10 @@ const TRAFFIC := [
 	["valley_road", 20, -20, 1, "ValleyCar%d", 0],
 	["valley_road", 34, -34, 1, "ValleyCar%d", 2, 1],
 	["ridge_track", 20, -20, 1, "RidgeCar%d", 0],
+	# enough of them to keep the lane busy round the players (Traffic._feed)
+	["home_lane", "home", "mill", 3, "TownCar%d", 0, 4],
+	["home_lane", "home", "mill", 3, "SlowCar%d", 1, 2],
+	["home_lane", "home", "mill", 1, "FastCar%d", 2, 4],
 ]
 ## The one truck's two tracks off the lane from P2's home up to J1: the mouth it
 ## pulls out of, and how many lane samples (2 m) on the one it leaves by.

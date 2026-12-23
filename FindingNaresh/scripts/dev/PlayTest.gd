@@ -14442,7 +14442,7 @@ func t_traffic_world() -> void:
 	var tr: Traffic = boot.builder.traffic
 	var counts := [tr.count_on("home_lane"), tr.count_on("valley_road"), tr.count_on("ridge_track"), tr.count_on("pump_house_road"), tr.count_on("ghat_road")]
 	log_line("traffic per road (lane, valley, ridge, pump house, ghat): %s" % str(counts))
-	check(counts == [13, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
+	check(counts == [20, 2, 1, 0, 0], "traffic thins out after J1 and there is none after J2")
 	var lo := boot.world.get_node_or_null("Lorry") as Lorry
 	if lo != null and lo.phase != Lorry.Phase.PARKED:
 		log_line("the lorry was %s (an earlier drive set it off): back to its lay-by" % Lorry.Phase.keys()[lo.phase])
@@ -14453,7 +14453,7 @@ func t_traffic_world() -> void:
 	tr.density = 0.5
 	var half := tr.count_on("home_lane")
 	tr.density = 1.0
-	check(half == 11 and tr.count_on("home_lane") == 13, "the mood dial takes cars off the road and puts them back")
+	check(half == 16 and tr.count_on("home_lane") == 20, "the mood dial takes cars off the road and puts them back")
 
 
 ## The jack on real roads, with the handbrake forgotten (the user, 2026-12-23: the jack jumped out from under
@@ -14518,11 +14518,14 @@ func t_traffic_count() -> void:
 	_ts_set(3.0)
 	await wait(2.0)
 	var total := 0
+	# least a minute: near the lane's west end they all come out of one track, one at a time
+	var least := {"P2's house": 8, "on the way to town": 5, "east of town": 8, "windmill road": 8}
 	var spots := {"P2's house": 630, "on the way to town": 110, "east of town": 330, "windmill road": 760}
 	for nm: String in spots:
 		var i: int = spots[nm]
 		await place_player(p1(), lane.point(i) + lane.right(i) * 9.0 + Vector3.UP * 0.4, 0.0)
 		await place_player(p2(), lane.point(i) + lane.right(i) * 10.5 + Vector3.UP * 0.4, 0.0)
+		await wait(40.0)             # until the first of them have come this far
 		var side := {}
 		var by := 0
 		var near := 0.0
@@ -14540,15 +14543,100 @@ func t_traffic_count() -> void:
 					by += 1
 				side[car] = s
 		total += by
-		if by < 2:
+		if by < int(least[nm]):
 			for e in tr.entries:
 				var car: TrafficCar = e["car"]
 				if car.route == lane:
 					log_line("  %s at %.0f way %d %.1f m/s %s rest %.0f waiting %s lead %s" % [car.name, car.progress, car.direction, car.speed, TrafficCar.Spur.keys()[car.spur], car.rest, car.waiting, car._lead])
 		log_line("traffic count, %s: %d went by in a minute, %.1f within 200 m on average" % [nm, by, near])
-		check(by >= 2, "cars go by %s (%d in a minute)" % [nm, by])
+		check(by >= int(least[nm]), "cars go by %s (%d in a minute)" % [nm, by])
 	log_line("traffic count, all four: %d" % total)
 	_ts_set(1.0)
+
+
+## List 5, points 5 to 7: every vehicle keeps all its faces when its parts are joined (the truck had no
+## front from the side); on the drive somebody is always near, and no car comes or goes in sight; look
+## aside at the wheel and a fast one comes on the other side.
+func t_l5_traffic() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	for kind: String in ["hatch", "estate", "pickup", "van", "truck", "tanker", "crane", "tractor"]:
+		var one := Node3D.new()
+		boot.world.add_child(one)
+		TrafficCar.build_body(one, kind, TrafficCar.PAINT[0])
+		var faces := [0, 0]
+		for k in 2:
+			for m: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+				faces[k] += m.mesh.get_faces().size() / 3
+			if k == 0:
+				Build.join(one)
+		one.free()
+		check(faces[0] == faces[1] and faces[0] > 0, "%s: joined, it still has every face (%d of %d)" % [kind, faces[1], faces[0]])
+	await seat_p1_driver()
+	p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	if not c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(false)
+	c.freeze = false
+	var i := 300
+	var f := lane.forward(i)
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * 2.4 + Vector3.UP * 0.8)
+	c.linear_velocity = f * 11.0
+	c.snap_visuals()
+	c.reset_physics_interpolation()
+	# the truck from the side, a stone's throw off
+	var truck := boot.world.get_node("SlowCar3") as TrafficCar
+	truck.enter_lane(float(i + 30), 1, tr.turnings["home"], tr.turnings["mill"])
+	tr._drive_t = 61.0
+	tr._surprise_rest = 0.0
+	tr.last_surprise = 0
+	var was := {}
+	var popped := 0
+	var near := 0
+	var ticks := 0
+	var pic := false
+	key(KEY_W, true)
+	for k in 100:
+		if k == 20:
+			p1()._seat_yaw = 0.9          # a look out of the left window
+		if tr.last_surprise != 0 and p1()._seat_yaw != 0.0:
+			log_line("the fast one: %s, %.0f m off" % [tr.surprise_car.name, tr.surprise_car._pos.distance_to(c.global_position)])
+			p1()._seat_yaw = 0.0
+		if k == 2 and not pic:
+			pic = true
+			var cam := Camera3D.new()
+			cam.fov = 50.0
+			boot.viewports[0].add_child(cam)
+			var g := truck.global_transform
+			cam.look_at_from_position(g * Vector3(7.5, 1.7, -2.0), g * Vector3(0, 1.4, -0.6), Vector3.UP)
+			cam.make_current()
+			await shot("truck_side")
+			cam.queue_free()
+			p1().cam.make_current()
+		await wait(0.2)
+		ticks += 1
+		var here := false
+		for e in tr.entries:
+			var car: TrafficCar = e["car"]
+			if car.route != lane:
+				continue
+			var d := car._pos.distance_to(c.global_position)
+			here = here or (car.visible and d < 330.0)
+			# more than it can drive in that time: it was moved
+			if was.has(car) and car._pos.distance_to(was[car]) > 14.0 and car.visible and d < 145.0:
+				popped += 1
+				log_line("%s came from nowhere %.0f m off" % [car.name, d])
+			was[car] = car._pos
+		near += 1 if here else 0
+	key(KEY_W, false)
+	await shot("busy_road")
+	log_line("a vehicle within 330 m in %d of %d looks, %d popped up, surprise %d" % [near, ticks, popped, tr.last_surprise])
+	check(near >= ticks * 9 / 10, "on the drive there is always somebody near")
+	check(popped == 0, "and nobody comes from nowhere")
+	check(tr.last_surprise == 1, "a look to the left: a fast one comes towards you")
+	c_away()
 
 
 ## Where the cars come from and go to, and two things to mind (List 4, points
@@ -14558,6 +14646,7 @@ func t_traffic_count() -> void:
 func t_traffic_life() -> void:
 	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
 	var tr: Traffic = boot.builder.traffic
+	tr.flow = false              # it moves them about by hand below
 	var lane: Route = boot.builder.network.road("home_lane")
 	c_away()
 	var c := camper()
@@ -14684,6 +14773,7 @@ func t_traffic_life() -> void:
 	fast._set_wreck(TrafficCar.Wreck.NONE)
 	fast._heal()
 	c_away()
+	tr.flow = true
 
 
 ## Point 12: off the forecourt without looking, and somebody is there.
