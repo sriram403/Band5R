@@ -1944,6 +1944,195 @@ func t_map() -> void:
 	key(KEY_S, false)
 
 
+## The cloud and the zoom of the paper map (List 4, 30 to 32), with the real keys and wheel.
+func t_map_zoom() -> void:
+	var b: LevelBuilder = boot.builder
+	var ms: MapState = boot.map_state
+	var p := p1()
+	if p.seat != null:
+		p.force_exit = true
+		await physics_frames(3)
+	var pm := p.paper_map
+	pm.zoom = 1.0
+	pm.cursor = Vector2(0.5, 0.5)
+	var kept := ms.to_dict()
+	# a new game's map: what is known at home only
+	var fresh := MapState.new()
+	fresh.setup(b)
+	var d0 := fresh.to_dict()
+	fresh.free()
+	d0["holder"] = 0
+	d0["napin"] = true
+	ms.from_dict(d0)
+	var home: Vector3 = b.player_spawns[0].origin
+	await place_player(p, home, 0.0)
+	await tap(KEY_M)
+	await wait(0.6)
+	check(PaperMap.picture != null, "the map has its picture from above")
+	var fac := Vector2(b.poi["facility"].x, b.poi["facility"].z)
+	check(ms.clear_at(Vector2(home.x, home.z)) > 0.9 and ms.clear_at(fac) < 0.05, "the map is clear at home and under cloud at the water works")
+	await shot("map_new_start")
+	# off the road, 150 m from anything known: the cloud opens where P1 stands
+	var off := Vector2.INF
+	for k in 400:
+		var q := Vector2(-900 + (k % 20) * 90, -900 + (k / 20) * 90)
+		if ms.clear_at(q) == 0.0 and Landscape.coast_inland(q.x, q.y) > 100.0 and b.network.nearest(q.x, q.y)["dist"] > 150.0:
+			off = q
+			break
+	check(off != Vector2.INF, "a place off the road under cloud was found")
+	await place_player(p, Vector3(off.x, Landscape.ground(off.x, off.y) + 1.0, off.y), 0.0)
+	await wait(1.0)
+	check(ms.clear_at(off) > 0.9, "the cloud clears where a player walks, off the road too")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(ms.to_dict()))
+	ms.from_dict(d0)
+	var gone := ms.clear_at(off)
+	ms.from_dict(saved)
+	check(gone < 0.05 and ms.clear_at(off) > 0.9, "a save keeps the cleared cloud")
+	# the wheel: what is under the pencil stays there, no jump on the way, clear ends
+	await place_player(p, home, 0.0)
+	pm.cursor = Vector2(0.62, 0.42)
+	await wait(0.3)
+	var at := pm.paper_to_screen(pm.cursor)
+	var slid := 0.0
+	var biggest := 1.0
+	var frames := 0
+	for n in 3:
+		mouse_button(MOUSE_BUTTON_WHEEL_UP, true)
+		await physics_frames(2)
+		mouse_button(MOUSE_BUTTON_WHEEL_UP, false)
+		var z := pm.shown_zoom
+		for f in 40:
+			await get_tree().process_frame
+			slid = maxf(slid, pm.paper_to_screen(pm.cursor).distance_to(at))
+			biggest = maxf(biggest, pm.shown_zoom / z)
+			frames += 1 if pm.shown_zoom != z else 0
+			z = pm.shown_zoom
+	log_line("map zoom: %.2fx after 3 notches, pencil slid %.2f px, biggest step %.3f, %d frames gliding" % [pm.shown_zoom, slid, biggest, frames])
+	check(pm.shown_zoom > 3.0 and slid < 1.0, "the wheel zooms towards the pencil, which stays put (%.2f px)" % slid)
+	check(frames >= 9 and biggest < 1.45, "the zoom glides (%d frames, biggest step %.2f)" % [frames, biggest])
+	await shot("map_new_zoomed")
+	key(KEY_EQUAL, true)
+	await wait(2.5)
+	key(KEY_EQUAL, false)
+	await wait(0.6)
+	check(is_equal_approx(pm.shown_zoom, PaperMap.ZOOM_MAX), "+ held zooms in to its end (%.2f)" % pm.shown_zoom)
+	# pushed far past the corner: the pencil takes the view along, the paper always fills the sheet
+	for _i in 60:
+		mouse(Vector2(120, -120))
+		await get_tree().process_frame
+	await wait(0.2)
+	var r := pm.paper_rect()
+	var a := pm.paper_to_screen(Vector2.ZERO)
+	var z1 := pm.paper_to_screen(Vector2.ONE)
+	check(pm.cursor.x > 0.95 and pm.cursor.y < 0.05 and r.has_point(pm.paper_to_screen(pm.cursor)), "the pencil reaches the corner and stays on the sheet")
+	check(a.x <= r.position.x + 0.5 and a.y <= r.position.y + 0.5 and z1.x >= r.end.x - 0.5 and z1.y >= r.end.y - 0.5, "the view never leaves the paper")
+	key(KEY_MINUS, true)
+	await wait(2.5)
+	key(KEY_MINUS, false)
+	await wait(0.6)
+	check(is_equal_approx(pm.shown_zoom, 1.0) and pm.view_center.is_equal_approx(Vector2(0.5, 0.5)), "- held zooms out to the whole valley")
+	# much explored, for the picture
+	ms.reveal_valley()
+	ms.reveal_around(fac, 500.0)
+	ms.add_stamp("napin", fac)
+	pm.cursor = Vector2(0.3, 0.7)
+	await wait(0.3)
+	await shot("map_new_explored")
+	pm.cursor = (fac - MapState.BOUNDS.position) / MapState.BOUNDS.size + Vector2(0.01, 0.01)
+	pm.zoom = PaperMap.ZOOM_MAX
+	await wait(0.8)
+	await shot("map_new_close")
+	pm.zoom = 1.0
+	pm.cursor = Vector2(0.5, 0.5)
+	await tap(KEY_M)
+	ms.from_dict(kept)
+
+
+## Takes the paper map's picture of the world from above and saves it into the project. Run it again when the world
+## has changed: ARGS="--method-fixture=far_join_off,far_detail_off" sh tools/run_test.sh map_bake
+func t_map_bake() -> void:
+	const TILES := 4
+	const PX := 1024
+	var sun := boot.world.find_child("Sun", true, false) as DirectionalLight3D
+	var hidden: Array[Node3D] = []
+	var ends := {}
+	for n in boot.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.visibility_range_begin > 0.0 or g is GPUParticles3D or g is CPUParticles3D or g is Label3D:
+			if g.visible:
+				hidden.append(g)
+		elif g.visibility_range_end > 0.0:
+			ends[g] = g.visibility_range_end
+			g.visibility_range_end = 0.0
+	hidden.append(camper())
+	for pl in boot.players:
+		hidden.append(pl)
+	for n in hidden:
+		n.visible = false
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.5, 0.55, 0.6)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.55
+	var vp := SubViewport.new()
+	vp.size = Vector2i(PX, PX)
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.scaling_3d_scale = 2.0
+	vp.mesh_lod_threshold = 0.0
+	vp.world_3d = boot.viewports[0].find_world_3d()
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.near = 1.0
+	cam.far = 1500.0
+	cam.cull_mask = 1
+	cam.environment = env
+	vp.add_child(cam)
+	cam.current = true
+	var side := MapState.BOUNDS.size.x / TILES
+	cam.size = side
+	var all := Image.create(PX * TILES, PX * TILES, false, Image.FORMAT_RGB8)
+	var light := [sun.shadow_enabled, sun.light_energy, sun.light_color, sun.visible]
+	for y in TILES:
+		for x in TILES:
+			var mid := MapState.BOUNDS.position + Vector2(x + 0.5, y + 0.5) * side
+			cam.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(mid.x, 900.0, mid.y))
+			for _f in 4:
+				sun.visible = true
+				sun.shadow_enabled = false
+				sun.light_energy = 0.8
+				sun.light_color = Color.WHITE
+				await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			all.blit_rect(img, Rect2i(0, 0, PX, PX), Vector2i(x, y) * PX)
+	sun.shadow_enabled = light[0]
+	sun.light_energy = light[1]
+	sun.light_color = light[2]
+	sun.visible = light[3]
+	vp.queue_free()
+	for n in hidden:
+		n.visible = true
+	for g in ends:
+		g.visibility_range_end = ends[g]
+	var small := all.duplicate() as Image
+	small.resize(1600, 1600, Image.INTERPOLATE_LANCZOS)
+	small.save_png("%s/map_bake.png" % ProjectSettings.globalize_path("res://_shots"))
+	all.generate_mipmaps()
+	var tex := PortableCompressedTexture2D.new()
+	tex.keep_compressed_buffer = true
+	tex.create_from_image(all, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, 0.6)
+	DirAccess.make_dir_recursive_absolute(PaperMap.PICTURE.get_base_dir())
+	var err := ResourceSaver.save(tex, PaperMap.PICTURE)
+	var kb := FileAccess.get_file_as_bytes(PaperMap.PICTURE).size() / 1024
+	log_line("map picture: %s, %d KB" % [all.get_size(), kb])
+	check(err == OK and kb > 100 and kb < 3500, "the picture from above is saved (%d KB)" % kb)
+	PaperMap.picture = tex
+
+
 ## Put the van on a road near a point of interest, facing along the road.
 func van_to(poi_pos: Vector3) -> void:
 	var c := camper()

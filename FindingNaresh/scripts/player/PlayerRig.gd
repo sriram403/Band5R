@@ -72,6 +72,7 @@ var current_target: Node = null
 var prompt_text := ""
 var held: Carryable = null             ## item in this player's hands
 var paper_map: PaperMap = null         ## injected by this player's HUD
+var _map_zoom_held := 0.0
 var map_open := false
 var maze_plan: MazePlan = null         ## the barn maze's plan (round 3), injected by the HUD
 var plan_open := false
@@ -2221,6 +2222,7 @@ func set_map_open(open: bool) -> void:
 		Sfx.play3d("paper_open" if open else "paper_close", head.global_position, -4.0)
 	map_open = open
 	if paper_map != null:
+		paper_map.put_away_key = dev.glyph("map") if dev != null else "M"
 		paper_map.visible = open
 		paper_map.queue_redraw()
 	if open and prompt_text != "":
@@ -2241,6 +2243,11 @@ func _map_controls() -> void:
 		paper_map.zoom_by(1.5)
 	elif dev.just_pressed("map_zoom_out"):
 		paper_map.zoom_by(1.0 / 1.5)
+	# kept held (or a wheel spun fast): it goes on by itself
+	var way := (1.0 if dev.held("map_zoom_in") else 0.0) - (1.0 if dev.held("map_zoom_out") else 0.0)
+	_map_zoom_held = _map_zoom_held + get_physics_process_delta_time() if way != 0.0 else 0.0
+	if _map_zoom_held > 0.3 and not (Plant.on("pad_no_zoom") and index == 1):
+		paper_map.zoom_by(pow(3.0, way * get_physics_process_delta_time()))
 	if dev.just_pressed("map_next"):
 		paper_map.cycle_stamp(1)
 		Sfx.play3d("tick", head.global_position, -8.0)
