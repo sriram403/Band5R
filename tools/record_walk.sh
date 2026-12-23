@@ -17,6 +17,9 @@
 #    every join as MM:SS.mmm -> step, part, gate. A join it refuses leaves no joined video.
 #  - GATE_ONLY=1: a second recorded resume of the same point (the D3 A second receipt): plays only the
 #    resumed step, keeps no part; its receipt lands in the point's gate list.
+# The walk file is checked first, without a game (tools/method/walk_lint.py: every fault at once), then the game tries its
+# expressions before step 1 (LiveControl.gd's dry check). The screen shows the short version; the whole text is
+# <w>.parts/part<k>.client.log.
 # LANE=b: a second game of this copy (appdata/playtest_b, appdata/videos_b, _shots_b).
 # Godot's Movie Maker writes every frame and the sound to an .avi (the game plays no sound through
 # the speakers meanwhile); ffmpeg then makes a small .mp4 (every frame kept: frame n at n/25 s).
@@ -49,6 +52,7 @@ parts="$out/$w.parts"
 mkdir -p "$out" "$parts"
 # NO_MAKE=1: record tools/live/<w>.json as it is (a hand-edited or planted variant)
 [ -n "$NO_MAKE" ] || python "tools/live/make_$w.py" >/dev/null || { END="NOT STARTED make_$w.py failed"; exit 1; }
+python tools/method/walk_lint.py "tools/live/$w.json" || { END="NOT STARTED the walk file has problems (listed above)"; exit 7; }
 g=$(python tools/method/godot_guard.py "$LANE") || { echo "$g"; END="REFUSED guard: ${g#REFUSED: }"; END="${END:0:160}"; exit 3; }
 echo "$g"
 export MPG_DATA="$(pwd -W)/appdata/playtest$sfx"
@@ -85,7 +89,7 @@ EOF
 	walkjson="$live/gateonly_$w.json"
 fi
 # T4 v2: the gate's identity / refusal check BEFORE a game is started (a refused point costs no launch)
-python tools/live.py --gate-check --walk "$walkjson" "${args[@]}" || { echo "TAKE PART REFUSED before launch: record a fresh take: tools/record_walk.sh $w --fresh"; exit 5; }
+gc=$(python tools/live.py --gate-check --walk "$walkjson" "${args[@]}") || { echo "$gc"; echo "TAKE PART REFUSED before launch: record a fresh take: tools/record_walk.sh $w --fresh"; exit 5; }
 n=$(ls "$parts"/part*.json 2>/dev/null | wc -l)
 k=$((n + 1))
 tag="part$k"; [ -n "$GATE_ONLY" ] && tag="gate$(date +%H%M%S)"
@@ -108,15 +112,21 @@ shown=0
 while kill -0 $cpid 2>/dev/null; do
 	sleep 3
 	nl=$(wc -l < "$parts/$tag.client.log")
-	[ "$nl" -gt "$shown" ] && { sed -n "$((shown + 1)),${nl}p" "$parts/$tag.client.log"; shown=$nl; }
+	[ "$nl" -gt "$shown" ] && { sed -n "$((shown + 1)),${nl}p" "$parts/$tag.client.log" | sed -E -f tools/method/walk_screen.sed; shown=$nl; }
 done
 wait $cpid
 crc=$?
-sed -n "$((shown + 1)),\$p" "$parts/$tag.client.log"
+sed -n "$((shown + 1)),\$p" "$parts/$tag.client.log" | sed -E -f tools/method/walk_screen.sed
 sleep 2                          # a moment after the last step
 tools/method/stop_lane.sh "$LANE" --own
 echo "game lifetime ~$(( $(date +%s) - t0 )) s; $(grep -o 'recorded in [^)]*)' "$runlog" | tail -1)"
 run=$(sed -n 's/^RUN \([^ ]*\) .*/\1/p' "$parts/$tag.client.log" | head -1)
+if [ "$crc" -eq 7 ]; then
+	rm -f "$parts/$tag.avi"
+	[ -n "$run" ] && python tools/method/evidence.py "$live/points/$run" "$runlog" >> "$parts/$tag.client.log"
+	END="REFUSED the walk itself (its problems are listed above; no part kept)"
+	exit 7
+fi
 if [ "$crc" -eq 5 ] || [ "$crc" -eq 6 ] || [ -z "$run" ]; then
 	rm -f "$parts/$tag.avi"
 	echo "TAKE PART REFUSED (client exit $crc): no part kept. A refused point means a fresh take: tools/record_walk.sh $w --fresh"
@@ -124,7 +134,8 @@ if [ "$crc" -eq 5 ] || [ "$crc" -eq 6 ] || [ -z "$run" ]; then
 fi
 rdir="$live/points/$run"
 # adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
-python tools/method/evidence.py "$rdir" "$runlog"
+python tools/method/evidence.py "$rdir" "$runlog" >> "$parts/$tag.client.log"
+tail -1 "$parts/$tag.client.log" | grep -E "MISSING|ERROR|nothing kept"
 if [ -n "$GATE_ONLY" ]; then
 	rm -f "$parts/$tag.avi"
 	echo "$rdir" >> "$parts/gate_runs"
@@ -143,9 +154,10 @@ if grep -q "^DONE" "$rdir/walk.log"; then
 	python tools/method/join_check.py join "$parts" "$out/$w.mp4" "$out/framemap_rec25.json"
 	exit $?
 fi
-lf="$live/points/${w}_last_fail.json"
-python -c "import json;d=json.load(open('$lf'));print(d['point']);open('$parts/resume_step','w').write(d['step']);open('$parts/gate_step','w').write(d['step'])" > "$parts/resume_point"
-cp "$parts/resume_point" "$parts/gate_point"
-END="FAILED at '$(cat "$parts/resume_step")'"; END="${END:0:200}"
-echo "TAKE FAILED at '$(cat "$parts/resume_step")' (point $(cat "$parts/resume_point")): fix it, then record a FRESH take: tools/record_walk.sh $w --fresh (TESTING_METHOD v7: fresh takes for acceptance; a plain rerun tries the resume gate, which refuses after any game fix)"
+# this run's own step and reason, never an earlier run's; the resume point is kept only if this run left one
+why=$(python tools/method/walk_end.py "$parts/$tag.client.log" "$live/points" "$w" "$parts")
+END="${why:0:200}"
+echo "TAKE $why"
+echo "  whole text: $parts/$tag.client.log"
+echo "  fix it, then record a FRESH take: tools/record_walk.sh $w --fresh"
 exit 1

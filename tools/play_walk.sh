@@ -8,7 +8,11 @@
 # input if its identity changed or a boundary rule says so (then play --fresh: the real prefix);
 # after the restore the game waits for the layer 1+2 verdict; layer 3 (+3 game s) DIFFERENT stops it.
 # LANE=b: a second game of this copy (appdata/playtest_b, _shots_b, appdata/live_run_b.log).
-# Prints the walk's lines as they come; exit 0 = DONE, 1 = FAILED, 3 = guard refused, 5 = gate refused.
+# The walk file is checked first, without a game (tools/method/walk_lint.py: every fault at once), then the game tries its
+# expressions before step 1 (LiveControl.gd's dry check). The screen shows the short version; the whole text is
+# <run folder>/client.log.
+# Prints the walk's lines as they come; exit 0 = DONE, 1 = FAILED, 3 = guard refused, 5 = gate refused,
+# 7 = the walk itself refused (the walk file, or the dry check).
 # The LAST line is always one of (adoption B3, 2026-12-03: a watcher reading end lines waited 3 min on a "lane busy"):
 #   WALK END: DONE | WALK END: FAILED <why> | WALK END: REFUSED <why> | WALK END: NOT STARTED <why>
 # Stop a running walk from outside with tools/method/stop_lane.sh (it ends the walk, then this wrapper's tree).
@@ -46,10 +50,11 @@ else
 fi
 # NO_MAKE=1: play tools/live/<w>.json as it is (a hand-edited or planted variant)
 [ -n "$NO_MAKE" ] || python "tools/live/make_$w.py" >/dev/null || { END="NOT STARTED make_$w.py failed"; exit 1; }
+python tools/method/walk_lint.py "tools/live/$w.json" || { END="NOT STARTED the walk file has problems (listed above)"; exit 7; }
 g=$(python tools/method/godot_guard.py "$LANE") || { echo "$g"; END="REFUSED guard: ${g#REFUSED: }"; END="${END:0:160}"; exit 3; }
 echo "$g"
 # T4 v2: the gate's identity / refusal check BEFORE a game is started (a refused point costs no launch)
-python tools/live.py --gate-check --walk "tools/live/$w.json" "$@" || { END="REFUSED gate (the point or the walk; lines above)"; exit 5; }
+gc=$(python tools/live.py --gate-check --walk "tools/live/$w.json" "$@") || { echo "$gc"; END="REFUSED gate (the point or the walk; lines above)"; exit 5; }
 export MPG_DATA="$(pwd -W)/appdata/playtest$sfx"
 live="appdata/playtest$sfx/FindingNaresh/live"
 mkdir -p "$live"
@@ -68,21 +73,24 @@ done
 grep -q "\[live\] ready" "$runlog" || { echo "the game didn't start"; tools/method/stop_lane.sh "$LANE" --own; END="NOT STARTED the game didn't start (script error or no ready line in 180 s)"; exit 1; }
 out="appdata/tmp/play_walk$sfx.$$.out"
 mkdir -p appdata/tmp
-python tools/live.py --walk "tools/live/$w.json" "$@" | tee "$out"
+python tools/live.py --walk "tools/live/$w.json" "$@" | tee "$out" | sed -uE -f tools/method/walk_screen.sed
 rc=${PIPESTATUS[0]}
 tools/method/stop_lane.sh "$LANE" --own
 # autoq (2026-11-17): a FAILED walk qualifies its resume point by itself (new games, child mode); never inside a
 # qualification / probe child (AUTOQ_CHILD=1), never with AUTOQ=0 (staged proofs)
 run=$(grep -m1 "^RUN " "$out" | awk '{print $2}')
 # adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
-[ -n "$run" ] && python tools/method/evidence.py "$live/points/$run" "$runlog"
+if [ -n "$run" ]; then
+	python tools/method/evidence.py "$live/points/$run" "$runlog" >> "$out"
+	tail -1 "$out" | grep -E "MISSING|ERROR|nothing kept"
+fi
 res=$(grep -m1 "^RESULT: " "$out")
 refl=$(grep -m1 "^REFUSED" "$out")
-rm -f "$out"
+if [ -n "$run" ] && mv "$out" "$live/points/$run/client.log"; then echo "whole text: $live/points/$run/client.log"; else rm -f "$out"; fi
 case "$rc" in
 0) END="DONE" ;;
 1) END="FAILED ${res#RESULT: FAILED at }"; END="${END:0:200}" ;;
-5|6|7) END="REFUSED ${refl:-client exit $rc}"; END="${END:0:200}" ;;
+5|6|7) refl=${refl#REFUSED }; END="REFUSED ${refl:-client exit $rc}"; END="${END:0:200}" ;;
 *) END="FAILED client exit $rc${res:+: ${res:0:160}}" ;;
 esac
 if [ "$rc" = 1 ] && [ "$AUTOQ_CHILD" != 1 ] && [ "$AUTOQ" != 0 ] && [ -n "$run" ]; then
