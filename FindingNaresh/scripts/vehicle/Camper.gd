@@ -162,6 +162,7 @@ var _hubs: Array[Node3D] = []
 var tyre: Node3D                    ## TyreChange.gd: jack, brace, nuts and what is on the hub
 const FLAT_LOCK := 0.42             ## rad the flat drags the front wheels round to its own side
 const FLAT_CRAWL := 2.6             ## m/s: all the engine manages against a flat
+const RIM_TOP := 5.5                ## m/s (20 km/h) on a flat with no spare left
 const FLAT_BRAKE := 60.0            ## drag of the flat above a crawl
 var spare_available := true
 var tyre_stage := 0                 ## told by TyreChange: 0 spare, 1 jack, 2 nuts, 3 flat off, 4 wheel on, 5 nuts and jack down
@@ -234,8 +235,6 @@ func _build_collision() -> void:
 
 
 func _build_wheels() -> void:
-	var tyre := ToonMat.make(Color(0.13, 0.13, 0.15), 0.02, 0.98)
-	var hub := ToonMat.make(Color(0.82, 0.80, 0.74), 0.015, 0.5)
 	var layout := [
 		{"nm": "FL", "pos": Vector3(-TRACK, 0.0, -WHEELBASE), "steer": true},
 		{"nm": "FR", "pos": Vector3(TRACK, 0.0, -WHEELBASE), "steer": true},
@@ -265,17 +264,14 @@ func _build_wheels() -> void:
 		var holder := Node3D.new()
 		holder.name = "Spin"
 		wheel.add_child(holder)
-		var t := Build.cyl(WHEEL_RADIUS, 0.34, tyre, Vector3.ZERO, Vector3(0, 0, 90), 16, "Tyre")
-		holder.add_child(t)
+		holder.add_child(Build.node(SpareWheel.tyre_mesh(false), SpareWheel.rubber(), Transform3D.IDENTITY, "Tyre"))
 		var side: float = signf(float(w["pos"].x))
-		holder.add_child(Build.cyl(WHEEL_RADIUS * 0.46, 0.30, hub, Vector3(side * 0.03, 0, 0), Vector3(0, 0, 90), 12, "Hub"))
-		holder.add_child(Build.cyl(WHEEL_RADIUS * 0.20, 0.33, ToonMat.make(Color(0.74, 0.09, 0.12), 0.01), Vector3(side * 0.03, 0, 0), Vector3(0, 0, 90), 10, "HubCap"))
-		for k in 5:         # dark holes round the hub: you can see it turn
-			var ha := TAU * k / 5.0
-			holder.add_child(Build.cyl(0.035, 0.32, tyre, Vector3(side * 0.03, sin(ha) * 0.145, cos(ha) * 0.145), Vector3(0, 0, 90), 6, "HubHole"))
-		for k in 5:
-			var na := TAU * (k + 0.5) / 5.0
-			holder.add_child(Build.cyl(0.027, 0.04, tyre, Vector3(side * 0.21, sin(na) * 0.145, cos(na) * 0.145), Vector3(0, 0, 90), 6, "Nut%d" % k))
+		SpareWheel.add_rim(holder, side)
+		for k in 5:         # each nut in its own hole
+			var na := TAU * k / 5.0
+			var nut := SpareWheel.nut("Nut%d" % k)
+			nut.position = Vector3(side * 0.196, sin(na) * SpareWheel.NUT_RING, cos(na) * SpareWheel.NUT_RING)
+			holder.add_child(nut)
 		_wheel_meshes.append(holder)
 
 
@@ -803,7 +799,8 @@ func _build_service() -> void:
 	_glug.max_distance = 40.0
 	_body_root.add_child(_glug)
 
-	# rear rack on the back bumper: two can slots and one for anything else
+	# rear rack on the back bumper: two places shaped for fuel cans, one for the
+	# coolant jug, and an open crate for whatever else you bring
 	var rack := Node3D.new()
 	rack.name = "RearRack"
 	rack.position = Vector3(0, 0.62, 3.26)
@@ -812,34 +809,80 @@ func _build_service() -> void:
 	rack.add_child(Build.box(Vector3(2.0, 0.05, 0.05), steel, Vector3(0, 0.45, 0.2), Vector3.ZERO, "Bar"))
 	for bx in [-1.0, 1.0]:
 		rack.add_child(Build.box(Vector3(0.05, 0.5, 0.05), steel, Vector3(bx, 0.22, 0.2), Vector3.ZERO, "Upright"))
-	var labels := ["can", "can", "any"]
-	for k in 3:
+	var labels := ["can", "can", "coolant", "any"]
+	var xs := [-0.76, -0.32, 0.07, 0.62]
+	for k in 4:
 		var slot := Node3D.new()
 		slot.name = "Slot%d" % k
-		slot.position = Vector3(-0.62 + k * 0.62, 0.04, 0.0)
+		slot.position = Vector3(xs[k], 0.04, 0.0)
 		slot.set_meta("accepts", labels[k])
 		rack.add_child(slot)
 		storage_slots.append(slot)
-		var area := Build.interact_area(Vector3(0.55, 0.7, 0.8), rack.position + slot.position + Vector3(0, 0.3, 0.25), "", func(p): _take_from(p, slot), "RackSlot%d" % k)
+		_build_rack_place(rack, xs[k], labels[k])
+		var area := Build.interact_area(Vector3([0.42, 0.42, 0.34, 0.70][k], 0.7, 0.8), rack.position + slot.position + Vector3(0, 0.3, 0.25), "", func(p): _take_from(p, slot), "RackSlot%d" % k)
 		area.set_meta("prompt_fn", func(_p) -> String:
 			var it := stowed_item(slot)
 			return "Take " + it.label() if it != null else "")
 		area.set_meta("blocked_fn", func() -> String:
-			return "" if stowed_item(slot) != null else "Rack slot (%s)" % ("fuel cans" if labels[k] == "can" else "any item"))
+			return "" if stowed_item(slot) != null else {"can": "A fuel can goes here", "coolant": "The coolant jug goes here", "any": "Crate for odds and ends"}[labels[k]])
 		area.set_meta("see_through", true)   # empty, it lets empty hands aim past it
 		area.set_meta("held_prompt_fn", func(_p, item) -> String:
 			if stowed_item(slot) != null:
 				return ""
-			if labels[k] == "can" and item.kind != "fuel_can":
-				return "This slot holds fuel cans"
-			return "Stow " + item.label() + " on the rack")
+			if not _rack_takes(slot, item):
+				return {"can": "Only a fuel can fits here", "coolant": "Only the coolant jug fits here", "any": "It has its own place on the rack"}[labels[k]]
+			return "Stow " + item.label() + (" in the crate" if labels[k] == "any" else " on the rack"))
 		area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
 			if not first or stowed_item(slot) != null:
 				return
-			if labels[k] == "can" and item.kind != "fuel_can":
+			if not _rack_takes(slot, item):
 				return
 			item.stow(slot))
 		_body_root.add_child(area)
+
+
+## Fuel cans and the jug only in their own shape; the crate takes the rest, and one
+## of those only when its own places are full.
+func _rack_takes(slot: Node3D, item) -> bool:
+	var own: String = {"fuel_can": "can", "coolant": "coolant"}.get(item.kind, "any")
+	var place := String(slot.get_meta("accepts", "any"))
+	if place != "any" or own == "any":
+		return place == own
+	for s in storage_slots:
+		if String(s.get_meta("accepts")) == own and stowed_item(s) == null:
+			return false
+	return true
+
+
+## One place on the rack: a tray that fits the thing's foot, and behind it a white
+## board with the thing's own shape on it, like the tool board in a workshop.
+func _build_rack_place(rack: Node3D, x: float, what: String) -> void:
+	var black := ToonMat.make(Color(0.10, 0.10, 0.11), 0.006)
+	var shape := ToonMat.make(Color(0.24, 0.24, 0.27), 0.0)
+	var white := ToonMat.make(Color(0.93, 0.93, 0.94), 0.006)
+	var foot := Vector2(0.27, 0.19)
+	if what == "can":
+		foot = Vector2(0.37, 0.18)
+	elif what == "any":
+		foot = Vector2(0.66, 0.40)
+	var high := 0.18 if what == "any" else 0.055
+	for s in [-1.0, 1.0]:
+		rack.add_child(Build.box(Vector3(foot.x + 0.036, high, 0.018), black, Vector3(x, 0.03 + high * 0.5, s * (foot.y * 0.5 + 0.009)), Vector3.ZERO, "Tray"))
+		rack.add_child(Build.box(Vector3(0.018, high, foot.y), black, Vector3(x + s * (foot.x * 0.5 + 0.009), 0.03 + high * 0.5, 0), Vector3.ZERO, "Tray"))
+	if what == "any":
+		return
+	var z := -0.17
+	var high_board := 0.72 if what == "can" else 0.52
+	rack.add_child(Build.box(Vector3(foot.x + 0.04, high_board, 0.012), white, Vector3(x, 0.03 + high_board * 0.5, z), Vector3.ZERO, "ShapeBoard"))
+	z += 0.008
+	var parts: Array = [[Vector3(0.26, 0.36, 0.006), Vector3(0, 0.22, 0), 0.0], [Vector3(0.10, 0.08, 0.006), Vector3(0.06, 0.44, 0), 0.0],
+		[Vector3(0.06, 0.12, 0.006), Vector3(-0.08, 0.44, 0), 0.0]]
+	if what == "can":
+		parts = [[Vector3(0.36, 0.44, 0.006), Vector3(0, 0.26, 0), 0.0], [Vector3(0.19, 0.022, 0.006), Vector3(0.05, 0.565, 0), 0.0],
+			[Vector3(0.025, 0.09, 0.006), Vector3(-0.03, 0.52, 0), 0.0], [Vector3(0.025, 0.09, 0.006), Vector3(0.13, 0.52, 0), 0.0],
+			[Vector3(0.05, 0.26, 0.006), Vector3(-0.155, 0.57, 0.001), 27.0]]
+	for q in parts:
+		rack.add_child(Build.box(q[0], shape, Vector3(x, 0, z) + (q[1] as Vector3), Vector3(0, 0, q[2]), "Shape"))
 
 
 ## `drags`: ripped open, it hauls the van round to its side and nobody drives on
@@ -893,10 +936,14 @@ func refresh_tyre_visuals() -> void:
 		holder.visible = not (mine and hub == "empty")
 		_hubs[i].visible = mine and hub == "empty"
 		# the rubber sags and bulges, the steel in it stays round
-		(holder.get_node("Tyre") as Node3D).scale = Vector3(0.76, 1.1, 0.76) if mine and hub == "flat" else Vector3.ONE
+		var rubber := holder.get_node("Tyre") as MeshInstance3D
+		rubber.mesh = SpareWheel.tyre_mesh(mine and hub == "flat")
+		rubber.rotation = Vector3.ZERO
 		for k in 5:           # the ones being worked on are TyreChange's
 			(holder.get_node("Nut%d" % k) as Node3D).visible = not mine
-	_spare_mesh.visible = spare_available and not tyre.spare_out
+	var spare_on: bool = spare_available and not tyre.spare_out
+	_spare_mesh.visible = spare_on or tyre.flat_on_back
+	(_spare_mesh as MeshInstance3D).mesh = SpareWheel.tyre_mesh(not spare_on)
 
 
 ## A wet road (the storm): every tyre grips less, so gusts shove the van
@@ -918,26 +965,44 @@ func _apply_grip() -> void:
 
 
 func _build_tyre_service() -> void:
+	# the spare is one of the van's own wheels
+	for n in _spare_mesh.get_children():
+		_spare_mesh.remove_child(n)
+		n.queue_free()
+	_spare_mesh.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 2.05, 3.17))
+	(_spare_mesh as MeshInstance3D).material_override = SpareWheel.rubber()
+	SpareWheel.add_rim(_spare_mesh, 1.0)
 	var spare := Build.interact_area(Vector3(0.9, 0.9, 0.5), Vector3(0, 2.10, 3.15), "", func(p):
 		if _spare_ready():
-			tyre.take_spare(p), "SpareMount")
+			tyre.take_spare(p)
+		elif _old_flat_ready():
+			tyre.take_old_flat(p), "SpareMount")
 	spare.set_meta("prompt_fn", func(_p) -> String:
+		if _old_flat_ready():
+			return "Take the old flat off the back"
 		return "Take the spare wheel" if _spare_ready() else "")
 	spare.set_meta("blocked_fn", func() -> String:
 		return "No spare on the back" if tyre_flat and not spare_available else "")
 	# back onto the empty mount: one not needed after all, or (puzzle #3) the
 	# spare from the barn maze's chest
 	spare.set_meta("held_prompt_fn", func(_p, item) -> String:
+		if item.kind == "spare_wheel" and tyre.flat_on_back:
+			return "The old flat hangs here: take it off first"
+		if item.kind == "flat_wheel" and _mount_empty():
+			return "Hold to hang the old flat on the back"
 		return "Hold to mount the spare on the back" if item.kind == "spare_wheel" and _mount_empty() else "")
 	spare.set_meta("held_action", func(p, item, dt: float, first: bool):
-		if item.kind == "spare_wheel" and _mount_empty():
+		if (item.kind == "spare_wheel" or item.kind == "flat_wheel") and _mount_empty():
 			tyre_work = dt if first else tyre_work + dt
 			if tyre_work >= 2.0:
 				p.drop_held()
 				item.queue_free()
 				tyre_work = 0.0
-				spare_available = true
-				tyre.spare_out = false
+				if item.kind == "flat_wheel":
+					tyre.flat_on_back = true
+				else:
+					spare_available = true
+					tyre.spare_out = false
 				Sfx.play3d("latch", _spare_mesh.global_position, -2.0)
 				refresh_tyre_visuals())
 	_body_root.add_child(spare)
@@ -959,7 +1024,11 @@ func _spare_ready() -> bool:
 
 
 func _mount_empty() -> bool:
-	return not spare_available or bool(tyre.spare_out)
+	return (not spare_available or bool(tyre.spare_out)) and not tyre.flat_on_back
+
+
+func _old_flat_ready() -> bool:
+	return tyre.flat_on_back and linear_velocity.length() < 0.8
 
 
 ## Nearby unheld FuelDrum resting next to the filler cap (within 2.6 m horizontally)
@@ -1014,10 +1083,8 @@ func free_slot_for(item: Carryable) -> Node3D:
 	for s in storage_slots:
 		if stowed_item(s) != null:
 			continue
-		var acc: String = s.get_meta("accepts", "any")
-		if acc == "can" and item.kind != "fuel_can":
-			continue
-		return s
+		if _rack_takes(s, item):
+			return s
 	return null
 
 
@@ -1239,7 +1306,9 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	var rate := STEER_SPEED if absf(steer_in) > 0.05 else STEER_RETURN
 	# A flat drags the van round to its own side, whatever the driver does; the
 	# steering wheel is pulled round in their hands. Less lock at speed: no roll.
-	var dragged := tyre_flat and not wheel_off and flat_drags
+	# With no spare left it can be nursed on: slow, pulling, but it goes where you steer.
+	var rim: bool = tyre_flat and not wheel_off and tyre.on_the_rim()
+	var dragged := tyre_flat and not wheel_off and flat_drags and not rim
 	var to_flat := -1.0 if flat_index() == 0 else 1.0      # our steering: + is right
 	if dragged and speed > 0.15:
 		var pull := lerpf(FLAT_LOCK, 0.05, clampf((speed - FLAT_CRAWL) / 7.0, 0.0, 1.0))
@@ -1247,7 +1316,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	else:
 		_steer = move_toward(_steer, target, rate * lock * delta)
 	# Godot's `steering` is positive-left; our input is positive-right.
-	steering = -_steer + (0.055 if wheel_off and speed > 2.0 else 0.0) - (0.055 * to_flat if tyre_flat and not wheel_off and not flat_drags and speed > 2.0 else 0.0)
+	steering = -_steer + (0.055 if wheel_off and speed > 2.0 else 0.0) - (0.055 * to_flat if tyre_flat and not wheel_off and not dragged and speed > 0.5 else 0.0)
 
 	# engine
 	var out := 0.0
@@ -1263,6 +1332,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 		out *= 0.52
 	if dragged:
 		out *= clampf(1.0 - speed / FLAT_CRAWL, 0.0, 1.0)
+	elif rim:
+		out *= clampf(2.0 - speed * 2.0 / RIM_TOP, 0.0, 1.0)
 	if attack != null:
 		out *= attack.power()
 	engine_force = -out
@@ -1529,6 +1600,8 @@ func _rest_wheels(delta: float) -> void:
 		_wheel_drop[i] = drop if is_nan(_wheel_drop[i]) else lerpf(_wheel_drop[i], drop, 1.0 - exp(-25.0 * delta))
 		var centre := mount - up * (_wheel_drop[i] - lifted)
 		_wheel_meshes[i].global_transform = Transform3D(_wheel_basis(i), centre)
+		if i == flat_index() and tyre_flat:        # the rim turns in it; the flat stays where the ground is
+			(_wheel_meshes[i].get_node("Tyre") as Node3D).rotation = Vector3(_spins[i], 0, 0) if String(tyre.hub) == "flat" else Vector3.ZERO
 		if i < _hubs.size():
 			_hubs[i].global_transform = Transform3D(_wheel_basis(i) * Basis(Vector3.BACK, PI * 0.5), centre)
 
@@ -1616,6 +1689,7 @@ func repair_all() -> void:
 	nuts_found = false
 	spare_available = true
 	tyre.spare_out = false
+	tyre.flat_on_back = false
 	tyre.tools_home()
 	refresh_tyre_visuals()
 	if attack != null:

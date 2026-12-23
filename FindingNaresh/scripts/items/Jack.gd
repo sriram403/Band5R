@@ -7,6 +7,7 @@ const FOLDED := 0.13
 const TALLEST := 0.60
 
 var height := FOLDED
+var turned := 0.0
 var _arms: Array[Node3D] = []
 var _saddle: Node3D
 var _screw: MeshInstance3D
@@ -68,3 +69,4 @@ func pose(h: float, turn: float) -> void:
 	_screw.scale = Vector3(1, out * 2.0, 1)
 	_crank.position = Vector3(out, mid, 0)
 	_crank.rotation.x = turn
+	turned = turn

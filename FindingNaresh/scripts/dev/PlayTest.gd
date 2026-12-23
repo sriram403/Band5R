@@ -3582,6 +3582,140 @@ func t_tyre() -> void:
 	await wait(2.5)
 	check(c.global_position.distance_to(slope_start) > 2.0,
 		"and rolls on the 20% slope when the handbrake is released")
+	c.spare_available = true
+	c.set_parking_brake(true)
+
+
+## List 4, points 4 to 9 (the user, 2026-12-23): a nut turns only under the player's own look, each thing on the
+## rack fits only its own place, the old flat rides on the back, and with no spare left the van still gets on. GYM=tyre
+func t_tyre_care() -> void:
+	var c := camper()
+	var t: Variant = c.tyre
+	var p := p1()
+	if p.seat != null:
+		p.force_exit = true
+		await physics_frames(3)
+	boot.dev_menu.van_to(c.global_position, 0.0)
+	c.tyre_flat = false
+	c.spare_available = true
+	t.flat_on_back = false
+	c.refresh_tyre_visuals()
+	c.set_parking_brake(true)
+	await wait(1.5)
+	await _van_pic("tyre_back", Vector3(0.15, 1.9, 5.3), Vector3(0, 1.45, 3.1))
+	await _van_pic("tyre_rack", Vector3(-0.2, 1.65, 4.6), Vector3(-0.1, 0.85, 3.2))
+	await _van_pic("tyre_jack", Vector3(-0.6, 1.75, 4.0), Vector3(-0.6, 1.53, 3.1))
+	await _van_pic("tyre_brace", Vector3(0.8, 1.75, 4.0), Vector3(0.78, 1.47, 3.1))
+	await _van_pic("tyre_round", Vector3(2.4, 0.9, -2.3), Vector3(1.1, 0.42, -1.95))
+	c.puncture(true, c.to_global(Vector3(2.0, 0, -3.0)))
+	await wait(1.0)
+	await _van_pic("tyre_flat", Vector3(2.6, 0.75, -2.5), Vector3(1.1, 0.36, -1.95))
+	await _van_pic("tyre_flat_both", Vector3(4.6, 1.3, 0.0), Vector3(1.1, 0.5, 0.0))
+	# the brace in hand: on a nut, between two nuts, back on the next one while the key stays down
+	p.pick_up(t.brace)
+	await _at_tyre(p, "nut0")
+	var on_nut := p.prompt_text
+	var mid: Vector3 = ((t.point("nut0") as Vector3) + (t.point("nut1") as Vector3)) * 0.5
+	await face_point(p, mid, 1.5, t.outward())
+	var between := p.prompt_text
+	check(on_nut.contains("Undo the nut") and not between.contains("the nut"), "the brace offers a nut only when you look at it ('%s', between two: '%s')" % [on_nut, between])
+	await _at_tyre(p, "nut0")
+	key(KEY_E, true)
+	await wait(0.4)
+	await _van_pic("tyre_brace_on", Vector3(1.9, 0.75, -2.5), Vector3(1.2, 0.38, -1.95))
+	var first: float = t.nuts[0]
+	await face_point(p, mid, 1.5, t.outward())
+	var held_at: Array = (t.nuts as Array).duplicate()
+	await wait(0.8)
+	var still: bool = (t.nuts as Array) == held_at
+	await _at_tyre(p, "nut1")
+	await wait(0.4)
+	key(KEY_E, false)
+	await physics_frames(3)
+	check(first > 0.1 and still, "E held, eyes off the nut: nothing turns (%s)" % [held_at])
+	check(t.nuts[1] > 0.1 and is_equal_approx(t.nuts[0], held_at[0]) and t.nuts[2] <= 0.0 and t.nuts[3] <= 0.0 and t.nuts[4] <= 0.0,
+		"eyes on the next nut: that one turns and no other (%s)" % [t.nuts])
+	await _van_pic("tyre_nuts", Vector3(1.75, 0.6, -2.2), Vector3(1.2, 0.36, -1.95))
+	p.drop_held()
+	t.tools_home()
+	# the rack: each thing only in its own place
+	var jug := CoolantJug.new()
+	boot.world.add_child(jug)
+	var can := FuelCan.create(5.0)
+	boot.world.add_child(can)
+	var back := c.global_basis.z
+	jug.global_position = p.global_position + back
+	can.global_position = p.global_position + back * 2.0
+	for item: Carryable in [jug, can]:
+		p.pick_up(item)
+		var own := 2 if item == jug else 0
+		for k: int in [0 if item == jug else 2, 3, own]:
+			await face_point(p, c.storage_slots[k].global_position + Vector3.UP * 0.3, 1.5, back)
+			log_line("%s at place %d: '%s'" % [item.kind, k, p.prompt_text])
+			await tap(KEY_E)
+			await physics_frames(4)
+			check((item.stowed_in == c.storage_slots[k]) == (k == own), "%s at place %d: %s" % [item.kind, k, "goes in" if k == own else "does not go in"])
+	await _van_pic("tyre_rack_full", Vector3(-0.2, 1.65, 4.6), Vector3(-0.1, 0.85, 3.2))
+	jug.queue_free()
+	can.queue_free()
+	# the old flat goes on the back, by hand
+	c.tyre_flat = false
+	c.spare_available = false
+	c.refresh_tyre_visuals()
+	var old := SpareWheel.make_flat()
+	boot.world.add_child(old)
+	old.global_position = p.global_position + back
+	p.pick_up(old)
+	await _at_tyre(p, "spare", back)
+	log_line("old flat at the mount: '%s'" % p.prompt_text)
+	await hold_physics(KEY_E, 2.4)
+	check(p.held == null and t.flat_on_back and not c.spare_available and c._spare_mesh.visible, "the old flat hangs on the back, and is no spare")
+	await _van_pic("tyre_flat_on_back", Vector3(0.15, 1.9, 5.3), Vector3(0, 1.75, 3.1))
+	var saved: Dictionary = t.to_dict()
+	t.flat_on_back = false
+	t.from_dict(saved, 0)
+	check(t.flat_on_back, "a save keeps the old flat on the back")
+	# a second flat, no spare: slow, pulling right, but steering left still takes it left
+	c.puncture(true, c.to_global(Vector3(2.0, 0, -3.0)))
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(false)
+	c.freeze = false
+	var from := c.global_transform
+	var top := 0.0
+	for _i in 420:
+		key(KEY_W, true)
+		key(KEY_A, true)
+		await get_tree().physics_frame
+		top = maxf(top, c.linear_velocity.length())
+	key(KEY_W, false)
+	key(KEY_A, false)
+	var went := from.affine_inverse() * c.global_position
+	check(from.origin.distance_to(c.global_position) > 5.0 and top > 2.0 and top < 7.0 and went.x < -0.5,
+		"no spare left: it limps on at %.1f m/s at most and steers left (%s)" % [top, went])
+	c.set_parking_brake(true)
+	c.tyre_flat = false
+	c.spare_available = true
+	t.flat_on_back = false
+	c.refresh_tyre_visuals()
+
+
+## A picture from a place in the van's own frame, by a camera of its own.
+func _van_pic(tag: String, from: Vector3, to: Vector3) -> void:
+	var cam := Camera3D.new()
+	cam.near = 0.05
+	cam.far = 3000.0
+	cam.fov = 50.0
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	boot.viewports[0].add_child(cam)
+	var b := camper()._body_root.global_transform
+	cam.global_transform = Transform3D(Basis.looking_at(b * to - b * from, Vector3.UP), b * from)
+	cam.current = true
+	await wait(0.15)
+	await shot(tag)
+	cam.queue_free()
+	p1().cam.current = true
 
 
 ## The van's own feel (the user, 2026-12-23): wheels turn exactly as far as the van moves; a flat front wheel pulls
@@ -16745,7 +16879,7 @@ func t_naresh() -> void:
 	await place_player(p, box.global_position + Vector3(3, 0.25, 3), 0.0)
 	check(await naresh_job(p, box.global_position + Vector3.UP * 0.2, "store"), "a box offers 'Store it on the van'")
 	var stored := await until(func() -> bool: return box.stowed_in != null, 30.0)
-	check(stored and box.stowed_in == c.storage_slots[2], "he carries the box to the van and stows it in the any-item slot")
+	check(stored and box.stowed_in == c.storage_slots[3], "he carries the box to the van and stows it in the open crate")
 	var empty := await reset_can("gym_can_empty", 0.0)
 	await place_player(p, empty.global_position + Vector3(3, 0.25, 3), 0.0)
 	check(await naresh_job(p, empty.global_position + Vector3.UP * 0.25, "store"), "an empty can offers 'Store it on the van'")
