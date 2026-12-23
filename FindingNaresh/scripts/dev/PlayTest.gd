@@ -25945,8 +25945,8 @@ func t_title() -> void:
 	boot.menu_sel = 0
 	boot._refresh_overlay()
 	# every page, by keyboard
-	for pg in [["load", 1], ["settings", 2], ["controls", 3]]:
-		boot.menu_sel = int(pg[1])
+	for pg in [["load", "Load game"], ["settings", "Settings"], ["controls", "Controls"]]:
+		boot.menu_sel = boot._menu_items().find(pg[1])     # by name: "Play together online" moved them down one
 		await tap(KEY_ENTER)
 		check(boot.menu == pg[0] and boot.overlay._rows.size() == boot._menu_items().size(), "%s opens, every entry can be pointed at" % pg[0])
 		await wait(0.2)
