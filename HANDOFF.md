@@ -6,7 +6,7 @@ Second job, the user's ask: rules, test scripts and methods corrected (four help
 Rules now: AGENTS.md. Method: notes/TESTING_METHOD.md. Last entry of CHANGE_LEDGER.
 NEXT: the user plays and names changes. Push to main: yes, once they have played.
 When they are not playing: try the new scripts in the real game (list in the ledger).
-Waiting for the user: may the retired research tools be deleted (about 8700 lines).
+Old research tools deleted with the user's yes, Dec 23.
 
 # LIVE STATUS Dec 23. Windmill paused. The user plays from the start.
 New way of polishing: the user plays the main build (Play.bat, New game) and says

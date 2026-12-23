@@ -140,7 +140,7 @@ def walks(fns):
         for x in notes:
             print("  note, %s: %s" % (name, x))
     odd = [k for k in set(bad) | set(KNOWN) if k not in bad or k not in KNOWN or KNOWN[k] not in bad[k][0]]
-    rec("walks: %d files, %d pass, %d known not to be walks" % (n, n - len(bad), len(KNOWN)), n > 80 and not odd, odd)
+    rec("walks: %d files, %d pass, %d known not to be walks" % (n, n - len(bad), len(KNOWN)), n > 60 and not odd, odd)
 
 
 def wrappers():

@@ -2331,6 +2331,9 @@ RESULTS R4: clean on the final code: ww_clot, ww_block, ww_polish 0 failures. Be
   run's own failure. Mark a condition "late": true when it can only work later: expect that for coast12, follow12,
   load12, orders12, pull12, turn12, workshop12. Extra games after a failed walk only with AUTOQ=1. Old resume points
   are void. Check: python tools/method/walk_lint_check.py (42 s).
+- Deleted with the user's yes: 133 files of the finished speed research and puzzle proofs (tools/method, tools/rig, the
+  probe walks), about 10 300 lines. They are in git before the commit "Old research tools deleted". The faults they put
+  back (core/Plant.gd) still work through ARGS="--method-fixture=<name>".
 - Hooks: the test reminder shows once per session; the hand-off gate with the old GPT rules is off.
 - Could break: anything that read the old text on the screen (VERBOSE=1 brings it back), rig_run.sh on a typo.
 - To do in the real game: run_test.sh mood,save and smoke; one played walk; one recorded walk.

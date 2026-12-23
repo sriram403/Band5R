@@ -17,11 +17,8 @@
 #   WALK END: DONE | WALK END: FAILED <why> | WALK END: REFUSED <why> | WALK END: NOT STARTED <why>
 # Stop a running walk from outside with tools/method/stop_lane.sh (it ends the walk, then this wrapper's tree).
 # Watch it while it runs (CLAUDE.md): read appdata/playtest[_<lane>]/FindingNaresh/live/walk.log.
-# autoq (2026-11-17): a FAILED walk then qualifies a resume point by itself (tools/method/autoq.py: the nearest
-# resumable point at or before the failed step, 2 resumes in new games that must end the same way); the default
-# rerun resumes it (a REPAIR after a fix to the walk), or starts fresh with the reason printed. AUTOQ=0: skip.
 cd "$(dirname "$0")/.."
-# the fixed last line (plant END_LINE_OFF=1, test only: no end line; tools/method/stop_lane_check.sh check 2 FAILS)
+# the fixed last line (plant END_LINE_OFF=1, test only: no end line)
 END=""
 walk_end() {
 	local rc=$?
@@ -76,9 +73,6 @@ mkdir -p appdata/tmp
 python tools/live.py --walk "tools/live/$w.json" "$@" | tee "$out" | sed -uE -f tools/method/walk_screen.sed
 rc=${PIPESTATUS[0]}
 tools/method/stop_lane.sh "$LANE" --own
-# autoq (2026-11-17): a FAILED walk qualifies its resume point by itself (new games, child mode); never inside a
-# qualification / probe child (AUTOQ_CHILD=1). Only with AUTOQ=1 since 2026-12-23: it started extra games by itself
-# (the user may be playing) and its last try here saved nothing
 run=$(grep -m1 "^RUN " "$out" | awk '{print $2}')
 # adoption B4: the game has exited; keep its whole log + the failed step's lines in the run folder
 if [ -n "$run" ]; then
@@ -94,7 +88,4 @@ case "$rc" in
 5|6|7) refl=${refl#REFUSED }; END="REFUSED ${refl:-client exit $rc}"; END="${END:0:200}" ;;
 *) END="FAILED client exit $rc${res:+: ${res:0:160}}" ;;
 esac
-if [ "$rc" = 1 ] && [ "$AUTOQ_CHILD" != 1 ] && [ "$AUTOQ" = 1 ] && [ -n "$run" ]; then
-	python tools/method/autoq.py "$w" --run "$run"
-fi
 exit $rc

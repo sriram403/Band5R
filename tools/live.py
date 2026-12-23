@@ -237,26 +237,6 @@ def main() -> int:
         explicit = walk_from is not None
         stage_sel = None
         old_default = None
-        if os.environ.get("STAGE") == "1" and walk_from is not None:
-            # idea test 2: a STAGED resume: the nearest eligible point at or before the target, its prefix played
-            import stagesel
-            if os.environ.get("STAGE_DIRECT") == "1":
-                # adoption B5, TEST ONLY: the selector bypassed; FROM_POINT goes to the game as a staged resume as it is
-                # (the game's own eligibility guard must refuse a bad point: it doesn't trust the client)
-                stage_sel = {"target": walk_from, "from": walk_from, "point": os.environ.get("FROM_POINT", ""),
-                             "search": [], "why": "STAGE_DIRECT (test only): the selector bypassed"}
-                print("STAGE DIRECT (test only): the selector bypassed, point %s sent as it is" % stage_sel["point"], flush=True)
-            else:
-                stage_sel = stagesel.select(os.path.join(LIVE, "points"), walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
-                print(stagesel.show(stage_sel), flush=True)
-            # adoption R9 (the review's old-default gap): what the OLD path (no STAGE) would have done with this retry,
-            # decided now under this run's identity; the game keeps it in run.json (tools/method/old_default_check.py)
-            old_default = old_default_receipt(walk, walk_from, os.environ.get("FROM_POINT", ""), ident)
-            print("OLD DEFAULT: %s" % old_default["summary"], flush=True)
-            if gate_check_only:
-                return 0
-            walk_from = stage_sel["from"]
-            explicit = False
         if walk_from is None and not fresh and stage_sel is None:
             walk_from = resume_step(walk, ident)
         point_id = (os.environ.get("FROM_POINT", "") if explicit else "") if walk_from else ""
