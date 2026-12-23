@@ -9,7 +9,8 @@
 #   GYM=base tools/run_test_headless.sh      in a gym instead of the world
 # Godot: $GODOT, else tools/godot/Godot_v4.7.1-stable_linux.x86_64, else
 # `godot` on the PATH. user:// data goes to tools/_headless_data (gitignored).
-# Exit code: 0 when every check passed, 1 on any failure or a crash.
+# Exit code: 0 when everything asked ran and passed, 1 on any failure or a crash,
+# 2 a wrong name (no game started), 4 INCOMPLETE (something asked never finished).
 MPG="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-$MPG/tools/godot/Godot_v4.7.1-stable_linux.x86_64}"
 [ -x "$GODOT" ] || GODOT="$(command -v godot || true)"
@@ -17,19 +18,29 @@ if [ -z "$GODOT" ]; then
 	echo "No Linux Godot 4.7.1 found: set GODOT=/path/to/godot" >&2
 	exit 2
 fi
+. "$MPG/tools/test_plan.sh"
 # A plan (smoke, set:..., full; tools/test_plan.sh) is one game process per
-# line: run each as a segment of its own.
+# line: run each as a segment of its own. The first bad one stops the run
+# (the workflow reads the last log).
 if [ -z "$SEGMENT" ]; then
-	. "$MPG/tools/test_plan.sh"
-	NL='
-'
-	OLD_IFS=$IFS
-	IFS=$NL
-	for line in $(test_plan "$1"); do
-		IFS=$OLD_IFS
-		SEGMENT=1 GYM="${line%%|*}" "$0" "${line#*|}" || exit $?
-		IFS=$NL
-	done
+	SEGMENTS=$(test_plan "$1")
+	wrong=$(echo "$SEGMENTS" | unknown_names | in_a_line)
+	if [ -n "$wrong" ] || [ -z "$SEGMENTS" ]; then
+		echo "==== no such scenario: ${wrong:-(none asked)}: nothing run ====" >&2
+		exit 2
+	fi
+	n=0
+	while IFS= read -r line <&3; do
+		n=$((n + 1))
+		SEGMENT=1 GYM="${line%%|*}" "$0" "${line#*|}" 3<&- || {
+			rc=$?
+			rest=$(echo "$SEGMENTS" | awk -v n="$n" 'NR > n' | in_a_line)
+			[ -n "$rest" ] && echo "Stopped there. Not run: $rest" >&2
+			exit $rc
+		}
+	done 3<<EOT
+$SEGMENTS
+EOT
 	exit 0
 fi
 DATA="$MPG/tools/_headless_data"
@@ -57,4 +68,15 @@ if grep -q "SCRIPT ERROR" "$LOG"; then
 	echo "Script errors during the run (see above): failing." >&2
 	exit 1
 fi
-grep -q "==== 0 failure(s) ====" "$LOG"
+grep -q "==== 0 failure(s) ====" "$LOG" || exit 1
+# Everything asked must have finished (the log's own plan and time lines).
+line="$GYM|${1:-quick}"
+awk -v key="$line" '{ gsub(/\r/, "") }
+	/^\[test\] plan / { print "plan\t" key "\t" $3 }
+	/^\[test\] time / { print "done\t" key "\t" $3 }' "$LOG" > "$LOG.done"
+missed=$(echo "$line" | not_done "$LOG.done" | in_a_line)
+rm -f "$LOG.done"
+if [ -n "$missed" ]; then
+	echo "INCOMPLETE, asked but not finished: $missed" >&2
+	exit 4
+fi

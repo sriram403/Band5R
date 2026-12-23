@@ -837,15 +837,12 @@ func _run() -> void:
 			all.insert(all.find("save"), "teleports")
 			all.insert(all.find("save"), "puzzle_resets")
 		selection = ""
-	# Scenarios outside a preset can still run by name.
 	if selection != "":
-		for extra in selection.split(","):
-			if not extra in all and has_method("t_" + extra):
-				all.append(extra)
+		all = asked_order(selection).filter(func(s): return has_method("t_" + s))
 	all = _rig_plan(all, selection)
+	log_line("plan " + ",".join(all))
+	_append_progress("plan\t%s\t%s\n" % [_segment_key(), ",".join(all)])
 	for s in all:
-		if selection != "" and not s in selection.split(","):
-			continue
 		if _done.has(s):
 			log_line("---- %s: done in the earlier run, skipped (%d failure(s) then) ----" % [s, _done[s].size()])
 			for f in _done[s]:
@@ -912,18 +909,27 @@ func _run() -> void:
 	_finish()
 
 
+## The order a comma list runs in: as asked, each name once, save last (it
+## reloads the scene: nothing after it runs). tools/method/runner_check.py runs
+## these lines as Python: keep them plain.
+static func asked_order(selection: String) -> Array:
+	var order := []
+	for s in selection.split(","):
+		if s != "save" and not s in order:
+			order.append(s)
+	if "save" in selection.split(","):
+		order.append("save")
+	return order
+
+
 ## c1 before step 1: the order the scenarios will really run in, checked.
 ## Anything after `save` never runs (it reloads the scene); an asked name
 ## with no t_<name> or missing from the order never runs either. Then each
 ## wrapped scenario's declared needs are run once on the loaded world.
 ## All are TEST problems, written to the rig file for the outside watcher.
-func _rig_plan(all: Array, selection: String) -> Array:
+func _rig_plan(order: Array, selection: String) -> Array:
 	if inject != null:
-		all = inject.plan(all, selection)
-	var order: Array = []
-	for s in all:
-		if selection == "" or s in selection.split(","):
-			order.append(s)
+		order = inject.plan(order, selection)
 	RigBeat.event("plan", ",".join(order))
 	var si := order.find("save")
 	if si >= 0 and si < order.size() - 1:
@@ -949,7 +955,7 @@ func _rig_plan(all: Array, selection: String) -> Array:
 				RigBeat.event("need", "%s: '%s' fails: %s" % [s, ex, e.get_error_text()])
 			elif v == null:
 				RigBeat.event("need", "%s: '%s' is null" % [s, ex])
-	return all
+	return order
 
 
 func _segment_key() -> String:
@@ -981,6 +987,15 @@ func _read_progress() -> void:
 ## Failures first, then "done", in one write: a crash before it leaves the
 ## scenario unfinished, so the resumed run plays it again.
 func _record_done(s: String, fail_from: int) -> void:
+	var key := _segment_key()
+	var text := ""
+	for i in range(fail_from, _failures.size()):
+		text += "fail\t%s\t%s\t%s\n" % [key, s, _failures[i].replace("\t", " ").replace("\n", " ")]
+	text += "done\t%s\t%s\n" % [key, s]
+	_append_progress(text)
+
+
+func _append_progress(text: String) -> void:
 	if progress_path == "":
 		return
 	var fa := FileAccess.open(progress_path, FileAccess.READ_WRITE) if FileAccess.file_exists(progress_path) else FileAccess.open(progress_path, FileAccess.WRITE)
@@ -988,11 +1003,6 @@ func _record_done(s: String, fail_from: int) -> void:
 		log_line("could not write the progress file %s" % progress_path)
 		return
 	fa.seek_end()
-	var key := _segment_key()
-	var text := ""
-	for i in range(fail_from, _failures.size()):
-		text += "fail\t%s\t%s\t%s\n" % [key, s, _failures[i].replace("\t", " ").replace("\n", " ")]
-	text += "done\t%s\t%s\n" % [key, s]
 	fa.store_string(text)
 	fa.close()
 
