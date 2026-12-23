@@ -178,7 +178,7 @@ func _retire_drawer_handle() -> void:
 	handle.set_meta("prompt", "")
 
 
-const BATTERIES_IN_DRAWER := -0.20   ## m behind the drawer's front
+const BATTERIES_IN_DRAWER := -0.37   ## m behind the drawer's front: nearer, and the front hides them from who stands there
 
 
 ## The spare cells lie in the pulled-out drawer tray, held there until picked up.
@@ -622,7 +622,7 @@ func _upstairs() -> void:
 			journal_taken = true
 			_show_journal()
 			Sfx.play3d("paper_close", p.global_position + Vector3.UP, -2.0)
-			p.say("The travel journal. Its place is in the camper: open it there. Three Memory Fragments make one Rose; writing a save spends one Rose. There are no automatic checkpoints.", 10.0),
+			p.say("The travel journal. Its place is in the camper: open it there.", 6.0),
 		"JournalNote"))
 
 

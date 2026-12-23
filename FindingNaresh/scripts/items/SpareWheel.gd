@@ -127,11 +127,13 @@ func _physics_process(delta: float) -> void:
 	var speed := linear_velocity.length()
 	var over := _roll_t > 9.0 or (_roll_t > 0.4 and speed < 1.3) or level.length() < 0.5
 	if over or not holders.is_empty() or stowed_in != null:
-		_roll_t = -1.0
 		angular_damp = 0.8
 		linear_damp = 0.1
-		if over and holders.is_empty():
-			angular_velocity += Vector3.UP.cross(axle).normalized() * 2.5      # tips onto its side
+		if not holders.is_empty() or stowed_in != null or level.length() < 0.5 or _roll_t > 16.0:
+			_roll_t = -1.0
+			return
+		_roll_t = maxf(_roll_t, 9.01)            # it has slowed: it leans until it lies on its side
+		angular_velocity += Vector3.UP.cross(axle).normalized() * 14.0 * delta
 		return
 	if _roll_t > 2.5:
 		angular_damp = 0.6

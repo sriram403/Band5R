@@ -4093,7 +4093,11 @@ func t_l5_tyre() -> void:
 	check(c.linear_velocity.length() < 0.5, "the van drags on its hub and stops, W held down (%.1f m/s)" % c.linear_velocity.length())
 	key(KEY_W, false)
 	c.set_parking_brake(true)
-	await wait(4.0)
+	for q in 24:
+		await wait(0.5)
+		if q > 6 and absf(w.global_basis.z.y) > 0.7 and w.linear_velocity.length() < 0.1:
+			break
+	check(c.global_basis.y.y > 0.9, "the van still stands (up %.2f, %.1f m over the ground)" % [c.global_basis.y.y, c.global_position.y - Landscape.ground(c.global_position.x, c.global_position.z)])
 	check(w.global_position.distance_to(off_at) > 8.0 and c.to_local(w.global_position).z < -3.0, "the wheel rolled on ahead (%.1f m)" % w.global_position.distance_to(off_at))
 	check(absf(w.global_basis.z.y) > 0.7, "and fell over (axle up %.2f, %.1f m/s)" % [w.global_basis.z.y, w.linear_velocity.length()])
 	t.from_dict(t.to_dict(), c.tyre_stage)
@@ -4101,12 +4105,14 @@ func t_l5_tyre() -> void:
 	# fetched and fitted again
 	p.force_exit = true
 	await physics_frames(3)
-	await _van_pic("l5_bare_hub", Vector3(3.2, 0.6, -3.6), Vector3(1.1, -0.2, -1.95))
+	await _van_pic("l5_bare_hub", Vector3(3.4, 1.9, -4.6), Vector3(1.0, 0.2, -1.95))
 	await face_point(p, w.global_position, 1.5)
 	await tap(KEY_E)
 	check(p.held == w, "the wheel is picked up ('%s')" % p.prompt_text)
 	t.place_jack()
-	t.raised = 1.0
+	for q in 40:                   # cranked up, not thrown up
+		t.raised = float(q + 1) / 40.0
+		await physics_frames(2)
 	await wait(0.3)
 	if p.held == w:
 		p.drop_held()              # the walk back, in one step
@@ -4118,8 +4124,12 @@ func t_l5_tyre() -> void:
 	await wait(0.3)
 	check(String(t.hub) == "wheel", "and goes back on the hub (%s)" % t.state())
 	p.drop_held()
-	p.pick_up(t.brace)
 	await _at_tyre(p, "nut0")
+	t.brace.global_position = p.hold_point(t.brace)
+	p.pick_up(t.brace)
+	await wait(0.3)
+	await _at_tyre(p, "nut0")
+	log_line("brace at the nut: %s" % p.prompt_text)
 	await hold_physics(KEY_E, 1.4)
 	check(t.nuts[0] <= 0.0, "its nuts are there to be tightened (%s)" % [t.nuts])
 	p.drop_held()
@@ -4740,7 +4750,8 @@ func t_l5_items() -> void:
 		if p.held != null:
 			p.drop_held()
 		tape.put_back(t.global_transform * Transform3D(Basis(), TownFuel.TAPE_AT))
-	var house := boot.world.get_node_or_null("OpeningHouse") as HouseInterior
+	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
+	check(house != null, "the friend's house is there")
 	if house != null:
 		var out := house.global_basis.z
 		house.journal_taken = false
@@ -4797,9 +4808,12 @@ func _l5_shake(p: PlayerRig) -> float:
 ## Put down with E, seen lying on the floor that is drawn (`drawn` m over the ground), and taken again.
 func _l5_down_up(p: PlayerRig, it: Carryable, stand: Vector3, look: Vector3, drawn: float, where: String) -> void:
 	var d := look - stand
+	if p.held != null:
+		p.drop_held()              # dragged through a hill, it would be put back where it last lay
 	await place_player(p, stand, atan2(-d.x, -d.z))
-	if p.held == null:
-		p.pick_up(it)
+	it.global_position = p.head.global_position + d.normalized() * 0.5
+	it.reset_physics_interpolation()
+	p.pick_up(it)
 	await look_at_point(p, look)
 	await wait(0.4)
 	await tap(KEY_E)
@@ -4919,7 +4933,8 @@ func t_station() -> void:
 func t_l5_fuel() -> void:
 	var p := p1()
 	var c := camper()
-	var house: HouseInterior = boot.builder.p2_interior
+	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
+	check(house != null, "the friend's house is there")
 	var src := house.drum
 	var can := FuelCan.create(0.0)
 	boot.world.add_child(can)
@@ -5156,6 +5171,24 @@ func t_l5_homes() -> void:
 		shadows += 1 if l.shadow_enabled else 0
 		cold += 1 if l.light_color.b > 0.75 * l.light_color.r else 0
 	check(lamps.size() >= 9 and cold == 0 and shadows == 1, "%d warm lamps in the house and garage, %d of them with a shadow" % [lamps.size(), shadows])
+	# no land comes up through the floors (2026-12-23: a green strip along the back wall)
+	var land := {}
+	for ix in range(-10, 23):
+		for iz in range(-8, 9):
+			var q := Vector3(ix * 0.5, 0.0, iz * 0.5)
+			if not ((absf(q.x) < 5.1 and absf(q.z) < 4.1) or (q.x > 6.0 and q.x < 11.0 and absf(q.z) < 3.0)):
+				continue
+			var g := house.to_global(q)
+			var up := Landscape.ground(g.x, g.z) - g.y
+			if up > -0.02:
+				land["ground"] = maxf(float(land.get("ground", -9.0)), up)
+			for ex in 4:
+				var hit := house.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * (0.35 + 0.2 * ex), g - Vector3.UP * 0.02))
+				if not hit.is_empty() and not house.is_ancestor_of(hit["collider"]) and not hit["collider"] is PlayerRig and not hit["collider"] is RigidBody3D:
+					var nm := String((hit["collider"] as Node).get_path()).get_slice("/", 6) + "/" + String((hit["collider"] as Node).name)
+					land[nm] = maxf(float(land.get(nm, -9.0)), (hit["position"] as Vector3).y - g.y)
+	log_line("what stands above the friend's floors: %s" % str(land))
+	check(land.is_empty(), "no land comes up through the friend's floors")
 	# what goes through the walls onto the ground outside (the porch lamp is meant to)
 	var leak := 0.0
 	for ix in range(-14, 24):
@@ -15088,6 +15121,8 @@ func t_l5_traffic() -> void:
 				faces[k] += m.mesh.get_faces().size() / 3
 			if k == 0:
 				Build.join(one)
+		if kind == "truck":
+			await _l5_truck_pic(one, lane)
 		one.free()
 		check(faces[0] == faces[1] and faces[0] > 0, "%s: joined, it still has every face (%d of %d)" % [kind, faces[1], faces[0]])
 	await seat_p1_driver()
@@ -15103,8 +15138,10 @@ func t_l5_traffic() -> void:
 	c.snap_visuals()
 	c.reset_physics_interpolation()
 	# the truck from the side, a stone's throw off
-	var truck := boot.world.get_node("SlowCar3") as TrafficCar
-	truck.enter_lane(float(i + 30), 1, tr.turnings["home"], tr.turnings["mill"])
+	for e in tr.entries:
+		var o: TrafficCar = e["car"]
+		if o.route == lane and absf(o.progress - float(i + 30)) < 40.0:
+			o.put_away(tr.turnings["home"], 5.0)
 	tr._drive_t = 61.0
 	tr._surprise_rest = 0.0
 	tr.last_surprise = 0
@@ -15112,7 +15149,6 @@ func t_l5_traffic() -> void:
 	var popped := 0
 	var near := 0
 	var ticks := 0
-	var pic := false
 	key(KEY_W, true)
 	for k in 100:
 		if k == 20:
@@ -15120,17 +15156,18 @@ func t_l5_traffic() -> void:
 		if tr.last_surprise != 0 and p1()._seat_yaw != 0.0:
 			log_line("the fast one: %s, %.0f m off" % [tr.surprise_car.name, tr.surprise_car._pos.distance_to(c.global_position)])
 			p1()._seat_yaw = 0.0
-		if k == 2 and not pic:
-			pic = true
-			var cam := Camera3D.new()
-			cam.fov = 50.0
-			boot.viewports[0].add_child(cam)
-			var g := truck.global_transform
-			cam.look_at_from_position(g * Vector3(7.5, 1.7, -2.0), g * Vector3(0, 1.4, -0.6), Vector3.UP)
-			cam.make_current()
-			await shot("truck_side")
-			cam.queue_free()
-			p1().cam.make_current()
+		# drive like somebody: along the left lane, off the gas behind another car
+		var here_i := int(lane.nearest(c.global_position.x, c.global_position.z)["index"])
+		var aim := lane.point(here_i + 8) - lane.right(here_i + 8) * 2.4
+		var side := c.to_local(aim).x
+		key(KEY_D, side > 0.8)
+		key(KEY_A, side < -0.8)
+		var close := false
+		for e in tr.entries:
+			var o := c.to_local((e["car"] as TrafficCar)._pos)
+			close = close or ((e["car"] as TrafficCar).visible and o.z < 0.0 and o.z > -22.0 and absf(o.x) < 2.4)
+		key(KEY_W, not close)
+		key(KEY_S, close and c.linear_velocity.length() > 8.0)
 		await wait(0.2)
 		ticks += 1
 		var here := false
@@ -15146,13 +15183,29 @@ func t_l5_traffic() -> void:
 				log_line("%s came from nowhere %.0f m off" % [car.name, d])
 			was[car] = car._pos
 		near += 1 if here else 0
-	key(KEY_W, false)
+	for q in [KEY_W, KEY_S, KEY_A, KEY_D]:
+		key(q, false)
 	await shot("busy_road")
 	log_line("a vehicle within 330 m in %d of %d looks, %d popped up, surprise %d" % [near, ticks, popped, tr.last_surprise])
 	check(near >= ticks * 9 / 10, "on the drive there is always somebody near")
 	check(popped == 0, "and nobody comes from nowhere")
 	check(tr.last_surprise == 1, "a look to the left: a fast one comes towards you")
 	c_away()
+
+
+## A truck from the side, by a camera of its own.
+func _l5_truck_pic(one: Node3D, lane: Route) -> void:
+	var at := lane.point(300) + lane.right(300) * 9.0
+	one.global_transform = Transform3D(Basis.looking_at(lane.forward(300), Vector3.UP), at + Vector3.UP * 0.05)
+	var cam := Camera3D.new()
+	cam.fov = 50.0
+	boot.viewports[0].add_child(cam)
+	cam.look_at_from_position(one.global_transform * Vector3(-9.0, 1.7, -3.0), one.global_transform * Vector3(0, 1.4, -0.4), Vector3.UP)
+	cam.make_current()
+	await wait(0.2)
+	await shot("l5_truck_side")
+	cam.queue_free()
+	p1().cam.make_current()
 
 
 ## Where the cars come from and go to, and two things to mind (List 4, points
@@ -15201,7 +15254,9 @@ func t_traffic_life() -> void:
 		secs += 1.0 / 60.0
 		if car._pos.distance_to(last_at) > maxf(step, 0.4):
 			log_line("step %.2f m at %.1f s, %.1f m/s, %s, line %.1f, sample %.1f" % [car._pos.distance_to(last_at), secs, car.speed, TrafficCar.Spur.keys()[car.spur], car._line_s, car.progress])
-		step = maxf(step, car._pos.distance_to(last_at))
+		# the last metres down in the tunnel are skipped when nobody is near or can see them: only seen steps count
+		if car._seen(last_at) or car._seen(car._pos):
+			step = maxf(step, car._pos.distance_to(last_at))
 		last_at = car._pos
 		if shots == 0 and car.spur == TrafficCar.Spur.ARRIVING and car._line_s > 20.0:
 			shots = 1
@@ -15290,6 +15345,97 @@ func t_traffic_life() -> void:
 	fast._heal()
 	c_away()
 	tr.flow = true
+
+
+## List 5, point 4: the side road goes down into the dark; on foot and in the van you are stopped softly in
+## front of the ramp and say so; an ordinary car drives down and is gone in the dark, not in the open.
+func t_l5_sideroads() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	tr.flow = false
+	c_away()
+	var t: Turning = tr.turnings["town_end"]
+	var stop := Turning.RAMP - 2
+	var heard := []
+	var on_say := func(who: String, text: String, _s: float) -> void: heard.append(who + ": " + text)
+	p1().speech.connect(on_say)
+	await place_player(p2(), t.track.point(stop - 9) + t.track.right(stop - 9) * 2.6 + Vector3.UP * 0.4, 0.0)
+	await place_player(p1(), t.track.point(stop - 5) + Vector3.UP * 0.4, 0.0)
+	await look_at_point(p1(), t.track.point(Turning.MOUTH) + Vector3.UP * 1.5)
+	await shot("l5_side_ramp")
+	key(KEY_W, true)
+	await wait(5.0)
+	key(KEY_W, false)
+	var past := (p1().global_position - t.track.point(stop)).dot(t.track.forward(stop))
+	check(past > -3.0 and past < 0.6, "P1 walks up to the ramp and no farther (%.1f m past the line)" % past)
+	check(heard.any(func(x: String) -> bool: return x.contains("Naresh")), "and says why: %s" % str(heard))
+	await shot("l5_side_stopped")
+	key(KEY_S, true)
+	await wait(1.0)
+	key(KEY_S, false)
+	check((p1().global_position - t.track.point(stop)).dot(t.track.forward(stop)) < past - 0.8, "back is free")
+	# an ordinary car goes down while both watch from beside the ramp's top
+	await place_player(p1(), t.track.point(stop - 3) + t.track.right(stop - 3) * 5.0 + Vector3.UP * 0.6, 0.0)
+	await place_player(p2(), t.track.point(stop - 5) + t.track.right(stop - 5) * 5.0 + Vector3.UP * 0.6, 0.0)
+	var car := boot.world.get_node("TownCar0") as TrafficCar
+	for e in tr.entries:
+		if e["car"] != car:
+			(e["car"] as TrafficCar).set_active(false)
+	car.enter_lane(float(t.i) - 45.0, 1, tr.turnings["home"], t)
+	log_line("the car: %s way %d" % [car.name, car.direction])
+	var gone := Vector3.INF
+	var t0 := clk()
+	var low := 99.0
+	var pics := 0
+	while el_ms(t0) < 60000.0:
+		await wait(0.1)
+		await look_at_point(p1(), car._pos + Vector3.UP)
+		var k := int(t.track.nearest(car._pos.x, car._pos.z)["index"])
+		if car.off_road():
+			low = minf(low, car._pos.y - t.track.point(k).y)
+			if (pics == 0 and k > Turning.RAMP + 6) or (pics == 1 and k > Turning.MOUTH + 2):
+				pics += 1
+				await shot("l5_side_car%d" % pics)
+		if car.spur == TrafficCar.Spur.AWAY and not car.visible:
+			gone = car._pos
+			break
+	check(gone != Vector3.INF, "the car goes down the ramp and away (%s)" % TrafficCar.Spur.keys()[car.spur])
+	check(gone != Vector3.INF and t.dark(gone), "it goes in the dark of the tunnel, not in sight")
+	check(low > -0.3, "its wheels stay on the ramp (%.2f m at the least)" % low)
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
+	# the van
+	heard.clear()
+	var c := camper()
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	c.set_parking_brake(false)
+	c.freeze = false
+	var j := 12
+	c.global_transform = Transform3D(Basis.looking_at(t.track.forward(j), Vector3.UP), t.track.point(j) + Vector3.UP * 0.8)
+	c.linear_velocity = t.track.forward(j) * 6.0
+	c.snap_visuals()
+	c.reset_physics_interpolation()
+	key(KEY_W, true)
+	for q in 60:
+		var here := int(t.track.nearest(c.global_position.x, c.global_position.z)["index"])
+		var ahead := t.track.point(mini(here + 5, t.track.point_count() - 1))
+		var side := (ahead - c.global_position).dot(c.global_transform.basis.x)
+		key(KEY_D, side > 0.5)
+		key(KEY_A, side < -0.5)
+		await wait(0.1)
+	key(KEY_W, false)
+	key(KEY_A, false)
+	key(KEY_D, false)
+	var nose := c.global_position - c.global_transform.basis.z * 4.2
+	past = (nose - t.track.point(Turning.RAMP)).dot(t.track.forward(Turning.RAMP))
+	check(past < 0.5 and c.linear_velocity.length() < 1.0, "the van is stopped before the ramp (nose %.1f m past its top, %.1f m/s)" % [past, c.linear_velocity.length()])
+	check(heard.any(func(x: String) -> bool: return x.contains("Naresh")), "the driver says why: %s" % str(heard))
+	await shot("l5_side_van")
+	p1().speech.disconnect(on_say)
+	tr.flow = true
+	c_away()
 
 
 ## Point 12: off the forecourt without looking, and somebody is there.
