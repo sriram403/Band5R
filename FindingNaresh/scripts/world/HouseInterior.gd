@@ -9,6 +9,7 @@ extends Node3D
 var front_open := false
 var shed_open := false
 var drawer_open := false
+var journal_taken := false
 var battery_pack: BatteryPack
 var fuel_can: FuelCan
 var coolant_jug: CoolantJug
@@ -88,7 +89,7 @@ func _build() -> void:
 
 func to_dict() -> Dictionary:
 	return {"front_open": front_open, "shed_open": shed_open,
-		"drawer_open": drawer_open, "drum_litres": drum.litres}
+		"drawer_open": drawer_open, "drum_litres": drum.litres, "journal_taken": journal_taken}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -96,6 +97,8 @@ func from_dict(d: Dictionary) -> void:
 	shed_open = bool(d.get("shed_open", false))
 	drawer_open = bool(d.get("drawer_open", false))
 	drum.litres = float(d.get("drum_litres", drum.litres))
+	journal_taken = bool(d.get("journal_taken", false))
+	_show_journal()
 	_show_doors(true)
 	if drawer_open:
 		get_node("BatteryDrawer").position.z = DRAWER_OUT
@@ -124,13 +127,13 @@ func _build_drawer() -> void:
 	for x in [-0.385, 0.385]:
 		drawer.add_child(Build.box(Vector3(0.018, 0.15, 0.48), white, Vector3(x, -0.03, -0.255), Vector3.ZERO, "Side"))
 	drawer.add_child(Build.box(Vector3(0.752, 0.13, 0.018), white, Vector3(0, -0.02, -0.486), Vector3.ZERO, "Back"))
-	# what else lives in it: tape, a folded bill, a screwdriver, matches
-	drawer.add_child(Build.cyl(0.045, 0.022, dark, Vector3(-0.27, -0.074, -0.17), Vector3.ZERO, 16, "Tape"))
-	drawer.add_child(Build.cyl(0.026, 0.024, inner, Vector3(-0.27, -0.074, -0.17), Vector3.ZERO, 12, "TapeHole"))
+	# what else lives in it: a folded bill, a screwdriver, matches (no roll of tape: it looked like the one to take)
 	drawer.add_child(Build.box(Vector3(0.15, 0.004, 0.21), white, Vector3(0.25, -0.082, -0.18), Vector3(0, 14, 0), "Bill"))
 	drawer.add_child(Build.cyl(0.013, 0.09, dark, Vector3(0.22, -0.066, -0.30), Vector3(0, 0, 90), 10, "DriverGrip"))
 	drawer.add_child(Build.cyl(0.004, 0.10, inner, Vector3(0.315, -0.066, -0.30), Vector3(0, 0, 90), 8, "DriverShaft"))
 	drawer.add_child(Build.box(Vector3(0.055, 0.016, 0.036), dark, Vector3(-0.17, -0.077, -0.30), Vector3(0, 25, 0), "Matches"))
+	# a clean white cloth under the batteries, so the eye finds them
+	drawer.add_child(Build.box(Vector3(0.20, 0.003, 0.17), _mat(Color(0.97, 0.97, 0.97)), Vector3(0, -0.0835, BATTERIES_IN_DRAWER), Vector3(0, 9, 0), "Cloth"))
 	_drawer_pull(drawer, Vector3(0, 0.02, 0.03), dark)
 	# its neighbours and the cupboard doors below, on the counter's face
 	for x in [-0.91, 0.91]:
@@ -183,7 +186,7 @@ func _place_batteries() -> void:
 	battery_pack.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	battery_pack.freeze = true
 	add_child(battery_pack)
-	battery_pack.position = Vector3(-3.0, 0.736, DRAWER_IN + BATTERIES_IN_DRAWER)
+	battery_pack.position = Vector3(-3.0, 0.7385, DRAWER_IN + BATTERIES_IN_DRAWER)
 	battery_pack.rotation_degrees.y = 17.0
 	battery_pack.reset_physics_interpolation()
 
@@ -431,6 +434,12 @@ func _downstairs() -> void:
 		_block(Vector3(0.01, 0.26, 0.19), Vector3(2.716, 1.5 + 0.06 * (k % 2), 0.5 - 0.5 * k), pale, false, Vector3.ZERO, "Photo")
 
 
+## Taken, the book is gone from the desk (List 5 no. 15), like the map.
+func _show_journal() -> void:
+	(get_node("HouseJournal") as Node3D).visible = not journal_taken
+	(get_node("JournalNote") as Area3D).collision_layer = 0 if journal_taken else 4
+
+
 func _table(at: Vector3, size: Vector2, h: float, c: Color) -> void:
 	_block(Vector3(size.x, 0.05, size.y), at + Vector3(0, h - 0.025, 0), c, true, Vector3.ZERO, "TableTop")
 	for x in [-1.0, 1.0]:
@@ -536,8 +545,13 @@ func _upstairs() -> void:
 			book.add_child(Build.box(Vector3(0.15 - 0.03 * (k % 3), 0.003, 0.005), _mat(mid), Vector3(sx * 0.108, 0.037, -0.1 + 0.038 * k), Vector3(0, 0, sx * -3.0), "Line"))
 	book.add_child(Build.box(Vector3(0.014, 0.004, 0.4), _mat(RED), Vector3(0.0, 0.034, 0.04), Vector3.ZERO, "Ribbon"))
 	add_child(Build.interact_area(Vector3(0.6, 0.3, 0.7), Vector3(-2.88, top + 0.13, -3.38),
-		"Read the travel journal note", func(p):
-			p.say("The travel journal is kept in the camper. Three Memory Fragments make one Rose; writing a save spends one Rose. There are no automatic checkpoints.", 10.0),
+		"Take the travel journal", func(p):
+			if journal_taken:
+				return
+			journal_taken = true
+			_show_journal()
+			Sfx.play3d("paper_close", p.global_position + Vector3.UP, -2.0)
+			p.say("The travel journal. Its place is in the camper: open it there. Three Memory Fragments make one Rose; writing a save spends one Rose. There are no automatic checkpoints.", 10.0),
 		"JournalNote"))
 
 

@@ -23,6 +23,13 @@ var pouring := false             ## tipped spout-down at a filler (set by the ho
 var _last_safe := Transform3D()  ## last place it was seen resting, for the safety net
 var _thrown := false             ## thrown and not yet landed: its landing is loud
 var _safe_t := 0.0
+## A small thing (tape, batteries; set before super._ready()): held up close, in view, and nothing it could
+## catch on while it is in the hand (the user, List 5 no. 10 and 12: driven into the desk it lay on, it shook).
+var small := false
+var in_hand := Vector3(0.15, -0.14, -0.50)   ## where, in the eyes' frame
+const DRAWN := 256               ## layer: floors drawn a few cm over the real ground, solid for small things only
+const PUT_CLEAR := 0.6           ## s a small thing put down falls past its holder's body
+var _lift := 0.0                 ## m the drawn road stands over the ground here
 var _v_last := 0.0               ## m/s one tick ago, and ...
 var _v_in := 0.0                 ## ... the faster of the last two ticks: how hard a contact really was
 
@@ -42,6 +49,7 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 2
 	body_entered.connect(_on_hit)
+	_solid()
 	_refresh_prompt()
 
 
@@ -94,13 +102,49 @@ func grab(p) -> void:
 	holders.append(p)
 	add_collision_exception_with(p)
 	sleeping = false
+	if small:
+		_stand_on(0.0)
+		collision_layer = 0
+		collision_mask = 0
 
 
 func release(p) -> void:
 	if not p in holders:
 		return
 	holders.erase(p)
+	if small and holders.is_empty():
+		_solid()
+		_find_lift()
+		if p is PhysicsBody3D:       # it leaves the hand close to the body: past it, not off it
+			_clear_of = p
+			_clear_of_t = PUT_CLEAR
+			return
 	remove_collision_exception_with(p)
+
+
+func _solid() -> void:
+	collision_layer = LAYER
+	collision_mask = 1 | 2 | 8 | LAYER | 64 | (DRAWN if small else 0)
+
+
+## The road is drawn 5-7 cm over the ground things rest on: a thin thing put down there was gone for good
+## (List 5 no. 9). Its shape reaches that much lower there, so it lies on the road you see.
+func _find_lift() -> void:
+	var at := global_position
+	var lift := 0.0
+	if at.y - Landscape.ground(at.x, at.z) < 0.35:      # on the ground, not on the van's floor
+		var d := Landscape.road_distance(at.x, at.z)
+		lift = 0.065 if d < Landscape.ROAD_HALF + 0.2 else (0.03 if d < Landscape.ROAD_HALF + Landscape.SHOULDER else 0.0)
+	_stand_on(lift)
+
+
+func _stand_on(lift: float) -> void:
+	_lift = lift
+	for c in get_children():
+		if c is CollisionShape3D:
+			if not c.has_meta("home"):
+				c.set_meta("home", (c as CollisionShape3D).position)
+			(c as CollisionShape3D).position = (c.get_meta("home") as Vector3) + global_basis.orthonormalized().inverse() * (Vector3.DOWN * lift)
 
 
 ## A thrown thing leaves its thrower's hand from inside their reach: for THROW_CLEAR s it passes through them (job 3,
@@ -186,6 +230,8 @@ func _physics_process(delta: float) -> void:
 		# test speed plant: a sideways nudge sized per frame, not per second (at 2x it halves)
 		apply_central_impulse(Vector3.RIGHT * mass * 0.03 / Engine.time_scale)
 	if holders.is_empty():
+		if small and not sleeping and not freeze and (_lift > 0.0 or linear_velocity.length() > 0.5):
+			_find_lift()             # thrown or rolling: onto the road, or off it
 		return
 	var target := Vector3.ZERO
 	var yaw := 0.0
@@ -214,6 +260,9 @@ func _physics_process(delta: float) -> void:
 	if desired.length() > max_v:
 		desired = desired.normalized() * max_v
 	linear_velocity = linear_velocity.lerp(desired, clampf(response * delta, 0.0, 1.0))
+	if small and holders[0] is PlayerRig:
+		# in the hand, it goes where the hand goes: no lag to shake about in
+		linear_velocity = (holders[0] as PlayerRig).velocity + (to * 0.6 / delta).limit_length(12.0)
 
 	# turn to face the same way as the holder, upright - or tipped over to pour
 	var want := _hold_basis(yaw)
@@ -227,7 +276,22 @@ func _physics_process(delta: float) -> void:
 
 ## Where this holder wants it, and how it is turned there (the fuel can pours its own way).
 func _hold_target(p) -> Vector3:
+	if small and p is PlayerRig:
+		return _close_target(p as PlayerRig)
 	return p.hold_point(self)
+
+
+## Close to the eyes, and drawn in further where a wall or a desk top is in the way.
+func _close_target(p: PlayerRig) -> Vector3:
+	var eye := p.head.global_position
+	var to: Vector3 = p.head.global_transform * in_hand
+	var reach := eye.distance_to(to)
+	var dir := (to - eye) / reach
+	var q := PhysicsRayQueryParameters3D.create(eye, to + dir * 0.10, 1 | 8, [p.get_rid(), get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return to
+	return eye + dir * clampf(eye.distance_to(hit["position"]) - 0.10, 0.22, reach)
 
 
 func _hold_basis(yaw: float) -> Basis:
@@ -355,8 +419,7 @@ func unstow() -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
 	reparent(world if world else get_tree().current_scene, false)
 	global_transform = xf.translated(Vector3.UP * 0.2)
-	collision_layer = LAYER
-	collision_mask = 1 | 2 | 8 | LAYER | 64
+	_solid()
 	freeze = false
 	reset_physics_interpolation()
 
