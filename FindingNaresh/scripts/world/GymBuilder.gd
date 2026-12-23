@@ -243,10 +243,7 @@ func _traffic_gym() -> void:
 	world.add_child(car)
 	poi["traffic_block"] = road.point(145) - road.right(145) * TrafficCar.LANE_OFFSET
 	var lr := network.road("gym_lorry")
-	var lorry := Lorry.new()
-	lorry.name = "GymLorry"
-	lorry.configure(lr, 150, 270, 150, 1)
-	world.add_child(lorry)
+	Lorry.place(world, lr, 150, 262, "GymLorry", 50.0)
 
 
 func _tagging_gym() -> void:

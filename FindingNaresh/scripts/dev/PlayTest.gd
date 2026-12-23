@@ -13726,7 +13726,7 @@ func t_traffic_world() -> void:
 		lo.reset()
 		await physics_frames(3)
 	check(lo != null and lo.phase == Lorry.Phase.PARKED and lo.global_position.distance_to(boot.builder.poi["p2_home"]) < 400.0,
-		"the lorry waits in its lay-by on the lane up from P2's home")
+		"the truck waits in its track off the lane up from P2's home")
 	tr.density = 0.5
 	var half := tr.count_on("home_lane")
 	tr.density = 1.0
@@ -13788,16 +13788,19 @@ func t_mood() -> void:
 	boot.map_state.from_dict(map_before)
 
 
-## Traffic gym: the one lorry. It waits on the verge, pulls out just ahead of
-## the van coming up behind, crawls along holding it up, then pulls in and
-## stops for good, and the van gets past. Driven like a player would: on the
-## throttle, easing off and braking when close behind it.
+## Traffic gym: the one truck (the user, 2026-12-23). It stands in its track,
+## swings out ahead of a van coming up behind, brake-checks it, tears off and
+## leaves by the next track, where it stays: never a jump, never gone. A
+## careful driver (real W and S keys) never runs into it.
 func t_lorry() -> void:
 	var lo := boot.world.get_node_or_null("GymLorry") as Lorry
-	check(lo != null and lo.phase == Lorry.Phase.PARKED and lo.lane_offset > Landscape.ROAD_HALF, "the lorry waits on the verge")
 	if lo == null:
+		check(false, "the truck is there")
 		return
 	var road: Route = boot.builder.network.road("gym_lorry")
+	var off := func() -> float:
+		return Vector2(lo.global_position.x, lo.global_position.z).distance_to(Vector2(road.point(int(lo.progress)).x, road.point(int(lo.progress)).z))
+	check(lo.phase == Lorry.Phase.PARKED and float(off.call()) - lo.body_half > Landscape.ROAD_HALF + 3.0, "the truck waits in its track, clear of the road (%.0f m off)" % off.call())
 	var start := int(lo.progress) - 110          # the van 220 m behind it
 	var f := road.forward(start)
 	var c := camper()
@@ -13817,50 +13820,155 @@ func t_lorry() -> void:
 	await wait(0.5)
 	var out_gap := -1.0
 	var min_gap := 999.0
-	var passed := false
-	var shot_taken := false
+	var jump := 0.0
+	var slow := 99.0
+	var fast := 0.0
+	var shots := {}
 	var w_down := false
 	var s_down := false
+	var passed := false
+	var was := lo.global_position
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 70000:
+	while Time.get_ticks_msec() - t0 < 60000:
 		await physics_frames(1)
+		jump = maxf(jump, was.distance_to(lo.global_position))
+		was = lo.global_position
 		var gap := lo._van_gap()
 		if out_gap < 0.0 and lo.phase != Lorry.Phase.PARKED:
 			out_gap = gap
-		var ahead := lo.phase != Lorry.Phase.PARKED and lo.phase != Lorry.Phase.DONE and gap > 0.0
+		var on_road := float(off.call()) < 6.5
+		var ahead := gap > 0.0 and lo.phase != Lorry.Phase.PARKED and lo.phase != Lorry.Phase.DONE and (on_road or lo.phase == Lorry.Phase.PULL_OUT)
 		var vs := c.linear_velocity.length()
-		# brake early enough to stop 10 m behind it (about 4 m/s² of braking)
-		var closing := maxf(0.0, vs - lo.speed)
+		var closing := maxf(0.0, vs - (lo.speed if on_road else 0.0))
 		var want_s := ahead and closing > 0.3 and gap - 10.0 < closing * closing / 8.0 + 2.0
-		var want_w := (not ahead or gap > 22.0) and not want_s
+		var want_w := (not ahead or gap > 16.0) and not want_s
 		if want_w != w_down:
 			key(KEY_W, want_w)
 			w_down = want_w
 		if want_s != s_down:
 			key(KEY_S, want_s)
 			s_down = want_s
-		if ahead and lo.phase != Lorry.Phase.PULL_IN:
-			min_gap = minf(min_gap, gap)     # while it is in the lane
-			if not shot_taken and gap < 24.0:
-				shot_taken = true
-				await shot("lorry_ahead")
-		var vi := int(road.nearest(c.global_position.x, c.global_position.z)["index"])
-		if lo.phase == Lorry.Phase.DONE and vi > int(lo.progress) + 8:
+		if on_road and gap > 0.0:
+			min_gap = minf(min_gap, gap)
+		if lo.phase == Lorry.Phase.BRAKE:
+			slow = minf(slow, lo.speed)
+		if lo.phase == Lorry.Phase.TEAR_OFF:
+			fast = maxf(fast, lo.speed)
+		for ph in [Lorry.Phase.BRAKE, Lorry.Phase.TEAR_OFF]:
+			if lo.phase == ph and lo._t > 1.2 and not shots.has(ph):
+				shots[ph] = true
+				await shot("lorry_%s" % String(Lorry.Phase.keys()[ph]).to_lower())
+				was = lo.global_position
+		if lo.phase == Lorry.Phase.DONE and int(road.nearest(c.global_position.x, c.global_position.z)["index"]) > lo.last + 4:
 			passed = true
 			break
 	key(KEY_W, false)
 	key(KEY_S, false)
-	var took := (Time.get_ticks_msec() - t0) / 1000.0
-	log_line("lorry: pulled out with the van %.0f m behind; held up %.1f s; closest %.1f m; %s after %.1f s" % [out_gap, lo.held_up_s, min_gap, "passed" if passed else "NOT passed", took])
+	log_line("truck: pulled out with the van %.0f m short; braked to %.1f m/s, tore off at %.1f; held up %.1f s; closest %.1f m; biggest step %.2f m; ends %.0f m off the road; %.1f s in all" % [
+		out_gap, slow, fast, lo.held_up_s, min_gap, jump, off.call(), (Time.get_ticks_msec() - t0) / 1000.0])
 	check(out_gap >= Lorry.TRIGGER.x - 5.0 and out_gap <= Lorry.TRIGGER.y + 5.0, "it pulls out just ahead of the van coming up behind")
-	check(lo.held_up_s > 5.0 and lo.held_up_s < 20.0, "it holds the van up briefly (%.0f s)" % lo.held_up_s)
-	check(min_gap > 7.5, "the van never runs into it (closest %.1f m, middle to middle)" % min_gap)
-	check(lo.phase == Lorry.Phase.DONE and lo.lane_offset > Landscape.ROAD_HALF and passed, "then it pulls in, stops on the verge, and the van gets past")
-	await shot("lorry_passed")
+	check(slow < 2.5, "it stamps on the brakes in front of the van")
+	check(fast > 15.0, "then it tears off")
+	check(lo.held_up_s > 2.0 and lo.held_up_s < 20.0, "it holds the van up briefly (%.0f s)" % lo.held_up_s)
+	check(min_gap > 6.0, "a careful van never runs into it (closest %.1f m, middle to middle)" % min_gap)
+	check(jump < 1.0, "it drives all the way, never jumps")
+	check(lo.phase == Lorry.Phase.DONE and lo.visible and float(off.call()) > 25.0 and passed, "it leaves by the next track and stands there; the van gets past")
 	await tap(KEY_SPACE)
 	await wait(1.5)
 	p.force_exit = true
 	await physics_frames(3)
+
+
+## The world: side road mouths and the truck's tracks are bare of scatter, no
+## tree stands on a road, the wood thickens step by step up to the windmill, and
+## the truck stands in its track, drives, and ends out of sight of the lane.
+func t_lorry_world() -> void:
+	var b = boot.builder
+	var lane: Route = b.network.road("home_lane")
+	var lo := boot.world.get_node_or_null("Lorry") as Lorry
+	check(lo != null and lo.phase == Lorry.Phase.PARKED, "the truck waits in its track off the windmill road")
+	if lo == null:
+		return
+	var in_mouth := 0
+	var on_track := 0
+	var on_road := 0
+	for kind in ["Pines", "Canopies", "Bushes", "Rocks"]:
+		for xf: Transform3D in b.scatter[kind]:
+			var o := xf.origin
+			for m: Vector2 in b._mouths:
+				if m.distance_to(Vector2(o.x, o.z)) < 22.0:
+					in_mouth += 1
+			if b._track_box.has_point(Vector2(o.x, o.z)):
+				for q: Vector2 in b._tracks:
+					if q.distance_to(Vector2(o.x, o.z)) < 4.0:
+						on_track += 1
+						break
+			if (kind == "Pines" or kind == "Canopies") and Landscape.road_distance(o.x, o.z) < 7.0:
+				on_road += 1
+	log_line("scatter: %d pines, %d round trees, %d bushes; mouths %s" % [b.scatter["Pines"].size(), b.scatter["Canopies"].size(), b.scatter["Bushes"].size(), str(b._mouths)])
+	check(b._mouths.size() >= 4 and in_mouth == 0, "no tree, bush or rock in a side road's mouth (%d)" % in_mouth)
+	check(on_track == 0, "none on the truck's tracks (%d)" % on_track)
+	check(on_road == 0, "no tree on a road (%d)" % on_road)
+	var tower: Route = b.network.road("tower_road")
+	var tm := tower.end_point()
+	for n in boot.world.find_children("*Thicket*", "Node3D", true, false):
+		var body := (n as Node3D).get_node_or_null("ThicketBody")
+		if body != null and body.get_child_count() > 0:
+			var q: Vector3 = (body.get_child(0) as Node3D).position
+			log_line("%s: %.0f m from the side road's mouth, %.0f m from a road" % [n.name, q.distance_to(tm), Landscape.road_distance(q.x, q.z)])
+	# pictures from the driver's eye, going up the lane
+	await place_player(p1(), lane.point(lo.first - 40) + lane.right(lo.first - 40) * 60.0 + Vector3.UP * 0.5, 0.0)
+	await place_player(p2(), lane.point(lo.first - 40) + lane.right(lo.first - 40) * 62.0 + Vector3.UP * 0.5, 0.0)
+	var cam := Camera3D.new()
+	cam.far = 5000.0
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	boot.viewports[0].add_child(cam)
+	for h in boot.huds:
+		h.visible = false
+	cam.fov = 62.0
+	var eye := func(i: int) -> Vector3:
+		return lane.point(i) - lane.right(i) * 2.0 + Vector3.UP * 1.9
+	var look := func(tag: String, from: Vector3, to: Vector3) -> void:
+		cam.global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
+		cam.current = true
+		await wait(0.4)
+		await shot("wood_" + tag)
+	var mouth := int(lane.nearest(tm.x, tm.z)["index"])
+	await look.call("1_sideroad_far", eye.call(mouth - 30), eye.call(mouth + 2))
+	await look.call("2_sideroad_near", eye.call(mouth - 9), tower.point(tower.point_count() - 14) + Vector3.UP * 1.5)
+	await look.call("3_truck_seen", eye.call(lo.first - 32), eye.call(lo.first + 2) - lane.right(lo.first) * 4.0)
+	await look.call("4_truck_track", eye.call(lo.first - 7) + Vector3.UP, lo.global_position + Vector3.UP * 0.5)
+	await look.call("5_lane_on", eye.call(lo.first + 10), eye.call(lo.first + 50))
+	await look.call("6_way_out", eye.call(lo.last - 14), Lorry._at(lane, lo.last, 14.0, 0.0) + Vector3.UP * (lane.point(lo.last).y + 0.5))
+	await look.call("7_to_junction", eye.call(lo.last + 20), eye.call(lo.last + 70))
+	var tree: Vector3 = Lorry._at(lane, lo.first, 45.0, 14.0)
+	await look.call("8_snow", eye.call(lo.first + 4) + Vector3.UP * 2.0, tree + Vector3.UP * (lane.point(lo.first).y + 4.0))
+	# sent off from here, as if the van had come up behind
+	var jump := 0.0
+	var tilt := 1.0
+	lo._go(Lorry.Phase.PULL_OUT)
+	var was := lo.global_position
+	var t0 := Time.get_ticks_msec()
+	var taken := {}
+	while lo.phase != Lorry.Phase.DONE and Time.get_ticks_msec() - t0 < 45000:
+		await physics_frames(1)
+		jump = maxf(jump, was.distance_to(lo.global_position))
+		tilt = minf(tilt, lo.global_basis.y.y)
+		was = lo.global_position
+		if not taken.has(lo.phase) and lo._t > 1.5 and lo.phase != Lorry.Phase.DONE:
+			taken[lo.phase] = true
+			var i := int(lo.progress)
+			await look.call("9_%d" % lo.phase, eye.call(maxi(i - 13, lo.first - 9)), lo.global_position + Vector3.UP)
+			was = lo.global_position
+	log_line("truck in the world: %.0f s, biggest step %.2f m, steepest lean %.0f deg, ends %s, %.0f m from the lane" % [(Time.get_ticks_msec() - t0) / 1000.0, jump, rad_to_deg(acos(clampf(tilt, -1.0, 1.0))), lo.global_position, Landscape.road_distance(lo.global_position.x, lo.global_position.z)])
+	check(lo.phase == Lorry.Phase.DONE and lo.visible and jump < 1.0, "it drives from one track to the other without a jump and stands there")
+	check(tilt > cos(deg_to_rad(16.0)), "the ground under its tracks is fit to drive")
+	await look.call("99_gone", eye.call(lo.last - 6), lo.global_position + Vector3.UP)
+	cam.queue_free()
+	p1().cam.current = true
+	for h in boot.huds:
+		h.visible = true
+	lo.reset()
 
 
 func t_driveway() -> void:

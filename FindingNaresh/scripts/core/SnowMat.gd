@@ -17,6 +17,7 @@ uniform bool use_vcol = false;
 uniform bool vcol_mask = false;
 uniform float roughness = 0.92;
 uniform float snow_bias = 0.0;
+uniform bool tree = false;
 
 varying vec3 wpos;
 varying vec3 wn;
@@ -51,6 +52,15 @@ void fragment() {
 		float n = noise(wpos.xz * 0.35) * 0.6 + noise(wpos.xz * 1.9) * 0.4;
 		// a dusting in patches at ~0.4, white fields by ~0.8
 		s = smoothstep(0.0, 0.3, snow_cover * 1.1 + snow_bias - (1.0 - up) * 0.9 - n * 0.9) * allow;
+		if (tree) {
+			// a little, in patches lying along the upper side of its branches:
+			// broken ledges round the crown, green showing between them
+			float bough = fract(wpos.y * 0.62 + noise(wpos.xz * 0.7) * 1.6);
+			float ledge = smoothstep(0.50, 0.58, bough) * (1.0 - smoothstep(0.84, 0.90, bough));
+			float bit = noise(wpos.xz * 1.15 + wpos.y * 0.45) * 0.7 + noise(wpos.zx * 3.1 - wpos.y) * 0.3;
+			float room = mix(0.60, 0.40, clamp(snow_cover, 0.0, 1.0)) - 0.10 * up;
+			s = ledge * smoothstep(room, room + 0.08, bit) * step(-0.05, wn.y) * smoothstep(0.02, 0.25, snow_cover);
+		}
 	}
 	ALBEDO = mix(c, vec3(0.90, 0.92, 0.96), s);
 	ROUGHNESS = roughness;
@@ -92,4 +102,15 @@ static func with_vcol(m: ShaderMaterial) -> ShaderMaterial:
 		var v: ShaderMaterial = m.duplicate()
 		v.set_shader_parameter("use_vcol", true)
 		_cache[key] = v
+	return _cache[key]
+
+
+## A tree's crown or a bush: only a little snow, in patches on its branches
+## (the user, 2026-12-23), however white the ground is.
+static func tree(color: Color, outline := 0.035) -> ShaderMaterial:
+	var key := "tree|%s|%.4f" % [color.to_html(), outline]
+	if not _cache.has(key):
+		var m: ShaderMaterial = make(color, outline).duplicate()
+		m.set_shader_parameter("tree", true)
+		_cache[key] = m
 	return _cache[key]
