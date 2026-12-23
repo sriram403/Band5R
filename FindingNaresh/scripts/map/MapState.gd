@@ -34,6 +34,17 @@ var holder := 0
 var napin := false           ## found the napin: the map can be pinned
 var _tick := 0.0
 
+## Where the players have been, on or off the road: squares of BEEN_M (x + z * BEEN_N). The cloud over the map
+## is open there and over every piece above that is known.
+const BEEN_M := 32.0
+const BEEN_N := 125
+const BEEN_OPEN_M := 45.0
+var been := {}
+const CLOUD_N := 200              ## the cloud's own little picture, 20 m a dot; 255 = clear
+var _open := PackedByteArray()
+var _opened := {}                 ## what is cut out of the cloud already
+var _cloud_tex: ImageTexture = null
+
 
 func setup(b: LevelBuilder) -> void:
 	for r in b.network.roads:
@@ -86,6 +97,10 @@ func explore(positions: Array) -> void:
 	var any := false
 	for pos in positions:
 		var p := Vector2(pos.x, pos.z)
+		var sq := Vector2i(((p - BOUNDS.position) / BEEN_M).floor())
+		if BOUNDS.has_point(p) and not been.has(sq.x + sq.y * BEEN_N):
+			been[sq.x + sq.y * BEEN_N] = true
+			any = true
 		for r in roads:
 			var pts: PackedVector2Array = r["pts"]
 			var chunks: Array = r["chunks"]
@@ -173,6 +188,65 @@ func revealed_fraction() -> float:
 	return float(seen) / maxf(1.0, total)
 
 
+# --- the cloud -----------------------------------------------------------------
+
+## The cloud's cut-outs as a small texture. Only what is new since the last call is cut.
+func cloud() -> ImageTexture:
+	var n := _opened.size()
+	if _open.is_empty():
+		_open.resize(CLOUD_N * CLOUD_N)
+	for k in been:
+		if not _opened.has(k):
+			_opened[k] = true
+			_cut(BOUNDS.position + (Vector2(int(k) % BEEN_N, int(k) / BEEN_N) + Vector2(0.5, 0.5)) * BEEN_M, BEEN_OPEN_M)
+	for i in roads.size():
+		_cut_line("r%d_" % i, roads[i]["pts"], roads[i]["chunks"], 40.0)
+	_cut_line("w", river_pts, river_chunks, 40.0)
+	for i in lakes.size():
+		if lakes[i]["revealed"] and not _opened.has("l%d" % i):
+			_opened["l%d" % i] = true
+			_cut(lakes[i]["pos"], float(lakes[i]["r"]) + 30.0)
+	for m in landmarks:
+		if m["revealed"] and not _opened.has(m["id"]):
+			_opened[m["id"]] = true
+			_cut(m["pos"], 70.0)
+	if _cloud_tex == null or _opened.size() != n:
+		var img := Image.create_from_data(CLOUD_N, CLOUD_N, false, Image.FORMAT_L8, _open)
+		if _cloud_tex == null:
+			_cloud_tex = ImageTexture.create_from_image(img)
+		else:
+			_cloud_tex.update(img)
+	return _cloud_tex
+
+
+## 0 = under the cloud, 1 = clear.
+func clear_at(p: Vector2) -> float:
+	cloud()
+	var c := Vector2i(((p - BOUNDS.position) / BOUNDS.size * CLOUD_N).floor()).clampi(0, CLOUD_N - 1)
+	return _open[c.y * CLOUD_N + c.x] / 255.0
+
+
+func _cut_line(key: String, pts: PackedVector2Array, chunks: Array, r: float) -> void:
+	for c in chunks.size():
+		if chunks[c] and not _opened.has(key + str(c)):
+			_opened[key + str(c)] = true
+			for i in range(c * ROAD_CHUNK, mini((c + 1) * ROAD_CHUNK, pts.size()), 4):
+				_cut(pts[i], r)
+
+
+## Clear out to r metres, then closing softly over the next 60.
+func _cut(at: Vector2, r: float) -> void:
+	var m := BOUNDS.size.x / CLOUD_N
+	var c := (at - BOUNDS.position) / m
+	var far := (r + 60.0) / m
+	for y in range(maxi(0, floori(c.y - far)), mini(CLOUD_N, ceili(c.y + far))):
+		for x in range(maxi(0, floori(c.x - far)), mini(CLOUD_N, ceili(c.x + far))):
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) * m
+			var v := int(255.0 * (1.0 - smoothstep(r, r + 60.0, d)))
+			if v > _open[y * CLOUD_N + x]:
+				_open[y * CLOUD_N + x] = v
+
+
 # --- stamps --------------------------------------------------------------------
 
 func add_stamp(type: String, world_xz: Vector2) -> void:
@@ -238,7 +312,7 @@ func to_dict() -> Dictionary:
 	for s in stamps:
 		st.append({"type": s["type"], "x": (s["pos"] as Vector2).x, "z": (s["pos"] as Vector2).y})
 	return {"roads": rd, "river": river_chunks.duplicate(), "lakes": lk, "landmarks": lm, "stamps": st,
-		"holder": holder, "napin": napin}
+		"holder": holder, "napin": napin, "been": been.keys()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -256,6 +330,11 @@ func from_dict(d: Dictionary) -> void:
 		lakes[i]["revealed"] = lk[i]
 	for m in landmarks:
 		m["revealed"] = d.get("landmarks", {}).get(m["id"], m["revealed"])
+	been.clear()                  # an older save has none: the known roads and places are clear all the same
+	for k in d.get("been", []):
+		been[int(k)] = true
+	_open.clear()
+	_opened.clear()
 	stamps.clear()
 	# saves from before the one pin had stamps of five kinds: none kept
 	holder = int(d.get("holder", 1))
