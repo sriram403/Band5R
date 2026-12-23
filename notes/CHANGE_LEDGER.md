@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Online menu joined with the new main menu, 2026-12-23 (branch coop-menu, not in main)
+
+Merge of pc/2026-12-19-online-menu. Title gains "Play together online" (Host a game / Join a friend / Play with / Back);
+lobby, friend lists, Loading and "Main menu" in pause drawn by MenuScreen; long friend lists scroll. Could break: menu
+order (title and pause; the `look` test was changed to match), mouse capture, loads (now through the Loading page).
+Tests: NONE run after the merge. Needed: look, smoke, tools/check_online.gd, pictures of each page, then two PCs.
+
 ## Dec 22. g22 joined into main (the user: A)
 
 14 files clashed, two of them game code (comments in Plant.gd, a guard in
