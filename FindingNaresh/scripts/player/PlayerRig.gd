@@ -45,6 +45,7 @@ var body_color := Color(0.90, 0.62, 0.24)
 
 var head: Node3D
 var flashlight: SpotLight3D
+var torch_fit: TorchFit = null         ## the batteries going into the torch, while it is seen
 var flashlight_seconds := 600.0       ## one set lasts about ten minutes of use
 var beam: MeshInstance3D
 var ray: RayCast3D
@@ -886,6 +887,8 @@ static func _dust_puff(at: Vector3, strength: float) -> void:
 
 
 func toggle_flashlight() -> void:
+	if is_instance_valid(torch_fit):
+		return                   # both hands are busy with it
 	if held is BatteryPack:
 		var pack := held
 		held = null
@@ -893,9 +896,9 @@ func toggle_flashlight() -> void:
 		ray.remove_exception(pack)
 		pack.queue_free()
 		flashlight_seconds = 600.0
-		flashlight.visible = true
-		beam.visible = true
-		message.emit("Fresh batteries. The torch is working.", 3.0)
+		torch_fit = TorchFit.start(self, func():
+			flashlight.visible = true
+			beam.visible = true)
 		return
 	if flashlight_seconds <= 0.0:
 		message.emit("Your torch is dead. It needs new batteries.", 2.5)
