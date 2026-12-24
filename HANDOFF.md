@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 24, 15.49 IST. The user is playing and sends faults (List 9 in notes/CHANGE_LEDGER.md): van stuck in neutral and the brace stuck in the jack, both fixed. Push approved by the user 15.44.
+Another game of theirs runs beside this one: low frame rates prove nothing now.
+
 # LIVE STATUS Dec 24, 15.36 IST. Frame rate measured and raised (47 to 60 fps on the drive to town); the 20 cars are the plan. Local commit, NOT pushed (ask).
 Numbers and what was tried: "Frame rate and the 20 cars" in notes/CHANGE_LEDGER.md. Next lever if needed: the rest of the draws near the town, P2's view.
 Smoke was stopped by hand at the frame rate test; "the lit promenade at dusk keeps the frame rate" had failed at 73 fps before the fix: rerun it, and the rest of smoke.

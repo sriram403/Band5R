@@ -1,5 +1,9 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 9 (the user plays), 2026-12-24 15.44
+- "I can't move the van at all": settings had manual gears, the van starts in neutral and W only revs. Now 1 s of W in neutral, standing, slips into first (Gearbox.SELF_FIRST), unless the driver chose neutral. Could break: revving in neutral on purpose right after getting in. Test l9_start (failed before: 0.2 m in 5 s).
+- "the spin thing gets stuck below the truck": the wheel brace lay in the jack, whose prompt hid it. TyreChange._brace_first. Test l9_brace. The brace can still fall in there; it can be taken now.
+
 ## Frame rate and the 20 cars, 2026-12-24 15.27 to 15.36
 - Cars on the home lane: 20 is the plan (LevelLayout.TRAFFIC, "more cars on the road"); t_mood expected exactly 10 and was out of date. It now counts the plan. Reason: the plan changed on the user's word.
 - Lag drive (home to town, both views, t_lag, vsync off): last night's 1d1c81f 31 fps, today's 47 and 54 fps, PC load uneven, so "not slower". Slow place in both: 110 to 160 samples on, nearing the town.

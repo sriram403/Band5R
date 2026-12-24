@@ -309,12 +309,16 @@ func _build_areas() -> void:
 	_jack_area.set_meta("prompt_fn", func(p) -> String:
 		if p.seat != null or not jack_placed():
 			return ""
+		if _brace_first(p):
+			return "Take the wheel brace"
 		if raised <= 0.0 and hub == "wheel":
 			return "Take the jack"
 		return "Crank the jack up" if _want_dir() > 0.0 else "Crank the jack down")
 	_jack_area.set_meta("blocked_fn", func(p) -> String:
 		return "Jack point" if p.seat == null and not jack_placed() else "")
-	_jack_area.set_meta("hold_fn", func(_p, dt: float): crank(_dir, dt))
+	_jack_area.set_meta("hold_fn", func(_p, dt: float):
+		if _dir != 0.0:
+			crank(_dir, dt))
 	_jack_area.set_meta("held_prompt_fn", func(_p, item) -> String:
 		return "Put the jack under the red mark" if _can_place(item) else "")
 	_jack_area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
@@ -446,8 +450,27 @@ func _held_wheel_use(p, item, dt: float, first: bool) -> void:
 		place_jack()
 
 
+## The wheel brace dropped at the jack lies in or behind it, where the jack's own prompt hid it for good (the user,
+## 2026-12-24). It comes first when it is what they look at, or when nuts still have to go on and the jack is down.
+func _brace_first(p) -> bool:
+	if not _alive(brace) or brace.stowed_in != null or not brace.holders.is_empty() or p.held != null:
+		return false
+	var at: Vector3 = brace.global_transform * Vector3(0.12, 0.15, 0)
+	if at.distance_to(_spot_at) > 1.0:
+		return false
+	if raised <= 0.0 and hub == "wheel" and nuts.max() > 0.0:
+		return true
+	var eye: Vector3 = p.cam.global_position
+	var to: Vector3 = -p.cam.global_basis.z
+	return (at - eye).cross(to).length() < 0.16
+
+
 func _press_jack(p) -> void:
 	if not jack_placed():
+		return
+	_dir = 0.0
+	if _brace_first(p):
+		_take(p, brace)
 		return
 	if raised <= 0.0 and hub == "wheel":
 		_take(p, jack)
