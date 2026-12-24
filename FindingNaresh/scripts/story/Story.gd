@@ -28,7 +28,7 @@ var photo_texture: Texture2D = null
 const P1_OPENING := [
 	["Read the message from Naresh's mother (P / D-pad right)", "The phone opens with P or D-pad right. Messages arrive by themselves."],
 	["Start the van and drive to the petrol station in town", "The fuel lamp is on. X / D-pad up starts the engine; release the handbrake before driving."],
-	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Look in through its windows. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
+	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Somebody may have left a can inside: get in and have a look round. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
 	["Drive on to P2", "Along the lane, past the roadworks. P2's house is up the steep drive."],
 	["Swap the punctured tyre", "The jack, the wheel brace and the spare all hang on the back doors."],
 	["Park on P2's steep drive with the handbrake", "The drive is steep enough to roll the van. Space or B sets the handbrake."],
