@@ -1,3 +1,11 @@
+# LIVE STATUS Dec 24, 11.19 IST. Fast car fixed, last stretch lighter; local commit, NOT pushed (ask). Waits for the user's play.
+What and numbers: "After List 5" in notes/CHANGE_LEDGER.md. No overall fps gain proven: 73 now, 82 for the old version three minutes earlier, the user's browser running.
+First 2 s: mostly FarJoin joining far places in the background just after loading (done about 2 s into the test's drive). The title menu likely hides it; not measured from the menu.
+OPEN: traffic_life fails "nothing comes or goes in front of somebody standing at the shed", 4 of 4 today at 11.13 to 11.17 (also with the plant fast_one_full), passed once at 10.59.
+Suspect the test: it sets a player down beside a hidden car, which then rightly shows. Not run without the thicket join.
+The merged thickets (gate, road blocks) not looked at in a picture. Last stretch still 16 to 19 ms a frame: next biggest are the sun's shadow (about 700 draws), P2's home (about 400), the harbour, the water works.
+NEXT: the user's play and list; the push question; journal save free or a Rose; the finished work folders.
+
 # LIVE STATUS Dec 24, 11.02 IST. Stutter measured on a quiet PC; the game is unchanged. Waits for the user: A / B below.
 First drive now, one clean run: 74 fps, 7.8 % of frames over 20 ms (List 5 before the fix 69 and 13.1 %, List 4 90 and 1.1 %). Logs: appdata/playtest/lag_dec24.
 Lamps are not the main cause: off for the whole drive 85 fps and 3.0 %, but a run with them on (profile) gave 79 and 4.5 %, and the slow last stretch is the same. Left as they are, homes stay lit.

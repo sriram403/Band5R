@@ -347,8 +347,8 @@ func _spare(want: int, lane: Route, people: Array, eyes: Array[Vector3]) -> Traf
 
 
 ## Puts it on the lane, on the `side` of sample `at`, going `d`. False: no place out of sight.
-func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Array[Vector3], away: float) -> bool:
-	var stretch := _stretch(at, d)
+func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Array[Vector3], away: float, sure := false) -> bool:
+	var stretch := _stretch(at, d, sure)
 	if stretch.is_empty():
 		return false
 	var m := away + randf() * 25.0
@@ -384,12 +384,18 @@ func _free(car: TrafficCar, lane: Route, i: int, d: int) -> bool:
 
 ## Between which turnings a car going `d` past sample `at` drives: most go on to the end, some turn off
 ## earlier. Empty: too many are waiting at the end already.
-func _stretch(at: int, d: int) -> Array:
+## `sure` (the fast one): with home's track full it turns off at any empty one on the way.
+func _stretch(at: int, d: int, sure := false) -> Array:
 	var home: Turning = turnings["home"]
 	var mill: Turning = turnings["mill"]
 	var to: Turning = mill if d > 0 else home
 	if _bound(to) >= 2:
 		if d < 0 or at > mill.i - 60:
+			if sure and d < 0 and not Plant.on("fast_one_full"):
+				for k: String in turnings:
+					var t: Turning = turnings[k]
+					if t != home and at - t.i > 40 and _bound(t) == 0:
+						return [t, mill]
 			return []
 		to = null                     # on past the windmill
 	if randf() < 0.3:
@@ -492,7 +498,7 @@ func _surprise(van: Camper, delta: float) -> void:
 	var car := _spare(TrafficCar.Temper.FAST, lane, [[i, along]], eyes)
 	if car == null or car.temper == TrafficCar.Temper.SLOW:
 		return
-	if not _bring(car, lane, i, way * now, -way * now, eyes, SURPRISE_AWAY):
+	if not _bring(car, lane, i, way * now, -way * now, eyes, SURPRISE_AWAY, true):
 		return
 	car.cruise = 23.0 if now > 0 else 27.0
 	surprise_car = car

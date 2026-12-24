@@ -38,7 +38,7 @@ static func place(b, road: Route, i: int, way: int, what: String, nm: String, fe
 		Fence.build(b.world, pts, 4100 + k + (50 if what == TRUCK else 0), nm + "Fence%d" % k)
 		var last: Vector3 = pts[-1]
 		if k != bare:
-			Thicket.grow(b.world, last, 8.0, 4200 + k + (50 if what == TRUCK else 0), nm + "Thicket%d" % k)
+			Build.join(Thicket.grow(b.world, last, 8.0, 4200 + k + (50 if what == TRUCK else 0), nm + "Thicket%d" % k))
 		k += 1
 	return r
 

@@ -1217,5 +1217,5 @@ func _build_gate(world: Node3D, xf: Transform3D, fence_len: Array) -> void:
 		for q in pts:
 			w.append(xf * (q as Vector3))
 		Fence.build(world, w, 7100 + w.size(), "GateFence")
-	Thicket.grow(world, xf * Vector3(-west - 7.0, 0, 1.5), 9.0, 7301, "GateThicketWest")
-	Thicket.grow(world, xf * Vector3(east + 6.0, 0, -0.5), 8.0, 7302, "GateThicketEast")
+	Build.join(Thicket.grow(world, xf * Vector3(-west - 7.0, 0, 1.5), 9.0, 7301, "GateThicketWest"))
+	Build.join(Thicket.grow(world, xf * Vector3(east + 6.0, 0, -0.5), 8.0, 7302, "GateThicketEast"))

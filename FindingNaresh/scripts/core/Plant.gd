@@ -34,6 +34,7 @@ extends RefCounted
 ##   noise_bursts  every hum fills its whole buffer at once again (mast_fps)
 ##   far_detail_off  every far-off board and rail is drawn again (mast_fps, far_detail)
 ##   far_join_off   far places are drawn piece by piece again (far_join)
+##   fast_one_full  the fast car can't come while home's side track is full (l5_traffic)
 ##   far_join_stale a moved piece stays in the joined far copy (far_join)
 ##   mast_cloud_early  the storm cloud stands at the far tower from the start of the game
 ##   mast_van_lure  the mast's generator sounds like the van's engine

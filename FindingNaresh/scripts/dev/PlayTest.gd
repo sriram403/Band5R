@@ -28649,6 +28649,31 @@ func t_lag() -> void:
 		RenderingServer.viewport_set_measure_render_time(v, true)
 	var sec: Array = []
 	var pipes := _lag_pipes()
+	var awake := {}
+	for b: RigidBody3D in get_tree().root.find_children("*", "RigidBody3D", true, false):
+		if not b.sleeping and not b.freeze:
+			awake["%s/%s" % [b.get_parent().name, b.name]] = b.get_contact_count()
+	log_line("LAG awake at the start: %s" % [awake])
+	# one tick in three parts: who waits for it (the driver of this test too), the scripts' own ticks, the engine
+	var first := LagClock.new()
+	var final := LagClock.new()
+	first.process_physics_priority = -100000
+	final.process_physics_priority = 100000
+	add_child(first)
+	add_child(final)
+	var ticks := {}
+	var tick0 := [0, 0]
+	var on_tick := func(): tick0[0] = Time.get_ticks_usec()
+	get_tree().physics_frame.connect(on_tick)
+	final.after = func():
+		var u := Time.get_ticks_usec()
+		var s := int((u - tick0[1]) / 1e6) if tick0[1] > 0 else -1
+		var v: Array = ticks.get_or_add(s, [0, 0, 0])
+		v[0] += 1
+		v[1] += first.at - tick0[0]
+		v[2] += u - first.at
+	await wait(1.0)
+	tick0[1] = Time.get_ticks_usec()
 	var t0 := Time.get_ticks_usec()
 	var last := t0
 	var turn := -1
@@ -28676,6 +28701,10 @@ func t_lag() -> void:
 				cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
 			while sec.size() <= int(at):
 				sec.append([0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0])
+				var moved := int(lane.nearest(c.global_position.x, c.global_position.z)["index"]) - i0
+				log_line("LAG at %.1f s: %d samples along, engine physics %.1f ms a tick, %d bodies awake, %d pairs, %d islands" % [at, moved,
+					Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)),
+					int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)), int(Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT))])
 			var q: Array = sec[int(at)]
 			q[0] += 1
 			q[1] += ms
@@ -28701,6 +28730,12 @@ func t_lag() -> void:
 			_lag_switch(turns[turn % turns.size()], true)
 	_lag_switch(turns[turn % turns.size()], false)
 	get_tree().physics_frame.disconnect(on_phys)
+	get_tree().physics_frame.disconnect(on_tick)
+	first.queue_free()
+	final.queue_free()
+	for s in ticks:
+		var v: Array = ticks[s]
+		log_line("LAG ticks second %d: %d ticks, waiting on it %.1f ms, scripts' ticks %.1f ms" % [s, v[0], v[1] / 1000.0 / v[0], v[2] / 1000.0 / v[0]])
 	RenderingServer.frame_pre_draw.disconnect(on_pre)
 	RenderingServer.frame_post_draw.disconnect(on_post)
 	for t in turns:
@@ -28746,6 +28781,16 @@ func _lag_pipes() -> int:
 			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
 		n += int(RenderingServer.get_rendering_info(i))
 	return n
+
+
+class LagClock extends Node:
+	var at := 0
+	var after := Callable()
+
+	func _physics_process(_dt: float) -> void:
+		at = Time.get_ticks_usec()
+		if after.is_valid():
+			after.call()
 
 
 var _lag_driving := false
