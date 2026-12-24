@@ -51,6 +51,7 @@ var beam: MeshInstance3D
 var ray: RayCast3D
 var _capsule: CapsuleShape3D
 var _mesh_root: Node3D
+var body: PlayerBody                   ## the figure your partner sees
 
 var cam: Camera3D                      ## injected by the split-screen shell
 var yaw := 0.0
@@ -166,7 +167,6 @@ var _drip_t := 0.0
 var _slow_use_t := 0.0                 ## a tap on something, still on its slow way
 var _slow_use_target: Node = null
 var _sludge_mat: Material = null
-var _avatar_mats := {}
 ## Giving Naresh a job: hold the command key, a wheel of the jobs that fit
 ## what you look at; point (mouse / right stick) at one and let go. A quick
 ## tap gives the first one. Not the driver.
@@ -299,32 +299,14 @@ func _build() -> void:
 	_mesh_root = Node3D.new()
 	_mesh_root.name = "Avatar"
 	add_child(_mesh_root)
-	var suit := ToonMat.make(body_color, 0.018)
-	var skin := ToonMat.make(Color(0.88, 0.70, 0.55), 0.018)
-	_mesh_root.add_child(Build.cyl(0.28, 1.05, suit, Vector3(0, 0.62, 0), Vector3.ZERO, 10, "Torso"))
-	_mesh_root.add_child(Build.sphere(0.22, skin, Vector3(0, 1.36, 0), Vector3.ONE, "Head"))
-	_mesh_root.add_child(Build.box(Vector3(0.16, 0.7, 0.16), suit, Vector3(-0.34, 0.75, 0), Vector3.ZERO, "ArmL"))
-	_mesh_root.add_child(Build.box(Vector3(0.16, 0.7, 0.16), suit, Vector3(0.34, 0.75, 0), Vector3.ZERO, "ArmR"))
-	_mesh_root.add_child(Build.box(Vector3(0.18, 0.62, 0.18), ToonMat.make(Color(0.24, 0.28, 0.36), 0.018), Vector3(-0.13, 0.16, 0), Vector3.ZERO, "LegL"))
-	_mesh_root.add_child(Build.box(Vector3(0.18, 0.62, 0.18), ToonMat.make(Color(0.24, 0.28, 0.36), 0.018), Vector3(0.13, 0.16, 0), Vector3.ZERO, "LegR"))
-	for m in _mesh_root.get_children():
-		_pose_stand[m.name] = (m as Node3D).transform
-	for nm in CROUCH_POSE:
-		var cp: Array = CROUCH_POSE[nm]
-		_pose_crouch[nm] = Transform3D(Basis.from_euler((cp[1] as Vector3) * (PI / 180.0)).scaled(cp[2]), cp[0])
+	body = PlayerBody.new(_mesh_root, index)
+	_pose_stand["Head"] = Transform3D(Basis(), PlayerBody.HEAD)
+	_pose_crouch["Head"] = Transform3D(Basis(), PlayerBody.HEAD_LOW)
 
 
 ## Crouched (and under a box) the avatar squats, leaning forward. Before (job 3, 2026-12-01) it stood upright whatever
 ## you did: a boxed player's head stuck out of the box's top (1.58 m vs the box's 1.12) and a crouched one looked
-## standing to the partner. Head top crouched: 1.02 m.
-const CROUCH_POSE := {
-	"Torso": [Vector3(0, 0.45, -0.02), Vector3(-12, 0, 0), Vector3(1.0, 0.62, 1.0)],
-	"Head": [Vector3(0, 0.80, -0.08), Vector3(0, 0, 0), Vector3(1.0, 1.0, 1.0)],
-	"ArmL": [Vector3(-0.30, 0.42, -0.14), Vector3(-35, 0, 0), Vector3(1.0, 0.8, 1.0)],
-	"ArmR": [Vector3(0.30, 0.42, -0.14), Vector3(-35, 0, 0), Vector3(1.0, 0.8, 1.0)],
-	"LegL": [Vector3(-0.13, 0.20, -0.10), Vector3(70, 0, 0), Vector3(1.0, 0.85, 1.0)],
-	"LegR": [Vector3(0.13, 0.20, -0.10), Vector3(70, 0, 0), Vector3(1.0, 0.85, 1.0)],
-}
+## standing to the partner. Hat top crouched: 1.08 m. The figure and its poses: `PlayerBody`.
 var _pose_crouch := {}
 var _crouch_k := 0.0                    ## 0 standing .. 1 squatting: the avatar your partner sees
 
@@ -339,14 +321,22 @@ func _pose_avatar(delta: float) -> void:
 		_crouch_k = 1.0
 	else:
 		_crouch_k = move_toward(_crouch_k, want, delta / 0.2)
-	for m in _mesh_root.get_children():
-		var n := m as Node3D
-		if _pose_stand.has(n.name) and _pose_crouch.has(n.name):
-			n.transform = (_pose_stand[n.name] as Transform3D).interpolate_with(_pose_crouch[n.name], _crouch_k)
+	# a network copy is posed once per drawn frame (delta 1) and has no velocity: its legs go by the ground covered
+	var copy := delta >= 1.0
+	var dt := get_process_delta_time() if copy else delta
+	var v := body.covered(global_position, dt)
+	if not copy:
+		v = Vector2(velocity.x, velocity.z).length()
+	var hold := 0
+	if ladder != null or map_open or plan_open or (held != null and held.two_handed):
+		hold = 2
+	elif held != null or phone_open:
+		hold = 1
+	body.walk(dt, v, _crouch_k, pitch, hold, in_box)
 
 
 ## Seated, the standing avatar poked through the roof: fold it into the seat,
-## hips on the cushion (0.14 below the seat marker), head at the eye point.
+## hips on the cushion (0.14 below the seat marker), head at the eye point. (Naresh sits by this table; the players by `PlayerBody.sit`.)
 const SEATED_POSE := {
 	"Torso": [Vector3(0, 0.19, 0.02), Vector3(0, 0, 0), Vector3(0.80, 0.56, 0.80)],
 	"Head": [Vector3(0, 0.60, 0.02), Vector3(0, 0, 0), Vector3(0.72, 0.72, 0.72)],
@@ -358,14 +348,11 @@ const SEATED_POSE := {
 
 
 func _set_seated_pose(on: bool) -> void:
-	for m in _mesh_root.get_children():
-		var n := m as Node3D
-		if on and SEATED_POSE.has(n.name):
-			var p: Array = SEATED_POSE[n.name]
-			var e: Vector3 = p[1]
-			n.transform = Transform3D(Basis.from_euler(e * (PI / 180.0)).scaled(p[2]), p[0])
-		elif _pose_stand.has(n.name):
-			n.transform = _pose_stand[n.name]
+	if on:
+		body.sit()
+	else:
+		_crouch_k = 0.0
+		body.stand(0.0, 0.0, false)
 
 
 func set_view_camera(c: Camera3D) -> void:
@@ -376,10 +363,15 @@ func set_view_camera(c: Camera3D) -> void:
 ## live on a private layer that their own camera masks out, so you see your
 ## partner's body but never the inside of your own head.
 func set_player_index(i: int) -> void:
+	if i != index:
+		for m in _mesh_root.get_children():
+			_mesh_root.remove_child(m)
+			m.queue_free()
+		body = PlayerBody.new(_mesh_root, i)
 	index = i
 	var layer := 1 << (1 + i)
-	for m in _mesh_root.get_children():
-		(m as VisualInstance3D).layers = layer
+	for m in body.meshes():
+		m.layers = layer
 	beam.layers = layer
 
 
@@ -387,13 +379,9 @@ static func cull_mask_for(i: int) -> int:
 	return 0xFFFFF & ~(1 << (1 + i))
 
 
+## The player's colour on maps and tags; the clothes are `PlayerBody`'s own.
 func recolor(c: Color) -> void:
 	body_color = c
-	if _mesh_root:
-		var suit := ToonMat.make(c, 0.018)
-		for child in _mesh_root.get_children():
-			if child.name in ["Torso", "ArmL", "ArmR"]:
-				(child as MeshInstance3D).material_override = suit
 
 
 # --- frame ---------------------------------------------------------------------
@@ -1255,6 +1243,7 @@ func _climb(delta: float) -> void:
 	var before := _climb_h
 	_climb_h += mv.y * Ladder.SPEED * slow() * delta
 	velocity = Vector3.ZERO
+	_pose_avatar(delta)
 	if _climb_h >= ladder.height and mv.y > 0.1:
 		var top := ladder.global_transform * ladder.exit_top
 		ladder = null
@@ -2438,13 +2427,8 @@ func slime(seconds: float) -> void:
 		Sfx.play3d("squelch", global_position + Vector3.UP, 4.0, 0.1, 0.7)
 	if _sludge_mat == null:
 		_sludge_mat = ToonMat.make(Color(0.36, 0.30, 0.22), 0.02)
-	for m in _mesh_root.get_children():
-		var mi := m as MeshInstance3D
-		if mi == null:
-			continue
-		if not _avatar_mats.has(mi.name):
-			_avatar_mats[mi.name] = mi.material_override
-		mi.material_override = _sludge_mat if slime_t > 0.0 else _avatar_mats[mi.name]
+	for mi in body.meshes():
+		mi.material_override = _sludge_mat if slime_t > 0.0 else null
 
 
 ## Under the standpipe: `rinse_s` of rinsing washes off all `total` s of it.
@@ -2494,6 +2478,7 @@ func fall_in_water(water_y: float, bank: Vector3) -> void:
 
 func _swim(delta: float) -> void:
 	_swim_t += delta
+	_pose_avatar(delta)
 	rotation.y = yaw
 	head.rotation = Vector3(pitch, 0, 0)
 	eye_height = lerpf(eye_height, STAND_HEIGHT - 0.16, 0.2)
@@ -3077,3 +3062,4 @@ func clear_messages() -> void:
 
 func _follow_seat() -> void:
 	global_transform = Transform3D(seat.global_transform.basis, seat.global_position)
+	body.look(pitch, _seat_yaw)

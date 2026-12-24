@@ -838,7 +838,7 @@ func _run() -> void:
 			all.insert(all.find("save"), "puzzle_resets")
 		selection = ""
 	if selection != "":
-		all = asked_order(selection).filter(func(s): return has_method("t_" + s))
+		all = asked_order(selection).filter(func(s): return _knows(s))
 	all = _rig_plan(all, selection)
 	log_line("plan " + ",".join(all))
 	_append_progress("plan\t%s\t%s\n" % [_segment_key(), ",".join(all)])
@@ -889,7 +889,10 @@ func _run() -> void:
 				await get_tree().physics_frame
 			mrec.close(_oc)
 			print("[overrun_control] %s: closed after %.2f game s (budget 10)" % [mrec.fixture, _ov])
-		await call("t_" + s)
+		if has_method("t_" + s):
+			await call("t_" + s)
+		else:
+			await (load("res://scripts/dev/tests/%s.gd" % s) as GDScript).new().run(self)
 		if mrec != null:
 			mrec.close(_ep)
 		RigBeat.event("end", s)
@@ -936,7 +939,7 @@ func _rig_plan(order: Array, selection: String) -> Array:
 		RigBeat.event("lint", "queued after save (save reloads the scene, these never run): " + ",".join(order.slice(si + 1)))
 	if selection != "":
 		for s in selection.split(","):
-			if not has_method("t_" + s):
+			if not _knows(s):
 				RigBeat.event("lint", "asked for %s: no such scenario (t_%s)" % [s, s])
 			elif not s in order:
 				RigBeat.event("lint", "asked for %s: not in the run order" % s)
@@ -16560,6 +16563,11 @@ func _l6_inner(car: TrafficCar) -> float:
 
 ## The nails (List 6, 15): quiet drivers park on the verge and get out, a reckless one gets a flat and stands
 ## beyond, the rest turn round; the lane stays free for the van; the parked ones go home again.
+## A scenario is a function here (t_name) or a file of its own: scripts/dev/tests/<name>.gd with run(pt).
+func _knows(s: String) -> bool:
+	return has_method("t_" + s) or ResourceLoader.exists("res://scripts/dev/tests/%s.gd" % s)
+
+
 func t_l6_nails() -> void:
 	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
 	var tr: Traffic = boot.builder.traffic
@@ -16963,7 +16971,7 @@ func t_l6_face() -> void:
 
 
 ## Any car or truck that stands in the road takes a wave (the user, 2026-12-24): a truck stuck half way round is sent
-## back and called on; one in its lane backs up; a pushy driver wants to be told twice.
+## back and called on; one in its lane backs up; a pushy driver obeys the first wave too (the user, later that day).
 func t_l6_wave() -> void:
 	var truck: TrafficCar = (await _l6_only(["SlowCar1"]))[0]
 	var tr: Traffic = boot.builder.traffic
@@ -17016,7 +17024,7 @@ func t_l6_wave() -> void:
 	check(truck.progress < at - 1.0, "hold: it backs up (%.1f m)" % ((at - truck.progress) * Route.SAMPLE_SPACING))
 	check(p1().knocked_t <= 0.0, "nobody was touched")
 	truck.mind = TrafficCar.Mind.ARROGANT
-	check(not truck.wave(false) and truck.wave(false), "a pushy driver honks at the first wave and does as told at the second")
+	check(truck.wave(false), "a pushy driver does as told at the first wave")
 	# the user's picture: stuck askew over the road, a hatchback close behind it in the same lane
 	var hatch := boot.world.get_node("TownCar1") as TrafficCar
 	truck.mind = TrafficCar.Mind.CAREFUL
@@ -17038,6 +17046,8 @@ func t_l6_wave() -> void:
 	hatch.set_active(true)
 	hatch.enter_lane(405.0 - (truck.body_half + hatch.body_half + 3.0) / Route.SAMPLE_SPACING, 1, tr.turnings["home"], tr.turnings["mill"])
 	hatch.speed = 0.0
+	await get_tree().physics_frame
+	log_line("queue: put down %.2f m apart, truck %.1f m round, way %.0f" % [_l6_gap(truck, hatch), truck._turn_s, truck._way])
 	await wait(2.0)
 	h = truck._heading
 	await place_player(p1(), truck._pos + h * (truck.body_half + 2.5) + Vector3.UP * 0.3, atan2(h.x, h.z))
@@ -17068,6 +17078,8 @@ func t_l6_wave() -> void:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		still = still + 1.0 / 60.0 if truck.speed < 0.1 else 0.0
+		if gap > 0.0 and _l6_gap(truck, hatch) <= 0.0:
+			log_line("queue: they touch at %.1f s: truck %.1f m round, way %.0f, %.1f m/s; hatch sample %.1f, %.1f m/s, dodge %.1f, over %d" % [t, truck._turn_s, truck._way, truck.speed, hatch.progress, hatch.speed, hatch._dodge, hatch._over])
 		gap = minf(gap, _l6_gap(truck, hatch))
 		hurt = hurt or p1().knocked_t > 0.0 or p2().knocked_t > 0.0
 	await place_player(p1(), verge, 0.0)

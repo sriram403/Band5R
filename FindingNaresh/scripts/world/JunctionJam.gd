@@ -674,6 +674,9 @@ func waved_at(p: PlayerRig) -> TrafficCar:
 	var from := p.head.global_position
 	var q := PhysicsRayQueryParameters3D.create(from, from - p.head.global_basis.z * REACH, 1 | 4 | 8, [p.get_rid()])
 	var c := p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as TrafficCar
+	if c == null:                    # straight ahead goes over the roof of a low car: a little lower then
+		q.to = from - p.head.global_basis.z * REACH - p.head.global_basis.y * REACH * 0.2
+		c = p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as TrafficCar
 	if c == null or prompt_for(p, c) == "":
 		return null
 	if not c.has_meta("callback"):
@@ -692,11 +695,11 @@ func _wave_any(p: PlayerRig, c: TrafficCar, what: int) -> void:
 		return
 	_hand(p, "on" if what == ON else "back", null)
 	var yes := c.wave(what == ON)
-	print("[wave] P%d waves %s %s: %s" % [p.index + 1, c.name, "on" if what == ON else "back", "yes" if yes else "no"])
+	print("[wave] P%d waves %s %s: %s" % [p.index + 1, c.name, "on" if what == ON else "back", "yes" if yes else "no room yet"])
 
 
 func _pressed(p: PlayerRig, c: TrafficCar) -> void:
-	_press[p] = [c, 0.0, false]
+	_press[p] = [c, 0.0, false, 0.0]
 
 
 ## A raised hand (PlayerRig, the tag key on a car of the knot). False: not one of those, or not in his sight.
@@ -819,17 +822,29 @@ func _hand(p: PlayerRig, kind: String, c: Car) -> void:
 func _hands_tick(delta: float) -> void:
 	for p: PlayerRig in _press.keys():
 		var e: Array = _press[p]
-		if e[2] or not is_instance_valid(p):
+		if not is_instance_valid(p) or not is_instance_valid(e[0]):
 			_press.erase(p)
 			continue
 		if p.dev.held("interact"):
 			e[1] = float(e[1]) + delta
-			if float(e[1]) >= TAP:
+			# held with left or right: aside, as the player sees it. Once for each push of the stick
+			var x := p.movement_input().x
+			var side := signf(x) if absf(x) > 0.5 else 0.0
+			if side == 0.0:
+				e[3] = 0.0
+			elif side != float(e[3]) and not (e[0] is Car and (e[0] as Car).knot):
+				e[2] = true
+				e[3] = side
+				_hand(p, "on", null)
+				var yes: bool = (e[0] as TrafficCar).wave_side(p.head.global_basis.x * side)
+				print("[wave] P%d waves %s %s: %s" % [p.index + 1, (e[0] as Node).name, "right" if side > 0.0 else "left", "yes" if yes else "no room yet"])
+			if float(e[1]) >= TAP and not e[2]:
 				e[2] = true
 				_wave_any(p, e[0], BACK)
 		else:
-			e[2] = true
-			_wave_any(p, e[0], ON)
+			_press.erase(p)
+			if not e[2]:
+				_wave_any(p, e[0], ON)
 	for p: PlayerRig in _hands.keys():
 		if not is_instance_valid(p):
 			_hands.erase(p)

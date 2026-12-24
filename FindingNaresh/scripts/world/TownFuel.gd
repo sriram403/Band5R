@@ -32,6 +32,9 @@ const CANOPY_Y := 4.2            ## m clear under the canopy
 
 const TAPE_AT := Vector3(3.35, 1.095, -9.42)   ## on its mat on the counter
 
+const STONE := Color(0.90, 0.90, 0.88)     ## broken kerb: pale on the dark forecourt
+const TRIED := Vector3(2.62, 1.42, FRONT)  ## somebody threw one before: a hole, cracks all round it
+
 const TAP := 3.0                 ## m/s, for a rock: slower than this only knocks
 const SMASH := 11.0              ## at once; between the two: first a star, then through
 
@@ -321,6 +324,12 @@ func _glazing(x0: float, x1: float, n: int) -> void:
 			p.body.add_child(Build.box(Vector3(w * 0.34, 0.20 + 0.05 * (k % 3), 0.02), frost, Vector3(s * w * 0.31, -(HEAD - SILL) * 0.5 + 0.17, 0.0), Vector3.ZERO, "Frost"))
 		p.body.set_meta("on_hit", func(item, speed: float): _thing_hits(k, item, speed))
 		p.body.set_meta("on_headbutt", func(who): _head_hits(k, who))
+		# a stone in the hand, looking at the glass: it says what the two are for
+		p.body.set_meta("held_prompt_fn", func(_p, item) -> String:
+			return "Throw it through the glass" if item is Carryable and item.kind == "rock" else "")
+		p.body.set_meta("held_action", func(who, _item, _delta: float, first: bool) -> void:
+			if first:
+				who.throw_held())
 		_live.add_child(p.body)
 
 
@@ -508,24 +517,36 @@ func _drawn_floors() -> void:
 func _items(b) -> void:
 	_drawn_floors()
 	can = _put_can(b, CAN_LITRES, "town_can", CAN_AT, -0.5)
+	_tried_before()
 	tape = Tape.new()
 	tape.name = "TownTape"
 	b.world.add_child(tape)
 	tape.position = transform * TAPE_AT
 	tape.rotation.y = rotation.y + 0.6
-	var spots := [[5.7, -5.2, 1.0], [6.9, -4.7, 1.15], [8.3, -4.9, 0.9], [4.9, -4.3, 1.05], [-6.6, -5.1, 1.1]]
+	# pieces of the broken kerb: three in front of the cracked pane, one inside under its hole, the rest by the bed
+	var spots := [[2.75, -4.55, 1.3], [3.65, -5.35, 1.1], [1.6, -5.2, 1.2], [6.9, -4.7, 1.15], [-6.6, -5.1, 1.1], [3.05, -7.75, 1.2]]
 	for i in spots.size():
 		var at: Vector3 = transform * Vector3(float(spots[i][0]), 0, float(spots[i][1]))
 		at.y = b._h(at.x, at.z)
-		var r: Carryable = Rock.create(float(spots[i][2]), i * 1.3)
+		var r: Carryable = Rock.create(float(spots[i][2]), i * 1.3, STONE)
 		r.name = "TownRock%d" % i
 		b.world.add_child(r)
-		r.position = at + Vector3.UP * 0.16
+		r.collision_mask |= Carryable.DRAWN      # on the drawn forecourt, not half sunk in it
+		r.position = at + Vector3.UP * 0.2
 		r.rotation.y = i * 2.1
 		rocks.append(r)
-		if i != 1:                   # half in snow on one side
-			var side := Vector3(0.13, 0.03, -0.05).rotated(Vector3.UP, i * 1.9)
-			_live.add_child(Build.sphere(1.0, _snow(), Vector3(float(spots[i][0]), 0.02, float(spots[i][1])) + side, Vector3(0.24, 0.10, 0.19), "RockSnow"))
+	# crumbs of the same kerb round them
+	for e in [[2.35, -4.75, 0.05], [3.1, -4.95, 0.035], [2.95, -4.2, 0.03], [1.95, -5.45, 0.045], [4.3, -5.0, 0.04], [2.5, -5.8, 0.03]]:
+		_live.add_child(Build.sphere(1.0, ToonMat.make(STONE, 0.006), Vector3(float(e[0]), 0.07, float(e[1])), Vector3(1.3, 0.7, 1.0) * float(e[2]), "KerbCrumb"))
+
+
+## The pane by the counter was tried before: a hole the size of a stone, cracks out to the frame; the next good blow takes it out.
+func _tried_before() -> void:
+	var p := _panes[COUNTER_PANE]
+	p.hits = 1
+	_star(p, transform * TRIED, 2.4)
+	var c := TRIED - Vector3(p.x, (SILL + HEAD) * 0.5, FRONT)
+	p.body.add_child(Build.cyl(0.13, 0.034, _black(), c, Vector3(90, 0, 0), 7, "Hole"))
 
 
 func _put_can(b, fill: float, tag: String, at: Vector3, turn: float) -> FuelCan:
@@ -588,26 +609,26 @@ func hit_window(speed: float, pane := COUNTER_PANE, at := Vector3.INF) -> void:
 
 
 ## A white star where it was hit, running out over the pane.
-func _star(p: Pane, where: Vector3) -> void:
+func _star(p: Pane, where: Vector3, size := 1.0) -> void:
 	var hw := p.w * 0.5 - 0.06
 	var hh := (HEAD - SILL) * 0.5 - 0.08
-	var c := p.body.to_local(where)
+	var c := (global_transform if is_inside_tree() else transform).affine_inverse() * where - p.body.position
 	c = Vector3(clampf(c.x, -hw * 0.7, hw * 0.7), clampf(c.y, -hh * 0.7, hh * 0.7), 0.0)
 	var line := ToonMat.make(Color(0.97, 0.98, 1.0), 0.0)
 	var lens := [0.55, 0.34, 0.70, 0.28, 0.48, 0.62, 0.30, 0.52, 0.40]
 	for i in lens.size():
 		var a := TAU * i / lens.size() + sin(i * 5.0) * 0.18
 		var dir := Vector2(cos(a), sin(a))
-		var l: float = lens[i]
+		var l: float = lens[i] * size
 		if absf(dir.x) > 0.01:
 			l = minf(l, (hw - signf(dir.x) * c.x) / absf(dir.x))
 		if absf(dir.y) > 0.01:
 			l = minf(l, (hh - signf(dir.y) * c.y) / absf(dir.y))
 		l = maxf(l, 0.05)
-		p.body.add_child(Build.box(Vector3(l, 0.009, 0.03), line, c + Vector3(dir.x, dir.y, 0) * l * 0.5, Vector3(0, 0, rad_to_deg(a)), "Crack"))
+		p.body.add_child(Build.box(Vector3(l, 0.009 * size, 0.03), line, c + Vector3(dir.x, dir.y, 0) * l * 0.5, Vector3(0, 0, rad_to_deg(a)), "Crack"))
 		if i % 2 == 0:
 			var b := a + TAU / lens.size() * 0.5
-			p.body.add_child(Build.box(Vector3(0.13, 0.007, 0.03), line, c + Vector3(cos(b), sin(b), 0) * 0.17, Vector3(0, 0, rad_to_deg(b) + 90.0), "CrackRing"))
+			p.body.add_child(Build.box(Vector3(0.13 * size, 0.007 * size, 0.03), line, c + Vector3(cos(b), sin(b), 0) * 0.17 * size, Vector3(0, 0, rad_to_deg(b) + 90.0), "CrackRing"))
 	p.body.add_child(Build.cyl(0.035, 0.03, line, c, Vector3(90, 0, 0), 9, "CrackHeart"))
 
 

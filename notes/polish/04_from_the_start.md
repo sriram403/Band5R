@@ -161,3 +161,9 @@ black and white barriers. They need that collision only while somebody looks at 
 **Windmill.** 18. Once the junction has power and is open, the cars behind me don't come through: they stop at the windmill and turn round. They
 should go on along the road and leave somewhere further. 19. The fence door into the windmill yard still doesn't open, it only looks open. It
 must look like a door, and I open it and go in.
+
+## List 7, 2026-12-24, after playing the waving (15 min, then 5 more for testing)
+In their words, shortened: some cars and trucks float; some trucks or tractors don't obey; a car stuck in one place with its indicator on;
+every car standing on the road should obey, and move left and right too, not only back and forth; polish the driving a little further on all
+aspects; the stone and the throwing at the fuel station must be obvious; the hand at the wheel brace looks like a right hand on the left side;
+both players should have a character like the NPCs have; bins on the way and near puzzles for punctured tyres and waste, a choice, never a must.

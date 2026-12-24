@@ -1,5 +1,18 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 7: after playing the waving, 2026-12-24 (six helpers, 15 + 5 min)
+
+Waving: every standing vehicle obeys the first wave, pushy ones too; hold E and push left or right = it moves aside, as the player sees it
+(TrafficCar.wave_side, JunctionJam._hands_tick). A car whose turning is blocked (indicator on, standing) finds another way. Test: l7_obey.
+l6_wave's check "a pushy driver honks at the first wave" changed to "obeys at the first": the user's word.
+Floating: front wheels were drawn to 200 m only, the body always. Now as far as the body. Test: l7_float.
+Fuel station: pale stones by the snow, a pane with a hole and cracks, the stone says what to do at the glass (TownFuel.gd, Rock.gd). Test: l7_stone.
+Hand with the nuts: the thumb was on the inner side, a right hand; now a left one (NutHand.gd). Test: l7_hand.
+Players: figures of their own (PlayerBody.gd): P1 white jacket and a hat with a red band, P2 black jacket, hair in a bun, white backpack. Test: l7_bodies.
+Bins: eight open skips with a painted sign, by hand (E) or thrown, a save keeps what lies in (WasteBin.gd). Test: l7_bin.
+Tests can live in files of their own now: scripts/dev/tests/<name>.gd with run(pt) (PlayTest._knows, tools/test_plan.sh).
+Could break: overtaking and jams (waving), the van's seats and mirrors (figures), drawing time (wheels far off, figures, bins; not measured).
+
 ## List 6, the ten minutes: guiding stuck cars, 2026-12-24
 
 Stand in front of any standing car or truck: E come on, hold E back (TrafficCar.wave, wave_prompt; JunctionJam.waved_at finds it).

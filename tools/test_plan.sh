@@ -117,8 +117,9 @@ split_list() {
 
 # The names in the plan lines on stdin that no PlayTest script has.
 unknown_names() {
-	awk -v presets="$PRESETS" '
-	BEGIN { n = split(presets, p, " "); for (i = 1; i <= n; i++) preset[p[i]] = 1 }
+	awk -v presets="$PRESETS" -v files="$(cd "$PT_DIR/tests" 2>/dev/null && ls *.gd 2>/dev/null | tr '\n' ' ')" '
+	BEGIN { n = split(presets, p, " "); for (i = 1; i <= n; i++) preset[p[i]] = 1
+		n = split(files, p, " "); for (i = 1; i <= n; i++) { sub(/\.gd$/, "", p[i]); have[p[i]] = 1 } }
 	!asked { if (/^func t_[a-z0-9_]+\(/) { sub(/^func t_/, ""); sub(/\(.*/, ""); have[$0] = 1 }; next }
 	{
 		sub(/^[^|]*\|/, "")

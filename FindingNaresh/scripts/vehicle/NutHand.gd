@@ -24,10 +24,12 @@ func _ready() -> void:
 	add_child(Build.box(Vector3(0.115, 0.028, 0.115), glove, Vector3.ZERO, Vector3.ZERO, "Palm"))
 	for i in 4:                                         # fingers, curled up at the far end
 		var x := -0.043 + 0.0287 * i
-		var long := 0.050 if i == 1 or i == 2 else 0.042
+		var long: float = [0.046, 0.052, 0.049, 0.036][i]     # index (by the thumb) .. little finger
 		add_child(Build.box(Vector3(0.025, 0.024, long), glove, Vector3(x, 0.011, -0.072), Vector3(38, 0, 0), "Finger%d" % i))
 		add_child(Build.box(Vector3(0.023, 0.034, 0.021), glove, Vector3(x, 0.040, -0.092), Vector3(12, 0, 0), "Tip%d" % i))
-	add_child(Build.box(Vector3(0.026, 0.028, 0.068), glove, Vector3(0.066, 0.014, 0.012), Vector3(18, -22, 0), "Thumb"))
+	# a LEFT hand, palm up, fingers away from the eyes: its thumb is on the left, the outer side
+	add_child(Build.box(Vector3(0.030, 0.028, 0.066), glove, Vector3(-0.066, 0.010, 0.016), Vector3(16, 36, 0), "Thumb"))
+	add_child(Build.box(Vector3(0.025, 0.024, 0.044), glove, Vector3(-0.088, 0.027, -0.024), Vector3(28, 6, 0), "ThumbTip"))
 	add_child(Build.box(Vector3(0.095, 0.050, 0.035), cuff, Vector3(0, -0.004, 0.072), Vector3.ZERO, "Cuff"))
 	add_child(Build.box(Vector3(0.080, 0.070, 0.20), glove, Vector3(0, -0.020, 0.185), Vector3(-10, 0, 0), "Forearm"))
 	for k in LIE.size():

@@ -145,6 +145,7 @@ func _traffic() -> void:
 ## The opening puncture, after Town Fuel and before P2's turning.
 func _roadworks() -> void:
 	Roadworks.build(self)
+	WasteBin.build(self)            # the skips beside the road, all along the route
 
 
 ## Bessi beach: irregular coastal casuarina clumps behind the promenade
