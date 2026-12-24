@@ -1,3 +1,7 @@
+## 2026-12-24, the lamps that were not the stutter
+Assumed: lamps off gave 63 against 52 fps in one drive, so lamps cost that much. Reality: each turn was on another piece of road, and the
+road made much of the difference. Habit: compare whole drives second by second (--lag_s as long as the drive), not turns within one drive.
+
 ## 2026-12-24, the wheel change that failed somewhere else each time
 Assumed: a test that fails at a new step each run is a clumsy test. Reality: a real fault, a car parked against the van's back doors.
 Habit: when a check fails at random, cut out that one step, repeat it in the real place, and log what stands beside the player.

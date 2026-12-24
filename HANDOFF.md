@@ -1,3 +1,12 @@
+# LIVE STATUS Dec 24, 11.02 IST. Stutter measured on a quiet PC; the game is unchanged. Waits for the user: A / B below.
+First drive now, one clean run: 74 fps, 7.8 % of frames over 20 ms (List 5 before the fix 69 and 13.1 %, List 4 90 and 1.1 %). Logs: appdata/playtest/lag_dec24.
+Lamps are not the main cause: off for the whole drive 85 fps and 3.0 %, but a run with them on (profile) gave 79 and 4.5 %, and the slow last stretch is the same. Left as they are, homes stay lit.
+Two slow places in every run: seconds 0 to 2 (physics 20 to 40 ms a frame; the scripts' own ticks look small, so likely the physics engine itself, unproven)
+and seconds 18 to 26 (18 ms a frame, drawing; "views on the processor" goes from 2 to 7 ms; what stands there not looked at yet: lag_census with --lag_at).
+Traffic checks: l5_queue, l5_standing, l5_roadtyre, l5_shedcan, traffic_life pass. l5_traffic FAILS on "a fast one comes towards you", 2 of 2 runs;
+with the two files from before 0cdb46a it failed 1 of 2, so likely chance and older than that fix, unproven. Suspect: Traffic._surprise finds no spare car or no hidden place in the test's 16 s.
+NEXT: 1. A (pick): 15 min on the two slow places and the fast car. B: leave it, the user's play first. 2. and 3. as in the entry below.
+
 # LIVE STATUS Dec 24, 00.40 IST. List 5 built and joined on main, pushed at the user's word. Next: the stutter (their pick B, 10 min), in a new thread.
 Eight helpers, cut off by the account limit; joined, tested and finished by one. What and why: "List 5" in notes/CHANGE_LEDGER.md.
 Video: appdata/videos/list5.mp4. Passed on the joined game: l5_start, l5_homes, l5_items, l5_fuel, l5_sideroads, l5_windmill, l5_traffic, l5_standing,

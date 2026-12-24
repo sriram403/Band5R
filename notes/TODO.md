@@ -16,7 +16,7 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 3 (lag, doors, houses, wheels, crashes, Town Fuel, nail road, tyre change): built Dec 23, waiting for the user's play.
       - [~] List 4 (35 points, up to the windmill road): built Dec 23, waiting for the user's play.
       - [~] List 5 (24 points: start, save, traffic, side roads, pick-ups, tyre, petrol, windmill place): built Dec 23, waiting for the user's play.
-      - [ ] After List 5: win back the frame rate (90 to 69 fps, 13 % slow frames on the first drive); send the switch house door, the loose wheel and the fast car online.
+      - [ ] After List 5: win back the frame rate (was 90 fps and 1 % slow frames, now 74 and 8 %; left: the first 2 s and the last stretch of the first drive); the fast car does not always come (l5_traffic); send the switch house door, the loose wheel and the fast car online.
       - [ ] List 4, 12: the car that catches the van pulling off from the station (Traffic.PULL_OFF is false: it arrives too late).
       - [ ] Sea in the map picture shows bands; smoke puffs are coarse grey balls close up.
       - [ ] Later, whole game (design only): search rooms and buildings for coolant and cans; nails or a sharp branch puncture again.
