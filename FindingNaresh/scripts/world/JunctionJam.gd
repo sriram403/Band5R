@@ -466,7 +466,7 @@ func _drive(c: Car, delta: float) -> void:
 	c.waiting = c.speed < 0.05
 	c.order_t = c.order_t + delta if c.waiting else 0.0
 	var there := c.order == BACK and c._line_s < c.until + 0.15
-	if c.order != NONE and (there or c.order_t > (5.0 if c.order == ON else 2.0)):
+	if c.order != NONE and (there or c.order_t > ((15.0 if c._anyone_within(12.0) else 5.0) if c.order == ON else 2.0)):
 		c.order = NONE                    # as far as it goes (told to come on, he waits until you step aside)
 	if c.who == "pickup" and c.order == NONE and c._line_s < SLOT + 2.0:
 		c.merging = false

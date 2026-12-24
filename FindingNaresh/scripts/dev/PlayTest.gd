@@ -16472,9 +16472,10 @@ func t_l6_jamgame() -> void:
 	await wait(0.1)
 	await tap(KEY_E)
 	await shot("l6_jam_on")
+	await _jam_walk(j, -0.3, 4.9)      # out of its way, as anybody would
 	check(await _jam_until(func() -> bool: return hatch._line_s > hatch.start + 6.0, 10.0), "the hatch comes out, late (%.1f m)" % (hatch._line_s - hatch.start))
 	# hold the pushy estate with one hand, wave the lorry in with the other
-	await _jam_walk(j, 1.9, 0.1)
+	await _jam_walk(j, 4.3, 1.0)       # beside the estate's nose, clear of the lorry's way in
 	await look_at_point(p1(), estate._pos + estate._heading * 2.1 + Vector3.UP * 0.8)
 	await wait(0.1)
 	await tap(KEY_T)

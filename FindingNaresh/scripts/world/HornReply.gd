@@ -73,11 +73,11 @@ static func listen(c: TrafficCar) -> void:
 	c.reply.car = c
 	c.reply.what = Do.ASIDE
 	c.reply._aside = EDGE
-	c.reply._top = maxf(4.0, c.cruise * 0.45)
+	c.reply._top = 5.6                   # slow enough to be passed, however fast it likes to go
 	if c.mind == TrafficCar.Mind.CARELESS:
 		c.reply._wait = randf_range(1.0, 2.0)
 		c.reply._aside = EDGE * 0.5
-		c.reply._top = maxf(5.0, c.cruise * 0.7)
+		c.reply._top = 8.5
 
 
 ## The speed it wants now, `target` without the horn.

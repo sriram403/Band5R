@@ -1,5 +1,27 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 6 from the user's play, 2026-12-24 (nine builders, cut off by the account's limit; joined and finished by one)
+
+Loading page's words stay into the menu. Wheel nuts lie in the hand (1, 17).
+Van: indicators (`,` `.`, both = hazards; pad D-pad) and gears by hand (AUTO button beside the lever; Gearbox.gd, Indicators.gd) (2, 14).
+Traffic: pace by driver, 40 to 60 mph, overtakes after a look at the whole stretch, minds a blinking van, backs out of a jam (3, 4, 7, 8, 10).
+On foot in front of one: DriverMood.gd, five tempers; run into a fast one and you fly. Horn: HornReply.gd (5, 6).
+Jam at the side road after Town Fuel: JunctionJam.gd, five cars, waves by hand: E on, hold E back, T stop (9). F1 menu, "The traffic jam".
+Shop: one can, behind the counter; a sign on the tape; five speed boards (8, 11, 12).
+Off the road: GroundGrip.gd, snow skids, wet grass cakes the tyres, E cleans each, one can push (13).
+Nails: NailStop.gd, RoadPerson.gd; fences: FenceEye.gd, only where somebody looks (15, 16).
+Windmill: ThroughTraffic.gd, cars drive on once the junction is open; YardGate.gd, two real gates (18, 19).
+
+Found only once the parts were joined, and fixed:
+- Horn: how far a driver slows was a share of its pace; paces went up, so the van couldn't pass. Now 5.6 m/s, whoever drives.
+- Nails: at the new speeds one that gave up turned round beyond them, unharmed. All slow to 40 km/h before the works (NailStop.top).
+  A driver busy with a person on foot never looked at the nails: near them the nails come first (DriverMood.wanted).
+- Two builders declared TrafficCar.jam_hold.
+Jam: a wave counted only from 3.2 m; now as far as a raised hand (6.5 m, JunctionJam.waved_at). A driver told to come on forgot it after
+5 s when the player stood in his way; now 15 s. Test: P1 steps aside after the wave and holds the estate from beside its nose.
+l6_gears and l6_gearhand need GYM=base: on the road the van runs into things.
+Could break: frame rate (more rules per car), saves with the shop's second can, online play (none of it is sent).
+
 ## After List 5, 2026-12-24: the fast car, the thickets, the lag test
 
 Fast car (Traffic._surprise): it only came if home's side track had room; with two cars bound there every try was refused. Now it turns off

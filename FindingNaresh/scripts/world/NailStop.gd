@@ -104,6 +104,22 @@ static func meet(c: TrafficCar) -> void:
 	_turn_before(c, s)
 
 
+## On the way into the works: from `m` before the nails until they are behind it.
+static func on_way_in(c: TrafficCar, m: float) -> bool:
+	if c.traffic == null or not c.traffic.turnings.has("home") or c.route != (c.traffic.turnings["home"] as Turning).road:
+		return false
+	var s := along(c)
+	return s > -m and s < 6.0
+
+
+## m/s it may do here: everybody has slowed to 40 km/h where the drivers make up their minds (a fast one that
+## gave up could only turn round beyond the nails).
+static func top(c: TrafficCar) -> float:
+	if not on_way_in(c, 260.0):
+		return INF
+	return sqrt(121.0 + 2.0 * 2.2 * maxf(0.0, -80.0 - along(c)))
+
+
 ## It turns off, or round, before it gets here anyway.
 static func _ends_before(c: TrafficCar) -> bool:
 	return (float(c.last if c.direction > 0 else c.first) - float(Roadworks.AT)) * float(c.direction) < -30.0

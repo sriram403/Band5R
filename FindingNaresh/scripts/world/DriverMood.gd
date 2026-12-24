@@ -76,7 +76,9 @@ static func people(c: TrafficCar) -> Array:
 static func wanted(c: TrafficCar, left_m: float) -> DriverMood:
 	if c._over >= 2 or not (c._lead is PlayerRig or c._lead is Naresh):
 		return null
-	if c._mouth() != null and left_m < c._lead_gap:      # it turns off before it gets to you
+	if NailStop.on_way_in(c, 110.0):      # the nails come first: it just stops for people there
+		return null
+	if c._mouth() != null and left_m < c._lead_gap:     # it turns off before it gets to you
 		return null
 	return DriverMood.new(c)
 

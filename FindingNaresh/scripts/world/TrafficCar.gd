@@ -941,7 +941,7 @@ func _drive_lane(delta: float) -> void:
 			_looked_ok = t.lets_in(self) and t.gap(self, direction, false, 5.0)
 		if _looked_ok:                 # nobody to wait for: straight in
 			to_end = maxf(to_end, 4.0)
-	to_end = minf(to_end, FenceEye.top(self))
+	to_end = minf(to_end, minf(FenceEye.top(self), NailStop.top(self)))
 	if creep:
 		target = minf(target, 4.0)
 	if hurry and speed > 10.5:
