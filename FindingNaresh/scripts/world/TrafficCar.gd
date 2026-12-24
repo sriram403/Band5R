@@ -151,6 +151,10 @@ var _lat := 0.0
 var _err := 0.0
 var _back_m := 0.0
 var _dents: Node3D
+var nails: NailStop              ## parks at the road works' nails, or drove over them
+var _fence_at := INF             ## sample of something solid in its way (FenceEye)
+var _fence_what := ""
+var _fence_n := randi() % 3
 # the road's frame at _load_frame's sample
 var _fp := Vector3.ZERO
 var _ff := Vector3.FORWARD
@@ -519,6 +523,8 @@ func _probe_width() -> float:
 
 ## Off the lane, on a side turning: nobody on the lane has to mind it.
 func off_road() -> bool:
+	if nails != null and nails.aside():
+		return true
 	return spur == Spur.AWAY or (spur != Spur.NONE and absf(_lat_of(_pos, clampi(int(progress), 0, route.point_count() - 1))) > 4.0 + body_half)
 
 
@@ -585,6 +591,8 @@ func _shed_unseen() -> bool:
 
 ## Straight into `t`'s shed, out of the way (tests).
 func put_away(t: Turning, for_s: float) -> void:
+	if nails != null:
+		nails.end()
 	if _at != null:
 		_at.parked.erase(self)
 		if _at.moving == self:
@@ -607,6 +615,9 @@ func put_away(t: Turning, for_s: float) -> void:
 ## Onto the lane at sample `at`, going `way`, already rolling. Only where nobody can see it, nor
 ## where it was (Traffic looks). `a`, `z`: the turnings it goes between, null = the lane's own end.
 func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
+	if nails != null:
+		nails.end()
+	_fence_at = INF
 	if _at != null:
 		_at.parked.erase(self)
 		if _at.moving == self:
@@ -775,6 +786,8 @@ func set_active(on: bool) -> void:
 	if on == active:
 		return
 	active = on
+	if nails != null and not on:
+		nails.end()
 	_show(on and (spur != Spur.AWAY))
 	set_physics_process(on)
 	_toot = -1.0
@@ -810,8 +823,12 @@ func _physics_process(delta: float) -> void:
 	_hit_rest -= delta
 	_horn_tick(delta)
 	var was := speed
+	if nails != null and (wreck != Wreck.NONE or spur != Spur.NONE):
+		nails.end()
 	if wreck != Wreck.NONE:
 		_drive_wreck(delta)
+	elif nails != null and nails.wheel:
+		nails.drive(delta)
 	elif spur != Spur.NONE:
 		_drive_spur(delta)
 	elif _turn >= 0.0:
@@ -839,6 +856,12 @@ func _drive_lane(delta: float) -> void:
 		else:
 			waiting = _pass_blocked()
 			slowing = true
+		NailStop.meet(self)
+		if spur != Spur.NONE or (nails != null and nails.wheel):      # it was put away, or pulls over
+			return
+		FenceEye.look(self)
+		if _turn >= 0.0:
+			return
 	if _touch_t > 0.0:                # just touched something: stand a moment
 		_touch_t -= delta
 		waiting = true
@@ -861,6 +884,7 @@ func _drive_lane(delta: float) -> void:
 			_looked_ok = t.lets_in(self) and t.gap(self, direction, false, 5.0)
 		if _looked_ok:                 # nobody to wait for: straight in
 			to_end = maxf(to_end, 4.0)
+	to_end = minf(to_end, FenceEye.top(self))
 	if creep:
 		target = minf(target, 4.0)
 	if hurry and speed > 10.5:
@@ -1891,7 +1915,7 @@ func _position_on_road() -> void:
 		return
 	_load_frame(progress)
 	var p := _fp
-	if wreck != Wreck.NONE:
+	if wreck != Wreck.NONE or (nails != null and nails.wheel):
 		p = _wp
 		_heading = _wh
 	elif spur != Spur.NONE:
@@ -1924,3 +1948,5 @@ func _position_on_road() -> void:
 	var nose := axle * 2.0 + Vector3.UP * (fl + fr - bl - br) * 0.5
 	var across := side * 2.0 + Vector3.UP * (fr + br - fl - bl) * 0.5
 	global_transform = Transform3D(Basis.looking_at(nose.normalized(), across.cross(nose).normalized()), p)
+	if nails != null and nails.flat:
+		global_transform.basis = nails.lean(global_transform.basis)
