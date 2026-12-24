@@ -98,6 +98,13 @@ static func make_van_wheel() -> SpareWheel:
 	return w
 
 
+## In the crate on the rack it stands up on the shelf (its middle at the shelf, half of it hung through the floor).
+func stow(slot: Node3D) -> void:
+	super.stow(slot)
+	if slot.has_meta("accepts"):
+		position.y = (0.44 * SAG if flat else 0.44) + 0.04
+
+
 var _roll_t := -1.0             ## s it has been rolling by itself, -1: it is not
 var _roll_from: Node3D          ## the van it came off, passed through until it is clear
 

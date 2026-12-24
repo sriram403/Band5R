@@ -70,6 +70,8 @@ func setup(van: Camper) -> void:
 	for s: float in [-1.0, 1.0]:
 		c._body_root.add_child(Build.box(Vector3(0.10, 0.28, 0.12), red,
 			Vector3(s * 0.98, POINT_Y + 0.14, JACK_Z), Vector3.ZERO, "JackPoint"))
+		_paint_mark(s)
+	_setup_mount(black, red)
 	# the tools on the back doors, under the windows
 	_jack_clamp = _clamp("JackClamp", Vector3(-0.68, 1.50, 3.08), black, -0.09, 0.09)
 	# the brace lies level, socket down at the outer end, so its whole shape shows on the white door
@@ -96,6 +98,170 @@ func setup(van: Camper) -> void:
 	_look.visible = false
 	add_child(_look)
 	tools_home()
+
+
+# --- the painted jacking marks ---------------------------------------------------
+
+var _lit := {}                 ## side -> the arrow as it glows while somebody brings the jack
+
+## On both sills over the jack point: red and white stripes and an arrow down to them. The one at the flat glows
+## while a player carries the jack.
+func _paint_mark(s: float) -> void:
+	var white := ToonMat.make(Color(0.93, 0.93, 0.94), 0.006)
+	var paint := ToonMat.make(Color(0.80, 0.08, 0.10), 0.0)
+	var m := Node3D.new()
+	m.name = "JackMark"
+	m.position = Vector3(s * 1.19, 0.0, JACK_Z)
+	if s < 0.0:
+		m.rotation.y = PI
+	c._body_root.add_child(m)
+	m.add_child(Build.box(Vector3(0.02, 0.38, 0.26), white, Vector3(0, 1.12, 0), Vector3.ZERO, "Plate"))
+	m.add_child(Build.box(Vector3(0.12, 0.13, 0.42), white, Vector3(0.05, 0.70, 0), Vector3.ZERO, "SillPaint"))
+	for k in 3:
+		m.add_child(Build.box(Vector3(0.126, 0.134, 0.07), paint, Vector3(0.05, 0.70, (k - 1) * 0.14), Vector3.ZERO, "SillPaint"))
+	_arrow(m, paint, 0.012)
+	var lit := Node3D.new()
+	lit.name = "Glow"
+	lit.visible = false
+	m.add_child(lit)
+	_arrow(lit, ToonMat.flat(Color(1.0, 0.10, 0.08)), 0.020)
+	_lit[s] = lit
+	# the good side: looking there with the jack says where it does go
+	var a := Build.interact_area(Vector3(0.40, 1.0, 0.45), Vector3(s * 1.36, 0.75, JACK_Z), "", func(_p): pass, "OtherSill")
+	a.set_meta("prompt_fn", func(_p) -> String: return "")
+	a.set_meta("held_prompt_fn", func(_p, item) -> String:
+		return "The flat is on the other side" if _can_place(item) and side() != s else "")
+	a.set_meta("held_action", func(_p, _item, _dt: float, _first: bool): pass)
+	a.collision_layer = 0
+	c._body_root.add_child(a)
+	_other[s] = a
+
+var _other := {}               ## side -> the zone there that says "the other side"
+
+
+func _arrow(to: Node3D, mat: Material, x: float) -> void:
+	to.add_child(Build.box(Vector3(0.012, 0.17, 0.07), mat, Vector3(x, 1.20, 0), Vector3.ZERO, "Shaft"))
+	var tip := PrismMesh.new()
+	tip.size = Vector3(0.20, 0.15, 0.012)
+	to.add_child(Build.node(tip, mat, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI), Vector3(x, 1.04, 0)), "Tip"))
+
+
+func _show_marks() -> void:
+	var carried := _alive(jack) and _can_place(jack) and not jack.holders.is_empty()
+	for s: float in _lit:
+		(_lit[s] as Node3D).visible = carried and s == side()
+		_switch(_other[s], carried and s != side())
+
+
+# --- hanging a wheel on the back --------------------------------------------------
+
+const HANG_TIME := 2.0         ## s of holding E
+const HANG_STEPS := 5.0        ## heaves up onto the mount
+const DOTS := 16
+var hang_u := 0.0              ## 0 in the hands .. 1 on the mount with the strap tight
+var _hang_item: Carryable
+var _hang_idle := 0.0
+var _hang_step := 0
+var _hang_from := Transform3D.IDENTITY
+var _hang_look: MeshInstance3D
+var _strap: Node3D
+var _dots: Array[MeshInstance3D] = []
+
+
+func _setup_mount(black: Material, red: Material) -> void:
+	_hang_look = Build.node(SpareWheel.tyre_mesh(false), SpareWheel.rubber(), Transform3D.IDENTITY, "HangingWheel") as MeshInstance3D
+	SpareWheel.add_rim(_hang_look, 1.0)
+	_hang_look.visible = false
+	c._body_root.add_child(_hang_look)
+	# the strap runs from the left hook across the wheel to the right one
+	_strap = Node3D.new()
+	_strap.name = "WheelStrap"
+	_strap.position = Vector3(-0.47, 2.21, 3.0)
+	c._body_root.add_child(_strap)
+	_strap.add_child(Build.box(Vector3(0.94, 0.05, 0.012), black, Vector3(0.47, 0, 0.365), Vector3.ZERO, "Across"))
+	_strap.add_child(Build.box(Vector3(0.012, 0.05, 0.37), black, Vector3(0, 0, 0.185), Vector3.ZERO, "Left"))
+	_strap.add_child(Build.box(Vector3(0.012, 0.05, 0.37), black, Vector3(0.94, 0, 0.185), Vector3.ZERO, "Right"))
+	_strap.add_child(Build.box(Vector3(0.09, 0.075, 0.03), red, Vector3(0.80, 0, 0.375), Vector3.ZERO, "Ratchet"))
+	for k in DOTS:
+		var a := TAU * k / DOTS
+		var dot := Build.sphere(0.026, ToonMat.flat(Color(0.10, 0.10, 0.11)), Vector3(sin(a) * 0.51, 2.05 + cos(a) * 0.51, 3.06), Vector3.ONE, "HangDot%d" % k) as MeshInstance3D
+		dot.visible = false
+		c._body_root.add_child(dot)
+		_dots.append(dot)
+	var mount := c._body_root.get_node("SpareMount")
+	mount.set_meta("held_prompt_fn", _hang_prompt)
+	mount.set_meta("held_action", _hang_use)
+	mount.set_meta("progress_fn", func(_p) -> float: return hang_u)
+
+
+func _hang_prompt(_p, item) -> String:
+	if not (item is SpareWheel) or item.kind == "van_wheel":
+		return ""
+	if flat_on_back:
+		return "The old flat hangs here: take it off first" if item.kind == "spare_wheel" else ""
+	if not c._mount_empty():
+		return ""
+	return "Hold to hang the old flat on the back" if item.kind == "flat_wheel" else "Hold to mount the spare on the back"
+
+
+func _hang_use(p, item, dt: float, first: bool) -> void:
+	if not (item is SpareWheel) or item.kind == "van_wheel" or not c._mount_empty():
+		return
+	if first or _hang_item != item:
+		_hang_stop()
+		_hang_item = item
+		_hang_from = c._body_root.global_transform.affine_inverse() * item.global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)
+		_hang_look.mesh = SpareWheel.tyre_mesh((item as SpareWheel).flat)
+		_hang_step = 0
+	_hang_idle = 0.0
+	hang_u = minf(1.0, hang_u + dt / HANG_TIME)
+	c.tyre_work = hang_u * HANG_TIME
+	if hang_u < 1.0:
+		return
+	_hang_stop()
+	p.drop_held()
+	item.queue_free()
+	if item.kind == "flat_wheel":
+		flat_on_back = true
+	else:
+		c.spare_available = true
+		spare_out = false
+	Sfx.play3d("latch", c._spare_mesh.global_position, -2.0)
+	_changed()
+
+
+## Let go too early, or done: the wheel is in the hands again, or on the mount.
+func _hang_stop() -> void:
+	if _alive(_hang_item):
+		_hang_item.visible = true
+	_hang_item = null
+	hang_u = 0.0
+	c.tyre_work = 0.0
+
+
+func _draw_hang(delta: float) -> void:
+	_hang_idle += delta
+	if hang_u > 0.0 and (_hang_idle > 0.15 or not _alive(_hang_item) or _hang_item.holders.is_empty()):
+		_hang_stop()
+	var on := hang_u > 0.0
+	_hang_look.visible = on
+	if on:
+		_hang_item.visible = false
+		# up in heaves for the first two thirds, then the strap
+		var w := clampf(hang_u / 0.66, 0.0, 1.0) * HANG_STEPS
+		var up := clampf((floorf(w) + smoothstep(0.0, 1.0, w - floorf(w))) / HANG_STEPS, 0.0, 1.0)
+		_hang_look.transform = _hang_from.interpolate_with(c._spare_mesh.transform, up)
+		var step := int(hang_u * 8.0)
+		if step != _hang_step:
+			_hang_step = step
+			Sfx.play3d("hit_soft" if hang_u < 0.66 else "click", c._spare_mesh.global_position, -8.0)
+	var tight := clampf((hang_u - 0.66) / 0.34, 0.0, 1.0) if on else 1.0
+	_strap.visible = tight > 0.0 and (on or c._spare_mesh.visible)
+	_strap.scale.x = maxf(tight, 0.02)
+	for k in DOTS:
+		_dots[k].visible = on
+		if on:
+			_dots[k].material_override = ToonMat.flat(Color(0.95, 0.08, 0.08) if k < hang_u * DOTS else Color(0.10, 0.10, 0.11))
 
 
 func _clamp(nm: String, pos: Vector3, mat: Material, x0: float, x1: float, up := 0.0) -> Node3D:
@@ -150,7 +316,7 @@ func _build_areas() -> void:
 		return "Jack point" if p.seat == null and not jack_placed() else "")
 	_jack_area.set_meta("hold_fn", func(_p, dt: float): crank(_dir, dt))
 	_jack_area.set_meta("held_prompt_fn", func(_p, item) -> String:
-		return "Put the jack under the sill" if _can_place(item) else "")
+		return "Put the jack under the red mark" if _can_place(item) else "")
 	_jack_area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
 		if first and _can_place(item):
 			place_jack())
@@ -261,7 +427,7 @@ func _held_wheel_prompt(p, item) -> String:
 		return "Undo the nut" if hub == "flat" else "Tighten the nut"
 	if item.kind == "wheel_brace" and can_pull():
 		return "Pull the wheel off"
-	return "Put the jack under the sill" if _can_place(item) else ""
+	return "Put the jack under the red mark" if _can_place(item) else ""
 
 
 func _held_wheel_use(p, item, dt: float, first: bool) -> void:
@@ -665,6 +831,8 @@ func wheel_centre() -> Vector3:
 
 func tick(delta: float, speed: float) -> void:
 	_tools(delta)
+	_show_marks()
+	_draw_hang(delta)
 	if jack_placed():
 		var moved := c.global_position.distance_to(_van_at) > 0.35
 		if raised > 0.0 and (moved or speed > 0.8 or (not c.parking_brake and raised > 0.2)):
@@ -912,6 +1080,8 @@ func slot_of(it: Node) -> String:
 	var s := (it as Carryable).stowed_in
 	if s == null:
 		return ""
+	if s == VanStore.slot(c, it.kind):
+		return "store"
 	return "jack" if s == _jack_clamp else ("brace" if s == _brace_clamp else ("spot" if s == _spot else ""))
 
 
@@ -919,6 +1089,7 @@ func put_tool(it: Carryable, where: String) -> void:
 	match where:
 		"jack": it.stow(_jack_clamp)
 		"brace": it.stow(_brace_clamp)
+		"store": it.stow(VanStore.slot(c, it.kind))
 		"spot":
 			var r := _base_r
 			_put_spot()

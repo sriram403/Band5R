@@ -1,20 +1,21 @@
 class_name Lorry
 extends TrafficCar
 
-## The one truck on the windmill road (the user, 2026-12-23). It stands nose
-## out in a loading track on the van's side of the lane, gate open, seen from
-## the road. When the van comes up it swings out just ahead, dawdles until the
-## van is on its tail, stamps on the brakes, then roars off weaving, and throws
-## itself into the next track, which bends away among the trees. It stays at
-## the end of that one: it never appears or vanishes.
+## The one truck on the windmill road. Nobody sees it wait (the user, 2026-12-24):
+## it comes up from behind, from out of sight, fast, overtakes when the other lane
+## is free, settles in front, dawdles until the van is on its tail, stamps on the
+## brakes, then roars off weaving, and throws itself into a track that bends away
+## among the trees. It stays at the end of that one: it never vanishes.
 ## `first` and `last` are the lane samples of the two track mouths. All it
 ## drives is one curve, `_path`, `_s` metres along.
 
 enum Phase { PARKED, PULL_OUT, AHEAD, BRAKE, TEAR_OFF, TURN_IN, DONE }
 
-const TRIGGER := Vector2(28.0, 100.0)   ## the van this far short of the mouth (m along the road) may set it off
-const COMES_IN := 5.0                   ## s: it goes when the van is this far off, plus 15 m
-const STAND := 17.0                     ## m from the lane's middle to its own middle while it waits
+const BACK := 260                       ## samples of lane before the first mouth it may come from
+const TRIGGER := Vector2(28.0, 100.0)   ## PlayTest.t_lorry still names it
+const COMES := Vector2(20.0, 240.0)     ## m the van is still short of the first mouth when it sets off
+const FASTER := 13.0                    ## m/s quicker than the van
+const TOP := 30.0                       ## m/s
 const DAWDLE := 7.5                     ## m/s in front of you
 const TAIL := 24.0                      ## m middle to middle: close enough to be brake-checked
 const CRAWL := 1.3                      ## m/s it brakes down to
@@ -30,7 +31,9 @@ var held_up_s := 0.0             ## s the van spent close behind it (tests, tuni
 var deep := 90.0                 ## m the second track may reach from the lane (a gym has less room)
 var _path: Curve3D
 var _s := 0.0
-var _s0 := 0.0                   ## where it stands waiting
+var _out := 0.0                  ## m right of its lane: overtaking
+var _start := 0                  ## sample its curve begins at
+var _look_again := 0.0
 var _s_lane := 0.0               ## in the lane
 var _s_turn := 0.0               ## leaves the lane
 var _s_end := 0.0
@@ -94,6 +97,7 @@ func _kind() -> String:
 func _ready() -> void:
 	_lay_path()
 	super._ready()
+	_show(false)
 	_smoke = CPUParticles3D.new()
 	_smoke.name = "Exhaust"
 	_smoke.amount = 26
@@ -123,13 +127,9 @@ func _ready() -> void:
 
 func _lay_path() -> void:
 	var pts: Array[Vector3] = []
-	var out := _within(TRACK_OUT, deep)
-	for k in range(out.size() - 1, 0, -1):
-		pts.append(_spot_at(route, first, out[k].x, out[k].y))
-	for u in [0.3, 0.55, 0.8, 1.0]:        # left into the lane
-		pts.append(_spot_at(route, first, lerpf(12.0, LANE_OFFSET, 1.0 - (1.0 - u) * (1.0 - u)), CORNER * u * u))
+	_start = maxi(14, first - BACK)
 	var steps := int(CORNER / Route.SAMPLE_SPACING)
-	for i in range(first + steps + 2, last - steps - 1, 3):
+	for i in range(_start, last - steps - 1, 3):
 		pts.append(_spot_at(route, i, LANE_OFFSET, 0.0))
 	for u in [0.0, 0.2, 0.45, 0.7]:        # and left out of it
 		pts.append(_spot_at(route, last, lerpf(LANE_OFFSET, 12.0, u * u), -CORNER * (1.0 - u) * (1.0 - u)))
@@ -137,19 +137,19 @@ func _lay_path() -> void:
 	for k in range(1, into.size()):
 		pts.append(_spot_at(route, last, into[k].x, into[k].y))
 	_path = _smooth(pts)
-	_s0 = _path.get_closest_offset(_spot_at(route, first, STAND, -1.0))
-	_s_lane = _path.get_closest_offset(_spot_at(route, first, LANE_OFFSET, CORNER))
 	_s_turn = _path.get_closest_offset(_spot_at(route, last, LANE_OFFSET, -CORNER))
 	_s_end = _path.get_baked_length() - 4.0
-	_s = _s0
+	_s = 2.5
 
 
-## Back in its track, waiting (the dev menu, tests after a long drive set it off).
+## Not on the road yet (the dev menu, tests after a long drive set it off).
 func reset() -> void:
-	_s = _s0
+	_s = 2.5
+	_out = 0.0
 	_go(Phase.PARKED)
 	speed = 0.0
-	progress = float(first)
+	_show(false)
+	progress = float(_start)
 	held_up_s = 0.0
 	_blink = 0
 	_position_on_road()
@@ -168,10 +168,12 @@ func _physics_process(delta: float) -> void:
 	if phase == Phase.DONE:
 		return
 	if phase == Phase.PARKED:
-		if not _van_behind():
+		_look_again -= delta
+		if _look_again > 0.0:
 			return
-		Sfx.play3d("latch", global_position, 0.0)
-		_blink = 2
+		_look_again = 0.25
+		if not _comes():
+			return
 		_go(Phase.PULL_OUT)
 	_t += delta
 	_horn_tick(delta)
@@ -181,10 +183,27 @@ func _physics_process(delta: float) -> void:
 	var pull := 2.6
 	match phase:
 		Phase.PULL_OUT:
-			want = DAWDLE
-			if _s >= _s_lane:
-				_blink = 0
+			brake = 7.0
+			pull = 4.0
+			var v := _van_ahead()
+			want = clampf(v.y + FASTER, 14.0, TOP)
+			var side := 0.0
+			if v.x > -14.0:              # not past it yet
+				var beside := v.x < 11.0
+				if beside or (v.x < 45.0 and _s < _s_turn - 170.0 and _lane_free(v.y)):
+					side = LANE_OFFSET * 2.0 - 0.2
+				elif v.x < 60.0:         # behind it, until the road is clear
+					want = clampf(v.y + (v.x - 16.0) * 0.5, 0.0, want)
+					if v.x < 25.0:
+						honk()
+			elif _out < 0.3:
+				_s_lane = _s
 				_go(Phase.AHEAD)
+			_blink = 1 if side > _out + 0.5 else 2 if side < _out - 0.5 else 0
+			_out = move_toward(_out, side, minf(2.6, speed * 0.2) * delta)
+			if _s > _s_turn - 60.0 and _out < 0.3:
+				_s_lane = _s - 30.0
+				_go(Phase.TEAR_OFF)      # never got by: off home
 		Phase.AHEAD:
 			want = DAWDLE
 			var far := _s - _s_lane
@@ -216,7 +235,11 @@ func _physics_process(delta: float) -> void:
 				_show_blinkers(delta)
 				_go(Phase.DONE)
 	# whatever stands in its way, it stops for
-	waiting = _blocked(snappedf(LOOK_AHEAD * 0.7 + speed * speed / 14.0, 3.0))
+	var closing := speed
+	var ahead := _van_ahead()
+	if phase == Phase.PULL_OUT and ahead.x > 0.0 and ahead.x < 90.0:
+		closing = maxf(0.0, speed - ahead.y)      # the van drives on too: no need to stand
+	waiting = _blocked(snappedf(LOOK_AHEAD * 0.7 + closing * closing / 14.0, 3.0))
 	if waiting:
 		want = 0.0
 		brake = 9.0
@@ -242,7 +265,7 @@ func _weave(at: float) -> float:
 func _spot(at: float) -> Vector3:
 	var p := _path.sample_baked(at, true)
 	var f := _path.sample_baked(at + 0.3, true) - _path.sample_baked(at - 0.3, true)
-	return p + Vector3(f.z, 0.0, -f.x).normalized() * _weave(at)
+	return p + Vector3(f.z, 0.0, -f.x).normalized() * (_weave(at) - _out)
 
 
 ## On its curve, both axles on it, standing on the lane or the ground (TrafficCar).
@@ -252,7 +275,7 @@ func _position_on_road() -> void:
 	_wh = (_spot(_s + 1.9) - _spot(_s - 1.9)).normalized()
 	_wp = _spot(_s)
 	_load_frame(progress)
-	progress = clampf(progress + (_wp - _fp).dot(_ff) / Route.SAMPLE_SPACING, float(first), float(last))
+	progress = clampf(progress + (_wp - _fp).dot(_ff) / Route.SAMPLE_SPACING, float(_start), float(last))
 	wreck = Wreck.SLIDE              # the base takes _wp and _wh as they are
 	super._position_on_road()
 	wreck = Wreck.NONE
@@ -271,19 +294,73 @@ func _van_gap() -> float:
 	return along if along > 0.0 else -1.0
 
 
-## The van coming up the lane, going this way, near enough to be cut up.
-func _van_behind() -> bool:
+## The van ahead on this road: (m middle to middle along it, below 0 behind; its m/s along it).
+func _van_ahead() -> Vector2:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	var n := route.nearest(van.global_position.x, van.global_position.z) if van != null else {"index": -1}
+	var i := int(n["index"])
+	if i < 0 or float(n["dist"]) > 8.0:
+		return Vector2(-99.0, 12.0)
+	return Vector2((float(i) - progress) * Route.SAMPLE_SPACING, van.linear_velocity.dot(route.forward(i)))
+
+
+## Nobody comes the other way for as long as it takes to get past.
+func _lane_free(v: float) -> bool:
+	for c: TrafficCar in _all:
+		if c == self or not c.active or not c.visible or c.route != route or c.off_road() or c.direction > 0:
+			continue
+		var m := (c.progress - progress) * Route.SAMPLE_SPACING
+		if m > -5.0 and m < 90.0 + (v + FASTER + c.speed) * 5.0:
+			return false
+	return true
+
+
+## The van drives towards the first mouth: from a place behind it nobody can see, already at speed.
+func _comes() -> bool:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null:
 		return false
-	var v := van.linear_velocity.length()
-	if v < 3.0:
-		return false
-	var gap := _van_gap()
-	if gap < TRIGGER.x or gap > minf(TRIGGER.y, v * COMES_IN + 15.0):
-		return false
 	var n := route.nearest(van.global_position.x, van.global_position.z)
-	return van.linear_velocity.dot(route.forward(int(n["index"])) * float(direction)) > 0.0
+	var i := int(n["index"])
+	if i < 0 or float(n["dist"]) > 6.0:
+		return false
+	var short := float(first - i) * Route.SAMPLE_SPACING
+	var v := van.linear_velocity.dot(route.forward(i))
+	if short < COMES.x or short > COMES.y or v < 5.0:
+		return false
+	for m in range(110, 480, 15):
+		var at := i - int(float(m) / Route.SAMPLE_SPACING)
+		if at < _start + 4:
+			return false
+		var p := _spot_at(route, at, LANE_OFFSET, 0.0) + Vector3.UP * route.point(at).y
+		if _all.any(func(c: TrafficCar) -> bool: return c != self and c.active and c.visible and c._pos.distance_to(p) < 25.0) or not _unseen(p):
+			continue
+		progress = float(at)
+		_s = _path.get_closest_offset(Vector3(p.x, 0.0, p.z))
+		_out = 0.0
+		speed = clampf(v + FASTER, 14.0, TOP)
+		_position_on_road()
+		_show(true)
+		reset_physics_interpolation()
+		print("[traffic] the truck comes up from behind, %d m off" % m)
+		return true
+	return false
+
+
+## Solid ground in between; or so far behind everybody that it is a dot in the mirror.
+func _unseen(p: Vector3) -> bool:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	var space := get_world_3d().direct_space_state
+	for who: PlayerRig in get_tree().get_nodes_in_group("player"):
+		var eye := who.global_position + Vector3.UP * 1.6
+		var d := eye.distance_to(p)
+		if d > 700.0 or (d > 240.0 and (p - eye).dot(-who.head.global_basis.z) < 0.0):
+			continue
+		var across := (p - eye).cross(Vector3.UP).normalized() * 1.3
+		for o: Vector3 in [Vector3.UP * 3.2, across + Vector3.UP * 2.0, -across + Vector3.UP * 2.0]:
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, p + o, 1, [van.get_rid(), get_rid()])).is_empty():
+				return false
+	return true
 
 
 # --- the tracks: two ruts between worn verges, a field gate standing open
@@ -372,7 +449,7 @@ static func _bar(root: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) 
 	root.add_child(m)
 
 
-## Why a truck stands here: felled trunks stacked beside the track for loading.
+## Felled trunks stacked beside the track for loading.
 static func _timber(root: Node3D, c: Curve3D, len: float) -> void:
 	var bark := ToonMat.make(Color(0.24, 0.22, 0.21), 0.015)
 	var cut := ToonMat.make(Color(0.70, 0.69, 0.67), 0.0)

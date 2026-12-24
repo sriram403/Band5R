@@ -324,6 +324,9 @@ func drive(delta: float) -> void:
 	_swing_door(delta)
 
 
+var _stood_t := 0.0              ## s blocked on its way in, for the log
+
+
 func _pull(delta: float) -> void:
 	var s := along(car)
 	var left := slot - s
@@ -331,6 +334,10 @@ func _pull(delta: float) -> void:
 		_stop = car._blocked(5.0) or (car.speed > 6.0 and car._blocked(12.0))
 		if _stop and car.speed < 0.1:
 			car.honk()
+			_stood_t += TrafficCar.LOOK_EVERY
+			if _stood_t > 5.0:
+				_stood_t = -20.0
+				print("[nails] %s waits at %.0f m for %s" % [car.name, s, car._hits(car._probe_pose(5.0), Vector3(car._probe_width(), 1.1, 5.0), false)])
 	var top := minf(car.cruise, 11.0)
 	if plan == Plan.THROUGH and s > -40.0:
 		top = minf(top, 9.0)

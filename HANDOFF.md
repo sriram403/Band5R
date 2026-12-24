@@ -1,3 +1,16 @@
+# LIVE STATUS Dec 24, 15.01 IST. List 8 built on main, only partly tested. Local commit, NOT pushed (ask). Last state tested more widely: 477bd38.
+What: "List 8" in notes/CHANGE_LEDGER.md; the user's words: "List 8" in notes/polish/04_from_the_start.md.
+Passed: l8_gears (before the settings row went into the menu), l8_brakes (60 mph: 38.9 m before, 35.2 worn, 26.4 with four discs), l8_looks.
+All but one or a few checks: l8_ui (a held flat: the prompt line not back yet), l8_map (wheel out stops short of the whole valley),
+l8_pour (pours from square, tyre, low, far, lip 4.0 to 4.3 cm against 4; "behind" the tarp's prompt wins over the filler; the can cuts the van while swinging over).
+Changed after their run: A and D on the wave card (showed "?"), the drivers' shader (they were black shapes). Look at both.
+OPEN 1: loading still freezes; the build in a thread was 2 to 3 times slower and is off (Boot.gd, planted_frozen). Next: pauses between steps in LevelBuilder.build.
+OPEN 2: l8_consequence: the lorry did not get in front in 24 s and no pushy drivers when speeding, in run 1 or 2, before the last edits. Rerun.
+OPEN 3: not run: l8_tools (jack marks, hanging the flat, tape tray; cause of the flat hung flat not found), l8_snow, rest of l8_drivers, l7_obey, l5_queue.
+t_lorry, t_lorry_world and l6_gearhand still expect the old ways. The side-road jam and the nails: untouched. Frame rate not measured.
+The user's screenshot of the stuck car never arrived.
+A test whose file does not parse hangs its game and holds a turn (8 min lost today): check.sh does not compile test files. Fix that first.
+
 # LIVE STATUS Dec 24, 14.25 IST. List 7 built on main: left/right waves, players' figures, bins, stone, hand, wheels. Local commit, NOT pushed (ask).
 What and why: "List 7" in notes/CHANGE_LEDGER.md; the user's words: "List 7" in notes/polish/04_from_the_start.md.
 Passed: l7_obey, l7_stone, l7_bodies, l7_bin, l7_hand, l6_wave, l6_shop, l6_nuts, enter, mirrors, l5_queue. traffic_life fails only "nothing comes or goes ... at the shed", as it did this morning (suspect the test).

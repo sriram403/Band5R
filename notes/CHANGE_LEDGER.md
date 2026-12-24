@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 8: the long list after List 7, 2026-12-24 (eleven helpers, 20 min; much built, little run)
+
+Gearbox.gd, GearView.gd: AUTO only by its button, softer lever, card while G is held, setting "Gear lever sensitivity". l8_gears passes.
+WaveCard.gd, PlayerHUD.gd: card in front of a car, key caps, a bar for every hold. PaperMap.gd: drag, zoom to the cursor, pictograms. l8_ui, l8_map.
+TrafficCar.gd: a car waved back sends those behind back too. Traffic.gd, Lorry.gd: honker behind a van left on the road, pushy drivers when speeding,
+the lorry comes from behind. BrakeKit.gd, BrakeBox.gd: worn brakes and four discs. TyreChange.gd, SpareWheel.gd, VanStore.gd: jack marks, tape tray.
+FuelCan.gd: the can hangs on the filler. GroundGrip.gd: snow. DriverHeads.gd, PlayerBody.gd, RoadPerson.gd: heads that look.
+Boot.gd: building in a thread was much slower and is off (planted_frozen): the page still stands still.
+
 ## List 7: after playing the waving, 2026-12-24 (six helpers, 15 + 5 min)
 
 Waving: every standing vehicle obeys the first wave, pushy ones too; hold E and push left or right = it moves aside, as the player sees it

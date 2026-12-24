@@ -11,7 +11,7 @@ const MASS := 2150.0
 const ENGINE_PEAK := 7000.0        ## N at low speed
 const ENGINE_FADE := 30.0          ## m/s at which the engine runs out of pull
 const REVERSE_FORCE := 2100.0
-const BRAKE_FORCE := 70.0         ## full pedal: ~60 km/h to a stop in about 25 m
+const BRAKE_FORCE := 70.0         ## full pedal at a crawl and backwards; at speed BrakeKit.gd stops the van
 const HANDBRAKE_FORCE := 90.0
 const STEER_MAX := 0.55            ## rad at standstill
 const STEER_MIN := 0.15            ## rad at high speed
@@ -124,6 +124,7 @@ var debug_steer := 0.0
 var indicator := 0                 ## 0 off, 1 right, 2 left, 3 hazards (the numbers of TrafficCar._blink)
 var blinkers: Indicators           ## the stalk and the amber lamps (Indicators.gd)
 var gearbox: Gearbox               ## the gear lever, automatic or by hand (Gearbox.gd)
+var brakes: BrakeKit               ## worn drums, or the discs fitted (BrakeKit.gd)
 var grip: GroundGrip               ## grass, snow and mud under the wheels (GroundGrip.gd)
 var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
@@ -229,6 +230,8 @@ func _ready() -> void:
 	gearbox = Gearbox.new()
 	_body_root.add_child(gearbox)
 	gearbox.setup(self)
+	VanStore.setup(self)
+	brakes = BrakeKit.setup(self)
 	for f: String in ["res://scripts/vehicle/VanDamage.gd", "res://scripts/vehicle/FillerGauge.gd"]:
 		if ResourceLoader.exists(f):
 			var part: Node = (load(f) as GDScript).new()
@@ -1408,7 +1411,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# With manual gears it is only ever the brake: reverse is a gear.
 	if brake_in > 0.01 and (fwd_speed > 0.6 or not engine_on or gearbox.manual):
 		# on a wet road the tyres give up sooner: the pedal does less
-		b = BRAKE_FORCE * brake_in * lerpf(1.0, WET_BRAKE, wet)
+		if not brakes.press(brake_in, fwd_speed):
+			b = BRAKE_FORCE * brake_in * lerpf(1.0, WET_BRAKE, wet)
 	if not engine_on or throttle_in < 0.01:
 		b += IDLE_DRAG
 	if gearbox.manual:

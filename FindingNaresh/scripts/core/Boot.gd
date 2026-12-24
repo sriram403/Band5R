@@ -118,12 +118,15 @@ func _ready() -> void:
 		testing = not Plant.on("late_test_input")
 		(load(TEST_CODE) as GDScript).send_window_behind()  # in place before the world build, not after
 	builder = GymBuilder.new(gym) if gym != "" else LevelBuilder.new()
-	world = builder.build()
+	var menu_after := menu
+	menu = "loading"                    # keys and clicks pick nothing until all of it stands
+	_load_begins()
+	world = _build_alive()
 	# Main runs as PROCESS_MODE_ALWAYS so the pause menu keeps working; the
 	# simulation itself must stay pausable or ESC would not actually stop it.
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var t_enter := Time.get_ticks_msec()
-	add_child(world)
+	_enter_alive()
 	print("[Boot] world entered the tree in %d ms" % (Time.get_ticks_msec() - t_enter))
 	DisplayServer.force_process_and_drop_events()      # as in LevelBuilder._lap: the window still answers
 
@@ -136,7 +139,9 @@ func _ready() -> void:
 	# with P1 otherwise (play-tests, gyms); a load sets its own
 	map_state.holder = -1 if opening_run else 0
 
+	_alive()
 	_spawn_camper()
+	_alive()
 	_load_settings()
 	_assign_devices()
 	_build_ui()
@@ -177,6 +182,11 @@ func _ready() -> void:
 
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	print("[Boot] world built in %d ms" % (Time.get_ticks_msec() - t0))
+	_drop_input()
+	menu = menu_after
+	load_log["ms"] = Time.get_ticks_msec() - t0
+	load_log["gap"] = maxi(load_log["gap"], int((Time.get_ticks_usec() - _drawn_us) / 1000.0))
+	print("[Boot] loading page: %s" % load_log)
 	_log_first_picture(t0)
 	print("[Boot] user data: %s" % OS.get_user_data_dir())
 	if OS.get_user_data_dir().to_upper().begins_with("C:"):
@@ -223,6 +233,91 @@ func _log_first_picture(t0: int) -> void:
 	await RenderingServer.frame_post_draw
 	print("[Boot] load total %.1f s (first picture), %.1f s since the game started" % [
 		(Time.get_ticks_msec() - t0) / 1000.0, Time.get_ticks_msec() / 1000.0])
+
+
+# --- the loading page, alive ------------------------------------------------------
+
+## The world is made on a second thread (nothing of it is in the tree yet) while this one keeps drawing the loading
+## page. No frame of the game passes meanwhile, so nobody ever meets half a world.
+static var load_log := {}               ## the last load: pictures drawn, longest still stretch, whole time (ms)
+static var planted_frozen := true       ## true = build in one go, as before List 8. OFF until l8_loading proves the live page adds under 10%
+var _load_page: Control
+var _load_step := 0                     ## into Start.STEPS; written by the building thread
+var _load_from := 0.0                   ## of the bar: what reading the scripts had filled
+var _drawn_us := 0
+
+
+func _load_begins() -> void:
+	load_log = {"pictures": 0, "gap": 0, "steps": [], "ms": 0}
+	_drawn_us = Time.get_ticks_usec()
+	if planted_frozen or DisplayServer.get_name() == "headless" or Engine.get_write_movie_path() != "":
+		return
+	_load_page = _start_page() as Control
+	if _load_page != null:
+		_load_from = (_load_page.get_node("Mark/Bar") as Node2D).scale.x
+
+
+func _build_alive() -> Node3D:
+	if _load_page == null:
+		return builder.build()
+	var worker := Thread.new()
+	worker.start(builder.build)
+	var watched: Node3D = null
+	while worker.is_alive():
+		if watched == null and builder.world != null:
+			watched = builder.world
+			watched.child_order_changed.connect(_world_grew.bind(watched))
+		_alive()
+		# no pause here: the builder asks the renderer thousands of things and waits for each answer (a 0.5 ms
+		# sleep made the landmarks 3-5 times slower, 2026-12-24)
+		RenderingServer.force_sync()
+	var made: Node3D = worker.wait_to_finish()
+	if watched != null:
+		watched.child_order_changed.disconnect(_world_grew)
+	return made
+
+
+## On the building thread: a piece was put into the world. Only a number is handed over.
+func _world_grew(w: Node3D) -> void:
+	var nm := String(w.get_child(-1).name) if w.get_child_count() > 0 else ""
+	for k in range(_load_step + 1, MenuScreen.START.STEPS.size()):
+		if MenuScreen.START.STEPS[k][0] == nm:
+			_load_step = k
+			return
+
+
+## Into the tree in one go, as ever; the page draws whenever one more piece is ready.
+func _enter_alive() -> void:
+	if _load_page != null:
+		_load_step = MenuScreen.START.STEPS.size() - 1
+		for n in world.get_children():
+			n.ready.connect(_alive, CONNECT_ONE_SHOT)
+			for m in n.get_children():
+				m.ready.connect(_alive, CONNECT_ONE_SHOT)
+	add_child(world)
+
+
+## Draw the loading page now, 30 times a second: at 60 every picture waits for the screen, and the builder with it.
+func _alive() -> void:
+	var now := Time.get_ticks_usec()
+	if _load_page == null or now - _drawn_us < 32000:
+		return
+	var delta := (now - _drawn_us) / 1000000.0
+	load_log["pictures"] += 1
+	load_log["gap"] = maxi(load_log["gap"], int(delta * 1000.0))
+	if load_log["steps"].is_empty() or load_log["steps"][-1][0] != _load_step:
+		load_log["steps"].append([_load_step, Time.get_ticks_msec()])
+	_drawn_us = now
+	MenuScreen.START.roll(_load_page, lerpf(_load_from, 1.0, MenuScreen.START.STEPS[_load_step][1]), _load_step, delta)
+	DisplayServer.force_process_and_drop_events()
+	RenderingServer.force_draw(true, delta)
+
+
+## What was pressed while the page was up reaches nobody.
+func _drop_input() -> void:
+	get_viewport().set_disable_input(true)
+	Input.flush_buffered_events()
+	get_viewport().set_disable_input(false)
 
 
 # --- world ---------------------------------------------------------------------
@@ -643,6 +738,8 @@ func reload_with_loading(what: String) -> void:
 	_refresh_overlay()
 	if not free_mouse and not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _start_page() == null:
+		MenuScreen.START.hang(get_tree(), MenuScreen.START.page())
 	for i in 2:                      # let the loading screen reach the window before the long build
 		await get_tree().process_frame
 	get_tree().paused = false
@@ -878,7 +975,7 @@ func _open_menu(m: String, from: String) -> void:
 
 ## The Settings menu: [label, value shown]; the last row is "Back". The headings
 ## stand over the row with that number.
-const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 12: "Sound", 13: "Driving"}
+const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 13: "Sound", 14: "Driving"}
 
 func _settings_rows() -> Array:
 	var s := settings
@@ -894,6 +991,7 @@ func _settings_rows() -> Array:
 		["Fullscreen", "On" if s.fullscreen else "Off"],
 		["Mouse sensitivity", "%.2f" % mouse_sens],
 		["Controller sensitivity", "%.2f" % s.pad_sens],
+		["Gear lever sensitivity", "%.2f" % s.gear_sens],
 		["Up and down look", "Inverted" if s.invert_y else "Normal"],
 		["Volume", "%d %%" % roundi(s.volume * 100.0)],
 		["Bessi's gears", "Manual" if s.manual_gears else "Automatic"],
@@ -933,12 +1031,14 @@ func _settings_adjust(row: int, dir: int) -> void:
 			s.pad_sens = clampf(snappedf(s.pad_sens + dir * 0.1, 0.1), 0.4, 2.5)
 			_look_settings()
 		11:
+			s.gear_sens = clampf(snappedf(s.gear_sens + dir * 0.1, 0.1), 0.3, 2.5)
+		12:
 			s.invert_y = not s.invert_y
 			_look_settings()
-		12:
+		13:
 			s.volume = clampf(snappedf(s.volume + dir * 0.1, 0.1), 0.0, 1.0)
 			s.apply_sound()
-		13:
+		14:
 			s.manual_gears = not s.manual_gears
 			if camper != null:
 				camper.gearbox.set_manual(s.manual_gears, false)

@@ -75,6 +75,9 @@ var held: Carryable = null             ## item in this player's hands
 var paper_map: PaperMap = null         ## injected by this player's HUD
 var _map_zoom_held := 0.0
 var map_open := false
+const MAP_LOOK_M := 4.0                ## your partner this near: you can look at the map in their hands
+var _map_sheet: Node3D = null          ## the open map in my hands, as the others see it
+var _map_vp: SubViewport = null
 var maze_plan: MazePlan = null         ## the barn maze's plan (round 3), injected by the HUD
 var plan_open := false
 var _plan_t := 0.0                     ## s since the plan was opened
@@ -547,7 +550,10 @@ func _process(delta: float) -> void:
 		if plan_open and maze_plan != null:
 			maze_plan.move_cursor(dev.cursor_delta(delta))
 		elif map_open and paper_map != null:
-			paper_map.move_cursor(dev.cursor_delta(delta))
+			if dev.kind == InputDevice.Kind.PAD:
+				paper_map.pan(dev.cursor_delta(delta))
+			else:
+				paper_map.move_cursor(dev.cursor_delta(delta))
 		elif wheel_open:
 			_wheel_point(delta)
 		elif taken_hold <= 0.0:
@@ -980,7 +986,7 @@ func _scan() -> void:
 	for sc in skipped:
 		ray.remove_exception(sc)
 	if text == "" and snatch != null:
-		text = "[%s]  Take the map off P%d" % [dev.glyph("interact"), snatch.index + 1]
+		text = "[%s]  Take the map off P%d\n[%s]  Look at the map" % [dev.glyph("interact"), snatch.index + 1, dev.glyph("map")]
 	if text == "" and _near_upset_van() != null:
 		text = "[%s]  Right the van" % dev.glyph("recover")
 	if text == "":
@@ -2209,14 +2215,67 @@ func _update_map() -> void:
 	# the same key puts the maze's plan away: it mustn't open the map as well
 	if paper_map == null or plan_open:
 		return
+	if not paper_map.homed:
+		paper_map.go_home(index)
 	if dev.just_pressed("map"):
 		var ms := paper_map.state
-		if not map_open and ms != null and ms.holder != index:
+		var from := _map_partner() if ms != null and ms.holder != index else null
+		if not map_open and ms != null and ms.holder != index and from == null:
 			say(ms.who_has_it(index), 3.0)
 			return
+		if not map_open and from != null and from.map_open and from.paper_map != null:
+			paper_map.copy_view(from.paper_map)
 		set_map_open(not map_open and can_read_map())
+		paper_map.looking = map_open and from != null
+	elif map_open and paper_map.looking and _map_partner(1.5) == null:
+		set_map_open(false)      # they walked off with it
 	elif map_open and not can_read_map():
 		set_map_open(false)      # the van pulled away: fold it up
+
+
+## Your partner, if they have the map and stand (or sit) near enough to look over their shoulder.
+func _map_partner(extra := 0.0) -> PlayerRig:
+	for n in get_tree().get_nodes_in_group("player"):
+		var o := n as PlayerRig
+		if o != self and o.index == paper_map.state.holder and o.head.global_position.distance_to(head.global_position) < MAP_LOOK_M + extra:
+			return o
+	return null
+
+
+## The open map as a sheet of paper in my hands, the same picture on both sides.
+func _show_map_in_hands(on: bool) -> void:
+	if on and _map_sheet == null:
+		_map_vp = SubViewport.new()
+		_map_vp.size = Vector2i(720, 720)
+		_map_vp.disable_3d = true
+		add_child(_map_vp)
+		var copy := PaperMap.new()
+		copy.in_hands_of = paper_map
+		copy.bind(paper_map.state)
+		_map_vp.add_child(copy)
+		copy.visible = true
+		_map_sheet = Node3D.new()
+		head.get_parent().add_child(_map_sheet)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.86, 0.86, 0.86)
+		mat.albedo_texture = _map_vp.get_texture()
+		for back in 2:
+			var side := MeshInstance3D.new()
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.62, 0.62)
+			side.mesh = quad
+			side.material_override = mat
+			side.layers = 1 << (1 + index)      # my own view has the big one
+			side.rotation.y = PI * back
+			_map_sheet.add_child(side)
+	if _map_sheet == null:
+		return
+	_map_sheet.visible = on
+	_map_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		_map_sheet.position = head.position + Vector3(0, -0.40, -0.56)
+		_map_sheet.rotation.x = -0.6
 
 
 func set_map_open(open: bool) -> void:
@@ -2226,6 +2285,10 @@ func set_map_open(open: bool) -> void:
 	if paper_map != null:
 		paper_map.put_away_key = dev.glyph("map") if dev != null else "M"
 		paper_map.visible = open
+		paper_map.grabbed = false
+		if not open:
+			paper_map.looking = false
+		_show_map_in_hands(open and paper_map.state != null and paper_map.state.holder == index)
 		paper_map.queue_redraw()
 	if open and prompt_text != "":
 		prompt_text = ""
@@ -2233,7 +2296,18 @@ func set_map_open(open: bool) -> void:
 
 
 func _map_controls() -> void:
-	if dev.just_pressed("map_place"):
+	# the left button held drags the paper, a click of it pins; a pad's A pins at once
+	var mouse := dev.kind == InputDevice.Kind.KBM or (dev is RemoteInput and dev.held("throw") and dev.held("map_place"))
+	var pins := false
+	if paper_map.grabbed:
+		if not dev.held("map_place"):
+			pins = paper_map.let_go()
+	elif dev.just_pressed("map_place"):
+		if mouse:
+			paper_map.grab()
+		else:
+			pins = true
+	if pins:
 		if paper_map.place_stamp():
 			Sfx.play3d("stamp", head.global_position, -2.0)
 		else:
@@ -2250,6 +2324,11 @@ func _map_controls() -> void:
 	_map_zoom_held = _map_zoom_held + get_physics_process_delta_time() if way != 0.0 else 0.0
 	if _map_zoom_held > 0.3 and not (Plant.on("pad_no_zoom") and index == 1):
 		paper_map.zoom_by(pow(3.0, way * get_physics_process_delta_time()))
+	# the pad's triggers zoom too, but not the driver's: those are the pedals
+	if dev.kind == InputDevice.Kind.PAD and seat_role != "driver":
+		var squeeze := dev.throttle() - dev.brake()
+		if absf(squeeze) > 0.1:
+			paper_map.zoom_by(pow(4.0, squeeze * get_physics_process_delta_time()))
 	if dev.just_pressed("map_next"):
 		paper_map.cycle_stamp(1)
 		Sfx.play3d("tick", head.global_position, -8.0)

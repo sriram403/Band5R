@@ -290,6 +290,7 @@ const DRIVER := [
 	["Indicate left, right", [",", "."], ["D-pad left", "D-pad right"]], ["Hazard lights", [",", "+", "."], ["Button"]],
 	["Manual: next gear up, down", ["Wheel"], ["RB", "LB"]], ["Manual: that gear", ["1", "2", "3", "4", "R"], []],
 	["Manual: move the lever", ["G", "+", "Mouse"], ["RB + right stick"]],
+	["Automatic on or off", ["AUTO button"], ["AUTO button"]],
 ]
 const BOTH := [
 	["Map", ["M"], ["D-pad down"]], ["Phone", ["P"], ["D-pad right"]],

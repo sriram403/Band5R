@@ -167,3 +167,13 @@ In their words, shortened: some cars and trucks float; some trucks or tractors d
 every car standing on the road should obey, and move left and right too, not only back and forth; polish the driving a little further on all
 aspects; the stone and the throwing at the fuel station must be obvious; the hand at the wheel brace looks like a right hand on the left side;
 both players should have a character like the NPCs have; bins on the way and near puzzles for punctured tyres and waste, a choice, never a must.
+
+## List 8, 2026-12-24, their play after List 7 (20 min)
+In their words, shortened: loading looks stuck at "building the world", show that it still loads, no tricks. Gears: too sensitive, a setting;
+AUTO a button, not a gear; holding G shows the lever in a small window bottom left. Oncoming cars overtake too, some without an indicator.
+Brake suddenly; a disc brake set from a store, wheel by wheel. The van left on the road: a car comes, honks; an arrogant one may hit it.
+The flat at the town fuel station hung flat, not upright. The fuel can floats when poured from another side. The tape needs a clear home inside
+the van, with an icon. Far over the limit: more arrogant drivers. Show where the jack goes. Progress while hanging the flat.
+Map: drag, zoom, clear icons, windmill, places I passed look familiar, opens on my or P2's home; I see it when my partner has it.
+Waves "not working" and unclear, a clear UI in front of a car. Snow barely drivable, all skidding, but able to get back to the road.
+The brake-testing truck must not wait for us, it comes naturally. Heads follow the partner; some drivers look at people and puzzles.

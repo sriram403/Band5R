@@ -40,6 +40,14 @@ const BEEN_M := 32.0
 const BEEN_N := 125
 const BEEN_OPEN_M := 45.0
 var been := {}
+const VISIT_SQ := 2               ## been within this many squares of a place = been there
+## The story's step -> the landmark it is about.
+const GOALS := {"read_letter": "homestead", "to_windmill": "windmill", "windmill": "windmill", "napin": "windmill",
+	"choose_road": "gas_station", "refuel": "gas_station", "pump_road": "facility", "coolant": "facility",
+	"to_bridge": "bridge", "bridge": "bridge", "to_tower": "coast_tower", "tower": "coast_tower",
+	"to_beach": "beach", "photo": "beach", "roses": "roses", "naresh": "roses", "village": "fishing_village",
+	"salt_pans": "salt_pans", "end_f3": "salt_pans", "end_f4": "estuary_bridge", "swing": "estuary_bridge",
+	"end_f5": "tunnel", "tunnel": "tunnel", "end_f6": "radio_mast", "mast": "radio_mast", "drive_home": "naresh_home"}
 const CLOUD_N := 200              ## the cloud's own little picture, 20 m a dot; 255 = clear
 var _open := PackedByteArray()
 var _opened := {}                 ## what is cut out of the cloud already
@@ -66,14 +74,14 @@ func setup(b: LevelBuilder) -> void:
 		lakes.append({"pos": Vector2(c.x, c.z), "r": Landscape.pond_water_radius(float(pond["radius"])), "revealed": false})
 
 	var marks := [
-		["homestead", "Home", "house"], ["windmill", "Windmill", "windmill"], ["dock", "Mirror Lake", "dock"],
+		["homestead", "P1's home", "home1"], ["windmill", "Windmill", "windmill"], ["dock", "Mirror Lake", "dock"],
 		["billboard", "Billboard", "sign"], ["barn", "Red barn", "barn"], ["lookout", "Lookout", "tower"],
-		["wreck", "Wreck", "wreck"], ["gas_station", "Last Fuel", "fuel"], ["facility", "Water works", "tower"],
+		["wreck", "Wreck", "wreck"], ["gas_station", "Last Fuel", "fuel"], ["facility", "Water works", "tank"],
 		["radio_mast", "Radio mast", "mast"], ["bridge", "Old bridge", "bridge"], ["roses", "Bessi", "roses"],
-		["p2_home", "P2's home", "house"], ["town_fuel", "Town fuel", "fuel"], ["coast_tower", "Coast tower", "tower"],
-		["beach", "Bessi beach", "dock"], ["fishing_village", "Fishing village", "house"],
-		["salt_pans", "Salt pans", "sign"], ["estuary_bridge", "Estuary bridge", "span"],
-		["tunnel", "Rail tunnel", "sign"], ["naresh_home", "Naresh's home", "house"],
+		["p2_home", "P2's home", "home2"], ["town_fuel", "Town fuel", "fuel"], ["coast_tower", "Coast tower", "tower"],
+		["beach", "Bessi beach", "beach"], ["fishing_village", "Fishing village", "boat"],
+		["salt_pans", "Salt pans", "salt"], ["estuary_bridge", "Estuary bridge", "span"],
+		["tunnel", "Rail tunnel", "tunnel"], ["naresh_home", "Naresh's home", "house"],
 		["end_tower", "Watchtower", "tower"],
 	]
 	for m in marks:
@@ -88,6 +96,7 @@ func setup(b: LevelBuilder) -> void:
 	reveal_around(Vector2(b.poi["homestead"].x, b.poi["homestead"].z), 90.0)
 	_reveal_road("home_lane")
 	_reveal_landmark("windmill")
+	_reveal_landmark("p2_home")     # everybody knows where their own home is
 
 
 # --- discovery -----------------------------------------------------------------
@@ -176,6 +185,26 @@ func is_revealed(id: String) -> bool:
 		if m["id"] == id:
 			return m["revealed"]
 	return false
+
+
+## Has anybody really been there (not only read about it or seen it from afar)?
+func visited(m: Dictionary) -> bool:
+	if m["id"] == "homestead" or m["id"] == "p2_home":
+		return true
+	var c := Vector2i((((m["pos"] as Vector2) - BOUNDS.position) / BEEN_M).floor())
+	for y in range(-VISIT_SQ, VISIT_SQ + 1):
+		for x in range(-VISIT_SQ, VISIT_SQ + 1):
+			if been.has(c.x + x + (c.y + y) * BEEN_N):
+				return true
+	return false
+
+
+## The landmark the story is sending the players to now, "" when it is none of them.
+func goal_id() -> String:
+	var st := get_tree().get_first_node_in_group("story") as Story if is_inside_tree() else null
+	if st == null or st.objectives.is_empty():
+		return ""
+	return GOALS.get(String(st.current().get("id", "")), "")
 
 
 func revealed_fraction() -> float:
@@ -329,7 +358,7 @@ func from_dict(d: Dictionary) -> void:
 	for i in mini(lk.size(), lakes.size()):
 		lakes[i]["revealed"] = lk[i]
 	for m in landmarks:
-		m["revealed"] = d.get("landmarks", {}).get(m["id"], m["revealed"])
+		m["revealed"] = d.get("landmarks", {}).get(m["id"], m["revealed"]) or m["id"] == "p2_home"
 	been.clear()                  # an older save has none: the known roads and places are clear all the same
 	for k in d.get("been", []):
 		been[int(k)] = true

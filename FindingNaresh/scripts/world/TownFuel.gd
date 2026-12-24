@@ -13,6 +13,8 @@ extends Node3D
 const Rock = preload("res://scripts/items/Rock.gd")
 
 const Tape = preload("res://scripts/items/TapeRoll.gd")
+const BrakeBox = preload("res://scripts/items/BrakeBox.gd")
+const BRAKES_AT := Vector3(-3.05, 1.195, -9.10)      ## on the first shelf unit's top board, the side facing the door
 
 const FRONT := -6.5              ## z of the shop's glazed front
 const BACK := -12.0
@@ -49,6 +51,7 @@ class Pane:
 
 var can: FuelCan = null          ## the only one, behind the counter
 var tape: Carryable = null       ## on the counter
+var brakes: Carryable = null     ## the box of brake discs, on the first shelf unit
 var broken := false              ## a pane is out
 var door_open := false
 var rocks: Array[Carryable] = []
@@ -411,7 +414,10 @@ func _inside() -> void:
 		add_child(u)
 		u.add_child(Build.solid_box(Vector3(1.7, 1.45, 0.06), white, Vector3(0, 0.725, 0), Vector3.ZERO, "ShelfBack"))
 		for y in [0.18, 0.62, 1.06]:
-			u.add_child(Build.box(Vector3(1.7, 0.03, 0.66), white, Vector3(0, y, 0), Vector3.ZERO, "ShelfBoard"))
+			if y > 1.0:      # the top one carries the brake discs
+				u.add_child(Build.solid_box(Vector3(1.7, 0.03, 0.66), white, Vector3(0, y, 0), Vector3.ZERO, "ShelfBoard"))
+			else:
+				u.add_child(Build.box(Vector3(1.7, 0.03, 0.66), white, Vector3(0, y, 0), Vector3.ZERO, "ShelfBoard"))
 	var tins := [Vector3(-3.95, 0.71, -9.05), Vector3(-3.75, 0.71, -9.15), Vector3(-2.8, 1.15, -9.1), Vector3(-1.3, 0.27, -9.4), Vector3(-0.5, 0.71, -9.55), Vector3(-1.9, 0.12, -8.5)]
 	for i in tins.size():
 		var last := i == tins.size() - 1
@@ -523,6 +529,11 @@ func _items(b) -> void:
 	b.world.add_child(tape)
 	tape.position = transform * TAPE_AT
 	tape.rotation.y = rotation.y + 0.6
+	brakes = BrakeBox.new()
+	brakes.name = "BrakeBox"
+	b.world.add_child(brakes)
+	brakes.position = transform * BRAKES_AT
+	brakes.rotation.y = rotation.y + 0.14
 	# pieces of the broken kerb: three in front of the cracked pane, one inside under its hole, the rest by the bed
 	var spots := [[2.75, -4.55, 1.3], [3.65, -5.35, 1.1], [1.6, -5.2, 1.2], [6.9, -4.7, 1.15], [-6.6, -5.1, 1.1], [3.05, -7.75, 1.2]]
 	for i in spots.size():

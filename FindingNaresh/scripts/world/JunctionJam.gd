@@ -129,6 +129,9 @@ static func open(t: Traffic) -> void:
 		return
 	var j := JunctionJam.new()
 	j.name = "JunctionJam"
+	var heads := DriverHeads.new()
+	heads.name = "DriverHeads"
+	t.add_child(heads)
 	j.traffic = t
 	j.turning = t.turnings[AT]
 	j.process_physics_priority = 20       # after the cars and the players
@@ -695,7 +698,7 @@ func _wave_any(p: PlayerRig, c: TrafficCar, what: int) -> void:
 		return
 	_hand(p, "on" if what == ON else "back", null)
 	var yes := c.wave(what == ON)
-	print("[wave] P%d waves %s %s: %s" % [p.index + 1, c.name, "on" if what == ON else "back", "yes" if yes else "no room yet"])
+	print("[wave] P%d waves %s %s: %s" % [p.index + 1, c.name, "on" if what == ON else "back", "yes" if yes else "no: " + c._why_not(what == ON)])
 
 
 func _pressed(p: PlayerRig, c: TrafficCar) -> void:

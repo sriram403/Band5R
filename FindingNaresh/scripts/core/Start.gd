@@ -7,13 +7,20 @@ extends Node
 const GAME := "res://scenes/Main.tscn"
 const RED := Color(0.86, 0.12, 0.16)
 const LINE := Rect2(74, 330, 300, 4)                  ## where the red mark runs, under the name
-const MARK := 60.0
+const READ_PART := 0.45                                ## of the bar: reading the scripts, then building the world
+const WHEEL_R := 13.0
+## What is being built, and how much of the building is done when it begins (measured 2026-12-24). The name is the
+## world's own child: the bar moves only when that piece really arrives (Boot._world_grew).
+const STEPS := [["", 0.0, "Building the world..."], ["Terrain", 0.10, "Building the world: the hills"],
+	["Trunks", 0.20, "Building the world: the forest"], ["Backdrop", 0.28, "Building the world: the first houses"],
+	["Ghat", 0.40, "Building the world: the mountain road"], ["Bessi", 0.55, "Building the world: the beach"],
+	["FishingVillageR1", 0.65, "Building the world: the fishing village"], ["RailTunnelR4", 0.75, "Building the world: the old tunnel"],
+	["Wind", 0.80, "Building the world: wind and weather"], ["*in", 0.87, "Opening the world..."]]
 
 static var page_ms := 0             ## since the game was started: our page is on the screen
 static var read_ms := 0             ## since the game was started: all scripts read
 
-var _mark: ColorRect
-var _note: Label
+var _page: Control
 var _t := 0.0
 var _done := false
 
@@ -25,8 +32,7 @@ func _ready() -> void:
 		return
 	var p := page()
 	add_child(p)
-	_mark = p.get_node("Mark")
-	_note = p.get_node("Note")
+	_page = p
 	if _for_a_player():
 		# the player's own window at once, not after the loading
 		var s := GameSettings.new()
@@ -80,29 +86,71 @@ static func page() -> Control:
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.add_child(back)
 	words(p)
-	var mark := ColorRect.new()
+	# Drawn once, then only moved, scaled and faded: those reach the screen even while the world is being
+	# built and no frame of the game passes (Boot._alive).
+	var line := ColorRect.new()
+	line.color = Color(0.22, 0.22, 0.24)
+	line.position = LINE.position
+	line.size = LINE.size
+	var mark := Node2D.new()
 	mark.name = "Mark"
-	mark.color = RED
 	mark.position = LINE.position
-	mark.size = Vector2(MARK, LINE.size.y)
+	line.name = "Line"
+	p.add_child(line)
 	p.add_child(mark)
-	var note := Label.new()
+	var bar := Node2D.new()
+	bar.name = "Bar"
+	bar.scale.x = 0.001
+	bar.draw.connect(func() -> void: bar.draw_rect(Rect2(Vector2.ZERO, LINE.size), RED))
+	mark.add_child(bar)
+	var wheel := Node2D.new()              # one of the van's, rolling along the line
+	wheel.name = "Wheel"
+	wheel.position = Vector2(0, -WHEEL_R)
+	wheel.draw.connect(func() -> void:
+		var pale := Color(0.96, 0.96, 0.97)
+		wheel.draw_arc(Vector2.ZERO, WHEEL_R - 2.0, 0.0, TAU, 40, pale, 4.0, true)
+		wheel.draw_circle(Vector2.ZERO, 3.0, pale)
+		for k in 5:
+			wheel.draw_line(Vector2.ZERO, Vector2.from_angle(TAU * k / 5.0) * (WHEEL_R - 3.0), pale, 1.6, true))
+	mark.add_child(wheel)
+	var note := Control.new()
 	note.name = "Note"
-	note.text = "Loading..."
 	note.position = Vector2(74, 350)
-	note.add_theme_font_override("font", face(400))
-	note.add_theme_font_size_override("font_size", 22)
-	note.add_theme_color_override("font_color", Color(0.74, 0.75, 0.78))
 	p.add_child(note)
+	var says := ["Loading..."]
+	for st in STEPS:
+		says.append(st[2])
+	for k in says.size():
+		var l := Label.new()
+		l.text = says[k]
+		l.add_theme_font_override("font", face(400))
+		l.add_theme_font_size_override("font_size", 22)
+		l.add_theme_color_override("font_color", Color(0.74, 0.75, 0.78))
+		l.modulate.a = 1.0 if k == 0 else 0.0
+		note.add_child(l)
 	return p
 
 
+## One picture's worth of life: the wheel turns, the bar goes up to what is really done (0..1), the words of
+## step `says` show (-1: "Loading...").
+static func roll(p: Control, done: float, says: int, delta: float) -> void:
+	var bar := p.get_node("Mark/Bar") as Node2D
+	var wheel := p.get_node("Mark/Wheel") as Node2D
+	bar.scale.x = maxf(bar.scale.x, lerpf(bar.scale.x, done, 1.0 - exp(-delta * 8.0)))
+	wheel.position.x = LINE.size.x * bar.scale.x
+	wheel.rotation = fmod(wheel.rotation + delta * 4.0, TAU)
+	var note := p.get_node("Note")
+	for k in note.get_child_count():
+		(note.get_child(k) as CanvasItem).modulate.a = 1.0 if k == says + 1 else 0.0
+
+
 func _process(delta: float) -> void:
-	if _done or _mark == null:
+	if _done or _page == null:
 		return
 	_t += delta
-	_mark.position.x = LINE.position.x + (LINE.size.x - MARK) * (0.5 - 0.5 * cos(_t * 2.5))
-	var st := ResourceLoader.load_threaded_get_status(GAME)
+	var got := []
+	var st := ResourceLoader.load_threaded_get_status(GAME, got)
+	roll(_page, READ_PART * (float(got[0]) if got.size() > 0 else 0.0), -1, delta)
 	if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
 	_done = true
@@ -114,10 +162,7 @@ func _process(delta: float) -> void:
 		game = load(GAME)
 	read_ms = Time.get_ticks_msec()
 	print("[Start] scripts read %.1f s after the start" % (read_ms / 1000.0))
-	# the world is built in one go: this last picture stays on the screen until the title is there
-	_mark.position = LINE.position
-	_mark.size.x = LINE.size.x
-	_note.text = "Building the world..."
+	roll(_page, READ_PART, 0, delta)
 	if not planted_gone:
 		_stay()
 	for i in 2:
@@ -131,9 +176,16 @@ const STAYS := "StartPageStays"
 static var planted_gone := false     ## test only: the page goes with its scene, as before List 6
 
 func _stay() -> void:
+	hang(get_tree(), _page)
+
+
+static func hang(tree: SceneTree, p: Control) -> void:
 	var over := CanvasLayer.new()
 	over.name = STAYS
 	over.layer = 128
 	over.process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().root.add_child(over)
-	_mark.get_parent().reparent(over, false)
+	tree.root.add_child(over)
+	if p.get_parent() != null:
+		p.reparent(over, false)
+	else:
+		over.add_child(p)

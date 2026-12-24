@@ -163,7 +163,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 			"odometer": c.odometer, "leak": c.coolant_leak, "lockout": c.heat_lockout,
 			"headlights": c.headlights_on, "tarp": c.attack.tarped, "coolant_added": c.coolant_added, "coolant": c.coolant,
 			"park_brake": c.parking_brake, "tyre_flat": c.tyre_flat, "wheel_off": c.wheel_off, "nuts_found": c.nuts_found,
-			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
+			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "brakes": c.brakes.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
 			"spare_available": c.spare_available, "door_locks": c.door_locks.to_dict(),
 			"boiled_dry": c.boiled_dry, "marks": [] if Plant.on("marks_unsaved") else c.marks.duplicate(true),
 		},
@@ -266,6 +266,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	c.boiled_dry = bool(cd.get("boiled_dry", false))
 	c.set_marks((cd.get("marks", []) as Array).duplicate(true))
 	c.tyre.from_dict(cd.get("tyre", {}), c.tyre_stage)
+	c.brakes.from_dict(cd.get("brakes", {}))
 	c.set_headlights(bool(cd.get("headlights", false)))
 	c.attack.set_tarp(bool(cd.get("tarp", false)))
 	c.snap_visuals()
@@ -320,7 +321,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	for e in d.get("items", []):
 		saved[e["name"]] = e
 	for n in boot.get_tree().get_nodes_in_group("carryable"):
-		if not saved.has(String(n.name)):
+		if not saved.has(String(n.name)) and (cd.has("brakes") or n.kind != "brake_kit"):      # a save from before the discs: they lie in the shop
 			n.queue_free()
 	for e in d.get("items", []):
 		var it := world.find_child(e["name"], true, false) as Carryable
@@ -459,6 +460,8 @@ static func _make_item(e: Dictionary) -> Carryable:
 			return preload("res://scripts/items/WheelBrace.gd").new()
 		"batteries":
 			return BatteryPack.new()
+		"brake_kit":
+			return preload("res://scripts/items/BrakeBox.gd").new()
 	return null
 
 

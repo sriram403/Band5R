@@ -7,8 +7,8 @@ extends Carryable
 ## shows the petrol inside.
 ##
 ## Pouring (the user, 2026-12-23): first the cap comes off and hangs on its
-## strap. Into the van it is held along the flank, broad side to whoever pours,
-## and tips further as it empties; under a tap it is held up with its open neck
+## strap. Into the van its lip rests just over the filler, the can out from the flank on
+## the pourer's side wherever they stand (List 8), and it tips further as it empties; under a tap it is held up with its open neck
 ## below the spout. The petrol is seen running from the one mouth into the other
 ## and the bar in its side moves. Let go: upright, cap back on.
 
@@ -19,7 +19,9 @@ const KG_PER_L := 0.8
 const SPOUT_TIP := Vector3(-0.161, 0.546, 0) ## the neck's mouth, in the can's own frame ...
 const NECK := Vector3(-0.454, 0.891, 0)      ## ... and the way it points
 const TILT_FULL := 68.0                      ## degrees over when it starts to run ...
-const TILT_EMPTY := 108.0                    ## ... and for the last drop
+const TILT_EMPTY := 96.0                     ## ... and for the last drop (further, its shoulder is in the flank)
+const POUR_REACH := 1.7                      ## m from the filler, along the ground: further off no arm gets it there
+const POUR_SIDE := 30.0                      ## degrees it stands off to the pourer's side, seen from above
 const TILT_FILL := -16.0                     ## under a tap: leaning back, the mouth up
 const LIFT_S := 0.42                         ## s from the button to the first petrol: cap off, can in place
 const CAP_S := 0.28                          ## s for the cap to come off or go back on
@@ -41,6 +43,10 @@ var _ask_s := 0.0                ## ... for this many s
 var _tap: Node3D = null          ## the tap it is held under, and where the spout ends in its frame
 var _tap_at := Vector3.ZERO
 var _van: Camper = null          ## the van being poured into
+var _placing := false            ## the arms put it at the filler: driven there, touching nothing
+var _from := Transform3D()       ## where that began
+var _side := -1.0                ## the pourer stands towards the van's front (-1) or rear (1) ...
+var _angle := -POUR_SIDE         ## ... and the can follows, degrees
 
 
 static func create(fill := CAPACITY) -> FuelCan:
@@ -103,7 +109,7 @@ func pouring_out() -> bool:
 ## Pour up to `amount` litres out; returns how much actually came out.
 func pour(amount: float) -> float:
 	if not holders.is_empty() and not two_handed and _pour_s < LIFT_S:
-		return 0.0               # still being lifted to the neck
+		return 0.0               # still being lifted to the neck, or out of reach of it
 	var out := minf(amount, litres)
 	litres -= out
 	_update_mass()
@@ -131,6 +137,9 @@ func _physics_process(delta: float) -> void:
 	var at_filler := pouring and not holders.is_empty()
 	if at_filler or (_ask_t > 0.0 and _tap == null):
 		_van = _near_van()
+	if not two_handed and at_filler and _van != null and not reaches(_van, holders[0]):
+		at_filler = false
+	_place(at_filler and not two_handed and _van != null, delta)
 	if at_filler:
 		_pour_s += delta
 	else:
@@ -140,6 +149,51 @@ func _physics_process(delta: float) -> void:
 		_tip = move_toward(_tip, 1.0 if tipped else 0.0, delta / 0.40)
 		_phase += delta * (2.0 + minf(linear_velocity.length(), 5.0) * 1.3)
 	super._physics_process(delta)
+	if _placing and not holders.is_empty():
+		_drive(delta)
+
+
+## Can `p` hold a can to this van's filler from where they stand: on its side of the van, an arm and a can away?
+static func reaches(van: Camper, p: Node3D) -> bool:
+	var at := van._body_root.global_transform.affine_inverse() * p.global_position
+	var f := van._body_root.global_transform.affine_inverse() * van.filler_point()
+	return at.x < f.x and Vector2(at.x - f.x, at.z - f.z).length() < POUR_REACH
+
+
+## Into the arms' way to the filler, or out of it (then it is carried as ever, and solid again).
+func _place(on: bool, delta: float) -> void:
+	if on:
+		var b := _van._body_root.global_transform
+		var to: Vector3 = b.basis.inverse() * ((holders[0] as Node3D).global_position - _van.filler_point())
+		var bearing := rad_to_deg(atan2(to.z, -to.x))      # 0 straight out of the flank, + towards the rear
+		if absf(bearing) > 12.0:
+			_side = signf(bearing)
+		_angle = move_toward(_angle, POUR_SIDE * _side, delta * 180.0) if _placing else POUR_SIDE * _side
+	if on == _placing:
+		return
+	_placing = on
+	if on:
+		_from = global_transform.orthonormalized()
+		collision_layer = 0
+		collision_mask = 0
+	elif stowed_in == null:
+		_solid()
+		linear_velocity = linear_velocity.limit_length(3.0)
+		angular_velocity = Vector3.ZERO
+
+
+func release(p) -> void:
+	super.release(p)
+	if holders.is_empty():
+		_place(false, 0.0)
+
+
+## Exactly there each tick: weight and lag are for carrying, a can that hangs behind misses the hole.
+func _drive(delta: float) -> void:
+	linear_velocity = (_hold_target(holders[0]) - global_position) / delta - get_gravity() * delta
+	var turn := (_hold_basis(0.0) * global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var ang := wrapf(turn.get_angle(), -PI, PI)
+	angular_velocity = turn.get_axis() * ang / delta if absf(ang) > 0.0001 else Vector3.ZERO
 
 
 func _process(delta: float) -> void:
@@ -174,9 +228,12 @@ static func lay(rod: MeshInstance3D, a: Vector3, b: Vector3, w := 1.0) -> void:
 	rod.transform = Transform3D(Basis(x * w, y * l, x.cross(y) * w), (a + b) * 0.5)
 
 
-## Where petrol leaves it: the low edge of the tipped mouth.
+const LIP := Vector3(-0.184, 0.534, 0)       ## the low edge of the tipped mouth
+
+
+## Where petrol leaves it.
 func _lip() -> Vector3:
-	return global_transform * (SPOUT_TIP + Vector3(-0.891, -0.454, 0) * 0.026)
+	return global_transform * LIP
 
 
 ## From the one mouth into the other: out over the lip, then falling, wavering a little.
@@ -193,7 +250,7 @@ func _draw_stream() -> void:
 		on = Vector2(a.x - b.x, a.z - b.z).length() < 0.05 and a.y > b.y and a.y - b.y < 0.6
 	elif on and _van != null and is_instance_valid(_van):
 		a = _lip()
-		b = _van.filler_point() + Vector3.UP * 0.008
+		b = _van.filler_point() - Vector3.UP * 0.004
 		on = a.distance_to(b) < 0.6
 	else:
 		on = false
@@ -218,17 +275,21 @@ func _near_van() -> Camper:
 	return null
 
 
-## At the filler: along the van's flank, broad side to whoever pours, further over the emptier it is.
+## At the filler: out from the flank on the pourer's side, further over the emptier it is.
 ## Under a tap: broad side to whoever fills it, leaning back so the mouth looks up.
 func _pour_basis() -> Basis:
 	if _tap != null:
 		var z := _tap.global_basis.z.normalized()
 		return Basis(Vector3.UP.cross(z), Vector3.UP, z) * Basis(Vector3.BACK, deg_to_rad(TILT_FILL))
-	var ahead := -_van.global_transform.basis.z
-	ahead.y = 0.0
-	ahead = ahead.normalized()
 	var tilt := lerpf(TILT_EMPTY, TILT_FULL, clampf(litres / CAPACITY, 0.0, 1.0)) + sin(_phase * 2.2) * 1.4
-	return Basis(ahead, Vector3.UP, ahead.cross(Vector3.UP)) * Basis(Vector3.BACK, deg_to_rad(tilt))
+	var a := deg_to_rad(_angle)
+	var away := Vector3(-cos(a), 0.0, sin(a))
+	return _van._body_root.global_basis.orthonormalized() * Basis(away, Vector3.UP, away.cross(Vector3.UP)) * Basis(Vector3.BACK, deg_to_rad(tilt))
+
+
+## 0 where the arms took it .. 1 at the filler.
+func _lift_k() -> float:
+	return smoothstep(0.0, LIFT_S - 0.06, _pour_s)
 
 
 func _placed() -> bool:
@@ -244,16 +305,22 @@ func _hold_target(p) -> Vector3:
 		# it sinks a little as it gets heavy
 		var under := _tap.to_global(_tap_at) + Vector3.DOWN * (0.13 + 0.05 * clampf(litres / CAPACITY, 0.0, 1.0))
 		return under - _pour_basis() * SPOUT_TIP
-	if not pouring:
-		return super._hold_target(p)
-	var out := -_van.global_transform.basis.x
-	var mouth := _van.filler_point() + out * 0.13 + Vector3.UP * 0.23
-	return mouth - _pour_basis() * SPOUT_TIP
+	if not _placing:
+		# out of reach it stays in the hands (the holder's own point for a pouring thing is at the filler)
+		var was := pouring
+		pouring = false
+		var at := super._hold_target(p)
+		pouring = was
+		return at
+	var lip := _van.filler_point() + _van._body_root.global_basis.orthonormalized() * Vector3(-0.020, 0.034, 0.0)
+	return _from.origin.lerp(lip - _pour_basis() * LIP, _lift_k())
 
 
 func _hold_basis(yaw: float) -> Basis:
 	if two_handed:
 		return super._hold_basis(yaw)
+	if _placing:
+		return Basis(_from.basis.get_rotation_quaternion().slerp(_pour_basis().get_rotation_quaternion(), _lift_k()))
 	# carried: an empty one swings, a full one barely moves
 	var sway := deg_to_rad(lerpf(8.0, 2.0, heaviness())) * clampf(linear_velocity.length() / 3.0, 0.0, 1.0)
 	var carry := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, sin(_phase) * sway)

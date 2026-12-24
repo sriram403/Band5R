@@ -1,16 +1,16 @@
 class_name Gearbox
 extends Node3D
-## Bessi's gear lever (List 6 no. 14). In automatic (the lever stands in A) it does nothing at all to the driving.
+## Bessi's gear lever (List 6 no. 14). In automatic (its own AUTO button, never a place of the
+## lever: the user, List 8) the lever rests in neutral and does nothing at all to the driving.
 ## In manual the lever is moved through its gate by a hand (mouse, right stick) or by the shortcuts; what counts is
 ## where the lever is, not which key was pressed. Camper.drive_forces asks drive() for the pull and `drag`.
 ## The clutch works by itself: the pull breaks while the lever travels and a moment after.
 
 const R := -1
 const N := 0
-const A := 5                       ## the lever's place for automatic
 ## The gate: x across (left, middle, right), y forward.
-const GATE := {1: Vector2(-1, 1), 2: Vector2(-1, -1), 3: Vector2(0, 1), 4: Vector2(0, -1), A: Vector2(1, 1), R: Vector2(1, -1), N: Vector2.ZERO}
-const NAMES := {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", A: "automatic", R: "reverse", N: "neutral"}
+const GATE := {1: Vector2(-1, 1), 2: Vector2(-1, -1), 3: Vector2(0, 1), 4: Vector2(0, -1), R: Vector2(1, -1), N: Vector2.ZERO}
+const NAMES := {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", R: "reverse", N: "neutral"}
 
 const TOP := {R: 4.5, 1: 5.6, 2: 10.0, 3: 15.0, 4: 22.0}              ## m/s at the red line
 ## engine_force at best revs. It works on each of the two driven wheels, so the van gets twice this in N
@@ -23,20 +23,24 @@ const LUG := 0.15                  ## revs below which 3rd and 4th labour
 const LUG_STALL := 2.6             ## s of labouring with the foot down until it dies
 const CLUTCH := 0.14               ## s after the lever is home until it pulls again
 const LEVER_SPEED := 14.0          ## gate units a second when a shortcut moves it
-const HAND := 4.0                  ## gate units per radian of look
+const HAND := 1.8                  ## gate units per radian of mouse at gear sensitivity 1: a step is about 250 px
+const SLOT := 0.45                 ## this far forward or back it is in a slot: no more sideways
+const LEFT := -0.4                 ## across: left of this is the 1-2 slot, right of RIGHT is reverse
+const RIGHT := 0.7
+const NO_REVERSE := 2.5            ## m/s forward: a hand cannot reach the reverse slot at all
 const ROLLS_ON := 0.8              ## m/s forward: too fast for reverse
 
 var manual := false
 var gear := N                      ## R, N, 1..4: the gear that is in
 var drag := 0.0                    ## engine braking this tick
 var rev := 0.0                     ## 0 stopped, IDLE, 1 red line, above = screaming
-var lever := Vector2(1, 1)         ## where it stands in the gate
+var lever := Vector2.ZERO          ## where it stands in the gate
 var hand_by: PlayerRig = null
 var grinds := 0
 var stalls := 0
 
 var _c: Camper
-var _want := A                     ## where a shortcut (or the stick) is moving it; NONE = the hand has it
+var _want := N                     ## where a shortcut (or the stick) is moving it; NONE = the hand has it
 const NONE := 99
 var _cut := 0.0
 var _rev_want := 0.0
@@ -46,7 +50,10 @@ var _still_t := 0.0
 var _grip := ""                    ## the action that keeps the hand on
 var _rb_used := true
 var _asked := false
-var _left_a := false               ## in manual the lever has been out of A: pushed back in, it is automatic again
+var _flow := Vector2.ZERO          ## which way the hand has been going lately
+var _aimed := false                ## it was moved sideways on purpose: it waits in front of that slot
+var _seen := Vector2.ZERO          ## the lever as drawn: smooth, and never across the plate between two slots
+var _held_t := 0.0
 var _pivot: Node3D
 var _grind: AudioStreamPlayer3D
 
@@ -75,10 +82,12 @@ func setup(c: Camper) -> void:
 	var sx := 0.16 * tan(0.24)
 	var sz := 0.16 * tan(0.28)
 	t.add_child(Build.box(Vector3(sx * 2.0 + 0.012, 0.004, 0.012), black, Vector3(0, 0.0045, 0), Vector3.ZERO, "Slot"))
-	for g: int in [1, 2, 3, 4, A, R]:
+	for g: int in [1, 2, 3, 4, R]:
 		var at: Vector2 = GATE[g]
 		if at.y > 0.0:
 			t.add_child(Build.box(Vector3(0.012, 0.0036, sz * 2.0 + 0.012), black, Vector3(at.x * sx, 0.0045, 0), Vector3.ZERO, "Slot"))
+		elif g == R:
+			t.add_child(Build.box(Vector3(0.012, 0.0036, sz + 0.006), black, Vector3(at.x * sx, 0.0045, sz * 0.5), Vector3.ZERO, "Slot"))
 		cab.call("_text", t, _short(g), Vector3(at.x * (sx + 0.022), 0.006, -at.y * (sz + 0.024)), 0.034, Color(0.05, 0.05, 0.05))
 		(t.get_child(-1) as Label3D).rotation_degrees.x = -90.0
 	_pivot = Node3D.new()
@@ -95,17 +104,20 @@ func setup(c: Camper) -> void:
 	h.add_child(Build.cyl(0.034, 0.012, m, Vector3(0, 0.016, 0), Vector3.ZERO, 20, "Top"))
 	h.add_child(Build.box(Vector3(0.032, 0.001, 0.0028), black, Vector3(0, 0.0226, 0), Vector3.ZERO, "Pattern"))
 	for x: float in [-1.0, 0.0, 1.0]:
-		h.add_child(Build.box(Vector3(0.0028, 0.0012, 0.022), black, Vector3(x * 0.015, 0.0226, 0), Vector3.ZERO, "Pattern"))
-	for g: int in [1, 2, 3, 4, A, R]:
+		var half := x > 0.0          # reverse only: nothing in front of it
+		h.add_child(Build.box(Vector3(0.0028, 0.0012, 0.011 if half else 0.022), black, Vector3(x * 0.015, 0.0226, 0.0055 if half else 0.0), Vector3.ZERO, "Pattern"))
+	for g: int in [1, 2, 3, 4, R]:
 		var at: Vector2 = GATE[g]
 		cab.call("_text", h, _short(g), Vector3(at.x * 0.015, 0.0232, -at.y * 0.019), 0.014, Color(0.05, 0.05, 0.05))
 		(h.get_child(-1) as Label3D).rotation_degrees.x = -90.0
-	# the simple way back and forth: a button behind the lever, its strip lit in automatic
+	# automatic and back, the only way: a button behind the lever, its strip lit in automatic
 	var flat := Node3D.new()
 	flat.position = Vector3(0, 0.0, 0.158)
 	flat.rotation_degrees.x = -90.0
 	t.add_child(flat)
 	cab.call("_button", flat, "gear_mode", "AUTO", "", Vector3.ZERO, Color(0.045, 0.045, 0.05))
+	# looked at, it lights red: in white its name was washed out
+	((cab.get("buttons") as Array).back().get_meta("mat") as StandardMaterial3D).emission = Color(0.86, 0.10, 0.10)
 	# the rev counter, a pod on the dash left of the dials
 	var pod := Node3D.new()
 	pod.name = "RevCounter"
@@ -129,7 +141,7 @@ func setup(c: Camper) -> void:
 
 
 func _short(g: int) -> String:
-	return "A" if g == A else ("R" if g == R else str(g))
+	return "R" if g == R else str(g)
 
 
 func _rev_angle(r: float) -> float:
@@ -167,17 +179,16 @@ func _settings() -> GameSettings:
 
 
 func set_manual(on: bool, keep := true) -> void:
-	if on == manual:
+	if on == manual or (keep and not on and hand_by != null):      # never while a hand is moving the lever
 		return
 	manual = on
 	hand_by = null
 	_lug_t = 0.0
 	drag = 0.0
 	if on:
-		_left_a = false
 		_want = _fitting(_forward())
 	else:
-		_want = A
+		_want = N
 		gear = N
 		_c._audio.manual_rev = -1.0
 	var s := _settings()
@@ -202,7 +213,7 @@ func _forward() -> float:
 
 func label(id: String) -> String:
 	if id == "gear_mode" or not manual:
-		return "Automatic gears" if manual else "Manual gears"
+		return "Switch to automatic gears" if manual else "Switch to manual gears"
 	return "Hold and move the gear lever  (%s)" % NAMES[gear]
 
 
@@ -249,6 +260,8 @@ func _take(p: PlayerRig, grip: String) -> void:
 	hand_by = p
 	_grip = grip
 	_still_t = 0.0
+	_flow = Vector2.ZERO
+	_aimed = false
 
 
 func _shortcuts(p: PlayerRig, dev: InputDevice) -> void:
@@ -283,7 +296,7 @@ func _shortcuts(p: PlayerRig, dev: InputDevice) -> void:
 
 ## One gear up or down: R, N, 1, 2, 3, 4.
 func shift(dir: int) -> void:
-	var from := gear if _want == NONE or _want == A else _want
+	var from := gear if _want == NONE else _want
 	_ask(clampi(from + dir, R, 4))
 
 
@@ -309,22 +322,48 @@ func takes_look(p: PlayerRig, d: Vector2) -> bool:
 	if p.dev.kind == InputDevice.Kind.KBM and d.length() > 0.0005 and _kick_t <= 0.0:
 		_still_t = 0.0
 		_want = NONE
-		push(Vector2(d.x, d.y if p.dev.invert_y else -d.y) * HAND)
+		# its own setting: a fast look must not make a jumpy lever
+		var s := _settings()
+		var k := HAND * (s.gear_sens if s != null else 1.0) / maxf(p.dev.look_sensitivity, 0.01)
+		push(Vector2(d.x, d.y if p.dev.invert_y else -d.y) * k)
 	return true
 
 
-## The hand pushes the lever: across only in neutral, along only in a slot.
+## The hand pushes the lever, sloppily: in a slot only forward and back count, in neutral the way it mostly goes.
 func push(by: Vector2) -> void:
-	if absf(lever.y) < 0.35:
-		lever.x = clampf(lever.x + by.x, -1.0, 1.0)
-	lever.y = clampf(lever.y + by.y, -1.0, 1.0)
-	if absf(lever.y) >= 0.35:
+	var n := maxi(1, ceili(by.length() / 0.08))
+	for _i in n:
+		_push_step(by / n)
+
+
+func _push_step(s: Vector2) -> void:
+	_flow = _flow * 0.85 + s
+	if absf(lever.y) >= SLOT:
 		lever.x = _slot(lever.x)
+		lever.y = clampf(lever.y + s.y, -1.0, 1.0)
+		_aimed = false
+		return
+	var ax := absf(_flow.x)
+	var ay := absf(_flow.y)
+	if ax > ay:
+		# across: the slant hardly counts, and it settles on the neutral line
+		lever.x = clampf(lever.x + s.x, -1.0, 1.0)
+		lever.y = move_toward(lever.y + s.y * maxf(ay / ax, 0.2), 0.0, absf(s.x) * 0.3)
+		_aimed = _aimed or ax > 0.15
+	else:
+		# into a slot: a slant may carry it to the next one, but never into reverse
+		var x := lever.x + s.x * smoothstep(0.3, 0.75, ax / maxf(ay, 0.0001))
+		lever.x = clampf(x, -1.0, maxf(lever.x, RIGHT))
+		lever.y += s.y
+	if absf(lever.y) >= SLOT:
+		lever.x = _slot(lever.x)
+		if lever.x > 0.5 and (lever.y > 0.0 or _forward() > NO_REVERSE):
+			lever.x = 0.0            # nothing in front of reverse, and no reverse at speed: the nearest gear
 
 
-## Which slot it falls into. The right one (A and R) is behind a stiff spring.
+## Which slot it falls into.
 func _slot(x: float) -> float:
-	return -1.0 if x < -0.5 else (1.0 if x > 0.8 else 0.0)
+	return -1.0 if x < LEFT else (1.0 if x > RIGHT else 0.0)
 
 
 # --- every tick -----------------------------------------------------------------------
@@ -360,12 +399,14 @@ func _travel(delta: float) -> void:
 	# the hand rests or let go: it drops into the slot, or springs back to the middle of neutral
 	_still_t += delta
 	if _still_t > 0.10 or hand_by == null:
-		if absf(lever.y) >= 0.45:
+		if absf(lever.y) >= SLOT:
 			lever.y = move_toward(lever.y, signf(lever.y), 8.0 * delta)
 		else:
 			lever.y = move_toward(lever.y, 0.0, 8.0 * delta)
-			# a hand holds it a moment where it was pushed: time to go on forward or back from there
-			if absf(lever.y) < 0.35 and (_still_t > 0.45 or hand_by == null):
+			# moved across by hand it waits at the nearest slot; just out of a gear, or let go, it springs to the middle
+			if hand_by != null and _aimed:
+				lever.x = move_toward(lever.x, _slot(lever.x), 8.0 * delta)
+			elif hand_by == null or _still_t > 0.45:
 				lever.x = move_toward(lever.x, 0.0, 8.0 * delta)
 
 
@@ -376,11 +417,6 @@ func _read_gate() -> void:
 		for g: int in GATE:
 			if g != N and GATE[g] == Vector2(_slot(lever.x), signf(lever.y)):
 				at = g
-	if at == A:
-		if manual and _left_a and lever.y >= 0.95:
-			set_manual(false)
-		return
-	_left_a = true
 	if not manual or at == gear:
 		return
 	if at == R and _forward() > ROLLS_ON:
@@ -461,7 +497,7 @@ func net_set(on: bool, g: int) -> void:
 	if gear != g:
 		gear = g
 		_cut = CLUTCH
-	lever = lever.move_toward(GATE[g] if on else GATE[A], 0.12)
+	lever = lever.move_toward(GATE[g] if on else Vector2.ZERO, 0.12)
 
 
 ## The lever, the rev counter and the engine's voice.
@@ -476,5 +512,32 @@ func display(delta: float) -> void:
 		shake = (0.022 if _lug_t > 0.0 else 0.004) * sin(Time.get_ticks_msec() * 0.11)
 	if _kick_t > 0.0:
 		shake = 0.05 * sin(Time.get_ticks_msec() * 0.19)
-	_pivot.rotation = Vector3(-lever.y * 0.28 + shake, 0, -lever.x * 0.24 + shake * 0.6)
+	var off := absf(lever.x - _slot(lever.x))
+	_seen = _seen.lerp(Vector2(lever.x, lever.y * (1.0 - 0.8 * smoothstep(0.1, 0.4, off))), 1.0 - exp(-30.0 * delta))
+	_pivot.rotation = Vector3(-_seen.y * 0.28 + shake, 0, -_seen.x * 0.24 + shake * 0.6)
+	_cards(delta)
 	_c.cab.call("_turn", "revs", _rev_angle(rev), delta)
+
+
+## The card in the view of whoever has a hand on the lever (ui/GearView.gd).
+func _cards(delta: float) -> void:
+	var boot := get_tree().current_scene if is_inside_tree() else null
+	if boot == null or boot.get("huds") == null:
+		return
+	var d := _c.driver
+	# a tap on RB is only a shift: on a pad it comes when RB stays down
+	var asks := d != null and d.dev.held("gear_hand") and (not on_pad(d.dev) or owns_bumpers(d))
+	_held_t = _held_t + delta if asks else 0.0
+	for i: int in mini(boot.huds.size(), boot.players.size()):
+		var p: PlayerRig = boot.players[i]
+		var on: bool = p != null and (hand_by == p or (p == d and asks and (not on_pad(p.dev) or _held_t > 0.2)))
+		on = on and not p.map_open and not p.phone_open and not p.journal_open
+		var hud: Control = boot.huds[i]
+		var card := hud.get_node_or_null("GearView") as GearView
+		if on:
+			if card == null:
+				card = GearView.new()
+				hud.add_child(card)
+			card.show_gate(_seen, gear, not manual)
+		elif card != null:
+			card.visible = false

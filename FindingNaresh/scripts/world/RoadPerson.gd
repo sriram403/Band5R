@@ -14,6 +14,7 @@ var does := Does.STAND
 var goal := Vector3.INF           ## where it is walking to; INF: it stands
 var gaze := Vector3.INF           ## what it looks at while it stands
 var scratched := 0.0              ## s it has scratched its head so far (tests)
+var curious := true               ## some look up at the players who come near, some don't
 var _head: Node3D
 var _arm_l: Node3D
 var _arm_r: Node3D
@@ -47,6 +48,7 @@ static func make(look: int) -> RoadPerson:
 	p._leg_l = _limb(p, Vector3(-0.12, 0.72, 0), 0.72, 0.17, dark, dark)
 	p._leg_r = _limb(p, Vector3(0.12, 0.72, 0), 0.72, 0.17, dark, dark)
 	p._t = float(look) * 1.7
+	p.curious = look % 3 != 1
 	return p
 
 
@@ -102,9 +104,26 @@ func tick(delta: float, floor_y: Callable) -> void:
 		var up := 0.5 + 0.5 * sin(_t * 1.6)
 		left = Vector3(0.6 * up, 0, -0.55 * up)
 		right = Vector3(0.6 * up, 0, 0.55 * up)
+	if not walking and curious and fmod(_t, 9.0) < 6.0:
+		nod = _to_player(nod)
 	_arm_l.rotation = _arm_l.rotation.lerp(left, k)
 	_arm_r.rotation = _arm_r.rotation.lerp(right, k)
 	_head.rotation = _head.rotation.lerp(nod, k)
+
+
+## The head's turn towards the nearest player on foot, near and not behind it; else as it was.
+func _to_player(nod: Vector3) -> Vector3:
+	var near := 10.0
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null or p.seat != null:
+			continue
+		var d := to_local(p.head.global_position) - _head.position - Vector3(0, 0.18, 0)
+		var side := atan2(-d.x, -d.z)
+		if d.length() < near and absf(side) < 1.7:
+			near = d.length()
+			nod = Vector3(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.5), clampf(side, -1.22, 1.22), 0)
+	return nod
 
 
 ## Its car is gone (hit, or towed): it goes too, but never while somebody is near.

@@ -997,6 +997,7 @@ func _drive_lane(delta: float) -> void:
 
 
 var _brake_rate := 2.5
+var _sent := false               ## backs up because a player said so
 var _back_ok := false
 const VAN_ROOM := 5.5             ## m a waiting car leaves behind the standing van, to work at its back doors
 
@@ -1291,7 +1292,7 @@ func _overtaking(left_m: float) -> void:
 			var fin := maxf(along + clear + 5.0, 0.0) / maxf((speed + _over_v) * 0.5 - theirs, 1.0) + 1.6
 			var over := maxf(speed - theirs, 0.0)
 			var back := over / 6.0 + sqrt(maxf(clear + 2.5 - along + over * over / 12.0, 0.0) * 0.5) + 1.6
-			var bad := _meet_time() < fin + 0.8
+			var bad := _meet_time() < fin + (0.0 if mind >= Mind.ARROGANT else 0.8)      # pushy ones go through with it
 			if bad:
 				_over_v = minf(_over_v + 4.0, TOP_PASS)
 			var next := _slot_taken() if along < -(clear + 5.0) else null
@@ -1486,7 +1487,7 @@ func _watch_signal(n: Node3D) -> void:
 		if n is Camper:
 			on = (n as Camper).indicator in [1, 3] and not Plant.on("signal_blind")
 		elif n is TrafficCar:
-			on = (n as TrafficCar)._blink in [1, 3]
+			on = (n as TrafficCar)._blink in [1, 3] and not (n as TrafficCar)._mute
 	if n != _ind_who or not on:
 		_ind_who = n
 		_ind_t = 0.0
@@ -1538,6 +1539,7 @@ func _unjam(delta: float) -> bool:
 		_backing = true
 		_backed = 0.0
 		_back_stop_t = 0.0
+		_sent = told
 		_back_least = 3.0 if why == 1 else 7.0 if told else 10.0
 		_waved = 0
 		_way = -1.0
@@ -1571,7 +1573,7 @@ func _unjam(delta: float) -> bool:
 		_stop_backing()
 		_forget()
 		if made_room:
-			_touch_t = 4.0           # and lets the other one go
+			_touch_t = 12.0 if _sent else 4.0           # and lets the other one go
 	return true
 
 
@@ -1626,7 +1628,13 @@ func _back_pose_free(back: float, side: float) -> bool:
 	var l: Vector3 = fr[2]
 	var p := (fr[0] as Vector3) + l * (lane_offset + _dodge + side)
 	var h := (f - l * (side / back)).normalized()
-	return _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + 0.3, 1.0, body_half * 2.0), true).is_empty()
+	for n in _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + 0.3, 1.0, body_half * 2.0), true):
+		if n is PlayerRig:           # only somebody behind it counts, not whoever stands at its side
+			var d := n.global_position - _pos
+			if d.dot(_heading) > -body_half + 0.2 or absf(d.dot(_heading.cross(Vector3.UP))) > half_width + 0.25:
+				continue
+		return false
+	return true
 
 
 ## Anybody in the other lane whom it would meet within `far` m and `secs` s?
@@ -1650,6 +1658,11 @@ func _head_on(far: float, secs: float) -> bool:
 	if v < 0.5 and _lat_of(van.global_position, i) > 1.0:
 		return false
 	var to := (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING
+	if mind >= Mind.ARROGANT and v > 2.0:
+		# cuts it fine in front of the van: back in just before they meet, and never less than 5 s off when it
+		# pulls out, so whoever drives has 2 s to see it and brake
+		var spare := maxf(secs - float(SPARE_S[mind]), 0.0)
+		return to > -5.0 and to < maxf(far + v * spare + 6.0, (maxf(speed, cruise) + v) * 5.0)
 	return to > -5.0 and to < far + (maxf(v, 12.0) if v > 2.0 else 0.0) * secs + 20.0
 
 
@@ -1693,7 +1706,7 @@ func _horn_tick(delta: float) -> void:
 
 ## Stood behind something: toot, then try to drive round it.
 func _held_up(delta: float) -> void:
-	if not waiting:
+	if not waiting or (_sent and _touch_t > 0.0):      # or it stands where a player sent it
 		_wait_t = 0.0
 		return
 	var b := _blocker()
@@ -1708,6 +1721,8 @@ func _held_up(delta: float) -> void:
 	if b is Camper and _wait_t > 1.2 and speed < 0.05 and _lead_gap < VAN_ROOM and (b as Camper).linear_velocity.length() < 0.5:
 		if _looked:
 			_back_ok = _clear_behind()
+			if not _back_ok and told() and _waved > 0 and _lead_gap < 3.0:      # needs a run-up to get round: those behind make room
+				_others_make_way(false, 0)
 		if _back_ok:
 			progress -= float(direction) * 1.2 * delta / Route.SAMPLE_SPACING
 			_lead_gap += 1.2 * delta
@@ -1754,10 +1769,11 @@ func _plan_pass(b: Node3D) -> void:
 		hw = o.half_width * oc + o.body_half * os
 		hl = o.body_half * oc + o.half_width * os
 	var gap := d.dot(f) - hl - body_half
-	if gap < 1.5:
+	var guided := _guided or (told() and _waved > 0)          # somebody shows it the way: closer by, further onto the verge
+	if gap < (1.0 if guided else 1.5):
 		return
-	var need := hw + half_width + 0.6
-	var most := Landscape.ROAD_HALF + VERGE_OUT - half_width
+	var need := hw + half_width + (0.35 if guided else 0.6)
+	var most := Landscape.ROAD_HALF + VERGE_OUT - half_width + (0.6 if guided else 0.0)
 	var sides := [d.dot(l) - need, d.dot(l) + need]
 	if absf(float(sides[1]) - lane_offset) < absf(float(sides[0]) - lane_offset):
 		sides.reverse()
@@ -1768,7 +1784,7 @@ func _plan_pass(b: Node3D) -> void:
 			# nobody coming for as long as it takes; after a while a shorter gap will do, they can brake
 			_over_who = b
 			var way := gap + hl * 2.0 + body_half * 2.0 + 13.0
-			if _oncoming(gap + 110.0) or _head_on(way, way / PASS_SPEED * (1.0 if _wait_t < 15.0 else 0.6)):
+			if not guided and _oncoming(gap + 110.0) or _head_on(way, way / PASS_SPEED * (1.0 if _wait_t < 15.0 else 0.6)):
 				continue
 		_pass = {"from": _dodge, "to": side - lane_offset, "s": 0.0, "in": maxf(gap, 3.0),
 			"out": gap + hl * 2.0 + body_half * 2.0 + 1.0}
@@ -1776,7 +1792,7 @@ func _plan_pass(b: Node3D) -> void:
 		var ok := room > float(_pass["out"]) + 14.0
 		var at := 1.0
 		while ok and at < float(_pass["out"]) + 12.0:
-			ok = _pose_free(at)
+			ok = _pose_free(at, 0.05 if guided else 0.2)
 			at += 2.0
 		if ok:
 			return
@@ -1915,6 +1931,9 @@ func is_stuck() -> bool:
 
 
 func _know_stuck(delta: float) -> void:
+	if _sent and _touch_t > 0.0:     # stands where a player sent it: content
+		stuck_t = 0.0
+		return
 	var lead: Node3D = _lead if _turn < 0.0 and spur == Spur.NONE and is_instance_valid(_lead) else null
 	if speed > 0.8 or not active or wreck != Wreck.NONE or spur == Spur.LEAVING or off_road() or nails != null \
 			or (lead is Camper and lead.global_basis.z.dot(_heading) < 0.3):      # queues behind the van
@@ -1951,7 +1970,7 @@ func wave(on: bool) -> bool:
 	_aside_t = 0.0
 	_steering = false
 	_waved = 1 if on else -1
-	_waved_t = 10.0
+	_waved_t = 14.0
 	_stand_t = 0.0
 	_drop_mood()
 	_touch_t = 0.0
@@ -1969,7 +1988,127 @@ func wave(on: bool) -> bool:
 			_stop_backing()
 		_wait_t = maxf(_wait_t, 3.1)     # gets round whatever it stands behind, if there is room
 		_try_t = 0.0
-	return _answer_wave(_room_to_go(on))
+	var yes := _room_to_go(on)
+	if not yes:
+		yes = _others_make_way(on, 0)
+	return _answer_wave(yes)
+
+
+## No room for what a hand asked: whoever stands in the way, car behind car, is asked to move first (the user,
+## 2026-12-24: "all the signals, but it's not working"). True: somebody does, so this one goes as soon as it can.
+## With `ask` false nobody is asked: only whether they could.
+func _others_make_way(on: bool, depth: int, ask := true) -> bool:
+	if depth > 5:
+		return false
+	var some := false
+	for n in _in_the_way(on):
+		var c := n as TrafficCar
+		if c == null or c == self or c.wreck != Wreck.NONE or c.speed > 1.5 or c.get("knot") == true:
+			continue
+		if c.told() or c._backing:   # asked already
+			some = true
+			continue
+		# away from this one: backwards if it faces here, forwards if it faces off
+		var away := (c._pos - _pos).dot(c._heading) > 0.0
+		if not ask:
+			some = c._room_to_go(away) or c._others_make_way(away, depth + 1, false) or some
+			continue
+		c._aside_t = 0.0
+		c._steering = false
+		if c._turn >= 0.0:
+			if c._turn_s > 0.01:     # halfway round: on with it, or back the way it came
+				c._undo = not away
+				c._undo_t = 0.0
+				c._pause = 0.0
+				some = true
+				continue
+			c._turn = -1.0
+		c._waved = 1 if away else -1
+		c._waved_t = 14.0
+		c._stand_t = 0.0
+		c._touch_t = 0.0
+		c._drop_mood()
+		if away:
+			c._wait_t = maxf(c._wait_t, 3.1)
+			c._try_t = 0.0
+		some = c._room_to_go(away) or c._others_make_way(away, depth + 1) or some
+	return some
+
+
+## What stands right in front of it, or right behind it.
+func _in_the_way(on: bool) -> Array[Node3D]:
+	if _turn >= 0.0:
+		var pose := _turn_pose([_origin, _tf, _tl], clampf(_turn_s + (0.8 if on else -0.8), 0.0, _turn_len))
+		var h: Vector3 = pose[1]
+		return _hits(Transform3D(Basis.looking_at(h, Vector3.UP), (pose[0] as Vector3) + Vector3.UP * 1.1), Vector3(half_width * 2.0 + 0.3, 1.0, body_half * 2.0 + 0.6), true)
+	var way := 1.0 if on else -1.0
+	return _hits(Transform3D(Basis.looking_at(_heading, Vector3.UP), _pos + Vector3.UP * 1.0 + _heading * way * (body_half + 1.6)),
+		Vector3(half_width * 2.0, 1.1, 3.2), true)
+
+
+var _guided := false             ## working out a way as if waved on
+
+
+## Waved on while something stands there: is there a way round it, squeezing by or with two wheels on the verge?
+func _way_round() -> bool:
+	if _lead == null or _turn >= 0.0 or spur != Spur.NONE or not _pass.is_empty():
+		return not _pass.is_empty()
+	var who := _over_who
+	_guided = true
+	_plan_pass(_lead)
+	_guided = false
+	var ok := not _pass.is_empty()
+	_pass = {}
+	_over_who = who
+	return ok
+
+
+var _state := {}
+var _state_ms := -1000
+
+
+## What a hand may ask of it now, for the signs a player sees. Worked out four times a second at most.
+func wave_state(_p: PlayerRig) -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if not _state.is_empty() and now - _state_ms < 250:
+		return _state
+	_state_ms = now
+	_load_frame(progress)
+	var back := _backing or _room_to_go(false) or _others_make_way(false, 0, false)
+	var on := _room_to_go(true) or _others_make_way(true, 0, false)
+	var was := _aside
+	var sides := {}
+	for way: float in [1.0, -1.0]:                # left of the car's own way, then right
+		_aside = _aside_for(way)
+		sides[way] = _turn < 0.0 and spur == Spur.NONE and absf(_aside - _dodge) > 0.3 and (_side_free(1.0, way) or _side_free(-1.0, way))
+	_aside = was
+	# as the player sees it: face to face with the driver the sides change over
+	var l: float = 1.0 if _p == null or _p.head.global_basis.x.dot(_fl) < 0.0 else -1.0
+	var why := ""
+	if not back or not on:
+		why = _why_not(back)
+	var asked := told() or _aside_t > 0.0 or _backing
+	var going := _backing or _steering or speed > 0.2 or _aside_t > 0.0 or (back if _waved < 0 else on)
+	_state = {"back": back, "on": on, "left": sides[l], "right": sides[-l],
+		"answer": "" if not asked else "ok" if going else "no room", "why": why}
+	return _state
+
+
+func _why_not(on: bool) -> String:
+	for n in _in_the_way(on):
+		var where := "in front of it" if on else "behind it"
+		if n is Camper:
+			return "your van is " + where
+		if n is TrafficCar:
+			return "a car is " + where
+		if n is PlayerRig or n is Naresh:
+			return "somebody is " + where
+	return "no room in front" if on else "no room behind"
+
+
+func _aside_for(way: float) -> float:
+	var most := (Landscape.GRAVEL_HALF if route.surface == "gravel" else Landscape.ROAD_HALF) + 1.2 - half_width
+	return clampf(lane_offset + _dodge + way * 2.3, minf(-most, lane_offset + _dodge), maxf(most, lane_offset + _dodge)) - lane_offset
 
 
 func told() -> bool:
@@ -1987,7 +2126,7 @@ func _room_to_go(on: bool) -> bool:
 	if _turn >= 0.0:
 		return _turn_free([_origin, _tf, _tl], clampf(_turn_s + (0.8 if on else -0.8), 0.0, _turn_len), false)
 	if on:
-		return not _blocked(1.5)
+		return not _blocked(1.5) or _way_round()
 	if spur != Spur.NONE:
 		return _spur_back_free()
 	_look_back()
@@ -2031,8 +2170,7 @@ func wave_side(to: Vector3) -> bool:
 	_goal = _dodge
 	speed = 0.0
 	_dodge_v = 0.0
-	var most := (Landscape.GRAVEL_HALF if route.surface == "gravel" else Landscape.ROAD_HALF) + 1.2 - half_width
-	_aside = clampf(lane_offset + _dodge + way * 2.3, minf(-most, lane_offset + _dodge), maxf(most, lane_offset + _dodge)) - lane_offset
+	_aside = _aside_for(way)
 	_aside_t = 15.0
 	_steering = true
 	_steer_t = 0.0
@@ -2513,11 +2651,21 @@ func _heal() -> void:
 		_start_rejoin()
 
 
+static var no_signal := 0.4      ## how often an arrogant or aggressive driver pulls out or turns off without a sign
+var _mute := false
+var _blink_was := 0
+
+
 func _show_blinkers(delta: float) -> void:
 	_blink_t = fmod(_blink_t + delta, 0.7)
+	if _blink == 0 or _blink == 3:
+		_mute = false
+	elif _blink_was == 0:            # pushy ones don't always bother
+		_mute = mind >= Mind.ARROGANT and randf() < no_signal
+	_blink_was = _blink
 	var lit := _blink_t < 0.38
 	for k in _blinks.size():
-		var on := lit and (_blink == 3 or is_stuck() or (_blink == 1 and k < 2) or (_blink == 2 and k >= 2))
+		var on := lit and (_blink == 3 or is_stuck() or (not _mute and ((_blink == 1 and k < 2) or (_blink == 2 and k >= 2))))
 		if _blinks[k].visible != on:
 			_blinks[k].visible = on
 

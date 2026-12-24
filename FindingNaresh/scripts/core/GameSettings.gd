@@ -26,6 +26,7 @@ var frame_limit := 0
 var fullscreen := false
 var mouse_sens := 1.0
 var pad_sens := 1.0
+var gear_sens := 1.0              ## the hand on the gear lever, apart from looking round
 var invert_y := false
 var render_scale := 1.0            ## of the window's resolution, the 3D picture only
 var brightness := 1.0
@@ -40,6 +41,7 @@ func load_file() -> void:
 		return
 	mouse_sens = float(cfg.get_value("input", "mouse_sensitivity", mouse_sens))
 	pad_sens = clampf(float(cfg.get_value("input", "controller_sensitivity", pad_sens)), 0.4, 2.5)
+	gear_sens = clampf(float(cfg.get_value("input", "gear_lever_sensitivity", gear_sens)), 0.3, 2.5)
 	invert_y = bool(cfg.get_value("input", "invert_y", invert_y))
 	render_scale = clampf(float(cfg.get_value("graphics", "render_scale", render_scale)), 0.5, 1.0)
 	brightness = clampf(float(cfg.get_value("graphics", "brightness", brightness)), 0.7, 1.4)
@@ -58,6 +60,7 @@ func save() -> void:
 	cfg.load(PATH)                     # keep any keys this version doesn't know
 	cfg.set_value("input", "mouse_sensitivity", mouse_sens)
 	cfg.set_value("input", "controller_sensitivity", pad_sens)
+	cfg.set_value("input", "gear_lever_sensitivity", gear_sens)
 	cfg.set_value("input", "invert_y", invert_y)
 	cfg.set_value("graphics", "render_scale", render_scale)
 	cfg.set_value("graphics", "brightness", brightness)

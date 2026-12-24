@@ -5,8 +5,9 @@ extends Node3D
 ## nothing stops you leaving the road, the ground itself makes it hard).
 ## - A road, its shoulder, a yard, a floor, sand: nothing here touches the van.
 ## - Dry grass: soft and bumpy, slower.
-## - Snow lying on it: little pull and less sideways grip; full throttle spins
-##   the back wheels and the tail steps out; braking takes long.
+## - Snow lying on it: barely drivable (the user, list 8). The steering answers
+##   late and washes out, full throttle spins the back wheels and the tail comes
+##   round, the brakes slide. A light foot and counter-steer get you back.
 ## - Wet grass is mud. It packs onto each tyre with the metres and faster with
 ##   spinning wheels; the more of it, the less pull. Caked all round, the van
 ##   digs in and stays. Clean the tyres (E at each), or gas gently while the
@@ -24,7 +25,11 @@ const DRIES := 240.0                  ## s until the grass there is dry again
 
 const LOAD := 5270.0                  ## N on one wheel
 const PULL_DRY := 1.0                 ## what the driven tyres hold, in parts of their load
-const PULL_SNOW := 0.34
+const PULL_SNOW := 0.30
+const SNOW_SPIN := 0.40               ## part of that lost by wheels spinning on snow
+const SNOW_DRAG := 20.0               ## N per (m/s)^2: the snow piles up before the wheels
+const SNOW_LATE := 0.45               ## s the van's nose is behind the steering wheel
+const SNOW_SWAY := 2200.0             ## Nm: spinning back wheels wander left and right
 const PULL_WET := 0.62                ## ... with clean tyres
 const PULL_CAKED := 0.10
 const PER_M := 0.022                 ## mud a metre with a light foot
@@ -63,6 +68,7 @@ var _touched := false                 ## some wheel's grip is ours just now
 var _spot_t := 0.0
 var _free_t := 0.0
 var _snd := 0.0
+var _late := 0.0                      ## the steering as the front wheels feel it on snow
 var _inlet: Node
 var _areas: Array[Area3D] = []
 var _coats: Array[MultiMesh] = []
@@ -232,6 +238,7 @@ func tick(delta: float, throttle_in: float, brake_in: float) -> void:
 	var want := absf(c.engine_force)
 	var way := -signf(c.engine_force)        # + forwards
 	spin = 0.0
+	_steer_late(delta, on)
 	if on > 0.0:
 		_drive(delta, on, flat_v, speed, want, way, brake_in)
 	elif bogged:
@@ -249,6 +256,17 @@ func tick(delta: float, throttle_in: float, brake_in: float) -> void:
 	_show(delta, speed, way)
 
 
+## On snow the front wheels bite late. Back on the road they catch up quickly, without a jerk.
+func _steer_late(delta: float, on: float) -> void:
+	var icy := on * snow * (1.0 - wetness) if on > 0.0 else 0.0
+	if icy > 0.0:
+		_late = lerpf(_late, c.steering, 1.0 - exp(-delta / maxf(SNOW_LATE * icy, 0.001)))
+	else:
+		_late = move_toward(_late, c.steering, 3.0 * delta) if absf(_late - c.steering) > 0.06 else c.steering
+	if _late != c.steering:
+		c.steering = _late
+
+
 func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float, way: float, brake_in: float) -> void:
 	var back := (mud[2] + mud[3]) * 0.5
 	var all := mean()
@@ -259,17 +277,22 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 	var most := pull * LOAD * 2.0
 	if want > most:
 		spin = clampf((want - most) / want * 1.5, 0.0, 1.0)
-		want = most * (1.0 - 0.25 * spin)     # a spinning tyre holds less than a rolling one
+		want = most * (1.0 - lerpf(0.25, SNOW_SPIN, snow * (1.0 - wetness)) * spin)     # a spinning tyre holds less than a rolling one
 	if bogged:
 		spin = 1.0 if want > 300.0 else 0.0
 		want = 0.0
 	c.engine_force = -want * way
 	# rolling through it
 	var drag := (150.0 + 150.0 * speed) * (1.0 - 0.5 * snow)
+	drag += SNOW_DRAG * speed * speed * snow * (1.0 - wetness)
 	drag += wetness * (250.0 + 1500.0 * all * all) + 700.0 * sink / SINK
 	drag += wetness * 9000.0 * clampf((all - CAKED + 0.05) / 0.05, 0.0, 1.0)
 	if speed > 0.02:
 		c.apply_central_force(-flat_v / speed * drag * on * minf(1.0, speed / 0.6))
+	# the tail wanders while the back wheels spin: slow swings that come with the metres, none standing
+	if spin > 0.0 and snow > 0.0:
+		var sway := sin(c.odometer * 0.21) + 0.6 * sin(c.odometer * 0.083 + 1.3)
+		c.apply_torque(Vector3.UP * sway * SNOW_SWAY * spin * on * snow * (1.0 - wetness) * minf(speed / 3.0, 1.0))
 	# bumps
 	var rough := on * minf(speed / 6.0, 1.0) * 1100.0
 	if rough > 20.0:
@@ -279,7 +302,7 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 				c.apply_force(Vector3.UP * rough * sin(p.x * 1.7 + i) * sin(p.z * 2.1), p - c.global_position)
 	# the brakes: long on snow and mud. The handbrake holds a standing van as ever.
 	if brake_in > 0.01 and not c.parking_brake:
-		c.brake *= lerpf(1.0, 0.28, on * maxf(snow, wetness * 0.8))
+		c.brake *= lerpf(1.0, lerpf(0.16, 0.28, wetness), on * maxf(snow, wetness * 0.8))
 	# sideways grip. Standing, the tyres sit in their own prints and hold.
 	var stands := speed < 0.5 and spin == 0.0
 	for i in 4:
@@ -287,7 +310,7 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 			continue
 		var own := (3.1 if i < 2 else 3.6) * lerpf(1.0, Camper.WET_GRIP, c.wet)
 		var g := 1.5 if i < 2 else 1.4
-		var icy := 0.62 if i < 2 else lerpf(0.36, 0.15, spin)
+		var icy := (0.36 if i < 2 else lerpf(0.27, 0.10, spin)) * lerpf(1.0, 0.7, brake_in)
 		var muddy := 0.85 if i < 2 else lerpf(0.75, 0.42, maxf(spin, mud[i]))
 		g = lerpf(lerpf(g, icy, snow), muddy, wetness)
 		if stands or bogged:
@@ -392,7 +415,7 @@ func _look() -> void:
 		left = maxf(left, float(r[1]) * (1.0 - (_clock - float(r[0])) / DRIES))
 	wetness = smoothstep(0.2, 0.7, left)
 	var sky := get_tree().get_first_node_in_group("weather") as Weather
-	snow = smoothstep(0.1, 0.6, sky.snow_cover) if sky != null else 0.0
+	snow = smoothstep(0.05, 0.3, sky.snow_cover) if sky != null else 0.0
 	_may_mud = wetness > 0.0 and mud_can(here)
 
 

@@ -1486,11 +1486,11 @@ func t_l5_start() -> void:
 	var look := func() -> Array:
 		return [[vp.msaa_3d, vp.screen_space_aa, sun.directional_shadow_max_distance, env.ssao_enabled], [vp.msaa_3d, vp.screen_space_aa],
 			[sun.shadow_enabled, sun.directional_shadow_max_distance], env.ssao_enabled, vp.scaling_3d_scale, env.adjustment_brightness, p1().cam.fov,
-			boot.settings.frame_limit, boot.settings.fullscreen, boot.devices[0].look_sensitivity, boot.settings.pad_sens, boot.devices[0].invert_y,
+			boot.settings.frame_limit, boot.settings.fullscreen, boot.devices[0].look_sensitivity, boot.settings.pad_sens, boot.settings.gear_sens, boot.devices[0].invert_y,
 			AudioServer.get_bus_volume_db(0)]
-	for row in 13:
+	for row in 14:
 		var was: Array = look.call()
-		var k := KEY_LEFT if row in [4, 12] else KEY_RIGHT          # these two start at their top
+		var k := KEY_LEFT if row in [4, 13] else KEY_RIGHT          # these two start at their top
 		await tap(k)
 		check(str(look.call()[row]) != str(was[row]), "%s changes the running game at once" % boot._settings_rows()[row][0])
 		if row == 5:
@@ -30382,7 +30382,7 @@ func t_l6_gearhand() -> void:
 	await _look_seated(p, _l6_cab_button("gear").global_position)
 	await physics_frames(4)
 	check(p.prompt_text.contains("[G]"), "and it says how to move it ('%s')" % p.prompt_text)
-	var unit := 1.0 / (0.0022 * p.dev.look_sensitivity * Gearbox.HAND)
+	var unit := 1.0 / (0.0022 * Gearbox.HAND)
 	var yaw_was := p._seat_yaw
 	var pitch_was := p.pitch
 	log_line("one gate step = %.0f px of mouse" % unit)
@@ -30627,12 +30627,12 @@ func t_title() -> void:
 			check(p.base_fov == Boot.FOV_SOLO + was + 2.0 or boot.layout != Boot.Layout.SOLO, "field of view changes the view at once")
 			boot._settings_adjust(6, -1)
 			var v0: float = boot.settings.volume
-			boot._settings_adjust(12, -1)
+			boot._settings_adjust(13, -1)
 			check(AudioServer.get_bus_volume_db(0) < linear_to_db(maxf(v0, 0.0001)) - 0.1 or v0 <= 0.0, "volume turns the game down")
+			boot._settings_adjust(13, 1)
 			boot._settings_adjust(12, 1)
-			boot._settings_adjust(11, 1)
 			check(boot.devices[0].invert_y, "the up and down look can be turned round")
-			boot._settings_adjust(11, -1)
+			boot._settings_adjust(12, -1)
 		await tap(KEY_ESCAPE)
 		check(boot.menu == "title", "Esc comes back to the title")
 	# the controls page against the real bindings

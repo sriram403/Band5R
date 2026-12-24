@@ -105,6 +105,8 @@ func _physics_process(delta: float) -> void:
 		return
 	HornReply.clear_people(van)
 	_clock += delta
+	_in_the_way(van, delta)
+	_speeding(van, delta)
 	if flow:
 		_feed_t -= delta
 		if _feed_t <= 0.0:
@@ -526,3 +528,193 @@ func _surprise(van: Camper, delta: float) -> void:
 	surprise_car = car
 	last_surprise = now
 	_surprise_rest = randf_range(SURPRISE_REST.x, SURPRISE_REST.y)
+
+
+# --- the van left standing in the road (the user, 2026-12-24: it has a consequence)
+
+const LEFT_AFTER := 10.0         ## s it stands there with nobody at the wheel until somebody comes
+const LEFT_REST := Vector2(20.0, 40.0)   ## s until the next one, once the last is past
+const PATIENCE := 12.0           ## s one honks before it goes round
+const BUMP_AFTER := 8.0          ## s an arrogant one waits
+const BUMP_ODDS := 0.25
+const BUMP_SPEED := 4.2          ## m/s: scratches and a small part (VanDamage), no more
+
+var held_by_van: TrafficCar      ## the one that came up behind it
+var bumper := false              ## that one will not wait
+var bump_dice := -1.0            ## tests: 0..1 instead of chance
+var honks := 0
+var _left_t := 0.0
+var _left_rest := 0.0
+var _behind_t := 0.0             ## s that one has stood there
+var _sent_t := 0.0
+var _honk_t := 0.0
+var _bumping := false
+
+
+func _in_the_way(van: Camper, delta: float) -> void:
+	_left_rest -= delta
+	var lane: Route = (turnings["home"] as Turning).road
+	var n := lane.nearest(van.global_position.x, van.global_position.z)
+	var i := int(n["index"])
+	if _bumping:                     # the push itself moves the van
+		_bump(van, delta)
+		return
+	if i < 14 or van.driver != null or van.linear_velocity.length() > 0.5 or float(n["dist"]) > Landscape.ROAD_HALF:
+		_left_t = 0.0
+		held_by_van = null
+		return
+	_left_t += delta
+	if _left_t < LEFT_AFTER:
+		return
+	if held_by_van == null:
+		if _left_rest <= 0.0 and not (jam != null and jam.on):
+			_left_rest = 1.0
+			_send_behind(van, lane, i)
+		return
+	var c := held_by_van
+	_sent_t += delta
+	var m := (float(i) - c.progress) * float(c.direction) * Route.SAMPLE_SPACING
+	if c.wreck != TrafficCar.Wreck.NONE or not c.active or c.spur != TrafficCar.Spur.NONE or m < 0.0 or _sent_t > 90.0:
+		held_by_van = null           # past it, or gone another way
+		_left_rest = randf_range(LEFT_REST.x, LEFT_REST.y)
+		return
+	if c._lead != van or c.speed > 0.6 or m > 25.0 or not c._pass.is_empty():
+		return
+	_behind_t += delta
+	if _behind_t < PATIENCE and not c.told():
+		c._try_t = maxf(c._try_t, 0.5)       # it makes itself heard first, then looks for a way round
+	_honk_t -= delta
+	if _honk_t <= 0.0 and _behind_t > 1.0:
+		var angry := clampf(_behind_t / PATIENCE, 0.0, 1.0)
+		_honk_t = lerpf(3.5, 1.6, angry)
+		honks += 1
+		if angry < 0.5:
+			c._toot_t = 0.0
+			c.honk()
+		else:
+			c.blare(lerpf(0.5, 1.1, angry))
+	if bumper and _behind_t > BUMP_AFTER and not c.told() and _may_bump(c, van, i):
+		_bumping = true
+		_behind_t = 0.0
+
+
+## The next one up behind the van: somebody already on the way, or one from out of sight.
+func _send_behind(van: Camper, lane: Route, i: int) -> void:
+	var lat := (lane.point(i) - van.global_position).dot(lane.right(i))      # + is left of the middle
+	var d := 1 if lat > 0.0 else -1
+	if absf(lat) < 0.8:
+		d = 1 if -van.global_basis.z.dot(lane.forward(i)) > 0.0 else -1
+	var c: TrafficCar
+	var near := 220.0
+	for e in entries:
+		var o: TrafficCar = e["car"]
+		var m := (float(i) - o.progress) * float(d) * Route.SAMPLE_SPACING
+		if o.active and o.route == lane and o.direction == d and o.spur == TrafficCar.Spur.NONE and o._turn < 0.0 \
+				and o.wreck == TrafficCar.Wreck.NONE and o.nails == null and m > 8.0 and m < near:
+			near = m
+			c = o
+	if c == null:
+		var eyes := _eyes(van)
+		c = _spare(TrafficCar.Temper.NORMAL, lane, [[i, 0.0]], eyes)
+		if c == null or not (_bring(c, lane, i, -d, d, eyes, SURPRISE_AWAY, true) or _from_track(c, i, d)):
+			return
+	held_by_van = c
+	_behind_t = 0.0
+	_sent_t = 0.0
+	_honk_t = 0.0
+	bumper = (bump_dice if bump_dice >= 0.0 else randf()) < BUMP_ODDS and c.mass_kg < 2000.0
+	if bumper and (c._pos.distance_to(van.global_position) > 250.0 or _hidden(c._pos, _eyes(van), 60.0)):
+		c.mind = TrafficCar.Mind.ARROGANT
+	print("[traffic] the van is left in the road: %s comes up behind, %.0f m off%s" % [c.name, c._pos.distance_to(van.global_position), ", an arrogant one" if bumper else ""])
+
+
+## Not where the story stops them on the road, and never with anybody in between.
+func _may_bump(c: TrafficCar, van: Camper, i: int) -> bool:
+	if NailStop.in_works(i) or i > (turnings["mill"] as Turning).i - 60 or (jam != null and jam.on):
+		return false
+	if c._lead_gap < 1.8 and not c._clear_behind():
+		return false
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := (n as Node3D).global_position
+		var q := Geometry3D.get_closest_point_to_segment(p, c._pos, van.global_position)
+		if p.distance_to(q) < 3.0:
+			return false
+	return true
+
+
+## Foot down into the back of it. TrafficCar._touch_van does the crash and the damage.
+func _bump(van: Camper, delta: float) -> void:
+	var c := held_by_van
+	_behind_t += delta
+	if c == null or c.wreck != TrafficCar.Wreck.NONE or c._touch_t > 0.0 or _behind_t > 5.0 or van.driver != null \
+			or not _may_bump(c, van, int(c.progress)):
+		_bumping = false
+		held_by_van = null
+		_left_rest = randf_range(LEFT_REST.x, LEFT_REST.y)
+		return
+	c._lead_t = 0.0                  # its driver does not brake for what it sees
+	c._pass = {}
+	c._wait_t = 0.0
+	c.waiting = false
+	c.speed = minf(c.speed + 5.0 * delta, BUMP_SPEED)
+
+
+# --- the van far over the limit: the others drive like that too (the user, 2026-12-24)
+
+const WILD_FROM := 62.0 / 3.6    ## m/s: 1.5 times the board's 40 as the dial reads it (km/h); the van does 79 at most
+const WILD_AFTER := 3.0          ## s of it
+const WILD_FOR := 40.0           ## s it lasts once the van has slowed down
+const WILD_PART := 0.6           ## of the cars, at most
+
+var wild := 0.0                  ## s still to go
+var _fast_t := 0.0
+var _minds_t := 0.0
+var _own_mind := {}              ## car -> the driver it had
+
+
+func _speeding(van: Camper, delta: float) -> void:
+	var over := van.linear_velocity.length() > WILD_FROM
+	_fast_t = _fast_t + delta if over else maxf(0.0, _fast_t - delta)
+	wild = WILD_FOR if _fast_t > WILD_AFTER else maxf(0.0, wild - delta)
+	_minds_t -= delta
+	if _minds_t > 0.0 or (wild <= 0.0 and _own_mind.is_empty()):
+		return
+	_minds_t = 0.5
+	var eyes := _eyes(van)
+	if wild <= 0.0:
+		for c: TrafficCar in _own_mind.keys():
+			if _out_of_sight(c, eyes):
+				_new_mind(c, _own_mind[c])
+				_own_mind.erase(c)
+		return
+	var calm: Array[TrafficCar] = []
+	var out := 0
+	for e in entries:
+		var c: TrafficCar = e["car"]
+		if c.active:
+			out += 1
+			if not is_wild(c):
+				calm.append(c)
+	var more := int(float(out) * WILD_PART) - (out - calm.size())
+	calm.sort_custom(func(a: TrafficCar, b: TrafficCar) -> bool:
+		return a._pos.distance_squared_to(van.global_position) < b._pos.distance_squared_to(van.global_position))
+	for c in calm:
+		if more <= 0:
+			return
+		if _out_of_sight(c, eyes):
+			_own_mind[c] = c.mind
+			_new_mind(c, TrafficCar.Mind.AGGRESSIVE if more % 2 == 0 else TrafficCar.Mind.ARROGANT)
+			more -= 1
+
+
+static func is_wild(c: TrafficCar) -> bool:
+	return c.mind == TrafficCar.Mind.ARROGANT or c.mind == TrafficCar.Mind.AGGRESSIVE
+
+
+func _out_of_sight(c: TrafficCar, eyes: Array[Vector3]) -> bool:
+	return c.spur == TrafficCar.Spur.AWAY and not c.visible or _hidden(c._pos, eyes, 60.0)
+
+
+func _new_mind(c: TrafficCar, m: int) -> void:
+	c.mind = m as TrafficCar.Mind
+	c.set_temper(c.temper)           # the pace that goes with it

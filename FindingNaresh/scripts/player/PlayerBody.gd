@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The players' own two figures (the user, 2026-12-24): the block people of `RoadPerson`, a step nicer.
 ## P1: white jacket, black brimmed hat with a red band. P2: black jacket, hair in a bun, pale backpack with a red
-## pocket. Each part is one merged mesh, so a whole person is 8 (P2: 9) meshes. Poses only; no physics here.
+## pocket. Each part is one merged mesh, so a whole person is 9 (P2: 10) meshes. Poses only; no physics here.
 
 const HIP := 0.66
 const BONE := 0.33                      ## thigh, and shin with the shoe
@@ -18,6 +18,7 @@ var swing := 0.0                        ## rad, the stride's size now
 var _phase := 0.0
 var _hold_l := 0.0
 var _hold_r := 0.0
+var glance := Vector2.ZERO              ## rad, left and up: the head turned to the partner
 var _last := Vector3.INF
 var _parts := {}                        ## Material -> SurfaceTool, for the mesh being made
 
@@ -47,7 +48,6 @@ func _init(into: Node3D, who: int) -> void:
 	_add(_ball(0.20), skin)
 	for s in [-1.0, 1.0]:
 		_add(_ball(0.045), eye, Vector3(0.075 * s, 0.025, -0.165))
-		_add(_ball(0.025), ink, Vector3(0.075 * s, 0.025, -0.198))
 		_add(_cube(Vector3(0.085, 0.02, 0.03)), ink, Vector3(0.078 * s, 0.09, -0.180), Vector3(0, 0, -0.12 * s))
 		_add(_ball(0.045), skin, Vector3(0.198 * s, 0.0, 0.01))
 	_add(_cube(Vector3(0.045, 0.065, 0.06)), skin, Vector3(0, -0.025, -0.205))
@@ -62,7 +62,10 @@ func _init(into: Node3D, who: int) -> void:
 		_add(_cube(Vector3(0.26, 0.06, 0.08)), black, Vector3(0, 0.145, -0.125), Vector3(-0.5, 0, 0))
 		_add(_ball(0.095), black, Vector3(0, 0.165, 0.17))
 		_add(_cube(Vector3(0.30, 0.20, 0.09)), black, Vector3(0, -0.11, 0.15))
-	_done("Head", root)
+	var skull := _done("Head", root)
+	for s in [-1.0, 1.0]:
+		_add(_ball(0.025), ink, Vector3(0.075 * s, 0.025, -0.198))
+	_done("Pupils", skull)
 
 	for s in [-1.0, 1.0]:
 		_add(_cube(Vector3(0.13, 0.52, 0.14)), coat, Vector3(0, 0.07, 0))
@@ -106,7 +109,30 @@ func walk(dt: float, v: float, low: float, pitch: float, hold: int, boxed: bool)
 		_phase = wrapf(_phase + speed * dt * 0.6 * PI / (4.0 * BONE * sin(maxf(want, 0.16))), 0.0, TAU)
 	_hold_r = move_toward(_hold_r, 1.0 if hold > 0 else 0.0, dt * 6.0)
 	_hold_l = move_toward(_hold_l, 1.0 if hold > 1 else 0.0, dt * 6.0)
+	_look_round(dt, pitch, hold > 1 or boxed)
 	stand(low, pitch, boxed)
+
+
+## The head turns to the partner close by and in front, unless this player is looking at something of their own:
+## up or down, at a thing they can use, a map.
+func _look_round(dt: float, pitch: float, taken: bool) -> void:
+	var want := Vector2.ZERO
+	var me := root.get_parent() as PlayerRig
+	if me != null and not taken and absf(pitch) < 0.45 and me.prompt_text == "":
+		for n in root.get_tree().get_nodes_in_group("player"):
+			var other := n as PlayerRig
+			if other == null or other == me:
+				continue
+			var d := root.to_local(other.head.global_position) - _part("Head").position
+			var flat := Vector2(d.x, d.z).length()
+			var side := atan2(-d.x, -d.z)
+			if flat > 0.3 and d.length() < 6.0 and absf(side) < 1.45:
+				want = Vector2(clampf(side, -1.22, 1.22), clampf(atan2(d.y, flat), -0.52, 0.52))
+				want.y -= clampf(pitch * 0.7, -0.75, 0.75)       # `stand` adds the player's own
+	# the eyes go first, the head follows
+	var ahead := (want - glance).clampf(-0.5, 0.5)
+	(_part("Head/Pupils") as Node3D).position = Vector3(-ahead.x * 0.05, ahead.y * 0.04, 0)
+	glance = glance.lerp(want, minf(1.0, 5.0 * dt))
 
 
 func stand(low: float, pitch: float, boxed: bool) -> void:
@@ -126,7 +152,7 @@ func stand(low: float, pitch: float, boxed: bool) -> void:
 	_part("Torso").transform = Transform3D(Basis.from_euler(Vector3(-0.22 * low - 0.10 * swing, 0, 0)).scaled_local(Vector3(1, lerpf(1.0, 0.66, low), 1)),
 		Vector3(0, lerpf(0.90, 0.49, low) - foot, lerpf(0.0, 0.02, low)))
 	var h := _part("Head")
-	h.transform = Transform3D(Basis.from_euler(Vector3(0.0 if boxed else clampf(pitch * 0.7, -0.75, 0.75), 0, 0)), HEAD.lerp(HEAD_LOW, low))
+	h.transform = Transform3D(Basis.from_euler(Vector3(0.0 if boxed else clampf(pitch * 0.7, -0.75, 0.75) + glance.y, glance.x, 0)), HEAD.lerp(HEAD_LOW, low))
 	var joint := SHOULDER.lerp(Vector3(0.29, 0.62, -0.05), low)
 	for i in 2:
 		var hold := _hold_r if i == 1 else _hold_l
@@ -142,6 +168,8 @@ func sit() -> void:
 	_hold_l = 0.0
 	_hold_r = 0.0
 	_last = Vector3.INF
+	glance = Vector2.ZERO
+	_part("Head/Pupils").position = Vector3.ZERO
 	_part("Torso").transform = Transform3D(Basis().scaled(Vector3(0.85, 0.90, 0.85)), Vector3(0, 0.16, 0.04))
 	look(0.0, 0.0)
 	for i in 2:
