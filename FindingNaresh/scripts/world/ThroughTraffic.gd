@@ -89,7 +89,7 @@ func _apron(world: Node3D) -> void:
 	for k in range(1, 13):
 		var u := float(k) / 12.0
 		var q := a.lerp(c, u).lerp(c.lerp(z, u), u)
-		for v: Vector3 in ([prev, j, q] if turn > 0.0 else [prev, q, j]):
+		for v: Vector3 in ([prev, q, j] if turn > 0.0 else [prev, j, q]):
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(v.x, v.z) * 0.1)
 			st.add_vertex(Vector3(v.x, v.y + 0.047, v.z))

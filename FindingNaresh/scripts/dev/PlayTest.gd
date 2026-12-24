@@ -6246,7 +6246,8 @@ func t_l5_windmill() -> void:
 	await shot("l5_wm_bench_side")
 	await look_at_point(p, w.global_transform * Vector3(0, 9.0, 0))
 	await shot("l5_wm_lattice")
-	await place_player(p, boot.builder.poi["windmill_stile"] + Vector3.UP * 0.3, 0.0)
+	# from the meadow just past the gate (List 6: a shut gate stands on the spot itself now)
+	await place_player(p, _on_ground((boot.builder.poi["windmill_stile"] as Vector3).move_toward(w.global_position, 1.6)), 0.0)
 	await look_at_point(p, w.global_transform * Vector3(0, 9.0, 0))
 	await shot("l5_wm_from_stile")
 
@@ -6334,6 +6335,7 @@ func t_l6_through() -> void:
 	await wait(0.4)
 	var tr: Traffic = boot.builder.traffic
 	var th := tr.through
+	boot._on_joy_changed(0, true)      # both views: P2 watches where they leave
 	tr.flow = false
 	c_away()
 	var lane: Route = boot.builder.network.road("home_lane")
@@ -6370,6 +6372,8 @@ func t_l6_through() -> void:
 	var jump := 0.0
 	var who := ""
 	var spin := 0.0
+	var spin_who := ""
+	var on_road := {}
 	var early := 0
 	var turned := 0
 	var passed := {}
@@ -6389,12 +6393,17 @@ func t_l6_through() -> void:
 				last.erase(c)
 				continue
 			var near := minf(c._pos.distance_to(p1().global_position), c._pos.distance_to(p2().global_position))
-			if last.has(c) and near < 150.0:
+			# deep in a side track, unseen and over 110 m from everybody, a car may be moved on (TrafficCar._shed_unseen)
+			if last.has(c) and (near < 105.0 or (near < 150.0 and c.spur == TrafficCar.Spur.NONE and on_road.get(c, false))):
 				var s := c._pos.distance_to(last[c])
 				if s > jump:
 					jump = s
 					who = "%s at %.1f, %.1f m/s, spur %d" % [c.name, c.progress, c.speed, c.spur]
-				spin = maxf(spin, rad_to_deg((head[c] as Vector3).angle_to(c._heading)))
+				var sp := rad_to_deg((head[c] as Vector3).angle_to(c._heading))
+				if sp > spin:
+					spin = sp
+					spin_who = "%s at %.1f, spur %d" % [c.name, c.progress, c.spur]
+			on_road[c] = c.spur == TrafficCar.Spur.NONE
 			last[c] = c._pos
 			head[c] = c._heading
 			var past := (c._pos - gate).dot(lane.forward(bar))
@@ -6432,7 +6441,7 @@ func t_l6_through() -> void:
 	check(early == 0, "nothing passes the boom before it is right up (%d ticks)" % early)
 	check(turned == 0, "nobody turns round at the boom (%d ticks)" % turned)
 	check(jump > 0.05 and jump <= 0.6, "no car jumps (%.2f m a tick at most: %s)" % [jump, who])
-	check(spin < 6.0, "nor snaps round (%.1f deg a tick)" % spin)
+	check(spin < 6.0, "nor snaps round (%.1f deg a tick: %s)" % [spin, spin_who])
 	# the corner it drives over, from the junction
 	await place_player(p1(), _on_ground(lane.end_point() + lane.right(lane.point_count() - 2) * 9.0), 0.0)
 	await look_at_point(p1(), lane.end_point() - lane.right(lane.point_count() - 2) * 4.0)

@@ -134,4 +134,8 @@ func _somebody_at(angle: float) -> bool:
 	q.collision_mask = 2 | 8 | Carryable.LAYER
 	var turned := Transform3D(Basis(Vector3.UP, angle), leaf.position)
 	q.transform = (global_transform * turned) * Transform3D(Basis(), Vector3(WIDE * 0.5, TALL * 0.5, 0))
-	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		# whoever leans on it from behind is not in its way: it turns away from them
+		if (leaf.to_local((hit["collider"] as Node3D).global_position)).z * (angle - leaf.rotation.y) <= 0.0:
+			return true
+	return false
