@@ -4172,6 +4172,275 @@ func _van_pic(tag: String, from: Vector3, to: Vector3) -> void:
 	p1().cam.current = true
 
 
+## Open grass beside a road, `len_m` straight out from it, nothing in the way: the van's place at the road's edge,
+## looking out. `steep`: the least rise over that run (0 = as level as can be).
+func _l6_meadow(len_m: float, steep := 0.0) -> Transform3D:
+	var space := boot.world.get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 1.4, 4.0)
+	for nm: String in ["valley_road", "pump_house_road", "west_road", "home_lane", "beach_road", "ghat_road"]:
+		var r: Route = boot.builder.network.road(nm)
+		for i in range(20, r.point_count() - 20, 4):
+			for s: float in [-1.0, 1.0]:
+				var out := (r.right(i) * s * Vector3(1, 0, 1)).normalized()
+				var good := true
+				var y0 := 0.0
+				var y1 := 0.0
+				var d := 4.0
+				while d < len_m and good:
+					var q := r.point(i) + out * d
+					q.y = Landscape.ground(q.x, q.z)
+					if d == 4.0:
+						y0 = q.y
+					var rise := q.y - y1 if d > 4.0 else 0.0
+					y1 = q.y
+					good = absf(rise) < (0.35 if steep == 0.0 else 1.3) and rise > -0.35
+					if good and d > 9.0:
+						good = GroundGrip.softness(q) > 0.95 and camper().grip.mud_can(Vector2(q.x, q.z))
+					if good:
+						var ask := PhysicsShapeQueryParameters3D.new()
+						ask.shape = box
+						ask.transform = Transform3D(Basis(), q + Vector3.UP * 1.6)
+						ask.collision_mask = 1 | 2 | 64 | LevelBuilder.VAN_BLOCK
+						ask.exclude = [camper().get_rid()]
+						for hit in space.intersect_shape(ask):
+							good = good and (hit["collider"] as Node).name == "Terrain" and steep > 0.0
+					d += 4.0
+				if good and (steep == 0.0 or y1 - y0 > steep):
+					log_line("meadow: %s sample %d side %.0f, rises %.1f m over %.0f m" % [nm, i, s, y1 - y0, len_m])
+					return Transform3D(Basis.looking_at(out, Vector3.UP), r.point(i) + out * 2.0 + Vector3.UP * 0.9)
+	return Transform3D()
+
+
+func _l6_put(xf: Transform3D, v := 0.0) -> void:
+	var c := camper()
+	c.freeze = false
+	c.set_parking_brake(false)
+	c.global_transform = xf
+	c.linear_velocity = -xf.basis.z * v
+	c.angular_velocity = Vector3.ZERO
+	c.snap_visuals()
+
+
+## The most the van slides: the angle between where it points and where it goes, over a hard turn at 30 km/h.
+func _l6_slide(xf: Transform3D, pic := "") -> float:
+	var c := camper()
+	_l6_put(xf)
+	await wait(0.8)
+	c.linear_velocity = -c.global_basis.z * 8.5
+	var most := 0.0
+	key(KEY_W, true)
+	key(KEY_D, true)
+	for k in 100:
+		await get_tree().physics_frame
+		var v := c.linear_velocity * Vector3(1, 0, 1)
+		if v.length() > 2.0:
+			most = maxf(most, rad_to_deg((-c.global_basis.z * Vector3(1, 0, 1)).angle_to(v)))
+		if k == 55 and pic != "":
+			await _van_pic(pic, Vector3(6.5, 2.6, 7.5), Vector3(0, 0.6, 1.0))
+	key(KEY_D, false)
+	key(KEY_W, false)
+	return most
+
+
+func _l6_brake(xf: Transform3D) -> float:
+	var c := camper()
+	_l6_put(xf)
+	await wait(0.8)
+	c.linear_velocity = -c.global_basis.z * 8.0
+	var from := c.global_position
+	key(KEY_S, true)
+	await until(func() -> bool: return -c.global_basis.z.dot(c.linear_velocity) < 0.7, 9.0)
+	key(KEY_S, false)
+	return from.distance_to(c.global_position)
+
+
+## List 6, 13: snow on the grass. The same hard turn on the road and on the grass, the same braking, and back to the
+## road with a gentle foot. `tools/run_test.sh l6_snow_grass`
+func t_l6_snow_grass() -> void:
+	var c := camper()
+	var sky := get_tree().get_first_node_in_group("weather") as Weather
+	c.repair_all()
+	sky.frozen = true
+	sky.snow_cover = 0.75
+	boot.builder.traffic.flow = false
+	var xf := _l6_meadow(56.0)
+	check(xf != Transform3D(), "found open grass beside a road")
+	var out := -xf.basis.z
+	var field := Transform3D(xf.basis, xf.origin + out * 14.0)
+	field.origin.y = Landscape.ground(field.origin.x, field.origin.z) + 0.9
+	var road: Route = boot.builder.network.nearest(xf.origin.x, xf.origin.z)["road"]
+	var i: int = road.nearest(xf.origin.x, xf.origin.z)["index"]
+	var lane := Transform3D(Basis.looking_at(road.forward(i) * Vector3(1, 0, 1), Vector3.UP), road.point(i) - road.right(i) * 2.5 + Vector3.UP * 0.9)
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	var on_road := await _l6_slide(lane)
+	var on_grass := await _l6_slide(field, "l6_snow_slide")
+	log_line("a hard turn at 30 km/h: slides %.1f deg on the road, %.1f deg on the snowy grass" % [on_road, on_grass])
+	check(on_grass > 12.0 and on_grass > on_road * 2.0, "the tail steps out on the grass, not on the road")
+	check(c.global_basis.y.y > 0.9, "and the van stays on its wheels")
+	var b_road := await _l6_brake(lane)
+	var b_grass := await _l6_brake(field)
+	log_line("braking from 29 km/h: %.1f m on the road, %.1f m on the snowy grass" % [b_road, b_grass])
+	check(b_grass > b_road * 1.6, "braking takes much longer on the snow")
+	# back to the road from 24 m out, tapping the gas
+	var home := Transform3D(Basis.looking_at(-out, Vector3.UP), xf.origin + out * 22.0)
+	home.origin.y = Landscape.ground(home.origin.x, home.origin.z) + 0.9
+	_l6_put(home)
+	await wait(0.8)
+	var t := 0.0
+	while t < 25.0 and Landscape.road_distance(c.global_position.x, c.global_position.z) > 4.0:
+		key(KEY_W, fmod(t, 0.5) < 0.3 and kmh() < 18.0)
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	key(KEY_W, false)
+	check(Landscape.road_distance(c.global_position.x, c.global_position.z) <= 4.0, "a gentle foot gets it back onto the road (%.0f s)" % t)
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	sky.frozen = false
+
+
+## Drives (W or S held) until it digs in, the road is reached or `max_s`; the metres driven.
+func _l6_drive(k: Key, to_road: bool, max_s: float) -> float:
+	var c := camper()
+	var went := 0.0
+	var t := 0.0
+	key(k, true)
+	while t < max_s and not c.grip.bogged:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		went += c.linear_velocity.length() / 60.0
+		if to_road and Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0:
+			break
+	key(k, false)
+	return went
+
+
+## Stand beside wheel i, looking at it.
+func _l6_at_wheel(p: PlayerRig, i: int) -> void:
+	var c := camper()
+	var at := (c.grip.get_node("TyreMud%d" % i) as Node3D).global_position
+	await face_point(p, at, 1.35, c.global_basis.x * signf(c._wheel_anchor[i].x))
+
+
+func _l6_clean_all(pics: bool) -> void:
+	var c := camper()
+	for pair: Array in [[0, 1], [2, 3]]:
+		await _l6_at_wheel(p1(), pair[0])
+		await _l6_at_wheel(p2(), pair[1])
+		await wait(0.3)
+		if pics and pair[0] == 0:
+			log_line("P1 reads '%s', P2 reads '%s'" % [p1().prompt_text, p2().prompt_text])
+			check(p1().prompt_text.contains("lean the tyre") and p2().prompt_text.contains("lean the tyre"), "both are offered to clean their tyre")
+			await shot("l6_mud_tyre")
+		key(KEY_E, true)
+		pad_button(JOY_BUTTON_X, true)
+		await wait(1.0)
+		if pics and pair[0] == 0:
+			await shot("l6_mud_half")
+			check(c.grip.mud[0] > 0.1 and c.grip.mud[1] > 0.1, "a second is not enough (%.2f, %.2f)" % [c.grip.mud[0], c.grip.mud[1]])
+		await wait(1.4)
+		key(KEY_E, false)
+		pad_button(JOY_BUTTON_X, false)
+		await wait(0.1)
+		if pics and pair[0] == 0:
+			await shot("l6_mud_clean")
+	check(c.grip.mean() == 0.0, "both players clean all four tyres (%s)" % [c.grip.mud])
+
+
+## List 6, 13: rain on the grass. Out from the road with W until it digs in, both players clean the tyres, back onto
+## the road; then the other way out, a push; then the worst place, uphill. `tools/run_test.sh l6_mud`
+func t_l6_mud() -> void:
+	var c := camper()
+	var s := storm()
+	var g: GroundGrip = c.grip
+	await p2_pad()
+	c.repair_all()
+	c.fuel = 50.0
+	boot.builder.traffic.flow = false
+	var zone := s.zone_fn
+	s.zone_fn = func(_p) -> float: return 1.0
+	s.auto_gusts = false
+	var xf := _l6_meadow(64.0)
+	check(xf != Transform3D(), "found open grass beside a road")
+	_l6_put(xf)
+	c.set_parking_brake(true)
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	await wait(4.5)
+	check(c.wet > 0.9 and g.mean() == 0.0, "it rains, the van stands on the road, clean")
+	var from := c.global_position
+	var went := await _l6_drive(KEY_W, false, 25.0)
+	log_line("dug in after %.0f m, %.0f m from the road, mud %s" % [went, Landscape.road_distance(c.global_position.x, c.global_position.z), g.mud])
+	check(g.bogged and went > 22.0 and went < 64.0, "it digs in after some 25 to 60 m, not at once")
+	var stuck_at := c.global_position
+	key(KEY_W, true)
+	await wait(1.5)
+	await _van_pic("l6_mud_stuck", Vector3(4.6, 1.2, 6.2), Vector3(0.4, 0.0, 1.2))
+	key(KEY_W, false)
+	key(KEY_S, true)
+	await wait(1.2)
+	key(KEY_S, false)
+	check(c.global_position.distance_to(stuck_at) < 0.4 and g.sink > 0.05, "gas alone doesn't get it out (%.2f m), it sits %.0f cm in" % [c.global_position.distance_to(stuck_at), g.sink * 100.0])
+	await wait(0.3)
+	await _l6_clean_all(true)
+	check(not g.bogged, "with clean tyres it is no longer held")
+	await seat_p1_driver()
+	var cleans := 1
+	for _k in 4:
+		var back := await _l6_drive(KEY_S, true, 30.0)
+		log_line("backed %.0f m, now %.0f m from the road, mud %.2f" % [back, Landscape.road_distance(c.global_position.x, c.global_position.z), g.mean()])
+		if Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0:
+			break
+		cleans += 1
+		await _l6_clean_all(false)
+		await seat_p1_driver()
+	check(Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0 and cleans <= 2, "it crawls back onto the road (tyres cleaned %d times)" % cleans)
+	await _van_pic("l6_mud_trail", Vector3(3.0, 5.0, -4.0), Vector3(0, -0.5, -14.0))
+	# the push: caked and dug in, P2 at the nose, P1 backing gently
+	var spot := Transform3D(xf.basis, xf.origin - xf.basis.z * 16.0)
+	spot.origin.y = Landscape.ground(spot.origin.x, spot.origin.z) + 0.9
+	_l6_put(spot)
+	await wait(1.0)
+	g.mud.fill(1.0)
+	await _l6_drive(KEY_S, false, 2.0)
+	check(g.bogged, "caked tyres: dug in again")
+	var nose := c.to_global(Vector3(0, 0, -4.6))
+	nose.y = Landscape.ground(nose.x, nose.z) + 0.1
+	await place_player(p2(), nose, atan2(c.global_basis.z.x * -1.0, c.global_basis.z.z * -1.0))
+	var at := c.global_position
+	pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+	key(KEY_S, true)
+	await until(func() -> bool: return c.global_position.distance_to(at) > 4.0, 12.0)
+	await shot("l6_mud_push")
+	key(KEY_S, false)
+	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	check(c.global_position.distance_to(at) > 4.0, "one pushes, one gives gas: it comes out (%.1f m)" % c.global_position.distance_to(at))
+	# the worst place: uphill
+	var hill := _l6_meadow(40.0, 4.0)
+	if hill == Transform3D():
+		log_line("no open slope found: not tested")
+	else:
+		var up := Transform3D(hill.basis, hill.origin - hill.basis.z * 24.0)
+		up.origin.y = Landscape.ground(up.origin.x, up.origin.z) + 1.1
+		_l6_put(up)
+		c.set_parking_brake(true)
+		await wait(1.5)
+		at = c.global_position
+		var climbed := await _l6_drive(KEY_W, false, 14.0)
+		log_line("uphill with clean tyres: %.1f m, bogged %s, slope %.0f deg" % [climbed, g.bogged, rad_to_deg(c.global_basis.y.angle_to(Vector3.UP))])
+		g.mud.fill(0.0)
+		await _l6_drive(KEY_S, true, 20.0)
+		check(Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0, "cleaned once on a slope, it gets back down to the road")
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	c.repair_all()
+	s.zone_fn = zone
+	s.auto_gusts = true
+
+
 ## The van's own feel (the user, 2026-12-23): wheels turn exactly as far as the van moves; a flat front wheel pulls
 ## the van to its own side even with full lock the other way; each seat only by its own door. GYM=tyre
 func t_van_feel() -> void:
