@@ -119,6 +119,7 @@ const TURNINGS := {
 	"works": ["home_lane", 560, 1.0, -1.0],
 	"p2": ["home_lane", 650, -1.0, 1.0],
 	"mill": ["home_lane", 860, 1.0, -1.0],
+	"valley": ["valley_road", 150, 1.0, 1.0],     # past the junction, once it is open (ThroughTraffic.gd)
 }
 ## Traffic, per stretch of road: [road, from, to, cars, node name pattern, temper
 ## (0 ordinary, 1 slow, 2 fast), first number]. From and to: a turning, or a

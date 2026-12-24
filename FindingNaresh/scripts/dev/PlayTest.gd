@@ -6251,6 +6251,208 @@ func t_l5_windmill() -> void:
 	await shot("l5_wm_from_stile")
 
 
+## List 6, 19: the two gates on the way to the windmill, shut like doors; E opens them, people walk in, E shuts them.
+func t_l6_yard_gate() -> void:
+	var w := wm()
+	w.reset()
+	boot._on_joy_changed(0, true)      # P2 on a pad
+	await wait(0.2)
+	var p := p1()
+	var q := p2()
+	await place_player(q, _on_ground(w.global_transform * Vector3(4.5, 0, -17.0)), 0.0)
+	var names := ["yard", "meadow"]
+	for k in 2:
+		var g: YardGate = w.gates[k]
+		var nm: String = names[k]
+		# the side people come from: the lever's, the lane's
+		var out := 1.0 if g.to_local(boot.builder.poi["windmill_lever"] if k == 0 else boot.builder.poi["windmill_gate"]).z > 0.0 else -1.0
+		var front := func(d: float, x := 0.0) -> Vector3: return _on_ground(g.global_transform * Vector3(x, 0, out * d))
+		await place_player(p, front.call(4.5, 0.8), 0.0)
+		await look_at_point(p, g.global_transform * Vector3(0, 0.8, 0))
+		await shot("l6_%s_gate_shut" % nm)
+		# shut is shut: walking at it with W
+		await place_player(p, front.call(2.4), 0.0)
+		await look_at_point(p, g.global_transform * Vector3(0, 0.9, 0))
+		key(KEY_W, true)
+		await wait(1.3)
+		key(KEY_W, false)
+		check(g.to_local(p.global_position).z * out > 0.3, "%s gate shut: nobody walks through it (%.2f m before it)" % [nm, g.to_local(p.global_position).z * out])
+		await wait(0.2)
+		check(p.prompt_text.contains("Open the gate"), "%s gate: it offers to open ('%s')" % [nm, p.prompt_text])
+		await tap(KEY_E)
+		await wait(0.4)
+		await shot("l6_%s_gate_swinging" % nm)
+		await wait(1.0)
+		check(g.leaf.rotation_degrees.y * out > 95.0, "%s gate: E swings it open, away from who opens it (%.0f deg)" % [nm, g.leaf.rotation_degrees.y])
+		await place_player(p, front.call(4.5, 0.8), 0.0)
+		await look_at_point(p, g.global_transform * Vector3(0, 0.8, 0))
+		await shot("l6_%s_gate_open" % nm)
+		var ok := await walk_to(p, front.call(-2.6), "in through the %s gate" % nm, 0.4, 8.0)
+		check(ok, "P1 walks in through the open %s gate" % nm)
+		await place_player(q, front.call(2.6), 0.0)
+		ok = await pad_walk_to(q, front.call(-1.6), 0.4, 8.0)
+		check(ok, "P2 too, with the pad")
+		# the open leaf is as solid as it looks
+		var space := p.get_world_3d().direct_space_state
+		var m := g.leaf.global_transform * Vector3(0.8, 0.9, 0)
+		var n := g.leaf.global_transform.basis.z
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(m + n * 0.5, m - n * 0.5, 1))
+		check(hit.get("collider") == g.leaf, "%s gate: the open leaf is solid where it is seen" % nm)
+		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(g.global_transform * Vector3(0, 0.9, 0.5), g.global_transform * Vector3(0, 0.9, -0.5), 1))
+		check(hit.is_empty(), "%s gate: nothing left standing in the open way" % nm)
+		# somebody in the doorway: it waits, then shuts
+		await place_player(q, front.call(0.0), 0.0)
+		await place_player(p, front.call(-2.2, -0.2), 0.0)
+		await look_at_point(p, g.leaf.global_transform * Vector3(0.9, 0.9, 0))
+		await wait(0.2)
+		check(p.prompt_text.contains("Close the gate"), "%s gate: from inside it offers to close ('%s')" % [nm, p.prompt_text])
+		await tap(KEY_E)
+		await wait(1.6)
+		check(absf(g.leaf.rotation_degrees.y) > 5.0, "%s gate: it waits for P2 in the doorway (%.0f deg)" % [nm, g.leaf.rotation_degrees.y])
+		await place_player(q, front.call(3.5, 1.5), 0.0)
+		await wait(1.6)
+		check(absf(g.leaf.rotation_degrees.y) < 1.0, "%s gate: then it shuts (%.1f deg)" % [nm, g.leaf.rotation_degrees.y])
+		# from inside, out again: nobody is locked in
+		await place_player(p, front.call(-1.5), 0.0)
+		await l6_open_gate(p, g, false)
+		ok = await walk_to(p, front.call(2.4), "out through the %s gate" % nm, 0.4, 8.0)
+		check(ok, "P1 opens the %s gate from inside and walks out" % nm)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(w.to_dict()))
+	w.reset()
+	check(not w.gates[0].is_open and not w.gates[1].is_open, "started over: both gates shut")
+	w.from_dict(saved)
+	check(w.gates[0].is_open and absf(w.gates[0].leaf.rotation_degrees.y) > 95.0, "loaded: the gates stand as they were saved")
+	w.reset()
+
+
+## List 6, 18: the junction shut, a car turns off at the windmill; its boom up, those behind drive on under it, over
+## the junction and leave at the valley road's own side track, and one comes the other way.
+func t_l6_through() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var w := wm()
+	w.reset()
+	await wait(0.4)
+	var tr: Traffic = boot.builder.traffic
+	var th := tr.through
+	tr.flow = false
+	c_away()
+	var lane: Route = boot.builder.network.road("home_lane")
+	var mill: Turning = tr.turnings["mill"]
+	var gate: Vector3 = boot.builder.poi["windmill_gate"]
+	var bar := int(lane.nearest(gate.x, gate.z)["index"])
+	log_line("lane %d samples, windmill turning %d, boom %d, long road %d (shift %d), leaves at %d" % [lane.point_count(), mill.i, bar, th.long.point_count(), th.shift, th.far.i + th.shift])
+	check(not th.opened and tr.count_on("valley_road") == 2, "shut: the roads are apart")
+	var names := ["TownCar0", "FastCar0", "TownCar1", "TownCar2"]
+	var mine: Array[TrafficCar] = []
+	for nm in names:
+		mine.append(boot.world.get_node(nm) as TrafficCar)
+	for e in tr.entries:
+		var o: TrafficCar = e["car"]
+		if o.route == lane:
+			o.put_away(tr.turnings["home"], 999.0)
+	await place_player(p1(), _on_ground(lane.point(bar - 9) + lane.right(bar - 9) * 6.5), 0.0)
+	await look_at_point(p1(), gate + Vector3.UP)
+	var watch := th.far.track.point(6) + th.far.track.right(6) * 9.0
+	await place_player(p2(), _on_ground(watch), 0.0)
+	await look_at_point(p2(), th.far.track.point(0) + Vector3.UP)
+	# shut: the first turns off at the windmill
+	mine[0].enter_lane(float(mill.i - 26), 1, tr.turnings["home"], mill)
+	var t0 := clk()
+	while mine[0].spur == TrafficCar.Spur.NONE and el_ms(t0) < 15000.0:
+		await physics_frames(1)
+	check(mine[0].spur == TrafficCar.Spur.ARRIVING, "shut: the car turns off at the windmill's side road")
+	# two more behind, and the boom goes up as the spark makes it
+	mine[1].enter_lane(float(mill.i - 100), 1, tr.turnings["home"], mill)
+	mine[2].enter_lane(float(mill.i - 78), 1, tr.turnings["home"], mill)
+	w._open_gate(true)
+	var last := {}
+	var head := {}
+	var jump := 0.0
+	var who := ""
+	var spin := 0.0
+	var early := 0
+	var turned := 0
+	var passed := {}
+	var over := {}
+	var left := {}
+	var back := false
+	var pics := {}
+	t0 = clk()
+	while el_ms(t0) < 75000.0 and not (left.size() >= 2 and back):
+		await physics_frames(1)
+		if th.opened and mine[3].spur == TrafficCar.Spur.AWAY and mine[3]._at != th.far and not back:
+			mine[3].set_stretch(tr.turnings["home"], th.far)
+			mine[3].put_away(th.far, 0.2)          # one that comes the other way
+			last.erase(mine[3])
+		for c in mine:
+			if not c.visible:
+				last.erase(c)
+				continue
+			var near := minf(c._pos.distance_to(p1().global_position), c._pos.distance_to(p2().global_position))
+			if last.has(c) and near < 150.0:
+				var s := c._pos.distance_to(last[c])
+				if s > jump:
+					jump = s
+					who = "%s at %.1f, %.1f m/s, spur %d" % [c.name, c.progress, c.speed, c.spur]
+				spin = maxf(spin, rad_to_deg((head[c] as Vector3).angle_to(c._heading)))
+			last[c] = c._pos
+			head[c] = c._heading
+			var past := (c._pos - gate).dot(lane.forward(bar))
+			var by := absf((c._pos - gate).dot(lane.right(bar)))
+			if past > -3.0 and past < 12.0 and by < 6.0:
+				early += 1 if w.boom_deg() < 80.0 else 0
+				if c.direction > 0 and past > 0.0:
+					passed[c] = true
+				if c.direction < 0 and past < 1.0:
+					back = true
+			if absi(int(c.progress) - bar) < 60 and c._turn >= 0.0:
+				turned += 1
+			if c.direction > 0 and c.progress > float(th.shift + 25):
+				over[c] = true
+			if over.has(c) and c.spur == TrafficCar.Spur.ARRIVING and c._at == th.far:
+				left[c] = true
+			for spot in [["boom", past > 1.0 and c.direction > 0 and by < 6.0], ["bend", c.progress > float(bar + 7) and c.direction > 0],
+					["other_way", c.direction < 0 and past < 6.0 and past > -2.0 and by < 6.0]]:
+				if spot[1] and not pics.has(spot[0]):
+					pics[spot[0]] = true
+					await look_at_point(p1(), c._pos + Vector3.UP * 0.8)
+					last.clear()
+					await shot("l6_through_" + String(spot[0]))
+			if left.has(c) and not pics.has("leaves") and c._line_s > 14.0:
+				pics["leaves"] = true
+				last.clear()
+				await look_at_point(p2(), c._pos + Vector3.UP * 0.8)
+				await shot("l6_through_leaves")
+	log_line("after %.0f s: passed the boom %d, on the valley road %d, left there %d, came back %s; biggest step %.2f m (%s), biggest turn %.1f deg a tick" % [el_ms(t0) / 1000.0, passed.size(), over.size(), left.size(), back, jump, who, spin])
+	for c in mine:
+		log_line("  %s: %.1f way %d, spur %d, %.1f m/s, waiting %s" % [c.name, c.progress, c.direction, c.spur, c.speed, c.waiting])
+	check(passed.size() >= 2 and over.size() >= 2, "open: the cars behind drive on under the boom and onto the valley road (%d)" % over.size())
+	check(left.size() >= 2, "they leave the valley road at its own side track (%d)" % left.size())
+	check(back, "and one comes the other way, in under the boom")
+	check(early == 0, "nothing passes the boom before it is right up (%d ticks)" % early)
+	check(turned == 0, "nobody turns round at the boom (%d ticks)" % turned)
+	check(jump > 0.05 and jump <= 0.6, "no car jumps (%.2f m a tick at most: %s)" % [jump, who])
+	check(spin < 6.0, "nor snaps round (%.1f deg a tick)" % spin)
+	# the corner it drives over, from the junction
+	await place_player(p1(), _on_ground(lane.end_point() + lane.right(lane.point_count() - 2) * 9.0), 0.0)
+	await look_at_point(p1(), lane.end_point() - lane.right(lane.point_count() - 2) * 4.0)
+	await shot("l6_through_corner")
+	# the puzzle started over: apart again; a loaded game with the junction open: joined at once
+	w.reset()
+	await wait(0.5)
+	var beyond := 0
+	for e in tr.entries:
+		var c: TrafficCar = e["car"]
+		beyond += 1 if c.route == th.long or (c.route == lane and c.progress > float(bar)) else 0
+	check(not th.opened and beyond == 0 and tr.count_on("valley_road") == 2, "started over: nobody left past the shut boom (%d)" % beyond)
+	w.from_dict({"caught": true})
+	tr.flow = true
+	await wait(0.5)
+	check(th.opened and tr._stretch(mill.i - 100, 1)[1] == th.far, "loaded with the junction open: the cars are bound for the valley road at once")
+	w.reset()
+	await wait(0.5)
+
+
 ## Solo testing (the user, 2026-10-07): one keyboard, no controller. P1
 ## holds the windmill's lever, TAB: P1 keeps holding (the fan keeps winding
 ## up, P1's screen says HOLDING) while the keyboard walks P2; TAB back and
@@ -26327,7 +26529,21 @@ func wm_open_gate() -> void:
 		w.from_dict({"caught": true})
 
 
-## Over the meadow fence's stile, into the windmill's meadow (`into`) or out
+## Standing before a yard gate: looks at its latch, E (or the pad's X), waits for the swing. Open already: nothing.
+func l6_open_gate(p: PlayerRig, g: YardGate, pad: bool) -> void:
+	if g.is_open:
+		return
+	await look_at_point(p, g.leaf.global_transform * Vector3(0.9, 0.95, 0))
+	await wait(0.2)
+	log_line("at the gate: '%s'" % p.prompt_text)
+	if pad:
+		await pad_tap(JOY_BUTTON_X)
+	else:
+		await tap(KEY_E)
+	await wait(1.4)
+
+
+## Through the gate in the meadow fence, into the windmill's meadow (`into`) or out
 ## to the lane, walking (keyboard, or the pad for P2).
 func via_stile(p: PlayerRig, into: bool, pad: bool) -> bool:
 	var st: Vector3 = boot.builder.poi["windmill_stile"]
@@ -26337,6 +26553,8 @@ func via_stile(p: PlayerRig, into: bool, pad: bool) -> bool:
 	var a := st + out * (2.2 if into else -2.2)
 	var b := st - out * (2.2 if into else -2.2)
 	for t in [a, st, b]:
+		if t == st:              # List 6: a real gate stands there now
+			await l6_open_gate(p, wm().gates[1], pad)
 		var ok: bool = await pad_walk_to(p, t, 0.45, 20.0) if pad else await walk_to(p, t, "the stile", 0.45, 20.0)
 		if not ok:
 			return false
