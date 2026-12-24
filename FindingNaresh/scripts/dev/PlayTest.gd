@@ -28099,6 +28099,427 @@ func t_cab() -> void:
 	check(p.seat == null, "E while looking at nothing still gets you out")
 
 
+## The van's pull in automatic, W to the floor from standing on the flat: km/h at every second. Must stay what it was
+## before the gear lever came (List 6 no. 14). GYM=base
+func t_l6_curve() -> void:
+	var c := camper()
+	boot.dev_menu.van_to(Vector3(-300, 0, 500), 0.0)
+	await wait(1.5)
+	c.fuel = 60.0
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	await wait(0.5)
+	key(KEY_W, true)
+	var line: Array[float] = []
+	for _s in 12:
+		await physics_frames(60)
+		line.append(snappedf(kmh(), 0.1))
+	key(KEY_W, false)
+	log_line("automatic, km/h each second: %s" % [line])
+	var worst := 0.0
+	for i in mini(line.size(), L6_CURVE.size()):
+		worst = maxf(worst, absf(line[i] - float(L6_CURVE[i])))
+	check(L6_CURVE.size() == 12 and worst < 0.5, "automatic pulls as it did before the gear lever (largest difference %.2f km/h)" % worst)
+	key(KEY_S, true)
+	await wait(2.0)
+	key(KEY_S, false)
+	c.set_parking_brake(true)
+
+
+## Measured on the version before the gear lever.
+const L6_CURVE := []
+
+
+func _l6_ready(at: Vector3) -> void:
+	var c := camper()
+	boot.dev_menu.van_to(at, 0.0)
+	await wait(1.5)
+	c.fuel = 60.0
+	c.battery = 1.0
+	c.temp = Camper.TEMP_AMBIENT
+	c.heat_lockout = false
+	c.boiled_dry = false
+	c.indicator = 0
+	await seat_p1_driver()
+	if not c.engine_on:
+		c.toggle_engine()
+	await wait(0.4)
+
+
+func _l6_click() -> void:
+	mouse_button(MOUSE_BUTTON_LEFT, true)
+	await wait(0.1)
+	mouse_button(MOUSE_BUTTON_LEFT, false)
+	await wait(0.2)
+
+
+func _l6_wheel(up: bool) -> void:
+	var b := MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN
+	mouse_button(b, true)
+	mouse_button(b, false)
+	await wait(0.35)
+
+
+func _l6_cab_button(id: String) -> Node3D:
+	for b in camper().cab.buttons:
+		if String(b.get_meta("cab_id")) == id:
+			return b
+	return null
+
+
+## A picture from outside, `from` and `to` in the van body's frame.
+func _l6_outside(tag: String, from: Vector3, to: Vector3) -> void:
+	var body := camper()._body_root
+	var cam := Camera3D.new()
+	boot.viewports[0].add_child(cam)
+	cam.look_at_from_position(body.to_global(from), body.to_global(to))
+	cam.make_current()
+	await wait(0.1)
+	await shot(tag)
+	cam.queue_free()
+	p1().cam.make_current()
+
+
+## Holding until the lamps are (or are not) lit, 1 s at most.
+func _l6_until_lit(want: bool) -> void:
+	for _i in 60:
+		if camper().blinkers.lit == want:
+			return
+		await get_tree().physics_frame
+
+
+## The van's indicators (List 6 no. 2): keys, stalk, lamps, hazards, self-cancelling, a dead battery, the pad. GYM=base
+func t_l6_indicator() -> void:
+	var c := camper()
+	var p := p1()
+	await _l6_ready(Vector3(-300, 0, 300))
+	var lamps: Indicators = c.blinkers
+	var glow := func(side: int) -> float: return (lamps._side_mats[side] as StandardMaterial3D).emission_energy_multiplier
+	await tap(KEY_PERIOD)
+	var t0 := lamps.ticks
+	await wait(2.0)
+	check(c.indicator == 1 and lamps._stalk.rotation.z < -0.15, "the . key: right, the stalk goes up (%d, %.2f)" % [c.indicator, lamps._stalk.rotation.z])
+	check(lamps.ticks - t0 in [5, 6, 7], "about three blinks in two seconds (%d clicks)" % (lamps.ticks - t0))
+	await _l6_until_lit(false)
+	await _l6_until_lit(true)
+	check(glow.call(1) > 1.0 and glow.call(2) == 0.0, "only the right lamps are lit")
+	await _look_seated(p, c.cab.global_transform * Vector3(-0.62, 1.60, -2.45))
+	await _l6_until_lit(false)
+	await _l6_until_lit(true)
+	await shot("l6_ind_seat")
+	await _l6_until_lit(false)
+	await _l6_until_lit(true)
+	await _l6_outside("l6_ind_behind", Vector3(1.8, 1.7, 10.0), Vector3(0, 1.3, 2.9))
+	await _l6_until_lit(false)
+	await _l6_until_lit(true)
+	await _l6_outside("l6_ind_front", Vector3(4.2, 1.7, -8.0), Vector3(0.4, 1.2, -2.9))
+	await tap(KEY_PERIOD)
+	check(c.indicator == 0, "the same key again: off")
+	await tap(KEY_COMMA)
+	await wait(0.3)
+	check(c.indicator == 2 and lamps._stalk.rotation.z > 0.15, "the , key: left, the stalk goes down")
+	key(KEY_COMMA, true)
+	await wait(0.1)
+	key(KEY_PERIOD, true)
+	await wait(0.1)
+	key(KEY_COMMA, false)
+	key(KEY_PERIOD, false)
+	await _l6_until_lit(false)
+	await _l6_until_lit(true)
+	check(c.indicator == 3 and glow.call(1) > 1.0 and glow.call(2) > 1.0, "both keys: all lamps blink")
+	await _look_seated(p, _l6_cab_button("hazard").global_position)
+	await physics_frames(4)
+	await _l6_click()
+	check(c.indicator == 0, "a click on HAZARD puts them out ('%s')" % p.prompt_text)
+	for id: String in ["blink_r", "blink_l"]:
+		await _look_seated(p, _l6_cab_button(id).global_position)
+		await physics_frames(4)
+		var said := p.prompt_text
+		await _l6_click()
+		check(c.indicator == (1 if id == "blink_r" else 2), "a click on that side of the stalk works it ('%s')" % said)
+	await shot("l6_stalk")
+	c.battery = 0.0
+	c.engine_on = false
+	await wait(0.2)
+	await tap(KEY_PERIOD)
+	check(c.indicator == 0 and not lamps.lit, "no battery, no blinking")
+	c.battery = 1.0
+	c.toggle_engine()
+	# a real turn puts it out, a lane change does not
+	p.pitch = 0.0
+	p._seat_yaw = 0.0
+	key(KEY_W, true)
+	await wait(2.5)
+	await tap(KEY_PERIOD)
+	key(KEY_D, true)
+	await wait(0.35)
+	key(KEY_D, false)
+	key(KEY_A, true)
+	await wait(0.35)
+	key(KEY_A, false)
+	await wait(0.6)
+	check(c.indicator == 1, "a lane change leaves it blinking")
+	key(KEY_D, true)
+	await wait(2.6)
+	check(c.indicator == 1, "in the turn it still blinks (came round %.0f degrees)" % rad_to_deg(lamps._came_round))
+	key(KEY_D, false)
+	await wait(1.0)
+	check(c.indicator == 0, "straight again after the turn: it goes out by itself")
+	key(KEY_W, false)
+	key(KEY_S, true)
+	await wait(1.2)
+	key(KEY_S, false)
+	c.set_parking_brake(true)
+	# Player 2 at the wheel with the pad: the D-pad is the lights while parked, the indicators under way
+	boot._on_joy_changed(0, true)
+	p.exit_vehicle()
+	await physics_frames(3)
+	p2().enter_seat(c, c.seat_nodes["driver"], "driver")
+	await physics_frames(5)
+	var had := c.headlights_on
+	await pad_tap(JOY_BUTTON_DPAD_LEFT)
+	await wait(0.2)
+	check(c.headlights_on != had and c.indicator == 0, "pad, handbrake on: D-pad left is the headlights")
+	c.set_parking_brake(false)
+	had = c.headlights_on
+	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	await wait(0.2)
+	check(c.indicator == 1 and not p2().phone_open, "pad, handbrake off: D-pad right indicates right, no phone")
+	await pad_tap(JOY_BUTTON_DPAD_LEFT)
+	await wait(0.2)
+	check(c.indicator == 2 and c.headlights_on == had, "and D-pad left indicates left")
+	c.set_parking_brake(true)
+	c.indicator = 0
+	c.set_headlights(false)
+	p2().exit_vehicle()
+
+
+## W down until the van does `to` km/h; the seconds it took, or -1.
+func _l6_go(to: float, max_s: float) -> float:
+	key(KEY_W, true)
+	for i in int(max_s * 60.0):
+		await get_tree().physics_frame
+		if kmh() >= to:
+			return i / 60.0
+	return -1.0
+
+
+func _l6_stop() -> void:
+	key(KEY_W, false)
+	key(KEY_S, true)
+	for _i in 60 * 8:
+		await get_tree().physics_frame
+		if kmh() < 0.5:
+			break
+	key(KEY_S, false)
+
+
+## Manual gears by the shortcuts (List 6 no. 14): through 1-2-3-4, engine braking, the grind, S only brakes, reverse,
+## stall and start again, first against third on the hill. GYM=base
+func t_l6_gears() -> void:
+	var c := camper()
+	var g: Gearbox = c.gearbox
+	var p := p1()
+	await _l6_ready(Vector3(-300, 0, 560))
+	check(not g.manual and not boot.settings.manual_gears, "automatic unless asked for")
+	await _l6_wheel(true)
+	check(not g.manual and g.gear == Gearbox.N, "in automatic the wheel shifts nothing")
+	await _look_seated(p, _l6_cab_button("gear_mode").global_position)
+	await physics_frames(4)
+	await shot("l6_gear_auto")
+	var said := p.prompt_text
+	await _l6_click()
+	await wait(0.3)
+	check(g.manual and g.gear == Gearbox.N and g.lever.length() < 0.05 and boot.settings.manual_gears, "a click on AUTO: manual, the lever in neutral, kept in the settings ('%s')" % said)
+	key(KEY_W, true)
+	await wait(0.8)
+	check(kmh() < 0.5 and g.rev > 0.5 and c.parking_brake, "neutral: the engine revs (%.2f), the van stands, the handbrake holds" % g.rev)
+	key(KEY_W, false)
+	await tap(KEY_1)
+	await wait(0.3)
+	check(g.gear == 1, "the 1 key: first")
+	var t1 := await _l6_go(18.0, 6.0)
+	log_line("1st to 18 km/h in %.1f s, revs %.2f" % [t1, g.rev])
+	check(t1 > 0.0 and t1 < 3.0, "first pulls away hard (%.1f s to 18 km/h)" % t1)
+	await wait(2.0)
+	var top1 := kmh()
+	check(top1 > 18.0 and top1 < 23.0, "first runs out of revs near 20 km/h (%.1f)" % top1)
+	var speeds: Array[float] = [32.0, 45.0, 53.0]
+	for i in 3:
+		var cut := false
+		mouse_button(MOUSE_BUTTON_WHEEL_UP, true)
+		mouse_button(MOUSE_BUTTON_WHEEL_UP, false)
+		var none := 0
+		for _f in 30:
+			await get_tree().physics_frame
+			none += int(c.engine_force == 0.0)
+		cut = none >= 10 and none <= 24
+		check(g.gear == i + 2 and cut, "wheel up: gear %d, the pull breaks for %.2f s" % [g.gear, none / 60.0])
+		var t := await _l6_go(speeds[i], 14.0)
+		log_line("gear %d to %.0f km/h in %.1f s, revs %.2f" % [g.gear, speeds[i], t, g.rev])
+		check(t >= 0.0, "gear %d reaches %.0f km/h (%.1f)" % [g.gear, speeds[i], kmh()])
+	p.pitch = 0.0
+	# lifting off in 4th, then in 2nd: a low gear holds the van back
+	key(KEY_W, false)
+	var v0 := kmh()
+	await wait(1.0)
+	var lost4 := v0 - kmh()
+	await tap(KEY_2)
+	await wait(0.4)
+	v0 = kmh()
+	var scream := g.rev
+	await wait(1.0)
+	check(v0 - kmh() > lost4 * 1.6 and scream > 1.0, "second at %.0f km/h screams (%.2f) and brakes: %.1f km/h a second, 4th %.1f" % [v0, scream, v0 - kmh(), lost4])
+	await tap(KEY_R)
+	await wait(0.4)
+	check(g.grinds == 1 and g.gear == Gearbox.N, "R while rolling forward: a grind, and it is thrown back out")
+	await _l6_stop()
+	key(KEY_S, true)
+	await wait(1.2)
+	key(KEY_S, false)
+	check(kmh() < 0.5, "S only brakes: no reversing with the pedal")
+	await tap(KEY_R)
+	await wait(0.3)
+	var from := c.global_transform
+	key(KEY_W, true)
+	await wait(1.5)
+	key(KEY_W, false)
+	var back := (from.affine_inverse() * c.global_position).z
+	check(g.gear == Gearbox.R and back > 1.0, "reverse is a gear: W goes backwards (%.1f m)" % back)
+	await _l6_stop()
+	await tap(KEY_4)
+	await wait(0.3)
+	key(KEY_W, true)
+	await wait(4.0)
+	key(KEY_W, false)
+	check(not c.engine_on and g.stalls == 1, "pulling off in fourth: it labours and dies (%d)" % g.stalls)
+	await _l6_stop()
+	await tap(KEY_X)
+	await tap(KEY_1)
+	await wait(0.3)
+	check(c.engine_on and await _l6_go(12.0, 4.0) > 0.0, "started again, in first it goes")
+	await _l6_stop()
+	# the 20 % hill, from standing
+	var went := {}
+	for n: int in [1, 3]:
+		await _l6_ready(boot.builder.poi["slope_20"])
+		await tap((KEY_1 if n == 1 else KEY_3) as Key)
+		await wait(0.3)
+		var foot := c.global_transform
+		key(KEY_W, true)
+		await wait(3.4)
+		key(KEY_W, false)
+		went[n] = -(foot.affine_inverse() * c.global_position).z
+		c.set_parking_brake(true)
+	log_line("20 %% hill in 3.4 s: first %.1f m, third %.1f m, stalls %d" % [went[1], went[3], g.stalls])
+	check(went[1] > 5.0 and went[3] < went[1] * 0.5 and g.stalls == 2, "up the hill: first climbs, third dies")
+	g.set_manual(false)
+
+
+func _l6_hand(px: Vector2) -> void:
+	for _i in 6:
+		mouse(px / 6.0)
+		await get_tree().process_frame
+	await wait(0.22)
+
+
+## The lever moved by hand (List 6 no. 14): G and the mouse through the gate while driving, a hand put on the lever
+## by looking at it, back to automatic through the gate; Player 2 with RB and the right stick. GYM=base
+func t_l6_gearhand() -> void:
+	var c := camper()
+	var g: Gearbox = c.gearbox
+	var p := p1()
+	await _l6_ready(Vector3(-300, 0, 560))
+	await _look_seated(p, _l6_cab_button("gear").global_position)
+	await physics_frames(4)
+	var said := p.prompt_text
+	await _l6_click()
+	await wait(0.3)
+	check(g.manual and g.gear == Gearbox.N, "a click on the lever itself: manual ('%s')" % said)
+	await physics_frames(4)
+	check(p.prompt_text.contains("[G]"), "and it says how to move it ('%s')" % p.prompt_text)
+	var unit := 1.0 / (0.0022 * p.dev.look_sensitivity * Gearbox.HAND)
+	var yaw_was := p._seat_yaw
+	var pitch_was := p.pitch
+	log_line("one gate step = %.0f px of mouse" % unit)
+	key(KEY_G, true)
+	await wait(0.1)
+	await _l6_hand(Vector2(-1.2, 0) * unit)
+	await _l6_hand(Vector2(0, -1.2) * unit)
+	check(g.gear == 1, "left and forward: first (%s)" % g.lever)
+	await shot("l6_gear_1st")
+	key(KEY_W, true)
+	await wait(1.6)
+	await _l6_hand(Vector2(0, 2.4) * unit)
+	check(g.gear == 2, "straight back: second (%s)" % g.lever)
+	await shot("l6_gear_2nd")
+	await wait(1.5)
+	await _l6_hand(Vector2(0, -1.0) * unit)
+	await _l6_hand(Vector2(0, -1.2) * unit)
+	check(g.gear == 3, "to neutral, it springs to the middle, forward: third (%s)" % g.lever)
+	await wait(1.5)
+	await _l6_hand(Vector2(6, 2.4 * unit))
+	check(g.gear == 4 and kmh() > 15.0, "straight back: fourth, at %.0f km/h" % kmh())
+	check(is_equal_approx(yaw_was, p._seat_yaw) and is_equal_approx(pitch_was, p.pitch), "the view stood still with the hand on the lever")
+	key(KEY_G, false)
+	await wait(0.1)
+	await _l6_hand(Vector2(80, 0))
+	check(not is_equal_approx(yaw_was, p._seat_yaw) and g.gear == 4, "let go, the mouse looks round again and the gear stays in")
+	await _l6_stop()
+	key(KEY_G, true)
+	await wait(0.1)
+	await _l6_hand(Vector2(0, -1.0) * unit)
+	await _l6_hand(Vector2(1.2, 0) * unit)
+	await _l6_hand(Vector2(0, -1.3) * unit)
+	key(KEY_G, false)
+	check(not g.manual and not boot.settings.manual_gears, "hard right and forward, into A: automatic again (%s)" % g.lever)
+	key(KEY_W, true)
+	await wait(1.5)
+	key(KEY_W, false)
+	check(kmh() > 8.0, "and it drives off by itself")
+	await _l6_stop()
+	c.set_parking_brake(true)
+	# Player 2 with the pad
+	g.set_manual(true, false)
+	boot._on_joy_changed(0, true)
+	p.exit_vehicle()
+	await physics_frames(3)
+	p2().enter_seat(c, c.seat_nodes["driver"], "driver")
+	await wait(0.4)
+	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await wait(0.4)
+	check(g.gear == 1 and not p2().journal_open, "pad: a tap on RB is a gear up (%d)" % g.gear)
+	pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await wait(1.2)
+	yaw_was = p2()._seat_yaw
+	pad_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+	await wait(0.1)
+	pad_axis(JOY_AXIS_RIGHT_X, -0.75)
+	pad_axis(JOY_AXIS_RIGHT_Y, 0.75)
+	await wait(0.5)
+	check(g.gear == 2, "RB held, right stick left and back: second (%d)" % g.gear)
+	pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	pad_axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await wait(0.6)
+	check(g.gear == 3 and is_equal_approx(yaw_was, p2()._seat_yaw), "stick forward: third, the view stood still (%d)" % g.gear)
+	pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	await wait(0.1)
+	pad_button(JOY_BUTTON_RIGHT_SHOULDER, false)
+	await wait(0.3)
+	check(g.gear == 3, "letting go of RB after that shifts nothing")
+	await pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	await wait(0.4)
+	check(g.gear == 2 and p2().seat_role == "driver", "LB: a gear down, nobody swaps seats")
+	pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await wait(2.5)
+	pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	g.set_manual(false)
+	c.set_parking_brake(true)
+	p2().exit_vehicle()
+
+
 ## Pictures only (looks, space "fleet"): one of every vehicle in a row, 5 m apart,
 ## on a plate high over the map.
 func _fleet() -> Node3D:

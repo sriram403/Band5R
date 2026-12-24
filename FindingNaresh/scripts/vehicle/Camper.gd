@@ -122,6 +122,8 @@ var _audio: EngineAudio
 var debug_throttle := 0.0          ## used by the dev capture mode only
 var debug_steer := 0.0
 var indicator := 0                 ## 0 off, 1 right, 2 left, 3 hazards (the numbers of TrafficCar._blink)
+var blinkers: Indicators           ## the stalk and the amber lamps (Indicators.gd)
+var gearbox: Gearbox               ## the gear lever, automatic or by hand (Gearbox.gd)
 var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
 var coolant_leak := false
@@ -220,6 +222,12 @@ func _ready() -> void:
 	add_child(attack)
 	_audio = EngineAudio.new()
 	add_child(_audio)
+	blinkers = Indicators.new()
+	_body_root.add_child(blinkers)
+	blinkers.setup(self)
+	gearbox = Gearbox.new()
+	_body_root.add_child(gearbox)
+	gearbox.setup(self)
 	for f: String in ["res://scripts/vehicle/VanDamage.gd", "res://scripts/vehicle/FillerGauge.gd"]:
 		if ResourceLoader.exists(f):
 			var part: Node = (load(f) as GDScript).new()
@@ -1301,9 +1309,9 @@ func _physics_process(delta: float) -> void:
 			set_parking_brake(not parking_brake)
 		if dev.just_pressed("ignition"):
 			toggle_engine()
-		if dev.just_pressed("headlights"):
+		if dev.just_pressed("headlights") and not blinkers.owns_dpad(driver):
 			set_headlights(not headlights_on)
-		if dev.just_pressed("swap_seat") and not driver.phone_open:
+		if dev.just_pressed("swap_seat") and not driver.phone_open and not gearbox.owns_bumpers(driver):
 			swap_roles()
 			return
 		if dev.just_pressed("nav_swing") and not driver.map_open:
@@ -1322,13 +1330,15 @@ func _physics_process(delta: float) -> void:
 			swap_roles()
 			return
 
-	_braking = brake_in > 0.05 and (fwd_speed > 0.6 or not engine_on)      # else the pedal is reverse
+	_braking = brake_in > 0.05 and (fwd_speed > 0.6 or not engine_on or gearbox.manual)      # else the pedal is reverse
 	drive_forces(delta, throttle_in, brake_in, steer_in)
 	_update_parked(delta, speed)
 	_safety_net(delta)
 
 	_update_condition(delta, speed, throttle_in)
 	_update_visuals(delta, speed, fwd_speed)
+	blinkers.tick(delta)
+	gearbox.tick(delta)
 	tyre.tick(delta, speed)
 	_update_phone_charger()
 	_check_pedestrians(speed)
@@ -1362,7 +1372,9 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 
 	# engine
 	var out := 0.0
-	if engine_on and fuel > 0.0:
+	if gearbox.manual:
+		out = gearbox.drive(delta, throttle_in, fwd_speed) * heat_power()
+	elif engine_on and fuel > 0.0:
 		if throttle_in > 0.01:
 			var fade: float = clampf(1.0 - maxf(fwd_speed, 0.0) / ENGINE_FADE, 0.04, 1.0)
 			out = ENGINE_PEAK * throttle_in * fade * heat_power() * (0.0 if Plant.on("no_power") and coolant_added > 0.0 else 1.0)
@@ -1389,11 +1401,14 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# S brakes while moving forward; stopped (or rolling back) with the engine
 	# running it is reverse. With the engine off it is always the brake pedal,
 	# which is what stops a van rolling back after a stall on a hill.
-	if brake_in > 0.01 and (fwd_speed > 0.6 or not engine_on):
+	# With manual gears it is only ever the brake: reverse is a gear.
+	if brake_in > 0.01 and (fwd_speed > 0.6 or not engine_on or gearbox.manual):
 		# on a wet road the tyres give up sooner: the pedal does less
 		b = BRAKE_FORCE * brake_in * lerpf(1.0, WET_BRAKE, wet)
 	if not engine_on or throttle_in < 0.01:
 		b += IDLE_DRAG
+	if gearbox.manual:
+		b += gearbox.drag        # the engine holds it back in a low gear
 	if dragged:
 		b += lerpf(3.0, FLAT_BRAKE, clampf((speed - FLAT_CRAWL) / 1.0, 0.0, 1.0))
 	if tyre.dug_in:
@@ -1401,7 +1416,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# Drive-away: pulling off (or reversing) with the engine running lets the
 	# handbrake off. Otherwise it holds, and nothing else does: no hidden
 	# auto-hold, so a van left with it off rolls down any slope.
-	if parking_brake and engine_on and fuel > 0.0 and (throttle_in > 0.01 or (brake_in > 0.01 and fwd_speed < 0.6)):
+	if parking_brake and engine_on and fuel > 0.0 and (throttle_in > 0.01 or (brake_in > 0.01 and fwd_speed < 0.6)) \
+			and (not gearbox.manual or (gearbox.gear != Gearbox.N and throttle_in > 0.01)):
 		set_parking_brake(false)
 	if parking_brake:
 		b = maxf(b, HANDBRAKE_FORCE)

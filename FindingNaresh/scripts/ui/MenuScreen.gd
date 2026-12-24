@@ -273,6 +273,11 @@ const VAN := [
 	["Wipers", ["B"], []], ["Cabin light", ["K"], []],
 	["Get out", ["E"], ["X"]], ["Tip the van back up", ["R"], ["View"]],
 ]
+const DRIVER := [
+	["Indicate left, right", [",", "."], ["D-pad left", "D-pad right"]], ["Hazard lights", [",", "+", "."], ["Button"]],
+	["Manual: next gear up, down", ["Wheel"], ["RB", "LB"]], ["Manual: that gear", ["1", "2", "3", "4", "R"], []],
+	["Manual: move the lever", ["G", "+", "Mouse"], ["RB + right stick"]],
+]
 const BOTH := [
 	["Map", ["M"], ["D-pad down"]], ["Phone", ["P"], ["D-pad right"]],
 	["Journal, in the parked van", ["J"], ["RB"]], ["What to do next", ["H"], ["R3"]],
@@ -285,6 +290,7 @@ func _controls() -> void:
 	_text("Controls", Vector2(72, 44), 40, PALE, true)
 	_table("On foot", ON_FOOT, Vector2(72, 120))
 	_table("In the van", VAN, Vector2(712, 120))
+	_table("The driver, handbrake off", DRIVER, Vector2(72, 572))
 	_table("Any time", BOTH, Vector2(712, 572))
 	var h := get_viewport_rect().size.y
 	var r := Rect2(72, h - 128, 200, 46)

@@ -856,7 +856,7 @@ func _open_menu(m: String, from: String) -> void:
 
 ## The Settings menu: [label, value shown]; the last row is "Back". The headings
 ## stand over the row with that number.
-const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 12: "Sound"}
+const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 12: "Sound", 13: "Driving"}
 
 func _settings_rows() -> Array:
 	var s := settings
@@ -874,6 +874,7 @@ func _settings_rows() -> Array:
 		["Controller sensitivity", "%.2f" % s.pad_sens],
 		["Up and down look", "Inverted" if s.invert_y else "Normal"],
 		["Volume", "%d %%" % roundi(s.volume * 100.0)],
+		["Bessi's gears", "Manual" if s.manual_gears else "Automatic"],
 		["Back", ""],
 	]
 
@@ -915,6 +916,10 @@ func _settings_adjust(row: int, dir: int) -> void:
 		12:
 			s.volume = clampf(snappedf(s.volume + dir * 0.1, 0.1), 0.0, 1.0)
 			s.apply_sound()
+		13:
+			s.manual_gears = not s.manual_gears
+			if camper != null:
+				camper.gearbox.set_manual(s.manual_gears, false)
 		_:
 			return
 	Sfx.play_ui("ui_move")
