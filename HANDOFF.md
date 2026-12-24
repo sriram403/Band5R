@@ -1,3 +1,8 @@
+# LIVE STATUS Dec 24, 15.25 IST. The truck and the fuel can fixed; l8_consequence and l8_pour pass whole. Local commit, NOT pushed (ask).
+Truck: TrafficCar._load_frame never looks before `first`, and it starts 200 m before it; Lorry overrides it from `_start`.
+Can: kept off the flank (FuelCan._off_flank); the tarp corner hid the filler and E put the can down (_see_past_tarp).
+This closes OPEN 1, 2 and 4 of the entry below (minds went back to 17% this time; 57% once before, watch it). l5_queue and l8_gears: see CHANGE_LEDGER, "The truck and the can".
+
 # LIVE STATUS Dec 24, 15.19 IST. List 8 tested and fixed for 10 minutes. Local commit, NOT pushed (ask).
 Pass: l8_tools, l8_snow, l8_brakes, l8_map (wheel zooms right out), l8_looks (faces have colour, picture looked at), l8_ui, l7_obey.
 l8_drivers: the arrogant oncoming overtaker now pulls out (9.6 s before meeting the van), the careful one does not.

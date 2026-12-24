@@ -80,10 +80,15 @@ func _one(p: PlayerRig, can: FuelCan, r: Array) -> void:
 	await _stand(q, 2.4, 1.4 if float(r[2]) <= 0.0 else -1.2, Vector3(-1.5, 1.3, 1.9))
 	pt.key(KEY_E, true)
 	var inside := INF
+	var at_k := 0
 	for k in 72:
 		await pt.physics_frames(1)
-		inside = minf(inside, _clear(can))
+		var d := _clear(can)
+		if d < inside:
+			inside = d
+			at_k = k
 	var gap := can._lip().distance_to(c.filler_point())
+	pt.log_line("%s: nearest to the flank %.2f s after the key" % [tag, at_k / 60.0])
 	pt.log_line("%s: '%s' lip %.3f m, nearest corner %.3f m off the flank, tank %.1f L, can %.1f L" % [tag, p.prompt_text, gap, inside, c.fuel, can.litres])
 	pt.check(gap < 0.04, "%s: the lip is at the neck (%.1f cm)" % [tag, gap * 100.0])
 	pt.check(inside > 0.0, "%s: no corner in the van, on the way or there (%.1f cm clear)" % [tag, inside * 100.0])

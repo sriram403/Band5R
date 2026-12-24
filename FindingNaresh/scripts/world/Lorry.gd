@@ -269,15 +269,20 @@ func _spot(at: float) -> Vector3:
 	return p + Vector3(f.z, 0.0, -f.x).normalized() * (_weave(at) - _out)
 
 
+## It drives on lane before `first` too (from _start), where the base would hold the frame at `first`.
+func _load_frame(at: float) -> void:
+	var mouth := first
+	first = _start
+	super._load_frame(at)
+	first = mouth
+
+
 ## On its curve, both axles on it, standing on the lane or the ground (TrafficCar).
 func _position_on_road() -> void:
 	if _path == null:
 		return
 	_wh = (_spot(_s + 1.9) - _spot(_s - 1.9)).normalized()
 	_wp = _spot(_s)
-	var near := route.nearest(_wp.x, _wp.z)      # looked up afresh: carried on from the last place it could stick in a bend
-	if int(near["index"]) >= 0:
-		progress = float(near["index"])
 	_load_frame(progress)
 	progress = clampf(progress + (_wp - _fp).dot(_ff) / Route.SAMPLE_SPACING, float(_start), float(last))
 	wreck = Wreck.SLIDE              # the base takes _wp and _wh as they are

@@ -23,6 +23,8 @@ const TILT_EMPTY := 96.0                     ## ... and for the last drop (furth
 const POUR_REACH := 1.7                      ## m from the filler, along the ground: further off no arm gets it there
 const POUR_SIDE := 30.0                      ## degrees it stands off to the pourer's side, seen from above
 const TILT_FILL := -16.0                     ## under a tap: leaning back, the mouth up
+const FLANK_X := -1.195                      ## the van's left side, in its body's frame
+const BODY_BOX := AABB(Vector3(-0.18, 0.0, -0.094), Vector3(0.36, 0.465, 0.188))   ## the can without neck and grips
 const LIFT_S := 0.42                         ## s from the button to the first petrol: cap off, can in place
 const CAP_S := 0.28                          ## s for the cap to come off or go back on
 const SLOT_LOW := 0.07                       ## the level slot, bottom and height
@@ -184,6 +186,7 @@ func _place(on: bool, delta: float) -> void:
 
 func release(p) -> void:
 	super.release(p)
+	_see_past_tarp(p, false)
 	if holders.is_empty():
 		_place(false, 0.0)
 
@@ -297,8 +300,10 @@ func _placed() -> bool:
 
 
 func _hold_target(p) -> Vector3:
-	if two_handed or not _placed():
+	if two_handed:
 		return super._hold_target(p)
+	if not _placed():
+		return _off_flank(p, super._hold_target(p), global_basis.orthonormalized(), 0.05)
 	if _tap != null:
 		if _ask_t <= 0.0:
 			return super._hold_target(p)
@@ -311,10 +316,47 @@ func _hold_target(p) -> Vector3:
 		pouring = false
 		var at := super._hold_target(p)
 		pouring = was
-		return at
+		return _off_flank(p, at, global_basis.orthonormalized(), 0.05)
 	var lip := _van.filler_point() + _van._body_root.global_basis.orthonormalized() * Vector3(-0.020, 0.026, 0.0)
 	var out := _van._body_root.global_basis.orthonormalized() * Vector3(-0.46, 0.0, 0.0) * sin(PI * _lift_k())      # round the flank, not through it
-	return _from.origin.lerp(lip - _pour_basis() * LIP, _lift_k()) + out
+	return _off_flank(p, _from.origin.lerp(lip - _pour_basis() * LIP, _lift_k()) + out, _hold_basis(0.0), 0.02)
+
+
+## Beside the filler, held from outside: `at` moved straight out until no corner of the can, turned as `turn`, is
+## nearer than `gap` m to the flank. The hands' own point is an arm ahead: standing close, that is in the van.
+func _off_flank(p, at: Vector3, turn: Basis, gap: float) -> Vector3:
+	var van := _near_van()
+	if van == null:
+		return at
+	var b := van._body_root.global_transform.orthonormalized()
+	var a := b.affine_inverse() * at
+	var who: Vector3 = b.affine_inverse() * (p as Node3D).global_position
+	if who.x > FLANK_X or absf(a.z - 1.9) > 1.6 or a.y > 2.6:
+		return at
+	var local := b.basis.inverse() * turn
+	var near := -INF
+	for i in 8:
+		near = maxf(near, (local * BODY_BOX.get_endpoint(i)).x)
+	a.x = minf(a.x, FLANK_X - gap - near)
+	return b * a
+
+
+## With petrol in the hands the tarp's back corner does not catch the eye: from beside the rear wheel it hid the
+## filler behind it, and the key put the can down.
+func grab(p) -> void:
+	super.grab(p)
+	_see_past_tarp(p, true)
+
+
+func _see_past_tarp(p, on: bool) -> void:
+	if not p is PlayerRig:
+		return
+	for van in get_tree().get_nodes_in_group("camper"):
+		for corner in van.find_children("TarpCorner?", "Area3D", true, false):
+			if on:
+				(p as PlayerRig).ray.add_exception(corner)
+			else:
+				(p as PlayerRig).ray.remove_exception(corner)
 
 
 func _hold_basis(yaw: float) -> Basis:
