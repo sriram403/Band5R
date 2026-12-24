@@ -172,6 +172,7 @@ func _ready() -> void:
 		# straight in: no title menu in a gym
 		started = true
 		menu = ""
+		menu_after = ""              # else the title's menu ran on behind it, unseen: W, E = Quit (the user, 2026-12-25)
 		overlay.visible = false
 		if has_playtest and not testing:
 			# Detect the old ordering before it can actually confine a user's cursor.

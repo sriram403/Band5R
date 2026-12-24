@@ -1,3 +1,8 @@
+## 2026-12-25, the demo that quit on E
+Assumed: a gym that passes its tests works when the user starts it. Reality: tests switch the menu off after loading; started by the user the
+title's menu ran on unseen, W went to Quit and E chose it. Habit: before handing over anything with its own launcher, run it once the way the
+user starts it (Boot.as_player, test t1_as_player), and press every key it asks for.
+
 ## 2026-12-24, the check that was nearly cut
 Assumed: a check that fails only in the test can go. Reality: the window's cross never ran its own code in a test, so nothing was proved;
 I took the check out and had to put it back. Habit: when a check cannot reach the code, open a way in (Boot.on_closed), never drop the check.

@@ -4,6 +4,7 @@
 - TrafficDemo.bat starts gym "traffic_yard" (world/TrafficYard.gd): the game's own traffic on a 700 m lane, five side roads A to E, 18 cars, a label over each (what it does, whom it waits for; red once stuck 8 s), a desk of buttons and a board that counts. Each stuck car and each overlap is a [yard] line in the log. Play.bat passes its arguments on.
 - Not in it: nails, station, the feeder (Traffic._feed, off).
 - Seen, 150 s, two runs: 8 and 4 times stuck, longest 19 and 15 s. Nearly all at a side road's mouth: Turning.lets_in takes one car at a time (the track is one car wide), a car wanting in stands on the lane, the queue forms behind it; a car coming out waits for gaps both ways. The only overlap was two cars I had placed inside each other at the start (fixed). So driving into each other was NOT reproduced here; suspects: the feeder's placing, density (a car switched off in a side road keeps it locked), guiding, squeezing past after 12 s (_drive_spur).
+- Pressing E quit the demo (the user): the title menu ran on behind every gym; Boot.gd clears it. Tests t1_as_player (failed before, passes after), t1_guide (E on a car, a truck, a fast one and all six buttons).
 - Traffic code unchanged but for Traffic.build without a valley road. Test t1_yard (GYM=traffic_yard).
 
 ## List 11, roses only for saving, 2026-12-24 17.01 on (the user: "let's go with roses only for saving")
