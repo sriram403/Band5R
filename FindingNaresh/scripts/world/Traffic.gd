@@ -98,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null:
 		return
+	HornReply.clear_people(van)
 	_clock += delta
 	if flow:
 		_feed_t -= delta
