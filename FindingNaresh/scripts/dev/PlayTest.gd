@@ -15959,6 +15959,261 @@ func t_l5_standing() -> void:
 	c_away()
 
 
+## List 6, point 5: P1 stands in the lane; `car` comes up, with this driver. What happened until it was past, or
+## `secs` were over. P2 watches from the verge.
+func _l6_face(car: TrafficCar, mind: int, secs: float, hold := false, pics := "") -> Dictionary:
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var i := 420
+	var f := lane.forward(i)
+	var at := lane.point(i) - lane.right(i) * 2.4
+	await place_player(p1(), at + Vector3.UP * 0.3, atan2(f.x, f.z))
+	var side := lane.point(i - 6) + lane.right(i - 6) * 9.0
+	await place_player(p2(), side + Vector3.UP * 0.6, 0.0)
+	await look_at_point(p2(), lane.point(i - 4) + Vector3.UP * 0.8)
+	car.mind = mind as TrafficCar.Mind
+	car.enter_lane(float(i) - 34.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	car.speed = minf(car.cruise, 11.0)
+	var o := {"clear": INF, "charges": 0, "stops": [], "turned": false, "past": false, "knocked": false, "lurches": 0,
+		"moved": 0.0, "states": PackedStringArray(), "backed": 0.0, "nearest_stop": INF, "s": 0.0}
+	var was := p1().global_position
+	var far := 0.0
+	var last_state := -1
+	var t := 0.0
+	while t < secs:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		var d := car._pos - p1().global_position
+		var h := car._heading
+		var clear := maxf(absf(d.x * h.z - d.z * h.x) - car.half_width - 0.3, absf(d.dot(h)) - car.body_half - 0.3)
+		o["clear"] = minf(o["clear"], clear)
+		o["knocked"] = o["knocked"] or p1().knocked_t > 0.0
+		o["turned"] = o["turned"] or car._turn >= 0.0 or car.direction < 0
+		far = maxf(far, car.progress)
+		o["backed"] = maxf(o["backed"], (far - car.progress) * Route.SAMPLE_SPACING)
+		var m := car.mood
+		if m != null:
+			m._hold = hold
+			o["lurches"] = maxi(o["lurches"], m.lurches)
+			if car.speed < 0.05:
+				o["nearest_stop"] = minf(o["nearest_stop"], m.gap)
+			if m.charges > int(o["charges"]):
+				o["charges"] = m.charges
+				(o["stops"] as Array).append(snappedf(m.gap, 0.1))
+				if pics != "" and m.charges == 1:
+					await shot(pics + "_stopped")
+			if int(m.state) != last_state:
+				last_state = m.state
+				o["states"].append("%.0f:%s@%.1f" % [t, DriverMood.Do.keys()[m.state], minf(m.gap, 99.0)])
+				if pics != "" and m.state == DriverMood.Do.ROUND:
+					await wait(1.2)
+					await shot(pics + "_round")
+			elif pics != "" and m.state == DriverMood.Do.CHARGE and car.speed > 5.0 and not o.has("shot"):
+				o["shot"] = true
+				await shot(pics + "_charge")
+		if car.progress > float(i) + 8.0:
+			o["past"] = true
+			break
+	o["moved"] = p1().global_position.distance_to(was)
+	o["s"] = snappedf(t, 0.1)
+	log_line("%s, %s: %s" % [car.name, TrafficCar.Mind.keys()[mind], str(o)])
+	return o
+
+
+func _l6_only(names: Array) -> Array:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	tr.flow = false
+	c_away()
+	await wait(1.0)                  # the mood switches the cars on first
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(false)
+	var out := []
+	for n: String in names:
+		var c := boot.world.get_node(n) as TrafficCar
+		c.set_active(true)
+		out.append(c)
+	return out
+
+
+func _l6_all_back() -> void:
+	_ts_set(1.0)
+	for e in boot.builder.traffic.entries:
+		(e["car"] as TrafficCar).set_active(true)
+	boot.builder.traffic.flow = true
+	c_away()
+
+
+## List 6, point 5: all five kinds of driver meet somebody who stands in the lane; then somebody runs into one.
+func t_l6_face() -> void:
+	var car: TrafficCar = (await _l6_only(["TownCar1"]))[0]
+	_ts_set(3.0)
+	var M := TrafficCar.Mind
+	for row: Array in [["passive, goes round", M.PASSIVE, 40.0, false], ["passive, waits", M.PASSIVE, 16.0, true], ["careful", M.CAREFUL, 45.0, false],
+			["careless", M.CARELESS, 40.0, false], ["arrogant", M.ARROGANT, 45.0, false], ["aggressive", M.AGGRESSIVE, 90.0, false]]:
+		var angry: bool = row[1] == M.AGGRESSIVE
+		var o := await _l6_face(car, row[1], row[2], row[3], "l6_" + ("angry" if angry else "arrogant") if angry or row[1] == M.ARROGANT else "")
+		check(not o["knocked"] and float(o["clear"]) > 0.05 and float(o["moved"]) < 0.3, "%s: never touches somebody standing still (%.2f m at the least)" % [row[0], o["clear"]])
+		check(not o["turned"], "%s: does not turn back" % row[0])
+		if row[3]:
+			check(not o["past"] and car.speed < 0.1 and car.mood != null, "%s: stands as long as you do" % row[0])
+			key(KEY_D, true)
+			await wait(1.3)
+			key(KEY_D, false)
+			await wait(7.0)
+			check(car.progress > 424.0, "%s: drives on once you are out of the way" % row[0])
+		else:
+			check(o["past"], "%s: gets by in the end (%.0f s)" % [row[0], o["s"]])
+		if angry:
+			check(int(o["charges"]) >= 2 and float(o["backed"]) > 5.0, "it backs up and charges %d times" % o["charges"])
+			check((o["stops"] as Array).all(func(g: float) -> bool: return g > 0.4 and g < 3.0), "each time it stops a metre or so short: %s" % str(o["stops"]))
+	# running into one that charges
+	_ts_set(1.0)
+	var i := 420
+	var lane: Route = boot.builder.network.road("home_lane")
+	var f := lane.forward(i)
+	await place_player(p1(), lane.point(i) - lane.right(i) * 2.4 + Vector3.UP * 0.3, atan2(f.x, f.z))
+	car.enter_lane(float(i) - 12.0, 1, boot.builder.traffic.turnings["home"], boot.builder.traffic.turnings["mill"])
+	car.speed = 6.0
+	var flew := false
+	var t := 0.0
+	while t < 40.0 and not flew:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		var m := car.mood
+		var run := m != null and m.state == DriverMood.Do.CHARGE and car.speed > 3.0 and m.gap < 7.0
+		if run != Input.is_physical_key_pressed(KEY_W):
+			key(KEY_SHIFT, run)
+			key(KEY_W, run)
+		flew = p1().knocked_t > 0.0
+	key(KEY_W, false)
+	key(KEY_SHIFT, false)
+	var up := p1().global_position
+	await wait(0.35)
+	await shot("l6_fly")
+	await wait(1.5)
+	check(flew, "somebody who runs into a charging car flies (%.1f m)" % p1().global_position.distance_to(up))
+	_l6_all_back()
+
+
+## The same with a car waiting behind it (no backing up then), and with a truck.
+func t_l6_face_more() -> void:
+	var cars := await _l6_only(["TownCar1", "SlowCar1"])
+	var car: TrafficCar = cars[0]
+	var truck: TrafficCar = cars[1]
+	var tr: Traffic = boot.builder.traffic
+	_ts_set(3.0)
+	log_line("%s is %.1f m long, %s %.1f m" % [car.name, car.body_half * 2.0, truck.name, truck.body_half * 2.0])
+	truck.mind = TrafficCar.Mind.PASSIVE
+	truck.enter_lane(420.0 - 40.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	truck.speed = 6.0
+	var o := await _l6_face(car, TrafficCar.Mind.AGGRESSIVE, 14.0, false, "l6_queue")
+	check(int(o["lurches"]) > 0 and float(o["backed"]) < 1.0, "with somebody behind it only lurches (%d), and does not back up (%.1f m)" % [o["lurches"], o["backed"]])
+	check(not o["knocked"] and float(o["clear"]) > 0.05, "and touches nobody (%.2f m)" % o["clear"])
+	car.set_active(false)
+	for mind: int in [TrafficCar.Mind.AGGRESSIVE, TrafficCar.Mind.PASSIVE]:
+		o = await _l6_face(truck, mind, 90.0, false, "l6_truck" if mind == TrafficCar.Mind.AGGRESSIVE else "")
+		check(not o["knocked"] and float(o["clear"]) > 0.05 and not o["turned"] and o["past"], "the truck: touches nobody (%.2f m), does not turn back, gets by" % o["clear"])
+		if mind == TrafficCar.Mind.AGGRESSIVE:
+			check(int(o["charges"]) >= 2, "the truck charges %d times, stops at %s" % [o["charges"], str(o["stops"])])
+	# "the truck just stops and then it turns": its road ended a few metres before the person, so it turned back there
+	truck.mind = TrafficCar.Mind.CAREFUL
+	truck.enter_lane(395.0, 1, tr.turnings["home"], null)
+	truck.last = 414
+	truck._turn_at = -1.0
+	var turned := false
+	for k in 60 * 20:
+		await get_tree().physics_frame
+		turned = turned or truck._turn >= 0.0
+	check(not turned and truck.speed < 0.1 and truck.progress > 405.0, "at its road's end, with somebody there, it waits and does not turn back (sample %.0f)" % truck.progress)
+	_l6_all_back()
+
+
+## List 6, point 6: the van honks at the car ahead of it, once for each kind of driver (the dice held still).
+func t_l6_horn() -> void:
+	var car: TrafficCar = (await _l6_only(["TownCar1"]))[0]
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	var i := 420
+	var f := lane.forward(i)
+	var spot := lane.point(i) - lane.right(i) * 2.4
+	# the people first: with P1 already in the seat the van was set down and fell (2026-12-24)
+	await place_player(p1(), spot - lane.right(i) * 5.0 + Vector3.UP * 0.4, 0.0)
+	await place_player(p2(), spot - lane.right(i) * 8.0 + Vector3.UP * 0.4, 0.0)
+	await wait(0.5)
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), spot + Vector3.UP * 0.8)
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.freeze = false
+	c.set_parking_brake(true)
+	c.reset_physics_interpolation()
+	await wait(1.0)
+	await seat_p1_driver()
+	await wait(0.5)
+	check(c.global_position.distance_to(spot) < 2.0, "the van stands on the lane (%.1f m off)" % c.global_position.distance_to(spot))
+	var dmg := c.get_node("VanDamage")
+	var hits: int = dmg.hits.size()
+	HornReply.luck = 0.0
+	var M := TrafficCar.Mind
+	for mind: int in [M.PASSIVE, M.CAREFUL, M.CARELESS, M.ARROGANT, M.AGGRESSIVE]:
+		car.mind = mind as TrafficCar.Mind
+		car.enter_lane(float(i) + 7.0, 1, tr.turnings["home"], tr.turnings["mill"])
+		car.speed = 7.0
+		await wait(0.7)              # it notices the van behind it
+		var v0 := car.speed
+		key(KEY_Q, true)
+		await wait(0.4)
+		key(KEY_Q, false)
+		var left := 0.0
+		var slow := INF
+		var blast := false
+		for k in 200:
+			await get_tree().physics_frame
+			left = maxf(left, car._dodge)
+			slow = minf(slow, car.speed)
+			blast = blast or car._long > 0.0
+			if k == 170 and mind == M.PASSIVE:
+				await shot("l6_horn_aside")
+		log_line("%s: %.1f m to the left, %.1f -> %.1f m/s at the least, horn %s" % [M.keys()[mind], left, v0, slow, blast])
+		match mind:
+			M.PASSIVE, M.CAREFUL: check(left > 0.9 and slow < 6.5, "%s makes way: %.1f m to the left, down to %.1f m/s" % [M.keys()[mind], left, slow])
+			M.CARELESS: check(left > 0.3 and left < 0.9, "careless makes way by half (%.1f m)" % left)
+			M.ARROGANT: check(left < 0.2 and not blast, "arrogant stays where it is (%.1f m)" % left)
+			M.AGGRESSIVE: check(left < 0.2 and blast, "aggressive honks back")
+	# one that politely waits for P2 on foot gets on with it
+	var j := i + 24
+	await place_player(p2(), lane.point(j) - lane.right(j) * 2.4 + Vector3.UP * 0.3, 0.0)
+	car.mind = M.PASSIVE
+	car.enter_lane(float(i) + 8.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	car.speed = 6.0
+	for k in 60 * 9:
+		await get_tree().physics_frame
+		if car.mood != null:
+			car.mood._hold = true
+	var stood := car.speed < 0.1 and car.progress < float(j)
+	key(KEY_Q, true)
+	await wait(0.4)
+	key(KEY_Q, false)
+	await wait(9.0)
+	check(stood and car.progress > float(j), "one that waited behind P2 goes round after a honk (stood %s, now %.0f m past)" % [stood, (car.progress - float(j)) * 2.0])
+	check(p2().knocked_t <= 0.0 and dmg.hits.size() == hits, "nobody hurt, no scratch")
+	# somebody standing in the van's way steps aside
+	var one := Node3D.new()
+	one.add_to_group("road_person")
+	boot.world.add_child(one)
+	one.global_position = c.global_position - c.global_basis.z * 14.0
+	key(KEY_Q, true)
+	await wait(0.4)
+	key(KEY_Q, false)
+	await wait(1.5)
+	var off := absf(c.to_local(one.global_position).x)
+	check(off > 2.5, "a person on foot steps out of the van's way (%.1f m)" % off)
+	one.queue_free()
+	HornReply.luck = -1.0
+	_l6_all_back()
+
+
 ## Point 12: off the forecourt without looking, and somebody is there.
 func t_pull_off() -> void:
 	if not Traffic.PULL_OFF:

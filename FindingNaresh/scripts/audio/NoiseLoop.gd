@@ -6,7 +6,7 @@ extends Node3D
 ## water (a babbling river or lapping lake shore).
 ## Set `target` 0..1 to fade it in and out; nothing is played while silent.
 
-enum Kind { POUR, STEAM, WIND, WATER, HUM, HORN, RAIN }
+enum Kind { POUR, STEAM, WIND, WATER, HUM, HORN, RAIN, SQUEAL }
 
 const MIX_RATE := 22050.0
 
@@ -103,11 +103,17 @@ func _process(delta: float) -> void:
 			Kind.HORN:
 				# an old van's two-note horn: two clipped tones a third apart
 				_phase += 1.0 / MIX_RATE
-				var a := clampf(sin(TAU * 415.0 * _phase) * 3.0, -1.0, 1.0)
-				var b := clampf(sin(TAU * 523.0 * _phase) * 3.0, -1.0, 1.0)
+				# (pitch below 1: a truck's air horn)
+				var a := clampf(sin(TAU * 415.0 * pitch * _phase) * 3.0, -1.0, 1.0)
+				var b := clampf(sin(TAU * 523.0 * pitch * _phase) * 3.0, -1.0, 1.0)
 				v = (a + b) * 0.2
 				if _phase > 1000.0:
 					_phase -= 1000.0
+			Kind.SQUEAL:
+				# tyres: two high notes that waver and rasp
+				_lp = lerpf(_lp, n, 0.004)
+				_phase += (1.0 + _lp * 1.5) * pitch / MIX_RATE
+				v = (sin(TAU * 1080.0 * _phase) + 0.6 * sin(TAU * 1390.0 * _phase)) * 0.22 * (0.75 + 0.25 * n) + n * 0.03
 			Kind.HUM:
 				# a creature: a low beating hum, and a thin whine that climbs with pitch
 				_phase += 1.0 / MIX_RATE

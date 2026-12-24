@@ -151,6 +151,10 @@ var _lat := 0.0
 var _err := 0.0
 var _back_m := 0.0
 var _dents: Node3D
+var mood: DriverMood             ## drives while somebody on foot stands in front of it
+var reply: HornReply             ## what it does about the van's horn, for a few seconds
+var _heard_ms := -1
+var _long := 0.0                 ## s its horn still sounds in one long blast
 # the road's frame at _load_frame's sample
 var _fp := Vector3.ZERO
 var _ff := Vector3.FORWARD
@@ -775,6 +779,7 @@ func set_active(on: bool) -> void:
 	if on == active:
 		return
 	active = on
+	_drop_mood()
 	_show(on and (spur != Spur.AWAY))
 	set_physics_process(on)
 	_toot = -1.0
@@ -810,13 +815,17 @@ func _physics_process(delta: float) -> void:
 	_hit_rest -= delta
 	_horn_tick(delta)
 	var was := speed
+	if mood != null and (wreck != Wreck.NONE or spur != Spur.NONE or _turn >= 0.0):
+		_drop_mood()
+	if _looked and _near_van:
+		HornReply.listen(self)
 	if wreck != Wreck.NONE:
 		_drive_wreck(delta)
 	elif spur != Spur.NONE:
 		_drive_spur(delta)
 	elif _turn >= 0.0:
 		_drive_turn(delta)
-	else:
+	elif not _mood_drives(delta):
 		_drive_lane(delta)
 	if _near_van and visible:
 		_touch_van(delta)
@@ -824,6 +833,18 @@ func _physics_process(delta: float) -> void:
 	if not _far:
 		_show_brakes(waiting or _pause > 0.0 or speed < was - 0.5 * delta)
 		_show_blinkers(delta)
+
+
+func _mood_drives(delta: float) -> bool:
+	var m := mood                    # held here: it may let go of the car while it drives
+	return m != null and m.drive(delta)
+
+
+func _drop_mood() -> void:
+	if mood != null:
+		mood.close()
+		mood = null
+	reply = null
 
 
 func _drive_lane(delta: float) -> void:
@@ -836,6 +857,7 @@ func _drive_lane(delta: float) -> void:
 	if _looked:
 		if _pass.is_empty():
 			_look(left_m)
+			mood = DriverMood.wanted(self, left_m)
 		else:
 			waiting = _pass_blocked()
 			slowing = true
@@ -850,6 +872,9 @@ func _drive_lane(delta: float) -> void:
 			rate = 12.0 if waiting else 5.0
 	else:
 		target = _follow(delta)
+		var r := reply
+		if r != null:
+			target = r.speed(target, delta)
 		if target < speed:
 			rate = _brake_rate
 	var to_end := sqrt(maxf(0.0, 2.0 * 2.5 * left_m)) + 0.15
@@ -970,6 +995,7 @@ func _forget() -> void:
 	_lead_t = 0.0
 	_notice = 0.0
 	_follow_t = 0.0
+	_drop_mood()
 
 
 # --- looking at the road, ten times a second
@@ -991,6 +1017,8 @@ func _look(left_m: float) -> void:
 		var wide := c.half_width
 		var room := 3.5
 		var v := c.speed if c.direction == direction else -c.speed
+		if c.mood != null:                 # it may be backing up
+			v *= c._way
 		if c.wreck != Wreck.NONE or (c._turn >= 0.0 and c._turn_s > 0.01):
 			half += 1.5 if c.wreck == Wreck.NONE else 0.4
 			wide = 2.6 if c.wreck == Wreck.NONE else 1.4
@@ -1015,14 +1043,11 @@ func _look(left_m: float) -> void:
 			var v := van.linear_velocity.dot(f)
 			_consider(van, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (mid - route.point(i)).dot(f),
 				_lat_of(mid, i), VAN_HALF * co + 1.12 * si, 1.12 * co + VAN_HALF * si, v, lerpf(7.0, 2.5, clampf(v / 4.0, 0.0, 1.0)))
-	for n in get_tree().get_nodes_in_group("player"):
-		var p := n as PlayerRig
-		if p == null or p.seat != null or p.global_position.distance_to(_pos) > 45.0:
-			continue
-		var i := int(route.nearest(p.global_position.x, p.global_position.z)["index"])
-		if i >= 0 and absf(p.global_position.y - route.point(i).y) < 3.0:
-			_consider(p, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (p.global_position - route.point(i)).dot(_along(i)),
-				_lat_of(p.global_position, i), 0.4, 0.4, 0.0, 3.5)
+	for w: Array in DriverMood.people(self):      # the players and Naresh, on foot
+		var p := w[0] as Node3D
+		var i := int(w[1])
+		_consider(p, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (p.global_position - route.point(i)).dot(_along(i)),
+			_lat_of(p.global_position, i), 0.4, 0.4, 0.0, 3.5)
 	if _lead != was:
 		_lead_t = 0.0 if was == null else minf(_lead_t, REACT * 0.5)      # already watching: quicker
 		_follow_t = 0.0
@@ -1035,6 +1060,8 @@ func _look(left_m: float) -> void:
 	_overtaking(left_m)
 	if _over < 2:
 		_goal = _corner_cut()
+		if reply != null:
+			_goal = reply.side(_goal)
 
 
 ## Is this thing in the strip it drives in, or wants to? Keeps the most pressing.
@@ -1279,13 +1306,26 @@ func honk() -> void:
 		_horn.kind = NoiseLoop.Kind.HORN
 		_horn.volume_db = -5.0
 		_horn.position = Vector3(0, 0.8, -body_half)
+		_horn.pitch = 0.55 if body_half > 2.6 else 1.0      # a truck's air horn
 		add_child(_horn)
 	_toot = 0.0
 
 
+## One long blast, however lately it tooted.
+func blare(secs: float) -> void:
+	_toot = -1.0
+	_toot_t = 0.0
+	honk()
+	_toot = -1.0
+	_long = secs
+
+
 func _horn_tick(delta: float) -> void:
 	_toot_t -= delta
-	if _toot >= 0.0:
+	if _long > 0.0:
+		_long -= delta
+		_horn.target = 1.0 if _long > 0.0 else 0.0
+	elif _toot >= 0.0:
 		_toot += delta
 		_horn.target = 1.0 if _toot < 0.18 or (_toot > 0.36 and _toot < 0.56) else 0.0
 		if _toot > 0.6:
@@ -1923,4 +1963,7 @@ func _position_on_road() -> void:
 	_pos = p
 	var nose := axle * 2.0 + Vector3.UP * (fl + fr - bl - br) * 0.5
 	var across := side * 2.0 + Vector3.UP * (fr + br - fl - bl) * 0.5
-	global_transform = Transform3D(Basis.looking_at(nose.normalized(), across.cross(nose).normalized()), p)
+	var stand := Basis.looking_at(nose.normalized(), across.cross(nose).normalized())
+	if mood != null:
+		stand *= Basis(Vector3.RIGHT, -mood.dip)      # the nose dips on the brakes
+	global_transform = Transform3D(stand, p)
