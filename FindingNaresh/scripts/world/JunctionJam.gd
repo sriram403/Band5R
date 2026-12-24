@@ -41,6 +41,7 @@ var idle := 0.0                   ## s since anybody helped
 var stuck := 0.0                  ## s since a car last got anywhere
 var rest := 0.0
 var _look_t := 0.0
+var _alone := 0.0                 ## s nobody has been anywhere near
 var _met := false                 ## the dice were thrown for this drive past
 var _press := {}                  ## player -> [car, s held, done]
 var _hands := {}                  ## player -> {"arm", "t", "kind", "car"}
@@ -201,6 +202,7 @@ func start_now() -> void:
 	calm = false
 	idle = 0.0
 	stuck = 0.0
+	_alone = 0.0
 	times += 1
 	_met = true
 	for e in traffic.entries:            # whoever was just there is somewhere else
@@ -346,8 +348,9 @@ func _physics_process(delta: float) -> void:
 		if calm or stuck > STUCK:
 			_give_way()
 		_tidy()
-	if not near and not cars[0]._anyone_within(700.0):
-		clear_away()                      # everybody left: gone when they come back
+	_alone = 0.0 if near or cars[0]._anyone_within(700.0) else _alone + delta
+	if _alone > 20.0:
+		clear_away()                     # everybody left: gone when they come back
 		rest = AGAIN
 	elif knotted() == 0:
 		on = false

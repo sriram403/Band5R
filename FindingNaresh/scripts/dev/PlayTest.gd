@@ -15556,14 +15556,14 @@ func t_l6_jamgame() -> void:
 	await tap(KEY_E, 0.6)
 	check(await _jam_until(func() -> bool: return pick._line_s < JunctionJam.SLOT + 0.6, 16.0), "now he backs all the way behind the queue (%.1f m to go)" % (pick._line_s - JunctionJam.SLOT))
 	# the hatch out of the side road
-	await _jam_walk(j, 1.8, 3.8)
+	await _jam_walk(j, 1.9, 3.1)
 	await look_at_point(p1(), hatch._pos + hatch._heading * 1.2 + Vector3.UP * 0.8)
 	await wait(0.1)
 	await tap(KEY_E)
 	await shot("l6_jam_on")
 	check(await _jam_until(func() -> bool: return hatch._line_s > hatch.start + 6.0, 10.0), "the hatch comes out, late (%.1f m)" % (hatch._line_s - hatch.start))
 	# hold the pushy estate with one hand, wave the lorry in with the other
-	await _jam_walk(j, 1.6, 0.6)
+	await _jam_walk(j, 1.9, 0.1)
 	await look_at_point(p1(), estate._pos + estate._heading * 2.1 + Vector3.UP * 0.8)
 	await wait(0.1)
 	await tap(KEY_T)
@@ -15581,7 +15581,7 @@ func t_l6_jamgame() -> void:
 	await _jam_walk(j, 2.0, 6.5)
 	check(await _jam_until(func() -> bool: return j.knotted() == 0, 45.0), "the rest drive off by themselves (%d still there)" % j.knotted())
 	await shot("l6_jam_free")
-	check(float(worst[0]) > 0.0, "no two cars overlapped (closest %.2f m, %s)" % worst)
+	check(float(worst[0]) > 0.0 and float(worst[0]) < 5.0, "five stood there and no two overlapped (closest %.2f m, %s)" % worst)
 	var lane := true
 	for x in range(-14, 26, 2):
 		for o in j.cars:
