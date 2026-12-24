@@ -1292,6 +1292,111 @@ func t_crash() -> void:
 	check(c.global_transform.basis.y.y > 0.9, "R puts the van back on its wheels")
 
 
+## List 6, point 1: started again as a player starts it (page, scripts, world, title), every drawn frame looked at:
+## the game's three lines are in each one, same place, same brightness. The old way runs first, to compare.
+func t_l6_start() -> void:
+	var old: Dictionary = await _l6_words(true)
+	log_line("the page going with its scene, as before: %s" % [old])
+	var now: Dictionary = await _l6_words(false)
+	log_line("now: %s" % [now])
+	check(now["frames"] > 60 and now["bad"] == 0, "the three lines stand in every one of %d frames, from the page into the menu (%d without, worst step %d of 255)" % [now["frames"], now["bad"], now["worst"]])
+	check(now["black"] > 5 and now["black_bad"] == 0, "until the black goes, no pixel round them changes (%d frames, %d changed)" % [now["black"], now["black_bad"]])
+	check(now["game_first"], "the game is seen behind them before the menu's entries come")
+	check(get_tree().root.get_node_or_null("StartPageStays") == null and boot.menu == "title", "the loading page is gone, the title is up")
+	# the check itself, on a fault put in: the words away for one frame
+	boot.overlay.visible = false
+	await RenderingServer.frame_post_draw
+	check(_l6_off(now["ref"], _l6_crop())[0] > 100, "words missing for a single frame would be noticed")
+	boot.overlay.visible = true
+	# in a hurry: the first press only brings the menu
+	boot.open_curtain()
+	await wait(0.15)
+	await tap(KEY_ENTER)
+	check(boot._curtain == null and boot._glide < 0.0 and boot.menu == "title", "a press while it is still black brings the menu at once and picks nothing")
+	await shot("l6_start_menu")
+	boot._begin(true)
+	await wait(0.5)
+
+
+func _l6_crop() -> PackedByteArray:
+	var img := get_tree().root.get_texture().get_image()
+	var k := img.get_width() / 1600.0
+	img = img.get_region(Rect2i(Vector2i(Vector2(60, 85) * k), Vector2i(Vector2(420, 215) * k)))
+	img.convert(Image.FORMAT_L8)
+	return img.get_data()
+
+
+## [the biggest change on the letters' own full pixels, the biggest change anywhere in the crop]
+func _l6_off(ref: PackedByteArray, now: PackedByteArray) -> Array:
+	var on := 0
+	var all := 0
+	for i in range(0, ref.size(), 3):
+		var d := absi(ref[i] - now[i])
+		all = maxi(all, d)
+		if ref[i] > 236 or (i > ref.size() * 4 / 5 and ref[i] > 180):
+			on = maxi(on, d)
+	return [on, all]
+
+
+func _l6_words(old_way: bool) -> Dictionary:
+	var start: GDScript = load("res://scripts/core/Start.gd")
+	start.planted_gone = old_way
+	Boot.as_player = true
+	Boot._opened = false
+	var was := boot
+	boot.builder.keep_scenery()
+	reparent(get_tree().root)                 # this test outlives the scene
+	get_tree().change_scene_to_file("res://scenes/Start.tscn")
+	var r := {"frames": 0, "bad": 0, "worst": 0, "black": 0, "black_bad": 0, "game_first": false, "ref": PackedByteArray(), "when": []}
+	var t0 := clk()
+	var after := 0
+	var pics := {}
+	while after < 20 and el_ms(t0) < 90000.0:
+		await RenderingServer.frame_post_draw
+		var sc := get_tree().current_scene
+		if r["frames"] == 0 and (sc == null or sc.name != "Start" or sc._t < 0.1):
+			continue
+		var img := _l6_crop()
+		if r["frames"] == 0:
+			r["ref"] = img
+		r["frames"] += 1
+		var off := _l6_off(r["ref"], img)
+		r["worst"] = maxi(r["worst"], off[0])
+		var up: Boot = sc as Boot
+		if off[0] > 4:
+			r["bad"] += 1
+			if r["when"].size() < 8:
+				r["when"].append("frame %d, %s, step %d" % [r["frames"], "no scene" if sc == null else String(sc.name), off[0]])
+		if up == null or (up._curtain != null and up._curtain.modulate.a >= 1.0):
+			r["black"] += 1
+			if off[1] > 4:
+				r["black_bad"] += 1
+		var tag := ""
+		if up == null:
+			tag = "page"
+		elif up._curtain == null:
+			after += 1
+			tag = "menu"
+		elif up._curtain.modulate.a >= 1.0:
+			tag = "black"
+		elif up._curtain.modulate.a < 0.5:
+			tag = "half"
+			if up.overlay._page.get_child(3).modulate.a <= 0.0:
+				r["game_first"] = true
+		if tag != "" and not pics.has(tag) and not old_way:
+			pics[tag] = true
+			get_tree().root.get_texture().get_image().save_png(shots_dir + "/test_l6_start_%s.png" % tag)
+			log_line("shot test_l6_start_%s.png" % tag)
+	start.planted_gone = false
+	Boot.as_player = false
+	check(get_tree().current_scene is Boot and get_tree().current_scene != was, "the game started again")
+	boot = get_tree().current_scene
+	if rig != null:
+		rig.boot = boot
+	reparent(boot)
+	return r
+
+
 ## List 5, points 1-3: the loading page's words stand still and its black fades off the running game; Save game in the
 ## pause menu; settings change the running game while it is paused. Real keys.
 func t_l5_start() -> void:
@@ -4153,6 +4258,145 @@ func t_l5_tyre() -> void:
 	c.angular_velocity = Vector3.ZERO
 	c.global_transform = stood
 	c.reset_physics_interpolation()
+
+
+## List 6, point 17 (the user, 2026-12-24): an undone nut lies in the free hand of whoever undid it, none on the
+## ground; tightened it comes out of that hand; the partner's when your own are used up. P1 keyboard, P2 pad. GYM=tyre
+func t_l6_nuts() -> void:
+	var c := camper()
+	var stood := c.global_transform
+	var t: Variant = c.tyre
+	var p := p1()
+	var q := p2()
+	for who in [p, q]:
+		if who.seat != null:
+			who.force_exit = true
+			await physics_frames(3)
+		who.drop_held()
+	var p2_dev: InputDevice = boot.devices[1]
+	boot._set_p2_device(InputDevice.gamepad(0))
+	c.tyre_flat = false
+	c.spare_available = true
+	t.tools_home()
+	c.refresh_tyre_visuals()
+	boot.dev_menu.van_to(c.global_position, 0.0)
+	c.set_parking_brake(true)
+	await wait(1.5)
+	c.puncture(true, c.to_global(Vector3(2.0, 0, -3.0)))
+	t.place_jack()
+	t.raised = 1.0
+	await wait(0.4)
+	var aside := func(who: PlayerRig) -> void:      # a step back, still looking on
+		var at: Vector3 = t.wheel_centre() + t.outward() * 1.5 + c.global_basis.z * 1.9
+		var to: Vector3 = t.wheel_centre() - at
+		await place_player(who, Vector3(at.x, Landscape.ground(at.x, at.z) + 0.1, at.z), atan2(-to.x, -to.z))
+		who.pitch = -0.35
+	await aside.call(q)
+	p.pick_up(t.brace)
+	check(_l6_in_hand(p) == 0 and _l6_in_hand(q) == 0, "all tight: no nut in a hand")
+	for k in 3:
+		await _at_tyre(p, "nut%d" % k)
+		await hold_physics(KEY_E, 1.3)
+		if k == 0:
+			await shot("l6_nuts_flying")
+		await wait(0.5)
+		check(t.nuts[k] >= 1.0 and _l6_in_hand(p) == k + 1 and not _l6_loose(t), "nut %d undone: %d in P1's hand, none lying about" % [k, _l6_in_hand(p)])
+	await shot("l6_nuts_three")
+	await _van_pic("l6_nuts_partner", Vector3(3.3, 1.7, -3.2), Vector3(1.9, 1.05, -2.0))
+	# the brace goes to P2, who undoes the rest with the pad
+	p.drop_held()
+	await wait(0.3)
+	check(_l6_in_hand(p) == 3, "the brace put down: the nuts stay in P1's hand")
+	await aside.call(p)
+	await _at_tyre(q, "nut3")
+	t.brace.global_position = q.hold_point(t.brace)
+	q.pick_up(t.brace)
+	for k in [3, 4]:
+		await _at_tyre(q, "nut%d" % k)
+		pad_button(JOY_BUTTON_X, true)
+		await wait(1.4)
+		pad_button(JOY_BUTTON_X, false)
+		await wait(0.5)
+	check(_l6_in_hand(p) == 3 and _l6_in_hand(q) == 2 and not _l6_loose(t), "swapped: P1 has 3, P2 has 2 (%d, %d)" % [_l6_in_hand(p), _l6_in_hand(q)])
+	await shot("l6_nuts_both")
+	# a save, as it is written and read
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	t.from_dict(saved, c.tyre_stage)
+	await wait(0.4)
+	check(_l6_in_hand(p) == 3 and _l6_in_hand(q) == 2, "a save keeps them where they were (%d, %d)" % [_l6_in_hand(p), _l6_in_hand(q)])
+	saved.erase("nut_by")
+	# off for a walk, and back
+	var near := p.global_position
+	await place_player(p, near + t.outward() * 14.0, 0.0)
+	await wait(0.5)
+	check(_l6_in_hand(p) == 0 and t.nuts_with(0) == 3, "walking off they go into the pocket")
+	await place_player(p, near, 0.0)
+	await aside.call(p)
+	await wait(0.5)
+	check(_l6_in_hand(p) == 3, "and are out again at the wheel")
+	# the wheel in both arms
+	q.drop_held()
+	await _at_tyre(q, "wheel")
+	pad_button(JOY_BUTTON_X, true)
+	await wait(0.1)
+	pad_button(JOY_BUTTON_X, false)
+	await wait(0.5)
+	check(q.held is SpareWheel and _l6_in_hand(q) == 0, "with the wheel in the arms the hand is not held out")
+	await shot("l6_nuts_wheel")
+	if q.held != null:
+		var flat: Node = q.held
+		q.drop_held()
+		flat.queue_free()
+	t.fit_wheel(null, SpareWheel.new())
+	t.brace.global_position = q.hold_point(t.brace)
+	q.pick_up(t.brace)
+	# P2 tightens all: first their own two, then P1 hands theirs over
+	var left := []
+	for k in 5:
+		await _at_tyre(q, "nut%d" % k)
+		pad_button(JOY_BUTTON_X, true)
+		await wait(0.12)
+		if k == 0:
+			await shot("l6_nuts_back")
+		await wait(1.3)
+		pad_button(JOY_BUTTON_X, false)
+		await wait(0.3)
+		left.append([_l6_in_hand(p), _l6_in_hand(q)])
+	check(left == [[3, 1], [3, 0], [2, 0], [1, 0], [0, 0]], "each nut leaves a hand for its stud, P2's own first (%s)" % [left])
+	check(t.nuts_off() == 0 and not _l6_loose(t), "all five tight")
+	await shot("l6_nuts_done")
+	# nobody's nuts (a lost wheel, an old save): with whoever comes to the hub
+	t.nuts.fill(1.0)
+	saved["hub"] = "empty"
+	t.from_dict(saved, c.tyre_stage)
+	await wait(0.8)
+	check(_l6_in_hand(p) + _l6_in_hand(q) == 5 and not _l6_loose(t), "an old save: all five with who stands there (%d, %d)" % [_l6_in_hand(p), _l6_in_hand(q)])
+	q.drop_held()
+	c.tyre_flat = false
+	c.spare_available = true
+	t.raised = 0.0
+	t.tools_home()
+	c.refresh_tyre_visuals()
+	await wait(0.6)
+	check(_l6_in_hand(p) + _l6_in_hand(q) == 0, "the job over: no nut left in a hand")
+	boot._set_p2_device(p2_dev)
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = stood
+	c.reset_physics_interpolation()
+
+
+func _l6_in_hand(p: PlayerRig) -> int:
+	var h := p.head.get_node_or_null("NutHand")
+	return 0 if h == null else int(h.seen())
+
+
+## A nut drawn anywhere but on its stud or in a hand.
+func _l6_loose(t: Variant) -> bool:
+	for k in 5:
+		if t._nut_nodes[k].visible and t._nut_nodes[k].global_position.distance_to(t.point("nut%d" % k)) > 0.08:
+			return true
+	return false
 
 
 ## A picture from a place in the van's own frame, by a camera of its own.
@@ -28345,7 +28589,7 @@ func t_title() -> void:
 func t_start() -> void:
 	var start: GDScript = load("res://scripts/core/Start.gd")
 	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/Start.tscn"
-		and ProjectSettings.get_setting("application/boot_splash/image") == start.PICTURE, "the game opens with our picture and our page")
+		and ProjectSettings.get_setting("application/boot_splash/image") == "res://scenes/boot_picture.png","the game opens with our picture and our page")
 	log_line("busy PC: our page %.1f s after the start, scripts read %.1f s" % [start.page_ms / 1000.0, start.read_ms / 1000.0])
 	check(start.page_ms > 0 and start.page_ms < start.read_ms, "our page is up before the scripts are read")
 	check(get_tree().current_scene == boot and boot.name == "Main" and boot.scene_file_path == start.GAME, "the game has taken over from the page")

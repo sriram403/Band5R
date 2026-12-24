@@ -118,6 +118,22 @@ func _process(delta: float) -> void:
 	_mark.position = LINE.position
 	_mark.size.x = LINE.size.x
 	_note.text = "Building the world..."
+	if not planted_gone:
+		_stay()
 	for i in 2:
 		await get_tree().process_frame
 	get_tree().change_scene_to_packed(game)
+
+
+## The page outlives this scene: it hangs on the window itself, over everything, until the title menu
+## has drawn the same words under it (Boot.open_curtain). So no frame is without them.
+const STAYS := "StartPageStays"
+static var planted_gone := false     ## test only: the page goes with its scene, as before List 6
+
+func _stay() -> void:
+	var over := CanvasLayer.new()
+	over.name = STAYS
+	over.layer = 128
+	over.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(over)
+	_mark.get_parent().reparent(over, false)

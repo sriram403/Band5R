@@ -136,17 +136,15 @@ func apply_graphics(boot: Node) -> void:
 
 ## Window mode and frame-rate cap.
 func apply_display() -> void:
-	match frame_limit:
-		0:
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-			Engine.max_fps = 0
-		1:
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-			Engine.max_fps = 60
-		_:
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-			Engine.max_fps = 0
+	Engine.max_fps = 60 if frame_limit == 1 else 0
+	# only when it changes: setting it, even to what it is, throws the window's picture away, and at the
+	# end of the loading the window stood black until the game's first (slow) picture (List 6, point 1)
+	var sync := DisplayServer.VSYNC_ENABLED if frame_limit == 0 else DisplayServer.VSYNC_DISABLED
+	if DisplayServer.window_get_vsync_mode() != sync:
+		DisplayServer.window_set_vsync_mode(sync)
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	if not fullscreen and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED:
+		want = DisplayServer.WINDOW_MODE_MAXIMIZED      # a window made big while it loaded stays so
 	if DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
 

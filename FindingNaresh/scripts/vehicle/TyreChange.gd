@@ -7,6 +7,7 @@ extends Node3D
 
 const JACK := preload("res://scripts/items/Jack.gd")
 const BRACE := preload("res://scripts/items/WheelBrace.gd")
+const NUT_HAND := preload("res://scripts/vehicle/NutHand.gd")
 
 const NUTS := 5
 const NUT_TIME := 1.2          ## s on the brace for one nut
@@ -46,10 +47,9 @@ var _jack_area: Area3D
 var _nut_areas: Array[Area3D] = []
 var _nut_nodes: Array[Node3D] = []
 var _studs: Array[Node3D] = []
-var _fall: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]    ## 0 leaving the stud .. 1 on the ground
-var _pile: Array[Vector3] = []
-var _piled := false
-var _pile_van := Vector3.ZERO
+var nut_by: Array[int] = [-1, -1, -1, -1, -1]          ## whose hand (or pocket) an undone nut is in: 0 P1, 1 P2, -1 nobody's yet
+var _fall: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]    ## 0 on the stud .. 1 in the hand
+var _hands: Array[Node3D] = [null, null]               ## each player's free hand with nuts in it (NutHand)
 var _look: Node3D              ## the brace as drawn on a nut
 var _work_nut := -1
 var _work_t := 0.0
@@ -92,7 +92,6 @@ func setup(van: Camper) -> void:
 		stud.visible = false
 		add_child(stud)
 		_studs.append(stud)
-		_pile.append(Vector3.ZERO)
 	_look = BRACE.make_look()
 	_look.visible = false
 	add_child(_look)
@@ -269,7 +268,7 @@ func _held_wheel_use(p, item, dt: float, first: bool) -> void:
 	if item.kind == "wheel_brace":
 		var k := _aim_nut(p)       # keep holding and look at the next one: the brace goes there
 		if k >= 0:
-			turn_nut(k, dt)
+			turn_nut(k, dt, p)
 			return
 	if not first:
 		return
@@ -337,10 +336,15 @@ func crank(dir: float, dt: float) -> void:
 	_changed()
 
 
-## One tick of the brace on nut k.
-func turn_nut(k: int, dt: float) -> void:
+## One tick of the brace on nut k, by player p: undone it goes into their hand, tightened it comes out of it.
+func turn_nut(k: int, dt: float, p = null) -> void:
 	if not can_turn(k):
 		return
+	if p != null:
+		if hub == "flat":
+			nut_by[k] = p.index
+		elif nuts[k] >= 1.0:
+			_nut_from(k, p.index)
 	if _work_nut != k or _work_t <= 0.0:
 		Sfx.play3d("click", _nut_seat(k).origin, -6.0)
 	_work_nut = k
@@ -351,7 +355,6 @@ func turn_nut(k: int, dt: float) -> void:
 		if before < 0.02:
 			Sfx.play3d("creak", _nut_seat(k).origin, -8.0, 0.05, 1.3)
 		if nuts[k] >= 1.0:
-			_fall[k] = 0.0
 			_work_t = 0.0
 			Sfx.play3d("hit_metal", _nut_seat(k).origin, -10.0, 0.1, 1.6)
 	else:
@@ -362,6 +365,19 @@ func turn_nut(k: int, dt: float) -> void:
 	if int(before * 5.0) != int(nuts[k] * 5.0):
 		Sfx.play3d("tick", _nut_seat(k).origin, -8.0)
 	_changed()
+
+
+## Which nut goes on stud k: one of this player's own, else the partner hands one over.
+func _nut_from(k: int, who: int) -> void:
+	if nut_by[k] == who:
+		return
+	for j in NUTS:
+		if j != k and nuts[j] >= 1.0 and nut_by[j] == who:
+			nut_by[j] = nut_by[k]
+			nut_by[k] = who
+			return
+	if nut_by[k] < 0:
+		nut_by[k] = who
 
 
 ## Off the hub and into this player's hands; a brace they held goes down beside them.
@@ -424,8 +440,8 @@ func _run_loose(delta: float, speed: float) -> void:
 		c.apply_impulse(c.global_basis.y * 200.0 * worse, wheel_centre() - c.global_position)
 
 
-## The wheel runs on ahead by itself, the van goes down on the hub. Its nuts drop
-## out there, so it can all be put back on.
+## The wheel runs on ahead by itself, the van goes down on the hub. The nuts that were still on are picked
+## up by whoever comes to the hub (_give_nuts), so it can all be put back on.
 func _come_off() -> void:
 	var was_flat := hub == "flat"
 	var w := SpareWheel.make_flat() if was_flat else SpareWheel.make_van_wheel()
@@ -442,9 +458,10 @@ func _come_off() -> void:
 	w.roll_off(v.normalized() * maxf(v.length() * (0.7 if was_flat else 1.1), 3.5), c)
 	var at := wheel_centre()
 	hub = "empty"
+	for k in NUTS:
+		if nuts[k] < 1.0:
+			nut_by[k] = -1
 	nuts.fill(1.0)
-	_fall.fill(0.0)
-	_piled = false
 	_loose_run = 0.0
 	dug_in = true
 	Sfx.play3d("bang", at, 4.0)
@@ -473,7 +490,6 @@ func fit_wheel(p, item) -> void:
 		item.queue_free()
 		hub = "flat"
 		nuts.fill(0.0)
-		_fall.fill(1.0)
 		Sfx.play3d("hit_metal_heavy", wheel_centre(), -4.0)
 		_changed()
 		return
@@ -584,15 +600,15 @@ func sync() -> void:
 			hub = "wheel"
 			raised = 0.0
 			nuts.fill(0.0)
-			_piled = false
+			nut_by.fill(-1)
 		if not c.spare_available:
 			spare_out = false
 	elif not active:
 		active = true
 		hub = "empty" if c.wheel_off else "flat"
 		nuts.fill(1.0 if c.wheel_off else 0.0)
-		_fall.fill(1.0)
-		_piled = false
+		nut_by.fill(-1)
+		_fall.fill(1.0 if c.wheel_off else 0.0)
 		raised = 0.0
 
 
@@ -752,11 +768,9 @@ func _draw_nuts(delta: float, speed: float) -> void:
 	_look.visible = working
 	if _alive(brace):
 		brace.call("show_in_hand", not working)
-	# driven off with nuts out: they came along, and lie by the wheel at the next stop
-	if _piled and c.global_position.distance_to(_pile_van) > 1.5:
-		_piled = false
-	if active and not _piled and speed < 0.3:
-		_lay_pile()
+	if active and speed < 0.5:
+		_give_nuts()
+	_draw_hands()
 	for k in NUTS:
 		var node := _nut_nodes[k]
 		_studs[k].visible = active
@@ -766,30 +780,80 @@ func _draw_nuts(delta: float, speed: float) -> void:
 		var seat := _nut_seat(k)
 		var out := seat.basis.x
 		_studs[k].global_transform = Transform3D(seat.basis * Basis(Vector3.BACK, PI * 0.5), seat.origin - out * 0.04)
-		if nuts[k] < 1.0:
-			node.visible = true
-			var turned := Basis(Vector3.RIGHT, nuts[k] * TAU * 3.0)
-			node.global_transform = Transform3D(seat.basis * turned, seat.origin + out * 0.06 * nuts[k])
-			if working and k == _work_nut:
-				_look.global_transform = Transform3D(seat.basis * turned, seat.origin + out * (0.06 * nuts[k] - 0.02))
+		var turned := Basis(Vector3.RIGHT, nuts[k] * TAU * 3.0)
+		var on := Transform3D(seat.basis * turned, seat.origin + out * 0.06 * nuts[k])
+		if working and k == _work_nut:
+			_look.global_transform = Transform3D(on.basis, seat.origin + out * (0.06 * nuts[k] - 0.02))
+		# between the stud and the free hand; lying in the hand it is drawn there (NutHand)
+		var off := nuts[k] >= 1.0
+		_fall[k] = move_toward(_fall[k], 1.0 if off else 0.0, delta / NUT_FLY)
+		var hand: Node3D = _hands[nut_by[k]] if nut_by[k] >= 0 else null
+		if hand == null or not hand.visible:       # in a pocket, or nobody's
+			_fall[k] = 1.0 if off else 0.0
+		var was := node.visible
+		node.visible = _fall[k] < 1.0
+		if not node.visible:
 			continue
-		# off: down to the little heap beside the wheel (new ones wait in your pocket)
-		node.visible = _piled and not c.wheel_off
-		if _piled:                       # lost on the road: they drop out where the van stops
-			_fall[k] = minf(1.0, _fall[k] + delta / 0.35)
-		var from := seat.origin + out * 0.06
-		var at := from.lerp(_pile[k], _fall[k])
-		at.y = lerpf(from.y, _pile[k].y, _fall[k] * _fall[k])
-		node.global_transform = Transform3D(Basis(Vector3.UP, k * 1.3) * Basis(Vector3.BACK, PI * 0.5 * _fall[k]), at)
+		if _fall[k] > 0.0:
+			var to: Transform3D = hand.call("place", nuts_with(nut_by[k]))
+			on = on.interpolate_with(to, smoothstep(0.0, 1.0, _fall[k]))
+			on.origin += Vector3.UP * 0.05 * sin(PI * _fall[k])
+		node.global_transform = on
+		if not was:
+			node.reset_physics_interpolation()
 
 
-func _lay_pile() -> void:
-	_piled = true
-	_pile_van = c.global_position
+const NUT_FLY := 0.3             ## s from the stud into the hand
+const NUT_NEAR := 5.0            ## m from the wheel in which the nuts are held out; further off they are in the pocket
+
+
+## How many undone nuts lie with this player now.
+func nuts_with(who: int) -> int:
+	var n := 0
 	for k in NUTS:
-		var a := k * 2.4
-		var r := 0.03 + 0.022 * k
-		_pile[k] = _ground(c.global_transform * Vector3(side() * 1.55 + cos(a) * r, 0.0, -Camper.WHEELBASE - 0.55 + sin(a) * r)) + Vector3.UP * 0.02
+		if nuts[k] >= 1.0 and nut_by[k] == who and _fall[k] >= 1.0:
+			n += 1
+	return n
+
+
+## Nuts nobody has yet (off with a lost wheel, or the new ones from the hut): with whoever comes to the wheel.
+func _give_nuts() -> void:
+	if c.wheel_off and not c.nuts_found:
+		return
+	for k in NUTS:
+		if nuts[k] < 1.0 or nut_by[k] >= 0:
+			continue
+		for p in get_tree().get_nodes_in_group("player"):
+			if p.seat == null and p.index < _hands.size() and p.global_position.distance_to(wheel_centre()) < 2.5:
+				nut_by[k] = p.index
+				break
+
+
+## Each player's free hand: held out near the wheel while it has nuts and nothing big is carried.
+func _draw_hands() -> void:
+	for p in get_tree().get_nodes_in_group("player"):
+		if p.index >= _hands.size():
+			continue
+		var n := nuts_with(p.index) if active and not (c.wheel_off and not c.nuts_found) else 0
+		var hand := _hands[p.index]
+		if not is_instance_valid(hand):
+			if not active:
+				continue
+			hand = NUT_HAND.new()
+			p.head.add_child(hand)
+			_hands[p.index] = hand
+		var full: bool = p.held != null and (p.held.two_handed or p.held is SpareWheel)
+		var busy: bool = p.seat != null or p.ladder != null or p.in_box or p.map_open or p.phone_open or p.journal_open \
+			or p.plan_open or p.knocked_t > 0.0 or p.taken_hold > 0.0 or p.zoom > 1.2
+		var mine := false              # the last nut on its way out of it, or the first one coming
+		for k in NUTS:
+			mine = mine or (nut_by[k] == p.index and _fall[k] > 0.0 and (nuts[k] >= 1.0 or _fall[k] < 1.0))
+		# undoing one: the hand comes up to take it
+		if hub == "flat" and _work_t > 0.0 and _work_nut >= 0 and nut_by[_work_nut] == p.index:
+			mine = true
+		hand.set("up", active and mine and not full and not busy and p.global_position.distance_to(wheel_centre()) < NUT_NEAR)
+		if n > 0 or bool(hand.get("up")):
+			hand.call("show_nuts", n)
 
 
 ## The ground you see at this spot.
@@ -801,7 +865,7 @@ func _ground(at: Vector3) -> Vector3:
 # --- saves and tests ------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"hub": hub, "nuts": nuts.duplicate(), "raised": raised, "spare_out": spare_out, "flat_on_back": flat_on_back,
+	return {"hub": hub, "nuts": nuts.duplicate(), "nut_by": nut_by.duplicate(), "raised": raised, "spare_out": spare_out, "flat_on_back": flat_on_back,
 		"jack_side": jack_side, "base_r": _base_r}
 
 
@@ -812,6 +876,7 @@ func from_dict(d: Dictionary, old_stage: int) -> void:
 	dug_in = false
 	spare_out = false
 	flat_on_back = bool(d.get("flat_on_back", false))
+	nut_by.fill(-1)
 	sync()
 	if not c.tyre_flat:
 		hub = "wheel"
@@ -826,8 +891,13 @@ func from_dict(d: Dictionary, old_stage: int) -> void:
 		var list: Array = d.get("nuts", [])
 		for k in mini(list.size(), NUTS):
 			nuts[k] = float(list[k])
+		var by: Array = d.get("nut_by", [])       # a save from before List 6: whoever comes to the wheel
+		for k in mini(by.size(), NUTS):
+			nut_by[k] = clampi(int(by[k]), -1, 1)
 		raised = float(d.get("raised", 0.0))
 		spare_out = bool(d.get("spare_out", false))
+	for k in NUTS:
+		_fall[k] = 1.0 if nuts[k] >= 1.0 else 0.0      # nothing flies about after a load
 	jack_side = float(d.get("jack_side", side()))
 	_base_r = float(d.get("base_r", standing_radius()))
 	c.tyre_stage = stage()
