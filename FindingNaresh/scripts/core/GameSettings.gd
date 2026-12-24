@@ -31,6 +31,7 @@ var render_scale := 1.0            ## of the window's resolution, the 3D picture
 var brightness := 1.0
 var fov_add := 0.0                 ## degrees on top of each layout's own field of view
 var volume := 1.0
+var manual_gears := false          ## Bessi's gears worked by hand (vehicle/Gearbox.gd)
 
 
 func load_file() -> void:
@@ -44,6 +45,7 @@ func load_file() -> void:
 	brightness = clampf(float(cfg.get_value("graphics", "brightness", brightness)), 0.7, 1.4)
 	fov_add = clampf(float(cfg.get_value("graphics", "fov_add", fov_add)), -10.0, 20.0)
 	volume = clampf(float(cfg.get_value("sound", "volume", volume)), 0.0, 1.0)
+	manual_gears = bool(cfg.get_value("driving", "manual_gears", manual_gears))
 	anti_aliasing = clampi(int(cfg.get_value("graphics", "anti_aliasing", anti_aliasing)), 0, AA_NAMES.size() - 1)
 	shadows = clampi(int(cfg.get_value("graphics", "shadows", shadows)), 0, SHADOW_NAMES.size() - 1)
 	ambient_shading = bool(cfg.get_value("graphics", "ambient_shading", ambient_shading))
@@ -61,6 +63,7 @@ func save() -> void:
 	cfg.set_value("graphics", "brightness", brightness)
 	cfg.set_value("graphics", "fov_add", fov_add)
 	cfg.set_value("sound", "volume", volume)
+	cfg.set_value("driving", "manual_gears", manual_gears)
 	cfg.set_value("graphics", "anti_aliasing", anti_aliasing)
 	cfg.set_value("graphics", "shadows", shadows)
 	cfg.set_value("graphics", "ambient_shading", ambient_shading)

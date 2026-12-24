@@ -800,7 +800,8 @@ func _build_snap() -> Dictionary:
 	var walking := _p2_walking(p2)
 	var a := [remote.applied_q, p2.global_position, p2.velocity, p2._plan_vel, p2._shove, p2.crouching, p2.eye_height, walking]
 	return {"t": sim_now(), "q": _snap_seq, "p": ps, "c": c.global_transform, "kmh": c.linear_velocity.length() * 3.6,
-		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_snap_part()}
+		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_snap_part(),
+		"cab": [c.indicator, c.gearbox.manual, c.gearbox.gear]}
 
 
 ## Called from RemoteInput.poll at the start of each physics tick, before the players move.
@@ -915,6 +916,11 @@ func _apply_snaps() -> void:
 		my_seat_yaw = float(sb["p"][1][3])
 	var c := boot.camper
 	c.engine_on = bool(sb["eng"])
+	var cab: Array = sb.get("cab", [0, false, 0])
+	c.indicator = int(cab[0])
+	c.blinkers.display(get_process_delta_time())
+	c.gearbox.net_set(bool(cab[1]), int(cab[2]))
+	c.gearbox.display(get_process_delta_time())
 	if not van_predicting:
 		c.global_transform = _lerp_xf(sa["c"], sb["c"], k)
 		for i in mini(wheels.size(), (sb["cw"] as Array).size()):
