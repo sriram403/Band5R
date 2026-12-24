@@ -27,7 +27,7 @@ const PULL_DRY := 1.0                 ## what the driven tyres hold, in parts of
 const PULL_SNOW := 0.34
 const PULL_WET := 0.62                ## ... with clean tyres
 const PULL_CAKED := 0.10
-const PER_M := 0.017                  ## mud a metre with a light foot
+const PER_M := 0.022                 ## mud a metre with a light foot
 const PER_M_SPIN := 0.022             ## ... more with the wheels spinning
 const SPIN_ON_SPOT := 0.16            ## mud a second, spinning without getting anywhere
 const WEAR_M := 85.0                  ## m of road that take a caked tyre clean
@@ -38,7 +38,7 @@ const CLEAN_S := 2.0                  ## s of E for a caked tyre
 const PUSH_N := 1300.0                ## one person's shoulder
 const PUSH_FREE_S := 4.0              ## s of pushing with gentle gas until it rolls out of its holes
 const MARKS := 360
-const LUMPS := 46
+const LUMPS := 84
 
 const MUD_COL := Color(0.27, 0.225, 0.18)
 const SNOW_COL := Color(0.90, 0.92, 0.95)
@@ -63,8 +63,11 @@ var _touched := false                 ## some wheel's grip is ours just now
 var _spot_t := 0.0
 var _free_t := 0.0
 var _snd := 0.0
+var _inlet: Node
 var _areas: Array[Area3D] = []
 var _coats: Array[MultiMesh] = []
+var _skins: Array[MeshInstance3D] = []
+var _mark_at: Array[Vector3] = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF]
 var _coat_shown: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _lump_xf: Array[Transform3D] = []
 var _spray: Array[CPUParticles3D] = []
@@ -92,7 +95,7 @@ func setup(van: Camper) -> void:
 		var wall := k % 3 == 2
 		var r := rng.randf_range(0.31, 0.41) if wall else 0.435
 		var x := (0.165 if k % 2 == 0 else -0.165) if wall else rng.randf_range(-0.12, 0.12)
-		var size := Vector3(0.07, 0.17, 0.20) if wall else Vector3(0.20, 0.11, 0.25)
+		var size := Vector3(0.05, 0.17, 0.22) if wall else Vector3(0.23, 0.085, 0.24)
 		var turn := Basis(Vector3.RIGHT, a)
 		_lump_xf.append(Transform3D(turn * Basis.from_scale(size * rng.randf_range(0.8, 1.25)), turn * Vector3(x, r, 0)))
 	for i in 4:
@@ -106,6 +109,10 @@ func setup(van: Camper) -> void:
 		coat.multimesh = mm
 		coat.custom_aabb = AABB(Vector3(-0.4, -0.6, -0.6), Vector3(0.8, 1.2, 1.2))
 		c._wheel_meshes[i].add_child(coat)
+		var skin := Build.node(SpareWheel.tyre_mesh(false), mat, Transform3D(Basis.from_scale(Vector3(1.03, 1.012, 1.012)), Vector3.ZERO), "MudSkin")
+		skin.visible = false
+		c._wheel_meshes[i].add_child(skin)
+		_skins.append(skin)
 		_coats.append(mm)
 		var at: Vector3 = c._wheel_anchor[i] - Vector3(0, Camper.WHEEL_REST, 0)
 		var area := Build.interact_area(Vector3(0.40, 0.95, 0.95), at, "Clean the tyre", func(_p): pass, "TyreMud%d" % i)
@@ -120,7 +127,7 @@ func setup(van: Camper) -> void:
 	_marks.transform_format = MultiMesh.TRANSFORM_3D
 	_marks.use_colors = true
 	var flat := PlaneMesh.new()
-	flat.size = Vector2(0.27, 0.95)
+	flat.size = Vector2(0.27, 1.0)
 	var fm := StandardMaterial3D.new()
 	fm.vertex_color_use_as_albedo = true
 	fm.vertex_color_is_srgb = true
@@ -260,6 +267,7 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 	# rolling through it
 	var drag := (150.0 + 150.0 * speed) * (1.0 - 0.5 * snow)
 	drag += wetness * (250.0 + 1500.0 * all * all) + 700.0 * sink / SINK
+	drag += wetness * 9000.0 * clampf((all - CAKED + 0.05) / 0.05, 0.0, 1.0)
 	if speed > 0.02:
 		c.apply_central_force(-flat_v / speed * drag * on * minf(1.0, speed / 0.6))
 	# bumps
@@ -279,7 +287,7 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 			continue
 		var own := (3.1 if i < 2 else 3.6) * lerpf(1.0, Camper.WET_GRIP, c.wet)
 		var g := 1.5 if i < 2 else 1.4
-		var icy := 0.72 if i < 2 else lerpf(0.55, 0.26, spin)
+		var icy := 0.62 if i < 2 else lerpf(0.36, 0.15, spin)
 		var muddy := 0.85 if i < 2 else lerpf(0.75, 0.42, maxf(spin, mud[i]))
 		g = lerpf(lerpf(g, icy, snow), muddy, wetness)
 		if stands or bogged:
@@ -298,7 +306,8 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 		_spot_t = 0.0
 		return
 	_spot_t = _spot_t + delta if spin > 0.2 and speed < 0.5 and all > 0.6 else 0.0
-	if all >= CAKED or _spot_t > 1.0:
+	# mean() asked again: a push may just have freed it
+	if (mean() >= CAKED and speed < 0.8) or _spot_t > 1.0:
 		bogged = true
 		bogs += 1
 		_free_t = 0.0
@@ -307,7 +316,7 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 
 ## Mud onto the tyres off the road, and off them again on it.
 func _soil(delta: float, speed: float) -> void:
-	var run := speed * delta
+	var run := speed * delta if speed > 0.4 else 0.0     # a standing van trembles
 	var chased := c.attack != null and c.attack.interested()
 	for i in 4:
 		if soft[i] > 0.0 and wetness > 0.0 and _may_mud and c._wheels[i].is_in_contact():
@@ -329,7 +338,7 @@ func _pushes(delta: float, on: float, gas: bool, way: float) -> void:
 			if p == null or p.seat != null or p.held != null or p.dev == null:
 				continue
 			var at := c.to_local(p.global_position)
-			if absf(at.x) > 1.15 or absf(at.z) < 2.6 or absf(at.z) > 4.1:
+			if absf(at.x) > 1.15 or absf(at.z) < 2.2 or absf(at.z) > 4.1:
 				continue
 			var to := -signf(at.z)               # local z the push goes
 			var lean := -c.global_basis.z * -to
@@ -431,6 +440,11 @@ func _show(delta: float, speed: float, way: float) -> void:
 	if spin > 0.0:
 		for i: int in [2, 3]:
 			c._spins[i] = wrapf(c._spins[i] + way * spin * 16.0 * delta, 0.0, TAU)
+	# the filler hangs over the back left wheel: with empty hands you look past it at a muddy tyre
+	if _inlet == null:
+		_inlet = c._body_root.get_node("FuelInlet")
+	if bool(_inlet.get_meta("see_through", false)) != (mud[2] > 0.0):
+		_inlet.set_meta("see_through", mud[2] > 0.0)
 	for i in 4:
 		_areas[i].collision_layer = 4 if mud[i] > 0.0 and not (c.tyre_flat and i == c.flat_index()) else 0
 		if absf(mud[i] - _coat_shown[i]) > 0.015 or (mud[i] == 0.0 and _coat_shown[i] > 0.0):
@@ -473,11 +487,18 @@ func _coat(i: int) -> void:
 		_coats[i].set_instance_transform(k, _lump_xf[k].scaled_local(Vector3.ONE * (0.35 + 0.65 * grown)))
 		n += 1
 	_coats[i].visible_instance_count = n
+	_skins[i].visible = mud[i] > 0.12
 
 
 func _mark(i: int) -> void:
 	var w := c._wheels[i]
 	if not w.is_in_contact():
+		_mark_at[i] = Vector3.INF
+		return
+	var at := w.get_contact_point()
+	var was := _mark_at[i]
+	_mark_at[i] = at
+	if not was.is_finite() or was.distance_to(at) > 2.5 or was.distance_to(at) < 0.1:
 		return
 	var col := MUD_COL
 	var wide := 1.0
@@ -493,11 +514,13 @@ func _mark(i: int) -> void:
 	else:
 		return
 	var up := w.get_contact_normal()
-	var at := w.get_contact_point()
-	at += up * (c._road_raise(at) + 0.015 + 0.002 * (_mark_n % 4))       # they overlap: never in one plane
-	var along := -c.global_basis.z
+	# one strip from where this wheel was to where it is; they overlap: never in one plane
+	var along := at - was
+	var long := along.length() * (wide if wide < 1.0 else 1.0) + 0.12
 	along = (along - up * along.dot(up)).normalized()
-	_marks.set_instance_transform(_mark_n, Transform3D(Basis(along.cross(up) * wide, up, -along * (wide if wide < 1.0 else 1.0)), at))
+	var mid := (at + was) * 0.5
+	mid += up * (c._road_raise(mid) + 0.015 + 0.0015 * (_mark_n % 4))
+	_marks.set_instance_transform(_mark_n, Transform3D(Basis(along.cross(up) * wide, up, -along * long), mid))
 	_marks.set_instance_color(_mark_n, col)
 	_mark_n = (_mark_n + 1) % MARKS
 	_marks.visible_instance_count = maxi(_marks.visible_instance_count, _mark_n)

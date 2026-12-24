@@ -4175,7 +4175,7 @@ func _van_pic(tag: String, from: Vector3, to: Vector3) -> void:
 ## Open grass beside a road, `len_m` straight out from it, nothing in the way: the van's place at the road's edge,
 ## looking out. `steep`: the least rise over that run (0 = as level as can be).
 func _l6_meadow(len_m: float, steep := 0.0) -> Transform3D:
-	var space := boot.world.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = camper().get_world_3d().direct_space_state
 	var box := BoxShape3D.new()
 	box.size = Vector3(4.0, 1.4, 4.0)
 	for nm: String in ["valley_road", "pump_house_road", "west_road", "home_lane", "beach_road", "ghat_road"]:
@@ -4320,8 +4320,19 @@ func _l6_drive(k: Key, to_road: bool, max_s: float) -> float:
 ## Stand beside wheel i, looking at it.
 func _l6_at_wheel(p: PlayerRig, i: int) -> void:
 	var c := camper()
-	var at := (c.grip.get_node("TyreMud%d" % i) as Node3D).global_position
-	await face_point(p, at, 1.35, c.global_basis.x * signf(c._wheel_anchor[i].x))
+	if p.seat != null:
+		p.force_exit = true
+		await wait(0.6)
+	var out := c.global_basis.x * signf(c._wheel_anchor[i].x)
+	await face_point(p, c._wheel_meshes[i].global_position, 1.35, out)
+	for k in 6:            # as a person does: look at the tyre you see until it is offered
+		await physics_frames(12)
+		await look_at_point(p, c._wheel_meshes[i].global_position + out * 0.17)
+		await physics_frames(4)
+		if p.prompt_text.contains("lean the tyre"):
+			return
+		log_line("P%d at tyre %d reads '%s': eye %s, tyre %s, area %s, pitch %.2f, ray on %s" % [p.index + 1, i, p.prompt_text, c.to_local(p.head.global_position),
+			c.to_local(c._wheel_meshes[i].global_position), (c.grip.get_node("TyreMud%d" % i) as Node3D).position, p.pitch, p.ray.get_collider()])
 
 
 func _l6_clean_all(pics: bool) -> void:
@@ -4375,6 +4386,7 @@ func t_l6_mud() -> void:
 	var went := await _l6_drive(KEY_W, false, 25.0)
 	log_line("dug in after %.0f m, %.0f m from the road, mud %s" % [went, Landscape.road_distance(c.global_position.x, c.global_position.z), g.mud])
 	check(g.bogged and went > 22.0 and went < 64.0, "it digs in after some 25 to 60 m, not at once")
+	await wait(1.0)
 	var stuck_at := c.global_position
 	key(KEY_W, true)
 	await wait(1.5)
@@ -4414,6 +4426,7 @@ func t_l6_mud() -> void:
 	pad_axis(JOY_AXIS_LEFT_Y, -1.0)
 	key(KEY_S, true)
 	await until(func() -> bool: return c.global_position.distance_to(at) > 4.0, 12.0)
+	log_line("pushing: P2 at %s, holds %s, leans %s; freed %.1f s, dug in %s, mud %.2f, sink %.2f" % [c.to_local(p2().global_position), p2().held, p2().dev.move(), g._free_t, g.bogged, g.mean(), g.sink])
 	await shot("l6_mud_push")
 	key(KEY_S, false)
 	pad_axis(JOY_AXIS_LEFT_Y, 0.0)
@@ -4431,9 +4444,14 @@ func t_l6_mud() -> void:
 		at = c.global_position
 		var climbed := await _l6_drive(KEY_W, false, 14.0)
 		log_line("uphill with clean tyres: %.1f m, bogged %s, slope %.0f deg" % [climbed, g.bogged, rad_to_deg(c.global_basis.y.angle_to(Vector3.UP))])
-		g.mud.fill(0.0)
-		await _l6_drive(KEY_S, true, 20.0)
-		check(Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0, "cleaned once on a slope, it gets back down to the road")
+		for _k in 2:           # from over 50 m up: as on the level, two cleanings at most
+			if Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0:
+				break
+			g.mud.fill(0.0)
+			await wait(0.3)
+			log_line("backed down %.0f m on one cleaning" % await _l6_drive(KEY_S, true, 25.0))
+		log_line("back down: %.0f m from the road, mud %.2f, bogged %s" % [Landscape.road_distance(c.global_position.x, c.global_position.z), g.mean(), g.bogged])
+		check(Landscape.road_distance(c.global_position.x, c.global_position.z) < 4.0, "on a slope too it gets back to the road, two cleanings at most")
 	c.linear_velocity = Vector3.ZERO
 	c.set_parking_brake(true)
 	c.repair_all()
