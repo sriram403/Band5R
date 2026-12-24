@@ -1,3 +1,11 @@
+# LIVE STATUS Dec 24, 13.45 IST. List 6: players wave any stuck car; standstill and nails fixed. Local commit, NOT pushed (ask).
+What and why: "List 6, the ten minutes" in notes/CHANGE_LEDGER.md. Passed: l5_queue (longest stand 4 s), l6_nails but one check (OPEN 3).
+OPEN 1: l6_wave: "the two never overlap" -0.80 m (truck mid-turn, hatchback behind), cause unknown, check first; its set-up also waves the truck while it still moves.
+"one in its lane too" was a wave that lingered (TrafficCar.wave, _waved = 0): fixed at 13.45, only compiled.
+OPEN 2: l6_jamgame by hand: hatch and pickup stayed. Fix in JunctionJam._faces_hatch, retest: appdata/playtest_e/runs/seg_1.log. auto stays false until it passes whole.
+OPEN 3: l6_nails "the parked ones get in, turn round and go home (1)": one of two within the test's 62 s, 2 of 3 runs; passed once.
+Not tested: hazards and horn of stuck drivers, a pushy driver who is stuck. The rest below still holds; its OPEN FIRST and OPEN 1 are done.
+
 # LIVE STATUS Dec 24, 13.26 IST. List 6 built and joined on main, NOT pushed (ask). Waits for the user's play.
 What, why and the faults found while joining: "List 6" in notes/CHANGE_LEDGER.md. The user's words: "List 6" in notes/polish/04_from_the_start.md.
 Joined in the work folder agent-a9e6804e73f575435, tested there, then brought into main. Results: the ledger's last lines on List 6.

@@ -1,3 +1,8 @@
+## 2026-12-24, the hidden car that drove
+Assumed: a car switched off before it enters the world stays off. Reality: the engine turns _physics_process on by itself when the node
+is ready, so the hidden jam cars drove along unseen and one took the only turn to try the nails. Habit: switch a node's process off in
+_ready, and when nobody does a thing "one at a time", print who holds the turn.
+
 ## 2026-12-24, the lamps that were not the stutter
 Assumed: lamps off gave 63 against 52 fps in one drive, so lamps cost that much. Reality: each turn was on another piece of road, and the
 road made much of the difference. Habit: compare whole drives second by second (--lag_s as long as the drive), not turns within one drive.

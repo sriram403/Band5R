@@ -16580,6 +16580,8 @@ func t_l6_nails() -> void:
 	check(by.size() == 5, "a car with each kind of driver (%d)" % by.size())
 	var ghosts := TrafficCar._all.filter(func(c: TrafficCar) -> bool: return not c.visible and c.collision_layer != 0)
 	check(ghosts.is_empty(), "no car is solid while it can't be seen: %s" % str(ghosts.map(func(c: TrafficCar) -> String: return "%s at %s" % [c.name, c.global_position])))
+	var unseen := TrafficCar._all.filter(func(c: TrafficCar) -> bool: return not c.active and c.is_physics_processing())
+	check(unseen.is_empty(), "no switched-off car drives along unseen: %s" % str(unseen.map(func(c: TrafficCar) -> String: return c.name)))
 	var was := NailStop.patience
 	NailStop.patience = Vector2(9.0, 10.0)
 	await place_player(p1(), lane.point(at - 13) - lane.right(at - 13) * 4.9 + Vector3.UP * 0.4, 0.0)
@@ -16958,6 +16960,143 @@ func t_l6_face() -> void:
 	await wait(1.5)
 	check(flew, "somebody who runs into a charging car flies (%.1f m)" % p1().global_position.distance_to(up))
 	_l6_all_back()
+
+
+## Any car or truck that stands in the road takes a wave (the user, 2026-12-24): a truck stuck half way round is sent
+## back and called on; one in its lane backs up; a pushy driver wants to be told twice.
+func t_l6_wave() -> void:
+	var truck: TrafficCar = (await _l6_only(["SlowCar1"]))[0]
+	var tr: Traffic = boot.builder.traffic
+	_ts_set(1.0)
+	truck.mind = TrafficCar.Mind.CAREFUL
+	truck.enter_lane(405.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	truck.speed = 0.0
+	await wait(0.5)
+	truck._start_turn()
+	var t := 0.0
+	while t < 25.0 and truck._turn_s < truck._turn_len * 0.3:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	var h := truck._heading
+	await place_player(p1(), truck._pos + h * (truck.body_half + 2.0) + Vector3.UP * 0.3, atan2(h.x, h.z))
+	# P2 stands where it goes next, whichever way that is
+	var fr := [truck._origin, truck._tf, truck._tl]
+	var pose := truck._turn_pose(fr, truck._turn_s + 2.5)
+	var ahead: Vector3 = pose[1]
+	await place_player(p2(), (pose[0] as Vector3) + ahead * truck._way * (truck.body_half + 0.2) + Vector3.UP * 0.3, atan2(h.x, h.z))
+	await wait(1.5)
+	h = truck._heading
+	await place_player(p1(), truck._pos + h * (truck.body_half + 2.5) + Vector3.UP * 0.3, atan2(h.x, h.z))
+	await wait(0.6)
+	var s0 := truck._turn_s
+	log_line("the truck stands %.1f m round its turn of %.1f, speed %.1f, prompt '%s'" % [s0, truck._turn_len, truck.speed, p1().prompt_text])
+	await shot("l6_wave_truck")
+	check(truck.speed < 0.4 and truck._turn >= 0.0, "a truck half way round stops for somebody in front of it")
+	check(p1().prompt_text.contains("Come on"), "and you can wave it: '%s'" % p1().prompt_text)
+	await tap(KEY_E, 0.8)
+	await wait(2.5)
+	check(truck._turn_s < s0 - 1.0, "hold: it goes back the way it came (%.1f to %.1f m)" % [s0, truck._turn_s])
+	await shot("l6_wave_back")
+	t = 0.0
+	while t < 12.0 and truck._undo:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	check(truck._turn_s < 0.1, "until it is out of the road's middle (%.1f m left)" % truck._turn_s)
+	truck._turn = -1.0
+	truck.enter_lane(405.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	truck.speed = 0.0
+	h = truck._heading
+	await place_player(p1(), truck._pos + h * (truck.body_half + 2.5) + Vector3.UP * 0.3, atan2(h.x, h.z))
+	await wait(1.0)
+	var at := truck.progress
+	log_line("in its lane: speed %.2f, nose %.1f m from P1, prompt '%s'" % [truck.speed, truck._pos.distance_to(p1().global_position) - truck.body_half, p1().prompt_text])
+	check(p1().prompt_text.contains("Come on"), "one in its lane too: '%s'" % p1().prompt_text)
+	await tap(KEY_E, 0.8)
+	await wait(6.0)
+	check(truck.progress < at - 1.0, "hold: it backs up (%.1f m)" % ((at - truck.progress) * Route.SAMPLE_SPACING))
+	check(p1().knocked_t <= 0.0, "nobody was touched")
+	truck.mind = TrafficCar.Mind.ARROGANT
+	check(not truck.wave(false) and truck.wave(false), "a pushy driver honks at the first wave and does as told at the second")
+	# the user's picture: stuck askew over the road, a hatchback close behind it in the same lane
+	var hatch := boot.world.get_node("TownCar1") as TrafficCar
+	truck.mind = TrafficCar.Mind.CAREFUL
+	hatch.mind = TrafficCar.Mind.CAREFUL
+	truck.enter_lane(405.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	truck.speed = 0.0
+	var lane: Route = boot.builder.network.road("home_lane")
+	var verge := lane.point(405) - lane.right(405) * 9.0 + Vector3.UP * 0.4
+	await place_player(p1(), verge, 0.0)
+	await place_player(p2(), verge - lane.right(405) * 2.0, 0.0)
+	await wait(0.3)
+	truck._start_turn()
+	t = 0.0
+	while t < 25.0 and truck._turn_s < truck._turn_len * 0.3:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	h = truck._heading
+	await place_player(p1(), truck._pos + h * (truck.body_half + 1.5) + Vector3.UP * 0.3, atan2(h.x, h.z))
+	hatch.set_active(true)
+	hatch.enter_lane(405.0 - (truck.body_half + hatch.body_half + 3.0) / Route.SAMPLE_SPACING, 1, tr.turnings["home"], tr.turnings["mill"])
+	hatch.speed = 0.0
+	await wait(2.0)
+	h = truck._heading
+	await place_player(p1(), truck._pos + h * (truck.body_half + 2.5) + Vector3.UP * 0.3, atan2(h.x, h.z))
+	await wait(0.6)
+	log_line("queue: truck %.1f of %.1f m round, speed %.1f; the hatchback's middle %.1f m from the truck's; prompt '%s'" % [truck._turn_s, truck._turn_len, truck.speed, hatch._pos.distance_to(truck._pos), p1().prompt_text])
+	await shot("l6_wave_queue")
+	check(truck._turn_s > 1.0 and truck.speed < 0.4 and p1().prompt_text.contains("Come on"), "the truck stands askew with a car behind it, and can be waved")
+	var on := true
+	var waves := 0
+	var still := 9.0
+	var from_s := truck._turn_s
+	var gap := INF
+	var hurt := false
+	t = 0.0
+	while t < 70.0 and truck._turn >= 0.0:
+		if still > 2.0 and waves < 12:
+			h = truck._heading
+			await place_player(p1(), truck._pos + h * (truck.body_half + 2.5) + Vector3.UP * 0.3, atan2(h.x, h.z))
+			await wait(0.5)
+			if waves > 0 and absf(truck._turn_s - from_s) < 1.0:
+				on = not on              # that way it cannot go: the other one
+			from_s = truck._turn_s
+			log_line("queue: %.0f s, %.1f m round, wave %s, prompt '%s'" % [t, truck._turn_s, "on" if on else "back", p1().prompt_text])
+			await tap(KEY_E, 0.07 if on else 0.8)
+			waves += 1
+			await place_player(p1(), verge, 0.0)      # and out of its way
+			still = 0.0
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		still = still + 1.0 / 60.0 if truck.speed < 0.1 else 0.0
+		gap = minf(gap, _l6_gap(truck, hatch))
+		hurt = hurt or p1().knocked_t > 0.0 or p2().knocked_t > 0.0
+	await place_player(p1(), verge, 0.0)
+	check(truck._turn < 0.0, "waved on and back it leaves the middle of the road (%d waves, %.0f s, %.1f m round)" % [waves, t, truck._turn_s])
+	var past := 0.0
+	while past < 30.0 and hatch.progress < 415.0:
+		await get_tree().physics_frame
+		past += 1.0 / 60.0
+		gap = minf(gap, _l6_gap(truck, hatch))
+		hurt = hurt or p1().knocked_t > 0.0 or p2().knocked_t > 0.0
+	await shot("l6_wave_clear")
+	check(hatch.progress >= 415.0, "and the car behind it drives on (sample %.0f after %.0f s)" % [hatch.progress, past])
+	check(gap > 0.0, "the two never overlap (%.2f m at the nearest)" % gap)
+	check(not hurt, "nobody on foot was knocked over")
+	_l6_all_back()
+
+
+## m between two cars as boxes seen from above; below 0 they overlap.
+func _l6_gap(a: TrafficCar, b: TrafficCar) -> float:
+	var best := -INF
+	var d := b._pos - a._pos
+	for h: Vector3 in [a._heading, b._heading]:
+		for ax: Vector3 in [Vector3(h.x, 0, h.z).normalized(), Vector3(-h.z, 0, h.x).normalized()]:
+			var r := 0.0
+			for c: TrafficCar in [a, b]:
+				var f := Vector3(c._heading.x, 0, c._heading.z).normalized()
+				r += absf(ax.dot(f)) * c.body_half + absf(ax.dot(Vector3(-f.z, 0, f.x))) * c.half_width
+			best = maxf(best, absf(d.dot(ax)) - r)
+	return best
 
 
 ## The same with a car waiting behind it (no backing up then), and with a truck.

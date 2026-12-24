@@ -135,7 +135,7 @@ static func calm(c: TrafficCar) -> bool:
 
 
 static func _mine() -> Array[NailStop]:
-	all = all.filter(func(n: NailStop) -> bool: return is_instance_valid(n.car) and n.car.nails == n)
+	all = all.filter(func(n: NailStop) -> bool: return is_instance_valid(n.car) and n.car.active and n.car.nails == n)
 	return all
 
 
@@ -291,6 +291,7 @@ func _coming(s: float) -> void:
 
 func _give_up(s: float) -> void:
 	var c := car
+	print("[nails] %s gives up at %.0f m: over %d, passing %s, turn %.1f, van clear %s" % [c.name, s, c._over, not c._pass.is_empty(), c._turn, _van_clear(c)])
 	end()
 	_round_at(c, s + 6.0 + c.speed * c.speed / 4.0)
 

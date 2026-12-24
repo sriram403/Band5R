@@ -978,7 +978,7 @@ func _scan() -> void:
 		var stuck: Node = knot.call("waved_at", self) if knot != null else null
 		if stuck != null:
 			target = stuck
-			text = "[%s]  %s" % [dev.glyph("interact"), knot.call("_prompt", self, stuck)]
+			text = "[%s]  %s" % [dev.glyph("interact"), knot.call("prompt_for", self, stuck)]
 	# your partner with the map, nearer than what the ray found behind them
 	# (the ray looks through people: P1 climbed the windmill's ladder behind
 	# P2 instead of taking the map, the 2026-10-07 walk)

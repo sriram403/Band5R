@@ -211,6 +211,7 @@ func _ready() -> void:
 	# put away before it was in the world (the jam's cars): unseen, so not solid either
 	collision_layer = 1 if active else 0
 	collision_mask = 1 | 8 | 64 if active else 0
+	set_physics_process(active)         # the engine turns it on by itself: a hidden car drove along unseen
 	sync_to_physics = true
 	add_to_group("traffic_car")
 	_build()
@@ -875,6 +876,7 @@ func _physics_process(delta: float) -> void:
 		_drive_turn(delta)
 	elif not _mood_drives(delta):
 		_drive_lane(delta)
+	_know_stuck(delta)
 	if _near_van and visible:
 		_touch_van(delta)
 	_position_on_road()
@@ -905,7 +907,7 @@ func _drive_lane(delta: float) -> void:
 	if _looked:
 		if _pass.is_empty():
 			_look(left_m)
-			mood = DriverMood.wanted(self, left_m)
+			mood = DriverMood.wanted(self, left_m) if not is_stuck() else null      # no games with whoever helps it
 		else:
 			waiting = _pass_blocked()
 			slowing = true
@@ -1080,7 +1082,18 @@ func _look(left_m: float) -> void:
 		var v := 0.0 if c._backing else c.speed if c.direction == direction else -c.speed
 		if c.mood != null:                 # it may be backing up
 			v *= c._way
-		if c.wreck != Wreck.NONE or (c._turn >= 0.0 and c._turn_s > 0.01):
+		if c._turn >= 0.0 and c._turn_s <= 0.01 and c.direction == direction:
+			room = 7.0                       # about to turn round: it needs the room
+		if c._turn >= 0.0 and c._turn_s > 0.01 and c.speed < 0.1 and c.wreck == Wreck.NONE:
+			# stuck across the road: past it if there is room, instead of both waiting for each other
+			var co := c._heading.dot(_ff)
+			var si := sqrt(maxf(0.0, 1.0 - co * co))
+			along = (c._pos - _pos).dot(_ff)
+			half = c.body_half * absf(co) + c.half_width * si
+			wide = c.half_width * absf(co) + c.body_half * si
+			room = 2.5
+			v = 0.0
+		elif c.wreck != Wreck.NONE or (c._turn >= 0.0 and c._turn_s > 0.01):
 			half += 1.5 if c.wreck == Wreck.NONE else 0.4
 			wide = 2.6 if c.wreck == Wreck.NONE else 1.4
 			room = 7.0
@@ -1487,20 +1500,22 @@ func _unjam(delta: float) -> bool:
 		_stand_t = 0.0
 		_wants_back = false
 		return false
+	_waved_t = maxf(0.0, _waved_t - delta)
+	var told := _waved < 0 and _waved_t > 0.0
 	if not _backing:
-		if speed > 0.15:
+		if speed > 0.15 and not told:
 			_stand_t = 0.0
 			_wants_back = false
 			return false
 		if not _looked:
 			return false
-		var why := _jammed()
+		var why := 2 if told else _jammed()
 		if why == 0:
 			_stand_t = 0.0
 			_wants_back = false
 			return false
 		_stand_t += LOOK_EVERY
-		if _stand_t < (0.8 if why == 3 else float(YIELD_OUT[mind]) if why == 1 else float(YIELD_IN[mind])):
+		if not told and _stand_t < (0.8 if why == 3 else float(YIELD_OUT[mind]) if why == 1 else float(YIELD_IN[mind])):
 			return false
 		_wants_back = true
 		_look_back()
@@ -1509,7 +1524,8 @@ func _unjam(delta: float) -> bool:
 		_backing = true
 		_backed = 0.0
 		_back_stop_t = 0.0
-		_back_least = 3.0 if why == 1 else 10.0
+		_back_least = 3.0 if why == 1 else 7.0 if told else 10.0
+		_waved = 0
 		_way = -1.0
 		_over = 0
 		_over_who = null
@@ -1568,7 +1584,7 @@ func _jammed() -> int:
 	if c == null or c.wreck != Wreck.NONE or c._backing or c.speed > 0.3:
 		return 0
 	if c._turn >= 0.0 or c.spur == Spur.LEAVING:
-		return 2 if c.waiting else 0
+		return (3 if c._turn >= 0.0 else 2) if c.waiting else 0
 	if c.spur != Spur.NONE:
 		return 0
 	if c.direction == direction:
@@ -1669,7 +1685,7 @@ func _held_up(delta: float) -> void:
 	if b == null or not _pass.is_empty():
 		return
 	_wait_t += delta
-	if _wait_t > 1.5 and _toot_t <= 0.0:
+	if _wait_t > 1.5 and _toot_t <= 0.0 and not is_stuck():
 		honk()
 	# too close behind a van that stopped: the jack and the spare hang on its back doors, nobody got at them (2026-12-24)
 	if b is Camper and _wait_t > 1.2 and speed < 0.05 and _lead_gap < VAN_ROOM and (b as Camper).linear_velocity.length() < 0.5:
@@ -1855,11 +1871,121 @@ func _start_turn() -> void:
 	_tl = fr[2]
 	_turn = 0.0
 	_turn_s = 0.0
+	_undo = false
+	_turn_wait = 0.0
 	_over = 0
 	_blink = 1
 	_dodge = 0.0
 	_slope = 0.0
 	_pause = 1.2
+
+
+var _turn_wait := 0.0            ## s its turn has been blocked
+var _undo := false               ## goes back along its turn, to let the others by
+var _undo_t := 0.0
+var _waved := 0                  ## a player waves it on (1) or back (-1)
+var _waved_t := 0.0              ## s that still counts
+var _refused_ms := -100000
+const STUCK_AFTER := 5.0
+var stuck_t := 0.0               ## s it has stood blocked, not by its own choice; see is_stuck()
+var _stuck_rest := randf_range(8.0, 14.0)
+static var _stuck_honk_ms := -10000      ## the last one of them that honked
+
+
+## Its driver knows it can't get on: hazard lights, a honk now and then, and glad of anybody who waves
+## (the user, 2026-12-24). The lamps only: _blink stays what it wants to do, the other drivers go by that.
+func is_stuck() -> bool:
+	return stuck_t > STUCK_AFTER
+
+
+func _know_stuck(delta: float) -> void:
+	var lead: Node3D = _lead if _turn < 0.0 and spur == Spur.NONE and is_instance_valid(_lead) else null
+	if speed > 0.8 or not active or wreck != Wreck.NONE or spur == Spur.LEAVING or off_road() or nails != null \
+			or (lead is Camper and lead.global_basis.z.dot(_heading) < 0.3):      # queues behind the van
+		stuck_t = 0.0
+		return
+	# somebody on foot in front of it, a rest between two tries: neither more stuck nor less
+	if speed > 0.3 or _pause > 0.0 or mood != null or lead is PlayerRig or lead is Naresh:
+		return
+	stuck_t = stuck_t + delta if waiting else maxf(0.0, stuck_t - delta * 3.0)
+	if not is_stuck() or _toot_t > 6.0 - _stuck_rest or Time.get_ticks_msec() - _stuck_honk_ms < 1500:
+		return
+	for n: Node3D in get_tree().get_nodes_in_group("player"):
+		if n.global_position.distance_to(_pos) < 60.0:
+			_stuck_rest = randf_range(8.0, 14.0)
+			_stuck_honk_ms = Time.get_ticks_msec()
+			honk()
+			return
+
+
+## What a player on foot may tell this driver; "" = nothing. Any car or truck that stands in the road
+## (the user, 2026-12-24: "I can guide the truck to clear the road").
+func wave_prompt(p: PlayerRig) -> String:
+	if p.seat != null or not active or not visible or speed > 0.8 or wreck != Wreck.NONE or spur == Spur.AWAY \
+			or (nails != null and nails.wheel) or to_local(p.global_position).z > 0.5:
+		return ""
+	return "Come on    (hold)  Back"
+
+
+## False: this one doesn't take orders the first time.
+func wave(on: bool) -> bool:
+	if mind >= Mind.ARROGANT and not is_stuck() and Time.get_ticks_msec() - _refused_ms > 12000:
+		_refused_ms = Time.get_ticks_msec()
+		_toot_t = 0.0
+		honk()
+		return false
+	_waved = 1 if on else -1
+	_waved_t = 10.0
+	_drop_mood()
+	_touch_t = 0.0
+	if _turn >= 0.0:
+		_undo = not on and _turn_s > 0.01
+		if _undo:
+			_waved = 0                   # going back along the turn is the whole of it, no backing up after
+		_undo_t = 0.0
+		_pause = 0.0
+		_turn_wait = 5.0 if on and _turn_s <= 0.01 else 0.0      # else it went straight back again
+		if not on and not _undo:
+			_turn = -1.0                 # had not set off yet: just back
+	elif on:
+		if _backing:
+			_stop_backing()
+		_wait_t = maxf(_wait_t, 3.1)     # gets round whatever it stands behind, if there is room
+		_try_t = 0.0
+	return true
+
+
+## Back along the arc it came, then a rest: whoever waited for it gets by.
+func _undo_turn(fr: Array, delta: float) -> void:
+	_undo_t += delta
+	_way = -_way
+	if _looked:
+		waiting = not _turn_free(fr, maxf(_turn_s - 0.8, 0.0), false)
+	speed = move_toward(speed, 0.0 if waiting else 1.8, (8.0 if waiting else 1.8) * delta)
+	_turn_s = maxf(_turn_s - speed * delta, 0.0)
+	_turn = clampf(_turn_s / _turn_len, 0.0, 1.0)
+	if _turn_s <= 0.0 or _undo_t > 9.0:
+		_undo = false
+		_turn_wait = 0.0
+		speed = 0.0
+		_pause = randf_range(4.0, 7.0)
+
+
+## No room to turn where it stands (somebody close behind it): a few metres on there may be.
+func _turn_further() -> bool:
+	if _turn_s > 0.01 or _turn_wait < 5.0 or _blocked(11.0):
+		return false
+	if NailStop.on_way_in(self, 400.0) and NailStop.along(self) > -52.0:
+		return false
+	_turn_wait = 0.0
+	_turn = -1.0
+	waiting = false
+	_turn_at = progress + float(direction) * 4.0
+	if direction > 0:
+		last = maxi(last, int(_turn_at) + 1)
+	else:
+		first = mini(first, int(_turn_at) - 1)
+	return true
 
 
 func _drive_turn(delta: float) -> void:
@@ -1878,6 +2004,16 @@ func _drive_turn(delta: float) -> void:
 		_way = leg.z
 		if _turn_s < leg_end - 0.001:
 			break
+	if _undo:
+		_undo_turn(fr, delta)
+		return
+	_turn_wait = _turn_wait + delta if waiting else 0.0
+	if _turn_wait > 4.0 + float(look % 4) and _turn_s > 0.3:
+		_undo = true
+		_undo_t = 0.0
+		return
+	if _looked and _turn_further():
+		return
 	# nobody in the way: the whole sweep before setting off, then what comes next
 	var reach := _turn_len if _turn_s < 0.01 else minf(_turn_s + 3.0, _turn_len)
 	if _looked:
@@ -2158,7 +2294,7 @@ func _show_blinkers(delta: float) -> void:
 	_blink_t = fmod(_blink_t + delta, 0.7)
 	var lit := _blink_t < 0.38
 	for k in _blinks.size():
-		var on := lit and (_blink == 3 or (_blink == 1 and k < 2) or (_blink == 2 and k >= 2))
+		var on := lit and (_blink == 3 or is_stuck() or (_blink == 1 and k < 2) or (_blink == 2 and k >= 2))
 		if _blinks[k].visible != on:
 			_blinks[k].visible = on
 

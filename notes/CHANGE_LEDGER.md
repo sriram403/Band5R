@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 6, the ten minutes: guiding stuck cars, 2026-12-24
+
+Stand in front of any standing car or truck: E come on, hold E back (TrafficCar.wave, wave_prompt; JunctionJam.waved_at finds it).
+A driver blocked about 5 s knows it: hazards, a horn now and then (is_stuck); then it obeys at once, pushy ones too.
+A car blocked in its turn goes back along it by itself; one that can't start its turn drives on a bit and turns there. This was the standstill.
+Nails: hidden jam cars drove along unseen (the engine turns physics on at ready) and one held the only turn to try. Off in _ready now.
+Could break: overtaking round a car across the road, turning cars, the jam. Tests: l5_queue passes; l6_nails all but "go home";
+l6_wave (new) and l6_jamgame have open failures, see HANDOFF.
+
 ## List 6 from the user's play, 2026-12-24 (nine builders, cut off by the account's limit; joined and finished by one)
 
 Loading page's words stay into the menu. Wheel nuts lie in the hand (1, 17).

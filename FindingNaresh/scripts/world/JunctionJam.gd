@@ -346,7 +346,7 @@ func _physics_process(delta: float) -> void:
 	_step_t -= delta
 	if _step_t <= 0.0:
 		_step_t = 1.0
-		if calm or stuck > STUCK:
+		if calm or stuck > (STUCK if knotted() > 2 else 6.0):      # the last two work it out between them
 			_give_way()
 		_tidy()
 	_alone = 0.0 if near or cars[0]._anyone_within(700.0) else _alone + delta
@@ -411,8 +411,14 @@ func _mood(c: Car, delta: float) -> void:
 	elif c.mind == TrafficCar.Mind.AGGRESSIVE and c.room_t > 4.0:
 		_go(c, ON)                        # into any gap, and closes the knot again
 		c.honk()
-	elif c.mind == TrafficCar.Mind.ARROGANT and c._line_s < c.start - 6.0 and c.room_t > 10.0:
+	elif c.mind == TrafficCar.Mind.ARROGANT and c._line_s < c.start - 6.0 and c.room_t > 10.0 and not _faces_hatch():
 		_go(c, ON)                        # he waited long enough behind the others
+
+
+## The hatch is out and stands in the lane: up the wrong side again would only end nose to nose with it.
+func _faces_hatch() -> bool:
+	var h := car("hatch")
+	return h.knot and h._line_s > h.start + 4.0
 
 
 func _nose(c: Car) -> Vector3:
@@ -663,16 +669,33 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 
 
 ## The car of the knot this player looks at, from as far as a raised hand counts.
-func waved_at(p: PlayerRig) -> Car:
-	if not on or p.global_position.distance_squared_to(cars[0]._pos) > 3600.0:
-		return null
+## Any other car or truck that stands in the road takes a wave too (TrafficCar.wave).
+func waved_at(p: PlayerRig) -> TrafficCar:
 	var from := p.head.global_position
 	var q := PhysicsRayQueryParameters3D.create(from, from - p.head.global_basis.z * REACH, 1 | 4 | 8, [p.get_rid()])
-	var c := p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as Car
-	return c if c != null and _prompt(p, c) != "" else null
+	var c := p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as TrafficCar
+	if c == null or prompt_for(p, c) == "":
+		return null
+	if not c.has_meta("callback"):
+		c.set_meta("callback", _pressed.bind(c))
+	return c
 
 
-func _pressed(p: PlayerRig, c: Car) -> void:
+func prompt_for(p: PlayerRig, c: TrafficCar) -> String:
+	return _prompt(p, c as Car) if c is Car and (c as Car).knot else c.wave_prompt(p)
+
+
+## An ordinary driver, waved on or back: an arm up for him, his flash of the lights or his horn for you.
+func _wave_any(p: PlayerRig, c: TrafficCar, what: int) -> void:
+	if c is Car and (c as Car).knot:
+		_wave(p, c as Car, what)
+		return
+	_hand(p, "on" if what == ON else "back", null)
+	var yes := c.wave(what == ON)
+	print("[wave] P%d waves %s %s: %s" % [p.index + 1, c.name, "on" if what == ON else "back", "yes" if yes else "no"])
+
+
+func _pressed(p: PlayerRig, c: TrafficCar) -> void:
 	_press[p] = [c, 0.0, false]
 
 
@@ -803,10 +826,10 @@ func _hands_tick(delta: float) -> void:
 			e[1] = float(e[1]) + delta
 			if float(e[1]) >= TAP:
 				e[2] = true
-				_wave(p, e[0], BACK)
+				_wave_any(p, e[0], BACK)
 		else:
 			e[2] = true
-			_wave(p, e[0], ON)
+			_wave_any(p, e[0], ON)
 	for p: PlayerRig in _hands.keys():
 		if not is_instance_valid(p):
 			_hands.erase(p)
