@@ -16465,6 +16465,13 @@ func t_l6_jamgame() -> void:
 	await wait(0.4)
 	check(pick.knocked > 0.0, "the head on his bonnet: he noticed")
 	await tap(KEY_E, 0.6)
+	# the estate would creep into the gap: a hand for it before that
+	await _jam_until(func() -> bool: return pick._line_s < pick.start - 6.0, 8.0)
+	await _jam_walk(j, 1.9, 3.1)
+	await look_at_point(p1(), estate._pos + Vector3.UP * 1.0)
+	await wait(0.1)
+	await tap(KEY_T)
+	log_line("estate crept %.2f m, held %s" % [estate._line_s - estate.start, estate.held_by == p1()])
 	check(await _jam_until(func() -> bool: return pick._line_s < JunctionJam.SLOT + 0.6, 16.0), "now he backs all the way behind the queue (%.1f m to go)" % (pick._line_s - JunctionJam.SLOT))
 	# the hatch out of the side road
 	await _jam_walk(j, 1.9, 3.1)
@@ -16472,13 +16479,15 @@ func t_l6_jamgame() -> void:
 	await wait(0.1)
 	await tap(KEY_E)
 	await shot("l6_jam_on")
-	await _jam_walk(j, -0.3, 4.9)      # out of its way, as anybody would
+	await _jam_walk(j, 2.6, 4.9)      # out of its way, as anybody would, the hand still up
+	log_line("estate crept %.2f m, held %s; hatch %.2f m" % [estate._line_s - estate.start, estate.held_by == p1(), hatch._line_s - hatch.start])
 	check(await _jam_until(func() -> bool: return hatch._line_s > hatch.start + 6.0, 10.0), "the hatch comes out, late (%.1f m)" % (hatch._line_s - hatch.start))
 	# hold the pushy estate with one hand, wave the lorry in with the other
 	await _jam_walk(j, 4.3, 1.0)       # beside the estate's nose, clear of the lorry's way in
 	await look_at_point(p1(), estate._pos + estate._heading * 2.1 + Vector3.UP * 0.8)
 	await wait(0.1)
-	await tap(KEY_T)
+	if estate.held_by != p1():         # still up from before: T again would let it go
+		await tap(KEY_T)
 	await wait(0.5)
 	check(estate.held_by == p1(), "a raised hand holds the estate")
 	await shot("l6_jam_hold")
@@ -16569,6 +16578,8 @@ func t_l6_nails() -> void:
 			c.set_active(false)
 	var M := TrafficCar.Mind
 	check(by.size() == 5, "a car with each kind of driver (%d)" % by.size())
+	var ghosts := TrafficCar._all.filter(func(c: TrafficCar) -> bool: return not c.visible and c.collision_layer != 0)
+	check(ghosts.is_empty(), "no car is solid while it can't be seen: %s" % str(ghosts.map(func(c: TrafficCar) -> String: return "%s at %s" % [c.name, c.global_position])))
 	var was := NailStop.patience
 	NailStop.patience = Vector2(9.0, 10.0)
 	await place_player(p1(), lane.point(at - 13) - lane.right(at - 13) * 4.9 + Vector3.UP * 0.4, 0.0)

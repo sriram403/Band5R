@@ -115,7 +115,7 @@ static func on_way_in(c: TrafficCar, m: float) -> bool:
 ## m/s it may do here: everybody has slowed to 40 km/h where the drivers make up their minds (a fast one that
 ## gave up could only turn round beyond the nails).
 static func top(c: TrafficCar) -> float:
-	if not on_way_in(c, 260.0):
+	if not on_way_in(c, 260.0) or (c.nails != null and c.nails.plan == Plan.THROUGH):      # that one doesn't care
 		return INF
 	return sqrt(121.0 + 2.0 * 2.2 * maxf(0.0, -80.0 - along(c)))
 
@@ -265,8 +265,10 @@ func _coming(s: float) -> void:
 	var from := (slot - 45.0) if plan == Plan.PARK else -75.0
 	if s < from:
 		return
+	if car._over == 1:                   # only thinking of overtaking: not here
+		car._over = 0
 	if plan == Plan.PARK and s > slot - 15.0 or car._over != 0 or not car._pass.is_empty() or car._turn >= 0.0:
-		if s > from + 12.0:
+		if s > from + (12.0 if plan == Plan.PARK else 27.0):      # at 40 km/h it can still turn round before the nails
 			_give_up(s)
 		return
 	if plan == Plan.THROUGH and s < -LAST_CHANCE and not _van_clear(car):

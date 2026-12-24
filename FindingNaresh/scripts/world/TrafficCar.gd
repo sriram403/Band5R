@@ -208,8 +208,9 @@ func configure(r: Route, a: int, b: int, start: int, way: int) -> void:
 
 
 func _ready() -> void:
-	collision_layer = 1
-	collision_mask = 1 | 8 | 64
+	# put away before it was in the world (the jam's cars): unseen, so not solid either
+	collision_layer = 1 if active else 0
+	collision_mask = 1 | 8 | 64 if active else 0
 	sync_to_physics = true
 	add_to_group("traffic_car")
 	_build()

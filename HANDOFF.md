@@ -1,3 +1,17 @@
+# LIVE STATUS Dec 24, 13.26 IST. List 6 built and joined on main, NOT pushed (ask). Waits for the user's play.
+What, why and the faults found while joining: "List 6" in notes/CHANGE_LEDGER.md. The user's words: "List 6" in notes/polish/04_from_the_start.md.
+Joined in the work folder agent-a9e6804e73f575435, tested there, then brought into main. Results: the ledger's last lines on List 6.
+OPEN 1: nobody tries the nails any more (l6_nails, "one reckless driver has a flat", fails 4 of 4 since the approach slowdown NailStop.top and
+DriverMood.wanted near the nails; passed before them, when the arrogant one crossed unharmed). It takes the turn-round instead: log why (_give_up, _turn_before, FenceEye).
+OPEN 2: the jam at the side road. Parked cars moved 1.1 m back, white one stops 7.6 m short (JunctionJam._limit). JunctionJam.auto is false: no jam forms by
+itself until l6_jamgame passes whole, both by hand and left alone. By hand from F1, "The traffic jam". auto's own start (_try) has never been run.
+Passed on the joined game: van_crash, l6_overtake, l6_jam, l6_fastroad, l6_face, l6_face_more, l6_horn, l6_indicator, l6_fences, l6_mud, traffic_life,
+l6_yard_gate, l6_through, l6_shop, station; in GYM=base l6_gears, l6_gearhand. The loading page and wheel nuts: tested before joining only.
+NOT run: opening_full, frame rate (measure on a quiet PC: many new rules per car), two PCs, smoke. No video made.
+Nothing of List 6 is sent online yet.
+Work folders of List 6 (nine) are merged: ask before removing, with the older ones.
+NEXT: 1. the user's play. 2. the push question. 3. the frame rate. 4. the journal question (save free or a Rose).
+
 # LIVE STATUS Dec 24, 11.19 IST. Fast car fixed, last stretch lighter; local commit, NOT pushed (ask). Waits for the user's play.
 What and numbers: "After List 5" in notes/CHANGE_LEDGER.md. No overall fps gain proven: 73 now, 82 for the old version three minutes earlier, the user's browser running.
 First 2 s: mostly FarJoin joining far places in the background just after loading (done about 2 s into the test's drive). The title menu likely hides it; not measured from the menu.

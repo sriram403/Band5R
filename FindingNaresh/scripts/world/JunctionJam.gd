@@ -24,7 +24,7 @@ const STUCK := 50.0               ## s without anybody getting anywhere: one giv
 const AGAIN := 900.0              ## s before another one may form
 const CHANCE := 0.4               ## and then only on some drives past
 const REMEMBER := 14.0            ## s a held driver waits after you turned away
-const REACH := 6.5                ## m from the nose within which a raised hand counts
+const REACH := 8.0              ## m from the nose within which a raised hand counts
 const SLOT := 33.0                ## m along the pickup's line where it is back behind the queue
 const TAP := 0.35                 ## s; E held longer than this means "back"
 
@@ -151,8 +151,8 @@ func _make() -> void:
 	#            who       kind      paint mind                            way start       out    back  lines
 	for row in [["lorry", "truck", 4, TrafficCar.Mind.CAREFUL, 1, 23.5, 45.0, 3.0, [into]],
 			["hatch", "hatch", 0, TrafficCar.Mind.CARELESS, 1, end - 26.0, end - 11.0, 7.0, [out]],
-			["estate", "estate", 3, TrafficCar.Mind.AGGRESSIVE, -1, 54.5, 74.0, 4.5, [west]],
-			["van", "van", 2, TrafficCar.Mind.PASSIVE, -1, 48.9, 74.0, 4.5, [west]],
+			["estate", "estate", 3, TrafficCar.Mind.AGGRESSIVE, -1, 53.4, 74.0, 4.5, [west]],
+			["van", "van", 2, TrafficCar.Mind.PASSIVE, -1, 47.8, 74.0, 4.5, [west]],
 			["pickup", "pickup", 1, TrafficCar.Mind.ARROGANT, -1, 57.0, 74.0, 24.0, [wrong, tuck]]]:
 		var c := Car.new()
 		c.jam = self
@@ -392,7 +392,7 @@ func _mood(c: Car, delta: float) -> void:
 	var through := _clear(c)
 	c.clear_t = c.clear_t + dt if through else 0.0
 	var gap := _free(c, 1, 3.0, true)
-	c.room_t = c.room_t + dt if gap > 1.2 and stop else 0.0
+	c.room_t = c.room_t + dt if gap > 1.6 and stop else 0.0
 	if stop and not through and c.arm_t <= 0.0:
 		c.toot_in -= dt
 		if c.toot_in <= 0.0 and c._anyone_within(90.0):
@@ -482,7 +482,7 @@ func _drive(c: Car, delta: float) -> void:
 ## As far as it may go on: the hatch leaves room for the pickup to come in in front of it.
 func _limit(c: Car) -> float:
 	if c.who == "hatch" and car("pickup").knot:
-		return c.out_at - 6.0
+		return c.out_at - 7.6
 	return c.out_at + 2.0
 
 

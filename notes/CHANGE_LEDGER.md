@@ -16,6 +16,8 @@ Found only once the parts were joined, and fixed:
 - Horn: how far a driver slows was a share of its pace; paces went up, so the van couldn't pass. Now 5.6 m/s, whoever drives.
 - Nails: at the new speeds one that gave up turned round beyond them, unharmed. All slow to 40 km/h before the works (NailStop.top).
   A driver busy with a person on foot never looked at the nails: near them the nails come first (DriverMood.wanted).
+- The jam's five cars were solid while unseen (put away before _ready, which made them solid again): a driver stood behind nothing
+  at sample 483, and the van would have hit them. Fixed in TrafficCar._ready; l6_nails checks that no unseen car is solid.
 - Two builders declared TrafficCar.jam_hold.
 Jam: a wave counted only from 3.2 m; now as far as a raised hand (6.5 m, JunctionJam.waved_at). A driver told to come on forgot it after
 5 s when the player stood in his way; now 15 s. Test: P1 steps aside after the wave and holds the estate from beside its nose.
