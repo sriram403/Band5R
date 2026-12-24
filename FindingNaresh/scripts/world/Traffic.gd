@@ -336,7 +336,7 @@ func _spare(want: int, lane: Route, people: Array, eyes: Array[Vector3]) -> Traf
 		var car: TrafficCar = e["car"]
 		if car.route != lane or not car.active or car == called or car == surprise_car and _clock - float(_placed.get(car, -99.0)) < 60.0:
 			continue
-		if car.wreck != TrafficCar.Wreck.NONE or car._turn >= 0.0 or _clock - float(_placed.get(car, -99.0)) < 12.0:
+		if car.wreck != TrafficCar.Wreck.NONE or car.nails != null or car._turn >= 0.0 or _clock - float(_placed.get(car, -99.0)) < 12.0:
 			continue
 		var near := INF
 		var coming := false
@@ -368,6 +368,8 @@ func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Arra
 	while m < REACH_M:
 		var i := at + side * int(m / Route.SAMPLE_SPACING)
 		m += 28.0
+		if NailStop.in_works(i) or (side == -d and NailStop.between(i, at)):    # it would never get here
+			continue
 		if _free(car, lane, i, d) and _hidden(lane.point(i), eyes, away):
 			car.enter_lane(float(i), d, stretch[0], stretch[1])
 			_placed[car] = _clock
@@ -455,6 +457,8 @@ func _from_track(car: TrafficCar, at: int, d: int) -> bool:
 		var t: Turning = turnings[k]
 		var m := (at - t.i) * d
 		if m < 30 or m > 330 or (t == through.end() and d > 0) or (visiting and k.begins_with("town_")) or t.moving != null or not t.parked.is_empty():
+			continue
+		if NailStop.between(t.i, at):
 			continue
 		if best == null or m < (at - best.i) * d:
 			best = t

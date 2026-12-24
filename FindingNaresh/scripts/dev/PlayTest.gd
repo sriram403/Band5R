@@ -16528,6 +16528,231 @@ func _jam_until(done: Callable, secs: float) -> bool:
 	return done.call()
 
 
+## Is this car inside something that stands there (not a vehicle, not a person, not the ground)?
+func _l6_inside(car: TrafficCar) -> String:
+	var t := car.global_transform
+	for n in car._hits(Transform3D(t.basis, t.origin + t.basis.y * 1.05), Vector3(car.half_width * 2.0 - 0.1, 0.8, car.body_half * 2.0 - 0.1), true):
+		if not (n is Camper or n is TrafficCar or n is PlayerRig):
+			return String(n.get_parent().name) + "/" + String(n.name)
+	return ""
+
+
+## The nearest a standing car comes to the road's middle, m (the asphalt ends at 4).
+func _l6_inner(car: TrafficCar) -> float:
+	var out := 99.0
+	var i := clampi(int(car.progress), 0, car.route.point_count() - 1)
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			var p: Vector3 = car.global_transform * Vector3(x * car.half_width, 0.0, z * car.body_half)
+			out = minf(out, absf(car._lat_of(p, i)))
+	return out
+
+
+## The nails (List 6, 15): quiet drivers park on the verge and get out, a reckless one gets a flat and stands
+## beyond, the rest turn round; the lane stays free for the van; the parked ones go home again.
+func t_l6_nails() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var at := Roadworks.AT
+	tr.flow = false
+	c_away()
+	var by := {}
+	for e in tr.entries:
+		var c: TrafficCar = e["car"]
+		if c.route != lane:
+			continue
+		if not by.has(c.mind) and (c.body_half < 2.6):
+			by[c.mind] = c
+		else:
+			c.set_active(false)
+	var M := TrafficCar.Mind
+	check(by.size() == 5, "a car with each kind of driver (%d)" % by.size())
+	var was := NailStop.patience
+	NailStop.patience = Vector2(9.0, 10.0)
+	await place_player(p1(), lane.point(at - 13) - lane.right(at - 13) * 4.9 + Vector3.UP * 0.4, 0.0)
+	await place_player(p2(), lane.point(at - 34) + lane.right(at - 34) * 5.2 + Vector3.UP * 0.4, 0.0)
+	var h: Turning = tr.turnings["home"]
+	var m: Turning = tr.turnings["mill"]
+	(by[M.PASSIVE] as TrafficCar).enter_lane(float(at - 84), 1, h, m)
+	(by[M.CAREFUL] as TrafficCar).enter_lane(float(at + 84), -1, h, m)
+	(by[M.AGGRESSIVE] as TrafficCar).enter_lane(float(at - 95), 1, h, m)
+	(by[M.ARROGANT] as TrafficCar).enter_lane(float(at + 100), -1, h, m)
+	(by[M.CARELESS] as TrafficCar).enter_lane(float(at - 112), 1, h, m)
+	var over := {}
+	var inside := {}
+	var apart := 0.0
+	var inner := 99.0
+	var parked := {}
+	var home := {}
+	var flat := {}
+	var out := 0.0
+	var most := 0
+	var pic := {}
+	var checked := false
+	var t0 := clk()
+	while el_ms(t0) < 62000.0:
+		await wait(0.1)
+		var parks := 0
+		for k: int in by:
+			var c: TrafficCar = by[k]
+			if not c.active:
+				continue
+			var s := NailStop.along(c)
+			if absf(s) < 3.0:
+				over[k] = true
+			var hit := _l6_inside(c) if not c.off_road() or c.nails != null else ""
+			if hit != "" and not inside.has(hit):
+				inside[hit] = "%s at %.0f m, %.1f left" % [M.keys()[k], s, c.lane_offset + c._dodge]
+			if not c.off_road() or c.nails != null:
+				apart = maxf(apart, c.global_position.distance_to(c._pos))
+			if c.nails != null and c.nails.aside():
+				inner = minf(inner, _l6_inner(c))
+				if c.nails.flat:
+					flat[k] = s
+				else:
+					parked[k] = s
+					parks += 1
+			elif parked.has(k) and c.nails == null:
+				home[k] = true
+		most = maxi(most, parks)
+		for n in get_tree().get_nodes_in_group("road_person"):
+			out = maxf(out, (n as RoadPerson).scratched)
+		var quiet: TrafficCar = by[M.PASSIVE]
+		if quiet.nails != null and quiet.nails.doing == NailStop.Doing.WAIT and quiet.nails.person.scratched > 1.2 and not pic.has("park"):
+			pic["park"] = true
+			await place_player(p1(), quiet._pos + quiet._heading * 7.0 - quiet._fl * 3.0 + Vector3.UP * 0.6, 0.0)
+			await look_at_point(p1(), quiet._pos + quiet._heading * 1.5 + Vector3.UP * 0.9)
+			await wait(0.3)
+			await shot("l6_nails_parked")
+		if not flat.is_empty() and not checked:
+			var broke: TrafficCar = by[flat.keys()[0]]
+			if broke.nails != null and broke.nails.person != null and broke.nails._act >= 3 and broke.nails.person.scratched > 0.8:
+				checked = true
+				var i := int(broke.progress)
+				await place_player(p1(), lane.point(i) - lane.right(i) * float(broke.direction) * 1.0 + lane.forward(i) * 5.5 * float(broke.direction) + Vector3.UP * 0.4, 0.0)
+				await look_at_point(p1(), broke._pos + Vector3.UP * 0.8)
+				await wait(0.4)
+				await shot("l6_nails_broken")
+				# the van's way through, 2.6 m wide, past everybody who stands here
+				var probe: TrafficCar = by[M.CARELESS]
+				var shut := ""
+				for d in range(-95, 76, 3):
+					var x := lerpf(-2.4, -1.3, smoothstep(-34.0, -16.0, float(d)) * (1.0 - smoothstep(12.0, 30.0, float(d))))
+					var j := at + int(d / 2.0)
+					var f := lane.forward(j)
+					for n in probe._hits(Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(j) + lane.right(j) * x + Vector3.UP * 1.2), Vector3(2.6, 1.2, 4.0), true):
+						if n is TrafficCar and (n as TrafficCar).nails == null or n is PlayerRig:
+							continue
+						shut += "%s at %d m; " % [n.name, d]
+				check(shut == "", "the van's way through is free, 2.6 m wide, with the cars standing there %s" % shut)
+		if home.size() >= 2 and checked:
+			break
+	for k: int in by:
+		var c: TrafficCar = by[k]
+		log_line("%s: %s, %.0f m from the nails, way %d, parked %s, flat %s, over the nails %s, now %s" % [M.keys()[k], c.name, NailStop.along(c), c.direction,
+			str(parked.get(k)), str(flat.get(k)), str(over.has(k)), "driving" if c.nails == null else "%s for %.0f s, road free %s" % [NailStop.Doing.keys()[c.nails.doing], c.nails._t, c.nails._road_free()]])
+	check(parked.has(M.PASSIVE) and parked.has(M.CAREFUL), "the passive and the careful driver park before the nails: %s" % str(parked))
+	check(parked.values().all(func(s: float) -> bool: return s < -30.0), "well before them")
+	check(out > 3.0, "a small driver gets out and scratches its head (%.1f s)" % out)
+	check(most <= 3, "never more than three stand there (%d)" % most)
+	check(inner > 4.0, "every standing car is off the asphalt (nearest %.2f m from the middle)" % inner)
+	check(flat.size() == 1 and flat.values().all(func(s: float) -> bool: return s > 25.0), "one reckless driver has a flat and stands well past the nails: %s" % str(flat))
+	check(over.keys().all(func(k: int) -> bool: return flat.has(k)), "nobody drives over the nails unharmed: %s" % str(over.keys()))
+	check(inside.is_empty(), "nobody drives through anything: %s" % str(inside))
+	check(apart < 1.5, "every car is seen where it drives, the flat one too (%.1f m apart at most)" % apart)
+	check(home.size() == 2, "the parked ones get in, turn round and go home (%d)" % home.size())
+	NailStop.patience = was
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
+	tr.flow = true
+
+
+## Fences and barriers (List 6, 16): where the cars' way along the lane crosses something solid; and a barrier put
+## in their way, looked at: they never go through it. First with the look-out off, to see that the check can fail.
+func t_l6_fences() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	tr.flow = false
+	c_away()
+	var car: TrafficCar
+	for e in tr.entries:
+		var c: TrafficCar = e["car"]
+		if car == null and c.route == lane and c.body_half < 2.6 and c.temper == TrafficCar.Temper.NORMAL:
+			car = c
+		elif c.route == lane:
+			c.set_active(false)
+	await physics_frames(2)
+	var found := {}
+	for d: int in [1, -1]:
+		for i in range(14, lane.point_count() - 14):
+			var f := lane.forward(i) * float(d)
+			f.y = 0.0
+			f = f.normalized()
+			var p := lane.point(i) + Vector3(f.z, 0.0, -f.x) * TrafficCar.LANE_OFFSET + Vector3.UP * 1.1
+			for n in car._hits(Transform3D(Basis.looking_at(f, Vector3.UP), p), Vector3(2.0, 1.0, 2.2), true):
+				if n is Camper or n is TrafficCar or n is PlayerRig:
+					continue
+				var id := "%s/%s way %d" % [n.get_parent().name, n.name, d]
+				found[id] = [i, i] if not found.has(id) else [found[id][0], i]
+	for k in tr.turnings:
+		var t: Turning = tr.turnings[k]
+		for q in [[1, true], [1, false], [-1, true], [-1, false]]:
+			var l := t.line(q[0], q[1])
+			for s in range(2, l.size() - 3, 3):
+				var f := l[s + 2] - l[s - 2]
+				f.y = 0.0
+				for n in car._hits(Transform3D(Basis.looking_at(f.normalized(), Vector3.UP), l[s] + Vector3.UP * 1.1), Vector3(1.9, 1.0, 1.6), true):
+					if not (n is Camper or n is TrafficCar or n is PlayerRig):
+						found["%s/%s on the side road %s" % [n.get_parent().name, n.name, k]] = [t.i, t.i]
+	for id in found:
+		log_line("in the cars' way: %s, samples %s" % [id, str(found[id])])
+	var bad := found.keys().filter(func(id: String) -> bool: return absi(int(found[id][0]) - Roadworks.AT) > 45)
+	check(bad.is_empty(), "nothing solid stands in the cars' lanes away from the works: %s" % str(bad))
+	# a barrier across the lane, a player looking on
+	var at := 300
+	var root := Node3D.new()
+	boot.world.add_child(root)
+	var fw := lane.forward(at)
+	root.global_transform = Transform3D(Basis.looking_at(Vector3(fw.x, 0, fw.z), Vector3.UP), lane.point(at) - lane.right(at) * 2.6 + Vector3.UP * 0.05)
+	Roadworks._barrier(root, 3.4)
+	await place_player(p1(), lane.point(at + 6) + lane.right(at + 6) * 5.0 + Vector3.UP * 0.4, 0.0)
+	await place_player(p2(), lane.point(at - 5) + lane.right(at - 5) * 5.5 + Vector3.UP * 0.4, 0.0)
+	await look_at_point(p1(), lane.point(at - 10) + Vector3.UP)
+	await look_at_point(p2(), lane.point(at) + Vector3.UP * 0.6)
+	for go: String in ["blind", "sees"]:
+		FenceEye.blind = go == "blind"
+		car.enter_lane(float(at - 34), 1, tr.turnings["home"], tr.turnings["mill"])
+		var through := ""
+		var past := false
+		var back := false
+		var slowest := 99.0
+		var t0 := clk()
+		while el_ms(t0) < (9000.0 if go == "blind" else 24000.0):
+			await wait(0.05)
+			if through == "":
+				through = _l6_inside(car)
+			if slowest > 1.0 and car.speed < 1.0:
+				await shot("l6_fence_stop")
+			slowest = minf(slowest, car.speed)
+			past = car.progress > float(at + 9) and car.direction > 0
+			back = car.direction < 0
+			if past or back:
+				break
+		log_line("%s: through '%s', past %s, turned back %s, slowest %.1f m/s, found %s" % [go, through, past, back, slowest, car._fence_what])
+		if go == "blind":
+			check(through != "", "with the look-out off it goes through the barrier: the check can see it")
+		else:
+			check(through == "", "a car somebody looks at does not go through a barrier (%s)" % through)
+			check(past or back, "and it does not stand there for ever: past %s, turned back %s" % [past, back])
+	FenceEye.blind = false
+	root.queue_free()
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
+	tr.flow = true
+
+
 ## A van that stands on the lane, straight, askew, or half on the verge: whoever comes up behind it stops or goes
 ## round it (2026-12-23: a fast one drove into the van standing on its bare hub, at 60 km/h).
 func t_l5_standing() -> void:
@@ -18562,7 +18787,8 @@ func t_l5_queue() -> void:
 	var longest := [0.0, ""]
 	var watch := func() -> bool:
 		for k: TrafficCar in TrafficCar._all:
-			var still := k.visible and k.active and k.spur == TrafficCar.Spur.NONE and k.speed < 0.2
+			# parked on the grass at the nails is not standing in the road (List 6, 15)
+			var still := k.visible and k.active and k.spur == TrafficCar.Spur.NONE and k.speed < 0.2 and not (k.nails != null and k.nails.aside())
 			stood[k] = float(stood.get(k, 0.0)) + 1.0 / 60.0 if still else 0.0
 			if k.route == lane and not k is Lorry and float(stood[k]) > float(longest[0]):
 				longest[0] = stood[k]

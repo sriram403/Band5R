@@ -972,6 +972,13 @@ func _scan() -> void:
 				if label != "":
 					target = node
 					text = "[%s]  %s" % [dev.glyph("interact"), label]
+	# a stuck driver sees you wave from further off than you can touch him
+	if target == null and text == "" and seat == null:
+		var knot: Node = get_tree().get_first_node_in_group("jam")
+		var stuck: Node = knot.call("waved_at", self) if knot != null else null
+		if stuck != null:
+			target = stuck
+			text = "[%s]  %s" % [dev.glyph("interact"), knot.call("_prompt", self, stuck)]
 	# your partner with the map, nearer than what the ray found behind them
 	# (the ray looks through people: P1 climbed the windmill's ladder behind
 	# P2 instead of taking the map, the 2026-10-07 walk)

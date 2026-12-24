@@ -136,6 +136,7 @@ static func open(t: Traffic) -> void:
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
 			j.auto = false
 	t.jam = j
+	j.add_to_group("jam")
 	t.add_child(j)
 	j._make()
 
@@ -659,6 +660,16 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 	if c.to_local(p.global_position).z > -c.body_half + 1.9:
 		return ""                         # the driver doesn't see you there
 	return "Come on    (hold)  Back    [%s]  %s" % [p.dev.glyph("tag"), "Let go" if c.held_by == p else "Stop"]
+
+
+## The car of the knot this player looks at, from as far as a raised hand counts.
+func waved_at(p: PlayerRig) -> Car:
+	if not on or p.global_position.distance_squared_to(cars[0]._pos) > 3600.0:
+		return null
+	var from := p.head.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - p.head.global_basis.z * REACH, 1 | 4 | 8, [p.get_rid()])
+	var c := p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as Car
+	return c if c != null and _prompt(p, c) != "" else null
 
 
 func _pressed(p: PlayerRig, c: Car) -> void:
