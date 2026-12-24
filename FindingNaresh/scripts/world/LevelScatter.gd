@@ -13,6 +13,14 @@ var _link_log: Array[Transform3D] = []
 var _link_len := PackedFloat32Array()
 
 
+var grew := Callable()           ## called after each piece put into the world and from the long loops (the loading page draws)
+
+
+func _grew_now() -> void:
+	if grew.is_valid():
+		grew.call()
+
+
 func _scatter() -> void:
 	var cached := Landscape.cache_hit
 	var rng := RandomNumberGenerator.new()
@@ -57,6 +65,8 @@ func _scatter() -> void:
 	_clear_setup()
 	var dropped := {}                # places in tree_pts whose tree is left out
 	for _i in attempts:
+		if _i % 2000 == 0:
+			_grew_now()
 		var x := rng.randf_range(-half, half)
 		var z := rng.randf_range(-half, half)
 		var kind := rng.randf()
@@ -427,6 +437,8 @@ func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transfo
 	var near: Array = []
 	near.resize(pts.size())
 	for i in pts.size():
+		if i % 500 == 0:
+			_grew_now()
 		var p := pts[i]
 		var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 		var mine := PackedInt32Array()
@@ -443,6 +455,8 @@ func _undergrowth(pts: PackedVector3Array, parent: Node3D, bushes: Array[Transfo
 	var shapes := {}             # one box per length (to the half metre), shared
 	var links := 0
 	for i in pts.size():
+		if i % 500 == 0:
+			_grew_now()
 		if (near[i] as PackedInt32Array).size() < 3:
 			continue
 		var a := pts[i]
@@ -534,6 +548,8 @@ func _tile_shape(bodies: Dictionary, parent: Node3D, x: float, z: float, shape: 
 ## The same colliders again, from the disk cache's numbers.
 func _replay_colliders(bodies: Dictionary, parent: Node3D, nums: PackedFloat32Array, links: Array, lens: PackedFloat32Array) -> void:
 	for i in range(0, nums.size(), 8):
+		if i % 8000 == 0:
+			_grew_now()
 		var shape: Shape3D
 		if nums[i + 2] > 0.5:
 			var ball := SphereShape3D.new()
@@ -548,6 +564,8 @@ func _replay_colliders(bodies: Dictionary, parent: Node3D, nums: PackedFloat32Ar
 	var van_bodies := {}
 	var boxes := {}
 	for i in links.size():
+		if i % 1000 == 0:
+			_grew_now()
 		var q := lens[i]
 		if not boxes.has(q):
 			var box := BoxShape3D.new()
@@ -600,6 +618,7 @@ func _tiled(nm: String, mesh: Mesh, mat: Material, xforms: Array, colors: Array,
 	var keys := by_tile.keys()
 	keys.sort()
 	for t in keys:
+		_grew_now()
 		var mmi := _multi("%s%d" % [nm, t], mesh, mat, by_tile[t][0], by_tile[t][1])
 		mmi.visibility_range_end = range_end
 		# a tile that is fading is drawn see-through, all its trees at once: on

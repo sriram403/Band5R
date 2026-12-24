@@ -93,7 +93,7 @@ func _wild(pt: PlayTest, c: Camper, tr: Traffic, lane: Route) -> void:
 	tr.wild = 0.0
 	tr._fast_t = 0.0
 	_put(pt, c, lane, 405, 0.0)
-	await pt.wait(1.5)
+	await pt.wait(8.0)                 # those in view keep their driver until they are out of it
 	pt.check(_part(tr) < 0.2, "slowed down: back to normal (%.0f%%)" % (_part(tr) * 100.0))
 
 
@@ -102,7 +102,9 @@ func _left(pt: PlayTest, c: Camper, tr: Traffic, lane: Route) -> void:
 	_put(pt, c, lane, 405, 0.0)
 	c.set_parking_brake(true)
 	tr.bump_dice = 0.0
-	await pt.wait(0.5)
+	for e in tr.entries:                # the van was put into moving traffic: let that settle first
+		e["car"].mind = TrafficCar.Mind.CAREFUL
+	await pt.wait(4.0)
 	var hits: int = dmg.hits.size()
 	var p := pt.p1()
 	p.force_exit = true

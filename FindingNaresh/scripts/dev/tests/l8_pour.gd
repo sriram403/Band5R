@@ -25,7 +25,7 @@ func run(t: PlayTest) -> void:
 		["behind", 0.75, 1.3, false, 20.0, Vector3(-1.3, 1.3, 1.9)],
 		["square", 1.0, 0.0, false, 14.0, Vector3(-1.22, 1.4, 1.9)],
 		["tyre", 0.8, -0.9, false, 8.0, Vector3(-1.25, 1.08, 2.15)],
-		["low", 0.9, 0.7, true, 3.0, Vector3(-1.3, 1.4, 1.9)],
+		["low", 0.9, 0.7, true, 8.0, Vector3(-1.3, 1.4, 1.9)],
 		["far", 1.6, 0.35, false, 20.0, Vector3(-1.22, 1.4, 1.9)],
 	]
 	for r in rows:

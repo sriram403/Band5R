@@ -310,7 +310,7 @@ static func set_pads(list: Array) -> void:
 				"y0": a.y, "y1": float(d["height"])})
 
 
-static func _solve_grid() -> void:
+static func _solve_grid(grew := Callable()) -> void:
 	var n := int(EXTENT / STEP) + 1
 	grid_n = n
 	var total := n * n
@@ -360,6 +360,8 @@ static func _solve_grid() -> void:
 		if m.has("plateau"):
 			plateau_h[m] = plateau_height(m)
 	for iz in n:
+		if iz % 8 == 0 and grew.is_valid():
+			grew.call()
 		var z := origin + iz * STEP
 		# Only the hills, lakes and pads that reach this row are tested for
 		# each of its points (the grid is 800 x 800 at 4 km).
@@ -605,21 +607,22 @@ static func _grid_from_cache() -> void:
 	_colors = g[9]
 
 
-static func build_terrain() -> StaticBody3D:
+## grew: called now and then from the long loops (the loading page draws); it changes nothing here.
+static func build_terrain(grew := Callable()) -> StaticBody3D:
 	if cache_hit:
 		_grid_from_cache()
 	else:
-		_work_out_ground()
+		_work_out_ground(grew)
 		if _cache_path != "":
 			# copies: a later build resizes these very arrays in place
 			cache["grid"] = [grid_n, grid_h.duplicate(), grid_road_d.duplicate(), grid_road_h.duplicate(),
 				grid_river_d.duplicate(), grid_river_h.duplicate(), grid_gravel.duplicate(), grid_tunnel.duplicate(),
 				_normals.duplicate(), _colors.duplicate()]
-	return _ground_body()
+	return _ground_body(grew)
 
 
-static func _work_out_ground() -> void:
-	_solve_grid()
+static func _work_out_ground(grew := Callable()) -> void:
+	_solve_grid(grew)
 	if not height_fn.is_valid() and not coast.is_empty() and FishingVillage.use_harbour():
 		preload("res://scripts/world/Harbour.gd").excavate(grid_n, _grid_origin(), STEP, grid_h)
 	var n := grid_n
@@ -633,6 +636,8 @@ static func _work_out_ground() -> void:
 	for ix in n:
 		px[ix] = sin((origin + ix * STEP) * 0.031 + 2.0)
 	for iz in n:
+		if iz % 8 == 0 and grew.is_valid():
+			grew.call()
 		var z := origin + iz * STEP
 		var pz := cos(z * 0.027 - 1.0)
 		var coast_x := coast_inland(0.0, z)     # inland distance is coast_x - x along the row
@@ -652,7 +657,7 @@ static func _work_out_ground() -> void:
 			_colors[k].a = clampf(grid_road_d[k] - ROAD_HALF + 0.5, 0.0, 1.0)
 
 
-static func _ground_body() -> StaticBody3D:
+static func _ground_body(grew := Callable()) -> StaticBody3D:
 	var n := grid_n
 	var count := n * n
 	# The ground colours were chosen when the terrain was (wrongly) lit from
@@ -670,6 +675,8 @@ static func _ground_body() -> StaticBody3D:
 	body.add_child(tiles)
 	var cells := n - 1
 	for cz in range(0, cells, CHUNK):
+		if grew.is_valid():
+			grew.call()
 		for cx in range(0, cells, CHUNK):
 			var w := mini(CHUNK, cells - cx)
 			var d := mini(CHUNK, cells - cz)

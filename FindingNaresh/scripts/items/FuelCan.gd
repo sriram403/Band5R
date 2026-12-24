@@ -312,8 +312,9 @@ func _hold_target(p) -> Vector3:
 		var at := super._hold_target(p)
 		pouring = was
 		return at
-	var lip := _van.filler_point() + _van._body_root.global_basis.orthonormalized() * Vector3(-0.020, 0.034, 0.0)
-	return _from.origin.lerp(lip - _pour_basis() * LIP, _lift_k())
+	var lip := _van.filler_point() + _van._body_root.global_basis.orthonormalized() * Vector3(-0.020, 0.026, 0.0)
+	var out := _van._body_root.global_basis.orthonormalized() * Vector3(-0.46, 0.0, 0.0) * sin(PI * _lift_k())      # round the flank, not through it
+	return _from.origin.lerp(lip - _pour_basis() * LIP, _lift_k()) + out
 
 
 func _hold_basis(yaw: float) -> Basis:

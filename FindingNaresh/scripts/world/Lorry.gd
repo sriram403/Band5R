@@ -188,13 +188,14 @@ func _physics_process(delta: float) -> void:
 			var v := _van_ahead()
 			want = clampf(v.y + FASTER, 14.0, TOP)
 			var side := 0.0
-			if v.x > -14.0:              # not past it yet
-				var beside := v.x < 11.0
-				if beside or (v.x < 45.0 and _s < _s_turn - 170.0 and _lane_free(v.y)):
+			var o := _next_ahead(v)      # the van, or a car driving behind it
+			if v.x > -14.0 or o.x < 11.0:              # not past it yet
+				var beside := o.x < 11.0
+				if beside or (o.x < 45.0 and _s < _s_turn - 170.0 and _lane_free(v)):
 					side = LANE_OFFSET * 2.0 - 0.2
-				elif v.x < 60.0:         # behind it, until the road is clear
-					want = clampf(v.y + (v.x - 16.0) * 0.5, 0.0, want)
-					if v.x < 25.0:
+				elif o.x < 60.0:         # behind it, until the road is clear
+					want = clampf(o.y + (o.x - 16.0) * 0.5, 0.0, want)
+					if o.x < 25.0:
 						honk()
 			elif _out < 0.3:
 				_s_lane = _s
@@ -236,7 +237,7 @@ func _physics_process(delta: float) -> void:
 				_go(Phase.DONE)
 	# whatever stands in its way, it stops for
 	var closing := speed
-	var ahead := _van_ahead()
+	var ahead := _next_ahead(_van_ahead())
 	if phase == Phase.PULL_OUT and ahead.x > 0.0 and ahead.x < 90.0:
 		closing = maxf(0.0, speed - ahead.y)      # the van drives on too: no need to stand
 	waiting = _blocked(snappedf(LOOK_AHEAD * 0.7 + closing * closing / 14.0, 3.0))
@@ -274,6 +275,9 @@ func _position_on_road() -> void:
 		return
 	_wh = (_spot(_s + 1.9) - _spot(_s - 1.9)).normalized()
 	_wp = _spot(_s)
+	var near := route.nearest(_wp.x, _wp.z)      # looked up afresh: carried on from the last place it could stick in a bend
+	if int(near["index"]) >= 0:
+		progress = float(near["index"])
 	_load_frame(progress)
 	progress = clampf(progress + (_wp - _fp).dot(_ff) / Route.SAMPLE_SPACING, float(_start), float(last))
 	wreck = Wreck.SLIDE              # the base takes _wp and _wh as they are
@@ -304,13 +308,28 @@ func _van_ahead() -> Vector2:
 	return Vector2((float(i) - progress) * Route.SAMPLE_SPACING, van.linear_velocity.dot(route.forward(i)))
 
 
-## Nobody comes the other way for as long as it takes to get past.
-func _lane_free(v: float) -> bool:
+## The nearest thing in its own lane it has not passed yet: the van (`v`, _van_ahead) or a car (m, m/s; x INF: nothing).
+func _next_ahead(v: Vector2) -> Vector2:
+	var o := v if v.x > -14.0 else Vector2(INF, 0.0)
+	for c: TrafficCar in _all:
+		if c == self or not c.active or not c.visible or c.route != route or c.off_road() or c.direction < 0:
+			continue
+		var m := (c.progress - progress) * Route.SAMPLE_SPACING
+		if m > -14.0 and m < o.x:
+			o = Vector2(m, c.speed)
+	return o
+
+
+## Nobody comes the other way for as long as it still takes to get past the van and back in: the nearer
+## it is to done, the less road it needs, so it does not give up halfway.
+func _lane_free(v: Vector2) -> bool:
+	var fast := clampf(v.y + FASTER, 14.0, TOP)
+	var secs := (v.x + 14.0) / maxf(fast - v.y, 3.0) + maxf(0.0, fast - speed) / 8.0 + 1.0
 	for c: TrafficCar in _all:
 		if c == self or not c.active or not c.visible or c.route != route or c.off_road() or c.direction > 0:
 			continue
 		var m := (c.progress - progress) * Route.SAMPLE_SPACING
-		if m > -5.0 and m < 90.0 + (v + FASTER + c.speed) * 5.0:
+		if m > -5.0 and m < 15.0 + (fast + c.speed) * secs:
 			return false
 	return true
 

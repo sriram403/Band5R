@@ -1371,6 +1371,8 @@ func _way_clear(left_m: float) -> bool:
 	var up := maxf(fast - speed, 0.0) / 3.0
 	var secs := (_lead_gap + 2.0 * _lead_half + 2.0 * body_half + 7.0 + up * (fast - speed) * 0.5) / (fast - v) + 2.0
 	var far := fast * secs
+	if mind >= Mind.ARROGANT:        # careful ones reckon at full speed all the way, pushy ones what it really takes
+		far -= up * maxf(fast - speed, 0.0) * 0.5
 	if left_m < far + 60.0 or not _open_road(far):
 		return false
 	var f := _along(int(progress))

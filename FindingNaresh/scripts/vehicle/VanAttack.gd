@@ -373,7 +373,9 @@ func _build_tarp() -> void:
 			[Vector3(0.6, 1.8, 0.8), Vector3(1.3, 1.3, 2.85), "TarpCornerR"]]:
 		var area := Build.interact_area(spec[0], spec[1], "", func(_p): pass, spec[2])
 		area.set_meta("tag_name", "the tarp")
-		area.set_meta("prompt_fn", func(_p) -> String:
+		area.set_meta("prompt_fn", func(p) -> String:
+			if p.held is FuelCan:        # petrol in hand: the filler beside it is what they came for
+				return ""
 			var pct := "" if tarp_work <= 0.0 else "  (%d%%)" % roundi(tarp_progress() * 100.0)
 			if tarped:
 				return "Hold to pull the tarp off" + pct

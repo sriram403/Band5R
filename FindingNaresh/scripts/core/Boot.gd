@@ -142,6 +142,8 @@ func _ready() -> void:
 	_alive()
 	_spawn_camper()
 	_alive()
+	if _load_page != null:
+		DisplayServer.window_set_vsync_mode(_load_sync)
 	_load_settings()
 	_assign_devices()
 	_build_ui()
@@ -237,14 +239,15 @@ func _log_first_picture(t0: int) -> void:
 
 # --- the loading page, alive ------------------------------------------------------
 
-## The world is made on a second thread (nothing of it is in the tree yet) while this one keeps drawing the loading
-## page. No frame of the game passes meanwhile, so nobody ever meets half a world.
+## The loading page is drawn again after each piece of the world (nothing of it is in the tree yet). No frame of the game
+## passes meanwhile, so nobody ever meets half a world. A second thread for the building was 2 to 3 times slower.
 static var load_log := {}               ## the last load: pictures drawn, longest still stretch, whole time (ms)
-static var planted_frozen := true       ## true = build in one go, as before List 8. OFF until l8_loading proves the live page adds under 10%
+static var planted_frozen := false      ## true = the page stands still, as before List 8 (the fault put back)
 var _load_page: Control
 var _load_step := 0                     ## into Start.STEPS; written by the building thread
 var _load_from := 0.0                   ## of the bar: what reading the scripts had filled
 var _drawn_us := 0
+var _load_sync := DisplayServer.VSYNC_ENABLED       ## the player's own setting, put back after the build
 
 
 func _load_begins() -> void:
@@ -255,30 +258,27 @@ func _load_begins() -> void:
 	_load_page = _start_page() as Control
 	if _load_page != null:
 		_load_from = (_load_page.get_node("Mark/Bar") as Node2D).scale.x
+		# waiting for the screen at every picture would hold the builder up
+		_load_sync = DisplayServer.window_get_vsync_mode()
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
 
 func _build_alive() -> Node3D:
 	if _load_page == null:
 		return builder.build()
-	var worker := Thread.new()
-	worker.start(builder.build)
-	var watched: Node3D = null
-	while worker.is_alive():
-		if watched == null and builder.world != null:
-			watched = builder.world
-			watched.child_order_changed.connect(_world_grew.bind(watched))
+	builder.grew = func() -> void:
+		_world_grew(builder.world)
 		_alive()
-		# no pause here: the builder asks the renderer thousands of things and waits for each answer (a 0.5 ms
-		# sleep made the landmarks 3-5 times slower, 2026-12-24)
-		RenderingServer.force_sync()
-	var made: Node3D = worker.wait_to_finish()
-	if watched != null:
-		watched.child_order_changed.disconnect(_world_grew)
+	var made := builder.build()
+	made.child_order_changed.disconnect(builder.grew)
+	builder.grew = Callable()
 	return made
 
 
-## On the building thread: a piece was put into the world. Only a number is handed over.
+## A piece was put into the world: which step is that?
 func _world_grew(w: Node3D) -> void:
+	if w == null:                       # still at the roads
+		return
 	var nm := String(w.get_child(-1).name) if w.get_child_count() > 0 else ""
 	for k in range(_load_step + 1, MenuScreen.START.STEPS.size()):
 		if MenuScreen.START.STEPS[k][0] == nm:
@@ -297,14 +297,16 @@ func _enter_alive() -> void:
 	add_child(world)
 
 
-## Draw the loading page now, 30 times a second: at 60 every picture waits for the screen, and the builder with it.
+## Draw the loading page now, at most 12 times a second: each picture costs the builder a little.
 func _alive() -> void:
 	var now := Time.get_ticks_usec()
-	if _load_page == null or now - _drawn_us < 32000:
+	if _load_page == null or now - _drawn_us < 80000:
 		return
 	var delta := (now - _drawn_us) / 1000000.0
 	load_log["pictures"] += 1
-	load_log["gap"] = maxi(load_log["gap"], int(delta * 1000.0))
+	if int(delta * 1000.0) > load_log["gap"]:
+		load_log["gap"] = int(delta * 1000.0)
+		load_log["gap_at"] = Time.get_ticks_msec()      # the still stretch ended here
 	if load_log["steps"].is_empty() or load_log["steps"][-1][0] != _load_step:
 		load_log["steps"].append([_load_step, Time.get_ticks_msec()])
 	_drawn_us = now

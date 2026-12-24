@@ -26,6 +26,7 @@ instance uniform vec3 coat : source_color = vec3(0.4);
 instance uniform vec2 turn = vec2(0.0);
 instance uniform vec3 lo = vec3(-1.0);
 instance uniform vec3 hi = vec3(1.0);
+varying vec3 tint;
 void vertex() {
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;
@@ -35,7 +36,7 @@ void vertex() {
 		v = r * v;
 		n = r * n;
 	}
-	if (UV.y > 0.5) { COLOR.rgb = coat; }
+	tint = UV.y > 0.5 ? coat : COLOR.rgb;
 	// forward along the line of sight to where it enters the cabin: the same picture, in front of the glass
 	vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec3 way = v - eye + vec3(0.00001);
@@ -46,7 +47,8 @@ void vertex() {
 	NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * n);
 }
 void fragment() {
-	ALBEDO = COLOR.rgb * (0.45 + 0.2 * max(dot(NORMAL, normalize(vec3(0.3, 1.0, 0.4))), 0.0));   // lit they came out black; behind glass, so dim
+	ALBEDO = tint * (0.45 + 0.2 * max(NORMAL.y, 0.0));      // behind glass, so dim
+	ALPHA = 1.0;                     // reading the stencil needs the alpha queue: without it they were black
 }
 "
 

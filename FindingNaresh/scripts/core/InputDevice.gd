@@ -251,6 +251,16 @@ func kept_text() -> String:
 	return " + ".join(out)
 
 
+var _wheel_at := -100
+var _wheel := 0                  ## notches turned since they were last taken: a fast spin is several in one tick
+
+
+func take_wheel() -> int:
+	var n := _wheel if Engine.get_physics_frames() - _wheel_at < 10 else 0      # not those from before the map was up
+	_wheel = 0
+	return n
+
+
 ## Fed every input event so very short taps are never missed between polls.
 func feed_event(e: InputEvent) -> void:
 	if not active or not e.is_pressed() or e.is_echo():
@@ -262,6 +272,11 @@ func feed_event(e: InputEvent) -> void:
 				_latched[a] = true
 	elif kind == Kind.KBM and e is InputEventMouseButton:
 		var mb := (e as InputEventMouseButton).button_index
+		if mb == MOUSE_BUTTON_WHEEL_UP or mb == MOUSE_BUTTON_WHEEL_DOWN:
+			if Engine.get_physics_frames() - _wheel_at >= 10:
+				_wheel = 0
+			_wheel_at = Engine.get_physics_frames()
+			_wheel += 1 if mb == MOUSE_BUTTON_WHEEL_UP else -1
 		for a in MOUSE.keys():
 			if MOUSE[a] == mb:
 				_latched[a] = true

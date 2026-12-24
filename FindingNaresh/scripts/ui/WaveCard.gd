@@ -48,8 +48,8 @@ func tick(delta: float) -> void:
 		_press = []
 		fill = 0.0
 		_t = LINGER
-	if c == null and _t > 0.0 and is_instance_valid(car):
-		c = car                              # he drives off: his answer stays a moment
+	if c == null and _t > 0.0 and is_instance_valid(car) and player.prompt_text == "":
+		c = car                              # he drives off: his answer stays a moment, unless something else is at hand
 	if c != car:
 		if now.is_empty():
 			chosen = ""

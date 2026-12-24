@@ -11,6 +11,7 @@ func _load(pt: PlayTest, frozen: bool) -> Dictionary:
 	Boot.as_player = true
 	Boot._opened = false
 	var was := pt.boot
+	Boot.load_log = {}
 	pt.get_tree().change_scene_to_file("res://scenes/Start.tscn")
 	var r := {"turns": 0, "bars": [], "shots": 0, "pressed": 0}
 	var t0 := Time.get_ticks_msec()
@@ -18,7 +19,7 @@ func _load(pt: PlayTest, frozen: bool) -> Dictionary:
 	while Time.get_ticks_msec() - t0 < 60000:
 		await RenderingServer.frame_post_draw
 		var sc := pt.get_tree().current_scene
-		if sc is Boot and sc != was and sc.is_node_ready():
+		if sc is Boot and sc != was and sc.is_node_ready() and int(Boot.load_log.get("ms", 0)) > 0:
 			break
 		var page := pt.get_tree().root.get_node_or_null(START.STAYS + "/StartPage")
 		if page == null or not sc is Boot or sc == was:

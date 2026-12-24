@@ -29,6 +29,7 @@ extends "res://scripts/world/LevelLandmarks.gd"
 ## Milestone A landmarks, signs) -> this file (the build order, roads,
 ## environment, spawns, items).
 
+
 func build() -> Node3D:
 	var t := Time.get_ticks_msec()
 	_build_roads()
@@ -36,6 +37,8 @@ func build() -> Node3D:
 	world = Node3D.new()
 	world.name = "World"
 	world.add_to_group("world_root")
+	if grew.is_valid():
+		world.child_order_changed.connect(grew)
 
 	world.add_child(_environment())
 	world.add_child(_sun())
@@ -47,7 +50,7 @@ func build() -> Node3D:
 		_kept = {}
 		Landscape.cache_open()
 		t = _lap("disk cache (%s)" % ("used" if Landscape.cache_hit else "not used"), t)
-		world.add_child(Landscape.build_terrain())
+		world.add_child(Landscape.build_terrain(grew))
 	t = _lap("terrain (kept)" if reuse else "terrain", t)
 	var lift := 0.0
 	for r in network.roads:
@@ -251,6 +254,7 @@ func _lap(what: String, since: int) -> int:
 	# the window answers Windows between the pieces: silent for 5 s it counts as frozen, and Windows lays an
 	# empty picture over the loading page (List 6, point 1)
 	DisplayServer.force_process_and_drop_events()
+	_grew_now()
 	return now
 
 
@@ -265,17 +269,20 @@ func _build_roads() -> void:
 	# Landscape needs ponds and mounds before any road can sample the ground.
 	Landscape.setup(null, null, PONDS, MOUNDS + CoastWatch.dune_mounds(COAST_TOWER, ROSE_CENTRE, BEACH_ROAD))
 	var base := Landscape.base_height
+	_grew_now()
 
 	var loop_pts := PackedVector2Array()
 	for p in BESSI_LOOP_SHAPE:
 		loop_pts.append(BESSI_CENTRE + p * BESSI_SCALE)
 	route = network.add(Route.new(loop_pts, true, base, NAN, NAN, 0, 120.0), "bessi_loop")
+	_grew_now()
 
 	var j1h := _pin_height(J1)
 	var j2h := _pin_height(J2)
 	var j3h := _pin_height(J3)
 	var pass_h := _pin_height(GHAT_PASS, 30.0)
 	var nar_h := _pin_height(NARESH_JN)
+	_grew_now()
 	_road("home_lane", HOME_LANE, NAN, j1h)
 	_road("valley_road", VALLEY_ROAD, j1h, j2h)
 	_road("ridge_track", RIDGE_TRACK, j1h, j2h, "gravel")
@@ -285,6 +292,7 @@ func _build_roads() -> void:
 	# loop sample and pin the height there so the two meet flush.
 	var beach := PackedVector2Array(BEACH_ROAD)
 	var jp := _snap(route, beach[beach.size() - 1])
+	_grew_now()
 	beach.append(Vector2(jp.x, jp.z))
 	_road("beach_road", beach, pass_h, jp.y)
 	poi["bessi_join"] = jp
@@ -298,6 +306,7 @@ func _build_roads() -> void:
 	var no_hill := func(x: float, z: float) -> float:
 		return base.call(x, z) - _one_mound(th, x, z)
 	var cr := network.add(Route.new(coast_r, false, no_hill, cp.y, nar_h, 0, ROAD_SMOOTH_M, ROAD_GRADE), "coast_road")
+	_grew_now()
 	cr.tunnel.resize(cr.point_count())
 	for i in cr.point_count():
 		var q := cr.point(i)
@@ -330,6 +339,7 @@ func _build_roads() -> void:
 
 
 func _road(nm: String, pts, pin_a: float, pin_b: float, surface := "asphalt", grade := 0.0) -> Route:
+	_grew_now()
 	var gravel := surface == "gravel"
 	var r := Route.new(PackedVector2Array(pts), false, Landscape.base_height, pin_a, pin_b, 0,
 		GRAVEL_SMOOTH_M if gravel else ROAD_SMOOTH_M, grade if grade > 0.0 else (GRAVEL_GRADE if gravel else ROAD_GRADE))

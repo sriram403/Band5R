@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 8, test and fix, 2026-12-24 15.09 to 15.19
+- Loading: redraws from inside the long loops (Landscape, LevelScatter, LevelBuilder), at most every 80 ms. World not compared old against new; the random calls were not touched.
+- Lorry: next vehicle ahead, road needed from what is left to pass, place on the road looked up afresh. Could break: its turn-off, passing in bends.
+- TrafficCar._way_clear: arrogant drivers count their speeding-up. Could break: tighter overtakes.
+- WaveCard: an old answer gives way to a prompt. FuelCan: wider swing. Tarp prompt off with a can in hand. Map wheel. DriverHeads shader.
+- l8_pour "low": 8 L in the can instead of 3 (it ran dry before the check at 3.0 L of 3).
+Results: HANDOFF.md, 15.19.
+The truck after its place was fixed (lane f, l8_consequence): [test] FAIL  it gets in front of the van and brakes (PULL_OUT after 24 s)
+The engine printed "p_elem->_root is true" 11 times in the l8_loading run; cause unknown, no visible harm seen.
+
 ## List 8: the long list after List 7, 2026-12-24 (eleven helpers, 20 min; much built, little run)
 
 Gearbox.gd, GearView.gd: AUTO only by its button, softer lever, card while G is held, setting "Gear lever sensitivity". l8_gears passes.

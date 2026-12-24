@@ -1,3 +1,13 @@
+# LIVE STATUS Dec 24, 15.19 IST. List 8 tested and fixed for 10 minutes. Local commit, NOT pushed (ask).
+Pass: l8_tools, l8_snow, l8_brakes, l8_map (wheel zooms right out), l8_looks (faces have colour, picture looked at), l8_ui, l7_obey.
+l8_drivers: the arrogant oncoming overtaker now pulls out (9.6 s before meeting the van), the careful one does not.
+OPEN 1: the truck: it thought it was 300 m behind the van, its place on the road (progress) stuck at the start of its path. Now looked up afresh in Lorry._position_on_road. Rerun l8_consequence (result of the run in lane f: see the ledger).
+OPEN 2: l8_consequence "slowed down: back to normal" gave 13% and 57% in two runs: chance or a fault, unknown.
+OPEN 3: loading moves all through; longest still stretch 262 ms (was 885, check wants 250).
+OPEN 4: l8_pour: petrol runs in from square, tyre, low, far. The can still cut 4 to 10 cm into the van while swinging over; the arc went from 0.34 to 0.46 after that run, not run. "behind": the can drops out of the hands between player and wheel, cause unknown.
+OPEN 5: cause of the flat hung flat not found. l8_gears not rerun since the settings row; l5_queue not rerun since the overtaking change. Frame rate not measured.
+Still from before: side-road jam by hand, reckless driver at the nails, t_lorry / t_lorry_world / l6_gearhand expect the old ways.
+
 # LIVE STATUS Dec 24, 15.01 IST. List 8 built on main, only partly tested. Local commit, NOT pushed (ask). Last state tested more widely: 477bd38.
 What: "List 8" in notes/CHANGE_LEDGER.md; the user's words: "List 8" in notes/polish/04_from_the_start.md.
 Passed: l8_gears (before the settings row went into the menu), l8_brakes (60 mph: 38.9 m before, 35.2 worn, 26.4 with four discs), l8_looks.
