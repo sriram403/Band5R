@@ -92,7 +92,9 @@ func _p2_home() -> void:
 	# the lane to the front door. It also gives the handbrake a clear job here.
 	# the slab's top face (0.125 above its centre line) sits flush with the road
 	# and with the ground at the front door, so there is no lip to walk into
-	var road_end := near + Vector3.UP * -0.1
+	# it starts at the asphalt's edge: from the lane's middle it climbed half a metre over the lane the cars
+	# coming the other way drive in (List 6, 16)
+	var road_end := near + to.normalized() * -(Landscape.ROAD_HALF - 0.1) + Vector3.UP * -0.1
 	var home_end := h.position + h.basis * Vector3(0, -0.1, 4.8)
 	var climb := home_end - road_end
 	var run := Vector2(climb.x, climb.z).length()

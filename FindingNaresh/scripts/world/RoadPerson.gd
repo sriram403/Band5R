@@ -8,7 +8,7 @@ extends Node3D
 enum Does { STAND, SCRATCH, SHRUG }
 
 const PACE := 1.25                ## m/s
-const COATS := [Color(0.34, 0.35, 0.38), Color(0.72, 0.73, 0.76), Color(0.20, 0.20, 0.23), Color(0.52, 0.53, 0.56)]
+const COATS := [Color(0.34, 0.35, 0.38), Color(0.72, 0.73, 0.76), Color(0.88, 0.88, 0.89), Color(0.52, 0.53, 0.56)]
 
 var does := Does.STAND
 var goal := Vector3.INF           ## where it is walking to; INF: it stands

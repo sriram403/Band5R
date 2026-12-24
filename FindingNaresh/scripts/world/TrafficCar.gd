@@ -1947,6 +1947,7 @@ func _position_on_road() -> void:
 	_pos = p
 	var nose := axle * 2.0 + Vector3.UP * (fl + fr - bl - br) * 0.5
 	var across := side * 2.0 + Vector3.UP * (fr + br - fl - bl) * 0.5
-	global_transform = Transform3D(Basis.looking_at(nose.normalized(), across.cross(nose).normalized()), p)
-	if nails != null and nails.flat:
-		global_transform.basis = nails.lean(global_transform.basis)
+	var stands := Basis.looking_at(nose.normalized(), across.cross(nose).normalized())
+	if nails != null and nails.flat:      # set once: read back, a body moved with the physics is still where it was
+		stands = nails.lean(stands)
+	global_transform = Transform3D(stands, p)

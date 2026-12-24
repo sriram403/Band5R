@@ -15541,6 +15541,7 @@ func t_l6_nails() -> void:
 	(by[M.CARELESS] as TrafficCar).enter_lane(float(at - 112), 1, h, m)
 	var over := {}
 	var inside := {}
+	var apart := 0.0
 	var inner := 99.0
 	var parked := {}
 	var home := {}
@@ -15563,6 +15564,8 @@ func t_l6_nails() -> void:
 			var hit := _l6_inside(c) if not c.off_road() or c.nails != null else ""
 			if hit != "" and not inside.has(hit):
 				inside[hit] = "%s at %.0f m, %.1f left" % [M.keys()[k], s, c.lane_offset + c._dodge]
+			if not c.off_road() or c.nails != null:
+				apart = maxf(apart, c.global_position.distance_to(c._pos))
 			if c.nails != null and c.nails.aside():
 				inner = minf(inner, _l6_inner(c))
 				if c.nails.flat:
@@ -15578,8 +15581,9 @@ func t_l6_nails() -> void:
 		var quiet: TrafficCar = by[M.PASSIVE]
 		if quiet.nails != null and quiet.nails.doing == NailStop.Doing.WAIT and quiet.nails.person.scratched > 1.2 and not pic.has("park"):
 			pic["park"] = true
-			await look_at_point(p1(), quiet._pos + Vector3.UP * 0.9)
-			await look_at_point(p2(), quiet.nails.person.global_position + Vector3.UP * 1.0)
+			await place_player(p1(), quiet._pos + quiet._heading * 7.0 - quiet._fl * 3.0 + Vector3.UP * 0.6, 0.0)
+			await look_at_point(p1(), quiet._pos + quiet._heading * 1.5 + Vector3.UP * 0.9)
+			await wait(0.3)
 			await shot("l6_nails_parked")
 		if not flat.is_empty() and not checked:
 			var broke: TrafficCar = by[flat.keys()[0]]
@@ -15616,6 +15620,7 @@ func t_l6_nails() -> void:
 	check(flat.size() == 1 and flat.values().all(func(s: float) -> bool: return s > 25.0), "one reckless driver has a flat and stands well past the nails: %s" % str(flat))
 	check(over.keys().all(func(k: int) -> bool: return flat.has(k)), "nobody drives over the nails unharmed: %s" % str(over.keys()))
 	check(inside.is_empty(), "nobody drives through anything: %s" % str(inside))
+	check(apart < 1.5, "every car is seen where it drives, the flat one too (%.1f m apart at most)" % apart)
 	check(home.size() == 2, "the parked ones get in, turn round and go home (%d)" % home.size())
 	NailStop.patience = was
 	for e in tr.entries:
