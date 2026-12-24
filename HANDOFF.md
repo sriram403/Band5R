@@ -1,7 +1,7 @@
 # LIVE STATUS Dec 24, 15.19 IST. List 8 tested and fixed for 10 minutes. Local commit, NOT pushed (ask).
 Pass: l8_tools, l8_snow, l8_brakes, l8_map (wheel zooms right out), l8_looks (faces have colour, picture looked at), l8_ui, l7_obey.
 l8_drivers: the arrogant oncoming overtaker now pulls out (9.6 s before meeting the van), the careful one does not.
-OPEN 1: the truck: it thought it was 300 m behind the van, its place on the road (progress) stuck at the start of its path. Now looked up afresh in Lorry._position_on_road. Rerun l8_consequence (result of the run in lane f: see the ledger).
+OPEN 1: the truck: it thought it was 300 m behind the van, its place on the road (progress) stuck at the start of its path. Now looked up afresh in Lorry._position_on_road. STILL FAILS after that (PULL_OUT for 24 s, 15.19): print progress, _s and the van distance each second again, that is what showed the first cause.
 OPEN 2: l8_consequence "slowed down: back to normal" gave 13% and 57% in two runs: chance or a fault, unknown.
 OPEN 3: loading moves all through; longest still stretch 262 ms (was 885, check wants 250).
 OPEN 4: l8_pour: petrol runs in from square, tyre, low, far. The can still cut 4 to 10 cm into the van while swinging over; the arc went from 0.34 to 0.46 after that run, not run. "behind": the can drops out of the hands between player and wheel, cause unknown.
