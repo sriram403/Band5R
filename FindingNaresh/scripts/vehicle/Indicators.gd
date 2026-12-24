@@ -5,7 +5,7 @@ extends Node3D
 ## 2 left, 3 hazards). Everything is in the van body's frame.
 
 const PERIOD := 0.66               ## s, on and off once: about 1.5 a second
-const AMBER := Color(1.0, 0.55, 0.05)
+const AMBER := Color(1.0, 0.40, 0.0)
 const STALK_THROW := deg_to_rad(13.0)
 ## Self-cancelling, as the cam on a real column: the wheel turned well over to that side while the van came
 ## round this far, then straight again. A lane change comes round less, so it keeps blinking.
@@ -37,7 +37,7 @@ func setup(c: Camper) -> void:
 		_side_mats[side] = m
 		# [place, size]: the front on the bumper's ends, the back over the tail lights, the flank before the door
 		for l: Array in [[Vector3(s * 0.99, 0.955, -3.80), Vector3(0.20, 0.10, 0.07)],
-				[Vector3(s * 0.88, 1.555, 2.99), Vector3(0.28, 0.10, 0.06)],
+				[Vector3(s * 0.88, 1.565, 2.99), Vector3(0.32, 0.12, 0.06)],
 				[Vector3(s * 1.19, 1.29, -2.77), Vector3(0.05, 0.09, 0.17)]]:
 			var size: Vector3 = l[1]
 			var at: Vector3 = l[0]
@@ -67,7 +67,7 @@ func _lamp_mat() -> StandardMaterial3D:
 	return m
 
 
-## Two green-house arrows in the corners between the round dials, facing out.
+## Two small arrows in the corners between the round dials, facing out.
 func _build_arrows() -> void:
 	var b := _c.cab.get_node("Binnacle") as Node3D
 	for side: int in [1, 2]:
@@ -207,7 +207,7 @@ func display(delta: float) -> void:
 		var glow := on and (now == side or now == 3)
 		var m: StandardMaterial3D = _side_mats[side]
 		if (m.emission_energy_multiplier > 0.0) != glow:
-			m.emission_energy_multiplier = 2.2 if glow else 0.0
+			m.emission_energy_multiplier = 1.3 if glow else 0.0
 			m.albedo_color = AMBER if glow else Color(0.50, 0.25, 0.04)
 			(_arrow_mats[side] as StandardMaterial3D).emission_energy_multiplier = 2.0 if glow else 0.0
 	var tilt := -STALK_THROW if now == 1 else (STALK_THROW if now == 2 else 0.0)

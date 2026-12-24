@@ -13,9 +13,11 @@ const GATE := {1: Vector2(-1, 1), 2: Vector2(-1, -1), 3: Vector2(0, 1), 4: Vecto
 const NAMES := {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", A: "automatic", R: "reverse", N: "neutral"}
 
 const TOP := {R: 4.5, 1: 5.6, 2: 10.0, 3: 15.0, 4: 22.0}              ## m/s at the red line
-const PULL := {R: 6500.0, 1: 10000.0, 2: 7200.0, 3: 5200.0, 4: 3900.0}   ## N at best revs
-const FROM_REST := {R: 1.0, 1: 1.0, 2: 0.8, 3: 0.55, 4: 0.35}         ## how much of it a slipping clutch passes on
-const HOLD_BACK := {R: 9.0, 1: 9.0, 2: 6.0, 3: 3.5, 4: 2.0}           ## engine braking (units of Camper.BRAKE_FORCE)
+## engine_force at best revs. It works on each of the two driven wheels, so the van gets twice this in N
+## (automatic: 7000 falling to nothing at 30 m/s).
+const PULL := {R: 4000.0, 1: 8000.0, 2: 6000.0, 3: 4600.0, 4: 3600.0}
+const FROM_REST := {R: 1.0, 1: 1.0, 2: 0.8, 3: 0.45, 4: 0.28}         ## how much of it a slipping clutch passes on
+const HOLD_BACK := {R: 20.0, 1: 20.0, 2: 16.0, 3: 8.0, 4: 3.0}        ## engine braking (units of Camper.BRAKE_FORCE)
 const IDLE := 0.14
 const LUG := 0.15                  ## revs below which 3rd and 4th labour
 const LUG_STALL := 2.6             ## s of labouring with the foot down until it dies
@@ -66,9 +68,9 @@ func setup(c: Camper) -> void:
 	# the tower between the seats, its top a white plate with the gate cut in
 	var t := Node3D.new()
 	t.name = "Tower"
-	t.position = Vector3(-0.12, 1.17, -2.14)
+	t.position = Vector3(-0.12, 1.15, -2.08)      # back far enough that the knob never hides the switches
 	add_child(t)
-	t.add_child(Build.box(Vector3(0.23, 0.39, 0.33), grey, Vector3(0, -0.196, 0.055), Vector3.ZERO, "Box"))
+	t.add_child(Build.box(Vector3(0.23, 0.37, 0.33), grey, Vector3(0, -0.186, 0.055), Vector3.ZERO, "Box"))
 	t.add_child(Build.box(Vector3(0.20, 0.006, 0.19), white, Vector3(0, 0.002, 0), Vector3.ZERO, "Plate"))
 	var sx := 0.16 * tan(0.24)
 	var sz := 0.16 * tan(0.28)
@@ -83,20 +85,20 @@ func setup(c: Camper) -> void:
 	_pivot.name = "Lever"
 	_pivot.position = Vector3(0, -0.16, 0)
 	t.add_child(_pivot)
-	_pivot.add_child(Build.cyl(0.0075, 0.32, steel, Vector3(0, 0.17, 0), Vector3.ZERO, 10, "Rod"))
-	# the knob, the pattern on its top
-	var h: Node3D = cab.call("_holder", _pivot, "gear", "", Vector3(0, 0.345, 0))
+	_pivot.add_child(Build.cyl(0.0075, 0.28, steel, Vector3(0, 0.15, 0), Vector3.ZERO, 10, "Rod"))
+	# the knob, white so it stands out in the dark cab, the pattern on its top
+	var h: Node3D = cab.call("_holder", _pivot, "gear", "", Vector3(0, 0.305, 0))
 	cab.call("_cap", h)
-	var m: StandardMaterial3D = cab.call("_mat", Color(0.045, 0.045, 0.05))
+	var m: StandardMaterial3D = cab.call("_mat", Color(0.93, 0.93, 0.91))
 	h.set_meta("mat", m)
-	h.add_child(Build.sphere(0.034, m, Vector3(0, -0.012, 0), Vector3(1, 0.9, 1), "Ball"))
-	h.add_child(Build.cyl(0.031, 0.012, m, Vector3(0, 0.016, 0), Vector3.ZERO, 20, "Top"))
-	h.add_child(Build.box(Vector3(0.030, 0.001, 0.0022), white, Vector3(0, 0.0226, 0), Vector3.ZERO, "Pattern"))
+	h.add_child(Build.sphere(0.036, m, Vector3(0, -0.012, 0), Vector3(1, 0.9, 1), "Ball"))
+	h.add_child(Build.cyl(0.034, 0.012, m, Vector3(0, 0.016, 0), Vector3.ZERO, 20, "Top"))
+	h.add_child(Build.box(Vector3(0.032, 0.001, 0.0028), black, Vector3(0, 0.0226, 0), Vector3.ZERO, "Pattern"))
 	for x: float in [-1.0, 0.0, 1.0]:
-		h.add_child(Build.box(Vector3(0.0022, 0.0012, 0.020), white, Vector3(x * 0.014, 0.0226, 0), Vector3.ZERO, "Pattern"))
+		h.add_child(Build.box(Vector3(0.0028, 0.0012, 0.022), black, Vector3(x * 0.015, 0.0226, 0), Vector3.ZERO, "Pattern"))
 	for g: int in [1, 2, 3, 4, A, R]:
 		var at: Vector2 = GATE[g]
-		cab.call("_text", h, _short(g), Vector3(at.x * 0.014, 0.0232, -at.y * 0.0165), 0.012)
+		cab.call("_text", h, _short(g), Vector3(at.x * 0.015, 0.0232, -at.y * 0.019), 0.014, Color(0.05, 0.05, 0.05))
 		(h.get_child(-1) as Label3D).rotation_degrees.x = -90.0
 	# the simple way back and forth: a button behind the lever, its strip lit in automatic
 	var flat := Node3D.new()
@@ -362,7 +364,8 @@ func _travel(delta: float) -> void:
 			lever.y = move_toward(lever.y, signf(lever.y), 8.0 * delta)
 		else:
 			lever.y = move_toward(lever.y, 0.0, 8.0 * delta)
-			if absf(lever.y) < 0.35:
+			# a hand holds it a moment where it was pushed: time to go on forward or back from there
+			if absf(lever.y) < 0.35 and (_still_t > 0.45 or hand_by == null):
 				lever.x = move_toward(lever.x, 0.0, 8.0 * delta)
 
 
@@ -413,10 +416,10 @@ func drive(delta: float, throttle: float, fwd: float) -> float:
 	# too slow for the gear: the clutch slips, the engine keeps some revs of its own
 	var turning := maxf(r, IDLE + throttle * 0.20)
 	_rev_want = minf(turning, 1.25)
+	if throttle < 0.01:
+		drag = clampf(r - 0.2, 0.0, 0.8) * float(HOLD_BACK[gear])
 	if r > 1.0:
-		drag = minf(4.0 + (r - 1.0) * 26.0, 26.0)
-	elif throttle < 0.01:
-		drag = maxf(r - 0.2, 0.0) * float(HOLD_BACK[gear])
+		drag = minf(drag + (r - 1.0) * 40.0, 45.0)
 	if throttle < 0.01:
 		_lug_t = 0.0
 		return 0.0

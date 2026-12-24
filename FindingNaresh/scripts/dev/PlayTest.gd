@@ -28128,7 +28128,7 @@ func t_l6_curve() -> void:
 
 
 ## Measured on the version before the gear lever.
-const L6_CURVE := []
+const L6_CURVE := [19.6, 34.4, 45.2, 53.0, 58.7, 62.9, 65.9, 68.1, 69.7, 70.8, 71.7, 72.3]
 
 
 func _l6_ready(at: Vector3) -> void:
@@ -28437,6 +28437,7 @@ func t_l6_gearhand() -> void:
 	await _l6_click()
 	await wait(0.3)
 	check(g.manual and g.gear == Gearbox.N, "a click on the lever itself: manual ('%s')" % said)
+	await _look_seated(p, _l6_cab_button("gear").global_position)
 	await physics_frames(4)
 	check(p.prompt_text.contains("[G]"), "and it says how to move it ('%s')" % p.prompt_text)
 	var unit := 1.0 / (0.0022 * p.dev.look_sensitivity * Gearbox.HAND)
@@ -28454,8 +28455,9 @@ func t_l6_gearhand() -> void:
 	await _l6_hand(Vector2(0, 2.4) * unit)
 	check(g.gear == 2, "straight back: second (%s)" % g.lever)
 	await shot("l6_gear_2nd")
-	await wait(1.5)
+	await wait(1.0)
 	await _l6_hand(Vector2(0, -1.0) * unit)
+	await wait(0.5)
 	await _l6_hand(Vector2(0, -1.2) * unit)
 	check(g.gear == 3, "to neutral, it springs to the middle, forward: third (%s)" % g.lever)
 	await wait(1.5)
