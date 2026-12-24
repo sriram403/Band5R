@@ -121,7 +121,7 @@ func apply_graphics(boot: Node) -> void:
 		sun.shadow_enabled = shadows != 2
 		if shadows == 0:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			sun.directional_shadow_max_distance = 220.0
+			sun.directional_shadow_max_distance = 150.0
 		else:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			sun.directional_shadow_max_distance = 120.0

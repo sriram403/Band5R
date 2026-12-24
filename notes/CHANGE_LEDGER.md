@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Frame rate and the 20 cars, 2026-12-24 15.27 to 15.36
+- Cars on the home lane: 20 is the plan (LevelLayout.TRAFFIC, "more cars on the road"); t_mood expected exactly 10 and was out of date. It now counts the plan. Reason: the plan changed on the user's word.
+- Lag drive (home to town, both views, t_lag, vsync off): last night's 1d1c81f 31 fps, today's 47 and 54 fps, PC load uneven, so "not slower". Slow place in both: 110 to 160 samples on, nearing the town.
+- Switched off in turns: sun shadow 47 to 62 fps (5300 to 3400 draws), P2's view 67, cars 52, lamps 51, trees 51, undergrowth 49.
+- Fix: 731 pieces covering under 0.2 m throw no shadow (FarDetail.SHADOW_FROM); shadows reach 150 m, not 220 (LevelBuilder, GameSettings high). After: 60.5 fps with, 67 without shadows, 3735 draws.
+- Could break: shadows of small things missed close by, shadows appearing at 150 m. Not walked through at every place.
+- The drive still dips to 50 near the town (worst single frames 49 to 58 ms).
+
 ## The truck and the can, 2026-12-24 15.20 to 15.25
 - Lorry._load_frame: its place on the road counted from `_start`, not from the first mouth. Could break: its height and turn-off.
 - FuelCan._off_flank, _see_past_tarp: held clear of the flank beside the filler; the tarp corners do not catch the eye with petrol in hand.

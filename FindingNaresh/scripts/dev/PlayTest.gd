@@ -17574,8 +17574,11 @@ func t_mood() -> void:
 	mood.set_now(0.6)
 	await wait(0.4)
 	var g := [sun.light_energy, env.adjustment_saturation, amb.liveliness, tr.count_on("home_lane")]
+	var planned := 0      # as many as the plan puts on it (LevelLayout.TRAFFIC)
+	for row: Array in load("res://scripts/world/LevelLayout.gd").TRAFFIC:
+		planned += int(row[3]) if row[0] == "home_lane" else 0
 	log_line("mood 1.0 -> 0.6: sun %.2f -> %.2f, saturation %.2f -> %.2f, liveliness %.2f -> %.2f, lane cars %d -> %d" % [b[0], g[0], b[1], g[1], b[2], g[2], b[3], g[3]])
-	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == 10,
+	check(g[0] < b[0] and g[1] < b[1] and g[2] < b[2] and g[3] == 0 and b[3] == planned,
 		"greyer: less sun, less colour, quieter, no traffic")
 	await shot("mood_grey")
 	mood.set_now(0.3)

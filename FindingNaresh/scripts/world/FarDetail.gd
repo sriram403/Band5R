@@ -10,6 +10,7 @@ extends Node
 
 const PER_FRAME := 600
 const MIN_RANGE := 250.0     # nothing nearer than this is ever dropped
+const SHADOW_FROM := 0.2     # a piece that covers less (a bolt, a knob, a hinge) throws no shadow of its own
 
 var _pieces: Array[MeshInstance3D] = []
 var _sizes := PackedFloat32Array()      # what the piece covers: sqrt(longest x middle side)
@@ -22,6 +23,7 @@ var _next := 1 << 30                    # the next piece to set; past the end = 
 func setup(world: Node) -> void:
 	if Plant.on("far_detail_off"):
 		return
+	var quiet := 0
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var g := n as MeshInstance3D
 		if g.mesh == null or g.visibility_range_end > 0.0 or g.visibility_range_begin > 0.0 or not _plain(g):
@@ -32,10 +34,13 @@ func setup(world: Node) -> void:
 		var size := sqrt(float(a[1]) * float(a[2]))
 		if size < 0.02 or size > 4.0:
 			continue
+		if size < SHADOW_FROM and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			quiet += 1
 		_pieces.append(g)
 		_sizes.append(size)
 		_radii.append(s.length() * 0.5)
-	print("[World] far detail: %d small pieces" % _pieces.size())
+	print("[World] far detail: %d small pieces, %d of them without a shadow" % [_pieces.size(), quiet])
 
 
 func count() -> int:

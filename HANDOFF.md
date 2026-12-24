@@ -1,3 +1,7 @@
+# LIVE STATUS Dec 24, 15.36 IST. Frame rate measured and raised (47 to 60 fps on the drive to town); the 20 cars are the plan. Local commit, NOT pushed (ask).
+Numbers and what was tried: "Frame rate and the 20 cars" in notes/CHANGE_LEDGER.md. Next lever if needed: the rest of the draws near the town, P2's view.
+Smoke was stopped by hand at the frame rate test; "the lit promenade at dusk keeps the frame rate" had failed at 73 fps before the fix: rerun it, and the rest of smoke.
+
 # LIVE STATUS Dec 24, 15.25 IST. The truck and the fuel can fixed; l8_consequence and l8_pour pass whole. Local commit, NOT pushed (ask).
 Truck: TrafficCar._load_frame never looks before `first`, and it starts 200 m before it; Lorry overrides it from `_start`.
 Can: kept off the flank (FuelCan._off_flank); the tarp corner hid the filler and E put the can down (_see_past_tarp).
