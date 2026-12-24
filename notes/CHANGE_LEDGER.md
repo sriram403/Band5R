@@ -1,5 +1,11 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The truck and the can, 2026-12-24 15.20 to 15.25
+- Lorry._load_frame: its place on the road counted from `_start`, not from the first mouth. Could break: its height and turn-off.
+- FuelCan._off_flank, _see_past_tarp: held clear of the flank beside the filler; the tarp corners do not catch the eye with petrol in hand.
+Tests: l8_consequence, l8_pour, l8_gears (base gym), l5_queue pass whole (longest stand 12 s of 20; it was 4 s earlier today: watch). Smoke: the first segment passed, the rest was still running at the stop unless noted in HANDOFF.
+Not run: frame rate, online, t_lorry.
+
 ## List 8, test and fix, 2026-12-24 15.09 to 15.19
 - Loading: redraws from inside the long loops (Landscape, LevelScatter, LevelBuilder), at most every 80 ms. World not compared old against new; the random calls were not touched.
 - Lorry: next vehicle ahead, road needed from what is left to pass, place on the road looked up afresh. Could break: its turn-off, passing in bends.
