@@ -1,3 +1,7 @@
+## 2026-12-25, the knot nobody could read
+Assumed: the knot of cars was a puzzle, its drivers have tempers. Reality: the tempers were numbers in the code; every driver looks the same,
+and it took seven written steps to explain. Habit: if a puzzle needs me to explain it, it is not built yet; what a player must know is seen first.
+
 ## 2026-12-25, the demo that quit on E
 Assumed: a gym that passes its tests works when the user starts it. Reality: tests switch the menu off after loading; started by the user the
 title's menu ran on unseen, W went to Quit and E chose it. Habit: before handing over anything with its own launcher, run it once the way the

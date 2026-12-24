@@ -184,3 +184,6 @@ Answer to the choice: "let's go with roses only for saving".
 
 ## Traffic, 2026-12-25
 In their words, shortened: a lot of work on the traffic system alone. Vehicles constantly get stuck when they make their turns; why do they collide with each other? First a demo build like a gym with a lot of cars; let me guide them and understand what is built, then we work on from there.
+
+After trying the knot at D: one way to signal only, hold E and the mouse; no tap E for "come on". What is T, "stop", for, when they already stand? Which one is pushy, calm, arrogant, on his phone:
+everything must be seen, all drivers look the same. That they creep forward was not visible. Head-butting a bonnet: nobody would think of it; teach the player first what a head-butt works on and what not.
