@@ -14,4 +14,4 @@ if errorlevel 1 (
 	"%~dp0tools\godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path "%~dp0FindingNaresh" --import >nul 2>&1
 	if exist "%CACHE%" copy /b "%CACHE%" +,, "%CACHE%" >nul
 )
-start "" "%~dp0tools\godot\Godot_v4.7.1-stable_win64.exe" --path "%~dp0FindingNaresh"
+start "" "%~dp0tools\godot\Godot_v4.7.1-stable_win64.exe" --path "%~dp0FindingNaresh" %*

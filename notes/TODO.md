@@ -17,6 +17,7 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 4 (35 points, up to the windmill road): built Dec 23, waiting for the user's play.
       - [~] List 5 (24 points: start, save, traffic, side roads, pick-ups, tyre, petrol, windmill place): built Dec 23, waiting for the user's play.
       - [~] List 6 (19 points: loading words, indicators, overtaking, drivers' tempers, horn, speeds, jams, shop, off the road, gears, nails, nuts, windmill): built Dec 24, waiting for the user's play.
+      - [~] Traffic alone: demo yard built Dec 25 (TrafficDemo.bat); next: the user plays it, then side roads two cars wide or the like, and find where cars drive into each other.
       - [~] List 11 (roses only for saving, 21 petals, bookmark on leaving): built Dec 24, waiting for the user's play.
       - [ ] Tests: start every run on automatic gears (a gear test leaves "manual" in the lane's settings.cfg).
       - [ ] Suggested: open up some of the roadside houses (solid blocks now) so petals can hide inside; proposal first.

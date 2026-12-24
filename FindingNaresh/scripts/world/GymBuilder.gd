@@ -16,7 +16,7 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard"]
 const WORKSHOP_SITE := Vector3(-40, 0, 0)
 const CRANE_SITE := Vector3(-40, 0, 0)
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
@@ -61,6 +61,8 @@ func build() -> Node3D:
 	Creature.funnels.clear()
 	if gym == "ghat":
 		return _ghat_gym()
+	if gym == "traffic_yard":
+		return _traffic_yard()
 	Landscape.height_fn = GymBuilder.slope_height
 	Landscape.EXTENT = 1200.0
 	network = RoadNetwork.new()
@@ -701,6 +703,42 @@ func _ghat_gym() -> Node3D:
 		var pos := p + r * (1.0 + k * 1.6) - f * 8.0
 		pos.y = _h(pos.x, pos.z) + 0.25
 		player_spawns.append(Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), pos))
+	return world
+
+
+## The traffic by itself (world/TrafficYard.gd): a short lane, five side roads, a lot of cars.
+func _traffic_yard() -> Node3D:
+	Landscape.height_fn = func(_x: float, _z: float) -> float: return 0.0
+	Landscape.EXTENT = 1200.0
+	Landscape.setup(null, null, [], [])
+	network = RoadNetwork.new()
+	route = _road("home_lane", TrafficYard.LANE, NAN, NAN)
+	var site := TrafficYard.site(self)
+	Turning.lay(site)
+	river = Route.new(PackedVector2Array([Vector2(-420, -520), Vector2(-300, -400), Vector2(-180, -330)]), false, Landscape.base_height, NAN, NAN, 40)
+	river.make_monotonic_descending()
+	Landscape.setup(network, river, [], [])
+	Landscape.set_pads([])
+	world = Node3D.new()
+	world.name = "World"
+	world.add_to_group("world_root")
+	world.add_child(_environment())
+	world.add_child(_sun())
+	world.add_child(Landscape.build_terrain())
+	var lift := 0.0
+	for r in network.roads:
+		world.add_child(Landscape.build_road(r, lift))
+		lift += 0.004
+	world.add_child(Landscape.build_river())
+	var yard := TrafficYard.open(self, site)
+	_world_edge()
+	var i := TrafficYard.DESK_AT
+	var f := route.forward(i)
+	var at := yard.spot(-14, 11.0)
+	camper_spawn = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), at + Vector3.UP * 0.8)
+	poi["camper_spawn"] = camper_spawn.origin
+	for k in 2:
+		player_spawns.append(Transform3D(Basis.looking_at(route.right(i), Vector3.UP), yard.spot(-2 * k, 10.6) + Vector3.UP * 0.25))
 	return world
 
 

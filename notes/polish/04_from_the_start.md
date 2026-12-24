@@ -181,3 +181,6 @@ The brake-testing truck must not wait for us, it comes naturally. Heads follow t
 ## List 11, 2026-12-24
 In their words, shortened: no saves except by roses; scatter the petals so players search the empty, abandoned and open buildings.
 Answer to the choice: "let's go with roses only for saving".
+
+## Traffic, 2026-12-25
+In their words, shortened: a lot of work on the traffic system alone. Vehicles constantly get stuck when they make their turns; why do they collide with each other? First a demo build like a gym with a lot of cars; let me guide them and understand what is built, then we work on from there.

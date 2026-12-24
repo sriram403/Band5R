@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 25, 00.40 IST. Working on the traffic alone, in its own demo (TrafficDemo.bat). The user plays it first, then says what to change. Nothing in the traffic itself changed yet. Local commit, NOT pushed (ask).
+What it is, what was measured, suspects: "Traffic demo" in notes/CHANGE_LEDGER.md. Read the [yard] lines in appdata/FindingNaresh/logs after they play. List 11 is pushed (5928a04).
+
 # LIVE STATUS Dec 24, 17.25 IST. List 11: roses only for saving, 21 petals, a bookmark on leaving (Continue on the title). Local commit, NOT pushed (ask). List 10 is pushed (cb3e103).
 Numbers, tests and open points: "List 11" in notes/CHANGE_LEDGER.md. Asked: open up some empty houses for petals (a new part, needs the proposal first).
 

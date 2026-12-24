@@ -43,7 +43,8 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 		for k in b.TURNINGS:
 			if b.TURNINGS[k][0] == "home_lane":       # the one past the junction: ThroughTraffic
 				t.turnings[k] = Turning.open(b, k)
-		t.through = ThroughTraffic.make(t, b)
+		if b.network.by_name.has("valley_road"):      # not in the traffic yard
+			t.through = ThroughTraffic.make(t, b)
 	for ri in table.size():
 		var row: Array = table[ri]
 		var r: Route = network.by_name.get(String(row[0]))
