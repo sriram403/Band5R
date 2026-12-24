@@ -2,7 +2,7 @@
 What and why: "List 6, the ten minutes" in notes/CHANGE_LEDGER.md. Passed: l5_queue (longest stand 4 s), l6_nails but one check (OPEN 3).
 OPEN 1: l6_wave: "the two never overlap" -0.80 m (truck mid-turn, hatchback behind), cause unknown, check first; its set-up also waves the truck while it still moves.
 "one in its lane too" was a wave that lingered (TrafficCar.wave, _waved = 0): fixed at 13.45, only compiled.
-OPEN 2: l6_jamgame by hand: hatch and pickup stayed. Fix in JunctionJam._faces_hatch, retest: appdata/playtest_e/runs/seg_1.log. auto stays false until it passes whole.
+OPEN 2: l6_jamgame by hand still FAILS with JunctionJam._faces_hatch in (13.46): two cars stay, the van's lane is not free. auto stays false until it passes whole.
 OPEN 3: l6_nails "the parked ones get in, turn round and go home (1)": one of two within the test's 62 s, 2 of 3 runs; passed once.
 Not tested: hazards and horn of stuck drivers, a pushy driver who is stuck. The rest below still holds; its OPEN FIRST and OPEN 1 are done.
 
