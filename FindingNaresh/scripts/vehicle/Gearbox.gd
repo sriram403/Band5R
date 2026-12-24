@@ -28,7 +28,7 @@ const SLOT := 0.45                 ## this far forward or back it is in a slot: 
 const LEFT := -0.4                 ## across: left of this is the 1-2 slot, right of RIGHT is reverse
 const RIGHT := 0.7
 const NO_REVERSE := 2.5            ## m/s forward: a hand cannot reach the reverse slot at all
-const SELF_FIRST := 1.0           ## s of W in neutral, standing, until it slips into first by itself
+const DEAD_S := 0.6               ## s of W in neutral until the driver wonders about it
 const ROLLS_ON := 0.8              ## m/s forward: too fast for reverse
 
 var manual := false
@@ -55,7 +55,6 @@ var _flow := Vector2.ZERO          ## which way the hand has been going lately
 var _aimed := false                ## it was moved sideways on purpose: it waits in front of that slot
 var _seen := Vector2.ZERO          ## the lever as drawn: smooth, and never across the plate between two slots
 var _held_t := 0.0
-var _chose_n := false              ## neutral on purpose (key, wheel or hand), not just where it stood when they sat down
 var _dead_t := 0.0                 ## s of W with nothing happening
 var _pivot: Node3D
 var _grind: AudioStreamPlayer3D
@@ -305,7 +304,6 @@ func shift(dir: int) -> void:
 
 func _ask(g: int) -> void:
 	_want = g
-	_chose_n = g == N
 
 
 func _stick(p: PlayerRig) -> Vector2:
@@ -326,7 +324,6 @@ func takes_look(p: PlayerRig, d: Vector2) -> bool:
 	if p.dev.kind == InputDevice.Kind.KBM and d.length() > 0.0005 and _kick_t <= 0.0:
 		_still_t = 0.0
 		_want = NONE
-		_chose_n = true
 		# its own setting: a fast look must not make a jumpy lever
 		var s := _settings()
 		var k := HAND * (s.gear_sens if s != null else 1.0) / maxf(p.dev.look_sensitivity, 0.01)
@@ -379,8 +376,6 @@ func tick(delta: float) -> void:
 		var s := _settings()
 		if s != null and s.manual_gears:
 			set_manual(true, false)
-	if _c.driver == null:
-		_chose_n = false
 	if hand_by != null and (hand_by.seat == null or hand_by.vehicle != _c):
 		hand_by = null
 	_kick_t = maxf(0.0, _kick_t - delta)
@@ -439,6 +434,8 @@ func _read_gate() -> void:
 	_cut = CLUTCH
 	_lug_t = 0.0
 	if at != N:
+		if _c.driver != null:
+			_c.driver.thought_t = 0.0
 		Sfx.play3d("latch", _pivot.global_position, -12.0)
 
 
@@ -453,12 +450,11 @@ func drive(delta: float, throttle: float, fwd: float) -> float:
 		return 0.0
 	if gear == N or _cut > 0.0:
 		_rev_want = IDLE + throttle * 0.62
-		# a van that starts in neutral only howled at W (the user, 2026-12-24: "I can't move the van at all")
-		var dead := gear == N and throttle > 0.5 and absf(fwd) < 1.0 and hand_by == null and not _chose_n
+		# a van that starts in neutral only howls at W (the user, 2026-12-24): the lever stays theirs, the driver wonders
+		var dead := gear == N and throttle > 0.5 and hand_by == null
 		_dead_t = _dead_t + delta if dead else 0.0
-		if _dead_t > SELF_FIRST and _c.can_process():
-			_dead_t = 0.0
-			_ask(1)
+		if _dead_t > DEAD_S and _c.driver != null and _c.can_process():
+			_c.driver.think("Maybe it's in neutral...", 2.0, _c.driver.dev.glyph("gear_hand") if on_pad(_c.driver.dev) else "1")
 		return 0.0
 	var way := -1.0 if gear == R else 1.0
 	var r := fwd * way / float(TOP[gear])

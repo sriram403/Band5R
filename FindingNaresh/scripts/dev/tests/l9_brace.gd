@@ -7,6 +7,9 @@ func run(pt: PlayTest) -> void:
 	var c := pt.camper()
 	var t: Variant = c.tyre
 	var p := pt.p1()
+	var tr: Traffic = pt.boot.builder.traffic
+	var was := tr.density
+	tr.density = 0.0           # they stand in the road: a passing car threw them (2026-12-24)
 	c.tyre_flat = false
 	c.spare_available = true
 	t.tools_home()
@@ -41,3 +44,4 @@ func run(pt: PlayTest) -> void:
 	t.nuts.fill(0.0)
 	t._changed()
 	t.tools_home()
+	tr.density = was

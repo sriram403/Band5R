@@ -875,13 +875,13 @@ func _build_service() -> void:
 			var it := stowed_item(slot)
 			return "Take " + it.label() if it != null else "")
 		area.set_meta("blocked_fn", func() -> String:
-			return "" if stowed_item(slot) != null else {"can": "A fuel can goes here", "coolant": "The coolant jug goes here", "any": "Crate for odds and ends"}[labels[k]])
+			return "" if stowed_item(slot) != null else {"can": "A fuel can goes here", "coolant": "The coolant jug goes here", "any": "Open crate: a wheel, a rock, whatever you bring"}[labels[k]])
 		area.set_meta("see_through", true)   # empty, it lets empty hands aim past it
 		area.set_meta("held_prompt_fn", func(_p, item) -> String:
 			if stowed_item(slot) != null:
 				return ""
 			if not _rack_takes(slot, item):
-				return {"can": "Only a fuel can fits here", "coolant": "Only the coolant jug fits here", "any": "It has its own place on the rack"}[labels[k]]
+				return {"can": "Only a fuel can fits here", "coolant": "Only the coolant jug fits here", "any": "It has its own place on the van's side" if item.kind in ["tape", "batteries"] else "It has its own place on the rack"}[labels[k]]
 			return "Stow " + item.label() + (" in the crate" if labels[k] == "any" else " on the rack"))
 		area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
 			if not first or stowed_item(slot) != null:
@@ -897,6 +897,8 @@ func _build_service() -> void:
 func _rack_takes(slot: Node3D, item) -> bool:
 	var own: String = {"fuel_can": "can", "coolant": "coolant"}.get(item.kind, "any")
 	var place := String(slot.get_meta("accepts", "any"))
+	if VanStore.fits("tape", item) or VanStore.fits("batteries", item):      # their holder is on the side
+		return place == "any" and stowed_item(VanStore.slot(self, item.kind)) != null
 	if place != "any" or own == "any":
 		return place == own
 	for s in storage_slots:

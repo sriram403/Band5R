@@ -1,8 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
 ## List 9 (the user plays), 2026-12-24 15.44
-- "I can't move the van at all": settings had manual gears, the van starts in neutral and W only revs. Now 1 s of W in neutral, standing, slips into first (Gearbox.SELF_FIRST), unless the driver chose neutral. Could break: revving in neutral on purpose right after getting in. Test l9_start (failed before: 0.2 m in 5 s).
+- "I can't move the van at all": settings had manual gears, the van starts in neutral and W only revs. First built: it slips into first by itself; the user said no. Now 0.6 s of W in neutral and the driver thinks "Maybe it's in neutral..." with the key 1 (pad: RB) in a white bubble (ui/ThoughtBubble.gd, PlayerRig.think). Test l9_start.
 - "the spin thing gets stuck below the truck": the wheel brace lay in the jack, whose prompt hid it. TyreChange._brace_first. Test l9_brace. The brace can still fall in there; it can be taken now.
+- Tape and batteries: their places moved from the tray inside the window to the right flank outside (VanStore), as a hand went through the glass. The crate at the back refuses them while their own place is free. l8_tools looks at the new place (1.29 m up, not 1.6): the place moved on the user's word. An old save puts the tape in the new place.
+- The 26 kg box of batteries keeps going in the crate (VanStore.fits).
+- Tape is used up (the user): taken, the broken things are counted; one roll mends that many, four at most. Taken with the van whole, it counts at the first use; once started on, new damage does not add. It thins, then is gone; "One roll won't mend all that..." above four. TapeRoll, VanDamage.broken, SaveGame ("tape": [took, left]). Test l9_tape.
+- There was one roll in the world: three more (P2's garage shelf, the ramp keeper's bench, the windmill workbench; TapeRoll.lay in LevelBuilder and, for the garage, HouseInterior, which is furnished later). A save made before today drops the three new ones on loading.
+- l8_tools and l9_brace empty the road first: they stand in it, and a passing car threw the player.
+- Open: with all four rolls used the van stays broken; online play of the tape and the bubble not tested.
 
 ## Frame rate and the 20 cars, 2026-12-24 15.27 to 15.36
 - Cars on the home lane: 20 is the plan (LevelLayout.TRAFFIC, "more cars on the road"); t_mood expected exactly 10 and was out of date. It now counts the plan. Reason: the plan changed on the user's word.

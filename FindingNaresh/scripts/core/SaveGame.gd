@@ -129,6 +129,8 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		var e := {"name": String(it.name), "kind": it.kind, "xf": _xf(it.global_transform)}
 		if "litres" in it:
 			e["litres"] = it.litres
+		if it.kind == "tape":
+			e["tape"] = it.state()
 		if stowed.has(it.name):
 			e["slot"] = stowed[it.name]
 		var tool_at: String = c.tyre.slot_of(it)
@@ -338,6 +340,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 			if it.has_method("_update_mass"):
 				it._update_mass()
 			it._refresh_prompt()
+		if e.has("tape"):
+			it.set_state(e["tape"])
 		it.global_transform = _to_xf(e.get("xf", []), it.global_transform)
 		it.linear_velocity = Vector3.ZERO
 		it.reset_physics_interpolation()
@@ -460,6 +464,8 @@ static func _make_item(e: Dictionary) -> Carryable:
 			return preload("res://scripts/items/WheelBrace.gd").new()
 		"batteries":
 			return BatteryPack.new()
+		"tape":
+			return preload("res://scripts/items/TapeRoll.gd").new()
 		"brake_kit":
 			return preload("res://scripts/items/BrakeBox.gd").new()
 	return null

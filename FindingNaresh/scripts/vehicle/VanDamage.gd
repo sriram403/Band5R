@@ -366,8 +366,13 @@ func _set_part(p: Part, state: int) -> void:
 		t.visible = state == 2
 
 
+## How many things need tape now: loose or smashed parts and open leaks.
+func broken() -> int:
+	return parts.filter(func(p: Part) -> bool: return p.state == 1).size() + holes.filter(func(h: Hole) -> bool: return h.state == Leak.OPEN).size()
+
+
 func _can_tape(who: Node, item: Node) -> bool:
-	return item != null and String(item.get("kind")) == "tape" and who.get("seat") == null and camper.linear_velocity.length() <= 0.6
+	return item != null and String(item.get("kind")) == "tape" and not item.done() and who.get("seat") == null and camper.linear_velocity.length() <= 0.6
 
 
 func _tape_part(p: Part, who: Node, item: Node, dt: float) -> void:
@@ -382,6 +387,7 @@ func _tape_part(p: Part, who: Node, item: Node, dt: float) -> void:
 		p.tape[k].visible = float(now) / float(WRAPS) > float(k) / float(p.tape.size())
 	if p.taped >= TAPE_S:
 		_set_part(p, 2)
+		item.used()
 		Sfx.play3d("latch", p.area.global_position, -8.0)
 
 
@@ -481,6 +487,7 @@ func _hold_tape(i: int, p: Node, item: Node, dt: float) -> void:
 		Sfx.play3d("paper_open", h.root.global_position, -4.0, 0.12, 1.5)
 	if h.taped >= TAPE_S:
 		_set_hole(i, Leak.TAPED)
+		item.used()
 		Sfx.play3d("latch", h.root.global_position, -8.0)
 	else:
 		_show_wraps(h)

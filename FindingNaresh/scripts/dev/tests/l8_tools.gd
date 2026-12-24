@@ -6,6 +6,7 @@ func run(pt: PlayTest) -> void:
 	var c := pt.camper()
 	var t: Variant = c.tyre
 	var p := pt.p1()
+	(pt.boot.builder.traffic as Traffic).density = 0.0      # they stand in the road: a passing car threw them
 	var town := pt.boot.world.get_node("TownFuel") as TownFuel
 	c.tyre_flat = false
 	c.spare_available = true
@@ -69,9 +70,11 @@ func run(pt: PlayTest) -> void:
 	p.pick_up(tape)
 	tape.global_position = p.hold_point(tape)
 	var slot := VanStore.slot(c, "tape")
-	await pt.face_point(p, c._body_root.to_global(Vector3(1.2, 1.6, -0.05)), 1.5, c.global_basis.x)
+	pt.check((c._body_root.global_transform.affine_inverse() * slot.global_position).x > 1.19, "its place is outside the van")
+	pt.check(not c._rack_takes(c.storage_slots[3], tape), "the crate at the back does not take it")
+	await pt.face_point(p, c._body_root.to_global(Vector3(1.2, 1.29, -0.05)), 1.5, c.global_basis.x)
 	await pt.wait(0.5)
-	pt.check(p.prompt_text.contains("Put the tape away"), "the tray offers itself: '%s'" % p.prompt_text)
+	pt.check(p.prompt_text.contains("Put the tape away"), "the peg outside offers itself: '%s'" % p.prompt_text)
 	await pt.shot("l8_tools_tray_empty")
 	await pt.tap(KEY_E)
 	await pt.wait(0.4)
@@ -95,7 +98,7 @@ func run(pt: PlayTest) -> void:
 	pt.check(c.stowed_item(slot) != null and c.stowed_item(slot).kind == "tape", "after a load the tape is in its place")
 	pt.check(t.flat_on_back, "after a load the flat still hangs")
 	_upright(pt, "after a load")
-	await pt.face_point(p, c._body_root.to_global(Vector3(1.2, 1.6, -0.05)), 1.5, c.global_basis.x)
+	await pt.face_point(p, c._body_root.to_global(Vector3(1.2, 1.29, -0.05)), 1.5, c.global_basis.x)
 	await pt.wait(0.3)
 	await pt.tap(KEY_E)
 	await pt.wait(0.3)

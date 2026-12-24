@@ -21,6 +21,8 @@ var _prompt: Label                     ## what the prompt says and whether it sh
 var _line: Control                     ## the prompt as key caps on a dark plate, with the bar of a hold
 const WaveCard := preload("res://scripts/ui/WaveCard.gd")
 var wave_card: WaveCard
+const ThoughtBubble := preload("res://scripts/ui/ThoughtBubble.gd")
+var bubble: ThoughtBubble
 var hold_shown := -1.0                 ## the hold bar: 0..1, -2 runs without a known end, -1 none (tests read it)
 var _who: Label
 var _role: Label
@@ -99,6 +101,9 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	wave_card = WaveCard.new()
 	wave_card.player = p
 	add_child(wave_card)
+	bubble = ThoughtBubble.new()
+	bubble.player = p
+	add_child(bubble)
 
 	_who = _label(18, tint)
 	_who.text = title
@@ -588,6 +593,7 @@ func _process(delta: float) -> void:
 	_prompt.visible = (not player.phone_open or charger_aim) and not player.phone_charging and _prompt.text != ""
 	var card := wave_card.visible
 	wave_card.tick(delta)
+	bubble.tick(delta)
 	if wave_card.visible != card:
 		_on_prompt(player.prompt_text)         # the speech line makes room, or comes back down
 	if wave_card.visible:

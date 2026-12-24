@@ -1,4 +1,4 @@
-# LIVE STATUS Dec 24, 15.49 IST. The user is playing and sends faults (List 9 in notes/CHANGE_LEDGER.md): van stuck in neutral and the brace stuck in the jack, both fixed. Push approved by the user 15.44.
+# LIVE STATUS Dec 24, 15.49 IST. The user is playing and sends faults (List 9 in notes/CHANGE_LEDGER.md): neutral (a thought bubble), the brace stuck in the jack, tape and batteries now outside on the right flank; a roll of tape is used up on up to four things: all built and tested. Push approved by the user 15.44.
 Another game of theirs runs beside this one: low frame rates prove nothing now.
 
 # LIVE STATUS Dec 24, 15.36 IST. Frame rate measured and raised (47 to 60 fps on the drive to town); the 20 cars are the plan. Local commit, NOT pushed (ask).

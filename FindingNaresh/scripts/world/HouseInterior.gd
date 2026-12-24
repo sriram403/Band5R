@@ -68,6 +68,7 @@ func _build() -> void:
 		_door("ShedDoor" if side > 0.0 else "ShedDoorRight", "Shed door", Vector3(sx - side * 1.04, 0.05, 3.17), 1.03, 2.44, side, -side * 160.0,
 			func(): shed_open = not shed_open)
 	P2Garage.build(self, sx)
+	preload("res://scripts/items/TapeRoll.gd").lay(self, get_node("Garage") as Node3D, Vector3(1.98, 0.69, -0.72), "GarageTape")      # on the lower shelf
 	_lamp(Vector3(sx, 0, 0) + P2Garage.LAMP_AT + Vector3.DOWN * 0.16, 1.5, 4.2)
 	_lamp(Vector3(sx, 0, 0) + P2Garage.BENCH_LAMP_AT + Vector3(0.1, -0.06, 0), 0.6, 1.7)
 	Build.join(_decor)

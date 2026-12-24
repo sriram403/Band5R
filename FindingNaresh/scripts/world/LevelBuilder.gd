@@ -132,6 +132,13 @@ func build() -> Node3D:
 	var weather := Weather.new()
 	weather.name = "Weather"
 	world.add_child(weather)
+	# spare rolls of tape where people mend things: one roll is used up on one lot of damage (TapeRoll)
+	var roll := preload("res://scripts/items/TapeRoll.gd")
+	roll.lay(world, world.find_child("HutBench", true, false) as Node3D, Vector3(0.82, 0.89, -0.12), "HutTape")
+	for n in world.find_children("BenchTop", "", true, false):
+		if n.get_parent().name == "Yard":
+			roll.lay(world, n as Node3D, Vector3(-0.44, 0.08, 0.24), "WindmillTape")
+			break
 	var far := FarDetail.new()
 	far.name = "FarDetail"
 	world.add_child(far)

@@ -74,6 +74,9 @@ var prompt_text := ""
 var held: Carryable = null             ## item in this player's hands
 var paper_map: PaperMap = null         ## injected by this player's HUD
 var _map_zoom_held := 0.0
+var thought := ""
+var thought_key := ""
+var thought_t := 0.0
 var map_open := false
 const MAP_LOOK_M := 4.0                ## your partner this near: you can look at the map in their hands
 var _map_sheet: Node3D = null          ## the open map in my hands, as the others see it
@@ -2395,6 +2398,13 @@ func _plan_controls(dt: float) -> void:
 	elif dev.just_pressed("map_remove"):
 		if m.remove_cross(maze_plan.cursor_cell()):
 			Sfx.play3d("page", head.global_position, -8.0)
+
+
+## This character's own thought, in a bubble in their view (ui/ThoughtBubble.gd); `key`: the key that helps.
+func think(text: String, seconds := 2.5, key := "") -> void:
+	thought = text
+	thought_key = key
+	thought_t = seconds
 
 
 func say(text: String, seconds := 6.0) -> void:

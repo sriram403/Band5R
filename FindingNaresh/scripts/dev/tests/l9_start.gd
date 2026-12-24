@@ -22,11 +22,26 @@ func run(t: PlayTest) -> void:
 		pt.log_line("%s, before W: %s" % ["manual" if manual else "automatic", _state(c)])
 		var at := c.global_position
 		pt.key(KEY_W, true)
-		for i in 5:
+		var seen := false
+		for i in 3:
 			await pt.wait(1.0)
+			seen = seen or (p.thought_t > 0.0 and p.thought.contains("neutral"))
+			if manual and i == 1:
+				await pt.shot("l9_thought")
 			pt.log_line("  W for %d s: %s" % [i + 1, _state(c)])
 		pt.key(KEY_W, false)
-		pt.check(c.global_position.distance_to(at) > 4.0, "%s gears: W alone gets the van going (%.1f m)" % ["manual" if manual else "automatic", c.global_position.distance_to(at)])
+		if manual:
+			pt.check(c.gearbox.gear == Gearbox.N, "manual: nobody shifts for the driver")
+			pt.check(seen, "manual: the driver thinks of neutral")
+			await pt.tap(KEY_1)
+			await pt.wait(0.4)
+			pt.check(p.thought_t == 0.0, "in first: the thought is gone")
+			pt.key(KEY_W, true)
+			await pt.wait(3.0)
+			pt.key(KEY_W, false)
+		else:
+			pt.check(not seen, "automatic: no such thought")
+		pt.check(c.global_position.distance_to(at) > 4.0, "%s gears: it gets going (%.1f m)" % ["manual" if manual else "automatic", c.global_position.distance_to(at)])
 		pt.key(KEY_S, true)
 		await pt.wait(3.0)
 		pt.key(KEY_S, false)
