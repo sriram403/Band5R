@@ -56,13 +56,13 @@ var menu_sel := 0
 var menu_from := "title"          ## where "Back" in the load list returns to
 var _saved_sig := ""              ## story signature at the last save/load/new game
 var story: Story
-var save_note := ""               ## what the Save page says: saved, not saved, or why it can't be now
-var save_ask := -1                 ## the full slot that waits for a second press before it is written over
+var fresh_slot := -1               ## what "fresh_confirm" starts: a journal entry, or -1 for a new game
 var _curtain: ColorRect            ## the loading page's black, going slowly off the live game (open_curtain)
 var _curtain_t := 0.0
 const CURTAIN_HOLD := 0.3          ## the game's first pictures come in jerks: behind the black
 const CURTAIN_S := 2.0
 static var _opened := false        ## the first title of this start has been shown
+var on_closed := func() -> void: get_tree().quit()      ## a test swaps it, to live on after the cross
 static var as_player := false      ## test only: this start of the scene goes to the title, as a player's does
 var _explore_t := 0.0
 ## A line shown on the pause screen until it is resumed (a controller dropped out).
@@ -197,7 +197,7 @@ func _ready() -> void:
 	if SaveGame.pending_load >= 0:
 		var slot := SaveGame.pending_load
 		SaveGame.pending_load = -1
-		_apply_load.call_deferred(SaveGame.read(slot))
+		_apply_load.call_deferred(SaveGame.read(slot), slot == SaveGame.BOOKMARK)
 	if shot_mode:
 		started = true
 		menu = ""
@@ -212,6 +212,8 @@ func _ready() -> void:
 			pt.boot = self
 			add_child(pt)
 	# the player's graphics and window choices; tests and captures keep the defaults
+	if _minds_the_cross():
+		get_tree().auto_accept_quit = false      # the window's cross: _notification
 	if not testing and not shot_mode:
 		settings.apply_graphics(self)
 		settings.apply_display()
@@ -789,7 +791,10 @@ func _in_game() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			return ["New game", "Play together online", "Load game", "Settings", "Controls", "Quit"]
+			var out := ["New game", "Play together online", "Load game", "Settings", "Controls", "Quit"]
+			if SaveGame.exists(SaveGame.BOOKMARK):
+				out.push_front("Continue")
+			return out
 		"online":
 			return ["Host a game", "Join a friend", "Play with:  %s" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
 		"steam_friends":
@@ -806,8 +811,8 @@ func _menu_items() -> Array:
 			return out
 		"pause":
 			if has_node("NetCoop"):
-				return ["Resume", "Save game", "Settings", "Controls", "Leave to main menu", "Quit"]
-			return ["Resume", "Save game", "Load game", "Settings", "Controls", "Main menu", "Quit"]
+				return ["Resume", "Settings", "Controls", "Leave to main menu", "Quit"]
+			return ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"]
 		"lobby":
 			return (get_node("NetCoop") as NetCoop).lobby_items()
 		"settings":
@@ -817,7 +822,7 @@ func _menu_items() -> Array:
 			return out
 		"controls":
 			return ["Back"]
-		"load", "save":
+		"load":
 			var out := []
 			for i in SaveGame.SLOTS:
 				out.append(SaveGame.summary(i))
@@ -827,6 +832,8 @@ func _menu_items() -> Array:
 			return ["Keep playing", "Quit without saving"]
 		"menu_confirm":
 			return ["Keep playing", "Main menu without saving"]
+		"fresh_confirm":
+			return ["Back", "Open this entry" if fresh_slot >= 0 else "Start a new game"]
 	return []
 
 
@@ -834,16 +841,8 @@ func _menu_move(dir: int) -> void:
 	var n := _menu_items().size()
 	if n > 0:
 		menu_sel = wrapi(menu_sel + dir, 0, n)
-		_unask()
 		Sfx.play_ui("ui_move")
 		_refresh_overlay()
-
-
-## Moving off a full slot takes back the first press.
-func _unask() -> void:
-	if save_ask >= 0:
-		save_ask = -1
-		save_note = ""
 
 
 func _menu_accept() -> void:
@@ -851,16 +850,17 @@ func _menu_accept() -> void:
 	Sfx.play_ui("ui_ok")
 	match menu:
 		"title":
-			match item_i:
-				0: _begin()
-				1:
+			match String(_menu_items()[item_i]):     # by name: "Continue" is there only with a bookmark
+				"Continue": load_slot(SaveGame.BOOKMARK)
+				"New game": _start_fresh(-1)
+				"Play together online":
 					if not testing:
 						SteamLink.start()        # Steam shows you in "Spacewar" from here; friends' joins reach this game
 					_open_menu("online", "title")
-				2: _open_menu("load", "title")
-				3: _open_menu("settings", "title")
-				4: _open_menu("controls", "title")
-				5: get_tree().quit()
+				"Load game": _open_menu("load", "title")
+				"Settings": _open_menu("settings", "title")
+				"Controls": _open_menu("controls", "title")
+				"Quit": get_tree().quit()
 		"lobby":
 			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
 		"online":
@@ -900,22 +900,18 @@ func _menu_accept() -> void:
 				"Resume": _toggle_pause()
 				"Leave to main menu": (get_node("NetCoop") as NetCoop).leave()
 				"Main menu":
-					if is_dirty():
-						_open_menu("menu_confirm", "pause")
-					else:
+					if bookmark():
 						to_main_menu()
-				"Save game":
-					save_note = save_block()
-					save_ask = -1
-					_open_menu("save", "pause")
+					else:
+						_open_menu("menu_confirm", "pause")
 				"Load game": _open_menu("load", "pause")
 				"Settings": _open_menu("settings", "pause")
 				"Controls": _open_menu("controls", "pause")
 				"Quit":
-					if is_dirty():
-						_open_menu("quit_confirm", "pause")
-					else:
+					if bookmark():
 						get_tree().quit()
+					else:
+						_open_menu("quit_confirm", "pause")
 		"settings":
 			if item_i >= _settings_rows().size() - 1:
 				_menu_back()
@@ -925,12 +921,7 @@ func _menu_accept() -> void:
 			if item_i >= SaveGame.SLOTS:
 				_menu_back()
 			elif SaveGame.exists(item_i):
-				load_slot(item_i)
-		"save":
-			if item_i >= SaveGame.SLOTS:
-				_menu_back()
-			else:
-				save_slot(item_i)
+				_start_fresh(item_i)
 		"controls":
 			_menu_back()
 		"quit_confirm":
@@ -943,12 +934,19 @@ func _menu_accept() -> void:
 				_menu_back()
 			else:
 				to_main_menu()
+		"fresh_confirm":
+			if item_i == 0:
+				_menu_back()
+			elif fresh_slot >= 0:
+				load_slot(fresh_slot)
+			else:
+				_begin()
 
 
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
 	match menu:
-		"load", "save", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
+		"load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
@@ -957,7 +955,8 @@ func _menu_back() -> void:
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
 						or (came_from == "controls" and items[i] == "Controls") \
-						or (came_from == "save" and items[i] == "Save game") \
+						or (came_from == "fresh_confirm" and items[i] == "New game") \
+						or (came_from == "quit_confirm" and items[i] == "Quit") \
 						or (came_from == "online" and items[i] == "Play together online") \
 						or (came_from == "steam_friends" and items[i] == "Join a friend") \
 						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
@@ -1059,7 +1058,7 @@ func _settings_adjust(row: int, dir: int) -> void:
 	_refresh_overlay()
 
 
-## Why the game can't be saved this moment, or "" when it can.
+## Why the journal can't be written this moment, or "" when it can.
 func save_block() -> String:
 	if has_node("NetCoop"):
 		return "An online game can't be saved."
@@ -1077,35 +1076,52 @@ func save_block() -> String:
 	return ""
 
 
-## The Save page: write this slot. A full one asks first (press again).
-func save_slot(slot: int) -> void:
-	var no := save_block()
-	if no != "":
-		save_note = no
-		save_ask = -1
-	elif SaveGame.exists(slot) and save_ask != slot:
-		save_note = "Slot %d already holds a save. Press again to write over it." % (slot + 1)
-		save_ask = slot
+## Leaving the game: where you are goes in the bookmark, which costs nothing and only "Continue" opens.
+## False when what you did would be lost: an online game, a practice map, a full disk.
+func bookmark() -> bool:
+	if not started or shot_mode:
+		return true
+	if has_node("NetCoop") or gym != "":
+		return not is_dirty()
+	return SaveGame.write(self, SaveGame.BOOKMARK)
+
+
+## A new game or an older entry. On the title it asks first when there is a bookmark: leaving the other game
+## will write over it.
+func _start_fresh(slot: int) -> void:
+	fresh_slot = slot
+	if menu_from == "title" and not started and SaveGame.exists(SaveGame.BOOKMARK):
+		_open_menu("fresh_confirm", "title")
+	elif slot >= 0:
+		load_slot(slot)
 	else:
-		save_ask = -1
-		if SaveGame.write(self, slot):
-			mark_saved()
-			save_note = "Saved in slot %d, %s." % [slot + 1, SaveGame.when(slot)]
-		else:
-			save_note = "NOT saved: the file could not be written. Is the disk full?"
-	_refresh_overlay()
+		_begin()
+
+
+## The window's own cross, Alt+F4: the same bookmark as Quit.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _minds_the_cross():
+		bookmark()
+		on_closed.call()
+
+
+## The window's cross writes the bookmark first; a test's own window just closes, unless it plays a player's start.
+func _minds_the_cross() -> bool:
+	return (not testing or as_player) and not shot_mode
 
 
 func load_slot(slot: int) -> void:
 	SaveGame.pending_load = slot
-	reload_with_loading("Opening your journal entry...")
+	reload_with_loading("Going on..." if slot == SaveGame.BOOKMARK else "Opening your journal entry...")
 
 
-func _apply_load(d: Dictionary) -> void:
+func _apply_load(d: Dictionary, going_on := false) -> void:
 	if d.is_empty():
 		return
 	SaveGame.apply(self, d)
 	_begin(true)
+	if going_on:
+		return
 	for p in players:
 		p.say("You open the travel journal and read back the day. (Loaded: %s)" % d.get("meta", {}).get("place", "?"), 5.0)
 
@@ -1133,7 +1149,6 @@ func _menu_mouse(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if i >= 0 and i != menu_sel:
 			menu_sel = i
-			_unask()
 			Sfx.play_ui("ui_move")
 			_refresh_overlay()
 		return
@@ -1280,7 +1295,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "save", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite"]:
+				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass

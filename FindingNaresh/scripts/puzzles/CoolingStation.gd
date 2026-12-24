@@ -170,7 +170,7 @@ const TAP_POS := Vector3(0.6, 0, 7.6)        ## the yard's standpipe
 const COOLANT_TAP := Vector3(9.9, 0.85, 2.8)   ## the brass tap at the blue tank's foot (beside its sight glass)
 const SIGN_Y := 4.55                         ## the tanks' names, clear above the sight glass (its top is 3.8)
 const FILL_PER_S := 1.0                      ## litres a second into a jug at the tap
-const BENCH_FRAG := Vector3(-8.75, 1.05, 5.1)  ## the fragment, by his mug on the bench
+const BENCH_FRAG := Vector3(-8.75, 0.90, 5.1)  ## the fragment, by his mug on the bench
 const BENCH_CAN := Vector3(-8.8, 0.95, 5.55)   ## the leaky oil can
 ## The tank yard (local): covered by the sludge, the pump house left out.
 const YARD_MIN := Vector3(-12.5, -1.0, -11.0)

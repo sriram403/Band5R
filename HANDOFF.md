@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 24, 17.25 IST. List 11: roses only for saving, 21 petals, a bookmark on leaving (Continue on the title). Local commit, NOT pushed (ask). List 10 is pushed (cb3e103).
+Numbers, tests and open points: "List 11" in notes/CHANGE_LEDGER.md. Asked: open up some empty houses for petals (a new part, needs the proposal first).
+
 # LIVE STATUS Dec 24, 17.00 IST. List 10 (the user plays) built and tested: van sliding back on snow, floating trucks, guiding by mouse + real steering + U-turns, phone keys, silent door locks, the journal. Local commit, NOT pushed (ask).
 Waiting for the user: how saving should work (roses only, or not). Numbers and open points: "List 10" in notes/CHANGE_LEDGER.md.
 

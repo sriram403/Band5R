@@ -1,7 +1,9 @@
 class_name SaveGame
 extends RefCounted
 
-## Manual saves, written from the pause menu, or from the van's travel journal (one Memory Rose each).
+## Saves are written only in the van's travel journal, for one Memory Rose each (the user, 2026-12-24).
+## Leaving the game writes the BOOKMARK: "Continue" on the title goes on from it. There is one, always the last
+## time you left, so it never brings anything back.
 ## A save is one JSON file per slot under user:// (MPG/appdata on this machine),
 ## holding everything needed to put the world back: players, the van and its
 ## cargo, loose items, the paper map, story progress, fragments and puzzles.
@@ -11,6 +13,7 @@ extends RefCounted
 
 const DIR := "user://saves"
 const SLOTS := 3
+const BOOKMARK := 3                 ## the slot after the journal's
 const VERSION := 1
 
 ## Set before reloading the scene; Boot applies it once the world is built.
@@ -18,6 +21,8 @@ static var pending_load := -1
 
 
 static func path(slot: int) -> String:
+	if slot == BOOKMARK:
+		return DIR + "/bookmark.json"
 	return "%s/slot_%d.json" % [DIR, slot + 1]
 
 

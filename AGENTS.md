@@ -76,8 +76,9 @@ blocks: white, black and red, red only at the focal point. Final look later.
   delete before adding, quick check first and long run last.
 - Make it work first. Fix what blocks the work at once; park the rest in
   `notes/POLISH.md` with where it was seen.
-- Test the change itself, then smoke. The full run is only for the end of a
-  milestone. Details: `notes/TESTING_METHOD.md`.
+- Test only the change itself, and only in the section the user is playing (now: the
+  start up to the windmill). Later puzzles may break meanwhile. The full run comes once,
+  when the game is complete, before the graphics polish (the user, 2026-12-24). Details: `notes/TESTING_METHOD.md`.
 - A run must stop itself when off plan. Wait for its end, then look at the pictures
   and read the failures. No checking by hand every few seconds.
 - Something looks wrong: take a picture from an angle that shows it first.

@@ -177,3 +177,7 @@ the van, with an icon. Far over the limit: more arrogant drivers. Show where the
 Map: drag, zoom, clear icons, windmill, places I passed look familiar, opens on my or P2's home; I see it when my partner has it.
 Waves "not working" and unclear, a clear UI in front of a car. Snow barely drivable, all skidding, but able to get back to the road.
 The brake-testing truck must not wait for us, it comes naturally. Heads follow the partner; some drivers look at people and puzzles.
+
+## List 11, 2026-12-24
+In their words, shortened: no saves except by roses; scatter the petals so players search the empty, abandoned and open buildings.
+Answer to the choice: "let's go with roses only for saving".

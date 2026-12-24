@@ -580,7 +580,7 @@ func _beats() -> void:
 func read_letter(p) -> void:
 	flags["letter_read"] = true
 	if opening_mode:
-		p.say("Dear both,\n\nNaresh said he was going to Bessi with a friend. He would not tell us the friend's name. He stopped answering four days ago. Please bring him home.\n\n- Mum & Dad", 14.0)
+		p.say("Dear both,\n\nNaresh said he was going to Bessi with a friend. He would not tell us the friend's name. He stopped answering four days ago. Please bring him home.\n\n- Mum & Dad\n\nP.S. The van's journal keeps your days only when you write in it, and it wants a rose for that. Three petals make one. Look in the empty places.", 16.0)
 		return
 	var letter := """Dear both,
 
@@ -592,7 +592,7 @@ The van is low on fuel; take the spare can from by the garage. Bessi is north-ea
 
 - Mum & Dad
 
-P.S. The van's travel journal only keeps your progress when you write in it, and writing takes a Memory Rose. Nothing is saved for you. Be careful out there."""
+P.S. The van's travel journal only keeps your progress when you write in it, and writing takes a Memory Rose: three petals. Look in the empty places. Nothing is saved for you. Be careful out there."""
 	p.say(letter, 16.0)
 	objective_changed.emit()
 
@@ -610,9 +610,9 @@ func add_fragment(id: String, p) -> void:
 		return
 	collected.append(id)
 	fragments += 1
-	var msg := "A Memory Fragment. It is warm, and smells faintly of roses. (%d of 3 for a Memory Rose.)" % (fragments % 3 if fragments % 3 != 0 else 3)
+	var msg := "A rose petal. It is warm. (%d of 3 for a Memory Rose.)" % (fragments % 3 if fragments % 3 != 0 else 3)
 	if fragments % 3 == 0:
-		msg += "\nThe three petals fold together into a Memory Rose. The travel journal can use it to save."
+		msg += "\nThe three petals fold together into a Memory Rose. The van's journal takes it to save."
 	p.say(msg, 6.0)
 
 

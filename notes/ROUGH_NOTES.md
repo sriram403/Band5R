@@ -1,3 +1,7 @@
+## 2026-12-24, the check that was nearly cut
+Assumed: a check that fails only in the test can go. Reality: the window's cross never ran its own code in a test, so nothing was proved;
+I took the check out and had to put it back. Habit: when a check cannot reach the code, open a way in (Boot.on_closed), never drop the check.
+
 ## 2026-12-24, the hidden car that drove
 Assumed: a car switched off before it enters the world stays off. Reality: the engine turns _physics_process on by itself when the node
 is ready, so the hidden jam cars drove along unseen and one took the only turn to try the nails. Habit: switch a node's process off in

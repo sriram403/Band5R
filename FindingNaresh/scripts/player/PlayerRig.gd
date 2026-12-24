@@ -2807,6 +2807,10 @@ func _journal_controls() -> void:
 		if st == null or st.roses() < 1:
 			journal_note = "You have no Memory Rose to spend."
 			return
+		var no: String = get_tree().current_scene.save_block()
+		if no != "":
+			journal_note = no
+			return
 		if not journal_confirm:
 			journal_confirm = true
 			return

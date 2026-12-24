@@ -89,8 +89,8 @@ func refresh() -> void:
 	var wide := 560.0
 	match String(boot.menu):
 		"title": _title()
-		"pause": _list("Paused", boot.pause_note if boot.pause_note != "" else _last_save())
-		"load", "save":
+		"pause": _list("Paused", boot.pause_note if boot.pause_note != "" else _saving())
+		"load":
 			wide = 760.0
 			_load()
 		"settings":
@@ -109,8 +109,9 @@ func refresh() -> void:
 		"loading":
 			_text("Loading...", Vector2(72, 150), 44, PALE, true)
 			_text(boot.loading_note, Vector2(74, 215), 19, SOFT, false, 430.0)
-		"menu_confirm": _list("Back to the main menu without saving?", "Everything since your last save will be lost.")
-		"quit_confirm": _list("Quit without saving?", "Everything since your last save will be lost.")
+		"menu_confirm": _list("Back to the main menu without saving?", _lost())
+		"quit_confirm": _list("Quit without saving?", _lost())
+		"fresh_confirm": _list("Leave your game behind?", "Once you leave the other one, Continue goes on with that. The journal's entries stay.")
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(wide, h)
 	show_rest(_rest_k)
@@ -124,14 +125,14 @@ func _text(t: String, at: Vector2, size: int, col := PALE, bold := false, width 
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if width > 0.0:
-		l.size.x = width
-		l.custom_minimum_size.x = width
+	_page.add_child(l)
+	if width > 0.0:                      # after it is in the tree: before that a label keeps its unwrapped width
 		if right:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		else:
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_page.add_child(l)
+		l.custom_minimum_size.x = width
+		l.size = Vector2(width, 0)
 	return l
 
 
@@ -204,19 +205,26 @@ func _lobby() -> void:
 	_foot("Up / Down  choose      Enter / A  select")
 
 
-func _last_save() -> String:
-	var i := SaveGame.newest()
-	return "Not saved yet." if i < 0 else "Last save: %s, slot %d." % [SaveGame.when(i), i + 1]
+## The pause page: what you have to save with, and that leaving is safe.
+func _saving() -> String:
+	if boot.gym != "" or boot.has_node("NetCoop") or boot.story == null:
+		return "Nothing is saved here."
+	var n: int = boot.story.roses()
+	var k: int = boot.story.petals()
+	return "You have %d Memory Rose%s and %d petal%s.\nA rose saves in the van's journal.\nLeaving is free: Continue goes on from here." % [n, "" if n == 1 else "s", k, "" if k == 1 else "s"]
 
 
-## Load game and Save game: the same three slots.
+func _lost() -> String:
+	if boot.gym != "" or boot.has_node("NetCoop"):
+		return "Nothing is saved here: what you did will be lost."
+	return "Your place could not be written down. Is the disk full? What you did since your last entry will be lost."
+
+
+## Load game: the journal's three entries.
 func _load() -> void:
-	var saving: bool = boot.menu == "save"
-	_text("Save game" if saving else "Load game", Vector2(72, 92), 44, PALE, true)
-	var note := "Pick a save to go on from." if SaveGame.newest() >= 0 else "No saves yet. Save from the pause menu while you play."
-	if saving:
-		note = boot.save_note if boot.save_note != "" else "Pick a slot to save in."
-	_text(note, Vector2(74, 156), 19, PALE if saving and boot.save_note != "" else SOFT, saving and boot.save_note != "")
+	_text("Load game", Vector2(72, 92), 44, PALE, true)
+	var note := "Pick a save to go on from." if SaveGame.newest() >= 0 else "No entries yet. A Memory Rose writes one in the van's journal."
+	_text(note, Vector2(74, 156), 19, SOFT)
 	var items: Array = boot._menu_items()
 	var y := 226.0
 	for i in items.size():
@@ -226,7 +234,7 @@ func _load() -> void:
 		var empty: bool = slot and not SaveGame.exists(i)
 		if sel:
 			_rect(Rect2(72, y + 8, 5, r.size.y - 16), RED)
-		var col := Color(FAINT, 0.7) if empty and not (saving and sel) else (PALE if sel else SOFT)
+		var col := Color(FAINT, 0.7) if empty else (PALE if sel else SOFT)
 		if slot and not empty:
 			var m := SaveGame.meta(i)
 			_text("Slot %d   %s" % [i + 1, m.get("place", "can't be read")], Vector2(96, y + 5), 22, col, sel)
@@ -245,6 +253,8 @@ func _settings() -> void:
 	_text("Settings", Vector2(72, 44), 40, PALE, true)
 	var rows: Array = boot._settings_rows()
 	var y := 104.0
+	# as many rows as there are stay above the foot line
+	var step := minf(39.0, (get_viewport_rect().size.y - 66.0 - y - 16.0 - 33.0 * boot.SETTINGS_HEADS.size()) / rows.size())
 	for i in rows.size():
 		if boot.SETTINGS_HEADS.has(i):
 			y += 8.0
@@ -263,8 +273,8 @@ func _settings() -> void:
 			if sel:
 				_text("<", Vector2(352, y + 5), 21, SOFT, true)
 				_text(">", Vector2(692, y + 5), 21, SOFT, true)
-		_rows.append(Rect2(72, y, 656, 38))
-		y += 39.0
+		_rows.append(Rect2(72, y, 656, step - 1.0))
+		y += step
 	_foot("Left / Right  change      Esc / B  back      Every change shows at once")
 
 

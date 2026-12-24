@@ -111,9 +111,7 @@ func _physics_process(delta: float) -> void:
 		_story = get_tree().get_first_node_in_group("story") as Story
 		if _story == null:
 			return
-		for f in get_tree().get_nodes_in_group("memory_fragment"):
-			_fragments[(f as MemoryFragment).fragment_id] = true
-		for id in _story.collected:
+		for id in MemoryFragment.OLD_FOUR:       # not the petals that are only there to save with
 			_fragments[id] = true
 	if _end_t >= 0.0:
 		_end_t += delta

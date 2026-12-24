@@ -1453,36 +1453,10 @@ func t_l5_start() -> void:
 	check(boot._curtain == null and half and steady and el_ms(t0) > 1200.0, "the black fades slowly off the game (%.1f s)" % (el_ms(t0) / 1000.0))
 	await shot("l5_start_open")
 	boot._begin(true)
-	# 2: Esc, down, Enter, Enter
+	# 2: no free save in the pause menu any more (roses only: l11_roses)
 	await wait(0.5)
 	await tap(KEY_ESCAPE)
-	await tap(KEY_DOWN)
-	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Save game", "Save game stands right under Resume")
-	await tap(KEY_ENTER)
-	check(boot.menu == "save" and boot.save_note == "", "it opens the three slots, nothing in the way: '%s'" % boot.save_note)
-	await tap(KEY_ENTER)
-	check(SaveGame.exists(0) and boot.save_note.begins_with("Saved in slot 1, today") and not boot.is_dirty(), "one press saves and says so: %s" % boot.save_note)
-	await shot("l5_start_saved")
-	var wrote := FileAccess.get_file_as_string(SaveGame.path(0))
-	camper().fuel += 1.0
-	await tap(KEY_ENTER)
-	check(boot.save_note.contains("Press again") and FileAccess.get_file_as_string(SaveGame.path(0)) == wrote, "a full slot asks first")
-	await tap(KEY_ENTER)
-	check(FileAccess.get_file_as_string(SaveGame.path(0)) != wrote and boot.save_note.begins_with("Saved"), "the second press writes over it")
-	camper().fuel -= 1.0
-	var at: Vector3 = p2().global_position
-	boot._toggle_pause()
-	await place_player(p2(), at + Vector3.UP * 9.0, 0.0)
-	await wait(0.6)
-	await tap(KEY_ESCAPE)
-	await tap(KEY_DOWN)
-	await tap(KEY_ENTER)
-	await tap(KEY_DOWN)
-	await tap(KEY_ENTER)
-	check(boot.save_note.contains("Player 2 is in the air") and not SaveGame.exists(1), "in the air it says why it can't: %s" % boot.save_note)
-	await shot("l5_start_cant")
-	await tap(KEY_ESCAPE)
-	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Save game", "Esc goes back to the pause menu")
+	check(boot.menu == "pause" and not "Save game" in boot._menu_items(), "the pause menu has no free save")
 	await shot("l5_start_pause")
 	# 3: each row, by the right-arrow key, while the game stands paused behind the page
 	await tap(KEY_DOWN)
@@ -1543,15 +1517,8 @@ func t_look() -> void:
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
 	check(get_tree().paused, "ESC pauses")
-	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Save game", "Load game", "Settings", "Controls", "Main menu", "Quit"], "the pause menu offers Resume / Save / Load / Settings / Controls / Main menu / Quit")
-	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 5
-	boot._menu_accept()
-	check(boot.menu == "menu_confirm", "Main menu with unsaved progress asks first")
-	await tap(KEY_ESCAPE)
-	check(boot.menu == "pause" and boot._menu_items()[boot.menu_sel] == "Main menu", "ESC keeps playing, back on Main menu")
-	boot.story.flags.erase("test_progress")
-	boot.menu_sel = 2
+	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"], "the pause menu offers Resume / Load / Settings / Controls / Main menu / Quit")
+	boot.menu_sel = 1
 	boot._menu_accept()
 	check(boot.menu == "load" and boot._menu_items().size() == SaveGame.SLOTS + 1, "Load game lists the three journal slots")
 	await tap(KEY_ESCAPE)
@@ -1561,7 +1528,7 @@ func t_look() -> void:
 	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
 	var had_cfg := FileAccess.file_exists(GameSettings.PATH)
 	var old := [boot.settings.anti_aliasing, boot.settings.shadows, boot.settings.ambient_shading, boot.settings.fullscreen]
-	boot.menu_sel = 3
+	boot.menu_sel = 2
 	boot._menu_accept()
 	check(boot.menu == "settings" and boot._menu_items()[-1] == "Back", "Settings opens from the pause menu")
 	await shot("settings")
@@ -1592,12 +1559,6 @@ func t_look() -> void:
 		f.close()
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
-	boot.story.flags["test_progress"] = true
-	boot.menu_sel = 6
-	boot._menu_accept()
-	check(boot.menu == "quit_confirm", "quitting with unsaved progress asks first")
-	await tap(KEY_ESCAPE)
-	boot.story.flags.erase("test_progress")
 	var s0: float = boot.mouse_sens
 	await tap(KEY_BRACKETRIGHT)
 	check(boot.mouse_sens > s0 and absf(p1().dev.look_sensitivity - boot.mouse_sens) < 0.001, "] raises mouse sensitivity")
@@ -3106,7 +3067,12 @@ func t_waterworks() -> void:
 	check(not c.coolant_leak and st.flags.has("leak_fixed"), "pouring the coolant fixes the leak")
 	log_line("objective after the fix: '%s'" % st.objective_text())
 	check(st.current()["id"] == "to_bridge", "then: carry on to the bridge")
-	await tap(KEY_G)   # toss the jug aside (E here would just pour again)
+	# toss the jug aside, a step away: at the hose it is poured, never thrown (List 8)
+	p.yaw += PI
+	await wait(0.3)
+	await tap(KEY_G)
+	await wait(0.2)
+	check(p.held == null, "the empty jug is tossed aside")
 
 	# fragments: the station's, then the shed roof by stacking crates
 	var f0 := st.fragments

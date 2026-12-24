@@ -1,5 +1,20 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 11, roses only for saving, 2026-12-24 17.01 on (the user: "let's go with roses only for saving")
+- No free save in the pause menu. The van's journal is the only save and takes a rose (three petals). On the practice map or online, where nothing can be saved, it keeps the rose.
+- Leaving (Main menu, Quit, the window's cross) writes one bookmark, SaveGame.BOOKMARK / bookmark.json; the title then starts with Continue. It is overwritten at each leaving, not deleted on Continue: after a crash it goes back to the last leaving. New game with a bookmark asks first.
+- 21 petals, seven roses: 17 new places in MemoryFragment.SPOTS, plus the old four. The petal is a red cupped petal lying on something, no longer a pink spinner. "Everything optional done" still asks only for the old four.
+- The parents' letter tells it: journal, rose, three petals, look in the empty places. The opening letter stays 16 s.
+- Menu notes stay on their panel (a label sized before it is in the tree keeps its unwrapped width).
+- Tests: l11_petals (each petal lies on something, a player can stand there, sees it and takes it; pictures looked at), l11_roses (journal, leaving, Continue, new game, the cross, with two real reloads).
+- Expectations changed on the user's word: l5_start and look expected the free save page and the unsaved-progress question.
+- l11_petals lets shed and milestone lie up to 6 cm over the body: the drawn surface is about 4 cm higher there (pictures).
+- Could break: old saves (the new petals appear in them), the fourth save file, leaving while online (asks as before, no bookmark).
+- Settings page: the rows close up so the last one stays above the foot line (one row too many since List 8).
+- waterworks test: the jug is tossed a step away from the hose (thrown there is blocked since List 8); written, not seen to pass.
+- Passed: l11_petals, l11_roses, l10_journal, look, l5_start, save, story, title, opening_skip, l5_homes, l8_ui, l9_tape.
+- Not passed: l8_loading (longest stand 288 and 506 ms against 250, PC at 100 %). waterworks: two faults, petal reach fixed and checked by l11_petals, no clean run since: the lane's test settings stood on manual gears, the van stayed in neutral. return_run: stopped unfinished on the user's word. Online not tested.
+
 ## List 10 (the user plays), 2026-12-24 16.22 to 17.00
 - "The vehicle only goes backwards, even on auto": not seen happen, but reproduced on the snowy bank round the house: W held, automatic, it slid back at 4 to 5 m/s (the user's log: the van at -4.2). GroundGrip: up a snowy slope the tyres get extra pull and hold (CLIMB, Plant "snow_slides_back"); from about 5 degrees on, so flat snow slides as before. Every gear state from a new game drives forward (l10_back). Tests l10_hill, l10_back, l8_snow.
 - Floating trucks: a driver who won't cross the nails and turns round before them was sent through them all the same when his turning place was within 60 m (NailStop._ends_before compared samples with metres). His count ran on, his body stayed at the end of its stretch: heights read from the wrong place, up to 2.9 m in the air, all in one spot. Now < 0. Plant "nails_float". The feeder (Traffic._bring) also put cars past their own end: 50 of 1247, now none. Test l10_float (picture: _nails_back / _nails_on).

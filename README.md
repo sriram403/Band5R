@@ -112,8 +112,8 @@ it is on. Leave it off and the van rolls on any slope, with or without anyone in
 Pulling away with the engine running lets it off. With the engine off, S is the brake
 pedal (it stops a van rolling back after a stall).
 
-**Saving:** there are no automatic saves. Memory Fragments (glowing pink petals) combine
-three at a time into a Memory Rose. In the parked van, open the travel journal and
+**Saving:** only a rose saves. Red rose petals lie in empty places, 21 in all, and combine
+three at a time into a Memory Rose. Leaving the game is free: Continue goes on from there. In the parked van, open the travel journal and
 write to one of three slots - it tells you the cost first and uses one rose. Load from
 the title or pause menu. Saves live in `MPG/appdata/FindingNaresh/saves/`.
 
@@ -260,7 +260,7 @@ in full.
 - **Story**: parents' letter, objective line with hints, old texts from Naresh, clues.
 - **Water works**: the hose breakdown and the cooling-station co-op puzzle.
 - **Memory Fragments, Memory Roses and the travel journal** (three manual save slots),
-  title and pause menus, unsaved-progress warning.
+  title and pause menus, a bookmark on leaving (Continue).
 - **Sound**: CC0 effects plus procedural engine, pour, steam and wind.
 
 ## Not in this build yet

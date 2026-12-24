@@ -139,6 +139,7 @@ func build() -> Node3D:
 		if n.get_parent().name == "Yard":
 			roll.lay(world, n as Node3D, Vector3(-0.44, 0.08, 0.24), "WindmillTape")
 			break
+	MemoryFragment.lay_all(self)
 	var far := FarDetail.new()
 	far.name = "FarDetail"
 	world.add_child(far)
@@ -566,12 +567,11 @@ func _landmarks() -> void:
 ## tutorial, and a stash behind the Last Fuel kiosk (the pumps are dead) -
 ## including one empty can, so players learn to check before lugging.
 func _items() -> void:
-	# Memory Fragments: one on each route (dock on the valley road, lookout
-	# deck on the ridge) plus the shed roof at the water works - with the one
-	# the cooling station gives, careful players reach a first Memory Rose.
-	_place_fragment("dock", poi["dock"] + Vector3(0, 0.3, 0) + Basis.looking_at(-DOCK_DIR.normalized(), Vector3.UP) * Vector3(0, 0, -14.0))
-	_place_fragment("lookout", poi["lookout_deck"] + Vector3(0, 0.25, 0))
-	_place_fragment("shed", poi["shed_roof"] + Vector3(0, 0.25, 0), poi["shed_roof"].y - 0.5)
+	# rose petals: one on each route (dock on the valley road, lookout deck on
+	# the ridge) plus the shed roof at the water works; the rest: MemoryFragment.SPOTS
+	_place_fragment("dock", poi["dock"] + Vector3(0, 0.09, 0) + Basis.looking_at(-DOCK_DIR.normalized(), Vector3.UP) * Vector3(0, 0, -14.0))
+	_place_fragment("lookout", poi["lookout_deck"] + Vector3(0, -0.075, 0))
+	_place_fragment("shed", poi["shed_roof"] + Vector3(0, -0.01, 0), poi["shed_roof"].y - 0.5)
 	# crates to stack for the shed roof
 	var fac: Node3D = world.get_node("WaterFacility")
 	for k in 4:
