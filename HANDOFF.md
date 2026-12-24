@@ -1,6 +1,6 @@
 # LIVE STATUS Dec 24, 14.25 IST. List 7 built on main: left/right waves, players' figures, bins, stone, hand, wheels. Local commit, NOT pushed (ask).
 What and why: "List 7" in notes/CHANGE_LEDGER.md; the user's words: "List 7" in notes/polish/04_from_the_start.md.
-Passed: l7_obey, l7_stone, l7_bodies, l7_bin, l7_hand, l6_wave, l6_shop, l6_nuts, enter, mirrors.
+Passed: l7_obey, l7_stone, l7_bodies, l7_bin, l7_hand, l6_wave, l6_shop, l6_nuts, enter, mirrors, l5_queue. traffic_life fails only "nothing comes or goes ... at the shed", as it did this morning (suspect the test).
 OPEN 1: the jam at the side road by hand (l6_jamgame): two cars stay; auto stays false. Left/right does nothing on its cars yet.
 OPEN 2: l6_wave overlapped -0.80 m in two runs, then passed (0.91 m) without a fix for it: cause unknown, watch it.
 OPEN 3: l7_float: a car set down on the verge at valley_road hangs 0.21 m (3 of 894 spots); some far cars on home_lane 557 to 642 sit 0.5 m low.
