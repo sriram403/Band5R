@@ -26,7 +26,7 @@ const CHANCE := 0.4               ## and then only on some drives past
 const REMEMBER := 14.0            ## s a held driver waits after you turned away
 const REACH := 8.0              ## m from the nose within which a raised hand counts
 const SLOT := 33.0                ## m along the pickup's line where it is back behind the queue
-const TAP := 0.35                 ## s; E held longer than this means "back"
+const TAP := 0.35                 ## s; E let go sooner than this means "come on"
 
 enum { NONE, ON, BACK }
 
@@ -43,7 +43,9 @@ var rest := 0.0
 var _look_t := 0.0
 var _alone := 0.0                 ## s nobody has been anywhere near
 var _met := false                 ## the dice were thrown for this drive past
-var _press := {}                  ## player -> [car, s held, done]
+var _press := {}                  ## player -> [car, s held, the sign under the hand]
+var given := {}                   ## player -> the last sign given (WaveCard)
+const SIGN_FROM := 34.0           ## px the mouse goes before it means a sign
 var _hands := {}                  ## player -> {"arm", "t", "kind", "car"}
 var _step_t := 0.0
 
@@ -668,7 +670,7 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 		return ""
 	if c.to_local(p.global_position).z > -c.body_half + 1.9:
 		return ""                         # the driver doesn't see you there
-	return "Come on    (hold)  Back    [%s]  %s" % [p.dev.glyph("tag"), "Let go" if c.held_by == p else "Stop"]
+	return "Come on    (hold + mouse)  Back    [%s]  %s" % [p.dev.glyph("tag"), "Let go" if c.held_by == p else "Stop"]
 
 
 ## The car of the knot this player looks at, from as far as a raised hand counts.
@@ -702,7 +704,48 @@ func _wave_any(p: PlayerRig, c: TrafficCar, what: int) -> void:
 
 
 func _pressed(p: PlayerRig, c: TrafficCar) -> void:
-	_press[p] = [c, 0.0, false, 0.0]
+	_press[p] = [c, 0.0, ""]
+	given[p] = ""
+	p.guiding = c
+	p.guide_cursor = Vector2.ZERO
+
+
+## The sign the hand is at: six round the car, up is away from you. The knot's own cars only go on or back.
+static func sign_at(cur: Vector2, knot: bool) -> String:
+	if cur.length() < SIGN_FROM:
+		return ""
+	var a := rad_to_deg(atan2(-cur.y, cur.x))
+	if knot:
+		return "back" if a > 30.0 and a < 150.0 else "on" if a < -30.0 and a > -150.0 else ""
+	if a > 67.5 and a < 112.5:
+		return "back"
+	if a >= 22.5 and a <= 67.5:
+		return "uright"
+	if a >= 112.5 and a <= 157.5:
+		return "uleft"
+	if a > -135.0 and a < -45.0:
+		return "on"
+	return "right" if absf(a) < 90.0 else "left"
+
+
+## The hand comes down: whatever was picked is the order. `sign_` "": none.
+func _let_go(p: PlayerRig, c: TrafficCar, sign_: String) -> void:
+	given[p] = sign_
+	match sign_:
+		"": return
+		"on": _wave_any(p, c, ON)
+		"back": _wave_any(p, c, BACK)
+		_:
+			_hand(p, "on", null)
+			var to := p.head.global_basis.x * (1.0 if sign_.ends_with("right") else -1.0)
+			var yes := c.wave_turn(to) if sign_.begins_with("u") else c.wave_side(to)
+			print("[wave] P%d waves %s %s: %s" % [p.index + 1, c.name, sign_, "yes" if yes else "no room"])
+
+
+func _guide_ends(p: PlayerRig) -> void:
+	_press.erase(p)
+	if is_instance_valid(p):
+		p.guiding = null
 
 
 ## A raised hand (PlayerRig, the tag key on a car of the knot). False: not one of those, or not in his sight.
@@ -823,31 +866,25 @@ func _hand(p: PlayerRig, kind: String, c: Car) -> void:
 
 
 func _hands_tick(delta: float) -> void:
-	for p: PlayerRig in _press.keys():
-		var e: Array = _press[p]
-		if not is_instance_valid(p) or not is_instance_valid(e[0]):
-			_press.erase(p)
+	for k: Variant in _press.keys():
+		if not is_instance_valid(k):
+			_press.erase(k)
 			continue
+		var p := k as PlayerRig
+		var e: Array = _press[p]
+		var c: TrafficCar = e[0] if is_instance_valid(e[0]) else null
+		if c == null or not c.visible or c.wreck != TrafficCar.Wreck.NONE or p.seat != null or p.knocked_t > 0.0 \
+				or not p.dev.active or p.global_position.distance_to(c.global_position) > REACH + c.body_half + 4.0:
+			_guide_ends(p)
+			continue
+		var knot := c is Car and (c as Car).knot
 		if p.dev.held("interact"):
 			e[1] = float(e[1]) + delta
-			# held with left or right: aside, as the player sees it. Once for each push of the stick
-			var x := p.movement_input().x
-			var side := signf(x) if absf(x) > 0.5 else 0.0
-			if side == 0.0:
-				e[3] = 0.0
-			elif side != float(e[3]) and not (e[0] is Car and (e[0] as Car).knot):
-				e[2] = true
-				e[3] = side
-				_hand(p, "on", null)
-				var yes: bool = (e[0] as TrafficCar).wave_side(p.head.global_basis.x * side)
-				print("[wave] P%d waves %s %s: %s" % [p.index + 1, (e[0] as Node).name, "right" if side > 0.0 else "left", "yes" if yes else "no room yet"])
-			if float(e[1]) >= TAP and not e[2]:
-				e[2] = true
-				_wave_any(p, e[0], BACK)
-		else:
-			_press.erase(p)
-			if not e[2]:
-				_wave_any(p, e[0], ON)
+			e[2] = sign_at(p.guide_cursor, knot)
+			continue
+		var what := sign_at(p.guide_cursor, knot)
+		_guide_ends(p)
+		_let_go(p, c, "on" if what == "" and float(e[1]) < TAP else what)
 	for p: PlayerRig in _hands.keys():
 		if not is_instance_valid(p):
 			_hands.erase(p)

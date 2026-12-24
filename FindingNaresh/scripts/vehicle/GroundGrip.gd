@@ -27,6 +27,7 @@ const LOAD := 5270.0                  ## N on one wheel
 const PULL_DRY := 1.0                 ## what the driven tyres hold, in parts of their load
 const PULL_SNOW := 0.30
 const SNOW_SPIN := 0.40               ## part of that lost by wheels spinning on snow
+const CLIMB := 0.46                   ## sine of the steepest snowy bank it still crawls up with the foot down
 const SNOW_DRAG := 20.0               ## N per (m/s)^2: the snow piles up before the wheels
 const SNOW_LATE := 0.45               ## s the van's nose is behind the steering wheel
 const SNOW_SWAY := 2200.0             ## Nm: spinning back wheels wander left and right
@@ -270,6 +271,7 @@ func _steer_late(delta: float, on: float) -> void:
 func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float, way: float, brake_in: float) -> void:
 	var back := (mud[2] + mud[3]) * 0.5
 	var all := mean()
+	var climb := 0.0
 	# what the back tyres can put down
 	var pull := lerpf(PULL_DRY, PULL_SNOW, snow)
 	pull = lerpf(pull, lerpf(PULL_WET, PULL_CAKED, clampf(back, 0.0, 1.0)), wetness)
@@ -278,6 +280,11 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 	if want > most:
 		spin = clampf((want - most) / want * 1.5, 0.0, 1.0)
 		want = most * (1.0 - lerpf(0.25, SNOW_SPIN, snow * (1.0 - wetness)) * spin)     # a spinning tyre holds less than a rolling one
+		# up a snowy bank the tyres dig down to the earth: slow, but the van never slides back with the foot down
+		# (the user, 2026-12-24: "whenever I'm trying to go front, it's going backwards")
+		if want > 300.0 and not Plant.on("snow_slides_back"):
+			climb = clampf(-c.global_basis.z.y * way, 0.0, CLIMB) * snow * (1.0 - wetness)
+			want += climb * LOAD * 2.0 * 1.15
 	if bogged:
 		spin = 1.0 if want > 300.0 else 0.0
 		want = 0.0
@@ -313,6 +320,8 @@ func _drive(delta: float, on: float, flat_v: Vector3, speed: float, want: float,
 		var icy := (0.36 if i < 2 else lerpf(0.27, 0.10, spin)) * lerpf(1.0, 0.7, brake_in)
 		var muddy := 0.85 if i < 2 else lerpf(0.75, 0.42, maxf(spin, mud[i]))
 		g = lerpf(lerpf(g, icy, snow), muddy, wetness)
+		if climb > 0.0:              # the tyres must hold what they pull, or they slip all the same
+			g = lerpf(g, maxf(g, climb * (1.5 if i < 2 else 3.4) + 0.3), smoothstep(0.09, 0.16, climb))      # on the flat it slides as ever
 		if stands or bogged:
 			g = 1.8
 		c._wheels[i].wheel_friction_slip = lerpf(own, g, soft[i])

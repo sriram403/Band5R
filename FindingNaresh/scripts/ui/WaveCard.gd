@@ -1,21 +1,20 @@
 extends Control
-## Standing before a stopped car: what your hand can tell its driver, one direction each way round a small car.
+## Standing before a stopped car: what your hand can tell its driver, six signs round a small car, picked with the mouse.
 ## Low in the middle of that player's view, only while a driver can see them. Also draws the key caps of every prompt.
 
 const W := 384.0
-const H := 222.0
+const H := 252.0
 const RED := Color(0.86, 0.08, 0.08)
 const PLATE := Color(0.04, 0.04, 0.045, 0.74)
 const LINGER := 1.7                      ## s the choice and the driver's answer stay up
 
 var player: PlayerRig
 var car: TrafficCar
-var chosen := ""                         ## "on" / "back" / "left" / "right" (tests read these)
+var chosen := ""                         ## "on" / "back" / "left" / "right" / "uleft" / "uright" (tests read these)
 var answer := ""
 var why := ""
-var fill := 0.0                          ## how far E is held towards "back"
-var can := {"on": true, "back": true, "left": true, "right": true}
-var _press: Array = []
+var can := {"on": true, "back": true, "left": true, "right": true, "uleft": true, "uright": true}
+var _held := false
 var _t := 0.0
 var _stop := ""
 
@@ -34,19 +33,12 @@ func tick(delta: float) -> void:
 	var now: Array = jam._press.get(player, []) if jam != null else []
 	if not now.is_empty() and is_instance_valid(now[0]):
 		c = now[0]
-		_press = now
-		fill = clampf(float(now[1]) / JunctionJam.TAP, 0.0, 1.0)
-		chosen = ""
-		if float(now[3]) != 0.0:
-			chosen = "right" if float(now[3]) > 0.0 else "left"
-		elif now[2]:
-			chosen = "back"
+		chosen = now[2]
+		_held = true
 		_t = LINGER
-	elif not _press.is_empty():
-		if not _press[2]:
-			chosen = "on"                    # let go early: a tap
-		_press = []
-		fill = 0.0
+	elif _held:
+		_held = false
+		chosen = str(jam.given.get(player, "")) if jam != null else ""
 		_t = LINGER
 	if c == null and _t > 0.0 and is_instance_valid(car) and player.prompt_text == "":
 		c = car                              # he drives off: his answer stays a moment, unless something else is at hand
@@ -73,7 +65,7 @@ func _read() -> void:
 	var knot: bool = car is JunctionJam.Car and car.knot
 	var st: Dictionary = car.call("wave_state", player) if car.has_method("wave_state") else {}
 	for d: String in can:
-		can[d] = bool(st.get(d, true)) and not (knot and d in ["left", "right"])
+		can[d] = bool(st.get(d, true)) and not (knot and not d in ["on", "back"])
 	answer = str(st.get("answer", ""))
 	why = str(st.get("why", ""))
 	_stop = ""
@@ -86,18 +78,19 @@ func _read() -> void:
 
 
 func _draw() -> void:
-	draw_style_box(_box(PLATE, 14), Rect2(0, 0, W, H))
-	var e := player.dev.glyph("interact")
-	var pad := player.dev.kind == InputDevice.Kind.PAD
-	var mid := Vector2(W * 0.5, 102)
-	# away from you is up, towards you is down
-	_way("back", Vector2(mid.x, 28), Vector2.UP, [e], "hold", "Back")
-	_way("on", Vector2(mid.x, 172), Vector2.DOWN, [e], "tap", "Come on")
-	_way("left", Vector2(66, mid.y), Vector2.LEFT, [e, "<" if pad else "A"], "hold", "Left")
-	_way("right", Vector2(W - 66, mid.y), Vector2.RIGHT, [e, ">" if pad else "D"], "hold", "Right")
+	draw_style_box(_box(Color(PLATE, 0.92), 14), Rect2(0, 0, W, H))
+	var mid := Vector2(W * 0.5, 104)
+	# the hand: where the mouse has got to (under the words)
+	if _held:
+		var at := mid + player.guide_cursor / PlayerRig.WHEEL_PICK * Vector2(128, 78)
+		draw_circle(at, 7.0, Color(0.05, 0.05, 0.05))
+		draw_circle(at, 5.0, Color.WHITE)
+	for id: String in SIGNS:
+		_sign(id, SIGNS[id][0], SIGNS[id][1])
 	_car(mid)
+	_keys(198.0)
 	# the bottom line: his answer, or the raised hand
-	var y := 205.0
+	var y := 233.0
 	if answer == "ok":
 		draw_polyline(PackedVector2Array([Vector2(mid.x - 12, y - 1), Vector2(mid.x - 3, y + 8), Vector2(mid.x + 14, y - 11)]), Color.WHITE, 4.0, true)
 	elif answer != "":
@@ -111,38 +104,61 @@ func _draw() -> void:
 		word(self, Vector2(x, y), _stop, 16, Color.WHITE)
 
 
-## One direction: its keys, how to press them and its word; red when it is the one you gave.
-func _way(id: String, at: Vector2, to: Vector2, keys: Array, how: String, name_: String) -> void:
+## Where each sign stands, and its word.
+const SIGNS := {
+	"back": [Vector2(192, 26), "Back"], "on": [Vector2(192, 168), "Come on"],
+	"left": [Vector2(62, 104), "Left"], "right": [Vector2(322, 104), "Right"],
+	"uleft": [Vector2(62, 38), "U-turn"], "uright": [Vector2(322, 38), "U-turn"]}
+
+
+## One sign: an arrow and its word; red when it is the one you point at.
+func _sign(id: String, at: Vector2, name_: String) -> void:
 	var lit := chosen == id
-	var a := 1.0 if can[id] or lit else 0.28
-	var col := Color(1, 1, 1, a)
-	var flat := to.x == 0.0
-	var ww := text_w(name_, 20)
-	var kw := text_w(how, 14) + 6.0
-	for k: String in keys:
-		kw += cap_w(k, 28) + 4.0
-	var box := Vector2(kw + 6.0 + ww, 36) if flat else Vector2(maxf(kw, ww), 64)
+	var col := Color(1, 1, 1, 1.0 if can[id] or lit else 0.28)
+	var ww := text_w(name_, 18)
+	var wide := ww + 34.0
 	if lit:
-		draw_style_box(_box(RED, 9), Rect2(at - box * 0.5 - Vector2(8, 2), box + Vector2(16, 4)))
-	var x := at.x - box.x * 0.5
-	var y := at.y
-	if not flat:
-		word(self, Vector2(at.x - ww * 0.5, at.y - 17), name_, 20, col)
-		x = at.x - kw * 0.5
-		y += 15
-	word(self, Vector2(x, y), how, 14, Color(1, 1, 1, a * 0.85))
-	x += text_w(how, 14) + 6.0
-	for i in keys.size():
-		var w := cap(self, Vector2(x, y), keys[i], 28, a)
-		if id == "back" and fill > 0.0 and chosen in ["", "back"]:
-			draw_arc(Vector2(x + w * 0.5, y), 20.0, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color.WHITE if lit else RED, 4.0, true)
-		x += w + 4.0
-	if flat:
-		word(self, Vector2(x + 6.0, y), name_, 20, col)
-	# the arrow between the car and the word
-	var tip := Vector2(W * 0.5, 102) + to * (43.0 if flat else 62.0)
-	var side := Vector2(-to.y, to.x) * 8.0
-	draw_colored_polygon(PackedVector2Array([tip + to * 8.0, tip - to * 3.0 + side, tip - to * 3.0 - side]), Color(RED, 1.0) if lit else col)
+		draw_style_box(_box(RED, 9), Rect2(at - Vector2(wide * 0.5 + 8, 18), Vector2(wide + 16, 36)))
+	var right := id.ends_with("right")
+	var a := at + Vector2(wide * 0.5 - 11.0 if right else 11.0 - wide * 0.5, 0)
+	word(self, Vector2(at.x - wide * 0.5 if right else at.x + wide * 0.5 - ww, at.y), name_, 18, col)
+	if id.begins_with("u"):
+		var s := 1.0 if right else -1.0           # up, over and down again on that side
+		var line := PackedVector2Array([a + Vector2(-6 * s, 11)])
+		for k in 9:
+			var t := PI * float(k) / 8.0
+			line.append(a + Vector2(-6.0 * cos(t) * s, -3.0 - 6.0 * sin(t)))
+		draw_polyline(line, col, 3.5, true)
+		_tip(a + Vector2(6 * s, 5), Vector2.DOWN, col)
+		return
+	var to: Vector2 = {"back": Vector2.UP, "on": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[id]
+	draw_line(a - to * 10.0, a + to * 2.0, col, 3.5, true)
+	_tip(a + to * 4.0, to, col)
+
+
+func _tip(at: Vector2, to: Vector2, col: Color) -> void:
+	var side := Vector2(-to.y, to.x) * 7.0
+	draw_colored_polygon(PackedVector2Array([at + to * 7.0, at - to * 3.0 + side, at - to * 3.0 - side]), col)
+
+
+## The two ways to press: "tap E  Come on" and "hold E + mouse  Signs".
+func _keys(y: float) -> void:
+	var e := player.dev.glyph("interact")
+	var grey := Color(1, 1, 1, 0.85)
+	var x := W * 0.5 - (text_w("tap", 14) + text_w("hold", 14) + text_w("+", 14) + cap_w(e, 24) * 2.0 + 20.0 + 64.0) * 0.5
+	for how: String in ["tap", "hold"]:
+		word(self, Vector2(x, y), how, 14, grey)
+		x += text_w(how, 14) + 6.0
+		x += cap(self, Vector2(x, y), e, 24) + (40.0 if how == "tap" else 6.0)
+	word(self, Vector2(x, y), "+", 14, grey)
+	x += text_w("+", 14) + 6.0
+	if player.dev.kind == InputDevice.Kind.PAD:      # the right stick from above
+		draw_arc(Vector2(x + 12, y), 11.0, 0.0, TAU, 28, grey, 2.0, true)
+		draw_circle(Vector2(x + 12, y), 6.5, grey)
+		return
+	draw_style_box(_box(Color(0.97, 0.97, 0.97), 8), Rect2(x + 2, y - 12, 17, 24))
+	draw_line(Vector2(x + 10.5, y - 12), Vector2(x + 10.5, y - 2), Color(0.05, 0.05, 0.05), 1.5)
+	draw_line(Vector2(x + 2, y - 2), Vector2(x + 19, y - 2), Color(0.05, 0.05, 0.05), 1.5)
 
 
 ## A car from the front.

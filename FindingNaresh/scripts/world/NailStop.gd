@@ -120,9 +120,11 @@ static func top(c: TrafficCar) -> float:
 	return sqrt(121.0 + 2.0 * 2.2 * maxf(0.0, -80.0 - along(c)))
 
 
-## It turns off, or round, before it gets here anyway.
+## It turns off, or round, before it gets here anyway. (Was 30 samples, 60 m: one that turned round nearer than that
+## was sent through the nails too, but its body can't leave its stretch: it stood at the end of it, at the height
+## of where it counted itself, up to 3 m in the air, all of them in one place: the user, 2026-12-24.)
 static func _ends_before(c: TrafficCar) -> bool:
-	return (float(c.last if c.direction > 0 else c.first) - float(Roadworks.AT)) * float(c.direction) < -30.0
+	return (float(c.last if c.direction > 0 else c.first) - float(Roadworks.AT)) * float(c.direction) < (-30.0 if Plant.on("nails_float") else 0.0)
 
 
 ## The van has its puncture behind it and is gone: no more head-scratching for nobody.

@@ -1204,7 +1204,7 @@ func _try_seat(p: PlayerRig, role: String) -> void:
 		return
 	if role == "passenger" and passenger != null:
 		return
-	if not door_locks.opens_for(role):
+	if not door_locks.pull(p, role):
 		return
 	p.enter_seat(self, seat_nodes[role], role)
 
@@ -1259,6 +1259,10 @@ func push_out(victim: PlayerRig, by: PlayerRig) -> void:
 	if victim.seat == null or victim.vehicle != self:
 		return
 	var role := victim.seat_role
+	if door_locks.locked[role]:
+		door_locks.rattle(role)      # shoved against a locked door: it stays shut
+		by.think("Their door is locked...", 2.0)
+		return
 	var side := -1.0 if role == "driver" else 1.0
 	var v := linear_velocity
 	victim.exit_vehicle()

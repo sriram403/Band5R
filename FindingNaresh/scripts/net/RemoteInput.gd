@@ -97,12 +97,16 @@ func _use(p: Dictionary, presses: bool) -> void:
 			_prev[a] = false
 
 
+func phone_takes(action: String) -> bool:
+	return shown_kind == Kind.PAD and super.phone_takes(action)
+
+
 func held(action: String) -> bool:
-	return _held.get(action, false)
+	return not phone_takes(action) and _held.get(action, false)
 
 
 func just_pressed(action: String) -> bool:
-	return _held.get(action, false) and not _prev.get(action, false)
+	return not phone_takes(action) and _held.get(action, false) and not _prev.get(action, false)
 
 
 func move() -> Vector2:

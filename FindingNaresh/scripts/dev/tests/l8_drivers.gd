@@ -29,7 +29,7 @@ func run(pt: PlayTest) -> void:
 	pt.log_line("before: %s prompt '%s'" % [big.wave_state(p), p.prompt_text])
 	await pt.shot("l8_drivers_before")
 	pt.check(bool(big.wave_state(p)["back"]), "a car behind it: it can still be sent back")
-	await pt.tap(KEY_E, 0.6)
+	await pt.sign_back()
 	var least := 9.0
 	for k in 24:
 		await pt.wait(0.5)

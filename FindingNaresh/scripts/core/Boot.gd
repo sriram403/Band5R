@@ -1292,14 +1292,13 @@ func _input(event: InputEvent) -> void:
 				_step_sensitivity(1)
 
 
-## ESC first puts away whatever the keyboard player has open (journal, paper
+## With the phone up ESC is the phone's own back key (PlayerRig reads it). Else ESC first puts away whatever the keyboard player has open (journal, paper
 ## map, then a note on screen); only with nothing open does it pause.
 func _esc_dismiss() -> bool:
 	if kbm_owner >= players.size():
 		return false
 	var p: PlayerRig = players[kbm_owner]
 	if p.phone_open:
-		p.set_phone_open(false)
 		return true
 	if p.journal_open:
 		p.journal_open = false

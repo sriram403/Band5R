@@ -89,6 +89,8 @@ var journal_open := false              ## reading the van's travel journal
 var phone_open := false                ## handset open (messages / photo zoom / camera / gallery)
 var phone_mode := "messages"           ## "home" | "messages" | "van" | "zoom" | "camera" | "gallery"
 var phone_pick := 0                    ## the marked app (home) or door (van page)
+var phone_scroll := 0                  ## texts scrolled back from the newest in the chat
+var phone_older := false               ## there is something older above what the chat shows (PhonePanel sets it)
 var phone_contact := ""                ## whose chat is up ("" = PhonePanel picks)
 var phone_zoom := 1.0                  ## 1.0..3.0 zoom inside Photo Zoom overlay
 var phone_battery := 1.0               ## 0..1; starts at 0.16 (4 snaps) for P2 during #8
@@ -187,6 +189,10 @@ var wheel_point := Vector3.ZERO
 var wheel_sel := -1
 var wheel_cursor := Vector2.ZERO
 var _wheel_t := 0.0
+## Guiding a car by hand (E / X held before a stopped car, JunctionJam sets it): feet and view stand still, the mouse
+## or the right stick moves `guide_cursor` (x right, y down) and that picks the sign you give.
+var guiding: TrafficCar = null
+var guide_cursor := Vector2.ZERO
 ## The fun mechanics (puzzle #2, the user 2026-10-07): the head-butt (G /
 ## pad RB, empty hands, on foot), taking the map off your partner (E, looking
 ## at them), and pushing them out of the van (seated: G, pad hold RB).
@@ -412,8 +418,16 @@ func _physics_process(delta: float) -> void:
 					nz.start_plan(self)
 		crane.drive(self, delta)
 		return
-	if dev.just_pressed("phone") and not (seat != null and vehicle != null and vehicle.blinkers.owns_dpad(self)):
-		set_phone_open(not phone_open)
+	dev.set_phone_up(phone_open)
+	var phone_was := phone_open
+	if phone_open:
+		# P puts it away; on a pad the same button is the phone's own "right"
+		if dev.just_pressed("phone") and not dev.just_pressed("phone_right"):
+			set_phone_open(false)
+	elif dev.just_pressed("phone_raise") and not map_open and not plan_open and not journal_open and not wheel_open and not _editing_naresh():
+		set_phone_open(true)
+	elif dev.just_pressed("phone") and not (seat != null and vehicle != null and vehicle.blinkers.owns_dpad(self)):
+		set_phone_open(true)
 	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
 		phone_mode = "messages"
 		phone_review_tex = null
@@ -509,7 +523,8 @@ func _physics_process(delta: float) -> void:
 	elif map_open:
 		_map_controls()
 	elif phone_open:
-		_phone_controls(delta)
+		if phone_was:                # not with the press that took it out
+			_phone_controls(delta)
 	else:
 		_scan()
 		if dev.just_pressed("tag") and can_tag():
@@ -559,6 +574,8 @@ func _process(delta: float) -> void:
 				paper_map.move_cursor(dev.cursor_delta(delta))
 		elif wheel_open:
 			_wheel_point(delta)
+		elif guiding != null:
+			guide_cursor = (guide_cursor + dev.cursor_delta(delta)).limit_length(WHEEL_PICK)
 		elif taken_hold <= 0.0:
 			_look(delta)
 	if cam == null:
@@ -656,7 +673,7 @@ func _walk(delta: float) -> void:
 	var f := slow()
 	if not is_on_floor():
 		velocity.y -= GRAVITY * f * f * delta
-	elif dev.just_pressed("jump") and not map_open and not plan_open and not in_box:
+	elif dev.just_pressed("jump") and guiding == null and not map_open and not plan_open and not in_box:
 		var lp := _legup_partner() if not net_predict else null
 		if lp != null:
 			# off their back: higher still if they're crouched on something (a
@@ -1030,8 +1047,8 @@ func _scan() -> void:
 					cb.call(self)
 		elif snatch != null:
 			take_map_from(snatch)
-		elif seat != null and _can_exit():
-			exit_vehicle()
+		elif seat != null:
+			_leave_seat()
 	# things you hold E on (pump handles, cranks) get called every tick
 	if target != null and target.has_meta("hold_fn") and dev.held("interact"):
 		var hdt := get_physics_process_delta_time()
@@ -1743,8 +1760,11 @@ func set_phone_open(open: bool) -> void:
 		say("Phone is plugged into the van charger (%ds left)." % maxi(1, ceili(phone_charge_left)), 2.5)
 		return
 	phone_open = open
-	phone_mode = "messages"
+	if dev != null:
+		dev.set_phone_up(open)
+	phone_mode = "home" if open else "messages"
 	phone_pick = 0
+	phone_scroll = 0
 	phone_contact = ""
 	phone_zoom = 1.0
 	phone_review_tex = null
@@ -1757,13 +1777,6 @@ func set_phone_open(open: bool) -> void:
 		if prompt_text != "":
 			prompt_text = ""
 			prompt_changed.emit("")
-		var st := get_tree().get_first_node_in_group("story") as Story
-		if st != null:
-			# a new message (or the photo you are here for) opens its chat; else the home screen
-			if PhonePanel.unseen(st, index) == 0 and st.phone_unread(index) == 0 and not is_photo_puzzle_active():
-				phone_mode = "home"
-			else:
-				st.mark_phone_read(index)
 		if phone_is_dead() and not _dead_beeped:
 			_trigger_phone_dead()
 
@@ -1772,8 +1785,7 @@ func _trigger_phone_dead() -> void:
 	_dead_beeped = true
 	phone_review_tex = null
 	phone_review_t = 0.0
-	if phone_mode != "messages":
-		phone_mode = "messages"
+	phone_mode = "home"
 	Sfx.play_ui("phone_dead", -3.0)
 	print("[photo_sfx] phone_dead P%d" % (index + 1))
 
@@ -1850,16 +1862,10 @@ func _scan_phone_charger() -> Node:
 	return target
 
 
-## Next (+1) or previous (-1) on the phone: wheel down / up or the arrow keys, RB / LB on a pad.
-func _phone_step() -> int:
-	if dev.kind == InputDevice.Kind.PAD:
-		return int(dev.just_pressed("zoom_in")) - int(dev.just_pressed("zoom_out"))
-	return int(dev.just_pressed("zoom_out") or dev.just_pressed("menu_down")) - int(dev.just_pressed("zoom_in") or dev.just_pressed("menu_up"))
-
-
+## Back to the home page, the mark on the app you came from.
 func _phone_home() -> void:
+	phone_pick = {"messages": 0, "van": 1, "camera": 2, "gallery": 3}.get(phone_mode, 0)
 	phone_mode = "home"
-	phone_pick = 0
 	phone_contact = ""
 	Sfx.play_ui("ui_back", -8.0)
 
@@ -1898,102 +1904,99 @@ func _phone_controls(delta: float) -> void:
 		current_target = null
 		prompt_changed.emit("")
 
-	# Side-by-side review overlay auto-dismisses after 5s or on interact / zoom
+	# in = Enter / A (E / X as well), back = Esc or Backspace / B; the arrows / D-pad move the mark
+	var use := dev.just_pressed("phone_ok") or dev.just_pressed("interact")
+	var back := dev.just_pressed("phone_back") or dev.just_pressed("phone_back2")
+	var dx := int(dev.just_pressed("phone_right")) - int(dev.just_pressed("phone_left"))
+	var dy := int(dev.just_pressed("phone_down")) - int(dev.just_pressed("phone_up"))
+	var wheel := int(dev.just_pressed("zoom_in")) - int(dev.just_pressed("zoom_out"))
+
+	# your photo beside his: goes by itself after 5 s, or with in / back
 	if phone_review_tex != null:
 		phone_review_t -= delta
-		if phone_review_t <= 0.0 or dev.just_pressed("interact"):
+		if phone_review_t <= 0.0 or use or back:
 			phone_review_tex = null
 			phone_review_t = 0.0
-			return
-		if dev.just_pressed("zoom"):
-			phone_review_tex = null
-			phone_review_t = 0.0
-		else:
-			return
+		return
 
-	# Dead battery blocks photo zoom, camera, and gallery until charged at the van
+	# Dead battery: nothing works until charged at the van
 	if phone_is_dead():
-		if phone_mode != "messages":
-			phone_mode = "messages"
-		if dev.just_pressed("interact") or dev.just_pressed("zoom"):
+		phone_mode = "home"
+		if back and dev.phone_back_closes():
+			set_phone_open(false)
+		elif use:
 			Sfx.play_ui("phone_dead", -4.0)
 			print("[photo_sfx] phone_dead P%d" % (index + 1))
 		return
 
 	var st := get_tree().get_first_node_in_group("story") as Story
+	# right mouse / LT: straight to the camera, from the pages that are not one
+	if dev.just_pressed("zoom") and can_use_camera() and phone_mode in ["home", "messages", "zoom"]:
+		phone_mode = "camera"
+		Sfx.play_ui("ui_move", -8.0)
+		return
 	match phone_mode:
 		"messages":
-			if dev.just_pressed("interact") and has_story_photo(st):
+			if back:
+				_phone_home()
+			elif use and has_story_photo(st):
 				phone_mode = "zoom"
 				phone_zoom = 1.0
 				Sfx.play_ui("ui_move", -8.0)
-			elif dev.just_pressed("zoom") and can_use_camera():
-				phone_mode = "camera"
-				Sfx.play_ui("ui_move", -8.0)
-			else:
-				var step := _phone_step()
-				if step < 0 or dev.just_pressed("zoom"):
-					_phone_home()
-				elif step > 0:
-					phone_contact = PhonePanel.next_contact(st, index, phone_contact)
+			elif dx != 0:
+				var other := PhonePanel.next_contact(st, index, phone_contact, dx)
+				if other != phone_contact:
+					phone_contact = other
+					phone_scroll = 0
 					Sfx.play_ui("tick", -8.0)
-		"home":
-			var step := _phone_step()
-			if step != 0:
-				phone_pick = wrapi(phone_pick + step, 0, PhonePanel.APPS.size())
+			elif (dy < 0 and phone_older) or (dy > 0 and phone_scroll > 0):
+				phone_scroll -= dy
 				Sfx.play_ui("tick", -8.0)
-			elif dev.just_pressed("interact"):
+		"home":
+			if back:
+				if dev.phone_back_closes():
+					set_phone_open(false)
+			elif use:
 				_phone_open_app()
-			elif dev.just_pressed("zoom") and can_use_camera():
-				phone_mode = "camera"
-				Sfx.play_ui("ui_move", -8.0)
+			else:
+				# two by two
+				_phone_mark(clampi(phone_pick % 2 + dx, 0, 1) + 2 * clampi(phone_pick / 2 + dy, 0, 1))
 		"van":
 			var van := get_tree().get_first_node_in_group("camper") as Camper
-			var step := _phone_step()
-			if step != 0:
-				phone_pick = wrapi(phone_pick + step, 0, PhonePanel.DOORS.size())
-				Sfx.play_ui("tick", -8.0)
-			elif dev.just_pressed("interact") and van != null:
+			if back:
+				_phone_home()
+			elif use and van != null:
 				var role: String = PhonePanel.DOORS[phone_pick]
 				van.door_locks.set_lock(role, not van.door_locks.locked[role])
 				Sfx.play_ui("ui_move", -8.0)
-			elif dev.just_pressed("zoom"):
-				_phone_home()
+			else:
+				# the doors are listed one under the other; the padlocks above stand left and right
+				_phone_mark(clampi(phone_pick + dy + dx, 0, PhonePanel.DOORS.size() - 1))
 		"zoom":
-			if dev.just_pressed("zoom_in"):
-				phone_zoom = minf(3.0, snappedf(phone_zoom + 0.3, 0.1))
-			elif dev.just_pressed("zoom_out"):
-				phone_zoom = maxf(1.0, snappedf(phone_zoom - 0.3, 0.1))
-			elif dev.just_pressed("interact"):
+			if back or dev.just_pressed("interact"):
 				phone_mode = "messages"
 				Sfx.play_ui("ui_back", -8.0)
-			elif dev.just_pressed("zoom"):
-				phone_mode = "camera" if can_use_camera() else "messages"
-				Sfx.play_ui("ui_move", -8.0)
+			elif wheel - dy != 0:
+				phone_zoom = clampf(snappedf(phone_zoom + 0.3 * signi(wheel - dy), 0.1), 1.0, 3.0)
 		"camera":
-			if dev.just_pressed("interact"):
+			if back:
+				_phone_home()
+			elif use:
 				take_camera_photo()
-			elif dev.just_pressed("zoom"):
-				if not photo_gallery.is_empty():
-					phone_mode = "gallery"
-					gallery_index = 0
-				else:
-					phone_mode = "messages"
-				Sfx.play_ui("ui_move", -8.0)
 		"gallery":
-			if photo_gallery.is_empty():
-				phone_mode = "messages"
+			if back or photo_gallery.is_empty():
+				_phone_home()
 				return
-			gallery_index = clampi(gallery_index, 0, photo_gallery.size() - 1)
-			if dev.just_pressed("zoom_in"):
-				gallery_index = wrapi(gallery_index + 1, 0, photo_gallery.size())
+			var turn := signi(dx + wheel)
+			if turn != 0:
+				gallery_index = wrapi(gallery_index + turn, 0, photo_gallery.size())
 				Sfx.play_ui("tick", -8.0)
-			elif dev.just_pressed("zoom_out"):
-				gallery_index = wrapi(gallery_index - 1, 0, photo_gallery.size())
-				Sfx.play_ui("tick", -8.0)
-			elif dev.just_pressed("zoom") or dev.just_pressed("interact"):
-				phone_mode = "messages"
-				Sfx.play_ui("ui_move", -8.0)
+
+
+func _phone_mark(at: int) -> void:
+	if at != phone_pick:
+		phone_pick = at
+		Sfx.play_ui("tick", -8.0)
 
 
 func take_camera_photo() -> void:
@@ -2826,6 +2829,12 @@ func _can_exit() -> bool:
 	return vehicle == null or vehicle.linear_velocity.length() < EXIT_MAX_SPEED
 
 
+## Out by your own door, if it lets you (forced exits call exit_vehicle themselves).
+func _leave_seat() -> void:
+	if _can_exit() and (not vehicle is Camper or vehicle.door_locks.pull(self, seat_role)):
+		exit_vehicle()
+
+
 ## Dashboard button -> the action whose key does the same thing.
 const CAB_KEYS := {"ignition": "ignition", "handbrake": "handbrake", "headlights": "headlights",
 	"wipers": "wipers", "cab_light": "cab_light", "nav": "nav_swing", "horn": "horn",
@@ -2842,6 +2851,8 @@ func _seated_prompt() -> String:
 	if cab == null or cab_hover == "":
 		return ""
 	var label := String(cab.call("label_for", cab_hover))
+	if cab_hover == "get_out" and vehicle is Camper:
+		label = vehicle.door_locks.prompt(seat_role, label)
 	var action := String(CAB_KEYS[cab_hover])
 	if cab_hover == "gear" and vehicle.gearbox.manual and seat_role == "driver":
 		action = "gear_hand"
@@ -2964,8 +2975,7 @@ func _press_cab(id: String) -> void:
 			if _van_parked():
 				_open_journal()
 		"get_out":
-			if _can_exit():
-				exit_vehicle()
+			_leave_seat()
 
 
 func _find_interactable(col: Object) -> Node:
@@ -2980,6 +2990,8 @@ func _find_interactable(col: Object) -> Node:
 # --- vehicle -------------------------------------------------------------------
 
 func movement_input() -> Vector2:
+	if guiding != null:              # both hands busy with a driver: the feet stay put
+		return Vector2.ZERO
 	# Raw movement keys still down across Tab belong to the previous player.
 	if dev.kind == InputDevice.Kind.KBM and dev.active and not dev._ignore.is_empty():
 		return Vector2(int(dev.held("right")) - int(dev.held("left")),

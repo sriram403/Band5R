@@ -372,6 +372,8 @@ func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Arra
 		m += 28.0
 		if NailStop.in_works(i) or (side == -d and NailStop.between(i, at)):    # it would never get here
 			continue
+		if (stretch[0] != null and i < (stretch[0] as Turning).i + 20) or (stretch[1] != null and i > (stretch[1] as Turning).i - 20):    # past its own end
+			continue
 		if _free(car, lane, i, d) and _hidden(lane.point(i), eyes, away):
 			car.enter_lane(float(i), d, stretch[0], stretch[1])
 			_placed[car] = _clock

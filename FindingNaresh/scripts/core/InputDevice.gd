@@ -30,6 +30,8 @@ var _prev: Dictionary = {}
 ## Presses seen as events since the last poll. A tap shorter than one physics
 ## tick would otherwise never be seen by is_key_pressed().
 var _latched: Dictionary = {}
+## Keys and buttons let go and pressed again between two polls (a slow frame): a new press, though they look held on.
+var _again: Dictionary = {}
 
 # --- Keyboard / mouse bindings -------------------------------------------------
 const KEYS := {
@@ -57,6 +59,9 @@ const KEYS := {
 	# the driver's indicators (both = hazards) and, with manual gears, the lever: a hand on it, up / down, straight in
 	"blink_l": KEY_COMMA, "blink_r": KEY_PERIOD,
 	"gear_hand": KEY_G, "gear_up": KEY_PAGEUP, "gear_down": KEY_PAGEDOWN,
+	# the phone while it is up (PlayerRig._phone_controls); "phone_raise" only takes it out
+	"phone_raise": KEY_UP, "phone_up": KEY_UP, "phone_down": KEY_DOWN, "phone_left": KEY_LEFT, "phone_right": KEY_RIGHT,
+	"phone_ok": KEY_ENTER, "phone_back": KEY_ESCAPE, "phone_back2": KEY_BACKSPACE,
 	"gear_1": KEY_1, "gear_2": KEY_2, "gear_3": KEY_3, "gear_4": KEY_4, "gear_n": KEY_0, "gear_r": KEY_R,
 }
 ## Mouse buttons that also trigger an action (checked alongside KEYS).
@@ -82,6 +87,8 @@ const BUTTONS := {
 	"journal": JOY_BUTTON_RIGHT_SHOULDER,
 	"phone": JOY_BUTTON_DPAD_RIGHT, "menu_up": JOY_BUTTON_DPAD_UP, "menu_down": JOY_BUTTON_DPAD_DOWN,
 	"menu_ok": JOY_BUTTON_A, "menu_back": JOY_BUTTON_B,
+	"phone_up": JOY_BUTTON_DPAD_UP, "phone_down": JOY_BUTTON_DPAD_DOWN, "phone_left": JOY_BUTTON_DPAD_LEFT,
+	"phone_right": JOY_BUTTON_DPAD_RIGHT, "phone_ok": JOY_BUTTON_A, "phone_back": JOY_BUTTON_B,
 	"nav_swing": JOY_BUTTON_A,
 	# D-Up is the ignition only for the driver, who can't give Naresh jobs
 	"command": JOY_BUTTON_DPAD_UP,
@@ -95,6 +102,31 @@ const BUTTONS := {
 ## other job; in the driver's seat they are throttle and brake, so the actions
 ## below are only read by the player on foot or in the passenger seat.
 const TRIGGERS := {"tag": JOY_AXIS_TRIGGER_RIGHT, "zoom": JOY_AXIS_TRIGGER_LEFT}
+
+## With the phone up a pad's D-pad, A and B work the phone and nothing else (no jump, crouch, handbrake, lights, map).
+var phone_up := false
+
+
+func set_phone_up(up: bool) -> void:
+	if phone_up and not up and kind == Kind.PAD:
+		# the B that put it away must not crouch or pull the handbrake: nothing until it is let go
+		for a in BUTTONS:
+			if phone_takes(a) and _held.get(a, false):
+				_held.erase(a)
+				_ignore[a] = true
+	phone_up = up
+
+
+## This action's button belongs to the phone just now.
+func phone_takes(action: String) -> bool:
+	return phone_up and kind == Kind.PAD and not action.begins_with("phone") \
+		and BUTTONS.get(action, -1) in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+
+
+## B on the phone's home page puts it away; on a keyboard only P does.
+func phone_back_closes() -> bool:
+	return glyph("phone_back") == "B"
+
 
 ## Every action any binding table knows about.
 static func all_actions() -> Array:
@@ -143,6 +175,11 @@ func glyph(action: String) -> String:
 			"hint": return "R3"
 			"journal": return "RB"
 			"phone": return "D-Right"
+			"phone_ok": return "A"
+			"phone_back": return "B"
+			"phone_pick": return "D-pad"
+			"phone_updown": return "D-Up / D-Down"
+			"phone_sides": return "D-Left / D-Right"
 			"nav_swing": return "A"
 			"menu_ok": return "A"
 			"menu_back": return "B"
@@ -177,6 +214,11 @@ func glyph(action: String) -> String:
 		"hint": return "H"
 		"journal": return "J"
 		"phone": return "P"
+		"phone_ok": return "Enter"
+		"phone_back": return "Esc"
+		"phone_pick": return "Arrows"
+		"phone_updown": return "Up / Down"
+		"phone_sides": return "Left / Right"
 		"nav_swing": return "N"
 		"wipers": return "B"
 		"cab_light": return "K"
@@ -206,6 +248,9 @@ func glyph(action: String) -> String:
 ## double-fire them below 60 fps.
 func poll() -> void:
 	_prev = _held.duplicate()
+	for a in _again:
+		_prev.erase(a)
+	_again.clear()
 	_held.clear()
 	if not active:
 		_mouse_delta = Vector2.ZERO
@@ -270,6 +315,8 @@ func feed_event(e: InputEvent) -> void:
 		for a in KEYS.keys():
 			if KEYS[a] == k:
 				_latched[a] = true
+				if _held.get(a, false):
+					_again[a] = true
 	elif kind == Kind.KBM and e is InputEventMouseButton:
 		var mb := (e as InputEventMouseButton).button_index
 		if mb == MOUSE_BUTTON_WHEEL_UP or mb == MOUSE_BUTTON_WHEEL_DOWN:
@@ -285,6 +332,8 @@ func feed_event(e: InputEvent) -> void:
 		for a in BUTTONS.keys():
 			if BUTTONS[a] == b:
 				_latched[a] = true
+				if _held.get(a, false):
+					_again[a] = true
 
 
 func feed_mouse(rel: Vector2) -> void:
@@ -293,13 +342,13 @@ func feed_mouse(rel: Vector2) -> void:
 
 
 func held(action: String) -> bool:
-	if not active and not kept.has(action):
+	if (not active and not kept.has(action)) or phone_takes(action):
 		return false
 	return _held.get(action, false)
 
 
 func just_pressed(action: String) -> bool:
-	if not active:
+	if not active or phone_takes(action):
 		return false
 	return _held.get(action, false) and not _prev.get(action, false)
 

@@ -496,3 +496,7 @@ static func _timber(root: Node3D, c: Curve3D, len: float) -> void:
 		if m is MeshInstance3D:
 			m.visible = false
 	root.add_child(hull)
+
+
+func _can_steer() -> bool:
+	return false                     # it drives one drawn way, that is all it can

@@ -491,6 +491,15 @@ func mouse(rel: Vector2) -> void:
 	Input.parse_input_event(e)
 
 
+## "Back" to the driver P1 looks at: E held, the mouse up, let go.
+func sign_back() -> void:
+	key(KEY_E, true)
+	await wait(0.1)
+	mouse(Vector2(0, -90) / p1().dev.look_sensitivity)
+	await wait(0.4)
+	key(KEY_E, false)
+
+
 func release_all() -> void:
 	for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_SPACE, KEY_CTRL, KEY_E, KEY_X, KEY_F, KEY_L, KEY_R, KEY_C, KEY_ESCAPE]:
 		key(k, false)
@@ -1704,8 +1713,8 @@ func t_pad() -> void:
 	var p := p2()
 	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	check(p.phone_open, "D-pad right raises Player 2's phone")
-	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
-	check(not p.phone_open, "D-pad right puts Player 2's phone away")
+	await pad_tap(JOY_BUTTON_B)
+	check(not p.phone_open, "B on the home page puts Player 2's phone away")
 	var q := p1()
 	var r: Route = boot.builder.route
 	var gp := r.point(100) + r.right(100) * 12.0
@@ -16457,7 +16466,7 @@ func t_l6_jamgame() -> void:
 	check(p1().prompt_text.contains("Back") and p1().prompt_text.contains("Stop"), "the looked-at car offers the waves")
 	await shot("l6_jam_foot")
 	var s0 := pick._line_s
-	await tap(KEY_E, 0.6)
+	await sign_back()
 	await shot("l6_jam_back")
 	await wait(1.0)
 	check(absf(pick._line_s - s0) < 0.3, "the arrogant one does not move for a wave alone")
@@ -16467,7 +16476,7 @@ func t_l6_jamgame() -> void:
 	await tap(KEY_G)
 	await wait(0.4)
 	check(pick.knocked > 0.0, "the head on his bonnet: he noticed")
-	await tap(KEY_E, 0.6)
+	await sign_back()
 	# the estate would creep into the gap: a hand for it before that
 	await _jam_until(func() -> bool: return pick._line_s < pick.start - 6.0, 8.0)
 	await _jam_walk(j, 1.9, 3.1)
@@ -17001,7 +17010,7 @@ func t_l6_wave() -> void:
 	await shot("l6_wave_truck")
 	check(truck.speed < 0.4 and truck._turn >= 0.0, "a truck half way round stops for somebody in front of it")
 	check(p1().prompt_text.contains("Come on"), "and you can wave it: '%s'" % p1().prompt_text)
-	await tap(KEY_E, 0.8)
+	await sign_back()
 	await wait(2.5)
 	check(truck._turn_s < s0 - 1.0, "hold: it goes back the way it came (%.1f to %.1f m)" % [s0, truck._turn_s])
 	await shot("l6_wave_back")
@@ -17019,7 +17028,7 @@ func t_l6_wave() -> void:
 	var at := truck.progress
 	log_line("in its lane: speed %.2f, nose %.1f m from P1, prompt '%s'" % [truck.speed, truck._pos.distance_to(p1().global_position) - truck.body_half, p1().prompt_text])
 	check(p1().prompt_text.contains("Come on"), "one in its lane too: '%s'" % p1().prompt_text)
-	await tap(KEY_E, 0.8)
+	await sign_back()
 	await wait(6.0)
 	check(truck.progress < at - 1.0, "hold: it backs up (%.1f m)" % ((at - truck.progress) * Route.SAMPLE_SPACING))
 	check(p1().knocked_t <= 0.0, "nobody was touched")
@@ -17865,15 +17874,19 @@ func t_opening() -> void:
 		"P2's torch is dead and both phones have the mother's news")
 	check(boot.map_state.is_revealed("windmill"), "the windmill is printed on P2's opening map for stamping")
 	await tap(KEY_P, 0.2)
+	await tap(KEY_ENTER, 0.2)
 	await wait(0.35)
 	log_line("opening phone P1: open=%s seen=%d step=%d owner=%d" % [p1().phone_open, st.phone_seen[0], st.opening_steps[0], boot.kbm_owner])
 	check(p1().phone_open and st.opening_steps[0] == 1,
 		"P1 reads the phone and gets the Town Fuel objective")
 	await shot("opening_phone")
 	await tap(KEY_ESCAPE, 0.2)
-	check(not p1().phone_open and not boot.paused, "ESC puts the phone away without pausing")
+	check(p1().phone_open and p1().phone_mode == "home" and not boot.paused, "ESC goes back a page without pausing")
+	await tap(KEY_P, 0.2)
+	check(not p1().phone_open, "P puts the phone away")
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
+	await tap(KEY_ENTER, 0.2)
 	await wait(0.35)
 	log_line("opening phone P2: open=%s seen=%d step=%d owner=%d" % [p2().phone_open, st.phone_seen[1], st.opening_steps[1], boot.kbm_owner])
 	check(p2().phone_open and st.opening_steps[1] == 1,
@@ -18722,6 +18735,7 @@ func t_opening_p2() -> void:
 	check(boot.kbm_owner == 1, "TAB gives the keyboard to P2")
 	await shot("p2_start")
 	await tap(KEY_P, 0.2)
+	await tap(KEY_ENTER, 0.2)
 	await wait(1.0)
 	await tap(KEY_P, 0.2)
 	# the dead torch
@@ -19056,6 +19070,7 @@ func t_opening_full() -> void:
 	var p2_start := Time.get_ticks_msec()
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
+	await tap(KEY_ENTER, 0.2)
 	await wait(4.0)  # reading the mother's text
 	await tap(KEY_P, 0.2)
 	check(st.opening_steps[1] == 1, "P2 reads the phone and is sent for the batteries")
@@ -19096,6 +19111,7 @@ func t_opening_full() -> void:
 	var p1_start := Time.get_ticks_msec()
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
+	await tap(KEY_ENTER, 0.2)
 	await wait(4.0)
 	await tap(KEY_P, 0.2)
 	check(st.opening_steps[0] == 1, "P1 reads the phone and is sent to Town Fuel")
@@ -20322,7 +20338,7 @@ func t_hud_text() -> void:
 
 
 ## The phone's chat, home screen and van page with the real keys (P1) and a pad (P2); a locked door
-## doesn't open until it's unlocked, never keeps anyone in, and is saved (List 4, 27 + 28).
+## doesn't open until it's unlocked, from either side, and is saved (List 4, 27 + 28).
 func t_phone_van() -> void:
 	await reset_camper(6)
 	var c := camper()
@@ -20345,12 +20361,15 @@ func t_phone_van() -> void:
 	st._send_phone(1, "P1", "I'll come get you. Bring:", false, "gear")
 	await wait(0.2)
 	await tap(KEY_P)
+	check(p.phone_open and p.phone_mode == "home", "phone_van: P opens the home page")
+	await tap(KEY_ENTER)
 	await wait(0.3)
-	check(p.phone_open and p.phone_mode == "messages" and p.phone_contact == "Naresh's mother", "phone_van: P opens the first new chat (%s)" % p.phone_contact)
+	check(p.phone_mode == "messages" and p.phone_contact == "Naresh's mother", "phone_van: Enter opens the first new chat (%s)" % p.phone_contact)
 	check(PhonePanel.unseen(st, 0) == 1, "phone_van: the other chat is still unread")
 	await shot("phone_chat_mother")
-	await tap(KEY_DOWN)
+	await tap(KEY_RIGHT)
 	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	await pad_tap(JOY_BUTTON_A)
 	await wait(0.3)
 	check(p.phone_contact == "P2" and PhonePanel.unseen(st, 0) == 0, "phone_van: next chat is the friend's, all read")
 	check(q.phone_open and q.phone_contact == "P1", "phone_van: P2's pad opens P1's text")
@@ -20361,54 +20380,60 @@ func t_phone_van() -> void:
 	await shot("phone_typing")
 	await wait(1.6)
 	check(PhonePanel.unseen(st, 0) == 0, "phone_van: then it is there and read")
-	await tap(KEY_UP)
-	await pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	await tap(KEY_ESCAPE)
+	await pad_tap(JOY_BUTTON_B)
 	check(p.phone_mode == "home" and q.phone_mode == "home", "phone_van: back to the home screen on both")
 	st._send_phone(0, "Naresh's mother", "Any news?")
 	await wait(0.2)
 	check(PhonePanel.unseen(st, 0) == 1 and st.phone_unread(0) == 1, "phone_van: a new text on the home screen stays unread")
 	await shot("phone_home")
-	await tap(KEY_DOWN)
+	await tap(KEY_RIGHT)
 	await tap(KEY_E)
-	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	await pad_tap(JOY_BUTTON_X)
 	check(p.phone_mode == "van" and q.phone_mode == "van", "phone_van: both open the van page")
 	check(not c.door_locks.locked["driver"] and not c.door_locks.locked["passenger"], "phone_van: unlocked to begin with")
+	var winks: int = c.door_locks.blinks
 	await tap(KEY_E)
-	await pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad_tap(JOY_BUTTON_DPAD_DOWN)
 	await pad_tap(JOY_BUTTON_X)
 	await wait(0.5)
 	check(c.door_locks.locked["driver"] and c.door_locks.locked["passenger"], "phone_van: P1 locks the driver's door, P2 the passenger's")
-	check(c.door_locks.blinks >= 1, "phone_van: the lamps blink (%d)" % c.door_locks.blinks)
+	check(c.door_locks.blinks == winks, "phone_van: locking is silent, no lamp winks")
 	await shot("phone_van_locked")
 	var kept: Dictionary = c.door_locks.to_dict()
 	var file: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(boot)))
 	check(file["camper"]["door_locks"] == kept, "phone_van: the locks are in the save (%s)" % file["camper"].get("door_locks"))
 	await tap(KEY_P)
-	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
-	# the doors: the first press only unlocks, the second gets you in
+	await pad_tap(JOY_BUTTON_B)
+	await pad_tap(JOY_BUTTON_B)
+	# the doors: nothing shows, the handle only rattles, the phone unlocks
 	await look_at_point(p, c.global_transform * Vector3(-1.2, 1.4, -1.8))
 	await look_at_point(q, c.global_transform * Vector3(1.2, 1.4, -1.8))
 	await physics_frames(3)
-	check(p.prompt_text.contains("Locked") and q.prompt_text.contains("Locked"), "phone_van: both doors say locked ('%s' / '%s')" % [p.prompt_text, q.prompt_text])
-	await shot("phone_door_locked")
+	check(p.prompt_text.contains("Sit in") and q.prompt_text.contains("Sit in"), "phone_van: nothing shows that they are locked ('%s' / '%s')" % [p.prompt_text, q.prompt_text])
 	await tap(KEY_E)
 	await pad_tap(JOY_BUTTON_X)
 	await physics_frames(6)
-	check(p.seat == null and q.seat == null and not c.door_locks.locked["driver"] and not c.door_locks.locked["passenger"],
-		"phone_van: a locked door doesn't open, the phone unlocks it")
+	check(p.seat == null and q.seat == null and c.door_locks.locked["driver"] and c.door_locks.locked["passenger"]
+		and p.prompt_text.contains("locked") and q.prompt_text.contains("locked"), "phone_van: a locked door doesn't open and stays locked, now it says so")
+	await shot("phone_door_locked")
+	c.door_locks.set_lock("driver", false)
+	c.door_locks.set_lock("passenger", false)
+	await wait(0.6)
+	check(c.door_locks.blinks > winks, "phone_van: unlocking winks the lamps")
 	await tap(KEY_E)
 	await pad_tap(JOY_BUTTON_X)
 	await physics_frames(6)
 	check(p.seat != null and q.seat != null, "phone_van: unlocked, both get in")
-	# locked with you inside: you still get out
+	# locked with you inside: you stay in (the ways out: l10_phone)
 	c.door_locks.set_lock("driver", true)
 	c.door_locks.set_lock("passenger", true)
 	await wait(0.6)
 	await tap(KEY_E)
 	await pad_tap(JOY_BUTTON_X)
 	await wait(0.4)
-	check(p.seat == null and q.seat == null, "phone_van: locked doors never keep anyone in")
+	check(p.seat != null and q.seat != null, "phone_van: locked doors keep you in")
 	c.door_locks.restore({})
 	for pl in [p, q]:
 		if pl.seat != null:
@@ -24853,7 +24878,8 @@ func t_photo8_mech() -> void:
 	pad_button(JOY_BUTTON_LEFT_STICK, false)
 	await wait(0.15)
 	var speed_capped := max_spd > 0.6 and max_spd <= PlayerRig.CROUCH + 0.15
-	# Zoom photo to 2.2x (X -> zoom, 4x RB)
+	# Zoom photo to 2.2x (X -> chat, X -> zoom, 4x RB)
+	await _p8_pad_tap(JOY_BUTTON_X)
 	await _p8_pad_tap(JOY_BUTTON_X)
 	await wait(0.12)
 	for _z in 4:

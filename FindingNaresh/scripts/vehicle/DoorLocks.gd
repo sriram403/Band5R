@@ -1,42 +1,77 @@
 class_name DoorLocks
 extends Node
 
-## The two cab doors' locks, worked from the phone's Van page (List 4, 28).
-## Optional and harmless: only getting in from outside asks for an unlock, and
-## anyone at the door can do that (both have the phone); getting out never does.
+## The two cab doors' locks, worked from the phone's Van page (List 4, 28; a prank since List 10, the user 2026-12-24).
+## A locked door is locked both ways: nobody gets in, and whoever sits there does not get out. Locking is silent and
+## shows only on the phone; the handle rattles for anyone who pulls it. Ways out: the Van page on either phone, the
+## other seat's door, or five hard pulls from inside. Being knocked out, taken, loaded etc. never asks the lock.
 
 const BLINK_S := 0.16
+const PULLS := 5                   ## pulls from inside that pop the button up...
+const PULL_S := 5.0                ## ...within this many seconds
 
 var locked := {"driver": false, "passenger": false}
+var tried := {"driver": false, "passenger": false}      ## somebody has felt that it is locked: the prompt says so from then on
 var van: Camper
 var blinks := 0                    ## lamp blinks shown so far (the test counts them)
+var rattles := 0                   ## handle pulls on a locked door so far (the test counts them)
 var _left := 0
 var _t := 0.0
+var _pulls := {"driver": [], "passenger": []}           ## when it was pulled from inside, ms of game time
 
 
 func set_lock(role: String, on: bool) -> void:
 	if not locked.has(role) or locked[role] == on:
 		return
 	locked[role] = on
-	var side := -1.0 if role == "driver" else 1.0
-	Sfx.play3d("metalLatch" if on else "metalClick", van.global_transform * Vector3(side * 1.2, 1.4, -1.8), 2.0)
-	# locked: one long wink of the lamps; unlocked: two, like a real car
-	_left = 2 if on else 4
+	tried[role] = false
+	_pulls[role].clear()
+	if on:
+		return                     # no click, no wink: the other one must not notice
+	Sfx.play3d("metalClick", _at(role), 2.0)
+	_left = 4                      # two winks of the lamps, like a real car
 	_t = 0.0
 
 
-## Someone outside pulls the handle: false = it was locked, and their phone has
-## just unlocked it (the next press opens it).
-func opens_for(role: String) -> bool:
-	if not locked[role]:
+func _at(role: String) -> Vector3:
+	return van.global_transform * Vector3(-1.2 if role == "driver" else 1.2, 1.4, -1.8)
+
+
+## `p` pulls the handle, from outside or from the seat: true = the door opens.
+func pull(p: PlayerRig, role: String) -> bool:
+	if not locked.get(role, false):
 		return true
-	Sfx.play3d("doorClose", van.global_transform * Vector3(-1.2 if role == "driver" else 1.2, 1.4, -1.8), -6.0)
-	set_lock(role, false)
+	if p.vehicle == van:
+		var now := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
+		var hits: Array = _pulls[role]
+		hits.append(now)
+		while now - float(hits[0]) > PULL_S:
+			hits.pop_front()
+		if hits.size() >= PULLS:
+			set_lock(role, false)
+			_tell(p, "The button popped up!")
+			return false           # the next pull opens it
+	rattle(role)
+	_tell(p, "It's locked...", p.dev.glyph("phone") if p.dev != null else "")
 	return false
 
 
+## A thought, unless they are looking at the handle: the line there says it, and the two would lie on each other.
+func _tell(p: PlayerRig, text: String, key := "") -> void:
+	if p.prompt_text == "":
+		p.think(text, 2.0, key)
+
+
+func rattle(role: String) -> void:
+	tried[role] = true
+	rattles += 1
+	Sfx.play3d("metalLatch", _at(role), -2.0, 0.05, 0.6)
+	await get_tree().create_timer(0.11, false).timeout
+	Sfx.play3d("metalLatch", _at(role), -5.0, 0.05, 0.5)
+
+
 func prompt(role: String, open_text: String) -> String:
-	return "Locked: unlock it with your phone" if locked[role] else open_text
+	return "It's locked (the Van page on your phone)" if locked[role] and tried[role] else open_text
 
 
 func to_dict() -> Dictionary:
@@ -46,6 +81,8 @@ func to_dict() -> Dictionary:
 func restore(d: Dictionary) -> void:
 	for role in locked:
 		locked[role] = bool(d.get(role, false))
+		tried[role] = false
+		_pulls[role].clear()
 	_left = 0
 
 

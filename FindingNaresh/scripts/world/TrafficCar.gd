@@ -683,6 +683,7 @@ func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
 	hurry = false
 	creep = false
 	waiting = false
+	_drop_plan()
 	_waved = 0
 	_aside_t = 0.0
 	_keep_t = 0.0
@@ -971,8 +972,10 @@ func _drive_lane(delta: float) -> void:
 	progress += float(direction) * step / Route.SAMPLE_SPACING
 	if not _pass.is_empty():
 		_pass["s"] = float(_pass["s"]) + step
-		_dodge = _pass_offset(float(_pass["s"]))
-		_slope = (_pass_offset(float(_pass["s"]) + 0.2) - _dodge) / 0.2
+		# the rear axle rolls along the way round, the body in front of it: nothing slides
+		var off := _pass_offset(float(_pass["s"]))
+		_slope = (_pass_offset(float(_pass["s"]) + 0.2) - off) / 0.2
+		_dodge = off + _rear() * sin(atan(_slope))
 		if float(_pass["s"]) >= float(_pass["out"]) + 12.0:
 			_pass = {}
 			_dodge = 0.0
@@ -987,13 +990,23 @@ func _drive_lane(delta: float) -> void:
 		elif not _turn_in(_mouth()):
 			_gap_t += delta
 	else:
-		# sideways only as fast as the wheels can take it there
-		var most := minf(2.2, speed * 0.28)
-		var want := clampf((_goal - _dodge) * 1.3, -most, most)
-		_dodge_v = clampf(move_toward(_dodge_v, want, 4.0 * delta), -most, most)
-		_dodge += _dodge_v * delta
-		# standing it keeps the way it points (it used to snap straight)
-		_slope = move_toward(_slope, _dodge_v / speed, 1.5 * delta) if speed > 0.3 else _slope
+		_steer_to(_goal, minf(2.2, speed * 0.28), 1.0, delta)
+
+
+## Sideways only the way wheels do it: the body turns no faster than its front wheels can lead it, the rear axle
+## rolls where the body points (`way` -1: in reverse). `most`: m/s sideways.
+func _steer_to(goal: float, most: float, way: float, delta: float) -> void:
+	var r := _rear()
+	var err := atan(_slope)
+	var rear := _dodge - r * sin(err)
+	if speed > 0.02:
+		var v := clampf((goal - (_dodge if way > 0.0 else rear)) * 1.3, -most, most)
+		var fast := minf(speed * tan(_lock()) / _base(), 4.0 / maxf(speed, 1.0))
+		err = move_toward(err, way * asin(clampf(v / speed, -0.6, 0.6)), fast * delta)
+		rear += way * speed * sin(err) * delta
+	_dodge = rear + r * sin(err)
+	_dodge_v = way * speed * sin(err)
+	_slope = tan(err)
 
 
 var _brake_rate := 2.5
@@ -1564,12 +1577,7 @@ func _unjam(delta: float) -> bool:
 	var step := speed * delta
 	progress -= float(direction) * step / Route.SAMPLE_SPACING
 	_backed += step
-	var most := speed * 0.36
-	var want := clampf(-_dodge * 1.3, -most, most) if _back_diag else 0.0
-	_dodge_v = clampf(move_toward(_dodge_v, want, 3.0 * delta), -most, most)
-	_dodge += _dodge_v * delta
-	# reversing, the nose points away from where it goes
-	_slope = move_toward(_slope, -_dodge_v / speed if speed > 0.3 else _slope, 0.8 * delta)
+	_steer_to(0.0, speed * 0.36 if _back_diag else 0.0, -1.0, delta)
 	if (done and speed < 0.05) or _back_stop_t > 3.0:
 		var made_room := done and _back_least > 5.0
 		_stop_backing()
@@ -1814,7 +1822,7 @@ func _pose_free(ahead: float, spare := 0.2) -> bool:
 	var f: Vector3 = fr[1]
 	var l: Vector3 = fr[2]
 	var h := (f + l * (_pass_offset(at + 0.2) - off) / 0.2).normalized()
-	var p := (fr[0] as Vector3) + l * (lane_offset + off)
+	var p := (fr[0] as Vector3) + l * (lane_offset + off + _rear() * h.dot(l))
 	return _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + spare, 1.0, body_half * 2.0), true).is_empty()
 
 
@@ -1842,6 +1850,7 @@ func _oncoming(m: float) -> bool:
 # --- the three-point turn: right lock forward, left lock back, right lock away
 
 func _shape_turn() -> void:
+	_drop_plan()
 	var big := body_half > 2.6
 	_turn_r = 5.5 if big else 4.5
 	var a := deg_to_rad(65.0 if big else 75.0)
@@ -1857,6 +1866,8 @@ func _rear() -> float:
 
 ## The car's middle and heading `at` metres into the turn that starts at frame `fr`.
 func _turn_pose(fr: Array, at: float) -> Array:
+	if not _plan_p.is_empty():
+		return _plan_pose(at)
 	var f: Vector3 = fr[1]
 	var l: Vector3 = fr[2]
 	var x := LANE_OFFSET             # the rear axle, to the left of the middle
@@ -1961,16 +1972,18 @@ func wave_prompt(p: PlayerRig) -> String:
 	if p.seat != null or not active or not visible or speed > 1.5 or wreck != Wreck.NONE or spur == Spur.AWAY \
 			or (nails != null and nails.wheel) or to_local(p.global_position).z > body_half:
 		return ""
-	return "Come on    (hold)  Back    (hold + left / right)  Aside"
+	return "Come on    (hold + mouse)  Signs"
 
 
 ## A player's hand: every driver does it at the first wave (the user, 2026-12-24). False: no room just now; it says so
 ## with its horn, and goes as soon as there is some within _waved_t.
 func wave(on: bool) -> bool:
+	if _turn >= 0.0 and _plan_kind == Plan.ASIDE and on:
+		_aside_t = 1.0
+		_end_plan()                  # on from where it is, still to that side
 	if _aside_t > 0.0 and on:
 		_keep_t = 6.0
 	_aside_t = 0.0
-	_steering = false
 	_waved = 1 if on else -1
 	_waved_t = 14.0
 	_stand_t = 0.0
@@ -1978,6 +1991,7 @@ func wave(on: bool) -> bool:
 	_touch_t = 0.0
 	if _turn >= 0.0:
 		_undo = not on and _turn_s > 0.01
+		_plan_again = _plan_again or _undo       # sent back is back: not the other gear then
 		if _undo:
 			_waved = 0                   # going back along the turn is the whole of it, no backing up after
 		_undo_t = 0.0
@@ -1985,6 +1999,7 @@ func wave(on: bool) -> bool:
 		_turn_wait = 5.0 if on and _turn_s <= 0.01 else 0.0      # else it went straight back again
 		if not on and not _undo:
 			_turn = -1.0                 # had not set off yet: just back
+			_drop_plan()
 	elif on:
 		if _backing:
 			_stop_backing()
@@ -2016,7 +2031,6 @@ func _others_make_way(on: bool, depth: int, ask := true) -> bool:
 			some = c._room_to_go(away) or c._others_make_way(away, depth + 1, false) or some
 			continue
 		c._aside_t = 0.0
-		c._steering = false
 		if c._turn >= 0.0:
 			if c._turn_s > 0.01:     # halfway round: on with it, or back the way it came
 				c._undo = not away
@@ -2078,20 +2092,16 @@ func wave_state(_p: PlayerRig) -> Dictionary:
 	_load_frame(progress)
 	var back := _backing or _room_to_go(false) or _others_make_way(false, 0, false)
 	var on := _room_to_go(true) or _others_make_way(true, 0, false)
-	var was := _aside
-	var sides := {}
-	for way: float in [1.0, -1.0]:                # left of the car's own way, then right
-		_aside = _aside_for(way)
-		sides[way] = _turn < 0.0 and spur == Spur.NONE and absf(_aside - _dodge) > 0.3 and (_side_free(1.0, way) or _side_free(-1.0, way))
-	_aside = was
+	_look_signs(_p != null and _p.guiding == self)
 	# as the player sees it: face to face with the driver the sides change over
 	var l: float = 1.0 if _p == null or _p.head.global_basis.x.dot(_fl) < 0.0 else -1.0
 	var why := ""
 	if not back or not on:
 		why = _why_not(back)
-	var asked := told() or _aside_t > 0.0 or _backing
-	var going := _backing or _steering or speed > 0.2 or _aside_t > 0.0 or (back if _waved < 0 else on)
-	_state = {"back": back, "on": on, "left": sides[l], "right": sides[-l],
+	var asked := told() or _aside_t > 0.0 or _backing or (_turn >= 0.0 and _plan_kind != Plan.NONE)
+	var going := _backing or (_turn >= 0.0 and _plan_kind != Plan.NONE and not waiting) or speed > 0.2 or _aside_t > 0.0 or (back if _waved < 0 else on)
+	_state = {"back": back, "on": on, "left": _sign_ok[l], "right": _sign_ok[-l],
+		"uleft": _sign_ok[l * 2.0], "uright": _sign_ok[l * -2.0],
 		"answer": "" if not asked else "ok" if going else "no room", "why": why}
 	return _state
 
@@ -2138,10 +2148,59 @@ func _room_to_go(on: bool) -> bool:
 var _aside := 0.0                ## m sideways from its lane a player sent it to
 var _aside_t := 0.0              ## s it still stays there
 var _keep_t := 0.0               ## s it keeps that side after "come on"
-var _steering := false           ## on its way there
-var _steer_t := 0.0              ## s without room to steer
-var _steer_way := 1.0
 var _mouth_t := 0.0              ## s it has stood before its turning
+
+
+# --- told where to go: a way worked out for the wheels, driven, and driven back if something stands in it
+
+enum Plan { NONE, ASIDE, ROUND }
+const DS := 0.1                  ## m between two spots of the way
+var _plan_kind := Plan.NONE
+var _plan_p := PackedVector3Array()      ## its middle
+var _plan_a := PackedFloat32Array()      ## the way it points (turn about up)
+var _plan_s := PackedFloat32Array()      ## its front wheels
+var _plan_w := PackedFloat32Array()      ## 1 forward, -1 reverse, on the way to this spot
+var _plan_to := 0.0              ## which side: 1 left of its own way, -1 right
+var _plan_first := 1.0           ## the gear it began with
+var _plan_again := false         ## has tried the other gear too
+var _plan_blocked := 0.0         ## s something stood in its way
+## What there is room for, by side (1 left of its own way, -1 right; 2 and -2 turning round).
+var _sign_ok := {1.0: true, -1.0: true, 2.0: true, -2.0: true}
+var _sign_n := 0
+var _sign_ms := 0
+
+
+## Can it be steered at all? (The scripted lorry only knows its own way.)
+func _can_steer() -> bool:
+	return true
+
+
+func _lock() -> float:
+	return deg_to_rad(30.0 if body_half > 2.6 else 35.0)
+
+
+## m between the axles
+func _base() -> float:
+	return body_half * 1.2
+
+
+## One sign after the other, a few times a second, and only while somebody chooses: each is a whole way worked out.
+func _look_signs(choosing: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if not choosing or _turn >= 0.0 or spur != Spur.NONE:
+		if now - _sign_ms > 4000:
+			for k: float in _sign_ok:
+				_sign_ok[k] = spur == Spur.NONE and _can_steer()
+		return
+	_sign_ms = now
+	_sign_n = (_sign_n + 1) % 4
+	var k: float = [1.0, 2.0, -1.0, -2.0][_sign_n]
+	if not _can_steer():
+		_sign_ok[k] = false
+	elif absf(k) > 1.5:
+		_sign_ok[k] = not _round_way(signf(k), false).is_empty()
+	else:
+		_sign_ok[k] = _free_of(_side_way(k, 1.0)) == INF or _free_of(_side_way(k, -1.0)) == INF
 
 
 ## Waved to one side. `to`: that side in the world, as the player sees it. Standing beside the car,
@@ -2149,56 +2208,391 @@ var _mouth_t := 0.0              ## s it has stood before its turning
 func wave_side(to: Vector3) -> bool:
 	to.y = 0.0
 	to = to.normalized()
+	if not _can_steer():
+		return _answer_wave(false)
 	if _turn >= 0.0:
-		var fr := [_origin, _tf, _tl]
-		var on_way := (_turn_pose(fr, minf(_turn_s + 1.5, _turn_len))[0] as Vector3) - (_turn_pose(fr, maxf(_turn_s - 1.5, 0.0))[0] as Vector3)
-		if _turn_s > 0.01:
+		if _plan_kind == Plan.ASIDE:
+			_end_plan()                  # the other side after all: from where it is
+		elif _turn_s > 0.01:
+			var fr := [_origin, _tf, _tl]
+			var on_way := (_turn_pose(fr, minf(_turn_s + 1.5, _turn_len))[0] as Vector3) - (_turn_pose(fr, maxf(_turn_s - 1.5, 0.0))[0] as Vector3)
 			return wave(on_way.dot(to) >= 0.0)
 		_turn = -1.0                 # had not set off yet
+		_drop_plan()
 		_pause = 0.0
 	if spur != Spur.NONE or absf(to.dot(_heading)) > 0.75:
 		return wave(to.dot(_heading) >= 0.0)
 	_load_frame(progress)
-	var way := signf(to.dot(_fl))
+	_plan_to = signf(to.dot(_fl))
+	_made_ready()
+	_plan_again = false
+	# forward if that is free, else back, else whichever gets further: it tries, and comes back
+	var fore := _side_way(_plan_to, 1.0)
+	var aft := _side_way(_plan_to, -1.0)
+	var a := _free_of(fore)
+	var b := _free_of(aft)
+	_set_plan(fore if a >= b else aft, Plan.ASIDE)
+	return _answer_wave(maxf(a, b) > 0.4)
+
+
+## Told to turn round to one side (`to` as in wave_side).
+func wave_turn(to: Vector3) -> bool:
+	to.y = 0.0
+	if not _can_steer() or spur != Spur.NONE or (_turn >= 0.0 and _turn_s > 0.01 and _plan_kind != Plan.ASIDE):
+		return _answer_wave(false)
+	if _turn >= 0.0 and _plan_kind == Plan.ASIDE:
+		_end_plan()
+	_turn = -1.0
+	_drop_plan()
+	_load_frame(progress)
+	_plan_to = 1.0 if to.dot(_fl) >= 0.0 else -1.0
+	_made_ready()
+	var way := _round_way(_plan_to, false)
+	if way.is_empty():
+		way = _round_way(_plan_to, true)     # only people stand in it: they will step aside
+	if way.is_empty():
+		_touch_t = 1.5
+		return _answer_wave(false)
+	_set_plan(way, Plan.ROUND)
+	return _answer_wave(true)
+
+
+## Whatever it was about, it stands and listens.
+func _made_ready() -> void:
 	_stop_backing()
 	_drop_mood()
 	_waved = 0
 	_waved_t = 0.0
 	_touch_t = 0.0
 	_keep_t = 0.0
+	_aside_t = 0.0
 	_pass = {}
 	_over = 0
 	_over_who = null
-	_goal = _dodge
 	speed = 0.0
 	_dodge_v = 0.0
-	_aside = _aside_for(way)
-	_aside_t = 15.0
-	_steering = true
-	_steer_t = 0.0
-	_steer_way = 1.0 if _side_free(1.0, way) else -1.0
-	return _answer_wave(_side_free(_steer_way, way))
 
 
-## Room for the car a little further on (`along` 1) or back (-1) and to the side `way`?
-func _side_free(along: float, way: float) -> bool:
-	for m: float in [0.6, 1.6]:
-		var fr := _frame(progress + float(direction) * along * m / Route.SAMPLE_SPACING)
-		var f: Vector3 = fr[1]
-		var l: Vector3 = fr[2]
-		var side := way * minf(m * 0.4, absf(_aside - _dodge))
-		var h := (f + l * side / (along * m)).normalized()
-		var p := (fr[0] as Vector3) + l * (lane_offset + _dodge + side)
-		if not _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + 0.3, 1.0, body_half * 2.0 + 0.2), true).is_empty():
-			return false
-		for k: float in [-0.7, 0.0, 0.7]:      # no ditch under its outer wheels
-			var w := p + l * way * half_width + h * body_half * k
-			if Landscape.ground(w.x, w.z) < (fr[0] as Vector3).y - 0.45:
+func _drop_plan() -> void:
+	_plan_kind = Plan.NONE
+	_plan_p = PackedVector3Array()
+
+
+func _set_plan(way: Array, kind: Plan) -> void:
+	_plan_p = PackedVector3Array()
+	_plan_a = PackedFloat32Array()
+	_plan_s = PackedFloat32Array()
+	_plan_w = PackedFloat32Array()
+	for w: Array in way:
+		_plan_p.append((w[0] as Vector3) + _nose(w[1]) * _rear())
+		_plan_a.append(w[1])
+		_plan_s.append(w[2])
+		_plan_w.append(w[3])
+	_plan_kind = kind
+	_plan_first = _plan_w[1]
+	_plan_blocked = 0.0
+	_turn = 0.0
+	_turn_s = 0.0
+	_turn_len = float(_plan_p.size() - 1) * DS
+	_turn_wait = 0.0
+	_undo = false
+	_undo_t = 0.0
+	_pause = 0.7
+	waiting = false
+
+
+static func _nose(a: float) -> Vector3:
+	return Vector3(-sin(a), 0.0, -cos(a))
+
+
+func _turn_of(h: Vector3) -> float:
+	return atan2(-h.x, -h.z)
+
+
+## [rear axle, way it points, front wheels, gear]: where it stands now.
+func _stands() -> Array:
+	var h := Vector3(_heading.x, 0.0, _heading.z).normalized()
+	return [_pos - h * _rear(), _turn_of(h), 0.0, 1.0]
+
+
+## DS further: the rear axle rolls where the body points, the front wheels turn it. Nothing slides.
+func _roll(w: Array, steer: float, way: float) -> Array:
+	var turn := way * tan(steer) / _base() * DS
+	return [(w[0] as Vector3) + _nose(float(w[1]) + turn * 0.5) * way * DS, float(w[1]) + turn, steer, way]
+
+
+## An S to the side `to`, straight again at its end: the wheels one way for `u` m, as far the other way, and back.
+func _side_way(to: float, way: float) -> Array:
+	_load_frame(progress)
+	var goal := _aside_for(to) - _dodge
+	var road := _turn_of(_ff)
+	var rate := 0.027 if body_half > 2.6 else 0.047      # how fast a driver turns the wheel, per DS
+	var start: Array = [_stands()]
+	# straight first, if it stands at an angle
+	var steer := 0.0
+	for _k in 80:
+		var w: Array = start[-1]
+		var off := wrapf(road - float(w[1]), -PI, PI)
+		if absf(off) < 0.03:
+			break
+		steer = move_toward(steer, clampf(way * off * 2.5, -_lock(), _lock()), rate)
+		start.append(_roll(w, steer, way))
+	goal -= ((start[-1][0] as Vector3) - (start[0][0] as Vector3)).dot(_fl) + (_nose(start[-1][1]) - _nose(start[0][1])).dot(_fl) * _rear()
+	if absf(goal) < 0.25:
+		return start if start.size() > 5 else []
+	var sg := signf(goal)
+	var lo := 1
+	var hi := 60
+	while lo < hi:
+		var mid := (lo + hi) / 2
+		var out := _s_curve(start[-1], sg, way, mid, rate)
+		if ((out[-1][0] as Vector3) - (start[-1][0] as Vector3)).dot(_fl) * sg < absf(goal):
+			lo = mid + 1
+		else:
+			hi = mid
+	start.append_array(_s_curve(start[-1], sg, way, lo, rate))
+	return start
+
+
+func _s_curve(from: Array, to: float, way: float, u: int, rate: float) -> Array:
+	var out: Array = []
+	var w := from
+	var top := minf(_lock(), rate * float(u))
+	var ramp := ceili(top / rate)
+	# the wheels over, held, back through straight, over the other way as long, and straight
+	for k in (u + ramp) * 2 + 1:
+		var half := k if k <= u + ramp else k - (u + ramp)
+		var st := minf(top, rate * float(half)) if half <= u else maxf(0.0, top - rate * float(half - u))
+		w = _roll(w, st * to * (1.0 if k <= u + ramp else -1.0), way)
+		out.append(w)
+	return out
+
+
+## m of this way that are free; INF: all of it.
+func _free_of(way: Array) -> float:
+	if way.size() < 3:
+		return 0.0
+	var k := 4
+	while k < way.size() + 3:
+		var w: Array = way[mini(k, way.size() - 1)]
+		if not _spot_free(w[0], w[1], false):
+			return float(k - 4) * DS
+		k += 4
+	return INF
+
+
+## Would it fit there, its rear axle at `rear`? No ditch and no bank under its wheels.
+func _spot_free(rear: Vector3, a: float, but_people: bool) -> bool:
+	var h := _nose(a)
+	var mid := rear + h * _rear()
+	var at := progress + (mid - _fp).dot(_ff) * float(direction) / Route.SAMPLE_SPACING
+	var i := clampi(int(at), 0, route.point_count() - 2)
+	var c := route.point(i).lerp(route.point(i + 1), clampf(at - float(i), 0.0, 1.0))
+	var l := route.right(i)
+	var half := Landscape.GRAVEL_HALF if route.surface == "gravel" else Landscape.ROAD_HALF
+	var side := Vector3(-h.z, 0.0, h.x) * half_width
+	for e: float in [-_rear(), _rear()]:
+		for sd: float in [-1.0, 1.0]:
+			var p := mid + h * e + side * sd
+			var out := absf((p - c).dot(l)) - half
+			if out > VERGE_OUT:
 				return false
+			if out > 0.0 and absf(Landscape.ground(p.x, p.z) - c.y) > 0.45:
+				return false
+	mid.y = c.y + 1.1
+	for n in _hits(Transform3D(Basis.looking_at(h, Vector3.UP), mid), Vector3(half_width * 2.0 + 0.24, 1.0, body_half * 2.0 + 0.3), true):
+		if not (but_people and n is PlayerRig):
+			return false
 	return true
 
 
-## True while it steers to the side a player showed, and while it stands there.
+## Round to the side `to`: full lock forward, the other lock back, as often as the road asks for, and away in the
+## other lane. Empty: no room.
+func _round_way(to: float, but_people: bool) -> Array:
+	_load_frame(progress)
+	# towards its own verge there is no room in front: back across the road first, if it can
+	var way := _round_from(to, -to, but_people)
+	return way if not way.is_empty() else _round_from(to, to, but_people)
+
+
+func _round_from(to: float, way: float, but_people: bool) -> Array:
+	var road := _turn_of(_ff)
+	var out: Array = [_stands()]
+	for leg in 13:
+		if way > 0.0:
+			var done := _come_round(out[-1], to, road)
+			var off := _off_lane(done[-1])
+			if off > -4.0 and off < 3.0 and _all_free(done, but_people):
+				out.append_array(done)
+				return out
+		var from := out.size()
+		var w: Array = out[-1]
+		for k in 160:
+			w = _roll(w, to * way * _lock(), way)
+			var turned := wrapf(float(w[1]) - road, -PI, PI) * to
+			if turned < -1.0:
+				turned += TAU
+			if k % 3 == 0 and not _spot_free(w[0], w[1], but_people) or turned > (1.75 if way > 0.0 else 2.8):
+				break
+			out.append(w)
+			if way < 0.0 and turned > 1.0:       # on full lock from here it comes out in its lane
+				var end := ((w[0] as Vector3) - _fp).dot(_fl) + to * _base() / tan(_lock()) * (1.0 + cos(turned))
+				if absf(end + lane_offset) < 0.3:
+					break
+		# a little short of what stopped it
+		for k in 2:
+			if out.size() > from + 1:
+				out.pop_back()
+		if out.size() - from < 2 and leg > 0:
+			return []
+		way = -way
+	return []
+
+
+## On full lock until it points down the other lane, the wheels straight by then.
+func _come_round(from: Array, to: float, road: float) -> Array:
+	var out: Array = []
+	var w := from
+	var rate := 0.027 if body_half > 2.6 else 0.047
+	var steer := _lock()
+	for k in 220:
+		var left := PI - fposmod((float(w[1]) - road) * to + 1.0, TAU) + 1.0
+		# what it still turns while the wheels come straight
+		if left <= tan(steer * 0.55) / _base() * DS * steer / rate:
+			steer = maxf(steer - rate, 0.0)
+		if steer <= 0.0:
+			break
+		w = _roll(w, steer * to, 1.0)
+		out.append(w)
+	if out.is_empty():
+		out.append(_roll(w, 0.0, 1.0))
+	return out
+
+
+## m left of the lane it wants after the turn, seen its new way.
+func _off_lane(w: Array) -> float:
+	return -(((w[0] as Vector3) + _nose(w[1]) * _rear() - _fp).dot(_fl)) - lane_offset
+
+
+func _all_free(way: Array, but_people: bool) -> bool:
+	var k := 0
+	while k < way.size() + 3:
+		var w: Array = way[mini(k, way.size() - 1)]
+		if not _spot_free(w[0], w[1], but_people):
+			return false
+		k += 4
+	return true
+
+
+## The spot of the way it is driving towards.
+func _plan_i() -> int:
+	return clampi(ceili(_turn_s / DS - 0.001) if _undo else floori(_turn_s / DS + 0.001) + 1, 1, _plan_w.size() - 1)
+
+
+func _plan_pose(at: float) -> Array:
+	var x := clampf(at / DS, 0.0, float(_plan_p.size() - 1))
+	var i := mini(int(x), _plan_p.size() - 2)
+	return [_plan_p[i].lerp(_plan_p[i + 1], x - float(i)), _nose(lerpf(_plan_a[i], _plan_a[i + 1], x - float(i)))]
+
+
+func _drive_plan(delta: float) -> void:
+	_aside_t = 0.0
+	stuck_t = 0.0 if _plan_kind == Plan.ASIDE else stuck_t
+	_blink = 2 if _plan_to > 0.0 else 1
+	var ds := -1.0 if _undo else 1.0
+	var i := _plan_i()
+	_way = _plan_w[i] * ds
+	if _pause > 0.0:                 # stands, the wheels turn
+		waiting = false
+		_pause -= delta
+		speed = 0.0
+		return
+	# as far as it goes in this gear
+	var end := i
+	while (end > 1 if _undo else end < _plan_w.size() - 1) and _plan_w[end + int(ds)] == _plan_w[i]:
+		end += int(ds)
+	var stop := float(end - 1 if _undo else end) * DS
+	var left := absf(stop - _turn_s)
+	if _looked:
+		waiting = false
+		for m: float in [0.35, 0.8]:
+			var pose := _plan_pose(_turn_s + ds * minf(m, left))
+			waiting = waiting or not _spot_free((pose[0] as Vector3) - (pose[1] as Vector3) * _rear(), _turn_of(pose[1]), false)
+	_plan_blocked = _plan_blocked + delta if waiting else 0.0
+	var top := minf(1.3 if body_half > 2.6 else 1.6, sqrt(2.0 * 1.2 * left) + 0.08)
+	speed = move_toward(speed, 0.0 if waiting else top, (9.0 if waiting else 1.4 if top > speed else 5.0) * delta)
+	_turn_s = move_toward(_turn_s, stop, speed * delta)
+	_turn = clampf(_turn_s / _turn_len, 0.0, 1.0)
+	var p: Vector3 = _plan_pose(_turn_s)[0]
+	_load_frame(progress)
+	progress = clampf(progress + (p - _fp).dot(_ff) * float(direction) / Route.SAMPLE_SPACING, float(first), float(last))
+	if waiting and _plan_blocked > (1.0 if _plan_kind == Plan.ASIDE else 12.0):
+		honk()
+		_plan_blocked = 0.0
+		_undo = not _undo            # back the way it came; blocked there too: on again
+		speed = 0.0
+		_pause = 0.5
+	elif _plan_kind == Plan.ROUND and _plan_blocked > 3.0 and _toot_t <= 0.0:
+		honk()
+	elif absf(stop - _turn_s) < 0.001:
+		speed = 0.0
+		if _undo and _turn_s <= 0.0:
+			_plan_undone()
+		elif not _undo and _turn_s >= _turn_len - 0.001:
+			_plan_there()
+		else:
+			_pause = 1.3 if body_half > 2.6 else 0.9
+
+
+## It stands where it began. The other gear once, if that is free all the way; else it waits as before.
+func _plan_undone() -> void:
+	var kind := _plan_kind
+	_end_plan()
+	if kind == Plan.ASIDE and not _plan_again and not _waved < 0:
+		_plan_again = true
+		var way := _side_way(_plan_to, -_plan_first)
+		if _free_of(way) == INF:
+			_set_plan(way, Plan.ASIDE)
+			return
+	_touch_t = 3.0
+
+
+func _plan_there() -> void:
+	var kind := _plan_kind
+	if kind == Plan.ASIDE:
+		_end_plan()
+		_aside = _dodge
+		_aside_t = 15.0
+		return
+	direction = -direction
+	_end_plan()
+	# too close to the turning on this side to get into it: the next one
+	var t := _mouth()
+	if t != null and (float(t.i - direction * Turning.LEAD) - progress) * float(direction) * Route.SAMPLE_SPACING < 10.0:
+		_next_mouth(t)
+
+
+## Out of the plan, into the lane's own bookkeeping, exactly where it stands and as it points.
+func _end_plan() -> void:
+	var pose := _plan_pose(_turn_s)
+	_drop_plan()
+	_turn = -1.0
+	_turn_at = -1.0
+	_undo = false
+	_pause = 0.0
+	_way = 1.0
+	_blink = 0
+	_load_frame(progress)
+	var h: Vector3 = pose[1]
+	_dodge = ((pose[0] as Vector3) - _fp).dot(_fl) - lane_offset
+	_slope = tan(clampf(atan2(h.dot(_fl), h.dot(_ff)), -1.2, 1.2))
+	_dodge_v = 0.0
+	_aside = _dodge
+	_goal = _dodge
+	_forget()
+
+
+## True while it stands where a player sent it.
 func _steer_aside(delta: float) -> bool:
 	_keep_t = maxf(0.0, _keep_t - delta)
 	if _aside_t <= 0.0:
@@ -2208,34 +2602,27 @@ func _steer_aside(delta: float) -> bool:
 	slowing = false
 	stuck_t = 0.0
 	_blink = 0
-	var left := _aside - _dodge
-	if absf(left) < 0.08 and absf(_slope) < 0.05 or _steer_t > 10.0:
-		_steering = false
-	var go := _steering
-	if _steering:
-		_aside_t = 15.0
-		_blink = 2 if left > 0.0 else 1
-		var way := signf(left)
-		if _looked:
-			var free := _side_free(_steer_way, way)
-			if not free and _side_free(-_steer_way, way):
-				if speed < 0.05:
-					_steer_way = -_steer_way
-			_back_ok = free
-		go = _back_ok
-		_steer_t = 0.0 if go else _steer_t + delta
-	_way = _steer_way
-	speed = move_toward(speed, 1.6 if go else 0.0, (1.4 if go else 5.0) * delta)
-	progress += float(direction) * _steer_way * speed * delta / Route.SAMPLE_SPACING
-	progress = clampf(progress, float(first), float(last))
-	var most := speed * 0.4
-	_dodge_v = clampf(move_toward(_dodge_v, clampf(left * 1.3, -most, most), 1.5 * delta), -most, most)
-	_dodge += _dodge_v * delta
-	if speed > 0.2:
-		_slope = move_toward(_slope, _dodge_v / speed * _steer_way, 0.7 * delta)
 	_goal = _aside
-	if _aside_t <= 0.0 or not _steering:
-		_way = 1.0
+	speed = 0.0
+	return true
+
+
+## The turning after `t` on its road becomes the one it drives to. False: there is none.
+func _next_mouth(t: Turning) -> bool:
+	var next: Turning = null
+	if traffic == null:
+		return false
+	for n: Turning in traffic.turnings.values():
+		if n.road == route and (n.i - t.i) * direction > 20 and (next == null or (n.i - next.i) * direction < 0):
+			next = n
+	if next == null:
+		return false
+	ends[1 if direction > 0 else 0] = next
+	if direction > 0:
+		last = next.i
+	else:
+		first = next.i
+	_turn_at = -1.0
 	return true
 
 
@@ -2274,25 +2661,15 @@ func _mouth_wait(delta: float, left_m: float) -> bool:
 	_mouth_t += delta
 	if _mouth_t < (3.0 if told() and _waved > 0 else 20.0) or traffic == null:
 		return false
-	var next: Turning = null
-	for n: Turning in traffic.turnings.values():
-		if n.road == route and (n.i - t.i) * direction > 20 and (next == null or (n.i - next.i) * direction < 0):
-			next = n
 	_mouth_t = 0.0
 	_gap_t = 0.0
 	_blink = 0
-	if next == null:
+	if not _next_mouth(t):
 		if left_m < 3.0 and not _blocked(3.0):
 			_start_turn()                # nowhere further on: it turns round instead
 			return true
 		return false
 	print("[traffic] %s gives up waiting for its turning, drives on" % name)
-	ends[1 if direction > 0 else 0] = next
-	if direction > 0:
-		last = next.i
-	else:
-		first = next.i
-	_turn_at = -1.0
 	return true
 
 
@@ -2353,6 +2730,9 @@ func _turn_further() -> bool:
 
 func _drive_turn(delta: float) -> void:
 	slowing = false
+	if not _plan_p.is_empty():
+		_drive_plan(delta)
+		return
 	if _pause > 0.0:
 		waiting = false
 		_pause -= delta
@@ -2680,7 +3060,9 @@ func _show_brakes(on: bool) -> void:
 		for m in _tails:
 			m.material_overlay = _brake_mat if on else null
 	var steer := 0.0
-	if _turn >= 0.0:
+	if _turn >= 0.0 and not _plan_p.is_empty():
+		steer = _plan_s[_plan_i()]
+	elif _turn >= 0.0:
 		steer = -0.5
 		if _turn_s >= _legs[0].x - 0.001 and _turn_s < _legs[0].x + _legs[1].x - 0.001:
 			steer = 0.5
