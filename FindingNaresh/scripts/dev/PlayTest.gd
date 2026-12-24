@@ -15488,6 +15488,135 @@ func t_l5_sideroads() -> void:
 	c_away()
 
 
+## The knot at the side road (List 6, point 9): one player on foot, real keys, waves it loose. No two cars ever
+## overlap, the lane is free afterwards. Then once more with nobody helping: they sort it out themselves.
+func t_l6_jamgame() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var j := tr.jam
+	tr.flow = false
+	c_away()
+	await wait(0.5)
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(false)
+	var worst := [INF, ""]
+	var watch := func() -> void:
+		for a in j.cars.size():
+			for b in range(a + 1, j.cars.size()):
+				var p := j.cars[a]
+				var q := j.cars[b]
+				if p.active and q.active and p.visible and q.visible:
+					var g := JunctionJam.gap_of(JunctionJam.box_of(p), JunctionJam.box_of(q))
+					if g < float(worst[0]):
+						worst[0] = g
+						worst[1] = "%s and %s" % [p.who, q.who]
+	j.start_now()
+	get_tree().physics_frame.connect(watch)
+	# from the van, coming up to it, then standing behind the lorry
+	var c := camper()
+	await seat_p1_driver()
+	for row in [[-60.0, "far"], [-20.0, "near"]]:
+		var at := j.spot(float(row[0]), 2.4)
+		var f := j.spot(float(row[0]) + 4.0, 2.4) - at
+		c.freeze = false
+		c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), at + Vector3.UP * 0.8)
+		c.linear_velocity = Vector3.ZERO
+		c.set_parking_brake(true)
+		c.snap_visuals()
+		c.reset_physics_interpolation()
+		await wait(1.0)
+		await shot("l6_jam_van_" + String(row[1]))
+	await tap(KEY_E)
+	await wait(0.4)
+	check(p1().seat == null, "P1 gets out behind the lorry")
+	await place_player(p2(), j.spot(-9.0, 7.5) + Vector3.UP * 0.4, 0.0)
+	await look_at_point(p2(), j.spot(3.0, 0.0) + Vector3.UP)
+	var pick := j.car("pickup")
+	var hatch := j.car("hatch")
+	var estate := j.car("estate")
+	var lorry := j.car("lorry")
+	# the pickup on the wrong side: he does not move for a wave alone
+	await _jam_walk(j, 0.0, 4.9)
+	await look_at_point(p1(), pick._pos + pick._heading * 1.7 + Vector3.UP * 0.8)
+	await wait(0.2)
+	log_line("the prompt: " + p1().prompt_text)
+	check(p1().prompt_text.contains("Back") and p1().prompt_text.contains("Stop"), "the looked-at car offers the waves")
+	await shot("l6_jam_foot")
+	var s0 := pick._line_s
+	await tap(KEY_E, 0.6)
+	await shot("l6_jam_back")
+	await wait(1.0)
+	check(absf(pick._line_s - s0) < 0.3, "the arrogant one does not move for a wave alone")
+	# a knock on his bonnet, then again
+	await _jam_walk(j, -0.3, 3.6)
+	await look_at_point(p1(), pick._pos + pick._heading * 1.9 + Vector3.UP * 0.9)
+	await tap(KEY_G)
+	await wait(0.4)
+	check(pick.knocked > 0.0, "the head on his bonnet: he noticed")
+	await tap(KEY_E, 0.6)
+	check(await _jam_until(func() -> bool: return pick._line_s < JunctionJam.SLOT + 0.6, 16.0), "now he backs all the way behind the queue (%.1f m to go)" % (pick._line_s - JunctionJam.SLOT))
+	# the hatch out of the side road
+	await _jam_walk(j, 1.8, 3.8)
+	await look_at_point(p1(), hatch._pos + hatch._heading * 1.2 + Vector3.UP * 0.8)
+	await wait(0.1)
+	await tap(KEY_E)
+	await shot("l6_jam_on")
+	check(await _jam_until(func() -> bool: return hatch._line_s > hatch.start + 6.0, 10.0), "the hatch comes out, late (%.1f m)" % (hatch._line_s - hatch.start))
+	# hold the pushy estate with one hand, wave the lorry in with the other
+	await _jam_walk(j, 1.6, 0.6)
+	await look_at_point(p1(), estate._pos + estate._heading * 2.1 + Vector3.UP * 0.8)
+	await wait(0.1)
+	await tap(KEY_T)
+	await wait(0.5)
+	check(estate.held_by == p1(), "a raised hand holds the estate")
+	await shot("l6_jam_hold")
+	await look_at_point(p1(), lorry._pos + lorry._heading * 2.6 + Vector3.UP * 1.2)
+	await wait(0.2)
+	await tap(KEY_E)
+	var e0 := estate._line_s
+	check(await _jam_until(func() -> bool: return not lorry.knot, 25.0), "the lorry turns into the side road (%.1f m)" % (lorry._line_s - lorry.start))
+	check(absf(estate._line_s - e0) < 0.3, "and the estate waited for the hand")
+	await look_at_point(p1(), estate._pos + estate._heading * 2.1 + Vector3.UP * 0.8)
+	await tap(KEY_E)
+	await _jam_walk(j, 2.0, 6.5)
+	check(await _jam_until(func() -> bool: return j.knotted() == 0, 45.0), "the rest drive off by themselves (%d still there)" % j.knotted())
+	await shot("l6_jam_free")
+	check(float(worst[0]) > 0.0, "no two cars overlapped (closest %.2f m, %s)" % worst)
+	var lane := true
+	for x in range(-14, 26, 2):
+		for o in j.cars:
+			if o.active and JunctionJam.gap_of(JunctionJam.box_of(o), [Vector2(j.spot(x, 2.4).x, j.spot(x, 2.4).z), Vector2(1, 0), 1.2, 1.2]) < 0.0 and o.speed < 1.0:
+				lane = false
+	check(lane, "the van's lane is free")
+	# nobody helps: they get out of it by themselves
+	c_away()
+	await place_player(p1(), j.spot(2.0, 9.0) + Vector3.UP * 0.4, 0.0)
+	worst[0] = INF
+	j.start_now()
+	j.idle = JunctionJam.WAIT_ALL
+	check(await _jam_until(func() -> bool: return j.knotted() == 0, 120.0), "left alone they sort it out (%d still there)" % j.knotted())
+	check(float(worst[0]) > 0.0, "and again nothing overlapped (closest %.2f m, %s)" % worst)
+	get_tree().physics_frame.disconnect(watch)
+	j.clear_away()
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
+	tr.flow = true
+	c_away()
+
+
+func _jam_walk(j: JunctionJam, x: float, y: float) -> void:
+	await walk_to(p1(), j.spot(x, y), "jam spot", 0.35, 12.0)
+
+
+func _jam_until(done: Callable, secs: float) -> bool:
+	var t0 := clk()
+	while el_ms(t0) < secs * 1000.0:
+		if done.call():
+			return true
+		await wait(0.1)
+	return done.call()
+
+
 ## A van that stands on the lane, straight, askew, or half on the verge: whoever comes up behind it stops or goes
 ## round it (2026-12-23: a fast one drove into the van standing on its bare hub, at 60 km/h).
 func t_l5_standing() -> void:

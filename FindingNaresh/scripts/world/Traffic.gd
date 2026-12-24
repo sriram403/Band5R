@@ -15,6 +15,7 @@ const MINDS := [
 ]
 
 var turnings := {}               ## name -> Turning
+var jam: JunctionJam             ## the knot at a side road that the players clear
 var station := Vector3.INF
 var visiting := false            ## the van stands at the station: no cars buzzing past
 var last_out := 0.0              ## s since a car last came out beside it
@@ -65,6 +66,7 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			car.mind = MINDS[temper][car.look % MINDS[temper].size()]
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
+	JunctionJam.open(t)
 	return t
 
 

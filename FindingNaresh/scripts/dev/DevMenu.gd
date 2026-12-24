@@ -511,6 +511,8 @@ func _rows_for(t: int) -> Array:
 			for k in PUZZLES.size():
 				var e := _puzzle(k)
 				rows.append(_row("%2d. %s" % [k + 1, e[0]], "puzzle", k, _about("%d. %s" % [k + 1, e[0]], e[3])))
+			rows.append(_row("The traffic jam", "jam", null, _about("The traffic jam",
+				"Five cars stuck at a side road after Town Fuel. Get out and wave them back, on, or hold them.\n\nYou start in the van, just before it.")))
 			rows.append(_header("Playing alone"))
 			rows.append(_row("TAB keeps your hold: %s" % ("on" if boot.keep_holding else "off"), "keep_holding", null,
 				_about("Playing alone", "TAB swaps players. When this is on, the player you leave keeps holding what they held, and their screen says HOLDING. TAB back and let go to release.")))
@@ -660,6 +662,16 @@ func run(action: String, arg = null) -> void:
 			_clear_messages()
 		"puzzle":
 			_note = play_puzzle(int(arg))
+			_clear_messages()
+		"jam":
+			var j: JunctionJam = boot.builder.traffic.jam
+			_let_go_all()
+			j.start_now()
+			var there := j.from_van()
+			van_to(there.origin, there.basis.get_euler().y)
+			c.repair_all()
+			_seat_both()
+			_note = "The road is jammed ahead."
 			_clear_messages()
 		"keep_holding":
 			boot.keep_holding = not boot.keep_holding

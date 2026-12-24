@@ -1,0 +1,839 @@
+class_name JunctionJam
+extends Node
+
+## The knot at a side road (the user, 2026-12-24: "whenever there is a traffic jam in a junction, I should be able
+## to get out of the vehicle and clear the traffic"). Five cars of its own stand nosed into each other from three
+## sides where the lane meets the turning `AT`; the players get out and wave the drivers back, on, or hold them.
+##
+## Seen from above, x along the lane, y to its left (the players come from the left):
+##   lorry   from the west, wants to turn right into the side road, its nose over the middle
+##   hatch   out of the side road, wants east, stuck between the lorry and the pickup
+##   estate  going west, its nose at the hatch; van close behind it
+##   pickup  overtook those two and now stands on the wrong side, facing the players
+## Shortest way out: pickup back behind the queue, hatch out, lorry in, the rest go (searched on paper over all
+## 5478 positions; none is a dead end). The estate pushes into any gap that opens, so somebody has to hold it.
+##
+## Drivers (`TrafficCar.Mind`): passive does as told; careful only drives when all the way is clear; careless
+## comes late and goes too far; arrogant wants somebody holding another car, or a knock on the bonnet; aggressive
+## pushes on by itself, and backs only while another one is held.
+
+const AT := "town_end"
+const LEN := 0.5                  ## Turning.STEP: m between two points of a line
+const WAIT_ALL := 240.0           ## s with nobody helping until they sort it out by themselves
+const STUCK := 50.0               ## s without anybody getting anywhere: one gives way
+const AGAIN := 900.0              ## s before another one may form
+const CHANCE := 0.4               ## and then only on some drives past
+const REMEMBER := 14.0            ## s a held driver waits after you turned away
+const REACH := 6.5                ## m from the nose within which a raised hand counts
+const SLOT := 33.0                ## m along the pickup's line where it is back behind the queue
+const TAP := 0.35                 ## s; E held longer than this means "back"
+
+enum { NONE, ON, BACK }
+
+var traffic: Traffic
+var turning: Turning
+var cars: Array[Car] = []
+var on := false                   ## a knot stands there now
+var calm := false                 ## they sort it out by themselves
+var auto := false                 ## forms by itself. OFF until a test run has shown it solved (then: true)
+var times := 0                    ## how many so far
+var idle := 0.0                   ## s since anybody helped
+var stuck := 0.0                  ## s since a car last got anywhere
+var rest := 0.0
+var _look_t := 0.0
+var _met := false                 ## the dice were thrown for this drive past
+var _press := {}                  ## player -> [car, s held, done]
+var _hands := {}                  ## player -> {"arm", "t", "kind", "car"}
+var _step_t := 0.0
+
+
+## One of the five. Once out of the knot it is an ordinary car until nobody sees it.
+class Car extends TrafficCar:
+	var jam: JunctionJam
+	var knot := false
+	var kind := "hatch"
+	var paint_no := 0
+	var who := ""
+	var start := 0.0               ## m along its line where it stands in the knot
+	var out_at := 0.0              ## m along its line where it is out of the knot
+	var back_to := 0.0             ## m along its line, as far as it backs
+	var lines: Array[PackedVector3Array] = []
+	var merging := false           ## the pickup: behind the queue, on its way back in
+	var order := NONE              ## what it does now
+	var late := 0.0                ## s until a careless one has understood
+	var next := NONE
+	var until := 0.0               ## backs as far as this
+	var gap_m := 0.0               ## m it can go
+	var order_t := 0.0             ## s it has not got on with it
+	var held_t := 0.0              ## s it still waits for a raised hand
+	var held_by: PlayerRig
+	var knocked := 0.0             ## s its driver still minds the knock on the bonnet
+	var clear_t := 0.0             ## s the whole way has been clear
+	var room_t := 0.0              ## s there has been a gap in front
+	var toot_in := 3.0
+	var arm: Node3D
+	var arm_t := 0.0
+	var arm_yes := false
+	var at_blocker: Node3D
+
+	func _build() -> void:
+		_paint = PAINT[paint_no]
+		var size := build_body(self, kind, _paint)
+		mass_kg = 1250.0 if size.z < 4.8 else 3500.0
+		body_half = size.z * 0.5
+		half_width = size.x * 0.5
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		cs.shape = box
+		cs.position = Vector3(0, size.y * 0.5, 0)
+		add_child(cs)
+
+	func _ready() -> void:
+		super()
+		# the driver leans out of the right-hand window (after super: it joins what is there into the body)
+		var eye := Vector3(half_width + 0.02, 1.24, -0.05)
+		if kind == "truck":
+			eye = Vector3(half_width + 0.04, 1.95, -body_half + 0.78)
+		elif kind == "van":
+			eye = Vector3(half_width + 0.02, 1.62, -body_half + 1.75)
+		var man := Node3D.new()
+		man.name = "Driver"
+		man.position = eye
+		add_child(man)
+		var skin := ToonMat.make(Color(0.80, 0.62, 0.48))
+		var dark := ToonMat.make(Color(0.12, 0.12, 0.13))
+		var coat := ToonMat.make(Color(0.86, 0.86, 0.88) if paint_no != 0 else Color(0.25, 0.25, 0.28))
+		man.add_child(Build.sphere(0.13, skin, Vector3(0.03, 0.10, 0), Vector3(1, 1.15, 1), "Face"))
+		man.add_child(Build.sphere(0.138, dark, Vector3(0.02, 0.15, 0.03), Vector3(1, 0.9, 1), "Hair"))
+		man.add_child(Build.box(Vector3(0.22, 0.16, 0.34), coat, Vector3(-0.04, -0.12, 0), Vector3.ZERO, "Shoulder"))
+		arm = Node3D.new()
+		arm.name = "Arm"
+		arm.position = Vector3(0.08, -0.08, -0.06)
+		man.add_child(arm)
+		arm.add_child(Build.box(Vector3(0.09, 0.09, 0.50), coat, Vector3(0, 0, -0.27), Vector3.ZERO, "Sleeve"))
+		arm.add_child(Build.sphere(0.065, skin, Vector3(0, 0, -0.56), Vector3.ONE, "Hand"))
+
+	func _drive_spur(delta: float) -> void:
+		if knot:
+			jam._drive(self, delta)
+		else:
+			super(delta)
+
+
+# --- setting it up
+
+static func open(t: Traffic) -> void:
+	if not t.turnings.has(AT) or not t.turnings.has("mill") or not t.turnings.has("home"):
+		return
+	var j := JunctionJam.new()
+	j.name = "JunctionJam"
+	j.traffic = t
+	j.turning = t.turnings[AT]
+	j.process_physics_priority = 20       # after the cars and the players
+	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
+			j.auto = false
+	t.jam = j
+	t.add_child(j)
+	j._make()
+
+
+func _make() -> void:
+	var into := turning.line(1, true)
+	var out := turning.line(1, false)
+	var end := float(out.size() - 1) * LEN
+	var wrong := _along(func(_x: float) -> float: return 2.5)
+	var tuck := _along(func(x: float) -> float: return lerpf(-2.4, 2.5, smoothstep(9.0, 24.0, x)))
+	var west := _along(func(_x: float) -> float: return -2.4)
+	#            who       kind      paint mind                            way start       out    back  lines
+	for row in [["lorry", "truck", 4, TrafficCar.Mind.CAREFUL, 1, 23.5, 45.0, 3.0, [into]],
+			["hatch", "hatch", 0, TrafficCar.Mind.CARELESS, 1, end - 26.0, end - 11.0, 7.0, [out]],
+			["estate", "estate", 3, TrafficCar.Mind.AGGRESSIVE, -1, 54.5, 74.0, 4.5, [west]],
+			["van", "van", 2, TrafficCar.Mind.PASSIVE, -1, 48.9, 74.0, 4.5, [west]],
+			["pickup", "pickup", 1, TrafficCar.Mind.ARROGANT, -1, 57.0, 74.0, 24.0, [wrong, tuck]]]:
+		var c := Car.new()
+		c.jam = self
+		c.name = "Jam_" + String(row[0])
+		c.who = row[0]
+		c.kind = row[1]
+		c.paint_no = row[2]
+		c.mind = row[3]
+		c.start = row[5]
+		c.out_at = row[6]
+		c.back_to = c.start - float(row[7])
+		for l in row[8]:
+			c.lines.append(l)
+		c.traffic = traffic
+		c.configure(turning.road, 12, turning.road.point_count() - 12, turning.i, row[4])
+		c.set_temper(TrafficCar.Temper.NORMAL)
+		add_child(c)
+		c.set_meta("prompt", "Wave")
+		c.set_meta("prompt_fn", _prompt.bind(c))
+		c.set_meta("callback", _pressed.bind(c))
+		c.set_active(false)
+		cars.append(c)
+
+
+## A line going west along the lane: x from 60 to -40, `side` m left of the middle as you go east.
+func _along(side: Callable) -> PackedVector3Array:
+	var l := PackedVector3Array()
+	for k in 201:
+		var x := 60.0 - float(k) * LEN
+		l.append(spot(x, side.call(x)))
+	return l
+
+
+## A point of the junction: x m on along the lane, y m to its left.
+func spot(x: float, y: float) -> Vector3:
+	var r := turning.road
+	var at := float(turning.i) + x / Route.SAMPLE_SPACING
+	var i := clampi(floori(at), 0, r.point_count() - 2)
+	var p := r.point(i).lerp(r.point(i + 1), at - float(i)) - r.right(i).lerp(r.right(i + 1), at - float(i)).normalized() * y
+	p.y = turning._height(p)
+	return p
+
+
+## The knot stands there from now on, whoever looks (tests, the test menu; else `_try`).
+func start_now() -> void:
+	clear_away()
+	on = true
+	calm = false
+	idle = 0.0
+	stuck = 0.0
+	times += 1
+	_met = true
+	for e in traffic.entries:            # whoever was just there is somewhere else
+		var o: TrafficCar = e["car"]
+		if o.active and o.route == turning.road and (o._at == turning or absf(o.progress - float(turning.i)) < 40.0):
+			o.put_away(traffic.turnings["home"], 4.0)
+	for c in cars:
+		c.knot = true
+		c.jam_hold = true
+		c.set_active(true)
+		c.spur = TrafficCar.Spur.LEAVING
+		c._at = turning
+		c.merging = false
+		c._line = c.lines[0]
+		c._line_s = c.start
+		c._line_end = float(c._line.size() - 1) * LEN
+		c.speed = 0.0
+		c.order = NONE
+		c.next = NONE
+		c.late = 0.0
+		c.held_t = 0.0
+		c.held_by = null
+		c.knocked = 0.0
+		c.clear_t = 0.0
+		c.room_t = 0.0
+		c.arm_t = 0.0
+		c.toot_in = randf_range(0.5, 5.0)
+		c._touch_t = 0.0
+		c._turn = -1.0
+		c.wreck = TrafficCar.Wreck.NONE
+		c._show(true)
+		c.set_meta("on_headbutt", _knock.bind(c))
+		c._position_on_road()
+		c.reset_physics_interpolation()
+	print("[jam] a knot at %s" % AT)
+
+
+## All five gone at once: only where nobody looks, or before a new one.
+func clear_away() -> void:
+	for c in cars:
+		_store(c)
+	if turning.moving is Car:
+		turning.moving = null
+	on = false
+
+
+func _store(c: Car) -> void:
+	c.knot = false
+	c.jam_hold = false
+	turning.parked.erase(c)
+	if c._at != null:
+		c._at.parked.erase(c)
+		if c._at.moving == c:
+			c._at.moving = null
+	c._heal()
+	c.wreck = TrafficCar.Wreck.NONE
+	c.spur = TrafficCar.Spur.NONE
+	c.set_active(false)
+
+
+func knotted() -> int:
+	var n := 0
+	for c in cars:
+		n += 1 if c.knot else 0
+	return n
+
+
+func car(who: String) -> Car:
+	for c in cars:
+		if c.who == who:
+			return c
+	return null
+
+
+## Does one form now? When the van drives up, far off, and nobody can see the place.
+func _try(van: Camper) -> void:
+	if van.driver == null:
+		return
+	var n := turning.road.nearest(van.global_position.x, van.global_position.z)
+	if int(n["index"]) < 0 or float(n["dist"]) > 9.0:
+		return
+	var x := float(int(n["index"]) - turning.i) * Route.SAMPLE_SPACING
+	if absf(x) > 640.0 or absf(x) < 60.0:
+		_met = false
+		return
+	# the first one on the drive on from Town Fuel, whatever happens
+	var first := times == 0 and x < 0.0 and int(n["index"]) > 195
+	if absf(x) < 160.0 or (_met and not first) or rest > 0.0 or (times == 0 and not first):
+		return
+	if van.linear_velocity.dot(turning.road.forward(int(n["index"]))) * -signf(x) < 3.0:
+		return
+	if not first and randf() > CHANCE:
+		_met = true
+		return
+	var eyes := traffic._eyes(van)
+	for q in [Vector2(0, 0), Vector2(11, -2), Vector2(4, 3), Vector2(-5, 1), Vector2(1, -9)]:
+		if not traffic._hidden(spot(q.x, q.y), eyes, 150.0):
+			return
+	for e in traffic.entries:             # those near it must be out of sight as well: they are moved
+		var o: TrafficCar = e["car"]
+		if o.active and o.visible and o.route == turning.road and (o._at == turning or absf(o.progress - float(turning.i)) < 40.0):
+			if not traffic._hidden(o._pos, eyes, 100.0):
+				return
+	start_now()
+
+
+# --- every tick
+
+func _physics_process(delta: float) -> void:
+	rest -= delta
+	if not on:
+		_look_t -= delta
+		if _look_t <= 0.0:
+			_look_t = 0.5
+			var van := get_tree().get_first_node_in_group("camper") as Camper
+			if auto and van != null and traffic.density > 0.3 and traffic.flow:
+				_try(van)
+			_tidy()
+		_hands_tick(delta)
+		return
+	_hands_tick(delta)
+	for c in cars:
+		if c.knot:
+			_mood(c, delta)
+	# the side road is taken by whoever is in its mouth
+	var hatch := car("hatch")
+	var lorry := car("lorry")
+	if hatch.knot and hatch._line_s < hatch.out_at - 5.0:
+		turning.moving = hatch
+	elif lorry.knot:
+		turning.moving = lorry
+	elif turning.moving == hatch:
+		turning.moving = null
+	var near := cars[0]._anyone_within(120.0)
+	idle += delta if near else 0.0
+	stuck += delta if near else 0.0
+	if not calm and idle > WAIT_ALL:
+		calm = true
+		print("[jam] nobody helps: they sort it out")
+	_step_t -= delta
+	if _step_t <= 0.0:
+		_step_t = 1.0
+		if calm or stuck > STUCK:
+			_give_way()
+		_tidy()
+	if not near and not cars[0]._anyone_within(700.0):
+		clear_away()                      # everybody left: gone when they come back
+		rest = AGAIN
+	elif knotted() == 0:
+		on = false
+		rest = AGAIN
+		print("[jam] the lane is free")
+
+
+## Those out of the knot drive on until nobody can see them.
+func _tidy() -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	for c in cars:
+		if c.active and not c.knot and ((c.spur == TrafficCar.Spur.AWAY and not c.visible)
+				or (van != null and not c._anyone_within(250.0) and traffic._hidden(c._pos, traffic._eyes(van), 250.0))):
+			_store(c)
+
+
+## What the driver wants by himself.
+func _mood(c: Car, delta: float) -> void:
+	c.knocked -= delta
+	if c.late > 0.0:
+		c.late -= delta
+		if c.late <= 0.0:
+			_go(c, c.next)
+	if c.held_t > 0.0:
+		var by := c.held_by
+		var stands: bool = by != null and is_instance_valid(by) and by.seat == null and by.knocked_t <= 0.0 \
+			and _hands.get(by, {}).get("car") == c and by.global_position.distance_to(_nose(c)) < REACH
+		if not stands:
+			c.held_t -= delta
+			if c.held_t <= 0.0:
+				c.held_by = null
+	var stop := c.speed < 0.05
+	c.arm_t = maxf(0.0, c.arm_t - delta)
+	_arm(c, delta)
+	if not c._looked:
+		return
+	var dt := TrafficCar.LOOK_EVERY
+	var through := _clear(c)
+	c.clear_t = c.clear_t + dt if through else 0.0
+	var gap := _free(c, 1, 3.0, true)
+	c.room_t = c.room_t + dt if gap > 1.2 and stop else 0.0
+	if stop and not through and c.arm_t <= 0.0:
+		c.toot_in -= dt
+		if c.toot_in <= 0.0 and c._anyone_within(90.0):
+			c.toot_in = {TrafficCar.Mind.PASSIVE: 30.0, TrafficCar.Mind.CAREFUL: 22.0, TrafficCar.Mind.CARELESS: 17.0,
+				TrafficCar.Mind.ARROGANT: 10.0, TrafficCar.Mind.AGGRESSIVE: 7.0}[c.mind] * randf_range(0.7, 1.3)
+			c.honk()
+	if c.held_t > 0.0 or c.order != NONE or c.late > 0.0 or calm:
+		return
+	# a clear way out: sooner or later they see it themselves
+	var patience: float = {TrafficCar.Mind.PASSIVE: 14.0, TrafficCar.Mind.CAREFUL: 10.0, TrafficCar.Mind.CARELESS: 25.0,
+		TrafficCar.Mind.ARROGANT: 3.0, TrafficCar.Mind.AGGRESSIVE: 1.5}[c.mind]
+	if c._line_s > c.start + 4.0:
+		patience = 1.5                    # once under way nobody needs telling
+	if c.clear_t > patience:
+		_go(c, ON)
+	elif c.mind == TrafficCar.Mind.AGGRESSIVE and c.room_t > 4.0:
+		_go(c, ON)                        # into any gap, and closes the knot again
+		c.honk()
+	elif c.mind == TrafficCar.Mind.ARROGANT and c._line_s < c.start - 6.0 and c.room_t > 10.0:
+		_go(c, ON)                        # he waited long enough behind the others
+
+
+func _nose(c: Car) -> Vector3:
+	return c._pos + c._heading * c.body_half
+
+
+func _go(c: Car, what: int) -> void:
+	c.next = NONE
+	c.late = 0.0
+	c.order = what
+	if what == BACK:
+		c.until = c.back_to
+		if c.who != "pickup":
+			c.until = maxf(c.back_to, c._line_s - (4.5 if c.mind == TrafficCar.Mind.CARELESS else 3.0))
+	elif what == ON and c.who == "pickup" and c._line_s < SLOT + 2.0:
+		# behind the queue he picks his way: back in if he can, else up the wrong side once more
+		c.merging = true
+		c._line = c.lines[1]
+		if not _clear(c):
+			c.merging = false
+			c._line = c.lines[0]
+	c.gap_m = 0.0
+	c.order_t = 0.0
+	c._look_t = 0.0
+
+
+## Drives along its line, only as far as there is room.
+func _drive(c: Car, delta: float) -> void:
+	c._touch_t = maxf(0.0, c._touch_t - delta)
+	var way := 1 if c.order == ON else -1
+	if c._looked and c.order != NONE:
+		c.gap_m = _free(c, way, 4.0, false)
+	var top := 0.0
+	if c.order == ON and (c.held_t <= 0.0 or calm):
+		top = 3.4 if c.clear_t > 0.0 else 1.9
+	elif c.order == BACK:
+		top = 2.8 if c.who == "pickup" else 1.6
+	if c.order != NONE and float(way) * c._way < 0.0 and c.speed > 0.05:
+		top = 0.0                         # stops before it changes gear
+	elif c.order != NONE:
+		c._way = float(way)
+	if c._touch_t > 0.0:
+		top = 0.0
+	top = minf(top, sqrt(3.0 * maxf(0.0, c.gap_m - 0.08)))
+	c.speed = move_toward(c.speed, top, (6.0 if top < c.speed else 1.4) * delta)
+	var step := c.speed * delta
+	c._line_s += step * c._way
+	c.gap_m -= step
+	if step > 0.004:
+		stuck = 0.0
+	c.waiting = c.speed < 0.05
+	c.order_t = c.order_t + delta if c.waiting else 0.0
+	var there := c.order == BACK and c._line_s < c.until + 0.15
+	if c.order != NONE and (there or c.order_t > (5.0 if c.order == ON else 2.0)):
+		c.order = NONE                    # as far as it goes (told to come on, he waits until you step aside)
+	if c.who == "pickup" and c.order == NONE and c._line_s < SLOT + 2.0:
+		c.merging = false
+		c._line = c.lines[1]              # behind the queue: both his ways start here
+	var i := turning.i
+	c.progress = clampf(float(i) + (c._pos - c.route.point(i)).dot(c.route.forward(i)) / Route.SAMPLE_SPACING, 0.0, float(c.route.point_count() - 2))
+	c._slope = clampf(c._heading.signed_angle_to((c._line_point(c._line, c._line_s + 3.0) - c._line_point(c._line, c._line_s)).normalized(), Vector3.UP) * 1.6, -0.8, 0.8)
+	c._blink = {"lorry": 1, "hatch": 2, "pickup": 2 if c.merging else 0}.get(c.who, 0)
+	if c._line_s >= c.out_at:
+		_release(c)
+
+
+## As far as it may go on: the hatch leaves room for the pickup to come in in front of it.
+func _limit(c: Car) -> float:
+	if c.who == "hatch" and car("pickup").knot:
+		return c.out_at - 6.0
+	return c.out_at + 2.0
+
+
+# --- room: cars as boxes seen from above
+
+func _box(c: Car, s: float) -> Array:
+	var fore := c._line_point(c._line, s + c.body_half * 0.6)
+	var aft := c._line_point(c._line, s - c.body_half * 0.6)
+	return [Vector2(fore.x + aft.x, fore.z + aft.z) * 0.5, Vector2(fore.x - aft.x, fore.z - aft.z).normalized(), c.body_half, c.half_width]
+
+
+static func box_of(n: Node3D) -> Array:
+	if n is Camper:
+		var f := -n.global_basis.z
+		var mid := n.global_position + f * TrafficCar.VAN_MID
+		return [Vector2(mid.x, mid.z), Vector2(f.x, f.z).normalized(), TrafficCar.VAN_HALF, 1.12]
+	if n is TrafficCar:
+		var o := n as TrafficCar
+		return [Vector2(o._pos.x, o._pos.z), Vector2(o._heading.x, o._heading.z).normalized(), o.body_half, o.half_width]
+	return [Vector2(n.global_position.x, n.global_position.z), Vector2(1, 0), 0.35, 0.35]
+
+
+## Metres between two boxes, below 0 when they overlap.
+static func gap_of(a: Array, b: Array) -> float:
+	var d: Vector2 = b[0] - a[0]
+	var best := -INF
+	for ax: Vector2 in [a[1], (a[1] as Vector2).orthogonal(), b[1], (b[1] as Vector2).orthogonal()]:
+		var r := 0.0
+		for o in [a, b]:
+			r += float(o[2]) * absf((o[1] as Vector2).dot(ax)) + float(o[3]) * absf((o[1] as Vector2).orthogonal().dot(ax))
+		best = maxf(best, absf(d.dot(ax)) - r)
+	return best
+
+
+func _others(c: Car, people: bool) -> Array:
+	var out := []
+	for o in TrafficCar._all:
+		if o != c and o.active and o.visible and o._pos.distance_squared_to(c._pos) < 2500.0:
+			out.append(box_of(o))
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van != null and van.global_position.distance_squared_to(c._pos) < 2500.0:
+		out.append(box_of(van))
+	if people:
+		for p in get_tree().get_nodes_in_group("player"):
+			if (p as PlayerRig).seat == null and (p as Node3D).global_position.distance_squared_to(c._pos) < 400.0:
+				out.append(box_of(p))
+	return out
+
+
+## How far it can go on (`way` 1) or back (-1) from where it stands, at most `upto` m.
+func _free(c: Car, way: int, upto: float, look_only: bool) -> float:
+	var most := (_limit(c) - c._line_s) if way > 0 else (c._line_s - (c.back_to if look_only else c.until))
+	upto = minf(upto, most)
+	var near := 0.12 if c.mind == TrafficCar.Mind.CARELESS else 0.28
+	var others := _others(c, not look_only)
+	var m := 0.0
+	while m < upto:
+		var b := _box(c, c._line_s + float(way) * (m + 0.25))
+		for o in others:
+			if gap_of(b, o) < near and gap_of(b, o) < gap_of(_box(c, c._line_s), o):
+				return m
+		m += 0.25
+	if not look_only and upto > 0.0:
+		# anything else that stands there: a crate, a post
+		var fore := c._pos + c._heading * float(way) * (c.body_half + 0.35) + Vector3.UP * 1.1
+		for n in c._hits(Transform3D(Basis.looking_at(c._heading, Vector3.UP), fore), Vector3(c.half_width * 1.8, 1.0, 0.6), true):
+			if not (n is TrafficCar or n is Camper or n is PlayerRig):
+				return 0.0
+	return maxf(0.0, upto)
+
+
+## The whole way out of the knot, people not counted.
+func _clear(c: Car) -> bool:
+	var to := _limit(c)
+	if to - c._line_s < 0.5:
+		return false
+	var others := _others(c, false)
+	var s := c._line_s + 0.75
+	while s < to:
+		var b := _box(c, s)
+		for o in others:
+			if gap_of(b, o) < 0.25:
+				return false
+		s += 0.75
+	return true
+
+
+## Out of the knot: an ordinary car from here on.
+func _release(c: Car) -> void:
+	c.knot = false
+	c.jam_hold = false
+	c.remove_meta("on_headbutt")
+	c.order = NONE
+	c.held_t = 0.0
+	c._way = 1.0
+	c._slope = 0.0
+	print("[jam] %s is out" % c.who)
+	if knotted() == 0:
+		c._toot_t = 0.0
+		c.honk()                          # thank you
+	c.set_stretch(traffic.turnings["home"], traffic.turnings["mill"])
+	if c.who == "lorry":
+		c.spur = TrafficCar.Spur.ARRIVING
+		c.ends = [traffic.turnings["home"], turning]
+		c.last = turning.i
+		turning.moving = c
+		c._shift = Vector3.ZERO
+		c._shift_s = c._line_s
+		c._stuck_t = 0.0
+		var standing := 0
+		for o in turning.parked:
+			standing += 1 if o.visible else 0
+		c._line_end = float(c._line.size() - 1) * LEN - 1.5 - c.body_half - Turning.SLOT * float(standing)
+		return
+	c.spur = TrafficCar.Spur.NONE
+	c._at = null
+	var i := int(c.route.nearest(c._pos.x, c._pos.z)["index"])
+	c.progress = float(i)
+	c._load_frame(c.progress)
+	c.progress += (c._pos - c._fp).dot(c._ff) * float(c.direction) / Route.SAMPLE_SPACING
+	c._load_frame(c.progress)
+	c._dodge = (c._pos - c._fp).dot(c._fl) - c.lane_offset
+	c._dodge_v = 0.0
+	c._goal = 0.0
+	c._blink = 0
+	c._over = 0
+	c._pass = {}
+	c._forget()
+	c._top = c._road_speed()
+
+
+## Ordinary cars coming up from the east stay back and leave the pickup the room to get in behind the others.
+func hold_off(o: TrafficCar) -> void:
+	if not on or o is Car or o.direction > 0 or not car("pickup").knot:
+		return
+	var along := (o.progress - float(turning.i)) * Route.SAMPLE_SPACING - 27.0
+	if along > o.body_half:
+		o._consider(car("pickup"), along, o.lane_offset, 2.3, 0.9, 0.0, 10.0)
+
+
+## By themselves, one at a time: who has a clear way goes, else one backs out of it.
+func _give_way() -> void:
+	for c in cars:
+		if c.knot and (c.order != NONE or c.speed > 0.05):
+			return
+	var pick := car("pickup")
+	var hatch := car("hatch")
+	for who in ["hatch", "lorry", "estate", "van", "pickup"]:
+		var c := car(who)
+		if c.knot and _clear(c):
+			_go(c, ON)
+			stuck = STUCK - 6.0
+			return
+	var plan: Array[Car] = []
+	if pick.knot and not pick.merging and pick._line_s > SLOT + 1.0:
+		plan.append(pick)
+	for who in ["van", "estate"]:
+		plan.append(car(who))
+	if hatch._line_s < hatch.start + 6.0:
+		plan.append(hatch)
+	plan.append(car("lorry"))
+	plan.append(pick)
+	for c in plan:
+		if c.knot and _free(c, -1, 2.0, true) > 1.0:
+			_go(c, BACK)
+			stuck = STUCK - 6.0
+			return
+
+
+# --- the players: a wave, a raised hand, a knock on the bonnet
+
+func _prompt(p: PlayerRig, c: Car) -> String:
+	if not c.knot or p.seat != null:
+		return ""
+	if c.to_local(p.global_position).z > -c.body_half + 1.9:
+		return ""                         # the driver doesn't see you there
+	return "Come on    (hold)  Back    [%s]  %s" % [p.dev.glyph("tag"), "Let go" if c.held_by == p else "Stop"]
+
+
+func _pressed(p: PlayerRig, c: Car) -> void:
+	_press[p] = [c, 0.0, false]
+
+
+## A raised hand (PlayerRig, the tag key on a car of the knot). False: not one of those, or not in his sight.
+func stop_hand(p: PlayerRig, n: Node) -> bool:
+	var c := n as Car
+	if c == null or not c.knot or _prompt(p, c) == "":
+		return false
+	idle = 0.0
+	if c.held_by == p:
+		c.held_by = null
+		c.held_t = 0.0
+		_hand(p, "", null)
+		return true
+	c.held_by = p
+	c.held_t = REMEMBER if c.mind != TrafficCar.Mind.AGGRESSIVE else 6.0
+	c.next = NONE
+	c.late = 0.0
+	if c.order == ON:
+		c.order = NONE
+	_answer(c, true)
+	_hand(p, "stop", c)
+	return true
+
+
+func _other_held(c: Car) -> bool:
+	return cars.any(func(o: Car) -> bool: return o != c and o.knot and o.held_t > 0.0)
+
+
+func _wave(p: PlayerRig, c: Car, what: int) -> void:
+	if not c.knot:
+		return
+	idle = 0.0
+	_hand(p, "on" if what == ON else "back", c)
+	var yes := true
+	match c.mind:
+		TrafficCar.Mind.CAREFUL:
+			yes = _clear(c) if what == ON else _free(c, -1, 2.0, true) > 1.0
+		TrafficCar.Mind.ARROGANT:
+			yes = c.knocked > 0.0 or _other_held(c)
+		TrafficCar.Mind.AGGRESSIVE:
+			yes = _clear(c) if what == ON else _other_held(c)
+	print("[jam] P%d waves the %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
+	_answer(c, yes)
+	if not yes:
+		c._toot_t = 0.0
+		c.honk()
+		if c.mind == TrafficCar.Mind.AGGRESSIVE and c.held_t <= 0.0 and _free(c, 1, 1.0, false) > 0.5:
+			_go(c, ON)                    # lurches at you
+			c.speed = 0.9
+		return
+	c.held_t = 0.0
+	c.held_by = null
+	if c.mind == TrafficCar.Mind.CARELESS:
+		c.next = what                     # was looking at his phone
+		c.late = 2.2
+		c.order = NONE
+	else:
+		_go(c, what)
+
+
+func _knock(p: PlayerRig, c: Car) -> void:
+	idle = 0.0
+	Sfx.play3d("hit_metal", _nose(c) + Vector3.UP, 2.0)
+	ButtFx.impact(p.head.global_position - p.head.global_basis.z * 0.9, true, "KNOCK")
+	c.knocked = 12.0
+	_answer(c, c.mind == TrafficCar.Mind.ARROGANT)
+	c._toot_t = 0.0
+	c.honk()
+
+
+func _answer(c: Car, yes: bool) -> void:
+	c.arm_yes = yes
+	c.arm_t = 1.6
+
+
+## The driver's arm: up for yes, shaking for no, else he points at whoever is in his way.
+func _arm(c: Car, delta: float) -> void:
+	if c.arm == null:
+		return
+	var want := Vector3(-1.15, 0.0, 0.0)          # hangs on the door
+	var now := float(Engine.get_physics_frames()) / 60.0
+	if c.arm_t > 0.0:
+		want = Vector3(1.35, 0.0, 0.0) if c.arm_yes else Vector3(0.5, -0.5 + sin(now * 16.0) * 0.5, 0.0)
+	elif c.speed > 0.05:
+		want = Vector3(-1.15, 0.0, 0.0)
+	elif c.mind == TrafficCar.Mind.AGGRESSIVE or c.mind == TrafficCar.Mind.ARROGANT:
+		want = Vector3(0.15 + maxf(0.0, sin(now * 5.0 + c.start)) * 0.35, 0.0, 0.0)     # "go on, then!"
+	c.arm.rotation = c.arm.rotation.lerp(want, 1.0 - exp(-12.0 * delta))
+
+
+## P's own arm: `kind` "on", "back", "stop" or "" for down.
+func _hand(p: PlayerRig, kind: String, c: Car) -> void:
+	var h: Dictionary = _hands.get(p, {})
+	if h.is_empty():
+		var arm := Node3D.new()
+		arm.name = "WaveArm"
+		var suit := ToonMat.make(p.body_color)
+		var skin := ToonMat.make(Color(0.88, 0.70, 0.55))
+		arm.add_child(Build.box(Vector3(0.10, 0.10, 0.42), suit, Vector3(0, 0, 0.24), Vector3.ZERO, "Sleeve"))
+		arm.add_child(Build.box(Vector3(0.10, 0.035, 0.12), skin, Vector3(0, 0, -0.03), Vector3.ZERO, "Palm"))
+		for k in 4:
+			arm.add_child(Build.box(Vector3(0.021, 0.028, 0.09), skin, Vector3(-0.038 + 0.0253 * float(k), 0, -0.13), Vector3.ZERO, "Finger"))
+		arm.add_child(Build.box(Vector3(0.026, 0.028, 0.08), skin, Vector3(-0.065, 0, -0.03), Vector3(0, 40, 0), "Thumb"))
+		for m in arm.get_children():
+			(m as MeshInstance3D).layers = 1 << (1 + (1 - p.index))      # only its owner sees this one
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.head.add_child(arm)
+		h = {"arm": arm, "t": 0.0, "kind": "", "car": null, "up": 0.0, "wave": 0.0}
+		_hands[p] = h
+	if kind == "stop" or kind == "":
+		h["car"] = c
+		h["wave"] = 0.0
+	else:
+		h["kind"] = kind
+		h["wave"] = 1.5
+		if h["car"] == c:
+			h["car"] = null
+
+
+func _hands_tick(delta: float) -> void:
+	for p: PlayerRig in _press.keys():
+		var e: Array = _press[p]
+		if e[2] or not is_instance_valid(p):
+			_press.erase(p)
+			continue
+		if p.dev.held("interact"):
+			e[1] = float(e[1]) + delta
+			if float(e[1]) >= TAP:
+				e[2] = true
+				_wave(p, e[0], BACK)
+		else:
+			e[2] = true
+			_wave(p, e[0], ON)
+	for p: PlayerRig in _hands.keys():
+		if not is_instance_valid(p):
+			_hands.erase(p)
+			continue
+		var h: Dictionary = _hands[p]
+		h["t"] = float(h["t"]) + delta
+		h["wave"] = maxf(0.0, float(h["wave"]) - delta)
+		var c: Car = h["car"]
+		if c != null and (not c.knot or c.held_by != p or p.seat != null or p.global_position.distance_to(_nose(c)) > REACH):
+			h["car"] = null
+			c = null
+		var waving := float(h["wave"]) > 0.0
+		var up := move_toward(float(h["up"]), 1.0 if (waving or c != null) and p.seat == null else 0.0, delta * 5.0)
+		h["up"] = up
+		var arm: Node3D = h["arm"]
+		arm.visible = up > 0.01
+		if not arm.visible:
+			continue
+		var beat := sin(float(h["t"]) * 9.0)
+		# seen by its owner: palm to the driver for stop, beckoning for on, pushing away for back
+		var tilt := 1.45
+		var at := Vector3(0.30, -0.12, -0.62)
+		if waving and h["kind"] == "on":
+			tilt = 1.75 + beat * 0.45
+			at.y = -0.16
+		elif waving:
+			tilt = 1.15
+			at.z -= 0.10 * beat
+		arm.position = at + Vector3(0, -0.6 * (1.0 - up), 0)
+		arm.rotation = Vector3(tilt, 0.0, 0.0)
+		# seen by the other: the avatar's right arm
+		var limb := p._mesh_root.get_node_or_null("ArmR") as Node3D
+		if limb != null and p.seat == null and p.knocked_t <= 0.0:
+			var a := lerpf(0.0, (2.9 if not waving else 2.0 + beat * 0.5), up)
+			var b := Basis(Vector3.RIGHT, a)
+			limb.transform = Transform3D(b, Vector3(0.34, 1.08, 0) + b * Vector3(0, -0.33, 0))
+
+
+## Where the van stands to see it first (the test menu).
+func from_van() -> Transform3D:
+	var at := spot(-46.0, 2.4)
+	var f := spot(-40.0, 2.4) - at
+	f.y = 0.0
+	return Transform3D(Basis.looking_at(f.normalized(), Vector3.UP), at)

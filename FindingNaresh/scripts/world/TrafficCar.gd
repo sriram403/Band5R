@@ -100,6 +100,7 @@ static var _van_at := -1
 
 var temper := Temper.NORMAL
 var mind := Mind.CAREFUL         ## the same car keeps the same driver all game
+var jam_hold := false            ## stands in the knot at a side road: waits for a person (JunctionJam)
 var cruise := CRUISE
 var mass_kg := 1250.0
 var _paint := Color.WHITE
@@ -1003,6 +1004,8 @@ func _look(left_m: float) -> void:
 			wide = c.half_width * absf(co) + c.body_half * si
 			v = c.speed * co if absf(co) > 0.8 else 0.0
 		_consider(c, along, _lat_of(c._pos, int(c.progress)), half, wide, v, room)
+	if traffic != null and traffic.jam != null:
+		traffic.jam.hold_off(self)
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van != null and van.global_position.distance_to(_pos) < 125.0:
 		var i := _van_sample(van)
