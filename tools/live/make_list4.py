@@ -79,7 +79,7 @@ def step(name, do):
             "expect": [{"name": "still running after " + name.split(" ")[0], "expr": "boot.started", "within": 1}]}
 
 
-JUG, SPARE_CAN = HOUSE + ".coolant_jug", TOWN + ".spare"
+JUG, SPARE_CAN = HOUSE + ".coolant_jug", TOWN + ".can"
 SLOT = VAN + ".storage_slots[%d]"
 BACK = VAN + ".global_basis.z"
 CAR_AHEAD = "%s.route.point(int(%s.progress) + %s.direction * 28)"

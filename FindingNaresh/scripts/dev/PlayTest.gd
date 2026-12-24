@@ -5106,7 +5106,7 @@ func _loot_and_mend(p: PlayerRig) -> void:
 
 func _rob_station(p: PlayerRig) -> void:
 	var t := boot.world.get_node("TownFuel") as TownFuel
-	var stand := t.to_global(Vector3(-3.08, 0.0, -3.4))
+	var stand := t.to_global(Vector3(2.31, 0.0, -3.4))
 	for k in 3:
 		if t.broken:
 			break
@@ -5129,11 +5129,177 @@ func _rob_station(p: PlayerRig) -> void:
 		log_line("rock %d: broken %s" % [k + 1, t.broken])
 	check(t.broken, "rocks through the window")
 	await shot("station_broken")
-	await place_player(p, _on_ground(t.to_global(Vector3(-3.08, 0.0, -5.5))), 0.0)
+	# in through the window, round the counter to the only can, out by the door: all on foot (List 6 no. 11)
+	if p.held != null:
+		p.drop_held()
+	await place_player(p, _on_ground(t.to_global(Vector3(2.31, 0.0, -5.2))), 0.0)
+	await look_at_point(p, t.to_global(Vector3(2.31, 1.3, -9.0)))
+	await shot("station_look_in")
+	key(KEY_W, true)
+	for k in 5:
+		await tap(KEY_SPACE)
+		await wait(0.45)
+	key(KEY_W, false)
+	await wait(0.2)
+	check(t._is_inside(p), "P1 climbs in through the broken window")
+	for at in [Vector3(1.15, 0, -8.3), Vector3(1.15, 0, -10.6), Vector3(2.4, 0, -11.0)]:
+		if not await _key_walk(p, t.to_global(at)):
+			break
 	await look_at_point(p, (t.can as Node3D).global_position + Vector3.UP * 0.2)
+	await wait(0.3)
 	log_line("at the can: '%s'" % p.prompt_text)
+	await shot("station_can")
 	await tap(KEY_E)
-	check(p.held == t.can, "the full can comes out through the window")
+	check(p.held == t.can, "the can behind the counter is taken")
+	for at in [Vector3(1.15, 0, -10.6), Vector3(0.55, 0, -7.7)]:
+		if not await _key_walk(p, t.to_global(at)):
+			break
+	if not t.door_open:
+		await look_at_point(p, t.to_global(Vector3(0.6, 1.1, TownFuel.FRONT)))
+		await wait(0.3)
+		log_line("inside at the door, the can in hand: '%s'" % p.prompt_text)
+		await tap(KEY_E)
+		await wait(1.4)
+	check(t.door_open, "from inside the bolt slides and the door opens")
+	await _key_walk(p, t.to_global(Vector3(0.55, 0, -4.4)))
+	check(p.held == t.can and not t._is_inside(p), "the can is carried out by the door")
+
+
+## Walk P1 with W held, turned towards the goal each tick. False when stuck.
+func _key_walk(p: PlayerRig, target: Vector3, max_s := 8.0) -> bool:
+	key(KEY_W, true)
+	for i in int(max_s * 60.0):
+		await physics_frames(1)
+		var d := target - p.global_position
+		d.y = 0.0
+		if d.length() < 0.35:
+			key(KEY_W, false)
+			await physics_frames(6)
+			return true
+		p.yaw = atan2(-d.x, -d.z)
+		p.rotation.y = p.yaw
+	key(KEY_W, false)
+	check(false, "P1 walks to %s (stands at %s)" % [target, p.global_position])
+	return false
+
+
+## List 6 no. 11 and 12: one can in the shop, partly filled, not to be seen through the glass, only from
+## behind or over the counter; the tape says on its card and when looked at what it is for.
+func t_l6_shop() -> void:
+	var p := p1()
+	await fresh_hands()
+	var t := boot.world.get_node("TownFuel") as TownFuel
+	var near := 0
+	for n in get_tree().get_nodes_in_group("carryable"):
+		var c := n as FuelCan
+		if c != null and c.stowed_in == null and t.to_local(c.global_position).length() < 16.0:
+			near += 1
+	check(near == 1 and t.can.litres > 4.0 and t.can.litres < FuelCan.CAPACITY - 1.0, "one can at the station, partly filled (%d, %.0f L)" % [near, t.can.litres])
+	check(_l6_seen_from_outside(t) == 0, "nobody sees the can through the windows")
+	var home := t.can.global_transform
+	t.can.put_back(t.global_transform * Transform3D(Basis(), Vector3(-3.08, 0.76, -7.02)))      # the old place
+	await physics_frames(3)
+	check(_l6_seen_from_outside(t) > 0, "(the check itself: at its old place it is seen)")
+	t.can.put_back(home)
+	await place_player(p, _on_ground(t.to_global(Vector3(-3.08, 0.0, -5.2))), 0.0)
+	await look_at_point(p, t.to_global(Vector3(0.5, 0.9, -10.0)))
+	await shot("l6_shop_left_window")
+	await _rob_station(p)
+	p.drop_held()
+	await place_player(p, _on_ground(t.to_global(Vector3(3.35, 0.0, -8.5))), 0.0)
+	await look_at_point(p, t.tape.global_position)
+	await wait(0.3)
+	log_line("the tape on the counter: '%s'" % p.prompt_text)
+	check(p.prompt_text.contains("mends"), "looked at, the tape says what it is for")
+	await shot("l6_tape_sign")
+	await tap(KEY_E)
+	check(p.held == t.tape, "the tape can still be taken from under its sign")
+	log_line("the tape in the hand: '%s'" % p.prompt_text)
+	await _key_walk(p, t.to_global(Vector3(1.2, 0, -8.2)))
+	await look_at_point(p, t.to_global(Vector3(1.2, 0.0, -9.3)))
+	await tap(KEY_E)
+	await wait(0.8)
+	await look_at_point(p, t.tape.global_position)
+	await wait(0.3)
+	log_line("the tape on the floor: '%s'" % p.prompt_text)
+	check(p.held == null and p.prompt_text.contains("mends"), "and also where somebody put it down")
+	t.tape.put_back(t.global_transform * Transform3D(Basis(), TownFuel.TAPE_AT))
+	t.can.put_back(home)
+
+
+## How many looks from in front of the windows reach the can (through glass, not through anything else).
+func _l6_seen_from_outside(t: TownFuel) -> int:
+	var space := t.get_world_3d().direct_space_state
+	var seen := 0
+	for x in [-6.5, -5.4, -5.0, -3.9, -3.08, -2.2, -1.2, 0.5, 1.9, 2.31, 3.1, 3.85, 4.5]:
+		for z in [-6.1, -5.6, -4.2, -2.0]:
+			for to in [Vector3(0, 0.12, 0), Vector3(0, 0.45, 0), Vector3(-0.14, 0.3, 0), Vector3(0.14, 0.3, 0), Vector3(0, 0.3, -0.14)]:
+				var skip: Array[RID] = [p1().get_rid(), p2().get_rid(), t.tape.get_rid()]
+				var q := PhysicsRayQueryParameters3D.create(t.to_global(Vector3(x, 1.65, z)), t.can.global_position + t.global_basis * to, 1 | t.can.collision_layer)
+				for _i in 6:
+					q.exclude = skip
+					var hit := space.intersect_ray(q)
+					if hit.is_empty() or hit["collider"] == t.can:
+						seen += 1
+						break
+					if not String((hit["collider"] as Node).name).begins_with("Glass"):
+						break
+					skip.append(hit["rid"])
+	return seen
+
+
+## List 6 no. 8, the boards: on the left verge, on the ground, facing who comes, clear of the side roads,
+## seen from the driver's seat.
+func t_l6_signs() -> void:
+	var c := camper()
+	var lane: Route = boot.builder.network.road("home_lane")
+	check(absf(SpeedSign.limit_ms * 2.23694 - 40.0) < 0.2, "the boards' limit is 40 mph")
+	await seat_p1_driver()
+	c.set_parking_brake(true)
+	for k in SpeedSign.AT.size():
+		var n := boot.world.get_node_or_null("SpeedSign%d" % k) as Node3D
+		check(n != null, "board %d is there" % k)
+		if n == null:
+			continue
+		var i: int = SpeedSign.AT[k][0]
+		var way: float = SpeedSign.AT[k][1]
+		var side := (n.global_position - lane.point(i)).dot(lane.right(i)) * way
+		var ground := Landscape.ground(n.global_position.x, n.global_position.z)
+		check(side < -5.6 and side > -7.0 and absf(n.global_position.y - ground) < 0.05, "board %d stands on the ground on the left verge (%.1f m)" % [k, side])
+		check(n.global_basis.z.dot(-lane.forward(i) * way) > 0.95, "board %d faces who comes" % k)
+		var clear := 1e9
+		for key_ in boot.builder.TURNINGS:
+			var r: Route = boot.builder.network.road("turning_" + String(key_))
+			clear = minf(clear, float(r.nearest(n.global_position.x, n.global_position.z)["dist"]))
+		check(clear > 12.0, "board %d is clear of the side roads (%.0f m)" % [k, clear])
+		var from := i - int(way) * 14
+		var f := lane.forward(from) * way
+		c.freeze = false
+		c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(from) - lane.right(from) * way * 2.0 + Vector3.UP * 0.9)
+		c.linear_velocity = Vector3.ZERO
+		c.angular_velocity = Vector3.ZERO
+		c.freeze = true            # traffic runs into a van set down in front of it: the picture must not tumble
+		c.snap_visuals()
+		await wait(0.8)
+		var face := n.to_global(Vector3(0, SpeedSign.MID_Y, 0.1))
+		p1()._seat_yaw = 0.0
+		p1().pitch = 0.0
+		await physics_frames(3)
+		for back in [30, 20, 10]:
+			var e := lane.point(i - int(way) * back) - lane.right(i - int(way) * back) * way * 2.6 + Vector3.UP * 2.3
+			var q := PhysicsRayQueryParameters3D.create(e, face, 1)
+			q.exclude = [c.get_rid(), p1().get_rid(), p2().get_rid()]
+			var hit := c.get_world_3d().direct_space_state.intersect_ray(q)
+			check(hit.is_empty() or (hit["position"] as Vector3).distance_to(face) < 0.8, "board %d is in clear view from %d m%s" % [k, back * 2,
+				"" if hit.is_empty() else ", hits " + String((hit["collider"] as Node).name)])
+		await shot("l6_sign_%d" % k)
+	c.freeze = false
+	p1().force_exit = true
+	await physics_frames(3)
+	var one := boot.world.get_node("SpeedSign1") as Node3D
+	await place_player(p1(), _on_ground(one.to_global(Vector3(1.2, 0, 5.0))), 0.0)
+	await look_at_point(p1(), one.to_global(Vector3(0, 1.6, 0)))
+	await shot("l6_sign_foot")
 
 
 func t_house_world() -> void:

@@ -25,3 +25,8 @@ func _ready() -> void:
 	cs.shape = sh
 	add_child(cs)
 	super._ready()
+
+
+## Looked at, wherever it lies, it says what it is good for; in the hand its name is enough.
+func label() -> String:
+	return item_name + ": mends broken van parts" if holders.is_empty() else item_name
