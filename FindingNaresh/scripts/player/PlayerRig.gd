@@ -418,7 +418,7 @@ func _physics_process(delta: float) -> void:
 					nz.start_plan(self)
 		crane.drive(self, delta)
 		return
-	if dev.just_pressed("phone"):
+	if dev.just_pressed("phone") and not (seat != null and vehicle != null and vehicle.blinkers.owns_dpad(self)):
 		set_phone_open(not phone_open)
 	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
 		phone_mode = "messages"
@@ -541,7 +541,8 @@ func _physics_process(delta: float) -> void:
 			if pad_still:
 				do_whistle()
 	_command_controls(delta)
-	if seat != null and not map_open and not phone_open and dev.just_pressed("journal") and _van_parked():
+	if seat != null and not map_open and not phone_open and dev.just_pressed("journal") and _van_parked() \
+			and not vehicle.gearbox.owns_bumpers(self):
 		_open_journal()
 
 
@@ -630,6 +631,8 @@ func resting() -> bool:
 
 func _look(delta: float) -> void:
 	var d := dev.look(delta) / zoom * slow()      # the view moves as far on screen, zoomed or not
+	if seat != null and vehicle != null and vehicle.gearbox.takes_look(self, d):
+		return                       # the hand is on the gear lever: the mouse moves that
 	if seat != null:
 		_seat_yaw = clampf(_seat_yaw - d.x, -SEAT_YAW_LIMIT, SEAT_YAW_LIMIT)
 	else:
@@ -2742,7 +2745,8 @@ func _can_exit() -> bool:
 ## Dashboard button -> the action whose key does the same thing.
 const CAB_KEYS := {"ignition": "ignition", "handbrake": "handbrake", "headlights": "headlights",
 	"wipers": "wipers", "cab_light": "cab_light", "nav": "nav_swing", "horn": "horn",
-	"swap_seat": "swap_seat", "journal": "journal", "get_out": "interact"}
+	"swap_seat": "swap_seat", "journal": "journal", "get_out": "interact",
+	"blink_l": "blink_l", "blink_r": "blink_r", "hazard": "interact", "gear": "interact", "gear_mode": "interact"}
 const CAB_AIM := 0.061             ## rad (3.5 degrees): how near the centre of the view a button must be
 var cab_hover := ""                ## the dashboard button this player is looking at
 var _cab_horn := false             ## the horn button is being held down
@@ -2754,7 +2758,14 @@ func _seated_prompt() -> String:
 	if cab == null or cab_hover == "":
 		return ""
 	var label := String(cab.call("label_for", cab_hover))
-	var key := dev.glyph(String(CAB_KEYS[cab_hover]))
+	var action := String(CAB_KEYS[cab_hover])
+	if cab_hover == "gear" and vehicle.gearbox.manual and seat_role == "driver":
+		action = "gear_hand"
+	elif Gearbox.on_pad(dev) and ((cab_hover == "headlights" and vehicle.blinkers.owns_dpad(self)) \
+			or (cab_hover in ["blink_l", "blink_r"] and not vehicle.blinkers.owns_dpad(self)) \
+			or (cab_hover == "swap_seat" and vehicle.gearbox.owns_bumpers(self))):
+		action = "interact"          # its shortcut has the other job just now; the button itself always works
+	var key := dev.glyph(action)
 	return label if key == "?" else "[%s]  %s" % [key, label]
 
 
@@ -2796,7 +2807,7 @@ func _find_cab_button() -> String:
 			continue
 		var id := String(n.get_meta("cab_id", ""))
 		# the passenger has no ignition or horn, by key or by button
-		if not CAB_KEYS.has(id) or (seat_role != "driver" and id in ["ignition", "horn"]):
+		if not CAB_KEYS.has(id) or (seat_role != "driver" and id in ["ignition", "horn", "blink_l", "blink_r"]):
 			continue
 		if String(n.get_meta("door_role", seat_role)) != seat_role:
 			continue             # the other seat's door
@@ -2832,6 +2843,9 @@ func _cab_controls() -> bool:
 			_press_cab(cab_hover)
 	if _cab_horn and vehicle.attack != null:
 		vehicle.attack.honk_for(0.1)
+	if seat != null and vehicle != null and not journal_open:
+		vehicle.blinkers.controls(self)
+		vehicle.gearbox.controls(self, clicked)
 	return clicked
 
 
@@ -2856,6 +2870,10 @@ func _press_cab(id: String) -> void:
 				vehicle.toggle_cab_light()
 		"nav":
 			vehicle.swing_nav()
+		"blink_r", "blink_l", "hazard":
+			vehicle.blinkers.press({"blink_r": 1, "blink_l": 2, "hazard": 3}[id])
+		"gear_mode":
+			vehicle.gearbox.set_manual(not vehicle.gearbox.manual)
 		"swap_seat":
 			vehicle.swap_roles()
 		"journal":

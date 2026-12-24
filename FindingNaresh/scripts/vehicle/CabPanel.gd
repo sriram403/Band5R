@@ -168,6 +168,7 @@ func _build_console() -> void:
 		var id: String = row[i][0]
 		_button(p, id, row[i][1], row[i][2], Vector3(-0.30 + i * 0.10, 0.055, 0), RED if id == "ignition" else BLACK)
 	_button(p, "swap_seat", "SEATS", "Swap seats", Vector3(0, -0.055, 0), BLACK)
+	_button(p, "hazard", "HAZARD", "Hazard lights", Vector3(-0.10, -0.055, 0), BLACK)
 
 
 func _button(parent: Node3D, id: String, tag: String, plain: String, pos: Vector3, col: Color) -> void:
@@ -329,6 +330,8 @@ func _is_on(id: String) -> bool:
 		"wipers": return _c.wiper_mode == 1
 		"cab_light": return _c.cab_light_on
 		"nav": return _nav_aside()
+		"hazard": return _c.indicator == 3
+		"gear_mode": return not _c.gearbox.manual
 	return false
 
 
@@ -353,6 +356,8 @@ func label_for(id: String) -> String:
 		"wipers": return "Wipers: " + ["auto", "on", "off"][clampi(_c.wiper_mode, 0, 2)]
 		"cab_light": return "Cabin light off" if _c.cab_light_on else "Cabin light on"
 		"nav": return "Nav screen to the middle" if _nav_aside() else "Nav screen aside"
+		"blink_l", "blink_r", "hazard": return _c.blinkers.label(id)
+		"gear", "gear_mode": return _c.gearbox.label(id)
 	for b in buttons:
 		if b.get_meta("cab_id") == id:
 			return String(b.get_meta("cab_label"))

@@ -63,6 +63,7 @@ var _curtain_t := 0.0
 const CURTAIN_HOLD := 0.3          ## the game's first pictures come in jerks: behind the black
 const CURTAIN_S := 2.0
 static var _opened := false        ## the first title of this start has been shown
+static var as_player := false      ## test only: this start of the scene goes to the title, as a player's does
 var _explore_t := 0.0
 ## A line shown on the pause screen until it is resumed (a controller dropped out).
 var pause_note := ""
@@ -124,6 +125,7 @@ func _ready() -> void:
 	var t_enter := Time.get_ticks_msec()
 	add_child(world)
 	print("[Boot] world entered the tree in %d ms" % (Time.get_ticks_msec() - t_enter))
+	DisplayServer.force_process_and_drop_events()      # as in LevelBuilder._lap: the window still answers
 
 	map_state = MapState.new()
 	map_state.name = "MapState"
@@ -189,7 +191,7 @@ func _ready() -> void:
 		menu = ""
 		overlay.visible = false
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--playtest"):
+		if a.begins_with("--playtest") and not as_player:
 			testing = true
 			started = true
 			menu = ""
@@ -207,6 +209,8 @@ func _ready() -> void:
 		if not _opened:
 			open_curtain()
 		_opened = true
+	if _curtain == null:
+		_drop_curtain()          # straight into a gym or a test: the loading page goes now
 	if net_mode != "":
 		var net := NetCoop.new()
 		net.name = "NetCoop"
@@ -451,8 +455,11 @@ func show_title() -> void:
 
 
 ## From the loading page to the title: its black stays, behind the menu's words, and fades off the running game.
+## The loading page itself (Start.STAYS) still hangs over all of it and goes only once the menu's words are
+## surely drawn under it: first its bar and note, then the page, then the black, then the entries come.
 func open_curtain() -> void:
-	_drop_curtain()
+	if _curtain != null:
+		_curtain.queue_free()
 	_curtain = ColorRect.new()
 	_curtain.name = "Curtain"
 	_curtain.color = Color.BLACK
@@ -469,6 +476,14 @@ func _curtain_frame(delta: float) -> void:
 	var open := smoothstep(0.0, 1.0, (_curtain_t - CURTAIN_HOLD) / CURTAIN_S)
 	_curtain.modulate.a = 1.0 - open
 	overlay.show_panel(open)
+	overlay.show_rest(smoothstep(0.75, 1.0, open))
+	var page := _start_page()
+	if page != null:
+		if _curtain_t >= CURTAIN_HOLD:
+			page.get_parent().queue_free()
+		else:
+			for nm in ["Mark", "Note"]:
+				(page.get_node(nm) as CanvasItem).modulate.a = 1.0 - smoothstep(0.0, CURTAIN_HOLD * 0.8, _curtain_t)
 	if open >= 1.0:
 		_drop_curtain()
 
@@ -477,7 +492,14 @@ func _drop_curtain() -> void:
 	if _curtain != null:
 		_curtain.queue_free()
 		_curtain = null
+	if _start_page() != null:
+		_start_page().get_parent().queue_free()
 	overlay.show_panel(1.0)
+	overlay.show_rest(1.0)
+
+
+func _start_page() -> Node:
+	return get_tree().root.get_node_or_null(MenuScreen.START.STAYS + "/StartPage")
 
 
 ## Where the title camera stands: the yard, the van on the right of the menu.
@@ -856,7 +878,7 @@ func _open_menu(m: String, from: String) -> void:
 
 ## The Settings menu: [label, value shown]; the last row is "Back". The headings
 ## stand over the row with that number.
-const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 12: "Sound"}
+const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 12: "Sound", 13: "Driving"}
 
 func _settings_rows() -> Array:
 	var s := settings
@@ -874,6 +896,7 @@ func _settings_rows() -> Array:
 		["Controller sensitivity", "%.2f" % s.pad_sens],
 		["Up and down look", "Inverted" if s.invert_y else "Normal"],
 		["Volume", "%d %%" % roundi(s.volume * 100.0)],
+		["Bessi's gears", "Manual" if s.manual_gears else "Automatic"],
 		["Back", ""],
 	]
 
@@ -915,6 +938,10 @@ func _settings_adjust(row: int, dir: int) -> void:
 		12:
 			s.volume = clampf(snappedf(s.volume + dir * 0.1, 0.1), 0.0, 1.0)
 			s.apply_sound()
+		13:
+			s.manual_gears = not s.manual_gears
+			if camper != null:
+				camper.gearbox.set_manual(s.manual_gears, false)
 		_:
 			return
 	Sfx.play_ui("ui_move")
@@ -1043,6 +1070,9 @@ func _menu_entry_at(p: Vector2) -> int:
 
 func _input(event: InputEvent) -> void:
 	if menu == "loading":
+		return
+	if _curtain != null and _curtain.modulate.a > 0.2 and event.is_pressed() and not event.is_echo():
+		_drop_curtain()            # in a hurry: the first press brings the menu at once, it picks nothing unseen
 		return
 	if event is InputEventMouseMotion and started and not paused:
 		for d in devices:

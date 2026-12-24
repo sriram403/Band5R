@@ -2,11 +2,12 @@ class_name TownFuel
 extends Node3D
 
 ## The town's petrol station (the user, 2026-12-23): shut, its pumps frozen.
-## A price sign by the road, a canopy over two pump islands, a glazed shop with
-## one red can of petrol standing in the window. The door is locked. Anything
-## hard and heavy enough goes through the glass: one of the rocks lying about,
-## a can, a head. A second can stands behind the counter, so nobody is stuck, and a roll
-## of tape lies on it, for whoever climbs in: it mends the van.
+## A price sign by the road, a canopy over two pump islands, a glazed shop. The
+## door is locked. Anything hard and heavy enough goes through the glass: one of
+## the rocks lying about, a head. The only can, partly filled, stands at the back
+## behind the counter, not to be seen from outside: whoever climbs in has to look round
+## (the user, 2026-12-24, List 6 no. 11). A roll of tape lies on the counter
+## under its own little sign: it mends the van.
 ## Local frame: +Z faces the lane, the shop at the back.
 
 const Rock = preload("res://scripts/items/Rock.gd")
@@ -24,7 +25,9 @@ const DOOR_L := -0.05            ## the door's hinge side; 1.1 m wide
 const DOOR_W := 1.1
 const DOOR_H := 2.2
 const SHELF := 0.75              ## top of the display shelf behind the glass
-const CAN_PANE := 1              ## the pane the can stands behind
+const COUNTER_PANE := 3          ## the pane in front of the counter and its tape
+const CAN_AT := Vector3(3.6, 0.09, -10.6)     ## behind the counter; further back it shows through the far left pane
+const CAN_LITRES := 16.0
 const CANOPY_Y := 4.2            ## m clear under the canopy
 
 const TAPE_AT := Vector3(3.35, 1.095, -9.42)   ## on its mat on the counter
@@ -41,8 +44,7 @@ class Pane:
 	var gone := false
 
 
-var can: FuelCan = null          ## the one in the window
-var spare: FuelCan = null        ## behind the counter
+var can: FuelCan = null          ## the only one, behind the counter
 var tape: Carryable = null       ## on the counter
 var broken := false              ## a pane is out
 var door_open := false
@@ -50,6 +52,7 @@ var rocks: Array[Carryable] = []
 var _panes: Array[Pane] = []
 var _live: Node3D = null         ## everything that moves or changes (never merged)
 var _kicks: Array[StaticBody3D] = []
+var _jambs: Array[StaticBody3D] = []     ## the wall either side of the door, and its leaf
 var _door: Node3D = null
 var _door_area: Area3D = null
 var _hit_ms := -1000
@@ -282,8 +285,8 @@ func _shop() -> void:
 	var dl := DOOR_L
 	var dr := DOOR_L + DOOR_W
 	_wall(SHOP_L, -5.6, 0.0, HEAD, "Pier", white)
-	_wall(-0.55, dl, 0.0, HEAD, "Pier", white)
-	_wall(dr, 1.55, 0.0, HEAD, "Pier", white)
+	_jambs.append(_wall(-0.55, dl, 0.0, HEAD, "Pier", white))
+	_jambs.append(_wall(dr, 1.55, 0.0, HEAD, "Pier", white))
 	_wall(4.6, SHOP_R, 0.0, HEAD, "Pier", white)
 	_wall(dl, dr, DOOR_H, HEAD, "DoorHead", white)
 	_wall(SHOP_L, SHOP_R, HEAD, SHOP_H, "Header", white)
@@ -328,6 +331,7 @@ func _build_door() -> void:
 	_live.add_child(_door)
 	var leaf := Build.solid_box(Vector3(DOOR_W - 0.04, DOOR_H - 0.06, 0.07), _black(), Vector3(DOOR_W * 0.5, DOOR_H * 0.5, 0), Vector3.ZERO, "Leaf")
 	_door.add_child(leaf)
+	_jambs.append(leaf)
 	leaf.add_child(Build.box(Vector3(0.05, 0.34, 0.16), _steel(), Vector3(0.42, -0.05, 0), Vector3.ZERO, "Handle"))
 	leaf.add_child(Build.box(Vector3(0.22, 0.05, 0.05), _steel(), Vector3(0.40, 0.32, -0.06), Vector3.ZERO, "Bolt"))
 	# the owner's note, taped on not quite straight
@@ -337,6 +341,9 @@ func _build_door() -> void:
 	leaf.add_child(note)
 	_door_area = Build.interact_area(Vector3(DOOR_W, DOOR_H, 0.34), Vector3(DOOR_L + DOOR_W * 0.5, DOOR_H * 0.5, FRONT), "Shop door", func(p): _try_door(p), "ShopDoor")
 	_door_area.set_meta("prompt_fn", func(p) -> String: return "Slide the bolt" if _is_inside(p) else "Shop door")
+	# with the can in your hands too: this is the way it goes out
+	_door_area.set_meta("held_prompt_fn", func(p, _item) -> String: return "Slide the bolt" if _is_inside(p) else "")
+	_door_area.set_meta("held_action", func(p, _item, _delta: float, first: bool): if first: _try_door(p))
 	_live.add_child(_door_area)
 	# snow blown up against it
 	add_child(Build.sphere(1.0, _snow(), Vector3(0.7, 0.0, FRONT + 0.45), Vector3(1.25, 0.34, 0.55), "Drift"))
@@ -364,6 +371,7 @@ func _open_door(quiet: bool) -> void:
 	door_open = true
 	_door_area.collision_layer = 0
 	_flag("town_door", true)
+	_passes(_jambs)              # it caught on the door frame and was torn out of the hands
 	var to := deg_to_rad(100.0)          # inwards, away from the snow
 	if quiet:
 		_door.rotation.y = to
@@ -412,8 +420,24 @@ func _inside() -> void:
 	# (a stool lay behind it by the second can: its steel leg read as a tool to take. Gone: List 5 no. 11)
 	# the white cutting mat the tape lies on, square to the counter's edge
 	add_child(Build.box(Vector3(0.42, 0.006, 0.30), white, TAPE_AT + Vector3(0, -0.032, 0), Vector3.ZERO, "TapeMat"))
+	_tape_sign()
 	for e in [[1.4, -8.1, 20.0], [0.6, -8.9, -35.0], [2.2, -8.4, 70.0]]:
 		add_child(Build.box(Vector3(0.21, 0.004, 0.30), ToonMat.make(Color(0.90, 0.90, 0.89), 0.0), Vector3(float(e[0]), 0.076, float(e[1])), Vector3(0, float(e[2]), 0), "Sheet"))
+
+
+## The shop's own card behind the tape, leaning back on its strut: what it is good for
+## (the user, 2026-12-24, List 6 no. 12). Read from the counter and through the window.
+func _tape_sign() -> void:
+	var s := Node3D.new()
+	s.name = "TapeSign"
+	s.position = Vector3(TAPE_AT.x + 0.02, 1.062, -9.70)
+	s.rotation_degrees = Vector3(-9, 3, 0)
+	add_child(s)
+	s.add_child(Build.box(Vector3(0.96, 0.46, 0.016), _black(), Vector3(0, 0.23, 0), Vector3.ZERO, "Edge"))
+	s.add_child(Build.box(Vector3(0.92, 0.42, 0.016), ToonMat.make(Color(0.95, 0.95, 0.94), 0.0), Vector3(0, 0.23, 0.004), Vector3.ZERO, "Card"))
+	s.add_child(Build.box(Vector3(0.10, 0.36, 0.012), _black(), Vector3(0, 0.17, -0.055), Vector3(17, 0, 0), "Strut"))
+	_text(s, "STRONG TAPE", Vector3(0, 0.34, 0.016), 0.0, 0.122)
+	_text(s, "mends a van when\nsomething breaks", Vector3(0, 0.145, 0.016), 0.0, 0.092)
 
 
 func _clutter() -> void:
@@ -483,8 +507,7 @@ func _drawn_floors() -> void:
 ## The cans and the rocks lie in the world itself, like every loose thing.
 func _items(b) -> void:
 	_drawn_floors()
-	can = _put_can(b, FuelCan.CAPACITY, "town_can", Vector3(_panes[CAN_PANE].x, SHELF + 0.01, FRONT - 0.52), 0.22)
-	spare = _put_can(b, 16.0, "town_spare", Vector3(3.2, 0.09, -10.5), -0.5)
+	can = _put_can(b, CAN_LITRES, "town_can", CAN_AT, -0.5)
 	tape = Tape.new()
 	tape.name = "TownTape"
 	b.world.add_child(tape)
@@ -518,9 +541,9 @@ func _put_can(b, fill: float, tag: String, at: Vector3, turn: float) -> FuelCan:
 
 # --- the glass --------------------------------------------------------------------
 
-## The middle of the pane the can stands behind (world).
+## The middle of the pane in front of the counter (world).
 func window_point() -> Vector3:
-	return to_global(Vector3(_panes[CAN_PANE].x, 1.3, FRONT))
+	return to_global(Vector3(_panes[COUNTER_PANE].x, 1.3, FRONT))
 
 
 ## Something thrown (or swung) meets a pane: heavier hits harder than a rock at the same speed.
@@ -543,7 +566,7 @@ func _head_hits(k: int, who) -> void:
 
 
 ## One blow at `speed` m/s (a rock's): slow only knocks, the first good one cracks it, the next goes through; a hard one at once.
-func hit_window(speed: float, pane := CAN_PANE, at := Vector3.INF) -> void:
+func hit_window(speed: float, pane := COUNTER_PANE, at := Vector3.INF) -> void:
 	var p := _panes[pane]
 	var now := GameClock.ms()
 	if p.gone or now - _hit_ms < 200:
@@ -597,11 +620,7 @@ func _shatter(k: int, quiet: bool) -> void:
 	p.body.queue_free()
 	p.body = null
 	_jagged(p, k)
-	for c in [can, spare]:
-		# a full can hangs low: it may not catch on the low wall on its way out
-		if is_instance_valid(c):
-			for w in _kicks:
-				(c as FuelCan).add_collision_exception_with(w)
+	_passes(_kicks)              # a full can hangs low: it may not catch on the low wall on its way out
 	if quiet:
 		return
 	var mask := int(_flags().get("town_glass", 0))
@@ -612,6 +631,12 @@ func _shatter(k: int, quiet: bool) -> void:
 	Sfx.play3d("bang", at, -8.0)
 	Hearing.emit(at, Hearing.DOOR, "glass")
 	_fall(p)
+
+
+func _passes(walls: Array[StaticBody3D]) -> void:
+	if is_instance_valid(can):
+		for w in walls:
+			can.add_collision_exception_with(w)
 
 
 ## Teeth of glass left round the frame, splinters on the ground on both sides.

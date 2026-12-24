@@ -39,8 +39,20 @@ func show_panel(k: float) -> void:
 		_panel.modulate.a = k
 
 
+## Everything on the title but the game's three lines, 0..1: the entries come after the game is seen.
+const WORDS := 3                   ## START.words, the first things on the page
+var _rest_k := 1.0
+
+func show_rest(k: float) -> void:
+	_rest_k = k
+	if _page == null or String(boot.menu) != "title":
+		return
+	for i in range(WORDS, _page.get_child_count()):
+		(_page.get_child(i) as CanvasItem).modulate.a = k
+
+
 func _ready() -> void:
-	_dim = ColorRect.new()
+	_dim =ColorRect.new()
 	_dim.color = Color(0.02, 0.02, 0.03, 0.45)
 	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -101,6 +113,7 @@ func refresh() -> void:
 		"quit_confirm": _list("Quit without saving?", "Everything since your last save will be lost.")
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(wide, h)
+	show_rest(_rest_k)
 
 
 func _text(t: String, at: Vector2, size: int, col := PALE, bold := false, width := 0.0, right := false) -> Label:
@@ -273,6 +286,11 @@ const VAN := [
 	["Wipers", ["B"], []], ["Cabin light", ["K"], []],
 	["Get out", ["E"], ["X"]], ["Tip the van back up", ["R"], ["View"]],
 ]
+const DRIVER := [
+	["Indicate left, right", [",", "."], ["D-pad left", "D-pad right"]], ["Hazard lights", [",", "+", "."], ["Button"]],
+	["Manual: next gear up, down", ["Wheel"], ["RB", "LB"]], ["Manual: that gear", ["1", "2", "3", "4", "R"], []],
+	["Manual: move the lever", ["G", "+", "Mouse"], ["RB + right stick"]],
+]
 const BOTH := [
 	["Map", ["M"], ["D-pad down"]], ["Phone", ["P"], ["D-pad right"]],
 	["Journal, in the parked van", ["J"], ["RB"]], ["What to do next", ["H"], ["R3"]],
@@ -285,6 +303,7 @@ func _controls() -> void:
 	_text("Controls", Vector2(72, 44), 40, PALE, true)
 	_table("On foot", ON_FOOT, Vector2(72, 120))
 	_table("In the van", VAN, Vector2(712, 120))
+	_table("The driver, handbrake off", DRIVER, Vector2(72, 572))
 	_table("Any time", BOTH, Vector2(712, 572))
 	var h := get_viewport_rect().size.y
 	var r := Rect2(72, h - 128, 200, 46)

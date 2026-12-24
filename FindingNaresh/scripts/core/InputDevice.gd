@@ -54,13 +54,18 @@ const KEYS := {
 	"whistle": KEY_Q,
 	# give Naresh a job (hold for the wheel): on foot or from the passenger seat
 	"command": KEY_V,
+	# the driver's indicators (both = hazards) and, with manual gears, the lever: a hand on it, up / down, straight in
+	"blink_l": KEY_COMMA, "blink_r": KEY_PERIOD,
+	"gear_hand": KEY_G, "gear_up": KEY_PAGEUP, "gear_down": KEY_PAGEDOWN,
+	"gear_1": KEY_1, "gear_2": KEY_2, "gear_3": KEY_3, "gear_4": KEY_4, "gear_n": KEY_0, "gear_r": KEY_R,
 }
 ## Mouse buttons that also trigger an action (checked alongside KEYS).
 const MOUSE := {"throw": MOUSE_BUTTON_LEFT, "map_place": MOUSE_BUTTON_LEFT, "map_remove": MOUSE_BUTTON_RIGHT,
 	"map_zoom_in": MOUSE_BUTTON_WHEEL_UP, "map_zoom_out": MOUSE_BUTTON_WHEEL_DOWN,
 	"tag": MOUSE_BUTTON_MIDDLE, "zoom": MOUSE_BUTTON_RIGHT,
 	# with the binoculars up: the wheel turns the zoom
-	"zoom_in": MOUSE_BUTTON_WHEEL_UP, "zoom_out": MOUSE_BUTTON_WHEEL_DOWN}
+	"zoom_in": MOUSE_BUTTON_WHEEL_UP, "zoom_out": MOUSE_BUTTON_WHEEL_DOWN,
+	"gear_up": MOUSE_BUTTON_WHEEL_UP, "gear_down": MOUSE_BUTTON_WHEEL_DOWN}
 
 # --- Controller bindings (Xbox layout) -----------------------------------------
 const BUTTONS := {
@@ -82,6 +87,9 @@ const BUTTONS := {
 	"command": JOY_BUTTON_DPAD_UP,
 	# with the binoculars up (LT held): RB / LB turn the zoom
 	"zoom_in": JOY_BUTTON_RIGHT_SHOULDER, "zoom_out": JOY_BUTTON_LEFT_SHOULDER,
+	# the driver, handbrake off (Indicators.owns_dpad); with manual gears RB tapped = up, held + right stick = the lever
+	"blink_l": JOY_BUTTON_DPAD_LEFT, "blink_r": JOY_BUTTON_DPAD_RIGHT,
+	"gear_hand": JOY_BUTTON_RIGHT_SHOULDER, "gear_down": JOY_BUTTON_LEFT_SHOULDER,
 }
 ## Triggers read as buttons (pressed past halfway). On foot RT and LT have no
 ## other job; in the driver's seat they are throttle and brake, so the actions
@@ -145,6 +153,10 @@ func glyph(action: String) -> String:
 			"horn": return "L3"
 			"whistle": return "L3"
 			"command": return "D-Up"
+			"blink_l": return "D-Left"
+			"blink_r": return "D-Right"
+			"gear_hand": return "RB"
+			"gear_down": return "LB"
 			"fwd": return "Stick up"
 			"back": return "Stick down"
 			"map_place": return "A"
@@ -178,6 +190,9 @@ func glyph(action: String) -> String:
 		"horn": return "Q"
 		"whistle": return "Q"
 		"command": return "V"
+		"blink_l": return ","
+		"blink_r": return "."
+		"gear_hand": return "G"
 		"fwd": return "W"
 		"back": return "S"
 		"map_place": return "LMB"

@@ -25,6 +25,7 @@ var _throttle := 0.0
 var _speed := 0.0
 var _rpm := 0.0                    ## smoothed virtual rpm 0..1
 var _gear := 0
+var manual_rev := -1.0             ## 0 or more: the real revs, from the manual gears (Gearbox.gd)
 var _gain := 0.0
 var _crank_t := 0.0
 var _lp := 0.0
@@ -76,6 +77,8 @@ func set_state(engine_on: bool, rpm_norm: float, speed: float, throttle := 0.0) 
 
 ## Revs from the virtual gearbox: position within the current gear's speed band.
 func _gear_rpm() -> float:
+	if manual_rev >= 0.0:
+		return manual_rev
 	var g := 0
 	while g < SHIFT_AT.size() and _speed > SHIFT_AT[g] + (0.0 if g >= _gear else -1.5):
 		g += 1        # (the -1.5 m/s hysteresis stops it hunting between two gears)

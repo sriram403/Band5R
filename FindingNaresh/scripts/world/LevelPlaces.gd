@@ -126,6 +126,7 @@ func _town() -> void:
 		_house(p, lane.point(i), Vector3(8, 5, 7), cols[k % cols.size()], Color(0.62, 0.30, 0.24) if k % 3 else Color(0.34, 0.36, 0.40), "TownHouse%d" % k)
 		k += 1
 	TownFuel.build(self)               # sets poi["town_fuel"]
+	SpeedSign.build(self)
 	# the town's cars come from the traffic table (_traffic)
 
 

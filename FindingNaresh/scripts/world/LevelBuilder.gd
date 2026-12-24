@@ -248,6 +248,9 @@ func _restore_grid() -> void:
 func _lap(what: String, since: int) -> int:
 	var now := Time.get_ticks_msec()
 	print("[World] %s %d ms" % [what, now - since])
+	# the window answers Windows between the pieces: silent for 5 s it counts as frozen, and Windows lays an
+	# empty picture over the loading page (List 6, point 1)
+	DisplayServer.force_process_and_drop_events()
 	return now
 
 

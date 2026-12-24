@@ -250,11 +250,11 @@
     },
     {
      "do": "eval",
-     "expr": "boot.set_meta('can_at', boot.world.get_node('TownFuel').spare.global_transform)"
+     "expr": "boot.set_meta('can_at', boot.world.get_node('TownFuel').can.global_transform)"
     },
     {
      "do": "eval",
-     "expr": "boot.world.get_node('TownFuel').spare.stow(camper().storage_slots[0])"
+     "expr": "boot.world.get_node('TownFuel').can.stow(camper().storage_slots[0])"
     },
     {
      "do": "eval",
@@ -294,11 +294,11 @@
     },
     {
      "do": "eval",
-     "expr": "boot.world.get_node('TownFuel').spare.unstow()"
+     "expr": "boot.world.get_node('TownFuel').can.unstow()"
     },
     {
      "do": "eval",
-     "expr": "boot.world.get_node('TownFuel').spare.put_back(boot.get_meta('can_at'))"
+     "expr": "boot.world.get_node('TownFuel').can.put_back(boot.get_meta('can_at'))"
     }
    ],
    "expect": [
