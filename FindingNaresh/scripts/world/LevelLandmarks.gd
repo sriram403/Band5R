@@ -148,8 +148,8 @@ func _windmill(at: Vector3) -> void:
 			along = (verge[k] as Vector3) - (verge[k - 1] as Vector3)
 			along.y = 0.0
 			along = along.normalized()
-			before.append(s0 - along * 0.55)
-			after.append(s0 + along * 0.55)
+			before.append(s0 - along * (YardGate.POST_X + 0.12))
+			after.append(s0 + along * (YardGate.POST_X + 0.12))
 			if (1.0 - u) * seg > 1.2:
 				after.append(verge[k])
 		elif not found:
@@ -161,7 +161,7 @@ func _windmill(at: Vector3) -> void:
 	# the fence itself runs on where a dark clump stood in front of the side track (the user, List 4, 33)
 	after.append((after[after.size() - 1] as Vector3) + (pos - g).normalized() * 14.0)
 	Fence.build(world, after, 7402, "MeadowFenceSouth")
-	_stile(s0, along)
+	puzzle.gates.append(_meadow_gate(s0, along))
 	poi["windmill_stile"] = s0
 	world.add_child(puzzle)
 	poi["windmill"] = pos
@@ -170,21 +170,18 @@ func _windmill(at: Vector3) -> void:
 	poi["windmill_ladder"] = xf * Vector3(0, 0, WindmillPower.LADDER_Z + 0.6)
 	poi["windmill_top"] = xf * Vector3(0, WindmillPower.WALK_Y + 0.1, 1.2)
 
-## A stile in the meadow fence: two stout posts a person-width apart, a
-## worn step between them, a plank to steady yourself. People pass; the van
-## (2.24 m wide) can't.
-func _stile(at: Vector3, along: Vector3) -> void:
-	var n := Node3D.new()
-	n.name = "MeadowStile"
+## The gate in the meadow fence (List 6, 19: it was a stile, two posts with a rail across the gap at chest
+## height, which looked shut and wasn't). People pass; the van (2.24 m wide) can't.
+func _meadow_gate(at: Vector3, along: Vector3) -> YardGate:
+	var n := YardGate.new()
+	n.name = "MeadowGate"
 	n.position = Vector3(at.x, _h(at.x, at.z), at.z)
 	n.basis = Basis.looking_at(Vector3(-along.z, 0, along.x), Vector3.UP)    # -Z across the fence, X along it
 	world.add_child(n)
-	var wood := ToonMat.make(Color(0.42, 0.31, 0.22), 0.012)
-	for sx in [-0.62, 0.62]:
-		n.add_child(Build.solid_box(Vector3(0.2, 1.45, 0.2), wood, Vector3(sx, 0.62, 0), Vector3(0, 0, sx * 2.5), "StilePost"))
-	n.add_child(Build.box(Vector3(1.0, 0.07, 0.3), ToonMat.make(Color(0.5, 0.4, 0.3), 0.012), Vector3(0, 0.12, 0), Vector3(0, 4, 0), "Step"))
-	n.add_child(Build.box(Vector3(1.45, 0.08, 0.1), wood, Vector3(0, 1.15, 0.05), Vector3(0, 0, -3), "Handrail"))
-	n.add_child(Build.label3d("FOOTPATH", Vector3(-0.62, 1.05, 0.13), Vector3.ZERO, 0.06, Color(0.95, 0.92, 0.8)))
+	n.setup(func(v: Vector3) -> float:
+		var w := n.transform * v
+		return _h(w.x, w.z) - n.position.y)
+	return n
 
 
 func _junction_signpost() -> void:

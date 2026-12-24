@@ -15,6 +15,7 @@ const MINDS := [
 ]
 
 var turnings := {}               ## name -> Turning
+var through: ThroughTraffic      ## on over the windmill junction, once that is open
 var station := Vector3.INF
 var visiting := false            ## the van stands at the station: no cars buzzing past
 var last_out := 0.0              ## s since a car last came out beside it
@@ -39,7 +40,9 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 	if b != null:
 		t.station = b.TOWN_FUEL
 		for k in b.TURNINGS:
-			t.turnings[k] = Turning.open(b, k)
+			if b.TURNINGS[k][0] == "home_lane":       # the one past the junction: ThroughTraffic
+				t.turnings[k] = Turning.open(b, k)
+		t.through = ThroughTraffic.make(t, b)
 	for ri in table.size():
 		var row: Array = table[ri]
 		var r: Route = network.by_name.get(String(row[0]))
@@ -375,7 +378,8 @@ func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Arra
 func _free(car: TrafficCar, lane: Route, i: int, d: int) -> bool:
 	if i < 14 or i > lane.point_count() - 14:
 		return false
-	if d > 0 and i > (turnings["mill"] as Turning).i - 60 or d < 0 and i < (turnings["home"] as Turning).i + 60:
+	# nor past the end of its road: one put on the lane beyond the windmill stood at the wrong place
+	if i > through.end().i - (60 if d > 0 else 14) or d < 0 and i < (turnings["home"] as Turning).i + 60:
 		return false
 	for k in turnings:
 		if absi((turnings[k] as Turning).i - i) < 12:
@@ -396,10 +400,10 @@ func _free(car: TrafficCar, lane: Route, i: int, d: int) -> bool:
 ## `sure` (the fast one): with home's track full it turns off at any empty one on the way.
 func _stretch(at: int, d: int, sure := false) -> Array:
 	var home: Turning = turnings["home"]
-	var mill: Turning = turnings["mill"]
+	var mill := through.end()        # the windmill's; once the junction is open the one past it
 	var to: Turning = mill if d > 0 else home
 	if _bound(to) >= 2:
-		if d < 0 or at > mill.i - 60:
+		if d < 0 or at > mill.i - 60 or not through.opened:      # closed: nobody goes on to turn round before the boom
 			if sure and d < 0 and not Plant.on("fast_one_full"):
 				for k: String in turnings:
 					var t: Turning = turnings[k]
@@ -411,7 +415,7 @@ func _stretch(at: int, d: int, sure := false) -> Array:
 		for k: String in turnings:
 			var t: Turning = turnings[k]
 			var m := (t.i - at) * d
-			if m > 40 and m < 200 and _bound(t) == 0 and not (visiting and k.begins_with("town_")):
+			if m > 40 and m < 200 and k != "mill" and _bound(t) == 0 and not (visiting and k.begins_with("town_")):
 				to = t
 				break
 	return [home, to] if d > 0 else [to, mill]
@@ -432,11 +436,11 @@ func _relieve() -> void:
 	for e in entries:
 		var car: TrafficCar = e["car"]
 		var t: Turning = car._mouth() if car.active and car.route == (turnings["home"] as Turning).road and car.spur == TrafficCar.Spur.NONE else null
-		if t == null or t.key in ["home", "mill"]:
+		if t == null or t.key == "home" or t == through.end():
 			continue
 		var m := (float(t.i) - car.progress) * float(car.direction) * Route.SAMPLE_SPACING
 		if m > 70.0 and m < 260.0 and _bound(t) >= 2:
-			car.set_stretch(turnings["home"], turnings["mill"])
+			car.set_stretch(turnings["home"], through.end())
 
 
 ## No place out of sight on the lane: it comes out of the nearest side track instead.
@@ -445,7 +449,7 @@ func _from_track(car: TrafficCar, at: int, d: int) -> bool:
 	for k: String in turnings:
 		var t: Turning = turnings[k]
 		var m := (at - t.i) * d
-		if m < 30 or m > 330 or (visiting and k.begins_with("town_")) or t.moving != null or not t.parked.is_empty():
+		if m < 30 or m > 330 or (t == through.end() and d > 0) or (visiting and k.begins_with("town_")) or t.moving != null or not t.parked.is_empty():
 			continue
 		if best == null or m < (at - best.i) * d:
 			best = t

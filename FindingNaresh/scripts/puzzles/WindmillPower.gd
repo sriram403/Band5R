@@ -97,6 +97,7 @@ var _crushed: Array = []
 var _moves: Array[Tween] = []     ## the gate's, the ladder's and the lid's
 var _viewed := false             ## someone has looked out from the walkway
 var wire: WindmillWire
+var gates: Array[YardGate] = []    ## the yard's, then the one in the meadow fence by the lane
 var _bump := [0.0, 0.0, 0.0, 0.0]        ## a butted foot's jump back (overshoot, dies away)
 var _butts := [0, 0, 0, 0]               ## butts that counted on each sliding leg
 var _leg_light: Array = []               ## MeshInstance3D per leg (red sliding, green done)
@@ -478,6 +479,11 @@ func _open_gate(open: bool, at_once := false) -> void:
 	tw.tween_property(_boom, "rotation:z", to, 3.0).set_trans(Tween.TRANS_SINE)
 
 
+## How far the junction's boom is up now (0 down, 84 right up).
+func boom_deg() -> float:
+	return rad_to_deg(_boom.rotation.z)
+
+
 func _show_marks(k: int) -> void:
 	var marks: Array = _leg_marks[k]
 	for i in marks.size():
@@ -542,11 +548,14 @@ func _open_chest(p: PlayerRig) -> void:
 # --- saving ----------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"caught": caught, "chest_open": chest_open, "napin_taken": napin_taken}
+	return {"caught": caught, "chest_open": chest_open, "napin_taken": napin_taken, "gates": gates.map(func(g: YardGate) -> bool: return g.is_open)}
 
 
 func from_dict(d: Dictionary) -> void:
 	_fresh()             # not reset(): the story's flags are loaded already
+	var g: Array = d.get("gates", [])
+	for k in gates.size():
+		gates[k].swing(k < g.size() and bool(g[k]), 1.0, true)
 	if bool(d.get("caught", false)):
 		caught = true
 		power = 1.0
@@ -576,6 +585,8 @@ func from_dict(d: Dictionary) -> void:
 func reset() -> void:
 	let_go_all()
 	_fresh()
+	for g in gates:
+		g.swing(false, 1.0, true)
 	var st = get_tree().current_scene.get("story")
 	if st != null and not Plant.on("windmill_flags_stay"):
 		st.flags.erase("windmill_power")
@@ -839,8 +850,8 @@ func _bar(root: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void
 
 
 ## The yard round the windmill (List 5, 23): a small power site somebody kept
-## going by hand. Kept clear: the lever's side (a 5 m gateway, both leaves
-## standing open), the legs, the ladder at the back. Two stretches of fence
+## going by hand. The way in from the lever is a gate with a latch (YardGate).
+## Kept clear: the legs, the ladder at the back. Two stretches of fence
 ## are down, so nobody is penned in when the windmill comes over.
 func _build_yard() -> void:
 	var y := Node3D.new()
@@ -868,19 +879,17 @@ func _build_yard() -> void:
 			a.y = _local_ground(a) + 0.09
 			b.y = _local_ground(b) + 0.09
 			_bar(y, a, b, 0.03, steel)
-	# the gateway: stout posts, both leaves swung out and left open
-	for sx in [-1.0, 1.0]:
-		var hinge := Vector3(sx * 2.7, 0, -13.5)
-		hinge.y = _local_ground(hinge)
-		y.add_child(Build.solid_box(Vector3(0.2, 2.2, 0.2), coal, hinge + Vector3(0, 0.8, 0), Vector3.ZERO, "GatePost"))
-		var end := Vector3(sx * 3.25, 0, -15.9)
-		end.y = _local_ground(end)
-		for hy in [0.3, 0.75, 1.3]:
-			_bar(y, hinge + Vector3(0, hy + 0.05, -0.1), end + Vector3(0, hy - (0.08 if sx < 0.0 else 0.0), 0), 0.035, steel)
-		_bar(y, hinge + Vector3(0, 0.35, -0.1), end + Vector3(0, 1.28, 0), 0.03, steel)
-		_bar(y, end + Vector3(0, 0.2, 0), end + Vector3(0, 1.34, 0), 0.04, steel)
-		_span_shape(y, hinge, end, 1.3)
+	# the way in: one gate a person wide where the worn track goes through, the fence up to its posts
+	_yard_fence(y, Vector3(2.7, 0, -13.5), Vector3(YardGate.POST_X + 0.12, 0, -13.5), 1, white, steel)
+	_yard_fence(y, Vector3(-YardGate.POST_X - 0.12, 0, -13.5), Vector3(-2.7, 0, -13.5), 1, white, steel)
+	var way_in := YardGate.new()
+	way_in.name = "YardGate"
+	way_in.position = Vector3(0, 0, -13.5)
+	way_in.setup(func(v: Vector3) -> float: return _local_ground(v + Vector3(0, 0, -13.5)))
+	add_child(way_in)
+	gates.append(way_in)
 	var sign_at := Vector3(-2.7, _local_ground(Vector3(-2.7, 0, -13.5)) + 1.6, -13.62)
+	y.add_child(Build.solid_box(Vector3(0.12, 2.1, 0.12), coal, sign_at + Vector3(0, -0.8, 0.1), Vector3(0, 0, 1.5), "SignPost"))
 	y.add_child(Build.box(Vector3(1.1, 0.5, 0.04), white, sign_at, Vector3(0, 0, 1.5), "Sign"))
 	y.add_child(Build.label3d("POWER CO-OP\nWINDMILL No. 3", sign_at + Vector3(0, 0, -0.03), Vector3(0, 180, 0), 0.13, Color(0.12, 0.12, 0.14)))
 	# slabs under the footings
