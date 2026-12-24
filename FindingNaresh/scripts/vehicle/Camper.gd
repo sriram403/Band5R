@@ -124,6 +124,7 @@ var debug_steer := 0.0
 var indicator := 0                 ## 0 off, 1 right, 2 left, 3 hazards (the numbers of TrafficCar._blink)
 var blinkers: Indicators           ## the stalk and the amber lamps (Indicators.gd)
 var gearbox: Gearbox               ## the gear lever, automatic or by hand (Gearbox.gd)
+var grip: GroundGrip               ## grass, snow and mud under the wheels (GroundGrip.gd)
 var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
 var coolant_leak := false
@@ -1064,6 +1065,9 @@ func _build_tyre_service() -> void:
 	tyre = preload("res://scripts/vehicle/TyreChange.gd").new()
 	add_child(tyre)
 	tyre.setup(self)
+	grip = GroundGrip.new()
+	add_child(grip)
+	grip.setup(self)
 
 
 func _spare_ready() -> bool:
@@ -1422,6 +1426,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	if parking_brake:
 		b = maxf(b, HANDBRAKE_FORCE)
 	brake = b
+	grip.tick(delta, throttle_in, brake_in)      # last: what the ground under each wheel makes of it
 
 
 func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
@@ -1661,7 +1666,7 @@ func _rest_wheels(delta: float) -> void:
 			var n: Vector3 = hit["normal"]
 			var d := from.distance_to(at) - 0.2 - _road_raise(at) * up.y - radius / maxf(n.dot(up), 0.75)
 			if d < WHEEL_REST + 0.12:
-				drop = maxf(d, -0.05)
+				drop = maxf(d, -0.05) + grip.sink
 		_wheel_drop[i] = drop if is_nan(_wheel_drop[i]) else lerpf(_wheel_drop[i], drop, 1.0 - exp(-25.0 * delta))
 		var centre := mount - up * (_wheel_drop[i] - lifted)
 		_wheel_meshes[i].global_transform = Transform3D(_wheel_basis(i), centre)
@@ -1756,6 +1761,7 @@ func repair_all() -> void:
 	tyre.spare_out = false
 	tyre.flat_on_back = false
 	tyre.tools_home()
+	grip.reset()
 	refresh_tyre_visuals()
 	if attack != null:
 		attack.reset()
