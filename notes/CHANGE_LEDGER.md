@@ -3,7 +3,7 @@
 ## After List 5, 2026-12-24: the fast car, the thickets, the lag test
 
 Fast car (Traffic._surprise): it only came if home's side track had room; with two cars bound there every try was refused. Now it turns off
-at any empty turning on the way (_stretch, `sure`). Check l5_traffic: 0 of 4 before (1 of 2 on the version before 0cdb46a), 4 of 4 after. Plant fast_one_full (not run on l5_traffic).
+at any empty turning on the way (_stretch, `sure`). Check l5_traffic: 0 of 3 before (1 of 2 on the version before 0cdb46a), 3 of 3 after. Plant fast_one_full (not run on l5_traffic).
 Thickets at the windmill gate and the road blocks are joined like the others (Build.join). Same minutes, frames over 20 ms in seconds 18 to 25
 of the first drive: 68 old, 34 and 17 with it (both with the slower joining below), 41 at the end. Over the whole drive no gain proven.
 Tried and taken out: FarJoin one square at a time instead of four; the slow start got longer.
