@@ -121,6 +121,7 @@ var _body_root: Node3D
 var _audio: EngineAudio
 var debug_throttle := 0.0          ## used by the dev capture mode only
 var debug_steer := 0.0
+var indicator := 0                 ## 0 off, 1 right, 2 left, 3 hazards (the numbers of TrafficCar._blink)
 var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
 var coolant_leak := false

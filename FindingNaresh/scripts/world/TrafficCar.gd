@@ -28,6 +28,9 @@ const VAN_HALF := 3.43          ## the van from bumper to rear doors, half
 const VAN_MID := 0.52           ## m its middle lies ahead of the van's origin
 const CRASH_FROM := 2.8         ## m/s closing (10 km/h): below it just a touch
 enum Temper { NORMAL, SLOW, FAST }
+## Who sits at the wheel (the user, 2026-12-24): passive stops or goes round you, careful keeps every rule, careless
+## looks late, arrogant doesn't move for a horn, aggressive drives fast and scares you.
+enum Mind { PASSIVE, CAREFUL, CARELESS, ARROGANT, AGGRESSIVE }
 enum Spur { NONE, ARRIVING, AWAY, LEAVING }
 enum Wreck { NONE, SLIDE, STAND, BACK, REJOIN, ROADSIDE }
 const SLEEP_BEYOND := 1100.0    ## m from every player and the van: stand still (600 kept the cars past town asleep: none came to the home road)
@@ -96,6 +99,7 @@ static var _van_at_route: Route
 static var _van_at := -1
 
 var temper := Temper.NORMAL
+var mind := Mind.CAREFUL         ## the same car keeps the same driver all game
 var cruise := CRUISE
 var mass_kg := 1250.0
 var _paint := Color.WHITE

@@ -7,6 +7,13 @@ extends Node
 ## `density` (0..1, the mood curve) takes cars off each stretch: with n cars,
 ## only the first round(n * density) drive, the rest are put away.
 
+## Drivers by Temper (normal, slow, fast), dealt out in turn.
+const MINDS := [
+	[TrafficCar.Mind.CAREFUL, TrafficCar.Mind.PASSIVE, TrafficCar.Mind.ARROGANT, TrafficCar.Mind.CARELESS, TrafficCar.Mind.AGGRESSIVE],
+	[TrafficCar.Mind.PASSIVE, TrafficCar.Mind.ARROGANT, TrafficCar.Mind.AGGRESSIVE, TrafficCar.Mind.CAREFUL],
+	[TrafficCar.Mind.AGGRESSIVE, TrafficCar.Mind.CARELESS, TrafficCar.Mind.ARROGANT],
+]
+
 var turnings := {}               ## name -> Turning
 var station := Vector3.INF
 var visiting := false            ## the van stands at the station: no cars buzzing past
@@ -55,6 +62,7 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			car.traffic = t
 			car.look = t.entries.size()
 			car.set_temper(temper)
+			car.mind = MINDS[temper][car.look % MINDS[temper].size()]
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
 	return t

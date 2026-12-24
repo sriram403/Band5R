@@ -128,3 +128,36 @@ must open first and the liquid be seen going in.
 **Windmill.** 22. E on the door really opens it, and the doorway is clear. 23. The whole windmill place looks too simple: build it
 properly, to suit its puzzle. 24. Order: the windmill comes first, then the water works, in the jump menu and in the story.
 Dropped by the user: a push off the nails.
+
+## List 6 (the user, 2026-12-24, 12.12, after playing to the windmill). "Swarm it"
+
+Their words, tidied (dictated: "harden" = honk, "drug" = truck, "keep left side" = the road works with the nails).
+
+**Loading page.** 1. "Finding Naresh, Bessi and the 5 Roses" must not go into black. The words stay exactly where they are, into the main
+menu; only the loading bar goes, and the game appears behind them. Faked, but it feels seamless.
+**Indicators and overtaking.** 2. Our van has indicators; the car behind sees them and does not overtake. 3. Cars overtake even us when we
+are slow, after looking whether somebody behind is overtaking already and whether the oncoming lane is clear. 4. "You always need to be
+on point"; the traffic much more intelligent, not one simple rule for all.
+**You on foot in front of one.** 5. Now the truck just stops, then turns. Each car and truck has its own behaviour. Aggressive: acts as if to
+hit you: backs up (if no car is behind it), speeds up, brakes again, just to scare. It never hits on purpose while scaring; by accident it
+can, and then you fly. Passive: goes round you, or just stops. The driver need not get out.
+6. If I honk, people move, but not everybody respects the horn. Many kinds of driver: arrogant, careless and so on.
+**Speeds.** 7. By Town Fuel some drive really fast: walking there you must take care, they can hit you. Some cars go 40 mph, some 60 on the
+normal road. 8. The road has a speed limit, on a board; the player is not held to it. Within the limit our van tends not to get damaged;
+over it, aggressive drivers and trucks may hit us or we them. Not scripted; it only teaches that the limit may be a good thing.
+**Jams.** 9. When traffic jams at a junction I can get out and clear it: a mini game for that; then back into the van and on.
+10. One car overtakes into the oncoming traffic and blocks it. Real intelligence: no jams; and if stuck they get out by themselves, each in
+their own character.
+**Town Fuel shop.** 11. Show the player they can look around: not the fuel can in front of the mirror; only the partly filled can, behind the
+counter at the back. 12. The tape is still not clear: a sign on the counter above it, "useful to repair cars / whenever something breaks".
+**Off the road.** 13. You may drive on the green, no invisible wall, but the world makes it hard. Snow: the van skids all the time, the road is
+cleaner than the ground. Rain: on the grass you get stuck in mud, stop, clean each tyre with E, then get back on the road.
+**Gears.** 14. A manual gear option: first, second and so on, moved physically with the mouse or the stick, and by shortcut buttons.
+**Road works with the nails.** 15. Other cars go through the nails, I cannot. They must not: they see the nails; some park on the green verge,
+a small driver gets out, scratches their head and looks at the nail; the road stays clear for me to try. Some aggressive ones go through, get
+a puncture, have no spare, and stand broken down, far enough that our van doesn't hit theirs. 16. Cars must not pass through fences or the
+black and white barriers. They need that collision only while somebody looks at them (speed).
+**Tyre.** 17. Nuts laid on the ground look as if I must pick them up, but they go back by themselves. Keep them in his hand instead.
+**Windmill.** 18. Once the junction has power and is open, the cars behind me don't come through: they stop at the windmill and turn round. They
+should go on along the road and leave somewhere further. 19. The fence door into the windmill yard still doesn't open, it only looks open. It
+must look like a door, and I open it and go in.
