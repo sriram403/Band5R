@@ -16425,6 +16425,248 @@ func t_l6_horn() -> void:
 	_l6_all_back()
 
 
+## m between two cars seen from above, as boxes (negative: they overlap).
+func _l6_apart(a: TrafficCar, b: TrafficCar) -> float:
+	var d := b._pos - a._pos
+	d.y = 0.0
+	var ax := []
+	for c: TrafficCar in [a, b]:
+		var h := Vector3(c._heading.x, 0.0, c._heading.z).normalized()
+		ax.append(h)
+		ax.append(Vector3(-h.z, 0.0, h.x))
+	var best := -INF
+	for v: Vector3 in ax:
+		best = maxf(best, absf(d.dot(v)) - a.body_half * absf((ax[0] as Vector3).dot(v)) - a.half_width * absf((ax[1] as Vector3).dot(v)) \
+			- b.body_half * absf((ax[2] as Vector3).dot(v)) - b.half_width * absf((ax[3] as Vector3).dot(v)))
+	return best
+
+
+## Only the asked cars are out, driven by `minds`, each on the whole lane.
+func _l6_cars(names: Array, minds: Array) -> Array[TrafficCar]:
+	var tr: Traffic = boot.builder.traffic
+	tr.flow = false
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(false)
+	var out: Array[TrafficCar] = []
+	for k in names.size():
+		var car := boot.world.get_node(String(names[k])) as TrafficCar
+		car.set_active(true)
+		car._set_wreck(TrafficCar.Wreck.NONE)      # nothing left over from the round before
+		car._heal()
+		car.mind = minds[k]
+		out.append(car)
+	return out
+
+
+func _l6_done() -> void:
+	for e in boot.builder.traffic.entries:
+		var car: TrafficCar = e["car"]
+		car.mind = Traffic.MINDS[car.temper][car.look % Traffic.MINDS[car.temper].size()]
+		car.set_temper(car.temper)
+		car.set_active(true)
+	boot.builder.traffic.flow = true
+	camper().indicator = 0
+	c_away()
+
+
+## List 6, points 2 and 3: a slow van on a clear road gets passed; with its right indicator on it doesn't; nor while
+## somebody comes; and if one comes after all while it is out, neither of them ends up standing in the road.
+func t_l6_overtake() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	var dmg := c.get_node("VanDamage")
+	await wait(1.0)
+	await seat_p1_driver()
+	c.fuel = 40.0
+	if not c.engine_on:
+		c.toggle_engine()
+	for row in [["clear road", 0, 0.0], ["indicator right", 1, 0.0], ["somebody comes", 0, 210.0], ["one comes after all", 0, -1.0]]:
+		var cars := _l6_cars(["FastCar1", "TownCar1"], [TrafficCar.Mind.CARELESS, TrafficCar.Mind.CAREFUL])
+		var car := cars[0]
+		var other := cars[1]
+		if float(row[2]) == 0.0:
+			other.set_active(false)
+		var i := 232
+		var f := lane.forward(i)
+		c.freeze = false
+		c.set_parking_brake(false)
+		c.indicator = row[1]
+		c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * 2.2 + Vector3.UP * 0.8)
+		c.linear_velocity = f * 7.0
+		c.angular_velocity = Vector3.ZERO
+		c.snap_visuals()
+		c.reset_physics_interpolation()
+		car.enter_lane(float(i) - 22.0, 1, tr.turnings["home"], tr.turnings["mill"])
+		car.speed = 9.0
+		if float(row[2]) > 0.0:
+			other.enter_lane(float(i) + float(row[2]) / Route.SAMPLE_SPACING, -1, tr.turnings["home"], tr.turnings["mill"])
+		elif float(row[2]) < 0.0:
+			other.put_away(tr.turnings["mill"], 999.0)
+		var before: int = dmg.hits.size()
+		var s := {"hits": 0, "out_early": false, "passed": false, "stood": 0.0, "apart": INF, "t": 0.0, "out_at": -1.0, "sent": false, "shot": false, "worst": 0}
+		var watch := func() -> bool:
+			s["t"] += 1.0 / 60.0
+			s["hits"] = dmg.hits.size() - before      # while it drives: the helper stamps on the brake at the end
+			var van_i := float(lane.nearest(c.global_position.x, c.global_position.z)["index"])
+			if car._over >= 2 and float(s["out_at"]) < 0.0:
+				s["out_at"] = s["t"]
+				s["out_early"] = other.active and other.spur == TrafficCar.Spur.NONE and other.progress > car.progress
+			if float(row[2]) < 0.0 and car._dodge < -3.0 and not s["sent"]:
+				s["sent"] = true         # nobody could have seen this one: 110 m off, at 60 mph
+				other.enter_lane(car.progress + 75.0, -1, tr.turnings["home"], tr.turnings["mill"])
+				other.speed = 24.0
+			if car.speed < 0.2 or (other.active and other.spur == TrafficCar.Spur.NONE and other.speed < 0.2):
+				s["stood"] += 1.0 / 60.0
+			if other.active and other.visible:
+				s["apart"] = minf(s["apart"], _l6_apart(car, other))
+			s["worst"] = maxi(s["worst"], car._over)
+			s["passed"] = car.progress > van_i + 6.0 and absf(car._dodge) < 0.6
+			var over_by: bool = float(row[2]) >= 0.0 or (s["sent"] and other.progress < car.progress - 5.0)
+			return s["passed"] and over_by
+		if row[0] == "clear road" or row[0] == "indicator right":
+			_l6_shot_when(car, String(row[0]).replace(" ", "_"))
+		await drive_until(lane, 420, watch, 14.0 if row[1] == 1 else 26.0, 25.0, -2.2)
+		log_line("overtake, %s: out at %.1f s, state up to %d, passed %s after %.1f s, stood %.1f s, nearest %.1f m, hits %d; %s" % [row[0], s["out_at"], s["worst"], s["passed"],
+			s["t"], s["stood"], s["apart"], s["hits"], _car_says(car)])
+		check(int(s["hits"]) == 0 and float(s["apart"]) > 0.0, "%s: nobody touches anybody" % row[0])
+		match String(row[0]):
+			"clear road":
+				check(s["passed"], "a slow van on a clear road is overtaken")
+			"indicator right":
+				check(float(s["out_at"]) < 0.0, "with the right indicator on, the car behind stays behind")
+			"somebody comes":
+				check(not s["out_early"] and s["passed"], "it lets the oncoming one by first, then overtakes")
+			"one comes after all":
+				check(s["sent"] and float(s["stood"]) < 6.0 and other.progress < car.progress, "one comes after all: nobody stays standing in the road (%.1f s)" % s["stood"])
+	_l6_done()
+
+
+func _l6_shot_when(car: TrafficCar, tag: String) -> void:
+	for _k in 60:
+		await wait(0.15)
+		if car._over == 2 and car._dodge < -3.0:
+			break
+	await shot("l6_" + tag)
+
+
+## List 6, point 10: four cars nose to nose, two of them in the wrong lane (the user saw one block the oncoming
+## traffic): it comes apart by itself, nobody jumps, goes through another or vanishes.
+func t_l6_jam() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	c_away()
+	await wait(1.0)
+	var at := 300.0
+	# [way, m along, in the wrong lane, driver]
+	var rounds := {
+		"both ways blocked": [[1, 0.0, false, 1], [1, 0.0, true, 4], [-1, 9.0, false, 0], [-1, 9.0, true, 3]],
+		"two in the wrong lane": [[1, 0.0, false, 3], [1, 0.0, true, 3], [1, -9.0, true, 4], [-1, 9.0, false, 1]],
+	}
+	for nm: String in rounds:
+		var rows: Array = rounds[nm]
+		var minds := rows.map(func(r: Array) -> int: return r[3])
+		var cars := _l6_cars(["TownCar1", "FastCar1", "TownCar2", "FastCar3"], minds)
+		await place_player(p1(), lane.point(306) + lane.right(306) * 10.0 + Vector3.UP * 0.4, 0.0)
+		await place_player(p2(), lane.point(306) + lane.right(306) * 12.0 + Vector3.UP * 0.4, 0.0)
+		await look_at_point(p1(), lane.point(302) + Vector3.UP)
+		for k in 4:
+			var r: Array = rows[k]
+			cars[k].enter_lane(at + float(r[1]) / Route.SAMPLE_SPACING, r[0], tr.turnings["home"], tr.turnings["mill"])
+			cars[k].speed = 0.0
+			if r[2]:
+				cars[k]._dodge = -4.6
+				cars[k]._goal = -4.6
+				cars[k]._over = 2
+				cars[k]._over_who = cars[0] if int(r[0]) > 0 else cars[2]
+			cars[k]._position_on_road()
+			cars[k].reset_physics_interpolation()
+		await physics_frames(2)
+		var last := cars.map(func(q: TrafficCar) -> Vector3: return q._pos)
+		var apart := INF
+		var step := 0.0
+		var gone := false
+		var free_at := -1.0
+		var clear_at := -1.0
+		var t := 0.0
+		var pics := 0
+		while t < 40.0 and clear_at < 0.0:
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+			for k in 4:
+				step = maxf(step, cars[k]._pos.distance_to(last[k]))
+				last[k] = cars[k]._pos
+				gone = gone or not cars[k].visible
+				for j in k:
+					apart = minf(apart, _l6_apart(cars[k], cars[j]))
+			var tidy := true
+			var by := true
+			for a in cars:
+				tidy = tidy and absf(a._dodge) < 0.6 and a.speed > 0.3 and not a._backing
+				for b in cars:
+					if a.direction > 0 and b.direction < 0:
+						by = by and a.progress > b.progress + 3.0
+			if tidy and free_at < 0.0:
+				free_at = t
+			if by:
+				clear_at = t
+			if fmod(t, 5.0) < 1.0 / 60.0:
+				for q in cars:
+					log_line("  %.0f s: %s back %s stand %.1f" % [t, _car_says(q), q._backing, q._stand_t])
+			if pics < 3 and t > [0.2, 6.0, 12.0][pics]:
+				pics += 1
+				await shot("l6_jam_%d_%d" % [rounds.keys().find(nm), pics])
+				last = cars.map(func(q: TrafficCar) -> Vector3: return q._pos)
+		log_line("jam, %s: all in their lanes and moving after %.1f s, past each other after %.1f s, nearest %.2f m, largest step %.2f m" % [nm, free_at, clear_at, apart, step])
+		check(free_at > 0.0 and free_at < 20.0 and clear_at > 0.0, "%s: the jam comes apart by itself (%.0f s)" % [nm, free_at])
+		check(apart > 0.0 and step < 0.5 and not gone, "%s: no car jumps, touches another or vanishes" % nm)
+	_l6_done()
+
+
+## List 6, point 7: the van stands at the station, somebody stands by the road: fast ones come past, none on the forecourt.
+func t_l6_fastroad() -> void:
+	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = boot.builder.traffic
+	var lane: Route = boot.builder.network.road("home_lane")
+	var c := camper()
+	var i := int(lane.nearest(tr.station.x, tr.station.z)["index"])
+	var out := (tr.station - lane.point(i))
+	out.y = 0.0
+	out = out.normalized()
+	boot.dev_menu.van_to(lane.point(i) + out * 13.0, 0.0)
+	c.set_parking_brake(true)
+	await place_player(p1(), lane.point(i) + out * 6.5 + Vector3.UP * 0.4, 0.0)
+	await place_player(p2(), lane.point(i) + out * 8.0 + Vector3.UP * 0.4, 0.0)
+	await look_at_point(p1(), lane.point(i + 30))
+	await wait(1.0)
+	var top := 0.0
+	var by := 0
+	var fast := 0
+	var off := 0.0
+	var side := {}
+	for _k in 220:
+		await wait(0.2)
+		for e in tr.entries:
+			var car: TrafficCar = e["car"]
+			if car.route != lane or not car.visible or absf(car.progress - float(i)) > 40.0 or car.spur != TrafficCar.Spur.NONE:
+				side.erase(car)
+				continue
+			off = maxf(off, absf(car._lat_of(car._pos, int(car.progress))))
+			var s := signf(car.progress - float(i))
+			if side.has(car) and side[car] != s:
+				by += 1
+				fast += 1 if car.speed > 20.0 else 0
+				top = maxf(top, car.speed)
+			side[car] = s
+	log_line("by the station, 44 s: visiting %s, %d came past, %d of them over 20 m/s, fastest %.1f m/s, farthest from the middle %.1f m" % [tr.visiting, by, fast, top, off])
+	await shot("l6_fastroad")
+	check(tr.visiting and by >= 3 and fast >= 1, "really fast ones come past the station while the van stands there")
+	check(off < Landscape.ROAD_HALF + 1.0, "and all of them stay on the road")
+	c_away()
+
+
 ## Point 12: off the forecourt without looking, and somebody is there.
 func t_pull_off() -> void:
 	if not Traffic.PULL_OFF:

@@ -60,7 +60,7 @@ static func people(c: TrafficCar) -> Array:
 	var out := []
 	for g: String in ["player", "naresh"]:
 		for n: Node3D in c.get_tree().get_nodes_in_group(g):
-			if n.global_position.distance_squared_to(c._pos) > SEE * SEE or not n.visible:
+			if n.global_position.distance_to(c._pos) > maxf(SEE, c.speed * 4.0) or not n.visible:      # the fast ones look further
 				continue
 			if n is PlayerRig and (n as PlayerRig).seat != null:
 				continue
