@@ -1296,18 +1296,21 @@ func t_crash() -> void:
 ## the game's three lines are in each one, same place, same brightness. The old way runs first, to compare.
 func t_l6_start() -> void:
 	var old: Dictionary = await _l6_words(true)
-	log_line("the page going with its scene, as before: %s" % [old])
+	log_line("the page going with its scene, as before: %d of %d frames without the words %s" % [old["bad"], old["frames"], old["when"]])
+	check(old["bad"] > 0, "the fault put back (the page goes with its scene) is noticed")
 	var now: Dictionary = await _l6_words(false)
-	log_line("now: %s" % [now])
+	log_line("now: %d of %d frames without the words %s" % [now["bad"], now["frames"], now["when"]])
 	check(now["frames"] > 60 and now["bad"] == 0, "the three lines stand in every one of %d frames, from the page into the menu (%d without, worst step %d of 255)" % [now["frames"], now["bad"], now["worst"]])
 	check(now["black"] > 5 and now["black_bad"] == 0, "until the black goes, no pixel round them changes (%d frames, %d changed)" % [now["black"], now["black_bad"]])
 	check(now["game_first"], "the game is seen behind them before the menu's entries come")
 	check(get_tree().root.get_node_or_null("StartPageStays") == null and boot.menu == "title", "the loading page is gone, the title is up")
 	# the check itself, on a fault put in: the words away for one frame
-	boot.overlay.visible = false
+	for i in 3:
+		boot.overlay._page.get_child(i).visible = false
 	await RenderingServer.frame_post_draw
 	check(_l6_off(now["ref"], _l6_crop())[0] > 100, "words missing for a single frame would be noticed")
-	boot.overlay.visible = true
+	for i in 3:
+		boot.overlay._page.get_child(i).visible = true
 	# in a hurry: the first press only brings the menu
 	boot.open_curtain()
 	await wait(0.15)
