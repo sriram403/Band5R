@@ -1,6 +1,9 @@
 # LIVE STATUS Dec 24, 13.26 IST. List 6 built and joined on main, NOT pushed (ask). Waits for the user's play.
 What, why and the faults found while joining: "List 6" in notes/CHANGE_LEDGER.md. The user's words: "List 6" in notes/polish/04_from_the_start.md.
 Joined in the work folder agent-a9e6804e73f575435, tested there, then brought into main. Results: the ledger's last lines on List 6.
+OPEN, FIRST: l5_queue fails on the joined game: a real standstill on the home road before the works (SlowCar3 stood 109 s, the van got to 451 of 505
+in 118 s). It ran with the unseen solid cars already fixed. Log: agent-a9e6804e73f575435/appdata/playtest_b/runs/seg_1.log.
+The last l6_jamgame by hand: white car, lorry, grey car and van leave, hatch and pickup stay (0.46 m apart); 45 s is the test's wait.
 OPEN 1: nobody tries the nails any more (l6_nails, "one reckless driver has a flat", fails 4 of 4 since the approach slowdown NailStop.top and
 DriverMood.wanted near the nails; passed before them, when the arrogant one crossed unharmed). It takes the turn-round instead: log why (_give_up, _turn_before, FenceEye).
 OPEN 2: the jam at the side road. Parked cars moved 1.1 m back, white one stops 7.6 m short (JunctionJam._limit). JunctionJam.auto is false: no jam forms by
