@@ -6,6 +6,8 @@ OPEN 2: l6_wave overlapped -0.80 m in two runs, then passed (0.91 m) without a f
 OPEN 3: l7_float: a car set down on the verge at valley_road hangs 0.21 m (3 of 894 spots); some far cars on home_lane 557 to 642 sit 0.5 m low.
 OPEN 4: the general driving polish (softer braking and starting) was not done. The player still walks while steering a car aside.
 OPEN 5: a held can hides the partner's face; seated hands may cover a button; pump island 3 (16 cm) stands between the van and the window.
+OPEN 6: l6_nails passed the reckless driver at 13.45 and failed at 14.23: FastCar1 stood 32 s at -44 m, blocked, and the parked ones waited for it.
+Likely the test: for its picture it puts P1 7 m in front of the car parked at -50, so at -43 beside the lane. Unproven: log what blocks it.
 NOT run: frame rate (new figures, far wheels, bins), opening_full, network, figure in the box or knocked flying, gamepad for left/right.
 
 # LIVE STATUS Dec 24, 13.45 IST. List 6: players wave any stuck car; standstill and nails fixed. Local commit, NOT pushed (ask).
