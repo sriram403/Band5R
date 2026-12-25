@@ -1,4 +1,4 @@
-# LIVE STATUS Dec 25, 19.50 IST. After the user's first play with the jammed junctions: drivers no longer wait for, or shout at, nobody; new pause page. Local commits, NOT pushed (ask).
+# LIVE STATUS Dec 25, 19.50 IST. After the user's first play with the jammed junctions: drivers no longer wait for, or shout at, nobody; new pause page. Pushed with the user's yes, together with the jammed junctions.
 They had pressed Continue: an old save near P2's house, past the first jam. The first jam is seen with New game.
 Details: "Drivers who shouted at nobody" in notes/CHANGE_LEDGER.md. NEXT: they play from New game. Still asked: must BOTH players have a job at the medium ones?
 
