@@ -122,10 +122,10 @@ func run(t: PlayTest) -> void:
 
 	# the buttons, keyboard driver
 	await _buttons("keyboard")
-	pt.key(KEY_Q, true)
+	pt.key(KEY_H, true)
 	await pt.wait(0.1)
-	pt.check(dev.held("horn") and not dev.rim_held("horn"), "Q is the keyboard's horn, not the wheel's")
-	pt.key(KEY_Q, false)
+	pt.check(dev.held("horn") and not dev.rim_held("horn"), "H is the keyboard's horn, not the wheel's")
+	pt.key(KEY_H, false)
 	await pt.wait(0.1)
 	_button(BUTTONS["ignition"], true)
 	_button(BUTTONS["ignition"], false)

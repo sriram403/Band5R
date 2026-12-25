@@ -2832,7 +2832,7 @@ func t_waterworks() -> void:
 	ad.release()
 	log_line("temperature %.0f -> %.0f C in %.0f s; engine cut out: %s; power at cut-out %.0f%%" % [t0, c.temp, t, cut, c.heat_power() * 100.0])
 	check(cut and c.heat_lockout, "left running, the boiling engine cuts out")
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await physics_frames(3)
 	log_line("restart attempt: '%s'" % c.start_fail)
 	check(not c.engine_on and c.start_fail.contains("Too hot"), "it will not restart while boiling, and says why")
@@ -7525,7 +7525,7 @@ func _ghat_start() -> Ghat:
 	# the test's X press is now and then missed right after the long F1
 	# teleport (suspects list: the test driver, not the game): retry, logged
 	for attempt in 3:
-		await tap(KEY_X, 0.25)
+		await tap(KEY_Q, 0.25)
 		await wait(0.5)
 		if c.engine_on:
 			if attempt > 0:
@@ -8440,7 +8440,7 @@ func _ghat_round_nose(g: Ghat, c: Camper, cr: Creature) -> void:
 func t_ghat_round_nose_bench() -> void:
 	var g := await _ghat_start()
 	var c := camper()
-	await tap(KEY_X, 0.25)
+	await tap(KEY_Q, 0.25)
 	await wait(1.0)
 	check(not c.engine_on and c.linear_velocity.length() < 0.5, "the engine off, the van still")
 	g._spawn_problem(g.road.point(g.hairpins[g.seen_hp()]), c)
@@ -8464,7 +8464,7 @@ func t_ghat_pot_bench() -> void:
 	var g := await _ghat_start()
 	var c := camper()
 	var p := p1()
-	await tap(KEY_X, 0.25)
+	await tap(KEY_Q, 0.25)
 	c.boiled_dry = true
 	c.coolant = 0.1
 	c.temp = 90.0
@@ -8846,7 +8846,7 @@ func _fix_with(c: Camper, g: Ghat, pot: WaterPot, sp: Node3D) -> void:
 	p1().enter_seat(c, c.seat_nodes["driver"], "driver")
 	p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
 	await wait(0.4)
-	await tap(KEY_X, 0.25)
+	await tap(KEY_Q, 0.25)
 	await wait(0.6)
 	check(c.engine_on, "it starts ('%s')" % c.start_fail)
 	await wait(0.5)
@@ -9035,7 +9035,7 @@ func t_ghat_marks() -> void:
 		if (p as PlayerRig).seat == null:
 			(p as PlayerRig).enter_seat(c, c.seat_nodes["driver" if p == p1() else "passenger"], "driver" if p == p1() else "passenger")
 	await wait(0.5)
-	await tap(KEY_X, 0.25)
+	await tap(KEY_Q, 0.25)
 	await wait(0.5)
 	var ad := AutoDriver.new(self, g.road, c)
 	var t := 0.0
@@ -9144,7 +9144,7 @@ func t_ghat_net() -> void:
 	var g := await _ghat_start()
 	var c := camper()
 	var q := p2()
-	await tap(KEY_X)                   # engine off again, parked
+	await tap(KEY_Q)                   # engine off again, parked
 	await wait(0.5)
 	check(not c.engine_on, "parked, engine off")
 	# the back of the van seen from outside: the tail lights stand proud of the
@@ -9471,7 +9471,7 @@ func t_ghat() -> void:
 	await wait(2.0)
 	key(KEY_S, false)
 	await tap(KEY_SPACE)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.5)
 	await shot("ghat_attack")
 	check(c.attack.stage() == 0 and not c.engine_on, "stopped well back, engine off: it hasn't come for the van")
@@ -9508,7 +9508,7 @@ func t_ghat() -> void:
 	pad_button(JOY_BUTTON_X, false)
 	await wait(0.6)
 	check(p1().seat_role == "driver" and q.seat_role == "passenger", "both hide inside the tarped van")
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.3)
 	check(not c.engine_on, "under the tarp the engine won't start (it says why)")
 	var mirrors_on := false
@@ -11848,11 +11848,11 @@ func tw_arrive_setup() -> void:
 	await _cw_van_at(road, far_i)
 	# Neon Job 2: seat both in the van at 150 m BEFORE resetting CoastWatch; otherwise at 25 fps Movie Maker,
 	# _check_t can expire during the 3-frame wait while players are still on foot at the lay-by (90 m < 130 m WAKE),
-	# spawning the keeper early so tap(KEY_X) triggers van_mode.
+	# spawning the keeper early so tap(KEY_Q) triggers van_mode.
 	await _cw_both_in()
 	cw.reset(true)
 	await physics_frames(3)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	if camper().parking_brake:
 		await tap(KEY_SPACE)
 	await physics_frames(10)
@@ -13588,7 +13588,7 @@ func t_cw_leave() -> void:
 	await wait(0.5)
 	var d0 := cr.global_position.distance_to(c.global_position)
 	var t0 := GameClock._ms
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	var got := -1.0
 	var tw := 0
 	while tw < 60 * 3:
@@ -13609,7 +13609,7 @@ func t_cw_leave() -> void:
 	# --- cw_leave_calm: the engine off (X): interest ends 25 +- 1 s later, the heat within 1.5 s of that, back on its
 	# round within the time its walk back takes (review #12) ---
 	await wait(2.0)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	var off_ms := GameClock._ms
 	var end_s := -1.0
 	var heat_s := -1.0
@@ -13652,7 +13652,7 @@ func t_cw_leave() -> void:
 	cw.reset()
 	await physics_frames(3)
 	await _cw_both_in()
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	if c.parking_brake:
 		await tap(KEY_SPACE)
 	var fx := {"armed_in": false, "trig_in": false, "kp_far": 0.0, "heat_after": false}   # lambdas capture by value
@@ -13687,7 +13687,7 @@ func t_cw_leave() -> void:
 		return
 	# --- cw_van_close: the van, engine on, rolling in at 3 m/s straight at the keeper on its front leg (pushed by code:
 	# declared), it never stopped since the keeper appeared: it comes when it sees it close (c), nothing else ---
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	var vs := cw.tower_xf * Vector3(0, 0, -34.0)
 	vs.y = Landscape.ground(vs.x, vs.z) + 0.9
 	var to_k := (cw.tower_xf * Vector3(0, 0, -7.0)) - vs
@@ -13729,7 +13729,7 @@ func t_cw_leave() -> void:
 	cw.reset()
 	await physics_frames(3)
 	await _cw_both_in()
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	if c.parking_brake:
 		await tap(KEY_SPACE)
 	var end_i := _cw_road_i(road, cw, lay_i + cw.road_dir * 20, cw.road_dir, 300.0)
@@ -13811,7 +13811,7 @@ func t_cw_leave() -> void:
 		return
 	# --- cw_pin_beats_van + cw_after_pin_free: from the jump, X: van mode; the good pin's effect (called, declared):
 	# interest off within 1 s, it leaves; then the engine off and on again and a 50 m drive: nothing ---
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await _cw_both_out()
 	await _cw_jump()
 	await wait(1.0)
@@ -13819,7 +13819,7 @@ func t_cw_leave() -> void:
 		cw.spawn()
 		await physics_frames(3)
 	await _cw_both_in()        # P2 in too: in the open by the van it would be seen and taken
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(2.0)
 	var was_van := cw.van_mode
 	var lh: Vector3 = boot.builder.poi["lighthouse"]
@@ -13838,9 +13838,9 @@ func t_cw_leave() -> void:
 	if _cw_stop_for(["pin_no_release"]):
 		return
 	var ev0 := cw.van_events.size()
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(1.0)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	if c.parking_brake:
 		await tap(KEY_SPACE)
 	var lay_j: int = int(road.nearest(c.global_position.x, c.global_position.z)["index"])
@@ -13855,7 +13855,7 @@ func t_cw_leave() -> void:
 	log_line("cw after pin: engine %s, drove to %s; van mode starts after the pin %s; interested at any time %s" % [c.engine_on, c.global_position, starts, heat_after])
 	check(c.engine_on and starts.is_empty() and not heat_after,
 		"cw_after_pin_free: after a good pin, the engine started and a 50 m drive: no van mode (%s), no heat (%s)" % [starts, heat_after])
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	_ts_set(1.0)
 
 
@@ -15506,7 +15506,7 @@ func t_ghat_menu() -> void:
 	await shot("menu_van_brought")
 	# drive up and swing the nav
 	if not c.engine_on:
-		await tap(KEY_X)
+		await tap(KEY_Q)
 	var i0 := int(g.road.nearest(c.global_position.x, c.global_position.z)["index"])
 	var path := Route.from_points(g.road.points.slice(i0), false)
 	var ad := AutoDriver.new(self, path, c)
@@ -15734,7 +15734,7 @@ func t_van() -> void:
 	await wait(0.3)
 	var door := Hearing.since(0).filter(func(s): return s["what"] == "door").size() > 0
 	check(door, "getting in makes a door sound (heard 20 m)")
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(2.5)
 	check(c.engine_on and cr.state == Creature.State.WANDER and cr.van_interest == 0.0,
 		"the engine idling 45 m away: not heard (idle carries 40 m)")
@@ -15830,10 +15830,10 @@ func t_van() -> void:
 	p.enter_seat(c, c.seat_nodes["driver"], "driver")
 	await wait(0.3)
 	cr._heard_id = Hearing.last_id()
-	key(KEY_Q, true)
+	key(KEY_H, true)
 	await wait(0.8)
 	var honking: bool = c.attack._horn.target > 0.5
-	key(KEY_Q, false)
+	key(KEY_H, false)
 	await wait(0.5)
 	check(honking and cr.van_interest > 0.0 and cr.state != Creature.State.WANDER, "the horn: it hears it from 120 m and turns up")
 	p.force_exit = true
@@ -17167,9 +17167,9 @@ func t_l6_horn() -> void:
 		car.speed = 7.0
 		await wait(0.7)              # it notices the van behind it
 		var v0 := car.speed
-		key(KEY_Q, true)
+		key(KEY_H, true)
 		await wait(0.4)
-		key(KEY_Q, false)
+		key(KEY_H, false)
 		var left := 0.0
 		var slow := INF
 		var blast := false
@@ -17197,9 +17197,9 @@ func t_l6_horn() -> void:
 		if car.mood != null:
 			car.mood._hold = true
 	var stood := car.speed < 0.1 and car.progress < float(j)
-	key(KEY_Q, true)
+	key(KEY_H, true)
 	await wait(0.4)
-	key(KEY_Q, false)
+	key(KEY_H, false)
 	await wait(9.0)
 	check(stood and car.progress > float(j), "one that waited behind P2 goes round after a honk (stood %s, now %.0f m past)" % [stood, (car.progress - float(j)) * 2.0])
 	check(p2().knocked_t <= 0.0 and dmg.hits.size() == hits, "nobody hurt, no scratch")
@@ -17208,9 +17208,9 @@ func t_l6_horn() -> void:
 	one.add_to_group("road_person")
 	boot.world.add_child(one)
 	one.global_position = c.global_position - c.global_basis.z * 14.0
-	key(KEY_Q, true)
+	key(KEY_H, true)
 	await wait(0.4)
-	key(KEY_Q, false)
+	key(KEY_H, false)
 	await wait(1.5)
 	var off := absf(c.to_local(one.global_position).x)
 	check(off > 2.5, "a person on foot steps out of the van's way (%.1f m)" % off)
@@ -17620,7 +17620,7 @@ func t_lorry() -> void:
 	p.enter_seat(c, c.seat_nodes["driver"], "driver")
 	await wait(0.3)
 	if not c.engine_on:
-		await tap(KEY_X)
+		await tap(KEY_Q)
 	await wait(0.5)
 	var out_gap := -1.0
 	var min_gap := 999.0
@@ -19026,7 +19026,7 @@ func enter_door(p: PlayerRig, role: String) -> void:
 	await tap(KEY_E)
 	await physics_frames(3)
 	if role == "driver" and p.seat_role == "driver" and not c.engine_on:
-		await tap(KEY_X)
+		await tap(KEY_Q)
 		await wait(1.0)
 
 
@@ -20368,7 +20368,8 @@ func t_phone_van() -> void:
 	await wait(0.2)
 	check(PhonePanel.unseen(st, 0) == 1 and st.phone_unread(0) == 1, "phone_van: a new text on the home screen stays unread")
 	await shot("phone_home")
-	await tap(KEY_RIGHT)
+	await tap(KEY_DOWN)
+	await tap(KEY_DOWN)
 	await tap(KEY_E)
 	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	await pad_tap(JOY_BUTTON_X)
@@ -20451,7 +20452,7 @@ func t_drive() -> void:
 	var c := camper()
 	if c.engine_on:
 		c.toggle_engine()
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await physics_frames(2)
 	check(c.engine_on, "X starts the engine with a quick tap")
 	if not c.engine_on:
@@ -21069,7 +21070,7 @@ func t_naresh() -> void:
 	await tap(KEY_V)
 	await wait(0.3)
 	check(not p.wheel_open and boot.huds[0]._note.visible and boot.huds[0]._note_text.text.contains("Only the passenger"), "the driver's V says only the passenger gives jobs")
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(1.0)
 	c.set_parking_brake(false)
 	hold_physics(KEY_W, 3.0)
@@ -21078,7 +21079,7 @@ func t_naresh() -> void:
 	await until(func() -> bool: return c.linear_velocity.length() < 0.3, 6.0)
 	key(KEY_S, false)
 	await tap(KEY_SPACE)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.5)
 	check(n.state == Naresh.State.SEATED and n.global_position.distance_to(c.bench.global_position) < 0.05, "he rides along on the bench")
 	await tap(KEY_C)
@@ -21325,7 +21326,7 @@ func t_naresh() -> void:
 	n.global_position.y = Landscape.ground(n.global_position.x, n.global_position.z) + 0.2
 	n.reset_physics_interpolation()
 	await seat_p1_driver()
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.8)
 	var knocked := false
 	key(KEY_W, true)
@@ -21339,7 +21340,7 @@ func t_naresh() -> void:
 	await until(func() -> bool: return c.linear_velocity.length() < 0.3, 6.0)
 	key(KEY_S, false)
 	await tap(KEY_SPACE)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	check(knocked, "driving into him knocks him over (%.0f km/h)" % kmh())
 	since = Time.get_ticks_msec() - 8000
 	var up_again := await until(func() -> bool: return n.state != Naresh.State.KNOCKED, 8.0)
@@ -21542,7 +21543,7 @@ func storm_start() -> void:
 	await wait(1.2)
 	await seat_p1_driver()
 	if not c.engine_on:
-		await tap(KEY_X)
+		await tap(KEY_Q)
 	await wait(0.3)
 
 
@@ -22889,16 +22890,16 @@ func t_tunnel() -> void:
 	await until(func() -> bool: return st.current()["id"] == "end_f6", 3.0)
 	check(st.current()["id"] == "end_f6", "on to the radio mast")
 	# R5, the push start: a flat battery won't start; rolling, it does
-	await tap(KEY_X)                       # engine off
+	await tap(KEY_Q)                       # engine off
 	c.battery = 0.0
 	await wait(0.3)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.3)
 	check(not c.engine_on, "a flat battery: click, click")
 	c.parking_brake = false
 	c.linear_velocity = -c.global_transform.basis.z * 4.0
 	await physics_frames(2)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.3)
 	check(c.engine_on, "rolling at %.0f km/h: it bump-starts" % kmh())
 	p.force_exit = true
@@ -24280,7 +24281,7 @@ func t_sheet_f3() -> void:
 	var in2 := await pad_in_passenger(q)
 	var aboard := await until(func() -> bool: return n.state == Naresh.State.SEATED, 25.0)
 	sheet_step(in1 and in2 and aboard, "F3.6 get in (E / X); Naresh follows you into the back")
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(0.5)
 	var north: Route = boot.builder.network.road("coast_road")
 	var x0 := c.global_position
@@ -24387,7 +24388,7 @@ func t_storm_gym() -> void:
 	check(c.headlights_on, "L puts the headlights on")
 	await shot("storm_headlights")
 	await tap(KEY_L)
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await wait(1.6)
 	check(not c.wipers_on and absf(c._wipers[0].rotation_degrees.z - Camper.WIPE_REST) < 1.0, "engine off: they finish the sweep and park")
 
@@ -27377,7 +27378,7 @@ func t_bessi_run() -> void:
 	await drive_until(down, down.point_count() - 8, func() -> bool: return c.nav_signal_lost and c.global_position.distance_to(ro.centre) < 250.0, 240.0)
 	check(c.nav_signal_lost, "coming into Bessi the nav loses its signal")
 	beat.call("arrival")
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	p.force_exit = true
 	await physics_frames(3)
 	q.force_exit = true
@@ -27566,7 +27567,7 @@ func t_step_jumps() -> void:
 ## have left it on, and a blind X switched it off).
 func engine_on() -> void:
 	if not camper().engine_on:
-		await tap(KEY_X)
+		await tap(KEY_Q)
 	await wait(0.8)
 
 
@@ -30347,7 +30348,7 @@ func t_l6_gears() -> void:
 	key(KEY_W, false)
 	check(not c.engine_on and g.stalls == 1, "pulling off in fourth: it labours and dies (%d)" % g.stalls)
 	await _l6_stop()
-	await tap(KEY_X)
+	await tap(KEY_Q)
 	await tap(KEY_1)
 	await wait(0.3)
 	check(c.engine_on and await _l6_go(12.0, 4.0) > 0.0, "started again, in first it goes")
@@ -30391,12 +30392,12 @@ func t_l6_gearhand() -> void:
 	check(g.manual and g.gear == Gearbox.N, "a click on the lever itself: manual ('%s')" % said)
 	await _look_seated(p, _l6_cab_button("gear").global_position)
 	await physics_frames(4)
-	check(p.prompt_text.contains("[G]"), "and it says how to move it ('%s')" % p.prompt_text)
+	check(p.prompt_text.contains("[RMB]"), "and it says how to move it ('%s')" % p.prompt_text)
 	var unit := 1.0 / (0.0022 * Gearbox.HAND)
 	var yaw_was := p._seat_yaw
 	var pitch_was := p.pitch
 	log_line("one gate step = %.0f px of mouse" % unit)
-	key(KEY_G, true)
+	mouse_button(MOUSE_BUTTON_RIGHT, true)
 	await wait(0.1)
 	await _l6_hand(Vector2(-1.2, 0) * unit)
 	await _l6_hand(Vector2(0, -1.2) * unit)
@@ -30416,17 +30417,17 @@ func t_l6_gearhand() -> void:
 	await _l6_hand(Vector2(6, 2.4 * unit))
 	check(g.gear == 4 and kmh() > 15.0, "straight back: fourth, at %.0f km/h" % kmh())
 	check(is_equal_approx(yaw_was, p._seat_yaw) and is_equal_approx(pitch_was, p.pitch), "the view stood still with the hand on the lever")
-	key(KEY_G, false)
+	mouse_button(MOUSE_BUTTON_RIGHT, false)
 	await wait(0.1)
 	await _l6_hand(Vector2(80, 0))
 	check(not is_equal_approx(yaw_was, p._seat_yaw) and g.gear == 4, "let go, the mouse looks round again and the gear stays in")
 	await _l6_stop()
-	key(KEY_G, true)
+	mouse_button(MOUSE_BUTTON_RIGHT, true)
 	await wait(0.1)
 	await _l6_hand(Vector2(0, -1.0) * unit)
 	await _l6_hand(Vector2(1.2, 0) * unit)
 	await _l6_hand(Vector2(0, -1.3) * unit)
-	key(KEY_G, false)
+	mouse_button(MOUSE_BUTTON_RIGHT, false)
 	check(not g.manual and not boot.settings.manual_gears, "hard right and forward, into A: automatic again (%s)" % g.lever)
 	key(KEY_W, true)
 	await wait(1.5)
@@ -30998,7 +30999,7 @@ func t_lag() -> void:
 	p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
 	await wait(1.0)
 	if not c.engine_on:
-		await tap(KEY_X)
+		await tap(KEY_Q)
 		await wait(1.0)
 	var vs := DisplayServer.window_get_vsync_mode()
 	var cap := Engine.max_fps

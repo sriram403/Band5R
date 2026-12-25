@@ -26,8 +26,8 @@ var phone_seen := [0, 0]
 var photo_texture: Texture2D = null
 
 const P1_OPENING := [
-	["Read the message from Naresh's mother (P / D-pad right)", "The phone opens with P or D-pad right. Messages arrive by themselves."],
-	["Start the van and drive to the petrol station in town", "The fuel lamp is on. X / D-pad up starts the engine; release the handbrake before driving."],
+	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The phone opens with the up arrow or D-pad right. Messages arrive by themselves."],
+	["Start the van and drive to the petrol station in town", "The fuel lamp is on. Q / D-pad up starts the engine; release the handbrake before driving."],
 	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Somebody may have left a can inside: get in and have a look round. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
 	["Drive on to P2", "Along the lane, past the roadworks. P2's house is up the steep drive."],
 	["Swap the punctured tyre", "The jack, the wheel brace and the spare all hang on the back doors."],
@@ -36,7 +36,7 @@ const P1_OPENING := [
 	["Wait for P2, then set off together", "Both of you need to be in the van before the shared journey begins."],
 ]
 const P2_OPENING := [
-	["Read the message from Naresh's mother (P / D-pad right)", "P or D-pad right opens your read-only phone."],
+	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The up arrow or D-pad right opens your read-only phone."],
 	["Find batteries in the kitchen drawer and fit them", "The torch is dead. Open the kitchen drawer with E / X, carry the batteries and press F / Y."],
 	["Open the shed and fill the red fuel can", "Use the torch inside the shed. Carry the empty can to the drum and hold E / X to fill it."],
 	["Take the paper map from the desk upstairs", "It's on the desk in the upstairs room. There's only the one map: whoever has it opens it with M (D-pad down); the other has to take it off them."],
@@ -71,7 +71,7 @@ func setup(b: Node) -> void:
 			"hint": "The red can is by the garage door. Pick it up (E / X), carry it to the back of the van and stow it on the rack (E / X). The van is low on fuel.",
 			"done": func(): return _can_on_rack() or boot.camper.fuel >= 40.0},
 		{"id": "to_windmill", "text": "Drive up the lane to the windmill",
-			"hint": "Driver's door is on the left of the van. X / D-pad up starts the engine, W / RT to go. The windmill is where the lane ends.",
+			"hint": "Driver's door is on the left of the van. Q / D-pad up starts the engine, W / RT to go. The windmill is where the lane ends.",
 			"done": func(): return _van_near("windmill_gate", 45.0) or _van_near("j1", 45.0)},
 		{"id": "windmill", "text": "The junction gate has no power. Get the windmill turning",
 			"hint": "Naresh's note on the starter lever: \"Hold it down till she catches the wind, don't let go. The footings are cracked and the legs walk when she spins up. Head-butt them back (G / RB). Works every time.\" One holds the lever (E / X) and watches the legs; the other runs to whichever leg slides and butts it back.",
@@ -130,7 +130,7 @@ func setup(b: Node) -> void:
 			"done": func(): return _near_on_foot("beach", 90.0) or _near_on_foot("photo_spot", 60.0) \
 				or (_near_on_foot("lighthouse", 120.0) and not Plant.on("to_beach_old"))},
 		{"id": "photo", "text": "Find where Naresh's photo was taken",
-			"hint": "Only P2 has the photo (P / D-Right) — press E / X to zoom in and RMB / LT for the camera. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
+			"hint": "Only P2 has the photo (up arrow / D-Right): it is in the chat, right arrow / A looks closer, and the camera is on the phone's first page. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
 			"done": func(): return flags.has("photo_spot")},
 		{"id": "roses", "text": "Wake the Five Roses",
 			"hint": "\"Five stops from our road here, carved in stone. Brush the sand off with E / X, stand on a stone seal to wake it, and keep it held down while your partner catches the next before the mist surges. Lost in the smoke? Tag a stone (T / RT) or whistle (Q / L3).\"",

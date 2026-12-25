@@ -55,9 +55,9 @@ var _rim_awake := false          ## it has sent its first report
 const KEYS := {
 	"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
 	"sprint": KEY_SHIFT, "crouch": KEY_CTRL, "jump": KEY_SPACE,
-	"interact": KEY_E, "flashlight": KEY_F, "map": KEY_M, "phone": KEY_P,
-	"handbrake": KEY_SPACE, "ignition": KEY_X, "headlights": KEY_L,
-	"hint": KEY_H, "swap_seat": KEY_C, "recover": KEY_R, "throw": KEY_G,
+	"interact": KEY_E, "flashlight": KEY_F, "map": KEY_M, "phone": KEY_UP,
+	"handbrake": KEY_SPACE, "ignition": KEY_Q, "headlights": KEY_L,
+	"swap_seat": KEY_C, "recover": KEY_R, "throw": KEY_G,
 	# paper map (only read while the map is up)
 	"map_next": KEY_E, "map_prev": KEY_Q, "map_zoom_in": KEY_EQUAL, "map_zoom_out": KEY_MINUS,
 	# travel journal
@@ -69,16 +69,18 @@ const KEYS := {
 	# the way out: tag a spot for your partner; binocular zoom / peek (held)
 	"tag": KEY_T,
 	# the driver's horn (heard 150 m away, by everything)
-	"horn": KEY_Q,
+	"horn": KEY_H,
+	# (Q is the engine for the driver, the whistle on foot, "previous" in the map)
 	# on-foot partner call-out / whistle (heard 32 m away, Naresh waves back)
 	"whistle": KEY_Q,
 	# give Naresh a job (hold for the wheel): on foot or from the passenger seat
 	"command": KEY_V,
-	# the driver's indicators (both = hazards) and, with manual gears, the lever: a hand on it, up / down, straight in
+	# the driver's indicators (both = hazards) and, with manual gears, the lever: up / down, straight in (the hand on it is the right mouse button, below)
 	"blink_l": KEY_COMMA, "blink_r": KEY_PERIOD,
-	"gear_hand": KEY_G, "gear_up": KEY_PAGEUP, "gear_down": KEY_PAGEDOWN,
-	# the phone while it is up (PlayerRig._phone_controls); "phone_raise" only takes it out
-	"phone_raise": KEY_UP, "phone_up": KEY_UP, "phone_down": KEY_DOWN, "phone_left": KEY_LEFT, "phone_right": KEY_RIGHT,
+	"gear_up": KEY_PAGEUP, "gear_down": KEY_PAGEDOWN,
+	# the phone is all on the arrows (PlayerRig._phone_controls): Up takes it out ("phone"), then up / down choose, right
+	# goes in, left goes back and at last puts it away. P, Enter, Esc and Backspace still work, nothing names them.
+	"phone_raise": KEY_P, "phone_up": KEY_UP, "phone_down": KEY_DOWN, "phone_left": KEY_LEFT, "phone_right": KEY_RIGHT,
 	"phone_ok": KEY_ENTER, "phone_back": KEY_ESCAPE, "phone_back2": KEY_BACKSPACE,
 	"gear_1": KEY_1, "gear_2": KEY_2, "gear_3": KEY_3, "gear_4": KEY_4, "gear_n": KEY_0, "gear_r": KEY_R,
 }
@@ -86,6 +88,8 @@ const KEYS := {
 const MOUSE := {"throw": MOUSE_BUTTON_LEFT, "map_place": MOUSE_BUTTON_LEFT, "map_remove": MOUSE_BUTTON_RIGHT,
 	"map_zoom_in": MOUSE_BUTTON_WHEEL_UP, "map_zoom_out": MOUSE_BUTTON_WHEEL_DOWN,
 	"tag": MOUSE_BUTTON_MIDDLE, "zoom": MOUSE_BUTTON_RIGHT,
+	# the driver has no binoculars: held, it is the hand on the gear lever (manual gears)
+	"gear_hand": MOUSE_BUTTON_RIGHT,
 	# with the binoculars up: the wheel turns the zoom
 	"zoom_in": MOUSE_BUTTON_WHEEL_UP, "zoom_out": MOUSE_BUTTON_WHEEL_DOWN,
 	"gear_up": MOUSE_BUTTON_WHEEL_UP, "gear_down": MOUSE_BUTTON_WHEEL_DOWN}
@@ -96,7 +100,7 @@ const BUTTONS := {
 	"flashlight": JOY_BUTTON_Y, "sprint": JOY_BUTTON_LEFT_STICK,
 	"map": JOY_BUTTON_DPAD_DOWN, "throw": JOY_BUTTON_RIGHT_SHOULDER, "swap_seat": JOY_BUTTON_LEFT_SHOULDER,
 	"handbrake": JOY_BUTTON_B, "ignition": JOY_BUTTON_DPAD_UP,
-	"headlights": JOY_BUTTON_DPAD_LEFT, "hint": JOY_BUTTON_RIGHT_STICK,
+	"headlights": JOY_BUTTON_DPAD_LEFT,
 	"recover": JOY_BUTTON_BACK, "horn": JOY_BUTTON_LEFT_STICK, "whistle": JOY_BUTTON_LEFT_STICK,
 	"map_place": JOY_BUTTON_A, "map_remove": JOY_BUTTON_X,
 	"map_next": JOY_BUTTON_RIGHT_SHOULDER, "map_prev": JOY_BUTTON_LEFT_SHOULDER,
@@ -189,9 +193,9 @@ func phone_takes(action: String) -> bool:
 		and BUTTONS.get(action, -1) in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 
 
-## B on the phone's home page puts it away; on a keyboard only P does.
-func phone_back_closes() -> bool:
-	return glyph("phone_back") == "B"
+## A keyboard works the phone with the four arrows alone (right = in, left = back); a pad has its D-pad, A and B.
+func phone_by_arrows() -> bool:
+	return glyph("phone_back") == "Left"
 
 
 ## Every action any binding table knows about.
@@ -238,14 +242,13 @@ func glyph(action: String) -> String:
 			"headlights": return "D-Left"
 			"handbrake": return "B"
 			"recover": return "View"
-			"hint": return "R3"
 			"journal": return "RB"
 			"phone": return "D-Right"
 			"phone_ok": return "A"
 			"phone_back": return "B"
 			"phone_pick": return "D-pad"
 			"phone_updown": return "D-Up / D-Down"
-			"phone_sides": return "D-Left / D-Right"
+			"phone_chat", "phone_turn": return "D-Left / D-Right"
 			"nav_swing": return "A"
 			"menu_ok": return "A"
 			"menu_back": return "B"
@@ -273,18 +276,15 @@ func glyph(action: String) -> String:
 		"map": return "M"
 		"sprint": return "Shift"
 		"swap_seat": return "C"
-		"ignition": return "X"
+		"ignition": return "Q"
 		"headlights": return "L"
 		"handbrake": return "Space"
 		"recover": return "R"
-		"hint": return "H"
 		"journal": return "J"
-		"phone": return "P"
-		"phone_ok": return "Enter"
-		"phone_back": return "Esc"
-		"phone_pick": return "Arrows"
-		"phone_updown": return "Up / Down"
-		"phone_sides": return "Left / Right"
+		"phone": return "Up"
+		"phone_ok", "phone_chat": return "Right"
+		"phone_back": return "Left"
+		"phone_pick", "phone_updown", "phone_turn": return "Up / Down"
 		"nav_swing": return "N"
 		"wipers": return "B"
 		"cab_light": return "K"
@@ -295,12 +295,12 @@ func glyph(action: String) -> String:
 		"zoom_out": return "Wheel down"
 		"tag": return "T"
 		"zoom": return "RMB"
-		"horn": return "Q"
+		"horn": return "H"
 		"whistle": return "Q"
 		"command": return "V"
 		"blink_l": return ","
 		"blink_r": return "."
-		"gear_hand": return "G"
+		"gear_hand": return "RMB"
 		"fwd": return "W"
 		"back": return "S"
 		"map_place": return "LMB"

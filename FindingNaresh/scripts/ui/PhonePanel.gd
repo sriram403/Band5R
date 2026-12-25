@@ -884,7 +884,7 @@ func _process(delta: float) -> void:
 		return
 	var who := player.index
 	var unread := maxi(unseen(story, who), story.phone_unread(who))
-	var g_phone := player.dev.glyph("phone") if player.dev else "P"
+	var g_phone := player.dev.glyph("phone") if player.dev else "Up"
 	var batt_pct := roundi(clampf(player.phone_battery, 0.0, 1.0) * 100.0)
 	var batt_suffix := ""
 	if player.phone_battery_active():
@@ -918,13 +918,11 @@ func _process(delta: float) -> void:
 		_update_gallery()
 
 
-## "[Enter] Open · [Esc] Back" from [action, what it does, action, what it does...].
+## "[Right] Open · [Left] Back" from [action, what it does, action, what it does...].
 func _keys(pairs: Array) -> String:
 	var out: Array[String] = []
 	for i in range(0, pairs.size(), 2):
 		out.append("[%s] %s" % [player.dev.glyph(pairs[i]) if player.dev else "?", pairs[i + 1]])
-	if pairs.size() > 2 and player.dev != null and not player.dev.phone_back_closes():
-		out.append("[%s] Close" % player.dev.glyph("phone"))
 	return " · ".join(out)
 
 
@@ -945,7 +943,7 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 
 
 	var dead := player.phone_is_dead()
-	var closes := player.dev != null and player.dev.phone_back_closes()
+	var arrows := player.dev != null and player.dev.phone_by_arrows()
 	var chat := not dead and not player.phone_mode in ["home", "van"]
 	_thread_pad.visible = chat
 	_page.visible = not dead and not chat
@@ -958,18 +956,20 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 	if not chat:
 		_live = ""
 	if dead:
-		_footer.text = _keys(["phone_back" if closes else "phone", "Put away"])
+		_footer.text = _keys(["phone_back", "Put away"])
 		return
 
 	var foot_parts: Array[String] = []
 	if chat:
 		_update_chat(story, w, delta)
-		if player.has_story_photo(story):
+		# with the arrows, right goes on: this chat's photo, from there the next chat
+		var photo := player.chat_has_photo(story) if arrows else player.has_story_photo(story)
+		if photo:
 			foot_parts.append(_keys(["phone_ok", "Zoom photo"]))
 		if player.is_photo_puzzle_active() and player.index == 0:
 			foot_parts.append("P2 has the camera")
-		if contacts(story, player.index).size() > 1:
-			foot_parts.append(_keys(["phone_sides", "Other chat"]))
+		if contacts(story, player.index).size() > 1 and not (arrows and photo):
+			foot_parts.append(_keys(["phone_chat", "Other chat"]))
 		if player.phone_older or player.phone_scroll > 0:
 			foot_parts.append(_keys(["phone_updown", "Scroll"]))
 		foot_parts.append(_keys(["phone_back", "Back"]))
@@ -988,10 +988,7 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 			foot_parts.append(_keys(["phone_back", "Back"]))
 		else:
 			foot_parts.append(_keys(["phone_ok", "Open"]))
-			if closes:
-				foot_parts.append(_keys(["phone_back", "Put away"]))
-	if not closes:
-		foot_parts.append(_keys(["phone", "Close"]))
+			foot_parts.append(_keys(["phone_back", "Put away"]))
 	_footer.text = " · ".join(foot_parts.map(func(t: String) -> String: return t.replace(" ", "\u00a0").replace("-", "\u2011")))   # a key stays with its word
 
 
@@ -1018,7 +1015,8 @@ func _update_zoom(delta: float, story: Story) -> void:
 	_zoom_pic.scale = Vector2.ONE * _disp_zoom
 	_zoom_readout.text = "%.1fx" % player.phone_zoom
 
-	_zoom_footer.text = _keys(["phone_updown", "Zoom", "phone_back", "Back"])
+	var on: Array = ["phone_ok", "Other chat"] if player.dev != null and player.dev.phone_by_arrows() and contacts(story, player.index).size() > 1 else []
+	_zoom_footer.text = _keys(["phone_updown", "Zoom"] + on + ["phone_back", "Back"])
 
 
 func _update_viewfinder(story: Story, batt_pct: int) -> void:
@@ -1103,4 +1101,4 @@ func _update_gallery() -> void:
 	_gallery_pic.texture = player.photo_gallery[idx]
 	_gallery_count.text = "Photo %d / %d" % [idx + 1, player.photo_gallery.size()]
 
-	_gallery_footer.text = _keys(["phone_sides", "Turn", "phone_back", "Back"])
+	_gallery_footer.text = _keys(["phone_turn", "Turn", "phone_back", "Back"])

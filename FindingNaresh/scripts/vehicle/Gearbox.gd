@@ -255,6 +255,7 @@ func owns_bumpers(p: PlayerRig) -> bool:
 ## Once a physics tick for each seated player. `clicked`: they just pressed what they look at.
 func controls(p: PlayerRig, clicked: bool) -> void:
 	var dev := p.dev
+	var pulled := (dev as RemoteInput).lever_step() if dev is RemoteInput else Vector2.ZERO      # read every tick: none is saved up for later
 	# the wheel's paddles have no other job: with the map or phone up too, and never LB / RB
 	if manual and p == _c.driver:
 		if dev.rim_pressed("gear_up"):
@@ -277,6 +278,7 @@ func controls(p: PlayerRig, clicked: bool) -> void:
 	if not on:
 		hand_by = null
 		return
+	_pull(pulled)
 	if dev.kind == InputDevice.Kind.PAD:
 		var v := _stick(p)
 		if v.length() > 0.6 and _kick_t <= 0.0:
@@ -312,8 +314,10 @@ func _shortcuts(p: PlayerRig, dev: InputDevice) -> void:
 		elif not _rb_used:
 			_rb_used = true
 			shift(1)
-	elif dev.just_pressed("gear_hand"):
-		_take(p, "gear_hand")
+	else:
+		_rb_used = true              # RB may have been down when the pad was swapped for a keyboard
+		if hand_by != p and dev.held("gear_hand"):       # held, not pressed: it may be down already on getting in
+			_take(p, "gear_hand")
 	if dev.just_pressed("gear_up") and not dev.rim_pressed("gear_up"):
 		shift(1)
 	if dev.just_pressed("gear_down") and not dev.rim_pressed("gear_down"):
@@ -375,14 +379,25 @@ func _stick(p: PlayerRig) -> Vector2:
 func takes_look(p: PlayerRig, d: Vector2) -> bool:
 	if hand_by != p:
 		return p == _c.driver and not _rb_used
-	if p.dev.kind == InputDevice.Kind.KBM and d.length() > 0.0005 and _kick_t <= 0.0:
-		_still_t = 0.0
-		_want = NONE
-		# its own setting: a fast look must not make a jumpy lever
-		var s := _settings()
-		var k := HAND * (s.gear_sens if s != null else 1.0) / maxf(p.dev.look_sensitivity, 0.01)
-		push(Vector2(d.x, d.y if p.dev.invert_y else -d.y) * k)
+	if p.dev.kind == InputDevice.Kind.KBM and d.length() > 0.0005:
+		_pull(hand_step(p.dev, d))
 	return true
+
+
+## A look of the mouse as a move of the lever.
+func hand_step(dev: InputDevice, d: Vector2) -> Vector2:
+	# its own setting: a fast look must not make a jumpy lever
+	var s := _settings()
+	var k := HAND * (s.gear_sens if s != null else 1.0) / maxf(dev.look_sensitivity, 0.01)
+	return Vector2(d.x, d.y if dev.invert_y else -d.y) * k
+
+
+func _pull(by: Vector2) -> void:
+	if by == Vector2.ZERO or _kick_t > 0.0:
+		return
+	_still_t = 0.0
+	_want = NONE
+	push(by)
 
 
 ## The hand pushes the lever, sloppily: in a slot only forward and back count, in neutral the way it mostly goes.
@@ -677,7 +692,7 @@ func _cards(delta: float) -> void:
 		return
 	var d := _c.driver
 	# a tap on RB is only a shift: on a pad it comes when RB stays down
-	var asks := d != null and d.dev.held("gear_hand") and (not on_pad(d.dev) or owns_bumpers(d))
+	var asks := manual and d != null and d.dev.held("gear_hand") and (not on_pad(d.dev) or owns_bumpers(d))
 	_held_t = _held_t + delta if asks else 0.0
 	for i: int in mini(boot.huds.size(), boot.players.size()):
 		var p: PlayerRig = boot.players[i]

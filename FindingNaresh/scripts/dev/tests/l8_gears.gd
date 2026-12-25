@@ -1,6 +1,6 @@
 extends RefCounted
 ## The gear lever by a sloppy hand (the user, List 8): slanted 1-2-3 and R, never automatic by the lever, AUTO only by
-## its button, the card bottom left while G is held, the lever's own sensitivity. GYM=base
+## its button, the card bottom left while the right mouse button is held, the lever's own sensitivity. GYM=base
 
 var g: Gearbox
 var pt: PlayTest
@@ -17,16 +17,16 @@ func run(t: PlayTest) -> void:
 	s.gear_sens = 1.0
 	await pt._l6_ready(Vector3(-300, 0, 560))
 	g.set_manual(false)
-	pt.key(KEY_G, true)
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, true)
 	await pt.wait(0.2)
-	pt.check(_card(0) != null and _card(0).visible and _card(0).auto and not g.manual, "automatic, G held: the card says AUTO, nothing shifts")
-	pt.key(KEY_G, false)
+	pt.check((_card(0) == null or not _card(0).visible) and not g.manual and g.hand_by == null, "automatic, right button held: no card, no hand, nothing shifts")
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, false)
 	await _press_auto(p)
 	pt.check(g.manual, "the AUTO button: by hand now")
 	p.pitch = -0.05
 	p._seat_yaw = 0.0
-	pt.check(not _card(0).visible, "no card without G")
-	pt.key(KEY_G, true)
+	pt.check(_card(0) == null or not _card(0).visible, "no card without the hand")
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, true)
 	await pt.wait(0.1)
 	# every move leans 20 to 25 degrees off, like a hand that isn't looking
 	await _hand(Vector2(-1.1, 0.4))
@@ -66,11 +66,11 @@ func run(t: PlayTest) -> void:
 	await _hand(Vector2(0.2, 1.4))
 	pt.check(g.manual and g.gear == 3, "right and forward, where automatic was: still by hand (%d)" % g.gear)
 	pt.key(KEY_W, false)
-	pt.key(KEY_G, false)
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, false)
 	await pt.wait(0.1)
-	pt.check(not card.visible, "G let go: the card is gone")
+	pt.check(not card.visible, "let go: the card is gone")
 	await pt._l6_stop()
-	pt.key(KEY_G, true)
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, true)
 	await pt.wait(0.1)
 	await _hand(Vector2(0, -1.0))
 	await _hand(Vector2(1.3, -0.4))
@@ -88,7 +88,7 @@ func run(t: PlayTest) -> void:
 	s.gear_sens = 1.0
 	await _hand(Vector2(0, 0.7))
 	pt.check(g.gear == 3, "at normal it is (%d)" % g.gear)
-	pt.key(KEY_G, false)
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, false)
 	s.gear_sens = 1.7
 	s.save()
 	var again := GameSettings.new()
