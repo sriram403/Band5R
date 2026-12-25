@@ -23,6 +23,7 @@ var optional := false             ## nobody has to: left alone the drivers sort 
 var narrow := false
 var made := false                 ## somebody backed up behind where he stood: now the arrogant one moves too
 var signs := 0                    ## given since it stands there
+var moved := 0                    ## those that were followed, and the one on his phone woken
 var _seen := {}                   ## space -> who is in it, new every tick
 var _banks: Node3D
 
@@ -202,6 +203,7 @@ func _line_of(c: Piece) -> void:
 func start_now() -> void:
 	for p: Variant in _press.keys():      # a hand still up from before means nothing to these
 		_guide_ends(p)
+	sleep(false)
 	turning.set_narrow(narrow)
 	for c: Piece in cars:
 		c.route = turning.road            # it is another one once the windmill junction is open
@@ -210,6 +212,7 @@ func start_now() -> void:
 	super()
 	made = false
 	signs = 0
+	moved = 0
 	for c: Piece in cars:
 		c.at = c.begins
 	_bank(narrow)
@@ -225,6 +228,7 @@ func clear_away() -> void:
 
 ## Another one is set up: this one goes, and its snow with it.
 func put_off() -> void:
+	sleep(false)
 	clear_away()
 	_bank(false)
 	turning.set_narrow(false)
@@ -421,7 +425,7 @@ func _physics_process(delta: float) -> void:
 		if c.knot:
 			_mood(c, delta)
 	_talk(delta)
-	idle = idle + delta if cars[0]._anyone_within(60.0) else idle
+	idle = idle + delta if away() < 60.0 else idle
 	var last: Piece = null
 	for c: Piece in cars:
 		if c.knot:
@@ -615,6 +619,7 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 		c._toot_t = 0.0
 		c.honk()
 		return
+	moved += 1
 	_helps(c, "other")
 	if what == ON and not c.awake:
 		c.help = "on"
@@ -623,6 +628,7 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 
 func _knock_window(p: PlayerRig, c: Car) -> void:
 	signs += 1
+	moved += 1
 	super(p, c)
 	c.clear_t = -2.0
 
@@ -644,6 +650,22 @@ func _reply(car_: Car, what: int, yes: bool) -> String:
 
 
 # --- by themselves, and what they say about whoever comes to help (KnotEvents)
+
+## m from its middle to the nearest player or the van.
+func away() -> float:
+	var here := spot(0.0, 0.0)
+	var m := INF
+	for n in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("camper"):
+		m = minf(m, (n as Node3D).global_position.distance_to(here))
+	return m
+
+
+## Far from everybody they only stand there.
+func sleep(yes: bool) -> void:
+	set_physics_process(not yes)
+	for c in cars:
+		c.set_physics_process(c.active and not yes)
+
 
 func quiet() -> bool:
 	return cars.all(func(c: Piece) -> bool: return not c.knot or (c.order == NONE and c.speed < 0.05))

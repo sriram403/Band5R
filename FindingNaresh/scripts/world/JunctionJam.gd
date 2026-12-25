@@ -181,6 +181,7 @@ static func open(t: Traffic) -> void:
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
 			j.auto = false
 	t.jam = j
+	t.jams = [j]
 	j.add_to_group("jam")
 	t.add_child(j)
 	j._make()

@@ -52,7 +52,7 @@ func _where(p: Vector3) -> Vector2:
 
 
 ## Drives the way with the keys. How far along the lane it got.
-func _drive(way: Array, secs: float, tag := "") -> float:
+func _drive(way: Array, secs: float, tag := "", top := 99.0) -> float:
 	var van := pt.camper()
 	var best := -INF
 	var k := 0
@@ -71,6 +71,7 @@ func _drive(way: Array, secs: float, tag := "") -> float:
 			continue
 		var f := -van.global_basis.z
 		var a := Vector2(f.x, f.z).angle_to(Vector2(to.x, to.z))
+		pt.key(KEY_W, van.linear_velocity.length() < top)
 		pt.key(KEY_D, a > 0.06)
 		pt.key(KEY_A, a < -0.06)
 		still = still + 1.0 / 60.0 if van.linear_velocity.length() < 0.4 else 0.0
@@ -78,6 +79,14 @@ func _drive(way: Array, secs: float, tag := "") -> float:
 			next += 5.0
 			pt.log_line("   %.0f s: at %s, %.1f m/s" % [t, _where(van.global_position).round(), van.linear_velocity.length()])
 		if still > 4.0 and t > 6.0:
+			var q := PhysicsShapeQueryParameters3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(2.7, 1.2, 8.8)
+			q.shape = box
+			q.transform = Transform3D(van.global_basis, van.global_position + Vector3.UP * 1.2)
+			q.collision_mask = 1 | 64 | LevelBuilder.VAN_BLOCK
+			q.exclude = [van.get_rid()]
+			pt.log_line("   stopped by %s" % [van.get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(h: Dictionary) -> String: return "%s of %s" % [h["collider"].name, h["collider"].get_parent().name])])
 			break
 	if tag != "":
 		await pt.shot(tag)
@@ -249,7 +258,7 @@ func _optional(at: String) -> void:
 	talk.said.clear()
 	j.idle = 20.0                         # they have stood there for a while
 	await _van_at(-80.0, 1.0)
-	var got := await _drive([[-56.0, 3.0], [-42.0, 9.5], [0.0, 10.0], [44.0, 9.5], [62.0, 3.0], [85.0, 2.2]], 40.0)
+	var got := await _drive([[-56.0, 3.0], [-42.0, 9.5], [0.0, 10.0], [44.0, 9.5], [62.0, 3.0], [85.0, 2.2]], 60.0, "r2_%s_round" % at, 6.0)
 	pt.check(got > 75.0, "%s, optional: the van gets round on the grass (%.0f m)" % [at, got])
 	await pt.wait(2.0)
 	pt.check(talk.said.values().has("left"), "and they call after it (%s)" % [talk.said.values()])
@@ -288,7 +297,7 @@ func _lorry(at: String) -> void:
 			pt.camper().set_parking_brake(false)
 			pt.camper().linear_velocity = lo.route.forward(int(n["index"])) * 9.0
 			set_off = set_off or lo.phase != Lorry.Phase.PARKED
-		pt.check(set_off != on, "the lorry %s" % ["stays away while a jam stands" if on else "comes once the road is free"])
+		pt.check(set_off, "the lorry comes, %s" % ["the jam further on is none of its business" if on else "the road free"])
 	lo.reset()
 
 

@@ -16,6 +16,7 @@ const MINDS := [
 
 var turnings := {}               ## name -> Turning
 var jam: JunctionJam             ## the knot at a side road that the players clear
+var jams: Array[JunctionJam] = []  ## all that stand on the road; `jam` is the one nearest to the players
 var events: KnotEvents           ## where and when junctions jam (not in the traffic yard)
 var through: ThroughTraffic      ## on over the windmill junction, once that is open
 var station := Vector3.INF
@@ -79,18 +80,43 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 	return t
 
 
-## Only one knot at a time: the other goes, and the hand signs are this one's.
+## This knot and no other: the others go (the traffic yard, tests).
 func use_jam(j: JunctionJam) -> void:
+	for o: JunctionJam in jams.duplicate():
+		if o != j:
+			drop_jam(o)
+	add_jam(j)
+	focus(j)
+
+
+## One more stands on the road.
+func add_jam(j: JunctionJam) -> void:
+	if not j in jams:
+		jams.append(j)
+	_rids.clear()
+
+
+func drop_jam(j: JunctionJam) -> void:
+	jams.erase(j)
+	if j is KnotPuzzle:
+		(j as KnotPuzzle).put_off()
+	else:
+		j.clear_away()
+	_rids.clear()
+
+
+## The hand signs and the talk are this one's.
+func focus(j: JunctionJam) -> void:
 	if jam == j:
 		return
-	if jam is KnotPuzzle:
-		(jam as KnotPuzzle).put_off()
-	else:
-		jam.clear_away()
-	jam.remove_from_group("jam")
+	if jam != null:
+		jam.remove_from_group("jam")
 	jam = j
 	j.add_to_group("jam")
-	_rids.clear()
+
+
+func _jam_near(i: int, samples: int) -> bool:
+	return jams.any(func(j: JunctionJam) -> bool: return j.on and absi(j.turning.i - i) < samples)
 
 
 ## How many cars are out on `road_name` right now.
@@ -192,10 +218,11 @@ func _physics_process(delta: float) -> void:
 
 ## May a car come out of `t` now? Those beside the station keep it calm.
 func may_leave(t: Turning, car: TrafficCar) -> bool:
-	if jam is KnotPuzzle and jam.on:      # nobody comes out right beside it, nor joins a long queue
-		var to: Turning = car.ends[0] if t == car.ends[1] else car.ends[1]
-		if absi(t.i - jam.turning.i) < 40 or _shut(t.i, to.i if to != null else t.i + (-1000 if t == car.ends[1] else 1000)):
-			return false
+	if _jam_near(t.i, 40) and jam is KnotPuzzle:      # nobody comes out right beside one, nor joins a long queue
+		return false
+	var to: Turning = car.ends[0] if t == car.ends[1] else car.ends[1]
+	if _shut(t.i, to.i if to != null else t.i + (-1000 if t == car.ends[1] else 1000)) != null:
+		return false
 	if not visiting or car == called:
 		return true
 	return last_out > 40.0 or not t.key in ["town_west", "town_east"]
@@ -359,17 +386,22 @@ func _ahead(at: int, d: int) -> int:
 	return c
 
 
-## A knot stands on the lane between samples `a` and `b`, and enough wait at it already.
+## The first knot on the lane from sample `a` to `b` with enough waiting at it already; null: free.
 const QUEUE := 8
 
-func _shut(a: int, b: int) -> bool:
-	if not (jam is KnotPuzzle and jam.on) or signi(a - jam.turning.i) * signi(b - jam.turning.i) >= 0:
-		return false
-	var n := 0
-	for e in entries:
-		var c: TrafficCar = e["car"]
-		n += 1 if c.active and c.route == jam.turning.road and c.spur == TrafficCar.Spur.NONE and c.speed < 1.0 and absf(c.progress - float(jam.turning.i)) < 120.0 else 0
-	return n >= QUEUE
+func _shut(a: int, b: int) -> JunctionJam:
+	var best: JunctionJam
+	for j in jams:
+		if not (j is KnotPuzzle and j.on) or signi(a - j.turning.i) * signi(b - j.turning.i) >= 0 \
+				or (best != null and absi(j.turning.i - a) > absi(best.turning.i - a)):
+			continue
+		var n := 0
+		for e in entries:
+			var c: TrafficCar = e["car"]
+			n += 1 if c.active and c.route == j.turning.road and c.spur == TrafficCar.Spur.NONE and c.speed < 1.0 and absf(c.progress - float(j.turning.i)) < 120.0 else 0
+		if n >= QUEUE:
+			best = j
+	return best
 
 
 ## A car nobody will miss: away in a track, or far off, out of sight and not on its way here.
@@ -414,7 +446,7 @@ func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Arra
 		m += 28.0
 		if NailStop.in_works(i) or (side == -d and NailStop.between(i, at)):    # it would never get here
 			continue
-		if _shut(i, at):
+		if _shut(i, at) != null:
 			continue
 		if (stretch[0] != null and i < (stretch[0] as Turning).i + 20) or (stretch[1] != null and i > (stretch[1] as Turning).i - 20):    # past its own end
 			continue
@@ -474,12 +506,13 @@ func _stretch(at: int, d: int, sure := false) -> Array:
 				to = t
 				break
 	# the lane is shut further on: they turn off before it, the road here stays busy
-	if _shut(at, to.i if to != null else at + d * 1000):
+	var shut := _shut(at, to.i if to != null else at + d * 1000)
+	if shut != null:
 		var best := -1
 		for k: String in turnings:
 			var t: Turning = turnings[k]
 			var m := (t.i - at) * d
-			if t.road == jam.turning.road and m > 10 and m < absi(jam.turning.i - at) and m > best and _bound(t) < 3:
+			if t.road == shut.turning.road and m > 10 and m < absi(shut.turning.i - at) and m > best and _bound(t) < 3:
 				best = m
 				to = t
 	return [home, to] if d > 0 else [to, mill]
@@ -622,7 +655,7 @@ func _in_the_way(van: Camper, delta: float) -> void:
 	if _left_t < LEFT_AFTER:
 		return
 	if held_by_van == null:
-		if _left_rest <= 0.0 and not (jam != null and jam.on):
+		if _left_rest <= 0.0 and not _jam_near(i, 150):
 			_left_rest = 1.0
 			_send_behind(van, lane, i)
 		return
@@ -685,7 +718,7 @@ func _send_behind(van: Camper, lane: Route, i: int) -> void:
 
 ## Not where the story stops them on the road, and never with anybody in between.
 func _may_bump(c: TrafficCar, van: Camper, i: int) -> bool:
-	if NailStop.in_works(i) or i > (turnings["mill"] as Turning).i - 60 or (jam != null and jam.on):
+	if NailStop.in_works(i) or i > (turnings["mill"] as Turning).i - 60 or _jam_near(i, 150):
 		return false
 	if c._lead_gap < 1.8 and not c._clear_behind():
 		return false

@@ -10,8 +10,10 @@ extends Node
 ##   MAY        two of these on the drive, others on the way back: help, drive round on the grass, or wait and see the
 ##              drivers sort it out themselves
 ##
-## A junction is set up out of sight, long before the van gets there. The cars of the next one at each place are built with
-## the world (half a second each, felt while driving). Which one of its kind is drawn: KnotLevels.
+## They are set up out of sight as soon as the story leads there, all of them at once, long before anybody comes near: one that
+## waited for the one before it to be over never formed when that was driven round. The far ones sleep. `now` is the one
+## nearest to a player: his are the hand signs and the talk. The cars of the next one at each place are built with the world
+## (half a second each, felt while driving). Which one of its kind is drawn: KnotLevels.
 
 const FIRST := "fields"
 const SECOND := "birch"
@@ -20,8 +22,10 @@ const MUST := {"fields": "easy", "birch": "medium", "gate": "medium"}
 const MAY := ["hill", "orchard", "ditch", "west_end"]
 const ON_THE_WAY := 2             ## so many of the first three of MAY on a drive to the windmill
 const TINY := 420.0               ## m: from here a car is a few dots, nobody sees one come
-const FAR := 700.0                ## m of road: from here on it may form
-const NEAR := 150.0               ## closer than this it is too late
+const FAR := 780.0                ## m from everybody: one they left is gone
+const AWAKE := 520.0              ## m: farther from everybody they stand like parked cars
+const AGAIN := 240.0              ## s until the same place may jam again
+const FRESH := 2.5                ## s after the game is on (a journal entry read): one the story needs may appear in sight
 const CHANCE := 0.4               ## on later drives, for each place
 const REST := 8.0                 ## s after one before the next by chance
 const WEIGHTS := {"easy": 6, "medium": 3, "hardest": 1}
@@ -33,19 +37,36 @@ var on := false                   ## the game's own; tests and gyms switch it on
 var now: KnotPuzzle               ## the one that stands there
 var _made := {}                   ## "level number at" -> KnotPuzzle
 var _bag := {}                    ## level -> numbers still to come
+var standing: Array[KnotPuzzle] = []
+var _of := {}                     ## KnotPuzzle -> Stand
+var _st := Stand.new()            ## the one of `now`
+var _old: Array[KnotPuzzle] = []  ## free again, its last cars still driving off
+var _again := {}                  ## side road -> not before (s of play)
+var _clock := 0.0
+var _on_t := 0.0
+var _look := 0.0
 var _t := 0.0
 var _rest := 0.0
-var _seen_t := 0.0
-var _foot_t := 0.0
-var _said := {}                   ## what was thought or called out at this one
-var _stuck := {}                  ## player -> what they thought in their seat
-var _calls: Array = []            ## [s until, what about] the drivers' words to come
-var _was := 0
-var _plan: Array = []
 var _task := -1
+var _task_of: KnotPuzzle
+var _found: Array = []
 var _solver: KnotSolver
-var _signs := 0
 var _barriers := {}               ## side road -> KnotBarrier
+
+
+## What was thought, said and seen at one of them.
+class Stand:
+	var seen_t := 0.0
+	var foot_t := 0.0
+	var said := {}
+	var stuck := {}               ## player -> what they thought in their seat
+	var calls: Array = []         ## [s until, what about] the drivers' words to come
+	var was := 0
+	var plan: Array = []
+	var alone := 0.0
+	var visited := false
+	var asleep := false
+	var by_hand := false          ## set up by the test menu or a test
 
 
 static func make(t: Traffic) -> KnotEvents:
@@ -91,21 +112,55 @@ func _puzzle(level: String, n: int, at: String) -> KnotPuzzle:
 	return _made[id]
 
 
+## This one and no other, here and now (the test menu, tests).
 func set_up(level: String, n: int, at: String, optional: bool) -> KnotPuzzle:
-	now = _puzzle(level, n, at)
-	now.optional = optional
-	if _barriers.has(at):
-		(_barriers[at] as KnotBarrier).show_snow(not optional)
-	traffic.use_jam(now)
-	now.start_now()
-	_seen_t = 0.0
-	_foot_t = 0.0
-	_said.clear()
-	_calls.clear()
-	_plan.clear()
-	_was = now.knotted()
-	_signs = 0
-	return now
+	for j: KnotPuzzle in standing + _old:
+		j.put_off()
+	standing.clear()
+	_old.clear()
+	_of.clear()
+	var j := _puzzle(level, n, at)
+	traffic.use_jam(j)
+	_stand_up(j, optional)
+	_st.by_hand = true
+	return j
+
+
+func _stand_up(j: KnotPuzzle, optional: bool) -> void:
+	j.optional = optional
+	if _barriers.has(j.turning.key):
+		(_barriers[j.turning.key] as KnotBarrier).show_snow(not optional)
+	traffic.add_jam(j)
+	j.start_now()
+	standing.append(j)
+	var st := Stand.new()
+	st.was = j.knotted()
+	_of[j] = st
+	_focus()
+
+
+func standing_at(key: String) -> KnotPuzzle:
+	for j in standing:
+		if j.turning.key == key:
+			return j
+	return null
+
+
+## The one nearest to a player.
+func _focus() -> void:
+	var best: KnotPuzzle
+	var m := INF
+	for j in standing:
+		var d := j.away()
+		if j.on and d < m:
+			best = j
+			m = d
+	if best == now:
+		return
+	now = best
+	_st = _of[best] if best != null else Stand.new()
+	if best != null:
+		traffic.focus(best)
 
 
 # --- when
@@ -115,18 +170,48 @@ func _physics_process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.25
-	_gone()
-	if now != null and now.on:
+	_clock += 0.25
+	_tend()
+	_focus()
+	if now != null:
 		_people(0.25)
 		_voices(0.25)
 		_by_themselves()
-		return
-	if now != null:
-		_over()
-		now = null
 	_rest -= 0.25
 	if on:
 		_next(0.25)
+
+
+## Those that are over, those nobody needs any more, and sleep for the far ones.
+func _tend() -> void:
+	var story := _story()
+	for j: KnotPuzzle in standing.duplicate():
+		var st: Stand = _of[j]
+		if not j.on:
+			_over(j)
+			standing.erase(j)
+			_old.append(j)
+			_of.erase(j)
+			continue
+		var m := j.away()
+		st.visited = st.visited or m < 60.0
+		var far := m > AWAKE
+		if far != st.asleep:
+			st.asleep = far
+			j.sleep(far)
+		# driven round and left behind; or the story went on without it (a journal entry, the test menu)
+		var gone := j.optional and st.visited and m > FAR
+		var needless := on and not st.by_hand and not j.optional and story != null and not _must(j.turning.key, story) and m > 420.0
+		st.alone = st.alone + 0.25 if gone or needless else 0.0
+		if st.alone > (20.0 if gone else 1.0):
+			_again[j.turning.key] = _clock + AGAIN
+			standing.erase(j)
+			_of.erase(j)
+			traffic.drop_jam(j)
+	for j: KnotPuzzle in _old.duplicate():
+		if j.away() > 250.0 and j.cars.all(func(c: KnotPuzzle.Piece) -> bool: return not c.active):
+			_old.erase(j)
+			traffic.drop_jam(j)
 
 
 ## What stands ready at each place; `may`: does it come on this drive.
@@ -163,40 +248,49 @@ func _flag(at: String) -> bool:
 	return story != null and story.flags.has("knot_" + at)
 
 
-## Does the story bring them past this one now, and has it to be solved?
-func _must(at: String, story: Story) -> bool:
-	if not MUST.has(at) or _flag(at):
+## Does the story lead them past this one, and has it to be solved?
+func _must(key: String, story: Story) -> bool:
+	if not MUST.has(key) or _flag(key):
 		return false
-	if at == FIRST:
+	if key == FIRST:
 		return story.opening_mode
-	return not story.opening_mode and not story.flags.has("windmill_power") and story.current()["id"] == "to_windmill"
+	return (not story.opening_mode or _flag(FIRST)) and not story.flags.has("windmill_power") \
+		and (story.opening_mode or story.index <= story.index_of("to_windmill"))
 
 
 func _next(dt: float) -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	var story := _story()
-	if van == null or story == null or traffic.density < 0.3 or not traffic.flow or (traffic.jam != null and traffic.jam.on):
+	var boot := get_tree().current_scene
+	if van == null or story == null or not traffic.flow or not (boot.get("started") or boot.get("testing")):
 		return
+	_on_t += dt
+	_look -= dt
 	# the cars of the next ones are built while the van stands: nobody feels it
 	_parked = _parked + dt if van.linear_velocity.length() < 0.2 else 0.0
 	if _parked > 3.0:
 		_parked = 0.0
-		for at: String in _due:
-			if _due[at] and not _ready_at.has(at):
-				_deal(at)
+		for key: String in _due:
+			if _due[key] and not _ready_at.has(key) and _clock > float(_again.get(key, 0.0)) and not _taken(key):
+				_deal(key)
 				return
-	if van.driver == null:
+	if _look > 0.0:
 		return
-	for at: String in MUST.keys() + MAY:
-		var m := _comes(van, at)
-		if m == 0.0:
+	_look = 0.25 if _on_t < FRESH else 1.0
+	for key: String in MUST.keys() + MAY:
+		if _taken(key):
 			continue
-		if m > 0.0 and _must(at, story):
-			if _place(van, at, false):
+		if _must(key, story):
+			if _place(van, key, false):
 				return
-		elif _due.get(at, false) and _ready_at.has(at) and _rest <= 0.0 and story.flags.has("knot_seen"):
-			if _place(van, at, true):
+		elif _due.get(key, false) and _ready_at.has(key) and _rest <= 0.0 and traffic.density >= 0.3 \
+				and _clock > float(_again.get(key, 0.0)) and story.flags.has("knot_seen"):
+			if _place(van, key, true):
 				return
+
+
+func _taken(key: String) -> bool:
+	return not traffic.turnings.has(key) or (standing + _old).any(func(j: KnotPuzzle) -> bool: return j.turning.key == key)
 
 
 static func _by_weight() -> String:
@@ -211,24 +305,22 @@ static func _by_weight() -> String:
 	return "easy"
 
 
-## m of road until the van is there; negative: it comes from the far side; 0: it doesn't come, or too near or far.
-func _comes(van: Camper, at: String) -> float:
-	var t: Turning = traffic.turnings.get(at)
-	if t == null:
-		return 0.0
-	var n := t.road.nearest(van.global_position.x, van.global_position.z)
-	if int(n["index"]) < 0 or float(n["dist"]) > 12.0:
-		return 0.0
-	var m := float(t.i - int(n["index"])) * Route.SAMPLE_SPACING
-	if absf(m) < NEAR or absf(m) > FAR or van.linear_velocity.dot(t.road.forward(int(n["index"]))) * signf(m) < 2.0:
-		return 0.0
-	return m
-
-
 ## Out of everybody's sight, those cars too that are moved out of the way for it.
 func _place(van: Camper, at: String, optional: bool) -> bool:
 	var t: Turning = traffic.turnings[at]
 	var eyes := traffic._eyes(van)
+	if not optional and _on_t < FRESH:       # the page is still up: only nobody may stand where the cars come
+		if not _ready_at.has(at):
+			_deal(at)
+		for c: KnotPuzzle.Piece in _puzzle(_ready_at[at][0], _ready_at[at][1], at).cars:
+			var p := c._line_point(c.lines[0], c.start)
+			if p.distance_to(van.global_position) < 9.0 or eyes.any(func(e: Vector3) -> bool: return e.distance_to(p) < 5.0):
+				why = "somebody is in it"
+				return false
+		for q in _players():                 # who stood on the snow when it was written down stands on it again, not in it
+			if q.seat == null and q.global_position.distance_to(t.road.point(t.i)) < 75.0:
+				q.global_position.y += 1.7
+		return _put(at, optional)
 	for x: float in [-KnotBarrier.LONG, -30.0, -12.0, 0.0, 12.0, 30.0, KnotBarrier.LONG]:
 		if not _unseen(t.road.point(t.i + int(x / Route.SAMPLE_SPACING)), eyes, 120.0):
 			why = "%.0f m of it is in view" % x
@@ -238,9 +330,13 @@ func _place(van: Camper, at: String, optional: bool) -> bool:
 		if o.active and o.visible and o.route == t.road and (o._at == t or absf(o.progress - float(t.i)) < 40.0) and not _unseen(o._pos, eyes, 80.0):
 			why = "%s there is in view" % o.name
 			return false
+	return _put(at, optional)
+
+
+func _put(at: String, optional: bool) -> bool:
 	if not _ready_at.has(at):
 		_deal(at)
-	set_up(_ready_at[at][0], _ready_at[at][1], at, optional)
+	_stand_up(_puzzle(_ready_at[at][0], _ready_at[at][1], at), optional)
 	_ready_at.erase(at)
 	return true
 
@@ -249,33 +345,21 @@ func _unseen(p: Vector3, eyes: Array[Vector3], least: float) -> bool:
 	return eyes.all(func(e: Vector3) -> bool: return e.distance_to(p) > TINY) or traffic._hidden(p, eyes, least)
 
 
-## Everybody drove off and left it: gone when they come back.
-var _alone := 0.0
 var why := ""                     ## why none was set up at the last try (tests)
 
-func _gone() -> void:
-	if now == null or not now.on or now.cars[0]._anyone_within(FAR + 80.0):
-		_alone = 0.0
-		return
-	_alone += 0.25
-	if _alone > 20.0:
-		now.put_off()
-		now = null
-		_rest = 30.0
-
-
-func _over() -> void:
+func _over(j: KnotPuzzle) -> void:
 	var story := _story()
 	_rest = REST
+	_again[j.turning.key] = _clock + AGAIN
 	for at: String in MUST.keys() + MAY:      # the dice for the next time past
-		if at == now.turning.key or (at == "west_end" and not _due.get(at, false)):
+		if at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
 			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
 	if story != null:
 		story.flags["knot_seen"] = true       # they know how it is done
-		if not now.optional:
-			story.flags["knot_" + now.turning.key] = true
+		if not j.optional:
+			story.flags["knot_" + j.turning.key] = true
 	for p in _players():
-		if p.seat == null and _signs > 0 and p.global_position.distance_to(now.spot(0.0, 0.0)) < 60.0:
+		if p.seat == null and j.moved > 0 and p.global_position.distance_to(j.spot(0.0, 0.0)) < 60.0:
 			p.think(["That worked. I'm pretty good at this!", "And the road is free. You're welcome, everybody!"].pick_random(), 4.0)
 
 
@@ -290,16 +374,15 @@ func _players() -> Array[PlayerRig]:
 
 func _once(p: PlayerRig, key: String, text: String, secs := 4.0, glyph := "") -> void:
 	var id := "%s %d" % [key, p.index]
-	if _said.has(id) or p.thought_t > 0.0:
+	if _st.said.has(id) or p.thought_t > 0.0:
 		return
-	_said[id] = true
+	_st.said[id] = true
 	if key.begins_with("stuck"):
-		_stuck[p] = text
+		_st.stuck[p] = text
 	p.think(text, secs, glyph)
 
 
 func _people(dt: float) -> void:
-	_signs = now.signs
 	var story := _story()
 	var first := story == null or not story.flags.has("knot_seen")
 	var van := get_tree().get_first_node_in_group("camper") as Camper
@@ -316,72 +399,77 @@ func _people(dt: float) -> void:
 	if near.is_empty() or van == null:
 		return
 	if van.linear_velocity.length() < 1.5 or afoot:
-		_seen_t += dt
-	_foot_t = _foot_t + dt if afoot else _foot_t
+		_st.seen_t += dt
+	_st.foot_t = _st.foot_t + dt if afoot else _st.foot_t
 	for p in near:
 		var drives := p.seat != null and van.driver == p
-		if p.seat == null and p.thought_t > 0.0 and p.thought == _stuck.get(p, ""):
+		if p.seat == null and p.thought_t > 0.0 and p.thought == _st.stuck.get(p, ""):
 			p.thought_t = 0.0                 # out already: no more wondering whether to get out
-		if p.seat != null and _seen_t > 1.0 and now.signs == 0:
+		if p.seat != null and _st.seen_t > 1.0 and now.moved == 0:
 			if first:
 				_once(p, "stuck", "Nobody's moving. Maybe I should get out and help them.", 5.0)
-				if _seen_t > 14.0:
+				if _st.seen_t > 14.0:
 					_once(p, "stuck again", "They're not going to sort this out without me.", 5.0)
 			elif now.optional:
 				_once(p, "stuck", "Another jam. I could help them, or just wait." if drives else "Should we help them, or just wait?", 5.0)
 			else:
 				_once(p, "stuck", "Not again. OK, I know how to do this." if drives else "What a mess. We should help them.", 5.0)
-		elif p.seat == null and first and now.signs == 0 and _foot_t > 5.0:
+		elif p.seat == null and first and now.moved == 0 and _st.foot_t > 5.0:
 			var asleep := now.cars.any(func(c: KnotPuzzle.Piece) -> bool: return c.knot and not c.tail and c.mind == TrafficCar.Mind.CARELESS and not c.awake)
 			_once(p, "how", "If I wave at them, they'll drive on or back up.", 6.0, p.dev.glyph("interact"))
-			if asleep and _foot_t > 25.0:
+			if asleep and _st.foot_t > 25.0:
 				_once(p, "phone", "Is that one on his phone? I'll knock on his window.", 5.0)
 
 
 # --- what the drivers say about them
 
 func _voices(dt: float) -> void:
-	if _foot_t > 1.5 and not _said.has("doubt"):
-		_said["doubt"] = true
-		_calls = [[0.2, "doubt"], [3.4, "hope"], [3.4, "doubt"], [9.0, "hope"]]
+	if _st.foot_t > 1.5 and not _st.said.has("doubt"):
+		_st.said["doubt"] = true
+		_st.calls = [[0.2, "doubt"], [3.4, "hope"], [3.4, "doubt"], [9.0, "hope"]]
 	var n := now.knotted()
-	if n < _was and now.signs > 0 and not _said.has("works") and n > 0:
-		_said["works"] = true
-		_calls = [[1.8, "works"]]
-	if n == 0 and _was > 0 and now.signs > 0:
-		_calls = [[0.6, "hero"], [3.2, "hero"]]
-	_was = n
-	if _calls.is_empty():
+	if n < _st.was and now.moved > 0 and not _st.said.has("works") and n > 0:
+		_st.said["works"] = true
+		_st.calls = [[1.8, "works"]]
+	if n == 0 and _st.was > 0 and now.moved > 0:
+		_st.calls = [[0.6, "hero"], [3.2, "hero"]]
+	_st.was = n
+	if _st.calls.is_empty():
 		return
-	_calls[0][0] = float(_calls[0][0]) - dt
-	if float(_calls[0][0]) <= 0.0:
-		now.call_out(String((_calls.pop_front() as Array)[1]))
+	_st.calls[0][0] = float(_st.calls[0][0]) - dt
+	if float(_st.calls[0][0]) <= 0.0:
+		now.call_out(String((_st.calls.pop_front() as Array)[1]))
 
 
 # --- an optional one nobody helps with
 
 func _by_themselves() -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		if _task_of == now and now.quiet() and now.idle >= HELPLESS:      # nobody has done anything meanwhile
+			_st.plan = _found
 	if not now.optional:
 		return
 	if now.idle < HELPLESS:
-		_plan.clear()
+		_st.plan.clear()
 		return
-	if _seen_t <= 0.0 or not now.quiet():
+	if not _st.visited or not now.quiet():
 		return
-	if _task >= 0:
-		if WorkerThreadPool.is_task_completed(_task):
-			WorkerThreadPool.wait_for_task_completion(_task)
-			_task = -1
-		return
-	if _plan.is_empty():
+	if _st.plan.is_empty():
 		_solver = now.solver()
+		_task_of = now
+		_found = []
 		var s := now.stand()
 		var me := _solver
-		_task = WorkerThreadPool.add_task(func() -> void: _plan.assign(me.plan(s[0], s[1], s[2])))
+		var out := _found
+		_task = WorkerThreadPool.add_task(func() -> void: out.assign(me.plan(s[0], s[1], s[2])))
 		return
-	var step: Array = _plan.pop_front()
+	var step: Array = _st.plan.pop_front()
 	if not now.by_himself(int(step[0]), int(step[1])):
-		_plan.clear()                     # it stands differently by now: think again
+		_st.plan.clear()                  # it stands differently by now: think again
 
 
 func _exit_tree() -> void:

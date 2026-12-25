@@ -1151,8 +1151,9 @@ func _look(left_m: float) -> void:
 			wide = c.half_width * absf(co) + c.body_half * si
 			v = c.speed * co if absf(co) > 0.8 else 0.0
 		_consider(c, along, _lat_of(c._pos, int(c.progress)), half, wide, v, room)
-	if traffic != null and traffic.jam != null:
-		traffic.jam.hold_off(self)
+	if traffic != null:
+		for j in traffic.jams:
+			j.hold_off(self)
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van != null and van.global_position.distance_to(_pos) < see + 5.0:
 		var i := _van_sample(van)

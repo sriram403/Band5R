@@ -25,15 +25,15 @@ func _van(i: float, speed: float, side := 2.4) -> void:
 
 
 ## Comes along the lane from sample `a`; the sample at which a jam stands there, or -1.
-func _come(a: int, b: int) -> int:
+func _come(a: int, b: int, at: String) -> int:
 	for i in range(a, b, 4):
 		for k in 3:
 			_van(float(i) + float(k), 12.0)
 			await pt.wait(0.14)
-		if ev.now != null:
+		if ev.standing_at(at) != null:
 			return i
-		pt.log_line("sample %d: %s, comes %s" % [i, ev.why, KnotEvents.MUST.keys().map(func(q: String) -> float: return ev._comes(pt.camper(), q))])
-		if i in [200, 232, 252] and ev.now == null:
+		pt.log_line("sample %d: %s" % [i, ev.why])
+		if i in [200, 232, 252] and ev.standing_at(at) == null:
 			await pt.shot("r4_view_%d" % i)
 	return -1
 
@@ -42,11 +42,11 @@ func _one(tag: String, at: String, a: int, both: bool, flag: String) -> void:
 	var st: Story = pt.boot.story
 	var t: Turning = tr.turnings[at]
 	var p := pt.p1()
-	var i := await _come(a, t.i - 60)
+	var i := await _come(a, t.i - 60, at)
 	pt.check(i >= 0, "%s: a jam forms at %s, unseen, while the van is still %d m off" % [tag, at, (t.i - i) * 2])
 	if i < 0:
 		return
-	var j := ev.now
+	var j := ev.standing_at(at)
 	pt.log_line("%s: %s number %d, optional %s" % [tag, j.level, j.number, j.optional])
 	pt.check(j.turning == t and not j.optional and j.level == ("medium" if both else "easy"), "%s: the right kind, to be solved" % tag)
 	_van(float(t.i) - 26.0, 0.0)
@@ -58,7 +58,7 @@ func _one(tag: String, at: String, a: int, both: bool, flag: String) -> void:
 	await pt.tap(KEY_E)
 	await pt.wait(0.8)
 	pt.check(p.seat == null, "%s: P1 gets out" % tag)
-	await pt.place_player(p, j.spot(-9.0, 7.0) + Vector3.UP * 0.3, 0.0)
+	await pt.place_player(p, j.spot(-9.0, 7.0) + Vector3.UP * 2.0, 0.0)
 	await pt.look_at_point(p, j.spot(3.0, 0.0) + Vector3.UP)
 	var heard := []
 	for k in 100:
@@ -108,6 +108,7 @@ func run(t: PlayTest) -> void:
 	var only := OS.get_environment("R4_ONLY")
 	await pt.seat_p1_driver()
 	pt.camper().engine_on = true
+	ev._on_t = 99.0                       # not as after loading: unseen or not at all
 	ev.on = true
 	for e in tr.entries:
 		(e["car"] as TrafficCar).set_active(true)
