@@ -1,0 +1,307 @@
+extends RefCounted
+## List 12 (the user, 2026-12-25: "split view with horizontal direction, the UI is not really that good for that screen, phone
+## is not clearly visible"): every phone page and the main HUD states in all three layouts, on a 2560x1440 and a 1600x900
+## window. Nothing over the edge, nothing over something else, no words under 20 px on the 2560x1440 screen, the driver's
+## road free beside the phone, and the layout chosen with real keys: Settings and F2, and remembered.
+
+const LEAST := 20.0                    ## px of the 2560x1440 screen
+const NAMES := ["side", "stacked", "solo"]
+const LONG := "Naresh was here. The pump by the red shed still turns if one of you holds the lever while the other opens the valve, slowly."
+var pt: PlayTest
+var where := ""
+
+
+func run(t: PlayTest) -> void:
+	pt = t
+	var b := pt.boot
+	var st: Story = b.story
+	var win := DisplayServer.window_get_size()
+	var layout0: int = b.layout
+	var keep := [st.phone_threads.duplicate(true), st.phone_seen.duplicate(), st.photo_texture, b.settings.split]
+	var cfg := FileAccess.get_file_as_bytes(GameSettings.PATH) if FileAccess.file_exists(GameSettings.PATH) else PackedByteArray()
+	await pt.fresh_hands()
+	await pt.reset_camper(6)
+	b._on_joy_changed(0, true)
+	pt.camper().set_parking_brake(true)
+	await _choose()
+	st.phone_threads = [[], []]
+	st.phone_seen = [0, 0]
+	for i in 5:
+		st._send_phone(0, "Naresh's mother", "Text %d. Please find him and bring him home, he has not answered in four days." % (i + 1))
+	st._send_phone(0, "P2", "I'm free. Come get me.")
+	if st.photo_texture == null:
+		st.photo_texture = ImageTexture.create_from_image(Image.create(640, 480, false, Image.FORMAT_RGB8))
+	st._send_phone(0, "Naresh", "This is where I stood.", true)
+	for px: Vector2i in [Vector2i(2560, 1440), Vector2i(1600, 900)]:
+		DisplayServer.window_set_size(px)
+		await pt.wait(0.4)
+		for l: int in [Boot.Layout.STACKED, Boot.Layout.SIDE_BY_SIDE, Boot.Layout.SOLO]:
+			b.kbm_owner = 0
+			b._set_layout(l)
+			await pt.wait(0.3)
+			where = "%s %d" % [NAMES[l], px.x]
+			await _states(l)
+	await _car_card()
+	DisplayServer.window_set_size(win)
+	st.phone_threads = keep[0]
+	st.phone_seen = keep[1]
+	st.photo_texture = keep[2]
+	b.settings.split = keep[3]
+	if cfg.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
+	else:
+		var f := FileAccess.open(GameSettings.PATH, FileAccess.WRITE)
+		f.store_buffer(cfg)
+		f.close()
+	b._set_layout(layout0)
+	await pt._unplug_test_pad()
+
+
+## The row in Settings by real keys, the running game changes at once, the file keeps it; F2 says the same.
+func _choose() -> void:
+	var b := pt.boot
+	b.settings.split = 0
+	b._set_layout(Boot.Layout.SIDE_BY_SIDE)
+	await pt.tap(KEY_ESCAPE)
+	b.menu_sel = b._menu_items().find("Settings")
+	await pt.tap(KEY_ENTER)
+	for i in 40:
+		if String(b._menu_items()[b.menu_sel]).begins_with("Split screen"):
+			break
+		await pt.tap(KEY_DOWN)
+	pt.check(b._menu_items()[b.menu_sel] == "Split screen: Side by side", "Settings has the row (%s)" % b._menu_items()[b.menu_sel])
+	await pt.tap(KEY_RIGHT)
+	pt.check(b.layout == Boot.Layout.STACKED and b.split.vertical, "Right in the row: one above the other at once")
+	await pt.wait(0.2)
+	await pt.shot("l12_view_settings")
+	var page := b.overlay.get_viewport_rect().size
+	pt.check((b.overlay._rows[-1] as Rect2).end.y < page.y - 62.0, "the settings fit above the foot line")
+	var again := GameSettings.new()
+	again.load_file()
+	pt.check(again.split == 1, "it is remembered")
+	await pt.tap(KEY_ESCAPE)
+	await pt.tap(KEY_ESCAPE)
+	await pt.wait(0.2)
+	if b.paused:
+		b._toggle_pause()
+	b._set_layout(Boot.Layout.SOLO)
+	b.test_f2_keeps = true
+	await pt.tap(KEY_F2)
+	pt.check(b.layout == Boot.Layout.SIDE_BY_SIDE and b.settings.split == 0, "F2 to side by side: the row follows")
+	await pt.tap(KEY_F2)
+	pt.check(b.layout == Boot.Layout.STACKED and b.settings.split == 1, "F2 to top and bottom: the row follows")
+	b.test_f2_keeps = false
+	b.settings.split = 1
+	pt.check(b._split_layout() == Boot.Layout.STACKED, "the next start takes the chosen one")
+
+
+func _states(l: int) -> void:
+	var b := pt.boot
+	var c := pt.camper()
+	var p := pt.p1()
+	var hud: PlayerHUD = b.huds[0]
+	# on foot: prompt, thought, note, spoken line
+	p.force_exit = p.seat != null
+	await pt.physics_frames(4)
+	await pt.place_player(p, c.global_transform * Vector3(-2.6, 0.3, -1.8), 0.0)
+	await pt.look_at_point(p, c.global_transform * Vector3(-1.2, 1.4, -1.8))
+	await pt.wait(0.2)
+	await _look("foot", l)
+	p.think("One roll won't mend all that. We need something for the hose as well, and water.", 3.0, "E")
+	await pt.wait(0.35)
+	await _look("thought", l)
+	pt.check(hud.bubble.visible, "%s: the thought is up" % where)
+	p.thought_t = 0.0
+	p.say(LONG, 20.0)
+	p.speech.emit("Naresh", "Left a bit. No, the other left. Now hold it there while I look for the other end of the rope.", 20.0)
+	await pt.wait(0.4)
+	await _look("note", l)
+	# the phone, page by page, with the note and the spoken line still up
+	p.phone_battery = 0.6
+	b.story.flags["photo_spot"] = true
+	p.set_phone_open(true)
+	for page: String in ["home", "messages", "van", "zoom", "camera"]:
+		p.phone_mode = page
+		p.phone_contact = "Naresh" if page == "zoom" else "Naresh's mother"
+		await pt.wait(0.35)
+		await _look(page, l)
+	hud.dismiss_note()
+	var pic := b.viewports[0].get_texture().get_image()
+	if pic == null or pic.is_empty():
+		pic = Image.create(640, 480, false, Image.FORMAT_RGB8)
+	pic.resize(640, 480)
+	var shots0 := p.photo_gallery.duplicate()
+	p.photo_gallery.push_front(ImageTexture.create_from_image(pic))
+	p.phone_mode = "gallery"
+	await pt.wait(0.3)
+	await _look("gallery", l)
+	p.phone_review_tex = p.photo_gallery[0]
+	p.phone_review_t = 5.0
+	await pt.wait(0.3)
+	await _look("review", l)
+	p.phone_review_tex = null
+	p.photo_gallery.assign(shots0)
+	p.phone_mode = "home"
+	p.phone_battery = 0.0
+	await pt.wait(0.3)
+	await _look("dead", l)
+	p.phone_battery = 1.0
+	p.set_phone_open(false)
+	b.story.flags.erase("photo_spot")
+	hud.clear_messages()
+	# map and journal
+	p.set_map_open(true)
+	p.paper_map.go_home(0)
+	await pt.wait(0.4)
+	var m := p.paper_map
+	pt.check(_page(hud).encloses(m.paper_rect().grow(10.0)), "%s: the map lies inside the view" % where)
+	pt.check(m.paper_rect().has_point(m.paper_to_screen(m.cursor)), "%s: the pencil is on the map" % where)
+	if l == Boot.Layout.STACKED:
+		pt.check(m.paper_rect().size.x > m.paper_rect().size.y * 1.8, "%s: the map uses the width (%s)" % [where, m.paper_rect().size])
+	await pt.shot("l12_view_%s_map" % where.replace(" ", "_"))
+	p.set_map_open(false)
+	p.journal_open = true
+	await pt.wait(0.3)
+	await pt.shot("l12_view_%s_journal" % where.replace(" ", "_"))
+	p.journal_open = false
+	# driving: a warning, a note, the gear lever's card, then the phone beside the road
+	p.enter_seat(c, c.seat_nodes["driver"], "driver")
+	p._seat_yaw = 0.0
+	p.pitch = -0.05
+	c.start_fail = "The starter turns, the engine won't catch: the radiator is boiled dry. It needs coolant, or water."
+	c.start_fail_t = 30.0
+	p.say(LONG, 20.0)
+	p.speech.emit("Naresh", "Slowly over the bridge, it was never meant for a van.", 20.0)
+	_lever(true)
+	await pt.wait(0.4)
+	var card := hud.get_node_or_null("GearView") as Control
+	pt.check(card != null and card.visible, "%s: the gear card is up" % where)
+	await _look("driver", l)
+	_lever(false)
+	p.set_phone_open(true)
+	await pt.wait(0.35)
+	await _look("driver_phone", l)
+	var road := p.cam.unproject_position(p.cam.global_position - c.global_basis.z * 60.0)
+	pt.check(not hud.phone_panel._phone.get_rect().grow(20.0).has_point(road), "%s: the road ahead is free beside the phone (%s, phone %s)" % [where, road, hud.phone_panel._phone.get_rect()])
+	p.set_phone_open(false)
+	c.start_fail_t = 0.0
+	hud.clear_messages()
+	await pt.wait(0.1)
+
+
+## The card before a stopped car, with somebody talking.
+func _car_card() -> void:
+	var b := pt.boot
+	var p := pt.p1()
+	p.force_exit = p.seat != null
+	var cars: Array = await pt._l6_only(["SlowCar1"])
+	var tr: Traffic = b.builder.traffic
+	for l: int in [Boot.Layout.STACKED, Boot.Layout.SIDE_BY_SIDE, Boot.Layout.SOLO]:
+		b._set_layout(l)
+		where = "%s 1600" % NAMES[l]
+		var c: TrafficCar = cars[0]
+		c.enter_lane(405.0, 1, tr.turnings["home"], tr.turnings["mill"])
+		c.speed = 0.0
+		var h := c._heading
+		await pt.place_player(p, c._pos + h * (c.body_half + 3.0) + Vector3.UP * 0.3, atan2(h.x, h.z))
+		p.speech.emit("Naresh", "Send them back, there is no room for two up here.", 5.0)
+		await pt.wait(0.7)
+		pt.check(b.huds[0].wave_card.visible, "%s: the card before a car is up" % where)
+		await _look("car", l)
+	b.huds[0].clear_messages()
+	pt._l6_all_back()
+
+
+## The hand on the gear lever: G, and the right mouse button (List 12 moves it there).
+func _lever(down: bool) -> void:
+	pt.key(KEY_G, down)
+	pt.mouse_button(MOUSE_BUTTON_RIGHT, down)
+
+
+func _page(hud: PlayerHUD) -> Rect2:
+	return Rect2(Vector2.ZERO, hud.size).grow(0.5)
+
+
+## What stands on the glass now: name -> where.
+func _boxes(hud: PlayerHUD) -> Dictionary:
+	var out := {}
+	var pp := hud.phone_panel
+	for c: Control in [hud._warn, hud._speech, hud._role, hud._hint, hud._naresh_plan, pp._badge]:
+		if c.is_visible_in_tree() and String(c.get("text")) != "":
+			out[_name_of(hud, c)] = _words(c)
+	for c: Control in [hud._note, hud.wave_card, hud.get_node_or_null("GearView"), pp._phone, pp._zoom_panel, pp._review_panel, pp._gallery_panel,
+			pp._vf_batt_box, pp._vf_thumb_box, pp._vf_footer_box]:
+		if c != null and c.is_visible_in_tree():
+			out[_name_of(hud, c)] = c.get_global_rect()
+	if hud._line.visible:
+		out["prompt"] = hud.line_rect
+	if hud.bubble.visible:
+		out["thought"] = hud.bubble.plate()
+	return out
+
+
+func _name_of(hud: PlayerHUD, c: Control) -> String:
+	for v: String in ["_warn", "_speech", "_role", "_hint", "_naresh_plan", "_note"]:
+		if hud.get(v) == c:
+			return v.trim_prefix("_")
+	return String(c.name) if not String(c.name).begins_with("@") else "phone badge"
+
+
+## Where a label's words really are: the label itself is often far wider.
+func _words(c: Control) -> Rect2:
+	var l := c as Label
+	var r := l.get_global_rect()
+	var wide := 0.0
+	var font := l.get_theme_font("font")
+	for t in l.text.split("\n"):
+		wide = maxf(wide, font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+	wide = minf(wide, r.size.x)
+	var high := minf(l.get_line_count() * float(l.get_line_height()), r.size.y)
+	var x := r.position.x
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		x += (r.size.x - wide) * 0.5
+	elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		x += r.size.x - wide
+	var y := r.position.y if l.vertical_alignment != VERTICAL_ALIGNMENT_BOTTOM else r.end.y - high
+	return Rect2(x, y, wide, high)
+
+
+func _look(state: String, l: int) -> void:
+	var hud: PlayerHUD = pt.boot.huds[0]
+	var at := "%s, %s" % [where, state]
+	var boxes := _boxes(hud)
+	var bad: Array[String] = []
+	var names := boxes.keys()
+	for i in names.size():
+		var r: Rect2 = boxes[names[i]]
+		if not _page(hud).encloses(r):
+			bad.append("%s runs off %s" % [names[i], r])
+		for k in i:
+			if r.grow(-1.0).intersects((boxes[names[k]] as Rect2).grow(-1.0)):
+				bad.append("%s %s over %s %s" % [names[i], r, names[k], boxes[names[k]]])
+	pt.check(bad.is_empty(), "%s: all inside, none over another (%s) %s" % [at, ", ".join(names), "; ".join(bad)])
+	# the words: how large, and inside the phone they belong to
+	var k := 1440.0 / hud.get_viewport_rect().size.y
+	k /= 1.0 if l != Boot.Layout.STACKED else 2.0
+	var small: Array[String] = []
+	var out: Array[String] = []
+	var pp := hud.phone_panel
+	for n in hud.find_children("*", "Label", true, false) + hud.find_children("*", "RichTextLabel", true, false):
+		var c := n as Control
+		if not c.is_visible_in_tree() or c.modulate.a < 0.01 or c.self_modulate.a < 0.01 or String(c.get("text")).strip_edges() == "":
+			continue
+		var px := c.get_theme_font_size("font_size" if c is Label else "normal_font_size")
+		if px * k < LEAST:
+			small.append("'%s' %.0f px" % [String(c.get("text")).left(24), px * k])
+		for page: Control in [pp._phone, pp._zoom_panel, pp._review_panel, pp._gallery_panel, pp._vf_thumb_box]:
+			if page.is_visible_in_tree() and page.is_ancestor_of(c) and not pp._thread.is_ancestor_of(c) and not page.get_global_rect().encloses(c.get_global_rect()):
+				out.append("'%s'" % String(c.get("text")).left(24))
+	if pp._page.is_visible_in_tree() and pp.least_px * k < LEAST:
+		small.append("drawn page %.0f px" % (pp.least_px * k))
+	pt.check(small.is_empty(), "%s: no words too small %s" % [at, small])
+	pt.check(out.is_empty(), "%s: the phone's words are inside it %s" % [at, out])
+	if pp._phone.visible:
+		pt.log_line("%s: phone %s of %s" % [at, pp._phone.get_rect(), hud.size])
+		if l == Boot.Layout.STACKED:
+			pt.check(pp._phone.size.y > hud.size.y * 0.9, "%s: the phone uses the view's height" % at)
+	await pt.shot("l12_view_%s_%s" % [where.replace(" ", "_"), state])
