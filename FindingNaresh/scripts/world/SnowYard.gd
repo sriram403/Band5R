@@ -20,7 +20,9 @@ const NARESH := 14                ## what he once got
 const ROOM := 50                  ## strokes that fit under it
 const GROW := 0.35                ## m round a car that still counts: a snowball is quick, and so is the car
 const COUNTS := 75.0              ## m from the wall
-const HERE := 45.0                ## m from the house: the van has arrived
+const DRIVE := Rect2(-3.5, 3.0, 7.0, 38.0)      ## the drive in the house's frame, short of the lane (its middle is 45 m out)
+const NEAR := 60.0                ## m from the house: standing still there is arriving too
+const STANDS := 2.0               ## s
 const SPLATS := 3                 ## on one car at most
 const SPLAT_S := 420.0            ## s they last in this cold
 const TELLS := 28.0               ## m from the van
@@ -32,7 +34,8 @@ var told := false                 ## P1 has heard about the record
 var pans: Array[Dictionary] = []  ## pivot, body, r, key, pitch, swing (s since it was hit, < 0 at rest), push
 var _flying: Array[Snowball] = []
 var _slowed := {}                 ## car -> [s left, m/s]
-var _snowed := {}                 ## car -> has told the van about it
+var _snowed := {}                 ## car hit from here -> who threw, null once it has told the van
+var _stood := 0.0                 ## s the van has stood near
 var _chalk: MultiMesh
 var _under: Node3D
 var _strike: Node3D
@@ -259,15 +262,15 @@ func _physics_process(delta: float) -> void:
 		s[0] = float(s[0]) - delta
 		if float(s[0]) <= 0.0 or c.wreck != TrafficCar.Wreck.NONE:
 			_slowed.erase(c)
-		elif c.speed > float(s[1]):
+		elif c.speed > float(s[1]) and c._over != 2 and c._over != 3:      # never while it is out in the other lane
 			c.speed = maxf(float(s[1]), c.speed - TrafficCar.HARD_BRAKE * delta)
 	for pan in pans:
 		if float(pan["swing"]) >= 0.0:
 			_swing(pan, delta)
 	_t -= delta
 	if _t <= 0.0:
+		_look_round(0.25 - _t)
 		_t = 0.25
-		_look_round()
 
 
 static func _swing(pan: Dictionary, delta: float) -> void:
@@ -278,11 +281,11 @@ static func _swing(pan: Dictionary, delta: float) -> void:
 
 
 ## The van, four times a second: has it come, does one with snow on his car drive past it.
-func _look_round() -> void:
+func _look_round(dt: float) -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null:
 		return
-	if not closed and van.global_position.distance_to(global_position) < HERE:
+	if not closed and _has_come(van, dt):
 		closed = true
 		print("[snow] the van is here: %d on the slate" % count)
 		_show()
@@ -292,13 +295,23 @@ func _look_round() -> void:
 		if not is_instance_valid(c):
 			_snowed.erase(c)
 			continue
-		if _snowed[c] or c._pos.distance_to(van.global_position) > TELLS or not c.visible or c._heading.dot(van.global_position - c._pos) < 0.0:
+		var who := _snowed[c] as PlayerRig
+		if who == null or c._pos.distance_to(van.global_position) > TELLS or not c.visible or c._heading.dot(van.global_position - c._pos) < 0.0:
 			continue
-		if get_tree().get_nodes_in_group("player").any(func(p: PlayerRig) -> bool: return p.seat == null and p.global_position.distance_to(c._pos) < 60.0):
-			continue                     # who threw it stands there himself
+		if who.seat != null or who.global_position.distance_to(c._pos) < 60.0:
+			continue                     # who threw it would hear it themselves
 		var talk := RoadTalk.of(c)
 		if talk != null and talk._speak(c, "snowed"):
-			_snowed[c] = true
+			_snowed[c] = null
+
+
+## On the drive, or standing still close by. Driving past on the lane is not arriving.
+func _has_come(van: Camper, dt: float) -> bool:
+	var p := global_transform.affine_inverse() * van.global_position
+	if absf(p.y) < 15.0 and DRIVE.has_point(Vector2(p.x, p.z)):
+		return true
+	_stood = _stood + dt if Vector2(p.x, p.z).length() < NEAR and van.linear_velocity.length() < 1.0 else 0.0
+	return _stood > STANDS
 
 
 ## Every snowball that bursts, wherever (Snowball calls the group "snow_target").
@@ -309,7 +322,11 @@ func snowball_hit(at: Vector3) -> void:
 			return
 	var car := _car_at(at)
 	if car != null:
-		_hit_car(car, at)
+		var who: PlayerRig = null
+		for sb in _flying:
+			if is_instance_valid(sb) and sb.global_position.distance_to(at) < 0.05:
+				who = sb._thrower as PlayerRig
+		_hit_car(car, at, who)
 		return
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van_hit or van.global_position.distance_to(global_position) > COUNTS:
@@ -331,10 +348,8 @@ func _car_at(at: Vector3) -> TrafficCar:
 	return null
 
 
-func _hit_car(c: TrafficCar, at: Vector3) -> void:
+func _hit_car(c: TrafficCar, at: Vector3, who: PlayerRig) -> void:
 	_splat(c, at)
-	if not _snowed.has(c):
-		_snowed[c] = false
 	RoadTalk.happened(c, "snowball")
 	match c.mind:
 		TrafficCar.Mind.PASSIVE:
@@ -351,6 +366,8 @@ func _hit_car(c: TrafficCar, at: Vector3) -> void:
 			_slowed[c] = [2.2, 4.0]
 	if closed or at.distance_to(global_transform * Vector3(WALL_X.y, -6.0, WALL_Z)) > COUNTS:
 		return
+	if who != null:
+		_snowed[c] = who
 	count += 1
 	print("[snow] %s, %d on the slate" % [c.name, count])
 	_scratch()

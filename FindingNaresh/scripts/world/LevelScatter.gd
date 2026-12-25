@@ -328,12 +328,18 @@ func _clear_setup() -> void:
 	_track_box = _track_box.grow(TRACK_R + 3.0)
 
 
+const SNOW_WALL := Vector2(-523.6, 1582.6)      ## the garden wall and slate at the foot of P2's drive (SnowYard)
+const SNOW_WALL_R := 9.0
+
+
 ## `small`: a bush or a rock, which the big junctions keep away too.
 func _kept_clear(x: float, z: float, small: bool) -> bool:
 	var p := Vector2(x, z)
 	for m in _mouths:
 		if absf(m.x - x) < MOUTH_R and p.distance_to(m) < MOUTH_R:
 			return true
+	if absf(SNOW_WALL.x - x) < SNOW_WALL_R and p.distance_to(SNOW_WALL) < SNOW_WALL_R:
+		return true
 	if small:
 		for m in _crossings:
 			if absf(m.x - x) < CROSSING_R and p.distance_to(m) < CROSSING_R:
