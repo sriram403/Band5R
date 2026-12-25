@@ -1857,20 +1857,77 @@ func _look_hung(delta: float) -> void:
 	_hung_t = _hung_t + delta if stuck else 0.0
 
 
+## Where it is set down from now on: the ramp jump's far side (RampJump), before it has stood there itself.
+func set_safe(xf: Transform3D) -> void:
+	_safe_xf = xf
+	_has_safe = true
+	_safe_t = 0.0
+
+
+## Is the way there free of the river? Righting the van must never carry it across. In the old bridge's gap the side
+## is the one the ramp jump says.
+func same_bank(to: Vector3) -> bool:
+	var from := global_position
+	if Landscape.river_distance(from.x, from.z) < Landscape.RIVER_HALF + 1.0:
+		var ramp := get_tree().get_first_node_in_group("ramp_jump") as RampJump
+		if ramp == null or ramp.global_position.distance_to(from) > 45.0:
+			return Landscape.river_distance(to.x, to.z) < Landscape.RIVER_HALF or from.distance_to(to) < 30.0      # on some other bridge
+		from = ramp.global_transform * Vector3(0, 0, -ramp.gap_len - 10.0 if ramp.jumped else RampJump.RAMP_LEN + 6.0)
+	var n := maxi(1, ceili(from.distance_to(to) / 2.0))
+	for k in n + 1:
+		var p := from.lerp(to, float(k) / n)
+		if Landscape.river_distance(p.x, p.z) < 4.0:
+			return false
+	return true
+
+
+## The nearest free place on a road, on this side of the river, along the road the way the van points. None: identity.
+func _road_spot() -> Transform3D:
+	if Landscape.network == null:
+		return Transform3D()
+	var here := global_position
+	var near := []
+	for r in Landscape.network.roads:
+		for i in range(2, r.point_count() - 2):
+			var p := r.point(i)
+			var d := here.distance_to(p)
+			if d > 7.0 and d < 200.0 and Landscape.river_distance(p.x, p.z) > Landscape.RIVER_HALF + 12.0:
+				near.append([d, r, i])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.4, 1.6, 7.4)
+	q.shape = box
+	q.collision_mask = 1 | 2 | 8 | 64 | LevelBuilder.VAN_BLOCK
+	q.exclude = [get_rid()]
+	for e: Array in near.slice(0, 200):
+		var r: Route = e[1]
+		var f := r.forward(e[2])
+		f = f if f.dot(-global_basis.z) >= 0.0 else -f
+		var xf := Transform3D(Basis.looking_at(f, Vector3.UP), r.point(e[2]) + Vector3.UP * 0.9)
+		q.transform = xf.translated(Vector3.UP * 0.7)
+		if same_bank(xf.origin) and get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return xf
+	return Transform3D()
+
+
 ## Put the van back on its wheels where it lies, facing the way it was.
 ## There is no other way out of a roll, so this must always be available.
 func recover() -> void:
-	# hung up on something: set down on top of it again it would hang again, so back where it last stood on its wheels
-	if global_transform.basis.y.y >= 0.5 and _has_safe and global_position.distance_to(_safe_xf.origin) < 30.0:
-		_hung_t = 0.0
-		freeze = false
-		_parked_t = 0.0
-		linear_velocity = Vector3.ZERO
-		angular_velocity = Vector3.ZERO
-		global_transform = _safe_xf.translated(Vector3.UP * 0.15)
-		set_parking_brake(true)
-		snap_visuals()
-		return
+	# hung up on something: set down on top of it again it would hang again, so back where it last stood on its wheels,
+	# or onto the nearest road
+	if global_transform.basis.y.y >= 0.5:
+		var to := _safe_xf if _has_safe and global_position.distance_to(_safe_xf.origin) < 30.0 and same_bank(_safe_xf.origin) else _road_spot()
+		if to != Transform3D():
+			_hung_t = 0.0
+			freeze = false
+			_parked_t = 0.0
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			global_transform = to.translated(Vector3.UP * 0.15)
+			set_parking_brake(true)
+			snap_visuals()
+			return
 	_hung_t = 0.0
 	var fwd := -global_transform.basis.z
 	fwd.y = 0.0
@@ -2161,7 +2218,7 @@ func _radiator_refuses(item) -> String:
 	if item.litres <= 0.05:
 		return "The %s is empty" % ("jug" if Plant.on("ww_jug_word") else item.item_name)
 	if hissing():
-		return "Too hot, it would blow steam: switch the engine off first" if engine_on else "Still hissing, it would blow steam: wait a few seconds"
+		return "Too hot, it would blow steam: switch the engine off first" if engine_on else "Still hissing, it would blow steam: wait %s" % ("until the hissing stops" if boiled_dry else "a few seconds")
 	if _radiator_room() <= 0.001:
 		return "The radiator is full"
 	return ""
