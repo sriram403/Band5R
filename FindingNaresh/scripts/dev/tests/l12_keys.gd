@@ -131,6 +131,34 @@ func _lever() -> void:
 	await _tap(KEY_0)
 	await pt.wait(0.4)
 	pt.check(g.gear == Gearbox.N, "0 still is neutral")
+	# another window takes the focus, then the pause page, both with the button held
+	await _rmb(true)
+	var on := g.hand_by == p
+	pt.boot.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	await pt.physics_frames(6)
+	pt.check(on and g.hand_by == null and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), "focus lost with the button held: the hand is off, the button is up")
+	await _rmb(false)
+	await _rmb(true)
+	on = g.hand_by == p
+	pt.boot._toggle_pause()
+	await pt.wait(0.2)
+	pt.boot._toggle_pause()
+	await pt.physics_frames(6)
+	pt.check(on and not pt.boot.paused and g.hand_by == null, "back from the pause page: the hand is off")
+	was = Vector2(p._seat_yaw, p.pitch)
+	await pt._l6_hand(Vector2(80, 0))
+	pt.check(not is_equal_approx(was.x, p._seat_yaw), "and the mouse looks round")
+	await _rmb(false)
+	await _rmb(true)
+	pt.check(g.hand_by == p, "pressed anew: on again")
+	# seats swapped with it held
+	c.swap_roles()
+	await pt.physics_frames(6)
+	pt.check(p.seat_role == "passenger" and g.hand_by == null, "seats swapped with the button held: the new passenger's hand is off (%s)" % p.seat_role)
+	was = Vector2(p._seat_yaw, p.pitch)
+	await pt._l6_hand(Vector2(80, 0))
+	pt.check(not is_equal_approx(was.x, p._seat_yaw), "and their view turns")
+	await _rmb(false)
 	# getting in with the button already down
 	p.force_exit = true
 	await pt.wait(0.3)
@@ -181,10 +209,79 @@ func _online_lever() -> void:
 	r.poll()
 	await pt.physics_frames(2)
 	pt.check(g.hand_by == null, "online: let go")
+	# the journal open while the mouse moves: nothing is saved up for afterwards
+	g.net_set(true, Gearbox.N)
+	g.lever = Vector2.ZERO
+	q.journal_open = true
+	way += Vector2(0, 3.0)
+	r.feed({"q": n + 2, "h": ["gear_hand"], "lv": way})
+	r.poll()
+	await pt.physics_frames(2)
+	q.journal_open = false
+	r.feed({"q": n + 3, "h": ["gear_hand"], "lv": way})
+	r.poll()
+	await pt.physics_frames(4)
+	pt.check(g.gear == Gearbox.N and g.lever.length() < 0.2, "online: what the mouse did in the journal does not land on the lever (%s)" % g.lever)
+	r.feed({"q": n + 4, "h": [], "lv": way})
+	r.poll()
+	await pt.physics_frames(2)
+	await _sending(q, r, n + 4)
 	q.dev = dev0
 	g.set_manual(false, false)
 	q.force_exit = true
 	await pt.wait(0.3)
+
+
+## The joining game's half without a second game: the real look and packet code, its packets caught here.
+class Half extends NetCoop:
+	var caught: Array = []
+	func _ready() -> void: pass
+	func _process(_d: float) -> void: pass
+	func _physics_process(_d: float) -> void: pass
+	func _input(_e: InputEvent) -> void: pass
+	func send(_method: StringName, args: Array) -> void: caught = args[0]
+
+
+func _sending(q: PlayerRig, r: RemoteInput, seq: int) -> void:
+	var g := pt.camper().gearbox
+	var h := Half.new()
+	h.name = "L12Half"
+	h.boot = pt.boot
+	h.remote = r
+	h.local_dev = InputDevice.keyboard()
+	h._in_seq = seq
+	h._lever_way = r._lever_seen
+	pt.add_child(h)
+	await _rmb(true)
+	var px := 1.0 / (0.0022 * Gearbox.HAND)
+	for step: Vector2 in [Vector2(-0.12, 0), Vector2(0, -0.12)]:
+		for i in 12:
+			await _half_tick(h, r, step * px)
+	pt.check(g.gear == 1 and h.my_seat_yaw == 0.0 and h.my_pitch == 0.0, "online, the sending half: a real held button and mouse put the lever in first, their view stands still (%d, %s, yaw %.2f)" % [g.gear, g.lever, h.my_seat_yaw])
+	# the phone up on the host: its answer lets the view go
+	q.set_phone_open(true)
+	for i in 40:
+		await _half_tick(h, r, Vector2(4, 0))
+	var yaw := h.my_seat_yaw
+	pt.check(g.hand_by == null and yaw < -0.01 and g.gear == 1, "with their phone up the held button does not hold the view (%.2f)" % yaw)
+	q.set_phone_open(false)
+	await _rmb(false)
+	await _half_tick(h, r, Vector2.ZERO)
+	await _half_tick(h, r, Vector2(20, 0))
+	pt.check(h.my_seat_yaw < yaw and g.hand_by == null, "let go: they look round")
+	h.queue_free()
+
+
+func _half_tick(h: Half, r: RemoteInput, px: Vector2) -> void:
+	h.local_dev.poll()
+	h.local_dev.feed_mouse(px)
+	h._local_look(1.0 / 60.0)
+	h._send_input()
+	for p: Dictionary in h.caught:
+		r.feed(p)
+	r.poll()
+	await pt.physics_frames(1)
+	h._snaps = [[0.0, h._build_snap()]]
 
 
 ## Nothing but the four arrows, on every page.

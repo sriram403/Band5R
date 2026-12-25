@@ -255,7 +255,7 @@ func owns_bumpers(p: PlayerRig) -> bool:
 ## Once a physics tick for each seated player. `clicked`: they just pressed what they look at.
 func controls(p: PlayerRig, clicked: bool) -> void:
 	var dev := p.dev
-	var pulled := (dev as RemoteInput).lever_step() if dev is RemoteInput else Vector2.ZERO      # read every tick: none is saved up for later
+	var pulled := (dev as RemoteInput).lever_step() if dev is RemoteInput else Vector2.ZERO
 	# the wheel's paddles have no other job: with the map or phone up too, and never LB / RB
 	if manual and p == _c.driver:
 		if dev.rim_pressed("gear_up"):
@@ -272,6 +272,8 @@ func controls(p: PlayerRig, clicked: bool) -> void:
 		_take(p, "interact")
 	if manual and p == _c.driver:
 		_shortcuts(p, dev)
+	if hand_by == p and _grip == "gear_hand" and p != _c.driver:
+		hand_by = null
 	if hand_by != p:
 		return
 	var on := dev.held(_grip) or (_grip == "interact" and not on_pad(dev) and dev.held("map_place"))
@@ -289,6 +291,12 @@ func controls(p: PlayerRig, clicked: bool) -> void:
 					_ask(g)
 			if y == 0.0 and x == 0.0:
 				_ask(N)
+
+
+## The hand comes off, whatever is held (Boot: the window lost the focus, the pause page closed).
+func let_go() -> void:
+	hand_by = null
+	_rb_used = true
 
 
 func _take(p: PlayerRig, grip: String) -> void:
@@ -445,7 +453,8 @@ func tick(delta: float) -> void:
 		var s := _settings()
 		if s != null and s.manual_gears:
 			set_manual(true, false)
-	if hand_by != null and (hand_by.seat == null or hand_by.vehicle != _c):
+	# (a hand by the driver's own button goes with the seat: seats swapped with it held)
+	if hand_by != null and (hand_by.seat == null or hand_by.vehicle != _c or (_grip == "gear_hand" and hand_by != _c.driver)):
 		hand_by = null
 	_kick_t = maxf(0.0, _kick_t - delta)
 	_follow_gate()

@@ -27,13 +27,13 @@
    "expect":[{"name":"Stop and let the blade park","expr":"not p1().crane.wipers_on and p1().crane.wetness < 0.1 and p1().crane.blade.rotation.z == 0","within":1}]},
   {"name":"Sound the horn","max":14,
    "do":[
-    {"do":"down","key":"Q"},
+    {"do":"down","key":"H"},
     {"do":"wait","s":1}
    ],
    "expect":[{"name":"Sound the horn","expr":"p1().crane.horn.target == 1 and p1().crane.horn.global_position.distance_to(p2().cam.global_position) < p1().crane.horn.max_distance","within":1}]},
   {"name":"Release and look down","max":14,
    "do":[
-    {"do":"up","key":"Q"},
+    {"do":"up","key":"H"},
     {"do":"look","by":"input","who":1,"at":"expr:p1().crane.buttons[3].global_position"},
     {"do":"wait","s":0.7},
     {"do":"shot","name":"cab_panel"}

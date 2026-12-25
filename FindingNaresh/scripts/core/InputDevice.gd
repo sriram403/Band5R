@@ -392,6 +392,14 @@ func park_keeping() -> void:
 	active = false
 
 
+## Let go of this one for the player: it counts again when it is pressed anew.
+func drop(action: String) -> void:
+	_held.erase(action)
+	_latched.erase(action)
+	if _own_held(action):
+		_ignore[action] = true
+
+
 ## TAB back (or the switch onto this player): the keys you're pressing now
 ## start fresh.
 func take_over() -> void:

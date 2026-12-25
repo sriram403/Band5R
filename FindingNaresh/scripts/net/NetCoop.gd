@@ -821,7 +821,7 @@ func _build_snap() -> Dictionary:
 	var a := [remote.applied_q, p2.global_position, p2.velocity, p2._plan_vel, p2._shove, p2.crouching, p2.eye_height, walking]
 	return {"t": sim_now(), "q": _snap_seq, "p": ps, "c": c.global_transform, "kmh": c.linear_velocity.length() * 3.6,
 		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_snap_part(),
-		"cab": [c.indicator, c.gearbox.manual, c.gearbox.gear]}
+		"cab": [c.indicator, c.gearbox.manual, c.gearbox.gear, c.gearbox.hand_by == p2]}
 
 
 ## Called from RemoteInput.poll at the start of each physics tick, before the players move.
@@ -911,15 +911,28 @@ func _send_input() -> void:
 
 
 var _lever_way := Vector2.ZERO        ## all the way my mouse has pulled the gear lever (RemoteInput.lever_step)
+var _lever_t := 0.0                   ## s I have held its button
+const LEVER_ASK := 0.4                ## s until the host's word on it must be here
+
+
+## My mouse has the gear lever: I hold its button and the host says my hand is on (it isn't with the phone, map or
+## journal open, which only the host knows). Until its answer can be here I take it as yes.
+func _hand_on_lever(delta: float) -> bool:
+	var asks := boot.players[1].seat_role == "driver" and boot.camper.gearbox.manual \
+		and local_dev.kind == InputDevice.Kind.KBM and local_dev.held("gear_hand")
+	_lever_t = _lever_t + delta if asks else 0.0
+	if not asks:
+		return false
+	var said: Array = _snaps[-1][1].get("cab", []) if not _snaps.is_empty() else []
+	return _lever_t < LEVER_ASK or (said.size() > 3 and bool(said[3]))
 
 
 func _local_look(delta: float) -> void:
 	if local_dev == null or get_tree().paused:
 		return
 	var d := local_dev.look(delta)
-	var gears := boot.camper.gearbox
-	if boot.players[1].seat_role == "driver" and gears.manual and local_dev.kind == InputDevice.Kind.KBM and local_dev.held("gear_hand"):
-		_lever_way += gears.hand_step(local_dev, d)      # the hand is on the lever: the view stands still
+	if _hand_on_lever(delta):
+		_lever_way += boot.camper.gearbox.hand_step(local_dev, d)      # the hand is on the lever: the view stands still
 		return
 	if boot.players[1].seat != null:
 		my_seat_yaw = clampf(my_seat_yaw - d.x, -PlayerRig.SEAT_YAW_LIMIT, PlayerRig.SEAT_YAW_LIMIT)

@@ -1693,6 +1693,14 @@ func _start_fresh(slot: int) -> void:
 
 ## The window's own cross, Alt+F4: the same bookmark as Quit.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and started:
+		# the release goes to another window: without this a mouse button stays down for good
+		for b: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if Input.is_mouse_button_pressed(b):
+				var up := InputEventMouseButton.new()
+				up.button_index = b
+				Input.parse_input_event(up)
+		_hand_off_lever()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _minds_the_cross():
 		bookmark()
 		on_closed.call()
@@ -2079,9 +2087,18 @@ func _toggle_pause() -> void:
 			for d in devices:
 				if d.active:
 					d.take_over()        # the A, E or Enter that picked Resume or said ready does nothing in the game
+		_hand_off_lever()
 	menu = "pause" if paused else ""
 	menu_sel = 0
 	_refresh_overlay()
+
+
+func _hand_off_lever() -> void:
+	for d in devices:
+		if d != null and not d is RemoteInput:
+			d.drop("gear_hand")
+	if is_instance_valid(camper) and camper.gearbox != null:
+		camper.gearbox.let_go()
 
 
 func _show_pause() -> void:
