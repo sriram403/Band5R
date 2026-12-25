@@ -187,3 +187,7 @@ In their words, shortened: a lot of work on the traffic system alone. Vehicles c
 
 After trying the knot at D: one way to signal only, hold E and the mouse; no tap E for "come on". What is T, "stop", for, when they already stand? Which one is pushy, calm, arrogant, on his phone:
 everything must be seen, all drivers look the same. That they creep forward was not visible. Head-butting a bonnet: nobody would think of it; teach the player first what a head-butt works on and what not.
+
+## 2026-12-25, 15.17, after playing the small knot (the user's words)
+"this is so much better damn, we'll keep the head butt on the windmill puzzle itself, u can work on ur fixes as well, but also when the person is on the phone, when i get close to him we should remove the traffic UI and have only E in the UI to show up to distract him or something and then i can get back in front of the car and guide him, he can say sorry in text bubble, if possible can we have a text bubble when they get stuck on the npc so it's even clear whether they gonna move, what's blocking them and so on.. also their indicator should show which way they want to move so i would clear the traffic according to that, and this could be a mini game like small puzzle we have to solve by clearing the traffic". Then: "swarm it".
+Decided: the head-butt is taught at the windmill puzzle, not early at home.

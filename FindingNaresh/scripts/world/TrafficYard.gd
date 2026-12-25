@@ -227,7 +227,9 @@ func says(c: TrafficCar) -> String:
 	if c._backing:
 		return "backing up"
 	if c._turn >= 0.0:
-		var by := c._in_the_way(true) if c.waiting else []
+		var by: Array[Node3D] = []
+		if c.waiting:
+			by = c._in_the_way(true)
 		return "turning round" + (", blocked by " + _who(by[0]) if not by.is_empty() else ", blocked" if c.waiting else "")
 	if c.spur == TrafficCar.Spur.AWAY:
 		return "parked in " + LETTER[c._at.key]
