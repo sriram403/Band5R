@@ -115,7 +115,7 @@ func _stand(pt: PlayTest, nm: String, mind: int, secs: float, opts := {}) -> Dic
 	pt.log_line("  says: %s" % ", ".join(o["said"]))
 	var thanks := false
 	for line: String in o["said"]:
-		thanks = thanks or line.contains(String(Spite.AT_LAST[mind]))
+		thanks = thanks or BlockWords.is_thanks(mind, line)
 	if opts.has("steps"):
 		pt.key(KEY_D, false)
 		pt.check(thanks, "%s: you made way, he thanks you" % nm)

@@ -390,7 +390,7 @@ func _at_you(delta: float) -> float:
 		Do.PUSH:
 			_horn(2.0, 2.5)
 			if _t > PUSH_S:
-				Spite.tell(car, "Oh, fuck this.")
+				Spite.tell(car, BlockWords.line(car.mind, "through"))
 				_begin(Do.THROUGH)
 			return PUSH_V
 	_revs = 1.0
@@ -460,7 +460,7 @@ func _acts() -> bool:
 		return false
 	match car.mind:
 		TrafficCar.Mind.ARROGANT:
-			Spite.tell(car, "Fine. I'll move you myself.")
+			Spite.tell(car, BlockWords.line(car.mind, "push"))
 			_want = _gap_line()
 			_begin(Do.PUSH)
 		TrafficCar.Mind.AGGRESSIVE:
@@ -469,24 +469,24 @@ func _acts() -> bool:
 			else:
 				_go_round(Do.THROUGH)
 		TrafficCar.Mind.CARELESS:
-			Spite.tell(car, "ok lets go", 2.0)
+			Spite.tell(car, BlockWords.line(car.mind, "nudge"), 2.0)
 			_begin(Do.NUDGE)
 		_:
 			if _try > 0.0:
 				return true
 			if (_hold and not _pushed and car.mind == TrafficCar.Mind.PASSIVE) or _tries > 3:
-				Spite.tell(car, "I'll switch off and wait, then." if car.mind == TrafficCar.Mind.PASSIVE else "I can't get past. I'll wait.", 5.0)
+				Spite.tell(car, BlockWords.line(car.mind, "wait"), 5.0)
 				_begin(Do.OFF)
 				return true
 			if _tries == 0:
-				Spite.tell(car, "All right, I'll go round you." if car.mind == TrafficCar.Mind.PASSIVE else "I'll go round. Please don't move!")
+				Spite.tell(car, BlockWords.line(car.mind, "round"))
 			_tries += 1
 			_pass_by()
 	return true
 
 
 func _ram() -> void:
-	Spite.tell(car, "THAT'S IT! I'M GOING THROUGH!")
+	Spite.tell(car, BlockWords.line(car.mind, "ram"))
 	_want = _gap_line()
 	_begin(Do.THROUGH, 1.1)
 
@@ -504,7 +504,7 @@ func _go_round(or_else: Do) -> void:
 			return
 	if to != INF and _fails < 1:
 		if not Spite.flees(car):
-			Spite.tell(car, "FUCK IT, I'M GOING ROUND!")
+			Spite.tell(car, BlockWords.line(car.mind, "round"))
 		_want = to
 		_begin(Do.ROUND)
 	elif or_else == Do.THROUGH:
@@ -650,7 +650,7 @@ func _pass_by() -> void:
 	var to := _way_round()
 	if to != INF and _fails < 2:     # stuck twice this way: back up first
 		if _nudged:
-			Spite.tell(car, "ill just go round u")
+			Spite.tell(car, BlockWords.line(car.mind, "round"))
 		_want = to
 		_begin(Do.ROUND)
 		return
