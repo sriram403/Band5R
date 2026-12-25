@@ -219,8 +219,15 @@ func start_now() -> void:
 	_met = true
 	for e in traffic.entries:            # whoever was just there is somewhere else
 		var o: TrafficCar = e["car"]
-		if o.active and o.route == turning.road and (o._at == turning or absf(o.progress - float(turning.i)) < 40.0):
-			o.put_away(traffic.turnings["home"], 4.0)
+		if not o.active or o.route != turning.road:
+			continue
+		var m := (float(turning.i) - o.progress) * float(o.direction) * Route.SAMPLE_SPACING
+		if o._at == turning or absf(m) < 80.0:
+			# into a side road of its own, if it has one that isn't this one
+			var to: Turning = o.ends[0] if o.ends[0] != null and o.ends[0] != turning else o.ends[1] if o.ends[1] != null and o.ends[1] != turning else traffic.turnings["home"]
+			o.put_away(to, 4.0)
+		elif m > 0.0 and o.spur == TrafficCar.Spur.NONE:      # on its way here: only as fast as it can still stop gently
+			o.speed = minf(o.speed, sqrt(2.0 * 3.0 * (m - 45.0)))
 	for c in cars:
 		if few and not c.who in FEW:
 			continue
