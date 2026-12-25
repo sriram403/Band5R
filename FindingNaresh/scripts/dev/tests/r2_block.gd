@@ -303,10 +303,10 @@ func run(t: PlayTest) -> void:
 		if _want("SOLVED"):
 			await _solved(k)
 	if _want("OPT"):
-		await _optional("west_end")
+		await _optional(at if at != "" else "west_end")
 	if _want("WAIT"):
-		await _waits("west_end", "easy")
-		await _waits("west_end", "medium")
+		await _waits(at if at != "" else "west_end", "easy")
+		await _waits(at if at != "" else "west_end", "medium")
 	if _want("LORRY"):
 		await _lorry("fields")
 	pt._l6_all_back()

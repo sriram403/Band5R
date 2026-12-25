@@ -535,7 +535,7 @@ func _drive(car_: Car, delta: float) -> void:
 	c.gap_m -= step
 	c.waiting = c.speed < 0.05
 	c.order_t = c.order_t + delta if c.waiting else 0.0
-	if c.order != NONE and c.waiting and c.order_t > (0.8 if to_go < 0.2 else 15.0 if c._anyone_within(12.0) else 5.0):
+	if c.order != NONE and c.waiting and not _follows(c) and c.order_t > (0.8 if to_go < 0.2 else 15.0 if c._anyone_within(12.0) else 5.0):
 		c.order = NONE
 	var i := turning.i
 	c.progress = clampf(float(i) + (c._pos - c.route.point(i)).dot(c.route.forward(i)) / Route.SAMPLE_SPACING, 0.0, float(c.route.point_count() - 2))
@@ -543,6 +543,14 @@ func _drive(car_: Car, delta: float) -> void:
 	c._blink = wants(c)
 	if c._line_s >= c.out_at:
 		_release(c)
+
+
+## The one right before him is driving off: he goes on behind him, and doesn't give up for the moment it takes.
+func _follows(c: Piece) -> bool:
+	if c.order != ON or c.at >= c.out_no:
+		return false
+	var o: Piece = _seen.get(c.track[c.at + 1])
+	return o != null and o != c and o.order == ON and o.speed > 0.3
 
 
 func wants(car_: Car) -> int:

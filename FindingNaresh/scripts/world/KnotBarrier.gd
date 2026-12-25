@@ -172,7 +172,7 @@ func _snow() -> void:
 	while x <= LONG:
 		left.append(_at(x, s * CREST))
 		x += 2.0
-	_bank(left, s)
+	_bank(left, s, true, s)
 	for e: float in [-1.0, 1.0]:                # the other edge, round the corner and down beside the side road
 		var line := PackedVector3Array()
 		x = LONG
@@ -187,7 +187,7 @@ func _snow() -> void:
 			var was := line.duplicate()
 			for k in range(1, line.size() - 1):
 				line[k] = (was[k - 1] + was[k] * 2.0 + was[k + 1]) / 4.0
-		_bank(line, e * 3.0)
+		_bank(line, e * 3.0, true, e * s)
 	for e: Array in _ends():                    # and heaped against the ends of the fence
 		var line := PackedVector3Array()
 		var y := CREST + 0.6
@@ -197,8 +197,9 @@ func _snow() -> void:
 		_bank(line, float(e[1]) * 5.0, false)
 
 
-## One bank along `line`, a row every metre. Thrown up by a plough, load by load: no two metres alike.
-func _bank(line: PackedVector3Array, odd: float, thins := true) -> void:
+## One bank along `line`, a row every metre. `inner`: the lane is on its right (+1) or left (-1): there the van stops
+## at the foot already, else it squeezed past between the cars and the crest. Thrown up by a plough, load by load: no two metres alike.
+func _bank(line: PackedVector3Array, odd: float, thins := true, inner := 0.0) -> void:
 	var far := PackedFloat32Array([0.0])
 	for k in line.size():
 		line[k].y = 0.0
@@ -250,9 +251,9 @@ func _bank(line: PackedVector3Array, odd: float, thins := true) -> void:
 			if n > 0 and ends > 0.45:
 				var cs := CollisionShape3D.new()
 				var box := BoxShape3D.new()
-				box.size = Vector3(0.7, 3.4, here.distance_to(last) + 0.35)
+				box.size = Vector3(0.7 + 1.1 * absf(inner), 3.4, here.distance_to(last) + 0.35)
 				cs.shape = box
-				cs.transform = Transform3D(Basis.looking_at((here - last).normalized(), Vector3.UP), (here + last) * 0.5 + Vector3.UP * 0.9)
+				cs.transform = Transform3D(Basis.looking_at((here - last).normalized(), Vector3.UP), (here + last) * 0.5 + Vector3.UP * 0.9 + r * inner * 0.55)
 				shut.add_child(cs)
 			last = here
 		if _rng.randf() < 0.3 * ends:             # frozen lumps that rolled off the crest

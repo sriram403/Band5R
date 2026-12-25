@@ -1,7 +1,7 @@
 extends RefCounted
 ## The jams of the game (KnotEvents) as they come on the drive: the easy one for P1 alone after the station, the next for both
 ## on the way to the windmill. It forms unseen, the driver thinks of helping, the drivers talk about who gets out, solving
-## it is remembered. R4_ONLY: FIRST, SECOND.
+## it is remembered. R4_ONLY: FIRST, SECOND, GATE.
 
 const Ways := preload("res://scripts/dev/tests/t1_three.gd")
 
@@ -126,4 +126,15 @@ func run(t: PlayTest) -> void:
 		pt.p2().enter_seat(pt.camper(), pt.camper().seat_nodes["passenger"], "passenger")
 		await pt.wait(0.3)
 		await _one("second", KnotEvents.SECOND, (tr.turnings[KnotEvents.SECOND] as Turning).i - 200, true, "knot_birch")
+	if only == "" or only == "GATE":
+		st.opening_mode = false
+		st.flags["knot_seen"] = true
+		st.flags["knot_birch"] = true
+		st.index = st.index_of("to_windmill")
+		if pt.p1().seat == null:
+			await pt.seat_p1_driver()
+		if pt.p2().seat == null:
+			pt.p2().enter_seat(pt.camper(), pt.camper().seat_nodes["passenger"], "passenger")
+		await pt.wait(0.3)
+		await _one("gate", KnotEvents.GATE, (tr.turnings[KnotEvents.GATE] as Turning).i - 200, true, "knot_gate")
 	ev.on = false
