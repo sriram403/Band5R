@@ -42,6 +42,7 @@ const CLEAN_ENOUGH := 0.30            ## mean of the four: it can crawl out
 const SINK := 0.075                   ## m
 const CLEAN_S := 2.0                  ## s of E for a caked tyre
 const PUSH_N := 1300.0                ## one person's shoulder
+const PUSH_WALK := Vector2(3.2, 4.2)    ## m/s: from here a pusher no longer keeps up .. gives nothing. A bump start needs 2.8
 const PUSH_FREE_S := 4.0              ## s of pushing with gentle gas until it rolls out of its holes
 const MARKS := 360
 const LUMPS := 84
@@ -244,6 +245,8 @@ func tick(delta: float, throttle_in: float, brake_in: float) -> void:
 		_drive(delta, on, flat_v, speed, want, way, brake_in)
 	elif bogged:
 		_unbog()
+	if on <= 0.0 and not c.engine_on:
+		_pushes(delta, on, false, way)       # a dead van on a road or in a yard: pushed, it rolls (bump start)
 	if on <= 0.0 and _touched:
 		_touched = false
 		c._apply_grip()                      # back on hard ground: the van's own grip
@@ -360,11 +363,11 @@ func _soil(delta: float, speed: float) -> void:
 			mud[i] = maxf(0.0, mud[i] - run / WEAR_M)
 
 
-## Someone on foot leaning on the nose or the tail of the van, on soft ground.
+## Someone on foot leaning on the nose or the tail of the van: on soft ground, and anywhere while the engine is off.
 func _pushes(delta: float, on: float, gas: bool, way: float) -> void:
 	var n := 0
 	var total := 0.0
-	if not c.freeze and on > 0.3:
+	if not c.freeze and (on > 0.3 or not c.engine_on) and not (Plant.on("push_soft_only") and on <= 0.3):
 		for q in get_tree().get_nodes_in_group("player"):
 			var p := q as PlayerRig
 			if p == null or p.seat != null or p.held != null or p.dev == null:
@@ -381,7 +384,9 @@ func _pushes(delta: float, on: float, gas: bool, way: float) -> void:
 		_free_t = maxf(0.0, _free_t - delta)
 		return
 	if not bogged:
-		c.apply_central_force(-c.global_basis.z * total * PUSH_N)
+		c.sleeping = false
+		var along := -c.global_basis.z.dot(c.linear_velocity) * signf(total)
+		c.apply_central_force(-c.global_basis.z * total * PUSH_N * (1.0 - smoothstep(PUSH_WALK.x, PUSH_WALK.y, along)))
 		return
 	if gas and way == signf(total) or n >= 2:
 		_free_t += delta * n

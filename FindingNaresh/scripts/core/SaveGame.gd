@@ -167,7 +167,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		"players": players,
 		"camper": {
 			"xf": _xf(c.global_transform), "fuel": c.fuel, "temp": c.temp, "battery": c.battery,
-			"odometer": c.odometer, "leak": c.coolant_leak, "lockout": c.heat_lockout,
+			"odometer": c.odometer, "leak": c.coolant_leak, "hose_taped": c.hose_taped, "fuel_leak": c.fuel_leak, "fuel_leak_s": c.attack.leak_left, "lockout": c.heat_lockout,
 			"headlights": c.headlights_on, "tarp": c.attack.tarped, "coolant_added": c.coolant_added, "coolant": c.coolant,
 			"park_brake": c.parking_brake, "tyre_flat": c.tyre_flat, "wheel_off": c.wheel_off, "nuts_found": c.nuts_found,
 			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "brakes": c.brakes.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
@@ -255,6 +255,9 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	c.battery = float(cd.get("battery", c.battery))
 	c.odometer = float(cd.get("odometer", 0.0))
 	c.coolant_leak = bool(cd.get("leak", false))
+	c.hose_taped = bool(cd.get("hose_taped", false))
+	c.fuel_leak = float(cd.get("fuel_leak", 0.0))
+	c.attack.leak_left = float(cd.get("fuel_leak_s", 0.0))
 	c.heat_lockout = bool(cd.get("lockout", false))
 	c.coolant_added = float(cd.get("coolant_added", 0.0))
 	c.coolant = float(cd.get("coolant", 1.0))

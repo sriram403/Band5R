@@ -38,7 +38,8 @@ const TEMP_WARN := 104.0           ## warning lamp
 const TEMP_CLIMB_GAIN := 30.0      ## extra degrees per unit of load above flat full throttle
 const TEMP_RISE_RATE := 1.2        ## deg/s toward the target
 const TEMP_FALL_RATE := 0.8
-const LEAK_HEAT := 48.0            ## a split coolant hose: extra target heat with the engine running
+const LEAK_HEAT := 55.0            ## an empty radiator: extra target heat with the engine running
+const COOLANT_ENOUGH := 0.65       ## from here up it cools as well as a full one
 const LEAK_RISE_RATE := 2.4
 const LEAK_COOL_RATE := 0.35       ## engine off with the leak: cools, but slowly (fix it, don't wait)
 const HOT_DERATE := 112.0          ## above this the engine loses power
@@ -128,7 +129,24 @@ var brakes: BrakeKit               ## worn drums, or the discs fitted (BrakeKit.
 var grip: GroundGrip               ## grass, snow and mud under the wheels (GroundGrip.gd)
 var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
-var coolant_leak := false
+var coolant_leak := false:         ## the story's split top hose
+	set(on):
+		if on and not coolant_leak:
+			coolant_added = 0.0    # what went in before the split seals nothing
+			hose_taped = false
+		coolant_leak = on
+var hose_taped := false            ## tape round it: it loses nothing more, and coolant up to COOLANT_RUN makes it good
+## The hot radiator's pressure, 1..0: while there is any it hisses, and the cap blows. Full while the engine runs hot (or
+## a Problem watches), gone a few seconds after it is switched off, or at once when the cap has blown.
+var cap_pressure := 0.0
+const HISS_S := 6.0                ## s after switching off until it can be opened
+const HISS_BOILED_S := 25.0        ## s when a Problem boiled it dry (the ghat: the wait is part of the scare)
+const CAP_LOSS := 0.05             ## coolant the blow costs
+const POUR_COOLS := 60.0           ## deg a whole cold filling takes off a hot engine
+const BATTERY_REST := 0.08         ## a flat battery, everything off, recovers this far by itself ...
+const BATTERY_REST_S := 60.0       ## ... in this many s: enough for one start
+var _temp_last := TEMP_AMBIENT
+var _why_t := 0.0                  ## s of throttle without the van answering
 ## litres a minute dripping out of the tank (a creature has been at it)
 var fuel_leak := 0.0
 const CREATURE_LEAK := 1.0
@@ -736,19 +754,16 @@ func _build_service() -> void:
 			if fuel >= FUEL_CAPACITY - 0.1:
 				return "Tank is full"
 			return ""
-		return "Fuel filler")
+		return "Fuel filler" + (": the pipe further forward is leaking, needs tape" if _leaking(1) else ""))
 	inlet.set_meta("hold_fn", func(_p, dt: float):
 		var d := _nearby_fuel_drum()
 		if d != null and fuel < FUEL_CAPACITY - 0.1 and d.open_up():
 			pour_fuel(d, dt))
 	inlet.set_meta("held_prompt_fn", func(_p, item) -> String:
-		if item.kind != "fuel_can":
+		if item.kind != "fuel_can" or _filler_refuses(item) != "":
 			return ""
-		if item.litres <= 0.05:
-			return "This can is empty"
-		if fuel >= FUEL_CAPACITY - 0.1:
-			return "Tank is full"
 		return "Hold to pour fuel  -  tank %d / %d L, can %d L" % [int(fuel), int(FUEL_CAPACITY), int(round(item.litres))])
+	inlet.set_meta("held_blocked_fn", func(_p, item) -> String: return _filler_refuses(item))
 	inlet.set_meta("pour", true)
 	inlet.set_meta("held_action", func(_p, item, dt: float, _first: bool):
 		if item.kind == "fuel_can" and (not item is FuelDrum or item.litres <= 0.05 or item.open_up()):
@@ -762,37 +777,54 @@ func _build_service() -> void:
 	rad.set_meta("prompt_fn", func(_p) -> String:
 		if attack != null and attack.tarped:
 			return ""
-		if boiled_dry or temp > TEMP_WARN:
-			return "Open the radiator cap  -  %d C%s" % [int(temp), ", hissing" if temp > TEMP_WARN else ""]
+		if boiled_dry or temp > TEMP_WARN or hissing():
+			return "Open the radiator cap  -  %s%s" % [_radiator_word(), ", hissing" if hissing() else ""]
 		return "")
 	rad.set_meta("blocked_fn", func() -> String:
 		if attack != null and attack.tarped:
 			return "The net is over the bonnet. Pull it off first."
 		# boiled or hissing, the cap can be opened (a blocked text would hide it)
-		if (boiled_dry or temp > TEMP_WARN) and not Plant.on("cap_text"):
+		if (boiled_dry or temp > TEMP_WARN or hissing()) and not Plant.on("cap_text"):
 			return ""
 		if coolant_leak:
-			return "Radiator: the top hose has split and it's boiling dry. It needs coolant."
-		return "Radiator - %d C, coolant %d%%" % [int(temp), int(coolant * 100.0)])
+			return "Radiator: the split hose is taped. It needs coolant, %d%% now." % int(coolant * 100.0) if hose_taped else "Radiator: the top hose has split and it's boiling dry. It needs coolant."
+		return "Radiator - " + _radiator_word())
+	# pressed up against the bonnet the eyes are inside the zone, and a ray does not see a box it starts in: the key put
+	# the jug down. A second slab, just before the hull, is still ahead of them there.
+	var deep := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(1.4, 1.2, 0.1)
+	deep.shape = slab
+	deep.position = Vector3(0, -0.2, 1.0)
+	rad.add_child(deep)
 	rad.set_meta("held_prompt_fn", func(_p, item) -> String:
-		if item.kind != "coolant":
+		if item.kind == "tape" and _hose_tapeable(_p, item):
+			return "Hold to tape the split hose"
+		if item.kind != "coolant" or _radiator_refuses(item) != "":
 			return ""
-		if attack != null and attack.tarped:
-			return "The net is over the bonnet. Pull it off first."
-		if item.litres <= 0.05:
-			return "The %s is empty" % ("jug" if Plant.on("ww_jug_word") else item.item_name)
 		return "Hold to pour coolant into the radiator  -  coolant %d%%" % int(coolant * 100.0))
+	rad.set_meta("held_blocked_fn", func(_p, item) -> String: return _radiator_refuses(item))
 	rad.set_meta("pour", true)
 	rad.set_meta("held_action", func(_p, item, dt: float, _first: bool):
+		if item.kind == "tape":
+			if _hose_tapeable(_p, item):
+				get_node("VanDamage").call("tape_hose", item, dt)
+			return
 		if item.kind != "coolant" or (attack != null and attack.tarped):
 			return
-		# S2: still hissing, the cap blows: wait until the hiss stops
-		if temp > TEMP_WARN:
+		if Plant.on("cap_by_heat") and temp > TEMP_WARN:
 			_blow_cap(_p)
 			return
-		var got: float = item.pour(1.6 * dt)
+		if hissing():          # nobody takes the cap off now with the jug in their hands; empty hands can (S2)
+			return
+		if GameClock.ms() / 1000.0 - _cap_t < 1.0:        # just jumped back
+			return
+		var got: float = item.pour(minf(1.6 * dt, _radiator_room()))
 		coolant_added += got
 		coolant = minf(1.0, coolant + got / COOLANT_L)
+		# cold liquid in a hot engine; never while a Problem is interested (the needle only climbs then)
+		if attack == null or not attack.interested():
+			temp = maxf(minf(temp, TEMP_AMBIENT), temp - got / COOLANT_L * POUR_COOLS)
 		if boiled_dry and coolant >= COOLANT_RUN and not Plant.on("no_fix"):
 			boiled_dry = false
 			for pl in get_tree().get_nodes_in_group("player"):
@@ -803,7 +835,8 @@ func _build_service() -> void:
 		if coolant_leak and coolant_added >= 3.0:
 			fix_leak()
 			for pl in get_tree().get_nodes_in_group("player"):
-				pl.say("The coolant gurgles in and the sealant in the mix grabs the split. The hissing stops.", 5.0))
+				pl.say("The coolant gurgles in and the sealant in the mix grabs the split. The hissing stops.", 5.0)
+		check_hose())
 	_body_root.add_child(rad)
 	_build_tyre_service()
 
@@ -1349,6 +1382,7 @@ func _physics_process(delta: float) -> void:
 	drive_forces(delta, throttle_in, brake_in, steer_in, clutch_in)
 	_update_parked(delta, speed)
 	_safety_net(delta)
+	_look_hung(delta)
 
 	_update_condition(delta, speed, throttle_in)
 	_update_visuals(delta, speed, fwd_speed)
@@ -1452,7 +1486,8 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 	odometer += speed * delta
 	var temp_was := temp
 	if coolant_leak:
-		coolant = maxf(0.08, coolant - COOLANT_DRAIN * delta * (1.0 if engine_on else 0.25))
+		if not hose_taped:
+			coolant = maxf(0.08, coolant - COOLANT_DRAIN * delta * (1.0 if engine_on else 0.25))
 	if engine_on:
 		var load: float = throttle_in * (1.0 + clampf(_grade() * 4.0, 0.0, 1.6))
 		var km := speed * delta / 1000.0
@@ -1465,7 +1500,7 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 		if speed < 2.0:
 			target_temp += IDLE_HEAT
 		# the less coolant, the hotter it runs
-		target_temp += (1.0 - coolant) * LEAK_HEAT
+		target_temp += maxf(0.0, 1.0 - coolant / COOLANT_ENOUGH) * LEAK_HEAT
 		target_temp = clampf(target_temp, TEMP_AMBIENT, TEMP_MAX + 4.0)
 		var rise := LEAK_RISE_RATE if coolant < 0.6 else TEMP_RISE_RATE
 		temp = move_toward(temp, target_temp, (rise if target_temp > temp else TEMP_FALL_RATE) * delta)
@@ -1482,8 +1517,9 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 		rpm_norm = clampf(0.16 + throttle_in * 0.55 + clampf(speed / 26.0, 0.0, 1.0) * 0.42, 0.0, 1.0)
 		if fuel <= 0.0:
 			toggle_engine()
+			_fail_start("The engine sputters and dies: the tank is empty." + _leak_word())
 	else:
-		temp = maxf(TEMP_AMBIENT, temp - (LEAK_COOL_RATE if coolant < 0.6 else 1.6) * delta)
+		temp = maxf(TEMP_AMBIENT, temp - (LEAK_COOL_RATE if coolant < 0.6 and (boiled_dry or (coolant_leak and not hose_taped)) else 1.6) * delta)
 		_problem_heat(temp_was, delta, speed, throttle_in, false)
 		if Plant.on("free_coolant") and attack != null and attack.interested() and fmod(Time.get_ticks_msec() / 1000.0, 5.0) < delta:
 			coolant = minf(1.0, coolant + 0.05)
@@ -1497,6 +1533,15 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 			battery = maxf(0.0, battery - 0.004 * delta)
 		if cab_light_on:
 			battery = maxf(0.0, battery - 0.0005 * delta)
+		if battery < BATTERY_REST and not headlights_on and not cab_light_on and indicator == 0:
+			battery += BATTERY_REST / BATTERY_REST_S * delta
+	# the pressure under the cap; `_temp_last`: got hot at once (a load)
+	if temp > TEMP_WARN and (engine_on or _temp_last <= TEMP_WARN or (attack != null and attack.interested())):
+		cap_pressure = 1.0
+	else:
+		cap_pressure = maxf(0.0, cap_pressure - delta / (HISS_BOILED_S if boiled_dry else HISS_S))
+	_temp_last = temp
+	_tell_driver(delta, throttle_in, speed)
 	if _audio:
 		var thr := 0.0
 		if driver != null and driver.dev != null and engine_on:
@@ -1546,7 +1591,7 @@ func _update_visuals(delta: float, speed: float, _fwd_speed: float) -> void:
 	if start_fail_t > 0.0:
 		start_fail_t -= delta
 	if _steam:
-		_steam.emitting = coolant_leak or temp > TEMP_WARN
+		_steam.emitting = (coolant_leak and not hose_taped) or hissing()
 		# only on a change: setting `amount` resets every particle (even to the
 		# same value), which every tick meant the steam never got to rise
 		var puffs := 60 if coolant_leak else 24
@@ -1554,10 +1599,10 @@ func _update_visuals(delta: float, speed: float, _fwd_speed: float) -> void:
 			_steam.amount = puffs
 	if _hiss:
 		# the split hose: a hiss while it runs, down to a quiet simmer once it stands
-		_stood = 0.0 if engine_on or not coolant_leak or Plant.on("ww_hiss_on") else _stood + delta
-		_hiss.target = (0.9 if engine_on else lerpf(0.4, 0.06, clampf(_stood / 12.0, 0.0, 1.0))) if coolant_leak else (0.3 if temp > TEMP_WARN else 0.0)
+		_stood = 0.0 if engine_on or not coolant_leak or hose_taped or Plant.on("ww_hiss_on") else _stood + delta
+		_hiss.target = (0.9 if engine_on else lerpf(0.4, 0.06, clampf(_stood / 12.0, 0.0, 1.0))) if coolant_leak and not hose_taped else (0.3 if hissing() else 0.0)
 		# boiled dry: a kettle on the boil until it cools below the warning
-		if boiled_dry and temp > TEMP_WARN:
+		if boiled_dry and hissing():
 			_hiss.target = 1.0
 	# hot metal ticks, faster the hotter it gets (#6: the engine ticks hotter)
 	if temp > TICK_FROM:
@@ -1769,6 +1814,9 @@ func repair_all() -> void:
 	temp = TEMP_NORMAL
 	coolant = 1.0
 	coolant_leak = false
+	hose_taped = false
+	coolant_added = 0.0
+	cap_pressure = 0.0
 	heat_lockout = false
 	boiled_dry = false
 	fuel_leak = 0.0
@@ -1789,14 +1837,40 @@ func repair_all() -> void:
 		recover()
 
 
-## On its side or roof and not going anywhere.
+## On its side or roof and not going anywhere; or leaning, or hung up with its wheels off the ground, for a while.
 func is_upset() -> bool:
-	return global_transform.basis.y.y < 0.5 and linear_velocity.length() < 3.0
+	return (global_transform.basis.y.y < 0.5 and linear_velocity.length() < 3.0) or _hung_t > HUNG_S
+
+
+const LEANS := 0.77                ## cosine: past 40 degrees no road or bank it could have driven up
+const HUNG_S := 2.5
+var _hung_t := 0.0
+
+## Two wheels or more in the air and not moving, or leaning steeply. Not on the jack; a frozen van's wheels report nothing.
+func _look_hung(delta: float) -> void:
+	var off := 0
+	if not freeze and float(tyre.raised) <= 0.0:
+		for w in _wheels:
+			off += int(not w.is_in_contact())
+	var stuck := linear_velocity.length() < 0.5 and (off >= 2 or global_transform.basis.y.y < LEANS)
+	_hung_t = _hung_t + delta if stuck else 0.0
 
 
 ## Put the van back on its wheels where it lies, facing the way it was.
 ## There is no other way out of a roll, so this must always be available.
 func recover() -> void:
+	# hung up on something: set down on top of it again it would hang again, so back where it last stood on its wheels
+	if global_transform.basis.y.y >= 0.5 and _has_safe and global_position.distance_to(_safe_xf.origin) < 30.0:
+		_hung_t = 0.0
+		freeze = false
+		_parked_t = 0.0
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		global_transform = _safe_xf.translated(Vector3.UP * 0.15)
+		set_parking_brake(true)
+		snap_visuals()
+		return
+	_hung_t = 0.0
 	var fwd := -global_transform.basis.z
 	fwd.y = 0.0
 	if fwd.length() < 0.1:
@@ -2039,33 +2113,120 @@ func toggle_engine() -> void:
 	if engine_on:
 		engine_on = false
 		return
-	if battery < 0.05:
-		# R5, the push start (F6): rolling fast enough, let the clutch out
-		var rolling := -global_transform.basis.z.dot(linear_velocity)
-		if rolling > BUMP_START and fuel > 0.0 and not heat_lockout:
-			engine_on = true
-			temp = maxf(temp, TEMP_AMBIENT + 1.0)
-			battery = maxf(battery, 0.06)
-			for pl in get_tree().get_nodes_in_group("player"):
-				if (pl as Node3D).global_position.distance_to(global_position) < 20.0:
-					pl.say("A jolt, a cough, and it catches: bump-started, rolling. Keep it running a while to charge the battery.", 6.0)
-			return
-		_fail_start("Click... click. The battery is flat. (Rolling over 10 km/h, it would bump-start.)")
+	var no := _start_troubles()
+	# R5, the push start (F6): rolling fast enough, let the clutch out
+	var bumped := battery < 0.05 and -global_transform.basis.z.dot(linear_velocity) > BUMP_START
+	if bumped:
+		no.pop_front()
+	if not no.is_empty():
+		# the first in full, the others short: every one of them has to be put right, in any order
+		var why := String(no[0][0])
+		if no.size() > 1:
+			why += " Also: %s." % ", ".join(no.slice(1).map(func(t: Array) -> String: return t[1]))
+		_fail_start(why)
 		return
-	if fuel <= 0.0:
-		_fail_start("The engine turns over but won't catch - no fuel.")
-		return
-	if boiled_dry:
-		_fail_start("The starter turns, the engine won't catch: the radiator is boiled dry. It needs coolant, or water.")
-		return
-	if heat_lockout:
-		_fail_start("Too hot to start - %d C. Needs to cool below %d." % [int(temp), int(RESTART_BELOW)])
-		return
-	if attack != null and attack.tarped:
-		_fail_start("It's under the tarp. Get out and pull it off first (hold E / X at a back corner).")
-		return
+	if bumped:
+		battery = maxf(battery, 0.06)
+		for pl in get_tree().get_nodes_in_group("player"):
+			if (pl as Node3D).global_position.distance_to(global_position) < 20.0:
+				pl.say("A jolt, a cough, and it catches: bump-started, rolling. Keep it running a while to charge the battery.", 6.0)
 	engine_on = true
 	temp = maxf(temp, TEMP_AMBIENT + 1.0)
+
+
+## Everything that keeps the engine from starting: [the whole sentence, a few words].
+func _start_troubles() -> Array:
+	var out := []
+	if battery < 0.05:
+		out.append(["Click... click. The battery is flat. Lights off, it recovers enough for one start in a minute. Or handbrake off and one of you pushes: rolling over 10 km/h it would bump-start.", "the battery is flat"])
+	if fuel <= 0.0:
+		out.append(["The engine turns over but won't catch - no fuel." + _leak_word(), "no fuel"])
+	if boiled_dry:
+		out.append(["The starter turns, the engine won't catch: the radiator is boiled dry. It needs coolant, or water.", "the radiator is boiled dry"])
+	if heat_lockout:
+		out.append(["Too hot to start - %d C. Needs to cool below %d.%s" % [int(temp), int(RESTART_BELOW), " Coolant in the radiator cools it quickly." if coolant < COOLANT_RUN else ""],
+			"too hot, %d C" % int(temp)])
+	if attack != null and attack.tarped:
+		out.append(["It's under the tarp. Get out and pull it off first (hold E / X at a back corner).", "the tarp is over it"])
+	return out
+
+
+## Why nothing goes into the radiator from what is in the hands now; "" = it does, or it is no jug.
+func _radiator_refuses(item) -> String:
+	if item.kind != "coolant":
+		return ""
+	if attack != null and attack.tarped:
+		return "The net is over the bonnet. Pull it off first."
+	if item.litres <= 0.05:
+		return "The %s is empty" % ("jug" if Plant.on("ww_jug_word") else item.item_name)
+	if hissing():
+		return "Too hot, it would blow steam: switch the engine off first" if engine_on else "Still hissing, it would blow steam: wait a few seconds"
+	if _radiator_room() <= 0.001:
+		return "The radiator is full"
+	return ""
+
+
+func _filler_refuses(item) -> String:
+	if item.kind != "fuel_can":
+		return ""
+	if item.litres <= 0.05:
+		return "This can is empty"
+	return "Tank is full" if fuel >= FUEL_CAPACITY - 0.1 else ""
+
+
+func _leaking(i: int) -> bool:
+	var d := get_node_or_null("VanDamage")
+	return d != null and bool(d.call("leaking", i))
+
+
+func _leak_word() -> String:
+	return " The fuel pipe on the left side is leaking: it needs tape." if _leaking(1) else ""
+
+
+func hissing() -> bool:
+	return cap_pressure > 0.0
+
+
+func _radiator_word() -> String:
+	return "%d C, coolant %d%%%s" % [int(temp), int(coolant * 100.0), ", leaking down at the bumper: needs tape" if _leaking(0) else ""]
+
+
+## Litres that go in now. Through a split hose it runs right through until the sealant has grabbed.
+func _radiator_room() -> float:
+	return INF if coolant_leak and not hose_taped else maxf(0.0, (1.0 - coolant) * COOLANT_L)
+
+
+func _hose_tapeable(p, item) -> bool:
+	return coolant_leak and not hose_taped and not (attack != null and attack.tarped) and bool(get_node("VanDamage").call("_can_tape", p, item))
+
+
+## A taped hose is as good as sealed once there is coolant enough behind it.
+func check_hose() -> void:
+	if coolant_leak and hose_taped and coolant >= COOLANT_RUN:
+		fix_leak()
+		for pl in get_tree().get_nodes_in_group("player"):
+			pl.say("The tape holds and the radiator has its coolant. The top hose is good again.", 5.0)
+
+
+## Foot down and the van doesn't answer: the driver thinks why (neutral and a stall: Gearbox).
+func _tell_driver(delta: float, throttle_in: float, speed: float) -> void:
+	if driver == null or throttle_in < 0.5 or driver.thought_t > 0.0 or start_fail_t > 0.0:
+		_why_t = minf(_why_t, 0.0) + (delta if _why_t < 0.0 else 0.0)
+		return
+	var why := ""
+	var k := ""
+	if not engine_on:
+		var no := _start_troubles()
+		why = "The engine is off." if no.is_empty() else "It won't start: %s." % no[0][1]
+		k = driver.dev.glyph("ignition") if no.is_empty() and driver.dev != null else ""
+	elif tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 3.0:
+		why = "That front wheel is flat."
+	elif heat_power() < 0.95:
+		why = "Too hot to pull." + (" The radiator is only %d%% full." % int(coolant * 100.0) if coolant < COOLANT_ENOUGH else "")
+	_why_t = _why_t + delta if why != "" or _why_t < 0.0 else 0.0
+	if _why_t > 0.8 and why != "":
+		_why_t = -8.0
+		driver.think(why, 3.0, k)
 
 
 ## S2 (#6): the radiator cap opened while it still hisses. A WHOOSH of steam
@@ -2076,7 +2237,8 @@ func _blow_cap(p) -> void:
 		return
 	_cap_t = GameClock.ms() / 1000.0
 	cap_blows += 1
-	coolant = maxf(0.05, coolant - 0.08)
+	coolant = maxf(0.05, coolant - CAP_LOSS)
+	cap_pressure = 0.0             # it is out; a running engine makes it again at once
 	var at: Vector3 = global_transform * Vector3(0, 1.5, -3.7)
 	Sfx.play3d("hit_metal_heavy", at, 2.0)
 	Sfx.play3d("gasp", (p as Node3D).global_position + Vector3.UP * 1.5, 4.0)
@@ -2086,14 +2248,14 @@ func _blow_cap(p) -> void:
 	var huds = get_tree().current_scene.get("huds")
 	if huds != null and (p as PlayerRig).index < (huds as Array).size():
 		(huds[(p as PlayerRig).index] as PlayerHUD).steam_flash(1.4)
-	(p as PlayerRig).say("WHOOSH! Boiling steam blasts out of the radiator. You jump back with a yelp. " + ("(Wait until the hissing stops.)" if not coolant_leak or Plant.on("ww_hiss_text") else "(Engine off, and let it cool down first.)"), 5.0)
+	(p as PlayerRig).say("WHOOSH! Boiling steam blasts out of the radiator. You jump back with a yelp. " + ("(Wait until the hissing stops.)" if Plant.on("ww_hiss_text") or (attack != null and attack.interested()) else "(Engine off first, and let it cool down a few seconds.)" if engine_on else "(The pressure is out now. Fill it and it will cool down.)"), 5.0)
 
 
 ## E at the radiator with empty hands: the cap. Hot, it blows (S2).
 func _open_cap(p) -> void:
 	if attack != null and attack.tarped:
 		return
-	if temp > TEMP_WARN:
+	if hissing():
 		_blow_cap(p)
 	else:
 		(p as PlayerRig).say("The cap comes off. The radiator is %d%% full: pour in coolant, or water." % int(coolant * 100.0), 4.0)
@@ -2238,11 +2400,13 @@ func heat_power() -> float:
 ## The top hose splits: steam, and the temperature starts climbing hard.
 func spring_leak() -> void:
 	coolant_leak = true
+	coolant = minf(coolant, 0.7)      # the bang is a good part of it going at once
 	Sfx.play3d("hit_metal_heavy", global_transform * Vector3(0, 0.6, -3.5), 2.0)
 
 
 func fix_leak() -> void:
 	coolant_leak = false
+	hose_taped = false
 	heat_lockout = heat_lockout and temp >= RESTART_BELOW
 
 
