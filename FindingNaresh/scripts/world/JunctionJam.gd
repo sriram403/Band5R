@@ -88,6 +88,7 @@ class Car extends TrafficCar:
 	var man: Man
 	var awake := false             ## the one on his phone: somebody knocked on his window
 	var gave := false              ## backed to make room
+	var forcing := false           ## his way is free but for a player who won't move: at them (Spite)
 	var blocker := Vector3.INF
 	var arm_t := 0.0
 	var arm_yes := false
@@ -266,6 +267,8 @@ func start_now() -> void:
 			continue
 		c.awake = false
 		c.gave = false
+		c.forcing = false
+		c.spite = null
 		c.man.visible = true
 		c.knot = true
 		c.jam_hold = true
@@ -483,6 +486,12 @@ func _mood(c: Car, delta: float) -> void:
 		TrafficCar.Mind.ARROGANT: 3.0, TrafficCar.Mind.AGGRESSIVE: 1.5}[c.mind]
 	if c._line_s > c.start + 4.0 or c.awake:
 		patience = 1.5                    # once under way nobody needs telling
+	var p := _in_front(c)
+	if p != null and c.clear_t > 0.0:
+		_spited(c, p, dt)                 # only the player stops him: holding him while the others sort it out is no spite
+		return
+	if c.spite != null and not c.forcing:
+		Spite.at_last(c)
 	if c.clear_t > patience:
 		_go(c, ON)
 		_speak(c, "going")
@@ -492,6 +501,39 @@ func _mood(c: Car, delta: float) -> void:
 		c.honk()
 	elif c.mind == TrafficCar.Mind.ARROGANT and c._line_s < c.start - 6.0 and c.room_t > 10.0 and not _faces_hatch():
 		_go(c, ON)                        # he waited long enough behind the others
+
+
+## Somebody on foot right before his bumper.
+func _in_front(c: Car) -> PlayerRig:
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if p.seat != null or p.knocked_t > 0.0:
+			continue
+		var d := p.global_position - c._pos
+		var on := d.dot(c._heading)
+		if on > c.body_half - 0.5 and on < c.body_half + 3.5 and absf(d.x * c._heading.z - d.z * c._heading.x) < c.half_width + 0.4:
+			return p
+	return null
+
+
+## He could go, if it weren't for `p` (the user, 2026-12-25: "standing in front just to be spiteful"). The kind ones wait;
+## the one on his phone rolls into you, the arrogant one pushes, the pushy one drives through.
+func _spited(c: Car, p: PlayerRig, dt: float) -> void:
+	if Spite.anger(c, p, dt) == Spite.ACTS and c.mind >= TrafficCar.Mind.CARELESS:
+		c.forcing = true
+		Spite.own_way(c)
+		_go(c, ON)
+
+
+## Moves at whoever stands there; a touch is a touch: sorry, or away.
+func _force(c: Car) -> void:
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if p.seat != null or p.knocked_t > 0.0 or not Spite.shove(c, p):
+			continue
+		if c.mind == TrafficCar.Mind.AGGRESSIVE and c.speed > 1.5:
+			Spite.throw(c, p, c.speed)
+			Spite.did(c, "knock")
+		elif c.speed > 0.1:
+			Spite.did(c, "shove")
 
 
 ## The hatch is out and stands in the lane: up the wrong side again would only end nose to nose with it.
@@ -509,6 +551,7 @@ func _go(c: Car, what: int) -> void:
 	c.late = 0.0
 	c.order = what
 	if what == BACK:
+		c.forcing = false
 		c.gave = true
 		c.until = c.back_to
 		if c.who != "pickup" and not (few and c.who == "estate"):
@@ -536,6 +579,8 @@ func _drive(c: Car, delta: float) -> void:
 		top = 3.4 if c.clear_t > 0.0 else 0.6 if c.mind == TrafficCar.Mind.AGGRESSIVE else 1.9      # he creeps
 	elif c.order == BACK:
 		top = 2.8 if c.who == "pickup" else 1.6
+	if c.order == ON and c.forcing:
+		top = 6.0 if Spite.flees(c) else [1.0, 1.0, 1.2, 1.1, 4.5][c.mind]
 	if c.order != NONE and float(way) * c._way < 0.0 and c.speed > 0.05:
 		top = 0.0                         # stops before it changes gear
 	elif c.order != NONE:
@@ -546,6 +591,8 @@ func _drive(c: Car, delta: float) -> void:
 	c.speed = move_toward(c.speed, top, (6.0 if top < c.speed else 1.4) * delta)
 	var step := c.speed * delta
 	c._line_s += step * c._way
+	if c.forcing:
+		_force(c)
 	c.gap_m -= step
 	if step > 0.004:
 		stuck = 0.0
@@ -632,7 +679,7 @@ func _free(c: Car, way: int, upto: float, look_only: bool) -> float:
 	var most := (_limit(c) - c._line_s) if way > 0 else (c._line_s - (c.back_to if look_only else c.until))
 	upto = minf(upto, most)
 	var near := 0.12 if c.mind == TrafficCar.Mind.CARELESS else 0.28
-	var others := _others(c, not look_only)
+	var others := _others(c, not look_only and not c.forcing)
 	var m := 0.0
 	while m < upto:
 		var b := _box(c, c._line_s + float(way) * (m + 0.25))
@@ -686,6 +733,7 @@ func _release(c: Car) -> void:
 	c._slope = 0.0
 	print("[jam] %s is out" % c.who)
 	c.say_next = ""
+	c.forcing = false
 	_speak(c, "thanks" if helped else "going", 4.0)      # nobody lifted a finger: nobody to thank
 	if knotted() == 0:
 		c._toot_t = 0.0
@@ -1011,7 +1059,7 @@ func _ear(c: Car) -> float:
 ## Over his car now. At most two at once: he and the one last signalled.
 ## `about`: a key of JamTalk.LINES; he puts it in his own words.
 func _speak(c: Car, about: String, secs := 3.5) -> void:
-	if about == "" or _ear(c) > HEARD:
+	if about == "" or _ear(c) > HEARD or Spite.busy(c):      # in a rage, or on the run
 		return
 	var words := Talk.line(c.mind, about, looks(c.holder) if c.holder != null else "",
 		["go straight on", "turn right", "turn left"][wants(c)], c.said.get(about, ""))

@@ -46,7 +46,7 @@ func _physics_process(delta: float) -> void:
 		if m > NEAR:
 			_forget(c)
 			continue
-		if in_knot(c):
+		if in_knot(c) or Spite.busy(c):      # those tell it themselves
 			_forget(c)
 			up += 1 if CarBubble.read(c) != "" else 0
 			continue
