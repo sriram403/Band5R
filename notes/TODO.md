@@ -25,6 +25,7 @@ being built and tested), so this always shows where the work is right now.
       - [~] Jammed junctions in the game, home to windmill (3 required, optional ones, 33 variants, longer road): built Dec 25, waiting for the user's play. Then: a job for both players (their word), online, a whole drive by keys.
       - [ ] lorry_world: the truck needs longer than the 45 s the test gives it (fails on the old road too).
       - [~] Drivers that speak and react, head-on by character, calls for help, thanks: built Dec 25, waiting for the user's play. Then: bigger knot (their yes), send it online.
+      - [~] List 12 (van repair, P2 pouring, lost tape, keys, right-mouse gears, bonk unlock, any device either side, top/bottom view and phone, P2's waiting time): being built Dec 25, branch pc/2026-12-25-list12.
       - [~] List 11 (roses only for saving, 21 petals, bookmark on leaving): built Dec 24, waiting for the user's play.
       - [ ] Tests: start every run on automatic gears (a gear test leaves "manual" in the lane's settings.cfg).
       - [ ] Suggested: open up some of the roadside houses (solid blocks now) so petals can hide inside; proposal first.
