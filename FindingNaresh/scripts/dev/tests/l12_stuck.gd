@@ -151,6 +151,7 @@ func _wave() -> void:
 	for k: String in ["tape", "coolant jug", "fuel can"]:
 		var it := await _hold(p, k, at, car._pos + Vector3.UP)
 		pt.check(p.prompt_text.contains("[E]") and p.prompt_text.contains("signal"), "a %s in the hand: '%s'" % [k, p.prompt_text])
+		pt.check(p.prompt_text.contains("[%s]  Throw" % p.dev.glyph("throw")), "and the throw key, which works there too")
 		pt.key(KEY_E, true)
 		await pt.wait(0.5)
 		pt.check(p.guiding == car and p.held == it, "E raises the other hand, the %s stays" % k)
@@ -250,6 +251,63 @@ func _roof() -> void:
 		pt.check(it.global_position.distance_to(on) < 0.6, "%s on a table: it stays there" % k)
 		await _gone(it)
 	table.queue_free()
+	await _van_roof()
+	await _deck()
+
+
+## Thrown on the van's roof and driven 300 m: it turns up beside the van, not where it was thrown.
+func _van_roof() -> void:
+	var r: Route = pt.boot.builder.route
+	var p := pt.p1()
+	await pt.reset_camper(75)
+	var it := await _hold(p, "tape", _side(5.0, 0.0), _side(20.0, 0.0))
+	await pt.wait(0.8)
+	p.drop_held()
+	var was := it.stood.origin
+	await pt.reset_camper(225)
+	it.global_position = c.global_position + Vector3.UP * 2.3
+	it.linear_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
+	var ahead := r.forward(225)
+	await pt.place_player(pt.p2(), pt._on_ground(r.point(300)), 0.0)
+	await pt.look_at_point(pt.p2(), r.point(300) + ahead * 20.0 + Vector3.UP * 1.5)
+	await _stand(p, c.global_position + ahead * 14.0, c.global_position + ahead * 60.0 + Vector3.UP * 1.5)
+	await pt.wait(2.0)
+	pt.check(it.global_position.y > c.global_position.y + 1.2 and was.distance_to(c.global_position) > 100.0,
+		"the tape lies on the van's roof, %.0f m from where it was held" % was.distance_to(c.global_position))
+	var down := await pt.until(func() -> bool: return it.global_position.y < c.global_position.y + 0.8, 12.0)
+	await pt.wait(1.0)
+	var off := it.global_position.distance_to(c.global_position)
+	pt.check(down and off < 6.0, "nobody looks: down beside the van (%.1f m from it)" % off)
+	await _gone(it)
+
+
+## Put down on a deck over the river, higher than its bank: it is in reach there and stays.
+func _deck() -> void:
+	var ramp := pt.get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	if ramp == null or Landscape.river == null:
+		pt.check(false, "the river's bridge is there")
+		return
+	var p := pt.p1()
+	var bank := ramp.near_bank
+	var mid := ramp.global_transform * Vector3(0, 0, -ramp.gap_len * 0.5)
+	var out := ((bank - mid) * Vector3(1, 0, 1)).normalized()
+	var top := Vector3(mid.x, maxf(bank.y, ramp.water_y) + 2.0, mid.z)
+	var deck := _block(top - Vector3.UP * 0.15, Vector3(6, 0.3, 6), "TestDeck")
+	var it := await _hold(p, "tape", bank, bank + out * 10.0)
+	await pt.wait(0.8)
+	await pt.place_player(p, top + Vector3.UP * 0.1, 0.0)
+	await pt.look_at_point(p, top + Vector3(1.5, 0, 0))
+	await pt.wait(1.2)
+	p.drop_held()
+	await pt.wait(1.0)
+	var lay := it.global_position
+	pt.check(Carryable._over_water(lay) and lay.y > top.y - 0.1, "the tape lies on a deck over the river")
+	await _stand(p, bank + out * 12.0, bank + out * 40.0 + Vector3.UP * 1.5)
+	await pt.wait(8.0)
+	pt.check(it.global_position.distance_to(lay) < 0.3, "nobody looks: it still lies there (%.1f m off)" % it.global_position.distance_to(lay))
+	await _gone(it)
+	deck.queue_free()
 
 
 # --- 6: the door handle of a rolling van

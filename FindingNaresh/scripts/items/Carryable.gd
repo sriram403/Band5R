@@ -462,20 +462,38 @@ func _lost_up_there() -> bool:
 	return not _reached
 
 
-## Back to the thrower's place: after a while, when nobody sees it go or come and nobody is up there with it.
+## Where it comes back: the thrower's place; beside the van if it rode along on its roof or that place is far behind.
+## Transform3D() while the van rolls.
+func _way_down() -> Transform3D:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or Plant.on("roof_far"):
+		return stood
+	var l := van.global_transform.affine_inverse() * global_position
+	if not (absf(l.x) < 1.3 and absf(l.z) < 3.1) and stood.origin.distance_to(global_position) <= 30.0:
+		return stood
+	if van.linear_velocity.length() > 0.5:
+		return Transform3D()
+	var at := van.exit_transform_for("passenger")
+	return at if _unseen(at.origin) else van.exit_transform_for("driver")
+
+
+## After a while, when nobody sees it go or come and nobody is up there with it.
 func _fetch_down() -> void:
 	_lost_t += 0.5
-	if _lost_t < LOST_S or not _unseen(global_position) or not _unseen(stood.origin):
+	if _lost_t < LOST_S or not _unseen(global_position):
+		return
+	var back := _way_down()
+	if back == Transform3D() or not _unseen(back.origin):
 		return
 	for n in get_tree().get_nodes_in_group("player"):
 		var to := (n as Node3D).global_position - global_position
-		if absf(to.y) < 2.5 and to.y + global_position.y > stood.origin.y + 1.5 and Vector2(to.x, to.z).length() < 15.0:
+		if absf(to.y) < 2.5 and to.y + global_position.y > back.origin.y + 1.5 and Vector2(to.x, to.z).length() < 15.0:
 			return
 	_asked_at = Vector3.INF          # worked out afresh: the van it lay behind may have gone
-	if not _lost_up_there() or not _free_at(stood.origin + Vector3.UP * 0.6, 0.25):
+	if not _lost_up_there() or not _free_at(back.origin + Vector3.UP * 0.6, 0.25):
 		return
-	print("[carry] %s out of reach at %s: back at %s" % [item_name, global_position, stood.origin])
-	_last_safe = stood
+	print("[carry] %s out of reach at %s: back at %s" % [item_name, global_position, back.origin])
+	_last_safe = back
 	_to_safe()
 
 
@@ -531,10 +549,11 @@ func _to_safe() -> void:
 ## In the hands, the safe place is where the holder stands: a thing lost after a long carry went back to where it first
 ## lay, kilometres off.
 func _safe_with(p: Node) -> void:
-	if p is PlayerRig and (p as PlayerRig).is_on_floor() and p.seat == null and not p.swimming \
-			and not _over_water(p.global_position) and not Plant.on("safe_far"):
-		_last_safe = Transform3D(Basis(Vector3.UP, p.yaw), p.global_position)
-		stood = _last_safe
+	if not p is PlayerRig or not (p as PlayerRig).is_on_floor() or p.seat != null or p.swimming or _sunk(p.global_position):
+		return
+	stood = Transform3D(Basis(Vector3.UP, p.yaw), p.global_position)      # a deck over water too: what lies there is in reach
+	if not _over_water(p.global_position) and not Plant.on("safe_far"):
+		_last_safe = stood
 
 
 ## Deep in the sea, or in the river, where whoever goes in only swims for the bank.

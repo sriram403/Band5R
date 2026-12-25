@@ -2485,6 +2485,8 @@ func _scan_holding() -> void:
 	var text := ""
 	if ctx != null or stuck != null:
 		text = "[%s]  %s" % [dev.glyph("interact"), ctx_text]
+		if stuck != null:
+			text += "     [%s]  %s" % [dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
 	elif no != "":
 		text = no
 	else:
