@@ -729,7 +729,7 @@ func _drive_spur(delta: float) -> void:
 				_show(false)
 				_heal()
 		# inside the dark shed it may turn round unless somebody is near
-		if rest <= 0.0 and _looked and _at.leaving == null and (traffic == null or traffic.may_leave(_at, self)):
+		if rest <= 0.0 and _looked and _at.leaving == null and not (_at.narrow and _at.moving != null) and (traffic == null or traffic.may_leave(_at, self)):
 			var free := true
 			for c in _at.parked:
 				free = free and (c == self or not c.visible)

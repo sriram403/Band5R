@@ -33,6 +33,8 @@ var moving: TrafficCar            ## the one driving in now
 var leaving: TrafficCar           ## the one driving out: they pass each other (two cars wide since 2026-12-25)
 var parked: Array[TrafficCar] = []
 var _lines := {}
+var narrow := false               ## one car wide (snow on both sides): in and out down the middle, one at a time (KnotPuzzle)
+var _root: Node3D
 
 
 ## The tracks are roads like any other: the ground, the trees and the map know them.
@@ -92,6 +94,7 @@ func _build(b, bend: float) -> void:
 	out.y = 0.0
 	root.transform = Transform3D(Basis.looking_at(out.normalized(), Vector3.UP), road.point(i))
 	b.world.add_child(root)
+	_root = b.world
 	# the ground is dug: from here on the track is the ramp's floor, for the cars too
 	if not track.has_meta("floor"):
 		track.set_meta("floor", true)
@@ -448,7 +451,18 @@ func line(d: int, into: bool) -> PackedVector3Array:
 
 
 func _beside(j: int, into: bool) -> Vector3:
-	return track.point(j) - track.right(j) * BESIDE * (1.0 if into else -1.0)
+	return track.point(j) - track.right(j) * (0.0 if narrow else BESIDE) * (1.0 if into else -1.0)
+
+
+func set_narrow(yes: bool) -> void:
+	if narrow != yes:
+		narrow = yes
+		_lines.clear()
+
+
+## Where things that belong to the side road are put (world coordinates).
+func road_side() -> Node3D:
+	return _root
 
 
 func let_go(c: TrafficCar) -> void:
@@ -482,6 +496,8 @@ func crosses(d: int) -> bool:
 
 ## May `who` drive in? Whoever comes out has his own half; the next one in follows on behind the first.
 func lets_in(who: TrafficCar) -> bool:
+	if narrow and leaving != null and leaving != who:
+		return false
 	if moving == null or moving == who:
 		return true
 	return moving.spur == TrafficCar.Spur.ARRIVING and moving._line_s >= 26.0 and not moving.waiting

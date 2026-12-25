@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Three junctions in the demo, 2026-12-25 (the user: "A, do it in 30 min at max")
+- KnotPuzzle.gd (extends JunctionJam): the levels and rules of design/junctions (page.html, knot.js) with real cars. The junction is laid out in spaces of 3 m; a car rolls only into a free space, so what the solver proved holds in the game. To tune: LEVELS in KnotPuzzle.gd, same numbers as on the page.
+- Different from the page: one sign carries a car as far as he gets (the page's solutions stay the same, 5 / 9 / 11 signs, no dead ends); an awake driver whose whole way out stays clear 5 s goes unasked (then fewer signs). Checked with the solver.
+- Turning.narrow: one car wide, snow banks, ordinary cars one at a time. Other cars stop before the junction (hold_off) and nobody new comes out of the side roads meanwhile (Traffic.may_leave).
+- Could break: the old KNOT AT D (t1_three ends with it), side roads at large (narrow is off everywhere else).
+- Test t1_three (EASY MEDIUM HARDEST WRONG HAND) + `node design/junctions/ingame.js <log>`, which asks the solver about each position the game stood in.
+- Review: Astra, six findings (a space let go while still braking, "made room" counted before he moved, STOP, the side road's last car, a sign held over a restart, the phone man's wait), all fixed.
+- OPEN: cars turning into A touch in the count (the older ghost TOUCH, ordinary cars too, at sample 24). Not tested: two players, online, the van driven into the junction. No video.
+
 ## Drivers that speak and react, 2026-12-25 (the user: "life of their own is what we are trying to simulate here")
 - Words by situation: standing CarTalk/CarWords, the knot JamTalk, blocked by a player Spite (+ BlockWords), everything while driving RoadTalk/RoadWords (overtakes, overtaken, far too fast, crawls before him, on his bumper, wrong side, honked at, touched, crashed, passes somebody on foot and what they do, afterthought after a jam, calls for help, left behind). Each driver remembers: once in full, once short, then silent.
 - A bubble goes as soon as it is no longer true: RoadTalk._still_true, JunctionJam._over / _told, BLAMES hushed when the holder changes. Questions to himself in "after" are on purpose (the user's own example).

@@ -55,6 +55,8 @@ var names_on := true
 var held := false
 var share := 1.0                  ## of the cars
 var _board: Label3D
+var _first: JunctionJam            ## the knot of three
+var _puzzles := {}                ## name -> KnotPuzzle
 var _t := 0.0
 
 
@@ -75,6 +77,7 @@ static func open(b: LevelBuilder, s: Site) -> TrafficYard:
 	y.traffic.flow = false        # nobody is moved about: what you see is what they do
 	b.traffic = y.traffic
 	y.traffic.jam.few = true
+	y._first = y.traffic.jam
 	y._signs()
 	y._desk()
 	y._number()
@@ -112,8 +115,8 @@ func _desk() -> void:
 	f.y = 0.0
 	desk.transform = Transform3D(Basis.looking_at(f.normalized(), Vector3.UP), spot(0, 8.5))      # you look over it at the lane
 	add_child(desk)
-	desk.add_child(Build.solid_box(Vector3(5.2, 0.9, 0.6), white, Vector3(0, 0.45, 0), Vector3.ZERO, "Table"))
-	var rows := [["FEWER CARS", _change.bind(-1.0 / 3.0)], ["MORE CARS", _change.bind(1.0 / 3.0)], ["STOP / GO", _hold], ["LABELS", _names], ["KNOT AT D", _knot], ["START AGAIN", restart]]
+	desk.add_child(Build.solid_box(Vector3(7.8, 0.9, 0.6), white, Vector3(1.28, 0.45, 0), Vector3.ZERO, "Table"))
+	var rows := [["FEWER CARS", _change.bind(-1.0 / 3.0)], ["MORE CARS", _change.bind(1.0 / 3.0)], ["STOP / GO", _hold], ["LABELS", _names], ["KNOT AT D", _knot], ["EASY", _junction.bind("easy")], ["MEDIUM", _junction.bind("medium")], ["HARDEST", _junction.bind("hardest")], ["START AGAIN", restart]]
 	for k in rows.size():
 		var x := (float(k) - 2.5) * 0.85
 		desk.add_child(Build.cyl(0.13, 0.12, red if k == 2 else black, Vector3(x, 0.96, 0), Vector3.ZERO, 16, "Button"))
@@ -129,8 +132,10 @@ func _desk() -> void:
 
 
 func _number() -> void:
-	var n := 0
+	var n := numbers.size()
 	for c in _cars():
+		if numbers.has(c):
+			continue
 		n += 1
 		numbers[c] = str(n)
 		var l := Build.label3d("", Vector3.ZERO, Vector3.ZERO, 0.42)
@@ -184,13 +189,39 @@ func _names() -> void:
 
 
 func _knot() -> void:
+	_use(_first)
 	traffic.jam.start_now()
+
+
+## One of the three junctions with a solution, at D like the knot; its cars are made when it is first asked for.
+func _junction(which: String) -> void:
+	if not _puzzles.has(which):
+		_puzzles[which] = KnotPuzzle.make(traffic, which)
+	_use(_puzzles[which])
+	_number()
+	traffic.jam.start_now()
+
+
+## Only one knot at a time: the other goes, and the hand signs are this one's.
+func _use(j: JunctionJam) -> void:
+	if held:
+		_hold()                       # a stopped road goes on with the new knot
+	if traffic.jam == j:
+		return
+	if traffic.jam is KnotPuzzle:
+		(traffic.jam as KnotPuzzle).put_off()
+	else:
+		traffic.jam.clear_away()
+	traffic.jam.remove_from_group("jam")
+	traffic.jam = j
+	j.add_to_group("jam")
 
 
 ## Everybody away into the side roads, to come out one after the other; the counts from nothing.
 func restart() -> void:
 	if held:
 		_hold()
+	_use(_first)
 	traffic.jam.clear_away()
 	var k := 0
 	for e in traffic.entries:

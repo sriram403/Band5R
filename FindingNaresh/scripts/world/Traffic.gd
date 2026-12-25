@@ -175,6 +175,8 @@ func _physics_process(delta: float) -> void:
 
 ## May a car come out of `t` now? Those beside the station keep it calm.
 func may_leave(t: Turning, car: TrafficCar) -> bool:
+	if jam is KnotPuzzle and jam.on:      # the lane is shut: nobody new joins the queue
+		return false
 	if not visiting or car == called:
 		return true
 	return last_out > 40.0 or not t.key in ["town_west", "town_east"]

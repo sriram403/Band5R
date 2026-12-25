@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 25, 18.05 IST. The three junctions (easy, medium, hardest) are in the traffic demo with real cars: buttons EASY, MEDIUM, HARDEST on the desk (TrafficDemo.bat). The user plays and tunes them. Local commit, NOT pushed (ask).
+How it works, tests, open points: "Three junctions in the demo" in notes/CHANGE_LEDGER.md. NEXT: their changes, then which one becomes the wedding at D (my pick: hardest).
+
 # LIVE STATUS Dec 25, 17.25 IST. Three junction puzzles (easy 5 signs, medium 9, hardest 11) on a page the user can play and tune: design/junctions/junctions.html. They tune first; then the chosen one is built at D as the wedding. knot.js = rules and solver, search.js finds new ones, page.html + `node build.js` = the page.
 
 # LIVE STATUS Dec 25, 17.06 IST. Traffic demo: drivers speak and react to everything between them and the players, all lines in everyday speech. The user plays it next (TrafficDemo.bat). Local commit, NOT pushed (ask).

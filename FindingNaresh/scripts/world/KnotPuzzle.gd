@@ -1,0 +1,623 @@
+class_name KnotPuzzle
+extends JunctionJam
+
+## The three junctions as puzzles (the user, 2026-12-25: "give me ur easy, medium and hardest … with actual solution").
+## The rules and the numbers are those of `design/junctions/knot.js` and `page.html`, where a solver proves that each one
+## can be solved and that no mistake locks anybody out. Here real cars drive them: the junction is laid out in spaces,
+## a car fills two (a truck three) and may only roll into a space that is free. One sign on or back carries him as far
+## as he gets, so the page's solution is the solution here, sign for sign.
+## Column 0 is far west, 8 is the side road; row 0 the lane going east, 1 the lane going west, 2 and on down the side
+## road. `narrow`: snow leaves the side road one car wide. Behind a car stands the next one of the queue (`tail`).
+
+const CELL := 3.0                 ## m a space is long
+const WEST := -3                  ## the grid's ends
+const EAST := 18
+const SOUTH := 9
+const MOUTH := 8                  ## the column that goes into the side road
+const EXTRA := 5                  ## spaces of line before and after the grid
+const SEES_IT := 5.0              ## s a clear way out has to stay clear before a driver goes unasked
+const M := TrafficCar.Mind
+## from, to, overtook until column (or null), front at, length, mind, spaces he can back, kind, paint
+const LEVELS := {
+	"easy": {"narrow": false, "cars": [
+		["W", "E", 7, 7, 3, M.AGGRESSIVE, 5, "truck", 4],
+		["E", "W", null, 11, 2, M.CARELESS, 3, "hatch", 0],
+		["S", "W", null, 10, 2, M.PASSIVE, 4, "estate", 3]]},
+	"medium": {"narrow": true, "cars": [
+		["E", "W", null, 9, 3, M.AGGRESSIVE, 3, "truck", 4],
+		["S", "W", null, 4, 2, M.CARELESS, 3, "hatch", 0],
+		["E", "S", null, 11, 2, M.PASSIVE, 3, "van", 2],
+		["W", "S", null, 15, 2, M.ARROGANT, 5, "pickup", 1]]},
+	"hardest": {"narrow": true, "cars": [
+		["W", "S", null, 9, 3, M.CAREFUL, 5, "truck", 4],
+		["W", "S", null, 11, 2, M.PASSIVE, 4, "estate", 3],
+		["E", "S", null, 8, 2, M.PASSIVE, 4, "van", 2],
+		["S", "E", null, 5, 2, M.AGGRESSIVE, 4, "estate", 1],
+		["W", "S", 8, 11, 2, M.CARELESS, 1, "hatch", 0],
+		["E", "S", null, 12, 2, M.ARROGANT, 5, "pickup", 1]]},
+}
+
+var level := "easy"
+var narrow := false
+var made := false                 ## somebody backed up behind where he stood: now the arrogant one moves too
+var signs := 0                    ## given since it stands there
+var _seen := {}                   ## space -> who is in it, new every tick
+var _banks: Node3D
+
+
+## One of them: where he is in spaces of his own track. `at` is the space his nose is in or rolls into.
+class Piece extends JunctionJam.Car:
+	var track: Array[Vector2i] = []
+	var spaces := 2
+	var begins := 0
+	var at := 0
+	var least := 0                 ## as far back as he can
+	var out_no := 0                ## his nose here: out of the junction
+	var stands := PackedFloat32Array()      ## m along the line with his nose in space k
+	var tail := false              ## only the next one in the queue
+	var into := false              ## he wants into the side road
+
+
+static func make(t: Traffic, which: String) -> KnotPuzzle:
+	var j := KnotPuzzle.new()
+	j.name = "Knot_" + which
+	j.level = which
+	j.traffic = t
+	j.turning = t.turnings[AT]
+	j.process_physics_priority = 20
+	j.narrow = LEVELS[which]["narrow"]
+	t.add_child(j)
+	j._make()
+	return j
+
+
+## The spaces from one side to the other, with `EXTRA` more at both ends. Same as `track` in knot.js.
+static func spaces_of(from: String, to: String, shift: Variant, slim: bool) -> Array[Vector2i]:
+	var o: Array[Vector2i] = []
+	var up := MOUTH if slim else MOUTH - 1
+	if from == "S":
+		var last := 1 if to == "W" else 0
+		for r in range(SOUTH + EXTRA, last - 1, -1):
+			o.append(Vector2i(up, r))
+		if to == "W":
+			for x in range(up - 1, WEST - EXTRA - 1, -1):
+				o.append(Vector2i(x, 1))
+		else:
+			for x in range(up + 1, EAST + EXTRA + 1):
+				o.append(Vector2i(x, 0))
+		return o
+	var step := 1 if from == "W" else -1
+	var own := 0 if from == "W" else 1
+	var row := own if shift == null else 1 - own
+	var x := WEST - EXTRA if from == "W" else EAST + EXTRA
+	var stop := MOUTH if to == "S" else EAST + EXTRA if to == "E" else WEST - EXTRA
+	while true:
+		o.append(Vector2i(x, row))
+		if to != "S" and shift != null and x == int(shift):
+			row = own
+			o.append(Vector2i(x, row))
+		if x == stop:
+			break
+		x += step
+	if to == "S":
+		for r in range(row + 1, SOUTH + EXTRA + 1):
+			o.append(Vector2i(MOUTH, r))
+	return o
+
+
+## The middle of a space on the ground.
+func place(q: Vector2i) -> Vector3:
+	if q.y <= 1:
+		var mid := 8.0 if narrow else 7.5
+		return spot((float(q.x) - mid) * CELL, 2.4 if q.y == 0 else -2.4)
+	var on := (2.4 + float(q.y - 1) * CELL - 3.4) / Route.SAMPLE_SPACING
+	var k := maxi(0, floori(on))
+	var t := turning.track
+	var p := t.point(k).lerp(t.point(k + 1), on - float(k)) if on >= 0.0 else t.point(0) + t.forward(0) * on * Route.SAMPLE_SPACING
+	var off := 0.0 if narrow else -Turning.BESIDE if q.x == MOUTH else Turning.BESIDE
+	p += t.right(k) * off
+	p.y = turning._height(p)
+	return p
+
+
+func _make() -> void:
+	var rows: Array = LEVELS[level]["cars"]
+	for k in rows.size():
+		var r: Array = rows[k]
+		var track := spaces_of(r[0], r[1], r[2], narrow)
+		var front := EXTRA + int(r[3])
+		var c := _piece(str(k + 1), r, track, front, int(r[4]), r[5], r[7], r[8])
+		c.least = front - int(r[6])
+		# the next one of the queue right behind as far as he can back; the pushy never back, and down the one-car road
+		# nobody can wait: the others have to get in there
+		if r[5] != M.AGGRESSIVE and not (r[0] == "S" and narrow):
+			var clean := spaces_of(r[0], r[1], null, narrow)
+			var nose := c.least - int(r[4])
+			var on := clean.find(track[nose])
+			var tr := clean if on >= 0 else track
+			var t := _piece("%d behind" % (k + 1), r, tr, on if on >= 0 else nose, 2, M.PASSIVE, ["hatch", "estate", "van"][k % 3], (k + 1) % 5)
+			t.tail = true
+			t.least = t.begins
+
+
+func _piece(nm: String, r: Array, track: Array[Vector2i], front: int, long: int, mind: int, kind: String, paint: int) -> Piece:
+	var c := Piece.new()
+	c.jam = self
+	c.name = "Knot_%s_%s" % [level, nm.replace(" ", "_")]
+	c.who = nm
+	c.kind = kind
+	c.paint_no = paint
+	c.mind = mind
+	c.track = track
+	c.spaces = long
+	c.begins = front
+	c.into = r[1] == "S"
+	c.out_no = track.size() - 2
+	_line_of(c)
+	c.start = c.stands[front]
+	c.out_at = c.stands[c.out_no] - 0.2
+	c.back_to = 0.0
+	c.traffic = traffic
+	# into the side road he counts as going the way he came along the lane
+	var way: int = {"E": 1, "W": -1, "S": 1 if r[0] == "W" else -1}[r[1]]
+	c.configure(turning.road, 12, turning.road.point_count() - 12, turning.i, way)
+	c.set_temper(TrafficCar.Temper.NORMAL)
+	add_child(c)
+	c.set_meta("prompt", "Wave")
+	c.set_meta("prompt_fn", _prompt.bind(c))
+	c.set_meta("callback", _pressed.bind(c))
+	c.set_active(false)
+	cars.append(c)
+	return c
+
+
+## His line through the middles of his spaces, the corners driven round, a point each `LEN`; and where his middle is
+## on it for each space.
+func _line_of(c: Piece) -> void:
+	const FINE := 12
+	var raw := PackedVector3Array()
+	for k in c.track.size() - 1:
+		var a := place(c.track[k])
+		var b := place(c.track[k + 1])
+		for f in FINE:
+			raw.append(a.lerp(b, float(f) / FINE))
+	raw.append(place(c.track[c.track.size() - 1]))
+	for turn in 2:
+		var soft := raw.duplicate()
+		for k in raw.size():
+			var w := mini(6, mini(k, raw.size() - 1 - k))
+			var sum := Vector3.ZERO
+			for q in range(k - w, k + w + 1):
+				sum += raw[q]
+			soft[k] = sum / float(2 * w + 1)
+		raw = soft
+	var far := PackedFloat32Array([0.0])
+	for k in range(1, raw.size()):
+		far.append(far[k - 1] + raw[k].distance_to(raw[k - 1]))
+	var line := PackedVector3Array()
+	var k := 0
+	var s := 0.0
+	while s < far[far.size() - 1]:
+		while far[k + 1] < s:
+			k += 1
+		line.append(raw[k].lerp(raw[k + 1], (s - far[k]) / maxf(0.001, far[k + 1] - far[k])))
+		s += LEN
+	c.lines.assign([line])
+	for n in c.track.size():
+		var mid := clampf(float(n) - float(c.spaces - 1) * 0.5, 0.0, float(c.track.size() - 1)) * FINE
+		var lo := mini(int(mid), far.size() - 2)
+		c.stands.append(lerpf(far[lo], far[lo + 1], mid - float(lo)))
+
+
+# --- setting it up
+
+func start_now() -> void:
+	for p: Variant in _press.keys():      # a hand still up from before means nothing to these
+		_guide_ends(p)
+	turning.set_narrow(narrow)
+	super()
+	made = false
+	signs = 0
+	for c: Piece in cars:
+		c.at = c.begins
+	_bank(narrow)
+	_count()
+	print("[jam] the %s junction" % level)
+
+
+func clear_away() -> void:
+	super()
+	if turning.leaving is Car:
+		turning.leaving = null
+
+
+## Another one is set up: this one goes, and its snow with it.
+func put_off() -> void:
+	clear_away()
+	_bank(false)
+	turning.set_narrow(false)
+
+
+## Ploughed snow on both sides of the side road, from just off the lane to the ramp: one car wide between.
+func _bank(there: bool) -> void:
+	if _banks != null:
+		_banks.visible = there
+		_banks.process_mode = Node.PROCESS_MODE_INHERIT if there else Node.PROCESS_MODE_DISABLED
+		for b in _banks.find_children("*", "CollisionShape3D", true, false):
+			(b as CollisionShape3D).disabled = not there
+		return
+	if not there:
+		return
+	_banks = Node3D.new()
+	_banks.name = "SnowBanks"
+	turning.road_side().add_child(_banks)
+	var mat := SnowMat.make(Color(0.70, 0.71, 0.74), 0.0, 0.95, 0.0, "cull_disabled")
+	for side: float in [-1.0, 1.0]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var faces := PackedVector3Array()
+		var before: Array = []
+		for k in range(2, Turning.RAMP - 1):
+			var ends := smoothstep(1.0, 4.0, float(k)) * (1.0 - smoothstep(float(Turning.RAMP - 5), float(Turning.RAMP - 2), float(k)))
+			var lump := 1.0 + 0.22 * sin(float(k) * 2.1 + side) + 0.12 * sin(float(k) * 5.3)
+			var now: Array = []
+			for q in [[1.45, -0.15], [1.85, 0.55], [2.5, 0.85], [3.3, 0.5], [4.4, -0.2]]:
+				var p := turning.track.point(k) + turning.track.right(k) * side * (float(q[0]) + 0.12 * sin(float(k) * 3.7 + float(q[0])))
+				p.y += float(q[1]) * lump * ends if float(q[1]) > 0.0 else float(q[1])
+				now.append(p)
+			if not before.is_empty():
+				for n in 4:
+					Turning._quad(st, faces, before[n], before[n + 1], now[n + 1], now[n])
+			before = now
+		Turning._solid(_banks, st, faces, mat, "Bank")
+
+
+# --- the spaces
+
+## m along his line -> the space his nose is in, with what is left of the next one.
+func _nose_at(c: Piece) -> float:
+	var k := clampi(c.at, 1, c.stands.size() - 2)
+	while k > 0 and c.stands[k] > c._line_s:
+		k -= 1
+	while k < c.stands.size() - 2 and c.stands[k + 1] <= c._line_s:
+		k += 1
+	return float(k) + clampf((c._line_s - c.stands[k]) / maxf(0.01, c.stands[k + 1] - c.stands[k]), 0.0, 1.0)
+
+
+## Who is in which space: from his tail to his nose, and the one he rolls into.
+func _count() -> void:
+	_seen.clear()
+	for c: Piece in cars:
+		if c.knot:
+			_fill(c)
+
+
+func _fill(c: Piece) -> void:
+	var n := _nose_at(c)
+	# told to turn back he still rolls on while he brakes: that space stays his until he stands
+	var roll := n + c._way * c.speed * c.speed / 12.0 / CELL
+	var low := mini(floori(minf(n, roll) + 0.06), c.at) - c.spaces + 1
+	for k in range(maxi(0, low), mini(c.track.size() - 1, maxi(ceili(maxf(n, roll) - 0.06), c.at)) + 1):
+		_seen[c.track[k]] = c
+
+
+func _open(c: Piece, k: int) -> bool:
+	if k < 0 or k >= c.track.size():
+		return false
+	var o: Variant = _seen.get(c.track[k])
+	return o == null or o == c
+
+
+## The first one on his way out, by spaces; null: free.
+func _on_way(c: Piece) -> Piece:
+	for k in range(c.at + 1, c.out_no + 1):
+		if not _open(c, k):
+			return _seen[c.track[k]]
+	return null
+
+
+## The queue at the end: he goes as soon as everybody still on his way drives off with nothing before him.
+func _may_follow(c: Piece) -> bool:
+	for k in range(c.at + 1, c.out_no + 1):
+		var o: Piece = _seen.get(c.track[k])
+		if o != null and o != c and (o.order != ON or _on_way(o) != null):
+			return false
+	return true
+
+
+func _clear(c: Car) -> bool:
+	return _in_his_way(c) == null
+
+
+## By spaces for the cars of the knot; the van and strangers by what stands on his line.
+func _in_his_way(c: Car) -> Node3D:
+	var o := _on_way(c)
+	if o != null:
+		return o
+	var near: Array[Node3D] = []
+	for t in TrafficCar._all:
+		if not (t is Piece and (t as Piece).knot) and t.active and t.visible and t.speed < 1.0 and t._pos.distance_squared_to(c._pos) < 900.0:
+			near.append(t)
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van != null and van.global_position.distance_squared_to(c._pos) < 900.0:
+		near.append(van)
+	for n in near:
+		var b := box_of(n)
+		var s := c._line_s + 0.75
+		while s < c.out_at:
+			if gap_of(_box(c, s), b) < 0.25:
+				return n
+			s += 0.75
+	return null
+
+
+func _limit(c: Car) -> float:
+	return c.out_at + 2.0
+
+
+func _crowded(_c: Car) -> bool:
+	return false
+
+
+## The other cars on the lane stop before the first space from either side: in a queue of their own, out of the puzzle.
+func hold_off(o: TrafficCar) -> void:
+	if not on or (o is Piece and (o as Piece).jam == self):
+		return
+	var line := (float(WEST) - 1.0 if o.direction > 0 else float(EAST) + 1.0) - float(MOUTH)
+	var along := (float(turning.i) + line * CELL / Route.SAMPLE_SPACING - o.progress) * float(o.direction) * Route.SAMPLE_SPACING
+	if along > o.body_half - 1.0:
+		o._consider(cars[0], along, o.lane_offset, 0.0, 0.9, 0.0, 1.0)
+
+
+## Nobody sorts it out for the players.
+func _give_way() -> void:
+	pass
+
+
+func knotted() -> int:
+	return cars.filter(func(c: Piece) -> bool: return c.knot and not c.tail).size()
+
+
+# --- every tick
+
+## Those on their way down the side road stand nose to tail, and move up as the first ones are gone in the dark.
+func _move_up() -> void:
+	var line: Array[Car] = []
+	for c in cars:
+		if c.active and not c.knot and c.spur == TrafficCar.Spur.ARRIVING and c._at == turning:
+			line.append(c)
+	line.sort_custom(func(a: Car, b: Car) -> bool: return a._line_s > b._line_s)
+	var ahead := turning.parked.filter(func(o: TrafficCar) -> bool: return o.visible).size()
+	for c in line:
+		c._line_end = maxf(c._line_s, float(c._line.size() - 1) * LEN - 1.5 - c.body_half - Turning.SLOT * float(ahead))
+		ahead += 1
+	# the last one down keeps the narrow road shut for those who want out
+	if not on and not line.is_empty() and (turning.moving == null or turning.moving is Piece):
+		turning.moving = line.back()
+
+
+func _physics_process(delta: float) -> void:
+	_hands_tick(delta)
+	_move_up()
+	if not on:
+		_look_t -= delta
+		if _look_t <= 0.0:
+			_look_t = 0.5
+			_tidy()
+		return
+	_count()
+	for c in cars:
+		if c.knot:
+			_mood(c, delta)
+	_talk(delta)
+	idle += delta
+	var last: Piece = null
+	for c: Piece in cars:
+		if c.knot:
+			last = c
+	if last != null:                      # nobody else in or out of the side road until all are through
+		turning.moving = last
+		turning.leaving = last
+		return
+	on = false
+	turning.leaving = null
+	turning.moving = null
+	_move_up()
+	print("[jam] the %s junction is free after %d signs" % [level, signs])
+
+
+## What the driver wants by himself. The same as on the page: only the pushy one moves unasked, into every gap; anybody
+## else only once his whole way has been clear for a while.
+func _mood(car_: Car, delta: float) -> void:
+	var c := car_ as Piece
+	c.knocked -= delta
+	c.arm_t = maxf(0.0, c.arm_t - delta)
+	_act(c, delta)
+	if not c._looked:
+		return
+	var dt := TrafficCar.LOOK_EVERY
+	var through := _clear(c)
+	c.clear_t = c.clear_t + dt if through else minf(c.clear_t, 0.0)
+	if c.tail:
+		if c.order == NONE and knotted() == 0 and _may_follow(c):
+			_go(c, ON)
+		return
+	if c.mind == M.CARELESS and not c.awake:
+		return
+	if c.speed < 0.05 and not through and c.arm_t <= 0.0:
+		c.toot_in -= dt
+		if c.toot_in <= 0.0 and c._anyone_within(90.0):
+			c.toot_in = {M.PASSIVE: 45.0, M.CAREFUL: 35.0, M.CARELESS: 30.0, M.ARROGANT: 16.0, M.AGGRESSIVE: 10.0}[c.mind] * randf_range(0.7, 1.3)
+			c.honk()
+	if c.order != NONE:
+		return
+	var p := _in_front(c)
+	if p != null and through:
+		_spited(c, p, dt)
+		return
+	if c.spite != null and not c.forcing:
+		Spite.at_last(c)
+	if c.mind == M.AGGRESSIVE:
+		c.room_t = c.room_t + dt if _open(c, c.at + 1) or c._line_s < c.stands[c.at] - 0.2 else 0.0
+		if c.room_t > 0.6:
+			_go(c, ON)
+			_speak(c, "going" if through else "gap")
+			c.honk()
+	elif c.clear_t > SEES_IT:
+		_go(c, ON)
+		_speak(c, "going")
+
+
+func _go(car_: Car, what: int) -> void:
+	var c := car_ as Piece
+	c.next = NONE
+	c.late = 0.0
+	c.room_t = 0.0
+	var n := _nose_at(c)
+	c.at = ceili(n - 0.06) if what == ON else floori(n + 0.06)
+	if what == BACK:
+		c.forcing = false
+		c.gave = true
+		c.until = c.stands[c.least] - 0.3
+	c.order = what
+	c.gap_m = 0.0
+	c.order_t = 0.0
+	c._look_t = 0.0
+
+
+func _drive(car_: Car, delta: float) -> void:
+	var c := car_ as Piece
+	c._touch_t = maxf(0.0, c._touch_t - delta)
+	var way := 1 if c.order == ON else -1
+	# the next space, in time to roll on without stopping
+	if c.order == ON:
+		while c.at < c.out_no and c.stands[c.at] - c._line_s < 1.8 and _open(c, c.at + 1):
+			c.at += 1
+			_fill(c)
+	elif c.order == BACK:
+		while c.at > c.least and c._line_s - c.stands[c.at] < 1.0 and _open(c, c.at - c.spaces):
+			c.at -= 1
+			_fill(c)
+	var to_go := float(way) * (c.stands[c.at] - c._line_s) if c.order != NONE else 0.0
+	if c._looked and c.order != NONE:
+		c.gap_m = _free(c, way, 4.0, false)
+	var top := 0.0
+	if c.order == ON:
+		top = 4.0 if c.clear_t > 0.0 else 2.6
+		if c.forcing:
+			top = 6.0 if Spite.flees(c) else [1.0, 1.0, 1.2, 1.1, 4.5][c.mind]
+	elif c.order == BACK:
+		top = 2.2
+	if c.order != NONE and float(way) * c._way < 0.0 and c.speed > 0.05:
+		top = 0.0                         # stops before it changes gear
+	elif c.order != NONE:
+		c._way = float(way)
+	if c._touch_t > 0.0:
+		top = 0.0
+	top = minf(top, sqrt(3.0 * maxf(0.0, minf(to_go, c.gap_m - 0.08))))
+	c.speed = move_toward(c.speed, top, (6.0 if top < c.speed else 1.6) * delta)
+	var step := c.speed * delta
+	c._line_s += step * c._way
+	made = made or c._line_s < c.stands[c.begins] - 1.0      # really backed, not only told to
+	if c.forcing:
+		_force(c)
+	c.gap_m -= step
+	c.waiting = c.speed < 0.05
+	c.order_t = c.order_t + delta if c.waiting else 0.0
+	if c.order != NONE and c.waiting and c.order_t > (0.8 if to_go < 0.2 else 15.0 if c._anyone_within(12.0) else 5.0):
+		c.order = NONE
+	var i := turning.i
+	c.progress = clampf(float(i) + (c._pos - c.route.point(i)).dot(c.route.forward(i)) / Route.SAMPLE_SPACING, 0.0, float(c.route.point_count() - 2))
+	c._slope = clampf(c._heading.signed_angle_to((c._line_point(c._line, c._line_s + 3.0) - c._line_point(c._line, c._line_s)).normalized(), Vector3.UP) * 1.6, -0.8, 0.8)
+	c._blink = wants(c)
+	if c._line_s >= c.out_at:
+		_release(c)
+
+
+func wants(car_: Car) -> int:
+	var c := car_ as Piece
+	var now: Vector2 = _box(c, c._line_s)[1]
+	var then: Vector2 = _box(c, c.stands[mini(c.track.size() - 1, c.track.size() - EXTRA - 4 if c.into else c.track.size() - 2)])[1]
+	var a := rad_to_deg(now.angle_to(then))
+	var from := 12.0 if c._blink in [1, 2] else 25.0
+	return 1 if a > from else 2 if a < -from else 0
+
+
+## Out: an ordinary car on the lane, or on down the side road into the tunnel.
+func _release(car_: Car) -> void:
+	var c := car_ as Piece
+	if not c.into:
+		super(c)
+		return
+	super(c)
+	var line := turning.line(c.direction, true)
+	var best := 0
+	for k in line.size():
+		if line[k].distance_squared_to(c._pos) < line[best].distance_squared_to(c._pos):
+			best = k
+	c._at = turning
+	c._line = line
+	c._line_s = float(best) * LEN
+	c.spur = TrafficCar.Spur.ARRIVING
+	c.ends = [traffic.turnings["home"], turning]
+	c.last = turning.i
+	c._shift = c._pos - line[best]
+	c._shift_s = c._line_s
+	c._stuck_t = 0.0
+	_move_up()
+
+
+# --- the players
+
+func _wave(p: PlayerRig, car_: Car, what: int) -> void:
+	var c := car_ as Piece
+	if not c.knot:
+		return
+	idle = 0.0
+	helped = true
+	signs += 1
+	_hand(p, "on" if what == ON else "back", c)
+	_heed(c)
+	if c.mind == M.CARELESS and not c.awake:
+		_speak(c, "asleep", 2.0)
+		return
+	var yes := not c.tail
+	match c.mind:
+		M.AGGRESSIVE: yes = what == ON and _open(c, c.at + 1)
+		M.ARROGANT: yes = made
+		M.CAREFUL: yes = what == BACK or _clear(c)
+	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
+	_answer(c, yes)
+	c.say_next = ""
+	_speak(c, _reply(c, what, yes))
+	c.clear_t = maxf(c.clear_t, 0.0)
+	if not yes:
+		c._toot_t = 0.0
+		c.honk()
+		return
+	_helps(c, "other")
+	if what == ON and not c.awake:
+		c.help = "on"
+	_go(c, what)
+
+
+func _knock_window(p: PlayerRig, c: Car) -> void:
+	signs += 1
+	super(p, c)
+	c.clear_t = -2.0
+
+
+func _reply(car_: Car, what: int, yes: bool) -> String:
+	var c := car_ as Piece
+	c.holder = _in_his_way(c)
+	if what == BACK:
+		if c.mind == M.AGGRESSIVE or (not yes and not c.tail):
+			return "refuse"
+		if c.tail or not (c.at > c.least):
+			return "back_end"
+		return "backing" if _open(c, c.at - c.spaces) else "no_room"
+	if c.holder == null:
+		return "going" if yes else "refuse"
+	if not yes and c.mind == M.ARROGANT:
+		return "refuse"
+	return "little" if yes and _open(c, c.at + 1) else "turn_taken" if _further_on(c) else "blocked"
