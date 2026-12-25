@@ -1,5 +1,20 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 12, 2026-12-25 (the user: "it should work without any issue"; "work on everything")
+STATE: built and reviewed by reading, all scripts load. NO game test has run yet (the user was playing). Results go here.
+- Van: coolant from about 65 % cools like full; tape also mends the story's hose (tape + a little coolant can pass over the water works: open question to the user); the cap opens by pressure, 6 s after the engine is off, 25 s after boiling dry, whoever sits inside; the battery recovers for one start; pushing works on hard ground from touching distance; "Right the van" also for a hung van, never across the river, without a safe spot to the nearest free road point.
+- Lost things: small things float on a puddle; the ray takes a thing behind a zone that has no use; sunk or fallen things come back to the last dry ground they rested on (saved, key `safe`); needed things on roofs come back unseen (key `stood`).
+- Refusals: area meta `held_blocked_fn(player, item)` shows the reason without a key; E then drops, G throws.
+- Keys: H horn, Q engine, phone on the arrows only, right mouse button holds the gear lever in manual. Hint key gone. The hand leaves the lever on a seat swap, focus loss and pause. Online: input field `lv`, `cab` has 4 values.
+- No head-butt until the windmill's lever (Story.knows_headbutt); holds for everything, not only cars.
+- "Who plays with what?" (core/SidePick.gd): any device on either half, before a game, in the pause menu and Settings. Left or top = player 1. A wheel only drives: its player needs a keyboard or pad too. Unpausing gives every device a fresh start: a key held through a pause must be pressed again.
+- Top/bottom split: own layout for the low view (PlayerHUD.is_low), phone lies on its side, home page is one list, Settings row "Split screen".
+- Player 2's wait: world/SnowYard.gd, snowballs at pans, a bell and passing cars, slate against 14. Closed by the van arriving, not by passing. Not sent online.
+- Also: R rights the van and a wave works with an item in hand; the opening ends when both are 60 m past the house; getting out of the van looks for floor and room.
+- Expectations changed: fun, l6_jamgame, bino_zoom set the flag `headbutt` (they butt before the windmill); t_story asks the story for its hint, the held hint key is gone; look expects "Who plays with what" in the pause menu; phone_van one step less (the van is second in the list).
+- Tests (new): l12_van, l12_items, l12_keys, l12_devices, l12_view, l12_stuck, l12_waiting, l12_bonk. Plants: cap_by_heat, push_soft_only, zone_first, puddle_buries, water_keeps, safe_far, safe_in_air, swap_press, roof_keeps, opening_stays, butt_from_start.
+- Could break: prompts while holding something, the van's heat, throwing at the filler, layouts in odd window shapes, held mouse buttons after Alt+Tab, online P2 driving, saves.
+
 ## Racing wheel, pedals, gear stick and clutch, 2026-12-25 (the user: "Yes, add the wheel"; "tunable things on the control section in the setting as well")
 - The wheel is an add-on to one player's own keyboard or pad (InputDevice.wheel, core/WheelInput.gd), never a player's gamepad. It drives the van and nothing else; its buttons do nothing in menus. Found by its GUID: its number changes with the Xbox pad.
 - Settings, "Racing wheel": who uses it, steering amount / soft middle / dead spot, gas and brake feel, pedal dead spot, clutch pedal or automatic, bite point, back to normal, live bars. "Set up the wheel" learns every axis and button in 18 steps (core/WheelSetup.gd); nothing about the PXN is assumed.
