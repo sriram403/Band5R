@@ -178,6 +178,7 @@ var _err := 0.0
 var _back_m := 0.0
 var _dents: Node3D
 var mood: DriverMood            ## drives while somebody on foot stands in front of it
+var spite: Spite                 ## how angry he is at whoever blocks him, and his running away
 var reply: HornReply             ## what it does about the van's horn, for a few seconds
 var _heard_ms := -1
 var _long := 0.0                 ## s its horn still sounds in one long blast
@@ -887,6 +888,8 @@ func _physics_process(delta: float) -> void:
 	_know_stuck(delta)
 	if _near_van and visible:
 		_touch_van(delta)
+	if spite != null:
+		spite.tick(delta)
 	_position_on_road()
 	if not _far:
 		_show_brakes(waiting or _pause > 0.0 or speed < was - 0.5 * delta)
@@ -933,7 +936,7 @@ func _drive_lane(delta: float) -> void:
 		_touch_t -= delta
 		waiting = true
 	var target := 0.0
-	var rate := 3.0 if hurry or temper == Temper.FAST or _over == 2 else 2.0
+	var rate := 5.5 if Spite.flees(self) else 3.0 if hurry or temper == Temper.FAST or _over == 2 else 2.0
 	if not _pass.is_empty():
 		target = 0.0 if waiting else PASS_SPEED
 		if target < speed:
@@ -1038,6 +1041,7 @@ func _follow(delta: float) -> float:
 		(_lead as PlayerRig).knock(_heading * speed * 0.9 + Vector3.UP * 2.5, self)
 		honk()
 		_touch_t = 3.0
+		Spite.did(self, "knock")
 	if _lead_t < REACT:
 		return minf(top, speed + 0.01)
 	var need := 0.0
@@ -1145,6 +1149,8 @@ func _look(left_m: float) -> void:
 	for w: Array in DriverMood.people(self):      # the players and Naresh, on foot
 		var p := w[0] as Node3D
 		var i := int(w[1])
+		if Spite.ignores(self, p):
+			continue
 		_consider(p, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (p.global_position - route.point(i)).dot(_along(i)),
 			_lat_of(p.global_position, i), 0.4, 0.4, 0.0, 3.5)
 	if _lead != was:
@@ -1161,7 +1167,7 @@ func _look(left_m: float) -> void:
 		return
 	_overtaking(left_m)
 	if _over < 2:
-		_goal = _corner_cut()
+		_goal = _corner_cut() + Spite.weave(self)
 		if reply != null:
 			_goal = reply.side(_goal)
 
@@ -1220,7 +1226,7 @@ func _van_sample(van: Camper) -> int:
 func _road_speed() -> float:
 	var top := cruise * (0.5 if limping else 1.0)
 	var i := int(progress)
-	var grip := 4.5 if temper == Temper.FAST else 3.0
+	var grip := 4.5 if temper == Temper.FAST or Spite.flees(self) else 3.0
 	_curve_top = 99.0
 	# from 60 mph down to a tight bend takes 140 m
 	for k in (9 if maxf(top, speed) > 13.0 else 4):
@@ -1975,6 +1981,8 @@ func wave_prompt(p: PlayerRig) -> String:
 ## A player's hand: every driver does it at the first wave (the user, 2026-12-24). False: no room just now; it says so
 ## with its horn, and goes as soon as there is some within _waved_t.
 func wave(on: bool) -> bool:
+	if Spite.flees(self):
+		return false                 # he sees no sign
 	if _turn >= 0.0 and _plan_kind == Plan.ASIDE and on:
 		_aside_t = 1.0
 		_end_plan()                  # on from where it is, still to that side
@@ -2169,6 +2177,8 @@ var _sign_ms := 0
 
 ## Can it be steered at all? (The scripted lorry only knows its own way.)
 func _can_steer() -> bool:
+	if Spite.flees(self):
+		return false
 	return true
 
 
@@ -2846,6 +2856,8 @@ func _touch_van(delta: float) -> void:
 	van.apply_impulse(n * push, arm * 0.5 + Vector3.UP * -0.3)
 	var after := mine - n * push / mass_kg
 	after.y = 0.0
+	if mine.dot(n) > maxf(0.2, -theirs.dot(n)):      # he drove into it, not it into him
+		Spite.did(self, "van")
 	if closing < CRASH_FROM or _hit_rest > 0.0:
 		if wreck == Wreck.SLIDE:
 			_vel = after
@@ -2894,7 +2906,7 @@ func _set_wreck(w: Wreck) -> void:
 	_wreck_t = 0.0
 	_blink = 3 if w != Wreck.NONE else 0
 	if w == Wreck.STAND:
-		_back_m = randf_range(10.0, 17.0)      # s it stands there first
+		_back_m = randf_range(10.0, 17.0) if not Spite.flees(self) else 1.2      # s it stands there first
 
 
 func _drive_wreck(delta: float) -> void:
