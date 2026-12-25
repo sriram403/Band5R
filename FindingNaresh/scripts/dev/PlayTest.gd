@@ -7219,6 +7219,7 @@ func t_solo() -> void:
 ## van, a can), the one map taken off your partner (on foot and in the van),
 ## and the push out of the van at speed.
 func t_fun() -> void:
+	boot.story.flags["headbutt"] = true      # learned at the windmill (list 12)
 	var b: LevelBuilder = boot.builder
 	var p := p1()
 	var q := p2()
@@ -15291,6 +15292,7 @@ func t_relay_kb() -> void:
 ## between raises; above 5x the view sways, much less crouched or at the
 ## deck's rail; no head-butt with them up. At the lookout deck.
 func t_bino_zoom() -> void:
+	boot.story.flags["headbutt"] = true      # learned at the windmill (list 12)
 	var b: LevelBuilder = boot.builder
 	var p := p1()
 	p.has_binoculars = true
@@ -16395,6 +16397,7 @@ func t_l5_sideroads() -> void:
 ## The knot at the side road (List 6, point 9): one player on foot, real keys, waves it loose. No two cars ever
 ## overlap, the lane is free afterwards. Then once more with nobody helping: they sort it out themselves.
 func t_l6_jamgame() -> void:
+	boot.story.flags["headbutt"] = true      # learned at the windmill (list 12)
 	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
 	var tr: Traffic = boot.builder.traffic
 	var j := tr.jam
