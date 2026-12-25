@@ -169,6 +169,13 @@ func run(t: PlayTest) -> void:
 		await pt.wait(0.3)
 		pt.check(st.knows_headbutt() == row[1], "F1 to '%s': %s" % [row[0], "known" if row[1] else "not known"])
 
+	# his note read, F1 back home, saved and loaded: still not known
+	st.notes.append({"id": "wm_lever", "text": "x"})
+	menu.run("jump", st.index_of("read_letter"))
+	await pt.wait(0.3)
+	SaveGame.apply(pt.boot, JSON.parse_string(JSON.stringify(SaveGame.collect(pt.boot))))
+	pt.check(not st.knows_headbutt(), "F1 back home, saved and loaded: not known")
+
 	# back home with it learned: the same three things take it
 	st.learn_headbutt()
 	await pt.wait(1.0)

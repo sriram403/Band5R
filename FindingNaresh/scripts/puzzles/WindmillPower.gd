@@ -595,6 +595,7 @@ func reset() -> void:
 		st.flags.erase("windmill_power")
 		st.flags.erase("napin")
 		st.flags.erase("headbutt")
+		st.notes = st.notes.filter(func(n) -> bool: return n["id"] != "wm_lever")      # a load would learn it again from the note
 
 
 ## F1: a windmill coming down stands again at once, so its restart never
