@@ -119,6 +119,9 @@ const TURNINGS := {
 	"works": ["home_lane", 560, 1.0, -1.0],
 	"p2": ["home_lane", 650, -1.0, 1.0],
 	"mill": ["home_lane", 860, 1.0, -1.0],
+	"west_end": ["home_lane", 105, 1.0, -1.0],    # these three for the junctions that jam (KnotEvents.gd)
+	"fields": ["home_lane", 330, 1.0, -1.0],
+	"birch": ["home_lane", 812, 1.0, -1.0],
 	"valley": ["valley_road", 150, 1.0, 1.0],     # past the junction, once it is open (ThroughTraffic.gd)
 }
 ## Traffic, per stretch of road: [road, from, to, cars, node name pattern, temper

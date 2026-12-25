@@ -16,6 +16,7 @@ const MINDS := [
 
 var turnings := {}               ## name -> Turning
 var jam: JunctionJam             ## the knot at a side road that the players clear
+var events: KnotEvents           ## where and when junctions jam (not in the traffic yard)
 var through: ThroughTraffic      ## on over the windmill junction, once that is open
 var station := Vector3.INF
 var visiting := false            ## the van stands at the station: fast ones come past, nobody turns off beside it
@@ -71,9 +72,25 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
 	JunctionJam.open(t)
+	if t.jam != null and b != null and b.TURNINGS.has("fields"):
+		t.events = KnotEvents.make(t)
 	t.add_child(CarTalk.new())
 	t.add_child(RoadTalk.new())
 	return t
+
+
+## Only one knot at a time: the other goes, and the hand signs are this one's.
+func use_jam(j: JunctionJam) -> void:
+	if jam == j:
+		return
+	if jam is KnotPuzzle:
+		(jam as KnotPuzzle).put_off()
+	else:
+		jam.clear_away()
+	jam.remove_from_group("jam")
+	jam = j
+	j.add_to_group("jam")
+	_rids.clear()
 
 
 ## How many cars are out on `road_name` right now.

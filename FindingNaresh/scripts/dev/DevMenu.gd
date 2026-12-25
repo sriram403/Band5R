@@ -511,8 +511,9 @@ func _rows_for(t: int) -> Array:
 			for k in PUZZLES.size():
 				var e := _puzzle(k)
 				rows.append(_row("%2d. %s" % [k + 1, e[0]], "puzzle", k, _about("%d. %s" % [k + 1, e[0]], e[3])))
-			rows.append(_row("The traffic jam", "jam", null, _about("The traffic jam",
-				"Five cars stuck at a side road after Town Fuel. Get out and wave them back, on, or hold them.\n\nYou start in the van, just before it.")))
+			for q in [["easy", "Easy", KnotEvents.FIRST, "on P1's way to P2"], ["medium", "Medium", KnotEvents.SECOND, "on the way to the windmill"], ["hardest", "Hard", KnotEvents.SECOND, "on the way to the windmill"]]:
+				rows.append(_row("Jammed junction: %s" % String(q[1]).to_lower(), "jam", q, _about("Jammed junction: %s" % String(q[1]).to_lower(),
+					"Cars stuck at a side road %s. Get out and wave them on or back.\n\nAnother one of its kind every time. You start in the van, just before it." % q[3])))
 			rows.append(_header("Playing alone"))
 			rows.append(_row("TAB keeps your hold: %s" % ("on" if boot.keep_holding else "off"), "keep_holding", null,
 				_about("Playing alone", "TAB swaps players. When this is on, the player you leave keeps holding what they held, and their screen says HOLDING. TAB back and let go to release.")))
@@ -664,9 +665,9 @@ func run(action: String, arg = null) -> void:
 			_note = play_puzzle(int(arg))
 			_clear_messages()
 		"jam":
-			var j: JunctionJam = boot.builder.traffic.jam
 			_let_go_all()
-			j.start_now()
+			var ev: KnotEvents = boot.builder.traffic.events
+			var j := ev.set_up(arg[0], ev.draw(arg[0]), arg[2], false)
 			var there := j.from_van()
 			van_to(there.origin, there.basis.get_euler().y)
 			c.repair_all()

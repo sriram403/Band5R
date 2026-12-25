@@ -748,7 +748,7 @@ func _release(c: Car) -> void:
 	if knotted() == 0 and not thanked:
 		c._toot_t = 0.0
 		c.honk()                          # thank you
-	c.set_stretch(traffic.turnings["home"], traffic.turnings["mill"])
+	c.set_stretch(traffic.turnings["home"], traffic.through.end() if traffic.through != null else traffic.turnings["mill"])
 	if c.who == "lorry":
 		c.spur = TrafficCar.Spur.ARRIVING
 		c.ends = [traffic.turnings["home"], turning]
@@ -1098,7 +1098,7 @@ const STANDING := ["want", "clear", "aside", "person", "refuse", "no_room", "bac
 ## Is what he is saying no longer true?
 func _over(c: Car) -> bool:
 	if not c.knot:
-		return c.about not in ["thanks", "going"]
+		return c.about not in ["thanks", "going", "hero", "works"]
 	if c.speed > 0.5:
 		return c.about in STANDING
 	if c._looked and c.about in ["aside", "person"]:

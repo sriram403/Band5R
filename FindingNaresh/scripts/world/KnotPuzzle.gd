@@ -17,27 +17,9 @@ const MOUTH := 8                  ## the column that goes into the side road
 const EXTRA := 5                  ## spaces of line before and after the grid
 const SEES_IT := 5.0              ## s a clear way out has to stay clear before a driver goes unasked
 const M := TrafficCar.Mind
-## from, to, overtook until column (or null), front at, length, mind, spaces he can back, kind, paint
-const LEVELS := {
-	"easy": {"narrow": false, "cars": [
-		["W", "E", 7, 7, 3, M.AGGRESSIVE, 5, "truck", 4],
-		["E", "W", null, 11, 2, M.CARELESS, 3, "hatch", 0],
-		["S", "W", null, 10, 2, M.PASSIVE, 4, "estate", 3]]},
-	"medium": {"narrow": true, "cars": [
-		["E", "W", null, 9, 3, M.AGGRESSIVE, 3, "truck", 4],
-		["S", "W", null, 4, 2, M.CARELESS, 3, "hatch", 0],
-		["E", "S", null, 11, 2, M.PASSIVE, 3, "van", 2],
-		["W", "S", null, 15, 2, M.ARROGANT, 5, "pickup", 1]]},
-	"hardest": {"narrow": true, "cars": [
-		["W", "S", null, 9, 3, M.CAREFUL, 5, "truck", 4],
-		["W", "S", null, 11, 2, M.PASSIVE, 4, "estate", 3],
-		["E", "S", null, 8, 2, M.PASSIVE, 4, "van", 2],
-		["S", "E", null, 5, 2, M.AGGRESSIVE, 4, "estate", 1],
-		["W", "S", 8, 11, 2, M.CARELESS, 1, "hatch", 0],
-		["E", "S", null, 12, 2, M.ARROGANT, 5, "pickup", 1]]},
-}
-
 var level := "easy"
+var number := 0                   ## which one of its kind (KnotLevels)
+var optional := false             ## nobody has to: left alone the drivers sort it out (KnotEvents)
 var narrow := false
 var made := false                 ## somebody backed up behind where he stood: now the arrogant one moves too
 var signs := 0                    ## given since it stands there
@@ -56,16 +38,19 @@ class Piece extends JunctionJam.Car:
 	var stands := PackedFloat32Array()      ## m along the line with his nose in space k
 	var tail := false              ## only the next one in the queue
 	var into := false              ## he wants into the side road
+	var called := 0                ## times he has said something about the players
 
 
-static func make(t: Traffic, which: String) -> KnotPuzzle:
+static func make(t: Traffic, which: String, n := 0, at := AT) -> KnotPuzzle:
 	var j := KnotPuzzle.new()
-	j.name = "Knot_" + which
+	j.name = "Knot_%s_%d_%s" % [which, n, at]
 	j.level = which
+	j.number = n
 	j.traffic = t
-	j.turning = t.turnings[AT]
+	j.turning = t.turnings[at]
+	assert(j.turning.side > 0.0)          # the spaces are laid out for a side road on the right
 	j.process_physics_priority = 20
-	j.narrow = LEVELS[which]["narrow"]
+	j.narrow = KnotLevels.ALL[which][n]["narrow"]
 	t.add_child(j)
 	j._make()
 	return j
@@ -121,7 +106,7 @@ func place(q: Vector2i) -> Vector3:
 
 
 func _make() -> void:
-	var rows: Array = LEVELS[level]["cars"]
+	var rows: Array = KnotLevels.ALL[level][number]["cars"]
 	for k in rows.size():
 		var r: Array = rows[k]
 		var track := spaces_of(r[0], r[1], r[2], narrow)
@@ -135,7 +120,7 @@ func _make() -> void:
 			var nose := c.least - int(r[4])
 			var on := clean.find(track[nose])
 			var tr := clean if on >= 0 else track
-			var t := _piece("%d behind" % (k + 1), r, tr, on if on >= 0 else nose, 2, M.PASSIVE, ["hatch", "estate", "van"][k % 3], (k + 1) % 5)
+			var t := _piece("%d behind" % (k + 1), r, tr, on if on >= 0 else nose, 2, [M.PASSIVE, M.ARROGANT, M.CAREFUL][(k + number) % 3], ["hatch", "estate", "van"][k % 3], (k + 1) % 5)
 			t.tail = true
 			t.least = t.begins
 
@@ -215,6 +200,10 @@ func start_now() -> void:
 	for p: Variant in _press.keys():      # a hand still up from before means nothing to these
 		_guide_ends(p)
 	turning.set_narrow(narrow)
+	for c: Piece in cars:
+		c.route = turning.road            # it is another one once the windmill junction is open
+		if not c in TrafficCar._all:
+			TrafficCar._all.append(c)
 	super()
 	made = false
 	signs = 0
@@ -222,7 +211,7 @@ func start_now() -> void:
 		c.at = c.begins
 	_bank(narrow)
 	_count()
-	print("[jam] the %s junction" % level)
+	print("[jam] the %s junction, number %d, at %s" % [level, number, turning.key])
 
 
 func clear_away() -> void:
@@ -236,6 +225,8 @@ func put_off() -> void:
 	clear_away()
 	_bank(false)
 	turning.set_narrow(false)
+	for c in cars:                        # nobody has to look at them until they are needed again
+		TrafficCar._all.erase(c)
 
 
 ## Ploughed snow on both sides of the side road, from just off the lane to the ramp: one car wide between.
@@ -410,7 +401,7 @@ func _physics_process(delta: float) -> void:
 		if c.knot:
 			_mood(c, delta)
 	_talk(delta)
-	idle += delta
+	idle = idle + delta if cars[0]._anyone_within(60.0) else idle
 	var last: Piece = null
 	for c: Piece in cars:
 		if c.knot:
@@ -581,11 +572,12 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 	if c.mind == M.CARELESS and not c.awake:
 		_speak(c, "asleep", 2.0)
 		return
-	var yes := not c.tail
+	var yes := true
 	match c.mind:
 		M.AGGRESSIVE: yes = what == ON and _open(c, c.at + 1)
 		M.ARROGANT: yes = made
 		M.CAREFUL: yes = what == BACK or _clear(c)
+	yes = yes and not c.tail
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
 	c.say_next = ""
@@ -621,3 +613,71 @@ func _reply(car_: Car, what: int, yes: bool) -> String:
 	if not yes and c.mind == M.ARROGANT:
 		return "refuse"
 	return "little" if yes and _open(c, c.at + 1) else "turn_taken" if _further_on(c) else "blocked"
+
+
+# --- by themselves, and what they say about whoever comes to help (KnotEvents)
+
+func quiet() -> bool:
+	return cars.all(func(c: Piece) -> bool: return not c.knot or (c.order == NONE and c.speed < 0.05))
+
+
+func _mains() -> Array:
+	return cars.filter(func(c: Piece) -> bool: return not c.tail)
+
+
+func solver() -> KnotSolver:
+	var k := KnotSolver.new()
+	for c: Piece in cars:
+		if c.tail:
+			for n in c.spaces:
+				k.walls[c.track[c.at - n]] = true
+			continue
+		k.tracks.append(c.track)
+		k.longs.append(c.spaces)
+		k.minds.append(c.mind)
+		k.least.append(c.least)
+		k.begins.append(c.begins)
+		k.ends.append(c.track.size() - 1 - EXTRA)
+	return k
+
+
+## How it stands: [noses (-1 away), awake, made].
+func stand() -> Array:
+	var at := []
+	var up := []
+	for c: Piece in _mains():
+		at.append(c.at if c.knot and c.at < c.track.size() - 1 - EXTRA else -1)
+		up.append(c.awake or c.mind != M.CARELESS)
+	return [at, up, made]
+
+
+## Car `i` does it without a player; false: he can't now.
+func by_himself(i: int, what: int) -> bool:
+	var c: Piece = _mains()[i]
+	if not c.knot:
+		return true
+	if what == KnotSolver.KNOCK:
+		c.awake = true
+		c.man.startle()
+		_speak(c, "sorry", 2.4)
+		return true
+	if (what == KnotSolver.ON and not _open(c, c.at + 1)) or (what == KnotSolver.BACK and (c.at <= c.least or not _open(c, c.at - c.spaces))):
+		return false
+	_go(c, ON if what == KnotSolver.ON else BACK)
+	_speak(c, "going" if what == KnotSolver.ON else "backing")
+	return true
+
+
+## One of those standing near says something about the players; who has not spoken yet comes first.
+func call_out(about: String) -> void:
+	var near: Array = cars.filter(func(c: Piece) -> bool:
+		return c.active and c.visible and _ear(c) < HEARD and not (c.mind == M.CARELESS and not c.awake) and not Spite.busy(c) and (c.knot or about == "hero"))
+	if near.is_empty():
+		return
+	near.shuffle()
+	near.sort_custom(func(a: Piece, b: Piece) -> bool: return a.called < b.called)
+	var c: Piece = near[0]
+	c.called += 1
+	Talk.helpers = get_tree().get_nodes_in_group("player").filter(func(p: Node) -> bool: return (p as PlayerRig).seat == null and (p as Node3D).global_position.distance_to(c._pos) < 45.0).size()
+	_speak(c, about, 3.2)
+	print("[jam] %s about the players: %s" % [c.who, CarBubble.read(c)])

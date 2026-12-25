@@ -6,8 +6,16 @@ extends RefCounted
 
 const M := TrafficCar.Mind
 
+## Players on foot at the jam: they say "he" of one and "they" of two.
+static var helpers := 1
+
+## doubt, hope, works, hero: about whoever gets out to help (the user, 2026-12-25: "we encourage the player like a main character").
 const LINES := {
 	M.AGGRESSIVE: {
+		"doubt": ["OH GREAT, WHAT{s} {he} GONNA DO?!", "YOU GONNA FIX THIS?! GOOD LUCK, BUDDY!"],
+		"hope": ["JUST DO WHAT {he} SAY{z} SO WE CAN ALL GO!", "FINALLY SOMEBODY GETS OFF THEIR ASS!"],
+		"works": ["HOLY SHIT, IT'S WORKING!", "YES! KEEP GOING, DAMN IT!"],
+		"hero": ["YOU'RE A FUCKING LEGEND!", "HELL YEAH! THANK YOU!"],
 		"want": ["I NEED TO {way}! NOW, DAMN IT!", "LET ME {way}, FOR FUCK'S SAKE!"],
 		"turn_taken": ["{who} IS BLOCKING THE FUCKING TURN!", "I CAN'T {way}! {who} IS BLOCKING THE TURN!"],
 		"blocked": ["ARE YOU FUCKING KIDDING ME?! MOVE {who}!", "{who} IS IN MY FUCKING WAY!", "GET {who} THE HELL OUT OF HERE!", "WHO THE FUCK PUT {who} THERE?!"],
@@ -25,6 +33,10 @@ const LINES := {
 		"bump": ["HEY! MY FUCKING CAR!", "HIT MY CAR AGAIN! I DARE YOU!"],
 	},
 	M.ARROGANT: {
+		"doubt": ["And what{s} {he} gonna do about it?", "Oh look, somebody wants to help. Cute."],
+		"hope": ["Fine, let {him} try. I've been here for an hour.", "Can't get any worse. Go on."],
+		"works": ["Huh. {he} actually know{z} what to do.", "OK. That's not bad."],
+		"hero": ["OK, that was good. Really.", "I would have done the same. But thanks."],
 		"want": ["I need to {way}. Let me through.", "I want to {way}. Make room."],
 		"turn_taken": ["{who} is blocking the turn. Move it.", "Great. {who} is blocking the turn."],
 		"blocked": ["Get {who} out of my way.", "{who} is in my way. Do something.", "I'm not waiting for {who} all day, damn it."],
@@ -42,6 +54,10 @@ const LINES := {
 		"bump": ["Hey. That's my car.", "Get your damn hands off my car."],
 	},
 	M.CARELESS: {
+		"doubt": ["wait, what{s} {he} doing", "uh, who's that"],
+		"hope": ["oh nice, somebody's doing something", "maybe we'll get home today after all"],
+		"works": ["whoa, it's working", "oh, we're moving? nice"],
+		"hero": ["dude, you're the best", "that was so cool, thanks"],
 		"want": ["um, i need to {way}", "i just wanna {way}"],
 		"turn_taken": ["um, {who} is blocking the turn", "can't {way}, {who} is blocking the turn"],
 		"blocked": ["oh, {who} is in my way", "uh, can {who} move? it's in my way"],
@@ -62,6 +78,10 @@ const LINES := {
 		"bump": ["ow! what was that?", "oh shit, did i hit something?"],
 	},
 	M.PASSIVE: {
+		"doubt": ["Oh, somebody's getting out. What{s} {he} gonna do?", "Is somebody coming to help us?"],
+		"hope": ["Maybe {he}'ll get us out of this hell.", "Let {him} try. Nobody else is doing anything."],
+		"works": ["It's working! Keep going!", "Look at that, we're moving!"],
+		"hero": ["You saved my day! Thank you!", "Thank God you came along!"],
 		"want": ["I need to {way}. No hurry.", "I just want to {way}."],
 		"turn_taken": ["I can't turn yet, {who} is blocking the turn.", "{who} is blocking the turn. I'll wait."],
 		"blocked": ["I can't go, {who} is in my way.", "I'm just waiting for {who}."],
@@ -79,6 +99,10 @@ const LINES := {
 		"bump": ["Oh! Are you OK?", "Whoa! Did you hurt yourself?"],
 	},
 	M.CAREFUL: {
+		"doubt": ["What{s} {he} doing out there? Is that safe?", "Careful out there! Nobody's looking!"],
+		"hope": ["Please let {him} fix this. I really need to pee.", "Maybe {he} can help. I just want to go home."],
+		"works": ["Oh my God, we're moving!", "It's working! I can't believe it!"],
+		"hero": ["Thank you, thank you! I can finally go home!", "I was so scared we'd be here all night. Thank you!"],
 		"want": ["Can I {way}? Is it safe?", "I need to {way}, but I'm scared to."],
 		"turn_taken": ["I can't go, {who} is blocking the turn.", "Oh no, {who} is blocking the turn."],
 		"blocked": ["Sorry, {who} is in my way.", "I can't get past {who}. Sorry!", "Is {who} going to move? I'll wait."],
@@ -108,5 +132,9 @@ static func line(mind: int, what: String, who: String, way: String, last: String
 
 static func _fill(mind: int, t: String, who: String, way: String) -> String:
 	var first := t.begins_with("{who}") or t.contains(". {who}") or t.contains("? {who}")
+	var two := helpers > 1
+	t = t.format({"he": "they" if two else "he", "him": "them" if two else "him", "s": "'re" if two else "'s", "z": "" if two else "s"})
+	if t.begins_with("they") or t.begins_with("he"):
+		t = t[0].to_upper() + t.substr(1) if mind != M.CARELESS else t
 	var s := t.format({"who": who[0].to_upper() + who.substr(1) if first and who != "" and mind != M.CARELESS else who, "way": way})
 	return s.to_upper() if mind == M.AGGRESSIVE else s

@@ -56,7 +56,9 @@ var held := false
 var share := 1.0                  ## of the cars
 var _board: Label3D
 var _first: JunctionJam            ## the knot of three
-var _puzzles := {}                ## name -> KnotPuzzle
+var _puzzles := {}                ## "level number" -> KnotPuzzle
+var _next := {}
+var _shown := ""                  ## the junction at D, for the board
 var _t := 0.0
 
 
@@ -193,28 +195,43 @@ func _knot() -> void:
 	traffic.jam.start_now()
 
 
-## One of the three junctions with a solution, at D like the knot; its cars are made when it is first asked for.
+## A junction with a solution, at D like the knot: every press the next one of its kind. Its cars are made when it is first
+## asked for.
 func _junction(which: String) -> void:
-	if not _puzzles.has(which):
-		_puzzles[which] = KnotPuzzle.make(traffic, which)
-	_use(_puzzles[which])
+	var n: int = _next.get(which, 0)
+	_next[which] = (n + 1) % KnotLevels.ALL[which].size()
+	junction(which, n)
+
+
+func junction(which: String, n: int) -> void:
+	var id := "%s %d" % [which, n]
+	if not _puzzles.has(id):
+		_puzzles[id] = KnotPuzzle.make(traffic, which, n)
+	_use(_puzzles[id])
 	_number()
 	traffic.jam.start_now()
+	_shown = "%s, %d of %d" % [which.capitalize(), n + 1, KnotLevels.ALL[which].size()]
 
 
-## Only one knot at a time: the other goes, and the hand signs are this one's.
 func _use(j: JunctionJam) -> void:
 	if held:
 		_hold()                       # a stopped road goes on with the new knot
-	if traffic.jam == j:
-		return
-	if traffic.jam is KnotPuzzle:
-		(traffic.jam as KnotPuzzle).put_off()
-	else:
-		traffic.jam.clear_away()
-	traffic.jam.remove_from_group("jam")
-	traffic.jam = j
-	j.add_to_group("jam")
+	_shown = ""
+	traffic.use_jam(j)
+
+
+## It only waits for a jam to clear: that is no traffic that got stuck (the user, 2026-12-25: "that's annoying, fix that").
+func in_line(c: TrafficCar) -> bool:
+	if traffic.jam == null or not traffic.jam.on:
+		return false
+	var o := c
+	for k in 24:
+		if o is JunctionJam.Car or o._mouth() == traffic.jam.turning and absf(o.progress - float(traffic.jam.turning.i)) < 40.0:
+			return true
+		o = o._lead as TrafficCar if is_instance_valid(o._lead) and o._lead is TrafficCar else null
+		if o == null:
+			return false
+	return false
 
 
 ## Everybody away into the side roads, to come out one after the other; the counts from nothing.
@@ -280,6 +297,8 @@ func says(c: TrafficCar) -> String:
 		return "overtakes " + _who(c._over_who)
 	if not c._pass.is_empty():
 		return "drives round something"
+	if c.speed < 0.2 and in_line(c):
+		return "waits for the jam at D"
 	if c.speed < 0.2 and c._lead != null:
 		return "waits behind " + _who(c._lead) if c._lead_v > -1.0 else "nose to nose with " + _who(c._lead)
 	if c.speed < 0.2 and c._mouth() != null:
@@ -315,7 +334,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		out += 1
 		boxes.append([c, JunctionJam.box_of(c)])
-		var parked: bool = c.spur == TrafficCar.Spur.AWAY or c.get("knot") == true or c._aside_t > 0.0
+		var parked: bool = c.spur == TrafficCar.Spur.AWAY or c.get("knot") == true or c._aside_t > 0.0 or (c.speed < 0.2 and in_line(c))
 		still[c] = float(still.get(c, 0.0)) + dt if c.speed < 0.2 and not parked else 0.0
 		var s: float = still[c]
 		longest = maxf(longest, s)
@@ -342,4 +361,4 @@ func _physics_process(delta: float) -> void:
 				touching[key] = true
 			elif not over:
 				touching.erase(key)
-	_board.text = "Cars on the road: %d\nStuck now: %d\nGot stuck: %d times\nLongest wait: %d s\nDrove into each other: %d" % [out, standing, stuck_times, int(longest), touches]
+	_board.text = "Cars on the road: %d\nStuck now: %d\nGot stuck: %d times\nLongest wait: %d s\nDrove into each other: %d" % [out, standing, stuck_times, int(longest), touches] + ("\n" + _shown if _shown != "" else "")

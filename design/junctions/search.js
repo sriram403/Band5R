@@ -19,4 +19,4 @@ while(Date.now()-t0<secs*1000){
   for(let k=0,T=2;k<1500&&Date.now()-t0<secs*1000;k++,T*=.997){const c2=mut(c);if(c2.some(q=>q.p<0||q.p>17))continue;const r2=rate(c2);if(r2&&(r2.score>=r.score||R()<Math.exp((r2.score-r.score)/T))){c=c2;r=r2;
     if(best.length<8||r.score>best[best.length-1].r.score){const kn=new Knot(c,NW),d=kn.dead(60000);const key=JSON.stringify(c);if(!d.big&&d.bad/d.states<=DEAD&&!best.some(b=>b.key==key)){best.push({key,r,c,d});best.sort((a,b)=>b.r.score-a.r.score);best.length=Math.min(best.length,8)}}}}
 }
-for(const b of best.slice(0,2))console.log(b.r.score.toFixed(1),'signs',b.r.n,'phys',b.r.phys,'backs',b.r.backs,'twice',b.r.twice,'wrong',b.r.w,'states',b.d.states,'dead',b.d.bad,b.key,'\n   ',b.r.s.signs.map(q=>q.i+({1:'+','-1':'-',0:'k'})[q.what]+q.n).join(' '));
+for(const b of best.slice(0,+(process.env.TOP??2)))console.log(b.r.score.toFixed(1),'signs',b.r.n,'phys',b.r.phys,'backs',b.r.backs,'twice',b.r.twice,'wrong',b.r.w,'states',b.d.states,'dead',b.d.bad,b.key,'\n   ',b.r.s.signs.map(q=>q.i+({1:'+','-1':'-',0:'k'})[q.what]+q.n).join(' '));
