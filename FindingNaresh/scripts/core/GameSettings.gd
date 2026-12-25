@@ -31,7 +31,7 @@ static func end_without_window() -> void:
 const AA_NAMES := ["Best (4x MSAA)", "Good (2x MSAA)", "Fast (FXAA)", "Off"]
 const SHADOW_NAMES := ["High", "Low", "Off"]
 ## Who plays with what, local co-op (InputDevice.arrange).
-const CONTROL_NAMES := ["P1 keyboard, P2 controller", "P1 controller, P2 keyboard", "Two controllers"]
+const CONTROL_NAMES := ["P1 keyboard, P2 controller", "P1 controller, P2 keyboard", "Two controllers", "One keyboard for both"]
 const FPS_NAMES := ["Match screen (V-Sync)", "60 fps", "Unlimited"]
 ## [name, anti-aliasing, shadows, ambient shading]; "Custom" is any other mix.
 const PRESETS := [
@@ -54,6 +54,8 @@ var brightness := 1.0
 var fov_add := 0.0                 ## degrees on top of each layout's own field of view
 var volume := 1.0
 var controls := 0                  ## index into CONTROL_NAMES
+var local_pads: Array[String] = ["", ""]      ## which gamepad each player had (InputDevice.pad_key), for when there are two
+var alone_as := 0                  ## one keyboard for both: the player it starts with
 var manual_gears := false          ## Bessi's gears worked by hand (vehicle/Gearbox.gd)
 var wheel_for := 1                 ## whose the racing wheel is: 0 nobody, 1 player 1, 2 player 2
 var wheel := WheelInput.new()      ## the racing wheel, as the setup page learned it
@@ -72,6 +74,10 @@ func load_file() -> void:
 	fov_add = clampf(float(cfg.get_value("graphics", "fov_add", fov_add)), -10.0, 20.0)
 	volume = clampf(float(cfg.get_value("sound", "volume", volume)), 0.0, 1.0)
 	controls = clampi(int(cfg.get_value("input", "local_controls", controls)), 0, CONTROL_NAMES.size() - 1)
+	var had: Variant = cfg.get_value("input", "local_pads", [])
+	if had is Array and had.size() == 2:
+		local_pads.assign([str(had[0]), str(had[1])])
+	alone_as = clampi(int(cfg.get_value("input", "alone_as", alone_as)), 0, 1)
 	manual_gears = bool(cfg.get_value("driving", "manual_gears", manual_gears))
 	wheel_for = clampi(int(cfg.get_value("input", "wheel_for", wheel_for)), 0, 2)
 	wheel.from_dict(cfg.get_value("input", "wheel", {}))
@@ -94,6 +100,8 @@ func save() -> void:
 	cfg.set_value("graphics", "fov_add", fov_add)
 	cfg.set_value("sound", "volume", volume)
 	cfg.set_value("input", "local_controls", controls)
+	cfg.set_value("input", "local_pads", local_pads)
+	cfg.set_value("input", "alone_as", alone_as)
 	cfg.set_value("driving", "manual_gears", manual_gears)
 	cfg.set_value("input", "wheel_for", wheel_for)
 	cfg.set_value("input", "wheel", wheel.to_dict())
