@@ -77,6 +77,7 @@ func poll() -> void:
 				dropped += 1
 		if not _queue.is_empty():
 			_use(_queue.pop_front(), true)
+	_read_lever()
 	if net != null:
 		net.host_apply_look(pkt)
 
@@ -176,11 +177,17 @@ func gate_clutch() -> float:
 	return float(pkt.get("wc", -1.0))
 
 
-## How far their mouse has pulled the gear lever since the last call. They send the whole way since they joined, so a
-## lost packet loses nothing.
+## How far their mouse pulled the gear lever this tick. They send the whole way since they joined, so a lost packet
+## loses nothing; what nobody asks for (the journal is open) is gone with the tick, never saved up.
 var _lever_seen := Vector2.ZERO
+var _lever_now := Vector2.ZERO
 func lever_step() -> Vector2:
-	var at: Vector2 = pkt.get("lv", _lever_seen)
-	var step := at - _lever_seen
-	_lever_seen = at
+	var step := _lever_now
+	_lever_now = Vector2.ZERO
 	return step
+
+
+func _read_lever() -> void:
+	var at: Vector2 = pkt.get("lv", _lever_seen)
+	_lever_now = at - _lever_seen
+	_lever_seen = at

@@ -427,7 +427,7 @@ func _physics_process(delta: float) -> void:
 		set_phone_open(true)
 	elif dev.just_pressed("phone") and not (seat != null and vehicle != null and vehicle.blinkers.owns_dpad(self)):
 		# the up arrow has other work in the journal, the command wheel and Naresh's list
-		if not dev.phone_by_arrows() or not (map_open or plan_open or journal_open or wheel_open or _editing_naresh()):
+		if not dev.phone_by_arrows() or not (map_open or plan_open or journal_open or wheel_open or (seat == null and _editing_naresh())):
 			set_phone_open(true)
 	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
 		phone_mode = "messages"
