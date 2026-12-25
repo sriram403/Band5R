@@ -90,11 +90,11 @@ steps = [
      "do": [{"do": "menu", "tab": "Puzzles", "row": "The ghat pace notes"}, wait(2.0)],
      "expect": [{"name": "both in, no Problem yet", "expr": "p1().seat != null and p2().seat != null and gh().phase == ''", "within": 4}]},
     {"name": "2 P2 swings the nav to read the pace notes; the engine on", "max": 15,
-     "do": [pad("A"), wait(1.0), {"do": "hold", "key": "X", "s": 0.3}, wait(1.0)],
+     "do": [pad("A"), wait(1.0), {"do": "hold", "key": "Q", "s": 0.3}, wait(1.0)],
      "expect": [{"name": "nav swung, engine on", "expr": "camper().nav_aside and camper().engine_on", "within": 6}]},
     {"name": "3 up the hill into the fog, stop at the old milestone", "max": 100,
      "do": [{"do": "drive", "road": "ghat_road", "to": "expr:gh().road.point(199)", "kmh": 30, "max": 90},
-            {"do": "hold", "key": "X", "s": 0.3}, wait(0.5)],     # (the drive ends parked: S or SPACE here released the handbrake)
+            {"do": "hold", "key": "Q", "s": 0.3}, wait(0.5)],     # (the drive ends parked: S or SPACE here released the handbrake)
      "expect": [{"name": "stopped by the milestone, parked", "expr": "camper().global_position.distance_to(boot.builder.poi['ghat_milestone']) < 18.0 and camper().parking_brake", "within": 95}]},
     {"name": "4 P1 out: Naresh's note on the milestone", "max": 40,
      "do": [{"do": "tap", "key": "E"}, wait(0.6), walk(1, "expr:note_stand()", 0.4, 20)] + look(1, "expr:note_at()", 0.5)
@@ -102,7 +102,7 @@ steps = [
      "expect": [{"name": "the note read", "expr": "note_read('ghat_heat')", "within": 35}]},
     {"name": "5 back in, on up the hairpins", "max": 30,
      "do": [walk(1, "expr:van_side(-2.6, -1.8)", 0.6, 20)] + look(1, "expr:van_side(-1.2, -1.8, 1.4)", 0.3)
-           + [{"do": "tap", "key": "E"}, wait(0.8), {"do": "hold", "key": "X", "s": 0.3}, wait(0.8)],
+           + [{"do": "tap", "key": "E"}, wait(0.8), {"do": "hold", "key": "Q", "s": 0.3}, wait(0.8)],
      "expect": [{"name": "P1 driving again", "expr": "p1().seat_role == 'driver' and camper().engine_on", "within": 25}]},
     {"name": "6 hairpin 1: something tall in the trees turns its head to follow the van; the needle climbs; the engine dies in the fog", "max": 120,
      "do": [{"do": "drive", "road": "ghat_road", "until": "gh().phase == 'watch'", "kmh": 28, "max": 60}]
@@ -143,7 +143,7 @@ steps = [
      "do": [walk(2, "expr:van_side(3.6, -3.6)", 0.8, 20), pad("X"), wait(0.8),     # the empty pot down at the roadside (take 2: X at the door dropped it instead of sitting, P2 was left behind)
             walk(2, "expr:van_side(2.9, -1.8)", 0.6, 10), wait(0.3)]
            + both_in()[0:3] + [{"do": "call", "fn": "_to_door", "args": ["p2", "expr:camper()", "passenger"]}, pad("X"), wait(0.8),
-                              {"do": "hold", "key": "X", "s": 0.3}, wait(0.8),
+                              {"do": "hold", "key": "Q", "s": 0.3}, wait(0.8),
                               {"do": "drive", "road": "ghat_road", "kmh": 30, "max": 60}],
      "expect": [{"name": "over the pass, running, both aboard", "expr": "boot.story.current()['id'] == 'to_tower' and camper().engine_on and p1().seat_role == 'driver' and p2().seat != null", "within": 85}]},
     {"name": "20 stopped past the pass: the marks it left on the van", "max": 40,

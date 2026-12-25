@@ -133,7 +133,7 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	_warn.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_warn.offset_left = 16
 	_warn.offset_right = -16
-	_warn.offset_top = 132         # under the objective, its hint line and the "[P] Phone" line (~126)
+	_warn.offset_top = 132         # under the objective, its hint line and the "[Up] Phone" line (~126)
 	_warn.offset_bottom = 162
 	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -309,7 +309,7 @@ func _on_prompt(text: String) -> void:
 	if cab:
 		_prompt.text = text
 		return
-	# items are split by 3+ spaces ("[X]  Start engine     [E]  Get out"): spaces inside an item become
+	# items are split by 3+ spaces ("[Q]  Start engine     [E]  Get out"): spaces inside an item become
 	# no-break spaces, so a wrapped line never parts a key from its action
 	var items := _rx_items.sub(text.strip_edges(), "\n", true).split("\n")
 	for k in items.size():
@@ -549,12 +549,7 @@ func _process(delta: float) -> void:
 		_note.visible = false      # the journal has the reader's attention
 	var st := get_tree().get_first_node_in_group("story") as Story
 	if st != null:
-		var d := player.dev
 		_objective.text = "> " + st.objective_text(player.index)
-		if d != null and d.held("hint"):
-			_objective_hint.text = st.hint_text(player.index)
-		else:
-			_objective_hint.text = "(hold %s for a hint)" % (d.glyph("hint") if d else "H")
 	_arrows.queue_redraw()
 	_stars.amount = clampf(player.dazed_t / 0.5, 0.0, 1.0)
 	_white.color = Color(player.fade_color.r, player.fade_color.g, player.fade_color.b, player.whiteout)

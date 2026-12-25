@@ -279,7 +279,7 @@ func _key_hint() -> String:
 		var p := n as PlayerRig
 		if p.seat != null:
 			return p.dev.glyph("ignition")
-	return "X"
+	return "Q"
 
 
 ## How far along the pulling is, 0..1 (on, or off when it's on).

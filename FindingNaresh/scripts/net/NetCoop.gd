@@ -902,16 +902,25 @@ func _send_input() -> void:
 		pk["rh"] = rim
 	if not _rim_count.is_empty():
 		pk["rc"] = _rim_count.duplicate()
+	if _lever_way != Vector2.ZERO:
+		pk["lv"] = _lever_way
 	_sent.append(pk)
 	while _sent.size() > INPUT_REDUNDANCY:
 		_sent.pop_front()
 	send(&"rx_input", [_sent.duplicate()])
 
 
+var _lever_way := Vector2.ZERO        ## all the way my mouse has pulled the gear lever (RemoteInput.lever_step)
+
+
 func _local_look(delta: float) -> void:
 	if local_dev == null or get_tree().paused:
 		return
 	var d := local_dev.look(delta)
+	var gears := boot.camper.gearbox
+	if boot.players[1].seat_role == "driver" and gears.manual and local_dev.kind == InputDevice.Kind.KBM and local_dev.held("gear_hand"):
+		_lever_way += gears.hand_step(local_dev, d)      # the hand is on the lever: the view stands still
+		return
 	if boot.players[1].seat != null:
 		my_seat_yaw = clampf(my_seat_yaw - d.x, -PlayerRig.SEAT_YAW_LIMIT, PlayerRig.SEAT_YAW_LIMIT)
 	else:
