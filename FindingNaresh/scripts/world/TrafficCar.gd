@@ -632,6 +632,13 @@ func put_away(t: Turning, for_s: float) -> void:
 		_at.let_go(self)
 	_at = t
 	_stop_backing()
+	# a side road outside its own stretch: the stretch reaches there from now on. Else it came out, stood at the far end
+	# of its stretch for all to see and only its count drove on (`_frame` ends there; 2026-12-25)
+	if not t in ends and t.road == route:
+		if t.i >= last:
+			set_stretch(ends[0], t)
+		else:
+			set_stretch(t, ends[1])
 	direction = -1 if t == ends[1] else 1
 	spur = Spur.AWAY
 	speed = 0.0
@@ -686,6 +693,8 @@ func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
 	_aside_t = 0.0
 	_keep_t = 0.0
 	_mouth_t = 0.0
+	_gives = null
+	_gave = null
 	_forget()
 	_top = _road_speed()
 	speed = _top
@@ -884,6 +893,7 @@ func _physics_process(delta: float) -> void:
 		_drive_turn(delta)
 	elif not _mood_drives(delta):
 		_drive_lane(delta)
+	_dec = lerpf(_dec, maxf(0.0, (was - speed) / maxf(delta, 0.001)), minf(1.0, delta * 8.0))
 	_know_stuck(delta)
 	if _near_van and visible:
 		_touch_van(delta)
@@ -955,6 +965,7 @@ func _drive_lane(delta: float) -> void:
 		if _looked_ok:                 # nobody to wait for: straight in
 			to_end = maxf(to_end, 4.0)
 	to_end = minf(to_end, minf(FenceEye.top(self), NailStop.top(self)))
+	to_end = minf(to_end, _let_go_first(delta))
 	if creep:
 		target = minf(target, 4.0)
 	if hurry and speed > 10.5:
@@ -1007,6 +1018,7 @@ func _steer_to(goal: float, most: float, way: float, delta: float) -> void:
 
 
 var _brake_rate := 2.5
+var _dec := 0.0                  ## m/s2 it slows down by now: what those behind see of its brake lights
 var _sent := false               ## backs up because a player said so
 var _back_ok := false
 const VAN_ROOM := 5.5             ## m a waiting car leaves behind the standing van, to work at its back doors
@@ -1053,6 +1065,9 @@ func _follow(delta: float) -> float:
 		var closing := speed - _lead_v
 		if closing > 0.0:
 			need = closing * closing / (2.0 * maxf(g - _lead_room, 0.3))
+		if _lead is TrafficCar and speed > 3.0 and (_lead as TrafficCar)._dec > 1.0:      # its brake lights: where will it stand?
+			var on := _lead_v * _lead_v / (2.0 * (_lead as TrafficCar)._dec)
+			need = maxf(need, speed * speed / (2.0 * maxf(g - _lead_room + on, 0.3)))
 		want = clampf(_lead_v + (g - _lead_room - speed * ((0.5 if temper == Temper.FAST else 0.8) if van else 0.8 if temper == Temper.FAST else 1.2)) * 0.6, 0.0, top)
 	waiting = _lead_v < 1.0 and g < LOOK_AHEAD
 	if waiting and _lead_v > -1.0 and g < _lead_room + 1.0:
@@ -1063,6 +1078,8 @@ func _follow(delta: float) -> float:
 		_brake_rate = clampf(need * 1.25, 2.5, HARD_BRAKE)
 	elif van and need > 2.5 and speed > 6.0:
 		_brake_rate = 0.4                # not seen yet: the foot only comes off
+	if _lead is TrafficCar and _lead_v > -1.0 and g < _lead_room and want < speed:      # too close already, and that one still slows down
+		_brake_rate = maxf(_brake_rate, 6.0)
 	return minf(want, top)
 
 
@@ -1183,7 +1200,9 @@ func _consider(n: Node3D, along: float, lat: float, half: float, wide: float, v:
 		var on := (reach - absf(lat - lane_offset - _dodge)) / minf(0.24, 1.9 / maxf(speed, 1.0))
 		if gap > on * (1.0 + maxf(-v, 0.0) / maxf(speed, 3.0)):
 			return
-	var rank := gap + v * 2.0
+	# the nearest one counts; oncoming ones sooner. With + v * 2 a standing car further on came before the moving one
+	# right in front, and a file braked for the same spot, through each other (the user, 2026-12-25)
+	var rank := gap + minf(v, 0.0) * 2.0
 	if rank < _lead_rank:
 		_lead_rank = rank
 		_lead = n
@@ -2614,6 +2633,7 @@ func _next_mouth(t: Turning) -> bool:
 			next = n
 	if next == null:
 		return false
+	ends = ends.duplicate()          # Traffic's table holds the same list
 	ends[1 if direction > 0 else 0] = next
 	if direction > 0:
 		last = next.i
@@ -2623,11 +2643,54 @@ func _next_mouth(t: Turning) -> bool:
 	return true
 
 
+const LETS_AFTER := [2.0, 1.5, 5.0]      ## s somebody has waited at a side road until this driver (passive, careful, careless) lets him go
+const LETS_FOR := 8.0                    ## s, then it drives on
+var _gives: Turning              ## it slows down there and lets `_gives_to` go first
+var _gives_to: TrafficCar
+var _gives_t := 0.0
+var _gave: Turning               ## once at each side road: the next one behind him waits
+
+
+## The top speed that lets somebody in or out at a side road ahead. Arrogant and aggressive ones never do.
+func _let_go_first(delta: float) -> float:
+	if _gives != null:
+		_gives_t += delta
+		var who := _gives_to
+		var through: bool = not is_instance_valid(who) or not who.active or who.spur == Spur.AWAY or (who.spur == Spur.ARRIVING and who.off_road()) \
+			or (who.spur == Spur.NONE and _gives.asking() != who)
+		if through or _gives_t > LETS_FOR or _over > 0 or not _pass.is_empty():
+			_gives = null
+			_gives_to = null
+			return INF
+		return sqrt(2.0 * 2.5 * maxf(0.0, _gives.stop_m(self)))
+	if not _looked or traffic == null or mind >= Mind.ARROGANT or _over > 0 or hurry or limping or not _pass.is_empty():
+		return INF
+	for t: Turning in traffic.turnings.values():
+		var m := (float(t.i) - progress) * float(direction) * Route.SAMPLE_SPACING
+		if t == _gave and m < -10.0:
+			_gave = null
+		if t.road != route or m < 0.0 or m > 100.0 or t == _gave or t == _mouth():
+			continue
+		var who := t.asking()
+		if who == null or who == self or t.waited() < float(LETS_AFTER[mind]) or not t.in_way_of(self, who):
+			continue
+		if t.stop_m(self) < speed * speed / (2.0 * 2.5):      # only if it can stop gently
+			continue
+		_gives = t
+		_gives_to = who
+		_gives_t = 0.0
+		_gave = t
+		break
+	return INF
+
+
 ## A gap for it at the turning. Whoever only stands there is no reason to wait for ever: after 12 s, or waved on,
 ## only moving ones count, if the way itself is free (the user, 2026-12-24: "stuck in one place with indicator on").
 func _gap_at(t: Turning, merging: bool, secs: float) -> bool:
 	if t.gap(self, direction, merging, secs):
 		return true
+	if speed < 0.5:
+		t.ask(self)
 	if _gap_t < 12.0 and _mouth_t < 12.0 and not (told() and _waved > 0):
 		return false
 	for c in _all:

@@ -239,6 +239,8 @@ func says(c: TrafficCar) -> String:
 			var by := c._in_the_way(true)
 			return way + ", blocked by " + _who(by[0]) if not by.is_empty() else way + ", blocked"
 		return way + (", waits for a gap" if c.speed < 0.2 else "")
+	if c._gives != null:
+		return "lets %s go first" % _who(c._gives_to)
 	if c._aside_t > 0.0:
 		return "stands where you sent it"
 	if c.mood != null:

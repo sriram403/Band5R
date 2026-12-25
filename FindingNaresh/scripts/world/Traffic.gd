@@ -86,7 +86,12 @@ func count_on(road_name: String) -> int:
 
 func _apply() -> void:
 	for e in entries:
-		(e["car"] as TrafficCar).set_active(int(e["k"]) < roundi(float(e["n"]) * density))
+		var car: TrafficCar = e["car"]
+		var on := int(e["k"]) < roundi(float(e["n"]) * density)
+		# switched off half way in or out of a side road it kept that locked for everybody
+		if not on and car.active and car._at != null and car.spur != TrafficCar.Spur.AWAY:
+			car.put_away(car._at, 2.0)
+		car.set_active(on)
 
 
 # --- the station: quiet while the van stands there, somebody coming as it pulls off
