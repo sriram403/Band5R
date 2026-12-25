@@ -40,6 +40,7 @@ var _plan: Array = []
 var _task := -1
 var _solver: KnotSolver
 var _signs := 0
+var _barriers := {}               ## side road -> KnotBarrier
 
 
 static func make(t: Traffic) -> KnotEvents:
@@ -47,6 +48,8 @@ static func make(t: Traffic) -> KnotEvents:
 	e.name = "KnotEvents"
 	e.traffic = t
 	t.add_child(e)
+	for at: String in [FIRST, SECOND]:        # the ones that have to be solved: nobody drives round them
+		e._barriers[at] = KnotBarrier.make(t.turnings[at])
 	return e
 
 
@@ -79,6 +82,8 @@ func set_up(level: String, n: int, at: String, optional: bool) -> KnotPuzzle:
 		_made[id] = KnotPuzzle.make(traffic, level, n, at)
 	now = _made[id]
 	now.optional = optional
+	if _barriers.has(at):
+		(_barriers[at] as KnotBarrier).show_snow(not optional)
 	traffic.use_jam(now)
 	now.start_now()
 	_seen_t = 0.0
@@ -175,7 +180,7 @@ func _comes(van: Camper, at: String) -> float:
 func _place(van: Camper, level: String, at: String, optional: bool) -> bool:
 	var t: Turning = traffic.turnings[at]
 	var eyes := traffic._eyes(van)
-	for x: float in [-30.0, -12.0, 0.0, 12.0, 30.0]:
+	for x: float in [-KnotBarrier.LONG, -30.0, -12.0, 0.0, 12.0, 30.0, KnotBarrier.LONG]:
 		if not traffic._hidden(t.road.point(t.i + int(x / Route.SAMPLE_SPACING)), eyes, 120.0):
 			return false
 	for e in traffic.entries:
