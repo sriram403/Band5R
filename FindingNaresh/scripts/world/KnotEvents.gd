@@ -20,6 +20,8 @@ const SECOND := "birch"
 const GATE := "gate"
 const MUST := {"fields": "easy", "birch": "medium", "gate": "medium"}
 const MAY := ["hill", "orchard", "ditch", "west_end"]
+## These leave a lane open that the van can just drive through (design/junctions/blocks.py): never where it has to be solved.
+const OPEN := {"easy": [0, 7, 18], "medium": [6]}
 const ON_THE_WAY := 2             ## so many of the first three of MAY on a drive to the windmill
 const TINY := 420.0               ## m: from here a car is a few dots, nobody sees one come
 const FAR := 780.0                ## m from everybody: one they left is gone
@@ -85,9 +87,9 @@ func _ready() -> void:
 	on = boot != null and boot.get("gym") == "" and not boot.get("testing")
 	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
-			on = false
+			on = OS.get_environment("KNOT_GAME") == "1"      # a test of the start as it is in the game
 	if on:
-		_deal_all()
+		_deal_all.call_deferred()        # now the world is still busy with its own children: they would not come into the tree
 
 
 func _story() -> Story:
@@ -95,12 +97,19 @@ func _story() -> Story:
 
 
 ## One of its kind that has not been there lately.
-func draw(level: String) -> int:
+func draw(level: String, shut := false) -> int:
 	var left: Array = _bag.get(level, [])
 	if left.is_empty():
 		left = range(KnotLevels.ALL[level].size())
 		left.shuffle()
-	var n: int = left.pop_back()
+	var n := -1
+	for k in range(left.size() - 1, -1, -1):
+		if not (shut and left[k] in OPEN.get(level, [])):
+			n = left.pop_at(k)
+			break
+	if n < 0:                             # only open ones left: they wait, the bag is filled again
+		_bag.erase(level)
+		return draw(level, shut)
 	_bag[level] = left
 	return n
 
@@ -226,7 +235,7 @@ func _deal(at: String) -> void:
 	var level: String = MUST.get(at, "")
 	if level == "" or _flag(at):
 		level = _by_weight()
-	_ready_at[at] = [level, draw(level)]
+	_ready_at[at] = [level, draw(level, MUST.has(at))]
 	_puzzle(level, _ready_at[at][1], at)
 
 

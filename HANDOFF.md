@@ -1,3 +1,8 @@
+# LIVE STATUS Dec 25, 19.16 IST. Jammed junctions are in the main game up to the windmill. Local commits, NOT pushed (ask).
+P1 must solve an easy one on the way to P2; both meet two medium ones on the longer road to the windmill (the second shuts the way in); two optional ones between them. 33 variants. F1, Puzzles, "Jammed junction" jumps to one.
+How it works, tests, open points: "Jammed junctions in the game" in notes/CHANGE_LEDGER.md.
+NEXT: the user plays from the start. Asked: must BOTH players have a job at the medium ones? Then online (P2's PC sees nothing of it), one whole drive by keys with a video. Nothing past the windmill until they say so.
+
 # LIVE STATUS Dec 25, 18.12 IST. Traffic v1 pushed with the user's yes ("good enough for the v1 of traffic, we still need to work on this").
 In the main game now: the drivers (lines, tempers, thanks, head-on), side roads two cars wide. NOT placed in the main game yet: the knots and the three junctions (demo only; JunctionJam.auto is off).
 FIRST NEXT: a short run of the main game up to the windmill with this traffic; it was only run in the demo (the user's demo was open at the push). Then: which junction goes where, their next changes.

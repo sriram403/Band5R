@@ -63,7 +63,11 @@ func run(t: PlayTest) -> void:
 	_van(20)
 	var before := await _ms(3.0)
 	var t0 := Time.get_ticks_msec()
-	ev._deal_all()
+	if ev.on:                             # KNOT_GAME: built with the world, some stand already
+		pt.log_line("at the start stand %s, ready %s" % [_names(), ev._ready_at])
+		pt.check(not ev._made.is_empty() and ev._made.values().all(func(j: KnotPuzzle) -> bool: return j.is_inside_tree()), "those built with the world are in the world (%d)" % ev._made.size())
+	else:
+		ev._deal_all()
 	pt.log_line("built in %d ms: %s, optional ones this time %s" % [Time.get_ticks_msec() - t0, ev._ready_at, ev._due])
 	ev.on = true
 	await pt.wait(4.0)
@@ -85,13 +89,13 @@ func run(t: PlayTest) -> void:
 	pt.check(ev.now == ev.standing_at("fields"), "the one nearest is the one they deal with")
 	await _solved("fields")
 	pt.check(st.flags.has("knot_fields") and ev.standing_at("fields") == null, "solved: remembered, and it doesn't come back")
-	await pt.wait(8.0)
+	await pt.wait(14.0)                   # the optional ones come a little later (REST), one a second
 	var up := _names()
-	var may := up.filter(func(k: String) -> bool: return k in KnotEvents.MAY)
+	var may := up.filter(func(k: String) -> bool: return k in KnotEvents.MAY and k != "west_end")      # that one, behind them, comes by the dice
 	pt.check("birch" in up and "gate" in up and may.size() == 2, "then both that have to be solved and two optional ones stand at once (%s)" % [up])
 	var after := await _ms(3.0)
 	pt.log_line("physics per tick: %.2f ms before, %.2f ms with all of them standing" % [before, after])
-	pt.check(up.all(func(k: String) -> bool: return ev._of[ev.standing_at(k)].asleep), "all of them asleep, far off")
+	pt.check(up.all(func(k: String) -> bool: return ev._of[ev.standing_at(k)].asleep == (ev.standing_at(k).away() > KnotEvents.AWAKE)) and up.any(func(k: String) -> bool: return ev._of[ev.standing_at(k)].asleep), "the far ones sleep, the one near P2 does not (%s)" % [up.map(func(k: String) -> int: return int(ev.standing_at(k).away()))])
 	# round an optional one and on
 	if not may.is_empty():
 		var o: Turning = tr.turnings[may[0]]

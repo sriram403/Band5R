@@ -220,7 +220,7 @@ func _foot() -> void:
 
 
 func _required(at: String) -> void:
-	j = tr.events.set_up("easy" if at == KnotEvents.FIRST else "medium", 0, at, false)
+	j = tr.events.set_up("easy" if at == KnotEvents.FIRST else "medium", 1, at, false)      # number 0 of the easy ones leaves a lane open: never drawn here
 	await pt.place_player(pt.p1(), _flat(-60.0, 7.0) + Vector3.UP, 0.0)
 	await pt.place_player(pt.p2(), _flat(-64.0, 12.0) + Vector3.UP, 0.0)
 	await pt.wait(1.0)

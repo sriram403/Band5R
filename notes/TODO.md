@@ -19,6 +19,8 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 6 (19 points: loading words, indicators, overtaking, drivers' tempers, horn, speeds, jams, shop, off the road, gears, nails, nuts, windmill): built Dec 24, waiting for the user's play.
       - [~] Traffic alone: demo yard built Dec 25 (TrafficDemo.bat); next: the user plays it, then side roads two cars wide or the like, and find where cars drive into each other.
       - [~] Three junctions (easy, medium, hardest) in the demo: built Dec 25, waiting for the user's play. Then: one becomes the wedding.
+      - [~] Jammed junctions in the game, home to windmill (3 required, optional ones, 33 variants, longer road): built Dec 25, waiting for the user's play. Then: a job for both players (their word), online, a whole drive by keys.
+      - [ ] lorry_world: the truck needs longer than the 45 s the test gives it (fails on the old road too).
       - [~] Drivers that speak and react, head-on by character, calls for help, thanks: built Dec 25, waiting for the user's play. Then: bigger knot (their yes), send it online.
       - [~] List 11 (roses only for saving, 21 petals, bookmark on leaving): built Dec 24, waiting for the user's play.
       - [ ] Tests: start every run on automatic gears (a gear test leaves "manual" in the lane's settings.cfg).

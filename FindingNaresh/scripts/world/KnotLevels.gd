@@ -169,11 +169,5 @@ const ALL := {
 			["E", "S", null, 12, 2, M.CARELESS, 4, "estate", 1],
 			["S", "E", null, 5, 2, M.AGGRESSIVE, 4, "hatch", 0],
 			["W", "S", 8, 11, 2, M.PASSIVE, 1, "van", 2]]},
-		{"narrow": true, "way": "1- 3- 5k 5- 2+ 3+ 1+ 5+", "cars": [
-			["W", "S", null, 9, 3, M.PASSIVE, 5, "truck", 4],
-			["S", "E", null, 6, 2, M.PASSIVE, 5, "pickup", 1],
-			["W", "S", null, 11, 2, M.CAREFUL, 4, "hatch", 2],
-			["S", "E", null, 4, 2, M.AGGRESSIVE, 4, "estate", 3],
-			["W", "S", 8, 11, 2, M.CARELESS, 1, "pickup", 1]]},
 	],
 }

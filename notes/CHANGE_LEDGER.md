@@ -1,5 +1,27 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Jammed junctions in the game, 2026-12-25 (the user's words: polish/04, 18.15 to 18.30)
+- KnotEvents.gd: where and when. MUST: "fields" (easy, P1 on the way to P2), "birch" (medium, both), "gate" (medium, the way into the windmill's area). MAY: two of hill, orchard, ditch on the way, the others by chance later; help, drive round on the grass, or wait 75 s and the drivers do it themselves. Nothing past the windmill.
+- All that are due stand AT ONCE, set up unseen as soon as the story leads there (fields from the start; the rest once fields is solved), far ones asleep. Traffic.jams = all, Traffic.jam = the one nearest to a player (hand signs, talk). Before the review one had to be over before the next could form: a jam driven round kept the gate from ever standing.
+- After loading, a required one is put back in the first 2.5 s, even in sight (the page is still up), if nobody stands in it.
+- KnotLevels.gd: 20 easy, 10 medium, 3 hardest, generated and proven by design/junctions/many.js (solvable, no dead ends). Drawn from a bag, no repeats until it is empty.
+- KnotBarrier.gd: ploughed snow and an old fence at the three required ones; stops only the van (VAN_BLOCK), people climb over. The van's stop reaches to the foot of the snow: at the crest it squeezed past beside the cars.
+- Home Lane is 3.05 km instead of 1.8 (LevelLayout.HOME_BOW after sample 766; everything before lies where it was). "mill" is sample 1460. The random trees shifted all over the map, as with any change of a road.
+- The queue leaves as soon as everybody else is driving out, and a driver doesn't give up while the one before him drives (easy 2 took 48 s, hardest 3 longer).
+- Town traffic: at most 8 wait at a jam, the others turn off before it (Traffic._shut, _stretch).
+- The demo's board no longer counts cars that only wait for a jam as stuck.
+- Could break: anything that reads traffic.jam as the only one; anything set out by samples after 766 of home_lane; the lorry (it only stays away if a jam stands near its own stretch).
+- Tests: r3_all (every variant with its solution, R3_AT = the side road), r4_story (each required one as it comes), r5_whole (all together, driven round, journal, story going on), r2_block (barrier, round on the grass, waiting), r1_road (the road).
+- Results on the real road, real cars: easy 0-9 at fields, easy 10-19 at hill, medium 0-9 at birch, hardest 0-2 at ditch, all PASS, nobody touched. The fourth hardest took over a minute to empty after the last sign: thrown out.
+- r4_story FIRST, SECOND, GATE pass. r5_whole passes: 9 to 12 cars come past the station in 45 s while 7 wait at the jam. r2_block: no way round at fields, birch, gate; round on the grass at hill, orchard, ditch; waiting works at hill (easy, medium).
+- Variants that leave the oncoming lane empty (design/junctions/blocks.py: easy 0, 7, 18, medium 6) let the van drive straight past: KnotEvents.OPEN, never drawn where it must be solved. Regenerating KnotLevels means running blocks.py again.
+- r2_block uses number 1 at the required ones since then: number 0 is one of the open ones and no longer comes there.
+- r5's first version expected all jams asleep; the one near P2 is awake, rightly: the check now asks for exactly that.
+- KNOT_GAME=1 r5_whole starts as the real game does: the jams built in _ready never came into the tree (errors every tick), now call_deferred, no errors. All checks pass but "two optional ones": west_end stood too, by its dice, as meant; the check now leaves west_end out (changed after that run, not run again).
+- NOT tested: one unbroken drive from home to the windmill by keys, two people playing, online, frame rate beside the jams (the PC was busy), the F1 rows, a real save and load (r5 only empties the jams), wood at the neck by J1.
+- Older fault, not from this: lorry_world fails the same on the old road, the truck is still driving when the test's 45 s are over.
+- Review: Astra, nine findings. Fixed: the gate that never stood, the journal, somebody standing ahead, waiting after partial help, cars gone in sight, hints lost after a refused wave, the late solver. OPEN: online P2 sees nothing of it (nothing of the traffic's talk is sent either); a medium one can be solved by one player while the other sits in the van (to ask).
+
 ## Three junctions in the demo, 2026-12-25 (the user: "A, do it in 30 min at max")
 - KnotPuzzle.gd (extends JunctionJam): the levels and rules of design/junctions (page.html, knot.js) with real cars. The junction is laid out in spaces of 3 m; a car rolls only into a free space, so what the solver proved holds in the game. To tune: LEVELS in KnotPuzzle.gd, same numbers as on the page.
 - Different from the page: one sign carries a car as far as he gets (the page's solutions stay the same, 5 / 9 / 11 signs, no dead ends); an awake driver whose whole way out stays clear 5 s goes unasked (then fewer signs). Checked with the solver.

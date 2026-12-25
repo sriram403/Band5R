@@ -1,3 +1,20 @@
+## 2026-12-25, thirty green tests and a broken start
+Assumed: what works in every test works in the game. Reality: the tests switched the jams on by hand after loading; in the real game they were
+built while the world was still loading and never got into it. Habit: one run that starts exactly as Play.bat does, before saying it is done.
+
+## 2026-12-25, the jam that could never form
+Assumed: "form it out of sight, 150 to 640 m before the van" works anywhere. Reality: the town looks straight down on that junction, it was in
+view all the way. Only a logged reason per place showed it. Habit: for anything set up unseen, first measure from where it is unseen, and log
+the reason each time it is refused.
+
+## 2026-12-25, "stuck" that was only slow
+Assumed: a car still there after 45 s is stuck. Reality: it stood behind the one leaving, gave up after a moment and waited its five seconds
+again. A line every five seconds (where, how fast, what blocks) told it at once. Habit: log the wait before changing the rule.
+
+## 2026-12-25, a truck test that never had the time
+Assumed: a failing test on a changed road means the road broke it. Reality: it failed the same on the old road; the truck needs longer than
+the 45 s it gets. Habit: run the failing test once on the old version before looking for the fault in the new one.
+
 ## 2026-12-25, clever lines instead of human ones
 Assumed: more lines, each with a joke, make a driver alive. Reality: the user called them AI slop; nobody talks like that. Habit: read each
 line aloud as a stranger in a car; one thought, everyday words; a few good ones beat hundreds. Lines from another model are read one by one.
