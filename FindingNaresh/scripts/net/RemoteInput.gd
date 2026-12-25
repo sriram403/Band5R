@@ -174,3 +174,13 @@ func gate() -> int:
 
 func gate_clutch() -> float:
 	return float(pkt.get("wc", -1.0))
+
+
+## How far their mouse has pulled the gear lever since the last call. They send the whole way since they joined, so a
+## lost packet loses nothing.
+var _lever_seen := Vector2.ZERO
+func lever_step() -> Vector2:
+	var at: Vector2 = pkt.get("lv", _lever_seen)
+	var step := at - _lever_seen
+	_lever_seen = at
+	return step

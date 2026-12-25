@@ -437,8 +437,8 @@ const ON_FOOT := [
 ]
 const VAN := [
 	["Drive, brake, reverse", ["W", "S"], ["RT", "LT"]], ["Steer", ["A", "D"], ["Left stick"]],
-	["Engine on or off", ["X"], ["D-pad up"]], ["Handbrake", ["Space"], ["B"]],
-	["Headlights", ["L"], ["D-pad left"]], ["Horn", ["Q"], ["L3"]],
+	["Engine on or off", ["Q"], ["D-pad up"]], ["Handbrake", ["Space"], ["B"]],
+	["Headlights", ["L"], ["D-pad left"]], ["Horn", ["H"], ["L3"]],
 	["Swap seats", ["C"], ["LB"]], ["Turn the nav screen", ["N"], ["A"]],
 	["Wipers", ["B"], []], ["Cabin light", ["K"], []],
 	["Get out", ["E"], ["X"]], ["Tip the van back up", ["R"], ["View"]],
@@ -446,14 +446,15 @@ const VAN := [
 const DRIVER := [
 	["Indicate left, right", [",", "."], ["D-pad left", "D-pad right"]], ["Hazard lights", [",", "+", "."], ["Button"]],
 	["Manual: next gear up, down", ["Wheel"], ["RB", "LB"]], ["Manual: that gear", ["1", "2", "3", "4", "R"], []],
-	["Manual: move the lever", ["G", "+", "Mouse"], ["RB + right stick"]],
+	["Manual: hold, move the lever", ["Right click"], ["RB + right stick"]],
 	["Automatic on or off", ["AUTO button"], ["AUTO button"]],
 ]
 const BOTH := [
-	["Map", ["M"], ["D-pad down"]], ["Phone", ["P"], ["D-pad right"]],
-	["Journal, in the parked van", ["J"], ["RB"]], ["What to do next", ["H"], ["R3"]],
+	["Map", ["M"], ["D-pad down"]], ["Phone", ["Up"], ["D-pad right"]],
+	["Phone: choose", ["Up", "Down"], ["D-pad"]], ["In it: open, back", ["Right", "Left"], ["A", "B"]],
+	["Journal, in the parked van", ["J"], ["RB"]],
 	["Pause", ["Esc"], ["Menu"]], ["Swap player, playing alone", ["Tab"], []],
-	["Split-screen layout", ["F2"], []], ["Fullscreen", ["F11"], []],
+	["Split-screen, fullscreen", ["F2", "F11"], []],
 ]
 
 

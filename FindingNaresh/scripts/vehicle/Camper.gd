@@ -1322,7 +1322,8 @@ func _physics_process(delta: float) -> void:
 		steer_in = dev.steer() if absf(dev.steer()) > 0.001 else debug_steer
 		if dev.just_pressed("handbrake") and (breath_lock != driver or Plant.on("no_breath_lock")):
 			set_parking_brake(not parking_brake)
-		if dev.just_pressed("ignition"):
+		# on a keyboard Q is the map's "previous stamp" while the map is up
+		if dev.just_pressed("ignition") and (not driver.map_open or Gearbox.on_pad(dev) or dev.rim_pressed("ignition")):
 			toggle_engine()
 		if (dev.just_pressed("headlights") and not blinkers.owns_dpad(driver)) or dev.rim_pressed("headlights"):
 			set_headlights(not headlights_on)

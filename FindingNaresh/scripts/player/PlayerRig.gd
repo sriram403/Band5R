@@ -421,13 +421,14 @@ func _physics_process(delta: float) -> void:
 	dev.set_phone_up(phone_open)
 	var phone_was := phone_open
 	if phone_open:
-		# P puts it away; on a pad the same button is the phone's own "right"
-		if dev.just_pressed("phone") and not dev.just_pressed("phone_right"):
+		if dev.just_pressed("phone_raise"):      # P, on a keyboard
 			set_phone_open(false)
-	elif dev.just_pressed("phone_raise") and not map_open and not plan_open and not journal_open and not wheel_open and not _editing_naresh():
+	elif dev.just_pressed("phone_raise"):
 		set_phone_open(true)
 	elif dev.just_pressed("phone") and not (seat != null and vehicle != null and vehicle.blinkers.owns_dpad(self)):
-		set_phone_open(true)
+		# the up arrow has other work in the journal, the command wheel and Naresh's list
+		if not dev.phone_by_arrows() or not (map_open or plan_open or journal_open or wheel_open or _editing_naresh()):
+			set_phone_open(true)
 	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
 		phone_mode = "messages"
 		phone_review_tex = null
@@ -1752,6 +1753,11 @@ func has_story_photo(st: Story = null) -> bool:
 	return false
 
 
+## The chat on show has the photo in it.
+func chat_has_photo(st: Story) -> bool:
+	return has_story_photo(st) and st.phone_threads[index].any(func(m: Dictionary) -> bool: return m.get("photo", false) and m["from"] == phone_contact)
+
+
 func set_phone_open(open: bool) -> void:
 	if open and phone_charging:
 		say("Phone is plugged into the van charger (%ds left)." % maxi(1, ceili(phone_charge_left)), 2.5)
@@ -1901,10 +1907,13 @@ func _phone_controls(delta: float) -> void:
 		current_target = null
 		prompt_changed.emit("")
 
-	# in = Enter / A (E / X as well), back = Esc or Backspace / B; the arrows / D-pad move the mark
-	var use := dev.just_pressed("phone_ok") or dev.just_pressed("interact")
-	var back := dev.just_pressed("phone_back") or dev.just_pressed("phone_back2")
-	var dx := int(dev.just_pressed("phone_right")) - int(dev.just_pressed("phone_left"))
+	# a pad: in = A (X as well), back = B, the D-pad moves the mark. A keyboard: the arrows alone, on every page:
+	# right = in, left = back, up / down = choose (Enter, E, Esc and Backspace still work, unnamed)
+	var arrows := dev.phone_by_arrows()
+	var right := arrows and dev.just_pressed("phone_right")
+	var use := right or dev.just_pressed("phone_ok") or dev.just_pressed("interact")
+	var back := dev.just_pressed("phone_back") or dev.just_pressed("phone_back2") or (arrows and dev.just_pressed("phone_left"))
+	var dx := 0 if arrows else int(dev.just_pressed("phone_right")) - int(dev.just_pressed("phone_left"))
 	var dy := int(dev.just_pressed("phone_down")) - int(dev.just_pressed("phone_up"))
 	var wheel := int(dev.just_pressed("zoom_in")) - int(dev.just_pressed("zoom_out"))
 
@@ -1919,7 +1928,7 @@ func _phone_controls(delta: float) -> void:
 	# Dead battery: nothing works until charged at the van
 	if phone_is_dead():
 		phone_mode = "home"
-		if back and dev.phone_back_closes():
+		if back:
 			set_phone_open(false)
 		elif use:
 			Sfx.play_ui("phone_dead", -4.0)
@@ -1927,8 +1936,8 @@ func _phone_controls(delta: float) -> void:
 		return
 
 	var st := get_tree().get_first_node_in_group("story") as Story
-	# right mouse / LT: straight to the camera, from the pages that are not one
-	if dev.just_pressed("zoom") and can_use_camera() and phone_mode in ["home", "messages", "zoom"]:
+	# right mouse / LT (not the driver's: the gear lever, the brake): straight to the camera, from the pages that are not one
+	if dev.just_pressed("zoom") and seat_role != "driver" and can_use_camera() and phone_mode in ["home", "messages", "zoom"]:
 		phone_mode = "camera"
 		Sfx.play_ui("ui_move", -8.0)
 		return
@@ -1936,25 +1945,26 @@ func _phone_controls(delta: float) -> void:
 		"messages":
 			if back:
 				_phone_home()
+			elif right and not chat_has_photo(st):
+				_phone_next_chat(st, 1)
 			elif use and has_story_photo(st):
 				phone_mode = "zoom"
 				phone_zoom = 1.0
 				Sfx.play_ui("ui_move", -8.0)
 			elif dx != 0:
-				var other := PhonePanel.next_contact(st, index, phone_contact, dx)
-				if other != phone_contact:
-					phone_contact = other
-					phone_scroll = 0
-					Sfx.play_ui("tick", -8.0)
+				_phone_next_chat(st, dx)
 			elif (dy < 0 and phone_older) or (dy > 0 and phone_scroll > 0):
 				phone_scroll -= dy
 				Sfx.play_ui("tick", -8.0)
 		"home":
 			if back:
-				if dev.phone_back_closes():
-					set_phone_open(false)
+				set_phone_open(false)
 			elif use:
 				_phone_open_app()
+			elif arrows:
+				# down one column, then the next, and round
+				if dy != 0:
+					_phone_mark(PHONE_DOWN[posmod(PHONE_DOWN.find(phone_pick) + dy, PHONE_DOWN.size())])
 			else:
 				# two by two
 				_phone_mark(clampi(phone_pick % 2 + dx, 0, 1) + 2 * clampi(phone_pick / 2 + dy, 0, 1))
@@ -1973,6 +1983,9 @@ func _phone_controls(delta: float) -> void:
 			if back or dev.just_pressed("interact"):
 				phone_mode = "messages"
 				Sfx.play_ui("ui_back", -8.0)
+			elif right:
+				if _phone_next_chat(st, 1):
+					phone_mode = "messages"
 			elif wheel - dy != 0:
 				phone_zoom = clampf(snappedf(phone_zoom + 0.3 * signi(wheel - dy), 0.1), 1.0, 3.0)
 		"camera":
@@ -1984,12 +1997,24 @@ func _phone_controls(delta: float) -> void:
 			if back or photo_gallery.is_empty():
 				_phone_home()
 				return
-			var turn := signi(dx + wheel)
+			var turn := signi(dx + wheel + (dy + int(right) if arrows else 0))
 			if turn != 0:
 				gallery_index = wrapi(gallery_index + turn, 0, photo_gallery.size())
 				Sfx.play_ui("tick", -8.0)
 
 
+## The next chat, false when there is no other.
+func _phone_next_chat(st: Story, step: int) -> bool:
+	var other := PhonePanel.next_contact(st, index, phone_contact, step)
+	if other == phone_contact:
+		return false
+	phone_contact = other
+	phone_scroll = 0
+	Sfx.play_ui("tick", -8.0)
+	return true
+
+
+const PHONE_DOWN := [0, 2, 1, 3]       ## the four apps (PhonePanel.APPS, two by two) in the order Down walks them
 func _phone_mark(at: int) -> void:
 	if at != phone_pick:
 		phone_pick = at

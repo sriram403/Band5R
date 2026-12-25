@@ -23,7 +23,7 @@ func run(pt: PlayTest) -> void:
 			p.enter_seat(c, c.seat_nodes["driver"], "driver")
 		await pt.wait(0.6)
 		if how != "auto_no_engine":
-			await pt.tap(KEY_X)
+			await pt.tap(KEY_Q)
 			await pt.wait(1.6)
 		if how == "reverse_then_auto":
 			await pt.tap(KEY_R)
