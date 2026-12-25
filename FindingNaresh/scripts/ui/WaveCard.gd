@@ -27,7 +27,7 @@ func _init() -> void:
 func tick(delta: float) -> void:
 	_t = maxf(0.0, _t - delta)
 	var c := player.current_target as TrafficCar if is_instance_valid(player.current_target) else null
-	if c != null and player.prompt_text == "":
+	if c != null and (player.prompt_text == "" or player.prompt_text.begins_with("Knock")):
 		c = null
 	var jam := get_tree().get_first_node_in_group("jam") as JunctionJam
 	var now: Array = jam._press.get(player, []) if jam != null else []
@@ -70,7 +70,6 @@ func _read() -> void:
 	why = str(st.get("why", ""))
 	_stop = ""
 	if knot:
-		_stop = "Let go" if car.held_by == player else "Stop"
 		if answer == "" and car.arm_t > 0.0:
 			answer = "ok" if car.arm_yes else "no room"
 	if chosen == "":
@@ -141,15 +140,15 @@ func _tip(at: Vector2, to: Vector2, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([at + to * 7.0, at - to * 3.0 + side, at - to * 3.0 - side]), col)
 
 
-## The two ways to press: "tap E  Come on" and "hold E + mouse  Signs".
+## The one way to press: "hold E + mouse".
 func _keys(y: float) -> void:
 	var e := player.dev.glyph("interact")
 	var grey := Color(1, 1, 1, 0.85)
-	var x := W * 0.5 - (text_w("tap", 14) + text_w("hold", 14) + text_w("+", 14) + cap_w(e, 24) * 2.0 + 20.0 + 64.0) * 0.5
-	for how: String in ["tap", "hold"]:
+	var x := W * 0.5 - (text_w("hold", 14) + text_w("+", 14) + cap_w(e, 24) + 18.0 + 24.0) * 0.5
+	for how: String in ["hold"]:
 		word(self, Vector2(x, y), how, 14, grey)
 		x += text_w(how, 14) + 6.0
-		x += cap(self, Vector2(x, y), e, 24) + (40.0 if how == "tap" else 6.0)
+		x += cap(self, Vector2(x, y), e, 24) + 6.0
 	word(self, Vector2(x, y), "+", 14, grey)
 	x += text_w("+", 14) + 6.0
 	if player.dev.kind == InputDevice.Kind.PAD:      # the right stick from above

@@ -1,3 +1,7 @@
+## 2026-12-25, the car that stood on its tail
+Assumed: turning a car a little from where it stands now is a little turn. Reality: read back from the physics body it still held the last
+turn, so it added up. Logic tests passed the knot check; the picture showed it. Habit: build a pose from its source, never from the last pose.
+
 ## 2026-12-25, the knot nobody could read
 Assumed: the knot of cars was a puzzle, its drivers have tempers. Reality: the tempers were numbers in the code; every driver looks the same,
 and it took seven written steps to explain. Habit: if a puzzle needs me to explain it, it is not built yet; what a player must know is seen first.

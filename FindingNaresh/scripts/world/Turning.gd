@@ -13,6 +13,7 @@ extends RefCounted
 const STEP := 0.5                 ## m between two points of a driven line
 const LEAD := 8                   ## samples from the mouth where a car leaves or joins its lane
 const SLOT := 8.0                 ## m between cars standing on the track
+const BESIDE := 1.6               ## m left of the middle that everybody keeps on the track
 const RAMP := 28                  ## the track's sample where the ramp starts
 const RAMP_M := 34.0              ## its length ...
 const DEPTH := 5.0                ## ... and how deep it goes
@@ -28,7 +29,8 @@ var road: Route
 var track: Route
 var i := 0                        ## the lane's sample at its mouth
 var side := 1.0                   ## +1 right of the lane's own direction
-var moving: TrafficCar            ## the one car driving on the track now
+var moving: TrafficCar            ## the one driving in now
+var leaving: TrafficCar           ## the one driving out: they pass each other (two cars wide since 2026-12-25)
 var parked: Array[TrafficCar] = []
 var _lines := {}
 
@@ -417,7 +419,7 @@ func line(d: int, into: bool) -> PackedVector3Array:
 	var a := raw[raw.size() - 1]
 	var fa := road.forward(i - 5 * k) * float(k)
 	var first := 5
-	var z := track.point(first)
+	var z := _beside(first, into)
 	var fz := track.forward(first)
 	var reach := a.distance_to(z) * 0.5
 	for j in range(1, 17):
@@ -425,7 +427,7 @@ func line(d: int, into: bool) -> PackedVector3Array:
 		var p := a.bezier_interpolate(a + fa * reach, z - fz * reach, z, t)
 		raw.append(p)
 	for j in range(first + 1, track.point_count()):
-		raw.append(track.point(j))
+		raw.append(_beside(j, into))
 	var out := PackedVector3Array([raw[0]])
 	var need := STEP
 	for j in raw.size() - 1:
@@ -443,6 +445,17 @@ func line(d: int, into: bool) -> PackedVector3Array:
 		out.reverse()
 	_lines[id] = out
 	return out
+
+
+func _beside(j: int, into: bool) -> Vector3:
+	return track.point(j) - track.right(j) * BESIDE * (1.0 if into else -1.0)
+
+
+func let_go(c: TrafficCar) -> void:
+	if moving == c:
+		moving = null
+	if leaving == c:
+		leaving = null
 
 
 func _lane(at: int, d: int) -> Vector3:
@@ -467,17 +480,11 @@ func crosses(d: int) -> bool:
 	return side * float(d) > 0.0
 
 
-## May `who` drive in? The track is one car wide, but the next one follows on behind the first: one at a time
-## held the lane up for 30 s a car, five in a queue (2026-12-24). Not while one inside has long wanted out.
+## May `who` drive in? Whoever comes out has his own half; the next one in follows on behind the first.
 func lets_in(who: TrafficCar) -> bool:
 	if moving == null or moving == who:
 		return true
-	if moving.spur != TrafficCar.Spur.ARRIVING or moving._line_s < 26.0 or moving.waiting:
-		return false
-	for c in parked:
-		if c.rest < -12.0:
-			return false
-	return true
+	return moving.spur == TrafficCar.Spur.ARRIVING and moving._line_s >= 26.0 and not moving.waiting
 
 
 ## Is there a gap for `who`? Merging also needs its own lane clear behind it.

@@ -50,7 +50,7 @@ func run(pt: PlayTest) -> void:
 	y._change(1.0)
 	y._knot()
 	await pt.wait(1.0)
-	pt.check(y.traffic.jam.knotted() == 5, "the knot stands at D")
+	pt.check(y.traffic.jam.knotted() == 3, "the knot stands at D")
 	y.restart()
 	await pt.wait(1.0)
 	pt.check(y.traffic.jam.knotted() == 0 and y.stuck_times == 0, "Start again clears it all")

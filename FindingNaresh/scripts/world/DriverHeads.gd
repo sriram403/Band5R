@@ -118,6 +118,8 @@ func _scan() -> void:
 	for c in TrafficCar._all:
 		if not c.active or not c.is_visible_in_tree() or c is Lorry or not SEATS.has(c._kind()):
 			continue
+		if c is JunctionJam.Car and (c as JunctionJam.Car).knot:      # leans out of his window (JamDriver)
+			continue
 		if c.nails != null and c.nails.person != null:      # he got out
 			continue
 		if people.any(func(p: Node) -> bool: return (p as Node3D).global_position.distance_to(c.global_position) < NEAR):

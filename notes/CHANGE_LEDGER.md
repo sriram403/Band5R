@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The small knot, 2026-12-25 (the user: "everything needs to be visually seen", one way to signal; 10 minutes)
+- One signal: hold E, move, let go. A tap says nothing, the raised hand on T is gone (also for ordinary cars).
+- world/JamDriver.gd: the driver leans out of his window and acts who he is: calm looks and nods, pushy is red, shakes a fist, his car rocks and creeps, on his phone (head down, lit screen), arrogant (dark glasses, folded arms, looks away). He points at whoever is in his way.
+- JunctionJam.few (demo only): truck calm, hatch on his phone (E at his window = knock), estate pushy. He won't move while the pushy one is within 3 m. The arrogant one (five-car knot) moves once another has made room: NOT tested.
+- Turning: two cars wide (BESIDE 1.6 m, `moving` in, `leaving` out).
+- Tests: t1_knot passes (solved by one player); t1_yard passes at 30 s with the knot expected at 3 cars instead of 5 (it is the small one now).
+- OPEN: at 80 s three cars still stood at D, the first waiting for a gap (`Turning.gap`). One [yard] TOUCH, car 8 and 13, sample 38 and 96: they are 116 m apart by sample, so place and sample disagree; not looked into. Old knot tests (T, five cars) and later tests that read Turning.moving not run. No engine revving sound. Pictures: _shots/test_t1_knot_*.png.
+
 ## Traffic demo, 2026-12-25 (the user: "make a demo build like a gym, have a lot of cars")
 - TrafficDemo.bat starts gym "traffic_yard" (world/TrafficYard.gd): the game's own traffic on a 700 m lane, five side roads A to E, 18 cars, a label over each (what it does, whom it waits for; red once stuck 8 s), a desk of buttons and a board that counts. Each stuck car and each overlap is a [yard] line in the log. Play.bat passes its arguments on.
 - Not in it: nails, station, the feeder (Traffic._feed, off).

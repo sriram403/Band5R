@@ -1,0 +1,107 @@
+extends Node3D
+## The driver of a car in the knot, leaning out of the open right-hand window (the user, 2026-12-25: "everything needs
+## to be visually seen"). Who he is shows from afar: calm nods, pushy is red and shakes his fist, the one on his phone
+## has his head down over a lit screen, the arrogant one has dark glasses, folded arms and looks away.
+
+const M := TrafficCar.Mind
+
+var mind := 0
+var head: Node3D
+var arm: Node3D
+var phone: Node3D
+var _t := 0.0
+var _jump := 0.0
+
+
+func build(mind_: int, coat: Color) -> void:
+	mind = mind_
+	scale = Vector3.ONE * 1.35
+	var angry := mind == M.AGGRESSIVE
+	var skin := ToonMat.make(Color(0.86, 0.10, 0.08) if angry else Color(0.80, 0.62, 0.48))
+	var dark := ToonMat.make(Color(0.06, 0.06, 0.07))
+	var white := ToonMat.make(Color(0.95, 0.95, 0.95))
+	var cloth := ToonMat.make(coat)
+	add_child(Build.box(Vector3(0.03, 0.44, 0.62), dark, Vector3(-0.02, 0.06, 0), Vector3.ZERO, "OpenWindow"))
+	add_child(Build.box(Vector3(0.26, 0.26, 0.36), cloth, Vector3(0.10, -0.14, 0), Vector3.ZERO, "Chest"))
+	head = Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0.16, 0.12, 0)
+	add_child(head)
+	head.add_child(Build.sphere(0.14, skin, Vector3.ZERO, Vector3(1, 1.15, 1), "Face"))
+	head.add_child(Build.sphere(0.148, dark, Vector3(0, 0.05, 0.035), Vector3(1, 0.95, 1), "Hair"))
+	head.add_child(Build.box(Vector3(0.035, 0.05, 0.05), skin, Vector3(0, -0.01, -0.15), Vector3.ZERO, "Nose"))
+	for s: float in [-1.0, 1.0]:
+		if mind == M.ARROGANT:
+			head.add_child(Build.box(Vector3(0.10, 0.06, 0.02), dark, Vector3(0.056 * s, 0.03, -0.142), Vector3.ZERO, "Glasses"))
+			continue
+		head.add_child(Build.sphere(0.034, white, Vector3(0.055 * s, 0.03, -0.122), Vector3.ONE, "Eye"))
+		head.add_child(Build.sphere(0.017, dark, Vector3(0.055 * s, 0.03, -0.152), Vector3.ONE, "Pupil"))
+		if angry:
+			head.add_child(Build.box(Vector3(0.09, 0.025, 0.03), dark, Vector3(0.055 * s, 0.078, -0.145), Vector3(0, 0, 24.0 * s), "Brow"))
+	var wide := 0.10 if angry else 0.07
+	head.add_child(Build.box(Vector3(wide, 0.06 if angry else 0.015, 0.02), dark, Vector3(0, -0.08, -0.13), Vector3.ZERO, "Mouth"))
+	arm = Node3D.new()
+	arm.name = "Arm"
+	arm.position = Vector3(0.24, -0.10, -0.04)
+	add_child(arm)
+	arm.add_child(Build.box(Vector3(0.09, 0.09, 0.44), cloth, Vector3(0, 0, -0.22), Vector3.ZERO, "Sleeve"))
+	arm.add_child(Build.sphere(0.085 if angry else 0.065, skin, Vector3(0, 0, -0.48), Vector3.ONE, "Hand"))
+	arm.add_child(Build.box(Vector3(0.03, 0.03, 0.12), skin, Vector3(0, 0, -0.58), Vector3.ZERO, "Finger"))
+	if mind == M.ARROGANT:
+		arm.visible = false
+		for s: float in [-1.0, 1.0]:
+			add_child(Build.box(Vector3(0.09, 0.09, 0.40), cloth, Vector3(0.27, -0.12 + 0.03 * s, 0), Vector3(16.0 * s, 0, 0), "Folded"))
+	elif mind == M.CARELESS:
+		phone = Node3D.new()
+		phone.name = "Phone"
+		phone.position = Vector3(0.18, -0.06, -0.34)
+		phone.rotation_degrees = Vector3(-40, 0, 0)
+		add_child(phone)
+		phone.add_child(Build.box(Vector3(0.13, 0.22, 0.02), dark, Vector3.ZERO, Vector3.ZERO, "Case"))
+		phone.add_child(Build.box(Vector3(0.115, 0.20, 0.01), ToonMat.make(Color.WHITE, 0.0, 0.5, Color.WHITE), Vector3(0, 0, 0.013), Vector3.ZERO, "Screen"))
+		var glow := OmniLight3D.new()
+		glow.light_energy = 0.3
+		glow.omni_range = 0.9
+		glow.position = Vector3(0, 0.05, 0.12)
+		phone.add_child(glow)
+
+
+## Somebody knocked: he jumps and the phone is gone.
+func startle() -> void:
+	_jump = 0.6
+
+
+## `at`: the player he looks at, INF for none. `blocker`: who is in his way, INF for none.
+func tick(c: Node3D, delta: float, at: Vector3, blocker: Vector3, answer: int) -> void:
+	_t += delta
+	_jump = maxf(0.0, _jump - delta)
+	var asleep: bool = mind == M.CARELESS and not c.get("awake")
+	if phone != null:
+		phone.visible = asleep
+	var look := Vector3(sin(_t * 0.7) * 0.05, 0, 0)
+	if asleep:
+		look = Vector3(-0.75 + sin(_t * 1.3) * 0.05, 0, 0)
+	elif mind == M.ARROGANT:
+		look = Vector3(0.35, -1.35, 0) if answer != 1 else Vector3(0.1, 0, 0)
+	elif at.is_finite():
+		var d := to_local(at) - head.position
+		look = Vector3(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.6), clampf(atan2(-d.x, -d.z), -1.7, 1.7), 0)
+		if mind != M.AGGRESSIVE and (answer == 1 or fmod(_t, 4.0) < 0.9):
+			look.x += sin(_t * 14.0) * 0.22          # nods
+	if mind == M.AGGRESSIVE:
+		look.y += sin(_t * 17.0) * 0.12
+	if answer == -1:
+		look.y += sin(_t * 15.0) * 0.45              # no
+	head.rotation = head.rotation.lerp(look, 1.0 - exp(-10.0 * delta))
+	head.position.y = 0.12 + (0.14 * sin(_jump / 0.6 * PI) if _jump > 0.0 else 0.0)
+	var want := Vector3(-1.2, 0, 0)                  # hangs on the door
+	if asleep:
+		want = Vector3(0.1, 0.12, 0)
+	elif answer == 1:
+		want = Vector3(1.35, -0.6, 0)
+	elif mind == M.AGGRESSIVE and (not blocker.is_finite() or fmod(_t, 4.0) < 2.4):
+		want = Vector3(1.0 + sin(_t * 15.0) * 0.45, 0, 0)            # the fist
+	elif blocker.is_finite():
+		var b := to_local(blocker) - arm.position
+		want = Vector3(clampf(atan2(b.y, Vector2(b.x, b.z).length()), -0.3, 0.3) + sin(_t * 6.0) * 0.08, clampf(atan2(-b.x, -b.z), -1.2, 0.9), 0)
+	arm.rotation = arm.rotation.lerp(want, 1.0 - exp(-12.0 * delta))

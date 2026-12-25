@@ -14,8 +14,8 @@ extends Node
 ## 5478 positions; none is a dead end). The estate pushes into any gap that opens, so somebody has to hold it.
 ##
 ## Drivers (`TrafficCar.Mind`): passive does as told; careful only drives when all the way is clear; careless
-## comes late and goes too far; arrogant wants somebody holding another car, or a knock on the bonnet; aggressive
-## pushes on by itself, and backs only while another one is held.
+## is on his phone until somebody knocks on his window; arrogant moves once another one has made room; aggressive
+## creeps into any gap unless somebody stands in front of him. `JamDriver` shows who is who.
 
 const AT := "town_end"
 const LEN := 0.5                  ## Turning.STEP: m between two points of a line
@@ -26,13 +26,15 @@ const CHANCE := 0.4               ## and then only on some drives past
 const REMEMBER := 14.0            ## s a held driver waits after you turned away
 const REACH := 8.0              ## m from the nose within which a raised hand counts
 const SLOT := 33.0                ## m along the pickup's line where it is back behind the queue
-const TAP := 0.35                 ## s; E let go sooner than this means "come on"
+const Man := preload("res://scripts/world/JamDriver.gd")
+const FEW := ["lorry", "hatch", "estate"]      ## the first knot: calm, on his phone, pushy
 
 enum { NONE, ON, BACK }
 
 var traffic: Traffic
 var turning: Turning
 var cars: Array[Car] = []
+var few := false                  ## the small knot of three
 var on := false                   ## a knot stands there now
 var calm := false                 ## they sort it out by themselves
 var auto := false                 ## forms by itself. OFF until a test run has shown it solved (then: true)
@@ -74,10 +76,12 @@ class Car extends TrafficCar:
 	var clear_t := 0.0             ## s the whole way has been clear
 	var room_t := 0.0              ## s there has been a gap in front
 	var toot_in := 3.0
-	var arm: Node3D
+	var man: Man
+	var awake := false             ## the one on his phone: somebody knocked on his window
+	var gave := false              ## backed to make room
+	var blocker := Vector3.INF
 	var arm_t := 0.0
 	var arm_yes := false
-	var at_blocker: Node3D
 
 	func _build() -> void:
 		_paint = PAINT[paint_no]
@@ -100,22 +104,23 @@ class Car extends TrafficCar:
 			eye = Vector3(half_width + 0.04, 1.95, -body_half + 0.78)
 		elif kind == "van":
 			eye = Vector3(half_width + 0.02, 1.62, -body_half + 1.75)
-		var man := Node3D.new()
+		man = Man.new()
 		man.name = "Driver"
 		man.position = eye
+		man.build(mind, Color(0.86, 0.86, 0.88) if paint_no != 0 else Color(0.25, 0.25, 0.28))
 		add_child(man)
-		var skin := ToonMat.make(Color(0.80, 0.62, 0.48))
-		var dark := ToonMat.make(Color(0.12, 0.12, 0.13))
-		var coat := ToonMat.make(Color(0.86, 0.86, 0.88) if paint_no != 0 else Color(0.25, 0.25, 0.28))
-		man.add_child(Build.sphere(0.13, skin, Vector3(0.03, 0.10, 0), Vector3(1, 1.15, 1), "Face"))
-		man.add_child(Build.sphere(0.138, dark, Vector3(0.02, 0.15, 0.03), Vector3(1, 0.9, 1), "Hair"))
-		man.add_child(Build.box(Vector3(0.22, 0.16, 0.34), coat, Vector3(-0.04, -0.12, 0), Vector3.ZERO, "Shoulder"))
-		arm = Node3D.new()
-		arm.name = "Arm"
-		arm.position = Vector3(0.08, -0.08, -0.06)
-		man.add_child(arm)
-		arm.add_child(Build.box(Vector3(0.09, 0.09, 0.50), coat, Vector3(0, 0, -0.27), Vector3.ZERO, "Sleeve"))
-		arm.add_child(Build.sphere(0.065, skin, Vector3(0, 0, -0.56), Vector3.ONE, "Hand"))
+		if mind == Mind.AGGRESSIVE:      # his bumper has seen a few others
+			add_child(Build.box(Vector3(half_width * 1.7, 0.16, 0.10), ToonMat.make(Color(0.10, 0.10, 0.11)), Vector3(0.05, 0.36, -body_half - 0.05), Vector3(0, 4, 9), "BentBumper"))
+
+	## The pushy one's car rocks on its wheels and nudges forward: he can't wait.
+	func _position_on_road() -> void:
+		super()
+		if knot and mind == Mind.AGGRESSIVE and speed < 0.05 and order != BACK:
+			var t := float(Engine.get_physics_frames()) / 60.0
+			var k := maxf(0.0, sin(t * 4.2))
+			# from the line, not from global_basis: that still held the last rocking, and it added up until he stood on his tail
+			var h := (_line_point(_line, _line_s + body_half * 0.6) - _line_point(_line, _line_s - body_half * 0.6)).normalized()
+			global_transform = Transform3D(Basis.looking_at(h, Vector3.UP) * Basis(Vector3.RIGHT, 0.028 * k), _pos + _heading * 0.10 * k)
 
 	func _drive_spur(delta: float) -> void:
 		if knot:
@@ -216,6 +221,11 @@ func start_now() -> void:
 		if o.active and o.route == turning.road and (o._at == turning or absf(o.progress - float(turning.i)) < 40.0):
 			o.put_away(traffic.turnings["home"], 4.0)
 	for c in cars:
+		if few and not c.who in FEW:
+			continue
+		c.awake = false
+		c.gave = false
+		c.man.visible = true
 		c.knot = true
 		c.jam_hold = true
 		c.set_active(true)
@@ -243,6 +253,17 @@ func start_now() -> void:
 		c.set_meta("on_headbutt", _knock.bind(c))
 		c._position_on_road()
 		c.reset_physics_interpolation()
+	if few:                              # the pushy one right up against the side of the one on his phone
+		car("lorry")._line_s -= 1.0        # it stood 7 cm too close for the one on his phone to get out
+		car("lorry")._position_on_road()
+		car("lorry").reset_physics_interpolation()
+		var e := car("estate")
+		var h := _box(car("hatch"), car("hatch").start)
+		while e._line_s < e.start + 9.0 and gap_of(_box(e, e._line_s + 0.1), h) > 1.3:          # room for somebody to stand between
+			e._line_s += 0.1
+		e.back_to = e._line_s - 8.0
+		e._position_on_road()
+		e.reset_physics_interpolation()
 	print("[jam] a knot at %s" % AT)
 
 
@@ -261,8 +282,7 @@ func _store(c: Car) -> void:
 	turning.parked.erase(c)
 	if c._at != null:
 		c._at.parked.erase(c)
-		if c._at.moving == c:
-			c._at.moving = null
+		c._at.let_go(c)
 	c._heal()
 	c.wreck = TrafficCar.Wreck.NONE
 	c.spur = TrafficCar.Spur.NONE
@@ -337,11 +357,11 @@ func _physics_process(delta: float) -> void:
 	var hatch := car("hatch")
 	var lorry := car("lorry")
 	if hatch.knot and hatch._line_s < hatch.out_at - 5.0:
-		turning.moving = hatch
-	elif lorry.knot:
+		turning.leaving = hatch
+	elif turning.leaving == hatch:
+		turning.leaving = null
+	if lorry.knot:
 		turning.moving = lorry
-	elif turning.moving == hatch:
-		turning.moving = null
 	var near := cars[0]._anyone_within(120.0)
 	idle += delta if near else 0.0
 	stuck += delta if near else 0.0
@@ -351,7 +371,7 @@ func _physics_process(delta: float) -> void:
 	_step_t -= delta
 	if _step_t <= 0.0:
 		_step_t = 1.0
-		if calm or stuck > (STUCK if knotted() > 2 else 6.0):      # the last two work it out between them
+		if calm or not few and stuck > (STUCK if knotted() > 2 else 6.0):      # the last two work it out between them
 			_give_way()
 		_tidy()
 	_alone = 0.0 if near or cars[0]._anyone_within(700.0) else _alone + delta
@@ -390,7 +410,7 @@ func _mood(c: Car, delta: float) -> void:
 				c.held_by = null
 	var stop := c.speed < 0.05
 	c.arm_t = maxf(0.0, c.arm_t - delta)
-	_arm(c, delta)
+	_act(c, delta)
 	if not c._looked:
 		return
 	var dt := TrafficCar.LOOK_EVERY
@@ -398,6 +418,8 @@ func _mood(c: Car, delta: float) -> void:
 	c.clear_t = c.clear_t + dt if through else 0.0
 	var gap := _free(c, 1, 3.0, true)
 	c.room_t = c.room_t + dt if gap > 1.6 and stop else 0.0
+	if c.mind == TrafficCar.Mind.CARELESS and not c.awake and not calm:
+		return                            # sees and hears nothing
 	if stop and not through and c.arm_t <= 0.0:
 		c.toot_in -= dt
 		if c.toot_in <= 0.0 and c._anyone_within(90.0):
@@ -409,7 +431,7 @@ func _mood(c: Car, delta: float) -> void:
 	# a clear way out: sooner or later they see it themselves
 	var patience: float = {TrafficCar.Mind.PASSIVE: 14.0, TrafficCar.Mind.CAREFUL: 10.0, TrafficCar.Mind.CARELESS: 25.0,
 		TrafficCar.Mind.ARROGANT: 3.0, TrafficCar.Mind.AGGRESSIVE: 1.5}[c.mind]
-	if c._line_s > c.start + 4.0:
+	if c._line_s > c.start + 4.0 or c.awake:
 		patience = 1.5                    # once under way nobody needs telling
 	if c.clear_t > patience:
 		_go(c, ON)
@@ -435,8 +457,9 @@ func _go(c: Car, what: int) -> void:
 	c.late = 0.0
 	c.order = what
 	if what == BACK:
+		c.gave = true
 		c.until = c.back_to
-		if c.who != "pickup":
+		if c.who != "pickup" and not (few and c.who == "estate"):
 			c.until = maxf(c.back_to, c._line_s - (4.5 if c.mind == TrafficCar.Mind.CARELESS else 3.0))
 	elif what == ON and c.who == "pickup" and c._line_s < SLOT + 2.0:
 		# behind the queue he picks his way: back in if he can, else up the wrong side once more
@@ -458,7 +481,7 @@ func _drive(c: Car, delta: float) -> void:
 		c.gap_m = _free(c, way, 4.0, false)
 	var top := 0.0
 	if c.order == ON and (c.held_t <= 0.0 or calm):
-		top = 3.4 if c.clear_t > 0.0 else 1.9
+		top = 3.4 if c.clear_t > 0.0 else 0.6 if c.mind == TrafficCar.Mind.AGGRESSIVE else 1.9      # he creeps
 	elif c.order == BACK:
 		top = 2.8 if c.who == "pickup" else 1.6
 	if c.order != NONE and float(way) * c._way < 0.0 and c.speed > 0.05:
@@ -570,20 +593,30 @@ func _clear(c: Car) -> bool:
 	var to := _limit(c)
 	if to - c._line_s < 0.5:
 		return false
+	if few and c.who == "hatch" and _crowded(c):
+		return false
 	var others := _others(c, false)
+	var here := _box(c, c._line_s)
 	var s := c._line_s + 0.75
 	while s < to:
 		var b := _box(c, s)
 		for o in others:
-			if gap_of(b, o) < 0.25:
+			if gap_of(b, o) < 0.25 and not (few and gap_of(b, o) >= gap_of(here, o)):      # beside him already, he drives away from it
 				return false
 		s += 0.75
 	return true
 
 
+## With the pushy one at his door the one on his phone doesn't dare to move.
+func _crowded(c: Car) -> bool:
+	var e := car("estate")
+	return e.knot and c._line_s < c.start + 1.0 and gap_of(_box(c, c._line_s), box_of(e)) < 3.0
+
+
 ## Out of the knot: an ordinary car from here on.
 func _release(c: Car) -> void:
 	c.knot = false
+	c.man.visible = false                 # back in his seat (DriverHeads)
 	c.jam_hold = false
 	c.remove_meta("on_headbutt")
 	c.order = NONE
@@ -668,9 +701,11 @@ func _give_way() -> void:
 func _prompt(p: PlayerRig, c: Car) -> String:
 	if not c.knot or p.seat != null:
 		return ""
+	if at_window(p, c):
+		return "Knock on the window"
 	if c.to_local(p.global_position).z > -c.body_half + 1.9:
 		return ""                         # the driver doesn't see you there
-	return "Come on    (hold + mouse)  Back    [%s]  %s" % [p.dev.glyph("tag"), "Let go" if c.held_by == p else "Stop"]
+	return "Hold and move the mouse: signal"
 
 
 ## The car of the knot this player looks at, from as far as a raised hand counts.
@@ -704,6 +739,9 @@ func _wave_any(p: PlayerRig, c: TrafficCar, what: int) -> void:
 
 
 func _pressed(p: PlayerRig, c: TrafficCar) -> void:
+	if c is Car and at_window(p, c as Car):
+		_knock_window(p, c as Car)
+		return
 	_press[p] = [c, 0.0, ""]
 	given[p] = ""
 	p.guiding = c
@@ -748,30 +786,27 @@ func _guide_ends(p: PlayerRig) -> void:
 		p.guiding = null
 
 
-## A raised hand (PlayerRig, the tag key on a car of the knot). False: not one of those, or not in his sight.
-func stop_hand(p: PlayerRig, n: Node) -> bool:
-	var c := n as Car
-	if c == null or not c.knot or _prompt(p, c) == "":
+## The arrogant one moves once somebody else has made room for him.
+func _made_room(c: Car) -> bool:
+	return cars.any(func(o: Car) -> bool: return o != c and (o.gave or (o.active and not o.knot)))
+
+
+## At the open window of the one on his phone.
+func at_window(p: PlayerRig, c: Car) -> bool:
+	if c.mind != TrafficCar.Mind.CARELESS or c.awake or not c.knot or p.seat != null:
 		return false
+	var d := c.to_local(p.global_position)
+	return absf(d.x) > c.half_width - 0.1 and absf(d.x) < c.half_width + 2.2 and absf(d.z) < c.body_half + 0.3
+
+
+func _knock_window(p: PlayerRig, c: Car) -> void:
 	idle = 0.0
-	if c.held_by == p:
-		c.held_by = null
-		c.held_t = 0.0
-		_hand(p, "", null)
-		return true
-	c.held_by = p
-	c.held_t = REMEMBER if c.mind != TrafficCar.Mind.AGGRESSIVE else 6.0
-	c.next = NONE
-	c.late = 0.0
-	if c.order == ON:
-		c.order = NONE
-	_answer(c, true)
-	_hand(p, "stop", c)
-	return true
-
-
-func _other_held(c: Car) -> bool:
-	return cars.any(func(o: Car) -> bool: return o != c and o.knot and o.held_t > 0.0)
+	c.awake = true
+	c.man.startle()
+	c.arm_yes = true
+	c.arm_t = 1.8
+	Sfx.play3d("hit_metal", c.man.global_position, -2.0)
+	print("[jam] P%d knocks on the window of the %s" % [p.index + 1, c.who])
 
 
 func _wave(p: PlayerRig, c: Car, what: int) -> void:
@@ -779,14 +814,19 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 		return
 	idle = 0.0
 	_hand(p, "on" if what == ON else "back", c)
+	if c.mind == TrafficCar.Mind.CARELESS and not c.awake:
+		print("[jam] P%d waves the %s: he is on his phone" % [p.index + 1, c.who])
+		return
 	var yes := true
 	match c.mind:
 		TrafficCar.Mind.CAREFUL:
 			yes = _clear(c) if what == ON else _free(c, -1, 2.0, true) > 1.0
 		TrafficCar.Mind.ARROGANT:
-			yes = c.knocked > 0.0 or _other_held(c)
+			yes = c.knocked > 0.0 or _made_room(c)
 		TrafficCar.Mind.AGGRESSIVE:
-			yes = _clear(c) if what == ON else _other_held(c)
+			yes = _clear(c) or what == BACK
+		TrafficCar.Mind.CARELESS:
+			yes = what == BACK or not few or not _crowded(c)
 	print("[jam] P%d waves the %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
 	if not yes:
@@ -798,12 +838,7 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 		return
 	c.held_t = 0.0
 	c.held_by = null
-	if c.mind == TrafficCar.Mind.CARELESS:
-		c.next = what                     # was looking at his phone
-		c.late = 2.2
-		c.order = NONE
-	else:
-		_go(c, what)
+	_go(c, what)
 
 
 func _knock(p: PlayerRig, c: Car) -> void:
@@ -821,19 +856,29 @@ func _answer(c: Car, yes: bool) -> void:
 	c.arm_t = 1.6
 
 
-## The driver's arm: up for yes, shaking for no, else he points at whoever is in his way.
-func _arm(c: Car, delta: float) -> void:
-	if c.arm == null:
-		return
-	var want := Vector3(-1.15, 0.0, 0.0)          # hangs on the door
-	var now := float(Engine.get_physics_frames()) / 60.0
-	if c.arm_t > 0.0:
-		want = Vector3(1.35, 0.0, 0.0) if c.arm_yes else Vector3(0.5, -0.5 + sin(now * 16.0) * 0.5, 0.0)
-	elif c.speed > 0.05:
-		want = Vector3(-1.15, 0.0, 0.0)
-	elif c.mind == TrafficCar.Mind.AGGRESSIVE or c.mind == TrafficCar.Mind.ARROGANT:
-		want = Vector3(0.15 + maxf(0.0, sin(now * 5.0 + c.start)) * 0.35, 0.0, 0.0)     # "go on, then!"
-	c.arm.rotation = c.arm.rotation.lerp(want, 1.0 - exp(-12.0 * delta))
+## The driver acts out who he is, looks at the nearest player and points at whoever is in his way.
+func _act(c: Car, delta: float) -> void:
+	var at := Vector3.INF
+	for p in get_tree().get_nodes_in_group("player"):
+		var eye: Vector3 = (p as PlayerRig).head.global_position
+		if (p as PlayerRig).seat == null and eye.distance_to(c._pos) < 18.0 and (not at.is_finite() or eye.distance_to(c._pos) < at.distance_to(c._pos)):
+			at = eye
+	if c._looked:
+		c.blocker = _in_his_way(c)
+	c.man.tick(c, delta, at, c.blocker if c.speed < 0.05 else Vector3.INF, 0 if c.arm_t <= 0.0 else 1 if c.arm_yes else -1)
+
+
+func _in_his_way(c: Car) -> Vector3:
+	if few and c.who == "hatch" and _crowded(c):
+		return car("estate")._pos + Vector3.UP
+	var s := c._line_s + 0.5
+	while s < _limit(c):
+		var b := _box(c, s)
+		for o in TrafficCar._all:
+			if o != c and o.active and o.visible and o._pos.distance_squared_to(c._pos) < 900.0 and gap_of(b, box_of(o)) < 0.25:
+				return o._pos + Vector3.UP
+		s += 1.0
+	return Vector3.INF
 
 
 ## P's own arm: `kind` "on", "back", "stop" or "" for down.
@@ -884,7 +929,7 @@ func _hands_tick(delta: float) -> void:
 			continue
 		var what := sign_at(p.guide_cursor, knot)
 		_guide_ends(p)
-		_let_go(p, c, "on" if what == "" and float(e[1]) < TAP else what)
+		_let_go(p, c, what)                   # only held and moved: a tap says nothing (the user, 2026-12-25)
 	for p: PlayerRig in _hands.keys():
 		if not is_instance_valid(p):
 			_hands.erase(p)

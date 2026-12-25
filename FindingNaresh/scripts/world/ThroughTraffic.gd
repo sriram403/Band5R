@@ -199,12 +199,12 @@ func _close() -> void:
 	far.i -= shift
 	far.parked.clear()
 	far.moving = null
+	far.leaving = null
 
 
 func _leave(car: TrafficCar) -> void:
 	if car._at != null:
 		car._at.parked.erase(car)
-		if car._at.moving == car:
-			car._at.moving = null
+		car._at.let_go(car)
 	car._at = null
 	car.wreck = TrafficCar.Wreck.NONE

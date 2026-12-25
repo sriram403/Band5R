@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 25, 15.01 IST. Traffic demo: drivers you can read, the small knot of three at D, side roads two cars wide. The user plays it next (TrafficDemo.bat). Local commit, NOT pushed (ask).
+Details and open points: "The small knot" in notes/CHANGE_LEDGER.md.
+
 # LIVE STATUS Dec 25, 00.20 IST. Working on the traffic alone, in its own demo (TrafficDemo.bat). The user plays it first, then says what to change. Nothing in the traffic itself changed yet. Local commit, NOT pushed (ask).
 What it is, what was measured, suspects: "Traffic demo" in notes/CHANGE_LEDGER.md. Read the [yard] lines in appdata/FindingNaresh/logs after they play. List 11 is pushed (5928a04).
 

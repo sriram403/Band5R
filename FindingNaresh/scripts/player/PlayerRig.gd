@@ -528,10 +528,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_scan()
 		if dev.just_pressed("tag") and can_tag():
-			# to a driver stuck in the knot it is a raised hand
-			var tr := (current_target as TrafficCar).traffic if current_target is TrafficCar else null
-			if tr == null or tr.jam == null or not tr.jam.stop_hand(self, current_target):
-				tag_look()
+			tag_look()
 		var looking := can_zoom() and dev.held("zoom")
 		if looking:
 			# the wheel (pad RB / LB) turns the zoom, like the ring on real binoculars

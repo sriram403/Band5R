@@ -597,7 +597,7 @@ func _come_out() -> void:
 	direction = -1 if _at == ends[1] else 1
 	spur = Spur.LEAVING
 	_at.parked.erase(self)
-	_at.moving = self
+	_at.leaving = self
 	_line = _at.line(direction, false)
 	_line_s = 1.5 + body_half
 	_line_end = float(_line.size() - 1) * Turning.STEP - 5.0 * Route.SAMPLE_SPACING
@@ -629,8 +629,7 @@ func put_away(t: Turning, for_s: float) -> void:
 		nails.end()
 	if _at != null:
 		_at.parked.erase(self)
-		if _at.moving == self:
-			_at.moving = null
+		_at.let_go(self)
 	_at = t
 	_stop_backing()
 	direction = -1 if t == ends[1] else 1
@@ -655,8 +654,7 @@ func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
 	_fence_at = INF
 	if _at != null:
 		_at.parked.erase(self)
-		if _at.moving == self:
-			_at.moving = null
+		_at.let_go(self)
 	_at = null
 	_stop_backing()
 	set_stretch(a, z)
@@ -721,7 +719,7 @@ func _drive_spur(delta: float) -> void:
 				_show(false)
 				_heal()
 		# inside the dark shed it may turn round unless somebody is near
-		if rest <= 0.0 and _looked and _at.moving == null and (traffic == null or traffic.may_leave(_at, self)):
+		if rest <= 0.0 and _looked and _at.leaving == null and (traffic == null or traffic.may_leave(_at, self)):
 			var free := true
 			for c in _at.parked:
 				free = free and (c == self or not c.visible)
@@ -778,15 +776,14 @@ func _drive_spur(delta: float) -> void:
 			spur = Spur.AWAY
 			_blink = 0
 			rest = randf_range(REST.x, REST.y)
-			if _at.moving == self:
-				_at.moving = null
+			_at.let_go(self)
 			_at.parked.append(self)
 			direction = -1 if _at == ends[1] else 1
 			_turn_at = -1.0
 	elif _line_s >= _line_end - 0.01:
 		# in its own lane, straight on from where it is
 		spur = Spur.NONE
-		_at.moving = null
+		_at.let_go(self)
 		_blink = 0
 		_turn_at = -1.0
 		progress = float(_at.i + direction * (Turning.LEAD - 0))
@@ -1972,7 +1969,7 @@ func wave_prompt(p: PlayerRig) -> String:
 	if p.seat != null or not active or not visible or speed > 1.5 or wreck != Wreck.NONE or spur == Spur.AWAY \
 			or (nails != null and nails.wheel) or to_local(p.global_position).z > body_half:
 		return ""
-	return "Come on    (hold + mouse)  Signs"
+	return "Hold and move the mouse: signal"
 
 
 ## A player's hand: every driver does it at the first wave (the user, 2026-12-24). False: no room just now; it says so

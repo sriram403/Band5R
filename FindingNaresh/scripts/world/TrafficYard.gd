@@ -74,6 +74,7 @@ static func open(b: LevelBuilder, s: Site) -> TrafficYard:
 	y.traffic = Traffic.build(b.world, b.network, TABLE, s)
 	y.traffic.flow = false        # nobody is moved about: what you see is what they do
 	b.traffic = y.traffic
+	y.traffic.jam.few = true
 	y._signs()
 	y._desk()
 	y._number()
@@ -249,14 +250,14 @@ func says(c: TrafficCar) -> String:
 	if c.speed < 0.2 and c._mouth() != null:
 		var t := c._mouth()
 		if absf(c.progress - float(t.i)) < 14.0:
-			return "wants into %s, " % LETTER[t.key] + (_who(t.moving) + " is in there" if t.moving != null and not t.lets_in(c) else "waits for a gap")
+			return "wants into %s, " % LETTER[t.key] + (_who(t.moving) + " is in there" if not t.lets_in(c) else "waits for a gap")
 	return "to " + _to(c)
 
 
 func _process(_delta: float) -> void:
 	for c: TrafficCar in labels:
 		var l: Label3D = labels[c]
-		l.visible = names_on and c.active and c.visible
+		l.visible = names_on and c.active and c.visible and c.get("knot") != true      # who they are is to be seen, not read
 		if l.visible:
 			l.global_position = c.global_position + Vector3.UP * (3.9 if c.body_half > 2.6 else 2.6)
 
