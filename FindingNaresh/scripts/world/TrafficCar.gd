@@ -3123,7 +3123,7 @@ func _show_blinkers(delta: float) -> void:
 		_mute = mind >= Mind.ARROGANT and randf() < no_signal
 	_blink_was = _blink
 	var lit := _blink_t < 0.38
-	var hazards := is_stuck() and not CarTalk.turns_off(self)      # one for a side road shows which way
+	var hazards := (is_stuck() and not CarTalk.turns_off(self)) or Thanks.flashes(self)      # one for a side road shows which way
 	_mute = _mute and not is_stuck()
 	for k in _blinks.size():
 		var on := lit and (_blink == 3 or hazards or (not _mute and ((_blink == 1 and k < 2) or (_blink == 2 and k >= 2))))
