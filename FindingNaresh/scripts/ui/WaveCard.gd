@@ -27,10 +27,13 @@ func _init() -> void:
 func tick(delta: float) -> void:
 	_t = maxf(0.0, _t - delta)
 	var c := player.current_target as TrafficCar if is_instance_valid(player.current_target) else null
-	if c != null and (player.prompt_text == "" or player.prompt_text.begins_with("Knock")):
-		c = null
 	var jam := get_tree().get_first_node_in_group("jam") as JunctionJam
 	var now: Array = jam._press.get(player, []) if jam != null else []
+	if c != null and (player.prompt_text == "" or c is JunctionJam.Car and jam.at_window(player, c)):
+		c = null
+	if now.is_empty() and jam != null and jam.by_phone_man(player):
+		_t = 0.0                             # close to the one on his phone nothing lingers: first he has to look up
+		_held = false
 	if not now.is_empty() and is_instance_valid(now[0]):
 		c = now[0]
 		chosen = now[2]

@@ -27,6 +27,7 @@ const REMEMBER := 14.0            ## s a held driver waits after you turned away
 const REACH := 8.0              ## m from the nose within which a raised hand counts
 const SLOT := 33.0                ## m along the pickup's line where it is back behind the queue
 const Man := preload("res://scripts/world/JamDriver.gd")
+const Talk := preload("res://scripts/world/JamTalk.gd")
 const FEW := ["lorry", "hatch", "estate"]      ## the first knot: calm, on his phone, pushy
 
 enum { NONE, ON, BACK }
@@ -50,10 +51,17 @@ var given := {}                   ## player -> the last sign given (WaveCard)
 const SIGN_FROM := 34.0           ## px the mouse goes before it means a sign
 var _hands := {}                  ## player -> {"arm", "t", "kind", "car"}
 var _step_t := 0.0
+const HEARD := 25.0               ## m within which a player on foot reads what they say
+const PHONE_NEAR := 3.6           ## m from his window: close to the one on his phone
+var _signed: Car                  ## the one last signalled: he always answers
+var _signed_t := 0.0
+var _talk_t := 0.0
+var _last_said: Car
 
 
 ## One of the five. Once out of the knot it is an ordinary car until nobody sees it.
 class Car extends TrafficCar:
+	static var lamp_mat: StandardMaterial3D
 	var jam: JunctionJam
 	var knot := false
 	var kind := "hatch"
@@ -82,6 +90,22 @@ class Car extends TrafficCar:
 	var blocker := Vector3.INF
 	var arm_t := 0.0
 	var arm_yes := false
+	var holder: Node3D             ## who is in his way: a car or the van
+	var say_next := ""             ## what he says after this (JamTalk)
+	var about := ""                ## what he spoke of last
+	var said := {}                 ## about what -> his last words on it
+	var turns := 0
+	var said_t := 0.0              ## s his own words still stand: the others' turn does not wipe them
+
+	## In the knot only the side he wants to go blinks: never all four, never forgotten.
+	func is_stuck() -> bool:
+		return not knot and super()
+
+	func _show_blinkers(delta: float) -> void:
+		if knot:
+			_mute = false
+			_blink_was = _blink
+		super(delta)
 
 	func _build() -> void:
 		_paint = PAINT[paint_no]
@@ -109,6 +133,13 @@ class Car extends TrafficCar:
 		man.position = eye
 		man.build(mind, Color(0.86, 0.86, 0.88) if paint_no != 0 else Color(0.25, 0.25, 0.28))
 		add_child(man)
+		if lamp_mat == null:             # which way he wants to go is read from these: big and bright
+			lamp_mat = StandardMaterial3D.new()
+			lamp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			lamp_mat.albedo_color = Color(1.0, 0.45, 0.0)
+		for b in _blinks:
+			b.material_override = lamp_mat
+			b.scale = Vector3(2.2, 1.5, 2.2)
 		if mind == Mind.AGGRESSIVE:      # his bumper has seen a few others
 			add_child(Build.box(Vector3(half_width * 1.7, 0.16, 0.10), ToonMat.make(Color(0.10, 0.10, 0.11)), Vector3(0.05, 0.36, -body_half - 0.05), Vector3(0, 4, 9), "BentBumper"))
 			add_child(EngineNote.new())
@@ -253,6 +284,11 @@ func start_now() -> void:
 		c.clear_t = 0.0
 		c.room_t = 0.0
 		c.arm_t = 0.0
+		c.holder = null
+		c.say_next = ""
+		c.said_t = 0.0
+		c._blink = 0
+		c._blink = wants(c)
 		c.toot_in = randf_range(0.5, 5.0)
 		c._touch_t = 0.0
 		c._turn = -1.0
@@ -286,6 +322,9 @@ func clear_away() -> void:
 
 func _store(c: Car) -> void:
 	c.knot = false
+	CarBubble.hush(c)
+	if _signed == c:
+		_signed = null
 	c.jam_hold = false
 	turning.parked.erase(c)
 	if c._at != null:
@@ -361,6 +400,7 @@ func _physics_process(delta: float) -> void:
 	for c in cars:
 		if c.knot:
 			_mood(c, delta)
+	_talk(delta)
 	# the side road is taken by whoever is in its mouth
 	var hatch := car("hatch")
 	var lorry := car("lorry")
@@ -443,8 +483,10 @@ func _mood(c: Car, delta: float) -> void:
 		patience = 1.5                    # once under way nobody needs telling
 	if c.clear_t > patience:
 		_go(c, ON)
+		_speak(c, "going")
 	elif c.mind == TrafficCar.Mind.AGGRESSIVE and c.room_t > 4.0:
 		_go(c, ON)                        # into any gap, and closes the knot again
+		_speak(c, "gap")
 		c.honk()
 	elif c.mind == TrafficCar.Mind.ARROGANT and c._line_s < c.start - 6.0 and c.room_t > 10.0 and not _faces_hatch():
 		_go(c, ON)                        # he waited long enough behind the others
@@ -516,9 +558,18 @@ func _drive(c: Car, delta: float) -> void:
 	var i := turning.i
 	c.progress = clampf(float(i) + (c._pos - c.route.point(i)).dot(c.route.forward(i)) / Route.SAMPLE_SPACING, 0.0, float(c.route.point_count() - 2))
 	c._slope = clampf(c._heading.signed_angle_to((c._line_point(c._line, c._line_s + 3.0) - c._line_point(c._line, c._line_s)).normalized(), Vector3.UP) * 1.6, -0.8, 0.8)
-	c._blink = {"lorry": 1, "hatch": 2, "pickup": 2 if c.merging else 0}.get(c.who, 0)
+	c._blink = 2 if c.merging else wants(c)
 	if c._line_s >= c.out_at:
 		_release(c)
+
+
+## Where his line goes from here, as an indicator: 1 right, 2 left, 0 straight on.
+func wants(c: Car) -> int:
+	var now: Vector2 = _box(c, c._line_s)[1]
+	var then: Vector2 = _box(c, float(c._line.size() - 1) * LEN - c.body_half)[1]
+	var a := rad_to_deg(now.angle_to(then))         # x east, z south: more is to the right
+	var from := 12.0 if c._blink in [1, 2] else 25.0      # once on it stays on until he is nearly round
+	return 1 if a > from else 2 if a < -from else 0
 
 
 ## As far as it may go on: the hatch leaves room for the pickup to come in in front of it.
@@ -632,6 +683,8 @@ func _release(c: Car) -> void:
 	c._way = 1.0
 	c._slope = 0.0
 	print("[jam] %s is out" % c.who)
+	c.say_next = ""
+	_speak(c, "thanks", 4.0)
 	if knotted() == 0:
 		c._toot_t = 0.0
 		c.honk()                          # thank you
@@ -710,7 +763,9 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 	if not c.knot or p.seat != null:
 		return ""
 	if at_window(p, c):
-		return "Knock on the window"
+		return "Get his attention"
+	if _phone_man_before(p) != null or (c.awake and c.say_next != ""):
+		return ""                         # he comes first; and just woken he says sorry before he looks for signs
 	if c.to_local(p.global_position).z > -c.body_half + 1.9:
 		return ""                         # the driver doesn't see you there
 	return "Hold and move the mouse: signal"
@@ -720,6 +775,9 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 ## Any other car or truck that stands in the road takes a wave too (TrafficCar.wave).
 func waved_at(p: PlayerRig) -> TrafficCar:
 	var from := p.head.global_position
+	var man := _phone_man_before(p)
+	if man != null:
+		return man
 	var q := PhysicsRayQueryParameters3D.create(from, from - p.head.global_basis.z * REACH, 1 | 4 | 8, [p.get_rid()])
 	var c := p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as TrafficCar
 	if c == null:                    # straight ahead goes over the roof of a low car: a little lower then
@@ -799,12 +857,24 @@ func _made_room(c: Car) -> bool:
 	return cars.any(func(o: Car) -> bool: return o != c and (o.gave or (o.active and not o.knot)))
 
 
-## At the open window of the one on his phone.
+## Close to the one on his phone: round either front window, as far as the corners of the bonnet.
 func at_window(p: PlayerRig, c: Car) -> bool:
 	if c.mind != TrafficCar.Mind.CARELESS or c.awake or not c.knot or p.seat != null:
 		return false
 	var d := c.to_local(p.global_position)
-	return absf(d.x) > c.half_width - 0.1 and absf(d.x) < c.half_width + 2.2 and absf(d.z) < c.body_half + 0.3
+	return Vector2(absf(d.x) - c.half_width, d.z).length() < PHONE_NEAR and absf(d.y) < 2.5
+
+
+## The one on his phone, close by and roughly looked at (also past the nose of the next car); null: not so.
+func _phone_man_before(p: PlayerRig) -> Car:
+	for c in cars:
+		if at_window(p, c) and (-p.head.global_basis.z).angle_to(c.man.global_position - p.head.global_position) < deg_to_rad(30.0):
+			return c
+	return null
+
+
+func by_phone_man(p: PlayerRig) -> bool:
+	return cars.any(func(c: Car) -> bool: return at_window(p, c))
 
 
 func _knock_window(p: PlayerRig, c: Car) -> void:
@@ -813,6 +883,10 @@ func _knock_window(p: PlayerRig, c: Car) -> void:
 	c.man.startle()
 	c.arm_yes = true
 	c.arm_t = 1.8
+	c.clear_t = -8.0                      # nobody in his way already: he still waits a moment for your sign
+	_heed(c)
+	_speak(c, "sorry", 2.4)
+	c.say_next = "want"
 	Sfx.play3d("hit_metal", c.man.global_position, -2.0)
 	print("[jam] P%d knocks on the window of the %s" % [p.index + 1, c.who])
 
@@ -822,7 +896,9 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 		return
 	idle = 0.0
 	_hand(p, "on" if what == ON else "back", c)
+	_heed(c)
 	if c.mind == TrafficCar.Mind.CARELESS and not c.awake:
+		_speak(c, "asleep", 2.0)    # not a word for you
 		print("[jam] P%d waves the %s: he is on his phone" % [p.index + 1, c.who])
 		return
 	var yes := true
@@ -837,6 +913,9 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 			yes = what == BACK or not few or not _crowded(c)
 	print("[jam] P%d waves the %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
+	c.say_next = ""
+	_speak(c, _reply(c, what, yes))
+	c.clear_t = maxf(c.clear_t, 0.0)
 	if not yes:
 		c._toot_t = 0.0
 		c.honk()
@@ -854,6 +933,8 @@ func _knock(p: PlayerRig, c: Car) -> void:
 	Sfx.play3d("hit_metal", _nose(c) + Vector3.UP, 2.0)
 	ButtFx.impact(p.head.global_position - p.head.global_basis.z * 0.9, true, "KNOCK")
 	c.knocked = 12.0
+	if c.awake or c.mind != TrafficCar.Mind.CARELESS:
+		_speak(c, "bump", 2.5)
 	_answer(c, c.mind == TrafficCar.Mind.ARROGANT)
 	c._toot_t = 0.0
 	c.honk()
@@ -872,21 +953,158 @@ func _act(c: Car, delta: float) -> void:
 		if (p as PlayerRig).seat == null and eye.distance_to(c._pos) < 18.0 and (not at.is_finite() or eye.distance_to(c._pos) < at.distance_to(c._pos)):
 			at = eye
 	if c._looked:
-		c.blocker = _in_his_way(c)
+		c.holder = _in_his_way(c)
+		c.blocker = box_mid(c.holder) if c.holder != null else Vector3.INF
 	c.man.tick(c, delta, at, c.blocker if c.speed < 0.05 else Vector3.INF, 0 if c.arm_t <= 0.0 else 1 if c.arm_yes else -1)
 
 
-func _in_his_way(c: Car) -> Vector3:
+static func box_mid(n: Node3D) -> Vector3:
+	return ((n as TrafficCar)._pos if n is TrafficCar else n.global_position) + Vector3.UP
+
+
+## The first car (or the van) that keeps him from getting out, by the same measure as `_clear`; null: nobody.
+func _in_his_way(c: Car) -> Node3D:
 	if few and c.who == "hatch" and _crowded(c):
-		return car("estate")._pos + Vector3.UP
-	var s := c._line_s + 0.5
+		return car("estate")
+	var near: Array[Node3D] = []
+	for o in TrafficCar._all:
+		if o != c and o.active and o.visible and o._pos.distance_squared_to(c._pos) < 900.0:
+			near.append(o)
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van != null and van.global_position.distance_squared_to(c._pos) < 900.0:
+		near.append(van)
+	var boxes := near.map(func(n: Node3D) -> Array: return box_of(n))
+	var here := _box(c, c._line_s)
+	var s := c._line_s + 0.75
 	while s < _limit(c):
 		var b := _box(c, s)
-		for o in TrafficCar._all:
-			if o != c and o.active and o.visible and o._pos.distance_squared_to(c._pos) < 900.0 and gap_of(b, box_of(o)) < 0.25:
-				return o._pos + Vector3.UP
-		s += 1.0
-	return Vector3.INF
+		for k in near.size():
+			var g := gap_of(b, boxes[k])
+			if g < 0.25 and not (few and g >= gap_of(here, boxes[k])):
+				return near[k]
+		s += 0.75
+	return null
+
+
+# --- what they say (the user, 2026-12-25: "clear whether they gonna move, what's blocking them")
+
+## The one just signalled: his words come first for a while.
+func _heed(c: Car) -> void:
+	_signed = c
+	_signed_t = 12.0
+
+
+## m to the nearest player on foot.
+func _ear(c: Car) -> float:
+	var best := INF
+	for p in get_tree().get_nodes_in_group("player"):
+		if (p as PlayerRig).seat == null:
+			best = minf(best, (p as Node3D).global_position.distance_to(c._pos))
+	return best
+
+
+## Over his car now. At most two at once: he and the one last signalled.
+## `about`: a key of JamTalk.LINES; he puts it in his own words.
+func _speak(c: Car, about: String, secs := 3.5) -> void:
+	if about == "" or _ear(c) > HEARD:
+		return
+	var words := Talk.line(c.mind, about, looks(c.holder) if c.holder != null else "",
+		["go straight on", "turn right", "turn left"][wants(c)], c.said.get(about, ""))
+	c.said[about] = words
+	c.about = about
+	for o in cars:
+		if o != c and o != _signed:
+			CarBubble.hush(o)
+	CarBubble.say(c, words, secs)
+	c.said_t = secs
+	_last_said = c
+	_talk_t = maxf(_talk_t, secs + 0.5)
+
+
+## The nearest two take turns; the one last signalled keeps telling how it stands with him.
+func _talk(delta: float) -> void:
+	_signed_t -= delta
+	_talk_t -= delta
+	for c in cars:
+		c.said_t -= delta
+		if c.said_t <= 0.0 and c.say_next != "" and c.knot:
+			var then := c.say_next
+			c.say_next = ""
+			_speak(c, then)
+	if _signed != null and _signed_t > 0.0 and _signed.knot and _signed.said_t <= -0.3:
+		_speak(_signed, _state(_signed), 3.0)
+	if _talk_t > 0.0:
+		return
+	_talk_t = 0.5
+	var next: Array[Car] = []
+	for c in cars:
+		if c.knot and c.said_t <= 0.0 and _ear(c) < HEARD:
+			next.append(c)
+	next.sort_custom(func(a: Car, b: Car) -> bool: return _ear(a) < _ear(b))
+	next.resize(mini(next.size(), 2))
+	if next.size() > 1 and next[0] == _last_said:
+		next.reverse()
+	for c in next:
+		var about := _state(c)
+		if about == "blocked":
+			c.turns += 1
+			about = "want" if c.turns % 3 == 0 else about      # now and then where he wants to go
+		if about != "":
+			_speak(c, about)
+			return
+
+
+## A car in words you can check with your eyes.
+static func looks(o: Node3D) -> String:
+	if o is Camper:
+		return "your van"
+	var c := o as TrafficCar
+	var kind: String = (c as Car).kind if c is Car else c._kind()
+	if kind in ["truck", "tanker", "tractor"] or c is Lorry:
+		return "the tractor" if kind == "tractor" else "the truck"
+	var v := c._paint.v
+	return "the %s %s" % ["white" if v > 0.85 else "light grey" if v > 0.5 else "grey" if v > 0.3 else "black",
+		kind if kind in ["van", "pickup"] else "car"]
+
+
+## Somebody on foot right before him.
+func _person_ahead(c: Car) -> bool:
+	for p in get_tree().get_nodes_in_group("player"):
+		if (p as PlayerRig).seat != null or (p as Node3D).global_position.distance_to(c._pos) > 8.0:
+			continue
+		for m: float in [0.8, 1.6, 2.4]:
+			if gap_of(_box(c, c._line_s + m), box_of(p)) < 0.3:
+				return true
+	return false
+
+
+## How it stands with him now, as a key of JamTalk.LINES; "": nothing to tell.
+func _state(c: Car) -> String:
+	if c.mind == TrafficCar.Mind.CARELESS and not c.awake:
+		return "asleep"
+	if c.speed > 0.05:
+		return "backing" if c.order == BACK else "going"
+	if c.holder != null:
+		return "close" if few and c.who == "hatch" and _crowded(c) else "blocked"
+	if _person_ahead(c):
+		return "person" if c.order == ON else "aside"
+	return "clear" if _clear(c) else ""
+
+
+## His answer to a sign.
+func _reply(c: Car, what: int, yes: bool) -> String:
+	c.holder = _in_his_way(c)
+	if what == BACK:
+		if c._line_s - c.back_to < 0.6:
+			return "back_end"
+		if _free(c, -1, 2.0, true) < 0.6:
+			return "no_room"
+		return "backing" if yes else "refuse"
+	if c.holder == null:
+		return "going" if yes else "refuse"
+	if few and c.who == "hatch" and _crowded(c):
+		return "close"
+	return "little" if yes else "blocked"
 
 
 ## P's own arm: `kind` "on", "back", "stop" or "" for down.
