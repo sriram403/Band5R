@@ -157,6 +157,22 @@ const LINES := {
 		M.ARROGANT: ["Oh shit. I'm gone.", "It looked like that before.", "It's an old van anyway.", "They stopped for no reason. Not my fault."],
 		M.AGGRESSIVE: ["OH SHIT, THEIR VAN! GO! GO!", "WHY WAS IT FUCKING THERE?!", "NOT MY FAULT! NOT MY FAULT!", "SHIT! JUST DRIVE!"],
 	},
+	# a snowball hit his car (SnowYard, P2's home)
+	"snowball": {
+		M.PASSIVE: ["Haha! Good throw!", "Hey! I had just washed that!", "OK, you got me!", "I used to do that too!"],
+		M.CAREFUL: ["What was that?! What was that?!", "Something hit the car!", "Oh God, is it hailing?", "Please don't throw things at cars!"],
+		M.CARELESS: ["huh, it's snowing", "did a bird just hit me", "what was that thud", "lol, snowball"],
+		M.ARROGANT: ["That's going on your bill.", "Very funny. How old are you?", "Do you know what this paint costs?", "I know where you live. It's right there."],
+		M.AGGRESSIVE: ["WHO THREW THAT?!", "DO THAT AGAIN! I DARE YOU!", "I'LL PUT YOU IN THAT SNOW!", "MY CAR! MY FUCKING CAR!"],
+	},
+	# ... and further on he meets the players' van
+	"snowed": {
+		M.PASSIVE: ["Watch out, somebody's throwing snowballs!", "They got me with a snowball! Haha!", "Good aim, whoever lives up there!"],
+		M.CAREFUL: ["Be careful! They throw things up there!", "Is there still snow on my car?", "Somebody attacked me with a snowball!"],
+		M.CARELESS: ["is there something on my car", "some kid got me with a snowball", "why is there snow on only my car"],
+		M.ARROGANT: ["Somebody up there needs a job.", "Snowballs. At my car. Unbelievable.", "If that's a friend of yours, you're paying."],
+		M.AGGRESSIVE: ["SOME IDIOT IS THROWING SNOWBALLS!", "WHO THROWS SNOWBALLS AT A FUCKING CAR?!", "IS THAT YOUR FRIEND WITH THE SNOWBALLS?!"],
+	},
 	# he runs and the players come after him
 	"chased": {
 		M.ARROGANT: ["Are they following me?", "Stop following me.", "It was one little bump. Go home.", "Leave me alone or I'm calling the police."],
@@ -186,6 +202,7 @@ const AGAIN := {
 	"honked": ["I heard you the first time.", "I said sorry!", "yeah, hi", "Yes. We all heard it.", "SHUT THE FUCK UP!"],
 	"touched": ["Hey, you hit me again!", "You did it again!", "ow. again", "That's twice now. You're paying.", "AGAIN?! ARE YOU SERIOUS?!"],
 	"crashed": ["Oh no, not again. Are you OK?", "Why does this keep happening?", "again??", "Again? Are you doing this on purpose?", "AGAIN?! WHAT IS YOUR PROBLEM?!"],
+	"snowball": ["Haha! Again?", "Again! They did it again!", "snowing again", "That's twice. I'm counting.", "AGAIN?! ARE YOU FUCKING KIDDING ME?!"],
 	"passes": ["Still walking? Take care!", "They're still out here.", "same person again", "You're still here?", "YOU'RE STILL HERE?!"],
 	"odd": ["You're still {do}?", "They're still {do}...", "still {do} lol", "Still {do}. Wow.", "YOU'RE STILL {do}?!"],
 	"in_road": ["You're on the road again!", "Please, not the road again!", "on the road again, dude", "Off the road. Again.", "GET OFF THE FUCKING ROAD! AGAIN!"],
