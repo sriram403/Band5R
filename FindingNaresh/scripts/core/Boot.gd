@@ -1190,7 +1190,9 @@ func _open_sides(from: String, then := Callable()) -> void:
 		else:
 			last[SidePick.KEYS] = kbm_owner if keyboard_shared() else i
 	var pads := _pads()
-	sides = SidePick.new(pads, last, settings.wheel_for - 1)
+	# on a shared keyboard the wheel is with whoever is at it (_attach_wheel)
+	var wheel_at := kbm_owner if keyboard_shared() and settings.wheel_for > 0 else settings.wheel_for - 1
+	sides = SidePick.new(pads, last, wheel_at)
 	for id in pads:
 		sides.stick(id, Input.get_joy_axis(id, JOY_AXIS_LEFT_X))      # one pushed already is no press
 	sides.wheel_turned(settings.wheel.steer())
@@ -2073,6 +2075,10 @@ func _toggle_pause() -> void:
 	get_tree().paused = paused
 	if not paused:
 		pause_note = ""
+		if not has_node("NetCoop") and not Plant.on("swap_press"):      # online NetCoop._watch_focus does it
+			for d in devices:
+				if d.active:
+					d.take_over()        # the A, E or Enter that picked Resume or said ready does nothing in the game
 	menu = "pause" if paused else ""
 	menu_sel = 0
 	_refresh_overlay()

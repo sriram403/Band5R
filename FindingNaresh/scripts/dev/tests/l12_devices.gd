@@ -32,6 +32,7 @@ func run(t: PlayTest) -> void:
 	await _alone()
 	await _swapped()
 	await _held()
+	await _same_and_resume()
 	await _two_pads()
 	await _lost()
 	await _wheel()
@@ -253,6 +254,63 @@ func _held() -> void:
 	await pt.physics_frames(3)
 
 
+## The press that ends the pause does nothing in the game, for a player whose device stays too.
+func _same_and_resume() -> void:
+	var had := b.devices.duplicate()
+	await _open()
+	await _press(0, JOY_BUTTON_A)
+	pt.key(KEY_ENTER, true)
+	var acted := await _acted()
+	pt.key(KEY_ENTER, false)
+	_playing([KEYS, 0], "both keep what they had")
+	pt.check(b.devices[0] == had[0] and b.devices[1] == had[1], "the same devices")
+	pt.check(acted == "", "Enter that said ready does nothing in the game ('%s')" % acted)
+	await _open()
+	await pt.tap(KEY_ENTER)
+	_button(0, JOY_BUTTON_A, true)
+	acted = await _acted()
+	_button(0, JOY_BUTTON_A, false)
+	pt.check(not b.paused and acted == "", "nor does the controller's A ('%s')" % acted)
+	# Resume, by each key that picks it; player 1 sits in the van, where E would get them out
+	await pt.seat_p1_driver()
+	for k: Key in [KEY_E, KEY_SPACE, KEY_ENTER]:
+		await _to_resume()
+		pt.key(k, true)
+		acted = await _acted()
+		pt.key(k, false)
+		pt.check(not b.paused and acted == "", "Resume by %s does nothing else ('%s')" % [OS.get_keycode_string(k), acted])
+		await pt.physics_frames(4)
+	pt.check(pt.p1().seat != null, "player 1 still sits")
+	await _to_resume()
+	_button(0, JOY_BUTTON_A, true)
+	acted = await _acted()
+	_button(0, JOY_BUTTON_A, false)
+	pt.check(not b.paused and acted == "", "Resume by the controller's A does nothing else ('%s')" % acted)
+	await pt.physics_frames(4)
+	await pt.tap(KEY_E)
+	await pt.physics_frames(5)
+	pt.check(pt.p1().seat == null, "pressed anew, E gets out")
+
+
+func _to_resume() -> void:
+	await pt.tap(KEY_ESCAPE)
+	if not b.paused:
+		await pt.tap(KEY_ESCAPE)
+	pt.check(b.menu == "pause" and b._menu_items()[b.menu_sel] == "Resume", "paused, on Resume")
+
+
+## The actions somebody freshly pressed in the next ticks.
+func _acted() -> String:
+	var out := ""
+	for i in 6:
+		await pt.get_tree().physics_frame
+		for d: InputDevice in b.devices:
+			for a: String in ["jump", "interact", "handbrake", "menu_ok", "phone_ok", "nav_swing"]:
+				if d.just_pressed(a):
+					out += a + " "
+	return out
+
+
 func _two_pads() -> void:
 	b._on_joy_changed(1, true)
 	await _open()
@@ -341,6 +399,19 @@ func _wheel() -> void:
 	_axis(W, 1, 1.0)
 	pt.check(b.devices[1].throttle() == 1.0 and b.devices[0].throttle() == 0.0, "its gas is player 2's only")
 	_axis(W, 1, -1.0)
+	# one keyboard for both: the wheel is with whoever TAB chose, whatever number is saved
+	b.settings.wheel_for = 1
+	b.settings.controls = 3
+	b._use_devices(3)
+	b._set_layout(Boot.Layout.SOLO)
+	if b.kbm_owner == 0:
+		await pt.tap(KEY_TAB)
+	await _open()
+	pt.check(b.sides.wheel_side == 1 and b.sides.wheel_with == KEYS, "after TAB the page shows the wheel with player 2, at the keyboard (%d)" % b.sides.wheel_side)
+	await pt.tap(KEY_ENTER)
+	await _press(0, JOY_BUTTON_A)
+	_playing([0, KEYS], "a controller joins on the left")
+	pt.check(b.devices[1].wheel == w and b.devices[0].wheel == null, "the wheel stays with the one at the keyboard")
 	b.settings.wheel_for = 0
 	b.settings.wheel = WheelInput.new()
 	b._attach_wheel()
