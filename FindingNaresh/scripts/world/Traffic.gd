@@ -71,6 +71,7 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
 	JunctionJam.open(t)
+	t.add_child(CarTalk.new())
 	return t
 
 

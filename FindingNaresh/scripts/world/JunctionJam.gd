@@ -111,6 +111,7 @@ class Car extends TrafficCar:
 		add_child(man)
 		if mind == Mind.AGGRESSIVE:      # his bumper has seen a few others
 			add_child(Build.box(Vector3(half_width * 1.7, 0.16, 0.10), ToonMat.make(Color(0.10, 0.10, 0.11)), Vector3(0.05, 0.36, -body_half - 0.05), Vector3(0, 4, 9), "BentBumper"))
+			add_child(EngineNote.new())
 
 	## The pushy one's car rocks on its wheels and nudges forward: he can't wait.
 	func _position_on_road() -> void:
