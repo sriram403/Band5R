@@ -85,7 +85,7 @@ func refresh() -> void:
 	_rows.clear()
 	var h := get_viewport_rect().size.y
 	# in Settings the game beside the page stays undimmed: every change is seen as it is made
-	_dim.visible = (boot.started or boot.menu == "lobby") and boot.menu != "settings"
+	_dim.visible = (boot.started or boot.menu == "lobby") and not boot.menu in ["settings", "wheel", "wheel_setup"]
 	var wide := 560.0
 	match String(boot.menu):
 		"title": _title()
@@ -98,6 +98,12 @@ func refresh() -> void:
 		"settings":
 			wide = 800.0
 			_settings()
+		"wheel":
+			wide = 800.0
+			_wheel()
+		"wheel_setup":
+			wide = 800.0
+			_wheel_setup()
 		"controls":
 			wide = 1330.0
 			_controls()
@@ -179,12 +185,17 @@ func _title() -> void:
 	START.words(_page)
 	_entries(boot._menu_items(), 350)
 	# who plays with what
-	var pad: bool = boot.devices.size() > 1 and boot.devices[1].kind == InputDevice.Kind.PAD
 	_text("Player 1", Vector2(74, h - 160), 17, FAINT)
-	_text("Keyboard and mouse", Vector2(168, h - 160), 17, PALE)
+	_text(_plays_with(0), Vector2(168, h - 160), 17, PALE)
 	_text("Player 2", Vector2(74, h - 132), 17, FAINT)
-	_text("Controller" if pad else "Plug in a controller, or press TAB to swap", Vector2(168, h - 132), 17, PALE)
+	_text(_plays_with(1), Vector2(168, h - 132), 17, PALE)
 	_foot("Up / Down  choose      Enter / A  select")
+
+
+func _plays_with(i: int) -> String:
+	if i == 1 and (boot.devices.size() < 2 or boot.keyboard_shared()):
+		return "Plug in a controller, or press TAB to swap"
+	return "Controller" if i < boot.devices.size() and boot.devices[i].kind == InputDevice.Kind.PAD else "Keyboard and mouse"
 
 
 func _list(head: String, note: String, draws := Callable()) -> void:
@@ -309,18 +320,109 @@ func _settings() -> void:
 		var last: bool = i == rows.size() - 1
 		if last:
 			y += 16.0
-		if sel:
-			_rect(Rect2(72, y, 656, 36), Color(1, 1, 1, 0.09))
-			_rect(Rect2(72, y, 5, 36), RED)
-		_text(String(rows[i][0]), Vector2(96, y + 5), 21, PALE if sel else SOFT, sel)
-		if not last:
-			_text(String(rows[i][1]), Vector2(380, y + 5), 21, PALE, sel, 290.0, true)
-			if sel:
-				_text("<", Vector2(352, y + 5), 21, SOFT, true)
-				_text(">", Vector2(692, y + 5), 21, SOFT, true)
-		_rows.append(Rect2(72, y, 656, step - 1.0))
+		_value_row(rows[i], y, step, sel, "" if last else ">" if i == boot.WHEEL_ROW else "<>")
 		y += step
 	_foot("Left / Right  change      Esc / B  back      Every change shows at once")
+
+
+## One line of a page with values. `arrows`: "<>" its value changes, ">" it opens a page, "" neither.
+func _value_row(row: Array, y: float, step: float, sel: bool, arrows: String) -> void:
+	if sel:
+		var tall := minf(36.0, step + 5.0)      # not into the next row's words
+		_rect(Rect2(72, y, 656, tall), Color(1, 1, 1, 0.09))
+		_rect(Rect2(72, y, 5, tall), RED)
+	_text(String(row[0]), Vector2(96, y + 5), 21, PALE if sel else SOFT, sel)
+	if String(row[1]) != "":
+		_text(String(row[1]), Vector2(380, y + 5), 21, PALE, sel, 290.0, true)
+	if sel and arrows.contains("<"):
+		_text("<", Vector2(352, y + 5), 21, SOFT, true)
+	if sel and arrows.contains(">"):
+		_text(">", Vector2(692, y + 5), 21, SOFT, true)
+	_rows.append(Rect2(72, y, 656, step - 1.0))
+
+
+## The racing wheel's page, from Settings. Under the rows: what the chosen one does.
+func _wheel() -> void:
+	_text("Racing wheel", Vector2(72, 44), 40, PALE, true)
+	_text(boot._wheel_note(), Vector2(74, 102), 19, SOFT, false, 640.0)
+	var rows: Array = boot._wheel_rows()
+	var y := 144.0
+	for i in rows.size():
+		if i == boot.WHEEL_SETUP_ROW or i == rows.size() - 1:
+			y += 8.0
+		_value_row(rows[i], y, 34.0, i == boot.menu_sel, String(rows[i][2]))
+		y += 34.0
+	if boot.menu_sel < rows.size():
+		_text(String(rows[boot.menu_sel][3]), Vector2(96, y + 12.0), 17, SOFT, false, 620.0)
+	_feel.clear()
+	if boot.settings.wheel.is_set_up() and boot.settings.wheel.present():
+		_feel_bars(y + 74.0)
+	_foot("Left / Right  change      Enter / A  select      Esc / B  back")
+
+
+## What the game gets from the wheel right now, after the tuning above: built once, show_feel moves it.
+var _feel := {}                    ## "steer" / "gas" / "brake" / "clutch" -> its bar, "clutch_word" / "gear" -> a label
+const FEEL_X := 230.0
+const FEEL_W := 440.0
+
+func _feel_bars(y: float) -> void:
+	for row: Array in [["Steering", "steer"], ["Gas", "gas"], ["Brake", "brake"], ["Clutch", "clutch"]]:
+		_text(String(row[0]), Vector2(96, y), 17, FAINT)
+		_rect(Rect2(FEEL_X, y + 7, FEEL_W, 12), Color(1, 1, 1, 0.12))
+		_rect(Rect2(FEEL_X, y + 7, 0, 12), PALE)
+		_feel[row[1]] = _page.get_child(-1)
+		if row[1] in ["steer", "clutch"]:      # straight ahead; where the clutch bites
+			_rect(Rect2(FEEL_X + FEEL_W * 0.5 - 1.0, y + 3, 2, 20), SOFT)
+		if row[1] == "clutch":
+			_feel["clutch_word"] = _text("", Vector2(FEEL_X + 8.0, y), 17, SOFT)
+		y += 27.0
+	_text("Gear", Vector2(96, y), 17, FAINT)
+	_feel["gear"] = _text("", Vector2(FEEL_X, y), 17, PALE)
+
+
+## Every frame while the wheel's page is up.
+func show_feel(w: WheelInput) -> void:
+	if _feel.is_empty():
+		return
+	var s := w.steer()
+	var bar: ColorRect = _feel["steer"]
+	bar.position.x = FEEL_X + FEEL_W * 0.5 * (1.0 + minf(s, 0.0))
+	bar.size.x = FEEL_W * 0.5 * absf(s)
+	_feel["gas"].size.x = FEEL_W * w.throttle()
+	_feel["brake"].size.x = FEEL_W * w.brake()
+	var word := "No clutch pedal" if not w.axes.has("clutch") else "" if w.real_clutch else "Automatic"
+	_feel["clutch"].size.x = FEEL_W * w.clutch_pedal() if word == "" else 0.0
+	_feel["clutch_word"].text = word
+	var g := w.gear()
+	if w.gate.is_empty():
+		_feel["gear"].text = "No gear stick"
+	elif g == WheelInput.NO_GATE:
+		_feel["gear"].text = "Turn the wheel a little first" if not w.awake() else "Put it in a gear"      # nothing heard from it yet
+	else:
+		_feel["gear"].text = "Neutral" if g == 0 else "Reverse" if g < 0 else str(g)
+
+
+var _bar: ColorRect                ## the setup page's bar: how far the asked-for control is
+const BAR_W := 560.0
+
+func _wheel_setup() -> void:
+	_text("Set up the wheel", Vector2(72, 92), 44, PALE, true)
+	var words: Array = boot._setup_words()          # [step, title, hint]
+	_text(String(words[0]), Vector2(74, 164), 17, FAINT)
+	_text(String(words[1]), Vector2(74, 204), 30, PALE, true, 640.0)
+	_text(String(words[2]), Vector2(74, 290), 19, SOFT, false, 640.0)
+	_rect(Rect2(74, 392, BAR_W, 14), Color(1, 1, 1, 0.12))
+	var was := _bar.size.x if is_instance_valid(_bar) else 0.0
+	_rect(Rect2(74, 392, was, 14), PALE)
+	_bar = _page.get_child(-1) as ColorRect
+	_entries(boot._menu_items(), 450)
+	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
+
+
+## Every frame while the setup page is up: only the bar's length changes.
+func show_level(k: float, delta: float) -> void:
+	if is_instance_valid(_bar):
+		_bar.size.x = lerpf(_bar.size.x, BAR_W * clampf(k, 0.0, 1.0), 1.0 - exp(-20.0 * delta))
 
 
 ## [what, keyboard and mouse, controller]. Checked against the real bindings
@@ -366,7 +468,7 @@ func _controls() -> void:
 	_rect(Rect2(72, h - 120, 5, 30), RED)
 	_text("Back", Vector2(96, h - 124), 28, PALE, true)
 	_rows.append(r)
-	_foot("Esc / B  back")
+	_foot("Esc / B  back" + ("      Racing wheel: set up in Settings" if boot.settings.wheel.is_set_up() else ""))
 
 
 func _table(head: String, rows: Array, at: Vector2) -> void:

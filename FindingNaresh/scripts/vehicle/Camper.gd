@@ -1312,17 +1312,19 @@ func _physics_process(delta: float) -> void:
 	var throttle_in := debug_throttle
 	var brake_in := 0.0
 	var steer_in := debug_steer
+	var clutch_in := -1.0              # a racing wheel's clutch pedal; -1 = none, it works by itself
 
 	if driver != null and driver.dev != null and not driver.journal_open:
 		var dev := driver.dev
 		throttle_in = maxf(debug_throttle, dev.throttle())
 		brake_in = dev.brake()
+		clutch_in = dev.clutch()
 		steer_in = dev.steer() if absf(dev.steer()) > 0.001 else debug_steer
 		if dev.just_pressed("handbrake") and (breath_lock != driver or Plant.on("no_breath_lock")):
 			set_parking_brake(not parking_brake)
 		if dev.just_pressed("ignition"):
 			toggle_engine()
-		if dev.just_pressed("headlights") and not blinkers.owns_dpad(driver):
+		if (dev.just_pressed("headlights") and not blinkers.owns_dpad(driver)) or dev.rim_pressed("headlights"):
 			set_headlights(not headlights_on)
 		if dev.just_pressed("swap_seat") and not driver.phone_open and not gearbox.owns_bumpers(driver):
 			swap_roles()
@@ -1344,7 +1346,7 @@ func _physics_process(delta: float) -> void:
 			return
 
 	_braking = brake_in > 0.05 and (fwd_speed > 0.6 or not engine_on or gearbox.manual)      # else the pedal is reverse
-	drive_forces(delta, throttle_in, brake_in, steer_in)
+	drive_forces(delta, throttle_in, brake_in, steer_in, clutch_in)
 	_update_parked(delta, speed)
 	_safety_net(delta)
 
@@ -1361,7 +1363,7 @@ func _physics_process(delta: float) -> void:
 
 ## Steering, engine and brakes from the pedals: the part of the tick that moves the van. Also run on its own by the
 ## online co-op test's joining game (net/NetCoop.gd) to predict the van while its Player 2 drives.
-func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: float) -> void:
+func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: float, clutch_in := -1.0) -> void:
 	var speed := linear_velocity.length()
 	var fwd_speed := -global_transform.basis.z.dot(linear_velocity)
 	# steering: less lock the faster you go, springs back to centre
@@ -1386,7 +1388,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# engine
 	var out := 0.0
 	if gearbox.manual:
-		out = gearbox.drive(delta, throttle_in, fwd_speed) * heat_power()
+		out = gearbox.drive(delta, throttle_in, fwd_speed, clutch_in) * heat_power()
 	elif engine_on and fuel > 0.0:
 		if throttle_in > 0.01:
 			var fade: float = clampf(1.0 - maxf(fwd_speed, 0.0) / ENGINE_FADE, 0.04, 1.0)
@@ -1409,6 +1411,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 		else:
 			out = 0.0
 	engine_force = -out
+	if gearbox.manual and clutch_in >= 0.0 and out != 0.0 and sleeping:
+		sleeping = false         # it can creep off without a pedal pressed
 
 	var b := 0.0
 	# S brakes while moving forward; stopped (or rolling back) with the engine
@@ -1431,11 +1435,16 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# handbrake off. Otherwise it holds, and nothing else does: no hidden
 	# auto-hold, so a van left with it off rolls down any slope.
 	if parking_brake and engine_on and fuel > 0.0 and (throttle_in > 0.01 or (brake_in > 0.01 and fwd_speed < 0.6)) \
-			and (not gearbox.manual or (gearbox.gear != Gearbox.N and throttle_in > 0.01)):
+			and (not gearbox.manual or (gearbox.gear != Gearbox.N and throttle_in > 0.01 and gearbox.bites())):
 		set_parking_brake(false)
 	if parking_brake:
 		b = maxf(b, HANDBRAKE_FORCE)
 	brake = b
+	# A wheel with engine_force on it ignores `brake` (an impulse a tick): with a clutch pedal the van creeps by itself,
+	# so the brake is taken off the pull here, else a light foot could not hold it. Rolling against the pull (back down
+	# a hill) the two work together: nothing to take off.
+	if gearbox.manual and clutch_in >= 0.0 and out * fwd_speed > -0.05 * absf(out):
+		engine_force = -signf(out) * maxf(absf(out) - b / delta, 0.0)
 	grip.tick(delta, throttle_in, brake_in)      # last: what the ground under each wheel makes of it
 
 

@@ -1,3 +1,11 @@
+## 2026-12-25, a zero from a wheel is not a middle
+Assumed: an axis at 0.0 is half way, a gear button that is up is neutral. Reality: Godot says 0.0 and "up" as well for a wheel it has not heard
+from (just started, just plugged in again): half gas, or the gear lost while driving. Habit: "no word yet" is a state of its own, in the game and in its tests.
+
+## 2026-12-25, the stutter was the measuring
+Assumed: 12 % slow frames are the game's. Reality: exactly 12 a second, at home as in town: the test viewer copying the screen. Habit: slow
+frames that come like a clock are looked for in the tools first.
+
 ## 2026-12-25, a closed window is not a closed game
 Assumed: the sound after quitting comes from the game just quit, and from today's changes. Reality: it was an earlier start, closed while loading,
 that had lived on without a window. Habit: look at when the leftover process was started before guessing at the cause; test closing at every stage.

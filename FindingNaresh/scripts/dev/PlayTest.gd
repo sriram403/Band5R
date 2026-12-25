@@ -225,6 +225,10 @@ static func send_window_behind() -> void:
 
 var _viewer := ""
 var _viewer_next := 0
+## Copying the picture for the viewer stalls a frame by ~15 ms, 12 times a second: never while the frame rate is measured
+## (2026-12-25: 12 % of the frames of the lag drive were this).
+var _viewer_off := false
+const FPS_SCENARIOS := ["lag", "lag_census", "perf", "mast_fps"]
 
 
 func _send_view() -> void:
@@ -245,7 +249,7 @@ func _send_view() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _viewer.is_empty() and Time.get_ticks_msec() >= _viewer_next:
+	if not _viewer.is_empty() and not _viewer_off and Time.get_ticks_msec() >= _viewer_next:
 		_send_view()
 	_frame_times.append(delta)
 	# T1: drawing came back on although the flag read false (P1c: after the world build, after an F1
@@ -898,6 +902,7 @@ func _run() -> void:
 				await get_tree().physics_frame
 			mrec.close(_oc)
 			print("[overrun_control] %s: closed after %.2f game s (budget 10)" % [mrec.fixture, _ov])
+		_viewer_off = s in FPS_SCENARIOS
 		if has_method("t_" + s):
 			await call("t_" + s)
 		else:
@@ -1034,7 +1039,7 @@ func _p2_on_keyboard() -> void:
 ## (and clear the pause that causes) so the next one starts as a real session
 ## would. A real connected pad is left alone.
 func _unplug_test_pad() -> void:
-	if not Input.get_connected_joypads().is_empty() or boot.devices.size() < 2:
+	if not InputDevice.gamepads().is_empty() or boot.devices.size() < 2:
 		return
 	if boot.devices[1].kind == InputDevice.Kind.PAD:
 		boot._on_joy_changed(boot.devices[1].pad, false)
@@ -1124,7 +1129,7 @@ func t_layout() -> void:
 	await wait(0.4)
 	var starting_layout: int = boot.layout
 	var solo_default: bool = boot.layout == 2
-	check(solo_default == (Input.get_connected_joypads().size() == 0), "solo view is the default only when no controller is connected")
+	check(solo_default == InputDevice.gamepads().is_empty(), "solo view is the default only when no controller is connected")
 	var pad_for_p2: bool = boot.devices[1].kind == InputDevice.Kind.PAD
 	if pad_for_p2:
 		boot._set_layout(Boot.Layout.SOLO)
@@ -1661,7 +1666,17 @@ func pad_tap(b: JoyButton) -> void:
 	await wait(0.08)
 
 
+## A real wheel can be device 0 too, and holds D-pad up for ever (a PXN V10's gear lever, 2026-12-25): pressing it again
+## would be no new press. Let go of whatever is down.
+func _pad_let_go() -> void:
+	for b in range(JOY_BUTTON_SDL_MAX):
+		if Input.is_joy_button_pressed(0, b as JoyButton):
+			pad_button(b as JoyButton, false)
+	await physics_frames(2)
+
+
 func t_pad() -> void:
+	await _pad_let_go()
 	camper().repair_all()         # a healthy van, whatever the scenarios before did to it
 	for pl in boot.players:
 		if pl.seat != null:
@@ -30596,7 +30611,7 @@ func t_title() -> void:
 	await wait(0.6)
 	check(boot.title_view.visible and not boot.split.visible and boot.overlay.visible, "the title shows the live game, the players' views are off")
 	var van_at: Vector2 = boot.title_cam.unproject_position(camper().global_position + Vector3.UP * 0.6)
-	var scr: Vector2 = Vector2(boot.title_cam.get_viewport().size)
+	var scr: Vector2 = boot.title_cam.get_viewport().get_visible_rect().size
 	log_line("the van on the title: %.0f, %.0f of %s" % [van_at.x, van_at.y, scr])
 	check(van_at.x > scr.x * 0.42 and van_at.x < scr.x * 0.8 and not boot.title_cam.is_position_behind(camper().global_position), "the van stands clear of the menu")
 	await shot("title_1")

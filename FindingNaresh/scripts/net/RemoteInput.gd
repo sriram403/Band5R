@@ -3,7 +3,7 @@ extends InputDevice
 
 ## Online co-op test (scripts/net/NetCoop.gd), on the HOST: Player 2's controls, fed from the packets the joining
 ## game sends every physics tick (what is held, a running count of presses per action, move / throttle / brake /
-## steer, and where they look). The host's game reads it exactly like a local keyboard or pad.
+## steer / clutch / gear lever, and where they look). The host's game reads it exactly like a local keyboard or pad.
 ##
 ## One packet = one of the joiner's physics ticks, and the joiner PREDICTS its own Player 2 from the same ticks
 ## (NetCoop._pred_step). So the host uses them one per tick, in order, from a small queue: its Player 2 then walks
@@ -16,6 +16,7 @@ extends InputDevice
 ##     (Player 2 seated or busy) it is dropped (`dropped`).
 
 const MAX_QUEUE := 3
+const LATE_PRESSES := 2      ## driving presses that may still fire after the first of a gap, one a tick
 
 var pkt := {}               ## the packet used this tick
 var applied_q := 0          ## its step number
@@ -26,6 +27,7 @@ var dropped := 0
 var _queue: Array = []      ## packets waiting, oldest first
 var _last_fed := -1
 var _seen := {}             ## action -> press count already turned into a just_pressed here
+var _rim_seen := {}         ## the same for presses on their racing wheel
 var net: Node               ## NetCoop: applies the look on each poll
 
 
@@ -83,18 +85,33 @@ func _use(p: Dictionary, presses: bool) -> void:
 	pkt = p
 	applied_q = int(p.get("q", 0))
 	_prev = _held.duplicate()
+	_rim_prev = _rim_held.duplicate()
 	_held.clear()
+	_rim_held.clear()
 	for a in p.get("h", []):
 		_held[a] = true
+	for a in p.get("rh", []):
+		_rim_held[a] = true
 	if not presses:
 		return
 	# a press the joiner saw (even a tap shorter than a packet) fires once here
 	var pc: Dictionary = p.get("pc", {})
 	for a in pc:
 		if int(pc[a]) > int(_seen.get(a, 0)):
-			_seen[a] = int(pc[a])
+			_seen[a] = _next_seen(int(_seen.get(a, 0)), int(pc[a])) if a in WheelInput.ACTIONS else int(pc[a])
 			_held[a] = true
 			_prev[a] = false
+	var rc: Dictionary = p.get("rc", {})
+	for a in rc:
+		if int(rc[a]) > int(_rim_seen.get(a, 0)):
+			_rim_seen[a] = _next_seen(int(_rim_seen.get(a, 0)), int(rc[a]))
+			_rim_held[a] = true
+			_rim_prev[a] = false
+
+
+## Several presses in one gap (two quick taps on a paddle) fire one a tick; of a long backlog only the last few.
+func _next_seen(seen: int, count: int) -> int:
+	return maxi(seen + 1, count - LATE_PRESSES)
 
 
 func phone_takes(action: String) -> bool:
@@ -102,11 +119,24 @@ func phone_takes(action: String) -> bool:
 
 
 func held(action: String) -> bool:
-	return not phone_takes(action) and _held.get(action, false)
+	if phone_takes(action):
+		return rim_held(action)          # the phone takes the pad's buttons, not the wheel's
+	return _held.get(action, false)
 
 
 func just_pressed(action: String) -> bool:
-	return not phone_takes(action) and _held.get(action, false) and not _prev.get(action, false)
+	if phone_takes(action):
+		return rim_pressed(action)
+	return _held.get(action, false) and not _prev.get(action, false)
+
+
+## The part of those that came from their racing wheel.
+func rim_held(action: String) -> bool:
+	return _rim_held.get(action, false)
+
+
+func rim_pressed(action: String) -> bool:
+	return _rim_held.get(action, false) and not _rim_prev.get(action, false)
 
 
 func move() -> Vector2:
@@ -131,3 +161,16 @@ func brake() -> float:
 
 func steer() -> float:
 	return float(pkt.get("st", 0.0))
+
+
+## The racing wheel's clutch pedal (-1 = none: automatic) and H-shifter (WheelInput.NO_GATE = none).
+func clutch() -> float:
+	return float(pkt.get("cl", -1.0))
+
+
+func gate() -> int:
+	return int(pkt.get("wg", WheelInput.NO_GATE))
+
+
+func gate_clutch() -> float:
+	return float(pkt.get("wc", -1.0))

@@ -33,6 +33,24 @@ var _latched: Dictionary = {}
 ## Keys and buttons let go and pressed again between two polls (a slow frame): a new press, though they look held on.
 var _again: Dictionary = {}
 
+## A racing wheel lent to this player (null = none): it only adds to the driving below. Its buttons are kept apart from
+## the player's own, so the phone or a B still held can't swallow them.
+var wheel: WheelInput = null:
+	set(w):
+		if w == wheel:
+			return
+		wheel = w
+		if w != null:
+			w.handed_out()
+		_rim_latched.clear()
+		_ignore_rim()
+var _rim_held := {}
+var _rim_prev := {}
+var _rim_latched := {}
+var _rim_ignore := {}
+var _rim_id := -1
+var _rim_awake := false          ## it has sent its first report
+
 # --- Keyboard / mouse bindings -------------------------------------------------
 const KEYS := {
 	"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
@@ -103,6 +121,53 @@ const BUTTONS := {
 ## below are only read by the player on foot or in the passenger seat.
 const TRIGGERS := {"tag": JOY_AXIS_TRIGGER_RIGHT, "zoom": JOY_AXIS_TRIGGER_LEFT}
 
+## True for a real gamepad. A racing wheel has no gamepad layout: its pedals would be read as sticks, and the player
+## walks and looks up by itself (the user, 2026-12-25, a PXN V10). vJoy is a virtual stick nobody holds.
+static func is_gamepad(id: int) -> bool:
+	return gamepad_like(Input.is_joy_known(id), Input.get_joy_info(id), Input.get_joy_name(id))
+
+
+static func gamepad_like(known: bool, info: Dictionary, name: String) -> bool:
+	if Plant.on("wheel_is_pad"):
+		return true
+	var names := (name + " " + String(info.get("raw_name", ""))).to_lower()
+	return known and not names.contains("vjoy") and not names.contains("wheel")
+
+
+## The connected gamepads, wheels and virtual sticks left out.
+static func gamepads() -> Array[int]:
+	var out: Array[int] = []
+	for id in Input.get_connected_joypads():
+		if is_gamepad(id):
+			out.append(id)
+	return out
+
+
+## Who plays with what on one PC: `choice` is GameSettings.controls. Without a gamepad both share the keyboard (TAB).
+## `now`: what they hold already. A player keeps a controller that is still there, and a device that stays is the same
+## object (else keys held down would count as pressed anew).
+static func arrange(choice: int, pads: Array[int], now: Array[InputDevice] = []) -> Array[InputDevice]:
+	var on_pad := [false, false]
+	if not pads.is_empty():
+		var p1_has_it: bool = now.size() == 2 and now[0].kind == Kind.PAD and now[0].pad in pads
+		on_pad[0] = choice == 1 or (choice == 2 and (pads.size() > 1 or p1_has_it))
+		on_pad[1] = not on_pad[0] or (choice == 2 and pads.size() > 1)
+	var free := pads.duplicate()
+	var out: Array[InputDevice] = [null, null]
+	for i in 2:
+		if now.size() != 2:
+			break
+		if on_pad[i] and now[i].kind == Kind.PAD and now[i].pad in free:
+			out[i] = now[i]
+			free.erase(now[i].pad)
+		elif not on_pad[i] and now[i].kind == Kind.KBM:
+			out[i] = now[i]
+	for i in 2:
+		if out[i] == null:
+			out[i] = gamepad(free.pop_front()) if on_pad[i] else keyboard()
+	return out
+
+
 ## With the phone up a pad's D-pad, A and B work the phone and nothing else (no jump, crouch, handbrake, lights, map).
 var phone_up := false
 
@@ -112,8 +177,9 @@ func set_phone_up(up: bool) -> void:
 		# the B that put it away must not crouch or pull the handbrake: nothing until it is let go
 		for a in BUTTONS:
 			if phone_takes(a) and _held.get(a, false):
-				_held.erase(a)
-				_ignore[a] = true
+				_held[a] = _rim_held.get(a, false)
+				if _own_held(a):
+					_ignore[a] = true
 	phone_up = up
 
 
@@ -248,24 +314,48 @@ func glyph(action: String) -> String:
 ## double-fire them below 60 fps.
 func poll() -> void:
 	_prev = _held.duplicate()
+	_rim_prev = _rim_held.duplicate()
 	for a in _again:
 		_prev.erase(a)
+		_rim_prev.erase(a)
 	_again.clear()
 	_held.clear()
+	_rim_held.clear()
+	if wheel != null:
+		wheel.watch()
 	if not active:
 		_mouse_delta = Vector2.ZERO
 		_latched.clear()
+		_rim_latched.clear()
 		for a in kept:
 			_held[a] = true
 		return
+	if wheel != null:
+		if wheel.id != _rim_id:          # plugged in again: what is down already is no press
+			_rim_latched.clear()
+			_ignore_rim()
+		elif not _rim_awake and wheel.awake():
+			# its first report: what comes down with it was down all along
+			_rim_awake = true
+			_rim_latched.clear()
+			for a in WheelInput.ACTIONS:
+				if wheel.held(a) and not _rim_prev.get(a, false):
+					_rim_ignore[a] = true
+		for a in WheelInput.ACTIONS:
+			_rim_held[a] = _down(a, wheel.held(a), _rim_ignore, _rim_latched)
 	for a in all_actions():
-		var raw := _raw_held(a)
-		if _ignore.has(a):
-			if raw:
-				continue
-			_ignore.erase(a)
-		_held[a] = raw or _latched.has(a)
+		_held[a] = _down(a, _own_held(a), _ignore, _latched) or _rim_held.get(a, false)
 	_latched.clear()
+	_rim_latched.clear()
+
+
+## Held now, or tapped since the last poll; not while it is still down from before (`ignored`).
+func _down(a: String, raw: bool, ignored: Dictionary, latched: Dictionary) -> bool:
+	if ignored.has(a):
+		if raw:
+			return false
+		ignored.erase(a)
+	return raw or latched.has(a)
 
 
 ## TAB away (solo testing): keep holding what's held now.
@@ -283,9 +373,21 @@ func take_over() -> void:
 	kept.clear()
 	_ignore.clear()
 	for a in all_actions():
-		if _raw_held(a):
+		if _own_held(a):
 			_ignore[a] = true
+	_ignore_rim()
 	active = true
+
+
+## Wheel buttons down at this moment do nothing until let go.
+func _ignore_rim() -> void:
+	_rim_ignore.clear()
+	_rim_id = wheel.id if wheel != null else -1
+	_rim_awake = wheel != null and wheel.awake()
+	if wheel != null:
+		for a in WheelInput.ACTIONS:
+			if wheel.held(a):
+				_rim_ignore[a] = true
 
 
 ## What it's keeping held, for the HUD ("E", "W").
@@ -309,6 +411,13 @@ func take_wheel() -> int:
 ## Fed every input event so very short taps are never missed between polls.
 func feed_event(e: InputEvent) -> void:
 	if not active or not e.is_pressed() or e.is_echo():
+		return
+	if wheel != null and wheel.present() and e is InputEventJoypadButton and e.device == wheel.id:
+		var act := wheel.action_of((e as InputEventJoypadButton).button_index)
+		if act != "":
+			_rim_latched[act] = true
+			if _rim_held.get(act, false):
+				_again[act] = true
 		return
 	if kind == Kind.KBM and e is InputEventKey:
 		var k := (e as InputEventKey).keycode
@@ -342,15 +451,29 @@ func feed_mouse(rel: Vector2) -> void:
 
 
 func held(action: String) -> bool:
-	if (not active and not kept.has(action)) or phone_takes(action):
+	if not active and not kept.has(action):
 		return false
+	if phone_takes(action):
+		return _rim_held.get(action, false)
 	return _held.get(action, false)
 
 
 func just_pressed(action: String) -> bool:
-	if not active or phone_takes(action):
+	if not active:
 		return false
+	if phone_takes(action):
+		return _rim_held.get(action, false) and not _rim_prev.get(action, false)
 	return _held.get(action, false) and not _prev.get(action, false)
+
+
+## Held on the racing wheel itself, not on the player's own keys or pad.
+func rim_held(action: String) -> bool:
+	return active and wheel != null and _rim_held.get(action, false)
+
+
+## This tick's fresh press came from the racing wheel.
+func rim_pressed(action: String) -> bool:
+	return rim_held(action) and not _rim_prev.get(action, false)
 
 
 ## x = strafe (right positive), y = forward (forward positive)
@@ -408,34 +531,58 @@ func look(delta: float) -> Vector2:
 func throttle() -> float:
 	if not active:
 		return 0.0
+	var own := 1.0 if kind == Kind.KBM and Input.is_key_pressed(KEYS["fwd"]) else 0.0
 	if kind == Kind.PAD:
-		return clampf(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT), 0.0, 1.0)
-	return 1.0 if Input.is_key_pressed(KEYS["fwd"]) else 0.0
+		own = clampf(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT), 0.0, 1.0)
+	return own if wheel == null else maxf(own, wheel.throttle())
 
 
 func brake() -> float:
 	if not active:
 		return 0.0
+	var own := 1.0 if kind == Kind.KBM and Input.is_key_pressed(KEYS["back"]) else 0.0
 	if kind == Kind.PAD:
-		return clampf(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT), 0.0, 1.0)
-	return 1.0 if Input.is_key_pressed(KEYS["back"]) else 0.0
+		own = clampf(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT), 0.0, 1.0)
+	return own if wheel == null else maxf(own, wheel.brake())
 
 
 ## -1 = full left, +1 = full right
 func steer() -> float:
 	if not active:
 		return 0.0
+	var own := 0.0
 	if kind == Kind.PAD:
 		var x := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
-		if absf(x) < DEADZONE:
-			return 0.0
-		return signf(x) * (absf(x) - DEADZONE) / (1.0 - DEADZONE)
-	return (1.0 if Input.is_key_pressed(KEYS["right"]) else 0.0) - (1.0 if Input.is_key_pressed(KEYS["left"]) else 0.0)
+		if absf(x) >= DEADZONE:
+			own = signf(x) * (absf(x) - DEADZONE) / (1.0 - DEADZONE)
+	else:
+		own = (1.0 if Input.is_key_pressed(KEYS["right"]) else 0.0) - (1.0 if Input.is_key_pressed(KEYS["left"]) else 0.0)
+	return own if wheel == null or absf(own) > 0.001 else wheel.steer()
+
+
+## The clutch pedal: 0 = released, 1 = on the floor, -1 = none (automatic)
+func clutch() -> float:
+	return wheel.clutch() if active and wheel != null else -1.0
+
+
+## The gear a real shifter stands in (0 = neutral), WheelInput.NO_GATE without one
+func gate() -> int:
+	return wheel.gear() if active and wheel != null else WheelInput.NO_GATE
+
+
+## Online: how far the clutch was down when the lever last moved, on the PC it is plugged into. -1 = not known.
+func gate_clutch() -> float:
+	return -1.0
 
 
 # --- internals -----------------------------------------------------------------
 
 func _raw_held(action: String) -> bool:
+	return _own_held(action) or (wheel != null and wheel.held(action))
+
+
+## On the player's own keyboard, mouse or pad.
+func _own_held(action: String) -> bool:
 	if kind == Kind.PAD:
 		if TRIGGERS.has(action):
 			return Input.get_joy_axis(pad, TRIGGERS[action]) > 0.5

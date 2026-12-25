@@ -142,13 +142,16 @@ func owns_dpad(p: PlayerRig) -> bool:
 	return p != null and p == _c.driver and Gearbox.on_pad(p.dev) and not _c.parking_brake and not p.phone_open
 
 
-## The driver's shortcuts, once a physics tick.
+## The driver's shortcuts, once a physics tick. A racing wheel's buttons have no other job: they always count.
 func controls(p: PlayerRig) -> void:
-	if p.seat_role != "driver" or p.phone_open or (Gearbox.on_pad(p.dev) and not owns_dpad(p)):
+	if p.seat_role != "driver":
 		return
-	var r := p.dev.just_pressed("blink_r")
-	var l := p.dev.just_pressed("blink_l")
-	if (r and p.dev.held("blink_l")) or (l and p.dev.held("blink_r")):
+	var rim := p.phone_open or (Gearbox.on_pad(p.dev) and not owns_dpad(p))      # only the wheel's
+	var r := p.dev.rim_pressed("blink_r") if rim else p.dev.just_pressed("blink_r")
+	var l := p.dev.rim_pressed("blink_l") if rim else p.dev.just_pressed("blink_l")
+	var r_on := p.dev.rim_held("blink_r") if rim else p.dev.held("blink_r")
+	var l_on := p.dev.rim_held("blink_l") if rim else p.dev.held("blink_l")
+	if (r and l_on) or (l and r_on):
 		_c.indicator = 3 if powered() else 0
 	elif r:
 		press(1)

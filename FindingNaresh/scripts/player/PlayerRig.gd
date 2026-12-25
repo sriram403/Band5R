@@ -695,7 +695,7 @@ func _walk(delta: float) -> void:
 	var boot := get_tree().current_scene
 	if held != null and held.two_handed and held.holders.size() == 2 \
 			and boot != null and boot.get("devices") != null and boot.devices.size() >= 2 \
-			and boot.devices[1].kind != InputDevice.Kind.PAD and int(boot.get("kbm_owner")) != index \
+			and boot.has_method("keyboard_shared") and boot.keyboard_shared() and int(boot.get("kbm_owner")) != index \
 			and not Plant.on("s10_no_solo_step"):
 		var other: PlayerRig = null
 		for h in held.holders:

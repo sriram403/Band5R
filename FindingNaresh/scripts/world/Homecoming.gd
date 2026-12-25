@@ -271,14 +271,16 @@ func show_end() -> void:
 	_turn_van = boot.get("camper")
 	var vps = boot.get("viewports")
 	if _turn_van != null and vps != null and (vps as Array).size() > 0:
-		var svc := SubViewportContainer.new()
+		var svc := SharpView.new()
 		svc.name = "CreditsTurn"
-		svc.stretch = true
 		svc.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_end.add_child(svc)
 		var sv := SubViewport.new()
 		sv.world_3d = (vps[0] as SubViewport).world_3d
-		svc.add_child(sv)
+		sv.msaa_3d = (vps[0] as SubViewport).msaa_3d
+		sv.screen_space_aa = (vps[0] as SubViewport).screen_space_aa
+		sv.scaling_3d_scale = (vps[0] as SubViewport).scaling_3d_scale
+		svc.hold(sv)
 		credits_cam = Camera3D.new()
 		credits_cam.fov = 45.0
 		credits_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

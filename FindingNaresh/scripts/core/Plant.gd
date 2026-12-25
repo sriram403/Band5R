@@ -37,6 +37,8 @@ extends RefCounted
 ##   fast_one_full  the fast car can't come while home's side track is full (l5_traffic)
 ##   signal_blind   nobody sees the van's indicator (l6_overtake)
 ##   jam_stays      cars nose to nose never back out (l6_jam)
+##   soft_view      the 3D picture is drawn at 1600x900 and blown up again (sharp)
+##   wheel_is_pad   a racing wheel or a virtual stick counts as a gamepad (controls)
 ##   far_join_stale a moved piece stays in the joined far copy (far_join)
 ##   mast_cloud_early  the storm cloud stands at the far tower from the start of the game
 ##   mast_van_lure  the mast's generator sounds like the van's engine

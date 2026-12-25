@@ -1,3 +1,9 @@
+# LIVE STATUS Dec 25, 23.35 IST. Racing wheel, pedals, gear stick and clutch are built, with a setup page and tuning in Settings. Not committed, NOT pushed (ask).
+Details: "Racing wheel, pedals" in notes/CHANGE_LEDGER.md. All tests pass, online too (pretend wheel). NEXT: the user sets up the real wheel (Settings, Racing wheel, Set up the wheel) and says how it drives.
+
+# LIVE STATUS Dec 25, late evening IST. Player 2 no longer gets a racing wheel or virtual stick as controller; Settings has "Players use" (who has keyboard / controller). Not committed, NOT pushed (ask).
+Details: "Player 2 roamed by itself" in notes/CHANGE_LEDGER.md. NEXT: the user plays with their Xbox pad.
+
 # LIVE STATUS Dec 25, 20.45 IST. Closing the window while loading now really ends the game (it ran on unseen, with sound). Pushed (the user: "make sure this bug is not on the main too").
 Decided by the user: at the medium jams one player may solve it alone, for now. NEXT: they play from New game.
 

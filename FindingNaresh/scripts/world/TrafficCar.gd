@@ -2011,7 +2011,7 @@ func wave_prompt(p: PlayerRig) -> String:
 	if p.seat != null or not active or not visible or speed > 1.5 or wreck != Wreck.NONE or spur == Spur.AWAY \
 			or (nails != null and nails.wheel) or to_local(p.global_position).z > body_half:
 		return ""
-	return "Hold and move the mouse: signal"
+	return "Hold and move the right stick: signal" if p.dev.kind == InputDevice.Kind.PAD and not (p.dev is RemoteInput) else "Hold and move the mouse: signal"
 
 
 ## A player's hand: every driver does it at the first wave (the user, 2026-12-24). False: no room just now; it says so

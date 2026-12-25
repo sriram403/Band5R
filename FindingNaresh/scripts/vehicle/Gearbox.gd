@@ -4,7 +4,8 @@ extends Node3D
 ## lever: the user, List 8) the lever rests in neutral and does nothing at all to the driving.
 ## In manual the lever is moved through its gate by a hand (mouse, right stick) or by the shortcuts; what counts is
 ## where the lever is, not which key was pressed. Camper.drive_forces asks drive() for the pull and `drag`.
-## The clutch works by itself: the pull breaks while the lever travels and a moment after.
+## The clutch works by itself: the pull breaks while the lever travels and a moment after. With a racing wheel's
+## clutch pedal (0 or more; -1 = by itself) the engine turns on its own (`_spin`) and the clutch ties it to the wheels.
 
 const R := -1
 const N := 0
@@ -30,6 +31,17 @@ const RIGHT := 0.7
 const NO_REVERSE := 2.5            ## m/s forward: a hand cannot reach the reverse slot at all
 const DEAD_S := 0.6               ## s of W in neutral until the driver wonders about it
 const ROLLS_ON := 0.8              ## m/s forward: too fast for reverse
+# the clutch pedal
+const BITE := Vector2(0.25, 0.75)  ## pedal: all of it holds .. none of it
+const SLIP_GAIN := 10.0            ## how hard the clutch pulls engine and wheels together
+const CLUTCH_MAX := 1.2            ## the most it passes on, 1 = the engine's best
+const ENGINE_LIGHT := 2.5          ## how quickly the engine's revs follow
+const IDLE_HELP := 0.4             ## what it gives by itself to keep ticking over
+const SPIN_STALL := 0.065          ## revs at which it dies
+const SPIN_MAX := 1.6
+const MATCHED := 0.06              ## revs this close: the gear goes in without the clutch
+const EASE := 0.4                  ## s for the pedal to take over from the clutch that works by itself
+const BITES := 0.15                ## from here the clutch moves the van
 
 var manual := false
 var gear := N                      ## R, N, 1..4: the gear that is in
@@ -56,6 +68,13 @@ var _aimed := false                ## it was moved sideways on purpose: it waits
 var _seen := Vector2.ZERO          ## the lever as drawn: smooth, and never across the plate between two slots
 var _held_t := 0.0
 var _dead_t := 0.0                 ## s of W with nothing happening
+var _clutch := -1.0                ## the pedal this tick, -1 = works by itself
+var _spin := 0.0                   ## the engine's own revs with a clutch pedal (NetCoop reads and writes it)
+var _spun := 0.0                   ## how much the driven wheels spin on soft ground (GroundGrip.spin, smoothed)
+var _ease_t := 0.0
+var _ask_clutch := -1.0            ## the pedal when the gear was asked for: the lever needs a moment to get there
+var _gate_was := WheelInput.NO_GATE     ## the wheel's gear lever as last followed
+var _gate_by: PlayerRig = null
 var _pivot: Node3D
 var _grind: AudioStreamPlayer3D
 
@@ -187,8 +206,14 @@ func set_manual(on: bool, keep := true) -> void:
 	hand_by = null
 	_lug_t = 0.0
 	drag = 0.0
+	_spin = 0.0
+	_clutch = -1.0
+	_gate_was = WheelInput.NO_GATE
 	if on:
 		_want = _fitting(_forward())
+		_ask_clutch = 1.0             # switched over while rolling: this one goes in, whatever the pedal does
+		if _want != N:
+			_spin = clampf(_forward() / float(TOP[_want]), IDLE, 1.0)
 	else:
 		_want = N
 		gear = N
@@ -230,6 +255,12 @@ func owns_bumpers(p: PlayerRig) -> bool:
 ## Once a physics tick for each seated player. `clicked`: they just pressed what they look at.
 func controls(p: PlayerRig, clicked: bool) -> void:
 	var dev := p.dev
+	# the wheel's paddles have no other job: with the map or phone up too, and never LB / RB
+	if manual and p == _c.driver:
+		if dev.rim_pressed("gear_up"):
+			shift(1)
+		if dev.rim_pressed("gear_down"):
+			shift(-1)
 	if p.map_open or p.phone_open or p.journal_open:
 		if hand_by == p:
 			hand_by = null
@@ -283,9 +314,9 @@ func _shortcuts(p: PlayerRig, dev: InputDevice) -> void:
 			shift(1)
 	elif dev.just_pressed("gear_hand"):
 		_take(p, "gear_hand")
-	if dev.just_pressed("gear_up"):
+	if dev.just_pressed("gear_up") and not dev.rim_pressed("gear_up"):
 		shift(1)
-	if dev.just_pressed("gear_down"):
+	if dev.just_pressed("gear_down") and not dev.rim_pressed("gear_down"):
 		shift(-1)
 	for g: int in [1, 2, 3, 4]:
 		if dev.just_pressed("gear_%d" % g):
@@ -303,7 +334,30 @@ func shift(dir: int) -> void:
 
 
 func _ask(g: int) -> void:
+	if g != _want:
+		_ask_clutch = _clutch
 	_want = g
+
+
+## The racing wheel's gear lever: followed when it moves, and once when its player takes the wheel or manual comes on.
+## Not every tick: after a grind it must be moved again.
+func _follow_gate() -> void:
+	var p := _c.driver
+	if p != _gate_by:
+		_gate_by = p
+		_gate_was = WheelInput.NO_GATE
+	var g: int = p.dev.gate() if manual and p != null and p.dev != null else WheelInput.NO_GATE
+	if g == WheelInput.NO_GATE or g == _gate_was:      # paused or alt-tabbed there is none for a while: no move
+		return
+	var first := _gate_was == WheelInput.NO_GATE
+	_gate_was = g
+	hand_by = null
+	_ask(g)
+	var then := p.dev.gate_clutch()   # the pedal as the lever moved, when it is known
+	if then >= 0.0:
+		_ask_clutch = then
+	if first and absf(_forward()) > 1.0:
+		_ask_clutch = 1.0             # taken over while rolling: the gear it stands in goes in
 
 
 func _stick(p: PlayerRig) -> Vector2:
@@ -379,6 +433,7 @@ func tick(delta: float) -> void:
 	if hand_by != null and (hand_by.seat == null or hand_by.vehicle != _c):
 		hand_by = null
 	_kick_t = maxf(0.0, _kick_t - delta)
+	_follow_gate()
 	_travel(delta)
 	_read_gate()
 	if manual and _c.engine_on:
@@ -421,7 +476,9 @@ func _read_gate() -> void:
 				at = g
 	if not manual or at == gear:
 		return
-	if at == R and _forward() > ROLLS_ON:
+	if _clutch >= 0.0 and _kick_t > 0.0 and at != N:
+		return          # still on its way out
+	if (at == R and _forward() > ROLLS_ON) or not _clutch_lets(at):
 		# the teeth don't meet: a grind, and it throws the lever back out
 		grinds += 1
 		_kick_t = 0.45
@@ -439,22 +496,59 @@ func _read_gate() -> void:
 		Sfx.play3d("latch", _pivot.global_position, -12.0)
 
 
+## With a clutch pedal: a gear goes in with the pedal down, the engine off or the revs just right. Out always.
+func _clutch_lets(g: int) -> bool:
+	if g == N or _clutch < 0.0 or not _c.engine_on:
+		return true
+	if maxf(_clutch, _ask_clutch if _want != NONE else -1.0) >= 0.5:
+		return true
+	return absf(_spin - _forward() * (-1.0 if g == R else 1.0) / float(TOP[g])) < MATCHED
+
+
+## How much of the clutch holds, 0..1.
+func _holds() -> float:
+	return 1.0 if _clutch < 0.0 else 1.0 - smoothstep(BITE.x, BITE.y, _clutch)
+
+
+## The clutch moves the van (always, when it works by itself): the handbrake may let go.
+func bites() -> bool:
+	return _holds() >= BITES
+
+
 ## The pull at the wheels, N forward. Sets `drag`. Called from Camper.drive_forces (also by the online joiner's
 ## prediction, where nothing else here runs).
-func drive(delta: float, throttle: float, fwd: float) -> float:
+func drive(delta: float, throttle: float, fwd: float, clutch := -1.0) -> float:
 	drag = 0.0
+	var was := _clutch
+	_clutch = clutch
 	_cut = maxf(0.0, _cut - delta)
 	if not _c.engine_on or _c.fuel <= 0.0:
 		_rev_want = 0.0
 		_lug_t = 0.0
+		_spin = 0.0
 		return 0.0
+	if clutch < 0.0:
+		var pull := _drive_self(delta, throttle, fwd)
+		_spin = _rev_want             # should a pedal take over, it goes on from here
+		return pull
+	# the pedal comes in while driving (it counts from its first press): from the one to the other without a jolt
+	_ease_t = EASE if was < 0.0 else maxf(0.0, _ease_t - delta)
+	if _ease_t <= 0.0:
+		return _drive_clutch(delta, throttle, fwd)
+	var before := _drive_self(delta, throttle, fwd) * _holds()
+	var drag_before := drag * _holds()
+	drag = 0.0
+	var after := _drive_clutch(delta, throttle, fwd)
+	drag = lerpf(drag, drag_before, _ease_t / EASE)
+	return lerpf(after, before, _ease_t / EASE)
+
+
+## The clutch works by itself.
+func _drive_self(delta: float, throttle: float, fwd: float) -> float:
 	if gear == N or _cut > 0.0:
 		_rev_want = IDLE + throttle * 0.62
 		# a van that starts in neutral only howls at W (the user, 2026-12-24): the lever stays theirs, the driver wonders
-		var dead := gear == N and throttle > 0.5 and hand_by == null
-		_dead_t = _dead_t + delta if dead else 0.0
-		if _dead_t > DEAD_S and _c.driver != null and _c.can_process():
-			_c.driver.think("Maybe it's in neutral...", 2.0, _c.driver.dev.glyph("gear_hand") if on_pad(_c.driver.dev) else "1")
+		_wonder(delta, gear == N and throttle > 0.5 and hand_by == null)
 		return 0.0
 	var way := -1.0 if gear == R else 1.0
 	var r := fwd * way / float(TOP[gear])
@@ -480,6 +574,54 @@ func drive(delta: float, throttle: float, fwd: float) -> float:
 	else:
 		_lug_t = 0.0
 	return out * way
+
+
+func _wonder(delta: float, dead: bool) -> void:
+	_dead_t = _dead_t + delta if dead else 0.0
+	if _dead_t > DEAD_S and _c.driver != null and _c.can_process():
+		_c.driver.think("Maybe it's in neutral...", 2.0, _c.driver.dev.glyph("gear_hand") if on_pad(_c.driver.dev) else "1")
+
+
+## drive() with a clutch pedal: engine and wheels each have their revs, the clutch drags them together. Clutch up and
+## foot down it pulls as without a pedal.
+func _drive_clutch(delta: float, throttle: float, fwd: float) -> float:
+	_lug_t = 0.0
+	_wonder(delta, gear == N and throttle > 0.5 and hand_by == null and _clutch < 0.5)
+	if _spin <= 0.0:
+		_spin = IDLE                  # just started
+	var way := -1.0 if gear == R else 1.0
+	var r := 0.0 if gear == N else fwd * way / float(TOP[gear])
+	var e := 0.0 if gear == N else _holds()
+	# wheels spinning in mud or snow turn faster than the van goes: the engine lives on while it is stuck
+	_spun = lerpf(_spun, _c.grip.spin if gear != N else 0.0, 1.0 - exp(-12.0 * delta))
+	var turning := maxf(r, lerpf(r, IDLE + 0.3 * throttle, _spun))
+	var pull := 0.0
+	var dt := delta / 4.0
+	for _i in 4:
+		var passed := clampf((_spin - turning) * SLIP_GAIN, -1.0, 1.0) * e * CLUTCH_MAX
+		var friction := 0.08 + 0.55 * _spin * _spin
+		var given := throttle * (_torque(_spin) + friction) + clampf((IDLE + 0.02 - _spin) * 6.0, 0.0, IDLE_HELP)
+		given *= clampf(_spin / IDLE, 0.0, 1.0)          # below idle it loses heart
+		_spin = clampf(_spin + (given - friction - passed) * dt * ENGINE_LIGHT, 0.0, SPIN_MAX)
+		pull += maxf(passed, 0.0) * 0.25
+		if _spin < SPIN_STALL:
+			if _c.can_process() and _ease_t <= 0.0:
+				_rev_want = 0.0
+				_spin = 0.0
+				_stall()
+				if _c.driver != null:
+					_c.driver.think("Stalled it. Clutch down, start it again.", 2.5, _c.driver.dev.glyph("ignition"))
+				return 0.0
+			_spin = SPIN_STALL        # just taking over, or the online joiner: the host says when it dies
+	_rev_want = minf(_spin, 1.25)
+	if gear == N:
+		return 0.0
+	if throttle < 0.01:
+		drag = clampf(r - 0.2, 0.0, 0.8) * float(HOLD_BACK[gear]) * e
+	if r > 1.0:
+		drag = minf(drag + (r - 1.0) * 40.0 * e, 45.0)
+	pull *= lerpf(float(FROM_REST[gear]), 1.0, clampf(r / 0.25, 0.0, 1.0))      # as without a pedal
+	return pull * float(PULL[gear]) * way
 
 
 func _torque(r: float) -> float:

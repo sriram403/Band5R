@@ -82,6 +82,9 @@ var my_seat_yaw := 0.0
 var _epoch := -1
 var local_dev: InputDevice
 var _press_count := {}
+var _gate_was := WheelInput.NO_GATE  ## where my gear lever stands
+var _gate_cl := -1.0                 ## my clutch when it last moved: after a gap the host sees the pedal already up
+var _rim_count := {}                  ## like _press_count, only for presses on the racing wheel
 var _in_seq := 0
 ## Every input packet also carries the steps before it: a lost one (unreliable, and an older packet arriving after a
 ## newer one is dropped) left the host one step behind my prediction, a 7 cm correction each time (2026-12-05: 38 in
@@ -181,8 +184,14 @@ static func controls_name(c: String) -> String:
 ## This PC's player's device, as chosen in the menu. A controller: the first one plugged in.
 static func make_local_device() -> InputDevice:
 	if saved_controls() == "pad":
-		var pads := Input.get_connected_joypads()
-		return InputDevice.gamepad(pads[0] if pads.size() > 0 else 0)
+		var pads := InputDevice.gamepads()
+		if pads.size() > 0:
+			return InputDevice.gamepad(pads[0])
+		# none yet: the number the next one plugged in will get (not a wheel's)
+		var free := 0
+		while free in Input.get_connected_joypads():
+			free += 1
+		return InputDevice.gamepad(free)
 	return InputDevice.keyboard()
 
 
@@ -557,6 +566,8 @@ func _setup_devices() -> void:
 		boot.devices[0].active = false
 		boot.kbm_owner = 1
 		local_dev = d
+	if boot.has_method("_attach_wheel"):
+		boot.call("_attach_wheel")       # these are new devices: the racing wheel goes to local_dev
 	_p2_seat = boot.players[1].seat
 	for i in boot.huds.size():
 		boot.huds[i]._who.text = "P%d  %s" % [i + 1, "online, this PC" if i == me else "online, the other PC"]
@@ -690,12 +701,17 @@ func _physics_process(delta: float) -> void:
 			_snap_acc = fmod(_snap_acc, 1.0 / SNAP_HZ)
 			send(&"rx_snap", [_build_snap()])
 		_van_q = remote.applied_q            # the van's state in the NEXT tick is after this tick's forces
+		_van_spin = boot.camper.gearbox._spin     # drive() has already changed it this tick: kept with its step
 		_log_t += delta
 		if _log_t >= 1.0 / 60.0:
 			_log_t = 0.0
 			_log_host()
 	else:
 		var rec := NetTickInput.record(local_dev, my_yaw)
+		if int(rec["wg"]) != _gate_was:
+			_gate_was = int(rec["wg"])
+			_gate_cl = float(rec["cl"])
+		rec["wc"] = _gate_cl
 		_send_input()
 		_predict_tick(rec, delta)
 		_van_tick(rec, delta)
@@ -862,9 +878,27 @@ func _send_input() -> void:
 			held.append(a)
 		if d.just_pressed(a):
 			_press_count[a] = int(_press_count.get(a, 0)) + 1
+	var rim := []
+	for a in WheelInput.ACTIONS:
+		if d.rim_held(a):
+			rim.append(a)
+		if d.rim_pressed(a):
+			_rim_count[a] = int(_rim_count.get(a, 0)) + 1
 	_in_seq += 1
-	_sent.append({"q": _in_seq, "m": d.move(), "th": d.throttle(), "br": d.brake(), "st": d.steer(),
-		"h": held, "pc": _press_count.duplicate(), "y": my_yaw, "p": my_pitch, "sy": my_seat_yaw, "e": _epoch})
+	var pk := {"q": _in_seq, "m": d.move(), "th": d.throttle(), "br": d.brake(), "st": d.steer(),
+		"h": held, "pc": _press_count.duplicate(), "y": my_yaw, "p": my_pitch, "sy": my_seat_yaw, "e": _epoch}
+	# the racing wheel's part only when there is something to say (RemoteInput's defaults stand for the rest)
+	if d.clutch() >= 0.0:
+		pk["cl"] = d.clutch()
+	if d.gate() != WheelInput.NO_GATE:
+		pk["wg"] = d.gate()
+	if _gate_cl >= 0.0:
+		pk["wc"] = _gate_cl
+	if not rim.is_empty():
+		pk["rh"] = rim
+	if not _rim_count.is_empty():
+		pk["rc"] = _rim_count.duplicate()
+	_sent.append(pk)
 	while _sent.size() > INPUT_REDUNDANCY:
 		_sent.pop_front()
 	send(&"rx_input", [_sent.duplicate()])
@@ -915,11 +949,15 @@ func _apply_snaps() -> void:
 		my_pitch = float(sb["p"][1][2])
 		my_seat_yaw = float(sb["p"][1][3])
 	var c := boot.camper
-	c.engine_on = bool(sb["eng"])
+	# with a real clutch the gear and the engine come from the newest snapshot: drawn from the past, the clutch would
+	# be up again before my van had the gear
+	var sc: Dictionary = _snaps[-1][1] if van_predicting and _van_cl >= 0.0 else sb
+	c.engine_on = bool(sc["eng"])
 	var cab: Array = sb.get("cab", [0, false, 0])
+	var gears: Array = sc.get("cab", [0, false, 0])
 	c.indicator = int(cab[0])
 	c.blinkers.display(get_process_delta_time())
-	c.gearbox.net_set(bool(cab[1]), int(cab[2]))
+	c.gearbox.net_set(bool(gears[1]), int(gears[2]))
 	c.gearbox.display(get_process_delta_time())
 	if not van_predicting:
 		c.global_transform = _lerp_xf(sa["c"], sb["c"], k)
@@ -1220,10 +1258,12 @@ const VAN_BLEND := 0.15              ## of the difference taken each tick (~0.1 
 const VAN_SNAP_M := 2.5
 const VAN_SNAP_RAD := 0.35
 var _van_q := 0                      ## host: the step whose forces the van's state now follows
+var _van_spin := 0.0                 ## host: the engine speed (Gearbox._spin) after that step
+var _van_cl := -1.0                  ## joiner: my clutch pedal this tick (-1 = automatic)
 var _van_auth: Array = []            ## joiner: [v, transform] from the newest snapshot ([] = Player 2 isn't driving)
 var _van_new := false
-var _van_hist: Array = []            ## {q, xf, lv, av, st}: my van after step q, oldest first
-var _van_err := {}                   ## {p, r, lv, av}: the difference still being eased in
+var _van_hist: Array = []            ## {q, xf, lv, av, sp}: my van after step q, oldest first
+var _van_err := {}                   ## {p, r, lv, av, sp}: the difference still being eased in
 var _van_pb := -1                    ## the host's parking brake as last seen (-1 none yet)
 var van_corr_n := 0
 var van_corr_snaps := 0
@@ -1236,7 +1276,7 @@ func _van_snap_part() -> Array:
 	var c := boot.camper
 	if boot.players[1].seat_role != "driver":
 		return []
-	return [_van_q, c.linear_velocity, c.angular_velocity, c.parking_brake, c.freeze, c._steer]
+	return [_van_q, c.linear_velocity, c.angular_velocity, c.parking_brake, c.freeze, c._steer, _van_spin]
 
 
 func _van_on_snap(s: Dictionary) -> void:
@@ -1255,11 +1295,13 @@ func _van_tick(rec: Dictionary, delta: float) -> void:
 		_van_stop()
 	if not van_predicting:
 		return
+	_van_cl = float(rec.get("cl", -1.0))
 	if _van_new:
 		_van_new = false
 		_van_reconcile()
 	_van_ease()
-	_van_hist.append({"q": _in_seq - 1, "xf": c.global_transform, "lv": c.linear_velocity, "av": c.angular_velocity})
+	_van_hist.append({"q": _in_seq - 1, "xf": c.global_transform, "lv": c.linear_velocity, "av": c.angular_velocity,
+		"sp": c.gearbox._spin})
 	while _van_hist.size() > 240:
 		_van_hist.pop_front()
 	var v: Array = _van_auth[0]
@@ -1268,7 +1310,8 @@ func _van_tick(rec: Dictionary, delta: float) -> void:
 		c.parking_brake = bool(v[3])     # the host changed it (a handbrake press, or drive-away): follow
 	var still := float(rec["th"]) < 0.01 and float(rec["br"]) < 0.01
 	c.freeze = bool(v[4]) and still      # parked on the host and no pedal here
-	c.drive_forces(delta, float(rec["th"]), float(rec["br"]), float(rec["st"]))
+	c.drive_forces(delta, float(rec["th"]), float(rec["br"]), float(rec["st"]), _van_cl)
+
 
 func _van_start() -> void:
 	var c := boot.camper
@@ -1283,6 +1326,8 @@ func _van_start() -> void:
 	c.linear_velocity = v[1]
 	c.angular_velocity = v[2]
 	c._steer = float(v[5])
+	if v.size() > 6:
+		c.gearbox._spin = float(v[6])
 	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # drawn between its own ticks
 	c.reset_physics_interpolation()
 	_van_hist.clear()
@@ -1332,7 +1377,9 @@ func _van_reconcile() -> void:
 		e_r = Quaternion(Vector3.UP, yaw_err)
 		e_lv.y = 0.0
 		e_av = Vector3(0.0, e_av.y, 0.0)
-	_van_err = {"p": e_p, "r": e_r, "lv": e_lv, "av": e_av}
+	# the engine speed matters only with a real clutch (an older host doesn't send it)
+	var e_sp := float(v[6]) - float(h["sp"]) if _van_cl >= 0.0 and v.size() > 6 else 0.0
+	_van_err = {"p": e_p, "r": e_r, "lv": e_lv, "av": e_av, "sp": e_sp}
 	size = e_p.length()
 	var snapped := big
 	if size > AGREE_M:
@@ -1342,6 +1389,7 @@ func _van_reconcile() -> void:
 	if snapped:
 		van_corr_snaps += 1
 		_van_shift(e_p, e_r, _van_err["lv"], _van_err["av"])
+		_van_shift_spin(e_sp)
 		_van_err = {}
 		boot.camper.reset_physics_interpolation()
 	_corr_line("van", size, rad_to_deg(e_r.get_angle()), snapped, _van_hist.size())
@@ -1361,8 +1409,21 @@ func _van_ease() -> void:
 	_van_err["lv"] = _van_err["lv"] - dlv
 	_van_err["av"] = _van_err["av"] - dav
 	_van_shift(dp, dr, dlv, dav)
-	if (_van_err["p"] as Vector3).length() < 0.0005 and (_van_err["lv"] as Vector3).length() < 0.001:
+	var dsp: float = _van_err["sp"] * f
+	_van_err["sp"] = _van_err["sp"] - dsp
+	_van_shift_spin(dsp)
+	if (_van_err["p"] as Vector3).length() < 0.0005 and (_van_err["lv"] as Vector3).length() < 0.001 \
+			and absf(_van_err["sp"]) < 0.001:
 		_van_err = {}
+
+
+func _van_shift_spin(d: float) -> void:
+	if d == 0.0:
+		return
+	var g := boot.camper.gearbox
+	g._spin = maxf(g._spin + d, 0.0)
+	for h in _van_hist:
+		h["sp"] = float(h["sp"]) + d
 
 
 func _van_shift(dp: Vector3, dr: Quaternion, dlv: Vector3, dav: Vector3) -> void:

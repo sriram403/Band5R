@@ -51,7 +51,7 @@ const HINT_SECONDS := 14.0
 func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	player = p
 	camper = van
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)      # whatever size the view has by now
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# the view through binoculars, under everything else on the HUD
