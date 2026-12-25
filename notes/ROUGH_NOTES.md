@@ -1,3 +1,15 @@
+## 2026-12-25, the lines that were true only once
+Assumed: a bubble is right if it was right when it came up. Reality: the truck blamed a car that had left, a driver asked "are you sure?" on his
+way out. Habit: every spoken line needs its end as well as its start; test the moment after, and the case where he must say nothing.
+
+## 2026-12-25, the text behind the van
+Assumed: a bubble reads the same everywhere. Reality: a car behind the van is seen only in the mirrors, where the words stood mirrored. Found only
+by looking at the picture. Habit: ask from where the player will see a thing, and look from there.
+
+## 2026-12-25, two batches in one folder
+Assumed: a command moved to the background still holds up the next one. Reality: the second batch started beside the first, four games at once
+in the same two folders, results worthless. Habit: one runner for all test batches (appdata/swarm/turn.py), never two by hand.
+
 ## 2026-12-25, the car that stood on its tail
 Assumed: turning a car a little from where it stands now is a little turn. Reality: read back from the physics body it still held the last
 turn, so it added up. Logic tests passed the knot check; the picture showed it. Habit: build a pose from its source, never from the last pose.

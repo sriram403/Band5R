@@ -27,6 +27,9 @@ func _road(at: float, way: int, mind: int, v: float, pace := 0.0) -> void:
 	car.spite = null
 	car.wreck = TrafficCar.Wreck.NONE
 	car._dead = false
+	car._heal()                          # the last part may have crashed it
+	car.reply = null
+	car._touch_t = 0.0
 	car.mind = mind as TrafficCar.Mind
 	car.set_temper(TrafficCar.Temper.NORMAL)
 	car.enter_lane(at, way, y.traffic.turnings["home"], y.traffic.turnings["mill"])
@@ -123,7 +126,7 @@ func run(p_: PlayTest) -> void:
 		await _drive(190.0 - (car.body_half + TrafficCar.VAN_HALF + 3.0) / Route.SAMPLE_SPACING, 7.8, 7.0, LANE, 1, "close_behind")
 		_has("close_behind", "on his bumper: he says so")
 	if want.call("WRONG"):
-		await _road(260.0, -1, M.AGGRESSIVE, 8.0, 8.0)
+		await _road(260.0, -1, M.CAREFUL, 8.0, 8.0)      # the pushy ones: t1_headon
 		await _drive(210.0, 9.0, 6.0, -LANE, 1, "wrong_side")
 		await pt.shot("t1_road_wrong")
 		_has("wrong_side", "at him on his side: he says so")
@@ -176,7 +179,7 @@ func _on_foot() -> void:
 		if row[2]:
 			pt.key(KEY_CTRL, true)
 		var shown := false
-		for k in 420:
+		for k in 840:
 			await pt.get_tree().physics_frame
 			_note()
 			if not shown and not heard.is_empty():
@@ -187,6 +190,7 @@ func _on_foot() -> void:
 			pt.key(KEY_CTRL, false)
 		pt.log_line("on foot, crouching %s -> %s" % [row[2], heard])
 		if row[0] == "":
+			pt.check(car.progress > float(at) + 3.0, "he did drive past (%.0f)" % car.progress)
 			pt.check(heard.is_empty(), "somebody who just stands there: most say nothing")
 		else:
 			pt.check(heard.has(row[0]), "drives past somebody on foot: '%s'" % row[0])

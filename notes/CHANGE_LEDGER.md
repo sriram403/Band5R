@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Drivers that speak and react, 2026-12-25 (the user: "life of their own is what we are trying to simulate here")
+- Words by situation: standing CarTalk/CarWords, the knot JamTalk, blocked by a player Spite (+ BlockWords), everything while driving RoadTalk/RoadWords (overtakes, overtaken, far too fast, crawls before him, on his bumper, wrong side, honked at, touched, crashed, passes somebody on foot and what they do, afterthought after a jam, calls for help, left behind). Each driver remembers: once in full, once short, then silent.
+- A bubble goes as soon as it is no longer true: RoadTalk._still_true, JunctionJam._over / _told, BLAMES hushed when the holder changes. Questions to himself in "after" are on purpose (the user's own example).
+- Truck in the knot: went 14 s after his way was clear and blamed a car that had left: patience 2.5 s, "in the bend" when the holder stands more than 30 degrees off the nose. Test t1_truck: failed before, passes.
+- HeadOn: the van in his lane. Kind ones onto the grass, on his phone late, arrogant speeds up and flinches, pushy speeds up and hits.
+- Bubbles in the van's mirrors were mirrored text: a flipped copy on render layer 12, mirrors don't see layer 13 (CarBubble, PlayerRig.cull_mask_for, Camper mirrors). A camera with cull_mask 1 no longer sees bubbles.
+- Expectations changed, with the reason: t1_say, somebody blocked by a player is now answered by Spite, not CarTalk, so the check reads Spite's bubble; "goes round" cases check no thanks and two different lines.
+- Review: Astra, design/npc_ideas/review_astra.md, ten findings.
+- Could break: anything that reads car.reply as HornReply only, old tests l6_face / l6_face_more ("never touches"), online (nothing of this is sent to the second PC yet).
+
 ## The small knot, 2026-12-25 (the user: "everything needs to be visually seen", one way to signal; 10 minutes)
 - One signal: hold E, move, let go. A tap says nothing, the raised hand on T is gone (also for ordinary cars).
 - world/JamDriver.gd: the driver leans out of his window and acts who he is: calm looks and nods, pushy is red, shakes a fist, his car rocks and creeps, on his phone (head down, lit screen), arrogant (dark glasses, folded arms, looks away). He points at whoever is in his way.

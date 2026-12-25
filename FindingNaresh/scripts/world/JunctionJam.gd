@@ -1083,6 +1083,10 @@ func _over(c: Car) -> bool:
 		return c.about not in ["thanks", "going"]
 	if c.speed > 0.5:
 		return c.about in STANDING
+	if c._looked and c.about in ["aside", "person"]:
+		return not _person_ahead(c)         # you have stepped aside
+	if c._looked and c.about == "clear":
+		return not _clear(c)
 	return c.about == "backing" and c.order != BACK and c.speed < 0.05
 
 
