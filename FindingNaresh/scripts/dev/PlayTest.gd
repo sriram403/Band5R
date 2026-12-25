@@ -20369,7 +20369,6 @@ func t_phone_van() -> void:
 	check(PhonePanel.unseen(st, 0) == 1 and st.phone_unread(0) == 1, "phone_van: a new text on the home screen stays unread")
 	await shot("phone_home")
 	await tap(KEY_DOWN)
-	await tap(KEY_DOWN)
 	await tap(KEY_E)
 	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	await pad_tap(JOY_BUTTON_X)

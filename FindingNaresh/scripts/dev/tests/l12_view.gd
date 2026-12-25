@@ -74,7 +74,7 @@ func _choose() -> void:
 	pt.check(b.layout == Boot.Layout.STACKED and b.split.vertical, "Right in the row: one above the other at once")
 	await pt.wait(0.2)
 	await pt.shot("l12_view_settings")
-	var page := b.overlay.get_viewport_rect().size
+	var page: Variant = b.overlay.get_viewport_rect().size
 	pt.check((b.overlay._rows[-1] as Rect2).end.y < page.y - 62.0, "the settings fit above the foot line")
 	var again := GameSettings.new()
 	again.load_file()
@@ -126,7 +126,7 @@ func _states(l: int) -> void:
 		await pt.wait(0.35)
 		await _look(page, l)
 	hud.dismiss_note()
-	var pic := b.viewports[0].get_texture().get_image()
+	var pic: Variant = b.viewports[0].get_texture().get_image()
 	if pic == null or pic.is_empty():
 		pic = Image.create(640, 480, false, Image.FORMAT_RGB8)
 	pic.resize(640, 480)

@@ -274,7 +274,7 @@ func _river() -> void:
 # --- helpers
 
 func _make(k: String, at: Vector3) -> Carryable:
-	var it: Carryable = Rock.create() if k == "rock" else load(KINDS[k]).new()
+	var it: Carryable = load("res://scripts/items/Rock.gd").create() if k == "rock" else load(KINDS[k]).new()
 	pt.boot.world.add_child(it)
 	it.global_position = at
 	it.reset_physics_interpolation()
