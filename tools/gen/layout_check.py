@@ -46,6 +46,16 @@ RIVER = [V(600, 1130), V(560, 900), V(520, 650), V(482, 380), V(466, 150), V(456
 
 HOME_LANE = [V(-1565, 1452), V(-1500, 1540), V(-1400, 1590), V(-1250, 1585), V(-1100, 1560), V(-950, 1620),
              V(-800, 1690), V(-650, 1695), V(-555, 1640), V(-525, 1500), V(-550, 1300), V(-585, 1100), J1]
+HOME_KEPT = 766     # samples of HOME_LANE that count; then the bow (LevelLayout.home_lane)
+HOME_BOW = [V(-562.4, 1195.5), V(-550.7, 1168.2), V(-529.3, 1147.3), V(-501.6, 1136.3), V(-471.8, 1136.6), V(-443.5, 1146.3),
+            V(-415.4, 1156.8), V(-387.3, 1167.3), V(-359.1, 1177.8), V(-331.0, 1188.2), V(-303.3, 1199.7), V(-277.2, 1214.5),
+            V(-251.5, 1229.9), V(-225.8, 1245.4), V(-200.1, 1260.8), V(-174.3, 1276.2), V(-148.6, 1291.6), V(-120.5, 1301.8),
+            V(-90.6, 1303.4), V(-61.6, 1296.4), V(-35.8, 1281.3), V(-15.4, 1259.4), V(-2.2, 1232.6), V(2.7, 1203.1),
+            V(-0.4, 1173.3), V(-5.0, 1143.7), V(-9.5, 1114.0), V(-15.9, 1084.8), V(-30.3, 1058.6), V(-52.1, 1038.2),
+            V(-79.1, 1025.3), V(-107.1, 1014.6), V(-135.2, 1003.9), V(-163.2, 993.2), V(-191.2, 982.5), V(-219.3, 971.8),
+            V(-247.6, 962.1), V(-277.0, 956.1), V(-306.9, 954.3), V(-336.8, 956.7), V(-366.1, 963.2), V(-394.6, 972.4),
+            V(-423.1, 981.8), V(-451.6, 991.2), V(-480.1, 1000.6), V(-508.6, 1010.0), V(-537.1, 1019.2), V(-566.6, 1016.9),
+            V(-589.6, 998.4), V(-597.9, 976.1), J1]
 VALLEY_ROAD = [J1, V(-700, 925), V(-850, 875), V(-960, 780), V(-1005, 640), V(-985, 500), V(-900, 385),
                V(-760, 305), V(-600, 262), V(-430, 250), V(-250, 285), V(-80, 330), V(40, 385), J2]
 RIDGE_TRACK = [J1, V(-520, 830), V(-430, 720), V(-340, 610), V(-220, 520), V(-60, 465), J2]
@@ -199,6 +209,24 @@ def sample(ctrl, closed):
     return pts
 
 
+def home_lane(old):
+    """The kept part of HOME_LANE, then the bow, 2 m a sample (LevelLayout.home_lane)."""
+    c = [old[HOME_KEPT - 15], old[HOME_KEPT]] + HOME_BOW
+    c.append((2 * c[-1][0] - c[-2][0], 2 * c[-1][1] - c[-2][1]))
+    fine = [catmull(c[k - 1], c[k], c[k + 1], c[k + 2], s / 60) for k in range(1, len(c) - 2) for s in range(60)] + [J1]
+    total = sum(math.dist(a, b) for a, b in zip(fine, fine[1:]))
+    n = round(total / 4.0) * 2
+    pts, gone, nxt = list(old[:HOME_KEPT + 1]), 0.0, 1
+    for a, b in zip(fine, fine[1:]):
+        d = math.dist(a, b)
+        while nxt < n and gone + d >= total * nxt / n:
+            t = (total * nxt / n - gone) / d
+            pts.append((lerp(a[0], b[0], t), lerp(a[1], b[1], t)))
+            nxt += 1
+        gone += d
+    return pts + [J1]
+
+
 def box3(e, w, closed):
     """Three box blurs of width w (odd): close to a Gaussian, O(n) each.
     Open lines are extended antisymmetrically so values pinned to 0 at the
@@ -318,6 +346,8 @@ def main():
             ctrl.append(jp2)
             pe = jh2
         pts = sample(ctrl, closed)
+        if name == "home_lane":
+            pts = home_lane(pts)
         hfn = None
         if name == "coast_road":
             # the road runs under Tunnel Hill rather than over it

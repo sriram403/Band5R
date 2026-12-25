@@ -291,7 +291,7 @@ func _build_roads() -> void:
 	var pass_h := _pin_height(GHAT_PASS, 30.0)
 	var nar_h := _pin_height(NARESH_JN)
 	_grew_now()
-	_road("home_lane", HOME_LANE, NAN, j1h)
+	_road("home_lane", home_lane(), NAN, j1h)
 	_road("valley_road", VALLEY_ROAD, j1h, j2h)
 	_road("ridge_track", RIDGE_TRACK, j1h, j2h, "gravel")
 	_road("pump_house_road", PUMP_HOUSE_ROAD, j2h, j3h)

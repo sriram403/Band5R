@@ -1225,6 +1225,12 @@ func _build_gate(world: Node3D, xf: Transform3D, fence_len: Array) -> void:
 		var w: Array = []
 		for q in pts:
 			w.append(xf * (q as Vector3))
+		if pts == epts and fence_len.size() > 2:
+			w.append_array(fence_len[2])          # and on from there, world coordinates
 		Fence.build(world, w, 7100 + w.size(), "GateFence")
 	Build.join(Thicket.grow(world, xf * Vector3(-west - 7.0, 0, 1.5), 9.0, 7301, "GateThicketWest"))
-	Build.join(Thicket.grow(world, xf * Vector3(east + 6.0, 0, -0.5), 8.0, 7302, "GateThicketEast"))
+	var out := xf * Vector3(east + 6.0, 0, -0.5)
+	if fence_len.size() > 2:
+		var on: Array = fence_len[2]
+		out = (on[-1] as Vector3) + ((on[-1] as Vector3) - (on[-2] as Vector3)).normalized() * 6.0
+	Build.join(Thicket.grow(world, out, 8.0, 7302, "GateThicketEast"))
