@@ -91,6 +91,28 @@ func run(pt: PlayTest) -> void:
 	pt.check(await _hears(pt, a, "thanks", "", 6.0), "the player steps aside: thanks")
 	_clear()
 
+	# the same, but the player stays where they are: he goes round them, and nobody is thanked for it
+	for mind: int in [M.AGGRESSIVE, M.ARROGANT, M.PASSIVE]:
+		var r := _car(6)
+		_put(r, 205.0, "mill", mind)
+		await _beside(pt, p, r, r.body_half + 3.0, 0.0)
+		var stood := p.global_position
+		var heard: Array[String] = []
+		for k in 250:
+			var about := String(talk.said.get(r, ""))
+			if CarBubble.read(r) != "" and not about in heard:
+				heard.append(about)
+				pt.log_line("%s, player still there: %s '%s'" % [M.find_key(mind), about, CarBubble.read(r)])
+			if (r._pos - stood).dot(y.lane.forward(205)) > 6.0:
+				break
+			await pt.wait(0.1)
+		var past := (r._pos - stood).dot(y.lane.forward(205)) > 6.0
+		pt.log_line("%s: past %s, the player moved %.2f m, said %s" % [M.find_key(mind), past, p.global_position.distance_to(stood), heard])
+		pt.check(not "thanks" in heard, "%s: no thanks to somebody who did not move" % M.find_key(mind))
+		if past:
+			pt.check("round" in heard, "%s: he says that he goes round" % M.find_key(mind))
+		_clear()
+
 	# an arrogant one behind the players' parked van: he says so before he drives round it
 	var van := pt.camper()
 	var i := 205

@@ -61,10 +61,12 @@ func _physics_process(delta: float) -> void:
 		_still[c] = float(_still.get(c, 0.0)) + dt if stands else 0.0
 		if not stands:
 			if _why.has(c) and c.speed > 0.6 and not c._backing:
-				var was: Array = _why[c]["why"]
+				if c.mood != null and c.mood.state != DriverMood.Do.ROUND and not _made_way(c, _why[c]):
+					continue             # edges up or charges at whoever stands there: he isn't past yet
+				var w := parting(c, _why[c])
 				_why.erase(c)
 				if not _reply.has(c) and up < MOST:
-					_speak(c, ["thanks" if was[0] == "you" or was[1] == "your van" else "going"], 2.5)
+					_speak(c, w, 2.5)
 					up += 1
 			continue
 		if float(_still[c]) >= (VAN_AFTER if c._lead is Camper else AFTER) and not _reply.has(c):
@@ -78,7 +80,11 @@ func _physics_process(delta: float) -> void:
 		up += 1
 		var now: Dictionary = _why.get(c, {})
 		if now.is_empty() or now["why"] != w or float(now["s"]) > AGAIN:
-			now = {"why": w, "words": words(c, w), "s": 0.0}
+			var by := _blocker(c, w)
+			var fresh: bool = now.is_empty() or now["why"] != w or now["by"] != by
+			now = {"why": w, "words": words(c, w), "s": 0.0, "by": by,
+				"by_at": by.global_position if fresh and by != null else now.get("by_at", Vector3.ZERO),
+				"at": c._pos if fresh else now["at"], "to": c._heading if fresh else now["to"]}
 			_why[c] = now
 			said[c] = w[0]
 		now["s"] = float(now["s"]) + dt
@@ -93,6 +99,45 @@ func _cars() -> Array:
 	if t.jam != null:
 		out.append_array(t.jam.cars)
 	return out
+
+
+## Who holds him up, if it is one of the players or their van.
+func _blocker(c: TrafficCar, w: Array) -> Node3D:
+	if w[1] == "your van":
+		return get_tree().get_first_node_in_group("camper") as Node3D
+	if w[0] != "you":
+		return null
+	var best: Node3D = null
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if p.seat == null and (best == null or p.global_position.distance_to(c._pos) < best.global_position.distance_to(c._pos)):
+			best = p
+	return best
+
+
+## Did whoever held him up really get out of the way he wanted to go? Not when he goes round them (the user,
+## 2026-12-25: "i haven't moved but the text box says so like i moved").
+static func _made_way(c: TrafficCar, e: Dictionary) -> bool:
+	var by: Node3D = e["by"] if is_instance_valid(e["by"]) else null
+	if by == null:
+		return false
+	if by is PlayerRig and (by as PlayerRig).seat != null:
+		return true
+	if by.global_position.distance_to(e["by_at"]) < 0.8:
+		return false
+	var d: Vector3 = by.global_position - (e["at"] as Vector3)
+	var to: Vector3 = e["to"]
+	var along := d.x * to.x + d.z * to.z
+	var beside := absf(d.x * to.z - d.z * to.x)
+	var wide := c.half_width + (TrafficCar.VAN_HALF * 0.6 if by is Camper else 0.5)
+	return along < 0.0 or along > 15.0 or beside > wide
+
+
+## What he says as he drives on: thanks only to somebody who made way, else that he goes round them.
+static func parting(c: TrafficCar, e: Dictionary) -> Array:
+	var was: Array = e["why"]
+	if was[0] != "you" and was[1] != "your van":
+		return ["going"]
+	return ["thanks"] if _made_way(c, e) else ["round", "you" if was[0] == "you" else "your van"]
 
 
 func _forget(c: TrafficCar) -> void:

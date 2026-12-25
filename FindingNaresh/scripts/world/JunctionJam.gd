@@ -41,6 +41,7 @@ var calm := false                 ## they sort it out by themselves
 var auto := false                 ## forms by itself. OFF until a test run has shown it solved (then: true)
 var times := 0                    ## how many so far
 var idle := 0.0                   ## s since anybody helped
+var helped := false               ## a player gave a sign or knocked since it formed
 var stuck := 0.0                  ## s since a car last got anywhere
 var rest := 0.0
 var _look_t := 0.0
@@ -244,6 +245,7 @@ func start_now() -> void:
 	on = true
 	calm = false
 	idle = 0.0
+	helped = false
 	stuck = 0.0
 	_alone = 0.0
 	times += 1
@@ -684,7 +686,7 @@ func _release(c: Car) -> void:
 	c._slope = 0.0
 	print("[jam] %s is out" % c.who)
 	c.say_next = ""
-	_speak(c, "thanks", 4.0)
+	_speak(c, "thanks" if helped else "going", 4.0)      # nobody lifted a finger: nobody to thank
 	if knotted() == 0:
 		c._toot_t = 0.0
 		c.honk()                          # thank you
@@ -879,6 +881,7 @@ func by_phone_man(p: PlayerRig) -> bool:
 
 func _knock_window(p: PlayerRig, c: Car) -> void:
 	idle = 0.0
+	helped = true
 	c.awake = true
 	c.man.startle()
 	c.arm_yes = true
@@ -895,6 +898,7 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 	if not c.knot:
 		return
 	idle = 0.0
+	helped = true
 	_hand(p, "on" if what == ON else "back", c)
 	_heed(c)
 	if c.mind == TrafficCar.Mind.CARELESS and not c.awake:
@@ -930,6 +934,7 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 
 func _knock(p: PlayerRig, c: Car) -> void:
 	idle = 0.0
+	helped = true
 	Sfx.play3d("hit_metal", _nose(c) + Vector3.UP, 2.0)
 	ButtFx.impact(p.head.global_position - p.head.global_basis.z * 0.9, true, "KNOCK")
 	c.knocked = 12.0

@@ -52,6 +52,14 @@ const LINES := {
 		COLD: ["About bloody time.", "Finally. Was that so hard?"],
 		PUSHY: ["Fucking finally!", "About fucking time!"],
 	},
+	# {x} did not move: he goes round
+	"round": {
+		KIND: ["Never mind, I'll go round {x}.", "Stay there, I'll drive round {x}."],
+		NERVOUS: ["Oh dear. I'll squeeze round {x}. Please don't move!", "I'll go round {x}. Slowly. Very slowly."],
+		ABSENT: ["ok, i'll just go round {x}", "um, going round {x} then"],
+		COLD: ["Unbelievable. I'll go round {x}.", "Fine. I'll drive round {x}. Bloody pathetic."],
+		PUSHY: ["Fuck this, I'm going round {x}!", "Won't move? Then I'm going round {x}, arsehole!"],
+	},
 	"going": {
 		KIND: ["OK, off I go.", "There we are. Going!"],
 		NERVOUS: ["OK... going, carefully.", "It's clear. Going now."],
