@@ -30,7 +30,7 @@ func run(pt: PlayTest) -> void:
 			at - truck._line_s, truck.clear_t, truck.holder.name if truck.holder != null else "-", CarBubble.read(truck), white._line_s, white.order, white.knot])
 		var says := CarBubble.read(truck).to_lower()
 		blamed += 1 if truck.holder == null and says.contains("the white car") else 0
-		bend = bend or says.contains("bend")
+		bend = bend or says.contains("the turn")
 		if k == 4:
 			await pt.shot("t1_truck")
 		if not truck.knot:

@@ -18,40 +18,40 @@ const M := TrafficCar.Mind
 ## what the player did: "on" waved him on, "other" waved another car out of his way, "woke" knocked on the sleepy
 ## one's window, "van" moved the van, "aside" stepped aside. The sleepy one himself is the one who was woken.
 const LINES := {
-	M.PASSIVE: {
-		"on": ["Thanks for waving me through, friend!", "Good directing! Thank you!", "You waved me out. Much appreciated!"],
-		"other": ["You cleared that car away. Thank you!", "Thanks for moving that one, friend!", "You got him out of my way. Lovely!"],
-		"woke": ["You woke him up. Thank you, friend!", "Good knock on that window! Thanks!", "Thanks for waking that sleepyhead!"],
-		"van": ["Thanks for moving your van, friend!", "You moved the van. Very kind!", "Lovely, plenty of room now. Nice van!"],
-		"aside": ["Thanks for stepping aside, friend!", "You made room for me. Very kind!", "Thanks for letting me by. Take care!"],
-	},
-	M.CAREFUL: {
-		"on": ["Phew! Thank you for guiding me out!", "You waved me through safely. Thank you!", "I'd never have dared without your waving!"],
-		"other": ["Phew, you moved that car. Thank you!", "Oh, thank you for sending him away!", "He's out of my way! What a relief!"],
-		"woke": ["Oh good, you woke him! Thank you!", "Phew! I'd never have dared to knock!", "You knocked for all of us. Thank you!"],
-		"van": ["Phew, you moved the van. Thank you!", "Oh, now I fit past! Thank you!", "Thank you for moving it. I was worried!"],
-		"aside": ["Oh, thank you for stepping aside!", "Phew! I was so scared of hitting you!", "You made room! Thank you so much!"],
-	},
-	M.CARELESS: {
-		"on": ["oh wait, you waved me out. thanks!", "ah, that waving was for me. thanks!", "oh. thanks for the waving back there!"],
-		"other": ["oh, you moved that car. thanks!", "oh, he's gone. nice, thanks!", "oh right, you sent him off. thanks!"],
-		"woke": ["thanks for the knock! i was miles away", "oh, thanks for waking me up!", "good knock. i'd still be sitting there"],
-		"van": ["oh, you moved the van. thanks!", "ah, the van's gone. nice, thanks!", "oh hey, thanks for moving the van!"],
-		"aside": ["oh, you stepped aside. thanks!", "ah, that was you. thanks for moving!", "oh! thanks for letting me by!"],
+	M.AGGRESSIVE: {
+		"on": ["THANKS FOR WAVING ME OUT!", "GOOD FUCKING WAVING! THANKS!", "YOU WAVED ME OUT! YOU'RE THE BEST!"],
+		"other": ["YOU MOVED THAT FUCKING CAR! THANKS!", "HE'S OUT OF MY WAY! THANK YOU!", "FINALLY SOMEBODY MOVED THAT CAR! THANKS!"],
+		"woke": ["YOU WOKE HIM UP! THANK YOU!", "FINALLY SOMEBODY WOKE HIM UP! THANKS!", "GOOD KNOCK! WHAT A FUCKING IDIOT!"],
+		"van": ["YOU MOVED THE VAN! THANK YOU!", "FINALLY SOME FUCKING ROOM! THANKS!", "THANKS FOR MOVING THE DAMN VAN!"],
+		"aside": ["THANKS FOR MOVING! YOU'RE ALL RIGHT!", "THANKS FOR LETTING ME THROUGH!", "YOU MADE ROOM! THANK YOU!"],
 	},
 	M.ARROGANT: {
-		"on": ["Your waving was almost professional.", "Directed like someone who can drive. Nearly.", "I've been waved through worse."],
-		"other": ["You removed him. Surprisingly competent.", "That car, gone. I'm almost impressed.", "You handled him nearly as I would."],
-		"woke": ["You woke him. Someone here has sense.", "A firm knock. Almost my own style.", "Waking him was nearly clever."],
-		"van": ["You can park after all. Nearly.", "Van moved. Not entirely hopeless, you.", "For a van driver, almost considerate."],
-		"aside": ["You stepped aside. Manners, almost.", "Quick on your feet. Nearly elegant.", "You made room. I've met worse."],
+		"on": ["OK, that waving helped. Thanks.", "You waved me out. Fine. Thanks.", "Good waving. I mean it."],
+		"other": ["You got him to move. Not bad.", "That car is gone. Good job.", "You moved him. OK, thanks."],
+		"woke": ["You woke him up. Good.", "Somebody had to wake him up. Thanks.", "Good knock. He needed that."],
+		"van": ["You moved the van. Good.", "Now I have room. Thanks.", "So you can park. Thanks."],
+		"aside": ["You moved. Thank you.", "Thanks for making room.", "You let me past. Good."],
 	},
-	M.AGGRESSIVE: {
-		"on": ["BEST FUCKING WAVING I'VE EVER SEEN!", "YOU WAVED ME OUT! FUCKING LEGEND!", "HELL YES! THANKS FOR WAVING ME THROUGH!"],
-		"other": ["YOU SHIFTED THAT CAR! FUCKING LEGEND!", "HE'S OUT OF MY WAY! HELL YES! THANKS!", "THANKS FOR CLEARING THAT DAMN CAR!"],
-		"woke": ["YOU WOKE HIM! FUCKING BRILLIANT! THANKS!", "HELL OF A KNOCK! THANKS!", "SOMEBODY FINALLY WOKE HIM! DAMN GOOD!"],
-		"van": ["YOU MOVED THE VAN! FUCKING BEAUTIFUL!", "HELL YES, ROOM! THANKS FOR MOVING IT!", "VAN'S GONE! DAMN, I LOVE YOU!"],
-		"aside": ["THANKS FOR MOVING! FUCKING LEGEND!", "YOU MADE ROOM! HELL YES! THANKS!", "DAMN RIGHT! THANKS FOR STEPPING ASIDE!"],
+	M.CARELESS: {
+		"on": ["oh, you were waving at me. thanks!", "thanks for waving me out!", "oh hey, thanks for the waving"],
+		"other": ["oh, you moved that car. thanks!", "oh nice, he's gone. thanks!", "oh, you got him to move. thanks!"],
+		"woke": ["thanks for the knock, i was miles away", "oh, thanks for waking me up!", "sorry, i was watching something. thanks for knocking"],
+		"van": ["oh, you moved the van. thanks!", "thanks for moving the van", "oh nice, now there's room. thanks"],
+		"aside": ["oh, you moved. thanks!", "thanks for letting me past", "oh nice, room. thanks!"],
+	},
+	M.PASSIVE: {
+		"on": ["Thanks for waving me through!", "Thank you for waving me out!", "You waved me out. Thank you!"],
+		"other": ["Thanks for moving that car!", "You got that car to move! Thanks!", "You moved him! Thank you so much!"],
+		"woke": ["You woke him up! Thank you!", "Thanks for waking him up!", "Thanks for knocking on his window!"],
+		"van": ["Thanks for moving the van!", "You moved the van. Thank you!", "Now I have room. Thank you!"],
+		"aside": ["Thanks for letting me through!", "Thanks for moving! Take care!", "Thank you for making room!"],
+	},
+	M.CAREFUL: {
+		"on": ["Thank you for waving! I was so nervous.", "Thanks for guiding me out!", "I was scared. Thanks for waving me out!"],
+		"other": ["Phew, you moved that car. Thank you!", "He's finally out of my way! Thank you!", "Thank you for making him move!"],
+		"woke": ["Oh good, you woke him up. Thanks!", "I didn't dare to knock. Thank you!", "Thank you for waking him up!"],
+		"van": ["Phew, now I have room. Thank you!", "Thank you for moving the van!", "Now I can fit past. Thanks!"],
+		"aside": ["Thank you for moving! I was so scared.", "Thanks for letting me past!", "Phew. Thank you for making room!"],
 	},
 }
 

@@ -275,7 +275,7 @@ static func doing_of(p: PlayerRig) -> String:
 	if p.crouching:
 		return "crouching there"
 	if not p.is_on_floor() and p.velocity.y > 0.5:
-		return "jumping about"
+		return "jumping around"
 	return ""
 
 

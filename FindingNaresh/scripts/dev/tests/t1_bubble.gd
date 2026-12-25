@@ -16,12 +16,13 @@ func run(pt: PlayTest) -> void:
 	var p := pt.p1()
 	j.few = false                 # all five, one of each kind
 	j.start_now()
-	for c in j.cars:
-		CarBubble.say(c, WORDS[c.mind], 30.0)
 	for m: float in [7.0, 14.0, 30.0]:
 		await pt.place_player(p, j.spot(3.0, m) + Vector3.UP * 0.3, 0.0)
 		await pt.look_at_point(p, j.spot(1.0, -2.0) + Vector3.UP)
-		await pt.wait(0.5)
+		await pt.wait(0.4)
+		for c in j.cars:                 # right before the picture: the knot has words of its own by now
+			CarBubble.say(c, WORDS[c.mind], 30.0)
+		await pt.wait(0.1)
 		await pt.shot("t1_bubble_%d" % int(m))
 	for c in j.cars:
 		pt.check(CarBubble.read(c) == WORDS[c.mind], "%s: his words are up" % c.who)

@@ -26,7 +26,7 @@ func _all_lines(pt: PlayTest) -> void:
 					bad.append("twice: " + t)
 				templates[t] = true
 				var out := {}
-				for doing: String in ["standing again" if about == "change" else BlockWords.STANDS, "crouching there", "hiding in a box", "jumping about", "lying there"]:
+				for doing: String in ["standing again" if about == "change" else BlockWords.STANDS, "crouching there", "hiding in a box", "jumping around", "lying there"]:
 					for w: String in ["", " in this snow", " in this storm", " in this cold"]:
 						var s := BlockWords.fill(mind, t, doing, w)
 						out[s] = true

@@ -136,10 +136,10 @@ static func anger(c: TrafficCar, p: PlayerRig, delta: float) -> int:
 ## What they do; doing something else for a moment, he remarks on it once.
 func _watch(p: PlayerRig, now: int) -> void:
 	var d := RoadTalk.doing_of(p)
-	if d == "jumping about":
+	if d == "jumping around":
 		_hop_at = now
 	elif d == "" and now - _hop_at < _tick_of(1.0):      # between two hops
-		d = "jumping about"
+		d = "jumping around"
 	if d != _sees:
 		_sees = d
 		_sees_at = now
@@ -147,7 +147,7 @@ func _watch(p: PlayerRig, now: int) -> void:
 		_seen = p
 		_did = d
 	if step < TELLS or step > RUDE or d == _did or now < _remark_from \
-			or now - _sees_at < _tick_of(JUMPS if d == "jumping about" else SETTLED):
+			or now - _sees_at < _tick_of(JUMPS if d == "jumping around" else SETTLED):
 		return
 	_did = d
 	_remarked = now

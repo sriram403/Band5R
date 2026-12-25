@@ -217,14 +217,14 @@ $('#play').onclick=play;
 
 /* the sentence machine */
 const WHO=['Calm','Nervous','On his phone','Arrogant','Pushy'];
-const DO=[['standing there','standing'],['crouching down there','crouching'],['wearing a box','wearing a box'],['jumping about','jumping'],['dancing in the road','dancing']];
+const DO=[['standing there','standing'],['crouching there','crouching'],['wearing a box','wearing a box'],['jumping around','jumping'],['dancing on the road','dancing']];
 const SKY=[['','clear'],['in this snow','snow'],['in this fog','fog'],['in the dark','night'],['in this wind','wind']];
 const G=[
- {s:["Hello, my friend! Why are you {d}{w}?","Everything all right? You're {d}{w}.","I'd wave, but you're {d}{w}. Take your time."],e:{snow:"Get warm soon.",fog:"I nearly missed you.",night:"Mind yourself out there.",wind:"Hold on to your hat.",clear:"Nice day for it."},b:"Still {d}. No hurry.",g:"smiles and shakes his head",n:"Ah, now you're {d}?"},
- {s:["Oh dear. Why are you {d}{w}?","Um, is it safe, {d}{w}?","Please be careful, {d}{w}!"],e:{snow:"It's so slippery.",fog:"I can hardly see you.",night:"I didn't see you at first.",wind:"It nearly blew me off the road.",clear:"I'm a bit nervous."},b:"Still {d}? Oh dear.",g:"looks left, right, and left again",n:"Oh! Now you're {d}?"},
- {s:["lol why are you {d}{w}","wait, are you {d}{w}?","omg someone's {d}{w}, one sec, filming"],e:{snow:"my fingers are frozen",fog:"can't see a thing",night:"so dark, no signal either",wind:"wind ate my signal",clear:""},b:"still {d}, haha",g:"holds up his phone and films you",n:"oh, now {d}? ok"},
- {s:["Why the hell are you {d}{w}?","Do you make a habit of {d}{w}?","People {d}{w}. This is what I pay taxes for."],e:{snow:"This coat isn't made for snow.",fog:"I don't do fog.",night:"I had dinner plans.",wind:"My hair, damn it.",clear:"I'm waiting."},b:"Still {d}. Pathetic.",g:"looks away and shuts his window halfway",n:"Oh, wonderful. Now you're {d}."},
- {s:["WHY THE FUCK ARE YOU {D}{W}?!","ARE YOU KIDDING ME?! {D}{W}?!","STOP {D}{W} AND MOVE!"],e:{snow:"I'M FREEZING MY ARSE OFF!",fog:"I CAN'T SEE SHIT!",night:"IT'S THE MIDDLE OF THE NIGHT!",wind:"THIS FUCKING WIND!",clear:"I'M LATE!"},b:"STILL {D}?! SERIOUSLY?!",g:"beats the steering wheel with both fists",n:"OH GREAT, NOW YOU'RE {D}!"}];
+ {s:["Hey, why are you {d}{w}?","Hi! Can I get past, please?","Are you OK? You're {d}{w}."],e:{snow:"Aren't you cold?",fog:"I almost didn't see you.",night:"I almost didn't see you.",wind:"",clear:""},b:"You're still {d}?",g:"smiles and shakes his head",n:"Now you're {d}? OK..."},
+ {s:["Why are you {d}{w}?","Um, excuse me? Can I get past?","Please don't stand there."],e:{snow:"I can't brake on this.",fog:"I can hardly see you!",night:"I almost hit you!",wind:"",clear:""},b:"Why are you still {d}?",g:"looks left, right, and left again",n:"Now you're {d}? Why?"},
+ {s:["lol, why are you {d}{w}","wait, are you {d}","um, can i get past"],e:{snow:"it's freezing",fog:"i can't see anything",night:"it's so dark",wind:"",clear:""},b:"still {d} lol",g:"holds up his phone and films you",n:"oh, now you're {d}"},
+ {s:["Why are you {d}{w}?","You're in my way. Move.","What are you doing?"],e:{snow:"It's freezing.",fog:"",night:"It's late.",wind:"",clear:""},b:"Still {d}? Move.",g:"looks away and shuts his window halfway",n:"Now you're {d}. Great."},
+ {s:["WHY THE FUCK ARE YOU {D}{W}?!","ARE YOU FUCKING KIDDING ME?! MOVE!","STOP {D} AND MOVE!"],e:{snow:"IT'S FUCKING FREEZING!",fog:"I CAN'T SEE SHIT!",night:"I WANT TO GO HOME!",wind:"",clear:"I'M LATE!"},b:"YOU'RE STILL {D}?!",g:"beats the steering wheel with both fists",n:"NOW YOU'RE {D}?! WHY?!"}];
 let st={who:4,do:0,sky:1},seen=0,last=null,used=[];
 function fill(t){const d=DO[st.do][0],w=SKY[st.sky][0]&&!d.includes('road')?' '+SKY[st.sky][0]:SKY[st.sky][0]?' '+SKY[st.sky][0]:'';return t.replace('{d}',d).replace('{w}',w).replace('{D}',d.toUpperCase()).replace('{W}',w.toUpperCase())}
 function speak(){const g=G[st.who];let t,cls='bub b'+st.who;
@@ -235,17 +235,17 @@ function row(id,list,key){const el=$(id);list.forEach((n,i)=>{const b=document.c
 function draw(){for(const[id,k]of[['#r-who','who'],['#r-do','do'],['#r-sky','sky']])document.querySelectorAll(id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',i==st[k]))}
 row('#r-who',WHO,'who');row('#r-do',DO.map(d=>d[1]),'do');row('#r-sky',SKY.map(s=>s[1]),'sky');
 $('#again').onclick=()=>{seen=Math.min(seen+1,3);speak()};$('#fresh').onclick=()=>{seen=0;last=null;speak()};
-$('#count').textContent=`This small demo has only ${5*3} openings and ${5*5} endings, and already makes ${5*3*5*5+5*5*5+5*5} different lines. The game would know much more: place, time waited, who helped, what you carry.`;
+$('#count').textContent='Every line has to pass one test: would somebody really shout this out of a car window?';
 draw();speak();
 
 /* road situations */
-const EV={'He hits you':["Oh no, I'm so sorry! You all right?","Oh God, sorry! Are you hurt?","omg sorry!! didnt see u","Oh shit. Nobody saw that.","OH SHIT! OH SHIT! GO GO GO!"],
-'Drives by you':["Cold day for a walk, friend!","Please stay off the road!","was that a person?","Pedestrians. How charming.","GET OFF THE FUCKING ROAD!"],
-'Overtakes you':["Just passing. Safe trip!","Sorry! Sorry! Just getting past!","oh, i'm overtaking? cool","Some of us have places to be.","LEARN TO FUCKING DRIVE!"],
-'You overtake him':["Go ahead, no hurry here.","Oh my, that was fast!","huh, where did they come from","In that thing? Unbelievable.","OH NO YOU DON'T!"],
-'You hit him':["Oh! Well, it's only a car.","My car! Oh dear, my car!","whoa. was that me?","That will cost you.","WHAT THE FUCK WAS THAT?!"],
-'You drive at him':["Other side, my friend!","Oh God, wrong side! Wrong side!","are they on my side or am i","My lane. Mine.","WRONG FUCKING SIDE!"],
-'After the knot':["Well, that was an adventure.","Oh, I'm glad that's over.","what happened there? why was there traffic","An hour of my life. Gone.","WHAT THE FUCK WAS THAT ALL ABOUT?!"]};
+const EV={'He hits you':["Oh my God, I'm so sorry! Are you OK?","Oh God, sorry! Are you hurt?","omg sorry!! i didn't see you","Oh shit. Nobody saw that.","OH SHIT! OH SHIT! GO! GO!"],
+'Drives by you':["Hi there! Are you OK?","Please stay off the road!","was that a person","No, I'm not giving you a lift.","WHO THE HELL WALKS OUT HERE?!"],
+'Overtakes you':["Just getting past you!","Sorry, just getting past!","why is that van so slow","Too slow.","LEARN TO FUCKING DRIVE!"],
+'You overtake him':["Go ahead, I'm not in a hurry.","That was way too close.","huh, where did they come from","In that thing? Seriously?","OH NO YOU DON'T!"],
+'You hit him':["Hey, careful! You hit me.","My car! Oh no, my car!","hey, did you just hit me","You're paying for this. All of it.","WHAT THE FUCK IS WRONG WITH YOU?!"],
+'You drive at him':["Hey! You're on the wrong side!","They're coming right at me!","um, you're on my side","You're in my lane. Move.","GET OUT OF MY LANE!"],
+'After the knot':["Finally. I just want to go home.","I'm never driving here again.","what happened there? why was there traffic, idk","An hour of my life. Gone.","WHAT THE FUCK WAS THAT ALL ABOUT?!"]};
 let ev='He hits you',ew=4;function edraw(){$('#esay').className='bub b'+ew;$('#esay').textContent=EV[ev][ew];document.querySelectorAll('#r-ev button').forEach(b=>b.setAttribute('aria-pressed',b.textContent==ev));document.querySelectorAll('#r-ew button').forEach((b,i)=>b.setAttribute('aria-pressed',i==ew))}
 for(const k in EV){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{ev=k;edraw()};$('#r-ev').append(b)}
 WHO.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{ew=i;edraw()};$('#r-ew').append(b)});edraw();

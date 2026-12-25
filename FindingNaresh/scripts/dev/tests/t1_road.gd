@@ -205,7 +205,7 @@ func _words() -> void:
 		for mind: int in RoadWords.LINES[about]:
 			var all: Array = (RoadWords.LINES[about][mind] as Array) + ([RoadWords.AGAIN[about][mind]] if RoadWords.AGAIN.has(about) else [])
 			for t: String in all:
-				for d in (["crouching there", "hiding in a box", "jumping about", "lying there"] if t.contains("{do}") else [""]):
+				for d in (["crouching there", "hiding in a box", "jumping around", "lying there"] if t.contains("{do}") else [""]):
 					var w := RoadWords.fill(mind, t, d, " in this snow")
 					n += 1
 					bad += 1 if w.contains("{") or w.length() > 62 else 0
