@@ -1026,10 +1026,7 @@ func _scan() -> void:
 		prompt_changed.emit(text)
 	current_target = target
 
-	if dev.just_pressed("recover") and not _editing_naresh():
-		var van = _near_upset_van()
-		if van != null:
-			van.recover()
+	_right_the_van()
 
 	# in sludge a tap takes a while to land (your hand moves in slow motion)
 	if _slow_use_t > 0.0:
@@ -2435,20 +2432,38 @@ func say(text: String, seconds := 6.0) -> void:
 
 ## While carrying: E uses the item on what you are looking at (pour, stow...),
 ## or drops it if there is nothing to use it on; throw flings it.
+## A target's optional "held_blocked_fn" (player, item) says why the item is no use there: shown without a key, and E and
+## throw do what they do with no target at all.
 func _scan_holding() -> void:
 	var ctx: Node = null
 	var ctx_text := ""
+	var no := ""
 	if ray.is_colliding():
 		var n := ray.get_collider() as Node
-		while n != null and not n.has_meta("held_prompt_fn"):
+		while n != null and not n.has_meta("held_prompt_fn") and not n.has_meta("held_blocked_fn"):
 			n = n.get_parent()
-		if n != null:
+		if n != null and n.has_meta("held_blocked_fn"):
+			no = (n.get_meta("held_blocked_fn") as Callable).call(self, held)
+		if n != null and no == "" and n.has_meta("held_prompt_fn"):
 			ctx_text = (n.get_meta("held_prompt_fn") as Callable).call(self, held)
 			if ctx_text != "":
 				ctx = n
+	# a stuck driver: one free hand is enough to wave
+	var stuck: Node = null
+	var full := false
+	if ctx == null and no == "":
+		var knot: Node = get_tree().get_first_node_in_group("jam")
+		stuck = knot.call("waved_at", self) if knot != null else null
+		if stuck != null:
+			ctx_text = knot.call("prompt_for", self, stuck)
+			if not hand_free():
+				full = true
+				stuck = null
 	var text := ""
-	if ctx != null:
+	if ctx != null or stuck != null:
 		text = "[%s]  %s" % [dev.glyph("interact"), ctx_text]
+	elif no != "":
+		text = no
 	else:
 		text = "%s     [%s]  Drop     [%s]  Throw" % [held.label().capitalize(), dev.glyph("interact"), dev.glyph("throw")]
 		if held.has_method("fire"):
@@ -2460,10 +2475,17 @@ func _scan_holding() -> void:
 				text = "[%s]  Put the box over P%d     [%s]  Throw" % [dev.glyph("interact"), bq.index + 1, dev.glyph("throw")]
 		if held is BatteryPack:
 			text = "[%s]  Fit the batteries in your torch     [%s]  Drop" % [dev.glyph("flashlight"), dev.glyph("interact")]
+	if full:
+		text += "\nBoth hands are full: put it down to signal"
+	if _near_upset_van() != null:
+		text += "\n[%s]  Right the van" % dev.glyph("recover")
 	if text != prompt_text:
 		prompt_text = text
 		prompt_changed.emit(text)
-	current_target = ctx
+	current_target = ctx if ctx != null else stuck
+	_right_the_van()
+	if guiding != null:
+		return                       # the free hand is busy with a driver
 
 	if dev.just_pressed("throw") and not (ctx != null and ctx.has_meta("pour")):     # at the filler a can is poured, never thrown
 		throw_held()
@@ -2472,6 +2494,8 @@ func _scan_holding() -> void:
 		if ctx != null:
 			_using = ctx
 			(ctx.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), true)
+		elif stuck != null:
+			(stuck.get_meta("callback") as Callable).call(self)
 		elif held is CardboardBox:
 			var bq2 := _box_partner_target()
 			if bq2 != null:
@@ -2498,6 +2522,11 @@ func _scan_holding() -> void:
 
 
 # --- carrying ------------------------------------------------------------------
+
+## One hand is free to wave: nothing in them, or a thing carried in the other.
+func hand_free() -> bool:
+	return held == null or not (held.two_handed or held is CardboardBox or held is SpareWheel or held.mass >= 24.0)
+
 
 ## Where a held item is steered to: low and to the right of the view, so it
 ## never covers the crosshair or what you are about to use it on. Heavier
@@ -2780,6 +2809,14 @@ func _near_upset_van():
 	return null
 
 
+## With full hands too: it was not to be had while holding anything (List 12).
+func _right_the_van() -> void:
+	if dev.just_pressed("recover") and not _editing_naresh():
+		var van = _near_upset_van()
+		if van != null:
+			van.recover()
+
+
 # --- travel journal ---------------------------------------------------------------
 
 func _van_parked() -> bool:
@@ -2847,12 +2884,17 @@ func _journal_controls() -> void:
 		journal_confirm = false
 
 
+const TOO_FAST := "Too fast to get out"
+
+
 func _can_exit() -> bool:
 	return vehicle == null or vehicle.linear_velocity.length() < EXIT_MAX_SPEED
 
 
 ## Out by your own door, if it lets you (forced exits call exit_vehicle themselves).
 func _leave_seat() -> void:
+	if not _can_exit() and cab_hover != "get_out":      # looked at, the handle says it itself
+		think(TOO_FAST, 2.0)
 	if _can_exit() and (not vehicle is Camper or vehicle.door_locks.pull(self, seat_role)):
 		exit_vehicle()
 
@@ -2873,6 +2915,8 @@ func _seated_prompt() -> String:
 	if cab == null or cab_hover == "":
 		return ""
 	var label := String(cab.call("label_for", cab_hover))
+	if cab_hover == "get_out" and not _can_exit():
+		return TOO_FAST              # no key: it would do nothing
 	if cab_hover == "get_out" and vehicle is Camper:
 		label = vehicle.door_locks.prompt(seat_role, label)
 	var action := String(CAB_KEYS[cab_hover])

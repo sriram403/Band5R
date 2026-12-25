@@ -44,6 +44,8 @@ extends RefCounted
 ##   zone_first     a zone in the air before a thing on the ground keeps the crosshair (l12_items)
 ##   puddle_buries  a roll of tape lies under the puddle off the road (l12_items)
 ##   water_keeps    a thing sunk in the river stays there (l12_items)
+##   roof_keeps     a needed thing out of reach on a roof stays there (l12_stuck)
+##   opening_stays  driving on past P2's house leaves the opening open (l12_stuck)
 ##   safe_far       a thing lost after a carry goes back to where it first lay (l12_items)
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done

@@ -129,9 +129,8 @@ func _paint_mark(s: float) -> void:
 	# the good side: looking there with the jack says where it does go
 	var a := Build.interact_area(Vector3(0.40, 1.0, 0.45), Vector3(s * 1.36, 0.75, JACK_Z), "", func(_p): pass, "OtherSill")
 	a.set_meta("prompt_fn", func(_p) -> String: return "")
-	a.set_meta("held_prompt_fn", func(_p, item) -> String:
+	a.set_meta("held_blocked_fn", func(_p, item) -> String:
 		return "The flat is on the other side" if _can_place(item) and side() != s else "")
-	a.set_meta("held_action", func(_p, _item, _dt: float, _first: bool): pass)
 	a.collision_layer = 0
 	c._body_root.add_child(a)
 	_other[s] = a
@@ -189,6 +188,8 @@ func _setup_mount(black: Material, red: Material) -> void:
 		c._body_root.add_child(dot)
 		_dots.append(dot)
 	var mount := c._body_root.get_node("SpareMount")
+	mount.set_meta("held_blocked_fn", func(_p, item) -> String:
+		return "The old flat hangs here: take it off first" if flat_on_back and item is SpareWheel and item.kind == "spare_wheel" else "")
 	mount.set_meta("held_prompt_fn", _hang_prompt)
 	mount.set_meta("held_action", _hang_use)
 	mount.set_meta("progress_fn", func(_p) -> float: return hang_u)
@@ -197,9 +198,7 @@ func _setup_mount(black: Material, red: Material) -> void:
 func _hang_prompt(_p, item) -> String:
 	if not (item is SpareWheel) or item.kind == "van_wheel":
 		return ""
-	if flat_on_back:
-		return "The old flat hangs here: take it off first" if item.kind == "spare_wheel" else ""
-	if not c._mount_empty():
+	if flat_on_back or not c._mount_empty():
 		return ""
 	return "Hold to hang the old flat on the back" if item.kind == "flat_wheel" else "Hold to mount the spare on the back"
 

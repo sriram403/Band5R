@@ -136,6 +136,8 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 			e["litres"] = it.litres
 		if it.kind == "tape":
 			e["tape"] = it.state()
+		if it.stood != Transform3D():
+			e["stood"] = _xf(it.stood)       # lying on a roof, it still finds its way back
 		if stowed.has(it.name):
 			e["slot"] = stowed[it.name]
 		var tool_at: String = c.tyre.slot_of(it)
@@ -349,6 +351,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 			it.set_state(e["tape"])
 		it.global_transform = _to_xf(e.get("xf", []), it.global_transform)
 		it.linear_velocity = Vector3.ZERO
+		it.stood = _to_xf(e.get("stood", []), Transform3D())
 		it.reset_physics_interpolation()
 		if e.has("slot"):
 			it.stow(c.storage_slots[int(e["slot"])])

@@ -62,14 +62,16 @@ func _ready() -> void:
 	# up to just over the tap: whoever aims at it has the tap and the can in view
 	var area := Build.interact_area(Vector3(1.2, 1.25, 0.45), Vector3(0, 0.80, 0.75),
 		"Bring an empty fuel can", func(_p): pass, "FillCan")
-	area.set_meta("held_prompt_fn", func(_p, item) -> String:
+	area.set_meta("held_blocked_fn", func(_p, item) -> String:
 		if not item is FuelCan:
 			return ""
 		if litres <= 0.01:
 			return "%s is empty" % source_name
 		if item.litres >= FuelCan.CAPACITY - 0.01:
 			return "Fuel can is full"
-		return "Hold to fill can at %s" % source_name)
+		return "")
+	area.set_meta("held_prompt_fn", func(_p, item) -> String:
+		return "Hold to fill can at %s" % source_name if item is FuelCan else "")
 	area.set_meta("held_action", func(_p, item, dt: float, _first: bool):
 		if not item is FuelCan or litres <= 0.0:
 			return

@@ -877,11 +877,13 @@ func _build_service() -> void:
 		area.set_meta("blocked_fn", func() -> String:
 			return "" if stowed_item(slot) != null else {"can": "A fuel can goes here", "coolant": "The coolant jug goes here", "any": "Open crate: a wheel, a rock, whatever you bring"}[labels[k]])
 		area.set_meta("see_through", true)   # empty, it lets empty hands aim past it
+		area.set_meta("held_blocked_fn", func(_p, item) -> String:
+			if stowed_item(slot) == null and not _rack_takes(slot, item):
+				return {"can": "Only a fuel can fits here", "coolant": "Only the coolant jug fits here", "any": "It has its own place on the van's side" if item.kind in ["tape", "batteries"] else "It has its own place on the rack"}[labels[k]]
+			return "")
 		area.set_meta("held_prompt_fn", func(_p, item) -> String:
 			if stowed_item(slot) != null:
 				return ""
-			if not _rack_takes(slot, item):
-				return {"can": "Only a fuel can fits here", "coolant": "Only the coolant jug fits here", "any": "It has its own place on the van's side" if item.kind in ["tape", "batteries"] else "It has its own place on the rack"}[labels[k]]
 			return "Stow " + item.label() + (" in the crate" if labels[k] == "any" else " on the rack"))
 		area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
 			if not first or stowed_item(slot) != null:
@@ -1235,20 +1237,56 @@ func on_seat_exited(p: PlayerRig, role: String) -> void:
 			p.ray.remove_exception(c)
 
 
+## Where somebody gets out: beside their own door; where a house, a wall or a car leaves no room there, further along that
+## side, on the other side, behind or in front. Never onto a roof or through a wall (List 12).
 func exit_transform_for(role: String) -> Transform3D:
 	var side := -1.0 if role == "driver" else 1.0
-	var local := Vector3(side * 2.1, 0.2, -1.7)
-	var world_pos := global_transform * local
-	# drop the player onto the ground rather than into the air
+	var spots: Array[Vector3] = []
+	for s: float in [side, -side]:
+		for z: float in [-1.7, 0.2, 2.0]:
+			spots.append(Vector3(s * 2.1, 0, z))
+	spots.append_array([Vector3(0, 0, 4.6), Vector3(0, 0, -4.4)])
+	# level, also when the van lies on its side
+	var turn := Basis(Vector3.UP, global_transform.basis.get_euler().y)
+	for strict: bool in [true, false]:       # at a cliff, better a long step down than a wall
+		for at: Vector3 in spots:
+			var feet := _room_at(turn, at, 1.6 if strict else 7.0)
+			if feet == Vector3.INF:
+				continue
+			var yaw := turn.get_euler().y + (PI * 0.5 * signf(at.x) if at.x != 0.0 else PI if at.z < 0.0 else 0.0)      # facing the van
+			return Transform3D(Basis(Vector3.UP, yaw), feet + Vector3.UP * 0.1)
+	# walled in on every side: on the ground at the own door, as it always was
+	var tight := global_position + turn * spots[0]
+	tight.y = Landscape.ground(tight.x, tight.z) + 0.1
+	return Transform3D(Basis(Vector3.UP, turn.get_euler().y + PI * 0.5 * side), tight)
+
+
+## The ground at `at` (level, in the van's heading) if a person fits there and nothing solid stands between it and the van.
+func _room_at(turn: Basis, at: Vector3, drop: float) -> Vector3:
+	const WORLD := 1 | 64
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(world_pos + Vector3.UP * 3.0, world_pos - Vector3.UP * 6.0)
-	q.collision_mask = 1
-	q.exclude = [get_rid()]
+	var to := global_position + turn * at
+	var from := global_position + turn * Vector3(clampf(at.x, -0.9, 0.9), 0, clampf(at.z, -2.6, 2.6))
+	var g := Landscape.ground(to.x, to.z)
+	if g > to.y and g < to.y + 1.6:          # the bank beside the road
+		to.y = g
+	var q := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 1.0, to + Vector3.DOWN * drop, WORLD, [get_rid()])
 	var hit := space.intersect_ray(q)
-	if hit:
-		world_pos = hit["position"] + Vector3.UP * 0.1
-	var yaw := global_transform.basis.get_euler().y + (PI * 0.5 * side)
-	return Transform3D(Basis(Vector3.UP, yaw), world_pos)
+	if hit.is_empty():
+		return Vector3.INF
+	var feet: Vector3 = hit["position"]
+	for h: float in [0.0, 0.6]:              # hip and chest: the van's middle is 0.7 m up
+		var way := PhysicsRayQueryParameters3D.create(from + Vector3.UP * h, Vector3(to.x, maxf(feet.y + 0.7, from.y) + h, to.z), WORLD, [get_rid()])
+		if not space.intersect_ray(way).is_empty():
+			return Vector3.INF
+	var body := CapsuleShape3D.new()
+	body.radius = 0.32
+	body.height = 1.4
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = body
+	room.transform = Transform3D(Basis(), feet + Vector3.UP * 1.0)
+	room.collision_mask = WORLD | 8          # the van itself too: it may lie on its side
+	return feet if space.intersect_shape(room, 1).is_empty() else Vector3.INF
 
 
 ## Shoved out of their door by the other seat (a fun mechanic, the user
