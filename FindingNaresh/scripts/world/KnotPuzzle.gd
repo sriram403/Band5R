@@ -53,6 +53,9 @@ static func make(t: Traffic, which: String, n := 0, at := AT) -> KnotPuzzle:
 	j.narrow = KnotLevels.ALL[which][n]["narrow"]
 	t.add_child(j)
 	j._make()
+	if j.narrow:
+		j._bank(true)
+		j._bank(false)
 	return j
 
 
@@ -313,7 +316,24 @@ func _may_follow(c: Piece) -> bool:
 		var o: Piece = _seen.get(c.track[k])
 		if o != null and o != c and (o.order != ON or _on_way(o) != null):
 			return false
+	# nor head on into somebody who has just set off: where both go, they go the same way
+	for o: Piece in cars:
+		if o == c or not o.knot or o.order != ON:
+			continue
+		var last := -1
+		for k in range(c.at + 1, c.out_no + 1):
+			var n := o.track.find(c.track[k])
+			if n < maxi(0, o.at - o.spaces + 1) or n > o.out_no:
+				continue
+			if n < last:
+				return false
+			last = n
 	return true
+
+
+## Everybody of the puzzle has gone or is driving out with nothing before him: nothing can go wrong any more.
+func _all_off() -> bool:
+	return cars.all(func(c: Piece) -> bool: return c.tail or not c.knot or (c.order == ON and c.speed > 0.5 and _on_way(c) == null))
 
 
 func _clear(c: Car) -> bool:
@@ -430,7 +450,7 @@ func _mood(car_: Car, delta: float) -> void:
 	var through := _clear(c)
 	c.clear_t = c.clear_t + dt if through else minf(c.clear_t, 0.0)
 	if c.tail:
-		if c.order == NONE and knotted() == 0 and _may_follow(c):
+		if c.order == NONE and _all_off() and _may_follow(c):
 			_go(c, ON)
 		return
 	if c.mind == M.CARELESS and not c.awake:
@@ -454,7 +474,7 @@ func _mood(car_: Car, delta: float) -> void:
 			_go(c, ON)
 			_speak(c, "going" if through else "gap")
 			c.honk()
-	elif c.clear_t > SEES_IT:
+	elif c.clear_t > SEES_IT and _may_follow(c):
 		_go(c, ON)
 		_speak(c, "going")
 
@@ -494,7 +514,7 @@ func _drive(car_: Car, delta: float) -> void:
 		c.gap_m = _free(c, way, 4.0, false)
 	var top := 0.0
 	if c.order == ON:
-		top = 4.0 if c.clear_t > 0.0 else 2.6
+		top = 4.0 if c.clear_t > 0.0 or c.tail else 2.6
 		if c.forcing:
 			top = 6.0 if Spite.flees(c) else [1.0, 1.0, 1.2, 1.1, 4.5][c.mind]
 	elif c.order == BACK:

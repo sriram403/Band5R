@@ -192,8 +192,10 @@ func _physics_process(delta: float) -> void:
 
 ## May a car come out of `t` now? Those beside the station keep it calm.
 func may_leave(t: Turning, car: TrafficCar) -> bool:
-	if jam is KnotPuzzle and jam.on:      # the lane is shut: nobody new joins the queue
-		return false
+	if jam is KnotPuzzle and jam.on:      # nobody comes out right beside it, nor joins a long queue
+		var to: Turning = car.ends[0] if t == car.ends[1] else car.ends[1]
+		if absi(t.i - jam.turning.i) < 40 or _shut(t.i, to.i if to != null else t.i + (-1000 if t == car.ends[1] else 1000)):
+			return false
 	if not visiting or car == called:
 		return true
 	return last_out > 40.0 or not t.key in ["town_west", "town_east"]
@@ -357,6 +359,19 @@ func _ahead(at: int, d: int) -> int:
 	return c
 
 
+## A knot stands on the lane between samples `a` and `b`, and enough wait at it already.
+const QUEUE := 8
+
+func _shut(a: int, b: int) -> bool:
+	if not (jam is KnotPuzzle and jam.on) or signi(a - jam.turning.i) * signi(b - jam.turning.i) >= 0:
+		return false
+	var n := 0
+	for e in entries:
+		var c: TrafficCar = e["car"]
+		n += 1 if c.active and c.route == jam.turning.road and c.spur == TrafficCar.Spur.NONE and c.speed < 1.0 and absf(c.progress - float(jam.turning.i)) < 120.0 else 0
+	return n >= QUEUE
+
+
 ## A car nobody will miss: away in a track, or far off, out of sight and not on its way here.
 func _spare(want: int, lane: Route, people: Array, eyes: Array[Vector3]) -> TrafficCar:
 	var best: TrafficCar
@@ -398,6 +413,8 @@ func _bring(car: TrafficCar, lane: Route, at: int, side: int, d: int, eyes: Arra
 		var i := at + side * int(m / Route.SAMPLE_SPACING)
 		m += 28.0
 		if NailStop.in_works(i) or (side == -d and NailStop.between(i, at)):    # it would never get here
+			continue
+		if _shut(i, at):
 			continue
 		if (stretch[0] != null and i < (stretch[0] as Turning).i + 20) or (stretch[1] != null and i > (stretch[1] as Turning).i - 20):    # past its own end
 			continue
@@ -456,6 +473,15 @@ func _stretch(at: int, d: int, sure := false) -> Array:
 			if m > 40 and m < 200 and k != "mill" and _bound(t) == 0 and not (visiting and k.begins_with("town_")):
 				to = t
 				break
+	# the lane is shut further on: they turn off before it, the road here stays busy
+	if _shut(at, to.i if to != null else at + d * 1000):
+		var best := -1
+		for k: String in turnings:
+			var t: Turning = turnings[k]
+			var m := (t.i - at) * d
+			if t.road == jam.turning.road and m > 10 and m < absi(jam.turning.i - at) and m > best and _bound(t) < 3:
+				best = m
+				to = t
 	return [home, to] if d > 0 else [to, mill]
 
 

@@ -5,20 +5,25 @@ extends Node
 ## the windmill", then "random events", "a variety", "few hard, more medium and more and more easy", "optional", and "let the
 ## player know by the thought bubble"; "we encourage the player like a main character"). Up to the windmill for now.
 ##
-##   the first      P1 alone on the way to P2, at "fields": an easy one across the lane, he has to clear it
-##   the second     both on the way to the windmill, at "birch": a medium one, the same
-##   from then on   any side road of `SPOTS`, by chance; whoever only waits sees the drivers sort it out themselves
+##   MUST       has to be solved to get past: "fields" easy, P1 alone; "birch" medium, both; "gate" medium, the way into the
+##              windmill's area
+##   MAY        two of these on the drive, others on the way back: help, drive round on the grass, or wait and see the
+##              drivers sort it out themselves
 ##
-## A junction is set up out of sight, long before the van gets there. Which one of its kind: KnotLevels, each once before
-## any comes again.
+## A junction is set up out of sight, long before the van gets there. The cars of the next one at each place are built with
+## the world (half a second each, felt while driving). Which one of its kind is drawn: KnotLevels.
 
 const FIRST := "fields"
 const SECOND := "birch"
-const SPOTS := ["west_end", "fields", "birch"]
-const FAR := 640.0                ## m of road: from here on it may form
+const GATE := "gate"
+const MUST := {"fields": "easy", "birch": "medium", "gate": "medium"}
+const MAY := ["hill", "orchard", "ditch", "west_end"]
+const ON_THE_WAY := 2             ## so many of the first three of MAY on a drive to the windmill
+const TINY := 420.0               ## m: from here a car is a few dots, nobody sees one come
+const FAR := 700.0                ## m of road: from here on it may form
 const NEAR := 150.0               ## closer than this it is too late
-const CHANCE := 0.5
-const REST := 200.0               ## s after one before the next by chance
+const CHANCE := 0.4               ## on later drives, for each place
+const REST := 8.0                 ## s after one before the next by chance
 const WEIGHTS := {"easy": 6, "medium": 3, "hardest": 1}
 const HELPLESS := 75.0            ## s somebody stands by without helping until the drivers of an optional one do it
 const LOOKS := 45.0               ## m from the jam at which it is noticed
@@ -29,11 +34,11 @@ var now: KnotPuzzle               ## the one that stands there
 var _made := {}                   ## "level number at" -> KnotPuzzle
 var _bag := {}                    ## level -> numbers still to come
 var _t := 0.0
-var _rest := 60.0
-var _met := {}                    ## side road -> the dice were thrown for this drive past
+var _rest := 0.0
 var _seen_t := 0.0
 var _foot_t := 0.0
 var _said := {}                   ## what was thought or called out at this one
+var _stuck := {}                  ## player -> what they thought in their seat
 var _calls: Array = []            ## [s until, what about] the drivers' words to come
 var _was := 0
 var _plan: Array = []
@@ -56,6 +61,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
 			on = false
+	if on:
+		_deal_all()
 
 
 func _story() -> Story:
@@ -73,11 +80,15 @@ func draw(level: String) -> int:
 	return n
 
 
-func set_up(level: String, n: int, at: String, optional: bool) -> KnotPuzzle:
+func _puzzle(level: String, n: int, at: String) -> KnotPuzzle:
 	var id := "%s %d %s" % [level, n, at]
 	if not _made.has(id):
 		_made[id] = KnotPuzzle.make(traffic, level, n, at)
-	now = _made[id]
+	return _made[id]
+
+
+func set_up(level: String, n: int, at: String, optional: bool) -> KnotPuzzle:
+	now = _puzzle(level, n, at)
 	now.optional = optional
 	traffic.use_jam(now)
 	now.start_now()
@@ -109,40 +120,77 @@ func _physics_process(delta: float) -> void:
 		now = null
 	_rest -= 0.25
 	if on:
-		_next()
+		_next(0.25)
 
 
-func _next() -> void:
+## What stands ready at each place; `may`: does it come on this drive.
+var _ready_at := {}               ## side road -> [level, number]
+var _due := {}                    ## side road -> true
+var _parked := 0.0
+
+
+func _deal(at: String) -> void:
+	if not traffic.turnings.has(at):
+		return
+	var level: String = MUST.get(at, "")
+	if level == "" or _flag(at):
+		level = _by_weight()
+	_ready_at[at] = [level, draw(level)]
+	_puzzle(level, _ready_at[at][1], at)
+
+
+func _deal_all() -> void:
+	var t0 := Time.get_ticks_msec()
+	var way := MAY.slice(0, 3)
+	way.shuffle()
+	for k in way.size():
+		_due[way[k]] = k < ON_THE_WAY
+	_due["west_end"] = false
+	for at: String in MUST.keys() + MAY:
+		if MUST.has(at) or _due[at]:
+			_deal(at)
+	print("[jam] %d junctions stand ready, %d ms" % [_ready_at.size(), Time.get_ticks_msec() - t0])
+
+
+func _flag(at: String) -> bool:
+	var story := _story()
+	return story != null and story.flags.has("knot_" + at)
+
+
+## Does the story bring them past this one now, and has it to be solved?
+func _must(at: String, story: Story) -> bool:
+	if not MUST.has(at) or _flag(at):
+		return false
+	if at == FIRST:
+		return story.opening_mode
+	return not story.opening_mode and not story.flags.has("windmill_power") and story.current()["id"] == "to_windmill"
+
+
+func _next(dt: float) -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	var story := _story()
-	if van == null or story == null or van.driver == null or traffic.density < 0.3 or not traffic.flow or (traffic.jam != null and traffic.jam.on):
+	if van == null or story == null or traffic.density < 0.3 or not traffic.flow or (traffic.jam != null and traffic.jam.on):
 		return
-	if story.opening_mode:
-		if not story.flags.has("knot_1") and story.flags.has("town_fuel_filled") and _comes(van, FIRST) > 0.0:
-			_place(van, "easy", FIRST, false)
-			return
-	elif not story.flags.has("knot_2") and not story.flags.has("windmill_power") and story.current()["id"] == "to_windmill":
-		if _comes(van, SECOND) > 0.0:
-			_place(van, "medium", SECOND, false)
-			return
-	for at: String in SPOTS:
-		var m := absf(_comes(van, at))
-		if m == 0.0 or m > FAR:
-			_met.erase(at)
+	# the cars of the next ones are built while the van stands: nobody feels it
+	_parked = _parked + dt if van.linear_velocity.length() < 0.2 else 0.0
+	if _parked > 3.0:
+		_parked = 0.0
+		for at: String in _due:
+			if _due[at] and not _ready_at.has(at):
+				_deal(at)
+				return
+	if van.driver == null:
+		return
+	for at: String in MUST.keys() + MAY:
+		var m := _comes(van, at)
+		if m == 0.0:
 			continue
-		# not where the first two are still to come
-		if _rest > 0.0 or _met.has(at) or (at == FIRST and not story.flags.has("knot_1") and story.opening_mode) \
-				or (at == SECOND and not story.flags.has("knot_2") and not story.flags.has("windmill_power")):
-			continue
-		if randf() > CHANCE:
-			_met[at] = true
-			continue
-		var level := "easy"
-		if story.flags.has("knot_2"):
-			level = _by_weight()
-		if _place(van, level, at, true):
-			_met[at] = true
-			return
+		if m > 0.0 and _must(at, story):
+			if _place(van, at, false):
+				return
+		elif _due.get(at, false) and _ready_at.has(at) and _rest <= 0.0 and story.flags.has("knot_seen"):
+			if _place(van, at, true):
+				return
 
 
 static func _by_weight() -> String:
@@ -172,22 +220,32 @@ func _comes(van: Camper, at: String) -> float:
 
 
 ## Out of everybody's sight, those cars too that are moved out of the way for it.
-func _place(van: Camper, level: String, at: String, optional: bool) -> bool:
+func _place(van: Camper, at: String, optional: bool) -> bool:
 	var t: Turning = traffic.turnings[at]
 	var eyes := traffic._eyes(van)
 	for x: float in [-30.0, -12.0, 0.0, 12.0, 30.0]:
-		if not traffic._hidden(t.road.point(t.i + int(x / Route.SAMPLE_SPACING)), eyes, 120.0):
+		if not _unseen(t.road.point(t.i + int(x / Route.SAMPLE_SPACING)), eyes, 120.0):
+			why = "%.0f m of it is in view" % x
 			return false
 	for e in traffic.entries:
 		var o: TrafficCar = e["car"]
-		if o.active and o.visible and o.route == t.road and (o._at == t or absf(o.progress - float(t.i)) < 40.0) and not traffic._hidden(o._pos, eyes, 80.0):
+		if o.active and o.visible and o.route == t.road and (o._at == t or absf(o.progress - float(t.i)) < 40.0) and not _unseen(o._pos, eyes, 80.0):
+			why = "%s there is in view" % o.name
 			return false
-	set_up(level, draw(level), at, optional)
+	if not _ready_at.has(at):
+		_deal(at)
+	set_up(_ready_at[at][0], _ready_at[at][1], at, optional)
+	_ready_at.erase(at)
 	return true
+
+
+func _unseen(p: Vector3, eyes: Array[Vector3], least: float) -> bool:
+	return eyes.all(func(e: Vector3) -> bool: return e.distance_to(p) > TINY) or traffic._hidden(p, eyes, least)
 
 
 ## Everybody drove off and left it: gone when they come back.
 var _alone := 0.0
+var why := ""                     ## why none was set up at the last try (tests)
 
 func _gone() -> void:
 	if now == null or not now.on or now.cars[0]._anyone_within(FAR + 80.0):
@@ -203,10 +261,13 @@ func _gone() -> void:
 func _over() -> void:
 	var story := _story()
 	_rest = REST
+	for at: String in MUST.keys() + MAY:      # the dice for the next time past
+		if at == now.turning.key or (at == "west_end" and not _due.get(at, false)):
+			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
 	if story != null:
 		story.flags["knot_seen"] = true       # they know how it is done
 		if not now.optional:
-			story.flags["knot_1" if now.turning.key == FIRST else "knot_2"] = true
+			story.flags["knot_" + now.turning.key] = true
 	for p in _players():
 		if p.seat == null and _signs > 0 and p.global_position.distance_to(now.spot(0.0, 0.0)) < 60.0:
 			p.think(["That worked. I'm pretty good at this!", "And the road is free. You're welcome, everybody!"].pick_random(), 4.0)
@@ -226,6 +287,8 @@ func _once(p: PlayerRig, key: String, text: String, secs := 4.0, glyph := "") ->
 	if _said.has(id) or p.thought_t > 0.0:
 		return
 	_said[id] = true
+	if key.begins_with("stuck"):
+		_stuck[p] = text
 	p.think(text, secs, glyph)
 
 
@@ -251,6 +314,8 @@ func _people(dt: float) -> void:
 	_foot_t = _foot_t + dt if afoot else _foot_t
 	for p in near:
 		var drives := p.seat != null and van.driver == p
+		if p.seat == null and p.thought_t > 0.0 and p.thought == _stuck.get(p, ""):
+			p.thought_t = 0.0                 # out already: no more wondering whether to get out
 		if p.seat != null and _seen_t > 1.0 and now.signs == 0:
 			if first:
 				_once(p, "stuck", "Nobody's moving. Maybe I should get out and help them.", 5.0)
