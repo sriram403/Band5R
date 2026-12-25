@@ -28,6 +28,9 @@ var _safe_t := 0.0
 var small := false
 var in_hand := Vector3(0.15, -0.14, -0.50)   ## where, in the eyes' frame
 const DRAWN := 256               ## layer: floors drawn a few cm over the real ground, solid for small things only
+const ON_PUDDLE := 0.065         ## m the shape of a small thing in a puddle reaches lower: it lies on the puddle
+const SUNK := 0.4                ## m under the river: out of reach from the bank
+const SUNK_SEA := 0.9            ## m under the sea, which people wade into
 const PUT_CLEAR := 0.6           ## s a small thing put down falls past its holder's body
 var _above := false              ## it was over the ground a tick ago (not in a tunnel)
 var _lift := 0.0                 ## m the drawn road stands over the ground here
@@ -136,7 +139,29 @@ func _find_lift() -> void:
 	if at.y - Landscape.ground(at.x, at.z) < 0.35:      # on the ground, not on the van's floor
 		var d := Landscape.road_distance(at.x, at.z)
 		lift = 0.065 if d < Landscape.ROAD_HALF + 0.2 else (0.03 if d < Landscape.ROAD_HALF + Landscape.SHOULDER else 0.0)
+		if lift < ON_PUDDLE and _in_puddle(at):
+			if _lift < ON_PUDDLE:            # raised with its shape, or that would reach through the thin ground
+				global_position.y += ON_PUDDLE - _lift
+				reset_physics_interpolation()
+				sleeping = false
+			lift = ON_PUDDLE
 	_stand_on(lift)
+
+
+## Under a leaking van the puddle is drawn 5.8 cm over the ground, as high as a roll of tape: off the road it lay under
+## it (List 12). Also when the puddle grows round a thing that lies there already.
+func _in_puddle(at: Vector3) -> bool:
+	var van := get_tree().get_first_node_in_group("camper")
+	var damage := van.get_node_or_null("VanDamage") if van != null else null
+	if damage == null or Plant.on("puddle_buries"):
+		return false
+	var spots: MultiMesh = damage.get("_spots")
+	for i in spots.instance_count:
+		var xf := spots.get_instance_transform(i)
+		var to := at - xf.origin
+		if absf(to.y) < 0.4 and Vector2(to.x, to.z).length() < xf.basis.x.length() + 0.08:
+			return true
+	return false
 
 
 ## The ground is a skin without thickness, and a roll of tape is 5 cm: whatever just went through it is
@@ -390,7 +415,16 @@ func _safety_net(delta: float) -> void:
 	_safe_t -= delta
 	if _safe_t <= 0.0:
 		_safe_t = 0.5
-		if linear_velocity.length() < 0.5 and holders.is_empty():
+		if not holders.is_empty():
+			_safe_with(holders[0])
+		elif _sunk(global_position):
+			# where nobody can fetch it: washed up where it was last on dry land, when nobody sees it go or come
+			if not freeze and _last_safe != Transform3D() and not Plant.on("water_keeps") and _unseen(global_position) and _unseen(_last_safe.origin):
+				print("[carry] %s washed up at %s" % [item_name, _last_safe.origin])
+				_to_safe()
+		elif linear_velocity.length() < 0.5:
+			if small and not freeze and _lift < ON_PUDDLE and _in_puddle(global_position):
+				_find_lift()         # a puddle has grown round it
 			var g := Landscape.ground(global_position.x, global_position.z)
 			if global_position.y > g - 0.5:
 				_last_safe = global_transform
@@ -398,10 +432,46 @@ func _safety_net(delta: float) -> void:
 	if global_position.y < ground - 3.0 and _last_safe != Transform3D():
 		for p in holders.duplicate():
 			p.drop_held()
-		global_transform = _last_safe.translated(Vector3.UP * 0.4)
-		linear_velocity = Vector3.ZERO
-		angular_velocity = Vector3.ZERO
-		reset_physics_interpolation()
+		_to_safe()
+
+
+func _to_safe() -> void:
+	global_transform = _last_safe.translated(Vector3.UP * 0.4)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_above = false
+	sleeping = false
+	reset_physics_interpolation()
+
+
+## In the hands, the safe place is where the holder stands: a thing lost after a long carry went back to where it first
+## lay, kilometres off.
+func _safe_with(p: Node) -> void:
+	if p is PlayerRig and (p as PlayerRig).is_on_floor() and p.seat == null and not p.swimming \
+			and not _sunk(p.global_position) and not Plant.on("safe_far"):
+		_last_safe = Transform3D(Basis(Vector3.UP, p.yaw), p.global_position)
+
+
+## Deep in the sea, or in the river, where whoever goes in only swims for the bank.
+static func _sunk(at: Vector3) -> bool:
+	if at.y < Landscape.SEA_Y - SUNK_SEA and Landscape.coast_inland(at.x, at.z) < 0.0:
+		return true
+	if Landscape.river == null or Landscape.river_distance(at.x, at.z) > Landscape.RIVER_HALF + 3.0:
+		return false
+	var i := int(Landscape.river.nearest(at.x, at.z)["index"])
+	return i >= 0 and at.y < Landscape.river_water_level(i) - SUNK
+
+
+## Neither player is near this place or has it on their screen.
+func _unseen(at: Vector3) -> bool:
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null:
+			continue
+		var to := at - p.head.global_position
+		if to.length() < 3.0 or (to.length() < 120.0 and (-p.head.global_basis.z).angle_to(to) < deg_to_rad(65.0)):
+			return false
+	return true
 
 
 # --- storage -------------------------------------------------------------------

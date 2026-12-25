@@ -104,6 +104,9 @@ func refresh() -> void:
 		"wheel_setup":
 			wide = 800.0
 			_wheel_setup()
+		"sides":
+			wide = get_viewport_rect().size.x
+			_sides()
 		"controls":
 			wide = 1330.0
 			_controls()
@@ -193,9 +196,104 @@ func _title() -> void:
 
 
 func _plays_with(i: int) -> String:
-	if i == 1 and (boot.devices.size() < 2 or boot.keyboard_shared()):
-		return "Plug in a controller, or press TAB to swap"
+	if boot.devices.size() < 2 or (boot.keyboard_shared() and i != boot.kbm_owner):
+		return "TAB swaps to them" + ("" if boot.settings.controls == 3 else ". Or plug in a controller")
 	return "Controller" if i < boot.devices.size() and boot.devices[i].kind == InputDevice.Kind.PAD else "Keyboard and mouse"
+
+
+## Who plays which half with what (core/SidePick.gd): the two halves, and between them the devices nobody took yet.
+func _sides() -> void:
+	var s: SidePick = boot.sides
+	if s == null:
+		return
+	var scr := get_viewport_rect().size
+	_text("Who plays with what?", Vector2(72, 56), 44, PALE, true)
+	# one view above the other: as it is now, or, with one view up (before a game, one keyboard), as it will be
+	var over: bool = (boot.layout if boot.layout != Boot.Layout.SOLO else boot._split_layout()) == Boot.Layout.STACKED
+	var halves := ["top half", "bottom half"] if over else ["left half", "right half"]
+	_text("Press left or right on your own keyboard or controller. " + ("Left is Player 1, the top half. Right is Player 2, the bottom half." if over
+		else "The left half is Player 1, the right half Player 2."),
+		Vector2(74, 120), 24, SOFT, false, scr.x - 148.0)
+	var wheel: bool = boot.settings.wheel.is_set_up() and boot.settings.wheel.present()
+	var top := 206.0
+	var tall := scr.y - top - 250.0
+	var wide := (scr.x - 144.0) * 0.34
+	for i in 2:
+		var r := Rect2(72.0 if i == 0 else scr.x - 72.0 - wide, top, wide, tall)
+		var who := s.on(i)
+		var ok := s.is_ready(i)
+		_rect(r, PALE if ok else Color(1, 1, 1, 0.13 if who != SidePick.NONE else 0.05))
+		var ink := Color(0.05, 0.05, 0.06) if ok else PALE
+		var soft := Color(0.25, 0.25, 0.28) if ok else SOFT
+		_mid("Player %d" % (i + 1), r.position + Vector2(0, 26), wide, 40, ink, true)
+		_mid(["Top half", "Bottom half"][i] if over else ["Left half", "Right half"][i], r.position + Vector2(0, 80), wide, 22, soft)
+		_mid("Nobody yet" if who == SidePick.NONE else _device_name(who), r.position + Vector2(0, tall * 0.5 - 22.0), wide, 32,
+			Color(FAINT, 0.9) if who == SidePick.NONE else ink, who != SidePick.NONE)
+		if wheel and s.wheel_side == i and (s.wheel_with == who or s.wheel_with == SidePick.NONE):
+			_mid("+ racing wheel", r.position + Vector2(0, tall * 0.5 + 24.0), wide, 24, soft)
+		if who != SidePick.NONE:
+			_mid("Ready" if ok else "%s = ready" % _ok_key(who), r.position + Vector2(0, tall - 62.0), wide, 28, ink if ok else soft, ok)
+		_rows.append(r)
+	# the ones in the middle
+	var x := 72.0 + wide
+	var gap := scr.x - 144.0 - wide * 2.0
+	var y := top + 26.0
+	for d in s.there:
+		if s.side.has(d):
+			continue
+		_mid("<   %s   >" % _device_name(d), Vector2(x, y), gap, 26, PALE, true)
+		var under := ""
+		if s.usual(d) >= 0:
+			under = "%s = %s" % [_ok_key(d), halves[s.usual(d)]]
+		if wheel and s.wheel_with == d:
+			under = "+ racing wheel" + ("" if under == "" else "      " + under)
+		_mid(under, Vector2(x, y + 36.0), gap, 20, SOFT)
+		y += 92.0
+	if wheel and s.wheel_side < 0:
+		_mid("Racing wheel: nobody's", Vector2(x, y), gap, 22, FAINT)
+	# the one thing to do now
+	y = top + tall + 26.0
+	_rect(Rect2(72, y + 4, 6, 34), RED)
+	_text(_sides_next(s), Vector2(96, y), 28, PALE, true, scr.x - 170.0)
+	if wheel:
+		_text("Racing wheel: turn it left or right to give it to that player. A button on it: the next one, or nobody. It only drives, so its player also needs a keyboard or controller.",
+			Vector2(96, y + 82.0), 20, SOFT, false, scr.x - 170.0)
+	elif not boot._wheel_ids().is_empty() and not boot.settings.wheel.is_set_up():
+		_text("There is a racing wheel: set it up first, in Settings, Racing wheel.", Vector2(96, y + 82.0), 20, SOFT)
+	_foot("Left / Right  choose your half      Enter / A  ready      Esc / B  back")
+
+
+func _sides_next(s: SidePick) -> String:
+	if s.taken:
+		return "That half is taken. They have to leave it first."
+	if s.side.is_empty():
+		return "Press left or right on your own device."
+	for i in 2:
+		var me := s.on(i)
+		if me == SidePick.NONE or not s.is_ready(i):
+			continue
+		if s.on(1 - i) != SidePick.NONE:
+			return "Waiting for Player %d: %s when ready." % [2 - i, _ok_key(s.on(1 - i))]
+		return "Waiting for the other player. %s again: play alone, %s" % [_ok_key(me),
+			"TAB switches between the two." if me == SidePick.KEYS else "the other half is then the keyboard's."]
+	return "Press %s when your half is right." % ("Enter or A" if s.there.size() > 1 else "Enter")
+
+
+func _ok_key(d: int) -> String:
+	return "Enter" if d == SidePick.KEYS else "A"
+
+
+func _device_name(d: int) -> String:
+	if d == SidePick.KEYS:
+		return "Keyboard and mouse"
+	return "Controller" if boot.sides.there.size() == 2 else "Controller %d" % boot.sides.there.find(d)
+
+
+func _mid(t: String, at: Vector2, width: float, size: int, col: Color, bold := false) -> void:
+	var l := _text(t, at, size, col, bold)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.x = width
+	l.size.x = width
 
 
 func _list(head: String, note: String, draws := Callable()) -> void:
@@ -320,7 +418,7 @@ func _settings() -> void:
 		var last: bool = i == rows.size() - 1
 		if last:
 			y += 16.0
-		_value_row(rows[i], y, step, sel, "" if last else ">" if i == boot.WHEEL_ROW else "<>")
+		_value_row(rows[i], y, step, sel, "" if last else ">" if boot._row_opens(i) else "<>")
 		y += step
 	_foot("Left / Right  change      Esc / B  back      Every change shows at once")
 
@@ -478,7 +576,10 @@ func _table(head: String, rows: Array, at: Vector2) -> void:
 	_text("CONTROLLER", at + Vector2(430, 0), 15, FAINT, true)
 	var y := at.y + 27.0
 	for row in rows:
-		_text(String(row[0]), Vector2(at.x, y + 2), 18, SOFT)
+		var what := String(row[0])
+		if what == "Head-butt, throw" and boot.story != null and not boot.story.knows_headbutt():
+			what = "Throw"      # the head-butt is learned at the windmill
+		_text(what, Vector2(at.x, y + 2), 18, SOFT)
 		var x := at.x + 236.0
 		for k in row[1]:
 			x += _cap(String(k), Vector2(x, y)) + 6.0

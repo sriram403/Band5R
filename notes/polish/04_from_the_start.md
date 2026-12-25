@@ -210,3 +210,14 @@ Decided: the head-butt is taught at the windmill puzzle, not early at home.
 - 18.15 to 18.30, the junctions into the main game: "fix that ordinary car issue" (cars that only wait counted as stuck on the demo's board); "put this easy when p1 meeting p2 create junction and they have to solve it ... let the player know by the thought bubble saying maybe i should help ... some npc says like what is he gonna do ... maybe he is gonna help us from this hell ... so we encourage the player like a main character"; "then p1 and p2 when they are going to the windmill, now medium one"; then easy, medium, hard as random events, mostly optional; "make variety ... few hard, more medium and more and more easy ... but randomized"; "make sure all of the variety is actually solvable in those game roads, you can create new junctions to the map, new road as needed"; "we can just drive around them too ... first 2 should be they have to do it kind of thing ... around windmill section, if they want to enter into that area they have to solve this medium traffic because the main car is blocking the path to enter"; nothing past the windmill, "we'll go section by section".
 - 19.27 to 19.45, after playing (Continue, an old save): "where the fuck i'm, where is p1 house, where is my truck"; "when the first truck came there was no one in front of them but before they turn they asked me to step away ... what did you check then"; the pause page: "don't put these kind of full text, it should be easy to read always", then of "1 rose, 2 of 3 petals": "it's almost there but not clear". Done, see the ledger.
 - 20.24: "the sound is still running from the game though, even after i quited": fixed, see the ledger. Medium jams, must both have a job: "B, for now" (no, one can do it alone).
+
+## List 12, 2026-12-25, about 23.35, after playing (the user's words, shortened)
+- Phone: everything on the arrow keys. Split view with a horizontal divide: "the UI is not really that good for that screen, phone is not clearly visible".
+- Gears: hold the right mouse button and move the lever. H horn, Q engine.
+- "if van broke down and i have the correct parts, like tape, coolant, fuel can ... it should work without any issue"; after damage, coolant and repair it still ran badly.
+- "when p1 inside the van p2 cannot put coolant on it even the engine off".
+- No bonking the car until the windmill unlocks it.
+- "when the tape fell into the oil that leaked from the van i can't pick it up, also check for other stuff like this".
+- Something that makes P2 enjoy the waiting time.
+- Controls swappable like It Takes Two: either side of the screen with keyboard, pad or the PXN wheel; "don't fix the P1 for keyboard or joystick and p2 for joystick or keyboard, that should be customizable".
+- First "we'll discuss this" for the phone and the split view, then "work on everything": built with my picks, theirs to change after playing.

@@ -984,6 +984,11 @@ func _scan() -> void:
 				if label != "":
 					target = node
 					text = "[%s]  %s" % [dev.glyph("interact"), label]
+		if seat == null and col is Area3D:
+			var thing := _thing_behind_zone()
+			if thing != null and (target == null or (thing.small and not thing.freeze)):
+				target = thing
+				text = "[%s]  %s" % [dev.glyph("interact"), (thing.get_meta("prompt_fn") as Callable).call(self)]
 	# a stuck driver sees you wave from further off than you can touch him
 	if target == null and text == "" and seat == null:
 		var knot: Node = get_tree().get_first_node_in_group("jam")
@@ -1494,13 +1499,29 @@ func tag_look() -> TagMarker:
 
 ## A quick lunge of the head at whatever is right in front: a windmill leg
 ## (its "on_headbutt"), your partner, Naresh, the van, loose things. Not a
-## weapon: a creature only hears it.
+## weapon: a creature only hears it. Learned at the windmill (`Story.knows_headbutt`): before that nothing happens.
 func headbutt() -> void:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st != null and not st.knows_headbutt():
+		return
 	if _butt_cd > 0.0 or _butt_wind > 0.0 or knocked_t > 0.0 or taken_hold > 0.0:
 		return
 	_butt_cd = BUTT_COOLDOWN + BUTT_WINDUP
 	_butt_wind = BUTT_WINDUP
 	Sfx.play3d("pluck", head.global_position, -16.0, 0.1, 0.6)
+
+
+## The head-butt is learned: two short nods, each with a knock on your own skull. The other one sees your head go too.
+func try_skull() -> void:
+	if seat != null or ladder != null or knocked_t > 0.0 or taken_hold > 0.0:
+		return
+	var tw := create_tween()
+	for k in 2:
+		tw.tween_callback(func():
+			_butt_t = 0.22
+			_shake_t = 0.12
+			Sfx.play3d("hit_wood", head.global_position, -2.0, 0.05, 1.25))
+		tw.tween_interval(0.38)
 
 
 ## The strike, after the wind-up: the lunge, then whatever it lands on.
@@ -2998,6 +3019,21 @@ func _press_cab(id: String) -> void:
 				_open_journal()
 		"get_out":
 			_leave_seat()
+
+
+## What lies right under the crosshair with only a zone in the air before it: the tape in the puddle under a split hose
+## could not be taken, the zone round the hose said "Leaking, needs tape" (List 12). It wins where the zone has nothing
+## to do for empty hands; a small loose thing always.
+func _thing_behind_zone() -> Carryable:
+	if Plant.on("zone_first"):
+		return null
+	var xf := ray.global_transform
+	var q := PhysicsRayQueryParameters3D.create(xf.origin, xf * ray.target_position, 1 | 8 | Carryable.LAYER, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var thing: Carryable = null if hit.is_empty() else hit["collider"] as Carryable
+	if thing == null or not thing.holders.is_empty() or (thing.get_meta("blocked_fn") as Callable).call() != "":
+		return null
+	return thing if (thing.get_meta("prompt_fn") as Callable).call(self) != "" else null
 
 
 func _find_interactable(col: Object) -> Node:

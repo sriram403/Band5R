@@ -1,6 +1,6 @@
 extends RefCounted
 ## Who plays with what on one PC: a racing wheel or a virtual stick is never a player's gamepad (the user, 2026-12-25:
-## player 2 looked up and roamed by itself), and the Settings row hands keyboard and controllers to either player.
+## player 2 looked up and roamed by itself), and the choice in the settings hands keyboard and controllers to either player (its page: l12_devices).
 
 
 func run(pt: PlayTest) -> void:
@@ -15,20 +15,20 @@ func run(pt: PlayTest) -> void:
 	var one: Array[int] = [3]
 	var two: Array[int] = [0, 3]
 	for row in [[0, none, [K, K]], [1, none, [K, K]], [2, none, [K, K]], [0, one, [K, P]], [1, one, [P, K]], [2, one, [K, P]],
-			[0, two, [K, P]], [1, two, [P, K]], [2, two, [P, P]]]:
+			[0, two, [K, P]], [1, two, [P, K]], [2, two, [P, P]], [3, none, [K, K]], [3, two, [K, K]]]:
 		var d := InputDevice.arrange(row[0], row[1])
 		pt.check([d[0].kind, d[1].kind] == row[2], "choice %d with %d pads" % [row[0], row[1].size()])
-	# in the running game, by the Settings row
+	# in the running game, by the choice in the settings
 	var was: int = b.settings.controls
 	b.settings.controls = 0
 	b._on_joy_changed(0, true)
 	b._use_devices(0)
 	await pt.wait(0.2)
 	pt.check(b.devices[0].kind == K and b.devices[1].kind == P and b.kbm_owner == 0, "player 2 has the controller")
-	b._settings_adjust(15, 1)
+	_choose(b, 1)
 	await pt.wait(0.2)
-	pt.check(b.devices[0].kind == P and b.devices[1].kind == K and b.kbm_owner == 1, "the row hands player 1 the controller")
-	pt.check(b.devices[1].active and pt.p1().dev == b.devices[0] and pt.p2().dev == b.devices[1], "both players hold what the row says")
+	pt.check(b.devices[0].kind == P and b.devices[1].kind == K and b.kbm_owner == 1, "choice 1 hands player 1 the controller")
+	pt.check(b.devices[1].active and pt.p1().dev == b.devices[0] and pt.p2().dev == b.devices[1], "both players hold what was chosen")
 	for p in b.players:
 		if p.seat != null:
 			p.force_exit = true
@@ -48,7 +48,7 @@ func run(pt: PlayTest) -> void:
 	pt.check(b.kbm_owner == 1, "TAB swaps nobody while each has their own")
 	# two controllers, then one lost
 	b._on_joy_changed(1, true)
-	b._settings_adjust(15, 1)
+	_choose(b, 2)
 	pt.check(b.devices[0].kind == P and b.devices[1].kind == P and b.devices[0].pad != b.devices[1].pad, "two controllers, one each")
 	var kept: int = b.devices[0].pad
 	b._on_joy_changed(b.devices[1].pad, false)
@@ -68,6 +68,12 @@ func run(pt: PlayTest) -> void:
 	await pt.physics_frames(3)
 
 
+func _choose(b: Node, n: int) -> void:
+	b.settings.controls = n
+	b._use_devices(n)
+	b._set_layout(b.layout)
+
+
 ## Pretend pads only, whatever is plugged in: alone on the keyboard, then pads that come and go.
 func _alone(pt: PlayTest) -> void:
 	var b := pt.boot
@@ -79,10 +85,10 @@ func _alone(pt: PlayTest) -> void:
 	if b.kbm_owner == 0:
 		await pt.tap(KEY_TAB)
 	pt.check(b.keyboard_shared() and b.kbm_owner == 1, "alone, TAB to player 2")
-	b._settings_adjust(15, 1)
+	_choose(b, 1)
 	pt.check(b.kbm_owner == 1 and b.devices[1].active and b.views[1].visible and not b.views[0].visible,
-		"the row without a controller: still player 2, on the screen and at the keys")
-	b._settings_adjust(15, -1)
+		"choice 1 without a controller: still player 2, on the screen and at the keys")
+	_choose(b, 0)
 	await pt.tap(KEY_TAB)
 	# a pad plugged in while player 1 holds a key: no second press
 	pt.key(KEY_E, true)

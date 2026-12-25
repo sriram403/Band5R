@@ -681,6 +681,10 @@ func rx_event(what: String, data: Variant) -> void:
 	if what == "lobby_start" and not is_host:
 		_start_play()
 		return
+	if what == "headbutt" and not is_host:
+		boot.story.flags["headbutt"] = true        # the host decides what a butt does; this game only knows of it
+		Sfx.play3d("hit_wood", (boot.players[me] as PlayerRig).head.global_position, -2.0, 0.05, 1.25)
+		return
 	if what == "p2_controls" and is_host and remote != null:
 		remote.shown_kind = int(data)
 		_note("Player 2 plays with %s" % ("keyboard + mouse" if remote.shown_kind == InputDevice.Kind.KBM else "a controller"))

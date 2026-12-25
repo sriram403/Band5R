@@ -149,11 +149,12 @@ static func gamepads() -> Array[int]:
 
 ## Who plays with what on one PC: `choice` is GameSettings.controls. Without a gamepad both share the keyboard (TAB).
 ## `now`: what they hold already. A player keeps a controller that is still there, and a device that stays is the same
-## object (else keys held down would count as pressed anew).
-static func arrange(choice: int, pads: Array[int], now: Array[InputDevice] = []) -> Array[InputDevice]:
+## object (else keys held down would count as pressed anew). An empty place in `now` is filled anew.
+## `wish`: the pad each player would like where they hold none (-1 = any).
+static func arrange(choice: int, pads: Array[int], now: Array[InputDevice] = [], wish: Array[int] = [-1, -1]) -> Array[InputDevice]:
 	var on_pad := [false, false]
-	if not pads.is_empty():
-		var p1_has_it: bool = now.size() == 2 and now[0].kind == Kind.PAD and now[0].pad in pads
+	if not pads.is_empty() and choice != 3:
+		var p1_has_it: bool = now.size() == 2 and now[0] != null and now[0].kind == Kind.PAD and now[0].pad in pads
 		on_pad[0] = choice == 1 or (choice == 2 and (pads.size() > 1 or p1_has_it))
 		on_pad[1] = not on_pad[0] or (choice == 2 and pads.size() > 1)
 	var free := pads.duplicate()
@@ -161,15 +162,39 @@ static func arrange(choice: int, pads: Array[int], now: Array[InputDevice] = [])
 	for i in 2:
 		if now.size() != 2:
 			break
+		if now[i] == null:
+			continue
 		if on_pad[i] and now[i].kind == Kind.PAD and now[i].pad in free:
 			out[i] = now[i]
 			free.erase(now[i].pad)
 		elif not on_pad[i] and now[i].kind == Kind.KBM:
 			out[i] = now[i]
+	for i in 2:                    # wishes first, so nobody gets the pad the other one asked for
+		if out[i] == null and on_pad[i] and wish[i] in free:
+			out[i] = gamepad(wish[i])
+			free.erase(wish[i])
 	for i in 2:
 		if out[i] == null:
 			out[i] = gamepad(free.pop_front()) if on_pad[i] else keyboard()
 	return out
+
+
+## A name for this pad that outlives plugging it in again: its make, and which one of that make it is.
+static func pad_key(id: int, pads: Array[int]) -> String:
+	var guid := Input.get_joy_guid(id)
+	var n := 0
+	for other in pads:
+		if other < id and Input.get_joy_guid(other) == guid:
+			n += 1
+	return "%s#%d" % [guid, n]
+
+
+## The pad with that name, or -1.
+static func pad_called(key: String, pads: Array[int]) -> int:
+	for id in pads:
+		if pad_key(id, pads) == key:
+			return id
+	return -1
 
 
 ## With the phone up a pad's D-pad, A and B work the phone and nothing else (no jump, crouch, handbrake, lights, map).

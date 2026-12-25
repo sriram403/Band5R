@@ -1522,7 +1522,7 @@ func t_look() -> void:
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
 	check(get_tree().paused, "ESC pauses")
-	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"], "the pause menu offers Resume / Load / Settings / Controls / Main menu / Quit")
+	check(boot.menu == "pause" and boot._menu_items() == ["Resume", "Load game", "Settings", "Controls", "Who plays with what", "Main menu", "Quit"], "the pause menu offers Resume / Load / Settings / Controls / Who plays with what / Main menu / Quit")
 	boot.menu_sel = 1
 	boot._menu_accept()
 	check(boot.menu == "load" and boot._menu_items().size() == SaveGame.SLOTS + 1, "Load game lists the three journal slots")
@@ -2386,12 +2386,9 @@ func t_story() -> void:
 	await shot("story_letter")
 	check(st.current()["id"] == "spare_can", "then: take the spare can")
 
-	# hold H for the hint
-	key(KEY_H, true)
-	await wait(0.3)
-	log_line("hint: '%s'" % boot.huds[0]._objective_hint.text)
-	check(boot.huds[0]._objective_hint.text.contains("garage"), "holding H shows the hint")
-	key(KEY_H, false)
+	# H is the horn since list 12 and no key shows a hint: only the step's own words are left to check
+	log_line("hint: '%s'" % st.hint_text(0))
+	check(st.hint_text(0).contains("garage"), "the step's hint names the garage")
 
 	# stow the home can on the rack
 	var can := find_can("home_can")
@@ -7219,6 +7216,7 @@ func t_solo() -> void:
 ## van, a can), the one map taken off your partner (on foot and in the van),
 ## and the push out of the van at speed.
 func t_fun() -> void:
+	boot.story.flags["headbutt"] = true      # learned at the windmill (list 12)
 	var b: LevelBuilder = boot.builder
 	var p := p1()
 	var q := p2()
@@ -15291,6 +15289,7 @@ func t_relay_kb() -> void:
 ## between raises; above 5x the view sways, much less crouched or at the
 ## deck's rail; no head-butt with them up. At the lookout deck.
 func t_bino_zoom() -> void:
+	boot.story.flags["headbutt"] = true      # learned at the windmill (list 12)
 	var b: LevelBuilder = boot.builder
 	var p := p1()
 	p.has_binoculars = true
@@ -16395,6 +16394,7 @@ func t_l5_sideroads() -> void:
 ## The knot at the side road (List 6, point 9): one player on foot, real keys, waves it loose. No two cars ever
 ## overlap, the lane is free afterwards. Then once more with nobody helping: they sort it out themselves.
 func t_l6_jamgame() -> void:
+	boot.story.flags["headbutt"] = true      # learned at the windmill (list 12)
 	(get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
 	var tr: Traffic = boot.builder.traffic
 	var j := tr.jam
@@ -30649,7 +30649,7 @@ func t_title() -> void:
 	# the controls page against the real bindings
 	var names := {"use": "interact", "jump": "jump", "crouch": "crouch", "run": "sprint", "head-butt": "throw", "torch": "flashlight",
 		"whistle": "whistle", "mark": "tag", "ask": "command", "engine": "ignition", "handbrake": "handbrake", "headlights": "headlights",
-		"horn": "horn", "swap seats": "swap_seat", "turn the nav": "nav_swing", "tip": "recover", "map": "map", "phone": "phone", "journal": "journal", "what to do": "hint"}
+		"horn": "horn", "swap seats": "swap_seat", "turn the nav": "nav_swing", "tip": "recover", "map": "map", "phone": "phone", "journal": "journal"}
 	var pad_names := {"X": JOY_BUTTON_X, "A": JOY_BUTTON_A, "B": JOY_BUTTON_B, "Y": JOY_BUTTON_Y, "L3": JOY_BUTTON_LEFT_STICK, "R3": JOY_BUTTON_RIGHT_STICK,
 		"LB": JOY_BUTTON_LEFT_SHOULDER, "RB": JOY_BUTTON_RIGHT_SHOULDER, "D-pad up": JOY_BUTTON_DPAD_UP, "D-pad down": JOY_BUTTON_DPAD_DOWN,
 		"D-pad left": JOY_BUTTON_DPAD_LEFT, "D-pad right": JOY_BUTTON_DPAD_RIGHT, "View": JOY_BUTTON_BACK}
