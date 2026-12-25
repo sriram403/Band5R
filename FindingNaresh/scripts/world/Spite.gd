@@ -22,41 +22,8 @@ const FASTEST := 31.0            ## m/s
 const RUNS_S := 20.0             ## s at least
 const SHOULDER := 0.42           ## m from the car's skin to a player's middle
 
-const TELL := {
-	M.PASSIVE: "Hello! Could I get past, please?",
-	M.CAREFUL: "Um, excuse me? May I pass?",
-	M.CARELESS: "oh hey, ur in the way",
-	M.ARROGANT: "You're in my way.",
-	M.AGGRESSIVE: "HEY! MOVE!",
-}
-const AGAIN := {
-	M.PASSIVE: "Oh, hello again! May I?",
-	M.CAREFUL: "Oh dear, you again...",
-	M.CARELESS: "oh its u again",
-	M.ARROGANT: "You again. Of course.",
-	M.AGGRESSIVE: "YOU AGAIN?! NOT THIS SHIT AGAIN!",
-}
-const HONK := {
-	M.PASSIVE: "No hurry. Whenever you're ready.",
-	M.CAREFUL: "Sorry, is something wrong?",
-	M.CARELESS: "one sec, got a text",
-	M.ARROGANT: "I have better shit to do.",
-	M.AGGRESSIVE: "ARE YOU FUCKING KIDDING ME?! MOVE!",
-}
-const WORSE := {
-	M.PASSIVE: "Dinner's getting cold, you know.",
-	M.CAREFUL: "I'll back up a little, okay?",
-	M.CARELESS: "wait what was i doing",
-	M.ARROGANT: "I won't say it a third damn time.",
-	M.AGGRESSIVE: "LAST FUCKING WARNING!",
-}
-const AT_LAST := {
-	M.PASSIVE: "Thank you! Safe travels!",
-	M.CAREFUL: "Oh, thank you. Thank you.",
-	M.CARELESS: "thx byeee",
-	M.ARROGANT: "Finally.",
-	M.AGGRESSIVE: "FUCKING FINALLY!",
-}
+const SETTLED := 0.6             ## s they must keep doing something else before he remarks on it
+const JUMPS := 1.5               ## ... and hop about: a single jump is none of his business
 
 var car: TrafficCar
 var step := CALM
@@ -71,6 +38,13 @@ var _who: PlayerRig
 var _own_way := false            ## he went round them or at them: nobody made way for him
 var _grudges := {}              ## player index -> physics tick until which he remembers
 var _aside := {}                 ## player index -> side they are pushed to (+1 right)
+var _did := ""                   ## what they did when he last spoke of it (RoadTalk.doing_of)
+var _sees := ""                  ## what they do now
+var _sees_at := 0                ## ... since this physics tick
+var _seen: PlayerRig             ## ... and who
+var _hop_at := -100000           ## physics tick they were last seen going up
+var _remark_from := 0            ## physics tick from which he may remark on a change
+var _remarked := -100000         ## physics tick he last did
 var _run_t := 0.0
 var _look_t := 0.0
 var _chased := false
@@ -148,14 +122,64 @@ static func anger(c: TrafficCar, p: PlayerRig, delta: float) -> int:
 	s._talk_until = maxi(s._talk_until, now + _tick_of(1.0))
 	var part := s._t / float(ACTS_AT[c.mind])
 	var to := ACTS if part >= 1.0 else RUDE if part > 0.68 else HONKS if part > 0.35 else TELLS if s._t > 0.4 else CALM
+	s._watch(p, now)
 	if to > s.step:
 		s.step = to
 		match to:
-			TELLS: s._say(AGAIN[c.mind] if known else TELL[c.mind])
-			HONKS: s._say(HONK[c.mind])
-			RUDE: s._say(WORSE[c.mind])
+			TELLS: s._complain(p, "again" if known else "tells")
+			HONKS: s._complain(p, "honks")
+			RUDE: s._complain(p, "rude")
 			ACTS: s._grudges[p.index] = now + _tick_of(GRUDGE_S)
 	return s.step
+
+
+## What they do; doing something else for a moment, he remarks on it once.
+func _watch(p: PlayerRig, now: int) -> void:
+	var d := RoadTalk.doing_of(p)
+	if d == "jumping about":
+		_hop_at = now
+	elif d == "" and now - _hop_at < _tick_of(1.0):      # between two hops
+		d = "jumping about"
+	if d != _sees:
+		_sees = d
+		_sees_at = now
+	if p != _seen:                   # the other one stands there now: nothing has changed
+		_seen = p
+		_did = d
+	if step < TELLS or step > RUDE or d == _did or now < _remark_from \
+			or now - _sees_at < _tick_of(JUMPS if d == "jumping about" else SETTLED):
+		return
+	_did = d
+	_remarked = now
+	_remark_from = now + _tick_of(4.0)
+	_say(BlockWords.change(car.mind, d), 3.0)
+
+
+## The next step in his own words, about what he sees.
+func _complain(p: PlayerRig, about: String) -> void:
+	var now := Engine.get_physics_frames()
+	if now - _remarked < _tick_of(1.5):      # he has only just said something: let it be read
+		return
+	if about in ["tells", "honks"] and _both(p) and randf() < 0.6:
+		about = "two"
+	var talk := RoadTalk.of(car)
+	var words := BlockWords.line(car.mind, about, _sees, talk.weather_at(car._pos) if talk != null else "")
+	if step == TELLS or (_sees != "" and words.containsn(_sees)):
+		_did = _sees
+	_remark_from = now + _tick_of(1.5)
+	_say(words)
+
+
+## The other player stands on the same side before him too.
+func _both(p: PlayerRig) -> bool:
+	var way := signf((p.global_position - car._pos).dot(car._heading))
+	for q: PlayerRig in car.get_tree().get_nodes_in_group("player"):
+		var d := q.global_position - car._pos
+		var on := d.dot(car._heading) * way
+		if q != p and q.seat == null and on > 0.0 and on < car.body_half + 6.0 and absf(d.y) < 2.0 \
+				and absf(d.dot(Vector3(-car._heading.z, 0, car._heading.x))) < car.half_width + 0.5:
+			return true
+	return false
 
 
 ## s of anger so far (tests).
@@ -181,7 +205,7 @@ static func at_last(c: TrafficCar) -> void:
 		return
 	s.step = CALM
 	if not s._own_way and is_instance_valid(s._who) and s._who.global_position.distance_to(s._stood) > 0.7:
-		s._say(AT_LAST[c.mind], 2.5)
+		s._say(BlockWords.at_last(c.mind), 2.5)
 
 
 # --- touching people
