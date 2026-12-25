@@ -201,7 +201,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		var in_gallery: bool = tunnel != null and tunnel.lamp != null and (tunnel.inside(boot.players[0].global_position) or tunnel.inside(boot.players[1].global_position))
 		var at_mast: bool = mast != null and mast.running and (mast.foot.distance_to(boot.players[0].global_position) < 60.0 or mast.foot.distance_to(boot.players[1].global_position) < 60.0)
 		if at_mast or (in_gallery and not Plant.on("tunnel_solo")) or crane.driver != null or (boot.naresh != null and boot.naresh.planning_enabled):
-			data.owner = boot.kbm_owner
+			data.owner = boot.kbm_owner if boot.keyboard_shared() else 0
 			data.holds = [boot.devices[0].kept, boot.devices[1].kept]
 		out.harbour = Marshalls.variant_to_base64(data)
 	# #6: a save in the middle of the ghat's encounter goes back before it
@@ -380,8 +380,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 			drum.amount = saved_port.drums[key]
 			drum._moved() # harbour travel, stops and completion derive from the drum
 		if saved_port.has("owner"):
-			boot.kbm_owner = saved_port.owner if boot.devices[1].kind == InputDevice.Kind.KBM else 0
-			boot._apply_kbm_owner()
+			boot._find_keyboard(saved_port.owner)
 			for p in boot.players:
 				if p.dev.active:
 					p.dev.take_over()

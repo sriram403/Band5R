@@ -92,6 +92,27 @@ blocks: white, black and red, red only at the focal point. Final look later.
 - Helpers: one fresh helper per small job, own files or own copy. A second reviewer
   who did not build it checks delegated builds.
 
+## The PC the game is built for (every machine, every model)
+The user, 2026-12-25: this spec is always taken care of, also when developing on the other PC.
+- Play PC: RTX 4070 SUPER (12 GB), Ryzen 9 9950X3D, 32 GB, screen 2560x1440 at 143 Hz. Developing on a weaker or
+  other PC: still build and judge for this one, and say which PC a number comes from.
+- **Sharp:** every 3D view is drawn with the window's real pixels. A view on the screen is a `SharpView`
+  (ui/SharpView.gd), never a `SubViewportContainer` with stretch: that draws 1600x900 and blows it up. Check: `sharp`.
+- **Fast:** aim for 143 fps; a change must not make the drive home to town slower. Measure at 2560x1440, before and
+  after in the same minutes, nothing else running:
+  `ENGINE_ARGS="--resolution 2560x1440" tools/run_test.sh lag` (numbers of today: "Sharp picture" in the ledger).
+  The processor is the limit (draws), not the graphics card: join still pieces, count draws with `lag_census`.
+- **Controllers:** pads are picked only through `InputDevice.gamepads()` / `arrange()`, never `get_connected_joypads()[0]`:
+  this PC also has a racing wheel (PXN V10 Pro) and a virtual stick (vJoy). "One person on the keyboard" is
+  `Boot.keyboard_shared()`, not "player 2 has the keyboard". Check: `controls`.
+- **Before every push, on any PC** (the user: "when he builds and pushes he also checks for this PC"), if the change
+  touches views, input or many pieces:
+  1. `ENGINE_ARGS="--resolution 2560x1440" tools/run_test.sh sharp,layout` and `tools/run_test.sh controls,pad`: these
+     prove the same thing on every PC.
+  2. `lag` and `lag_census` before and after the change, on the same PC. Another PC cannot prove 143 fps on the play PC;
+     it does show whether the change made it slower or adds draws. Slower or clearly more draws: fix it or say so.
+  3. The results, and which PC they come from, in the pull request or the ledger. Not run: say "not checked for the play PC".
+
 ## Notes
 - Each finished part: an entry in `notes/CHANGE_LEDGER.md` (what, what it could
   break, tests, results), `HANDOFF.md` top entry, `notes/TODO.md`.

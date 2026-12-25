@@ -30,7 +30,7 @@ var viewports: Array[SubViewport] = []
 
 var split: BoxContainer
 var overlay: MenuScreen
-var title_view: SubViewportContainer   ## the live game behind the title menu (TitleCam)
+var title_view: SharpView   ## the live game behind the title menu (TitleCam)
 var title_cam: Camera3D
 var _glide := -1.0                 ## 0..1 from the title's view into P1's eyes, else -1
 const GLIDE_S := 1.8
@@ -44,7 +44,7 @@ var kbm_owner := 0                 ## which player the keyboard/mouse drives
 ## held (F1 → Puzzles, the first row). The user, 2026-10-07.
 var keep_holding := true
 var layout: int = Layout.SIDE_BY_SIDE
-var views: Array[SubViewportContainer] = []
+var views: Array[SharpView] = []
 
 const SENS_STEPS := [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1, 2.5]
 var mouse_sens := 1.0
@@ -157,7 +157,7 @@ func _ready() -> void:
 	story.add_to_group("story")
 	add_child(story)
 	story.setup(self)
-	_set_layout(Layout.SOLO if devices[1].kind == InputDevice.Kind.KBM else Layout.SIDE_BY_SIDE)
+	_set_layout(Layout.SOLO if keyboard_shared() else Layout.SIDE_BY_SIDE)
 	# on its own layer above the players' HUDs, so nothing draws over it
 	var dev_layer := CanvasLayer.new()
 	dev_layer.name = "DevLayer"
@@ -383,14 +383,33 @@ func _hud_title(i: int) -> String:
 # --- devices -------------------------------------------------------------------
 
 func _assign_devices() -> void:
-	var pads := Input.get_connected_joypads()
-	var d1 := InputDevice.keyboard()
-	var d2: InputDevice
-	if pads.size() > 0:
-		d2 = InputDevice.gamepad(pads[0])
-	else:
-		d2 = InputDevice.keyboard()
-	devices = [d1, d2]
+	# online has its own choice (NetCoop)
+	devices = InputDevice.arrange(0 if NetCoop.wanted() != "" else settings.controls, _pads())
+	_find_keyboard()
+
+
+## The gamepads there are; a play-test's pretend ones (plugged in through _on_joy_changed) count too.
+var _test_pads: Array[int] = []
+var _only_test_pads := false
+
+func _pads() -> Array[int]:
+	var out: Array[int] = []
+	if not _only_test_pads:
+		out = InputDevice.gamepads()
+	for id in _test_pads:
+		if not id in out:
+			out.append(id)
+	return out
+
+
+## Both players on the one keyboard: a person alone, TAB switches.
+func keyboard_shared() -> bool:
+	return devices.size() == 2 and devices[0].kind == InputDevice.Kind.KBM and devices[1].kind == InputDevice.Kind.KBM
+
+
+## The keyboard's player: whoever TAB chose while it is shared, else the one who has it.
+func _find_keyboard(shared_owner := 0) -> void:
+	kbm_owner = shared_owner if keyboard_shared() else (1 if devices[1].kind == InputDevice.Kind.KBM else 0)
 	_apply_kbm_owner()
 
 
@@ -419,6 +438,8 @@ func _apply_kbm_owner() -> void:
 func _load_settings() -> void:
 	settings.load_file()
 	mouse_sens = settings.mouse_sens
+	if testing:
+		settings.controls = 0       # play-tests start the same on every PC
 
 
 func _step_sensitivity(dir: int) -> void:
@@ -437,33 +458,80 @@ func _step_sensitivity(dir: int) -> void:
 func _on_joy_changed(device: int, connected: bool) -> void:
 	if has_node("NetCoop"):
 		return      # online: each PC's player keeps the controls chosen in the Play online menu
-	if connected and devices.size() == 2 and devices[1].kind == InputDevice.Kind.KBM:
-		_set_p2_device(InputDevice.gamepad(device))
-		_set_layout(Layout.SIDE_BY_SIDE)
-	elif not connected and devices.size() == 2 and devices[1].kind == InputDevice.Kind.PAD and devices[1].pad == device:
-		# P2's pad dropped out (flat battery, cable): pause, like a console
-		# does, and hand P2 to another pad if there is one, else the keyboard
-		# (solo view, TAB switches) until one is plugged in again.
-		var others := Input.get_connected_joypads()
-		others.erase(device)
-		_set_p2_device(InputDevice.gamepad(others[0]) if others.size() > 0 else InputDevice.keyboard())
-		if devices[1].kind == InputDevice.Kind.KBM:
-			_set_layout(Layout.SOLO)
-		if started and not paused:
-			_toggle_pause()
-		pause_note = "Player 2's controller disconnected. Reconnect it to carry on in split-screen, or play on alone (TAB switches player)."
+	if devices.size() != 2:
+		return
+	if testing:
+		_test_pads.erase(device)
+		if connected:
+			_test_pads.append(device)
+	if connected and device in _pads():
+		if keyboard_shared():
+			_use_devices(settings.controls)
+			_set_layout(Layout.SIDE_BY_SIDE)
+		elif settings.controls == 2 and not (devices[0].kind == InputDevice.Kind.PAD and devices[1].kind == InputDevice.Kind.PAD):
+			_use_devices(2)
+	elif not connected:
+		var lost := -1
+		for i in 2:
+			if devices[i].kind == InputDevice.Kind.PAD and devices[i].pad == device:
+				lost = i
+		if lost >= 0:
+			# a player's pad dropped out (flat battery, cable): pause, like a
+			# console does, and hand them another pad if there is one, else the
+			# keyboard (shared: solo view, TAB switches) until one is plugged in.
+			_use_devices(settings.controls, device)
+			if keyboard_shared():
+				_set_layout(Layout.SOLO)
+			if started and not paused:
+				_toggle_pause()
+			if keyboard_shared():
+				pause_note = "Player %d's controller disconnected. Reconnect it to carry on in split-screen, or play on alone (TAB switches player)." % (lost + 1)
+			else:
+				pause_note = "Player %d's controller disconnected. Player %d now plays with %s." % [lost + 1, lost + 1,
+					"the keyboard and mouse" if devices[lost].kind == InputDevice.Kind.KBM else "the other controller"]
 	_refresh_overlay()
 
 
+## Hand out keyboard and gamepads anew (`gone`: a pad just unplugged). Who has the keyboard now keeps it if it gets shared.
+func _use_devices(choice: int, gone := -1) -> void:
+	var pads := _pads()
+	pads.erase(gone)
+	var was := devices
+	var was_active := [was[0].active, was[1].active]
+	devices = InputDevice.arrange(choice, pads, was)
+	for i in players.size():
+		players[i].dev = devices[i]
+	_find_keyboard(kbm_owner)
+	for i in 2:
+		if devices[i].active and (devices[i] != was[i] or not was_active[i]):
+			devices[i].take_over()          # what is held down now is not a new press
+	for i in huds.size():
+		if huds[i]._who != null:
+			huds[i]._who.text = _hud_title(i)
+
+
+## One player's controls set from outside (play-tests).
 func _set_p2_device(d: InputDevice) -> void:
 	devices[1] = d
 	if players.size() > 1:
 		players[1].dev = d
-	kbm_owner = 0
-	_apply_kbm_owner()
+	_find_keyboard()
 	if huds.size() > 1:
 		huds[0]._who.text = _hud_title(0)
 		huds[1]._who.text = _hud_title(1)
+
+
+## The Settings row: the choice, and what is missing for it.
+func _controls_row() -> String:
+	var found := _pads().size()
+	var note := ""
+	if has_node("NetCoop"):
+		note = "  (not online)"
+	elif found == 0:
+		note = "  (no controller found)"
+	elif settings.controls == 2 and found == 1:
+		note = "  (only one found)"
+	return GameSettings.CONTROL_NAMES[settings.controls] + note
 
 
 # --- ui ------------------------------------------------------------------------
@@ -485,9 +553,8 @@ func _build_ui() -> void:
 	add_child(split)
 
 	for i in 2:
-		var svc := SubViewportContainer.new()
+		var svc := SharpView.new()
 		svc.name = "View%d" % (i + 1)
-		svc.stretch = true
 		svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -502,7 +569,7 @@ func _build_ui() -> void:
 		sv.msaa_3d = Viewport.MSAA_4X
 		sv.positional_shadow_atlas_size = 2048
 		sv.audio_listener_enable_3d = (i == 0)
-		svc.add_child(sv)
+		svc.hold(sv)
 		viewports.append(sv)
 
 		var hud := PlayerHUD.new()
@@ -523,9 +590,9 @@ func show_title() -> void:
 	for d in devices:
 		d.active = false             # nobody walks off behind the menu
 	if title_view == null:
-		title_view = SubViewportContainer.new()
+		title_view = SharpView.new()
 		title_view.name = "TitleView"
-		title_view.stretch = true
+		title_view.drop_when_hidden = true
 		title_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 		title_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(title_view)
@@ -536,7 +603,7 @@ func show_title() -> void:
 		sv.screen_space_aa = viewports[0].screen_space_aa
 		sv.scaling_3d_scale = viewports[0].scaling_3d_scale
 		sv.positional_shadow_atlas_size = 2048
-		title_view.add_child(sv)
+		title_view.hold(sv)
 		title_cam = Camera3D.new()
 		title_cam.name = "TitleCam"
 		title_cam.fov = TITLE_FOV
@@ -980,7 +1047,7 @@ func _open_menu(m: String, from: String) -> void:
 
 ## The Settings menu: [label, value shown]; the last row is "Back". The headings
 ## stand over the row with that number.
-const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 13: "Sound", 14: "Driving"}
+const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 13: "Sound", 14: "Driving", 15: "Who plays with what"}
 
 func _settings_rows() -> Array:
 	var s := settings
@@ -1000,6 +1067,7 @@ func _settings_rows() -> Array:
 		["Up and down look", "Inverted" if s.invert_y else "Normal"],
 		["Volume", "%d %%" % roundi(s.volume * 100.0)],
 		["Bessi's gears", "Manual" if s.manual_gears else "Automatic"],
+		["Players use", _controls_row()],
 		["Back", ""],
 	]
 
@@ -1047,6 +1115,11 @@ func _settings_adjust(row: int, dir: int) -> void:
 			s.manual_gears = not s.manual_gears
 			if camper != null:
 				camper.gearbox.set_manual(s.manual_gears, false)
+		15:
+			s.controls = wrapi(s.controls + dir, 0, GameSettings.CONTROL_NAMES.size())
+			if not has_node("NetCoop"):
+				_use_devices(s.controls)
+				_set_layout(layout)
 		_:
 			return
 	Sfx.play_ui("ui_move")
@@ -1275,7 +1348,7 @@ func _input(event: InputEvent) -> void:
 					for player in players:
 						player.message.emit(result, 2.5)
 			KEY_TAB:
-				if devices.size() > 1 and devices[1].kind == InputDevice.Kind.KBM:
+				if keyboard_shared():
 					var was := devices[kbm_owner]
 					kbm_owner = 1 - kbm_owner
 					_apply_kbm_owner()
@@ -1314,7 +1387,7 @@ func _input(event: InputEvent) -> void:
 ## With the phone up ESC is the phone's own back key (PlayerRig reads it). Else ESC first puts away whatever the keyboard player has open (journal, paper
 ## map, then a note on screen); only with nothing open does it pause.
 func _esc_dismiss() -> bool:
-	if kbm_owner >= players.size():
+	if kbm_owner >= players.size() or (devices[kbm_owner].kind != InputDevice.Kind.KBM and not has_node("NetCoop")):
 		return false
 	var p: PlayerRig = players[kbm_owner]
 	if p.phone_open:
@@ -1399,7 +1472,7 @@ func _gym_checkpoint(writing: bool) -> String:
 		var data := _order_checkpoint()
 		data.people = []
 		data.machines = {}
-		data.owner = kbm_owner
+		data.owner = kbm_owner if keyboard_shared() else 0
 		for player in players:
 			data.people.append([player.global_position, player.yaw, player.pitch, player.dev.kept.has("interact")])
 		# The workshop's stop catches derive their state from each drum.
@@ -1434,8 +1507,7 @@ func _gym_checkpoint(writing: bool) -> String:
 		machine.amount = saved.machines[key]
 		machine.is_done = machine.kind == "work" and machine.amount >= 1.0
 		machine._moved()
-	kbm_owner = saved.owner if devices[1].kind == InputDevice.Kind.KBM else 0
-	_apply_kbm_owner()
+	_find_keyboard(saved.owner)
 	if crane != null:
 		crane.restore_checkpoint(saved.crane, players)
 	for player in players:
@@ -1485,7 +1557,7 @@ func _set_layout(l: int) -> void:
 	split.vertical = (l == Layout.STACKED)
 	# Solo shows whoever holds the keyboard; with a controller attached both
 	# players are live, so solo just shows P1.
-	var shown := kbm_owner if devices[1].kind == InputDevice.Kind.KBM else 0
+	var shown := kbm_owner if keyboard_shared() else 0
 	for i in views.size():
 		views[i].visible = (l != Layout.SOLO) or i == shown
 		viewports[i].audio_listener_enable_3d = (i == shown)

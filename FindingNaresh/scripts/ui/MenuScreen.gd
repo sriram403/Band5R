@@ -179,12 +179,17 @@ func _title() -> void:
 	START.words(_page)
 	_entries(boot._menu_items(), 350)
 	# who plays with what
-	var pad: bool = boot.devices.size() > 1 and boot.devices[1].kind == InputDevice.Kind.PAD
 	_text("Player 1", Vector2(74, h - 160), 17, FAINT)
-	_text("Keyboard and mouse", Vector2(168, h - 160), 17, PALE)
+	_text(_plays_with(0), Vector2(168, h - 160), 17, PALE)
 	_text("Player 2", Vector2(74, h - 132), 17, FAINT)
-	_text("Controller" if pad else "Plug in a controller, or press TAB to swap", Vector2(168, h - 132), 17, PALE)
+	_text(_plays_with(1), Vector2(168, h - 132), 17, PALE)
 	_foot("Up / Down  choose      Enter / A  select")
+
+
+func _plays_with(i: int) -> String:
+	if i == 1 and (boot.devices.size() < 2 or boot.keyboard_shared()):
+		return "Plug in a controller, or press TAB to swap"
+	return "Controller" if i < boot.devices.size() and boot.devices[i].kind == InputDevice.Kind.PAD else "Keyboard and mouse"
 
 
 func _list(head: String, note: String, draws := Callable()) -> void:

@@ -1,3 +1,7 @@
+# LIVE STATUS Dec 25, 23.00 IST. Sharp picture (3D views at the window's real pixels), controller fix with "Players use" in Settings, frame rate measured. On branch pc/2026-12-25-controls-sharp-fps with a pull request; NOT on main.
+Every push from any PC now also checks for the play PC: AGENTS.md, "The PC the game is built for". Details: "Sharp picture" and "Player 2 roamed by itself" in notes/CHANGE_LEDGER.md.
+Racing wheel support is being built in another session, not in this branch. NEXT: the user plays full screen with their Xbox pad.
+
 # LIVE STATUS Dec 25, 20.45 IST. Closing the window while loading now really ends the game (it ran on unseen, with sound). Pushed (the user: "make sure this bug is not on the main too").
 Decided by the user: at the medium jams one player may solve it alone, for now. NEXT: they play from New game.
 

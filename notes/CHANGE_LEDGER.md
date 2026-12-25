@@ -1,5 +1,33 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Sharp picture, 2026-12-25 (the user: "Make it sharp")
+- Both views, the title and the end credits are drawn with the window's real pixels: ui/SharpView.gd instead of SubViewportContainer. At 2560x1440 that is 2.56 times the pixels. Words and marks keep their size. The title gives its picture memory back while the game runs. The credits now have the same smoothing as the game.
+- Cost, play PC, 2560x1440, `lag`, taking turns with the old way (fault soft_view): the whole drive 108 and 120 fps sharp, 122 and 117 the old way: inside the spread between runs. Standing at home 152 and 169 against 198 and 192; near the town 89 and 91 against 84 and 80. The graphics card needs about 1 ms more (4.4 to 5.1 ms); the processor is still the limit there. 143 fps is reached at home, not yet on the whole drive.
+- Fault on the way, seen only in the picture: the aiming dot and the hints sat 512 px too far up and left. The HUD was placed before its view had a size, and a new SubViewport starts at 512x512. All tests were green. Now the view starts at 2x2, PlayerHUD.setup fills whatever size there is, and `sharp` checks where the dot is.
+- Could break: anything that reads a view's `size` as if it were the page's size (use get_visible_rect()); weaker graphics cards and 4K (way out: Settings, Render resolution).
+- Tests: `sharp` (new; sets its own window sizes, for at 1600x900 it could prove nothing), layout, look, title, controls, pad, solo: 0 failures. Fault soft_view: `sharp` fails, as it should.
+- A second reviewer read it: no fault a player would see.
+- NOT tested: real full screen on the user's own desktop, 4K, online, the credits' picture, storm and heavy snow at this size.
+- Settings "Render resolution" now means a share of the window's real size.
+
+## Frame rate measured again, 2026-12-25 (the user: "it should be a lot better on this system right?")
+- The test viewer copied the whole picture 12 times a second and stalled a frame by ~15 ms each time, also during frame rate tests. PlayTest.FPS_SCENARIOS now run without it. Lag drive, same code: 94 to 100 fps with it, 142 without (1600x900). Older fps notes made with the viewer open may be too low.
+- Now: ~200 at home, ~110 near the town, 70 at the worst. The graphics card needs 4 ms: the processor handing over 5000 to 6000 draws is the limit.
+- Tried, taken out: no outline on far joined places plus one shadow shape per house and car: 5 to 13 % fewer draws standing near the town, no gain in fps proven. --render-thread separate: 25 fps and errors.
+- The lag drive's draws swing between 3800 and 5700 from run to run: compare standing still (lag_census).
+- Found: in a window larger than 1600x900 or full screen the 3D picture was drawn at about 1600x900 and stretched. Changed the same evening, see "Sharp picture".
+- l5_traffic fails on "a fast one comes towards you", the known open point in TODO.
+
+## Player 2 roamed by itself, and who plays with what, 2026-12-25 (the user: "p2 is facing up and roaming around without me pressing anything"; "which player choose keyboard and controller option is not there")
+- Player 2 got the FIRST game device of any kind. This PC has a racing wheel (PXN V10) and a virtual stick (vJoy) beside the Xbox pad. The wheel was in when the game started, the pad came 74 s later and was ignored: the wheel stayed player 2. The wheel has no gamepad layout, so its axes are read as sticks. At rest, untouched, all three devices read 0; in one test run with the wheel as device 0, player 2 turned 0.86 rad by itself. The wheel also holds D-pad up all the time (PlayTest._pad_let_go).
+- InputDevice.gamepads(): only real gamepads (known layout, not vJoy, not a wheel). Used for local play and for this PC's player online.
+- Settings, last row "Players use": P1 keyboard + P2 controller / P1 controller + P2 keyboard / Two controllers. At once, also in a running game; saved. InputDevice.arrange() decides, Boot._use_devices() hands out.
+- "One person alone, TAB swaps" is now Boot.keyboard_shared() (both on the keyboard), no longer "player 2 is on the keyboard": SaveGame, PlayerRig (two-person carry), CallHome, CoolingStation, title page, signal prompts.
+- Play-tests and online start with the old arrangement whatever is saved. PlayTest: "a controller is connected" now means a gamepad, not a wheel (layout, _unplug_test_pad).
+- Could break: a no-name controller without a known layout is no longer picked up; old saves of the owner; plugging in and out.
+- Test: `controls` (new), fault wheel_is_pad.
+- NOT tested: a real pad in player 1's hands, two real pads, online with a real pad.
+
 ## The game that went on without its window, 2026-12-25 (the user: "the sound is still running from the game though, even after i quited")
 - Closing the window while the loading page is up: keys and clicks are dropped there (force_process_and_drop_events, since Dec 24), and with them the cross. Windows then removes the window itself and the game never hears of it. Their first start at 20.08 ended so and ran unseen for 16 minutes beside the next game; its sound was what they heard.
 - GameSettings.answer_windows(): after each such moment it looks whether the window is still there, else the game ends at once. Boot._process looks once a second as well.

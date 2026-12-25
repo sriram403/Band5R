@@ -181,8 +181,14 @@ static func controls_name(c: String) -> String:
 ## This PC's player's device, as chosen in the menu. A controller: the first one plugged in.
 static func make_local_device() -> InputDevice:
 	if saved_controls() == "pad":
-		var pads := Input.get_connected_joypads()
-		return InputDevice.gamepad(pads[0] if pads.size() > 0 else 0)
+		var pads := InputDevice.gamepads()
+		if pads.size() > 0:
+			return InputDevice.gamepad(pads[0])
+		# none yet: the number the next one plugged in will get (not a wheel's)
+		var free := 0
+		while free in Input.get_connected_joypads():
+			free += 1
+		return InputDevice.gamepad(free)
 	return InputDevice.keyboard()
 
 

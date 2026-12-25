@@ -1,3 +1,12 @@
+## 2026-12-25, green tests, crooked picture
+Assumed: view size, words' size and marks all check out, so the sharp picture is done. Reality: the whole HUD sat 512 px up and left, plain to see
+in the first picture; and at the usual test window (1600x900) the new test could not tell sharp from blurry at all. Habit: look at the picture
+before believing the numbers, and run a new check where the fault would show.
+
+## 2026-12-25, the stutter was the measuring
+Assumed: 12 % slow frames are the game's. Reality: exactly 12 a second, at home as in town: the test viewer copying the screen. Habit: slow
+frames that come like a clock are looked for in the tools first.
+
 ## 2026-12-25, a closed window is not a closed game
 Assumed: the sound after quitting comes from the game just quit, and from today's changes. Reality: it was an earlier start, closed while loading,
 that had lived on without a window. Habit: look at when the leftover process was started before guessing at the cause; test closing at every stage.

@@ -523,7 +523,7 @@ func up_top(p: Node3D) -> bool:
 
 func solo() -> bool:
 	var boot := get_tree().current_scene
-	return boot.devices.size() > 1 and boot.devices[1].kind == InputDevice.Kind.KBM
+	return boot.keyboard_shared()
 
 
 func _players() -> Array:

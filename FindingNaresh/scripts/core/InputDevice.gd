@@ -103,6 +103,53 @@ const BUTTONS := {
 ## below are only read by the player on foot or in the passenger seat.
 const TRIGGERS := {"tag": JOY_AXIS_TRIGGER_RIGHT, "zoom": JOY_AXIS_TRIGGER_LEFT}
 
+## True for a real gamepad. A racing wheel has no gamepad layout: its pedals would be read as sticks, and the player
+## walks and looks up by itself (the user, 2026-12-25, a PXN V10). vJoy is a virtual stick nobody holds.
+static func is_gamepad(id: int) -> bool:
+	return gamepad_like(Input.is_joy_known(id), Input.get_joy_info(id), Input.get_joy_name(id))
+
+
+static func gamepad_like(known: bool, info: Dictionary, name: String) -> bool:
+	if Plant.on("wheel_is_pad"):
+		return true
+	var names := (name + " " + String(info.get("raw_name", ""))).to_lower()
+	return known and not names.contains("vjoy") and not names.contains("wheel")
+
+
+## The connected gamepads, wheels and virtual sticks left out.
+static func gamepads() -> Array[int]:
+	var out: Array[int] = []
+	for id in Input.get_connected_joypads():
+		if is_gamepad(id):
+			out.append(id)
+	return out
+
+
+## Who plays with what on one PC: `choice` is GameSettings.controls. Without a gamepad both share the keyboard (TAB).
+## `now`: what they hold already. A player keeps a controller that is still there, and a device that stays is the same
+## object (else keys held down would count as pressed anew).
+static func arrange(choice: int, pads: Array[int], now: Array[InputDevice] = []) -> Array[InputDevice]:
+	var on_pad := [false, false]
+	if not pads.is_empty():
+		var p1_has_it: bool = now.size() == 2 and now[0].kind == Kind.PAD and now[0].pad in pads
+		on_pad[0] = choice == 1 or (choice == 2 and (pads.size() > 1 or p1_has_it))
+		on_pad[1] = not on_pad[0] or (choice == 2 and pads.size() > 1)
+	var free := pads.duplicate()
+	var out: Array[InputDevice] = [null, null]
+	for i in 2:
+		if now.size() != 2:
+			break
+		if on_pad[i] and now[i].kind == Kind.PAD and now[i].pad in free:
+			out[i] = now[i]
+			free.erase(now[i].pad)
+		elif not on_pad[i] and now[i].kind == Kind.KBM:
+			out[i] = now[i]
+	for i in 2:
+		if out[i] == null:
+			out[i] = gamepad(free.pop_front()) if on_pad[i] else keyboard()
+	return out
+
+
 ## With the phone up a pad's D-pad, A and B work the phone and nothing else (no jump, crouch, handbrake, lights, map).
 var phone_up := false
 

@@ -409,7 +409,7 @@ func _solo_wait(delta: float) -> void:
 	if own == null or own == _owner:
 		return
 	_owner = own
-	if blocked and not Plant.on("ww_solo_drop"):
+	if blocked and get_tree().current_scene.keyboard_shared() and not Plant.on("ww_solo_drop"):
 		_wait_t = SOLO_WAIT
 
 
