@@ -487,8 +487,9 @@ func _opening_update() -> void:
 	var changed := false
 	# getting in the van together at P2's house ends the opening, whatever
 	# was left undone (the gear is a checklist, not a gate: the user, 2026-10-05)
-	if boot.players[0].seat != null and boot.players[1].seat != null and _van_near("p2_home", 60.0) \
-			and opening_steps[0] >= 5:
+	# and so does going on towards the windmill together with P1's jobs left out: it stayed open for ever (List 12)
+	if (boot.players[0].seat != null and boot.players[1].seat != null and _van_near("p2_home", 60.0) \
+			and opening_steps[0] >= 5) or _both_past_p2():
 		if opening_steps[0] < P1_OPENING.size() or opening_steps[1] < P2_OPENING.size():
 			opening_steps = [P1_OPENING.size(), P2_OPENING.size()]
 			changed = true
@@ -515,6 +516,24 @@ func _opening_update() -> void:
 		index = 2  # the shared Milestone A journey resumes at the windmill
 		_tell_all("You're together. Naresh is out there; take the road to the windmill.", 6.0)
 		objective_changed.emit()
+
+
+const PAST_P2 := 60.0             ## m of the lane beyond P2's drive
+
+
+## Both players are on the lane beyond P2's house, on the way to the windmill.
+func _both_past_p2() -> bool:
+	var lane: Route = boot.builder.network.road("home_lane")
+	if lane == null or not boot.builder.poi.has("p2_home") or Plant.on("opening_stays"):
+		return false
+	var home: Vector3 = boot.builder.poi["p2_home"]
+	var from := int(lane.nearest(home.x, home.z)["index"])
+	if from < 0:
+		return false
+	for p: PlayerRig in boot.players:
+		if int(lane.nearest(p.global_position.x, p.global_position.z)["index"]) < from + int(PAST_P2 / Route.SAMPLE_SPACING):
+			return false
+	return true
 
 
 func _opening_done(who: int, step: int) -> bool:

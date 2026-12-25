@@ -648,12 +648,10 @@ func _build_spring(b, i: int, k: int) -> void:
 	area.set_meta("prompt_fn", func(_p) -> String: return "")
 	area.set_meta("blocked_fn", func() -> String:
 		return "A spring pipe: cold water running off the hill. A pot would carry it.")
+	area.set_meta("held_blocked_fn", func(_p, item) -> String:
+		return "The pot is full" if item is WaterPot and item.litres >= WaterPot.POT_L - 0.05 else "")
 	area.set_meta("held_prompt_fn", func(_p, item) -> String:
-		if not (item is WaterPot):
-			return ""
-		if item.litres >= WaterPot.POT_L - 0.05:
-			return "The pot is full"
-		return "Hold to fill the pot  -  %.1f of %.1f L" % [item.litres, WaterPot.POT_L])
+		return "" if not (item is WaterPot) else "Hold to fill the pot  -  %.1f of %.1f L" % [item.litres, WaterPot.POT_L])
 	area.set_meta("pour", true)
 	area.set_meta("held_action", func(pl, item, dt: float, _first: bool):
 		if item is WaterPot:

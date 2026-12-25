@@ -425,7 +425,10 @@ func _people(dt: float) -> void:
 				_once(p, "stuck", "Not again. OK, I know how to do this." if drives else "What a mess. We should help them.", 5.0)
 		elif p.seat == null and first and now.moved == 0 and _st.foot_t > 5.0:
 			var asleep := now.cars.any(func(c: KnotPuzzle.Piece) -> bool: return c.knot and not c.tail and c.mind == TrafficCar.Mind.CARELESS and not c.awake)
-			_once(p, "how", "If I wave at them, they'll drive on or back up.", 6.0, p.dev.glyph("interact"))
+			if p.hand_free():
+				_once(p, "how", "If I wave at them, they'll drive on or back up.", 6.0, p.dev.glyph("interact"))
+			else:                             # and the key's line again, with a hand free
+				_once(p, "how full", "I need a free hand to wave at them. I'll put this down.", 6.0, p.dev.glyph("interact"))
 			if asleep and _st.foot_t > 25.0:
 				_once(p, "phone", "Is that one on his phone? I'll knock on his window.", 5.0)
 

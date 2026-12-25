@@ -1135,14 +1135,16 @@ func _build_coolant_tap() -> void:
 		if _oil_can != null and is_instance_valid(_oil_can) and _oil_can.global_position.distance_to(global_transform * BENCH_CAN) > 1.0:
 			return "The coolant tap: hold the old oil can to it"
 		return "The coolant tap: find something to carry it in. Try the pump house")
-	area.set_meta("held_prompt_fn", func(_p, item) -> String:
+	area.set_meta("held_blocked_fn", func(_p, item) -> String:
 		if not item is CoolantJug:
 			return ""
 		if not solved:
 			return "Dry: the blue tank isn't full yet"
 		if item.litres >= item.capacity() - 0.05:
 			return "It's full"
-		return "Hold to fill it at the tap  -  %.1f of %d L" % [item.litres, int(item.capacity())])
+		return "")
+	area.set_meta("held_prompt_fn", func(_p, item) -> String:
+		return "" if not item is CoolantJug else "Hold to fill it at the tap  -  %.1f of %d L" % [item.litres, int(item.capacity())])
 	area.set_meta("held_action", func(_p, item, dt: float, _first: bool):
 		if not item is CoolantJug or not solved:
 			return
