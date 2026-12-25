@@ -486,6 +486,8 @@ func _mood(c: Car, delta: float) -> void:
 		TrafficCar.Mind.ARROGANT: 3.0, TrafficCar.Mind.AGGRESSIVE: 1.5}[c.mind]
 	if c._line_s > c.start + 4.0 or c.awake:
 		patience = 1.5                    # once under way nobody needs telling
+	elif few:
+		patience = minf(patience, 2.5)    # a clear road before him and he sat there (the user, 2026-12-25)
 	var p := _in_front(c)
 	if p != null and c.clear_t > 0.0:
 		_spited(c, p, dt)                 # only the player stops him: holding him while the others sort it out is no spite
@@ -734,7 +736,9 @@ func _release(c: Car) -> void:
 	print("[jam] %s is out" % c.who)
 	c.say_next = ""
 	c.forcing = false
-	_speak(c, "thanks" if helped else "going", 4.0)      # nobody lifted a finger: nobody to thank
+	if helped or c.about != "going":      # nobody lifted a finger: nobody to thank
+		_speak(c, "thanks" if helped else "going", 3.0)
+	RoadTalk.out_of_jam(c)
 	if knotted() == 0:
 		c._toot_t = 0.0
 		c.honk()                          # thank you
@@ -1006,8 +1010,16 @@ func _act(c: Car, delta: float) -> void:
 		if (p as PlayerRig).seat == null and eye.distance_to(c._pos) < 18.0 and (not at.is_finite() or eye.distance_to(c._pos) < at.distance_to(c._pos)):
 			at = eye
 	if c._looked:
+		var was := c.holder
 		c.holder = _in_his_way(c)
+		if c.holder != was and c.about in BLAMES and c.said_t > 0.0:
+			c.about = ""
+			c.said_t = 0.0
+			CarBubble.hush(c)                 # it moved: he doesn't go on blaming it
 		c.blocker = box_mid(c.holder) if c.holder != null else Vector3.INF
+		if c.said_t > 0.0 and _over(c):
+			c.said_t = 0.0
+			CarBubble.hush(c)
 	c.man.tick(c, delta, at, c.blocker if c.speed < 0.05 else Vector3.INF, 0 if c.arm_t <= 0.0 else 1 if c.arm_yes else -1)
 
 
@@ -1057,6 +1069,23 @@ func _ear(c: Car) -> float:
 
 
 ## Over his car now. At most two at once: he and the one last signalled.
+const BLAMES := ["blocked", "turn_taken", "little", "close"]
+
+
+## What only somebody who stands there says: gone as soon as he drives (the user, 2026-12-25: "when they already left,
+## there shouldn't be any text related to confusion or doubt").
+const STANDING := ["want", "clear", "aside", "person", "refuse", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close"]
+
+
+## Is what he is saying no longer true?
+func _over(c: Car) -> bool:
+	if not c.knot:
+		return c.about not in ["thanks", "going"]
+	if c.speed > 0.5:
+		return c.about in STANDING
+	return c.about == "backing" and c.order != BACK and c.speed < 0.05
+
+
 ## `about`: a key of JamTalk.LINES; he puts it in his own words.
 func _speak(c: Car, about: String, secs := 3.5) -> void:
 	if about == "" or _ear(c) > HEARD or Spite.busy(c):      # in a rage, or on the run
@@ -1074,6 +1103,11 @@ func _speak(c: Car, about: String, secs := 3.5) -> void:
 	_talk_t = maxf(_talk_t, secs + 0.5)
 
 
+## He drives and has said so: nothing to add until he stands again.
+func _told(c: Car) -> bool:
+	return c.speed > 0.05 and c.about in ["going", "backing", "thanks"] and _state(c) == c.about
+
+
 ## The nearest two take turns; the one last signalled keeps telling how it stands with him.
 func _talk(delta: float) -> void:
 	_signed_t -= delta
@@ -1084,14 +1118,14 @@ func _talk(delta: float) -> void:
 			var then := c.say_next
 			c.say_next = ""
 			_speak(c, then)
-	if _signed != null and _signed_t > 0.0 and _signed.knot and _signed.said_t <= -0.3:
+	if _signed != null and _signed_t > 0.0 and _signed.knot and _signed.said_t <= -0.3 and not _told(_signed):
 		_speak(_signed, _state(_signed), 3.0)
 	if _talk_t > 0.0:
 		return
 	_talk_t = 0.5
 	var next: Array[Car] = []
 	for c in cars:
-		if c.knot and c.said_t <= 0.0 and _ear(c) < HEARD:
+		if c.knot and c.said_t <= 0.0 and _ear(c) < HEARD and not _told(c):
 			next.append(c)
 	next.sort_custom(func(a: Car, b: Car) -> bool: return _ear(a) < _ear(b))
 	next.resize(mini(next.size(), 2))
@@ -1099,7 +1133,7 @@ func _talk(delta: float) -> void:
 		next.reverse()
 	for c in next:
 		var about := _state(c)
-		if about == "blocked":
+		if about in ["blocked", "turn_taken"]:
 			c.turns += 1
 			about = "want" if c.turns % 3 == 0 else about      # now and then where he wants to go
 		if about != "":
@@ -1138,10 +1172,20 @@ func _state(c: Car) -> String:
 	if c.speed > 0.05:
 		return "backing" if c.order == BACK else "going"
 	if c.holder != null:
-		return "close" if few and c.who == "hatch" and _crowded(c) else "blocked"
+		if few and c.who == "hatch" and _crowded(c):
+			return "close"
+		return "turn_taken" if _further_on(c) else "blocked"
 	if _person_ahead(c):
 		return "person" if c.order == ON else "aside"
 	return "clear" if _clear(c) else ""
+
+
+## The road right before him looks free: whoever holds him stands in the bend he has to take, so he says that.
+func _further_on(c: Car) -> bool:
+	if wants(c) == 0 or c.holder == null:
+		return false
+	var d: Vector3 = box_mid(c.holder) - _nose(c)
+	return absf(rad_to_deg(Vector2(c._heading.x, c._heading.z).angle_to(Vector2(d.x, d.z)))) > 30.0
 
 
 ## His answer to a sign.
@@ -1157,7 +1201,7 @@ func _reply(c: Car, what: int, yes: bool) -> String:
 		return "going" if yes else "refuse"
 	if few and c.who == "hatch" and _crowded(c):
 		return "close"
-	return "little" if yes else "blocked"
+	return "little" if yes else "turn_taken" if _further_on(c) else "blocked"
 
 
 ## P's own arm: `kind` "on", "back", "stop" or "" for down.

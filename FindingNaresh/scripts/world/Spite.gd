@@ -50,19 +50,6 @@ const WORSE := {
 	M.ARROGANT: "I won't say it a third damn time.",
 	M.AGGRESSIVE: "LAST FUCKING WARNING!",
 }
-const SORRY := {
-	M.PASSIVE: "Oh no, I'm so sorry! You all right?",
-	M.CAREFUL: "Oh God, sorry! Are you hurt?",
-	M.CARELESS: "omg sorry!! didnt see u",
-}
-const PANIC := {
-	M.ARROGANT: "Oh shit. Nobody saw that.",
-	M.AGGRESSIVE: "OH SHIT! OH SHIT! GO GO GO!",
-}
-const PANIC_VAN := {
-	M.ARROGANT: "Oh shit. Their van. I'm gone.",
-	M.AGGRESSIVE: "OH SHIT, THEIR VAN! GO GO GO!",
-}
 const AT_LAST := {
 	M.PASSIVE: "Thank you! Safe travels!",
 	M.CAREFUL: "Oh, thank you. Thank you.",
@@ -249,10 +236,10 @@ static func did(c: TrafficCar, what: String) -> void:
 	s._t = 0.0
 	s.step = CALM
 	if c.mind < M.ARROGANT:
-		s._say(SORRY[c.mind], 4.0)
+		s._say(RoadWords.line(c.mind, "hit_van" if what == "van" else "hit_person"), 4.0)
 		s._quiet = Engine.get_physics_frames() + _tick_of(6.0)
 		return
-	s._say(PANIC_VAN[c.mind] if what == "van" else PANIC[c.mind], 4.5)
+	s._say(RoadWords.line(c.mind, "hit_van" if what == "van" else "hit_person"), 4.5)
 	s.fleeing = true
 	s._run_t = 0.0
 	s._chased = false

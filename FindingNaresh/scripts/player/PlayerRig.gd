@@ -388,7 +388,7 @@ func set_player_index(i: int) -> void:
 
 
 static func cull_mask_for(i: int) -> int:
-	return 0xFFFFF & ~(1 << (1 + i))
+	return 0xFFFFF & ~(1 << (1 + i)) & ~CarBubble.IN_MIRRORS
 
 
 ## The player's colour on maps and tags; the clothes are `PlayerBody`'s own.

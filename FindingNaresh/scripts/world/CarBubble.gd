@@ -11,6 +11,11 @@ const SEEN := 45.0                ## m from which it can be read
 const PX := 0.0006                ## as Naresh's speech
 const WIDE := 460.0               ## px, then a new line
 
+const IN_MIRRORS := 1 << 11       ## render layer only the van's mirrors see: the same words flipped, so they read right
+const IN_EYES := 1 << 12          ## ... and what the mirrors don't see
+const MIRROR_WIDE := 270.0        ## px, as WIDE
+const MIRROR_BIG := 1.7           ## times as big there
+
 const M := TrafficCar.Mind
 ## mind -> [paper, letters, rim, letter size, rim in px, corner in px]
 const LOOKS := {
@@ -32,6 +37,7 @@ var left := 0.0
 var _label: Label3D
 var _plate: MeshInstance3D
 var _rim: MeshInstance3D
+var _back: Node3D                 ## what the mirrors show: rim, plate, label
 
 
 ## `at`: where its tail points, seen from the car; ZERO: over the roof.
@@ -93,6 +99,8 @@ func _ready() -> void:
 		m.extra_cull_margin = 8.0
 		add_child(m)
 	add_child(_label)
+	for g: GeometryInstance3D in [_rim, _plate, _label]:
+		g.layers = IN_EYES
 	_dress(mind)
 
 
@@ -107,6 +115,48 @@ func _dress(mind_: int) -> void:
 	_label.font_size = l[3]
 	if text != "":
 		_write(text)
+
+
+## For a van that drives before him: his words as its mirrors turn them the right way round again.
+func _mirrored() -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	var car := get_parent() as Node3D
+	var to := van.global_position - car.global_position if van != null else Vector3.ZERO
+	to.y = 0.0
+	var on := van != null and (van.driver != null or van.passenger != null) and to.length() > 3.0 and to.length() < SEEN and to.normalized().dot(-van.global_basis.z) > 0.5
+	if _back == null:
+		if not on:
+			return
+		_back = Node3D.new()
+		_back.top_level = true
+		add_child(_back)
+		for g: Node in [_rim, _plate, _label]:
+			var d := g.duplicate() as GeometryInstance3D
+			d.layers = IN_MIRRORS
+			_back.add_child(d)
+		(_back.get_child(2) as Label3D).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	_back.visible = on
+	if not on:
+		return
+	var z := to.normalized()
+	_back.global_transform = Transform3D(Basis(-Vector3.UP.cross(z), Vector3.UP, z).scaled(Vector3.ONE * MIRROR_BIG), car.global_position + Vector3.UP * 0.7)
+	var l := _back.get_child(2) as Label3D
+	if l.text == text and _back.get_meta("mind", -1) == mind:
+		return
+	_back.set_meta("mind", mind)
+	l.text = text
+	l.width = MIRROR_WIDE
+	var half := _half(text, MIRROR_WIDE)
+	l.offset = Vector2(0, half.y + 34.0 + (26.0 if mind == M.AGGRESSIVE else 0.0))
+	l.font_size = _label.font_size
+	l.modulate = _label.modulate
+	for k in 2:
+		var from: MeshInstance3D = [_rim, _plate][k]
+		var m := _back.get_child(k) as MeshInstance3D
+		m.mesh = _shape(half, LOOKS[mind][4] if k == 0 else 0.0)
+		var flat := (from.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		flat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		m.material_override = flat
 
 
 static func _flat(c: Color, first: int) -> StandardMaterial3D:
@@ -127,12 +177,17 @@ func _write(words: String) -> void:
 	if _label == null:
 		return
 	_label.text = words
-	var size := _label.font if _label.font != null else ThemeDB.fallback_font
-	var px := size.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, WIDE, LOOKS[mind][3])
-	var half := Vector2(px.x * 0.5 + 26.0, px.y * 0.5 + 16.0)
+	var half := _half(words, WIDE)
 	_label.offset = Vector2(0, half.y + 34.0 + (26.0 if mind == M.AGGRESSIVE else 0.0))
 	_plate.mesh = _shape(half, 0.0)
 	_rim.mesh = _shape(half, LOOKS[mind][4])
+
+
+## Half the plate round `words`, lines at most `wide`.
+func _half(words: String, wide: float) -> Vector2:
+	var font := _label.font if _label.font != null else ThemeDB.fallback_font
+	var px := font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, wide, LOOKS[mind][3])
+	return Vector2(px.x * 0.5 + 26.0, px.y * 0.5 + 16.0)
 
 
 ## A plate over a small tail whose tip is the origin; the pushy one's is a burst of spikes.
@@ -177,3 +232,4 @@ func _process(delta: float) -> void:
 		position = _home + Vector3.UP * sin(_t * 26.0) * 0.012
 	if left <= 0.0:
 		visible = false
+	_mirrored()

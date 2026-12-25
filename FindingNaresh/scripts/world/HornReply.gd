@@ -36,7 +36,7 @@ static func listen(c: TrafficCar) -> void:
 	var ms: int = van.attack.last_honk_ms
 	var fresh := ms - c._heard_ms > 900      # a long press is one honk
 	c._heard_ms = ms
-	if not fresh or Time.get_ticks_msec() - ms > 400 or c.wreck != TrafficCar.Wreck.NONE or c.spur != TrafficCar.Spur.NONE:
+	if c.reply is HeadOn or not fresh or Time.get_ticks_msec() - ms > 400 or c.wreck != TrafficCar.Wreck.NONE or c.spur != TrafficCar.Spur.NONE:
 		return
 	var to := c._pos - van.global_position
 	to.y = 0.0

@@ -1854,6 +1854,7 @@ func _add_mirror(pos: Vector3, face: Basis, size: Vector2, px: Vector2i, cam_pos
 	var cam := Camera3D.new()
 	cam.name = nm + "Cam"
 	cam.fov = fov
+	cam.cull_mask = 0xFFFFF & ~CarBubble.IN_EYES
 	cam.near = 0.3
 	cam.far = 120.0              # plenty behind a van, and far cheaper to draw
 	sv.add_child(cam)

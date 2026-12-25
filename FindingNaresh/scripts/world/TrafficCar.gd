@@ -1060,6 +1060,8 @@ func _follow(delta: float) -> float:
 	var want := top
 	var van := _lead is Camper
 	if _lead_v < -1.0:                 # coming at it in its own lane
+		if van:
+			HeadOn.meet(self, g, speed - _lead_v)
 		# overtaking and quicker past than back (_overtaking has worked it out): no stopping in the wrong lane
 		if g / (speed - _lead_v) < (1.2 if _over == 2 else 4.5):
 			need = 6.0
@@ -2922,6 +2924,8 @@ func _touch_van(delta: float) -> void:
 	after.y = 0.0
 	if mine.dot(n) > maxf(0.2, -theirs.dot(n)):      # he drove into it, not it into him
 		Spite.did(self, "van")
+	elif closing > 0.6:
+		RoadTalk.happened(self, "touched" if closing < CRASH_FROM else "crashed")
 	if closing < CRASH_FROM or _hit_rest > 0.0:
 		if wreck == Wreck.SLIDE:
 			_vel = after

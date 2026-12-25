@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Drivers that think</title>
+<style>
+:root{--bg:#f6f6f4;--surface:#fff;--border:#dcdad5;--ink:#17181a;--ink2:#4b4d52;--ink3:#74767c;--red:#cf1020;--road:#cfcfcc;--line:#f6f6f4;--car:#fff;--car2:#8d8f94;--car3:#2a2b2e;--soft:#ecebe7}
+:root[data-theme=dark]{--bg:#121315;--surface:#1a1b1e;--border:#33353a;--ink:#ececea;--ink2:#b9bbc0;--ink3:#8b8e95;--red:#ff3b45;--road:#33353a;--line:#6a6d74;--car:#f2f2f0;--car2:#85888f;--car3:#050506;--soft:#24262a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Inter","Segoe UI",system-ui,Arial,sans-serif}
+main{width:1500px;max-width:calc(100% - 96px);margin:0 auto;padding:40px 0 96px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:32px}
+h1{font-size:46px;line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:29px;line-height:1.2;margin:76px 0 8px;letter-spacing:-.01em}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:76ch}
+.lead{font-size:20px;color:var(--ink2)}
+.note{color:var(--ink3);font-size:15px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--ink3)}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+:root[data-theme=dark] button.main{color:#160203}
+button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-1px}
+button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;margin-top:20px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:inherit;fill:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.row>b{width:150px;font-weight:600}
+.mover{transition:transform 1.3s cubic-bezier(.45,.05,.4,1)}
+/* bubbles, as in the game */
+.stage{min-height:236px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:8px;padding:28px}
+.bub{max-width:430px;text-align:center;font-size:23px;line-height:1.35;padding:18px 26px}
+.b0{background:#f8f8f8;color:#111;border:4px solid #111;border-radius:30px}
+.b1{background:#f8f8f8;color:#444;border:2px solid #777;border-radius:16px;font-size:19px}
+.b2{background:#c8c8cc;color:#111;border:2px solid #4c4c4f;border-radius:8px;font-size:21px}
+.b3{background:#0a0a0c;color:#f8f8f8;border:3px solid #f8f8f8;outline:1px solid #0a0a0c;border-radius:0}
+.b4{background:#db0d10;color:#fff;font-weight:700;font-size:25px;padding:44px 62px;clip-path:polygon(0 18%,9% 14%,8% 2%,22% 9%,33% 0,44% 8%,56% 0,66% 9%,79% 1%,86% 12%,99% 9%,94% 28%,100% 45%,95% 60%,100% 82%,88% 86%,86% 99%,70% 91%,58% 100%,46% 91%,32% 100%,24% 90%,9% 98%,8% 84%,0 78%,6% 58%,0 42%,5% 30%)}
+.act{font-style:italic;color:var(--ink2);font-size:22px}
+.loop{display:grid;grid-template-columns:repeat(5,1fr);gap:0}
+.loop>div{padding:4px 22px 0;border-left:2px solid var(--border)}
+.loop>div:first-child{border-left:0;padding-left:0}
+.loop p{font-size:16px;color:var(--ink2);margin:0 0 8px}
+.loop .now{color:var(--ink3);font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--ink3);font-weight:600;font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;width:74px}
+tr.pick td:first-child{color:var(--red);font-weight:700}
+#info{min-height:104px;border-top:1px solid var(--border);margin-top:14px;padding-top:14px}
+.dot{cursor:pointer}
+ol.build{margin:8px 0 0;padding-left:22px}ol.build li{margin:0 0 8px}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){.mover{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Drivers that think</h1>
+    <p class="lead">A player doesn't believe a driver because he talks a lot. They believe him when he <b>notices</b>, <b>wants something</b> and <b>changes because of you</b>.</p>
+  </div>
+  <button id="theme">Dark</button>
+</header>
+
+<h2 style="margin-top:36px">What you saw, and what should happen</h2>
+<p>The white car has left. The truck keeps blaming it. One plainly false sentence is enough to prove that nobody is at the wheel.</p>
+<div class="two">
+  <div class="panel"><h3>Before</h3><div id="now"></div></div>
+  <div class="panel"><h3>With idea 1</h3><div id="then"></div></div>
+</div>
+<div class="row" style="margin-top:16px"><button class="main" id="play">Play the scene</button></div>
+
+<h2>One driver's head</h2>
+<p>Every driver goes round these five steps a few times a second. It is cheap, it runs without internet, and every word he says comes out of it, so he can't talk nonsense.</p>
+<div class="panel loop">
+  <div><h3>He sees</h3><p>Only what is really in his view: you, the cars, the weather, the time.</p><p class="now">Now: he knows everything, even behind a truck.</p></div>
+  <div><h3>He believes</h3><p>"The white car blocks me." He has to look again before he says it.</p><p class="now">Now: he repeats old news.</p></div>
+  <div><h3>He wants</h3><p>To get home, to get past, to be thanked, to be left alone.</p><p class="now">Now: only to drive on.</p></div>
+  <div><h3>He feels</h3><p>Patient, nervous, proud or furious. It grows and cools, and he remembers you.</p><p class="now">Now: only when you block him.</p></div>
+  <div><h3>He acts</h3><p>First a look, then a hand, then the car. Words come last, and only if they add something.</p><p class="now">Now: words first.</p></div>
+</div>
+
+<h2>The sentence machine</h2>
+<p>This is your "why are you _____ like this". Game makers call it a <b>text grammar</b>: whole phrases that fit together, filled in from what is really happening. Try it.</p>
+<div class="panel two">
+  <div>
+    <div class="row" id="r-who"><b>Driver</b></div>
+    <div class="row" id="r-do"><b>You are</b></div>
+    <div class="row" id="r-sky"><b>Weather</b></div>
+    <div class="row" style="margin-top:22px"><button class="main" id="again">He sees you again</button><button id="fresh">New driver</button></div>
+    <p class="note" id="count"></p>
+  </div>
+  <div class="stage"><div id="say"></div></div>
+</div>
+<p class="note" style="margin-top:12px">Press "He sees you again" a few times: a sentence, then a short one, then only a gesture, then he shuts the window. Change what you do and he starts again, because now there is something new to say.</p>
+
+<h2>Everything that can happen on the road</h2>
+<p>Each driver reacts to what really happened between you, in his own voice. Pick a moment.</p>
+<div class="panel two"><div><div class="row" id="r-ev"></div><div class="row" id="r-ew"></div></div><div class="stage"><div id="esay"></div></div></div>
+<div class="two" style="margin-top:24px"><div class="panel"><h3>Words that are over stop</h3><p>He has left the knot, so "Are you sure? Shall I go?" can never appear any more. The moment the reason is gone, so is the bubble.</p></div>
+<div class="panel"><h3>An afterthought, on purpose</h3><p>Now and then one driver is still thinking about it a little down the road: "What was that all about? Why was there traffic at all?" Once, and never as a question to you.</p></div></div>
+
+<h2>Thirty ideas</h2>
+<p id="who30"></p>
+<div class="panel">
+  <div id="chart"></div>
+  <div id="info"></div>
+</div>
+
+<h2>My top three</h2>
+<p id="why3"></p>
+<div class="three" id="top"></div>
+
+<h2>The bigger knot at D: the wedding</h2>
+<p>Two halves of a wedding meet head on. The band plays on the open truck, the groom is the arrogant one, his uncle the pushy one, the best man is on his phone. The truck has to move twice, and the right move looks wrong at first.</p>
+<div class="panel">
+  <div id="wed"></div>
+  <div class="row" style="margin:16px 0 0"><button id="wb">Back</button><button class="main" id="wn">Next step</button><span id="wt" style="margin-left:10px"></span></div>
+</div>
+<p class="note" style="margin-top:12px">A small program tried every order of moves: it can always be solved, by two players or one, never with a single signal, and no mistake locks you out. It is a drawing, not the final layout.</p>
+
+<h2>How I would build it</h2>
+<div class="two">
+  <div class="panel"><h3>First round</h3><ol class="build" id="b1"></ol></div>
+  <div class="panel"><h3>After you have played it</h3><ol class="build" id="b2"></ol></div>
+</div>
+<p style="margin-top:24px" id="notdo"></p>
+
+<h2>All thirty, with scores</h2>
+<div class="panel"><table id="all"></table></div>
+<p class="note" style="margin-top:14px">Each researcher scored their own ideas from 1 to 10; nothing here is measured. Sources are listed in the three files beside this page: astra.md, neon.md, psychology.md.</p>
+</main>
+<script id="ideas">const I=(b,n,a,e,f,t,p,lab,lx,ly,an)=>({b,n,a,e,f,t,p,lab,lx,ly,an});
+const IDEAS=[
+I('C','Look Again',9,8,10,'He is still pointing at the white car when it leaves. He glances over, his arm sinks: "Oh. It\'s gone."',1,'1 Look again',0,0),
+I('C',"Grandmother's Footsteps",10,7,7,'You turn your back and he creeps closer. You turn round and he stands still, studying his nails.'),
+I('C','He Never Says It Twice',8,6,10,'A sentence, then a short one, then a shake of the head, then the window shuts.',1,'2 Never twice',0,0),
+I('C','Me? Or Him?',9,6,7,'You wave between two cars. One points at his own chest: "Me?"'),
+I('C',"Honk and I'll Take Longer",8,8,5,'Honked at, the proud one stops and puts his gloves on, one finger at a time.'),
+I('C','The Last Look',8,8,10,'Once through, his brake lights glow and an arm comes out, thumb up.',1,'3 Real thanks',0,0),
+I('C','Everyone Turns Round',8,9,6,'You head-butt a van. One after another, five heads turn to you.'),
+I('C','Two Stories, One Bump',8,6,7,'Two cars touch. Each one blames the other, and you saw who lies.'),
+I('C','The Interrupted Life',8,5,8,'Before you came he was wiping his window. He finishes, then looks at you.'),
+I('C','The Change of Mind',9,6,5,'He looks at the gap, turns the wheels, stops, looks again, and then goes.'),
+I('A','The unfinished accusation',10,7,10,'"That grey car..." It backs clear, he drops the complaint and starts turning.',1),
+I('A','The missing half of the sentence',9,8,10,'"Why are you standing in the road?" You crouch. "Now I can barely see you."',1),
+I('A','The thank-you gap',10,7,10,'The trucker you helped holds the road open so you can cross. "You too. Go on."',1),
+I('A','The vanishing landmark',9,7,9,'In fog: "Where\'s the petrol station gone?" On the way out: "There\'s the sign."'),
+I('A','Two hands, two orders',9,8,8,'One of you waves him on, the other back. He holds both palms up.'),
+I('A','The witness behind the wheel',9,7,8,'A box lands on the road. Only the driver who saw it turns to the thrower.'),
+I('A','The borrowed sightline',9,5,7,'She can\'t see past the truck, so she leans and inches forward until she can.'),
+I('A','The honk that dies out',8,8,8,'The queue moves, and the honking stops car by car as the gap reaches them.'),
+I('A','The second whistle',9,8,8,'The driver you guided before knows your whistle and looks for your hand.'),
+I('A','The complaint changes hands',9,7,9,'"Move that white car!" Its driver points behind him: "Back into what?"'),
+I('N','Live Sight-Line Truth',9,9,10,'He looks up from his phone, starts to complain, stops. "Oh. Clear."',1),
+I('N','Fill-in-the-blank builder',8,8,10,'"Who dances in fog like this?" The strangest thing always wins.',1),
+I('N','Thank-you rituals',9,9,10,'Hazard lights twice, three tiny toots, or one stiff salute: each his own.',1),
+I('N','The sensible one and the chaos one',9,7,8,'"Thanks for the help. You might want to grab your friend in the box."'),
+I('N','Road regulars',10,6,7,'The driver you saved is at the petrol station later, and knows you.'),
+I('N','The silent beat',9,9,7,'He stares at you for almost a second before he says "...Seriously?"'),
+I('N','Status see-saw',9,6,7,'The loud one gets stuck in the snow, and his voice gets very small.'),
+I('N','Everyone is going somewhere',8,8,8,'"Soup\'s turning to ice in this wind!" Rarely, one has seen Naresh.'),
+I('N','Gossip',9,5,7,'One car shouts to the next: "Watch out, box-head\'s up ahead!"'),
+I('N','He waved me, not you',9,5,7,'A pushy car steals the gap, and the careful one tells him off.')];
+
+const TEXT={
+who:'Ten each from Astra, Neon and me. We worked apart, and <b>all three put the same two ideas in their top three</b>: a driver who notices he was wrong, and sentences that remember what was already said. The upper right corner is best. Point at a mark to read it.',
+why:'Nine of the thirty turned out to be the same three ideas, so I joined them. They also fix what you complained about: the truck, the looping lines and the wrong thank-you.',
+notdo:'<b>What all three of us advise against:</b> many bubbles on the screen at once. Lots of different lines, yes, but at most two speak at a time, and nobody talks about the weather for no reason. The joke for later is Grandmother\'s Footsteps: the pushy one creeps forward whenever nobody watches him.',
+b1:['<b>He looks before he talks.</b> Every sentence ends the moment it stops being true.','<b>The sentence machine</b> with memory, weather and what you are doing.','<b>Thanks that name what you did</b>, from about one driver in three.','<b>Road situations:</b> he hits you, drives by, overtakes, gets overtaken. You asked for these at once, so I start here.','<b>Test:</b> each situation is played in the demo, also the times when he must stay silent. Every possible sentence is printed and read.'],
+b2:['<b>The wedding knot at D</b>, with the same drivers.','<b>Grandmother\'s Footsteps</b> for the pushy and the arrogant one.','<b>Road regulars:</b> somebody you helped or annoyed turns up again later.','<b>Who does what:</b> I build the drivers and the knot, Astra checks it as a second pair of eyes, Neon writes extra lines.']};
+
+const TOP=[
+{n:'1. He looks again',t:'He knows only what he has seen. If it changed, he notices, is a little embarrassed, and goes.',f:D=>[
+ ['He blames the white car.',D.side(20,122,'car2')+D.side(300,122)+D.bub(150,38,"That white car won't move!")+'<path d="M150 88h120" stroke="var(--red)" stroke-width="4" stroke-linecap="round"/>'],
+ ['It leaves. He looks over, his arm sinks.',D.face(110,78,'',1)+'<path d="M150 78h70" stroke="var(--ink3)" stroke-width="2" stroke-dasharray="6 6"/>'+'<path d="M300 122h110" stroke="var(--border)" stroke-width="4"/>'+D.bub(270,50,'Oh.')],
+ ['He corrects himself and drives.',D.side(200,122,'car2')+D.bub(250,38,"It's gone. My mistake.")+'<path d="M60 108h110M90 92h70" stroke="var(--ink3)" stroke-width="3" stroke-linecap="round"/>']]},
+{n:'2. He never says it twice',t:'Built on the spot from what you do, where and in what weather, and he remembers having said it.',f:D=>[
+ ['First the whole sentence.',D.side(16,122,'car2')+D.man(330,102)+D.bub(220,34,'Why are you dancing in this snow?')],
+ ['Then only the rest of it.',D.side(16,122,'car2')+D.man(330,102,1)+D.bub(170,34,'Still dancing.')],
+ ['Then just a look. Stop, and he has something new to say.',D.face(110,78,'cool',-1)+D.man(330,102)+'<path d="M66 60q-10 18 0 36M154 60q10 18 0 36" stroke="var(--ink3)" stroke-width="3" fill="none"/>']]},
+{n:'3. Thanks that you earned',t:'Only from somebody you really helped, in his own way, naming what you did. The rudest thank you is the best one.',f:D=>[
+ ['You get him out of the knot.',D.side(60,122,'car3')+D.man(330,102,1)],
+ ['He is through, slows down, lights on.',D.side(230,122,'car3')+D.man(80,102)+'<rect x="222" y="98" width="9" height="12" fill="var(--red)"/><path d="M212 94l-16-8M210 104h-18M212 114l-16 8" stroke="var(--red)" stroke-width="3" stroke-linecap="round"/>'],
+ ['And says it as he is.',D.side(270,122,'car3')+D.man(80,102,1)+D.bub(230,38,"Not bad. Don't let it go to your head.",'black')]]}];
+</script>
+<script>
+const $=q=>document.querySelector(q), NS='http://www.w3.org/2000/svg';
+$('#theme').onclick=()=>{const d=document.documentElement,t=d.dataset.theme=='dark'?'light':'dark';d.dataset.theme=t;$('#theme').textContent=t=='dark'?'Light':'Dark';try{localStorage.t=t}catch(e){}};
+try{if(localStorage.t=='dark')$('#theme').click()}catch(e){}
+
+/* a car from above, nose to the right */
+function car(id,len,wid,col,extra=''){return `<g class="mover" id="${id}"><rect x="${-len/2}" y="${-wid/2}" width="${len}" height="${wid}" rx="7" fill="var(--${col})" stroke="var(--ink)" stroke-width="2"/><rect x="${len/2-len*.36}" y="${-wid/2+4}" width="${len*.13}" height="${wid-8}" rx="3" fill="var(--ink)" opacity=".75"/>${extra}</g>`}
+function put(id,x,y,a){const e=document.getElementById(id);if(e)e.style.transform=`translate(${x}px,${y}px) rotate(${a}deg)`}
+function road(w,h,sx){return `<rect width="${w}" height="${h}" fill="none"/><rect y="116" width="${w}" height="124" fill="var(--road)"/><path d="M${sx-62} 238V${h}H${sx+62}V238Z" fill="var(--road)"/><path d="M0 178H${w}" stroke="var(--line)" stroke-width="3" stroke-dasharray="22 18"/>`}
+
+/* before and after */
+function scene(el,p){el.innerHTML=`<svg viewBox="0 0 680 380" role="img">${road(680,380,400)}${car(p+'t',150,48,'car')}${car(p+'w',78,38,'car')}<path id="${p}p" d="M0 0" stroke="var(--red)" stroke-width="4" fill="none" stroke-linecap="round"/><g id="${p}b"></g></svg>`;
+ put(p+'t',215,148,0);put(p+'w',372,205,-78)}
+function talk(p,t){const g=document.getElementById(p+'b');if(!t){g.innerHTML='';return}const w=t.length*10.4+36;g.innerHTML=`<rect x="${215-w/2<8?8:215-w/2}" y="28" width="${w}" height="46" rx="16" fill="#f8f8f8" stroke="#111" stroke-width="3"/><path d="M205 72l10 20 10-20z" fill="#111"/><text x="${(215-w/2<8?8:215-w/2)+w/2}" y="58" text-anchor="middle" font-size="19" style="fill:#111">${t}</text>`}
+function point(p,on){document.getElementById(p+'p').setAttribute('d',on||'M0 0')}
+scene($('#now'),'n');scene($('#then'),'a');
+let T=[];const at=(s,f)=>T.push(setTimeout(f,s*1000));
+function play(){T.forEach(clearTimeout);T=[];
+ for(const p of['n','a']){put(p+'t',215,148,0);put(p+'w',372,205,-78);talk(p,'The white car is in my way.');point(p,'M296 160L340 184')}
+ at(1.8,()=>{for(const p of['n','a'])put(p+'w',760,148,0)});
+ at(3.6,()=>{point('a','');talk('a','')});
+ at(4.2,()=>{talk('a',"Oh. It's gone.")});
+ at(5.6,()=>{talk('a','');put('at',428,330,90)});
+ at(6.6,()=>talk('n','The white car is in my way.'));}
+talk('n','The white car is in my way.');talk('a','The white car is in my way.');point('n','M296 160L340 184');point('a','M296 160L340 184');
+$('#play').onclick=play;
+
+/* the sentence machine */
+const WHO=['Calm','Nervous','On his phone','Arrogant','Pushy'];
+const DO=[['standing there','standing'],['crouching down there','crouching'],['wearing a box','wearing a box'],['jumping about','jumping'],['dancing in the road','dancing']];
+const SKY=[['','clear'],['in this snow','snow'],['in this fog','fog'],['in the dark','night'],['in this wind','wind']];
+const G=[
+ {s:["Hello, my friend! Why are you {d}{w}?","Everything all right? You're {d}{w}.","I'd wave, but you're {d}{w}. Take your time."],e:{snow:"Get warm soon.",fog:"I nearly missed you.",night:"Mind yourself out there.",wind:"Hold on to your hat.",clear:"Nice day for it."},b:"Still {d}. No hurry.",g:"smiles and shakes his head",n:"Ah, now you're {d}?"},
+ {s:["Oh dear. Why are you {d}{w}?","Um, is it safe, {d}{w}?","Please be careful, {d}{w}!"],e:{snow:"It's so slippery.",fog:"I can hardly see you.",night:"I didn't see you at first.",wind:"It nearly blew me off the road.",clear:"I'm a bit nervous."},b:"Still {d}? Oh dear.",g:"looks left, right, and left again",n:"Oh! Now you're {d}?"},
+ {s:["lol why are you {d}{w}","wait, are you {d}{w}?","omg someone's {d}{w}, one sec, filming"],e:{snow:"my fingers are frozen",fog:"can't see a thing",night:"so dark, no signal either",wind:"wind ate my signal",clear:""},b:"still {d}, haha",g:"holds up his phone and films you",n:"oh, now {d}? ok"},
+ {s:["Why the hell are you {d}{w}?","Do you make a habit of {d}{w}?","People {d}{w}. This is what I pay taxes for."],e:{snow:"This coat isn't made for snow.",fog:"I don't do fog.",night:"I had dinner plans.",wind:"My hair, damn it.",clear:"I'm waiting."},b:"Still {d}. Pathetic.",g:"looks away and shuts his window halfway",n:"Oh, wonderful. Now you're {d}."},
+ {s:["WHY THE FUCK ARE YOU {D}{W}?!","ARE YOU KIDDING ME?! {D}{W}?!","STOP {D}{W} AND MOVE!"],e:{snow:"I'M FREEZING MY ARSE OFF!",fog:"I CAN'T SEE SHIT!",night:"IT'S THE MIDDLE OF THE NIGHT!",wind:"THIS FUCKING WIND!",clear:"I'M LATE!"},b:"STILL {D}?! SERIOUSLY?!",g:"beats the steering wheel with both fists",n:"OH GREAT, NOW YOU'RE {D}!"}];
+let st={who:4,do:0,sky:1},seen=0,last=null,used=[];
+function fill(t){const d=DO[st.do][0],w=SKY[st.sky][0]&&!d.includes('road')?' '+SKY[st.sky][0]:SKY[st.sky][0]?' '+SKY[st.sky][0]:'';return t.replace('{d}',d).replace('{w}',w).replace('{D}',d.toUpperCase()).replace('{W}',w.toUpperCase())}
+function speak(){const g=G[st.who];let t,cls='bub b'+st.who;
+ if(seen==0){if(last!==null&&last!=st.do)t=fill(g.n);else{let k;do k=Math.floor(Math.random()*3);while(used.at(-1)==k);used.push(k);t=fill(g.s[k])}const e=g.e[SKY[st.sky][1]];if(e)t+=' '+e}
+ else if(seen==1)t=fill(g.b);else if(seen==2){t='He '+g.g+'.';cls='act'}else{t='He shuts the window. He has said it.';cls='act'}
+ $('#say').className=cls;$('#say').textContent=t;last=st.do}
+function row(id,list,key){const el=$(id);list.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const ch=st[key]!=i;st[key]=i;if(ch){seen=0;if(key=='who')last=null}draw();speak()};el.append(b)})}
+function draw(){for(const[id,k]of[['#r-who','who'],['#r-do','do'],['#r-sky','sky']])document.querySelectorAll(id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',i==st[k]))}
+row('#r-who',WHO,'who');row('#r-do',DO.map(d=>d[1]),'do');row('#r-sky',SKY.map(s=>s[1]),'sky');
+$('#again').onclick=()=>{seen=Math.min(seen+1,3);speak()};$('#fresh').onclick=()=>{seen=0;last=null;speak()};
+$('#count').textContent=`This small demo has only ${5*3} openings and ${5*5} endings, and already makes ${5*3*5*5+5*5*5+5*5} different lines. The game would know much more: place, time waited, who helped, what you carry.`;
+draw();speak();
+
+/* road situations */
+const EV={'He hits you':["Oh no, I'm so sorry! You all right?","Oh God, sorry! Are you hurt?","omg sorry!! didnt see u","Oh shit. Nobody saw that.","OH SHIT! OH SHIT! GO GO GO!"],
+'Drives by you':["Cold day for a walk, friend!","Please stay off the road!","was that a person?","Pedestrians. How charming.","GET OFF THE FUCKING ROAD!"],
+'Overtakes you':["Just passing. Safe trip!","Sorry! Sorry! Just getting past!","oh, i'm overtaking? cool","Some of us have places to be.","LEARN TO FUCKING DRIVE!"],
+'You overtake him':["Go ahead, no hurry here.","Oh my, that was fast!","huh, where did they come from","In that thing? Unbelievable.","OH NO YOU DON'T!"],
+'You hit him':["Oh! Well, it's only a car.","My car! Oh dear, my car!","whoa. was that me?","That will cost you.","WHAT THE FUCK WAS THAT?!"],
+'You drive at him':["Other side, my friend!","Oh God, wrong side! Wrong side!","are they on my side or am i","My lane. Mine.","WRONG FUCKING SIDE!"],
+'After the knot':["Well, that was an adventure.","Oh, I'm glad that's over.","what happened there? why was there traffic","An hour of my life. Gone.","WHAT THE FUCK WAS THAT ALL ABOUT?!"]};
+let ev='He hits you',ew=4;function edraw(){$('#esay').className='bub b'+ew;$('#esay').textContent=EV[ev][ew];document.querySelectorAll('#r-ev button').forEach(b=>b.setAttribute('aria-pressed',b.textContent==ev));document.querySelectorAll('#r-ew button').forEach((b,i)=>b.setAttribute('aria-pressed',i==ew))}
+for(const k in EV){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{ev=k;edraw()};$('#r-ev').append(b)}
+WHO.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{ew=i;edraw()};$('#r-ew').append(b)});edraw();
+
+/* thirty ideas */
+const BY={A:'Astra',N:'Neon',C:'Claude'};
+const shape={A:(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`,N:(x,y,r)=>`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}"/>`,C:(x,y,r)=>`<path d="M${x} ${y-r*1.25}L${x+r*1.2} ${y+r}H${x-r*1.2}Z"/>`};
+function info(i){$('#info').innerHTML=`<h3>${i.n}</h3><p>${i.t}</p><p class="note">${BY[i.b]}. Feels alive ${i.a}, easy to build ${i.e}, answers your ask ${i.f}</p>`}
+function chart(){const W=1400,H=520,L=150,B=64,xs=v=>L+(v-3.4)/(10.1-3.4)*(W-L-60),ys=v=>H-B-(v-5.6)/(10.4-5.6)*(H-B-30);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ideas by how alive they feel and how easy they are to build">`;
+ for(let v=6;v<=10;v++)s+=`<path d="M${L} ${ys(v)}H${W-40}" stroke="var(--border)"/><text x="${L-14}" y="${ys(v)+5}" text-anchor="end" font-size="15" style="fill:var(--ink3)">${v}</text>`;
+ for(let v=4;v<=10;v++)s+=`<text x="${xs(v)}" y="${H-B+30}" text-anchor="middle" font-size="15" style="fill:var(--ink3)">${v}</text>`;
+ s+=`<text x="${W-40}" y="${H-4}" text-anchor="end" font-size="16">easier to build</text><text x="0" y="${ys(10)+5}" font-size="16">feels alive</text>`;
+ const cell={};IDEAS.forEach(i=>{(cell[i.a+'_'+i.e]??=[]).push(i)});
+ for(const k in cell){const c=cell[k];c.forEach((i,j)=>{const per=4,cx=xs(i.e)+((j%per)-(Math.min(c.length,per)-1)/2)*30,cy=ys(i.a)+Math.floor(j/per)*30-(c.length>per?15:0);i.x=cx;i.y=cy;
+  s+=`<g class="dot" data-k="${IDEAS.indexOf(i)}" tabindex="0" fill="${i.p?'var(--red)':'var(--car2)'}" stroke="var(--surface)" stroke-width="1.5">${shape[i.b](cx,cy,i.p?13:10)}<title>${i.n}</title></g>`;
+  if(i.p&&i.lab)s+=`<text x="${cx+(i.lx||0)}" y="${cy-22+(i.ly||0)}" text-anchor="${i.an||'middle'}" font-size="16" font-weight="700">${i.lab}</text>`})}
+ let x=L;for(const k of['A','N','C']){s+=`<g fill="var(--car2)">${shape[k](x+8,H-9,8)}</g><text x="${x+24}" y="${H-4}" font-size="16">${BY[k]}</text>`;x+=110}
+ s+=`<g fill="var(--red)">${shape.A(x+8,H-9,8)}</g><text x="${x+24}" y="${H-4}" font-size="16">in my top three</text></svg>`;
+ $('#chart').innerHTML=s;document.querySelectorAll('.dot').forEach(d=>{const f=()=>info(IDEAS[d.dataset.k]);d.onmouseenter=f;d.onclick=f;d.onfocus=f})}
+chart();info(IDEAS.find(i=>i.p));$('#who30').innerHTML=TEXT.who;$('#why3').innerHTML=TEXT.why;$('#notdo').innerHTML=TEXT.notdo;
+$('#b1').innerHTML=TEXT.b1.map(t=>`<li>${t}</li>`).join('');$('#b2').innerHTML=TEXT.b2.map(t=>`<li>${t}</li>`).join('');
+$('#all').innerHTML='<tr><th>Idea</th><th>What you see</th><th>From</th><th class="n">Alive</th><th class="n">Easy</th><th class="n">Your ask</th></tr>'+[...IDEAS].sort((a,b)=>(b.p?100:0)-(a.p?100:0)||(b.a+b.e+b.f)-(a.a+a.e+a.f)).map(i=>`<tr class="${i.p?'pick':''}"><td>${i.n}</td><td>${i.t}</td><td>${BY[i.b]}</td><td class="n">${i.a}</td><td class="n">${i.e}</td><td class="n">${i.f}</td></tr>`).join('');
+
+/* storyboards */
+function face(x,y,m,look=0){const col=m=='red'?'var(--red)':'var(--car)';return `<circle cx="${x}" cy="${y}" r="25" fill="${col}" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${x-8+look*7}" cy="${y-4}" r="3.6" fill="var(--ink)"/><circle cx="${x+8+look*7}" cy="${y-4}" r="3.6" fill="var(--ink)"/>`+(m=='red'?`<path d="M${x-15} ${y-16}l11 6M${x+15} ${y-16}l-11 6" stroke="var(--ink)" stroke-width="3"/>`:m=='cool'?`<rect x="${x-17+look*5}" y="${y-9}" width="34" height="10" rx="2" fill="var(--ink)"/>`:'')}
+function man(x,y,turned){return `<circle cx="${x}" cy="${y-34}" r="11" fill="none" stroke="var(--ink)" stroke-width="3"/><path d="M${x} ${y-23}V${y+4}M${x} ${y+4}l-9 24M${x} ${y+4}l9 24M${x} ${y-14}l${turned?-15:15} ${turned?10:-12}M${x} ${y-14}l${turned?13:-13} 12" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linecap="round"/>`}
+function side(x,y,c='car'){return `<path d="M${x} ${y}v-18q0-6 6-7l20-3 14-19q3-4 9-4h36q6 0 9 5l11 18q12 2 12 10v18z" fill="var(--${c})" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x+26}" cy="${y}" r="10" fill="var(--car3)" stroke="var(--ink)" stroke-width="2"/><circle cx="${x+92}" cy="${y}" r="10" fill="var(--car3)" stroke="var(--ink)" stroke-width="2"/>`}
+function bub(x,y,t,k=''){const w=t.length*8.2+22;const f=k=='red'?'#db0d10':k=='black'?'#0a0a0c':'#f8f8f8',c=k?'#fff':'#111';return `<rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="${k=='black'?0:12}" fill="${f}" stroke="#111" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" style="fill:${c}">${t}</text>`}
+const frame=(y,cap,body)=>`<g transform="translate(0,${y})"><rect x="1" y="1" width="438" height="150" rx="6" fill="var(--soft)" stroke="var(--border)"/>${body}<text x="0" y="173" font-size="15" style="fill:var(--ink2)">${cap}</text></g>`;
+const D={face,man,side,bub};
+$('#top').innerHTML=TOP.map(t=>`<div class="panel"><h3>${t.n}</h3><p>${t.t}</p><svg viewBox="0 0 440 556" role="img">${t.f(D).map((f,i)=>frame(i*188,f[0],f[1])).join('')}</svg></div>`).join('');
+
+/* the wedding */
+$('#wed').innerHTML=`<svg viewBox="0 0 1100 400" role="img">${road(1100,400,560)}${car('wS',74,38,'car2')}${car('wT',150,46,'car','<circle cx="-46" r="8" fill="var(--ink)"/><circle cx="-24" cy="-9" r="8" fill="var(--ink)"/><circle cx="-24" cy="9" r="8" fill="var(--ink)"/>')}${car('wW',78,38,'car')}${car('wR',78,38,'red')}${car('wB',78,38,'car3')}<g font-size="16"><text x="20" y="40">small car: a guest, goes straight on</text><text x="20" y="64">truck: the band, wants down the side road</text><text x="1080" y="40" text-anchor="end">white: best man, on his phone, straight on</text><text x="1080" y="64" text-anchor="end">red: the uncle, pushy, straight on</text><text x="650" y="370">black: the groom, arrogant, wants out to the right</text></g></svg>`;
+const F=[["Nobody can move. The band plays on.",{S:[250,148,0],T:[455,148,0],W:[680,148,180],R:[640,208,180],B:[535,262,-90]}],
+["1. Wave the band's truck back.",{S:[250,148,0],T:[385,148,0],W:[680,148,180],R:[640,208,180],B:[535,262,-90]}],
+["2. Wave the groom back. His uncle squeezes through and is gone.",{S:[250,148,0],T:[385,148,0],W:[680,148,180],R:[-90,208,180],B:[528,352,-90]}],
+["3. Send the truck half into the side road. It looks wrong: it can't stay there.",{S:[250,148,0],T:[600,262,62],W:[680,148,180],R:[-90,208,180],B:[528,372,-90]}],
+["4. Wake the best man. He and the guest drive off.",{S:[1200,148,0],T:[600,262,62],W:[-90,148,180],R:[-90,208,180],B:[528,372,-90]}],
+["5. Truck back once more. The groom leaves, the truck goes in, the band strikes up again.",{S:[1200,148,0],T:[590,520,90],W:[-90,148,180],R:[-90,208,180],B:[1200,148,0]}]];
+let w=0;function wed(){for(const k in F[w][1])put('w'+k,...F[w][1][k]);$('#wt').textContent=F[w][0];$('#wb').disabled=w==0;$('#wn').textContent=w==F.length-1?'Start again':'Next step'}
+$('#wn').onclick=()=>{w=(w+1)%F.length;wed()};$('#wb').onclick=()=>{w=Math.max(0,w-1);wed()};wed();
+</script>
+</body>
+</html>
