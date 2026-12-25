@@ -46,6 +46,7 @@ extends RefCounted
 ##   puddle_buries  a roll of tape lies under the puddle off the road (l12_items)
 ##   water_keeps    a thing sunk in the river stays there (l12_items)
 ##   safe_far       a thing lost after a carry goes back to where it first lay (l12_items)
+##   safe_in_air    the safe place is taken in mid-air, over water too (l12_items)
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done
 ##   mast_dish_low  the dishes hang under the deck again

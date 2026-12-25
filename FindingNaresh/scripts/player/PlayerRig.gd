@@ -966,6 +966,7 @@ func _scan() -> void:
 		skipped.append(sc)
 		ray.add_exception(sc)
 		ray.force_raycast_update()
+	var aim_at := ray.get_collision_point()
 	if ray.is_colliding():
 		var col := ray.get_collider()
 		var node := _find_interactable(col)
@@ -988,6 +989,7 @@ func _scan() -> void:
 			var thing := _thing_behind_zone()
 			if thing != null and (target == null or (thing.small and not thing.freeze)):
 				target = thing
+				aim_at = thing.global_position      # not the zone's near face: a partner between the two comes first
 				text = "[%s]  %s" % [dev.glyph("interact"), (thing.get_meta("prompt_fn") as Callable).call(self)]
 	# a stuck driver sees you wave from further off than you can touch him
 	if target == null and text == "" and seat == null:
@@ -1001,7 +1003,7 @@ func _scan() -> void:
 	# P2 instead of taking the map, the 2026-10-07 walk)
 	var snatch := _snatch_target()
 	if snatch != null and target != null and ray.is_colliding() \
-			and head.global_position.distance_to(ray.get_collision_point()) > head.global_position.distance_to(snatch.head.global_position):
+			and head.global_position.distance_to(aim_at) > head.global_position.distance_to(snatch.head.global_position):
 		target = null
 		text = ""
 	elif target != null:

@@ -28,6 +28,10 @@ func run(t: PlayTest) -> void:
 	await _far()
 	await _through_ground()
 	await _river()
+	await _over_the_water()
+	await _saved_sunk(true)
+	await _saved_sunk(false)
+	await _zones_first()
 	d.repair_all()
 
 
@@ -271,10 +275,137 @@ func _river() -> void:
 		await pt.physics_frames(2)
 
 
+## Let go out over the water, hanging in the air for a tick when the safe place is looked at: that is no safe place.
+func _over_the_water() -> void:
+	var ramp := pt.get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	if ramp == null:
+		return
+	var p := pt.p1()
+	var bank := ramp.near_bank
+	var mid := ramp.global_transform * Vector3(0, 0, -ramp.gap_len * 0.5)
+	var land := (bank - mid).normalized()
+	for k: String in ["tape", "coolant jug", "fuel can"]:
+		await _stand(p, bank, mid)
+		var it := _make(k, p.global_position + Vector3.UP)
+		p.pick_up(it)
+		await _stand(p, bank, mid)
+		await pt.wait(1.0)
+		p.drop_held()
+		it.global_position = Vector3(mid.x, ramp.water_y + 1.5, mid.z)
+		it.linear_velocity = Vector3.ZERO
+		it._safe_t = 0.0
+		await pt.physics_frames(2)
+		pt.check(it._last_safe.origin.distance_to(bank) < 4.0, "the %s let go over the water: its safe place is still the bank (%.1f m from it)" % [k, it._last_safe.origin.distance_to(bank)])
+		await _stand(p, bank + land * 6.0, bank + land * 30.0)
+		await pt.wait(4.0)
+		pt.check(it.global_position.distance_to(bank) < 4.0 and it.global_position.y > ramp.water_y, "and it is washed up there (%.1f m from it)" % it.global_position.distance_to(bank))
+		it.queue_free()
+		await pt.physics_frames(2)
+
+
+## Saved while it lies in the river, loaded: it still comes ashore. `old`: a save without the safe place.
+func _saved_sunk(old: bool) -> void:
+	var ramp := pt.get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	if ramp == null:
+		return
+	var p := pt.p1()
+	var bank := ramp.near_bank
+	var mid := ramp.global_transform * Vector3(0, 0, -ramp.gap_len * 0.5)
+	var land := (bank - mid).normalized()
+	var names := {"tape": "SunkTape", "coolant jug": "SunkJug", "fuel can": "SunkCan"}
+	await _stand(p, bank, mid)                 # looking at it, so nothing comes ashore before the save
+	for k: String in names:
+		var it := _make(k, Vector3(mid.x, Landscape.ground(mid.x, mid.z) + 0.4, mid.z))
+		it.name = names[k]
+		it._last_safe = Transform3D(Basis(), bank)
+	await pt.physics_frames(5)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(pt.boot)))
+	for e: Dictionary in saved["items"]:
+		if e["name"] in names.values():
+			pt.check(e.has("safe"), "%s: the save knows its safe place" % e["name"])
+		if old:
+			e.erase("safe")
+	for k: String in names:
+		pt.boot.world.find_child(names[k], true, false).free()      # made while playing: a fresh world hasn't got it
+	SaveGame.apply(pt.boot, saved)
+	await pt.wait(0.5)
+	await _stand(p, bank + land * 6.0, bank + land * 30.0)
+	await pt.wait(3.0)
+	for k: String in names:
+		var back := pt.boot.world.find_child(names[k], true, false) as Carryable
+		pt.check(back != null and back.global_position.distance_to(bank) < 4.0 and back.global_position.y > ramp.water_y,
+			"%s, sunk, saved and loaded: the %s is washed up on the bank" % ["old save" if old else "new save", k])
+		if back != null:
+			back.queue_free()
+	await pt.physics_frames(2)
+
+
+## A bigger thing lying in a zone that can be used does not take E from it: the seat, a door, a lever.
+func _zones_first() -> void:
+	await pt.reset_camper(60)
+	var p := pt.p1()
+	var seat := c._body_root.get_node("SeatPrompt_passenger") as Area3D
+	c.door_locks.set_lock("passenger", false)
+	if await _zone_keeps(seat, "the seat"):
+		await pt.tap(KEY_E)
+		await pt.wait(0.4)
+		pt.check(p.seat != null and p.held == null, "E sits down")
+	await pt.place_player(p, c.global_transform * Vector3(4, 0, 0), 0.0)
+	var door: MazeDoor = null
+	for n in pt.boot.world.find_children("*", "MazeDoor", true, false):
+		if not n.is_open and await _zone_keeps(n.get_node("FrontArea"), "", true):
+			door = n
+			break
+	pt.check(door != null, "a shut door that can be walked up to")
+	if door != null and await _zone_keeps(door.get_node("FrontArea"), "the door"):
+		await pt.tap(KEY_E)
+		await pt.wait(0.3)
+		pt.check(door.is_open and p.held == null, "E opens it")
+		door.reset()
+	var station := pt.get_tree().get_first_node_in_group("cooling_station")
+	if await _zone_keeps(station.find_child("PumpArea", true, false) as Area3D, "the pump's lever"):
+		await pt.tap(KEY_E)
+		await pt.wait(0.3)
+		pt.check(p.held == null, "E works it, the can stays where it is")
+
+
+## Walks round a zone until it is offered, sets a can down in it under the crosshair: still the zone. `only_look`: no can.
+func _zone_keeps(zone: Area3D, what: String, only_look := false) -> bool:
+	var p := pt.p1()
+	var mid := zone.global_position
+	var space := p.get_world_3d().direct_space_state
+	for k in 8:
+		for far: float in [1.4, 1.9]:
+			var at := mid + (zone.global_basis.x.normalized() * far).rotated(Vector3.UP, k * TAU / 8.0)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 3.0, 1))
+			if hit.is_empty():
+				continue
+			await pt.place_player(p, hit["position"] + Vector3.UP * 0.05, 0.0)
+			await pt.look_at_point(p, mid)
+			if p.current_target != zone:
+				continue
+			if only_look:
+				return true
+			var can := _make("fuel can", mid)
+			can.freeze = true
+			can.global_transform = Transform3D(Basis(Vector3.UP, p.yaw), mid + Vector3.DOWN * 0.26)
+			await pt.physics_frames(4)
+			var behind := p._thing_behind_zone() == can and p.ray.get_collider() == zone
+			if behind:
+				pt.check(p.current_target == zone, "%s: a can in its zone does not take E from it ('%s')" % [what, p.prompt_text])
+				can.queue_free.call_deferred() if what == "the seat" else pt.get_tree().create_timer(3.0).timeout.connect(can.queue_free)
+				return true
+			can.queue_free()
+			await pt.physics_frames(2)
+	if not only_look:
+		pt.check(false, "%s: a place where a can lies behind its zone" % what)
+	return false
+
+
 # --- helpers
 
 func _make(k: String, at: Vector3) -> Carryable:
-	var it: Carryable = Rock.create() if k == "rock" else load(KINDS[k]).new()
+	var it: Carryable = load(KINDS[k]).create() if k == "rock" else load(KINDS[k]).new()
 	pt.boot.world.add_child(it)
 	it.global_position = at
 	it.reset_physics_interpolation()
