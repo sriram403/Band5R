@@ -2,20 +2,23 @@ class_name CarTalk
 extends Node
 
 ## Ordinary drivers say why they stand (the user, 2026-12-25: "a text bubble when they get stuck ... so it's clear
-## whether they are gonna move, what's blocking them"). One node for the whole traffic, child of Traffic. Only near
-## somebody on foot, only after a while, at most two at once. A queue: only its first car explains. Those in the knot
-## (JunctionJam) speak for themselves.
+## whether they are gonna move, what's blocking them"), each in his own voice (CarWords). One node for the whole
+## traffic, child of Traffic. Only near somebody on foot, only after a while, at most two at once. A queue: only its
+## first car explains. Those in the knot (JunctionJam) speak for themselves.
 
 const EVERY := 0.25              ## s between two looks round
 const NEAR := 25.0               ## m from somebody on foot
 const AFTER := 3.0               ## s it has stood
-const MOST := 2                  ## bubbles at once
+const VAN_AFTER := 1.5           ## ... behind the players' van: after 3 s he drives round it, if there is room
+const MOST := 2                 ## bubbles at once
+const AGAIN := 7.0               ## s until he puts the same thing in other words
 const PAINTS := ["white", "black", "grey", "dark grey", "silver"]      ## TrafficCar.PAINT, as it looks
 
 var _t := 0.0
 var _still := {}                 ## car -> s it has stood
-var _why := {}                   ## car -> what it last gave as its reason
+var _why := {}                   ## car -> {"why": what holds him up, "words", "s": how long he has said it}
 var _reply := {}                 ## car -> s its answer to a sign is still up
+var said := {}                   ## car -> what it last spoke about, a key of CarWords.LINES
 
 
 func _init() -> void:
@@ -58,24 +61,28 @@ func _physics_process(delta: float) -> void:
 		_still[c] = float(_still.get(c, 0.0)) + dt if stands else 0.0
 		if not stands:
 			if _why.has(c) and c.speed > 0.6 and not c._backing:
-				var last: String = _why[c]
+				var was: Array = _why[c]["why"]
 				_why.erase(c)
 				if not _reply.has(c) and up < MOST:
-					CarBubble.say(c, "Thanks!" if last.begins_with("You") else "OK, going!", 2.5)
-					_reply[c] = 2.5
+					_speak(c, ["thanks" if was[0] == "you" or was[1] == "your van" else "going"], 2.5)
 					up += 1
 			continue
-		if float(_still[c]) >= AFTER and not _reply.has(c):
+		if float(_still[c]) >= (VAN_AFTER if c._lead is Camper else AFTER) and not _reply.has(c):
 			near.append([m - (3.0 if _why.has(c) else 0.0), c])      # who is speaking goes on: no flicker between two
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for row: Array in near:
 		var c: TrafficCar = row[1]
-		var words := why(c) if up < MOST else ""
-		if words == "":
+		var w := why(c) if up < MOST else []
+		if w.is_empty():
 			continue                     # `_why` stays until he drives: the way just got free, then he says thanks
 		up += 1
-		_why[c] = words
-		CarBubble.say(c, words, EVERY * 3.0)
+		var now: Dictionary = _why.get(c, {})
+		if now.is_empty() or now["why"] != w or float(now["s"]) > AGAIN:
+			now = {"why": w, "words": words(c, w), "s": 0.0}
+			_why[c] = now
+			said[c] = w[0]
+		now["s"] = float(now["s"]) + dt
+		CarBubble.say(c, now["words"], EVERY * 3.0)
 
 
 func _cars() -> Array:
@@ -94,24 +101,35 @@ func _forget(c: TrafficCar) -> void:
 	_reply.erase(c)
 
 
+## Something said once, over whatever he was saying.
+func _speak(c: TrafficCar, w: Array, secs: float) -> void:
+	CarBubble.say(c, words(c, w), secs)
+	_reply[c] = secs
+	said[c] = w[0]
+
+
+static func words(c: TrafficCar, w: Array) -> String:
+	return CarWords.line(c.mind, c.temper == TrafficCar.Temper.FAST, w[0], w[1] if w.size() > 1 else "", w[2] if w.size() > 2 else "")
+
+
 static func in_knot(c: TrafficCar) -> bool:
 	return c is JunctionJam.Car and (c as JunctionJam.Car).knot
 
 
-# --- why it stands
+# --- why it stands: [what it is about (CarWords), who is in the way, left or right]
 
-## What it waits for, as its driver would say it; "" when there is nothing a player needs to know.
-static func why(c: TrafficCar) -> String:
+## What it waits for; empty when there is nothing a player needs to know.
+static func why(c: TrafficCar) -> Array:
 	if c.nails != null or c._backing or c._aside_t > 0.0 or (c._sent and c._touch_t > 0.0):
-		return ""                        # busy, or standing where a player sent it
+		return []                        # busy, or standing where a player sent it
 	if c._turn >= 0.0:
-		return _by_whom(c) if c.waiting else ""
+		return _by_whom(c) if c.waiting else []
 	if c.spur != TrafficCar.Spur.NONE:
 		if c.waiting:
 			return _by_whom(c)
 		if c.spur == TrafficCar.Spur.LEAVING and c._line_s < c._give_way + 0.1:
-			return "Your van is in my way" if _van_on_way(c, c._at, false) else "Waiting for a gap"
-		return ""
+			return ["other", "your van", ""] if _van_on_way(c, c._at, false) else ["gap", "", _way(c, c._at)]
+		return []
 	var lead := c._lead
 	if lead != null and is_instance_valid(lead) and (c.waiting or c.mood != null or c._lead_gap < c._lead_room + 2.0):
 		var o := lead as TrafficCar
@@ -119,47 +137,49 @@ static func why(c: TrafficCar) -> String:
 			return in_way(lead)
 		if o.direction == c.direction and o.spur == TrafficCar.Spur.NONE and o._turn < 0.0 and o._aside_t <= 0.0 \
 				and o.wreck == TrafficCar.Wreck.NONE and not in_knot(o):
-			return ""                    # in a queue: the first one explains
+			return []                    # in a queue: the first one explains
 		return in_way(o)
 	var t := c._mouth()
 	if t != null and absf(c.progress - float(t.i)) < 14.0:
 		if _van_on_way(c, t, true):
-			return "Your van is in my way"
-		return "Waiting for a gap" if t.lets_in(c) else "I want to turn in there"
-	return ""
+			return ["other", "your van", ""]
+		return ["gap" if t.lets_in(c) else "taken", "", _way(c, t)]
+	return []
 
 
-static func _by_whom(c: TrafficCar) -> String:
+static func _way(c: TrafficCar, t: Turning) -> String:
+	return "right" if t.crosses(c.direction) else "left"
+
+
+static func _by_whom(c: TrafficCar) -> Array:
 	for n in c._in_the_way(true):
 		var o := n as TrafficCar
 		if o != null and o.spur == TrafficCar.Spur.AWAY and not o.visible:
 			continue
 		return in_way(n)
-	return "Something is in my way"
+	return ["other", "something", ""]
 
 
-static func in_way(n: Node3D) -> String:
-	if n is PlayerRig:
-		return "You're in my way!"
-	return name_of(n) + " is in my way"
+static func in_way(n: Node3D) -> Array:
+	return ["you", "", ""] if n is PlayerRig else ["other", name_of(n), ""]
 
 
 ## Another one as it looks from outside.
 static func name_of(n: Node3D) -> String:
 	if n is Camper:
-		return "Your van"
+		return "your van"
 	if n is Naresh:
-		return "That man"
+		return "that man"
 	var c := n as TrafficCar
 	if c == null:
-		return "Something"
+		return "something"
 	var kind: String = (c as JunctionJam.Car).kind if c is JunctionJam.Car else c._kind()
 	match kind:
-		"truck": return "The truck"              # a white box behind a painted cab: no one colour
-		"tanker": return "The tank truck"
+		"truck": return "the truck"              # a white box behind a painted cab: no one colour
+		"tanker": return "the tank truck"
 		"hatch", "estate": kind = "car"
 	var k := TrafficCar.PAINT.find(c._paint)
-	return "The " + (PAINTS[k] + " " if k >= 0 else "") + kind
+	return "the " + (PAINTS[k] + " " if k >= 0 else "") + kind
 
 
 ## Does the players' van stand on its way into (or out of) the side road?
@@ -183,29 +203,28 @@ static func answer(c: TrafficCar, yes: bool) -> void:
 	var talk := c.traffic.get_node_or_null("CarTalk") as CarTalk if c.traffic != null else null
 	if talk == null or in_knot(c):
 		return
-	CarBubble.say(c, reply_to(c, yes), 3.0)
-	talk._reply[c] = 3.0
+	talk._speak(c, reply_to(c, yes), 3.0)
 	if yes:
 		talk._why.erase(c)
 
 
-static func reply_to(c: TrafficCar, yes: bool) -> String:
-	if c._plan_kind == TrafficCar.Plan.ROUND and c._waved == 0 and not c._undo:
-		return "OK, turning round"
-	if c._plan_kind == TrafficCar.Plan.ASIDE and c._waved == 0 and not c._undo:
-		return "OK, pulling over" if yes else "No room on that side"
+static func reply_to(c: TrafficCar, yes: bool) -> Array:
 	if c._waved == 0 and not c._undo:
-		return "No room to turn round"
+		if c._plan_kind == TrafficCar.Plan.ROUND:
+			return ["ok_round"]
+		if c._plan_kind == TrafficCar.Plan.ASIDE:
+			return ["ok_aside" if yes else "no_side"]
+		return ["no_round"]
 	var on := c._waved > 0
 	if yes:
 		if not c._room_to_go(on):
-			return "OK, when there's room"       # another one has to move first
-		return "OK, going!" if on else "OK, backing up"
+			return ["ok_later"]              # another one has to move first
+		return ["ok_on" if on else "ok_back"]
 	for n in c._in_the_way(on):
 		if on:
 			return in_way(n)
-		return "You're behind me!" if n is PlayerRig else name_of(n) + " is behind me"
-	return "No room in front of me" if on else "No room behind me"
+		return ["you_behind"] if n is PlayerRig else ["other_behind", name_of(n)]
+	return ["no_front" if on else "no_back"]
 
 
 # --- its lamps
