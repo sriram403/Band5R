@@ -132,6 +132,8 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		if it == null or it.is_queued_for_deletion():
 			continue
 		var e := {"name": String(it.name), "kind": it.kind, "xf": _xf(it.global_transform)}
+		if it._last_safe != Transform3D():
+			e["safe"] = _xf(it._last_safe)      # where it comes back to if it is lost (Carryable)
 		if "litres" in it:
 			e["litres"] = it.litres
 		if it.kind == "tape":
@@ -352,6 +354,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 			it.set_state(e["tape"])
 		it.global_transform = _to_xf(e.get("xf", []), it.global_transform)
 		it.linear_velocity = Vector3.ZERO
+		it.load_safe(_to_xf(e.get("safe", []), Transform3D()))
 		it.reset_physics_interpolation()
 		if e.has("slot"):
 			it.stow(c.storage_slots[int(e["slot"])])

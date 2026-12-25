@@ -136,11 +136,13 @@ func _solid() -> void:
 func _find_lift() -> void:
 	var at := global_position
 	var lift := 0.0
-	if at.y - Landscape.ground(at.x, at.z) < 0.35:      # on the ground, not on the van's floor
+	var high := at.y - Landscape.ground(at.x, at.z)
+	var on := _lift >= ON_PUDDLE      # raised already: it stays so a little higher up, or it would go up and down at the limit
+	if high < (0.45 if on else 0.35):      # on the ground, not on the van's floor
 		var d := Landscape.road_distance(at.x, at.z)
 		lift = 0.065 if d < Landscape.ROAD_HALF + 0.2 else (0.03 if d < Landscape.ROAD_HALF + Landscape.SHOULDER else 0.0)
-		if lift < ON_PUDDLE and _in_puddle(at):
-			if _lift < ON_PUDDLE:            # raised with its shape, or that would reach through the thin ground
+		if lift < ON_PUDDLE and (on or high < 0.25) and _in_puddle(at):
+			if not on:                       # raised with its shape, or that would reach through the thin ground
 				global_position.y += ON_PUDDLE - _lift
 				reset_physics_interpolation()
 				sleeping = false
@@ -159,7 +161,7 @@ func _in_puddle(at: Vector3) -> bool:
 	for i in spots.instance_count:
 		var xf := spots.get_instance_transform(i)
 		var to := at - xf.origin
-		if absf(to.y) < 0.4 and Vector2(to.x, to.z).length() < xf.basis.x.length() + 0.08:
+		if absf(to.y) < 0.5 and Vector2(to.x, to.z).length() < xf.basis.x.length() + 0.08:
 			return true
 	return false
 
@@ -419,6 +421,8 @@ func _safety_net(delta: float) -> void:
 			_safe_with(holders[0])
 		elif _sunk(global_position):
 			# where nobody can fetch it: washed up where it was last on dry land, when nobody sees it go or come
+			if _last_safe == Transform3D():
+				_last_safe = _dry_bank()     # never lay on land yet, or an old save
 			if not freeze and _last_safe != Transform3D() and not Plant.on("water_keeps") and _unseen(global_position) and _unseen(_last_safe.origin):
 				print("[carry] %s washed up at %s" % [item_name, _last_safe.origin])
 				_to_safe()
@@ -426,7 +430,9 @@ func _safety_net(delta: float) -> void:
 			if small and not freeze and _lift < ON_PUDDLE and _in_puddle(global_position):
 				_find_lift()         # a puddle has grown round it
 			var g := Landscape.ground(global_position.x, global_position.z)
-			if global_position.y > g - 0.5:
+			# lying on something, not hanging at the top of a throw; and not over water, where the rescue would drop it in
+			var rests := sleeping or freeze or get_contact_count() > 0
+			if global_position.y > g - 0.5 and ((rests and not _over_water(global_position)) or Plant.on("safe_in_air")):
 				_last_safe = global_transform
 	var ground := Landscape.ground(global_position.x, global_position.z)
 	if global_position.y < ground - 3.0 and _last_safe != Transform3D():
@@ -448,7 +454,7 @@ func _to_safe() -> void:
 ## lay, kilometres off.
 func _safe_with(p: Node) -> void:
 	if p is PlayerRig and (p as PlayerRig).is_on_floor() and p.seat == null and not p.swimming \
-			and not _sunk(p.global_position) and not Plant.on("safe_far"):
+			and not _over_water(p.global_position) and not Plant.on("safe_far"):
 		_last_safe = Transform3D(Basis(Vector3.UP, p.yaw), p.global_position)
 
 
@@ -456,10 +462,44 @@ func _safe_with(p: Node) -> void:
 static func _sunk(at: Vector3) -> bool:
 	if at.y < Landscape.SEA_Y - SUNK_SEA and Landscape.coast_inland(at.x, at.z) < 0.0:
 		return true
+	return at.y < _river_y(at) - SUNK
+
+
+## The river's surface here, -INF beside it.
+static func _river_y(at: Vector3) -> float:
 	if Landscape.river == null or Landscape.river_distance(at.x, at.z) > Landscape.RIVER_HALF + 3.0:
-		return false
+		return -INF
 	var i := int(Landscape.river.nearest(at.x, at.z)["index"])
-	return i >= 0 and at.y < Landscape.river_water_level(i) - SUNK
+	return Landscape.river_water_level(i) if i >= 0 else -INF
+
+
+## The ground here is under water, however high above it `at` is.
+static func _over_water(at: Vector3) -> bool:
+	var g := Landscape.ground(at.x, at.z)
+	return g < _river_y(at) or (g < Landscape.SEA_Y and Landscape.coast_inland(at.x, at.z) < 0.0)
+
+
+## The nearest dry ground; by the broken bridge the bank a swimmer climbs out on, the van's side.
+func _dry_bank() -> Transform3D:
+	var at := global_position
+	var ramp := get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	if ramp != null and ramp.water_y > -1e8 and at.distance_to(ramp.global_position) < 45.0:
+		return Transform3D(Basis(), ramp.far_bank if ramp.jumped else ramp.near_bank)
+	for r in range(1, 80):
+		for k in 16:
+			var p := at + Vector3(0, 0, r).rotated(Vector3.UP, k * TAU / 16.0)
+			p.y = Landscape.ground(p.x, p.z)
+			if not _over_water(p) and p.y > maxf(_river_y(at), Landscape.SEA_Y if _river_y(at) == -INF else -INF) + 0.2:
+				return Transform3D(Basis(), p)
+	return Transform3D()
+
+
+## After a load: the safe place it was saved with. A save from before has none: where it lies, or, if that is under
+## water, the nearest bank (worked out when it is needed).
+func load_safe(saved: Transform3D) -> void:
+	_last_safe = saved
+	if saved == Transform3D() and not _over_water(global_position):
+		_last_safe = global_transform
 
 
 ## Neither player is near this place or has it on their screen.
