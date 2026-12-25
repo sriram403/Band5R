@@ -1,3 +1,7 @@
+# LIVE STATUS Dec 25, 18.12 IST. Traffic v1 pushed with the user's yes ("good enough for the v1 of traffic, we still need to work on this").
+In the main game now: the drivers (lines, tempers, thanks, head-on), side roads two cars wide. NOT placed in the main game yet: the knots and the three junctions (demo only; JunctionJam.auto is off).
+FIRST NEXT: a short run of the main game up to the windmill with this traffic; it was only run in the demo (the user's demo was open at the push). Then: which junction goes where, their next changes.
+
 # LIVE STATUS Dec 25, 18.05 IST. The three junctions (easy, medium, hardest) are in the traffic demo with real cars: buttons EASY, MEDIUM, HARDEST on the desk (TrafficDemo.bat). The user plays and tunes them. Local commit, NOT pushed (ask).
 How it works, tests, open points: "Three junctions in the demo" in notes/CHANGE_LEDGER.md. NEXT: their changes, then which one becomes the wedding at D (my pick: hardest).
 
