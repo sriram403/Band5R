@@ -281,10 +281,17 @@ func _on_foot(c: TrafficCar, n: Dictionary) -> void:
 		var doing := doing_of(p)
 		if doing != "":
 			_speak(c, "odd", p)
-		elif beside < c.half_width + 1.6:
+		elif beside < c.half_width + 1.6 and _stands_on_road(c, p) and not c._turns_before(p):
 			_speak(c, "in_road", p)
 		elif _dice() < PLAIN:
 			_speak(c, "passes", p)
+
+
+## On the tarmac, not on the grass beside it: `beside` is measured from the car, and that reached a metre over the edge
+## (2026-12-25, a driver told somebody on the verge to get off the road).
+static func _stands_on_road(c: TrafficCar, p: PlayerRig) -> bool:
+	var i := int(c.route.nearest(p.global_position.x, p.global_position.z)["index"])
+	return i >= 0 and absf(c._lat_of(p.global_position, i)) < Landscape.ROAD_HALF
 
 
 ## What somebody on foot does that a driver would wonder about, "" for nothing.

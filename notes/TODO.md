@@ -17,6 +17,7 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 4 (35 points, up to the windmill road): built Dec 23, waiting for the user's play.
       - [~] List 5 (24 points: start, save, traffic, side roads, pick-ups, tyre, petrol, windmill place): built Dec 23, waiting for the user's play.
       - [~] List 6 (19 points: loading words, indicators, overtaking, drivers' tempers, horn, speeds, jams, shop, off the road, gears, nails, nuts, windmill): built Dec 24, waiting for the user's play.
+      - [ ] The truck that cuts in and brakes: its test (`lorry`) expects the old version and fails; bring it up to date, then see whether the scene still works (Dec 25).
       - [~] Traffic alone: demo yard built Dec 25 (TrafficDemo.bat); next: the user plays it, then side roads two cars wide or the like, and find where cars drive into each other.
       - [~] Three junctions (easy, medium, hardest) in the demo: built Dec 25, waiting for the user's play. Then: one becomes the wedding.
       - [~] Jammed junctions in the game, home to windmill (3 required, optional ones, 33 variants, longer road): built Dec 25, waiting for the user's play. Then: a job for both players (their word), online, a whole drive by keys.

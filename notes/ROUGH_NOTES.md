@@ -1,3 +1,8 @@
+## 2026-12-25, tested the new thing, not the place it stands in
+Assumed: the jams pass, so the drive is fine. Reality: the user stood beside an ordinary side road and every driver stopped and shouted at nobody:
+a hidden truck counted as being on the road. The checks only asked whether cars got away in the end, and they did, after 12 s. Habit: before handing
+over, stand where a player would stand for a minute and read what is said there; also load the user's own save, "Continue" is what they press.
+
 ## 2026-12-25, thirty green tests and a broken start
 Assumed: what works in every test works in the game. Reality: the tests switched the jams on by hand after loading; in the real game they were
 built while the world was still loading and never got into it. Habit: one run that starts exactly as Play.bat does, before saying it is done.

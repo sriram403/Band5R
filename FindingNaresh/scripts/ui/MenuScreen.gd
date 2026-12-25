@@ -89,7 +89,9 @@ func refresh() -> void:
 	var wide := 560.0
 	match String(boot.menu):
 		"title": _title()
-		"pause": _list("Paused", boot.pause_note if boot.pause_note != "" else _saving())
+		"pause":
+			var what: String = boot.pause_note if boot.pause_note != "" else _saving()
+			_list("Paused", "" if what == "" else what, _have if boot.pause_note == "" and _counts() else Callable())
 		"load":
 			wide = 760.0
 			_load()
@@ -111,7 +113,7 @@ func refresh() -> void:
 			_text(boot.loading_note, Vector2(74, 215), 19, SOFT, false, 430.0)
 		"menu_confirm": _list("Back to the main menu without saving?", _lost())
 		"quit_confirm": _list("Quit without saving?", _lost())
-		"fresh_confirm": _list("Leave your game behind?", "Once you leave the other one, Continue goes on with that. The journal's entries stay.")
+		"fresh_confirm": _list("Leave your game behind?", "Your journal entries stay.")
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(wide, h)
 	show_rest(_rest_k)
@@ -185,10 +187,13 @@ func _title() -> void:
 	_foot("Up / Down  choose      Enter / A  select")
 
 
-func _list(head: String, note: String) -> void:
+func _list(head: String, note: String, draws := Callable()) -> void:
 	_text(head, Vector2(72, 150), 44, PALE, true, 460.0)
 	var y := 240.0
-	if note != "":
+	if draws.is_valid():
+		draws.call()
+		y = 350.0
+	elif note != "":
 		_text(note, Vector2(74, 215 if head.length() < 12 else 262), 19, SOFT, false, 430.0)
 		y = 350.0
 	_entries(boot._menu_items(), y)
@@ -205,25 +210,65 @@ func _lobby() -> void:
 	_foot("Up / Down  choose      Enter / A  select")
 
 
-## The pause page: what you have to save with, and that leaving is safe.
-func _saving() -> String:
-	if boot.gym != "" or boot.has_node("NetCoop") or boot.story == null:
-		return "Nothing is saved here."
+func _counts() -> bool:
+	return boot.gym == "" and not boot.has_node("NetCoop") and boot.story != null
+
+
+## The pause page: how often you can still save, and what the next one takes. "1 rose, 2 of 3 petals" left the user guessing
+## what it was for (2026-12-25: "it's almost there but not clear").
+func _have() -> void:
+	var y := 216.0
+	for q: Array in [[3 if boot.story.roses() > 0 else 0, _left(), 28, PALE], [boot.story.petals(), _more(), 22, SOFT]]:
+		var pic := Control.new()
+		pic.position = Vector2(98.0, y + 22.0)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var have: int = q[0]
+		pic.draw.connect(func() -> void: _flower(pic, have))
+		_page.add_child(pic)
+		_text(String(q[1]), Vector2(136.0, y + (2.0 if q[2] > 24 else 6.0)), q[2], q[3], q[2] > 24)
+		y += 62.0
+
+
+func _left() -> String:
 	var n: int = boot.story.roses()
-	var k: int = boot.story.petals()
-	return "You have %d Memory Rose%s and %d petal%s.\nA rose saves in the van's journal.\nLeaving is free: Continue goes on from here." % [n, "" if n == 1 else "s", k, "" if k == 1 else "s"]
+	return "No saves left" if n == 0 else "1 save left" if n == 1 else "%d saves left" % n
+
+
+func _more() -> String:
+	var k: int = 3 - boot.story.petals()
+	return "%d more petal%s for the next save" % [k, "" if k == 1 else "s"]
+
+
+## The journal's rose: three petals, those you have are full.
+func _flower(on: Control, have: int) -> void:
+	for i in 3:
+		var to := Vector2.from_angle(-PI * 0.5 + TAU * i / 3.0)
+		var pts := PackedVector2Array()
+		for s in 25:
+			var t := TAU * s / 24.0
+			var along := 27.0 - 19.0 * cos(t)
+			pts.append((to * along + to.orthogonal() * sin(t) * 19.0 * (0.62 + 0.38 * (along - 8.0) / 38.0)) * 0.6)
+		if i < have:
+			on.draw_colored_polygon(pts.slice(0, 24), PALE)
+		on.draw_polyline(pts, PALE if i < have else FAINT, 2.0, true)
+
+
+func _saving() -> String:
+	if not _counts():
+		return "Nothing is saved here."
+	return "%s, %s" % [_left(), _more()]
 
 
 func _lost() -> String:
 	if boot.gym != "" or boot.has_node("NetCoop"):
-		return "Nothing is saved here: what you did will be lost."
-	return "Your place could not be written down. Is the disk full? What you did since your last entry will be lost."
+		return "Nothing is saved here."
+	return "Saving failed. Is the disk full?"
 
 
 ## Load game: the journal's three entries.
 func _load() -> void:
 	_text("Load game", Vector2(72, 92), 44, PALE, true)
-	var note := "Pick a save to go on from." if SaveGame.newest() >= 0 else "No entries yet. A Memory Rose writes one in the van's journal."
+	var note := "" if SaveGame.newest() >= 0 else "No saves yet."
 	_text(note, Vector2(74, 156), 19, SOFT)
 	var items: Array = boot._menu_items()
 	var y := 226.0

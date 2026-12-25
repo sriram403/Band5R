@@ -30,20 +30,21 @@ const LINES := {
 		PUSHY: ["Are you fucking kidding me?! Move {x}!", "{x} is in my fucking way!", "Somebody move {x}, for fuck's sake!"],
 	},
 	# waits for a gap to turn {way}
+	# about the cars, never as if a player on foot were meant (the user, 2026-12-25: "they asked me to step away")
 	"gap": {
-		KIND: ["I need to go {way}. I'll wait.", "I'm going {way}, when there's room."],
-		NERVOUS: ["Is it safe to go {way}?", "I need to go {way}. I can't see a gap."],
-		ABSENT: ["i need to go {way}, i think", "can i go {way} now, or"],
-		COLD: ["I need to go {way}. Let me in.", "I'm going {way}. Somebody stop."],
-		PUSHY: ["I need to go {way}! Let me in!", "Let me the fuck in! I'm going {way}!"],
+		KIND: ["I'm turning {way}. I'll let that car go first.", "There's a car. Then I'll go {way}."],
+		NERVOUS: ["I'm turning {way}, but there's a car.", "Too many cars. I just want to go {way}."],
+		ABSENT: ["i'm going {way}, after that car", "so many cars. i need to go {way}"],
+		COLD: ["I'm turning {way}, once that car's gone.", "All these cars. I only want to go {way}."],
+		PUSHY: ["Too many fucking cars! I'm going {way}!", "Come on, drive! I need to go {way}!"],
 	},
 	# another one is still in the side road's mouth
 	"taken": {
-		KIND: ["I want to go {way}, but it's full.", "I'll go {way} when they're out."],
-		NERVOUS: ["I want to go {way}. Is it free?", "I can't go {way}, somebody's in there."],
-		ABSENT: ["i wanted to go {way}. is it full", "can't go {way}, someone's there"],
-		COLD: ["I'm going {way}. Get out of there.", "I can't go {way}. Clear the road."],
-		PUSHY: ["Clear that fucking road! I'm going {way}!", "I need to go {way}! Move your arses!"],
+		KIND: ["I'm going {way}, right after that car.", "I'll go {way} when that car's through."],
+		NERVOUS: ["There's a car in there. I need to go {way}.", "I can't go {way} yet, there's a car."],
+		ABSENT: ["i'm going {way}, after that one", "can't go {way}, there's a car in there"],
+		COLD: ["I'm going {way}, once that car moves.", "That car's slow. I need to go {way}."],
+		PUSHY: ["Drive, you idiot! I need to go {way}!", "That fucking car! I'm going {way}!"],
 	},
 	"thanks": {
 		KIND: ["Thank you!", "Thanks, that's kind!"],

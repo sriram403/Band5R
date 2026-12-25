@@ -75,7 +75,7 @@ func run(pt: PlayTest) -> void:
 		await pt.tap(KEY_ESCAPE)
 	await pt.wait(0.3)
 	pt.check(boot.menu == "pause" and not "Save game" in boot._menu_items(), "no free save in the pause menu")
-	pt.check(boot.overlay._saving().contains("1 Memory Rose and 0 petals"), "it says what you have: %s" % boot.overlay._saving())
+	pt.check(boot.overlay._saving().contains("1 save left, 3 more petals"), "it says what you have: %s" % boot.overlay._saving())
 	await pt.shot("l11_pause")
 	var van := c.global_position
 	var feet := pt.p2().global_position

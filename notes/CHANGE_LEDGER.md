@@ -1,5 +1,18 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Drivers who shouted at nobody, and the pause page, 2026-12-25 (the user after playing, 19.27 to 19.40)
+- The hidden truck (Lorry, PARKED or DONE) stood in the list of cars on the lane 6 m from the side road "works": Turning.gap() was never free, every car stood 12 s before its turning and said "Let me in" / "Somebody stop" with a player beside it. Lorry.off_road() now says so.
+- RoadTalk "get off the road" was measured from the car and reached a metre onto the grass: now only on the tarmac (ROAD_HALF), and not to somebody past the turning he takes (TrafficCar._turns_before; _look skips them as well).
+- CarTalk says "gap" only while a car really is coming; the lines for "gap" and "taken" now name the car, so nobody on foot feels meant.
+- Pause page: "1 save left", "1 more petal for the next save", with the flowers. Before: three sentences, then "1 rose, 2 of 3 petals" ("almost there but not clear").
+- l11_roses expects the new words (reason: the user's wish).
+- Tests: r7_beside (new: truck and car, both ways, a player on six spots at a side road; KNOT_GAME=1). r6_save (new: the user's own save, R6_SAVE = a copy). Before the fix r7 failed at every spot with 11.4 s of waiting, r6 with 12 s; after: 0 s and 1 s.
+- CarTalk never says "something" any more ("Get something out of my way" to a player standing by a sign): the player first, else only what it can name; it looks as far as the car brakes for.
+- Results: r7 0 failures: car and truck at works, the car also at fields; r6 0 failures; l11_roses, t1_say, t1_road 0 failures.
+- `lorry` (the bare road) fails 7 checks, the SAME 7 with this change taken out: it was not run since the truck comes from behind (Dec 24) and still expects the old one that waits in its track. Whether the truck's own scene still plays right is OPEN (notes/TODO.md).
+- Could break: who a driver brakes for near his turning; the truck's own story.
+- NOT tested: the other side roads, online.
+
 ## Jammed junctions in the game, 2026-12-25 (the user's words: polish/04, 18.15 to 18.30)
 - KnotEvents.gd: where and when. MUST: "fields" (easy, P1 on the way to P2), "birch" (medium, both), "gate" (medium, the way into the windmill's area). MAY: two of hill, orchard, ditch on the way, the others by chance later; help, drive round on the grass, or wait 75 s and the drivers do it themselves. Nothing past the windmill.
 - All that are due stand AT ONCE, set up unseen as soon as the story leads there (fields from the start; the rest once fields is solved), far ones asleep. Traffic.jams = all, Traffic.jam = the one nearest to a player (hand signs, talk). Before the review one had to be over before the next could form: a jam driven round kept the gate from ever standing.

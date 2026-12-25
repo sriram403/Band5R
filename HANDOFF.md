@@ -1,3 +1,7 @@
+# LIVE STATUS Dec 25, 19.50 IST. After the user's first play with the jammed junctions: drivers no longer wait for, or shout at, nobody; new pause page. Local commits, NOT pushed (ask).
+They had pressed Continue: an old save near P2's house, past the first jam. The first jam is seen with New game.
+Details: "Drivers who shouted at nobody" in notes/CHANGE_LEDGER.md. NEXT: they play from New game. Still asked: must BOTH players have a job at the medium ones?
+
 # LIVE STATUS Dec 25, 19.16 IST. Jammed junctions are in the main game up to the windmill. Local commits, NOT pushed (ask).
 P1 must solve an easy one on the way to P2; both meet two medium ones on the longer road to the windmill (the second shuts the way in); two optional ones between them. 33 variants. F1, Puzzles, "Jammed junction" jumps to one.
 How it works, tests, open points: "Jammed junctions in the game" in notes/CHANGE_LEDGER.md.

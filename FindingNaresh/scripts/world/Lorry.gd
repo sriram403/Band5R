@@ -499,5 +499,11 @@ static func _timber(root: Node3D, c: Curve3D, len: float) -> void:
 	root.add_child(hull)
 
 
+## Waiting in its own track, or home in the other one: not on the lane. It counted as standing in the side road's mouth, so
+## everybody who wanted in there waited for nothing and shouted at nobody (the user, 2026-12-25).
+func off_road() -> bool:
+	return phase == Phase.PARKED or phase == Phase.DONE or super()
+
+
 func _can_steer() -> bool:
 	return false                     # it drives one drawn way, that is all it can

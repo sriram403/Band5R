@@ -192,7 +192,9 @@ static func why(c: TrafficCar) -> Array:
 	if t != null and absf(c.progress - float(t.i)) < 14.0:
 		if _van_on_way(c, t, true):
 			return ["other", "your van", ""]
-		return ["gap" if t.lets_in(c) else "taken", "", _way(c, t)]
+		if not t.lets_in(c):
+			return ["taken", "", _way(c, t)]
+		return [] if t.gap(c, c.direction, false, 5.0) else ["gap", "", _way(c, t)]      # only with somebody really coming
 	return []
 
 
@@ -201,12 +203,17 @@ static func _way(c: TrafficCar, t: Turning) -> String:
 
 
 static func _by_whom(c: TrafficCar) -> Array:
-	for n in c._in_the_way(true):
+	var says := []
+	var there := c._in_the_way(true)
+	if c._turn < 0.0:                    # what he brakes for (_drive_spur looks a little further than _in_the_way)
+		there.append_array(c._hits(c._probe_pose(3.5), Vector3(c.half_width * 2.0, 1.1, 3.5), false))
+	for n in there:
+		if n is PlayerRig:
+			return in_way(n)             # whatever else stands there too
 		var o := n as TrafficCar
-		if o != null and o.spur == TrafficCar.Spur.AWAY and not o.visible:
-			continue
-		return in_way(n)
-	return ["other", "something", ""]
+		if says.is_empty() and name_of(n) != "something" and not (o != null and o.spur == TrafficCar.Spur.AWAY and not o.visible):
+			says = in_way(n)
+	return says                          # nothing he could name: "get something out of my way" helps nobody
 
 
 static func in_way(n: Node3D) -> Array:

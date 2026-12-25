@@ -1169,7 +1169,7 @@ func _look(left_m: float) -> void:
 	for w: Array in DriverMood.people(self):      # the players and Naresh, on foot
 		var p := w[0] as Node3D
 		var i := int(w[1])
-		if Spite.ignores(self, p):
+		if Spite.ignores(self, p) or _turns_before(p):
 			continue
 		_consider(p, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (p.global_position - route.point(i)).dot(_along(i)),
 			_lat_of(p.global_position, i), 0.4, 0.4, 0.0, 3.5)
@@ -1190,6 +1190,20 @@ func _look(left_m: float) -> void:
 		_goal = _corner_cut() + Spite.weave(self)
 		if reply != null:
 			_goal = reply.side(_goal)
+
+
+## Somebody on foot past its turning and clear of the way in: it never gets there, so they are none of its business.
+func _turns_before(p: Node3D) -> bool:
+	var t := _mouth()
+	if t == null or _turn_at < 0.0:
+		return false
+	var at := p.global_position
+	if (float(route.nearest(at.x, at.z)["index"]) - _turn_at) * float(direction) * Route.SAMPLE_SPACING < body_half:
+		return false
+	for q in t.line(direction, true):
+		if Vector2(q.x - at.x, q.z - at.z).length() < half_width + 0.8:
+			return false
+	return true
 
 
 ## Is this thing in the strip it drives in, or wants to? Keeps the most pressing.
