@@ -13,6 +13,7 @@ var player: PlayerRig
 var draw_t := 0.0                ## s of E held towards drawing the new bit
 var cursor := Vector2(0.5, 0.5)  ## 0..1 on the plan
 var _seen := -1
+var _keys_of := -1               ## whose key names are drawn: they change with the player's device
 
 const DRAW_S := 3.0
 const INK := Color(0.28, 0.28, 0.38)
@@ -27,8 +28,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible and maze != null and (maze.plan_changed != _seen or draw_t > 0.0):
+	var kind: int = player.dev.kind if player != null and player.dev != null else -1
+	if visible and maze != null and (maze.plan_changed != _seen or draw_t > 0.0 or kind != _keys_of):
 		_seen = maze.plan_changed
+		_keys_of = kind
 		queue_redraw()
 
 
