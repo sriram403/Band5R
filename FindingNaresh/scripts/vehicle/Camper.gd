@@ -2389,7 +2389,7 @@ func window_fog(role: String) -> float:
 func _fail_start(why: String) -> void:
 	Sfx.play3d("latch", global_position, -4.0)
 	start_fail = why
-	start_fail_t = 4.0
+	start_fail_t = maxf(4.0, why.length() * 0.05)      # long enough to read
 
 
 ## 1.0 normally; fades toward 0.4 as the engine runs past HOT_DERATE.
