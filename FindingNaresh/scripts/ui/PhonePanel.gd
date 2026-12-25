@@ -6,6 +6,9 @@ extends Control
 ## Side-by-Side Review, and Recent Photo Gallery).
 ## Sized from the player's own viewport so it fits solo (1600x900) and
 ## side-by-side split-screen (800x900) with zero overlap over HUD banners.
+## In a low, wide view (one player above the other, 1600x449) it is held on its side at the right: as high as the
+## view, the middle and left free for the road. Camera: the bright middle is exactly what the photo will show.
+## No words under 13 (21 px on the 2560x1440 screen).
 
 const APP_NAME := "Baat"               ## our own chat app ("a talk")
 const APPS := ["chat", "van", "camera", "photos"]
@@ -38,6 +41,10 @@ var _footer: Label
 var _clock_lbl: Label
 var _head: HBoxContainer
 var _page: Control                    ## home screen and van page
+var _bar_col: VBoxContainer
+var _status: HBoxContainer
+var least_px := 99                    ## the smallest words drawn on the home and van pages (tests)
+var _flat := false                    ## laid out on its side (low view)
 var _live := ""                       ## the chat on screen, and how many of its texts are out
 var _live_n := 0
 var _typing := 0.0
@@ -147,12 +154,15 @@ func _build_handset() -> void:
 	bar.add_theme_stylebox_override("panel", bar_style)
 	column.add_child(bar)
 	var bar_col := VBoxContainer.new()
+	_bar_col = bar_col
 	bar_col.add_theme_constant_override("separation", 5)
 	bar.add_child(bar_col)
 	var status := HBoxContainer.new()
+	status.add_theme_constant_override("separation", 14)
+	_status = status
 	status.custom_minimum_size.y = 20
 	bar_col.add_child(status)
-	_clock_lbl = _label("", 13, Color.WHITE)
+	_clock_lbl = _label("", 14, Color.WHITE)
 	_clock_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.add_child(_clock_lbl)
 	_batt_pill = PanelContainer.new()
@@ -169,7 +179,7 @@ func _build_handset() -> void:
 	_batt_fill = ColorRect.new()
 	_batt_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	b_back.add_child(_batt_fill)
-	_batt_lbl = _label("16%", 12, Color.WHITE)
+	_batt_lbl = _label("16%", 13, Color.WHITE)
 	b_row.add_child(_batt_lbl)
 	_head = HBoxContainer.new()
 	_head.add_theme_constant_override("separation", 9)
@@ -241,7 +251,7 @@ func _build_handset() -> void:
 	foot_pad.add_theme_constant_override("margin_top", 5)
 	foot_pad.add_theme_constant_override("margin_bottom", 9)
 	column.add_child(foot_pad)
-	_footer = _label("", 13, Color(0.25, 0.25, 0.25))
+	_footer = _label("", 14, Color(0.25, 0.25, 0.25))
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	foot_pad.add_child(_footer)
@@ -368,16 +378,17 @@ func _bubble(m: Dictionary, mine: bool, text: String, width: float, photo: Textu
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.custom_minimum_size = Vector2(width, width * 0.72)
 		inner.add_child(pic)
-	var body := _label(text, 14, Color.WHITE if mine else INK)
+	var px := _px(15, 18)
+	var body := _label(text, px, Color.WHITE if mine else INK)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var need := body.get_theme_default_font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 4.0
+	var need := body.get_theme_default_font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 4.0
 	body.custom_minimum_size.x = clampf(need, 62.0, width) if photo == null else width
 	inner.add_child(body)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_END
 	foot.add_theme_constant_override("separation", 4)
 	inner.add_child(foot)
-	foot.add_child(_label(clock_text(float(m["at"])) if m.has("at") else "", 11, Color(0.75, 0.75, 0.75) if mine else Color(0.45, 0.45, 0.45)))
+	foot.add_child(_label(clock_text(float(m["at"])) if m.has("at") else "", _px(13, 14), Color(0.75, 0.75, 0.75) if mine else Color(0.45, 0.45, 0.45)))
 	if mine:
 		var col := Color.WHITE if m.get("seen", false) else Color(0.55, 0.55, 0.55)
 		var ticks := Control.new()
@@ -396,7 +407,7 @@ func _chip(text: String) -> Control:
 	st.content_margin_right = 10
 	chip.add_theme_stylebox_override("panel", st)
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	chip.add_child(_label(text, 11, Color(0.4, 0.4, 0.4)))
+	chip.add_child(_label(text, 13, Color(0.4, 0.4, 0.4)))
 	return chip
 
 
@@ -475,27 +486,29 @@ func _update_chat(story: Story, w: float, delta: float) -> void:
 	names.add_theme_constant_override("separation", -3)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_head.add_child(names)
-	var nm := _label(contact if contact != "" else APP_NAME, 16, Color.WHITE)
+	var nm := _label(contact if contact != "" else APP_NAME, _px(17, 18), Color.WHITE)
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(nm)
 	var last_at := float(talk[_live_n - 1][0]["at"]) if _live_n > 0 else 0.0
-	names.add_child(_label("typing..." if typing else ("last seen %s" % clock_text(last_at) if _live_n > 0 else ""), 11, Color(0.75, 0.75, 0.75)))
+	names.add_child(_label("typing..." if typing else ("last seen %s" % clock_text(last_at) if _live_n > 0 else ""), 13, Color(0.75, 0.75, 0.75)))
 	for c in contacts(story, who):
 		if c != contact:
 			_head.add_child(_face(24.0, unseen(story, who, c) > 0))
 
 	_clear(_thread)
 	_thread.add_child(_chip("Today"))
+	var most := w - 96.0 if not _flat else w * 0.74
 	for e in talk.slice(first, last):
-		_thread.add_child(_bubble(e[0], e[1], story.message_body(e[0]), w - 96.0, story.photo_texture if e[0].get("photo", false) else null))
+		_thread.add_child(_bubble(e[0], e[1], story.message_body(e[0]), minf(most, 280.0) if _flat and e[0].get("photo", false) else most, story.photo_texture if e[0].get("photo", false) else null))
 	if typing and last == _live_n:
-		_thread.add_child(_bubble({}, false, ". . .", w - 96.0))
+		_thread.add_child(_bubble({}, false, ". . .", most))
 
 
 # --- the home screen and the van page ----------------------------------------------
 
 func _text(at: Vector2, text: String, px: int, color: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	least_px = mini(least_px, px)
 	_page.draw_string(get_theme_default_font(), at, text, align, width, px, color)
 
 
@@ -511,22 +524,32 @@ func _draw_page() -> void:
 	if player.phone_mode == "van":
 		_draw_van(s)
 		return
-	_text(Vector2(0, s.y * 0.17), _clock_lbl.text, 44, INK, s.x, HORIZONTAL_ALIGNMENT_CENTER)
+	# one list, as Down walks it; the clock over it, or left of it when the phone lies on its side
+	var top := 10.0
+	var x := 12.0
+	if _flat:
+		x = s.x * 0.38
+		_text(Vector2(0, s.y * 0.5 + 20.0), _clock_lbl.text, 58, INK, x, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		var base := maxf(46.0, s.y * 0.13)
+		top = base + 18.0
+		_text(Vector2(0, base), _clock_lbl.text, 44, INK, s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var n := unseen(story, player.index)
-	var side := minf(78.0, s.y * 0.23)
+	var each := (s.y - top) / APPS.size()
+	var px := _px(20, 24)
 	for i in APPS.size():
-		var c := Vector2(s.x * (0.29 if i % 2 == 0 else 0.71), s.y * (0.40 if i < 2 else 0.77))
-		var r := Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+		var r := Rect2(x, top + each * i, s.x - x - 12.0, each - 8.0)
 		var usable: bool = i < 2 or (player.can_use_camera() if APPS[i] == "camera" else not player.photo_gallery.is_empty())
-		if i == player.phone_pick:
-			_round(r.grow(6), Color(0, 0, 0, 0), 23, 3, INK)
-		_round(r, Color(0.16, 0.16, 0.16) if usable else Color(0.66, 0.66, 0.66), 18)
+		_round(r, Color.WHITE if usable else Color(0.80, 0.80, 0.80), 12, 4 if i == player.phone_pick else 0, INK)
+		var side := minf(r.size.y - 14.0, 64.0)
+		var c := Vector2(r.position.x + 12.0 + side * 0.5, r.get_center().y)
+		_round(Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side), Color(0.16, 0.16, 0.16) if usable else Color(0.58, 0.58, 0.58), int(side * 0.23))
 		_icon(APPS[i], c, side / 78.0, Color.WHITE)
-		_text(Vector2(c.x - 60, r.end.y + 21), APP_LABELS[i], 13, INK if usable else Color(0.5, 0.5, 0.5), 120, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(c.x + side * 0.5 + 16.0, c.y + px * 0.36), APP_LABELS[i], px, INK if usable else Color(0.42, 0.42, 0.42))
 		if APPS[i] == "chat" and n > 0:
-			var b := Vector2(r.end.x - 4, r.position.y + 4)
-			_page.draw_circle(b, 11, RED, true, -1.0, true)
-			_text(b + Vector2(-11, 5), str(n), 13, Color.WHITE, 22, HORIZONTAL_ALIGNMENT_CENTER)
+			var b := Vector2(r.end.x - 28.0, c.y)
+			_page.draw_circle(b, 14, RED, true, -1.0, true)
+			_text(b + Vector2(-14, 6), str(n), 16, Color.WHITE, 28, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _icon(id: String, c: Vector2, k: float, col: Color) -> void:
@@ -573,6 +596,11 @@ func _draw_van(s: Vector2) -> void:
 	var h := s.y * 0.50
 	var w := h * 0.52
 	var c := Vector2(s.x * 0.5, s.y * 0.30)
+	if _flat:                      # the van on the left, the doors beside it
+		h = s.y * 0.84
+		w = h * 0.52
+		c = Vector2(s.x * 0.22, s.y * 0.5)
+	var px := _px(15, 19)
 	_round(Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)), Color.WHITE, 14, 3, INK)
 	_round(Rect2(c + Vector2(-w * 0.38, -h * 0.40), Vector2(w * 0.76, h * 0.13)), Color(0.45, 0.45, 0.45), 5)
 	_round(Rect2(c + Vector2(-w * 0.36, -h * 0.02), Vector2(w * 0.72, h * 0.44)), Color(0.86, 0.86, 0.86), 6)
@@ -582,10 +610,13 @@ func _draw_van(s: Vector2) -> void:
 		_page.draw_line(c + Vector2(side * w * 0.5, -h * 0.24), c + Vector2(side * w * 0.5, -h * 0.05), INK, 7.0)
 		_padlock(c + Vector2(side * (w * 0.5 + 28), -h * 0.17), locked, INK if locked else Color(0.55, 0.55, 0.55))
 		var r := Rect2(12, s.y * (0.61 if i == 0 else 0.80), s.x - 24, s.y * 0.165)
+		if _flat:
+			var x := s.x * 0.44
+			r = Rect2(x, s.y * (0.16 if i == 0 else 0.54), s.x - x - 14.0, s.y * 0.30)
 		_round(r, Color.WHITE, 10, 3 if i == player.phone_pick else 0, INK)
 		var y := r.get_center().y + 5
-		_text(Vector2(r.position.x + 13, y), "Driver's door" if i == 0 else "Passenger door", 14, INK)
-		_text(Vector2(r.end.x - 150, y), "Locked" if locked else "Shut", 14, INK if locked else Color(0.45, 0.45, 0.45), 100, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(r.position.x + 13, y), "Driver's door" if i == 0 else "Passenger door", px, INK)
+		_text(Vector2(r.end.x - 150, y), "Locked" if locked else "Shut", px, INK if locked else Color(0.45, 0.45, 0.45), 100, HORIZONTAL_ALIGNMENT_RIGHT)
 		_padlock(Vector2(r.end.x - 26, r.get_center().y - 2), locked, INK if locked else Color(0.55, 0.55, 0.55))
 
 
@@ -679,7 +710,7 @@ func _build_viewfinder() -> void:
 	var tlbl := Label.new()
 	tlbl.text = "NARESH'S PHOTO"
 	tlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tlbl.add_theme_font_size_override("font_size", 11)
+	tlbl.add_theme_font_size_override("font_size", 13)
 	tlbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 	tv.add_child(tlbl)
 	_vf_thumb_pic = TextureRect.new()
@@ -710,13 +741,39 @@ func _vf_top_y() -> float:
 	return minf(top_y, size.y - 320.0)
 
 
+## The camera in a low view: the part of it that the photo takes (PhotoCamera: the whole height, 4 to 3).
+func picture_frame() -> Rect2:
+	if not _viewfinder.visible or size.y >= LOW:
+		return Rect2()
+	var w := size.y * 4.0 / 3.0
+	return Rect2((size.x - w) * 0.5, 0, w, size.y)
+
+
+## Where the phone begins, for all that stands left of it; INF when nothing is in the way.
+func left_edge() -> float:
+	var up: Array = [_phone] if size.y >= LOW else [_phone, _zoom_panel, _review_panel, _gallery_panel]
+	for c: Control in up:
+		if c.visible:
+			return c.position.x
+	return INF
+
+
 func _draw_viewfinder() -> void:
+	if size.y < LOW:
+		var f := picture_frame()
+		for side: Rect2 in [Rect2(0, 0, f.position.x, size.y), Rect2(f.end.x, 0, size.x - f.end.x, size.y)]:
+			_viewfinder.draw_rect(side, Color(0, 0, 0, 0.45))
+		_draw_marks(f.grow(-10.0))
+		return
 	var inset_x := 28.0
 	var top_y := _vf_top_y()
 	var bot_y := size.y - 112.0
 	if bot_y <= top_y + 120.0:
 		return
-	var r := Rect2(inset_x, top_y, size.x - inset_x * 2.0, bot_y - top_y)
+	_draw_marks(Rect2(inset_x, top_y, size.x - inset_x * 2.0, bot_y - top_y))
+
+
+func _draw_marks(r: Rect2) -> void:
 	var arm := 34.0
 	var shadow := Color(0, 0, 0, 0.55)
 	var white := Color(1, 1, 1, 0.92)
@@ -876,6 +933,43 @@ func _safe_top_y() -> float:
 	return minf(top_y, size.y - 390.0)
 
 
+const LOW := 600.0
+
+func _px(upright: int, flat: int) -> int:
+	return flat if _flat else upright
+
+
+## The room a page may fill: under the notes, over the hints; in a low view all of its height, at the right edge.
+func _room(least: float) -> Rect2:
+	if size.y < LOW:
+		return Rect2(16, 10, size.x - 32, size.y - 20)
+	var top_y := _safe_top_y()
+	return Rect2(18, top_y, size.x - 36, maxf(least, size.y - top_y - 116.0))
+
+
+func _put(panel: Control, at: Rect2, want: Vector2) -> void:
+	panel.size = want
+	panel.position = Vector2(at.end.x - want.x if size.y < LOW else at.get_center().x - want.x * 0.5, at.get_center().y - want.y * 0.5)
+
+
+## Turned over (the view became low, or high again): the page's header stands beside the clock, or under it.
+func _turn() -> void:
+	var flat := size.y < LOW
+	if flat != _flat:
+		_flat = flat
+		_built_sig = ""
+		_head.get_parent().remove_child(_head)
+		if flat:
+			_status.add_child(_head)
+			_status.move_child(_head, 0)
+		else:
+			_bar_col.add_child(_head)
+	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_clock_lbl.size_flags_horizontal = Control.SIZE_SHRINK_END if flat and _head.visible else Control.SIZE_EXPAND_FILL
+	_clock_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_batt_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
@@ -927,13 +1021,14 @@ func _keys(pairs: Array) -> String:
 
 
 func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
-	var top_y := _safe_top_y()
-	var bot_margin := 114.0
-	var avail_h := maxf(300.0, size.y - top_y - bot_margin)
-	var h := clampf(avail_h, 300.0, 565.0)
-	var w := clampf(h * 0.60, 290.0, minf(360.0, size.x - 36.0))
+	var at := _room(300.0)
+	var h := clampf(at.size.y, 300.0, 576.0)
+	var w := clampf(h * 0.60, 290.0, minf(346.0, size.x - 36.0))
+	if size.y < LOW:
+		h = at.size.y
+		w = minf(h * 1.45, size.x * 0.42)
 	_phone.size = Vector2(w, h)
-	_phone.position = Vector2(size.x - w - maxf(20.0, size.x * 0.03), 60.0 if Plant.on("p8_phone_overlap") else (top_y + (avail_h - h) * 0.5))
+	_phone.position = Vector2(size.x - w - (16.0 if size.y < LOW else maxf(12.0, size.x * 0.03 - 12.0)), 60.0 if Plant.on("p8_phone_overlap") else at.get_center().y - h * 0.5)
 
 	_batt_fill.anchor_right = clampf(player.phone_battery, 0.0, 1.0)
 	_batt_fill.offset_right = 0
@@ -949,6 +1044,7 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 	_page.visible = not dead and not chat
 	_dead_box.visible = dead
 	_head.visible = not dead and player.phone_mode != "home"
+	_turn()
 	var glass := _screen_glass_dark if dead else _screen_glass_light
 	if _screen_panel.get_theme_stylebox("panel") != glass:
 		_screen_panel.add_theme_stylebox_override("panel", glass)
@@ -993,15 +1089,14 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 
 
 func _update_zoom(delta: float, story: Story) -> void:
-	var top_y := _safe_top_y()
-	var avail_h := maxf(320.0, size.y - top_y - 116.0)
+	var at := _room(320.0)
+	var avail_h := at.size.y
 	var max_w := clampf(size.x * 0.78, 380.0, 820.0)
 	var pic_w := minf(max_w - 28.0, (avail_h - 86.0) * (4.0 / 3.0))
 	var pic_h := pic_w * 0.75
 	var pw := pic_w + 28.0
 	var ph := pic_h + 86.0
-	_zoom_panel.size = Vector2(pw, ph)
-	_zoom_panel.position = Vector2((size.x - pw) * 0.5, top_y + (avail_h - ph) * 0.5)
+	_put(_zoom_panel, at, Vector2(pw, ph))
 
 	_disp_zoom = lerpf(_disp_zoom, player.phone_zoom, 1.0 - exp(-delta * 14.0))
 	if absf(_disp_zoom - player.phone_zoom) < 0.005:
@@ -1040,6 +1135,9 @@ func _update_viewfinder(story: Story, batt_pct: int) -> void:
 	var bh := _vf_batt_box.get_combined_minimum_size().y
 	_vf_batt_box.size = Vector2(bw, bh)
 	_vf_batt_box.position = Vector2(size.x - inset_x - bw - 12.0, top_y + 12.0)
+	var frame := picture_frame()
+	if frame.has_area():
+		_vf_batt_box.position = Vector2(size.x - bw - 14.0, 14.0)
 
 	# Bottom-center footer pill
 	_vf_footer_lbl.text = _keys(["phone_ok", "Snap photo", "phone_back", "Back"])
@@ -1048,6 +1146,8 @@ func _update_viewfinder(story: Story, batt_pct: int) -> void:
 	var fh := _vf_footer_box.get_combined_minimum_size().y
 	_vf_footer_box.size = Vector2(fw, fh)
 	_vf_footer_box.position = Vector2((size.x - fw) * 0.5, bot_y - fh - 10.0)
+	if frame.has_area():
+		_vf_footer_box.position = Vector2(size.x - fw - 14.0, size.y - fh - 14.0)
 
 	# Bottom-left reference thumbnail of Naresh's photo (above footer)
 	var show_ref := story.photo_texture != null and (player.has_story_photo(story) or player.is_photo_puzzle_active())
@@ -1055,20 +1155,25 @@ func _update_viewfinder(story: Story, batt_pct: int) -> void:
 	if show_ref:
 		_vf_thumb_pic.texture = story.photo_texture
 		var tw := 172.0 if size.x < 1050.0 else 216.0
-		var th := tw * 0.75 + 28.0
+		if frame.has_area():                 # beside the picture, large enough to compare
+			tw = minf(420.0, frame.position.x - 28.0)
+		var th := tw * 0.75 + 30.0
 		_vf_thumb_box.size = Vector2(tw, th)
 		_vf_thumb_box.position = Vector2(inset_x + 14.0, _vf_footer_box.position.y - th - 10.0)
+		if frame.has_area():
+			_vf_thumb_box.position = Vector2(14.0, size.y - th - 14.0)
 
 
 func _update_review(story: Story) -> void:
-	var top_y := _safe_top_y()
-	var avail_h := maxf(300.0, size.y - top_y - 116.0)
+	var at := _room(300.0)
+	var avail_h := at.size.y
 	var pw := clampf(size.x * 0.92, 500.0, 1040.0)
+	if size.y < LOW:                      # as wide as two pictures of that height
+		pw = (avail_h - 104.0) / 0.75 * 2.0 + 42.0
 	var single_w := (pw - 42.0) * 0.5
 	var single_h := minf(single_w * 0.75, avail_h - 104.0)
 	var ph := single_h + 96.0
-	_review_panel.size = Vector2(pw, ph)
-	_review_panel.position = Vector2((size.x - pw) * 0.5, top_y + (avail_h - ph) * 0.5)
+	_put(_review_panel, at, Vector2(pw, ph))
 
 	_review_yours.texture = player.phone_review_tex
 	_review_naresh.texture = story.photo_texture
@@ -1087,15 +1192,14 @@ func _update_gallery() -> void:
 	if player.photo_gallery.is_empty():
 		player.phone_mode = "home"
 		return
-	var top_y := _safe_top_y()
-	var avail_h := maxf(320.0, size.y - top_y - 116.0)
+	var at := _room(320.0)
+	var avail_h := at.size.y
 	var max_w := clampf(size.x * 0.78, 380.0, 820.0)
 	var pic_w := minf(max_w - 28.0, (avail_h - 86.0) * (4.0 / 3.0))
 	var pic_h := pic_w * 0.75
 	var pw := pic_w + 28.0
 	var ph := pic_h + 86.0
-	_gallery_panel.size = Vector2(pw, ph)
-	_gallery_panel.position = Vector2((size.x - pw) * 0.5, top_y + (avail_h - ph) * 0.5)
+	_put(_gallery_panel, at, Vector2(pw, ph))
 
 	var idx := clampi(player.gallery_index, 0, player.photo_gallery.size() - 1)
 	_gallery_pic.texture = player.photo_gallery[idx]

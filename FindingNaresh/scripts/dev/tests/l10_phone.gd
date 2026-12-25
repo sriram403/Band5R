@@ -85,7 +85,7 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	for k: Key in [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_UP, KEY_DOWN]:
 		await _tap(k)
 		marks.append(p.phone_pick)
-	pt.check(marks == [2, 1, 3, 0, 3, 0], "Up and Down walk all four apps, round and round: %s" % [marks])
+	pt.check(marks == [1, 2, 3, 0, 3, 0], "Up and Down walk all four apps, round and round: %s" % [marks])
 	await _tap(KEY_ESCAPE)
 	pt.check(not p.phone_open and not pt.boot.paused, "Escape on the home page puts it away too, no pause menu")
 	await _tap(KEY_UP)
@@ -114,6 +114,7 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	# camera and photos
 	st.flags["photo_spot"] = true
 	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	pt.check(p.phone_mode == "camera", "Enter opens the camera")
 	var n := p.photo_gallery.size()
@@ -123,7 +124,6 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	pt.check(p.photo_gallery.size() == n + 1, "Enter takes the photo")
 	await pt.shot("l10_phone_camera")
 	await _tap(KEY_ESCAPE)
-	await _tap(KEY_DOWN)
 	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	pt.check(p.phone_mode == "gallery", "Escape leaves the camera, the photos open beside it")
@@ -149,6 +149,11 @@ func _pad(p: PlayerRig, q: PlayerRig) -> void:
 	var c := pt.camper()
 	await _pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	pt.check(q.phone_open and q.phone_mode == "home" and q.phone_pick == 0, "pad: D-Right takes it out, the mark stays on the first app (%d)" % q.phone_pick)
+	var marks := []
+	for b: JoyButton in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		await _pad_tap(b)
+		marks.append(q.phone_pick)
+	pt.check(marks == [1, 2, 3, 0, 3, 0], "pad: the D-pad walks the list, round and round: %s" % [marks])
 	await _pad_tap(JOY_BUTTON_A)
 	pt.check(q.phone_mode == "messages" and absf(q.velocity.y) < 0.5, "pad: A opens the chat, no jump (%.1f m/s up)" % q.velocity.y)
 	await _pad_tap(JOY_BUTTON_B)
@@ -189,7 +194,7 @@ func _prank(p: PlayerRig, q: PlayerRig) -> void:
 	q.enter_seat(c, c.seat_nodes["passenger"], "passenger")
 	await pt.wait(0.3)
 	var b0 := locks.blinks
-	for k: Key in [KEY_P, KEY_DOWN, KEY_DOWN, KEY_ENTER, KEY_DOWN, KEY_ENTER]:
+	for k: Key in [KEY_P, KEY_DOWN, KEY_ENTER, KEY_DOWN, KEY_ENTER]:
 		await _tap(k)
 	pt.check(p.phone_mode == "van" and locks.locked["passenger"] and not locks.locked["driver"], "P1 locks the passenger's door by arrows and Enter")
 	await pt.wait(0.6)

@@ -208,7 +208,8 @@ func _sides() -> void:
 		return
 	var scr := get_viewport_rect().size
 	_text("Who plays with what?", Vector2(72, 56), 44, PALE, true)
-	var over: bool = boot.split.vertical      # one view above the other (F2)
+	# one view above the other: as it is now, or, with one view up (before a game, one keyboard), as it will be
+	var over: bool = (boot.layout if boot.layout != Boot.Layout.SOLO else boot._split_layout()) == Boot.Layout.STACKED
 	var halves := ["top half", "bottom half"] if over else ["left half", "right half"]
 	_text("Press left or right on your own keyboard or controller. " + ("Left is Player 1, the top half. Right is Player 2, the bottom half." if over
 		else "The left half is Player 1, the right half Player 2."),

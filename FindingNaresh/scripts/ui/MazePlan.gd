@@ -105,7 +105,7 @@ func _draw() -> void:
 	for k in pm:
 		var pos := _to_screen(maze.plan_uv(maze.cell_pos(pm[k])))
 		draw_circle(pos, w * 2.0, Color(0.60, 0.12, 0.10))
-		draw_string(font, pos + Vector2(6, 4), String(BarnMaze.PLAN_NAMES[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(maxf(11.0, r.size.x / 48.0)), Color(0.55, 0.12, 0.10))
+		draw_string(font, pos + Vector2(6, 4), String(BarnMaze.PLAN_NAMES[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(maxf(13.0, r.size.x / 48.0)), Color(0.55, 0.12, 0.10))
 	# the way in, the chest
 	var inp := _to_screen(maze.plan_uv(maze.gate_spot()))
 	draw_string(font, inp + Vector2(-14, -2), "in", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
@@ -123,7 +123,10 @@ func _draw() -> void:
 	var g := func(a: String) -> String: return player.dev.glyph(a) if player != null and player.dev != null else a
 	var line := ("[hold %s] draw in what they found (%d new)" % [g.call("interact"), n_new]) if n_new > 0 else "nothing new to draw yet"
 	line += "     [%s] pencil a cross     [%s] rub it out     [%s] put it away" % [g.call("map_place"), g.call("map_remove"), g.call("map")]
-	draw_string(font, Vector2(r.position.x, r.end.y + 22), line, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 15, Color(1, 1, 1, 0.9))
+	if size.y < 600.0:      # a low, wide view: beside the sheet, one under the other
+		draw_multiline_string(font, Vector2(r.end.x + 24, r.position.y + 30), "\n".join(line.split("     ", false)), HORIZONTAL_ALIGNMENT_LEFT, size.x - r.end.x - 40.0, 16, -1, Color(1, 1, 1, 0.9))
+	else:
+		draw_string(font, Vector2(r.position.x, r.end.y + 22), line, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 15, Color(1, 1, 1, 0.9))
 	if draw_t > 0.0:
 		var bar := Rect2(r.position + Vector2(0, -16), Vector2(r.size.x * clampf(draw_t / DRAW_S, 0.0, 1.0), 6))
 		draw_rect(bar, Color(0.3, 0.3, 0.4, 0.9))

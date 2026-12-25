@@ -250,6 +250,7 @@ func _phone(st: Story) -> void:
 	pt.check(p.phone_mode == "home" and p.phone_pick == 0, "Left: home")
 	# camera
 	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_RIGHT)
 	pt.check(p.phone_mode == "camera", "the camera (%s)" % p.phone_mode)
 	for i in 2:
@@ -268,7 +269,7 @@ func _phone(st: Story) -> void:
 	await _tap(KEY_LEFT)
 	pt.check(p.phone_mode == "home" and p.phone_pick == 2, "Left: home")
 	# van page
-	await _tap(KEY_DOWN)
+	await _tap(KEY_UP)
 	await _tap(KEY_RIGHT)
 	c.door_locks.restore({})
 	await _tap(KEY_DOWN)
@@ -280,6 +281,7 @@ func _phone(st: Story) -> void:
 	pt.check(not c.door_locks.locked["passenger"], "and unlocks it")
 	await _tap(KEY_LEFT)
 	# gallery
+	await _tap(KEY_DOWN)
 	await _tap(KEY_DOWN)
 	await _tap(KEY_RIGHT)
 	await pt.wait(0.2)

@@ -57,10 +57,10 @@ func tick(delta: float) -> void:
 	if not visible:
 		return
 	_read()
-	var k := clampf(get_parent_control().size.y / 640.0, 0.7, 1.0)      # one above the other: half as high
-	scale = Vector2(k, k)
 	size = Vector2(W, H)
-	position = Vector2((get_parent_control().size.x - W * k) * 0.5, get_parent_control().size.y - H * k - 12.0)
+	var view := get_parent_control().size
+	# one above the other the view is low: the card stands beside the car, as large as ever, instead of over it
+	position = Vector2(view.x * 0.5 + (130.0 if view.y < 600.0 else -W * 0.5), view.y - H - 12.0)
 	queue_redraw()
 
 

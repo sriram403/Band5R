@@ -41,7 +41,9 @@ func _init() -> void:
 	material = m
 	color = Color.WHITE
 	visible = false
-	resized.connect(func(): m.set_shader_parameter("size", size))
+	resized.connect(func():
+		m.set_shader_parameter("size", size)
+		_level_place())
 	# the zoom, small at the bottom, like the scale on the ring
 	_level = Label.new()
 	_level.name = "Level"
@@ -50,7 +52,7 @@ func _init() -> void:
 	_level.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# above the HUD's controls line (two lines in a split-screen half): at 18 px up it sat on top of it (#7 job 3,
 	# seen in P2's binocular picture); planted `bino_label_low`: the old place
-	_level.position.y -= 18.0 if Plant.on("bino_label_low") else 130.0   # measured: the line's box is 88 px tall
+	# measured: the line's box is 88 px tall (_level_place)
 	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_level.add_theme_font_size_override("font_size", 18)
 	_level.add_theme_color_override("font_color", Color(0.85, 0.85, 0.8, 0.85))
@@ -59,6 +61,19 @@ func _init() -> void:
 
 
 var _level: Label
+
+
+## In a low, wide view the eyepieces fill the height: the zoom stands to their right.
+func _level_place() -> void:
+	var low := size.y < 600.0
+	_level.set_anchors_preset(Control.PRESET_CENTER if low else Control.PRESET_CENTER_BOTTOM)
+	_level.grow_horizontal = Control.GROW_DIRECTION_END if low else Control.GROW_DIRECTION_BOTH
+	var x := minf(size.x * 0.30, size.y * 0.46) * 1.62 + 24.0 if low else 0.0
+	var y := 60.0 if low else -18.0 if Plant.on("bino_label_low") else -130.0
+	_level.offset_left = x
+	_level.offset_right = x
+	_level.offset_top = y
+	_level.offset_bottom = y
 
 
 ## "6x   Wheel up / down: zoom" under the eyepieces.

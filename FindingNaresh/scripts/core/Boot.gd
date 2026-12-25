@@ -11,7 +11,7 @@ const P2_TINT := Color(0.45, 0.82, 0.98)
 # than it is wide, so it needs a large vertical FOV to give a sane horizontal
 # one; stacked halves are the opposite.
 const FOV_SIDE_BY_SIDE := 78.0
-const FOV_STACKED := 46.0
+const FOV_STACKED := 46.0        # things as large as side by side (529 px a unit there, 556 here), 113 degrees across
 const FOV_SOLO := 62.0
 
 ## SOLO shows only the player the keyboard currently drives, full screen. It is
@@ -157,7 +157,7 @@ func _ready() -> void:
 	story.add_to_group("story")
 	add_child(story)
 	story.setup(self)
-	_set_layout(Layout.SOLO if keyboard_shared() else Layout.SIDE_BY_SIDE)
+	_set_layout(Layout.SOLO if keyboard_shared() else _split_layout())
 	# on its own layer above the players' HUDs, so nothing draws over it
 	var dev_layer := CanvasLayer.new()
 	dev_layer.name = "DevLayer"
@@ -481,7 +481,7 @@ func _on_joy_changed(device: int, connected: bool) -> void:
 		if keyboard_shared():
 			_use_devices(settings.controls)
 			if not keyboard_shared():        # one keyboard for both was chosen: a pad lying about changes nothing
-				_set_layout(Layout.SIDE_BY_SIDE)
+				_set_layout(_split_layout())
 				if pause_note.contains("controller disconnected"):
 					pause_note = "The controller is back."
 		elif settings.controls == 2 and not (devices[0].kind == InputDevice.Kind.PAD and devices[1].kind == InputDevice.Kind.PAD):
@@ -888,6 +888,8 @@ func _in_game() -> void:
 ## A wheel with pedals (core/WheelInput.gd) is an extra on one player's own device: it drives the van and nothing else,
 ## the menus neither.
 const WHEEL_ROW := 16                    ## its row in the Settings menu
+const SPLIT_ROW := 17
+var test_f2_keeps := false              ## test only: F2 is remembered in a test run too
 const WHEEL_SETUP_ROW := 9               ## "Set up the wheel" on its own page
 const WHEEL_RESET_ROW := 10              ## "Back to normal feel"
 const WHEEL_FEEL := {                    ## row on that page: [field of WheelInput.FEEL, one step]
@@ -1312,7 +1314,7 @@ func _sides_done() -> void:
 	sides = null
 	_sides_then = Callable()
 	_use_devices(s.controls, -1, now)
-	_set_layout(Layout.SOLO if keyboard_shared() else Layout.SIDE_BY_SIDE if layout == Layout.SOLO else layout)
+	_set_layout(Layout.SOLO if keyboard_shared() else _split_layout() if layout == Layout.SOLO else layout)
 	Sfx.play_ui("ui_ok")
 	if then.is_valid():
 		menu = "title"
@@ -1572,6 +1574,7 @@ func _settings_rows() -> Array:
 		["Bessi's gears", "Manual" if s.manual_gears else "Automatic"],
 		["Players use", _controls_row()],
 		["Racing wheel", _wheel_value()],
+		["Split screen", GameSettings.SPLIT_NAMES[s.split]],
 		["Back", ""],
 	]
 
@@ -1627,6 +1630,10 @@ func _settings_adjust(row: int, dir: int) -> void:
 			if dir > 0:
 				_open_wheel_page()
 			return
+		SPLIT_ROW:
+			s.split = 1 - s.split
+			if layout != Layout.SOLO and not has_node("NetCoop"):
+				_set_layout(_split_layout())
 		_:
 			return
 	Sfx.play_ui("ui_move")
@@ -1881,6 +1888,11 @@ func _input(event: InputEvent) -> void:
 					_set_layout(layout)
 			KEY_F2:
 				_set_layout((layout + 1) % 3)
+				if layout != Layout.SOLO and (not testing or test_f2_keeps):      # the Settings row "Split screen" says the same
+					settings.split = 1 if layout == Layout.STACKED else 0
+					settings.save()
+					if menu == "settings":
+						_refresh_overlay()
 			KEY_F11:
 				var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -2068,6 +2080,11 @@ func _toggle_pause() -> void:
 
 func _show_pause() -> void:
 	_refresh_overlay()
+
+
+## How the players want the screen shared (Settings, F2).
+func _split_layout() -> int:
+	return Layout.STACKED if settings.split == 1 else Layout.SIDE_BY_SIDE
 
 
 func _set_layout(l: int) -> void:

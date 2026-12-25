@@ -1982,13 +1982,9 @@ func _phone_controls(delta: float) -> void:
 				set_phone_open(false)
 			elif use:
 				_phone_open_app()
-			elif arrows:
-				# down one column, then the next, and round
-				if dy != 0:
-					_phone_mark(PHONE_DOWN[posmod(PHONE_DOWN.find(phone_pick) + dy, PHONE_DOWN.size())])
-			else:
-				# two by two
-				_phone_mark(clampi(phone_pick % 2 + dx, 0, 1) + 2 * clampi(phone_pick / 2 + dy, 0, 1))
+			elif dy + dx != 0:
+				# one list, down and round (a pad's right and left go down and up too, as on the van page)
+				_phone_mark(PHONE_DOWN[posmod(PHONE_DOWN.find(phone_pick) + signi(dy + dx), PHONE_DOWN.size())])
 		"van":
 			var van := get_tree().get_first_node_in_group("camper") as Camper
 			if back:
@@ -2035,7 +2031,7 @@ func _phone_next_chat(st: Story, step: int) -> bool:
 	return true
 
 
-const PHONE_DOWN := [0, 2, 1, 3]       ## the four apps (PhonePanel.APPS, two by two) in the order Down walks them
+const PHONE_DOWN := [0, 1, 2, 3]       ## the four apps (PhonePanel.APPS, one list) in the order Down walks them
 func _phone_mark(at: int) -> void:
 	if at != phone_pick:
 		phone_pick = at
