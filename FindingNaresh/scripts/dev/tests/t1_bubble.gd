@@ -23,6 +23,19 @@ func run(pt: PlayTest) -> void:
 		for c in j.cars:                 # right before the picture: the knot has words of its own by now
 			CarBubble.say(c, WORDS[c.mind], 30.0)
 		await pt.wait(0.1)
+		await pt.wait(0.5)
+		var cam: Camera3D = pt.boot.viewports[0].get_camera_3d()
+		var plates: Array[Rect2] = []
+		for c in j.cars:
+			var b := CarBubble.of(c)
+			var r := b._on_screen(cam)
+			if r.size != Vector2.ZERO:
+				plates.append(Rect2(r.position + Vector2(0, b._lift), r.size))
+		var over := 0
+		for a in plates.size():
+			for b in a:
+				over += 1 if plates[a].intersects(plates[b]) else 0
+		pt.check(plates.size() >= 3 and over == 0, "%d m off: %d bubbles, %d cover another" % [int(m), plates.size(), over])
 		await pt.shot("t1_bubble_%d" % int(m))
 	for c in j.cars:
 		pt.check(CarBubble.read(c) == WORDS[c.mind], "%s: his words are up" % c.who)

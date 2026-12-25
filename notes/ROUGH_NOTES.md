@@ -1,3 +1,7 @@
+## 2026-12-25, clever lines instead of human ones
+Assumed: more lines, each with a joke, make a driver alive. Reality: the user called them AI slop; nobody talks like that. Habit: read each
+line aloud as a stranger in a car; one thought, everyday words; a few good ones beat hundreds. Lines from another model are read one by one.
+
 ## 2026-12-25, the lines that were true only once
 Assumed: a bubble is right if it was right when it came up. Reality: the truck blamed a car that had left, a driver asked "are you sure?" on his
 way out. Habit: every spoken line needs its end as well as its start; test the moment after, and the case where he must say nothing.

@@ -20,7 +20,7 @@ const M := TrafficCar.Mind
 ## mind -> [paper, letters, rim, letter size, rim in px, corner in px]
 const LOOKS := {
 	M.PASSIVE: [Color(0.97, 0.97, 0.97), Color(0.05, 0.05, 0.05), Color(0.05, 0.05, 0.05), 44, 5.0, 34.0],
-	M.CAREFUL: [Color(0.97, 0.97, 0.97), Color(0.25, 0.25, 0.26), Color(0.45, 0.45, 0.46), 36, 3.0, 18.0],
+	M.CAREFUL: [Color(0.97, 0.97, 0.97), Color(0.12, 0.12, 0.13), Color(0.45, 0.45, 0.46), 40, 3.0, 18.0],
 	M.CARELESS: [Color(0.78, 0.78, 0.80), Color(0.05, 0.05, 0.05), Color(0.30, 0.30, 0.31), 40, 3.0, 10.0],
 	M.ARROGANT: [Color(0.04, 0.04, 0.05), Color(0.97, 0.97, 0.97), Color(0.97, 0.97, 0.97), 42, 5.0, 0.5],
 	M.AGGRESSIVE: [Color(0.86, 0.05, 0.06), Color(1, 1, 1), Color(0.04, 0.04, 0.05), 54, 7.0, 0.0],
@@ -37,6 +37,9 @@ var left := 0.0
 var _label: Label3D
 var _plate: MeshInstance3D
 var _rim: MeshInstance3D
+var _lift := 0.0                 ## px it stands higher, so that it covers no nearer one
+var _to_lift := 0.0
+var _size := Vector2.ZERO         ## half the plate, px
 var _back: Node3D                 ## what the mirrors show: rim, plate, label
 
 
@@ -81,6 +84,7 @@ static func read(car: Node3D) -> String:
 
 
 func _ready() -> void:
+	add_to_group("car_bubbles")
 	_label = Build.label3d("", Vector3.ZERO, Vector3.ZERO, 0.16, Color(0.05, 0.05, 0.05))
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.fixed_size = true
@@ -177,10 +181,85 @@ func _write(words: String) -> void:
 	if _label == null:
 		return
 	_label.text = words
-	var half := _half(words, WIDE)
-	_label.offset = Vector2(0, half.y + 34.0 + (26.0 if mind == M.AGGRESSIVE else 0.0))
-	_plate.mesh = _shape(half, 0.0)
-	_rim.mesh = _shape(half, LOOKS[mind][4])
+	_size = _half(words, WIDE)
+	_lift = _free_lift()
+	_to_lift = _lift
+	_place()
+
+
+func _place() -> void:
+	_label.offset = Vector2(0, _middle(_size) + _lift)
+	_plate.mesh = _shape(_size, 0.0, _lift)
+	_rim.mesh = _shape(_size, LOOKS[mind][4], _lift)
+
+
+## How far the middle of the plate is over the tail's tip.
+func _middle(half: Vector2) -> float:
+	return half.y + 34.0 + (26.0 if mind == M.AGGRESSIVE else 0.0)
+
+
+## Where it stands on the screen without any lift, in its own px, y up; an empty one: behind the camera.
+func _on_screen(cam: Camera3D) -> Rect2:
+	if not is_inside_tree() or cam.is_position_behind(global_position):
+		return Rect2()
+	var high := cam.get_viewport().get_visible_rect().size.y
+	var one := high * 0.5 / tan(deg_to_rad(cam.fov) * 0.5) * PX
+	var at := cam.unproject_position(get_parent_node_3d().to_global(_home)) / one
+	var half := _size + Vector2(8, 8) + (Vector2(40, 40) if mind == M.AGGRESSIVE else Vector2.ZERO)
+	return Rect2(Vector2(at.x, -at.y + _middle(_size)) - half, half * 2.0)
+
+
+## The least lift at which it covers no bubble that is nearer to the eye (the user, 2026-12-25: "make sure all the text
+## bubbles are readable"): cars in a queue stand one behind the other.
+func _free_lift() -> float:
+	var up := 0.0
+	for cam in _eyes():
+		up = maxf(up, _lift_for(cam))
+	return up
+
+
+## The players' cameras: each looks through its own part of the screen.
+func _eyes() -> Array[Camera3D]:
+	var got: Array[Camera3D] = []
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group("player_cams"):
+			if (n as Camera3D).current:
+				got.append(n)
+	return got
+
+
+func _lift_for(cam: Camera3D) -> float:
+	var mine := _on_screen(cam)
+	if mine.size == Vector2.ZERO:
+		return 0.0
+	var far := cam.global_position.distance_to(global_position)
+	var others: Array[Rect2] = []
+	for n in get_tree().get_nodes_in_group("car_bubbles"):
+		var b := n as CarBubble
+		if b == self or not b.visible or b.text == "":
+			continue
+		var d := cam.global_position.distance_to(b.global_position)
+		if d > SEEN or d > far + 0.3 or (absf(d - far) <= 0.3 and b.get_instance_id() > get_instance_id()):
+			continue
+		var r := b._on_screen(cam)
+		if r.size != Vector2.ZERO:
+			others.append(Rect2(r.position + Vector2(0, b._to_lift), r.size))
+	others.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
+	var up := 0.0
+	for r in others:
+		if Rect2(mine.position + Vector2(0, up), mine.size).intersects(r):
+			up = r.end.y - mine.position.y + 1.0
+	return up
+
+
+func _make_room(delta: float) -> void:
+	if (Engine.get_process_frames() + get_instance_id()) % 6 == 0:
+		var up := _free_lift()
+		if up > _to_lift or up < _to_lift - 30.0:       # not up and down for every little step
+			_to_lift = up
+	if not is_equal_approx(_lift, _to_lift):
+		_lift = move_toward(_lift, _to_lift, 900.0 * delta)
+		_place()
 
 
 ## Half the plate round `words`, lines at most `wide`.
@@ -191,9 +270,9 @@ func _half(words: String, wide: float) -> Vector2:
 
 
 ## A plate over a small tail whose tip is the origin; the pushy one's is a burst of spikes.
-func _shape(half: Vector2, rim: float) -> ArrayMesh:
+func _shape(half: Vector2, rim: float, lift := 0.0) -> ArrayMesh:
 	var burst := mind == M.AGGRESSIVE
-	var mid := Vector2(0, half.y + 34.0 + (26.0 if burst else 0.0))
+	var mid := Vector2(0, _middle(half) + lift)
 	var pts := PackedVector2Array()
 	if burst:
 		var n := 30
@@ -232,4 +311,5 @@ func _process(delta: float) -> void:
 		position = _home + Vector3.UP * sin(_t * 26.0) * 0.012
 	if left <= 0.0:
 		visible = false
+	_make_room(delta)
 	_mirrored()

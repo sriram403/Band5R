@@ -363,6 +363,7 @@ func _spawn_players() -> void:
 		cam.near = 0.06
 		cam.far = 5000.0      # across the 4 km map to the backdrop ridges and the sea horizon
 		cam.cull_mask = PlayerRig.cull_mask_for(i)
+		cam.add_to_group("player_cams")
 		# The rig places this camera itself every rendered frame from
 		# interpolated transforms; engine interpolation on top would add lag.
 		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

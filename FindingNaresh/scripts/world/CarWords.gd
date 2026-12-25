@@ -23,7 +23,7 @@ const LINES := {
 	},
 	# {x} stands before him
 	"other": {
-		KIND: ["I'm waiting for {x}.", "I can't go yet, {x} is in my way."],
+		KIND: ["I'm waiting for {x}.", "I can't go, {x} is in my way."],
 		NERVOUS: ["I can't go. {x} is in my way.", "Excuse me, can {x} move, please?"],
 		ABSENT: ["oh, {x} is in my way", "can't go, {x} is there"],
 		COLD: ["Get {x} out of my way.", "Can somebody move {x}?"],

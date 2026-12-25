@@ -8,6 +8,11 @@
 - Bubbles in the van's mirrors were mirrored text: a flipped copy on render layer 12, mirrors don't see layer 13 (CarBubble, PlayerRig.cull_mask_for, Camper mirrors). A camera with cull_mask 1 no longer sees bubbles.
 - Expectations changed, with the reason: t1_say, somebody blocked by a player is now answered by Spite, not CarTalk, so the check reads Spite's bubble; "goes round" cases check no thanks and two different lines.
 - Review: Astra, design/npc_ideas/review_astra.md, ten findings.
+- All driver lines written again (the user: "it should read like humans do ... don't do this AI slop"): RoadWords, BlockWords, Thanks, CarWords, JamTalk, plan page. Fewer, plainer. t1_truck now looks for "the turn" instead of "the bend" (the words changed, same meaning). t1_bubble puts its words up right before each picture: the knot has words of its own by now.
+- Bubbles never cover each other (CarBubble._free_lift): the one behind moves up, measured in each player's camera (group player_cams; the players' views are SubViewports). t1_bubble checks it at 7, 14 and 30 m: five bubbles, none covered; before, one hid another. The careful one's letters bigger and darker. In split screen one lift serves both players, so an overlap can remain for one of them.
+- t1_say: hushes whoever still speaks from the start of the test before it counts bubbles.
+- OPEN: t1_spite VAN, run after the other parts: the bumped van reaches 2.8 m/s (wanted under 2.5), moves 0.74 m; run alone the car does not bump it at all. Failed before the head-on part was joined in, so not from that. Cause unknown.
+- HeadOn proved (t1_headon) and calls (t1_calls). Cars may now steer sideways at 4 m/s while they react to the van. Not tested: people or cars on the grass, trucks swerving, fast vans, two players far apart, frame rate, online. OPEN, older: a car that turns round while off its lane jumps sideways up to 1.3 m (TrafficCar._start_turn).
 - Could break: anything that reads car.reply as HornReply only, old tests l6_face / l6_face_more ("never touches"), online (nothing of this is sent to the second PC yet).
 
 ## The small knot, 2026-12-25 (the user: "everything needs to be visually seen", one way to signal; 10 minutes)

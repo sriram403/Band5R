@@ -77,6 +77,8 @@ func run(pt: PlayTest) -> void:
 	# a queue of four; somebody on foot before the first
 	for k in 4:
 		_put(_car(k), 205.0 - 5.0 * k, "mill", M.CAREFUL)
+	for c in all:                        # somebody drove past while the test was starting and still speaks
+		CarBubble.hush(c)
 	var a := _car(0)
 	await _beside(pt, p, a, a.body_half + 3.0, 0.0)
 	var asks := ""                       # blocked by a player it is Spite that talks, no longer CarTalk
