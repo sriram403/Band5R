@@ -524,28 +524,32 @@ func _draw_page() -> void:
 	if player.phone_mode == "van":
 		_draw_van(s)
 		return
-	# upright: the clock over the apps; on its side: left of them. The apps lie two by two in both, as the keys walk them
+	# one list, as Down walks it; the clock over it, or left of it when the phone lies on its side
+	var top := 10.0
+	var x := 12.0
 	if _flat:
-		_text(Vector2(0, s.y * 0.5 + 22.0), _clock_lbl.text, 62, INK, s.x * 0.42, HORIZONTAL_ALIGNMENT_CENTER)
+		x = s.x * 0.38
+		_text(Vector2(0, s.y * 0.5 + 20.0), _clock_lbl.text, 58, INK, x, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_text(Vector2(0, s.y * 0.17), _clock_lbl.text, 44, INK, s.x, HORIZONTAL_ALIGNMENT_CENTER)
+		var base := maxf(46.0, s.y * 0.13)
+		top = base + 18.0
+		_text(Vector2(0, base), _clock_lbl.text, 44, INK, s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var n := unseen(story, player.index)
-	var side := minf(78.0, s.y * 0.23) if not _flat else minf(100.0, s.y * 0.29)
+	var each := (s.y - top) / APPS.size()
+	var px := _px(20, 24)
 	for i in APPS.size():
-		var c := Vector2(s.x * (0.29 if i % 2 == 0 else 0.71), s.y * (0.40 if i < 2 else 0.77))
-		if _flat:
-			c = Vector2(s.x * (0.56 if i % 2 == 0 else 0.84), s.y * (0.24 if i < 2 else 0.72))
-		var r := Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+		var r := Rect2(x, top + each * i, s.x - x - 12.0, each - 8.0)
 		var usable: bool = i < 2 or (player.can_use_camera() if APPS[i] == "camera" else not player.photo_gallery.is_empty())
-		if i == player.phone_pick:
-			_round(r.grow(6), Color(0, 0, 0, 0), 23, 3, INK)
-		_round(r, Color(0.16, 0.16, 0.16) if usable else Color(0.66, 0.66, 0.66), 18)
+		_round(r, Color.WHITE if usable else Color(0.80, 0.80, 0.80), 12, 4 if i == player.phone_pick else 0, INK)
+		var side := minf(r.size.y - 14.0, 64.0)
+		var c := Vector2(r.position.x + 12.0 + side * 0.5, r.get_center().y)
+		_round(Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side), Color(0.16, 0.16, 0.16) if usable else Color(0.58, 0.58, 0.58), int(side * 0.23))
 		_icon(APPS[i], c, side / 78.0, Color.WHITE)
-		_text(Vector2(c.x - 60, r.end.y + 21), APP_LABELS[i], _px(14, 17), INK if usable else Color(0.5, 0.5, 0.5), 120, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(c.x + side * 0.5 + 16.0, c.y + px * 0.36), APP_LABELS[i], px, INK if usable else Color(0.42, 0.42, 0.42))
 		if APPS[i] == "chat" and n > 0:
-			var b := Vector2(r.end.x - 4, r.position.y + 4)
-			_page.draw_circle(b, 11, RED, true, -1.0, true)
-			_text(b + Vector2(-11, 5), str(n), 13, Color.WHITE, 22, HORIZONTAL_ALIGNMENT_CENTER)
+			var b := Vector2(r.end.x - 28.0, c.y)
+			_page.draw_circle(b, 14, RED, true, -1.0, true)
+			_text(b + Vector2(-14, 6), str(n), 16, Color.WHITE, 28, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _icon(id: String, c: Vector2, k: float, col: Color) -> void:
