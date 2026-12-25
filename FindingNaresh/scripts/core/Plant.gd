@@ -341,6 +341,7 @@ extends RefCounted
 ##   harbour_auto_lift      A trolley approaching a grounded load lifts it by itself.
 ##   harbour_block_return   Put the box drum across the walk back from the axle winch.
 ##   F1 menu (t_menu_replay, t_menu_let_go, t_menu_landing):
+##   butt_from_start       the head-butt works before the windmill taught it (l12_bonk)
 ##   windmill_flags_stay   #2 again keeps its story flags: the story runs on
 ##   ramp_flag_stays       #5 again keeps its story flag
 ##   harbour_no_reset      #12 again leaves the truck, winches and rescue as they were

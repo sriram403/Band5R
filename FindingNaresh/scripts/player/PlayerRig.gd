@@ -1493,13 +1493,29 @@ func tag_look() -> TagMarker:
 
 ## A quick lunge of the head at whatever is right in front: a windmill leg
 ## (its "on_headbutt"), your partner, Naresh, the van, loose things. Not a
-## weapon: a creature only hears it.
+## weapon: a creature only hears it. Learned at the windmill (`Story.knows_headbutt`): before that nothing happens.
 func headbutt() -> void:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st != null and not st.knows_headbutt():
+		return
 	if _butt_cd > 0.0 or _butt_wind > 0.0 or knocked_t > 0.0 or taken_hold > 0.0:
 		return
 	_butt_cd = BUTT_COOLDOWN + BUTT_WINDUP
 	_butt_wind = BUTT_WINDUP
 	Sfx.play3d("pluck", head.global_position, -16.0, 0.1, 0.6)
+
+
+## The head-butt is learned: two short nods, each with a knock on your own skull. The other one sees your head go too.
+func try_skull() -> void:
+	if seat != null or ladder != null or knocked_t > 0.0 or taken_hold > 0.0:
+		return
+	var tw := create_tween()
+	for k in 2:
+		tw.tween_callback(func():
+			_butt_t = 0.22
+			_shake_t = 0.12
+			Sfx.play3d("hit_wood", head.global_position, -2.0, 0.05, 1.25))
+		tw.tween_interval(0.38)
 
 
 ## The strike, after the wind-up: the lunge, then whatever it lands on.
