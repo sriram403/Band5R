@@ -162,7 +162,7 @@ const LINES := {
 		M.PASSIVE: ["Haha! Good throw!", "Hey! I had just washed that!", "OK, you got me!", "I used to do that too!"],
 		M.CAREFUL: ["What was that?! What was that?!", "Something hit the car!", "Oh God, is it hailing?", "Please don't throw things at cars!"],
 		M.CARELESS: ["huh, it's snowing", "did a bird just hit me", "what was that thud", "lol, snowball"],
-		M.ARROGANT: ["That's going on your bill.", "Very funny. How old are you?", "Do you know what this paint costs?", "I know where you live. It's right there."],
+		M.ARROGANT: ["That's going on your bill.", "Very funny. How old are you?", "Do you know what this paint costs?", "Grow up. Seriously."],
 		M.AGGRESSIVE: ["WHO THREW THAT?!", "DO THAT AGAIN! I DARE YOU!", "I'LL PUT YOU IN THAT SNOW!", "MY CAR! MY FUCKING CAR!"],
 	},
 	# ... and further on he meets the players' van
