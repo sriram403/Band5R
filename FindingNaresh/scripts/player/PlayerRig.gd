@@ -983,6 +983,11 @@ func _scan() -> void:
 				if label != "":
 					target = node
 					text = "[%s]  %s" % [dev.glyph("interact"), label]
+		if seat == null and col is Area3D:
+			var thing := _thing_behind_zone()
+			if thing != null and (target == null or (thing.small and not thing.freeze)):
+				target = thing
+				text = "[%s]  %s" % [dev.glyph("interact"), (thing.get_meta("prompt_fn") as Callable).call(self)]
 	# a stuck driver sees you wave from further off than you can touch him
 	if target == null and text == "" and seat == null:
 		var knot: Node = get_tree().get_first_node_in_group("jam")
@@ -2993,6 +2998,21 @@ func _press_cab(id: String) -> void:
 				_open_journal()
 		"get_out":
 			_leave_seat()
+
+
+## What lies right under the crosshair with only a zone in the air before it: the tape in the puddle under a split hose
+## could not be taken, the zone round the hose said "Leaking, needs tape" (List 12). It wins where the zone has nothing
+## to do for empty hands; a small loose thing always.
+func _thing_behind_zone() -> Carryable:
+	if Plant.on("zone_first"):
+		return null
+	var xf := ray.global_transform
+	var q := PhysicsRayQueryParameters3D.create(xf.origin, xf * ray.target_position, 1 | 8 | Carryable.LAYER, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var thing: Carryable = null if hit.is_empty() else hit["collider"] as Carryable
+	if thing == null or not thing.holders.is_empty() or (thing.get_meta("blocked_fn") as Callable).call() != "":
+		return null
+	return thing if (thing.get_meta("prompt_fn") as Callable).call(self) != "" else null
 
 
 func _find_interactable(col: Object) -> Node:

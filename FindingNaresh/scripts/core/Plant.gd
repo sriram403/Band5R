@@ -41,6 +41,10 @@ extends RefCounted
 ##   wheel_is_pad   a racing wheel or a virtual stick counts as a gamepad (controls)
 ##   far_join_stale a moved piece stays in the joined far copy (far_join)
 ##   mast_cloud_early  the storm cloud stands at the far tower from the start of the game
+##   zone_first     a zone in the air before a thing on the ground keeps the crosshair (l12_items)
+##   puddle_buries  a roll of tape lies under the puddle off the road (l12_items)
+##   water_keeps    a thing sunk in the river stays there (l12_items)
+##   safe_far       a thing lost after a carry goes back to where it first lay (l12_items)
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done
 ##   mast_dish_low  the dishes hang under the deck again
