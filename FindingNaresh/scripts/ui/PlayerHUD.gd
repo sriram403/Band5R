@@ -323,9 +323,15 @@ var _rx_of := RegEx.create_from_string("([0-9.]+) ?(?:of|/) ?([0-9.]+)")
 var _rx_pct := RegEx.create_from_string("([0-9]+)%")
 
 
-## A low, wide view (one player above the other). The page is always 900 high or so: a half of it is under 600.
+## A low, wide view: one player above the other, in a window of any shape (16:9 gives 1600x448, 5:4 gives 1600x638). The
+## page is never under 900 high, so a view that is has only half of it; an ultrawide window's whole view is no low one.
+## The one place that decides it, for the phone, the map and the cards too.
+static func is_low(view: Vector2) -> bool:
+	return view.y < 880.0 and view.x > view.y * 2.2
+
+
 func low() -> bool:
-	return size.y < 600.0
+	return is_low(size)
 
 
 ## `l` between `from` and `to`, as near to the middle of the view as that allows, at most `wide`.

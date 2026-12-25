@@ -597,7 +597,7 @@ func _draw_van(s: Vector2) -> void:
 	var w := h * 0.52
 	var c := Vector2(s.x * 0.5, s.y * 0.30)
 	if _flat:                      # the van on the left, the doors beside it
-		h = s.y * 0.84
+		h = minf(s.y * 0.84, (s.x * 0.44 - 80.0) / 0.52)      # with room for the padlocks
 		w = h * 0.52
 		c = Vector2(s.x * 0.22, s.y * 0.5)
 	var px := _px(15, 19)
@@ -743,7 +743,7 @@ func _vf_top_y() -> float:
 
 ## The camera in a low view: the part of it that the photo takes (PhotoCamera: the whole height, 4 to 3).
 func picture_frame() -> Rect2:
-	if not _viewfinder.visible or size.y >= LOW:
+	if not _viewfinder.visible or not _low():
 		return Rect2()
 	var w := size.y * 4.0 / 3.0
 	return Rect2((size.x - w) * 0.5, 0, w, size.y)
@@ -751,7 +751,7 @@ func picture_frame() -> Rect2:
 
 ## Where the phone begins, for all that stands left of it; INF when nothing is in the way.
 func left_edge() -> float:
-	var up: Array = [_phone] if size.y >= LOW else [_phone, _zoom_panel, _review_panel, _gallery_panel]
+	var up: Array = [_phone] if not _low() else [_phone, _zoom_panel, _review_panel, _gallery_panel]
 	for c: Control in up:
 		if c.visible:
 			return c.position.x
@@ -759,7 +759,7 @@ func left_edge() -> float:
 
 
 func _draw_viewfinder() -> void:
-	if size.y < LOW:
+	if _low():
 		var f := picture_frame()
 		for side: Rect2 in [Rect2(0, 0, f.position.x, size.y), Rect2(f.end.x, 0, size.x - f.end.x, size.y)]:
 			_viewfinder.draw_rect(side, Color(0, 0, 0, 0.45))
@@ -933,7 +933,9 @@ func _safe_top_y() -> float:
 	return minf(top_y, size.y - 390.0)
 
 
-const LOW := 600.0
+func _low() -> bool:
+	return PlayerHUD.is_low(size)
+
 
 func _px(upright: int, flat: int) -> int:
 	return flat if _flat else upright
@@ -941,7 +943,7 @@ func _px(upright: int, flat: int) -> int:
 
 ## The room a page may fill: under the notes, over the hints; in a low view all of its height, at the right edge.
 func _room(least: float) -> Rect2:
-	if size.y < LOW:
+	if _low():
 		return Rect2(16, 10, size.x - 32, size.y - 20)
 	var top_y := _safe_top_y()
 	return Rect2(18, top_y, size.x - 36, maxf(least, size.y - top_y - 116.0))
@@ -949,12 +951,12 @@ func _room(least: float) -> Rect2:
 
 func _put(panel: Control, at: Rect2, want: Vector2) -> void:
 	panel.size = want
-	panel.position = Vector2(at.end.x - want.x if size.y < LOW else at.get_center().x - want.x * 0.5, at.get_center().y - want.y * 0.5)
+	panel.position = Vector2(at.end.x - want.x if _low() else at.get_center().x - want.x * 0.5, at.get_center().y - want.y * 0.5)
 
 
 ## Turned over (the view became low, or high again): the page's header stands beside the clock, or under it.
 func _turn() -> void:
-	var flat := size.y < LOW
+	var flat := _low()
 	if flat != _flat:
 		_flat = flat
 		_built_sig = ""
@@ -1024,11 +1026,11 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 	var at := _room(300.0)
 	var h := clampf(at.size.y, 300.0, 576.0)
 	var w := clampf(h * 0.60, 290.0, minf(346.0, size.x - 36.0))
-	if size.y < LOW:
+	if _low():
 		h = at.size.y
 		w = minf(h * 1.45, size.x * 0.42)
 	_phone.size = Vector2(w, h)
-	_phone.position = Vector2(size.x - w - (16.0 if size.y < LOW else maxf(12.0, size.x * 0.03 - 12.0)), 60.0 if Plant.on("p8_phone_overlap") else at.get_center().y - h * 0.5)
+	_phone.position = Vector2(size.x - w - (16.0 if _low() else maxf(12.0, size.x * 0.03 - 12.0)), 60.0 if Plant.on("p8_phone_overlap") else at.get_center().y - h * 0.5)
 
 	_batt_fill.anchor_right = clampf(player.phone_battery, 0.0, 1.0)
 	_batt_fill.offset_right = 0
@@ -1168,8 +1170,8 @@ func _update_review(story: Story) -> void:
 	var at := _room(300.0)
 	var avail_h := at.size.y
 	var pw := clampf(size.x * 0.92, 500.0, 1040.0)
-	if size.y < LOW:                      # as wide as two pictures of that height
-		pw = (avail_h - 104.0) / 0.75 * 2.0 + 42.0
+	if _low():                      # as wide as two pictures of that height
+		pw = minf((avail_h - 104.0) / 0.75 * 2.0 + 42.0, size.x * 0.6)
 	var single_w := (pw - 42.0) * 0.5
 	var single_h := minf(single_w * 0.75, avail_h - 104.0)
 	var ph := single_h + 96.0

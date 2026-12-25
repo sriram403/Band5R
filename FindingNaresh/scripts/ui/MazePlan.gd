@@ -123,7 +123,7 @@ func _draw() -> void:
 	var g := func(a: String) -> String: return player.dev.glyph(a) if player != null and player.dev != null else a
 	var line := ("[hold %s] draw in what they found (%d new)" % [g.call("interact"), n_new]) if n_new > 0 else "nothing new to draw yet"
 	line += "     [%s] pencil a cross     [%s] rub it out     [%s] put it away" % [g.call("map_place"), g.call("map_remove"), g.call("map")]
-	if size.y < 600.0:      # a low, wide view: beside the sheet, one under the other
+	if PlayerHUD.is_low(size):      # a low, wide view: beside the sheet, one under the other
 		draw_multiline_string(font, Vector2(r.end.x + 24, r.position.y + 30), "\n".join(line.split("     ", false)), HORIZONTAL_ALIGNMENT_LEFT, size.x - r.end.x - 40.0, 16, -1, Color(1, 1, 1, 0.9))
 	else:
 		draw_string(font, Vector2(r.position.x, r.end.y + 22), line, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 15, Color(1, 1, 1, 0.9))

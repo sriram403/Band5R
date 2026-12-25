@@ -60,7 +60,7 @@ func tick(delta: float) -> void:
 	size = Vector2(W, H)
 	var view := get_parent_control().size
 	# one above the other the view is low: the card stands beside the car, as large as ever, instead of over it
-	position = Vector2(view.x * 0.5 + (130.0 if view.y < 600.0 else -W * 0.5), view.y - H - 12.0)
+	position = Vector2(view.x * 0.5 + (130.0 if PlayerHUD.is_low(view) else -W * 0.5), view.y - H - 12.0)
 	queue_redraw()
 
 

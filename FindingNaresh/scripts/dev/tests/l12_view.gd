@@ -41,6 +41,7 @@ func run(t: PlayTest) -> void:
 			await pt.wait(0.3)
 			where = "%s %d" % [NAMES[l], px.x]
 			await _states(l)
+	await _turned()
 	await _car_card()
 	DisplayServer.window_set_size(win)
 	st.phone_threads = keep[0]
@@ -91,8 +92,24 @@ func _choose() -> void:
 	await pt.tap(KEY_F2)
 	pt.check(b.layout == Boot.Layout.STACKED and b.settings.split == 1, "F2 to top and bottom: the row follows")
 	b.test_f2_keeps = false
-	b.settings.split = 1
-	pt.check(b._split_layout() == Boot.Layout.STACKED, "the next start takes the chosen one")
+	# split again for real: the controller goes (one view, paused), and comes back
+	b._on_joy_changed(0, false)
+	await pt.wait(0.2)
+	pt.check(b.layout == Boot.Layout.SOLO, "without the controller: one view")
+	b._on_joy_changed(0, true)
+	await pt.wait(0.2)
+	pt.check(b.layout == Boot.Layout.STACKED and b.split.vertical, "the controller back: split as chosen, top and bottom")
+	if b.paused:
+		b._toggle_pause()
+	b.settings.split = 0
+	b._on_joy_changed(0, false)
+	await pt.wait(0.2)
+	b._on_joy_changed(0, true)
+	await pt.wait(0.2)
+	pt.check(b.layout == Boot.Layout.SIDE_BY_SIDE, "and side by side when that is chosen")
+	if b.paused:
+		b._toggle_pause()
+	await pt.wait(0.2)
 
 
 func _states(l: int) -> void:
@@ -155,7 +172,20 @@ func _states(l: int) -> void:
 	await pt.wait(0.4)
 	var m := p.paper_map
 	pt.check(_page(hud).encloses(m.paper_rect().grow(10.0)), "%s: the map lies inside the view" % where)
-	pt.check(m.paper_rect().has_point(m.paper_to_screen(m.cursor)), "%s: the pencil is on the map" % where)
+	# the pencil to the side, near the sheet's edge: on this sheet, and on the square one the partner sees in the hands
+	var c0 := m.cursor
+	var side := 1.0 if c0.x < 0.5 else -1.0
+	for i in 25:
+		pt.mouse(Vector2(14.0 * side, 0) / p.dev.look_sensitivity)
+		await pt.get_tree().process_frame
+	await pt.wait(0.15)
+	var pencil := m.paper_to_screen(m.cursor)
+	var off := (pencil.x - m.paper_rect().get_center().x) * side
+	pt.check((m.cursor.x - c0.x) * side > 0.05 and off > m.paper_rect().size.y * 0.3, "%s: the mouse takes the pencil to the side (%.0f px off the middle)" % [where, off])
+	pt.check(m.paper_rect().has_point(pencil), "%s: the pencil is on the map (%s in %s)" % [where, pencil, m.paper_rect()])
+	var copy: PaperMap = p._map_vp.get_child(0) if p._map_vp != null else null
+	pt.check(copy != null and copy.cursor.is_equal_approx(m.cursor) and copy.paper_rect().has_point(copy.paper_to_screen(copy.cursor)),
+		"%s: and on the sheet in their hands (%s of %s)" % [where, copy.paper_to_screen(copy.cursor) if copy != null else Vector2.ZERO, copy.size if copy != null else Vector2.ZERO])
 	if l == Boot.Layout.STACKED:
 		pt.check(m.paper_rect().size.x > m.paper_rect().size.y * 1.8, "%s: the map uses the width (%s)" % [where, m.paper_rect().size])
 	await pt.shot("l12_view_%s_map" % where.replace(" ", "_"))
@@ -187,6 +217,32 @@ func _states(l: int) -> void:
 	c.start_fail_t = 0.0
 	hud.clear_messages()
 	await pt.wait(0.1)
+
+
+## The layout changes while the phone is out, on every page that is laid out anew; and a 5:4 window, whose low view is higher.
+func _turned() -> void:
+	var b := pt.boot
+	var p := pt.p1()
+	p.force_exit = p.seat != null
+	await pt.physics_frames(4)
+	var win := DisplayServer.window_get_size()
+	for px: Vector2i in [win, Vector2i(1280, 1024)]:
+		DisplayServer.window_set_size(px)
+		await pt.wait(0.4)
+		p.set_phone_open(true)
+		for page: String in ["home", "messages", "van"]:
+			p.phone_mode = page
+			for l: int in [Boot.Layout.SIDE_BY_SIDE, Boot.Layout.STACKED, Boot.Layout.SOLO, Boot.Layout.STACKED, Boot.Layout.SIDE_BY_SIDE]:
+				b._set_layout(l)
+				await pt.wait(0.3)
+				where = "turned %s %d" % [NAMES[l], px.x]
+				var pp: PhonePanel = b.huds[0].phone_panel
+				pt.check(p.phone_open and p.phone_mode == page and pp._flat == (l == Boot.Layout.STACKED), "%s, %s: the phone lies on its side only in the low view" % [where, page])
+				pt.check((pp._head.get_parent() == pp._status) == pp._flat, "%s, %s: its header went along" % [where, page])
+				await _look(page, l)
+		p.set_phone_open(false)
+	DisplayServer.window_set_size(win)
+	await pt.wait(0.3)
 
 
 ## The card before a stopped car, with somebody talking.
@@ -281,8 +337,7 @@ func _look(state: String, l: int) -> void:
 				bad.append("%s %s over %s %s" % [names[i], r, names[k], boxes[names[k]]])
 	pt.check(bad.is_empty(), "%s: all inside, none over another (%s) %s" % [at, ", ".join(names), "; ".join(bad)])
 	# the words: how large, and inside the phone they belong to
-	var k := 1440.0 / hud.get_viewport_rect().size.y
-	k /= 1.0 if l != Boot.Layout.STACKED else 2.0
+	var k := 1440.0 / 900.0                 # the page is 900 high on that screen
 	var small: Array[String] = []
 	var out: Array[String] = []
 	var pp := hud.phone_panel

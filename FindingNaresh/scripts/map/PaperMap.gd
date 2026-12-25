@@ -35,6 +35,7 @@ var looking := false                  ## over the partner's shoulder: nothing ca
 var grabbed := false                  ## the paper is held: the pencil takes it along
 var drag_px := 0.0                    ## how far it was dragged since it was grabbed
 var in_hands_of: PaperMap = null      ## this one is the sheet in somebody's hands, copying their view
+var _copied := []                     ## what that sheet showed when it was copied last
 var placed_labels: Array[Rect2] = []  ## the names drawn last (tests)
 var _font: Font
 var _sheet: ColorRect
@@ -85,8 +86,11 @@ func _on_shown() -> void:
 func _process(delta: float) -> void:
 	if in_hands_of != null:
 		var o := in_hands_of
-		if Vector3(view_center.x, view_center.y, shown_zoom) != Vector3(o.view_center.x, o.view_center.y, o.shown_zoom) or cursor != o.cursor:
+		var now := [o.view_center, o.shown_zoom, o.cursor, size]
+		if now != _copied and size.y >= 1.0:
+			_copied = now
 			copy_view(o)
+			_keep_on_paper()                # the holder's sheet may be wider than this one: their pencil stays on it
 			queue_redraw()
 		return
 	if not is_visible_in_tree():
@@ -120,7 +124,7 @@ func paper_rect() -> Rect2:
 		return Rect2(Vector2.ZERO, size)
 	var s := floorf(minf(size.x * 0.94, size.y * 0.90))
 	var w := s
-	if size.y < 600.0:
+	if PlayerHUD.is_low(size):
 		w = floorf(clampf(s * shown_zoom, s, maxf(s, size.x * 0.56)))
 	return Rect2(((size - Vector2(w, s)) * 0.5).floor(), Vector2(w, s))
 
@@ -266,7 +270,7 @@ func _draw() -> void:
 	_ink.queue_redraw()
 	if in_hands_of != null:
 		return
-	var under := Vector2(r.position.x, r.end.y + 30) if size.y >= 600.0 else Vector2(r.end.x + 26, r.end.y)      # no room under it
+	var under := Vector2(r.position.x, r.end.y + 30) if not PlayerHUD.is_low(size) else Vector2(r.end.x + 26, r.end.y)      # no room under it
 	draw_string_outline(_font, under, "[%s] put away" % put_away_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, INK)
 	draw_string(_font, under, "[%s] put away" % put_away_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 

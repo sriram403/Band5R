@@ -65,10 +65,11 @@ var _level: Label
 
 ## In a low, wide view the eyepieces fill the height: the zoom stands to their right.
 func _level_place() -> void:
-	var low := size.y < 600.0
+	var low := PlayerHUD.is_low(size)
 	_level.set_anchors_preset(Control.PRESET_CENTER if low else Control.PRESET_CENTER_BOTTOM)
 	_level.grow_horizontal = Control.GROW_DIRECTION_END if low else Control.GROW_DIRECTION_BOTH
 	var x := minf(size.x * 0.30, size.y * 0.46) * 1.62 + 24.0 if low else 0.0
+	x = minf(x, size.x * 0.5 - 330.0) if low else x
 	var y := 60.0 if low else -18.0 if Plant.on("bino_label_low") else -130.0
 	_level.offset_left = x
 	_level.offset_right = x
