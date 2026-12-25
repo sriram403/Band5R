@@ -478,7 +478,10 @@ func _table(head: String, rows: Array, at: Vector2) -> void:
 	_text("CONTROLLER", at + Vector2(430, 0), 15, FAINT, true)
 	var y := at.y + 27.0
 	for row in rows:
-		_text(String(row[0]), Vector2(at.x, y + 2), 18, SOFT)
+		var what := String(row[0])
+		if what == "Head-butt, throw" and boot.story != null and not boot.story.knows_headbutt():
+			what = "Throw"      # the head-butt is learned at the windmill
+		_text(what, Vector2(at.x, y + 2), 18, SOFT)
 		var x := at.x + 236.0
 		for k in row[1]:
 			x += _cap(String(k), Vector2(x, y)) + 6.0
