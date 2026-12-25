@@ -277,7 +277,7 @@ func _kind() -> String:
 
 ## The body and its collision. A lorry builds its own.
 func _build() -> void:
-	_paint = PAINT[(look * 5 + 1) % PAINT.size()]
+	_paint = PAINT[(look * 3 + 1) % PAINT.size()]      # times 5 made every car black
 	var size := build_body(self, _kind(), _paint)
 	mass_kg = 1250.0 if size.z < 4.8 else 3500.0
 	body_half = size.z * 0.5
