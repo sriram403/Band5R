@@ -108,10 +108,11 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	_who = _label(18, tint)
 	_who.text = title
 	_who.position = Vector2(18, 12)
+	_who.visible = false                  # nothing in the corner any more (the user, 2026-12-25); hints find another way
 	add_child(_who)
 
 	_role = _label(15, Color(1, 1, 1, 0.72))
-	_role.position = Vector2(18, 34)
+	_role.position = Vector2(18, 14)      # only what a player you switched away from still holds
 	add_child(_role)
 
 	_hint = _label(15, Color(1, 1, 1, 0.80))
@@ -155,11 +156,13 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	# current objective, shared by both players; hold the hint key for more
 	_objective = _label(16, Color(1.0, 0.93, 0.70))
 	_objective.position = Vector2(18, 58)
+	_objective.visible = false
 	add_child(_objective)
 	_objective_hint = _label(14, Color(1, 1, 1, 0.85))
 	_objective_hint.position = Vector2(18, 80)
 	_objective_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_objective_hint.custom_minimum_size = Vector2(420, 0)
+	_objective_hint.visible = false
 	add_child(_objective_hint)
 
 	# notes: boards, letters, story lines
@@ -622,17 +625,17 @@ func _process(delta: float) -> void:
 		_warn.text = w
 	elif player.crane != null and not Plant.on("crane_foot_hud"):
 		_warn.text = ""
-		_role.text = "CRANE"
+		_role.text = ""
 	else:
 		_warn.text = ""
-		_role.text = "on foot" + ("  ·  sprinting" if player.dev and player.dev.held("sprint") and not player.phone_open else "")
+		_role.text = ""
 	if player.dev and not player.dev.active and not player.dev.kept.is_empty():
-		_role.text += "  ·  HOLDING %s (TAB back to let go)" % player.dev.kept_text()
+		_role.text += "HOLDING %s (TAB back to let go)" % player.dev.kept_text()
 	# solo, one view at a time: the one you play says what the other's keeping held
 	for n in get_tree().get_nodes_in_group("player"):
 		var o := n as PlayerRig
 		if o != player and o.dev and not o.dev.active and not o.dev.kept.is_empty():
-			_role.text += "  ·  P%d is holding %s" % [o.index + 1, o.dev.kept_text()]
+			_role.text += ("  ·  " if _role.text != "" else "") + "P%d is holding %s" % [o.index + 1, o.dev.kept_text()]
 
 
 ## A tag that is off screen (or behind you) gets an arrow at the edge of
