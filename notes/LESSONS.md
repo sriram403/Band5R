@@ -431,6 +431,10 @@ The engine-level details (exact Godot calls, numbers) are also in
 - **Don't fake only what physics can't do reliably:** the jump is real, the
   wheel's path through a 1 m window is scripted.
 
+- 2026-12-25: driver lines. 802 lines, 385 of them from Neon with 11 thrown out, were called AI slop by the user. All written again, about 4 to 5 for each driver and moment. The test: would somebody really shout this out of a car window?
+- 2026-12-25: bubbles over cars covered each other in the knot; found only in the picture at 14 m. The one behind now moves up (CarBubble._free_lift).
+- 2026-12-25: the players' views are SubViewports: get_viewport().get_camera_3d() from the world is null. Use the group player_cams.
+
 ## 5. Godot / GDScript habits that bit us
 
 - **A ray that starts inside a collider doesn't hit it** (E6): Naresh's
