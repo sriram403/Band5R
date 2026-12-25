@@ -9,6 +9,25 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 
+
+## While the world is being built no frame passes: this lets Windows know that we are alive, and drops keys and clicks. The
+## window's cross is dropped too, but Windows then takes the window away without telling the game: it went on for ever unseen,
+## with its sound (the user, 2026-12-25: "the sound is still running even after i quited"). There is nothing to save yet.
+static func answer_windows() -> void:
+	DisplayServer.force_process_and_drop_events()
+	end_without_window()
+
+
+## True without a window of our own: Windows gives no size for one that is gone (a small one has a size).
+static func window_gone() -> bool:
+	return DisplayServer.get_name() == "Windows" and DisplayServer.window_get_size_with_decorations() == Vector2i.ZERO
+
+
+static func end_without_window() -> void:
+	if window_gone() and not Plant.on("window_gone"):
+		print("[Boot] the window was closed: the game ends")
+		OS.kill(OS.get_process_id())
+
 const AA_NAMES := ["Best (4x MSAA)", "Good (2x MSAA)", "Fast (FXAA)", "Off"]
 const SHADOW_NAMES := ["High", "Low", "Off"]
 const FPS_NAMES := ["Match screen (V-Sync)", "60 fps", "Unlimited"]

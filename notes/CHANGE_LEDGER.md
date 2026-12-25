@@ -1,5 +1,12 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The game that went on without its window, 2026-12-25 (the user: "the sound is still running from the game though, even after i quited")
+- Closing the window while the loading page is up: keys and clicks are dropped there (force_process_and_drop_events, since Dec 24), and with them the cross. Windows then removes the window itself and the game never hears of it. Their first start at 20.08 ended so and ran unseen for 16 minutes beside the next game; its sound was what they heard.
+- GameSettings.answer_windows(): after each such moment it looks whether the window is still there, else the game ends at once. Boot._process looks once a second as well.
+- Could break: any start whose window reports no size. Made small it lives on (checked).
+- Test: tools/closing_check.py (a real start on the private desktop). Fault put back: still runs after 45 s. Fixed: ends in 0.3 s. The cross on the title page: ends in 1.2 s.
+- Seen once and not explained: a test game (l11_roses) had finished and hung over two minutes on its way out, 19.49.
+
 ## Drivers who shouted at nobody, and the pause page, 2026-12-25 (the user after playing, 19.27 to 19.40)
 - The hidden truck (Lorry, PARKED or DONE) stood in the list of cars on the lane 6 m from the side road "works": Turning.gap() was never free, every car stood 12 s before its turning and said "Let me in" / "Somebody stop" with a player beside it. Lorry.off_road() now says so.
 - RoadTalk "get off the road" was measured from the car and reached a metre onto the grass: now only on the tarmac (ROAD_HALF), and not to somebody past the turning he takes (TrafficCar._turns_before; _look skips them as well).

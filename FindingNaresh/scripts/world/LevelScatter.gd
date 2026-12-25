@@ -211,7 +211,7 @@ func _scatter() -> void:
 	Landscape.scatter_pines = pines
 	Landscape.scatter_blobs = blobs
 	print("[World] undergrowth %d ms" % (Time.get_ticks_msec() - t_under))
-	DisplayServer.force_process_and_drop_events()      # as in LevelBuilder._lap
+	GameSettings.answer_windows()      # as in LevelBuilder._lap
 
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.28

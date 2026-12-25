@@ -128,7 +128,7 @@ func _ready() -> void:
 	var t_enter := Time.get_ticks_msec()
 	_enter_alive()
 	print("[Boot] world entered the tree in %d ms" % (Time.get_ticks_msec() - t_enter))
-	DisplayServer.force_process_and_drop_events()      # as in LevelBuilder._lap: the window still answers
+	GameSettings.answer_windows()      # as in LevelBuilder._lap: the window still answers
 
 	map_state = MapState.new()
 	map_state.name = "MapState"
@@ -314,7 +314,7 @@ func _alive() -> void:
 		load_log["steps"].append([_load_step, Time.get_ticks_msec()])
 	_drawn_us = now
 	MenuScreen.START.roll(_load_page, lerpf(_load_from, 1.0, MenuScreen.START.STEPS[_load_step][1]), _load_step, delta)
-	DisplayServer.force_process_and_drop_events()
+	GameSettings.answer_windows()
 	RenderingServer.force_draw(true, delta)
 
 
@@ -681,6 +681,8 @@ func _live_friend_lists(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if Engine.get_process_frames() % 60 == 0:
+		GameSettings.end_without_window()      # closed in the last moment of the loading
 	_live_friend_lists(_delta)
 	if shot_mode:
 		_shot_sequence()

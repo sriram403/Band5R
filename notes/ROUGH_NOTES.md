@@ -1,3 +1,7 @@
+## 2026-12-25, a closed window is not a closed game
+Assumed: the sound after quitting comes from the game just quit, and from today's changes. Reality: it was an earlier start, closed while loading,
+that had lived on without a window. Habit: look at when the leftover process was started before guessing at the cause; test closing at every stage.
+
 ## 2026-12-25, tested the new thing, not the place it stands in
 Assumed: the jams pass, so the drive is fine. Reality: the user stood beside an ordinary side road and every driver stopped and shouted at nobody:
 a hidden truck counted as being on the road. The checks only asked whether cars got away in the end, and they did, after 12 s. Habit: before handing
