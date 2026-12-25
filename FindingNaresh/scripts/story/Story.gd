@@ -597,8 +597,28 @@ P.S. The van's travel journal only keeps your progress when you write in it, and
 	objective_changed.emit()
 
 
+## The head-butt (the user: "keep the head butt on the windmill puzzle itself"): learned there, by both at once, from
+## his note on the lever or when the first leg slides. Past the windmill (an old save, an F1 jump) and in gyms: known.
+func knows_headbutt() -> bool:
+	return flags.has("headbutt") or flags.has("windmill_power") or index > index_of("windmill") or Plant.on("butt_from_start")
+
+
+func learn_headbutt() -> void:
+	if knows_headbutt():
+		return
+	flags["headbutt"] = true
+	for p in get_tree().get_nodes_in_group("player"):
+		(p as PlayerRig).try_skull()
+	var net := boot.get_node_or_null("NetCoop") as NetCoop
+	if net != null and net.is_host and net.connected:
+		net.send(&"rx_event", ["headbutt", true])
+	print("[story] the head-butt is learned")
+
+
 ## A note of Naresh's read (once each), for the journal's notes page.
 func add_note(id: String, text: String) -> void:
+	if id == "wm_lever":
+		learn_headbutt()
 	for n in notes:
 		if n["id"] == id:
 			return
@@ -744,4 +764,6 @@ func from_dict(d: Dictionary) -> void:
 	var seen: Array = d.get("phone_seen", [0, 0])
 	phone_seen = [int(seen[0]), int(seen[1])]
 	notes = (d.get("notes", []) as Array).duplicate(true)
+	if notes.any(func(n) -> bool: return n["id"] == "wm_lever"):       # an old save at the windmill, his note read
+		flags["headbutt"] = true
 	objective_changed.emit()
