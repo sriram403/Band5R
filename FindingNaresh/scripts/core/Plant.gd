@@ -39,7 +39,7 @@ extends RefCounted
 ##   jam_stays      cars nose to nose never back out (l6_jam)
 ##   soft_view      the 3D picture is drawn at 1600x900 and blown up again (sharp)
 ##   wheel_is_pad   a racing wheel or a virtual stick counts as a gamepad (controls)
-##   swap_press     a key held while the devices change hands is a new press (l12_devices)
+##   swap_press     a key held while the devices change hands, or that ended the pause, is a new press (l12_devices)
 ##   far_join_stale a moved piece stays in the joined far copy (far_join)
 ##   mast_cloud_early  the storm cloud stands at the far tower from the start of the game
 ##   zone_first     a zone in the air before a thing on the ground keeps the crosshair (l12_items)
