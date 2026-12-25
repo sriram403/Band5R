@@ -64,8 +64,12 @@ func _physics_process(delta: float) -> void:
 				if c.mood != null and c.mood.state != DriverMood.Do.ROUND and not _made_way(c, _why[c]):
 					continue             # edges up or charges at whoever stands there: he isn't past yet
 				var w := parting(c, _why[c])
+				var help := "" if w[0] != "thanks" else "aside" if _why[c]["why"][0] == "you" else "van"
 				_why.erase(c)
-				if not _reply.has(c) and up < MOST:
+				if not _reply.has(c) and up < MOST and Thanks.give(c, help):
+					said[c] = "thanks"
+					up += 1
+				elif not _reply.has(c) and up < MOST:
 					_speak(c, w, 2.5)
 					up += 1
 			continue

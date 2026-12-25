@@ -88,6 +88,7 @@ class Car extends TrafficCar:
 	var man: Man
 	var awake := false             ## the one on his phone: somebody knocked on his window
 	var gave := false              ## backed to make room
+	var help := ""                 ## what a player did for him, a key of Thanks.LINES
 	var forcing := false           ## his way is free but for a player who won't move: at them (Spite)
 	var blocker := Vector3.INF
 	var arm_t := 0.0
@@ -267,6 +268,7 @@ func start_now() -> void:
 			continue
 		c.awake = false
 		c.gave = false
+		c.help = ""
 		c.forcing = false
 		c.spite = null
 		c.man.visible = true
@@ -736,10 +738,14 @@ func _release(c: Car) -> void:
 	print("[jam] %s is out" % c.who)
 	c.say_next = ""
 	c.forcing = false
-	if helped or c.about != "going":      # nobody lifted a finger: nobody to thank
+	var thanked := Thanks.give(c, c.help)
+	if thanked:
+		c.about = "thanks"
+	elif helped or c.about != "going":    # nobody lifted a finger: nobody to thank
 		_speak(c, "thanks" if helped else "going", 3.0)
-	RoadTalk.out_of_jam(c)
-	if knotted() == 0:
+	if not thanked:
+		RoadTalk.out_of_jam(c)
+	if knotted() == 0 and not thanked:
 		c._toot_t = 0.0
 		c.honk()                          # thank you
 	c.set_stretch(traffic.turnings["home"], traffic.turnings["mill"])
@@ -935,6 +941,8 @@ func _knock_window(p: PlayerRig, c: Car) -> void:
 	idle = 0.0
 	helped = true
 	c.awake = true
+	_helps(c, "woke")
+	c.help = "woke"
 	c.man.startle()
 	c.arm_yes = true
 	c.arm_t = 1.8
@@ -979,9 +987,19 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 			_go(c, ON)                    # lurches at you
 			c.speed = 0.9
 		return
+	_helps(c, "other")
+	if what == ON and not c.awake:
+		c.help = "on"
 	c.held_t = 0.0
 	c.held_by = null
 	_go(c, what)
+
+
+## Whoever `c` stands in the way of remembers what the player did about it (Thanks).
+func _helps(c: Car, what: String) -> void:
+	for o in cars:
+		if o != c and o.knot and o.holder == c and o.help != "woke":
+			o.help = what
 
 
 func _knock(p: PlayerRig, c: Car) -> void:
