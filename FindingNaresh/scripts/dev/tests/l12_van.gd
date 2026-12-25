@@ -151,6 +151,8 @@ func _crash(tape_first: bool) -> void:
 	_give(q, jug)
 	await _at_nose(q, 1.3)
 	pt.check(_says(q)[0] == "" and String(_says(q)[1]).contains("engine off first"), "%s: engine running, the words say to switch it off (%s)" % [tag, _says(q)])
+	# as the player reads it: needs PlayerRig's held_blocked_fn (agent "stuck")
+	pt.check(q.prompt_text.contains("engine off first") and q.held == jug, "%s: and P2 sees that ('%s')" % [tag, q.prompt_text])
 	await pt.tap(_ign)
 	pt.check(not c.engine_on and p.seat_role == "driver", "%s: P1 switches it off and stays seated" % tag)
 	await pt.physics_frames(3)
@@ -397,6 +399,29 @@ func _hung() -> void:
 	pt.check(not c.is_upset(), "standing on the road it is not offered")
 	c.set_parking_brake(true)
 	await pt.wait(1.5)
+	for safe: bool in [true, false]:
+		await _hang(safe)
+	_banks()
+	await _fresh()
+	var lean := c.global_transform
+	lean.basis = Basis(lean.basis.z.normalized(), deg_to_rad(50.0)) * lean.basis.orthonormalized()
+	lean.origin.y += 1.0
+	for k in 200:
+		c.freeze = false
+		c.global_transform = lean
+		c.linear_velocity = Vector3.ZERO
+		c.angular_velocity = Vector3.ZERO
+		await pt.physics_frames(1)
+	pt.check(c.is_upset(), "leaning 50 degrees for good: it can be righted")
+	c.recover()
+	await pt.wait(2.0)
+	pt.check(c.global_basis.y.y > 0.9, "and is")
+
+
+## Onto a block with all wheels in the air. `safe`: it knows where it last stood; else (loaded like that) the nearest road.
+func _hang(safe: bool) -> void:
+	await _fresh()
+	await pt.wait(1.5)
 	var box := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
@@ -412,29 +437,41 @@ func _hung() -> void:
 	c.global_transform = Transform3D(c.global_basis.orthonormalized(), spot + Vector3.UP * 1.95)
 	c.linear_velocity = Vector3.ZERO
 	c.snap_visuals()
+	c._has_safe = safe
 	await pt.wait(5.0)
+	var tag := "with a safe place" if safe else "without one"
 	var p := pt.p1()
 	await pt.place_player(p, spot + c.global_basis.x * 4.0 + Vector3.UP * 0.4, 0.0)
 	await pt.wait(0.3)
-	pt.check(c.is_upset() and p.prompt_text.contains("Right the van"), "wheels in the air: '%s' (%s)" % [p.prompt_text, c._wheels.map(func(w: VehicleWheel3D) -> bool: return w.is_in_contact())])
+	pt.check(c.is_upset() and c._has_safe == safe and p.prompt_text.contains("Right the van"), "%s, wheels in the air: '%s' (%s)" % [tag, p.prompt_text, c._wheels.map(func(w: VehicleWheel3D) -> bool: return w.is_in_contact())])
 	await pt.tap(InputDevice.KEYS["recover"])
 	await pt.wait(2.0)
-	pt.check(not c.is_upset() and c.global_basis.y.y > 0.9 and c.global_position.distance_to(spot) > 5.0, "it stands on the road again")
-	box.queue_free()
-	await _fresh()
-	var lean := c.global_transform
-	lean.basis = Basis(lean.basis.z.normalized(), deg_to_rad(50.0)) * lean.basis.orthonormalized()
-	lean.origin.y += 1.0
-	for k in 200:
-		c.freeze = false
-		c.global_transform = lean
-		c.linear_velocity = Vector3.ZERO
-		c.angular_velocity = Vector3.ZERO
-		await pt.physics_frames(1)
-	pt.check(c.is_upset(), "leaning 50 degrees for good: it can be righted")
-	c.recover()
-	await pt.wait(2.0)
-	pt.check(c.global_basis.y.y > 0.9, "and is")
+	var at := c.global_position
+	pt.check(not c.is_upset() and c.global_basis.y.y > 0.9 and at.distance_to(spot) > 5.0 and c.parking_brake, "%s: it stands clear of it, handbrake on" % tag)
+	var n := Landscape.network.nearest(at.x, at.z)
+	var along := absf((n["road"] as Route).forward(n["index"]).dot(-c.global_basis.z)) if n["road"] != null else 0.0
+	pt.check(float(n["dist"]) < 4.0 and along > 0.9, "%s: on the road and along it (%.1f m off, %.2f)" % [tag, n["dist"], along])
+	box.free()
+
+
+## In the old bridge's gap the road it is put on is on the side the jump says, and the run-up is no way back.
+func _banks() -> void:
+	var ramp := pt.get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	pt.check(ramp != null, "the ramp is there")
+	if ramp == null:
+		return
+	var was := c.global_transform
+	var jumped := ramp.jumped
+	for over: bool in [false, true]:
+		ramp.jumped = over
+		c.global_transform = ramp.global_transform * Transform3D(Basis(), Vector3(0, 0.5, -ramp.gap_len * 0.5))
+		var z := (ramp.global_transform.affine_inverse() * c._road_spot().origin).z
+		pt.check(c._road_spot() != Transform3D() and (z < -ramp.gap_len if over else z > 0.0), "in the gap, %s: a road on that side (%.0f m along)" % ["jumped" if over else "not yet over", z])
+		pt.check(c.same_bank(ramp.far_start.origin) == over and c.same_bank(ramp.van_start.origin) != over, "... and only that side counts")
+	c.global_transform = ramp.far_start
+	pt.check(not c.same_bank(ramp.van_start.origin), "from the far side the run-up is no place to go back to")
+	ramp.jumped = jumped
+	c.global_transform = was
 
 
 ## Every breakdown saved and loaded: the same van comes back, and the same cure mends it.

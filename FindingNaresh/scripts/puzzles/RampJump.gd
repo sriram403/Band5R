@@ -388,6 +388,12 @@ func _too_early(van: Camper) -> bool:
 	return st != null and st.index < st.index_of("to_bridge")
 
 
+## The split hose is taped but there is not enough in the radiator yet.
+func _taped_low() -> bool:
+	var van: Camper = get_tree().current_scene.get("camper")
+	return van != null and van.coolant_leak and van.hose_taped
+
+
 ## It made it. The bang, the wheel, the cargo.
 func _land(van: Camper) -> void:
 	jumped = true
@@ -395,6 +401,7 @@ func _land(van: Camper) -> void:
 	var st = get_tree().current_scene.get("story")
 	if st != null:
 		st.flags["ramp_jumped"] = true
+	van.set_safe(far_start)       # hung up over here, it is never put back across the river
 	var vy := van.linear_velocity.y
 	var kmh := van.linear_velocity.length() * 3.6
 	print("[ramp] landed at %.1f km/h, %.1f m/s down, %.2f m past the far edge" % [kmh, -vy, -(global_transform.affine_inverse() * van.global_position).z - gap_len])
@@ -603,6 +610,8 @@ func _fail(why: String) -> void:
 		text = "The van hangs off the far edge by its belly, then slides back into the shallows."
 	elif why == "boil":
 		text = "The engine's boiling. It chokes halfway up the ramp and the van rolls off the side. Sort the coolant first."
+		if _taped_low():
+			text = "The tape holds, but the radiator is far too low for this. The engine chokes halfway up the ramp and the van rolls off the side. Fill the radiator first."
 	var back_far := jumped
 	var to := far_start if back_far else van_start
 	var mine := _try
@@ -638,6 +647,8 @@ func _fail(why: String) -> void:
 	var line := "A long, wet hour and a tow rope later, the van's back on the road, handbrake on. Try it faster." if not back_far else "A long, wet hour and a tow rope later, the van's back on the road."
 	if why == "boil":
 		line = "You let it roll back down the road and cool. It still needs that coolant."
+		if _taped_low():
+			line = "You let it roll back down the road. The radiator is too low: fill it first."
 	for n in players:
 		var p := n as PlayerRig
 		var tw := p.create_tween()

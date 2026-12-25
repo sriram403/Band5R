@@ -373,7 +373,7 @@ func _pushes(delta: float, on: float, gas: bool, way: float) -> void:
 			if p == null or p.seat != null or p.held != null or p.dev == null:
 				continue
 			var at := c.to_local(p.global_position)
-			if absf(at.x) > 1.15 or absf(at.z) < 2.2 or absf(at.z) > 4.1:
+			if absf(at.x) > 1.15 or absf(at.z) < 2.2 or absf(at.z) > (4.1 if on > 0.3 else 3.5):      # on hard ground only touching it: no nudge for whoever walks up
 				continue
 			var to := -signf(at.z)               # local z the push goes
 			var lean := -c.global_basis.z * -to
