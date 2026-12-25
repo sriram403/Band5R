@@ -36,6 +36,32 @@ func _update_mass() -> void:
 	_show_level()
 
 
+## With a jug in the hands the zones that only want tape do not catch the eye: a smashed lamp or a hanging bumper hid
+## the radiator behind it, and the key put the jug down.
+func grab(p) -> void:
+	super.grab(p)
+	_see_past_damage(p, true)
+
+
+func release(p) -> void:
+	super.release(p)
+	_see_past_damage(p, false)
+
+
+func _see_past_damage(p, on: bool) -> void:
+	if not p is PlayerRig or not is_inside_tree():
+		return
+	for van in get_tree().get_nodes_in_group("camper"):
+		var d := (van as Node).get_node_or_null("VanDamage")
+		if d == null:
+			continue
+		for a: Area3D in d.call("zones"):
+			if on:
+				(p as PlayerRig).ray.add_exception(a)
+			else:
+				(p as PlayerRig).ray.remove_exception(a)
+
+
 func pour(amount: float) -> float:
 	var out := minf(amount, litres)
 	litres -= out

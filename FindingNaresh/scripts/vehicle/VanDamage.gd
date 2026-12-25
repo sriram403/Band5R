@@ -7,7 +7,7 @@ extends Node3D
 ## leak at most), a truck major (the whole corner, both leaks). Leaks drip,
 ## leave a trail on the road and a puddle where the van stands. Parts and leaks
 ## are mended by hand with a roll of tape (items/TapeRoll.gd), nothing else.
-## The story's own split hose is `camper.coolant_leak`; this never touches it.
+## The story's own split hose is `camper.coolant_leak`; a crash never touches it, the same tape mends it (tape_hose).
 
 const TOUCH := 2.8              ## m/s (10 km/h): less than this leaves nothing
 const MEDIUM := 5.5             ## m/s: a leak
@@ -89,7 +89,7 @@ func _ready() -> void:
 	_dents.name = "Dents"
 	camper._body_root.add_child(_dents)
 	_build_hole(HOSE, COOLANT_COL, "CoolantLeak", Vector3(0.75, -0.02, -4.1), Vector3(0.8, 0.5, 0.7))
-	_build_hole(PIPE, FUEL_COL, "FuelLeak", Vector3(-1.38, -0.02, 0.75), Vector3(0.7, 0.6, 0.7))
+	_build_hole(PIPE, FUEL_COL, "FuelLeak", Vector3(-1.38, -0.02, 0.75), Vector3(0.7, 0.54, 0.7))
 	_build_parts()
 	_build_steam()
 	_build_spots()
@@ -280,7 +280,7 @@ func _build_parts() -> void:
 		m.askew = Basis(Vector3.BACK, -s * deg_to_rad(5.0))
 		for t in 3:
 			m.tape.append(_strip(Vector3(0.036, 0.066, 0.066), Vector3(s * (1.20 + t * 0.032), 1.80, -2.74), Vector3(5.0 * t - 5.0, 0, 0)))
-		_part_area(m, Vector3(0.50, 0.62, 0.55), Vector3(s * 1.42, 1.66, -2.74))
+		_part_area(m, Vector3(0.28, 0.62, 0.55), Vector3(s * 1.31, 1.66, -2.74))      # no further out than eyes come: a ray does not see a box it starts in
 	var b := parts[BUMPER]
 	for c in root.get_node("Shell").get_children():
 		if c is MeshInstance3D and is_equal_approx((c as MeshInstance3D).visibility_range_end, Camper.LOOSE_PART):
@@ -295,7 +295,7 @@ func _build_parts() -> void:
 	b.askew = Basis(Vector3.BACK, deg_to_rad(1.6))
 	for x in [-0.72, -0.62]:
 		b.tape.append(_strip(Vector3(0.075, 0.36, 0.30), Vector3(x, 0.74, -3.80), Vector3(0, 0, 4.0 if x < -0.7 else -5.0)))
-	_part_area(b, Vector3(0.95, 0.56, 0.60), Vector3(-0.68, 0.62, -4.16))
+	_part_area(b, Vector3(0.95, 0.50, 0.60), Vector3(-0.68, 0.60, -4.16))
 	for p in parts:
 		for n in p.nodes:
 			p.home.append(n.transform)
@@ -368,7 +368,17 @@ func _set_part(p: Part, state: int) -> void:
 
 ## How many things need tape now: loose or smashed parts and open leaks.
 func broken() -> int:
-	return parts.filter(func(p: Part) -> bool: return p.state == 1).size() + holes.filter(func(h: Hole) -> bool: return h.state == Leak.OPEN).size()
+	return parts.filter(func(p: Part) -> bool: return p.state == 1).size() + holes.filter(func(h: Hole) -> bool: return h.state == Leak.OPEN).size() + int(camper.coolant_leak and not camper.hose_taped)
+
+
+## 0 the coolant hose, 1 the fuel line.
+func leaking(i: int) -> bool:
+	return holes[i].state == Leak.OPEN
+
+
+## The zones that only want tape: whoever holds a jug looks past them at the radiator (CoolantJug).
+func zones() -> Array:
+	return parts.map(func(p: Part) -> Area3D: return p.area) + holes.map(func(h: Hole) -> Area3D: return h.area)
 
 
 func _can_tape(who: Node, item: Node) -> bool:
@@ -491,6 +501,23 @@ func _hold_tape(i: int, p: Node, item: Node, dt: float) -> void:
 		Sfx.play3d("latch", h.root.global_position, -8.0)
 	else:
 		_show_wraps(h)
+
+
+## The story's split top hose, under the bonnet: held at the grille (Camper's radiator zone).
+var _hose_t := 0.0
+
+func tape_hose(item: Node, dt: float) -> void:
+	var was := floori(_hose_t / TAPE_S * float(WRAPS))
+	_hose_t += dt
+	var at := camper._body_root.global_transform * Vector3(0, 1.45, -3.7)
+	if floori(_hose_t / TAPE_S * float(WRAPS)) != was:
+		Sfx.play3d("paper_open", at, -4.0, 0.12, 1.5)
+	if _hose_t >= TAPE_S:
+		_hose_t = 0.0
+		camper.hose_taped = true
+		item.used()
+		Sfx.play3d("latch", at, -8.0)
+		camper.check_hose()
 
 
 ## Everything as new (the developer menu; the Camper's own repair_all).
