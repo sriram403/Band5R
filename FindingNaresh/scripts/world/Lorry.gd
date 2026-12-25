@@ -342,7 +342,8 @@ func _lane_free(v: Vector2) -> bool:
 ## The van drives towards the first mouth: from a place behind it nobody can see, already at speed.
 func _comes() -> bool:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
-	if van == null:
+	var jam := get_tree().get_first_node_in_group("jam") as JunctionJam
+	if van == null or (jam != null and jam.on):      # it would come up behind a queue
 		return false
 	var n := route.nearest(van.global_position.x, van.global_position.z)
 	var i := int(n["index"])
