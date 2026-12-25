@@ -6,7 +6,7 @@ extends Node3D
 ## water (a babbling river or lapping lake shore).
 ## Set `target` 0..1 to fade it in and out; nothing is played while silent.
 
-enum Kind { POUR, STEAM, WIND, WATER, HUM, HORN, RAIN, SQUEAL }
+enum Kind { POUR, STEAM, WIND, WATER, HUM, HORN, RAIN, SQUEAL, ENGINE }
 
 const MIX_RATE := 22050.0
 
@@ -114,6 +114,8 @@ func _process(delta: float) -> void:
 				_lp = lerpf(_lp, n, 0.004)
 				_phase += (1.0 + _lp * 1.5) * pitch / MIX_RATE
 				v = (sin(TAU * 1080.0 * _phase) + 0.6 * sin(TAU * 1390.0 * _phase)) * 0.22 * (0.75 + 0.25 * n) + n * 0.03
+			Kind.ENGINE:
+				v = engine_sample(n)
 			Kind.HUM:
 				# a creature: a low beating hum, and a thin whine that climbs with pitch
 				_phase += 1.0 / MIX_RATE
@@ -125,6 +127,19 @@ func _process(delta: float) -> void:
 					_phase -= 1000.0
 		var s := clampf(v * _gain, -1.0, 1.0)
 		_playback.push_frame(Vector2(s, s))
+
+
+## A rough old engine: 32 bangs a second idling, more and louder as `pitch` revs it up; every fourth cylinder is
+## a bit weak, so it lopes. `n`: noise -1..1. `_lp2` is the revs it has got to (no jumps between two frames).
+func engine_sample(n: float) -> float:
+	_lp2 = pitch if _lp2 <= 0.0 else lerpf(_lp2, pitch, 0.0008)
+	_phase = fposmod(_phase + 32.0 * _lp2 / MIX_RATE, 4.0)
+	var bang := fposmod(_phase, 1.0)
+	_lp = lerpf(_lp, n, 0.18)
+	var push := exp(-3.5 * bang) * minf(1.0, bang * 30.0)
+	var tone := sin(TAU * bang) * 0.5 + sin(TAU * 2.0 * bang) * 0.42 + sin(TAU * 3.0 * bang) * 0.28 + sin(TAU * 5.0 * bang) * 0.14
+	var weak := 0.7 if _phase >= 3.0 else 1.0
+	return (tone * 0.55 + _lp * push * 1.3) * weak * clampf(0.35 + 0.3 * (_lp2 - 1.0), 0.35, 0.9)
 
 
 ## False when everyone listening is past the distance the player itself goes

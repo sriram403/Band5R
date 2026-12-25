@@ -487,11 +487,49 @@ func lets_in(who: TrafficCar) -> bool:
 	return moving.spur == TrafficCar.Spur.ARRIVING and moving._line_s >= 26.0 and not moving.waiting
 
 
+var _asks: TrafficCar             ## stands here and finds no gap
+var _ask_from := 0                ## physics frames: since when, and when last
+var _ask_last := -9999
+
+
+func ask(who: TrafficCar) -> void:
+	var now := Engine.get_physics_frames()
+	if asking() == null:
+		_asks = who
+		_ask_from = now
+	if who == _asks:                  # one at a time, the first one first
+		_ask_last = now
+
+
+## Who has been standing here for a gap, or null. He looks ten times a second.
+func asking() -> TrafficCar:
+	if not is_instance_valid(_asks) or not _asks.active or Engine.get_physics_frames() - _ask_last > Engine.physics_ticks_per_second / 2:
+		return null
+	return _asks
+
+
+func waited() -> float:
+	return float(Engine.get_physics_frames() - _ask_from) / float(Engine.physics_ticks_per_second) * Engine.time_scale
+
+
+## m `c` may still drive to stop clear of the mouth.
+func stop_m(c: TrafficCar) -> float:
+	return (float(i) - c.progress) * float(c.direction) * Route.SAMPLE_SPACING - 9.0 - c.body_half
+
+
+## Is `c`, on the lane, one that `who` has to wait for? The same as `_lets` asks.
+func in_way_of(c: TrafficCar, who: TrafficCar) -> bool:
+	var merging := who.spur == TrafficCar.Spur.LEAVING
+	return (c.direction == who.direction and merging) or (c.direction != who.direction and crosses(who.direction))
+
+
 ## Is there a gap for `who`? Merging also needs its own lane clear behind it.
 func gap(who: TrafficCar, d: int, merging: bool, secs: float) -> bool:
 	for c in TrafficCar._all:
 		if c == who or c.route != road or not c.active or c.off_road():
 			continue
+		if c._gives == self and c._gives_to == who and c.speed < 5.0 and stop_m(c) > c.speed * c.speed / 9.0:
+			continue                 # it slows down and lets him go
 		var v := c.speed * float(c.direction)
 		if not _lets(c.progress, v, d, merging, secs):
 			return false
