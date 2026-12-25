@@ -33,6 +33,7 @@ var _left_rest := 0.0
 var _t := 0.0
 var _now := 0.0
 var _quiet := 0.0
+var _spoke := {}                 ## car -> when it spoke, while it is still to be quiet around there
 var _of := {}                    ## car -> its notes, see _notes
 
 
@@ -76,6 +77,8 @@ func _physics_process(delta: float) -> void:
 	_t = 0.0
 	_now += dt
 	_quiet -= dt
+	if _quiet <= 0.0:
+		_spoke.clear()
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van != null and (van.driver == null or not is_instance_valid(van.driver)):
 		van = null                       # nobody drives it: CarTalk tells about a standing van
@@ -131,20 +134,35 @@ func _calls(dt: float) -> void:
 	for row: Array in _left:
 		row[1] = float(row[1]) - dt
 	if not _left.is_empty() and float(_left[0][1]) <= 0.0:
-		var c: TrafficCar = _left.pop_front()[0]
-		if c.speed < 0.5:
-			_speak(c, "left")
+		var c: TrafficCar = _left[0][0]      # somebody else still talks: he waits for it, a little
+		if c.speed > 0.5 or not _leaves(c) or _speak(c, "left") or float(_left[0][1]) < -2.5:
+			_left.pop_front()
 	if jam == null or not jam.on or jam.knotted() == 0 or jam.idle < _idle:      # `idle` starts again at every sign
 		_idle = 0.0 if jam == null or not jam.on else jam.idle
 		return
 	var near: Array = jam.cars.filter(func(c: JunctionJam.Car) -> bool:
-		return c.knot and c.awake and _ear(c) < 30.0 and CarBubble.read(c) == "")
+		return c.knot and not _on_phone(c) and c.speed < 0.5 and _ear(c) < 30.0 and CarBubble.read(c) == "")
 	if near.is_empty() or jam.idle - _idle < CALLS:
 		return
 	_idle = jam.idle + CALL_REST - CALLS
 	near.shuffle()
 	near.sort_custom(func(a: TrafficCar, b: TrafficCar) -> bool: return _told(a) < _told(b))      # who hasn't yet
-	_speak(near[0], "call")
+	if not _speak(near[0], "call"):
+		_idle = jam.idle + 2.0 - CALLS       # somebody else was talking: soon again
+
+
+## The one in the knot who has not looked up yet: `awake` means only him, nobody ever sets it for the others.
+static func _on_phone(c: TrafficCar) -> bool:
+	return CarTalk.in_knot(c) and c.mind == TrafficCar.Mind.CARELESS and not (c as JunctionJam.Car).awake
+
+
+## Still stuck, the van really drives off, and nobody is helping.
+func _leaves(c: TrafficCar) -> bool:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	var jam := (get_parent() as Traffic).jam
+	return van != null and van.driver != null and van.linear_velocity.length() > 2.0 \
+		and van.linear_velocity.dot(van.global_position - c._pos) > 0.0 \
+		and (jam.idle > 5.0 if CarTalk.in_knot(c) else c.is_stuck())
 
 
 func _told(c: TrafficCar) -> int:
@@ -160,9 +178,12 @@ func _passed_by(c: TrafficCar, n: Dictionary, van: Camper) -> void:
 	n["by"] = side if stuck and d.length() < 25.0 else 0.0
 	if was == 0.0 or not stuck or side == was or d.length() > 18.0 or van.linear_velocity.length() < 2.5 or _left_rest > 0.0:
 		return
+	var jam := (get_parent() as Traffic).jam
+	if _on_phone(c) or (CarTalk.in_knot(c) and jam != null and jam.idle < 5.0):
+		return                           # has not noticed; or they are at it, only making room
 	_left_rest = 40.0
 	var all: Array = (get_parent() as Traffic).get_node("CarTalk")._cars().filter(func(o: TrafficCar) -> bool:
-		return o != c and o.visible and (CarTalk.in_knot(o) or o.is_stuck()) and o._pos.distance_to(c._pos) < 30.0)
+		return o != c and o.visible and not _on_phone(o) and (CarTalk.in_knot(o) or o.is_stuck()) and o._pos.distance_to(c._pos) < 30.0)
 	all.shuffle()
 	_left = [[c, 0.4]]
 	if not all.is_empty():
@@ -295,44 +316,68 @@ func weather_at(p: Vector3) -> String:
 
 # --- what he says
 
-func _speak(c: TrafficCar, about: String, who: PlayerRig = null) -> void:
+func _speak(c: TrafficCar, about: String, who: PlayerRig = null) -> bool:
 	var n := _notes(c)
 	var at_once := about in NOW
 	if _ear(c) > HEARD:
-		return
+		return false
 	if not at_once:
 		if about in ["call", "left"]:
 			CarBubble.hush(c)                # more to say than whose way he is in
-		elif float(n["rest"]) > 0.0 or _quiet > 0.0 or CarTalk.in_knot(c) or CarBubble.read(c) != "" \
+		elif float(n["rest"]) > 0.0 or _too_soon(c) or CarTalk.in_knot(c) or CarBubble.read(c) != "" \
 				or (Spite.busy(c) and about != "chased"):
-			return
+			return false
 		var up := 0
 		for o: TrafficCar in (get_parent() as Traffic).get_node("CarTalk")._cars():
-			up += 1 if CarBubble.read(o) != "" and _ear(o) < HEARD + 15.0 else 0
+			up += 1 if CarBubble.read(o) != "" and _same_ears(c, o) else 0
 		if up >= MOST:
-			return
+			return false
 	var times: Dictionary = n["times"]
 	var last: Array = times.get(about, [0, -INF])
 	if at_once and _now - float(last[1]) < 5.0:
-		return                           # still the same bump
+		return false                           # still the same bump
 	var turn: int = last[0] if _now - float(last[1]) < FORGETS else 0
 	var words := RoadWords.line(c.mind, about, turn, doing_of(who) if who != null else "", weather_at(c._pos))
 	if words == "" and at_once:
 		words = RoadWords.line(c.mind, about)
 	if words == "":
-		return
+		return false
 	times[about] = [turn + 1, _now]
 	said[c] = about
 	n["rest"] = REST
 	n["up"] = about
 	n["who"] = who
+	n["words"] = words
+	n["since"] = _now
+	n["doing"] = doing_of(who) if who != null else ""
 	_quiet = QUIET
+	_spoke[c] = _now
 	CarBubble.say(c, words, 4.0 if at_once else SECS)
 	if CarTalk.in_knot(c):               # the knot's own talk keeps quiet meanwhile
 		var j := c as JunctionJam.Car
 		j.said_t = SECS
 		j.about = ""
+		var jam := (get_parent() as Traffic).jam
+		jam._talk_t = maxf(jam._talk_t, SECS + 0.5)
 	print("[road] %s, %s: %s" % [c.name, about, words])
+	return true
+
+
+## Is there a player who hears both of them?
+func _same_ears(a: TrafficCar, b: TrafficCar) -> bool:
+	for p: Node3D in get_tree().get_nodes_in_group("player"):
+		if p.global_position.distance_to(a._pos) < HEARD and p.global_position.distance_to(b._pos) < HEARD + 5.0:
+			return true
+	return false
+
+
+## Somebody has just spoken where this one would be heard.
+func _too_soon(c: TrafficCar) -> bool:
+	if _quiet > 0.0:
+		for o: TrafficCar in _spoke:
+			if _now - float(_spoke[o]) < QUIET and _same_ears(c, o):
+				return true
+	return false
 
 
 ## A bubble of ours whose reason is over goes away.
@@ -340,17 +385,28 @@ func _still_true(c: TrafficCar, n: Dictionary, van: Camper) -> void:
 	var about := String(n["up"])
 	if about == "":
 		return
-	if CarBubble.read(c) == "":
+	if CarBubble.read(c) != String(n["words"]):      # gone, or he says something else by now
 		n["up"] = ""
 		return
 	var over := false
 	match about:
 		"slow":
-			over = van == null or (c._lead != van and c._over == 0)
+			over = van == null or (c._lead != van and c._over == 0) or van.linear_velocity.length() > 8.0
 		"close_behind":
-			over = van == null or c._along_to(van) < -16.0
+			over = van == null or c._along_to(van) < -16.0 or c._along_to(van) > -c.body_half - TrafficCar.VAN_HALF \
+				or absf(c._side_of(van) - c.lane_offset) > 1.8
 		"wrong_side", "chicken":
-			over = van == null or c._along_to(van) < -6.0
+			over = van == null or c._along_to(van) < -6.0 or absf(c._side_of(van) - c.lane_offset) > 2.0 \
+				or (about == "chicken" and (not c.reply is HeadOn or (c.reply as HeadOn).gave_up))
+		"call":
+			over = (get_parent() as Traffic).jam.idle < 1.0 or not CarTalk.in_knot(c)      # somebody helps
+		"left":
+			over = not _leaves(c)
+		"odd":
+			var p := n["who"] as PlayerRig
+			# what he saw is over, but long enough to be read
+			over = p == null or p.seat != null or (p.global_position - c._pos).dot(c._heading) < -8.0 \
+				or (doing_of(p) != String(n["doing"]) and _now - float(n["since"]) > 1.2)
 		"after":
 			over = c.speed < 0.3             # stuck again: that is what he talks about now
 	if over:
