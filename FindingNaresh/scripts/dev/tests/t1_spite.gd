@@ -69,6 +69,14 @@ func _stand(pt: PlayTest, nm: String, mind: int, secs: float, opts := {}) -> Dic
 				car.mood.rams = opts["rams"]
 			if car.mood != null and opts.has("hold"):
 				car.mood._hold = opts["hold"]
+		if opts.has("fight"):            # leans on the bonnet with all they have
+			var push: bool = st == DriverMood.Do.PUSH
+			if push != Input.is_physical_key_pressed(KEY_W):
+				pt.key(KEY_W, push)
+		if opts.has("steps") and o["stood"] > 0.0:      # walks out of his way after a while
+			var walk: bool = t > float(o["stood"]) + 9.0 and t < float(o["stood"]) + 10.5
+			if walk != Input.is_physical_key_pressed(KEY_D):
+				pt.key(KEY_D, walk)
 		o["off"] = o["off"] or st == DriverMood.Do.OFF
 		var d := p.global_position - car._pos
 		var on := absf(d.dot(car._heading)) - car.body_half
@@ -105,6 +113,14 @@ func _stand(pt: PlayTest, nm: String, mind: int, secs: float, opts := {}) -> Dic
 		o["past"], o["knock"], o["top"], o["gap"], o["in"], o["low"]])
 	pt.log_line("  does: %s" % ", ".join(o["states"]))
 	pt.log_line("  says: %s" % ", ".join(o["said"]))
+	var thanks := false
+	for line: String in o["said"]:
+		thanks = thanks or line.contains(String(Spite.AT_LAST[mind]))
+	if opts.has("steps"):
+		pt.key(KEY_D, false)
+		pt.check(thanks, "%s: you made way, he thanks you" % nm)
+	else:
+		pt.check(not thanks, "%s: you did not make way, he does not thank you" % nm)
 	pt.check(o["free"], "%s: you end up free, on your feet, on the ground (%.2f m)" % [nm, _ground(p.global_position)])
 	pt.check(float(o["in"]) < 0.1, "%s: never inside the car (%.2f m)" % [nm, o["in"]])
 	pt.check(float(o["gap"]) > 0.0, "%s: he touches no other car (%.1f m)" % [nm, o["gap"]])
@@ -146,6 +162,10 @@ func run(pt: PlayTest) -> void:
 		pt.check(o["touch"] > 0.0 and not o["knock"], "arrogant: pushes you, does not knock you over")
 		pt.check(float(o["touch"]) - float(o["stood"]) > 6.0 and float(o["touch"]) - float(o["stood"]) < 20.0, "arrogant: after %.0f s" % (float(o["touch"]) - float(o["stood"])))
 		_runs(pt, "arrogant", o)
+	if want.call("FIGHT"):
+		o = await _stand(pt, "fight", M.ARROGANT, 45.0, {"fight": true, "brief": true})
+		pt.key(KEY_W, false)
+		pt.check(o["past"] > 0.0, "arrogant, you push back: he still gets by")
 	if want.call("PUSHY"):
 		o = await _stand(pt, "pushy", M.AGGRESSIVE, 45.0, {"pics": true, "rams": true, "late": 0.12})
 		pt.check(o["knock"], "pushy: goes through, you fly")
@@ -163,16 +183,21 @@ func run(pt: PlayTest) -> void:
 		pt.check(o["touch"] < 0.0 and o["past"] > 0.0, "passive: goes round you, does not touch you")
 		o = await _stand(pt, "passive_waits", M.PASSIVE, 34.0, {"hold": true})
 		pt.check(o["off"] and o["past"] < 0.0, "passive, the other way: switches off and waits")
+	if want.call("STEPS"):
+		o = await _stand(pt, "steps", M.PASSIVE, 30.0, {"steps": true})
+		pt.check(o["touch"] < 0.0 and o["past"] > 0.0, "you step aside: he drives on")
 	if want.call("CAREFUL"):
 		o = await _stand(pt, "careful", M.CAREFUL, 45.0)
 		pt.check(o["touch"] < 0.0 and (o["past"] > 0.0 or o["off"]), "careful: goes round or gives up, does not touch you")
 	if want.call("TWO"):
 		o = await _stand(pt, "two", M.AGGRESSIVE, 40.0, {"two": true, "rams": true, "brief": true, "pics": true, "late": 0.12})
 		pt.check(o["past"] > 0.0, "two of you: he gets by")
+		pt.check(o["knock"] or pt.p2().knocked_t > 0.0, "two of you: somebody flies")
 		pt.check(pt.p2().is_on_floor() and _ground(pt.p2().global_position) > -0.7, "the second one is on the ground too")
 		var first: float = float(o["touch"]) - float(o["stood"])
 		await pt.wait(1.0)
 		o = await _stand(pt, "again", M.AGGRESSIVE, 40.0, {"again": true, "rams": true, "brief": true})
+		pt.check(o["knock"], "again: goes through, you fly")
 		pt.check(float(o["touch"]) - float(o["stood"]) < first - 1.0, "he remembers you: after %.0f s instead of %.0f" % [float(o["touch"]) - float(o["stood"]), first])
 	if want.call("VAN"):
 		await _van(pt)

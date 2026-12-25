@@ -79,6 +79,9 @@ var _t := 0.0                    ## s of anger
 var _at := -100000               ## physics tick somebody last stood in his way
 var _talk_until := 0             ## physics tick
 var _quiet := 0                  ## physics tick
+var _stood := Vector3.ZERO       ## where they stood when he came
+var _who: PlayerRig
+var _own_way := false            ## he went round them or at them: nobody made way for him
 var _grudges := {}              ## player index -> physics tick until which he remembers
 var _aside := {}                 ## player index -> side they are pushed to (+1 right)
 var _run_t := 0.0
@@ -145,6 +148,9 @@ static func anger(c: TrafficCar, p: PlayerRig, delta: float) -> int:
 	if since > 1.0:                  # stepped aside for a moment: it only cools slowly
 		s._t = maxf(0.0, s._t - since * 0.6)
 		s.step = CALM
+		s._stood = p.global_position
+		s._who = p
+		s._own_way = false
 	if s.fleeing:
 		s.step = ACTS
 		return ACTS
@@ -175,11 +181,20 @@ static func tell(c: TrafficCar, words: String, secs := 3.5) -> void:
 	of(c)._say(words, secs)
 
 
-## The way is free again, nobody was touched.
+## He goes round them, or at them: no thanks after that.
+static func own_way(c: TrafficCar) -> void:
+	of(c)._own_way = true
+
+
+## The way is free again, nobody was touched. Thanks only if they really stepped out of it (the user, 2026-12-25: one
+## who had driven round them thanked them for making way).
 static func at_last(c: TrafficCar) -> void:
-	if c.spite != null and not c.spite.fleeing and c.spite.step >= HONKS:
-		c.spite._say(AT_LAST[c.mind], 2.5)
-		c.spite.step = CALM
+	var s := c.spite
+	if s == null or s.fleeing or s.step < HONKS:
+		return
+	s.step = CALM
+	if not s._own_way and is_instance_valid(s._who) and s._who.global_position.distance_to(s._stood) > 0.7:
+		s._say(AT_LAST[c.mind], 2.5)
 
 
 # --- touching people

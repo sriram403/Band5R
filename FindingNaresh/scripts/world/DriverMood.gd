@@ -137,6 +137,8 @@ func hurry_up() -> void:
 
 func _begin(s: Do, pause := 0.0) -> void:
 	state = s
+	if s == Do.ROUND or _hits_on():
+		Spite.own_way(car)
 	_t = 0.0
 	_pause = pause
 	_blocked = 0.0
@@ -319,7 +321,8 @@ func _bump() -> void:
 			continue
 		var at := _place(w)
 		var g := at.x - car.body_half - BODY
-		if g > 0.12 or g < -1.2 or absf(at.y - _lat() - tan(_err) * at.x) > car.half_width + BODY - 0.05:
+		var near := 0.25 if _hits_on() else 0.12      # already on his bumper: over as he speeds up
+		if g > near or g < -1.2 or absf(at.y - _lat() - tan(_err) * at.x) > car.half_width + BODY - 0.05:
 			continue
 		var ran := car.mind >= TrafficCar.Mind.ARROGANT
 		if ran and w[0] is PlayerRig:
@@ -646,6 +649,8 @@ func _pass_by() -> void:
 	_try = 0.8 if car.mind >= TrafficCar.Mind.CARELESS else 1.5
 	var to := _way_round()
 	if to != INF and _fails < 2:     # stuck twice this way: back up first
+		if _nudged:
+			Spite.tell(car, "ill just go round u")
 		_want = to
 		_begin(Do.ROUND)
 		return
