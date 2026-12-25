@@ -68,7 +68,6 @@ func run(pt: PlayTest) -> void:
 			if c.progress < float(t.i - 2) and stream.all(func(o: TrafficCar) -> bool: return o == c or o.progress < float(t.i + 86)):
 				c.enter_lane(float(t.i + 102), -1, home, mill)
 				c.cruise = 16.0
-	await pt.shot("t1_flow_lets_in")
 	pt.log_line("INTO D across an endless stream: stood %.1f s, touches %d" % [stood, y.touches])
 	pt.check(turner.spur == TrafficCar.Spur.ARRIVING, "it gets into D")
 	pt.check(stood < 10.0, "somebody lets it in after a few seconds (%.1f)" % stood)
