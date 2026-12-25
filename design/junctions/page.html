@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><title>Three junctions</title>
+<style>
+:root{--bg:#f6f6f4;--surface:#fff;--border:#dcdad5;--ink:#17181a;--ink2:#4b4d52;--ink3:#6c6e74;--red:#cf1020;--road:#cfcfcc;--line:#f6f6f4;--grass:#e9e8e3;--soft:#ecebe7;--ghost:#bdbdb9}
+:root[data-theme=dark]{--bg:#121315;--surface:#1a1b1e;--border:#33353a;--ink:#ececea;--ink2:#b9bbc0;--ink3:#93969d;--red:#ff3b45;--road:#3a3c41;--line:#777a81;--grass:#1f2123;--soft:#24262a;--ghost:#54565c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Inter","Segoe UI",system-ui,Arial,sans-serif}
+main{width:1640px;max-width:calc(100% - 64px);margin:0 auto;padding:24px 0 72px}
+header{display:flex;align-items:center;gap:28px;margin-bottom:18px}
+h1{font-size:34px;line-height:1.1;margin:0;letter-spacing:-.02em}
+h2{font-size:22px;margin:0 0 4px}h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 10px;max-width:80ch}
+.sp{flex:1}
+button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 13px;cursor:pointer}
+button:hover:enabled,select:hover{border-color:var(--ink3)}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:#fff}:root[data-theme=dark] button.main{color:#160203}
+button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-1px;font-weight:600}
+button:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.top{display:grid;grid-template-columns:1fr 400px;gap:28px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px}
+svg{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--border)}
+svg text{font-family:inherit;pointer-events:none}
+.car{cursor:pointer;transition:transform .16s linear,opacity .5s}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#ctl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+#why{min-height:46px;color:var(--ink2);margin:0}
+#steps{list-style:none;margin:10px 0 0;padding:0}
+#steps li{padding:5px 8px;border-radius:6px;display:grid;grid-template-columns:26px 1fr;color:var(--ink2)}
+#steps li.on{background:var(--soft);color:var(--ink);font-weight:600}
+#steps b{font-weight:600;color:var(--ink3)}
+#steps small{display:block;font-size:14px;color:var(--red);font-weight:400}
+.nums{display:flex;gap:36px;margin:14px 0 0}.nums div{color:var(--ink2);font-size:15px}.nums b{display:block;font-size:26px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--border)}th{font-size:14px;color:var(--ink3);font-weight:600}
+td .row{flex-wrap:nowrap}td .row span{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}td .row button{padding:4px 11px}
+.tune{margin-top:28px}.verdict{font-size:17px;font-weight:600;margin:14px 0 0}
+.who{display:grid;grid-template-columns:repeat(5,1fr);gap:22px;margin:28px 0 0}.who p{color:var(--ink2);margin:0;font-size:15px}
+</style></head><body><main>
+<header><h1>Three junctions</h1><div class="row" id="lv"></div><span class="sp"></span><button id="theme"></button></header>
+<div class="top">
+ <div>
+  <svg id="board" viewBox="0 0 1088 556" role="img" aria-label="The junction from above"></svg>
+  <p style="color:var(--ink2);font-size:15px;margin:10px 0 0">Click a car, then use the buttons. Red dots: where he wants to go. Dashed box: the next car in the queue, he can't back up into it.</p>
+  <div class="nums" id="nums"></div>
+  <div class="who">
+ <div><h3>Calm</h3><p>Does what you ask.</p></div>
+ <div><h3>Nervous</h3><p>Goes only when his whole way out is clear.</p></div>
+ <div><h3>Phone</h3><p>Sees nothing until you knock on his window.</p></div>
+ <div><h3>Arrogant</h3><p>Moves only after somebody else has backed up.</p></div>
+ <div><h3>Pushy</h3><p>Never backs up. Takes every gap in front of him at once, asked or not.</p></div>
+</div>
+ </div>
+ <div class="panel">
+  <h2 id="ttl"></h2><p id="trick" style="color:var(--ink2)"></p>
+  <h3 id="sel" style="margin-top:16px"></h3>
+  <div id="ctl"><button data-w="1">Come on</button><button data-w="-1">Back</button><button data-w="0">Knock</button></div>
+  <p id="why"></p>
+  <div class="row"><button id="undo">Undo</button><button id="again">Start again</button><span id="cnt" style="margin-left:auto;color:var(--ink2)"></span></div>
+  <div style="border-top:1px solid var(--border);margin:16px 0 0;padding-top:14px" class="row"><h3 style="margin:0">Solution</h3><span class="sp"></span><button id="hide"></button><button class="main" id="play">Play it</button></div>
+  <ol id="steps"></ol>
+ </div>
+</div>
+<div class="panel tune">
+ <div class="row"><h2 style="margin:0">Change it</h2><span class="sp"></span><button id="wide"></button><button id="add">Add a car</button><button id="orig">Back to mine</button><button id="copy">Copy my version</button></div>
+ <p class="verdict" id="verdict"></p>
+ <table><thead><tr><th>Car</th><th>Driver</th><th>Comes from</th><th>Wants to go</th><th>Lane</th><th>Where he stands</th><th>Room behind him</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+</main>
+<script>
+/*KNOT*/
+</script>
+<script>
+const LV={
+easy:{ttl:'Easy',narrow:false,trick:'The pushy truck overtook the queue and is stuck on the wrong side. He won\'t back up, so the two in front of him have to. Then he goes by himself.',cars:[
+ {from:'W',to:'E',shift:7,p:7,len:3,mind:'pushy',room:5},{from:'E',to:'W',shift:null,p:11,len:2,mind:'phone',room:3},{from:'S',to:'W',shift:null,p:10,len:2,mind:'calm',room:4}]},
+medium:{ttl:'Medium',narrow:true,trick:'The side road is one car wide and a car is coming out of it. Let the other two in all the same, although it looks wrong. The truck gets past, and then both back out again.',cars:[
+ {from:'E',to:'W',shift:null,p:9,len:3,mind:'pushy',room:3},{from:'S',to:'W',shift:null,p:4,len:2,mind:'phone',room:3},{from:'E',to:'S',shift:null,p:11,len:2,mind:'calm',room:3},{from:'W',to:'S',shift:null,p:15,len:2,mind:'arrogant',room:5}]},
+hard:{ttl:'Hardest',narrow:true,trick:'Everybody wants into a side road that is one car wide, and the pushy one is coming out of it. He never backs up, so the rudest one has to go first: all five others make way for him.',cars:[
+ {from:'W',to:'S',shift:null,p:9,len:3,mind:'nervous',room:5},{from:'W',to:'S',shift:null,p:11,len:2,mind:'calm',room:4},{from:'E',to:'S',shift:null,p:8,len:2,mind:'calm',room:4},{from:'S',to:'E',shift:null,p:5,len:2,mind:'pushy',room:4},{from:'W',to:'S',shift:8,p:11,len:2,mind:'phone',room:1},{from:'E',to:'S',shift:null,p:12,len:2,mind:'arrogant',room:5}]}};
+const $=q=>document.querySelector(q),C=64,X0=32,Y0=36,NAME={calm:'Calm',nervous:'Nervous',phone:'Phone',arrogant:'Arrogant',pushy:'Pushy'},ROAD={W:'left',E:'right',S:'the side road'};
+const FILL=['#ffffff','#d9d9d6','#a9abb0','#74767c','#4a4c51','#2a2b2e','#8f9196'];
+let lv='easy',cars,narrow,K,s,hist,sel,signs,last,sol,playing=0,shown=true,ang=[],lastp=[],good=true,stepNo=-1;
+const clone=o=>JSON.parse(JSON.stringify(o)),px=([x,y])=>[X0+x*C+C/2,Y0+y*C+C/2];
+const nm=i=>`${i+1} ${NAME[cars[i].mind]}`,the=i=>`${cars[i].len==3?'truck':'car'} ${i+1}, ${NAME[cars[i].mind].toLowerCase()}`;
+function open(k){lv=k;cars=clone(LV[k].cars);narrow=LV[k].narrow;rebuild()}
+function rebuild(){playing++;K=new Knot(cars,narrow);const same=K.start.p.every((p,i)=>p==cars[i].p);good=K.valid()&&K.cars.every(c=>c.p-c.len+1>=0);
+ sol=null;let dead=null;if(good){sol=K.solve();dead=sol.n>0?K.dead():null}
+ const v=$('#verdict');
+ const changed=JSON.stringify(cars)!=JSON.stringify(LV[lv].cars)||narrow!=LV[lv].narrow;
+ v.textContent=!good?'Two cars stand in the same place. Move one of them.':sol.big?'Too many possibilities to check here.':sol.n<0?'Nobody can solve this one.':sol.n==0?'Nothing to solve: they all drive away.':`${changed?'Your version':'My version'}: ${sol.n} signs at least.`+(dead&&dead.bad?' A mistake can lock you out.':' No mistake locks you out.')+(same?'':' The pushy one has already moved up.');
+ const backs=sol&&sol.signs?new Set(sol.signs.filter(q=>q.what==-1).map(q=>q.i)).size:'–';
+ $('#nums').innerHTML=[[sol&&sol.n>=0?sol.n:'–','signs, the fewest possible'],[backs,backs==1?'driver has to back up':'drivers have to back up'],[cars.length,'cars'],[dead&&!dead.big?dead.states.toLocaleString('en'):'–','positions checked'],[dead&&!dead.big?dead.bad:'–','of them with no way out']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+ $('#ttl').textContent=LV[lv].ttl+(changed?', changed by you':'');$('#trick').textContent=changed?'':LV[lv].trick;$('#trick').hidden=changed;
+ document.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==lv));
+ $('#wide').textContent=narrow?'Side road: one car wide':'Side road: two cars wide';$('#orig').disabled=!changed;$('#add').disabled=cars.length>=7;
+ rows();reset()}
+function reset(){playing++;s=K.copy(K.start);hist=[];signs=0;last=null;stepNo=-1;sel=0;ang=[];lastp=cars.map(c=>c.p);board();say('');steps();paint()}
+function board(){let h=`<rect width="1088" height="556" fill="var(--grass)"/><rect y="${Y0-6}" width="1088" height="${2*C+12}" fill="var(--road)"/><path d="M0 ${Y0+C}H1088" stroke="var(--line)" stroke-width="4" stroke-dasharray="26 20"/>`;
+ const l=narrow?CI:CI-1,x=X0+l*C-6,w=(CI-l+1)*C+12;h+=`<rect x="${x}" y="${Y0+2*C}" width="${w}" height="440" fill="var(--road)"/>`;if(!narrow)h+=`<path d="M${X0+CI*C} ${Y0+2*C+24}V556" stroke="var(--line)" stroke-width="4" stroke-dasharray="26 20"/>`;
+ h+='<path id="way" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 12"/>';
+ K.cars.forEach(c=>{if(c.queue.length==2){const[a,b]=c.queue.map(i=>px(c.t[i]));h+=box(a,b,2,`fill="none" stroke="var(--ghost)" stroke-width="3" stroke-dasharray="7 6"`)}});
+ cars.forEach((c,i)=>{const L=c.len*C-10,W=c.len==3?48:44,red=c.mind=='pushy',f=red?'var(--red)':FILL[i%7],dark=!red&&['#4a4c51','#2a2b2e','#74767c'].includes(f)||red;
+  h+=`<g class="car" data-i="${i}"><rect class="b" x="${-L/2}" y="${-W/2}" width="${L}" height="${W}" rx="9" fill="${f}" stroke="var(--ink)" stroke-width="2"/><rect x="${L/2-(c.len==3?34:30)}" y="${-W/2+6}" width="11" height="${W-12}" rx="3" fill="#17181a" stroke="#fff" stroke-width=".8"/><g class="t"><text x="0" y="5" text-anchor="middle" font-size="${c.len==3?16:14}" font-weight="650" fill="${dark?'#fff':'#17181a'}">${nm(i)}</text></g></g>`});
+ h+='<g id="bub"></g>';$('#board').innerHTML=h;document.querySelectorAll('.car').forEach(g=>g.onclick=()=>{sel=+g.dataset.i;say('');paint()})}
+function box(a,b,len,att){const v=a[0]==b[0];const w=v?44:len*C-10,h=v?len*C-10:44;return `<rect x="${(a[0]+b[0])/2-w/2}" y="${(a[1]+b[1])/2-h/2}" width="${w}" height="${h}" rx="9" ${att}/>`}
+function place(i){const c=K.cars[i],p=s.p[i]<0?c.end:s.p[i];const a=px(c.t[p]),b=px(c.t[Math.max(0,p-c.len+1)]);let r=Math.atan2(a[1]-b[1],a[0]-b[0])*180/Math.PI;if(ang[i]!=null){while(r-ang[i]>180)r-=360;while(r-ang[i]<-180)r+=360}ang[i]=r;
+ let mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(s.p[i]<0){const e=Math.hypot(a[0]-b[0],a[1]-b[1])||1;mx+=(a[0]-b[0])/e*130;my+=(a[1]-b[1])/e*130}
+ return[mx,my,r]}
+function paint(){document.querySelectorAll('.car').forEach((g,i)=>{const[x,y,r]=place(i);g.style.transform=`translate(${x}px,${y}px) rotate(${r}deg)`;g.style.opacity=s.p[i]<0?0:1;g.style.pointerEvents=s.p[i]<0?'none':'';
+  const q=((r%360)+360)%360;g.querySelector('.t').setAttribute('transform','translate(-14 0)'+(q>95&&q<265?'rotate(180)':''));const b=g.querySelector('.b');b.setAttribute('stroke-width',i==sel?5:2)});
+ if(s.p[sel]<0){const n=s.p.findIndex(p=>p>=0);if(n>=0)sel=n}
+ const c=K.cars[sel],gone=K.done(s);$('#way').setAttribute('d',gone||s.p[sel]<0?'':'M'+c.t.slice(s.p[sel]).map(q=>px(q).join(' ')).join('L'));
+ $('#sel').textContent=gone?'The road is free.':`You are talking to ${the(sel)}`;
+ document.querySelectorAll('#ctl button').forEach(b=>b.disabled=gone||!good||(b.dataset.w=='0'&&s.awake[sel]));
+ $('#undo').disabled=!hist.length;$('#again').disabled=!hist.length;$('#play').disabled=!(sol&&sol.n>0);$('#cnt').textContent=signs==1?'1 sign':signs+' signs'}
+const NO={phone:['haha','lol','one sec'],arrogant:["Me? Tell them to back up first.","No. They move first."],pushy:["NO FUCKING WAY! THEM FIRST!","I'M NOT BACKING UP!"],nervous:["I'm not going. It's not clear yet.","I can't. I'd hit somebody."],calm:["I can't, there's no room."]};
+function bubble(i,t){const g=$('#bub');if(!t){g.innerHTML='';return}const[x,y,q]=place(i),m=cars[i].mind,w=t.length*(m=='pushy'?11.5:9.2)+34,up=Math.abs(Math.sin(q*Math.PI/180))>.5,bx=up?x+34:Math.min(Math.max(8,x-w/2),1080-w),by=up?Math.min(y-19,450):y+30;
+ g.innerHTML=`<rect x="${bx}" y="${by}" width="${w}" height="38" rx="${m=='arrogant'||m=='pushy'?1:12}" fill="${m=='pushy'?'#cf1020':m=='arrogant'?'#0a0a0c':m=='phone'?'#c8c8cc':'#fff'}" stroke="${m=='arrogant'?'#fff':'#111'}" stroke-width="2"/><text x="${bx+w/2}" y="${by+25}" text-anchor="middle" font-size="17" fill="${m=='arrogant'||m=='pushy'?'#fff':'#111'}">${t}</text>`}
+function say(t,i,b){$('#why').textContent=t;bubble(i,b)}
+function act(i,w){const r=K.move(s,i,w);if(typeof r=='string'){const a=NO[cars[i].mind];say(r,i,a[Math.floor(Math.random()*a.length)]);return false}
+ hist.push({s,signs,last});const k=i+'|'+w;if(k!=last||w==0)signs++;last=k;s=r.s;
+ const own=r.own.filter(j=>j!=i);say(w==0?'He looks up. Now he does what you ask.':own.length?`${NAME[cars[own[0]].mind]} takes the gap by himself.`:K.done(s)?`Solved with ${signs} signs.`+(sol&&signs>sol.n?` It can be done with ${sol.n}.`:' It can\'t be done with fewer.'):'',i,w==0?'oh shit, sorry!':'');paint();return true}
+const GO=(m,own)=>{const c=cars[m.i],who=`<b>${m.i+1}</b>`;const w=NAME[c.mind],sp=m.n==1?'one space':m.n+' spaces';
+ let t=m.what==0?`Knock on the window of ${c.len==3?'truck':'car'} ${m.i+1}`:m.what==-1?`${w} ${m.i+1}: back ${sp}`:m.out?`${w} ${m.i+1}: come on, all the way out`:`${w} ${m.i+1}: come on, ${sp}`;return t+(own.length?`<small>${own.map(o=>`${NAME[cars[o].mind]} ${o+1} goes by himself`).join(', ')}</small>`:'')};
+function steps(){$('#hide').textContent=shown?'Hide it':'Show it';let h='';if(sol&&sol.signs&&shown){let q=K.start;sol.signs.forEach((m,k)=>{const own=new Set();for(let n=0;n<m.n;n++){const r=K.move(q,m.i,m.what);q=r.s;r.own.forEach(o=>o!=m.i&&own.add(o))}h+=`<li class="${k==stepNo?'on':''}"><b>${k+1}</b><span>${GO({...m,out:q.p[m.i]<0},[...own])}</span></li>`})}$('#steps').innerHTML=h}
+const wait=t=>new Promise(r=>setTimeout(r,t));
+async function play(){reset();const me=playing;await wait(500);for(let k=0;k<sol.signs.length;k++){const m=sol.signs[k];if(me!=playing)return;stepNo=k;sel=m.i;steps();paint();await wait(650);for(let n=0;n<m.n;n++){if(me!=playing)return;act(m.i,m.what);await wait(165)}await wait(m.what==0?1100:750)}}
+function rows(){$('#rows').innerHTML=cars.map((c,i)=>{const opt=(l,v)=>l.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('');
+ return `<tr data-i="${i}"><td><b>${i+1}</b> ${c.len==3?'truck':'car'}</td><td><select data-f="mind" aria-label="Driver">${opt(MINDS.map(m=>[m,NAME[m]]),c.mind)}</select></td><td><select data-f="from" aria-label="Comes from">${opt([['W','Left'],['E','Right'],['S','Side road']],c.from)}</select></td><td><select data-f="to" aria-label="Wants to go">${opt([['W','Left'],['E','Right'],['S','Side road']].filter(q=>q[0]!=c.from),c.to)}</select></td><td>${c.from=='S'?'Own':`<select data-f="lane" aria-label="Lane">${opt([['own','Own'],['wrong','Overtook the queue']],c.shift==null?'own':'wrong')}</select>`}</td><td><div class="row"><button data-d="p-">Back</button><button data-d="p+">Forward</button></div></td><td><div class="row"><button data-d="room-" aria-label="Less room">−</button><span>${c.room}</span><button data-d="room+" aria-label="More room">+</button></div></td><td><button data-d="x" ${cars.length<2?'disabled':''}>Remove</button></td></tr>`}).join('')}
+const near=c=>{const t=track(c.from,c.to,c.shift,narrow);let b=c.len-1;t.forEach(([x,y],k)=>{if(k>=c.len-1&&(c.from=='S'?y>=3:c.from=='W'?x<=6:x>=10))b=k});return Math.min(b,t.length-3)};
+$('#rows').onchange=e=>{const c=cars[e.target.closest('tr').dataset.i],f=e.target.dataset.f,v=e.target.value;if(f=='mind')c.mind=v;else{if(f=='from'){c.from=v;if(c.to==v)c.to=v=='W'?'E':'W';c.shift=null}if(f=='to')c.to=v;if(f=='lane'||f=='to')c.shift=(f=='lane'?v=='wrong':c.shift!=null)?(c.from=='W'?9:7):null;c.p=near(c)}rebuild()};
+$('#rows').onclick=e=>{const d=e.target.dataset.d;if(!d)return;const i=+e.target.closest('tr').dataset.i,c=cars[i];if(d=='x')cars.splice(i,1);else if(d[0]=='p'){const n=c.p+(d=='p+'?1:-1);if(n>=c.len-1&&n<K.cars[i].end)c.p=n}else c.room=Math.max(0,Math.min(6,c.room+(d=='room+'?1:-1)));rebuild();sel=Math.min(i,cars.length-1);paint()};
+$('#add').onclick=()=>{for(const from of['E','W','S'])for(let back=0;back<10;back++){const c={from,to:from=='W'?'E':'W',shift:null,len:2,mind:'calm',room:2};c.p=near(c)-back;if(c.p<1)continue;if(new Knot([...cars,c],narrow).valid()){cars.push(c);rebuild();sel=cars.length-1;paint();return}}say('No free place for another car.')};
+$('#wide').onclick=()=>{narrow=!narrow;rebuild()};$('#orig').onclick=()=>open(lv);
+$('#copy').onclick=async()=>{const t=JSON.stringify({level:lv,narrow,cars});try{await navigator.clipboard.writeText(t);$('#copy').textContent='Copied'}catch(e){prompt('Copy this',t)}setTimeout(()=>$('#copy').textContent='Copy my version',1500)};
+document.querySelectorAll('#ctl button').forEach(b=>b.onclick=()=>{playing++;act(sel,+b.dataset.w)});
+$('#undo').onclick=()=>{playing++;const h=hist.pop();s=h.s;signs=h.signs;last=h.last;say('');paint()};$('#again').onclick=reset;$('#play').onclick=play;$('#hide').onclick=()=>{shown=!shown;steps()};
+document.onkeydown=e=>{if(e.target.matches('select'))return;const w={ArrowUp:1,ArrowDown:-1}[e.key];if(w){e.preventDefault();playing++;act(sel,w)}else if(+e.key>=1&&+e.key<=cars.length){sel=e.key-1;say('');paint()}};
+for(const k in LV){const b=document.createElement('button');b.textContent=LV[k].ttl;b.dataset.k=k;b.onclick=()=>open(k);$('#lv').append(b)}
+const th=()=>{const d=document.documentElement.dataset.theme;$('#theme').textContent=d=='light'?'Dark':'Light'};$('#theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme=='light'?'dark':'light';try{localStorage.theme=r.dataset.theme}catch(e){}th()};try{if(localStorage.theme)document.documentElement.dataset.theme=localStorage.theme}catch(e){}th();
+open(/hard|medium/.exec(location.hash)?.[0]||'easy');
+</script></body></html>

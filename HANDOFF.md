@@ -1,3 +1,5 @@
+# LIVE STATUS Dec 25, 17.40 IST. Three junction puzzles (easy 5 signs, medium 9, hardest 11) on a page the user can play and tune: design/junctions/junctions.html. They tune first; then the chosen one is built at D as the wedding. knot.js = rules and solver, search.js finds new ones, page.html + `node build.js` = the page.
+
 # LIVE STATUS Dec 25, 17.06 IST. Traffic demo: drivers speak and react to everything between them and the players, all lines in everyday speech. The user plays it next (TrafficDemo.bat). Local commit, NOT pushed (ask).
 Details, tests, open points: "Drivers that speak and react" in notes/CHANGE_LEDGER.md. Rule for every spoken line: would somebody really shout this out of a car window?
 NEXT: the wedding knot at D, chosen by the user 17.04 (gate 2, who does what and how it is tested, then build). WAITS FOR THEIR YES: Grandmother's Footsteps, road regulars (design/npc_ideas/plan.html); a new way to give hints.
