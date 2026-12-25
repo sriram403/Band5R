@@ -289,12 +289,21 @@ var _mouths: Array[Vector2] = []
 var _crossings: Array[Vector2] = []
 var _tracks := PackedVector2Array()
 var _track_box := Rect2()
+var _strips: Array[Transform3D] = []      ## where a van goes round a jam: on the lane, -Z along it
+var _woods: Array[PackedVector2Array] = []
+const STRIP := Vector2(56.0, 20.0)        ## m along the lane either way, and to its left
 
 
 func _clear_setup() -> void:
 	_mouths.clear()
 	_crossings.clear()
 	_tracks.clear()
+	_strips.clear()
+	for k: String in GO_ROUND:
+		var r := network.road(TURNINGS[k][0])
+		var f := r.forward(TURNINGS[k][1])
+		_strips.append(Transform3D(Basis.looking_at(Vector3(f.x, 0.0, f.z), Vector3.UP), r.point(TURNINGS[k][1])))
+	_woods = [PackedVector2Array(HOME_BOW), PackedVector2Array(BOW_WOOD)]
 	var big: Array[Vector2] = [J1, J2, J3, GHAT_PASS, NARESH_JN]
 	for r in network.roads:
 		if r.closed:
@@ -329,6 +338,11 @@ func _kept_clear(x: float, z: float, small: bool) -> bool:
 		for m in _crossings:
 			if absf(m.x - x) < CROSSING_R and p.distance_to(m) < CROSSING_R:
 				return true
+	if x > -300.0 and x < 60.0 and z > 940.0 and z < 1340.0:
+		for s in _strips:
+			var q := s.basis.inverse() * Vector3(x - s.origin.x, 0.0, z - s.origin.z)
+			if absf(q.z) < STRIP.x and q.x < 0.0 and q.x > -STRIP.y:
+				return true
 	if _track_box.has_point(p):
 		for q in _tracks:
 			if p.distance_squared_to(q) < TRACK_R * TRACK_R:
@@ -343,7 +357,7 @@ const EDGE_LAND := Rect2(-840, 790, 520, 880)
 ## A wood begins with single trees and saplings and thickens over 100 to 200 m
 ## (the user, 2026-12-23). 0 = no tree here after all, else its size.
 func _edge_size(x: float, z: float, road_d: float, forest: float) -> float:
-	if not EDGE_LAND.has_point(Vector2(x, z)):
+	if not EDGE_LAND.has_point(Vector2(x, z)) or (road_d > 22.0 and _in_bow_wood(x, z)):
 		return 1.0
 	var in_m := minf(minf(x - EDGE_LAND.position.x, EDGE_LAND.end.x - x), minf(z - EDGE_LAND.position.y, EDGE_LAND.end.y - z))
 	var w := clampf(in_m / 60.0, 0.0, 1.0)
@@ -364,7 +378,7 @@ func _first_trees(bodies: Dictionary, parent: Node3D, trunks: Array[Transform3D]
 	var lane := network.road("home_lane")
 	var a := int(lane.nearest(LORRY_AT.x, LORRY_AT.y)["index"])
 	var spots: Array[Vector3] = []       # x, z, size
-	for k in 260:
+	for k in 560:
 		var i := rng.randi_range(a - 50, lane.point_count() - 12)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
 		var p := lane.point(i) + lane.right(i) * side * lerpf(12.0, 110.0, pow(rng.randf(), 0.8))
@@ -633,7 +647,15 @@ func _tiled(nm: String, mesh: Mesh, mat: Material, xforms: Array, colors: Array,
 
 ## 0..1 chance a scatter spot is woodland rather than meadow. Hills and the
 ## land around them are wooded; the valley floor opens into meadows.
+func _in_bow_wood(x: float, z: float) -> bool:
+	if x < -600.0 or x > 10.0 or z < 770.0 or z > 1310.0:
+		return false
+	return _woods.any(func(w: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(x, z), w))
+
+
 func _forest(x: float, z: float) -> float:
+	if _in_bow_wood(x, z):
+		return 0.96
 	var n := sin(x * 0.0061 + 0.8) * cos(z * 0.0053 - 1.3) + 0.55 * sin((x - z) * 0.0097 + 2.1)
 	return clampf(0.5 + n * 0.7, 0.05, 0.98)
 

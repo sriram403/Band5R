@@ -17,6 +17,29 @@ const NARESH_JN := Vector2(-1650, -900) ## Coast Road meets West Road at Naresh'
 const HOME_LANE := [Vector2(-1565, 1452), Vector2(-1500, 1540), Vector2(-1400, 1590), Vector2(-1250, 1585),
 	Vector2(-1100, 1560), Vector2(-950, 1620), Vector2(-800, 1690), Vector2(-650, 1695), Vector2(-555, 1640),
 	Vector2(-525, 1500), Vector2(-550, 1300), Vector2(-585, 1100), J1]
+## Up to this sample the lane lies on HOME_LANE, within a hand's breadth, every second sample exactly (P2's house, the roadworks and the truck's two
+## tracks are set out along it). From there on it follows HOME_BOW, out to the east and back, to J1 (the user,
+## 2026-12-25: a longer road with a row of jammed side roads). Points 30 m apart: `home_lane()` makes the road of both.
+const HOME_KEPT := 766
+const HOME_BOW := [Vector2(-562.4, 1195.5), Vector2(-550.7, 1168.2), Vector2(-529.3, 1147.3), Vector2(-501.6, 1136.3),
+	Vector2(-471.8, 1136.6), Vector2(-443.5, 1146.3), Vector2(-415.4, 1156.8), Vector2(-387.3, 1167.3),
+	Vector2(-359.1, 1177.8), Vector2(-331.0, 1188.2), Vector2(-303.3, 1199.7), Vector2(-277.2, 1214.5),
+	Vector2(-251.5, 1229.9), Vector2(-225.8, 1245.4), Vector2(-200.1, 1260.8), Vector2(-174.3, 1276.2),
+	Vector2(-148.6, 1291.6), Vector2(-120.5, 1301.8), Vector2(-90.6, 1303.4), Vector2(-61.6, 1296.4),
+	Vector2(-35.8, 1281.3), Vector2(-15.4, 1259.4), Vector2(-2.2, 1232.6), Vector2(2.7, 1203.1), Vector2(-0.4, 1173.3),
+	Vector2(-5.0, 1143.7), Vector2(-9.5, 1114.0), Vector2(-15.9, 1084.8), Vector2(-30.3, 1058.6), Vector2(-52.1, 1038.2),
+	Vector2(-79.1, 1025.3), Vector2(-107.1, 1014.6), Vector2(-135.2, 1003.9), Vector2(-163.2, 993.2),
+	Vector2(-191.2, 982.5), Vector2(-219.3, 971.8), Vector2(-247.6, 962.1), Vector2(-277.0, 956.1),
+	Vector2(-306.9, 954.3), Vector2(-336.8, 956.7), Vector2(-366.1, 963.2), Vector2(-394.6, 972.4),
+	Vector2(-423.1, 981.8), Vector2(-451.6, 991.2), Vector2(-480.1, 1000.6), Vector2(-508.6, 1010.0),
+	Vector2(-537.1, 1019.2), Vector2(-566.6, 1016.9), Vector2(-589.6, 998.4),
+	Vector2(-597.9, 976.1), J1]
+## Where the wood stands close, between the two legs of the bow and between it and the ridge track: nobody sees the
+## next side road through it, and no van takes the short way (LevelScatter._forest). The bow itself is the third one.
+const BOW_WOOD := [Vector2(-500, 890), Vector2(-470, 835), Vector2(-400, 775), Vector2(-300, 780), Vector2(-150, 880),
+	Vector2(-60, 1010), Vector2(-277, 956), Vector2(-423, 982)]
+## The side roads of the bow where a van can go round the jam over the grass, on the left.
+const GO_ROUND := ["hill", "orchard", "ditch"]
 const VALLEY_ROAD := [J1, Vector2(-700, 925), Vector2(-850, 875), Vector2(-960, 780), Vector2(-1005, 640),
 	Vector2(-985, 500), Vector2(-900, 385), Vector2(-760, 305), Vector2(-600, 262), Vector2(-430, 250),
 	Vector2(-250, 285), Vector2(-80, 330), Vector2(40, 385), J2]
@@ -118,10 +141,14 @@ const TURNINGS := {
 	"town_end": ["home_lane", 467, 1.0, -1.0],
 	"works": ["home_lane", 560, 1.0, -1.0],
 	"p2": ["home_lane", 650, -1.0, 1.0],
-	"mill": ["home_lane", 860, 1.0, -1.0],
+	"mill": ["home_lane", 1460, 1.0, -1.0],
 	"west_end": ["home_lane", 105, 1.0, -1.0],    # these three for the junctions that jam (KnotEvents.gd)
 	"fields": ["home_lane", 330, 1.0, -1.0],
-	"birch": ["home_lane", 812, 1.0, -1.0],
+	"birch": ["home_lane", 868, 1.0, 1.0],
+	"hill": ["home_lane", 979, 1.0, 1.0],         # and these on the bow; one can go round the next three
+	"orchard": ["home_lane", 1156, 1.0, -1.0],
+	"ditch": ["home_lane", 1269, 1.0, 1.0],
+	"gate": ["home_lane", 1405, 1.0, -1.0],
 	"valley": ["valley_road", 150, 1.0, 1.0],     # past the junction, once it is open (ThroughTraffic.gd)
 }
 ## Traffic, per stretch of road: [road, from, to, cars, node name pattern, temper
@@ -243,6 +270,38 @@ var scatter: Dictionary = {}
 
 
 # --- helpers -------------------------------------------------------------------
+
+## Home Lane's control points, 4 m apart (every second sample of the road): the kept part of HOME_LANE, then the bow.
+static func home_lane() -> PackedVector2Array:
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var old := Route.new(PackedVector2Array(HOME_LANE), false, flat, NAN, NAN, 0)
+	var out := PackedVector2Array()
+	for i in range(0, HOME_KEPT + 1, 2):
+		out.append(Vector2(old.point(i).x, old.point(i).z))
+	var before := old.point(HOME_KEPT - 15)
+	var c := PackedVector2Array([Vector2(before.x, before.z), out[out.size() - 1]])
+	c.append_array(PackedVector2Array(HOME_BOW))
+	c.append(c[c.size() - 1] * 2.0 - c[c.size() - 2])
+	var fine := PackedVector2Array()
+	for k in range(1, c.size() - 2):
+		for s in 60:
+			fine.append(c[k].cubic_interpolate(c[k + 1], c[k - 1], c[k + 2], float(s) / 60.0))
+	fine.append(J1)
+	var len := 0.0
+	for k in range(1, fine.size()):
+		len += fine[k].distance_to(fine[k - 1])
+	var n := roundi(len / (2.0 * Route.SAMPLE_SPACING))
+	var gone := 0.0
+	var next := 1
+	for k in range(1, fine.size()):
+		var d := fine[k].distance_to(fine[k - 1])
+		while next < n and gone + d >= len * float(next) / float(n):
+			out.append(fine[k - 1].lerp(fine[k], (len * float(next) / float(n) - gone) / d))
+			next += 1
+		gone += d
+	out.append(J1)
+	return out
+
 
 func _h(x: float, z: float) -> float:
 	return Landscape.ground(x, z)

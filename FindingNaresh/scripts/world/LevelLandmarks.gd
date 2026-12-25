@@ -108,19 +108,29 @@ func _windmill(at: Vector3) -> void:
 		road_lamps[road_name + "_wreck"] = wreck
 	var puzzle := WindmillPower.new()
 	puzzle.name = "Windmill"
-	# fences: 150 m west up the open hill, 80 m east into the trees
-	puzzle.setup(xf, world, gate_xf, [150.0, 80.0], lane_lamps, road_lamps["ridge_track"], road_lamps["valley_road"])
+	# fences: 150 m west up the open hill; east 44 m, then along the ridge track into the trees (the lane comes from
+	# there now, and the last side road lies where the fence went on)
+	var round := []
+	for q: Vector2 in [Vector2(-541, 922), Vector2(-512, 880), Vector2(-478, 846)]:
+		round.append(Vector3(q.x, _h(q.x, q.y), q.y))
+	puzzle.setup(xf, world, gate_xf, [150.0, 44.0, round], lane_lamps, road_lamps["ridge_track"], road_lamps["valley_road"])
 	puzzle.wire.storm_wreck([road_lamps["ridge_track_wreck"], road_lamps["valley_road_wreck"]])
 	# The windmill's meadow is fenced along the lane, from the gate down to
 	# the woods (the user, 2026-10-07: you mustn't drive round the gate; the
 	# meadow is open all the way to the valley road). A stile lets you in on
-	# foot where the van stops; too narrow for the van.
+	# foot where the van stops; too narrow for the van. Since the lane's bow
+	# (2026-12-25) it goes on straight where the lane bends off east, over to
+	# where the lane sets out on it: otherwise the meadow is open from there.
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	lane = Route.new(PackedVector2Array(HOME_LANE), false, flat, NAN, NAN, 0)
+	gi = int(lane.nearest(g.x, g.z)["index"])
 	var verge := []
 	var walked := 0.0
 	var prev: Vector3 = lane.points[gi]
 	var li := gi
-	while li > 0 and walked < 230.0:
+	while li > 0 and walked < 250.0:
 		var q: Vector3 = lane.points[li]
+		q.y = _h(q.x, q.z)
 		walked += Vector2(q.x - prev.x, q.z - prev.z).length()
 		prev = q
 		var fwd: Vector3 = lane.points[mini(li + 1, lane.points.size() - 1)] - lane.points[maxi(li - 1, 0)]
