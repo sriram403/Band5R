@@ -1001,7 +1001,7 @@ func _drive_lane(delta: float) -> void:
 		elif not _turn_in(_mouth()):
 			_gap_t += delta
 	else:
-		_steer_to(_goal, minf(2.2, speed * 0.28), 1.0, delta)
+		_steer_to(_goal, minf(4.0 if reply is HeadOn else 2.2, speed * 0.28), 1.0, delta)
 
 
 ## Sideways only the way wheels do it: the body turns no faster than its front wheels can lead it, the rear axle
@@ -1179,7 +1179,7 @@ func _look(left_m: float) -> void:
 			_notice = 0.0
 	# out of the way of somebody coming head on; else its own business
 	if _lead != null and _lead_v < -1.0 and _lead_t >= REACT and _over < 2:
-		_goal = 1.3
+		_goal = reply.side(1.3) if reply is HeadOn else 1.3
 		return
 	if _keep_t > 0.0:                # waved aside and then on: past the trouble on that side first
 		_goal = _aside
