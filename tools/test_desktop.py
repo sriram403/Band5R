@@ -66,6 +66,12 @@ def run(args):
     try:
         spectator(args, name)
         os.environ["FN_TEST_DESKTOP"] = name
+        # Deaf to the PC's own pads and wheels: a play-test pretends to be pad 0, and whoever plays another game beside
+        # it was pressing its buttons too (List 12). Switches SDL's Windows drivers off; FN_REAL_PADS=1 leaves them on.
+        if not os.environ.get("FN_REAL_PADS"):
+            for driver in ("JOYSTICK_DIRECTINPUT", "XINPUT_ENABLED", "JOYSTICK_HIDAPI", "JOYSTICK_RAWINPUT",
+                           "JOYSTICK_GAMEINPUT", "JOYSTICK_WGI"):
+                os.environ["SDL_" + driver] = "0"
         info = Startup(cb=c.sizeof(Startup), desktop=name, flags=subprocess.STARTF_USESTDHANDLES)
         proc = Process()
         import msvcrt
