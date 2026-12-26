@@ -986,7 +986,7 @@ func _process(delta: float) -> void:
 	if player.phone_battery_active():
 		batt_suffix = "  (%s)" % ("DEAD" if player.phone_is_dead() else "%d%%" % batt_pct)
 	_badge.text = "[%s]  Phone%s%s" % [g_phone, "  -  %d new" % unread if unread > 0 else "", batt_suffix]
-	_badge.visible = not player.phone_open and (not story.phone_threads[who].is_empty() or player.can_use_camera())
+	_badge.visible = not player.phone_open and not player.map_open and (not story.phone_threads[who].is_empty() or player.can_use_camera())
 
 	if not player.phone_open:
 		_show_only(null)
