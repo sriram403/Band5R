@@ -175,7 +175,7 @@ func _states(l: int) -> void:
 	# the pencil to the side, near the sheet's edge: on this sheet, and on the square one the partner sees in the hands
 	var c0 := m.cursor
 	var side := 1.0 if c0.x < 0.5 else -1.0
-	for i in 25:
+	for i in 45:                              # the wide sheet opens with home far left of its middle: a longer way
 		pt.mouse(Vector2(14.0 * side, 0) / p.dev.look_sensitivity)
 		await pt.get_tree().process_frame
 	await pt.wait(0.15)
@@ -188,7 +188,15 @@ func _states(l: int) -> void:
 		"%s: and on the sheet in their hands (%s of %s)" % [where, copy.paper_to_screen(copy.cursor) if copy != null else Vector2.ZERO, copy.size if copy != null else Vector2.ZERO])
 	if l == Boot.Layout.STACKED:
 		pt.check(m.paper_rect().size.x > m.paper_rect().size.y * 1.8, "%s: the map uses the width (%s)" % [where, m.paper_rect().size])
+	var under: Array[String] = []
+	var boxes := _boxes(hud)
+	for n: String in boxes:
+		if (boxes[n] as Rect2).intersects(m.paper_rect().grow(9.0)):
+			under.append(n)
+	pt.check(under.is_empty(), "%s: no words half under the map %s" % [where, under])
 	await pt.shot("l12_view_%s_map" % where.replace(" ", "_"))
+	if copy != null and not pt.headless:
+		p._map_vp.get_texture().get_image().save_png(pt.shots_dir + "/test_l12_view_%s_hands.png" % where.replace(" ", "_"))
 	p.set_map_open(false)
 	p.journal_open = true
 	await pt.wait(0.3)
@@ -202,12 +210,15 @@ func _states(l: int) -> void:
 	c.start_fail_t = 30.0
 	p.say(LONG, 20.0)
 	p.speech.emit("Naresh", "Slowly over the bridge, it was never meant for a van.", 20.0)
+	var manual0: bool = c.gearbox.manual
+	c.gearbox.set_manual(true, false)           # with automatic gears there is no lever to hold, so no card
 	_lever(true)
 	await pt.wait(0.4)
 	var card := hud.get_node_or_null("GearView") as Control
 	pt.check(card != null and card.visible, "%s: the gear card is up" % where)
 	await _look("driver", l)
 	_lever(false)
+	c.gearbox.set_manual(manual0, false)
 	p.set_phone_open(true)
 	await pt.wait(0.35)
 	await _look("driver_phone", l)
@@ -268,9 +279,8 @@ func _car_card() -> void:
 	pt._l6_all_back()
 
 
-## The hand on the gear lever: G, and the right mouse button (List 12 moves it there).
+## The hand on the gear lever: the right mouse button.
 func _lever(down: bool) -> void:
-	pt.key(KEY_G, down)
 	pt.mouse_button(MOUSE_BUTTON_RIGHT, down)
 
 

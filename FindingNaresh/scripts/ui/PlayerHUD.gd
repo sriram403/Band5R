@@ -358,7 +358,7 @@ func _lay_out() -> void:
 		_naresh_plan.visible = _naresh_plan.visible and not player.phone_open
 	else:
 		_hint.offset_left = -570
-	_hint.visible = _hint.visible and not player.phone_open       # the phone says its own keys
+	_hint.visible = _hint.visible and not player.phone_open and not player.map_open       # they say their own keys, and lie over it
 	# from the top: warning, then the note (the tall phone moves down under it by itself)
 	var from := 16.0
 	var to := size.x - 16.0
