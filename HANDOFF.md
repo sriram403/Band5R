@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 26, 21.40 IST. List 12 (van repair, lost tape, keys, right-mouse gears, bonk at the windmill, any device either side, top/bottom view and phone, player 2's snowballs) is built and tested on branch pc/2026-12-25-list12, with the racing wheel work in it. Pushed for a pull request with the user's yes; not in main.
+Details, open faults: "List 12" in notes/CHANGE_LEDGER.md. NEXT: the user plays from New game and says what to change; look at the easy junction on P1's way and the ramp jump's shutter.
+
 # LIVE STATUS Dec 25, 23.35 IST. Racing wheel, pedals, gear stick and clutch are built, with a setup page and tuning in Settings. Not committed, NOT pushed (ask).
 Details: "Racing wheel, pedals" in notes/CHANGE_LEDGER.md. All tests pass, online too (pretend wheel). NEXT: the user sets up the real wheel (Settings, Racing wheel, Set up the wheel) and says how it drives.
 
