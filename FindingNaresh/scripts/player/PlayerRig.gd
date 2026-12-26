@@ -985,7 +985,7 @@ func _scan() -> void:
 				if label != "":
 					target = node
 					text = "[%s]  %s" % [dev.glyph("interact"), label]
-		if seat == null and col is Area3D:
+		if seat == null and (col is Area3D or (crouching and col is Camper)):
 			var thing := _thing_behind_zone()
 			if thing != null and (target == null or (thing.small and not thing.freeze)):
 				target = thing
@@ -3078,6 +3078,13 @@ func _thing_behind_zone() -> Carryable:
 	var xf := ray.global_transform
 	var q := PhysicsRayQueryParameters3D.create(xf.origin, xf * ray.target_position, 1 | 8 | Carryable.LAYER, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var van: Camper = null if hit.is_empty() else hit["collider"] as Camper
+	if van != null and crouching and not Plant.on("no_reach_under"):
+		# crouched by the van you reach under its edge: the line to a roll in the middle met the skirt by 5 cm
+		q.exclude = [get_rid(), van.get_rid()]
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and not van.is_under(hit["position"]):
+			return null
 	var thing: Carryable = null if hit.is_empty() else hit["collider"] as Carryable
 	if thing == null or not thing.holders.is_empty() or (thing.get_meta("blocked_fn") as Callable).call() != "":
 		return null

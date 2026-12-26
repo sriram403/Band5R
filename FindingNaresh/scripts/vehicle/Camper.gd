@@ -266,6 +266,12 @@ func _build_collision() -> void:
 	add_child(cs)
 
 
+## Below the hull and within its outline.
+func is_under(at: Vector3) -> bool:
+	var l := global_transform.affine_inverse() * at
+	return absf(l.x) < 1.12 and absf(l.z) < 2.9 and l.y < BODY_Y + 0.70
+
+
 func _build_wheels() -> void:
 	var layout := [
 		{"nm": "FL", "pos": Vector3(-TRACK, 0.0, -WHEELBASE), "steer": true},
