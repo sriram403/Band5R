@@ -133,9 +133,7 @@ var coolant_leak := false:         ## the story's split top hose
 	set(on):
 		if on and not coolant_leak:
 			coolant_added = 0.0    # what went in before the split seals nothing
-			hose_taped = false
 		coolant_leak = on
-var hose_taped := false            ## tape round it: it loses nothing more, and coolant up to COOLANT_RUN makes it good
 ## The hot radiator's pressure, 1..0: while there is any it hisses, and the cap blows. Full while the engine runs hot (or
 ## a Problem watches), gone a few seconds after it is switched off, or at once when the cap has blown.
 var cap_pressure := 0.0
@@ -787,7 +785,7 @@ func _build_service() -> void:
 		if (boiled_dry or temp > TEMP_WARN or hissing()) and not Plant.on("cap_text"):
 			return ""
 		if coolant_leak:
-			return "Radiator: the split hose is taped. It needs coolant, %d%% now." % int(coolant * 100.0) if hose_taped else "Radiator: the top hose has split and it's boiling dry. It needs coolant."
+			return "Radiator: the top hose has split and it's boiling dry. It needs coolant."
 		return "Radiator - " + _radiator_word())
 	# pressed up against the bonnet the eyes are inside the zone, and a ray does not see a box it starts in: the key put
 	# the jug down. A second slab, just before the hull, is still ahead of them there.
@@ -798,18 +796,12 @@ func _build_service() -> void:
 	deep.position = Vector3(0, -0.2, 1.0)
 	rad.add_child(deep)
 	rad.set_meta("held_prompt_fn", func(_p, item) -> String:
-		if item.kind == "tape" and _hose_tapeable(_p, item):
-			return "Hold to tape the split hose"
 		if item.kind != "coolant" or _radiator_refuses(item) != "":
 			return ""
 		return "Hold to pour coolant into the radiator  -  coolant %d%%" % int(coolant * 100.0))
 	rad.set_meta("held_blocked_fn", func(_p, item) -> String: return _radiator_refuses(item))
 	rad.set_meta("pour", true)
 	rad.set_meta("held_action", func(_p, item, dt: float, _first: bool):
-		if item.kind == "tape":
-			if _hose_tapeable(_p, item):
-				get_node("VanDamage").call("tape_hose", item, dt)
-			return
 		if item.kind != "coolant" or (attack != null and attack.tarped):
 			return
 		if Plant.on("cap_by_heat") and temp > TEMP_WARN:
@@ -835,8 +827,7 @@ func _build_service() -> void:
 		if coolant_leak and coolant_added >= 3.0:
 			fix_leak()
 			for pl in get_tree().get_nodes_in_group("player"):
-				pl.say("The coolant gurgles in and the sealant in the mix grabs the split. The hissing stops.", 5.0)
-		check_hose())
+				pl.say("The coolant gurgles in and the sealant in the mix grabs the split. The hissing stops.", 5.0))
 	_body_root.add_child(rad)
 	_build_tyre_service()
 
@@ -1525,8 +1516,7 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 	odometer += speed * delta
 	var temp_was := temp
 	if coolant_leak:
-		if not hose_taped:
-			coolant = maxf(0.08, coolant - COOLANT_DRAIN * delta * (1.0 if engine_on else 0.25))
+		coolant = maxf(0.08, coolant - COOLANT_DRAIN * delta * (1.0 if engine_on else 0.25))
 	if engine_on:
 		var load: float = throttle_in * (1.0 + clampf(_grade() * 4.0, 0.0, 1.6))
 		var km := speed * delta / 1000.0
@@ -1558,7 +1548,7 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 			toggle_engine()
 			_fail_start("The engine sputters and dies: the tank is empty." + _leak_word())
 	else:
-		temp = maxf(TEMP_AMBIENT, temp - (LEAK_COOL_RATE if coolant < 0.6 and (boiled_dry or (coolant_leak and not hose_taped)) else 1.6) * delta)
+		temp = maxf(TEMP_AMBIENT, temp - (LEAK_COOL_RATE if coolant < 0.6 and (boiled_dry or coolant_leak) else 1.6) * delta)
 		_problem_heat(temp_was, delta, speed, throttle_in, false)
 		if Plant.on("free_coolant") and attack != null and attack.interested() and fmod(Time.get_ticks_msec() / 1000.0, 5.0) < delta:
 			coolant = minf(1.0, coolant + 0.05)
@@ -1630,7 +1620,7 @@ func _update_visuals(delta: float, speed: float, _fwd_speed: float) -> void:
 	if start_fail_t > 0.0:
 		start_fail_t -= delta
 	if _steam:
-		_steam.emitting = (coolant_leak and not hose_taped) or hissing()
+		_steam.emitting = coolant_leak or hissing()
 		# only on a change: setting `amount` resets every particle (even to the
 		# same value), which every tick meant the steam never got to rise
 		var puffs := 60 if coolant_leak else 24
@@ -1638,8 +1628,8 @@ func _update_visuals(delta: float, speed: float, _fwd_speed: float) -> void:
 			_steam.amount = puffs
 	if _hiss:
 		# the split hose: a hiss while it runs, down to a quiet simmer once it stands
-		_stood = 0.0 if engine_on or not coolant_leak or hose_taped or Plant.on("ww_hiss_on") else _stood + delta
-		_hiss.target = (0.9 if engine_on else lerpf(0.4, 0.06, clampf(_stood / 12.0, 0.0, 1.0))) if coolant_leak and not hose_taped else (0.3 if hissing() else 0.0)
+		_stood = 0.0 if engine_on or not coolant_leak or Plant.on("ww_hiss_on") else _stood + delta
+		_hiss.target = (0.9 if engine_on else lerpf(0.4, 0.06, clampf(_stood / 12.0, 0.0, 1.0))) if coolant_leak else (0.3 if hissing() else 0.0)
 		# boiled dry: a kettle on the boil until it cools below the warning
 		if boiled_dry and hissing():
 			_hiss.target = 1.0
@@ -1853,7 +1843,6 @@ func repair_all() -> void:
 	temp = TEMP_NORMAL
 	coolant = 1.0
 	coolant_leak = false
-	hose_taped = false
 	coolant_added = 0.0
 	cap_pressure = 0.0
 	heat_lockout = false
@@ -2249,6 +2238,8 @@ func _start_troubles() -> Array:
 
 ## Why nothing goes into the radiator from what is in the hands now; "" = it does, or it is no jug.
 func _radiator_refuses(item) -> String:
+	if item.kind == "tape" and coolant_leak and not (attack != null and attack.tarped):
+		return "The hose has split along its whole length, tape won't hold it. It needs coolant."
 	if item.kind != "coolant":
 		return ""
 	if attack != null and attack.tarped:
@@ -2289,19 +2280,7 @@ func _radiator_word() -> String:
 
 ## Litres that go in now. Through a split hose it runs right through until the sealant has grabbed.
 func _radiator_room() -> float:
-	return INF if coolant_leak and not hose_taped else maxf(0.0, (1.0 - coolant) * COOLANT_L)
-
-
-func _hose_tapeable(p, item) -> bool:
-	return coolant_leak and not hose_taped and not (attack != null and attack.tarped) and bool(get_node("VanDamage").call("_can_tape", p, item))
-
-
-## A taped hose is as good as sealed once there is coolant enough behind it.
-func check_hose() -> void:
-	if coolant_leak and hose_taped and coolant >= COOLANT_RUN:
-		fix_leak()
-		for pl in get_tree().get_nodes_in_group("player"):
-			pl.say("The tape holds and the radiator has its coolant. The top hose is good again.", 5.0)
+	return INF if coolant_leak else maxf(0.0, (1.0 - coolant) * COOLANT_L)
 
 
 ## Foot down and the van doesn't answer: the driver thinks why (neutral and a stall: Gearbox).
@@ -2502,7 +2481,6 @@ func spring_leak() -> void:
 
 func fix_leak() -> void:
 	coolant_leak = false
-	hose_taped = false
 	heat_lockout = heat_lockout and temp >= RESTART_BELOW
 
 

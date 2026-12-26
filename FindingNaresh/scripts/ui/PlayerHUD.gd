@@ -705,7 +705,7 @@ func _process(delta: float) -> void:
 		var w := ""
 		if camper.start_fail_t > 0.0:
 			w = camper.start_fail
-		elif camper.coolant_leak and not camper.hose_taped:
+		elif camper.coolant_leak:
 			w = "STEAM! The coolant hose has split - %d C" % int(camper.temp)
 		elif camper.temp > Camper.TEMP_WARN and not problem_on:
 			w = "ENGINE HOT - ease off or stop"

@@ -7,7 +7,7 @@ extends Node3D
 ## leak at most), a truck major (the whole corner, both leaks). Leaks drip,
 ## leave a trail on the road and a puddle where the van stands. Parts and leaks
 ## are mended by hand with a roll of tape (items/TapeRoll.gd), nothing else.
-## The story's own split hose is `camper.coolant_leak`; a crash never touches it, the same tape mends it (tape_hose).
+## The story's own split hose is `camper.coolant_leak`; a crash never touches it and tape does not mend it: that takes coolant (the user, 2026-12-26).
 
 const TOUCH := 2.8              ## m/s (10 km/h): less than this leaves nothing
 const MEDIUM := 5.5             ## m/s: a leak
@@ -368,7 +368,7 @@ func _set_part(p: Part, state: int) -> void:
 
 ## How many things need tape now: loose or smashed parts and open leaks.
 func broken() -> int:
-	return parts.filter(func(p: Part) -> bool: return p.state == 1).size() + holes.filter(func(h: Hole) -> bool: return h.state == Leak.OPEN).size() + int(camper.coolant_leak and not camper.hose_taped)
+	return parts.filter(func(p: Part) -> bool: return p.state == 1).size() + holes.filter(func(h: Hole) -> bool: return h.state == Leak.OPEN).size()
 
 
 ## 0 the coolant hose, 1 the fuel line.
@@ -501,23 +501,6 @@ func _hold_tape(i: int, p: Node, item: Node, dt: float) -> void:
 		Sfx.play3d("latch", h.root.global_position, -8.0)
 	else:
 		_show_wraps(h)
-
-
-## The story's split top hose, under the bonnet: held at the grille (Camper's radiator zone).
-var _hose_t := 0.0
-
-func tape_hose(item: Node, dt: float) -> void:
-	var was := floori(_hose_t / TAPE_S * float(WRAPS))
-	_hose_t += dt
-	var at := camper._body_root.global_transform * Vector3(0, 1.45, -3.7)
-	if floori(_hose_t / TAPE_S * float(WRAPS)) != was:
-		Sfx.play3d("paper_open", at, -4.0, 0.12, 1.5)
-	if _hose_t >= TAPE_S:
-		_hose_t = 0.0
-		camper.hose_taped = true
-		item.used()
-		Sfx.play3d("latch", at, -8.0)
-		camper.check_hose()
 
 
 ## Everything as new (the developer menu; the Camper's own repair_all).

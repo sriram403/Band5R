@@ -16,6 +16,11 @@ func run(t: PlayTest) -> void:
 	pt = t
 	c = pt.camper()
 	d = c.get_node("VanDamage")
+	# a real controller that goes to sleep is no part of this: it paused the game half-way (2026-12-26), and the
+	# paused van "did not drive". The pretend pads are plugged in by _on_joy_changed itself.
+	var plugs := Input.joy_connection_changed.is_connected(pt.boot._on_joy_changed)
+	if plugs:
+		Input.joy_connection_changed.disconnect(pt.boot._on_joy_changed)
 	await pt.fresh_hands()
 	await pt.p2_pad()
 	c.gearbox.set_manual(false, false)
@@ -35,6 +40,9 @@ func run(t: PlayTest) -> void:
 	await _saves()
 	await _bookmark()
 	c.repair_all()
+	pt.check(not pt.get_tree().paused, "nothing paused the game meanwhile")
+	if plugs:
+		Input.joy_connection_changed.connect(pt.boot._on_joy_changed)
 
 
 ## Handbrake on, engine off, everybody out, a whole van.
@@ -61,6 +69,8 @@ func _drive() -> float:
 	if not c.engine_on:
 		await pt.tap(_ign)
 	await pt.physics_frames(4)
+	if pt.get_tree().paused:
+		pt.log_line("the game is paused: '%s'" % pt.boot.pause_note)
 	if not c.engine_on:
 		pt.log_line("it does not start: '%s'" % c.start_fail)
 		return 0.0
@@ -242,44 +252,71 @@ func _behind_damage() -> void:
 	q.drop_held()
 
 
-## The story's split hose: tape and a little coolant, or three litres of coolant alone.
+## The story's split hose (the user, 2026-12-26: the water works stays as it was): tape and the jug from home do not get
+## past it, coolant from the blue tank does.
 func _top_hose() -> void:
-	for tape: bool in [true, false]:
-		await _fresh()
-		c.coolant_added = 2.5            # poured in some other time
-		c.engine_on = true
-		c.spring_leak()
-		await pt.wait(6.0)
-		pt.check(c.coolant < 0.65 and c.temp > 70.0, "the top hose splits: it drains and heats up (%.0f%%, %.0f C)" % [c.coolant * 100.0, c.temp])
-		c.engine_on = false
-		c.temp = 118.0
-		c.coolant = 0.3
-		await pt.seat_p1_driver()
-		var q := pt.p2()
-		if tape:
-			_give(q, Tape.new())
-			await _at_nose(q, 1.3)
-			pt.check(q.prompt_text.contains("tape the split hose"), "tape at the grille: '%s'" % q.prompt_text)
-			_pad_x(true)
-			await pt.wait(4.4)
-			_pad_x(false)
-			q.drop_held()
-			var had := c.coolant
-			await pt.wait(1.0)
-			pt.check(c.hose_taped and c.coolant == had and c.coolant_leak, "taped it loses nothing more, and still needs coolant")
-		else:
-			await pt.wait(6.5)
-		_give(q, _jug(2.5 if tape else 5.0))
-		await _at_nose(q, 1.3)
-		_pad_x(true)
-		await pt.wait(0.8)
-		if not tape:
-			pt.check(c.coolant_leak, "a litre does not seal it: what went in before the split does not count")
-		await pt.wait(1.8)
-		_pad_x(false)
-		pt.check(not c.coolant_leak and c.coolant >= Camper.COOLANT_RUN, "%s: mended (%.0f%%)" % ["tape and coolant" if tape else "coolant alone", c.coolant * 100.0])
-		var m := await _drive()
-		pt.check(m > _sound * 0.95, "... and it drives as before (%.1f of %.1f m)" % [m, _sound])
+	await _fresh()
+	var st: Story = pt.boot.story
+	var sta := pt.boot.world.get_node("WaterFacility") as CoolingStation
+	var was_i := st.index
+	var was_f: Dictionary = st.flags.duplicate(true)
+	sta.reset()
+	st.index = st.index_of("coolant")
+	st.flags["leak_started"] = true
+	st.flags.erase("leak_fixed")
+	c.coolant_added = 2.5            # poured in some other time
+	c.engine_on = true
+	c.spring_leak()
+	await pt.wait(6.0)
+	pt.check(c.coolant < 0.65 and c.temp > 70.0, "the top hose splits: it drains and heats up (%.0f%%, %.0f C)" % [c.coolant * 100.0, c.temp])
+	c.engine_on = false
+	await pt.seat_p1_driver()
+	await pt.wait(7.0)
+	var q := pt.p2()
+	_give(q, Tape.new())
+	await _at_nose(q, 1.3)
+	pt.check(q.prompt_text.contains("tape won't hold") and q.prompt_text.contains("coolant"), "tape at the grille says why not: '%s'" % q.prompt_text)
+	_pad_x(true)
+	await pt.wait(4.6)
+	_pad_x(false)
+	var had := c.coolant
+	await pt.wait(1.0)
+	pt.check(c.coolant_leak and c.coolant < had, "and does not stop it (%.3f, then %.3f)" % [had, c.coolant])
+	q.drop_held()
+	var home := _jug(CoolantJug.CAPACITY * 0.5)        # as the one from P2's house
+	_give(q, home)
+	await _at_nose(q, 1.3)
+	_pad_x(true)
+	await pt.wait(2.6)
+	_pad_x(false)
+	pt.check(home.litres < 0.05 and c.coolant_leak and not st.flags.has("leak_fixed") and st.current()["id"] == "coolant", "nor does the jug from home, poured out: still '%s'" % st.current()["id"])
+	_clear_items()
+	await pt.physics_frames(3)
+	# a save from the days the tape held: the key means nothing now, and it is not stuck
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.collect(pt.boot)))
+	pt.check(saved["camper"].has("leak"), "the van's part of the save is found")
+	saved["camper"]["hose_taped"] = true
+	SaveGame.apply(pt.boot, saved)
+	await pt.physics_frames(5)
+	pt.check(c.coolant_leak and st.current()["id"] == "coolant", "a save with the hose taped loads as split, at the same step")
+	await pt.fresh_hands()
+	sta.solve_quietly()
+	var jug := _jug(0.0)
+	_give(q, jug)
+	var tap := sta.get_node("CoolantTapArea")
+	for k in 60 * 8:
+		(tap.get_meta("held_action") as Callable).call(q, jug, 1.0 / 60.0, false)
+	pt.check(jug.litres > 4.5, "the jug fills at the blue tank (%.1f L)" % jug.litres)
+	await _at_nose(q, 1.3)
+	_pad_x(true)
+	await pt.wait(3.2)
+	_pad_x(false)
+	pt.check(not c.coolant_leak and st.flags.has("leak_fixed") and st.index > st.index_of("pour_coolant"), "coolant from the blue tank mends it and the story goes on ('%s')" % st.current()["id"])
+	sta.reset()
+	st.index = was_i
+	st.flags = was_f
+	var m := await _drive()
+	pt.check(m > _sound * 0.95, "... and it drives as before (%.1f of %.1f m)" % [m, _sound])
 
 
 ## The tank run dry through the hole: petrol, then tape; and the van says what it needs.
@@ -483,7 +520,6 @@ func _saves() -> void:
 		"boiled dry": func(): c.boiled_dry = true; c.coolant = 0.5; c.temp = 118.0,
 		"locked out": func(): c.heat_lockout = true; c.temp = 119.0; c.coolant = 0.45,
 		"top hose split": func(): c.spring_leak(); c.coolant = 0.3,
-		"top hose taped": func(): c.spring_leak(); c.hose_taped = true; c.coolant = 0.3,
 		"creature's leak": func(): c.fuel_leak = 1.0; c.attack.leak_left = 0.4; c.fuel = 20.0,
 		"no fuel": func(): c.fuel = 0.0,
 		"flat battery": func(): c.battery = 0.0,
@@ -532,8 +568,8 @@ func _saves() -> void:
 
 
 func _state() -> String:
-	return "%s %s cool %.3f temp %.1f fuel %.2f batt %.3f leak %s taped %s dry %s lock %s creature %.1f" % [d.holes[0].state, d.holes[1].state, c.coolant, c.temp,
-		c.fuel, c.battery, c.coolant_leak, c.hose_taped, c.boiled_dry, c.heat_lockout, c.fuel_leak]
+	return "%s %s cool %.3f temp %.1f fuel %.2f batt %.3f leak %s dry %s lock %s creature %.1f" % [d.holes[0].state, d.holes[1].state, c.coolant, c.temp,
+		c.fuel, c.battery, c.coolant_leak, c.boiled_dry, c.heat_lockout, c.fuel_leak]
 
 
 ## The user's own van of 2026-12-25: hose taped, coolant 67 %, 112 C, the fuel pipe still open, 4 L.
