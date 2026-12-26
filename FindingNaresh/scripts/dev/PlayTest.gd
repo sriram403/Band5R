@@ -1986,7 +1986,7 @@ func t_carry() -> void:
 	await tap(KEY_E)
 	await physics_frames(10)
 	var inlet := c.global_transform * (Vector3(-1.2, 1.40, 1.9) + Vector3(0, Camper.BODY_Y, 0))
-	await face_point(p, inlet, 1.9, -c.global_transform.basis.x)
+	await face_point(p, inlet, 1.5, -c.global_transform.basis.x)      # 1.9 m is out of reach since List 8 (FuelCan.POUR_REACH)
 	await wait(0.5)
 	log_line("holding a full can at the filler: '%s'" % p.prompt_text)
 	await shot("carry_filler")

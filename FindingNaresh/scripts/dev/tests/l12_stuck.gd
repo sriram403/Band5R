@@ -64,7 +64,7 @@ func _side(x: float, z: float) -> Vector3:
 	return c.global_transform * Vector3(x, 0, z)
 
 
-# --- 1: the van on its side, both hands full
+# --- 1: the van on its roof, a can in the hands (off its side it rolls back onto its wheels by itself: its weight is low)
 
 func _upset() -> void:
 	for row: Array in [[pt.p1(), "R"], [pt.p2(), "View"]]:
@@ -73,11 +73,11 @@ func _upset() -> void:
 		await pt.place_player(pt.p2() if p == pt.p1() else pt.p1(), pt._on_ground(_side(20.0, 0.0)), 0.0)
 		c.parking_brake = false
 		c.freeze = false
-		c.global_transform = Transform3D(c.global_basis * Basis(Vector3.BACK, PI * 0.5), c.global_position + Vector3.UP * 1.0)
+		c.global_transform = Transform3D(c.global_basis * Basis(Vector3.BACK, PI), c.global_position + Vector3.UP * 2.0)
 		await pt.wait(2.5)
 		var from := c.global_position + Vector3(5.0, 0, 0)
 		var it := await _hold(p, "fuel can", from, from + Vector3(5.0, 1.5, 0))
-		pt.check(c.is_upset() and p.held == it, "the van lies on its side, P%d holds a can" % (p.index + 1))
+		pt.check(c.is_upset() and p.held == it, "the van lies on its roof, P%d holds a can (up %.2f, %.1f m/s)" % [p.index + 1, c.global_basis.y.y, c.linear_velocity.length()])
 		pt.check(p.prompt_text.contains("Right the van") and p.prompt_text.contains("Drop"), "P%d reads both: '%s'" % [p.index + 1, p.prompt_text.replace("\n", " / ")])
 		if p == pt.p1():
 			await pt.shot("l12_stuck_upset")
@@ -231,7 +231,7 @@ func _roof() -> void:
 		var back := await pt.until(func() -> bool: return it.global_position.distance_to(stand) < 2.5, 9.0)
 		pt.check(back, "%s: nobody looks: it lies where the thrower stood (%.1f m off)" % [k, it.global_position.distance_to(stand)])
 		await pt.wait(1.0)
-		await _stand(p, it.global_position - away * 1.2, it.global_position + Vector3.UP * 0.1)
+		await _stand(p, it.global_position - away * 1.2, (it.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position)
 		await pt.tap(KEY_E)
 		await pt.wait(0.2)
 		pt.check(p.held == it, "and E picks the %s up" % k)
