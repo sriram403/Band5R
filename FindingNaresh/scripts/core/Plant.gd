@@ -50,6 +50,9 @@ extends RefCounted
 ##   opening_stays  driving on past P2's house leaves the opening open (l12_stuck)
 ##   safe_far       a thing lost after a carry goes back to where it first lay (l12_items)
 ##   safe_in_air    the safe place is taken in mid-air, over water too (l12_items)
+##   safe_in_body   a rescued thing is put into the body of whoever stands there (l12_items)
+##   no_reach_under crouched by the van, its skirt keeps the hand from what lies under it (l12_items)
+##   snag_at_once   a thing taken at the end of the reach is let go again at once (l12_items)
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done
 ##   mast_dish_low  the dishes hang under the deck again

@@ -11,6 +11,7 @@ extends RigidBody3D
 
 const LAYER := 16                ## physics layer for carryables
 const SNAG_DISTANCE := 2.4       ## m; further than this from the hold point and the item is let go
+const COMING_S := 0.7            ## s a thing just taken has to come to the hand: the reach is longer than SNAG_DISTANCE
 const SNAG_DISTANCE_COOP := 3.2  ## m; wider margin when two players carry a heavy item through doorways (#10)
 
 @export var item_name := "item"
@@ -40,6 +41,7 @@ var _lost_t := 0.0
 var _asked_at := Vector3.INF     ## the resting place _reached was worked out for
 var _reached := true
 var _above := false              ## it was over the ground a tick ago (not in a tunnel)
+var _coming := 0.0               ## s left of COMING_S
 var _lift := 0.0                 ## m the drawn road stands over the ground here
 var _v_last := 0.0               ## m/s one tick ago, and ...
 var _v_in := 0.0                 ## ... the faster of the last two ticks: how hard a contact really was
@@ -111,6 +113,7 @@ func grab(p) -> void:
 	elif freeze:
 		freeze = false    # set out in place (e.g. in a drawer) until picked up
 	holders.append(p)
+	_coming = 0.0 if Plant.on("snag_at_once") else COMING_S
 	add_collision_exception_with(p)
 	sleeping = false
 	if small:
@@ -293,7 +296,8 @@ func _physics_process(delta: float) -> void:
 
 	var to := target - global_position
 	var snag_lim := SNAG_DISTANCE_COOP if (two_handed and holders.size() >= 2) else SNAG_DISTANCE
-	if to.length() > snag_lim:
+	_coming -= delta
+	if to.length() > (snag_lim if _coming <= 0.0 else maxf(snag_lim, PlayerRig.INTERACT_RANGE + 0.8)):
 		# snagged on something, or the holder walked off: let go
 		print("[carry] %s snagged %.1f m from the hold point %s at %s (holder at %s); touching %s" % [item_name, to.length(), target, global_position,
 			(holders[0] as Node3D).global_position, str(get_colliding_bodies().map(func(b): return b.name))])
@@ -538,12 +542,31 @@ func _within_reach() -> bool:
 
 
 func _to_safe() -> void:
-	global_transform = _last_safe.translated(Vector3.UP * 0.4)
+	global_transform = Transform3D(_last_safe.basis, _beside_people(_last_safe.origin) + Vector3.UP * 0.4)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_above = false
 	sleeping = false
 	reset_physics_interpolation()
+
+
+## Whoever dropped it may still stand there: put into their body it was shot out, 6 m off. Next to their feet instead,
+## in front of them first.
+func _beside_people(at: Vector3) -> Vector3:
+	if Plant.on("safe_in_body"):
+		return at
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null or p.seat != null or absf(p.global_position.y - at.y) > 2.0 \
+				or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > 0.75:
+			continue
+		for k: int in [0, 1, -1, 2, -2, 3, -3, 4]:
+			var to := p.global_position + Vector3(0, 0, -1.0).rotated(Vector3.UP, p.yaw + k * TAU / 8.0)
+			var q := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.9, to + Vector3.DOWN * 0.8, 1)
+			var hit := get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty() and _free_at(hit["position"] + Vector3.UP * 0.4, 0.25) and not _over_water(to):
+				return hit["position"]
+	return at
 
 
 ## In the hands, the safe place is where the holder stands: a thing lost after a long carry went back to where it first

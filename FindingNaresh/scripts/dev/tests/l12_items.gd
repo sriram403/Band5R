@@ -25,6 +25,7 @@ func run(t: PlayTest) -> void:
 	for row: Array in [["road", 0.0], ["shoulder", 4.8], ["grass", 11.0]]:
 		await _spot(row[0], row[1])
 	d.repair_all()
+	await _end_of_reach()
 	await _far()
 	await _through_ground()
 	await _river()
@@ -187,6 +188,8 @@ func _under() -> void:
 			await pt.wait(0.3)
 			await pt.look_at_point(p, roll.global_position)
 			said += " '%s'" % p.prompt_text
+			pt.log_line("under %s from %s: eye %.2f m up, crouched %s, %.2f m to the roll, the ray meets %s at %s of the van" % [at, s, p.head.global_position.y - Landscape.ground(p.global_position.x, p.global_position.z),
+				p.crouching, p.head.global_position.distance_to(roll.global_position), p.ray.get_collider(), c.global_transform.affine_inverse() * p.ray.get_collision_point()])
 			if p.current_target == roll:
 				await pt.tap(KEY_E)
 				await pt.wait(0.2)
@@ -197,6 +200,26 @@ func _under() -> void:
 		p.drop_held()
 		roll.queue_free()
 		await pt.wait(0.2)
+
+
+## Offered from the far end of the reach, it also comes into the hand and stays there.
+func _end_of_reach() -> void:
+	var r: Route = pt.boot.builder.route
+	var p := pt.p1()
+	for k: String in ["tape", "coolant jug", "fuel can"]:
+		var at := r.point(80) + r.right(80) * 5.5
+		var it := _make(k, at + Vector3.UP * 0.4)
+		await pt.wait(1.2)
+		var from := it.global_position + r.right(80) * 2.65
+		await _stand(p, from, _middle(it))
+		var far := p.head.global_position.distance_to(_middle(it))
+		pt.check(p.current_target == it and far > 2.9, "the %s is offered from %.2f m" % [k, far])
+		await pt.tap(KEY_E)
+		await pt.wait(1.2)
+		pt.check(p.held == it, "and stays in the hand")
+		p.drop_held()
+		it.queue_free()
+		await pt.physics_frames(2)
 
 
 ## Left lying, both players and the van gone: it is still there.
@@ -231,7 +254,9 @@ func _through_ground() -> void:
 		it._above = false
 		it.global_position.y -= 6.0
 		it.linear_velocity = Vector3.DOWN * 3.0
-		await pt.wait(1.5)
+		for i in 6:
+			await pt.physics_frames(15)
+			pt.log_line("%s: %s from the player, %.1f m/s" % [k, it.global_position - p.global_position, it.linear_velocity.length()])
 		var off := it.global_position.distance_to(p.global_position)
 		pt.check(off < 4.0, "the %s went through the ground: it lies %.1f m from who dropped it" % [k, off])
 		it.queue_free()
@@ -284,7 +309,7 @@ func _over_the_water() -> void:
 	var bank := ramp.near_bank
 	var mid := ramp.global_transform * Vector3(0, 0, -ramp.gap_len * 0.5)
 	var land := (bank - mid).normalized()
-	for k: String in ["tape", "coolant jug", "fuel can"]:
+	for k: String in ["tape", "coolant jug", "fuel can", "crate"]:      # a crate is not one of Carryable.NEEDED, which are looked after before that
 		await _stand(p, bank, mid)
 		var it := _make(k, p.global_position + Vector3.UP)
 		p.pick_up(it)
@@ -393,7 +418,10 @@ func _zone_keeps(zone: Area3D, what: String, only_look := false) -> bool:
 			var behind := p._thing_behind_zone() == can and p.ray.get_collider() == zone
 			if behind:
 				pt.check(p.current_target == zone, "%s: a can in its zone does not take E from it ('%s')" % [what, p.prompt_text])
-				can.queue_free.call_deferred() if what == "the seat" else pt.get_tree().create_timer(3.0).timeout.connect(can.queue_free)
+				if what == "the seat":
+					can.queue_free()          # not in the way of getting in
+				else:
+					pt.get_tree().create_timer(3.0).timeout.connect(can.queue_free)
 				return true
 			can.queue_free()
 			await pt.physics_frames(2)
