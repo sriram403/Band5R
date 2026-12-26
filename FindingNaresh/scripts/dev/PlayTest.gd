@@ -30377,7 +30377,7 @@ func _l6_hand(px: Vector2) -> void:
 
 
 ## The lever moved by hand (List 6 no. 14): G and the mouse through the gate while driving, a hand put on the lever
-## by looking at it, back to automatic through the gate; Player 2 with RB and the right stick. GYM=base
+## by looking at it, back to automatic by its button; Player 2 with RB and the right stick. GYM=base
 func t_l6_gearhand() -> void:
 	var c := camper()
 	var g: Gearbox = c.gearbox
@@ -30427,7 +30427,13 @@ func t_l6_gearhand() -> void:
 	await _l6_hand(Vector2(1.2, 0) * unit)
 	await _l6_hand(Vector2(0, -1.3) * unit)
 	mouse_button(MOUSE_BUTTON_RIGHT, false)
-	check(not g.manual and not boot.settings.manual_gears, "hard right and forward, into A: automatic again (%s)" % g.lever)
+	# automatic is never a place of the lever, only its own button (the user, List 8)
+	check(g.manual, "hard right and forward, where A was: still by hand (%s)" % g.lever)
+	await _look_seated(p, _l6_cab_button("gear_mode").global_position)
+	await physics_frames(4)
+	await _l6_click()
+	await wait(0.2)
+	check(not g.manual and not boot.settings.manual_gears and g.gear == Gearbox.N, "the AUTO button: automatic again")
 	key(KEY_W, true)
 	await wait(1.5)
 	key(KEY_W, false)

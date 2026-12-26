@@ -391,12 +391,20 @@ func _phone(st: Story) -> void:
 	await _tap(KEY_LEFT)
 	await _tap(KEY_LEFT)
 	pt.check(not p.phone_open and not pt.boot.paused, "Left, Left: away, and nothing paused")
-	# the arrows are the journal's while that is open
-	p.journal_open = true
-	pt.key(KEY_UP, true)
-	await pt.physics_frames(4)
-	pt.check(not p.phone_open, "in the journal Up stays the journal's")
-	pt.key(KEY_UP, false)
-	p.journal_open = false
+	# the arrows are the journal's while that is open (it only opens in the parked van)
+	c.engine_on = false
+	c.set_parking_brake(true)
+	p.enter_seat(c, c.seat_nodes["driver"], "driver")
+	await pt.wait(0.5)
+	await _tap(KEY_J)
+	pt.check(p.journal_open, "J opens the journal in the parked van")
+	await _tap(KEY_UP)
+	pt.check(p.journal_open and not p.phone_open, "in the journal Up stays the journal's")
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_UP)
+	pt.check(not p.journal_open and p.phone_open, "the journal away, Up takes the phone out in the seat too")
+	await _tap(KEY_LEFT)
+	p.force_exit = true
+	await pt.wait(0.2)
 	p.photo_gallery.clear()
 	await pt.wait(0.2)
