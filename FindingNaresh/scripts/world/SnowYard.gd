@@ -316,23 +316,23 @@ func _has_come(van: Camper, dt: float) -> bool:
 
 ## Every snowball that bursts, wherever (Snowball calls the group "snow_target").
 func snowball_hit(at: Vector3) -> void:
+	var ball: Snowball = null
+	for sb in _flying:
+		if is_instance_valid(sb) and sb._burst and sb.global_position.distance_to(at) < 0.05:
+			ball = sb
 	for k in pans.size():
 		if (pans[k]["body"] as Node3D).global_position.distance_to(at) < float(pans[k]["r"]) + 0.2:
 			ring(k, Snowball.SPEED)
 			return
 	var car := _car_at(at)
 	if car != null:
-		var who: PlayerRig = null
-		for sb in _flying:
-			if is_instance_valid(sb) and sb.global_position.distance_to(at) < 0.05:
-				who = sb._thrower as PlayerRig
-		_hit_car(car, at, who)
+		_hit_car(car, at, ball._thrower as PlayerRig if ball != null else null)
 		return
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van_hit or van.global_position.distance_to(global_position) > COUNTS:
 		return
-	var p := van.global_transform.affine_inverse() * at
-	if absf(p.x) < 1.5 and absf(p.z + TrafficCar.VAN_MID) < TrafficCar.VAN_HALF + 0.4 and p.y > -1.0 and p.y < 3.2:
+	# by what it burst on: told a tick later, it has bounced a good way off the side
+	if ball != null and ball._van_of(ball.struck) == van:
 		van_hit = true
 		_scratch()
 		_show()

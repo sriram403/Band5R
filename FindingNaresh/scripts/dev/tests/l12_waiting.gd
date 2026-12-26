@@ -131,7 +131,8 @@ func _throw_at(car: TrafficCar) -> void:
 	var t := 0.6
 	for k in 4:
 		t = p.head.global_position.distance_to(car._pos + car._heading * car.speed * t) / Snowball.SPEED + 0.1      # and the few ticks until it leaves the hand
-	await pt.look_at_point(p, car._pos + car._heading * car.speed * t + Vector3.UP * 0.6)
+	# the ball drops onto the spot under the crosshair: on the road where he will be, not on the hill behind him
+	await pt.look_at_point(p, car._pos + car._heading * car.speed * t + Vector3.UP * 0.1)
 	_throw(true)
 	await pt.physics_frames(5)
 	_throw(false)
@@ -144,16 +145,23 @@ func _cars(who: String) -> void:
 		var car := _car(mind, 26.0, 9.0)
 		var before := yard.count
 		await pt.physics_frames(20)
+		var ball: Node3D = pt.p2().held
 		await _throw_at(car)
 		var said := ""
+		var near := Vector3.INF          # the ball's closest pass, in the car's own directions (right, up, ahead)
 		var slowest := 99.0
 		for i in 120:
 			await pt.get_tree().physics_frame
 			slowest = minf(slowest, car.speed)
+			if is_instance_valid(ball) and not ball.is_queued_for_deletion():
+				var d := ball.global_position - car._pos
+				if d.length() < near.length():
+					near = Vector3(d.dot(car._heading.cross(Vector3.UP)), d.y, d.dot(car._heading))
 			if yard.count > before and said == "":
 				said = CarBubble.read(car)
 				if said != "" and not pad:
 					await pt.shot("l12_waiting_hit_%d" % mind)
+		pt.log_line("closest to the car: right, up, ahead %s" % near)
 		pt.check(yard.count == before + 1, "%s, driver %d: one hit, one stroke (%d to %d)" % [who, mind, before, yard.count])
 		pt.check(car.get_children().any(func(n: Node) -> bool: return n.has_meta("snow_splat")), "  the snow is on his car")
 		pt.check(said in RoadWords.LINES["snowball"][mind] or said == RoadWords.AGAIN["snowball"][mind], "  and he says so in his own way ('%s')" % said)
