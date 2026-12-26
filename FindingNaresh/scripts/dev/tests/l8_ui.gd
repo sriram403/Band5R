@@ -53,8 +53,18 @@ func run(pt: PlayTest) -> void:
 	_both(pt, false)
 	await pt.wait(0.25)
 	for k in 2:
-		pt.check(huds[k].wave_card.chosen == "on", "player %d tapped: Come on is lit ('%s')" % [k + 1, huds[k].wave_card.chosen])
+		pt.check(huds[k].wave_card.chosen == "", "player %d tapped: a tap says nothing ('%s')" % [k + 1, huds[k].wave_card.chosen])
+	# Come on: held and pulled towards you
+	_both(pt, true)
+	await pt.wait(0.1)
+	pt.mouse(Vector2(0, 90) / pt.p1().dev.look_sensitivity)
+	pt.pad_axis(JOY_AXIS_RIGHT_Y, 1.0)
+	await pt.wait(0.4)
+	for k in 2:
+		pt.check(huds[k].wave_card.chosen == "on", "player %d held: Come on is lit ('%s')" % [k + 1, huds[k].wave_card.chosen])
 	await pt.shot("l8_ui_on_snow")
+	pt.pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	_both(pt, false)
 	# a hold: the old flat onto the van's back
 	var c := pt.camper()
 	c.spare_available = false

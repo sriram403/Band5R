@@ -137,6 +137,8 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	await _tap(KEY_P)
 	pt.check(p.phone_open and p.phone_mode == "home", "P opens it, home page again")
 	await _tap(KEY_P)
+	if pt.boot.huds[0].dismiss_note():
+		pt.log_line("a note was up: Escape would have put that away first")
 	await _tap(KEY_ESCAPE)
 	pt.check(pt.boot.paused, "with the phone away Escape pauses as always")
 	await _tap(KEY_ESCAPE)
