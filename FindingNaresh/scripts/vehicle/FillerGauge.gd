@@ -59,18 +59,21 @@ func _words(inlet: Node) -> void:
 	if inlet == null:
 		return
 	var van := _van
-	inlet.set_meta("held_blocked_fn", func(p, item) -> String:
+	inlet.set_meta("held_blocked_fn", func(_p, item) -> String:
 		if item.kind != "fuel_can":
 			return ""
 		if item.litres <= 0.05:
 			return "This can is empty"
 		if van.fuel >= Camper.FUEL_CAPACITY - 0.1:
 			return "Tank is full"
+		return "")
+	# too far is no refusal: with the key held it pours as soon as you are near enough
+	inlet.set_meta("held_prompt_fn", func(p, item) -> String:
+		if item.kind != "fuel_can":
+			return ""
 		if item is FuelCan and not item.two_handed and not FuelCan.reaches(van, p):
 			return "Come closer to pour petrol in"
-		return "")
-	inlet.set_meta("held_prompt_fn", func(_p, item) -> String:
-		return "Hold to pour petrol in" if item.kind == "fuel_can" else "")
+		return "Hold to pour petrol in")
 
 
 func _build() -> void:
