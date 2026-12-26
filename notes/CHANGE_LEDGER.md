@@ -2,7 +2,7 @@
 
 ## List 12, 2026-12-25 (the user: "it should work without any issue"; "work on everything")
 STATE: built and reviewed by reading, all scripts load. NO game test has run yet (the user was playing). Results go here.
-- Van: coolant from about 65 % cools like full; tape also mends the story's hose (tape + a little coolant can pass over the water works: open question to the user); the cap opens by pressure, 6 s after the engine is off, 25 s after boiling dry, whoever sits inside; the battery recovers for one start; pushing works on hard ground from touching distance; "Right the van" also for a hung van, never across the river, without a safe spot to the nearest free road point.
+- Van: coolant from about 65 % cools like full; the story's hose stays as it was: only the water works mends it (the user, 2026-12-26: "keep the level, do not disturb it"; being changed back); the cap opens by pressure, 6 s after the engine is off, 25 s after boiling dry, whoever sits inside; the battery recovers for one start; pushing works on hard ground from touching distance; "Right the van" also for a hung van, never across the river, without a safe spot to the nearest free road point.
 - Lost things: small things float on a puddle; the ray takes a thing behind a zone that has no use; sunk or fallen things come back to the last dry ground they rested on (saved, key `safe`); needed things on roofs come back unseen (key `stood`).
 - Refusals: area meta `held_blocked_fn(player, item)` shows the reason without a key; E then drops, G throws.
 - Keys: H horn, Q engine, phone on the arrows only, right mouse button holds the gear lever in manual. Hint key gone. The hand leaves the lever on a seat swap, focus loss and pause. Online: input field `lv`, `cab` has 4 values.
