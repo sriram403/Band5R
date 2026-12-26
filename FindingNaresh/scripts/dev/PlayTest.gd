@@ -5417,7 +5417,7 @@ func t_van_crash() -> void:
 	var car := boot.world.get_node("TownCar1") as TrafficCar
 	# wherever the traffic has it now (in a tunnel, moved to where the players are): onto the lane here
 	boot.builder.traffic.flow = false
-	car.enter_lane(125.0, -1, car.ends[0], car.ends[1])
+	car.enter_lane(125.0, -1, boot.builder.traffic.turnings["home"], boot.builder.traffic.turnings["mill"])
 	car.speed = 11.0
 	c.global_transform = Transform3D(Basis.looking_at(lane.forward(105), Vector3.UP), lane.point(105) + lane.right(105) * 2.4 + Vector3.UP * 0.8)
 	c.linear_velocity = lane.forward(105) * 12.0
@@ -29223,7 +29223,7 @@ func t_ramp_load() -> void:
 	await physics_frames(5)
 	var left := 0
 	for n in boot.world.find_children("VanWheel*", "", true, false):
-		if not n.is_queued_for_deletion():
+		if not n.is_queued_for_deletion() and not n.name.begins_with("VanWheelBrace"):      # the wheel brace is a tool
 			left += 1
 	log_line("after a reset: %d van wheel(s) left in the world" % left)
 	check(left == 0, "a reset after the load leaves no wheel behind")
