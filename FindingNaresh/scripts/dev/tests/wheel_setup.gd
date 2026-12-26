@@ -489,7 +489,7 @@ func _walk_the_pages() -> void:
 	if not await _pick("Settings"):
 		return
 	var rows: Array = b._settings_rows()
-	pt.check(rows.size() == 18 and rows[14][0] == "Bessi's gears" and rows[15][0] == "Players use" and rows[16][0] == "Racing wheel" and rows[17][0] == "Back",
+	pt.check(rows.size() == 19 and rows[14][0] == "Bessi's gears" and rows[15][0] == "Players use" and rows[16][0] == "Racing wheel" and rows[17][0] == "Split screen" and rows[18][0] == "Back",      # List 12 added "Split screen"
 		"the wheel's row comes after 'Players use', the others stay where they were")
 	pt.check(rows.size() > 16 and rows[16][1] == "Not set up", "it says that it is not set up")
 	if not await _pick("Racing wheel", false):
