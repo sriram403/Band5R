@@ -257,7 +257,7 @@ func _behind_damage() -> void:
 func _top_hose() -> void:
 	await _fresh()
 	var st: Story = pt.boot.story
-	var sta := pt.boot.world.get_node("WaterFacility") as CoolingStation
+	var sta := pt.get_tree().get_first_node_in_group("cooling_station") as CoolingStation
 	var was_i := st.index
 	var was_f: Dictionary = st.flags.duplicate(true)
 	sta.reset()
