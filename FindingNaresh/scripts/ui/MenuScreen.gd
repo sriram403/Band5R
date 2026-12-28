@@ -20,6 +20,13 @@ var _dim: ColorRect
 var _page: Control
 var _rows: Array[Rect2] = []
 var _top := 0                      ## first entry shown of a list too long for the screen
+var _fit := 99                     ## how many of them the screen holds
+var list: MenuRows = null          ## the rows of a page with values, only while one is up
+var tab := 0                       ## the Controls page: 0 on foot, 1 in the van
+var _tabs: Array[Rect2] = []
+var _scroll := 0.0
+var _scrolled := ""                ## the page _scroll belongs to
+var _was_sel := -1
 var _font: SystemFont
 var _bold: SystemFont
 
@@ -64,6 +71,51 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func(): refresh())
 
 
+## The mouse wheel: it moves what is too long for the page, never a value and never the choice on a short page.
+func scroll_by(notches: int, at: Vector2) -> void:
+	if list != null:
+		_scroll = clampf(list.scroll + notches * MenuRows.NOTCH, 0.0, list.most())
+		_was_sel = boot.menu_sel
+		refresh()
+		var under := entry_at(at)          # what is under the mouse now is the chosen one, as when it moves
+		if under >= 0:
+			point_at(under)
+	elif boot._menu_items().size() > _fit:
+		_top = clampi(_top + notches, 0, boot._menu_items().size() - _fit)
+		boot.menu_sel = clampi(boot.menu_sel, _top, _top + _fit - 1)
+		refresh()
+
+
+## The mouse chose this one: the list stays where it is.
+func point_at(i: int) -> void:
+	boot.menu_sel = i
+	_was_sel = i
+	refresh()
+
+
+## By keys: the chosen row comes into view first.
+func reveal() -> void:
+	_was_sel = -1
+
+
+func drag_bar(y: float) -> void:
+	list.bar_to(y)
+	_scroll = list.scroll
+	refresh()
+
+
+func tab_at(p: Vector2) -> int:
+	for i in _tabs.size():
+		if _tabs[i].has_point(p):
+			return i
+	return -1
+
+
+func turn_tab(to: int) -> void:
+	tab = clampi(to, 0, 1)
+	refresh()
+
+
 ## Which entry is under a point of the screen, or -1.
 func entry_at(p: Vector2) -> int:
 	for i in _rows.size():
@@ -83,6 +135,9 @@ func refresh() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page)
 	_rows.clear()
+	_tabs.clear()
+	list = null
+	_fit = 99
 	var h := get_viewport_rect().size.y
 	# in Settings the game beside the page stays undimmed: every change is seen as it is made
 	_dim.visible = (boot.started or boot.menu == "lobby") and not boot.menu in ["settings", "wheel", "wheel_setup"]
@@ -96,10 +151,10 @@ func refresh() -> void:
 			wide = 760.0
 			_load()
 		"settings":
-			wide = 800.0
+			wide = VALUES_W
 			_settings()
 		"wheel":
-			wide = 800.0
+			wide = get_viewport_rect().size.x if boot.settings.wheel.is_set_up() and boot.settings.wheel.present() else VALUES_W
 			_wheel()
 		"wheel_setup":
 			wide = 800.0
@@ -108,10 +163,16 @@ func refresh() -> void:
 			wide = get_viewport_rect().size.x
 			_sides()
 		"controls":
-			wide = 1330.0
+			wide = get_viewport_rect().size.x
 			_controls()
 		"online":
-			_list("Play together online", ("Steam: signed in as %s." % SteamLink.my_name()) if SteamLink.ok else "Steam: %s." % SteamLink.why)
+			_list("Play online", ("Steam: signed in as %s." % SteamLink.my_name()) if SteamLink.ok else "Steam: %s." % SteamLink.why)
+		"together":
+			_choices("Play together", "", ["Two players on this PC, one screen shared.", "Each player on their own PC, through Steam."])
+		"local":
+			var pads: int = boot._pads().size()
+			_list("Local co-op", "No controller found. Plug one in to play at the same time, or share the keyboard: TAB swaps between the two of you." if pads == 0
+				else "Two players on this PC, one screen shared. Next you choose who plays with what.")
 		"steam_friends":
 			_list("Join a friend", "Pick the friend who is hosting." if boot.steam_friends.size() > 0 else "No Steam friend is hosting right now. They appear here by themselves.")
 		"steam_invite":
@@ -123,6 +184,9 @@ func refresh() -> void:
 		"menu_confirm": _list("Back to the main menu without saving?", _lost())
 		"quit_confirm": _list("Quit without saving?", _lost())
 		"fresh_confirm": _list("Leave your game behind?", "Your journal entries stay.")
+	if list == null:
+		_scrolled = ""
+	_panel.color = Color(INK, 0.95) if list != null or boot.menu == "controls" else INK      # small words: little may show through
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(wide, h)
 	show_rest(_rest_k)
@@ -160,6 +224,7 @@ func _rect(r: Rect2, col: Color) -> void:
 func _entries(items: Array, y: float, off: Array = []) -> float:
 	# a long friend list scrolls: only the entries that fit, the chosen one always among them
 	var fit := maxi(1, int((get_viewport_rect().size.y - 90.0 - y) / 54.0))
+	_fit = fit
 	_top = clampi(_top, maxi(0, boot.menu_sel - fit + 1), maxi(0, boot.menu_sel))
 	_top = mini(_top, maxi(0, items.size() - fit))
 	for i in items.size():
@@ -296,6 +361,25 @@ func _mid(t: String, at: Vector2, width: float, size: int, col: Color, bold := f
 	l.size.x = width
 
 
+## A few entries, each with a line about it.
+func _choices(head: String, note: String, about: Array) -> void:
+	_text(head, Vector2(72, 150), 44, PALE, true, 460.0)
+	_text(note, Vector2(74, 215), 19, SOFT, false, 430.0)
+	var y := 260.0
+	var items: Array = boot._menu_items()
+	for i in items.size():
+		var sel: bool = i == boot.menu_sel
+		var tall := 88.0 if i < about.size() else 52.0
+		if sel:
+			_rect(Rect2(72, y + 9, 5, tall - 18.0), RED)
+		_text(String(items[i]), Vector2(96, y + 6), 30, PALE if sel else SOFT, sel)
+		if i < about.size():
+			_text(String(about[i]), Vector2(97, y + 48), 18, SOFT if sel else FAINT)
+		_rows.append(Rect2(72, y, 460, tall))
+		y += tall + 8.0
+	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
+
+
 func _list(head: String, note: String, draws := Callable()) -> void:
 	_text(head, Vector2(72, 150), 44, PALE, true, 460.0)
 	var y := 240.0
@@ -403,79 +487,115 @@ func _load() -> void:
 	_foot("Up / Down  choose      Enter / A  select      Esc / B  back")
 
 
+const VALUES_W := 880.0            ## a page with values; on Settings the game beside it stays in sight
+const LIVE_W := 480.0
+
+## What each row of Settings does, in its order there.
+const HELP := [
+	"Sets the three rows below in one go. Lower runs smoother.",
+	"Takes the steps out of slanted edges. Costs the graphics card the most.",
+	"How far and how fine the sun's shadows are drawn.",
+	"Darkens corners and gaps a little, for more depth.",
+	"How finely the 3D picture is drawn. Below 100 % is softer, but faster.",
+	"Turn it up if the dark places are too dark on your screen.",
+	"How much you see to the sides. Higher shows more, and everything looks smaller.",
+	"Match screen: no tearing. Unlimited: as many as the PC can do.",
+	"The game fills the whole screen. F11 does the same.",
+	"How fast you look round with the mouse. The keys [ and ] do the same.",
+	"How fast you look round with the right stick.",
+	"How far your hand moves the gear lever.",
+	"Inverted: push up to look down.",
+	"Everything you hear.",
+	"Manual: you change gear yourself. Automatic: Bessi does it.",
+	"Choose who plays which half, and with what.",
+	"Whose the racing wheel is, how it feels, and its set-up.",
+	"How two players share the screen. F2 does the same.",
+]
+
+
 func _settings() -> void:
-	_text("Settings", Vector2(72, 44), 40, PALE, true)
-	var rows: Array = boot._settings_rows()
-	var y := 104.0
-	# as many rows as there are stay above the foot line
-	var step := minf(39.0, (get_viewport_rect().size.y - 66.0 - y - 16.0 - 33.0 * boot.SETTINGS_HEADS.size()) / rows.size())
-	for i in rows.size():
-		if boot.SETTINGS_HEADS.has(i):
-			y += 8.0
-			_text(String(boot.SETTINGS_HEADS[i]).to_upper(), Vector2(74, y), 15, FAINT, true)
-			y += 25.0
-		var sel: bool = i == boot.menu_sel
-		var last: bool = i == rows.size() - 1
-		if last:
-			y += 16.0
-		_value_row(rows[i], y, step, sel, "" if last else ">" if boot._row_opens(i) else "<>")
-		y += step
-	_foot("Left / Right  change      Esc / B  back      Every change shows at once")
+	_text("Settings", Vector2(72, 40), 44, PALE, true)
+	_values(boot._settings_rows(), boot.SETTINGS_HEADS, 118.0, "" if boot.menu_sel >= HELP.size() else HELP[boot.menu_sel])
 
 
-## One line of a page with values. `arrows`: "<>" its value changes, ">" it opens a page, "" neither.
-func _value_row(row: Array, y: float, step: float, sel: bool, arrows: String) -> void:
+## The rows of a page with values; the last one is "Back", always in sight under them.
+func _values(rows: Array, heads: Dictionary, top: float, help: String, off := []) -> void:
+	var h := get_viewport_rect().size.y
+	list = MenuRows.new()
+	list.font = _font
+	list.bold = _bold
+	for i in rows.size() - 1:
+		var at: Array = boot._slider(i)
+		list.rows.append({"label": String(rows[i][0]), "value": String(rows[i][1]), "head": String(heads.get(i, "")).to_upper(), "off": i in off,
+			"kind": boot._row_kind(i), "k": 0.0 if at.is_empty() else clampf(float(at[0]) / float(at[1]), 0.0, 1.0)})
+	list.sel = boot.menu_sel
+	list.position = Vector2(72, top)
+	list.size = Vector2(VALUES_W - 72.0 - 40.0, h - 178.0 - top)
+	if _scrolled != String(boot.menu):
+		_scrolled = String(boot.menu)
+		_scroll = 0.0
+		_was_sel = -1
+	list.scroll = clampf(_scroll, 0.0, list.most())
+	if boot.menu_sel != _was_sel:
+		list.reveal(boot.menu_sel)
+	_was_sel = boot.menu_sel
+	_scroll = list.scroll
+	_page.add_child(list)
+	for i in list.rows.size():
+		_rows.append(list.seen(i))
+	_rect(Rect2(72, h - 170, VALUES_W - 112.0, 1), Color(1, 1, 1, 0.16))
+	_text(help, Vector2(74, h - 158), 18, SOFT, false, VALUES_W - 116.0)
+	_back(boot.menu_sel == rows.size() - 1)
+	_foot("Up / Down  choose      Left / Right  change      Enter / A  open      Esc / B  back      Mouse  arrows or drag")
+
+
+func _back(sel: bool) -> void:
+	var r := Rect2(72, get_viewport_rect().size.y - 114.0, 200, 44)
 	if sel:
-		var tall := minf(36.0, step + 5.0)      # not into the next row's words
-		_rect(Rect2(72, y, 656, tall), Color(1, 1, 1, 0.09))
-		_rect(Rect2(72, y, 5, tall), RED)
-	_text(String(row[0]), Vector2(96, y + 5), 21, PALE if sel else SOFT, sel)
-	if String(row[1]) != "":
-		_text(String(row[1]), Vector2(380, y + 5), 21, PALE, sel, 290.0, true)
-	if sel and arrows.contains("<"):
-		_text("<", Vector2(352, y + 5), 21, SOFT, true)
-	if sel and arrows.contains(">"):
-		_text(">", Vector2(692, y + 5), 21, SOFT, true)
-	_rows.append(Rect2(72, y, 656, step - 1.0))
+		_rect(Rect2(72, r.position.y + 7, 5, 30), RED)
+	_text("Back", Vector2(96, r.position.y + 5), 26, PALE if sel else SOFT, sel)
+	_rows.append(r)
 
 
-## The racing wheel's page, from Settings. Under the rows: what the chosen one does.
+## The racing wheel's page, from Settings. Beside the rows: what the game gets from the wheel now.
+const WHEEL_HEADS := {0: "Player", 1: "Steering", 4: "Pedals", 7: "Clutch", 9: "Set-up"}
+
 func _wheel() -> void:
-	_text("Racing wheel", Vector2(72, 44), 40, PALE, true)
-	_text(boot._wheel_note(), Vector2(74, 102), 19, SOFT, false, 640.0)
+	_text("Racing wheel", Vector2(72, 40), 44, PALE, true)
+	_text(boot._wheel_note(), Vector2(74, 100), 19, SOFT, false, VALUES_W - 116.0)
 	var rows: Array = boot._wheel_rows()
-	var y := 144.0
-	for i in rows.size():
-		if i == boot.WHEEL_SETUP_ROW or i == rows.size() - 1:
-			y += 8.0
-		_value_row(rows[i], y, 34.0, i == boot.menu_sel, String(rows[i][2]))
-		y += 34.0
-	if boot.menu_sel < rows.size():
-		_text(String(rows[boot.menu_sel][3]), Vector2(96, y + 12.0), 17, SOFT, false, 620.0)
+	var ready: bool = boot.settings.wheel.is_set_up()
+	var off := [] if ready else range(0, boot.WHEEL_SETUP_ROW)
+	if ready and not boot.settings.wheel.axes.has("clutch"):
+		off = [7, 8]
+	_values(rows, WHEEL_HEADS, 142.0, String(rows[boot.menu_sel][3]) if boot.menu_sel < rows.size() else "", off)
 	_feel.clear()
-	if boot.settings.wheel.is_set_up() and boot.settings.wheel.present():
-		_feel_bars(y + 74.0)
-	_foot("Left / Right  change      Enter / A  select      Esc / B  back")
+	if ready and boot.settings.wheel.present():
+		_rect(Rect2(VALUES_W, 0, 1, get_viewport_rect().size.y), Color(1, 1, 1, 0.16))
+		_text("RIGHT NOW", Vector2(VALUES_W + 40.0, 162), 16, FAINT, true)
+		_text("Turn the wheel and press the pedals: this is what Bessi gets.", Vector2(VALUES_W + 40.0, 190), 18, SOFT, false, LIVE_W - 80.0)
+		_feel_bars(262.0)
 
 
 ## What the game gets from the wheel right now, after the tuning above: built once, show_feel moves it.
 var _feel := {}                    ## "steer" / "gas" / "brake" / "clutch" -> its bar, "clutch_word" / "gear" -> a label
-const FEEL_X := 230.0
-const FEEL_W := 440.0
+const FEEL_X := VALUES_W + 40.0
+const FEEL_W := LIVE_W - 80.0
 
 func _feel_bars(y: float) -> void:
 	for row: Array in [["Steering", "steer"], ["Gas", "gas"], ["Brake", "brake"], ["Clutch", "clutch"]]:
-		_text(String(row[0]), Vector2(96, y), 17, FAINT)
-		_rect(Rect2(FEEL_X, y + 7, FEEL_W, 12), Color(1, 1, 1, 0.12))
-		_rect(Rect2(FEEL_X, y + 7, 0, 12), PALE)
+		_text(String(row[0]), Vector2(FEEL_X, y), 19, SOFT)
+		var bar := y + 32.0
+		_rect(Rect2(FEEL_X, bar, FEEL_W, 12), Color(1, 1, 1, 0.12))
+		_rect(Rect2(FEEL_X, bar, 0, 12), PALE)
 		_feel[row[1]] = _page.get_child(-1)
 		if row[1] in ["steer", "clutch"]:      # straight ahead; where the clutch bites
-			_rect(Rect2(FEEL_X + FEEL_W * 0.5 - 1.0, y + 3, 2, 20), SOFT)
+			_rect(Rect2(FEEL_X + FEEL_W * 0.5 - 1.0, bar - 4, 2, 20), SOFT)
 		if row[1] == "clutch":
-			_feel["clutch_word"] = _text("", Vector2(FEEL_X + 8.0, y), 17, SOFT)
-		y += 27.0
-	_text("Gear", Vector2(96, y), 17, FAINT)
-	_feel["gear"] = _text("", Vector2(FEEL_X, y), 17, PALE)
+			_feel["clutch_word"] = _text("", Vector2(FEEL_X + 100.0, y), 19, PALE)
+		y += 72.0
+	_text("Gear", Vector2(FEEL_X, y), 19, SOFT)
+	_feel["gear"] = _text("", Vector2(FEEL_X + 100.0, y), 19, PALE)
 
 
 ## Every frame while the wheel's page is up.
@@ -543,7 +663,7 @@ const VAN := [
 ]
 const DRIVER := [
 	["Indicate left, right", [",", "."], ["D-pad left", "D-pad right"]], ["Hazard lights", [",", "+", "."], ["Button"]],
-	["Manual: next gear up, down", ["Wheel"], ["RB", "LB"]], ["Manual: that gear", ["1", "2", "3", "4", "R"], []],
+	["Manual: next gear up, down", ["Mouse wheel"], ["RB", "LB"]], ["Manual: that gear", ["1", "2", "3", "4", "R"], []],
 	["Manual: hold, move the lever", ["Right click"], ["RB + right stick"]],
 	["Automatic on or off", ["AUTO button"], ["AUTO button"]],
 ]
@@ -556,37 +676,80 @@ const BOTH := [
 ]
 
 
+const TABS := ["On foot", "In the van"]
+const COLS := [0.0, 296.0, 486.0]      ## what, keyboard, controller: from a table's left edge
+const TABLE_W := 696.0
+const LINE := 40.0
+
 func _controls() -> void:
-	_text("Controls", Vector2(72, 44), 40, PALE, true)
-	_table("On foot", ON_FOOT, Vector2(72, 120))
-	_table("In the van", VAN, Vector2(712, 120))
-	_table("The driver, handbrake off", DRIVER, Vector2(72, 572))
-	_table("Any time", BOTH, Vector2(712, 572))
-	var h := get_viewport_rect().size.y
-	var r := Rect2(72, h - 128, 200, 46)
-	_rect(Rect2(72, h - 120, 5, 30), RED)
-	_text("Back", Vector2(96, h - 124), 28, PALE, true)
-	_rows.append(r)
-	_foot("Esc / B  back" + ("      Racing wheel: set up in Settings" if boot.settings.wheel.is_set_up() else ""))
+	var scr := get_viewport_rect().size
+	_text("Controls", Vector2(72, 40), 44, PALE, true)
+	var x := 74.0
+	for i in TABS.size():
+		var w := _bold.get_string_size(TABS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		_text(TABS[i], Vector2(x, 112), 24, PALE if i == tab else FAINT, true)
+		if i == tab:
+			_rect(Rect2(x, 146, w, 3), PALE)
+		_tabs.append(Rect2(x - 12, 106, w + 24, 46))
+		x += w + 44.0
+	_rect(Rect2(72, 149, scr.x - 144.0, 1), Color(1, 1, 1, 0.16))
+	var right := maxf(72.0 + TABLE_W + 40.0, scr.x - 72.0 - TABLE_W)
+	if tab == 0:
+		_table("Walking", ON_FOOT, Vector2(72, 176))
+		_table("Any time", BOTH, Vector2(right, 176))
+	else:
+		_table("Everyone in the van", VAN, Vector2(72, 176))
+		var y := _table("The driver, handbrake off", DRIVER, Vector2(right, 176)) + 22.0
+		_text("RACING WHEEL", Vector2(right, y), 16, FAINT, true)
+		y += 32.0
+		for row: Array in _wheel_has():
+			_text(String(row[0]), Vector2(right, y + 4), 19, SOFT)
+			_text(String(row[1]), Vector2(right + COLS[1], y + 4), 19, PALE)
+			y += 32.0
+	_back(true)
+	_foot("Left / Right  the other page      Esc / B  back")
 
 
-func _table(head: String, rows: Array, at: Vector2) -> void:
-	_text(head.to_upper(), at, 15, FAINT, true)
-	_text("KEYBOARD", at + Vector2(236, 0), 15, FAINT, true)
-	_text("CONTROLLER", at + Vector2(430, 0), 15, FAINT, true)
-	var y := at.y + 27.0
+## The racing wheel as it was set up: [what, on it].
+func _wheel_has() -> Array:
+	var w: WheelInput = boot.settings.wheel
+	if not w.is_set_up():
+		return [["Not set up", "Settings, Racing wheel"]]
+	var out := [["Steer, gas, brake" + (", clutch" if w.axes.has("clutch") else ""), "Wheel and pedals"]]
+	var b := w.buttons
+	if not w.gate.is_empty():
+		out.append(["Gears", "Gear stick"])
+	for two: Array in [["gear_up", "Gear up", "gear_down", "Gear down"], ["ignition", "Engine", "handbrake", "Handbrake"],
+			["horn", "Horn", "headlights", "Headlights"], ["blink_l", "Indicate left", "blink_r", "Indicate right"]]:
+		var names := PackedStringArray()
+		var numbers := PackedStringArray()
+		for i in [0, 2]:
+			if b.has(two[i]):
+				names.append(two[i + 1] if names.is_empty() else String(two[i + 1]).to_lower())
+				numbers.append("Button %d" % (int(b[two[i]]) + 1))
+		if not names.is_empty():
+			out.append([", ".join(names), ", ".join(numbers)])
+	return out
+
+
+## Returns the y under its last line.
+func _table(head: String, rows: Array, at: Vector2) -> float:
+	_text(head.to_upper(), at, 16, FAINT, true)
+	_text("KEYBOARD, MOUSE", at + Vector2(COLS[1], 0), 16, FAINT, true)
+	_text("CONTROLLER", at + Vector2(COLS[2], 0), 16, FAINT, true)
+	var y := at.y + 30.0
 	for row in rows:
 		var what := String(row[0])
 		if what == "Head-butt, throw" and boot.story != null and not boot.story.knows_headbutt():
 			what = "Throw"      # the head-butt is learned at the windmill
-		_text(what, Vector2(at.x, y + 2), 18, SOFT)
-		var x := at.x + 236.0
-		for k in row[1]:
-			x += _cap(String(k), Vector2(x, y)) + 6.0
-		x = at.x + 430.0
-		for k in row[2]:
-			x += _cap(String(k), Vector2(x, y)) + 6.0
-		y += 33.0
+		_rect(Rect2(at.x, y, TABLE_W, 1), Color(1, 1, 1, 0.09))
+		_text(what, Vector2(at.x, y + 9), 20, SOFT)
+		for c in [1, 2]:
+			var x: float = at.x + COLS[c]
+			for k in row[c]:
+				x += _cap(String(k), Vector2(x, y + 6)) + 6.0
+		y += LINE
+	return y
 
 
 ## A key cap: a thin box round the key's name. Returns its width.
@@ -603,7 +766,7 @@ func _cap(t: String, at: Vector2) -> float:
 	p.size = Vector2(w, 27)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.add_child(p)
-	var l := _text(t, at + Vector2(0, 2), 16, PALE, false, w)
+	var l := _text(t, at + Vector2(0, 4), 16, PALE, false, w)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return w

@@ -453,12 +453,16 @@ func _load_settings() -> void:
 		settings.wheel_for = 1
 
 
-func _step_sensitivity(dir: int) -> void:
+func _sensitivity_step() -> int:
 	var idx := 0
 	for k in SENS_STEPS.size():
 		if absf(SENS_STEPS[k] - mouse_sens) < absf(SENS_STEPS[idx] - mouse_sens):
 			idx = k
-	mouse_sens = SENS_STEPS[clampi(idx + dir, 0, SENS_STEPS.size() - 1)]
+	return idx
+
+
+func _step_sensitivity(dir: int) -> void:
+	mouse_sens = SENS_STEPS[clampi(_sensitivity_step() + dir, 0, SENS_STEPS.size() - 1)]
 	_apply_kbm_owner()
 	settings.mouse_sens = mouse_sens
 	settings.save()
@@ -783,6 +787,7 @@ func _process(_delta: float) -> void:
 	if _curtain != null:
 		_curtain_frame(_delta)
 	_setup_frame(_delta)
+	_menu_pad(_delta)
 	if menu == "wheel":
 		overlay.show_feel(settings.wheel)
 	if not started:
@@ -985,7 +990,7 @@ func _wheel_note() -> String:
 	return "%s is %s." % [called, "plugged in" if w.present() else "not plugged in"]
 
 
-## The wheel page: [label, value, arrows (MenuScreen._value_row), what it does].
+## The wheel page: [label, value, arrows, what it does].
 func _wheel_rows() -> Array:
 	var w := settings.wheel
 	var pedal := w.axes.has("clutch")
@@ -1053,9 +1058,54 @@ func _wheel_adjust(row: int, dir: int) -> void:
 	_refresh_overlay()
 
 
-## A row that does something instead of holding a value: the mouse wheel passes over it.
+## A row that does something instead of holding a value.
 func _row_opens(row: int) -> bool:
 	return row in ([WHO_ROW, WHEEL_ROW] if menu == "settings" else [WHEEL_SETUP_ROW, WHEEL_RESET_ROW])
+
+
+## How the row is changed (MenuRows): "choice", "slider", "open" a page, or "fixed" when there is nothing to change.
+func _row_kind(row: int) -> String:
+	if _row_opens(row):
+		return "open"
+	if menu == "wheel" and row in [7, 8] and not settings.wheel.axes.has("clutch"):
+		return "fixed"
+	return "choice" if _slider(row).is_empty() else "slider"
+
+
+## A row on a scale: [the step it is at, the last step]; empty for any other.
+func _slider(row: int) -> Array:
+	var s := settings
+	if menu == "wheel":
+		if not WHEEL_FEEL.has(row) or (row == 8 and not s.wheel.axes.has("clutch")):
+			return []
+		var ends: Array = WheelInput.FEEL[WHEEL_FEEL[row][0]]
+		var one: float = WHEEL_FEEL[row][1]
+		return [roundi((float(s.wheel.get(WHEEL_FEEL[row][0])) - ends[1]) / one), roundi((ends[2] - ends[1]) / one)]
+	match row:                       # the ends and steps of _settings_adjust
+		4: return [roundi((s.render_scale - 0.5) / 0.1), 5]
+		5: return [roundi((s.brightness - 0.7) / 0.05), 14]
+		6: return [roundi((s.fov_add + 10.0) / 2.0), 15]
+		9: return [_sensitivity_step(), SENS_STEPS.size() - 1]
+		10: return [roundi((s.pad_sens - 0.4) / 0.1), 21]
+		11: return [roundi((s.gear_sens - 0.3) / 0.1), 22]
+		13: return [roundi(s.volume / 0.1), 10]
+	return []
+
+
+## The slider dragged to 0..1 of its way.
+func _slide(row: int, k: float) -> void:
+	var at := _slider(row)
+	if at.is_empty():
+		return
+	var by := roundi(k * float(at[1])) - int(at[0])
+	if by != 0:
+		_row_adjust(row, by)
+
+
+## Left / right by a key or a pad.
+func _row_key(dir: int) -> void:
+	overlay.reveal()                 # the mouse wheel may have scrolled it out of sight
+	_row_adjust(menu_sel, dir)
 
 
 ## Left / right on a page with values.
@@ -1173,7 +1223,12 @@ func _after_sides(then: Callable) -> void:
 	if started or (testing and not sides_in_tests):
 		then.call()
 	else:
-		_open_sides("title", then)
+		_open_sides(_home_menu(), then)
+
+
+## The page a new or loaded game is started from: the title, or Local co-op.
+func _home_menu() -> String:
+	return "local" if "local" in [menu, menu_from] else "title"
 
 
 func _open_sides(from: String, then := Callable()) -> void:
@@ -1334,10 +1389,14 @@ func _sides_done() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			var out := ["New game", "Play together online", "Load game", "Settings", "Controls", "Quit"]
+			var out := ["New game", "Play together", "Load game", "Settings", "Controls", "Quit"]
 			if SaveGame.exists(SaveGame.BOOKMARK):
 				out.push_front("Continue")
 			return out
+		"together":
+			return ["Local co-op", "Online", "Back"]
+		"local":
+			return (["Continue"] if SaveGame.exists(SaveGame.BOOKMARK) else []) + ["New game", "Load game", "Back"]
 		"online":
 			return ["Host a game", "Join a friend", "Play with:  %s" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
 		"steam_friends":
@@ -1400,14 +1459,25 @@ func _menu_accept() -> void:
 			match String(_menu_items()[item_i]):     # by name: "Continue" is there only with a bookmark
 				"Continue": _after_sides(load_slot.bind(SaveGame.BOOKMARK))
 				"New game": _start_fresh(-1)
-				"Play together online":
-					if not testing:
-						SteamLink.start()        # Steam shows you in "Spacewar" from here; friends' joins reach this game
-					_open_menu("online", "title")
+				"Play together": _open_menu("together", "title")
 				"Load game": _open_menu("load", "title")
 				"Settings": _open_menu("settings", "title")
 				"Controls": _open_menu("controls", "title")
 				"Quit": get_tree().quit()
+		"together":
+			match item_i:
+				0: _open_menu("local", "together")
+				1:
+					if not testing:
+						SteamLink.start()        # Steam shows you in "Spacewar" from here; friends' joins reach this game
+					_open_menu("online", "together")
+				_: _menu_back()
+		"local":                                 # the same game as from the title: Back comes back here
+			match String(_menu_items()[item_i]):
+				"Continue": _after_sides(load_slot.bind(SaveGame.BOOKMARK))
+				"New game": _start_fresh(-1)
+				"Load game": _open_menu("load", "local")
+				"Back": _menu_back()
 		"lobby":
 			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
 		"online":
@@ -1515,10 +1585,10 @@ func _menu_back() -> void:
 		_refresh_overlay()
 		return
 	match menu:
-		"sides", "load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
+		"sides", "load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite", "together", "local":
 			var back_to := menu_from
 			var came_from := menu
-			_open_menu(back_to, "title")
+			_open_menu(back_to, {"local": "together", "online": "together"}.get(back_to, "title"))
 			# land on the entry we came from (Settings / Load), not the top
 			var items := _menu_items()
 			for i in items.size():
@@ -1527,7 +1597,9 @@ func _menu_back() -> void:
 						or (came_from == "sides" and items[i] == (WHO if back_to == "pause" else "New game")) \
 						or (came_from == "fresh_confirm" and items[i] == "New game") \
 						or (came_from == "quit_confirm" and items[i] == "Quit") \
-						or (came_from == "online" and items[i] == "Play together online") \
+						or (came_from == "online" and items[i] == "Online") \
+						or (came_from == "local" and items[i] == "Local co-op") \
+						or (came_from == "together" and items[i] == "Play together") \
 						or (came_from == "steam_friends" and items[i] == "Join a friend") \
 						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
 						or (came_from == "menu_confirm" and items[i] == "Main menu"):
@@ -1683,8 +1755,8 @@ func bookmark() -> bool:
 ## will write over it.
 func _start_fresh(slot: int) -> void:
 	fresh_slot = slot
-	if menu_from == "title" and not started and SaveGame.exists(SaveGame.BOOKMARK):
-		_open_menu("fresh_confirm", "title")
+	if menu_from != "pause" and not started and SaveGame.exists(SaveGame.BOOKMARK):
+		_open_menu("fresh_confirm", _home_menu())
 	elif slot >= 0:
 		_after_sides(load_slot.bind(slot))
 	else:
@@ -1742,44 +1814,123 @@ func _any_pad_start() -> bool:
 	return false
 
 
-## Mouse in a menu (the user, 2026-12-06): pointing selects an entry; left click picks it. On a Settings row a
-## left click / wheel up steps the value forward, a right click / wheel down steps it back.
+## Mouse in a menu (the user, 2026-12-06; List 13): pointing selects an entry, left click picks it. On a page with values a
+## click on an arrow steps the value and a slider is dragged. The mouse wheel only scrolls, on every page.
+var _dragging := ""                ## "track" / "bar" while the left button holds one
+var _drag_row := -1
+
 func _menu_mouse(event: InputEvent) -> void:
-	var i := _menu_entry_at((event as InputEventMouse).position)
-	var valued := menu in ["settings", "wheel"]
-	var n_settings := (_wheel_rows() if menu == "wheel" else _settings_rows()).size() - 1          # the rows that hold a value (not "Back")
+	var p := (event as InputEventMouse).position
+	var rows := overlay.list
 	if event is InputEventMouseMotion:
-		if i >= 0 and i != menu_sel:
-			menu_sel = i
-			Sfx.play_ui("ui_move")
-			_refresh_overlay()
+		if _dragging != "" and (rows == null or not event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_dragging = ""             # let go outside the window, or the page went away
+		if _dragging == "track":
+			_slide(_drag_row, rows.along(_drag_row, p.x))
+		elif _dragging == "bar":
+			overlay.drag_bar(p.y)
+		else:
+			var over := _menu_entry_at(p)
+			if over >= 0 and over != menu_sel:
+				Sfx.play_ui("ui_move")
+				overlay.point_at(over)
 		return
 	var b := event as InputEventMouseButton
 	if not b.pressed:
+		if b.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = ""
 		return
-	var step := 0
-	match b.button_index:
-		MOUSE_BUTTON_LEFT:
-			step = 1
-		MOUSE_BUTTON_RIGHT:
-			step = -1
-		MOUSE_BUTTON_WHEEL_UP:
-			step = 1
-		MOUSE_BUTTON_WHEEL_DOWN:
-			step = -1
 	if b.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if valued and menu_sel < n_settings and not _row_opens(menu_sel):
-			_row_adjust(menu_sel, step)
+		if Plant.on("menu_wheel_values") and rows != null and menu_sel < rows.rows.size() and not _row_opens(menu_sel):
+			_row_adjust(menu_sel, 1 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -1)      # as it was before List 13
+		elif _dragging == "":
+			overlay.scroll_by(1 if b.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1, p)
+		return
+	if b.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if overlay.tab_at(p) >= 0:
+		Sfx.play_ui("ui_move")
+		overlay.turn_tab(overlay.tab_at(p))
+		return
+	var part: Array = rows.hit(p) if rows != null else [-1, ""]
+	if part[1] == "bar":
+		_dragging = "bar"
+		overlay.drag_bar(p.y)
+		return
+	var i := _menu_entry_at(p)
+	if i < 0:
+		return
+	overlay.point_at(i)
+	match String(part[1]):
+		"less": _row_adjust(i, -1)
+		"more": _row_adjust(i, 1)
+		"track":
+			_dragging = "track"
+			_drag_row = i
+			_slide(i, rows.along(i, p.x))
+		"row":
+			if _row_opens(i):
+				_menu_accept()
+		_: _menu_accept()
+
+
+## Left / right in a menu, by a key or a pad. False: nothing there for it.
+func _menu_side(dir: int) -> bool:
+	if menu in ["settings", "wheel"]:
+		_row_key(dir)
+	elif menu == "controls":
+		if clampi(overlay.tab + dir, 0, 1) != overlay.tab:
+			Sfx.play_ui("ui_move")
+			overlay.turn_tab(overlay.tab + dir)
+	elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
+		_toggle_online_controls()
+	else:
+		return false
+	return true
+
+
+## A held arrow key goes on, on the pages with values.
+func _goes_on(event: InputEvent) -> bool:
+	return event is InputEventKey and menu in ["settings", "wheel"] and event.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] \
+		and not (event.keycode in [KEY_LEFT, KEY_RIGHT] and _slider(menu_sel).is_empty())
+
+
+## A pad's left stick works the menus as its D-pad does; held, either goes on.
+const STICK_FIRST := 0.42
+const STICK_NEXT := 0.11
+var _held_way := Vector2i.ZERO
+var _held_t := 0.0
+
+func _menu_pad(delta: float) -> void:
+	var way := Vector2i.ZERO
+	var stick := false
+	for id in _pads():
+		var v := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
+		var past := 0.35 if _held_way != Vector2i.ZERO else 0.6      # let go for sure before it counts again
+		if v.length() > past:
+			way = Vector2i(int(signf(v.x)), 0) if absf(v.x) > absf(v.y) else Vector2i(0, int(signf(v.y)))
+			stick = true
 		else:
-			_menu_move(-step)
+			way = Vector2i(int(Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_LEFT)),
+				int(Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_DOWN)) - int(Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_UP)))
+		if way != Vector2i.ZERO:
+			break
+	var first := way != _held_way
+	_held_way = way
+	_held_t = STICK_FIRST if first else _held_t - delta
+	if way == Vector2i.ZERO or menu in ["", "sides", "loading"] or not overlay.visible or _curtain != null or (dev_menu != null and dev_menu.visible):
+		_held_t = INF                  # held since before the menu: let go first
 		return
-	if i < 0 or step == 0:
-		return
-	menu_sel = i
-	if valued and i < n_settings:
-		_row_adjust(i, step)
-	elif step > 0:
-		_menu_accept()
+	if first and not stick:
+		return                         # the D-pad's press came as an event already
+	if not first:
+		if _held_t > 0.0 or (way.x != 0 and _slider(menu_sel if menu in ["settings", "wheel"] else -1).is_empty()):
+			return
+		_held_t = STICK_NEXT
+	if way.y != 0:
+		_menu_move(way.y)
+	else:
+		_menu_side(way.x)
 
 
 ## Which menu entry is under a point on the screen, or -1.
@@ -1821,7 +1972,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	# menus (title, pause, load) with keyboard or any controller
-	if menu != "" and event.is_pressed() and not event.is_echo():
+	if menu != "" and event.is_pressed() and (not event.is_echo() or _goes_on(event)):
 		if event is InputEventKey:
 			match (event as InputEventKey).keycode:
 				KEY_UP, KEY_W:
@@ -1834,18 +1985,10 @@ func _input(event: InputEvent) -> void:
 					_menu_accept()
 					return
 				KEY_LEFT, KEY_A:
-					if menu in ["settings", "wheel"]:
-						_row_adjust(menu_sel, -1)
-						return
-					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
-						_toggle_online_controls()
+					if _menu_side(-1):
 						return
 				KEY_RIGHT, KEY_D:
-					if menu in ["settings", "wheel"]:
-						_row_adjust(menu_sel, 1)
-						return
-					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
-						_toggle_online_controls()
+					if _menu_side(1):
 						return
 		elif event is InputEventJoypadButton:
 			match (event as InputEventJoypadButton).button_index:
@@ -1854,15 +1997,9 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_DOWN:
 					_menu_move(1)
 				JOY_BUTTON_DPAD_LEFT:
-					if menu in ["settings", "wheel"]:
-						_row_adjust(menu_sel, -1)
-					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
-						_toggle_online_controls()
+					_menu_side(-1)
 				JOY_BUTTON_DPAD_RIGHT:
-					if menu in ["settings", "wheel"]:
-						_row_adjust(menu_sel, 1)
-					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
-						_toggle_online_controls()
+					_menu_side(1)
 				JOY_BUTTON_A, JOY_BUTTON_START:
 					if menu == "pause" and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START:
 						_toggle_pause()
@@ -1912,7 +2049,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "wheel", "wheel_setup", "controls", "online", "steam_friends", "steam_invite"]:
+				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "wheel", "wheel_setup", "controls", "online", "steam_friends", "steam_invite", "together", "local"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
