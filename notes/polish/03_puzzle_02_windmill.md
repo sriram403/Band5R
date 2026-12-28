@@ -1,4 +1,4 @@
-# Final polish, part 2, puzzle 2: the windmill
+# Final polish, part 2, puzzle 1: the windmill (first on the road; the file name has the old number)
 
 PAUSED Dec 23 by the user, no picks given. Bring it up when they reach the windmill.
 

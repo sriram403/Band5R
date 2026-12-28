@@ -28,7 +28,7 @@ def hint(s=3.0):
 
 walk = {"name": "wwpolish", "setup": [ev("boot._on_joy_changed(0, true)")], "steps": [
     {"name": "1 the goal and the hint at the locked door; the tank names", "max": 60,
-     "do": [{"do": "menu", "tab": "Puzzles", "row": "The water works"}, wait(1.0),
+     "do": [{"do": "menu", "tab": "Puzzles", "row": "The coolant"}, wait(1.0),
             {"do": "walk", "who": 2, "to": at(2.5, 0.2, -1.6), "arrive": 0.5, "max": 20},
             {"do": "look", "who": 2, "at": at(7.7, 4.0, 3.0)},
             {"do": "walk", "who": 1, "to": at(1.0, 0.2, 2.1), "arrive": 0.6, "max": 20},

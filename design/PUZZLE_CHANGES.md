@@ -37,7 +37,7 @@ hear or feel ("SPLAT! You're covered").
 - **Mistakes have real consequences:** the windmill falls on you and you
   start the challenge again.
 
-## 1. The water works: round 1 and round 2 *approved* (2026-10-05), pushed
+## The coolant, at the water works (puzzle 2 on the road, polished first): round 1 and round 2 *approved* (2026-10-05), pushed
 
 ### What the user asked for
 
@@ -362,7 +362,7 @@ stay finished. F1 puts it all back. Online untouched and untested, say so.
 Repeat to flag: #11 the boat also has pushes on a shared beat. Different here:
 each of you sees only half of it.
 
-## 2. The windmill: *agreed* (2026-10-07), being built
+## The windmill (puzzle 1 on the road): *agreed* (2026-10-07), being built
 
 ### Your answers (2026-10-07)
 

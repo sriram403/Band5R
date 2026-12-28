@@ -42,9 +42,9 @@ being built and tested), so this always shows where the work is right now.
       - [ ] Tyre change is not sent to the other PC in online play.
       - [ ] Everything on the screen becomes physical (goal line, hints, warnings).
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
-- [ ] Final polish, part 2, puzzle 2, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.
+- [ ] Final polish, part 2, puzzle 1, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.
       Development blocks in white, black and red from here on, red only at the focal point.
-- [x] Final polish, part 2, puzzle 1, the water works: approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
+- [x] Final polish, part 2, puzzle 2, the coolant (at the water works): approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
       notes/polish/02_puzzle_01_water_works.md. Push approved Dec 23.
       - [x] Round 3 played by the user, Dec 22: finished it, but had to ask how.
       - [x] Round 4: built and tested, see RESULTS R4 in notes/CHANGE_LEDGER.md.

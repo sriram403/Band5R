@@ -1,4 +1,4 @@
-# Final polish, part 2, puzzle 1: the water works
+# Final polish, part 2, puzzle 2: the coolant, at the water works (the file name has the old number)
 
 User, Dec 22 2026: "we gonna polish one last time of each puzzle this should
 also cover the text and messages we get the hints, the puzzle flow, nothing

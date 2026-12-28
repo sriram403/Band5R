@@ -33,7 +33,7 @@ GLASS = at(10.5, 0.45, -0.8)
 BACK = put("p2", at(8.0, 0.3, -4.7))
 walk = {"name": "wwclot", "setup": [ev("boot._on_joy_changed(0, true)")], "steps": [
     {"name": "1 the mistake: B slips, he pumps on, B is turned back", "max": 60,
-     "do": [{"do": "menu", "tab": "Puzzles", "row": "The water works"},
+     "do": [{"do": "menu", "tab": "Puzzles", "row": "The coolant"},
             ev(ST + ".unlock(null)"), ev(ST + ".set('valve_a', 'b')"), ev(ST + ".set('valve_b', 'coolant')"),
             ev(ST + "._update_pointers()"), ev(ST + ".fill.merge({'coolant': 0.27}, true)"),
             put("p1", at(-3.5, 0.3, 3.7)), look(1, at(-3.5, 1.6, 5.2)),

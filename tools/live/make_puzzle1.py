@@ -60,7 +60,7 @@ walk = {
     "setup": [{"do": "eval", "expr": "boot._on_joy_changed(0, true)"}],
     "steps": [
         {"name": "1.0 F1 Puzzles: the water works",
-         "do": [{"do": "menu", "tab": "Puzzles", "row": "The water works"}, {"do": "wait", "s": 1.0}],
+         "do": [{"do": "menu", "tab": "Puzzles", "row": "The coolant"}, {"do": "wait", "s": 1.0}],
          "expect": [{"name": "fresh: door locked, key up the tower, tanks empty",
                      "expr": "not %s.door_open and not %s.key_taken and %s.fill['coolant'] == 0.0 and boot.story.current()['id'] == 'coolant'" % (ST, ST, ST), "within": 3}]},
         {"name": "1.1 the door is padlocked; Naresh's note on it",

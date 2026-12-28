@@ -32,7 +32,7 @@ X = {"do": "pad_tap", "btn": "X"}
 B = at(8.0, 1.05, -3.0)
 walk = {"name": "wwblock", "setup": [ev("boot._on_joy_changed(0, true)")], "steps": [
     {"name": "1 the yard in white blocks, then the pipe plugs", "max": 60,
-     "do": [{"do": "menu", "tab": "Puzzles", "row": "The water works"},
+     "do": [{"do": "menu", "tab": "Puzzles", "row": "The coolant"},
             ev(ST + ".unlock(null)"), ev(ST + ".set('valve_a', 'b')"), ev(ST + ".set('valve_b', 'coolant')"),
             ev(ST + "._update_pointers()"), ev(ST + ".set('slips', 1)"), ev(ST + ".fill.merge({'coolant': 0.70}, true)"),
             put("p1", at(-3.5, 0.3, 3.7)), look(1, at(-3.5, 1.2, 5.2)),

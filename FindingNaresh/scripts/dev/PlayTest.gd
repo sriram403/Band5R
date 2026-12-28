@@ -3793,9 +3793,9 @@ func t_puzzle_resets() -> void:
 	var rows := {}
 	for k in DevMenu.PUZZLES.size():
 		rows[DevMenu.PUZZLES[k][0]] = k
-	dm.run("puzzle", rows["The water works"])
+	dm.run("puzzle", rows["The coolant"])
 	await wait(0.5)
-	check(not sta.solved and sta.fill["coolant"] == 0.0 and sta.slips == 0 and sta.valve_b == "overflow", "Puzzles → the water works: the blue tank empty, the valves back, B ready to slip again")
+	check(not sta.solved and sta.fill["coolant"] == 0.0 and sta.slips == 0 and sta.valve_b == "overflow", "Puzzles → the coolant: the blue tank empty, the valves back, B ready to slip again")
 	check(not line.powered and not line.hut_powered, "... and the turbine and lamps off again")
 	check(not sta.door_open and not sta.key_taken, "... the pump house locked again, the key back up the tower")
 	check(st.current()["id"] == "coolant", "... the story at its step (%s)" % st.current()["id"])
@@ -6900,7 +6900,7 @@ func t_wm_look2() -> void:
 func t_l5_windmill() -> void:
 	var w := wm()
 	w.reset()
-	check(DevMenu.PUZZLES[0][1] == "windmill" and DevMenu.PUZZLES[1][1] == "coolant", "the jump menu: the windmill first, then the water works")
+	check(DevMenu.PUZZLES[0][1] == "windmill" and DevMenu.PUZZLES[1][1] == "coolant", "the jump menu: the windmill first, then the coolant")
 	var hut := w.wire.get_node("SwitchHouse") as Node3D
 	var door := hut.get_node("Door") as Node3D
 	var p := p1()
