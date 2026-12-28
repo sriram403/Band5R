@@ -115,7 +115,7 @@ func _stow_all() -> void:
 		var said := p.prompt_text
 		await pt.tap(KEY_E)
 		await pt.physics_frames(3)
-		var own := it.stowed_in != null and it.stowed_in.get_meta("accepts", k) == slot.get_meta("accepts", k) and (slot.has_meta("accepts") or it.stowed_in == slot)
+		var own: bool = it.stowed_in != null and it.stowed_in.get_meta("accepts", k) == slot.get_meta("accepts", k) and (slot.has_meta("accepts") or it.stowed_in == slot)
 		pt.check(own, "%s: '%s' puts it in its place" % [k, said.get_slice("\n", 0)])
 		if it.stowed_in != slot:
 			p.drop_held()
