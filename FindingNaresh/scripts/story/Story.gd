@@ -29,7 +29,7 @@ const P1_OPENING := [
 	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The phone opens with the up arrow or D-pad right. Messages arrive by themselves."],
 	["Start the van and drive to the petrol station in town", "The fuel lamp is on. Q / D-pad up starts the engine; release the handbrake before driving."],
 	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Somebody may have left a can inside: get in and have a look round. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
-	["Drive on to P2", "Along the lane, past the roadworks. P2's house is up the steep drive."],
+	["Drive on to P2", "Along the lane, out of town. P2's house is up the steep drive."],
 	["Swap the punctured tyre", "The jack, the wheel brace and the spare all hang on the back doors."],
 	["Park on P2's steep drive with the handbrake", "The drive is steep enough to roll the van. Space or B sets the handbrake."],
 	["Stow P2's fuel can and coolant jug on the rack", "Carry each to the rear rack and press E / X. Cans fit any slot; the jug only fits the right-hand one."],
@@ -502,7 +502,7 @@ func _opening_update() -> void:
 			changed = true
 			if who == 0 and finished == 2:
 				flags["opening_puncture_armed"] = true
-			if who == 0 and finished == 3:
+			if who == 0 and finished == 3 and flags.has("opening_puncture_done"):
 				_send_phone(1, "P1", "Got a puncture past town. Two minutes; I'm fitting the spare.")
 			if who == 1 and finished == 1:
 				_send_phone(0, "P2", "Found the torch batteries. I'll get the can ready.")
@@ -544,8 +544,8 @@ func _opening_done(who: int, step: int) -> bool:
 			0: return phone_unread(0) == 0
 			1: return _van_near("town_fuel", 35.0)
 			2: return flags.has("town_fuel_filled") and boot.camper.fuel >= 12.0
-			3: return flags.has("opening_puncture_done")   # even if it came before the refuel
-			4: return flags.has("opening_puncture_done") and not boot.camper.tyre_flat and not boot.camper.spare_available
+			3: return flags.has("opening_puncture_done") or _van_near("p2_home", 30.0)   # even if it came before the refuel; or they got round the nails
+			4: return not boot.camper.tyre_flat and (not boot.camper.spare_available or not flags.has("opening_puncture_done"))
 			5: return _van_near("p2_home", 30.0) and boot.camper.parking_brake
 			6: return _opening_gear_stowed()
 			7: return boot.players[0].seat != null and boot.players[1].seat != null

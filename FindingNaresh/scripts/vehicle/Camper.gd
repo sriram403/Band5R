@@ -27,6 +27,8 @@ const BUMP_START := 2.8
 const FUEL_CAPACITY := 70.0
 const LOOSE_PART := 900.0        ## m: marks a mesh that stays its own piece, so a crash can break it off (VanDamage)
 const FUEL_PER_KM := 2.5           ## game-readable, not realistic: ~17 km of driving on a tank (4 x 4 km map)
+const FUEL_FAST := 3.7             ## and what the air costs on top at FUEL_FAST_AT, growing much faster than the speed (burn_per_km)
+const FUEL_FAST_AT := 22.2         ## m/s, 80 km/h
 const FUEL_IDLE_PER_S := 0.015       ## ~0.9 L a minute ticking over: switch off when you stop
 const IDLE_HEAT := 7.0                ## no airflow when standing: idling runs hotter than cruising
 const POUR_RATE := 5.0             ## litres per second from a can into the tank
@@ -184,10 +186,12 @@ var nuts_found := false
 var _bare_hub: Node3D               ## the front left one; _hubs has both front wheels
 var _hubs: Array[Node3D] = []
 var tyre: Node3D                    ## TyreChange.gd: jack, brace, nuts and what is on the hub
-const FLAT_LOCK := 0.42             ## rad the flat drags the front wheels round to its own side
-const FLAT_CRAWL := 2.6             ## m/s: all the engine manages against a flat
+const FLAT_PULL := Vector2(0.08, 0.36)      ## of the lock at that speed: how hard the flat pulls to its own side, at first and in the end
+const FLAT_GROWS := 10.0            ## s of driving on it from the first to the last
+const FLAT_TOP := Vector2(9.0, 4.2) ## m/s the engine manages on it, at first and in the end
+const FLAT_SINKS := 0.09            ## m the springs of that corner give as well
 const RIM_TOP := 5.5                ## m/s (20 km/h) on a flat with no spare left
-const FLAT_BRAKE := 60.0            ## drag of the flat above a crawl
+const FLAT_BRAKE := 60.0            ## the bare hub digging in
 var spare_available := true
 var tyre_stage := 0                 ## told by TyreChange: 0 spare, 1 jack, 2 nuts, 3 flat off, 4 wheel on, 5 nuts and jack down
 var tyre_work := 0.0
@@ -970,9 +974,11 @@ func _build_rack_place(rack: Node3D, x: float, what: String) -> void:
 		rack.add_child(Build.box(q[0], shape, Vector3(x, 0, z) + (q[1] as Vector3), Vector3(0, 0, q[2]), "Shape"))
 
 
-## `drags`: ripped open, it hauls the van round to its side and nobody drives on
-## (the nail road). A creature's slow puncture still lets you limp away.
+## `drags`: ripped open (the nail road), it pulls the van to its side, gently at first and more and more, and slows it;
+## whoever steers against it still goes where they like (the user, 2026-12-28). A creature's slow puncture pulls less.
 var flat_drags := true
+var flat_worn := 0.0             ## 0 just gone .. 1 as bad as it gets
+var flat_fx: FlatFx
 ## `over`: what it ran over (world); the front wheel nearer to it goes. Else the right.
 func puncture(drags := true, over := Vector3.INF) -> void:
 	if tyre_flat:
@@ -980,8 +986,10 @@ func puncture(drags := true, over := Vector3.INF) -> void:
 	flat_drags = drags
 	flat_left = over.is_finite() and to_local(over).x < 0.0
 	tyre_flat = true
+	flat_worn = 0.0
 	refresh_tyre_visuals()
 	var at := _wheels[flat_index()].global_position
+	flat_fx.bang(at)
 	Sfx.play3d("bang", at, 8.0)
 	Sfx.play3d("hit_metal_heavy", at, 2.0)
 	Hearing.emit(at, Hearing.DOOR, "thump")
@@ -1017,6 +1025,7 @@ func refresh_tyre_visuals() -> void:
 		elif mine and hub == "empty":
 			r *= 0.5          # down on the bare hub
 		_wheels[i].wheel_radius = r
+		_wheels[i].wheel_rest_length = WHEEL_REST - (FLAT_SINKS if mine and hub == "flat" else 0.0)
 		var holder := _wheel_meshes[i]
 		holder.visible = not (mine and hub == "empty")
 		_hubs[i].visible = mine and hub == "empty"
@@ -1102,6 +1111,7 @@ func _build_tyre_service() -> void:
 	tyre = preload("res://scripts/vehicle/TyreChange.gd").new()
 	add_child(tyre)
 	tyre.setup(self)
+	flat_fx = FlatFx.make(self)
 	grip = GroundGrip.new()
 	add_child(grip)
 	grip.setup(self)
@@ -1440,18 +1450,16 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	var lock: float = lerp(STEER_MAX, STEER_MIN, clampf(speed / 24.0, 0.0, 1.0))
 	var target := steer_in * lock
 	var rate := STEER_SPEED if absf(steer_in) > 0.05 else STEER_RETURN
-	# A flat drags the van round to its own side, whatever the driver does; the
-	# steering wheel is pulled round in their hands. Less lock at speed: no roll.
-	# With no spare left it can be nursed on: slow, pulling, but it goes where you steer.
+	# A flat pulls the steering wheel to its own side, more the longer it is driven on, never so hard that the driver
+	# can't hold it straight or turn the other way. With no spare left it can be nursed on: slow, pulling, but it goes where you steer.
 	var rim: bool = tyre_flat and not wheel_off and tyre.on_the_rim()
 	var bad: bool = tyre_flat and tyre.hub != "wheel"      # a good wheel on loose nuts drives, until it comes off
 	var dragged := bad and not wheel_off and flat_drags and not rim
 	var to_flat := -1.0 if flat_index() == 0 else 1.0      # our steering: + is right
 	if dragged and speed > 0.15:
-		var pull := lerpf(FLAT_LOCK, 0.05, clampf((speed - FLAT_CRAWL) / 7.0, 0.0, 1.0))
-		_steer = move_toward(_steer, pull * to_flat + steer_in * 0.05, 1.6 * clampf(speed, 0.0, 1.0) * delta)
-	else:
-		_steer = move_toward(_steer, target, rate * lock * delta)
+		flat_worn = minf(1.0, flat_worn + clampf(speed / 4.0, 0.0, 1.0) * delta / FLAT_GROWS)
+		target = clampf(target + to_flat * lock * lerpf(FLAT_PULL.x, FLAT_PULL.y, flat_worn), -lock, lock)
+	_steer = move_toward(_steer, target, rate * lock * delta)
 	# Godot's `steering` is positive-left; our input is positive-right.
 	steering = -_steer + (0.055 if bad and wheel_off and speed > 2.0 else 0.0) - (0.055 * to_flat if bad and not wheel_off and not dragged and speed > 0.5 else 0.0)
 
@@ -1470,7 +1478,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	if bad:
 		out *= 0.52
 	if dragged:
-		out *= clampf(1.0 - speed / FLAT_CRAWL, 0.0, 1.0)
+		out *= clampf(2.0 - speed * 2.0 / lerpf(FLAT_TOP.x, FLAT_TOP.y, flat_worn), 0.0, 1.0)
 	elif rim:
 		out *= clampf(2.0 - speed * 2.0 / RIM_TOP, 0.0, 1.0)
 	if attack != null:
@@ -1498,7 +1506,7 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	if gearbox.manual:
 		b += gearbox.drag        # the engine holds it back in a low gear
 	if dragged:
-		b += lerpf(3.0, FLAT_BRAKE, clampf((speed - FLAT_CRAWL) / 1.0, 0.0, 1.0))
+		b += lerpf(1.0, 12.0, clampf((speed - lerpf(FLAT_TOP.x, FLAT_TOP.y, flat_worn)) / 6.0, 0.0, 1.0))
 	if tyre.dug_in:
 		b = maxf(b, FLAT_BRAKE)
 	# Drive-away: pulling off (or reversing) with the engine running lets the
@@ -1518,6 +1526,13 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	grip.tick(delta, throttle_in, brake_in)      # last: what the ground under each wheel makes of it
 
 
+## Litres a km: the engine and tyres cost the same at any speed, the air far more the faster you go (the user,
+## 2026-12-28: "driving fast uses more fuel than driving slowly"). `load`: the pedal, and a hill on top of it.
+static func burn_per_km(speed: float, load: float) -> float:
+	var air := FUEL_FAST * pow(maxf(speed, 0.0) / FUEL_FAST_AT, 2.5)
+	return (FUEL_PER_KM * 0.6 + air) * (0.75 + 0.5 * load)
+
+
 func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 	odometer += speed * delta
 	var temp_was := temp
@@ -1527,7 +1542,8 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 		var load: float = throttle_in * (1.0 + clampf(_grade() * 4.0, 0.0, 1.6))
 		var km := speed * delta / 1000.0
 		var cargo := 1.0 + cargo_mass() / CARGO_FUEL_KG
-		fuel = maxf(0.0, fuel - km * FUEL_PER_KM * (0.6 + load) * cargo * (1.35 if tyre_flat else 1.0) - FUEL_IDLE_PER_S * delta)
+		fuel = maxf(0.0, fuel - km * burn_per_km(speed, load) * cargo * (1.35 if tyre_flat else 1.0)
+			- FUEL_IDLE_PER_S * delta * lerpf(1.0, 0.2, clampf(speed / 6.0, 0.0, 1.0)))
 		# Equilibrium model: heat target rises with load, falls with airflow.
 		# Ordinary driving settles near TEMP_NORMAL; only load beyond flat full
 		# throttle (climbing, towing) pushes it toward the warning lamp.
@@ -2300,8 +2316,8 @@ func _tell_driver(delta: float, throttle_in: float, speed: float) -> void:
 		var no := _start_troubles()
 		why = "The engine is off." if no.is_empty() else "It won't start: %s." % no[0][1]
 		k = driver.dev.glyph("ignition") if no.is_empty() and driver.dev != null else ""
-	elif tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 3.0:
-		why = "That front wheel is flat."
+	elif tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 6.0:
+		why = "The front %s tyre is flat." % ("left" if flat_index() == 0 else "right")
 	elif heat_power() < 0.95:
 		why = "Too hot to pull." + (" The radiator is only %d%% full." % int(coolant * 100.0) if coolant < COOLANT_ENOUGH else "")
 	_why_t = _why_t + delta if why != "" or _why_t < 0.0 else 0.0
