@@ -6,7 +6,7 @@ extends Node3D
 
 var source_name := "fuel drum"
 var pump_style := false
-var litres := 120.0
+var litres := HouseInterior.HOME_FUEL      ## P2's drum, nearly dry
 var flow_rate := 5.0
 
 
@@ -80,6 +80,11 @@ func _ready() -> void:
 			return                   # full, or the cap is still coming off
 		item.filled(moved)
 		litres -= moved
+		if litres <= 0.001 and not pump_style:      # the last of it: heard and said
+			litres = 0.0
+			Sfx.play3d("hit_metal_heavy", global_position + Vector3.UP * 1.4, -8.0, 0.02, 0.6)
+			if _p is PlayerRig:
+				_p.think("That was the last of it. Half a can.", 3.0)
 		if pump_style and moved > 0.0:
 			var story := get_tree().get_first_node_in_group("story") as Story
 			if story != null:

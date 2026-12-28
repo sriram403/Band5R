@@ -97,7 +97,11 @@ static func lay_drive(b, nm: String, line: Array, bank_from: int) -> PloughedRoa
 			var o := side * (-1.0 if s == 0 else 1.0)
 			wheels[s].append([_down(p + o * 0.62, 0.10), _down(p + o * 1.06, 0.10)])
 			rims[s].append([_down(p + o * (wide - 0.42 + 0.10 * sin(i * 1.7 + s)), 0.105), _down(p + o * (wide + 0.12), 0.09)])
-			if i >= bank_from and i < last - 3:
+			var clear := true               # neither edge of the bank on the road it comes out on
+			for m: float in [wide, wide + DRIVE_BANK.x]:
+				var q := p + o * m
+				clear = clear and float(b.network.nearest(q.x, q.z)["dist"]) > Landscape.ROAD_HALF + 0.5
+			if i >= bank_from and i < last - 3 and clear:
 				banks[s].append([_down(p + o * wide), o, minf(1.0, minf(i - bank_from, last - 4 - i) / 2.0)])
 				if (i - bank_from) % 8 == 3:
 					me._poles.append(_down(p + o * (wide + 0.75)))

@@ -76,7 +76,6 @@ func _build() -> void:
 	_show_doors(true)
 	drum = FuelSource.new()
 	drum.name = "FuelDrum"
-	drum.litres = HOME_FUEL
 	add_child(drum)
 	drum.position = Vector3(sx, 0, -1.7)
 	fuel_can = FuelCan.create(0.0)

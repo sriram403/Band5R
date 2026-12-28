@@ -73,6 +73,7 @@ func _petrol() -> void:
 	await pt.face_point(p, house.drum.to_global(Vector3(0, 0.85, 0.75)), 1.25, house.global_basis.z)
 	await pt.hold_physics(KEY_E, 5.5)
 	pt.check(absf(can.litres - 10.0) < 0.1 and house.drum.litres < 0.1, "all of it runs into the can: half full, the drum dry (%.1f, %.1f)" % [can.litres, house.drum.litres])
+	pt.check(p.thought.contains("last of it"), "P2 says so ('%s')" % p.thought)
 	pt.check(story._opening_done(1, 2), "and that is enough for P2's part")
 	p.drop_held()
 	can.stow(pt.camper().storage_slots[0])
@@ -137,6 +138,8 @@ func _pictures() -> void:
 		["lane_town", lane.point(230) - lane.right(230) * 2.0 + Vector3.UP * 1.95, lane.point(250)],
 		["forecourt", lane.point(165) - lane.right(165) * 2.0 + Vector3.UP * 1.95, lane.point(185)],
 		["to_drive", lane.point(34) + lane.right(34) * 2.0 + Vector3.UP * 1.95, lane.point(17)],
+		["desk", house.to_global(Vector3(-3.3, 4.95, -2.5)), house.to_global(Vector3(-3.4, 4.05, -3.45))],
+		["journal", house.to_global(Vector3(-2.85, 4.75, -3.0)), house.to_global(Vector3(-2.9, 4.1, -3.38))],
 		["foot", home.to_global(Vector3(-7, 1.7, 26)), home.to_global(Vector3(-14, 0, 48))]]
 	for row: Array in shots:
 		var cam := Camera3D.new()
