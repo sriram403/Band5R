@@ -181,7 +181,7 @@ func _lay(cam: Camera3D, fresh: bool, delta: float) -> void:
 	var room := Rect2(m, size.y * TOP, size.x - m * 2.0, size.y * (LOW - TOP))
 	# his head as large as it is seen: the plate stands clear of it
 	var face := size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5) * 0.34 / maxf(d, 0.8)
-	var off := clampf(face, float(_fs) * 0.5, size.y * 0.22) + float(_fs) * 1.3
+	var off := clampf(face, float(_fs) * 0.5, size.y * 0.36) + float(_fs) * 1.3
 	var spots := [at + Vector2(off, -box.y * 0.62), at + Vector2(-off - box.x, -box.y * 0.62),
 		at + Vector2(-box.x * 0.5, -off - box.y), at + Vector2(-box.x * 0.5, off)]
 	var best := 0

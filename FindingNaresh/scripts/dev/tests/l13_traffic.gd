@@ -234,10 +234,19 @@ func _home() -> void:
 	pt.check(j.signs == signs + 1 and h.order == JunctionJam.BACK, "one wave and he backs up: '%s'" % CarBubble.read(h))
 	await pt.wait(0.5)
 	await pt.shot(tag + "_7_backs")
-	await pt.seat_p1_driver()                # back to the van, and see them off
-	await pt.look_at_point(p, j.spot(KnotGate.GATE_X - 2.0, 0.0) + Vector3.UP)
-	await pt.wait(2.2)
-	await pt.shot(tag + "_8_from_the_van")
+	# still standing where they waved, in the estate's way: he waits, and says so
+	var said := ""
+	for k in 90:
+		await pt.wait(0.1)
+		if CarBubble.read(e) != "" and h.order == JunctionJam.NONE:
+			said = CarBubble.read(e)
+			break
+	pt.check(said != "" and p.knocked_t <= 0.0, "standing in the estate's way: '%s'" % said)
+	await pt.look_at_point(p, e.man.global_position)
+	await pt.wait(1.2)
+	await pt.shot(tag + "_8_in_the_way")
+	await pt.place_player(p, j.spot(KnotGate.GATE_X + 2.5, -6.2) + Vector3.UP * 1.0, 0.0)
+	await pt.look_at_point(p, j.spot(KnotGate.GATE_X - 3.0, 0.0) + Vector3.UP)
 	await pt.wait(2.5)
 	await pt.shot(tag + "_9_passes")
 	await _free(j)
