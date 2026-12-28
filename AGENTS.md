@@ -28,6 +28,8 @@ blocks: white, black and red, red only at the focal point. Final look later.
 - **Pushing:** anything that carries game changes needs the user's yes each time.
   Notes may go by themselves, after checking the push carries nothing else. Never
   force. Push as sriram403 without switching the PC's active account.
+- **Before anything goes into main** (a merge or a push with game changes): `tools/regression.sh <branch>`. Old
+  features, start to windmill, must still work (the user, 2026-12-28). "BROKEN BY IT" = no merge.
 - Merges and deletes of things you did not make wait for the user. Never touch
   `*.gd.uid` files you did not create.
 - Helpers use the parent's account. Models and roles: the library's `models.md`.

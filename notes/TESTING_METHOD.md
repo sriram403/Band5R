@@ -17,6 +17,13 @@ How it got here: `notes/archive/TESTING_METHOD_history.md`.
 6. **The full run** (`tools/run_test.sh full`) only at the end of a milestone, read
    against `notes/CHANGE_LEDGER.md`.
 
+## Before main: do the old features still work?
+`tools/regression.sh <branch>` (about 20 minutes with two games, `GAMES=3` when the user allows more). It names old tests
+that are gone, runs the list REGRESSION in `tools/test_plan.sh` on the new version, and whatever fails once more there and
+on main: only what fails twice and not on main counts as broken. The list covers the part being polished (now: start to
+windmill); a finished feature adds its test. Tests that leave a player seated in the van go last in their group.
+Frame rate is not judged there.
+
 ## Runs
 - Started in the background, on the private desktop (`[test desktop]` in the log),
   muted. A run ends by itself when it fails or is stuck: wait for the end, then read.
