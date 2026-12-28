@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Pull request #9 merged, and a check before main, 2026-12-28 (the user: "whenever we try to push to main the old one is not deleted"; "up until the windmill section")
+- `tools/regression.sh <branch>`: are the old tests still there, then the old features from the start to the windmill (REGRESSION in tools/test_plan.sh). What fails runs again alone, on the branch and on main; only "fails twice there, not on main" is lost. Frame rate is not judged. Proved on two planted faults (tape mends one thing only, a test deleted): both caught.
+- Result for #9 at 097ec4b, before the merge: nothing lost. The merged main is that version plus four files (the check and its notes); compiled, 0 script errors, not played again.
+- Failing on main before it too: l7_obey (hand signs, 4 checks), l8_looks (truck driver's head at 1.30, due 1.44; game or test, not known), t1_three "by hand: easy is solved".
+- Failed once, then passed: l8_pour, l8_ui, l9_tape, r5_whole, l12_items, l12_waiting.
+- In the new tests: l12_view has a script error at line 70 (index -1), so the top/bottom split is not fully checked; l12_van "drives as before" misses by 7 cm (50.0 m, limit 50.065), judged a limit set too tight.
+- Read by five helpers, small points only: Camper.gd:1288 getting out on a bridge falls back to an old spot; Boot.gd:1527 the title's highlight after Esc; tools/live/make_wwpolish.py still holds the removed hint key H.
+- Not tested: frame rate (perf stopped halfway), a real wheel, two PCs online, a person playing it. ramp, l6_jamgame and r3_all were not run to the end.
+- Twelve untracked .gd.uid files on this PC stood in the merge's way: moved to appdata/uid_before_pr9. CabPanel and FarDetail differed from the pull request's, whose ids now count; nothing used the old ones.
+
 ## List 12, 2026-12-25 (the user: "it should work without any issue"; "work on everything")
 STATE 2026-12-26: 30 of 35 test groups pass on the joined version, all eight l12 tests among them; the online script passes (net_test.sh 100, a 972 m lap, 0 starved frames). Frame rate (`lag`, 2560x1440, play PC, three runs each in turns, nothing else running): before List 12 168 / 178 / 174 fps, with it 175 / 172 / 174; 99 % within 10 to 12 ms in both.
 - Failing before List 12 too (run on 5003084): l6_jamgame (6, looks for the removed Back / Stop controls, needs rewriting; whether the five-car jam works is unproven), ramp (crate + leg-up through the shutter; steering pull 0.34 to 0.52 after the fix; the drive back to the road varies), l10_back when run right after l9_start (passes alone), t1_three "by hand: easy is solved" (the easy junction on P1's way: test or puzzle, not known).

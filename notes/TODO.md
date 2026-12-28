@@ -26,6 +26,8 @@ being built and tested), so this always shows where the work is right now.
       - [ ] lorry_world: the truck needs longer than the 45 s the test gives it (fails on the old road too).
       - [~] Drivers that speak and react, head-on by character, calls for help, thanks: built Dec 25, waiting for the user's play. Then: bigger knot (their yes), send it online.
       - [~] List 12 (van repair, P2 pouring, lost tape, keys, right-mouse gears, bonk unlock, any device either side, top/bottom view and phone, P2's waiting time): built and tested Dec 26, branch pc/2026-12-25-list12, waiting for the user's play. Open, older: easy junction by hand (t1_three), ramp shutter and steering pull, l6_jamgame needs rewriting; player 2's snow game is not sent online.
+      - [x] Pull request #9 merged into main, Dec 28, after the new check (tools/regression.sh): nothing lost up to the windmill.
+      - [ ] From that check: hand signs (l7_obey) and the truck driver's head (l8_looks) fail, on the old main too: game or test? l12_view's script error (line 70); l12_van's limit 7 cm too tight; three small points in the ledger.
       - [~] List 11 (roses only for saving, 21 petals, bookmark on leaving): built Dec 24, waiting for the user's play.
       - [ ] Tests: start every run on automatic gears (a gear test leaves "manual" in the lane's settings.cfg).
       - [ ] Suggested: open up some of the roadside houses (solid blocks now) so petals can hide inside; proposal first.

@@ -1,3 +1,6 @@
+# LIVE STATUS Dec 28, 14.55 IST. Pull request #9 (List 12 and the racing wheel, Adithiya) is merged into main and pushed with the user's yes. New rule: before anything goes into main, `tools/regression.sh <branch>`.
+Details, faults that were there before too: "Pull request #9 merged" in notes/CHANGE_LEDGER.md. NEXT: the user plays from New game and names changes.
+
 # LIVE STATUS Dec 26, 21.40 IST. List 12 (van repair, lost tape, keys, right-mouse gears, bonk at the windmill, any device either side, top/bottom view and phone, player 2's snowballs) is built and tested on branch pc/2026-12-25-list12, with the racing wheel work in it. Pushed for a pull request with the user's yes; not in main.
 Details, open faults: "List 12" in notes/CHANGE_LEDGER.md. NEXT: the user plays from New game and says what to change; look at the easy junction on P1's way and the ramp jump's shutter.
 
