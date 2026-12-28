@@ -42,7 +42,7 @@ being built and tested), so this always shows where the work is right now.
       - [ ] Tyre change is not sent to the other PC in online play.
       - [ ] Everything on the screen becomes physical (goal line, hints, warnings).
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
-- [ ] Final polish, part 2, puzzle 1, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.
+- [ ] Final polish, part 2, puzzle 1, the windmill: the user wants this puzzle CHANGED (Dec 28), after the stretch before it; how is not decided. The Dec 23 proposal is unanswered. notes/polish/03_puzzle_02_windmill.md.
       Development blocks in white, black and red from here on, red only at the focal point.
 - [ ] The coolant puzzle gets replaced by a new co-op puzzle (the user, Dec 28). PARKED by them, first everything before it gets polished. Two ideas: design/COOLANT_NEW.md.
 - [x] Final polish, part 2, puzzle 2, the coolant (at the water works): approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
