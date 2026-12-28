@@ -23,3 +23,17 @@ head-butt known. Not checked: whether a van can be seen from the porch at that d
 
 ## Decided by the user
 - 2026-12-28: P1 and P2 can help AND prank each other from the start (snow on the windscreen, slush back, a stolen sledge).
+
+## Round 3: only fun counts (15.42). The final list for the user, where it differs from the table above
+All six papers: design/opening_ideas. Toys first, tasks out of them.
+1. **The hollow** (GPT): between shed and road a sledge run that ends in a bowl beside the lay-by, walled off from the traffic, with a path back up. Friends pack banks and ramps, ride, change them, ride again. The rescue ends there, so it works whoever comes early or late.
+2. **Three bends, three beats** (Neon): low bend, P2 helps (horn, binoculars); under the porch, P2 pranks (snow ledge by head-butt); beside the fence, P1's revenge (slush).
+3. **The second jam lies under P2's porch** (Neon): the last driver has loud music and hears nothing. P1 knocks, or P2 wakes him with a snowball or the horn.
+4. **The cave's surprise** (GPT): torch off, and a pinhole in the boards throws the road upside down on the wall, P1's van in it. Laugh: Naresh's tin pot alarm drops on your head (Neon). Secret: a tin box up on a ledge.
+5. **The chest slides** (both): P1 backs up to the shed, P2 pushes it across or down the snow into the open doors. Doors not latched: it falls out on the first bend.
+6. **The first jam**: one car, one wave.
+7. **P1's toys**: tarp full of snow, throw the gear into the van instead of carrying it, disc through the window, icy yard.
+8. **Hills and gears** as proposed.
+Out: battery hunt, long packing list, the trailer, the text from the pump, any waiting for each other.
+Disagreement: Neon wants P1's wheel at home gone (only loose nuts, the wheel overtakes you); GPT keeps it. The user asked for it: it stays, unless they say otherwise.
+First rough build proposed: the hollow with one loaded sledge, and the first jam, in the gym. Fun there, then the mountain. Pinhole picture and seeing the van from the porch: try first.
