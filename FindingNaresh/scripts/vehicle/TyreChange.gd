@@ -72,13 +72,9 @@ func setup(van: Camper) -> void:
 			Vector3(s * 0.98, POINT_Y + 0.14, JACK_Z), Vector3.ZERO, "JackPoint"))
 		_paint_mark(s)
 	_setup_mount(black, red)
-	# the tools on the back doors, under the windows
-	_jack_clamp = _clamp("JackClamp", Vector3(-0.68, 1.50, 3.08), black, -0.09, 0.09)
-	# the brace lies level, socket down at the outer end, so its whole shape shows on the white door
-	_brace_clamp = _clamp("BraceClamp", Vector3(0.72, 1.32, 3.06), black, -0.24, -0.07, 0.265)
-	_brace_clamp.rotation_degrees.z = 90.0
-	_clamp_area(_jack_clamp, "jack", "JackClampArea", Vector3(0.90, 0.26, 0.34), Vector3(-0.60, 1.55, 3.14))
-	_clamp_area(_brace_clamp, "brace", "BraceClampArea", Vector3(0.50, 0.36, 0.34), Vector3(0.58, 1.47, 3.14))
+	# the tools on the inner side of the left back door
+	_jack_clamp = VanStore.door_place(c, "jack", _take)
+	_brace_clamp = VanStore.door_place(c, "wheel_brace", _take)
 	_spot = Node3D.new()
 	_spot.name = "JackSpot"
 	add_child(_spot)
@@ -175,23 +171,31 @@ func _setup_mount(black: Material, red: Material) -> void:
 	# the strap runs from the left hook across the wheel to the right one
 	_strap = Node3D.new()
 	_strap.name = "WheelStrap"
-	_strap.position = Vector3(-0.47, 2.21, 3.0)
+	_strap.position = Vector3(c.back_doors.SPARE_X - 0.47, 2.21, 3.0)
 	c._body_root.add_child(_strap)
+	c.back_doors.carry(_strap, 1.0)
 	_strap.add_child(Build.box(Vector3(0.94, 0.05, 0.012), black, Vector3(0.47, 0, 0.365), Vector3.ZERO, "Across"))
 	_strap.add_child(Build.box(Vector3(0.012, 0.05, 0.37), black, Vector3(0, 0, 0.185), Vector3.ZERO, "Left"))
 	_strap.add_child(Build.box(Vector3(0.012, 0.05, 0.37), black, Vector3(0.94, 0, 0.185), Vector3.ZERO, "Right"))
 	_strap.add_child(Build.box(Vector3(0.09, 0.075, 0.03), red, Vector3(0.80, 0, 0.375), Vector3.ZERO, "Ratchet"))
 	for k in DOTS:
 		var a := TAU * k / DOTS
-		var dot := Build.sphere(0.026, ToonMat.flat(Color(0.10, 0.10, 0.11)), Vector3(sin(a) * 0.51, 2.05 + cos(a) * 0.51, 3.06), Vector3.ONE, "HangDot%d" % k) as MeshInstance3D
+		var dot := Build.sphere(0.026, ToonMat.flat(Color(0.10, 0.10, 0.11)), Vector3(c.back_doors.SPARE_X + sin(a) * 0.51, 2.05 + cos(a) * 0.51, 3.06), Vector3.ONE, "HangDot%d" % k) as MeshInstance3D
 		dot.visible = false
 		c._body_root.add_child(dot)
+		c.back_doors.carry(dot, 1.0)
 		_dots.append(dot)
 	var mount := c._body_root.get_node("SpareMount")
 	mount.set_meta("held_blocked_fn", func(_p, item) -> String:
 		return "The old flat hangs here: take it off first" if flat_on_back and item is SpareWheel and item.kind == "spare_wheel" else "")
-	mount.set_meta("held_prompt_fn", _hang_prompt)
-	mount.set_meta("held_action", _hang_use)
+	mount.set_meta("held_prompt_fn", func(p, item) -> String:
+		var hang := _hang_prompt(p, item)
+		return hang if hang != "" else c.back_doors.word())
+	mount.set_meta("held_action", func(p, item, dt: float, first: bool):
+		if _hang_prompt(p, item) != "":
+			_hang_use(p, item, dt, first)
+		elif first:
+			c.back_doors.use(p))
 	mount.set_meta("progress_fn", func(_p) -> float: return hang_u)
 
 
@@ -261,33 +265,6 @@ func _draw_hang(delta: float) -> void:
 		_dots[k].visible = on
 		if on:
 			_dots[k].material_override = ToonMat.flat(Color(0.95, 0.08, 0.08) if k < hang_u * DOTS else Color(0.10, 0.10, 0.11))
-
-
-func _clamp(nm: String, pos: Vector3, mat: Material, x0: float, x1: float, up := 0.0) -> Node3D:
-	var n := Node3D.new()
-	n.name = nm
-	n.position = pos
-	c._body_root.add_child(n)
-	for x: float in [x0, x1]:
-		# a hook with a turned-up lip: the tool lies in it
-		c._body_root.add_child(Build.box(Vector3(0.035, 0.025, 0.17), mat, pos + Vector3(x, up - 0.0135, 0.005), Vector3.ZERO, nm + "Hook"))
-		c._body_root.add_child(Build.box(Vector3(0.035, 0.05, 0.016), mat, pos + Vector3(x, up + 0.012, 0.082), Vector3.ZERO, nm + "Lip"))
-	return n
-
-
-func _clamp_area(slot: Node3D, which: String, nm: String, size: Vector3, pos: Vector3) -> void:
-	var tool_name := "jack" if which == "jack" else "wheel brace"
-	var tool_kind := "jack" if which == "jack" else "wheel_brace"
-	var a := Build.interact_area(size, pos, tool_name, func(p): _take(p, c.stowed_item(slot)), nm)
-	a.set_meta("prompt_fn", func(p) -> String:
-		return "Take the " + tool_name if p.seat == null and c.stowed_item(slot) != null else "")
-	a.set_meta("held_prompt_fn", func(_p, item) -> String:
-		return "Put the %s back" % tool_name if item.kind == tool_kind and c.stowed_item(slot) == null else "")
-	a.set_meta("held_action", func(_p, item, _dt: float, first: bool):
-		if first and item.kind == tool_kind and c.stowed_item(slot) == null:
-			item.stow(slot)
-			Sfx.play3d("latch", slot.global_position, -4.0))
-	c._body_root.add_child(a)          # direct child: a seated player's look passes through it
 
 
 func _build_areas() -> void:
@@ -1101,13 +1078,16 @@ func slot_of(it: Node) -> String:
 		return ""
 	var s := (it as Carryable).stowed_in
 	if s == null:
-		return ""
-	if s == VanStore.slot(c, it.kind):
-		return "store"
-	return "jack" if s == _jack_clamp else ("brace" if s == _brace_clamp else ("spot" if s == _spot else ""))
+		return c.cabin.place_of(it)      # in the hands of somebody inside
+	if s in [_jack_clamp, _brace_clamp, _spot]:
+		return "jack" if s == _jack_clamp else ("brace" if s == _brace_clamp else "spot")
+	return "store" if s == VanStore.slot(c, it.kind) else c.cabin.place_of(it)
 
 
 func put_tool(it: Carryable, where: String) -> void:
+	if where.begins_with("floor:"):
+		c.cabin.put(it, where)
+		return
 	match where:
 		"jack": it.stow(_jack_clamp)
 		"brace": it.stow(_brace_clamp)
@@ -1143,9 +1123,9 @@ func point(what: String) -> Vector3:
 		"jack":
 			var js := jack_side if jack_placed() else side()
 			return c.global_transform * Vector3(js * 1.35, -0.50, JACK_Z)
-		"jack_clamp": return c._body_root.global_transform * Vector3(-0.60, 1.55, 3.20)
-		"brace_clamp": return c._body_root.global_transform * Vector3(0.58, 1.50, 3.20)
-		"spare": return c._body_root.global_transform * Vector3(0, 2.05, 3.25)
+		"jack_clamp": return _jack_clamp.to_global(Vector3(0, 0.08, 0))
+		"brace_clamp": return _brace_clamp.to_global(Vector3(0.12, 0.16, 0))
+		"spare": return c._spare_mesh.global_position
 	# off the middle, so the nuts' own zones are not in the way
 	return wheel_centre() + c.global_basis.orthonormalized() * Vector3(side() * 0.17, 0.0, -0.30)
 
