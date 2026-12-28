@@ -41,6 +41,8 @@ func build(van: Camper) -> void:
 		_part(d, Build.box(Vector3(0.62, 0.42, 0.02), black, Vector3(s * 0.54, 1.96, 2.985), Vector3.ZERO, "RearGlass"))
 		_part(d, Build.box(Vector3(0.05, 0.22, 0.05), steel, Vector3(s * 0.08, 1.34, 3.015), Vector3.ZERO, "RearHandle"))
 		_part(d, Build.box(Vector3(0.05, 0.05, 0.22), steel, Vector3(s * 0.08, 1.16, 2.90), Vector3(90, 0, 0), "InnerHandle"))
+		if s > 0.0:                  # over the gap between the two: no daylight through it
+			_part(d, Build.box(Vector3(0.05, TALL, 0.012), black, Vector3(0.0, MID, 2.922), Vector3.ZERO, "GapStrip"))
 		for y: float in [1.0, 2.3]:
 			_part(d, Build.cyl(0.03, 0.16, steel, Vector3(s * 1.03, y, 2.985), Vector3.ZERO, 8, "Hinge"))
 		var a := Build.interact_area(Vector3(1.0, TALL, 0.10), Vector3(mid, MID, 2.955), "", func(p): use(p), "BackDoor_" + ("L" if s < 0.0 else "R"))
@@ -94,6 +96,12 @@ func carry(n: Node3D, s: float) -> void:
 func _part(d: Node3D, n: Node3D) -> void:
 	n.position -= d.position
 	d.add_child(n)
+
+
+## All parts are on: the still ones of each door become a few pieces (draws).
+func finish() -> void:
+	for s: float in side_of:
+		Build.join(side_of[s], ["DoorL", "DoorR", "TailLightL", "TailLightR"])
 
 
 func add_part(s: float, n: Node3D) -> void:

@@ -254,6 +254,7 @@ func _ready() -> void:
 			back_doors.carry(n, signf((n as Node3D).position.x))
 	for kind: String in ["tape", "batteries"]:
 		VanStore.door_place(self, kind, func(p, it): _take_from(p, it.stowed_in))
+	back_doors.finish()
 	cabin = VanCabin.new()
 	add_child(cabin)
 	cabin.setup(self)

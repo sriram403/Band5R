@@ -15,6 +15,7 @@ func run(t: PlayTest) -> void:
 	await pt.fresh_hands()
 	await pt.p2_pad()
 	pt.boot.builder.traffic.flow = false
+	await _home()
 	for s in c.storage_slots:
 		if c.stowed_item(s) != null:
 			c.stowed_item(s).queue_free()
@@ -28,6 +29,48 @@ func run(t: PlayTest) -> void:
 	await _seats()
 	await _crash_and_save()
 	await _tyre()
+
+
+## Where a new game begins: room behind the van for the doors and a person, the can by the garage carried in by hand.
+func _home() -> void:
+	var p := pt.p1()
+	c.global_transform = pt.boot.builder.camper_spawn
+	c.linear_velocity = Vector3.ZERO
+	c.snap_visuals()
+	c.set_parking_brake(true)
+	await pt.wait(1.5)
+	await _behind(0.0, 4.6, Vector3(-0.3, 1.4, 2.96))
+	pt.log_line("at home behind the van: '%s', %s" % [p.prompt_text, _l(p.global_position)])
+	await pt.tap(KEY_E)
+	await pt.wait(1.0)
+	pt.check(c.back_doors.open, "at home the back doors open")
+	await pt.shot("l13_van_home")
+	var can := pt.find_can("home_can")
+	if can.stowed_in != null:
+		can.unstow()
+	can.global_position = p.global_position + Vector3.UP
+	p.pick_up(can)
+	await _look(p, Vector3(0, 1.4, 2.3))
+	await pt.wait(0.4)
+	pt.check(p.held == can and p.prompt_text.contains("Step into the van"), "with the can at the opening: '%s'" % p.prompt_text)
+	await pt.tap(KEY_E)
+	await pt.wait(0.8)
+	pt.check(p.inside == c.cabin and p.held == can and _l(can.global_position).y > 0.75, "they step in with the can in the hand")
+	await pt.shot("l13_van_home_carry")
+	_to(p, Vector3(0.1, 0.78, 2.0))
+	await _look(p, _place_of("can2"))
+	var said := p.prompt_text
+	await pt.tap(KEY_E)
+	await pt.physics_frames(4)
+	pt.check(can.stowed_in in [c.storage_slots[0], c.storage_slots[1]], "put on the shelf from inside: '%s'" % said)
+	await pt.shot("l13_van_home_stowed")
+	await _look(p, Vector3(0, 1.4, 6.0))
+	await pt.hold_physics(KEY_W, 0.8)
+	await pt.wait(0.6)
+	pt.check(p.inside == null and p.is_on_floor(), "and out again at the back (%s)" % _l(p.global_position))
+	can.unstow()
+	can.global_position = p.global_position + Vector3(0, 0.3, 0) - c.global_basis.x * 1.2
+	c.back_doors.set_open(false, true)
 
 
 func _l(at: Vector3) -> Vector3:
@@ -234,11 +277,10 @@ func _drive() -> void:
 	c.parking_brake = false
 	pt.check(p.inside == c.cabin, "the van moved to another place, P1 with it")
 	c.debug_throttle = 1.0
-	await _look(p, _place_of("tape"))
 	await _look(p, c._body_root.get_node("FloorThing").position if c._body_root.has_node("FloorThing") else Vector3(0, 1, 0.8))
 	await pt.tap(KEY_E)
 	await pt.wait(2.0)
-	pt.check(p.held == things["tape"] and c.linear_velocity.length() > 2.0 and _l(p.held.global_position).distance_to(_l(p.head.global_position)) < 1.2, "picked up at %.1f m/s it stays in the hand: '%s'" % [c.linear_velocity.length(), p.prompt_text])
+	pt.check(p.held == things["tape"] and c.linear_velocity.length() > 2.0 and _l(p.held.global_position).distance_to(_l(p.head.global_position)) < 1.2, "picked up at %.1f m/s it stays in the hand, %.2f m from the eyes: '%s'" % [c.linear_velocity.length(), _l(p.held.global_position).distance_to(_l(p.head.global_position)) if p.held != null else -1.0, p.prompt_text])
 	_to(p, Vector3(0, 0.78, 1.5))
 	await _look(p, _place_of("tape"))
 	await pt.tap(KEY_E)

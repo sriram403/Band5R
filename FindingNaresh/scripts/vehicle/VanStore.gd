@@ -25,7 +25,7 @@ const ONLY := {"can": "Only a fuel can fits here", "coolant": "Only the coolant 
 	"any": "It has its own place in the van"}
 ## the doors: kind -> side, slot (body frame, doors shut), turned (deg), zone middle and size, prompt name, label, label's place
 const TOOLS := {
-	"jack": [-1.0, Vector3(-0.67, 1.22, 2.83), Vector3.ZERO, Vector3(-0.54, 1.34, 2.80), Vector3(0.90, 0.40, 0.22), "jack", "JACK", Vector3(-0.62, 1.44, 2.922)],
+	"jack": [-1.0, Vector3(-0.42, 1.22, 2.83), Vector3(0, 180, 0), Vector3(-0.54, 1.34, 2.80), Vector3(0.90, 0.40, 0.22), "jack", "JACK", Vector3(-0.62, 1.44, 2.922)],
 	"wheel_brace": [-1.0, Vector3(-0.22, 1.72, 2.86), Vector3(0, 0, 90), Vector3(-0.40, 1.84, 2.82), Vector3(0.50, 0.46, 0.18), "wheel brace", "WHEEL BRACE", Vector3(-0.40, 2.12, 2.922)],
 	"tape": [1.0, Vector3(0.26, 2.02, 2.885), Vector3(90, 0, 0), Vector3(0.26, 2.02, 2.83), Vector3(0.32, 0.36, 0.16), "tape", "TAPE", Vector3(0.26, 2.17, 2.922)],
 	"batteries": [1.0, Vector3(0.26, 1.50, 2.835), Vector3.ZERO, Vector3(0.26, 1.58, 2.82), Vector3(0.32, 0.36, 0.18), "batteries", "TORCH BATTERIES", Vector3(0.26, 1.74, 2.922)],

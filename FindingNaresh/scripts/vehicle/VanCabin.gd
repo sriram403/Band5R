@@ -194,6 +194,7 @@ func _put(p: PlayerRig, r: Dictionary) -> void:
 	var it: Variant = r.item
 	if is_instance_valid(it) and p.held == it and it.get_parent() == r.hand:
 		var h: Node3D = r.hand
+		it.transform = Transform3D.IDENTITY      # whoever handed it over (Camper._take_from) may have moved it
 		var l: Vector3 = body.affine_inverse() * (it._hold_target(p) as Vector3)
 		h.transform = Transform3D(it._hold_basis(p.yaw - float(r.heading)), Vector3(clampf(l.x, -0.85, 0.85), clampf(l.y, FLOOR_Y + 0.02, 2.4), clampf(l.z, -1.0, 2.75)))
 
