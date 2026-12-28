@@ -77,6 +77,14 @@ func _raise() -> void:
 	_shape.shape = c
 
 
+## Straight into its steep side: no ramp from there.
+func square_to(from: Vector3, v: Vector3) -> bool:
+	var d := global_position - from
+	d.y = 0.0
+	return tall > 0.35 and v.length() > 3.5 and d.length() < 2.4 and d.dot(v) > 0.0 \
+		and v.normalized().dot(Basis(Vector3.UP, _yaw) * Vector3.FORWARD) < -0.6 and d.cross(v.normalized()).length() < 0.9
+
+
 func burst(fx: Callable) -> void:
 	fx.call(global_position + Vector3.UP * tall * 0.6, 2.2)
 	Sfx.play3d("splat", global_position, -2.0)

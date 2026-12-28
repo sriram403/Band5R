@@ -387,6 +387,8 @@ func _crash() -> void:
 		var n := 0
 		while p.bench != null and n < 240:
 			n += 1
+			if n % 4 == 0 and n < 80:
+				pt.log_line("  z %.2f, %.2f over the snow, v %s, on the snow %s" % [s.global_position.z, s.global_position.y - Landscape.ground(s.global_position.x, s.global_position.z), s.linear_velocity.snapped(Vector3.ONE * 0.1), s.grounded])
 			await pt.get_tree().physics_frame
 		pt.check(p.bench == null and q.bench == null, "a hard hit throws both off")
 		await pt.wait(0.15)
@@ -402,10 +404,15 @@ func _crash() -> void:
 			var g := Landscape.ground(pl.global_position.x, pl.global_position.z)
 			pt.check(pl.global_position.y > g - 0.15 and pl.global_position.y < g + 2.5, "P%d stands on the snow (%.2f m)" % [pl.index + 1, pl.global_position.y - g])
 		var was := p.global_position
-		_hold(KEY_S, true)
-		await pt.wait(0.8)
-		_keys_up()
-		pt.check(p.global_position.distance_to(was) > 1.0, "and can walk")
+		var far := 0.0
+		for way: Key in [KEY_S, KEY_W]:          # back, then forward: the wall may stand right behind him
+			_hold(way, true)
+			await pt.wait(0.8)
+			_keys_up()
+			far = maxf(far, p.global_position.distance_to(was))
+			was = p.global_position
+		pt.log_line("  walked from %s to %s, knocked %.2f, bench %s, touches %s" % [was, p.global_position, p.knocked_t, p.bench, range(p.get_slide_collision_count()).map(func(i): return p.get_slide_collision(i).get_collider().name)])
+		pt.check(far > 1.0, "and can walk (%.1f m)" % far)
 
 
 func _many() -> void:
@@ -474,12 +481,19 @@ func _bank() -> void:
 		await pt.shot("l13_bank%d" % int(turned))
 		p.cam.current = true
 		await _sit_p2()
-		_set_going(9.0, Vector3(SledgeYard.run_x(-42), 0, -42))
+		var start := spot - Vector3(SledgeYard.run_dx(z), 0, 1).normalized() * 6.0
+		s.put(Transform3D(Basis.looking_at(Vector3(spot.x - start.x, 0, spot.z - start.z)), Vector3(start.x, SledgeYard.height(start.x, start.z) + 0.1, start.z)))
+		s.linear_velocity = -s.global_basis.z * 9.0
+		s._was = s.linear_velocity
 		await pt.place_player(p, stand + Vector3(7, 2, 0), 0.0)
 		var air := 0.0
-		for i in 150:
+		var near := INF
+		for i in 80:
 			await pt.get_tree().physics_frame
-			air = maxf(air, s.air_t)
+			near = minf(near, Vector2(s.global_position.x - spot.x, s.global_position.z - spot.z).length())
+			if s.global_position.z < -20.0:          # before the run's own jump
+				air = maxf(air, s.air_t)
+		pt.check(near < 0.8, "it met the heap in the middle (%.2f m)" % near)
 		var left := y.get_tree().get_nodes_in_group("snow_bank").size()
 		pt.log_line("%s: %.2f s in the air, heaps left %d, %.1f m/s, rider %s" % ["from its steep side" if turned else "up the ramp", air, left, s.linear_velocity.length(), "on" if q in s.riders else "off"])
 		if turned:

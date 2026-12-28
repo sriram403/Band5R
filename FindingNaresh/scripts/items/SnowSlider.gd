@@ -44,6 +44,7 @@ var air_t := 0.0
 var last_air := 0.0                   ## s of the last flight, set when it lands
 var landed := 0.0                     ## m/s downwards at the last landing, dies away
 var _was := Vector3.ZERO
+var _late: Array[Vector3] = []        ## its velocity over the last ticks, oldest first
 var _over_t := 0.0
 var _last_good := Transform3D()
 var _good_t := 0.0
@@ -80,11 +81,22 @@ func _physics_process(delta: float) -> void:
 	if freeze:
 		return
 	var v := linear_velocity
+	_late.append(_was)
+	if _late.size() > 6:
+		_late.remove_at(0)
 	var before := Vector3(_was.x, 0, _was.z)
 	if before.length() > 2.0:
 		var lost := before.length() - Vector3(v.x, 0, v.z).dot(before.normalized())
 		if lost > hard_stop:
+			_late.clear()
 			crashed.emit(lost, _was)
+	if _late.size() == 6:                 # a wall that takes it in a few bites is a crash too
+		var old := Vector3(_late[0].x, 0, _late[0].z)
+		var gone := old.length() - Vector3(v.x, 0, v.z).dot(old.normalized())
+		if old.length() > 2.0 and gone > hard_stop * 1.4:
+			var o := _late[0]
+			_late.clear()
+			crashed.emit(gone, o)
 	if v.length() > TOP:
 		v = v.normalized() * TOP
 		linear_velocity = v
@@ -228,4 +240,5 @@ func put(at: Transform3D) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_was = Vector3.ZERO
+	_late.clear()
 	reset_physics_interpolation()

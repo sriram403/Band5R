@@ -166,7 +166,7 @@ func _van(van: RigidBody3D, was: Vector3, lost: float) -> void:
 	van.freeze = false
 	van.sleeping = false
 	var k: float = clampf(lost / 8.0, 0.4, 1.3) * [0.8, 1.0, 1.25][_other("van", 3)]
-	van.angular_velocity += Vector3.UP.cross(was.normalized()) * 1.5 * k
+	van.angular_velocity += Vector3.UP.cross(was.normalized()) * 0.8 * k
 	van.linear_velocity += was.normalized() * 0.35 * k
 	Sfx.play3d(["bang", "hit_metal_heavy", "door_close"][_other("van sound", 3)], sledge.global_position, 3.0, 0.2, 0.85)
 

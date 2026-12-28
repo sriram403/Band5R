@@ -353,6 +353,7 @@ func _crash(lost: float, was: Vector3) -> void:
 			b.burst(_puff)
 			linear_velocity = was * 0.6
 			_was = linear_velocity
+			_late.clear()                # one crash, not a second one a tick later
 			return
 	var i := 0
 	for p: PlayerRig in riders.duplicate():
@@ -464,6 +465,10 @@ func _physics_process(delta: float) -> void:
 	_ropes()
 	super(delta)
 	_against_van()
+	for b: SnowBank in get_tree().get_nodes_in_group("snow_bank"):
+		if b.square_to(global_position, linear_velocity):
+			crashed.emit(linear_velocity.length() * 0.4, linear_velocity)
+			break
 	top_speed = maxf(top_speed, linear_velocity.length())
 	if landed > 2.0 and last_air > 0.25:
 		_puff(global_position, clampf(landed * 0.25, 0.5, 1.2))
