@@ -37,3 +37,12 @@ All six papers: design/opening_ideas. Toys first, tasks out of them.
 Out: battery hunt, long packing list, the trailer, the text from the pump, any waiting for each other.
 Disagreement: Neon wants P1's wheel at home gone (only loose nuts, the wheel overtakes you); GPT keeps it. The user asked for it: it stays, unless they say otherwise.
 First rough build proposed: the hollow with one loaded sledge, and the first jam, in the gym. Fun there, then the mountain. Pinhole picture and seeing the van from the porch: try first.
+
+## YES from the user, 2026-12-28 15.45: all of it, start with the sledge and the first jam (gym first)
+- Wheel at home: P1 fits it; nuts not tightened = it comes off down the drive (offered with the yes).
+- **Build like dominoes (the user):** the core first, each next mechanic uses the ones before it.
+  1. **Sliding on snow** (the sledge: push, ride, steer, brake, carry a load) -> 2. a load tied on: the wheel rescue -> 3. the
+     chest that slides into the van -> 4. later the found chests, dragged home on the sledge.
+  1. **One wave** (the first jam) -> 2. the second jam under the porch (somebody who doesn't hear) -> 3. P2 helping from above.
+  1. **Snow in the hand** (instant throw, packing) -> 2. banks and ramps for the sledge -> 3. snow on cars and windscreens -> 4. pranks.
+  1. **Hills and gears** -> 2. the mountain road -> 3. the three bends, which use all of the above together.

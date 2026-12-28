@@ -44,6 +44,8 @@ being built and tested), so this always shows where the work is right now.
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
 - [ ] Final polish, part 2, puzzle 1, the windmill: the user wants this puzzle CHANGED (Dec 28), after the stretch before it; how is not decided. The Dec 23 proposal is unanswered. notes/polish/03_puzzle_02_windmill.md.
       Development blocks in white, black and red from here on, red only at the focal point.
+- [~] The new opening, approved Dec 28: design/OPENING_NEW.md. First the sledge and the first jam, in the gym.
+- [ ] Chests from abandoned places that only Naresh opens (the user, Dec 28): design/CHESTS.md, after the opening.
 - [ ] The coolant puzzle gets replaced by a new co-op puzzle (the user, Dec 28). PARKED by them, first everything before it gets polished. Two ideas: design/COOLANT_NEW.md.
 - [x] Final polish, part 2, puzzle 2, the coolant (at the water works): approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
       notes/polish/02_puzzle_01_water_works.md. Push approved Dec 23.
