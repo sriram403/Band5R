@@ -169,6 +169,7 @@ func _ride() -> void:
 	# off, take the rope, and up the path again
 	await pt.tap(KEY_E)
 	await pt.wait(0.4)
+	pt.log_line("off it: %.2f m over the ground, %s" % [p.global_position.y - Landscape.ground(p.global_position.x, p.global_position.z), p.bench])
 	pt.check(p.bench == null and p.global_position.y > Landscape.ground(p.global_position.x, p.global_position.z) - 0.1, "E: off it again, on his feet")
 	var nose := s.to_global(Vector3(0, 0, -2.0))
 	await pt.place_player(p, nose, 0.0)
@@ -528,7 +529,9 @@ func _react() -> void:
 	for i in 70:
 		await pt.get_tree().physics_frame
 		tilt = maxf(tilt, rad_to_deg(van.global_basis.y.angle_to(Vector3.UP)))
-	pt.check(a.done["van"] == 1 and tilt > 0.8, "the empty sledge rocks the van (%.1f degrees)" % tilt)
+	await _over(van.global_position + Vector3(-7, 2.5, 7), van.global_position)
+	await pt.shot("l13_van")
+	pt.check(a.done["van"] >= 1 and tilt > 0.8, "the empty sledge rocks the van (%.1f degrees)" % tilt)
 
 
 ## PART=film with ENGINE_ARGS="--write-movie <file>.avi --fixed-fps 30": left the rider's eyes, right from outside.

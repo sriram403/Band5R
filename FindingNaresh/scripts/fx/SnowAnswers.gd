@@ -161,6 +161,9 @@ func _crows(at: Vector3) -> void:
 
 func _van(van: RigidBody3D, was: Vector3, lost: float) -> void:
 	done["van"] += 1
+	if van is Camper:                    # parked it is frozen in place: free for as long as it rocks
+		(van as Camper)._teleport_hold = 1.6
+	van.freeze = false
 	van.sleeping = false
 	var k: float = clampf(lost / 8.0, 0.4, 1.3) * [0.8, 1.0, 1.25][_other("van", 3)]
 	van.angular_velocity += Vector3.UP.cross(was.normalized()) * 1.5 * k

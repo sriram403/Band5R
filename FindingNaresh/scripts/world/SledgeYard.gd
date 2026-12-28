@@ -21,6 +21,7 @@ const VAN := Vector2(-29, 47)
 const SLEDGE := Vector2(0.4, -60.5)
 const WHEEL := Vector2(5.4, -64.5)
 
+static var _solid := PackedFloat32Array()     ## `height` on the 1 m grid the ground is really made of
 static var _fall := PackedFloat32Array()      ## the hill's height every metre of z, from TOP_Z
 
 var sledge: Sledge
@@ -116,6 +117,26 @@ static func height(x: float, z: float) -> float:
 	return h
 
 
+## The ground as it is stood on: the flat triangles between the grid's points.
+static func ground(x: float, z: float) -> float:
+	var nx := HALF_X * 2 + 1
+	var u := x + HALF_X
+	var v := z - TOP_Z
+	if _solid.is_empty() or u < 0.0 or v < 0.0 or u >= nx - 1 or v >= LOW_Z - TOP_Z:
+		return height(x, z)
+	var i := int(u)
+	var j := int(v)
+	u -= i
+	v -= j
+	var a := _solid[j * nx + i + 1]
+	var b := _solid[(j + 1) * nx + i]
+	if u + v <= 1.0:
+		var o := _solid[j * nx + i]
+		return o + (a - o) * u + (b - o) * v
+	var c := _solid[(j + 1) * nx + i + 1]
+	return c + (b - c) * (1.0 - u) + (a - c) * (1.0 - v)
+
+
 ## How deep the snow is for whatever slides on it.
 static func powder(at: Vector3) -> float:
 	if at.z > 60.0:
@@ -184,6 +205,8 @@ func _ground() -> void:
 	for j in nz:
 		for i in nx:
 			hs[j * nx + i] = height(i - HALF_X, j + TOP_Z)
+	_solid = hs
+	Landscape.height_fn = SledgeYard.ground
 	var body := StaticBody3D.new()
 	body.name = "Terrain"
 	add_child(body)
