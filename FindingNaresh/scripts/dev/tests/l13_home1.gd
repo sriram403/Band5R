@@ -40,7 +40,8 @@ func _item(nm: String) -> Carryable:
 
 func _take(nm: String) -> void:
 	var it := _item(nm)
-	var says := await _look(it.global_transform * Vector3(0, 0.08 if it.kind != "wheel_brace" else 0.0, 0) if it.kind != "wheel_brace" else it.global_transform * Vector3(0.14, 0.0, 0))
+	var off: Vector3 = {"wheel_brace": Vector3(0.14, 0, 0), "tape": Vector3.ZERO}.get(it.kind, Vector3(0, 0.08, 0))
+	var says := await _look(it.global_transform * off)
 	await pt.tap(KEY_E)
 	await pt.wait(0.4)
 	pt.check(p.held == it, "E takes %s ('%s')" % [nm, says])
@@ -96,6 +97,7 @@ func run(t: PlayTest) -> void:
 	await pt.wait(1.4)
 	pt.key(KEY_E, false)
 	pt.check(not c.attack.tarped and not c.attack._tarp.visible and c.attack._roll.visible, "held: it is off and rolled up")
+	await pt.wait(6.0)          # the line on the screen goes
 	await _pic("l13_home_3_garage", Vector3(3.4, 2.0, 7.2), Vector3(-1.6, 1.0, 0.5))
 	await _pic("l13_home_3b_bench", Vector3(-1.5, 1.65, -0.3), Vector3(-4.0, 1.45, -0.5))
 	await _pic("l13_home_3c_back", Vector3(3.6, 1.8, -4.6), Vector3(-2.5, 0.9, 0.5))

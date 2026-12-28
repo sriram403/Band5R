@@ -9,7 +9,7 @@ const ROUND := 0.30           ## corner radius seen from above
 const HEM := 0.58
 const SHOULDER := 2.72        ## above this it narrows over the rack
 ## [z, height] along the middle
-const TOP := [[-4.12, 1.46], [-3.92, 1.66], [-3.20, 1.79], [-3.04, 1.90], [-2.82, 3.02], [-2.62, 3.12], [-2.15, 3.40], [2.45, 3.43],
+const TOP := [[-4.12, 1.60], [-3.92, 1.77], [-3.45, 1.86], [-3.24, 2.00], [-3.08, 2.86], [-2.86, 3.08], [-2.62, 3.14], [-2.15, 3.40], [2.45, 3.43],
 	[2.80, 3.36], [3.05, 2.95], [3.45, 2.80]]
 
 static var _mesh: ArrayMesh
@@ -68,7 +68,7 @@ static func mesh() -> ArrayMesh:
 		var p: Vector2 = e[0]
 		var o: Vector2 = e[1]
 		var s: float = float(e[2]) / total * TAU
-		var high := minf(top_at(p.y), SHOULDER)
+		var high := minf(top_at(p.y - o.y * 0.05), SHOULDER) + 0.02      # its edge lies on the top's
 		# whole numbers of folds, so the two ends meet
 		var fold := 0.5 + 0.5 * sin(s * 23.0 + 1.4 * sin(s * 5.0))
 		var fine := 0.5 + 0.5 * sin(s * 51.0 + 2.0 * sin(s * 3.0))
@@ -82,7 +82,7 @@ static func mesh() -> ArrayMesh:
 	for k in ring.size() - 1:
 		for r in ROWS:
 			var a := k * w + r
-			for i: int in [a, a + 1, a + w, a + w, a + 1, a + w + 1]:
+			for i: int in [a, a + w, a + 1, a + w, a + w + 1, a + 1]:
 				st.add_index(i)
 	# the top
 	var base := ring.size() * w

@@ -282,7 +282,7 @@ static func _workshop(b, root: Node3D, t: Node3D, w: float, e: float, l: float, 
 	var board := ToonMat.make(Color(0.34, 0.35, 0.38), 0.006)
 	t.add_child(_floor(b, root, Rect2(-w * 0.5 + 0.06, -l * 0.5 + 0.06, w - 0.12, l + 0.3), 0.045, ToonMat.make(Color(0.56, 0.57, 0.60), 0.0)))
 	for r in [Rect2(-1.75, -3.6, 0.09, 8.9), Rect2(1.66, -3.6, 0.09, 8.9), Rect2(-1.75, -3.69, 3.5, 0.09)]:      # the van's place
-		t.add_child(_floor(b, root, r, 0.055, paint))
+		t.add_child(_floor(b, root, r, 0.052, paint))
 	# light: two tubes under the ridge and one over the bench
 	for z in [2.7, -2.2]:
 		t.add_child(Build.box(Vector3(0.10, 0.06, 1.7), lit(), Vector3(0, e + rise - 0.30, z), Vector3.ZERO, "Tube"))
@@ -437,7 +437,7 @@ static func _yard(b, root: Node3D) -> void:
 ## The drive from the canvas garage down to the lane, laid on the ground.
 static func drive(b, root: Node3D, to_world: Vector3) -> void:
 	var inv := root.transform.affine_inverse()
-	var a := TENT + Vector3(0, 0, TENT_SIZE.z * 0.5 + 0.1)
+	var a := TENT + Vector3(0, 0, TENT_SIZE.z * 0.5 + 0.33)
 	var c := inv * to_world
 	var mid := Vector3(a.x, 0, lerpf(a.z, c.z, 0.62))
 	var st := SurfaceTool.new()
