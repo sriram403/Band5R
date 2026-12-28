@@ -998,6 +998,7 @@ func _build_door() -> void:
 		if not door_open and key_taken and p.index == key_by:
 			unlock(p)
 	var area := Build.interact_area(Vector3(2.2, 2.4, 0.3), Vector3(1.1, 1.2, -0.15), "Locked", open_it, "DoorArea")   # thin: his note on it sticks out further
+	area.set_meta("door", true)
 	area.set_meta("tag_name", "the pump house door")
 	area.set_meta("prompt_fn", func(p) -> String:
 		if door_open:

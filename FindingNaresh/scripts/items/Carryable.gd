@@ -113,6 +113,9 @@ func grab(p) -> void:
 	elif freeze:
 		freeze = false    # set out in place (e.g. in a drawer) until picked up
 	holders.append(p)
+	_end_flight()
+	_arm = Vector3.INF
+	_measure()
 	_coming = 0.0 if Plant.on("snag_at_once") else COMING_S
 	add_collision_exception_with(p)
 	sleeping = false
@@ -126,10 +129,13 @@ func release(p) -> void:
 	if not p in holders:
 		return
 	holders.erase(p)
-	if small and holders.is_empty():
+	if holders.is_empty() and (small or _loose):
+		_loose = false
 		_solid()
-		_find_lift()
+		if small:
+			_find_lift()
 		if p is PhysicsBody3D:       # it leaves the hand close to the body: past it, not off it
+			linear_velocity = p.get_real_velocity().limit_length(3.0) if p is CharacterBody3D else Vector3.ZERO
 			_clear_of = p
 			_clear_of_t = PUT_CLEAR
 			return
@@ -226,18 +232,96 @@ func throw_from(p, dir: Vector3) -> void:
 		add_collision_exception_with(p)
 		_clear_of = p
 		_clear_of_t = THROW_CLEAR
-	if holders.is_empty() and kind == "shell" and p is PlayerRig and not Plant.on("shell_from_hand"):
-		dir = _crosshair_dir(p as PlayerRig, dir)
-	if holders.is_empty():
+	if holders.is_empty() and p is PlayerRig and kind != "rock" and not Plant.on("shell_from_hand"):
+		_from_shoulder(p as PlayerRig)
+		linear_velocity = _aim(p as PlayerRig, dir.normalized(), throw_speed())
+		_start_flight()
+	elif holders.is_empty():
 		var speed := lerpf(9.0, 3.0, heaviness())
 		# never slam it straight into the ground: throws always carry forward
 		var d := dir.normalized()
 		d.y = maxf(d.y, -0.15)
 		linear_velocity = d.normalized() * speed + Vector3.UP * 1.8
 		if kind == "rock" and p is PlayerRig:
+			_from_shoulder(p as PlayerRig)
 			linear_velocity = _lob(p as PlayerRig, dir, speed)
+	if holders.is_empty():
 		_thrown = true
 		angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)) * (1.0 - heaviness())
+
+
+## m/s it leaves the hand with: a roll of tape 18, a jack 10, a wheel 6.
+func throw_speed() -> float:
+	return clampf(20.0 / sqrt(1.0 + mass * 0.55), 4.0, 18.5)
+
+
+const OVERARM_KG := 7.0           ## up to this it is thrown from beside the eye, heavier things from where they are carried
+const FALLS_SHORT := 22.0         ## degrees over the line of sight a throw goes at most: out of range it falls short
+
+
+## One movement from the hip to the shoulder: it leaves from beside the eye, in view, unless something is in the way.
+func _from_shoulder(p: PlayerRig) -> void:
+	if mass > OVERARM_KG or two_handed:
+		return
+	var h := p.head.global_transform
+	var to := h * Vector3(0.24, -0.12, -0.45)
+	_measure()
+	if _reach(p, h.origin, to).distance_to(to) > 0.03:
+		return
+	global_position = to - _middle
+	reset_physics_interpolation()
+
+
+## The throw that comes down on what is under the middle of the view. A thing that moves is led, as an arm does by itself:
+## it is met at the very spot looked at.
+func _aim(p: PlayerRig, dir: Vector3, speed: float) -> Vector3:
+	var eye: Vector3 = p.head.global_position
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + dir * 60.0, 1 | 2 | 8 | LAYER | 64, [p.get_rid(), get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var at: Vector3 = hit["position"] if not hit.is_empty() else eye + dir * 60.0
+	var goes := _speed_of(hit.get("collider") as Node)
+	var pull := 9.8 * gravity_scale
+	var v := dir * speed
+	var t := 0.0
+	for k in 4 if goes.length() > 0.3 else 1:
+		var to := at + goes * t - global_position
+		var x := Vector2(to.x, to.z).length()
+		if x < 0.15:
+			return dir * speed
+		var most := atan2(at.y - eye.y, Vector2(at.x - eye.x, at.z - eye.z).length()) + deg_to_rad(FALLS_SHORT)
+		var root := pow(speed, 4) - pull * (pull * x * x + 2.0 * to.y * speed * speed)
+		var up := minf(most, atan((speed * speed - sqrt(root)) / (pull * x))) if root >= 0.0 else minf(most, PI * 0.25)
+		v = Vector3(to.x / x * cos(up), sin(up), to.z / x * cos(up)) * speed
+		t = x / maxf(speed * cos(up), 0.1)
+	return v + Vector3.UP * pull * 0.5 / Engine.physics_ticks_per_second
+
+
+static func _speed_of(n: Node) -> Vector3:
+	if n is TrafficCar:
+		return (n as TrafficCar)._heading * (n as TrafficCar).speed
+	if n is CharacterBody3D:
+		return (n as CharacterBody3D).get_real_velocity()
+	if n is RigidBody3D:
+		return (n as RigidBody3D).linear_velocity
+	return Vector3.ZERO
+
+
+## Nothing slows it on the way, or it would land short of where it was aimed.
+func _start_flight() -> void:
+	if _flying:
+		return
+	_flying = true
+	_drag = linear_damp
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
+
+
+func _end_flight() -> void:
+	if not _flying:
+		return
+	_flying = false
+	linear_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
+	linear_damp = _drag
 
 
 ## A rock lands where you look: from the hand to the point under the crosshair, with the arc for its own fall
@@ -252,18 +336,110 @@ func _lob(p: PlayerRig, dir: Vector3, speed: float) -> Vector3:
 	return to / t + Vector3.UP * 4.9 * t
 
 
-## A shell is aimed (S3: at the gulls, your partner, the van): it leaves the hand (0.4 m right of and below the eye)
-## towards the point under the crosshair, not along a line parallel to it (job 3: thrown at P2 3 m off, it passed
-## beside them). The snowball does the same in its own throw.
-func _crosshair_dir(p: PlayerRig, dir: Vector3) -> Vector3:
-	var eye: Vector3 = p.head.global_position
-	var f := dir.normalized()
-	var q := PhysicsRayQueryParameters3D.create(eye, eye + f * 20.0)
+# --- carried by one person: it gives way (List 13, 10) ---------------------------------------------------------------
+# It used to be a solid body pulled along by its hold point: a leaf, a frame or the van caught it, and it held its bearer
+# back or was torn out of their hands. In one person's hands it touches nothing now. Each tick a ball of its size is
+# sent from the body to where the hands want it, and it stays on this side of whatever that ball meets, at the hip if need be.
+
+const GIVE_MASK := 1 | 2 | 8 | 64
+var _loose := false              ## carried this way now
+var _arm := Vector3.INF          ## from the bearer's eyes to it, swinging after their look by its weight
+var _middle := Vector3.ZERO      ## the middle of its shape over its origin
+var _ball := 0.15                ## m, the ball's radius
+var _met: Object = null          ## what is in its way now
+var _want := Vector3.INF         ## where the hands wanted it a tick ago
+var _flying := false
+var _drag := 0.1
+
+
+func _by_one() -> bool:
+	return holders.size() == 1 and holders[0] is PlayerRig and not small and not Plant.on("carry_jams")
+
+
+func _measure() -> void:
+	var box := AABB()
+	for c in get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
+			var b: AABB = (c as CollisionShape3D).transform * (c as CollisionShape3D).shape.get_debug_mesh().get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+	_middle = Vector3.UP * box.get_center().y
+	_ball = clampf(minf(box.size.x, box.size.z) * 0.5, 0.06, 0.28)
+
+
+## As far from `from` towards `to` as it gets.
+func _reach(p: PlayerRig, from: Vector3, to: Vector3) -> Vector3:
+	_met = null
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = _ball
+	q.shape = ball
+	q.transform.origin = from
+	q.motion = to - from
+	q.collision_mask = GIVE_MASK
 	q.exclude = [p.get_rid(), get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var at: Vector3 = hit["position"] if not hit.is_empty() else eye + f * 20.0
-	var d := at - global_position
-	return d.normalized() if d.length() > 0.3 else f
+	var space := get_world_3d().direct_space_state
+	var far := space.cast_motion(q)
+	if far[0] >= 1.0:
+		return to
+	q.transform.origin = from + q.motion * far[1]
+	q.motion = Vector3.ZERO
+	q.margin = 0.02
+	var there := space.get_rest_info(q)
+	if not there.is_empty():
+		_met = instance_from_id(int(there["collider_id"]))
+	return from + (to - from) * far[0]
+
+
+func _carry_by_one(p: PlayerRig, delta: float) -> void:
+	if not _loose:
+		_loose = true
+		collision_mask = 0
+		if not two_handed:
+			collision_layer = 0
+	var h := heaviness()
+	var eye := p.head.global_position
+	var arm := _hold_target(p) + _middle - eye
+	if _arm == Vector3.INF:
+		_arm = arm
+	# it swings round the bearer after their look, a heavy thing slower
+	var k := 1.0 - exp(-lerpf(24.0, 9.0, h) * delta)
+	var turn := lerp_angle(atan2(_arm.x, _arm.z), atan2(arm.x, arm.z), k)
+	var out := lerpf(Vector2(_arm.x, _arm.z).length(), Vector2(arm.x, arm.z).length(), k)
+	_arm = Vector3(sin(turn) * out, lerpf(_arm.y, arm.y, k), cos(turn) * out)
+	var to := eye + _arm
+	var low := minf(0.8, (eye.y - p.global_position.y) * 0.5)
+	var side := Basis(Vector3.UP, p.yaw).x * 0.08
+	var goal := to
+	if not pouring:
+		goal = _reach(p, eye + Vector3.DOWN * low * 0.5, to)        # over a table top ...
+		if _met != null or goal.distance_to(to) > 0.02:
+			var met := _met
+			var hip := _reach(p, eye + Vector3.DOWN * low + side, to)      # ... or at the hip
+			if hip.distance_to(to) < goal.distance_to(to) + 0.12:
+				goal = hip
+			else:
+				_met = met
+			_knock(to, delta)
+		else:
+			_struck = null
+	_want = to
+	var most := lerpf(16.0, 9.0, h) if _coming <= 0.0 else lerpf(11.0, 5.0, h)
+	linear_velocity = p.get_real_velocity() + ((goal - _middle - global_position) * 0.6 / delta).limit_length(most) - get_gravity() * gravity_scale * delta
+
+
+var _struck: Object = null       ## knocked against last: once each time, not every tick
+
+
+## Swung or carried into glass and the like, it still breaks it.
+func _knock(to: Vector3, delta: float) -> void:
+	if _met == null or _met == _struck:
+		return
+	_struck = _met
+	var v := 0.0 if _want == Vector3.INF else minf((to - _want).length() / delta, 9.0)
+	if (_met as Node).has_meta("on_hit"):
+		((_met as Node).get_meta("on_hit") as Callable).call(self, v)
+	elif v > 3.0 and heaviness() > 0.1:
+		Sfx.play3d("hit_soft", global_position, -16.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -271,7 +447,8 @@ func _physics_process(delta: float) -> void:
 	_v_last = linear_velocity.length()
 	if _clear_of != null:
 		_clear_of_t -= delta
-		if _clear_of_t <= 0.0:
+		# put down against a wall it lies half in the bearer: solid for them once they have stepped off it
+		if _clear_of_t <= 0.0 and not _still_in(_clear_of):
 			if is_instance_valid(_clear_of) and not _clear_of in holders:
 				remove_collision_exception_with(_clear_of)
 			_clear_of = null
@@ -281,7 +458,12 @@ func _physics_process(delta: float) -> void:
 	if Plant.on("frame_push") and holders.is_empty() and not freeze:
 		# test speed plant: a sideways nudge sized per frame, not per second (at 2x it halves)
 		apply_central_impulse(Vector3.RIGHT * mass * 0.03 / Engine.time_scale)
+	if _loose and not _by_one():
+		_loose = false               # the partner took hold as well, or somebody else has it
+		_solid()
 	if holders.is_empty():
+		if _flying and (get_contact_count() > 0 or sleeping):
+			_end_flight()
 		if small and not sleeping and not freeze and (_lift > 0.0 or linear_velocity.length() > 0.5):
 			_find_lift()             # thrown or rolling: onto the road, or off it
 			_catch()
@@ -305,6 +487,10 @@ func _physics_process(delta: float) -> void:
 			p.drop_held()
 		return
 	var h := heaviness()
+	if _by_one():
+		_carry_by_one(holders[0] as PlayerRig, delta)
+		_turn_to(yaw, h, delta)
+		return
 	var carriers := float(holders.size())
 	if two_handed and carriers < 2.0:
 		h = maxf(h, 0.9)
@@ -318,7 +504,18 @@ func _physics_process(delta: float) -> void:
 		# in the hand, it goes where the hand goes: no lag to shake about in
 		linear_velocity = (holders[0] as PlayerRig).velocity + (to * 0.6 / delta).limit_length(12.0)
 
-	# turn to face the same way as the holder, upright - or tipped over to pour
+	_turn_to(yaw, h, delta)
+
+
+func _still_in(who: Node) -> bool:
+	if not is_instance_valid(who) or not who is PlayerRig or small:
+		return false
+	var to := global_position + _middle - (who as PlayerRig).global_position
+	return Vector2(to.x, to.z).length() < 0.36 + _ball and absf(to.y - 0.8) < 1.1
+
+
+## Turns to face the same way as the holder, upright - or tipped over to pour.
+func _turn_to(yaw: float, h: float, delta: float) -> void:
 	var want := _hold_basis(yaw)
 	var err := (want * global_transform.basis.orthonormalized().inverse()).get_rotation_quaternion()
 	var ang := err.get_angle()

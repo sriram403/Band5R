@@ -12,6 +12,7 @@ const ARM := 0.31                       ## arm's middle under the shoulder (the 
 const HEAD := Vector3(0, 1.36, 0)
 const HEAD_LOW := Vector3(0, 0.81, -0.08)   ## crouched: hat top 1.08 m, under the box's 1.12
 
+var throwing := 0.0               ## 1 as a thing leaves the hand, 0 when the arm is down again
 var root: Node3D
 var speed := 0.0                        ## planar m/s the legs show
 var swing := 0.0                        ## rad, the stride's size now
@@ -109,6 +110,7 @@ func walk(dt: float, v: float, low: float, pitch: float, hold: int, boxed: bool)
 		_phase = wrapf(_phase + speed * dt * 0.6 * PI / (4.0 * BONE * sin(maxf(want, 0.16))), 0.0, TAU)
 	_hold_r = move_toward(_hold_r, 1.0 if hold > 0 else 0.0, dt * 6.0)
 	_hold_l = move_toward(_hold_l, 1.0 if hold > 1 else 0.0, dt * 6.0)
+	throwing = move_toward(throwing, 0.0, dt / 0.35)
 	_look_round(dt, pitch, hold > 1 or boxed)
 	stand(low, pitch, boxed)
 
@@ -157,6 +159,8 @@ func stand(low: float, pitch: float, boxed: bool) -> void:
 	for i in 2:
 		var hold := _hold_r if i == 1 else _hold_l
 		var a := lerpf(lerpf(0.0, 0.65, low) - sin(_phase + PI * i) * swing * 0.85, 1.20 + clampf(pitch, -0.8, 0.8) * 0.6, hold)
+		if i == 1 and throwing > 0.0:
+			a = lerpf(a, 2.7 * throwing + 0.3, minf(1.0, throwing * 2.0))      # from over the shoulder down and through
 		_arm(i, Vector3(joint.x * (i * 2 - 1), joint.y - foot, joint.z), a, 0.06 * (1.0 - hold), lerpf(1.0, 0.82, low))
 	_pack(not boxed)
 

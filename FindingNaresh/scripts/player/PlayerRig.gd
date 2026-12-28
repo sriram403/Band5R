@@ -486,6 +486,7 @@ func _physics_process(delta: float) -> void:
 	_butt_cd = maxf(0.0, _butt_cd - delta)
 	_butt_t = maxf(0.0, _butt_t - delta)
 	_shake_t = maxf(0.0, _shake_t - delta)
+	_throw_t = maxf(0.0, _throw_t - delta)
 	dazed_t = maxf(0.0, dazed_t - delta)
 	if _butt_wind > 0.0:
 		_butt_wind -= delta
@@ -598,6 +599,10 @@ func _process(delta: float) -> void:
 	var b := xf.basis.rotated(xf.basis.z.normalized(), cam_roll)
 	if sway != Vector2.ZERO:
 		b = b * Basis.from_euler(Vector3(sway.y, sway.x, 0.0))
+	if _throw_t > 0.0 and seat == null:
+		# the shoulder goes with it: down and to the left, and back
+		var swung := sin(sqrt(1.0 - _throw_t / THROW_S) * PI)
+		b = b * Basis.from_euler(Vector3(-0.030, 0.022, 0.018) * swung)
 	cam.global_transform = Transform3D(b, xf.origin)
 
 
@@ -2482,8 +2487,19 @@ func _scan_holding() -> void:
 			if not hand_free():
 				full = true
 				stuck = null
+	# a door looked at is what the key is for, whatever is in the hands (List 13, 10)
+	var door: Node = null
+	if ctx == null and no == "" and stuck == null and ray.is_colliding():
+		door = Doors.seen(self, _find_interactable(ray.get_collider()))
+		if door != null:
+			full = false
+			no = Doors.blocked(self, door)
+			if no != "":
+				door = null
 	var text := ""
-	if ctx != null or stuck != null:
+	if door != null:
+		text = "[%s]  %s     [%s]  %s" % [dev.glyph("interact"), Doors.label(self, door), dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
+	elif ctx != null or stuck != null:
 		text = "[%s]  %s" % [dev.glyph("interact"), ctx_text]
 		if stuck != null:
 			text += "     [%s]  %s" % [dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
@@ -2507,7 +2523,7 @@ func _scan_holding() -> void:
 	if text != prompt_text:
 		prompt_text = text
 		prompt_changed.emit(text)
-	current_target = ctx if ctx != null else stuck
+	current_target = ctx if ctx != null else (door if door != null else stuck)
 	_right_the_van()
 	if guiding != null:
 		return                       # the free hand is busy with a driver
@@ -2519,6 +2535,8 @@ func _scan_holding() -> void:
 		if ctx != null:
 			_using = ctx
 			(ctx.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), true)
+		elif door != null:
+			Doors.use(self, door)
 		elif stuck != null:
 			(stuck.get_meta("callback") as Callable).call(self)
 		elif held is CardboardBox:
@@ -2807,6 +2825,18 @@ func drop_held() -> void:
 	Sfx.play3d("drop", it.global_position, -8.0)
 
 
+## Both hands full: the hip against the door.
+func bump_hip() -> void:
+	var ahead := Vector3(0, 0, -1).rotated(Vector3.UP, yaw)
+	_plan_vel += Vector2(ahead.x, ahead.z) * 1.2
+	cam_roll += 0.05
+	Sfx.play3d("hit_soft", global_position + ahead * 0.5 + Vector3.UP * 0.9, -6.0)
+
+
+const THROW_S := 0.26
+var _throw_t := 0.0                    ## s left of the body's swing behind a throw (only seen: the throw has left already)
+
+
 func throw_held() -> void:
 	if held == null:
 		return
@@ -2819,7 +2849,11 @@ func throw_held() -> void:
 	it.pouring = false
 	ray.remove_exception(it)
 	it.throw_from(self, -head.global_transform.basis.z)
-	Sfx.play3d("pluck", it.global_position, -6.0)
+	_throw_t = THROW_S
+	body.throwing = 1.0
+	Sfx.play3d("pluck", it.global_position, -4.0, 0.08, lerpf(1.25, 0.6, it.heaviness()))
+	if it.heaviness() > 0.15:
+		cam_roll += 0.03
 
 
 ## The camper, if it is tipped over and this player is in it or close by.
@@ -3161,12 +3195,13 @@ func enter_seat(v, seat_node: Node3D, role: String) -> void:
 	# the flare gun comes along: onto the van's rack (its "any item" slot), not
 	# dropped on the road. Getting in with it left it behind at every boarding
 	# (the F8 watched run), so after the tunnel you had none for the mast
-	if held is FlareGun and v is Camper:
-		var slot: Node3D = (v as Camper).free_slot_for(held)
+	# (and since List 13 whatever else has a place in there)
+	if held != null and v is Camper:
+		var slot := Doors.place_for(v as Camper, held)
 		if slot != null:
-			var gun := held
-			gun.stow(slot)
-			message.emit("The flare gun goes on the van's rack (take it off at the back).", 3.0)
+			var thing := held
+			thing.stow(slot)
+			message.emit("The %s goes in the back of the van." % thing.item_name, 3.0)
 	drop_held()
 	Sfx.play3d("door_close", global_position, -4.0)
 	vehicle = v
