@@ -151,3 +151,5 @@ func _pictures() -> void:
 		await pt.shot("l13_home2_" + String(row[0]))
 		cam.queue_free()
 	pt.p1().cam.current = true
+	pt.boot.kbm_owner = 0              # the next scenario begins with P1 at the keyboard
+	pt.boot._apply_kbm_owner()
