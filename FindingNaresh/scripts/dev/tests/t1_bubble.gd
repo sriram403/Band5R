@@ -22,7 +22,7 @@ static func fits(l: Control, c: TrafficCar) -> bool:
 		return false
 	var r: Rect2 = l.plate
 	return Rect2(Vector2.ZERO, l.size).encloses(r) and r.end.y < l.size.y * 0.72 and not r.has_point(l.tip) and l._fs >= 12 \
-		and not r.intersects(l._key_line().grow(-8.0))
+		and not l.taken().any(func(q: Rect2) -> bool: return q.intersects(r))
 
 
 func run(pt: PlayTest) -> void:

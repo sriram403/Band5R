@@ -69,13 +69,18 @@ func _place() -> void:
 		st.flags.erase(k)
 	await pt.seat_p1_driver()
 	await pt.place_player(pt.p2(), pt.boot.builder.poi["p2_home"] + Vector3(3, 1.0, 3), 0.0)
-	_van(12.0)
+	# the van where a new game has it: in P1's drive
+	var road: Route = (tr.turnings["home"] as Turning).road
+	pt.log_line("the van starts %.1f m from where the first jam comes" % pt.camper().global_position.distance_to(road.point(KnotEvents.HOME_AT)))
 	ev._deal_all()
 	for at: String in KnotEvents.MAY:     # the worst dice
 		ev._due[at] = true
 	ev._on_t = 0.0
 	ev.on = true
-	await pt.wait(5.0)
+	for k in 10:
+		await pt.wait(0.3)
+		pt.log_line("%.1f s: %s, %s" % [ev._on_t, _names(), ev.why])
+	await pt.wait(2.0)
 	var up := _names()
 	up.sort()
 	pt.log_line("why none: %s" % ev.why)
@@ -229,10 +234,10 @@ func _home() -> void:
 	pt.check(j.signs == signs + 1 and h.order == JunctionJam.BACK, "one wave and he backs up: '%s'" % CarBubble.read(h))
 	await pt.wait(0.5)
 	await pt.shot(tag + "_7_backs")
-	await pt.place_player(p, j.spot(KnotGate.GATE_X + 3.8, -9.5) + Vector3.UP * 3.0, 0.0)
-	await pt.look_at_point(p, j.spot(KnotGate.GATE_X - 4.0, 0.0) + Vector3.UP)
+	await pt.seat_p1_driver()                # back to the van, and see them off
+	await pt.look_at_point(p, j.spot(KnotGate.GATE_X - 2.0, 0.0) + Vector3.UP)
 	await pt.wait(2.2)
-	await pt.shot(tag + "_8_behind_truck")
+	await pt.shot(tag + "_8_from_the_van")
 	await pt.wait(2.5)
 	await pt.shot(tag + "_9_passes")
 	await _free(j)
@@ -250,7 +255,7 @@ func _home() -> void:
 	await _before(e)
 	await _sign(true)
 	pt.check(e.order == JunctionJam.BACK, "the estate backs up as well when told: '%s'" % CarBubble.read(e))
-	await pt.place_player(p, j.spot(KnotGate.GATE_X, -9.5) + Vector3.UP * 3.0, 0.0)
+	await pt.seat_p1_driver()
 	await _free(j)
 	pt.check(j.signs == 1, "that counts too, one sign")
 

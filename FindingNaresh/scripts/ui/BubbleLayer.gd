@@ -133,16 +133,34 @@ func _anchor(cam: Camera3D) -> Vector2:
 	return got.clamp(Vector2(m * 0.4, m), size - Vector2(m * 0.4, m))
 
 
-## The looked-at key ("Knock on his window") stands under the middle of the view: his words stay above it.
-func _key_line() -> Rect2:
+## What stands on the screen as well: the looked-at key ("Knock on his window") and the card of the hand signs. His words
+## stay clear of both.
+func taken() -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	var hud := get_parent() as PlayerHUD
-	if hud == null or not hud._line.visible or not hud.line_rect.has_area():
-		return Rect2()
-	return Rect2(hud.line_rect.position + hud._line.position, hud.line_rect.size).grow(8.0)
+	if hud == null:
+		return out
+	if hud._line.visible and hud.line_rect.has_area():
+		out.append(Rect2(hud.line_rect.position + hud._line.position, hud.line_rect.size))
+	if hud.wave_card.visible:
+		out.append(hud.wave_card.get_rect())
+	return out
 
 
-func _clear(at: Vector2, box: Vector2, key: Rect2) -> Vector2:
-	return Vector2(at.x, key.position.y - box.y) if key.has_area() and key.intersects(Rect2(at, box)) else at
+## Up, over what is in the way; is there no room above: beside it.
+func _clear(at: Vector2, box: Vector2, room: Rect2, full: Array[Rect2]) -> Vector2:
+	for turn in 2:
+		for k in full:
+			var r := k.grow(8.0)
+			if not r.intersects(Rect2(at, box)):
+				continue
+			if r.position.y - box.y >= room.position.y:
+				at.y = r.position.y - box.y
+			elif at.x + box.x * 0.5 < r.get_center().x:
+				at.x = maxf(room.position.x, r.position.x - box.x)
+			else:
+				at.x = minf(room.end.x - box.x, r.end.x)
+	return at
 
 
 func _lay(cam: Camera3D, fresh: bool, delta: float) -> void:
@@ -168,13 +186,15 @@ func _lay(cam: Camera3D, fresh: bool, delta: float) -> void:
 		at + Vector2(-box.x * 0.5, -off - box.y), at + Vector2(-box.x * 0.5, off)]
 	var best := 0
 	var best_v := INF
-	var key := _key_line()
+	var full := taken()
 	for k in 4:
 		var r := Rect2(spots[k], box)
-		var inside := _clear(r.position.clamp(room.position, (room.end - box).max(room.position)), box, key)
+		var inside := _clear(r.position.clamp(room.position, (room.end - box).max(room.position)), box, room, full)
 		var v := inside.distance_to(r.position) + float([0, 0, 40, 120][k]) * float(_fs) / 36.0
 		if Rect2(inside, box).grow(float(_fs) * 0.2).has_point(at):
 			v += size.y                    # over his face
+		if full.any(func(q: Rect2) -> bool: return q.intersects(Rect2(inside, box))):
+			v += size.y * 2.0
 		if Rect2(inside, box).has_point(size * 0.5):
 			v += float(_fs) * 2.0          # over what you look at
 		v -= float(_fs) * 3.0 if k == _side else 0.0
@@ -182,7 +202,7 @@ func _lay(cam: Camera3D, fresh: bool, delta: float) -> void:
 			best = k
 			best_v = v
 	_side = best
-	var to := _clear((spots[best] as Vector2).clamp(room.position, (room.end - box).max(room.position)), box, key)
+	var to := _clear((spots[best] as Vector2).clamp(room.position, (room.end - box).max(room.position)), box, room, full)
 	if fresh or plate.size != box:
 		plate = Rect2(to, box)
 	else:
