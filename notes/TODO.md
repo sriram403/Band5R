@@ -44,6 +44,7 @@ being built and tested), so this always shows where the work is right now.
       - [ ] Next, the user Dec 23: correct the old rules, test scripts and test methods (swarm allowed), while they play.
 - [ ] Final polish, part 2, puzzle 1, the windmill: paused Dec 23, proposal unanswered, kept for when the user gets there. notes/polish/03_puzzle_02_windmill.md.
       Development blocks in white, black and red from here on, red only at the focal point.
+- [ ] The coolant puzzle gets replaced by a new co-op puzzle (the user, Dec 28). Gate 1, waiting for their pick: design/COOLANT_NEW.md.
 - [x] Final polish, part 2, puzzle 2, the coolant (at the water works): approved Dec 23. Done as: nine fixes, round 3 (the blockage, sounds, white blocks) and round 4 (the mistake teaches the kick) built.
       notes/polish/02_puzzle_01_water_works.md. Push approved Dec 23.
       - [x] Round 3 played by the user, Dec 22: finished it, but had to ask how.
