@@ -872,6 +872,8 @@ func _knocked(delta: float) -> void:
 			knocked_t = 0.05     # wait until we land
 
 
+static var puff_tint := Color(0.72, 0.64, 0.52, 0.55)      ## what a hard landing throws up; white where all is snow
+
 static func _dust_puff(at: Vector3, strength: float) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var root := tree.get_first_node_in_group("world_root") if tree else null
@@ -898,7 +900,7 @@ static func _dust_puff(at: Vector3, strength: float) -> void:
 	sm.radial_segments = 8
 	sm.rings = 4
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.72, 0.64, 0.52, 0.55)
+	mat.albedo_color = puff_tint
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.material = mat

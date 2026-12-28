@@ -463,6 +463,7 @@ func _physics_process(delta: float) -> void:
 	_steer(delta)
 	_ropes()
 	super(delta)
+	_against_van()
 	top_speed = maxf(top_speed, linear_velocity.length())
 	if landed > 2.0 and last_air > 0.25:
 		_puff(global_position, clampf(landed * 0.25, 0.5, 1.2))
@@ -489,6 +490,27 @@ func _physics_process(delta: float) -> void:
 			at = to_global(Vector3(0.68 * (i * 2 - 1), 0.0, -0.6))
 			at.y = Landscape.ground(at.x, at.z)
 		_heels.mark(i, at, normal)
+
+
+## The van's floor is higher than a sledge: without this it slides in underneath, riders and all.
+const VAN := Vector2(1.0, 2.7)        ## half its width and length
+func _against_van() -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Node3D
+	if van == null:
+		return
+	var l := van.to_local(global_position)
+	var nose := van.global_basis.inverse() * global_basis.z
+	var out := VAN + Vector2(absf(nose.x), absf(nose.z)) * 0.9 + Vector2.ONE * 0.2
+	var in_x := out.x - absf(l.x)
+	var in_z := out.y - absf(l.z)
+	if in_x <= 0.0 or in_z <= 0.0 or absf(l.y) > 2.2:
+		return
+	var n := van.global_basis.x * signf(l.x) if in_x < in_z else van.global_basis.z * signf(l.z)
+	n = Vector3(n.x, 0, n.z).normalized()
+	global_position += n * minf(minf(in_x, in_z), 0.25)
+	var into := linear_velocity.dot(n)
+	if into < 0.0:
+		linear_velocity -= n * into * 1.25       # the next tick sees the speed gone: that is the crash
 
 
 func _steer(delta: float) -> void:

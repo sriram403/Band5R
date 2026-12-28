@@ -152,10 +152,12 @@ static func powder(at: Vector3) -> float:
 
 static func build_in(b: LevelBuilder) -> Node3D:
 	Landscape.grid_n = 0             # no 5 m grid here: Landscape.ground asks `height` itself
+	Landscape.exact = false
 	Landscape.height_fn = SledgeYard.height
 	Landscape.EXTENT = 236.0
 	SnowSlider.snow_at = SledgeYard.powder
 	SpareWheel.hills = true
+	PlayerRig.puff_tint = Color(0.82, 0.83, 0.86, 0.6)
 	b.network = RoadNetwork.new()
 	var pts := PackedVector2Array(ROAD)
 	b.route = b.network.add(Route.new(pts, false, func(_x: float, _z: float) -> float: return 0.0), "home_lane")
@@ -189,6 +191,7 @@ static func build_in(b: LevelBuilder) -> Node3D:
 func _ready() -> void:
 	boot = get_tree().current_scene
 	(func() -> void:
+		boot.map_state.holder = -1       # no map here: E near each other took it instead of sitting down
 		for h in boot.get("huds"):
 			(h._hint as Label).self_modulate.a = 0.0).call_deferred()      # nothing on the screen but what you look at
 
@@ -207,6 +210,7 @@ func _ground() -> void:
 			hs[j * nx + i] = height(i - HALF_X, j + TOP_Z)
 	_solid = hs
 	Landscape.height_fn = SledgeYard.ground
+	Landscape.exact = true
 	var body := StaticBody3D.new()
 	body.name = "Terrain"
 	add_child(body)
@@ -503,7 +507,7 @@ func _things(b: LevelBuilder) -> void:
 	b.world.add_child(shovel)
 	_shovel_at = Transform3D(Basis(Vector3.UP, 0.7), _spot(Vector2(3.4, -61.4), 0.08))
 	shovel.transform = _shovel_at
-	SnowShovel.works_on(get_node("Terrain"), self)
+	SnowShovel.works_on(get_node("Terrain"), get_node("Terrain"))
 	_van_at = Transform3D(Basis.looking_at(Vector3(1, 0, 0.16).normalized(), Vector3.UP), _spot(VAN, 0.8))
 	b.camper_spawn = _van_at
 	b.poi["camper_spawn"] = _van_at.origin

@@ -168,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	if hills:
 		# it leans down the hill and so turns down it
 		var at := global_position
+		linear_damp = 0.03 + (0.30 * float(SnowSlider.snow_at.call(at)) if SnowSlider.snow_at.is_valid() else 0.0)
 		var fall := Vector3(Landscape.ground(at.x - 0.6, at.z) - Landscape.ground(at.x + 0.6, at.z), 0,
 			Landscape.ground(at.x, at.z - 0.6) - Landscape.ground(at.x, at.z + 0.6)) / 1.2
 		var ahead := Vector3(linear_velocity.x, 0, linear_velocity.z).normalized()

@@ -28,7 +28,8 @@ func _ready() -> void:
 	add_child(cs)
 
 
-## Snow that can be heaped up: its ground (and what is heaped on it) offers the shovel its work.
+## Snow that can be heaped up: its ground offers the shovel its work. `into` lies under `ground`, so what is heaped
+## already counts as the same ground and E held goes on when the aim is on the heap.
 static func works_on(ground: Node, into: Node) -> void:
 	ground.set_meta("held_prompt_fn", func(p, it) -> String:
 		return "Heap snow up  (hold)" if it is SnowShovel and _spot(p) != Vector3.INF else "")
@@ -37,8 +38,6 @@ static func works_on(ground: Node, into: Node) -> void:
 		if not it is SnowShovel or at == Vector3.INF:
 			return
 		var b := SnowBank.heap(into, at, p.yaw, A_SECOND * dt)
-		if not b.has_meta("held_action"):
-			works_on(b, into)
 		if int(GameClock.ms() / 260.0) != int((GameClock.ms() - dt * 1000.0) / 260.0) and b.tall < SnowBank.TOP:
 			Sfx.play3d("step_gravel", at, -8.0, 0.2, 0.8))
 
@@ -47,4 +46,6 @@ static func _spot(p: PlayerRig) -> Vector3:
 	if not p.ray.is_colliding():
 		return Vector3.INF
 	var at := p.ray.get_collision_point()
+	if p.ray.get_collider() is SnowBank:
+		return (p.ray.get_collider() as Node3D).global_position
 	return at if Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() > 1.2 else Vector3.INF

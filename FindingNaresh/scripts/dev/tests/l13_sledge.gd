@@ -29,7 +29,7 @@ func run(t: PlayTest) -> void:
 	pt.boot.viewports[0].add_child(cam)
 	await pt.wait(1.5)
 	var want := OS.get_environment("PART")
-	for part: String in ["look", "ride", "heels", "brake", "bail", "two", "load", "wheel", "crash", "many", "bank", "react", "fps", "film"]:
+	for part: String in ["look", "ride", "heels", "brake", "bail", "two", "load", "wheel", "crash", "many", "bank", "react", "off", "fps", "film"]:
 		if (want == "" and part != "film") or part in want.split(","):
 			await _again()
 			pt.log_line("---- %s" % part)
@@ -467,7 +467,7 @@ func _bank() -> void:
 			pt.log_line("the shovel over the snow: '%s'" % p.prompt_text)
 		await pt.hold_physics(KEY_E, 1.8)
 		var heaps := y.get_tree().get_nodes_in_group("snow_bank")
-		pt.check(heaps.size() == 1 and heaps[0].tall > 0.7, "holding E heaps the snow up")
+		pt.check(heaps.size() == 1 and heaps[0].tall > 0.7, "holding E heaps the snow up (%s)" % [heaps.map(func(h): return snappedf(h.tall, 0.01))])
 		if heaps.is_empty():
 			return
 		await _over(spot + Vector3(-5, 1.8, 2.5), spot + Vector3.UP * 0.4)
@@ -483,7 +483,7 @@ func _bank() -> void:
 		var left := y.get_tree().get_nodes_in_group("snow_bank").size()
 		pt.log_line("%s: %.2f s in the air, heaps left %d, %.1f m/s, rider %s" % ["from its steep side" if turned else "up the ramp", air, left, s.linear_velocity.length(), "on" if q in s.riders else "off"])
 		if turned:
-			pt.check(q in s.riders, "a heap met square: still sitting")
+			pt.check(left == 0 and q in s.riders, "a heap met square bursts, still sitting")
 		else:
 			pt.check(air > 0.3 and q in s.riders, "the heap is a ramp: it flies")
 		if q in s.riders:
@@ -528,10 +528,34 @@ func _react() -> void:
 	var tilt := 0.0
 	for i in 70:
 		await pt.get_tree().physics_frame
+		if i % 6 == 0 and i < 50:
+			pt.log_line("  van: sledge %s in its frame, %.1f m/s, frozen %s, hits %d" % [van.to_local(s.global_position).snapped(Vector3.ONE * 0.01), s.linear_velocity.length(), van.freeze, a.done["van"]])
 		tilt = maxf(tilt, rad_to_deg(van.global_basis.y.angle_to(Vector3.UP)))
 	await _over(van.global_position + Vector3(-7, 2.5, 7), van.global_position)
 	await pt.shot("l13_van")
 	pt.check(a.done["van"] >= 1 and tilt > 0.8, "the empty sledge rocks the van (%.1f degrees)" % tilt)
+
+
+## Getting off anywhere: feet on the snow, never in it.
+func _off() -> void:
+	var worst := 0.0
+	for at: Vector2 in [Vector2(-1.7, 48.1), Vector2(-1, 46), Vector2(3, 41), Vector2(0, 52), Vector2(-11, -38), Vector2(11, 4), Vector2(1, -16), Vector2(-25, -10), Vector2(9, 44)]:
+		s.put(Transform3D(Basis(Vector3.UP, 1.1), Vector3(at.x, SledgeYard.height(at.x, at.y) + 0.06, at.y)))
+		await pt.wait(0.2)
+		await _sit_p1()
+		_hold(KEY_S, true)
+		await pt.wait(0.4)
+		_hold(KEY_S, false)
+		await pt.tap(KEY_E)
+		var line := ""
+		for i in 40:
+			await pt.get_tree().physics_frame
+			var h := p.global_position.y - Landscape.ground(p.global_position.x, p.global_position.z)
+			worst = minf(worst, h)
+			if i % 8 == 0:
+				line += " %.2f%s" % [h, "" if p.is_on_floor() else "*"]
+		pt.log_line("off at %s:%s  sledge %.2f" % [at, line, s.global_position.y - Landscape.ground(s.global_position.x, s.global_position.z)])
+	pt.check(worst > -0.08, "getting off, his feet never sink in (%.2f m)" % worst)
 
 
 ## PART=film with ENGINE_ARGS="--write-movie <file>.avi --fixed-fps 30": left the rider's eyes, right from outside.
