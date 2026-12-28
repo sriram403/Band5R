@@ -55,6 +55,8 @@ var _work_nut := -1
 var _work_t := 0.0
 var _flat_roll := 0.0
 var _missing_t := 0.0
+var home_hold := false          ## New game: the van stands at home without its wheel and stays there until one is on (HomeStart)
+var _ghost: Node3D              ## the outline of the missing wheel on the bare hub
 var dug_in := false            ## the wheel just came off: the bare hub drags the van to a stop
 var warned := false            ## it wobbles and rattles on loose nuts
 var _loose_run := 0.0          ## m driven on nuts that are not all tight
@@ -196,7 +198,7 @@ func _setup_mount(black: Material, red: Material) -> void:
 
 
 func _hang_prompt(_p, item) -> String:
-	if not (item is SpareWheel) or item.kind == "van_wheel":
+	if not (item is SpareWheel) or (item.kind == "van_wheel" and c.tyre_flat):
 		return ""
 	if flat_on_back or not c._mount_empty():
 		return ""
@@ -204,7 +206,7 @@ func _hang_prompt(_p, item) -> String:
 
 
 func _hang_use(p, item, dt: float, first: bool) -> void:
-	if not (item is SpareWheel) or item.kind == "van_wheel" or not c._mount_empty():
+	if not (item is SpareWheel) or (item.kind == "van_wheel" and c.tyre_flat) or not c._mount_empty():
 		return
 	if first or _hang_item != item:
 		_hang_stop()
@@ -919,8 +921,10 @@ func _pose_van() -> void:
 func _place_areas() -> void:
 	var b := c.global_basis.orthonormalized()
 	var out := b.x * side()
-	_switch(_wheel_area, active)
-	_switch(_jack_area, active or jack_placed())
+	var bare := not covered()
+	_switch(_wheel_area, active and bare)
+	_switch(_jack_area, (active or jack_placed()) and bare)
+	_draw_ghost(b)
 	if active:
 		_wheel_area.global_transform = Transform3D(b, wheel_centre())
 	if active or jack_placed():
@@ -932,9 +936,46 @@ func _place_areas() -> void:
 		_jack_area.global_transform = Transform3D(b, mid)
 	for k in NUTS:
 		var on := active and hub != "empty" and (nuts[k] < 1.0 if hub == "flat" else nuts[k] > 0.0)
-		_switch(_nut_areas[k], on)
+		_switch(_nut_areas[k], on and bare)
 		if on:
 			_nut_areas[k].global_transform = Transform3D(b, _nut_seat(k).origin + out * 0.03)
+
+
+## The cover is over the van: nothing at its wheels can be got at.
+func covered() -> bool:
+	return c.attack != null and c.attack.tarped
+
+
+## The handbrake stays on while the front corner hangs on the jack or stands on its bare hub, at home.
+func held_at_home() -> bool:
+	return home_hold and active and (hub == "empty" or raised > 0.0)
+
+
+## Where a wheel belongs: its outline in dots on the bare hub, red while somebody brings one.
+func _draw_ghost(b: Basis) -> void:
+	var on := active and hub == "empty" and not covered() and not dug_in and c.linear_velocity.length() < 0.5
+	if _ghost == null:
+		if not on:
+			return
+		_ghost = Node3D.new()
+		_ghost.name = "WheelOutline"
+		add_child(_ghost)
+		for k in 20:
+			var a := TAU * k / 20.0
+			_ghost.add_child(Build.sphere(0.021, ToonMat.flat(Color(0.95, 0.95, 0.96)), Vector3(0, sin(a), cos(a)) * 0.44, Vector3.ONE, "Dot"))
+	_ghost.visible = on
+	if not on:
+		return
+	_ghost.global_transform = Transform3D(b, wheel_centre() + b.x * side() * 0.16)
+	var bringing := false
+	for p in get_tree().get_nodes_in_group("player"):
+		bringing = bringing or (p.held is SpareWheel and can_fit(p.held))
+	if bringing == bool(_ghost.get_meta("red", false)):
+		return
+	_ghost.set_meta("red", bringing)
+	var mat := ToonMat.flat(Color(1.0, 0.10, 0.08) if bringing else Color(0.95, 0.95, 0.96))
+	for d in _ghost.get_children():
+		(d as MeshInstance3D).material_override = mat
 
 
 func _switch(a: Area3D, on: bool) -> void:
@@ -1008,7 +1049,7 @@ func nuts_with(who: int) -> int:
 
 ## Nuts nobody has yet (off with a lost wheel, or the new ones from the hut): with whoever comes to the wheel.
 func _give_nuts() -> void:
-	if c.wheel_off and not c.nuts_found:
+	if (c.wheel_off and not c.nuts_found) or covered():
 		return
 	for k in NUTS:
 		if nuts[k] < 1.0 or nut_by[k] >= 0:

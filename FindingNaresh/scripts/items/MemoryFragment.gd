@@ -11,7 +11,7 @@ const OLD_FOUR := ["dock", "lookout", "shed", "water_works"]
 ## id: [the thing it lies on or in (a name in the world, or "poi:" a place), where, in that thing's own frame].
 ## A height of NAN is the ground there.
 const SPOTS := {
-	"tent": ["VanTent", Vector3(-3.05, 0.90, -3.25)],                # the start: the workbench beside the van
+	"tent": ["VanTent", Vector3(-3.55, 0.91, -3.25)],                # the start: the workbench beside the van
 	"p2_suitcase": ["P2Home", Vector3(4.12, 3.565, 3.36)],
 	"p2_garage": ["P2Home", Vector3(10.42, 1.37, -0.92)],            # the upper shelf
 	"town_shelf": ["TownFuel", Vector3(-2.6, 1.52, -11.70)],

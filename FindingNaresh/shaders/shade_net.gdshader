@@ -11,6 +11,7 @@ uniform float pitch = 0.03;       // m between threads
 uniform float thread = 0.18;      // fraction of the pitch a thread covers
 uniform float thread_alpha = 0.26;
 uniform float gap_alpha = 0.03;
+uniform float pull = 0.0;         // as in van_cover.gdshader: its front edge slides back over the van
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -18,6 +19,10 @@ varying vec3 wnorm;
 void vertex() {
 	wpos = VERTEX;            // the box's own axes: the weave follows the van
 	wnorm = abs(NORMAL);
+	float edge = mix(-4.2, 3.5, pull);
+	if (pull > 0.0 && VERTEX.z < edge) {
+		VERTEX.z = edge + (VERTEX.z - edge) * 0.05;
+	}
 }
 
 void fragment() {

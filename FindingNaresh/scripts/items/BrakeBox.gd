@@ -17,12 +17,15 @@ func _ready() -> void:
 	for s in [-1.0, 1.0]:
 		add_child(Build.box(Vector3(0.40, 0.15, 0.012), card, Vector3(0, -0.035, s * 0.16), Vector3.ZERO, "Side"))
 		add_child(Build.box(Vector3(0.012, 0.15, 0.32), card, Vector3(s * 0.20, -0.035, 0), Vector3.ZERO, "End"))
-		add_child(Build.box(Vector3(0.404, 0.03, 0.013), black, Vector3(0, -0.075, s * 0.1605), Vector3.ZERO, "Stripe"))
-	var steel := ToonMat.make(Color(0.80, 0.81, 0.83), 0.004, 0.6)
+		add_child(Build.box(Vector3(0.404, 0.05, 0.013), ToonMat.make(BrakeKit.RED, 0.0), Vector3(0, -0.085, s * 0.1605), Vector3.ZERO, "Stripe"))
+		var words := Build.label3d("BRAKE DISCS", Vector3(0, -0.012, s * 0.169), Vector3(0, 0.0 if s > 0.0 else 180.0, 0), 0.052, Color(0.08, 0.08, 0.09))
+		words.outline_size = 0
+		add_child(words)
+	var steel := ToonMat.make(Color(0.93, 0.94, 0.96), 0.007, 0.6)
 	for i in 4:
 		var d := Node3D.new()
 		d.name = "Disc%d" % i
-		d.position = Vector3(-0.15 + i * 0.092, 0.075, 0.0)
+		d.position = Vector3(-0.15 + i * 0.092, 0.105, 0.0)
 		d.rotation.z = -0.10 + 0.06 * (i % 3)
 		d.scale = Vector3.ONE * 0.95
 		add_child(d)

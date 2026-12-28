@@ -127,7 +127,7 @@ func _tell_story() -> void:
 	if not is_inside_tree():
 		return
 	var story := get_tree().get_first_node_in_group("story") as Story
-	if story != null and (has_meta("town_petrol") or story.opening_mode):
+	if story != null and (has_meta("town_petrol") or (story.opening_mode and int(story.opening_steps[0]) >= 2)):      # not the half can poured in at home
 		story.flags["town_fuel_filled"] = true
 
 

@@ -14,6 +14,7 @@ const FIT_S := 2.2               ## s to fit one
 const DIP := 0.030               ## rad the nose goes down at 1 g
 const RED := Color(0.74, 0.09, 0.12)
 
+static var fitting := false      ## fitting them is on hold (the user, 2026-12-28): the discs are found and stowed, no more
 static var old_way := false      ## the check's "before": the engine's own brake, as it was
 
 var c: Camper
@@ -128,7 +129,7 @@ func count() -> int:
 
 
 func can_fit(i: int, p, item) -> bool:
-	return item != null and item.kind == "brake_kit" and p.seat == null and not discs[i] \
+	return fitting and item != null and item.kind == "brake_kit" and p.seat == null and not discs[i] \
 		and c.linear_velocity.length() < 0.6 and not (c.tyre_flat and i == c.flat_index())
 
 
@@ -193,7 +194,7 @@ func _physics_process(delta: float) -> void:
 		c._body_root.rotation.x = -_dip
 	var kit := false
 	for b in get_tree().get_nodes_in_group("brake_box"):
-		kit = kit or not (b as Carryable).holders.is_empty()
+		kit = kit or fitting and not (b as Carryable).holders.is_empty()
 	var van := c.global_basis.orthonormalized()
 	for i in 4:
 		var at := c._wheel_meshes[i].global_transform

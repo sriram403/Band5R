@@ -111,7 +111,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
 			has_playtest = true
-			opening_run = a.begins_with("--playtest=opening")
+			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1")
 	opening_run = gym == "" and (opening_run or not has_playtest)
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
@@ -157,6 +157,8 @@ func _ready() -> void:
 	story.add_to_group("story")
 	add_child(story)
 	story.setup(self)
+	if opening_run:
+		preload("res://scripts/world/HomeStart.gd").begin(self)
 	_set_layout(Layout.SOLO if keyboard_shared() else _split_layout())
 	# on its own layer above the players' HUDs, so nothing draws over it
 	var dev_layer := CanvasLayer.new()

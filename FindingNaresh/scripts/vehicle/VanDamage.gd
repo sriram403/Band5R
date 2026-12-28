@@ -63,6 +63,7 @@ var camper: Camper
 var holes: Array[Hole] = []
 var hits: Array = []                 ## [level, x, y, z] of each visible dent (saved)
 var parts: Array[Part] = []
+var seep := false                    ## at home the open hose keeps dripping, however low it is
 var last_hit := 0.0                  ## m/s of the last one (tests, the log)
 var _dents: Node3D
 var _bumper: Node3D = null           ## scratches on the nose sit on it and hang with it
@@ -444,7 +445,7 @@ func _leak(delta: float, speed: float) -> void:
 	if _spot_t > 0.0:
 		return
 	_spot_t = 0.1
-	_drop(holes[0], cool_open and camper.coolant > COOLANT_HOLE, COOLANT_COL, speed)
+	_drop(holes[0], cool_open and (seep or camper.coolant > COOLANT_HOLE), COOLANT_COL, speed)
 	_drop(holes[1], fuel_open and camper.fuel > FUEL_HOLE, FUEL_COL, speed)
 
 
