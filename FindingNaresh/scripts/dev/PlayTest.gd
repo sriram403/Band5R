@@ -5197,7 +5197,7 @@ func t_house() -> void:
 			key(KEY_E, true)
 			await wait(4.3)
 			key(KEY_E, false)
-			check(can.litres > 19.0 and can.mass > initial_mass + 14.0,
+			check(can.litres >= Story.P2_CAN and can.mass > initial_mass + Story.P2_CAN * 0.7,
 				"holding E fills the can and increases its weight")
 			p.drop_held()
 	await shot("house_shed")
@@ -18792,7 +18792,7 @@ func t_opening_p2() -> void:
 	await look_at_point(p, H.call(Vector3(8.5, 0.85, -0.95)))
 	log_line("at the drum: '%s'" % p.prompt_text)
 	await hold_physics(KEY_E, 5.0)
-	check(house.fuel_can.litres > 19.0, "holding E fills the can at the drum")
+	check(house.fuel_can.litres >= Story.P2_CAN, "holding E fills the can at the drum")
 	await shot("p2_shed")
 	# carry it out to where the van will park, then back in and upstairs
 	ok = await walk_to(p, H.call(Vector3(7.5, 0, 5.0)), "out of the shed with the can")
@@ -19098,7 +19098,7 @@ func t_opening_full() -> void:
 		await wait(1.0)   # it is upright in the hands again after the pouring
 		await tap(KEY_E)  # put it down inside the shed door
 	await wait(0.4)
-	check(st.opening_steps[1] == 3 and house.fuel_can.litres > 19.0, "P2 fills the shed can from the drum")
+	check(st.opening_steps[1] == 3 and house.fuel_can.litres >= Story.P2_CAN, "P2 fills the shed can from the drum")
 	await _take_desk_map(house)
 	await tap(KEY_M, 0.2)
 	await wait(0.3)
