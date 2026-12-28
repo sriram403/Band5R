@@ -189,7 +189,7 @@ var tyre: Node3D                    ## TyreChange.gd: jack, brace, nuts and what
 const FLAT_PULL := Vector2(0.08, 0.36)      ## of the lock at that speed: how hard the flat pulls to its own side, at first and in the end
 const FLAT_GROWS := 10.0            ## s of driving on it from the first to the last
 const FLAT_TOP := Vector2(9.0, 4.2) ## m/s the engine manages on it, at first and in the end
-const FLAT_SINKS := 0.09            ## m the springs of that corner give as well
+const FLAT_SINKS := 0.14            ## m the springs of that corner give as well
 const RIM_TOP := 5.5                ## m/s (20 km/h) on a flat with no spare left
 const FLAT_BRAKE := 60.0            ## the bare hub digging in
 var spare_available := true
@@ -1025,7 +1025,6 @@ func refresh_tyre_visuals() -> void:
 		elif mine and hub == "empty":
 			r *= 0.5          # down on the bare hub
 		_wheels[i].wheel_radius = r
-		_wheels[i].wheel_rest_length = WHEEL_REST - (FLAT_SINKS if mine and hub == "flat" else 0.0)
 		var holder := _wheel_meshes[i]
 		holder.visible = not (mine and hub == "empty")
 		_hubs[i].visible = mine and hub == "empty"
@@ -1038,6 +1037,11 @@ func refresh_tyre_visuals() -> void:
 	var spare_on: bool = spare_available and not tyre.spare_out
 	_spare_mesh.visible = spare_on or tyre.flat_on_back
 	(_spare_mesh as MeshInstance3D).mesh = SpareWheel.tyre_mesh(not spare_on)
+
+
+## m the springs over wheel `i` give because its tyre is flat (GroundGrip sets them).
+func flat_sink(i: int) -> float:
+	return FLAT_SINKS if tyre_flat and i == flat_index() and String(tyre.hub) == "flat" else 0.0
 
 
 ## A wet road (the storm): every tyre grips less, so gusts shove the van

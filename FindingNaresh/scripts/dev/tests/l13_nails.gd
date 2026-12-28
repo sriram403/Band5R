@@ -30,8 +30,16 @@ func _world() -> void:
 		tr.drop_jam(j)
 	pt.boot.story.flags["opening_puncture_armed"] = true
 	await _stops_early()
+	# the van's own speed: no other car it would have to follow
+	tr.flow = false
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(false)
 	for kmh: float in [20.0, 50.0, 80.0]:
 		await _comes(kmh)
+	# the ordinary traffic again
+	tr.flow = true
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
 	await _brakes()
 	await _cars(tr)
 	await _saved()

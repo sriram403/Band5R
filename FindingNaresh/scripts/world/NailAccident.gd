@@ -389,6 +389,8 @@ func dropped_in(van: Camper) -> void:
 
 ## Tests: as if it had never happened.
 func clear() -> void:
+	for n: NailStop in NailStop.all.duplicate():
+		n.end()
 	for n in get_children():
 		if n.name != &"PunctureArea":
 			n.free()

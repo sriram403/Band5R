@@ -255,6 +255,7 @@ func tick(delta: float, throttle_in: float, brake_in: float) -> void:
 		sink = maxf(0.0, sink - speed * delta * 0.03)
 	for i in 4:
 		var rest := Camper.WHEEL_REST - sink
+		rest -= c.flat_sink(i)
 		if absf(c._wheels[i].wheel_rest_length - rest) > 0.0005:
 			c._wheels[i].wheel_rest_length = rest
 	_show(delta, speed, way)

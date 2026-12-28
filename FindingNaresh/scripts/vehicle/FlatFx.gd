@@ -69,7 +69,7 @@ func bang(at: Vector3) -> void:
 	p.angle_max = 360.0
 	p.global_position = at + c.global_basis.x * signf(c.to_local(at).x) * 0.3
 	var on := c.linear_velocity
-	p.direction = (Vector3.UP * 5.0 + on * 1.25 + c.global_basis.x * signf(c.to_local(at).x) * 2.6).normalized()
+	p.direction = (Vector3.UP * 4.0 + on * 1.1 + c.global_basis.x * signf(c.to_local(at).x) * 6.0).normalized()
 	p.spread = 16.0
 	p.initial_velocity_max += on.length() * 0.8
 	p.emitting = true
