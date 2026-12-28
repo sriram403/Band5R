@@ -14,6 +14,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 
+MOST = 4      # games at once on this PC (the user, 2026-12-28: as many as it takes; four and the processor is at 100 %)
+
+
 def processes():
     ps = ("Get-CimInstance Win32_Process -Filter \"Name like 'Godot%'\" | "
           "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
@@ -58,7 +61,7 @@ TEST_ARGS = ("--playtest", "--nettest", "--shot", "--write-movie", "--gym", "--h
 
 
 def is_players(cmdline):
-    """The user's own game (Play.bat: no test argument at all). It counts towards the two games at most, but it is
+    """The user's own game (Play.bat: no test argument at all). It counts towards the games at most (MOST), but it is
     never a lane's game: a lane-a walk refused to start beside it, and its stop would have closed it (2026-12-23)."""
     return not any(t in cmdline for t in TEST_ARGS)
 
@@ -85,8 +88,8 @@ def main(a):
     if m:
         print("REFUSED: a game of this copy runs in lane '%s': %s" % (lane or "a", m[0][:160]))
         return 3
-    if len(g) >= 2:
-        print("REFUSED: %d games already run on this PC (at most 2): %s" % (len(g), " | ".join(x[:80] for x in g)))
+    if len(g) >= MOST:
+        print("REFUSED: %d games already run on this PC (at most %d): %s" % (len(g), MOST, " | ".join(x[:80] for x in g)))
         return 3
     print("ok: %d game(s) on the PC, lane '%s' free" % (len(g), lane or "a"))
     return 0

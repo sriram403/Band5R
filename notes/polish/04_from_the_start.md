@@ -267,3 +267,4 @@ STATE: written down, nothing built. Rule: the traffic parts are developed in the
 **Added 15.33 (the user):**
 29. The way to P2's house goes up and down like in the mountains. Driving in manual, you must really pick the gear: first pulls the van up a slope much harder than second or third, as it has the torque. TO DISCUSS, not built.
 30. P2's house moves a bit further up the mountain; P1 drives round the mountain to it. P2 can get the binoculars or the head-butt already here, to have things to play with. Mechanics that come later may move forward: "nothing is fixed in this game yet"; GPT, Neon and Claude are free to switch things round. TO DISCUSS, not built.
+31. (15.53) Speech bubbles: players don't look up and miss them. Bring them down into the normal view, make it clear they come out of the driver, and type the words out instead of showing the full text at once. IN WORK with the first jam.

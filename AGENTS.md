@@ -24,7 +24,8 @@ blocks: white, black and red, red only at the focal point. Final look later.
   it does not, stop. Never take the user's focus, mouse or keyboard.
 - The user's own game (Play.bat) is theirs: never close it. While they play, start
   no game of your own unless they say so.
-- Two games at most on the PC. The second one runs with `LANE=b`.
+- As many test games as the PC takes (the user, 2026-12-28): four on the Ryzen 5600G (processor then at 87 to 100 %), each
+  with its own `LANE` (none, b, c, d). Frame rate and tight timings: alone.
 - **Pushing:** anything that carries game changes needs the user's yes each time.
   Notes may go by themselves, after checking the push carries nothing else. Never
   force. Push as sriram403 without switching the PC's active account.
@@ -66,6 +67,9 @@ blocks: white, black and red, red only at the focal point. Final look later.
 - Built for people: look at every placed thing from where a player stands. Visible,
   reachable, readable, on the ground; blockers really block. Every action shows
   that it worked.
+- **The reaction makes the action** (the user, 2026-12-28): like a joke, the second half is the reaction. Whatever a
+  player does, the world answers: people, things, snow, animals, the partner. For everything built, write down who or
+  what reacts, at once and once more later. No reaction = not finished.
 - Lived in: placed as a person or nature would leave it, no rows or grids. A
   cramped space gets bigger.
 - Nothing on the screen: every reading and control is a physical thing in the world
