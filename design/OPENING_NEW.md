@@ -54,3 +54,4 @@ First rough build proposed: the hollow with one loaded sledge, and the first jam
   to bring things down. Proposed by Claude: the kind of hit decides what is needed; some of it lies in the forest and the
   cave, so having explored pays off; a hit also shakes the tree's snow onto the van.
 - "This is how much you can change": polishing a section means changes as big as these, on every section.
+- Decided by the user (15.51): the forest is for finding useful things (tape, crowbar, rope, planks), with a few secrets. No animals or creatures there for now.
