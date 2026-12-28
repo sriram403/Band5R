@@ -1,4 +1,4 @@
-# The coolant, new puzzle (puzzle 2 on the road): GATE 1, proposed 2026-12-28, nothing built
+# The coolant, new puzzle (puzzle 2 on the road): PARKED by the user 2026-12-28 ("we will come to that"), nothing built
 
 The user, Dec 28: "we'll change this puzzle to something else, no puzzle for coolant anymore, we'll have a proper co-op
 puzzle there to collect the coolant actually." So the pump, the valves and the two tanks' puzzle go; the boiling van and
