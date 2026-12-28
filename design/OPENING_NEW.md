@@ -1,4 +1,4 @@
-# The opening, new: GATE 1, proposed 2026-12-28, nothing built. New game until both drive off from P2's house, 8 to 9 min
+# The opening, new: GATE 1, proposed 2026-12-28, nothing built. New game until both drive off from P2's house. NO TIME LIMIT (the user, 15.38): "don't worry about the time constraint for each section, just fully focus on the fun part"; the minutes below are only the order
 
 From talks with GPT 6.3 Astra and Gemini 4 Neon (papers: appdata/ideas13, this PC only). The user settles what gets built.
 
@@ -20,3 +20,6 @@ Ideas to settle: 1 house up the mountain, road winds below it (L; test with two 
 Left out: the trailer with its own flat (a third tyre job), the man on his phone in P1's second jam (the user wants him
 away there), the melted tunnel. Later places: the lookout gets a harder far-reading job, the windmill starts with the
 head-butt known. Not checked: whether a van can be seen from the porch at that distance, and at what frame rate.
+
+## Decided by the user
+- 2026-12-28: P1 and P2 can help AND prank each other from the start (snow on the windscreen, slush back, a stolen sledge).
