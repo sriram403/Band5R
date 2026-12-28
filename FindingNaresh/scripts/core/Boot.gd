@@ -157,7 +157,7 @@ func _ready() -> void:
 	story.add_to_group("story")
 	add_child(story)
 	story.setup(self)
-	_set_layout(Layout.SOLO if keyboard_shared() else _split_layout())
+	_set_layout(Layout.SOLO if keyboard_shared() and gym != "sledge" else _split_layout())
 	# on its own layer above the players' HUDs, so nothing draws over it
 	var dev_layer := CanvasLayer.new()
 	dev_layer.name = "DevLayer"
@@ -1355,6 +1355,8 @@ func _menu_items() -> Array:
 		"pause":
 			if has_node("NetCoop"):
 				return ["Resume", "Settings", "Controls", "Leave to main menu", "Quit"]
+			if gym == "sledge":
+				return ["Resume", "Put everything back", "Settings", "Controls", WHO, "Main menu", "Quit"]
 			return ["Resume", "Load game", "Settings", "Controls", WHO, "Main menu", "Quit"]
 		"lobby":
 			return (get_node("NetCoop") as NetCoop).lobby_items()
@@ -1445,6 +1447,9 @@ func _menu_accept() -> void:
 		"pause":
 			match String(_menu_items()[item_i]):     # by name: the online pause menu has other entries
 				"Resume": _toggle_pause()
+				"Put everything back":
+					_toggle_pause()
+					(world.get_node("SledgeYard") as SledgeYard).put_back()
 				"Leave to main menu": (get_node("NetCoop") as NetCoop).leave()
 				"Main menu":
 					if bookmark():
