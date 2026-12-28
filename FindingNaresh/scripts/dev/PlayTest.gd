@@ -19017,7 +19017,10 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 		if ad.behind and kmh() < 2.0 and Engine.get_physics_frames() % 300 == 0:
 			log_line("queue: van at sample %d behind %s" % [ad.idx, _car_says(ad.who)])
 		stuck = stuck + (0.2 if ad.behind else 1.0) / 60.0 if kmh() < 2.0 else 0.0      # in a queue: wait longer
-		if ad.idx >= stop_idx or done.call() or (stuck > 8.0 and t > 10.0):
+		if ad.idx >= stop_idx or done.call():
+			break
+		if stuck > 8.0 and t > 10.0:
+			await _what_holds(c, ad)
 			break
 	van_goal = {}
 	ad.release()
@@ -19035,6 +19038,20 @@ func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, tar
 	log_line("drive: %.0f s, %.0f m, off-road max %.1f m, now %s, fuel %.1f L" % [t, ad.progress * Route.SAMPLE_SPACING,
 		ad.max_off, c.global_position, c.fuel])
 	return t + braking
+
+
+## The van stands on a drive: what is round it, and a picture.
+func _what_holds(c: Camper, ad: AutoDriver) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.4, 2.6, 9.0)
+	q.shape = box
+	q.transform = c.global_transform.translated_local(Vector3(0, 1.6, 0))
+	q.exclude = [c.get_rid()]
+	for h in c.get_world_3d().direct_space_state.intersect_shape(q, 24):
+		log_line("held by? %s" % (h["collider"] as Node).get_path())
+	log_line("held: brake %s, engine %s, gear %d, behind %s" % [c.parking_brake, c.engine_on, c.gearbox.gear, _car_says(ad.who) if ad.behind else "nobody"])
+	await shot("van_held")
 
 
 func enter_door(p: PlayerRig, role: String) -> void:
@@ -19117,7 +19134,13 @@ func t_opening_full() -> void:
 	check(st.opening_steps[0] == 1, "P1 reads the phone and is sent to Town Fuel")
 	await enter_door(p1(), "driver")
 	check(p1().seat_role == "driver", "P1 gets into the driver's seat")
-	check(c.engine_on, "X starts the nearly dry van")
+	check(not c.engine_on and c.tyre.held_at_home(), "on the jack without its front wheel it does not start")
+	get_tree().call_group("home_start", "make_ready")      # the wheel fitted by hand: l13_home1
+	await wait(1.0)
+	if not c.engine_on:
+		await tap(KEY_Q)
+		await wait(1.0)
+	check(c.engine_on, "with the wheel on, Q starts the nearly dry van")
 	var lane: Route = boot.builder.network.road("home_lane")
 	var town := boot.world.get_node("TownFuel") as Node3D
 	var town_near := lane.nearest(town.global_position.x, town.global_position.z)
