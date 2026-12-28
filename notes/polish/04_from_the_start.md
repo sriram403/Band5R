@@ -263,3 +263,6 @@ STATE: written down, nothing built. Rule: the traffic parts are developed in the
 26. The road at both houses blends into the ground: make it much clearer.
 27. The slope at P2's is there to teach the handbrake, but you can leave the van on the road. The van must come up to the house; both carry something to it.
 28. More to do in the sandbox. Throwing is not fun: delay, hard to hit. Make it fun.
+
+**Added 15.33 (the user):**
+29. The way to P2's house goes up and down like in the mountains. Driving in manual, you must really pick the gear: first pulls the van up a slope much harder than second or third, as it has the torque. TO DISCUSS, not built.
