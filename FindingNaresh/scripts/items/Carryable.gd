@@ -424,6 +424,9 @@ func _carry_by_one(p: PlayerRig, delta: float) -> void:
 			_struck = null
 	_want = to
 	var most := lerpf(16.0, 9.0, h) if _coming <= 0.0 else lerpf(11.0, 5.0, h)
+	var body := eye + Vector3.DOWN * low
+	if _coming <= 0.0 and goal.distance_to(body) > (global_position + _middle).distance_to(body) + 0.05:
+		most = minf(most, 4.0)       # in at once, out again at ease
 	linear_velocity = p.get_real_velocity() + ((goal - _middle - global_position) * 0.6 / delta).limit_length(most) - get_gravity() * gravity_scale * delta
 
 

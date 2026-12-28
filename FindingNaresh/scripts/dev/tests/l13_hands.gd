@@ -59,6 +59,7 @@ func _throws() -> void:
 		if on_pad:
 			await pt.p2_pad()
 			p = pt.p2()
+			await pt.place_player(pt.p1(), pt.boot.builder.route.point(66) + Vector3.UP * 0.2, 0.0)
 		for k: String in (["snowball"] if on_pad else ["snowball", "tape", "wheel brace", "rock", "jack"]):
 			for m: float in [5.0, 10.0, 20.0]:
 				if m > {"snowball": 20.0, "tape": 20.0, "wheel brace": 10.0, "rock": 5.0, "jack": 5.0}[k]:
@@ -89,6 +90,8 @@ func _throw_at_board(k: String, m: float, on_pad: bool) -> void:
 		pt.key(KEY_G, true)
 	var pressed := Time.get_ticks_usec()
 	var left := -1
+	var frame := Engine.get_process_frames()
+	var frames := 99
 	var ms := 0.0
 	var fastest := 0.0
 	var n := 0
@@ -99,6 +102,7 @@ func _throw_at_board(k: String, m: float, on_pad: bool) -> void:
 			fastest = maxf(fastest, it.linear_velocity.length())
 			if left < 0 and p.held == null:
 				left = n
+				frames = Engine.get_process_frames() - frame
 				ms = (Time.get_ticks_usec() - pressed) / 1000.0
 				if m == 10.0 and not on_pad:
 					pt.shot("l13_throw_" + k.replace(" ", ""))
@@ -107,8 +111,9 @@ func _throw_at_board(k: String, m: float, on_pad: bool) -> void:
 	else:
 		pt.key(KEY_G, false)
 	var off := INF if hit[0] == Vector3.INF else ((hit[0] as Vector3) - mid - to * ((hit[0] as Vector3) - mid).dot(to)).length()
-	pt.log_line("THROW %s%s %d m: left the hand after %d ticks (%.0f ms), %.1f m/s, met the board after %d ticks, %.2f m off the middle" % [k, " (pad)" if on_pad else "", m, left, ms, fastest, n, off])
-	pt.check(left >= 0 and left <= 3, "%s: thrown within 3 ticks of the press (%d)" % [k, left])
+	pt.log_line("THROW %s%s %d m: left the hand after %d ticks, %d drawn frames (%.0f ms), %.1f m/s, met the board after %d ticks, %.2f m off the middle" % [k, " (pad)" if on_pad else "", m, left, frames, ms, fastest, n, off])
+	# the keys are read once a drawn frame: on a busy PC that is several ticks
+	pt.check(left >= 0 and frames <= 2, "%s: thrown within 2 drawn frames of the press (%d, %d ticks)" % [k, frames, left])
 	pt.check(off < 0.35, "%s at %d m lands where one looks (%.2f m off)" % [k, m, off])
 	board.queue_free()
 	if is_instance_valid(it):
@@ -262,6 +267,7 @@ func _through() -> void:
 				var it := await _give(k)
 				p.yaw += deg_to_rad(look)
 				await pt.wait(0.3)
+				var farthest := 0.0          # m from the bearer's middle: it never shoots off
 				var fastest := 0.0
 				var behind := 0
 				var i := 0
@@ -275,13 +281,19 @@ func _through() -> void:
 					pt.key(KEY_D, wish.x > 0.2)
 					await pt.get_tree().physics_frame
 					i += 1
+					farthest = maxf(farthest, it.global_position.distance_to(p.global_position + Vector3.UP * 0.9))
 					fastest = maxf(fastest, it.linear_velocity.length())
 					if not _seen_from_body(it):
 						behind += 1
+				if i >= limit:
+					var by := []
+					for h in p.get_slide_collision_count():
+						by.append(str((p.get_slide_collision(h).get_collider() as Node).get_path()).right(60))
+					pt.log_line("STUCK at %s of the house, wants %s, touches %s, held layer %d" % [house.to_local(p.global_position), house.to_local(b), by, it.collision_layer])
 				for key: Key in [KEY_W, KEY_A, KEY_S, KEY_D]:
 					pt.key(key, false)
-				pt.check(i < limit and p.held == it and behind <= 6 and fastest < 14.0, "%s through the front door %s, looking %d deg aside: %s in %.1f s, held %s, behind a wall %d ticks, fastest %.1f m/s" % [
-					k, "in" if way > 0.0 else "out", look, "through" if i < limit else "STUCK", i / 60.0, p.held == it, behind, fastest])
+				pt.check(i < limit and p.held == it and behind <= 6 and farthest < (2.0 if it.two_handed else 1.5), "%s through the front door %s, looking %d deg aside: %s in %.1f s, held %s, behind a wall %d ticks, at most %.1f m from the body, fastest %.1f m/s" % [
+					k, "in" if way > 0.0 else "out", look, "through" if i < limit else "STUCK", i / 60.0, p.held == it, behind, farthest, fastest])
 		if k == "crate":
 			await pt.shot("l13_through_crate")
 
@@ -290,7 +302,7 @@ func _through() -> void:
 ## there it stays by the feet.
 func _wall() -> void:
 	for k: String in ["fuel can", "crate", "spare wheel", "brake box", "tape"]:
-		await pt.place_player(p, house.to_global(Vector3(1.7, 0.1, 4.55)), house.global_rotation.y)
+		await pt.place_player(p, house.to_global(Vector3(1.0, 0.1, -4.6)), house.global_rotation.y + PI)      # the back wall has no window there
 		var it := await _give(k)
 		var behind := 0
 		var fastest := 0.0
@@ -301,7 +313,7 @@ func _wall() -> void:
 			behind += int(not _seen_from_body(it))
 			fastest = maxf(fastest, it.linear_velocity.length())
 		pt.key(KEY_W, false)
-		p.yaw = house.global_rotation.y
+		p.yaw = house.global_rotation.y + PI
 		await pt.wait(0.4)
 		if k in ["fuel can", "crate"]:
 			await pt.shot("l13_wall_" + k.replace(" ", ""))

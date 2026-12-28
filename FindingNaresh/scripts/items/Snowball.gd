@@ -17,6 +17,7 @@ const MELT_S := 240.0            ## s in your hands (or lying about) before it's
 var _life := MELT_S
 var _thrower = null
 var _burst := false
+var _air := 0.0                  ## s in the air
 var _way := Vector3.ZERO          ## the way it flew a tick ago (at the burst it has bounced already)
 var struck: Node = null          ## what it burst on (for the snow_targets)
 
@@ -47,7 +48,8 @@ func throw_from(p, dir: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
-	if _thrown and holders.is_empty() and not _burst:
+	_air += delta if _thrown else 0.0
+	if _air > 0.06 and holders.is_empty() and not _burst:      # not on whoever stands at the thrower's elbow
 		var near := _brushed()
 		if near != null:
 			_on_hit(near)

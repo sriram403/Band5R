@@ -756,6 +756,8 @@ func _walk(delta: float) -> void:
 	velocity.x = _plan_vel.x + _shove.x
 	velocity.z = _plan_vel.y + _shove.z
 	_shove = _shove.move_toward(Vector3.ZERO, 12.0 * delta)
+	if held != null and is_on_floor():
+		_over_lip()
 	move_and_slide()
 	if net_predict:
 		return
@@ -2823,6 +2825,24 @@ func drop_held() -> void:
 	ray.remove_exception(it)
 	it.release(self)
 	Sfx.play3d("drop", it.global_position, -8.0)
+
+
+## Slowed by a load they had no swing to get over a low edge: with a full can one stood stuck at P2's front step, where
+## the drive begins 0.1 m higher (List 13, 10). They lift their feet over it.
+const LIP := 0.16
+func _over_lip() -> void:
+	var go := Vector3(velocity.x, 0.0, velocity.z)
+	if go.length() < 0.3 or Plant.on("carry_jams"):
+		return
+	go = go.normalized() * 0.10
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, go, hit) or not hit.get_collider() is StaticBody3D:
+		return
+	var up := global_transform.translated(Vector3.UP * LIP)
+	if test_move(global_transform, Vector3.UP * LIP) or test_move(up, go):
+		return
+	if test_move(up.translated(go), Vector3.DOWN * LIP, hit) and hit.get_normal().y > 0.7:
+		global_position.y += LIP - hit.get_travel().length() + 0.01
 
 
 ## Both hands full: the hip against the door.
