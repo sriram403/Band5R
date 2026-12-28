@@ -46,3 +46,11 @@ First rough build proposed: the hollow with one loaded sledge, and the first jam
   1. **One wave** (the first jam) -> 2. the second jam under the porch (somebody who doesn't hear) -> 3. P2 helping from above.
   1. **Snow in the hand** (instant throw, packing) -> 2. banks and ramps for the sledge -> 3. snow on cars and windscreens -> 4. pranks.
   1. **Hills and gears** -> 2. the mountain road -> 3. the three bends, which use all of the above together.
+
+## The forest at P2's place (the user, 2026-12-28, 15.50). NOT BUILT, comes with the mountain road
+- P2 has a forest to explore. P1's road comes up through it: drive carefully, don't hit the trees. Hit one and the van
+  really is damaged and has to be mended; P2 has to fetch what is needed for that, such as the tape.
+- Domino: uses hills and gears (the road), the van's damage and tape (exist), P2 above with binoculars and horn, the sledge
+  to bring things down. Proposed by Claude: the kind of hit decides what is needed; some of it lies in the forest and the
+  cave, so having explored pays off; a hit also shakes the tree's snow onto the van.
+- "This is how much you can change": polishing a section means changes as big as these, on every section.
