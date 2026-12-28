@@ -52,7 +52,17 @@ func _wipe() -> void:
 	ev.now = null
 
 
+## How everybody stands, for a fault.
+func _dump(j: KnotPuzzle) -> void:
+	for c: KnotPuzzle.Piece in j.cars:
+		if c.knot:
+			var w := j._in_his_way(c)
+			pt.log_line("  %s %s mind %d at %d/%d order %d speed %.2f clear %.1f gap %.2f stray %s, in his way: %s, free ahead %s, follows %s" % [c.who, c.kind, c.mind, c.at, c.out_no, c.order, c.speed, c.clear_t, c.gap_m, c.strayed, w, j._open(c, c.at + 1), j._may_follow(c)])
+	pt.log_line("  van %.1f m off, P1 %.1f m" % [pt.camper().global_position.distance_to(j.spot(0, 0)), pt.p1().global_position.distance_to(j.spot(0, 0))])
+
+
 func _place() -> void:
+	tr.flow = true
 	st.opening_mode = true
 	st.opening_steps = [1, 1]
 	for k: String in ["knot_seen", "knot_drive", "knot_fields", "knot_birch", "knot_gate", "windmill_power"]:
@@ -68,6 +78,12 @@ func _place() -> void:
 	await pt.wait(5.0)
 	var up := _names()
 	up.sort()
+	pt.log_line("why none: %s" % ev.why)
+	if ev.standing_at("drive") == null or ev.standing_at("fields") == null:
+		pt.check(false, "two jams stand on P1's way, and no other (%s)" % [up])
+		ev.on = false
+		_wipe()
+		return
 	pt.check(up == ["drive", "fields"], "a new game: two jams stand on P1's way and no other (%s)" % [up])
 	pt.check(ev.standing_at("fields") != null and ev.standing_at("fields").cars.all(func(c: KnotPuzzle.Piece) -> bool: return c.mind != TrafficCar.Mind.CARELESS or c.tail), "nobody on his phone at the second one")
 	for k in 12:
@@ -91,6 +107,7 @@ func _place() -> void:
 	pt.check(_names() == ["fields"], "an old save, at the station already: none behind them at home (%s)" % [_names()])
 	ev.on = false
 	_wipe()
+	await pt._l6_only([])
 
 
 func _gate_up() -> KnotGate:
@@ -188,7 +205,7 @@ func _home() -> void:
 	await pt.wait(0.4)
 	await pt.tap(KEY_E)
 	await pt.wait(0.8)
-	pt.check(p.seat == null, "out of the van")
+	pt.check(p.seat == null, "out of the van (%.2f m/s, looks at '%s', thinks '%s')" % [pt.camper().linear_velocity.length(), p.cab_hover, p.thought])
 	var r := h._heading.cross(Vector3.UP)
 	await pt.place_player(p, h._pos + r * (h.half_width + 0.9) + h._heading * 0.2 + Vector3.UP * 0.3, 0.0)
 	await pt.look_at_point(p, h.man.global_position)
@@ -298,7 +315,7 @@ func _second() -> void:
 	var b := j.car("2") as KnotPuzzle.Piece
 	pt.check(j.first_to_go() == b, "second: the last one in the row has to go first")
 	j._wave(p, a, JunctionJam.BACK)
-	await pt.wait(0.8)
+	await pt.wait(1.4)
 	pt.check(a.order == JunctionJam.NONE and JunctionJam.looks(b) in CarBubble.read(a).to_lower() and a.blocker.distance_to(JunctionJam.box_mid(b)) < 0.3, "second: the one in front says who stands behind him and points: '%s'" % CarBubble.read(a))
 	await pt.shot("l13_second_points")
 	pt._ts_set(3.0)
@@ -314,7 +331,9 @@ func _second() -> void:
 		await pt.wait(0.1)
 		k += 1
 	pt._ts_set(1.0)
-	pt.check(not j.on and j.moved == 2, "second: two waves and everybody gets away (%.0f s)" % (float(k) * 0.1))
+	if j.on:
+		_dump(j)
+	pt.check(not j.on and j.signs == 3, "second: two waves and everybody gets away (%.0f s)" % (float(k) * 0.1))
 
 
 func _all_easy() -> void:
@@ -356,6 +375,8 @@ func _all_easy() -> void:
 		while j.on and left > 0.0:
 			await pt.wait(0.5)
 			left -= 0.5
+		if j.on:
+			_dump(j)
 		pt.check(not j.on, "easy %d: solved (%d in the wrong lane)" % [n, strays.size()])
 	pt._ts_set(1.0)
 

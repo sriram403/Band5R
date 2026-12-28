@@ -517,6 +517,7 @@ func _mood(car_: Car, delta: float) -> void:
 	c.clear_t = c.clear_t + dt if through else minf(c.clear_t, 0.0)
 	if c.tail:
 		if c.order == NONE and (knotted() == 0 if c.parked else _all_off()) and _may_follow(c):
+			c.man.visible = true              # the parked one: its driver is back
 			_go(c, ON)
 		return
 	if c.mind == M.CARELESS and not c.awake:
@@ -540,6 +541,11 @@ func _mood(car_: Car, delta: float) -> void:
 			_go(c, ON)
 			_speak(c, "going" if through else "gap")
 			c.honk()
+	elif level == "second" and not cars.any(func(o: Piece) -> bool: return o.knot and o.strayed):
+		c.room_t = c.room_t + dt if _may_follow(c) else 0.0      # all back in their lanes: they roll off one after the other
+		if c.room_t > 0.7:
+			_go(c, ON)
+			_speak(c, "going")
 	elif c.clear_t > (2.0 if level in ["first", "second"] else SEES_IT) and _may_follow(c):
 		_go(c, ON)
 		_speak(c, "going")
@@ -615,12 +621,16 @@ func _drive(car_: Car, delta: float) -> void:
 		_release(c)
 
 
-## The one right before him is driving off: he goes on behind him, and doesn't give up for the moment it takes.
+## The one right before him (backing: behind him) is driving off or just about to: he goes on after him, and doesn't give up
+## for the moment it takes.
 func _follows(c: Piece) -> bool:
-	if c.order != ON or c.at >= c.out_no:
+	var k := c.at + 1 if c.order == ON else c.at - c.spaces
+	if c.order == NONE or (c.order == ON and c.at >= c.out_no) or (c.order == BACK and c.at <= c.least) or k < 0:
 		return false
-	var o: Piece = _seen.get(c.track[c.at + 1])
-	return o != null and o != c and o.order == ON and o.speed > 0.3
+	var o: Piece = _seen.get(c.track[k])
+	if o == null or o == c or not o.knot:
+		return o != c
+	return (o.order == ON and o.at < o.out_no and _open(o, o.at + 1)) or o.speed > 0.05 or (o.mind == M.AGGRESSIVE and _open(o, o.at + 1))
 
 
 func wants(car_: Car) -> int:
@@ -686,6 +696,7 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 		var first := first_to_go()
 		if first != null and first != c:
 			c.holder = first
+	if says in ["refuse", "no_room", "blocked", "turn_taken"] and c.holder != null:
 		c.sent = c.holder                 # and shows you who
 		c.sent_t = 5.0
 		c.arm_t = 5.0
@@ -717,7 +728,10 @@ func _reply(car_: Car, what: int, yes: bool) -> String:
 			return "refuse"
 		if c.tail or not (c.at > c.least):
 			return "back_end"
-		return "backing" if _open(c, c.at - c.spaces) else "no_room"
+		if _open(c, c.at - c.spaces):
+			return "backing"
+		c.holder = _seen.get(c.track[c.at - c.spaces])      # who shuts it: named and pointed at
+		return "no_room"
 	if c.strayed and c.holder != null and not _open(c, c.at + 1):
 		return _astray(c)
 	if c.holder == null:
