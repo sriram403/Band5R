@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 
-MOST = 5      # games at once on this PC (the user, 2026-12-28: as many as it takes; one takes 1.2 cores and 2.3 GB)
+MOST = 4      # games at once on this PC (the user, 2026-12-28: as many as it takes; four and the processor is at 100 %)
 
 
 def processes():

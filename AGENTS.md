@@ -24,8 +24,8 @@ blocks: white, black and red, red only at the focal point. Final look later.
   it does not, stop. Never take the user's focus, mouse or keyboard.
 - The user's own game (Play.bat) is theirs: never close it. While they play, start
   no game of your own unless they say so.
-- As many test games as the PC takes (the user, 2026-12-28): five on the Ryzen 5600G (one takes 1.2 cores, 2.3 GB), each
-  with its own `LANE` (none, b, c, d, e). Frame rate and tight timings: alone.
+- As many test games as the PC takes (the user, 2026-12-28): four on the Ryzen 5600G (processor then at 87 to 100 %), each
+  with its own `LANE` (none, b, c, d). Frame rate and tight timings: alone.
 - **Pushing:** anything that carries game changes needs the user's yes each time.
   Notes may go by themselves, after checking the push carries nothing else. Never
   force. Push as sriram403 without switching the PC's active account.
