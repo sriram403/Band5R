@@ -1,5 +1,6 @@
 # LIVE STATUS Dec 28, 14.55 IST. Pull request #9 (List 12 and the racing wheel, Adithiya) is merged into main and pushed with the user's yes. New rule: before anything goes into main, `tools/regression.sh <branch>`.
 Names: puzzle 1 on the road = the windmill, puzzle 2 = the coolant (the place is still called the water works). The user, Dec 28.
+SCOPE (the user, Dec 28, 15.33): only the opening, New game until both drive off from P2's house; fun for both all the way. No puzzles after it. New ideas are discussed and settled with the user first (papers: appdata/ideas13), then built. List 13 is being built by seven helpers in their own copies; traffic jam, P2's snow place and P1's wheel are held back until the ideas are settled.
 The coolant puzzle will be replaced by a new co-op one (the user, Dec 28): PARKED, ideas in design/COOLANT_NEW.md. NOW (the user, Dec 28): they play from the beginning and name changes, first the stretch up to the windmill. The windmill puzzle gets changed too, after that; how is not decided. No games of ours while they play.
 Details, faults that were there before too: "Pull request #9 merged" in notes/CHANGE_LEDGER.md. NEXT: the user plays from New game and names changes.
 
