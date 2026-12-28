@@ -234,6 +234,8 @@ var net_predict := false
 ## The host side of the same test: no new step from the joining Player 2 this tick, so this rig skips the tick
 ## (stands where it is) instead of walking the old step twice (see net/RemoteInput.gd).
 var net_hold := false
+var inside: VanCabin = null            ## on their feet in the back of the van (vehicle/VanCabin.gd)
+var through := false                   ## from the back into a seat or the other way: no door opens
 
 
 func _ready() -> void:
@@ -516,6 +518,8 @@ func _physics_process(delta: float) -> void:
 		_seated(delta)
 	elif ladder != null:
 		_climb(delta)
+	elif inside != null:
+		inside.walk(self, delta)
 	elif bench == null:
 		_walk(delta)
 	var was_holding := held != null     # G that throws doesn't also head-butt
@@ -583,6 +587,8 @@ func _process(delta: float) -> void:
 	if seat != null:
 		var sx := seat.get_global_transform_interpolated()
 		xf = sx * Transform3D(Basis.from_euler(Vector3(pitch, _seat_yaw, 0)), Vector3(0, SEATED_EYE, 0))
+	elif inside != null:
+		xf = inside.eye(self)
 	else:
 		var lunge := sin(clampf(_butt_t / 0.22, 0.0, 1.0) * PI) * 0.32
 		var rear := sin(clampf(1.0 - _butt_wind / BUTT_WINDUP, 0.0, 1.0) * PI * 0.5) * 0.16 if _butt_wind > 0.0 else 0.0
@@ -819,7 +825,7 @@ func nudge(vel: Vector3) -> void:
 
 
 func knock(impulse: Vector3, van: PhysicsBody3D = null) -> void:
-	if seat != null or knocked_t > 0.0:
+	if seat != null or inside != null or knocked_t > 0.0:
 		return
 	# in the log: a throw the user saw (2026-10-04) left no trace to explain it
 	print("[knock] P%d thrown %.1f m/s (%s) at %s, van %.1f m/s" % [index + 1, impulse.length(), impulse,
@@ -985,7 +991,7 @@ func _scan() -> void:
 				if label != "":
 					target = node
 					text = "[%s]  %s" % [dev.glyph("interact"), label]
-		if seat == null and (col is Area3D or (crouching and col is Camper)):
+		if seat == null and inside == null and (col is Area3D or (crouching and col is Camper)):
 			var thing := _thing_behind_zone()
 			if thing != null and (target == null or (thing.small and not thing.freeze)):
 				target = thing
@@ -2793,6 +2799,8 @@ func pick_up(item: Carryable) -> void:
 	item.grab(self)
 	ray.add_exception(item)
 	Sfx.play3d("pickup", item.global_position, -4.0)
+	if inside != null:
+		inside.take_in_hand(self)
 
 
 func drop_held() -> void:
@@ -3168,7 +3176,10 @@ func enter_seat(v, seat_node: Node3D, role: String) -> void:
 			gun.stow(slot)
 			message.emit("The flare gun goes on the van's rack (take it off at the back).", 3.0)
 	drop_held()
-	Sfx.play3d("door_close", global_position, -4.0)
+	if inside != null:
+		inside.leave(self)
+	if not through:
+		Sfx.play3d("door_close", global_position, -4.0)
 	vehicle = v
 	seat = seat_node
 	seat_role = role
@@ -3195,7 +3206,8 @@ func exit_vehicle() -> void:
 	if seat == null:
 		return
 	var v = vehicle
-	Sfx.play3d("door_open", global_position, -4.0)
+	if not through:
+		Sfx.play3d("door_open", global_position, -4.0)
 	var exit_xf: Transform3D = v.exit_transform_for(seat_role)
 	yaw = exit_xf.basis.get_euler().y
 	pitch = 0.0
@@ -3234,6 +3246,8 @@ func let_go_of_everything() -> void:
 	if bench != null:
 		bench.stand(self)
 	exit_vehicle()
+	if inside != null:
+		inside.step_out(self)
 	force_exit = false
 	set_map_open(false)
 	set_plan_open(false)

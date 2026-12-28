@@ -130,6 +130,9 @@ var brakes: BrakeKit               ## worn drums, or the discs fitted (BrakeKit.
 var grip: GroundGrip               ## grass, snow and mud under the wheels (GroundGrip.gd)
 var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
+var store := {}                    ## the tools' places on the back doors: kind -> slot (VanStore.gd)
+var back_doors: Node3D             ## VanDoors.gd
+var cabin: VanCabin                ## walking about in the back
 var coolant_leak := false:         ## the story's split top hose
 	set(on):
 		if on and not coolant_leak:
@@ -247,7 +250,15 @@ func _ready() -> void:
 	gearbox = Gearbox.new()
 	_body_root.add_child(gearbox)
 	gearbox.setup(self)
-	VanStore.setup(self)
+	for n in blinkers.get_children():      # the amber lamps at the back sit on the doors
+		if n is MeshInstance3D and (n as Node3D).position.z > 2.8:
+			back_doors.carry(n, signf((n as Node3D).position.x))
+	for kind: String in ["tape", "batteries"]:
+		VanStore.door_place(self, kind, func(p, it): _take_from(p, it.stowed_in))
+	back_doors.finish()
+	cabin = VanCabin.new()
+	add_child(cabin)
+	cabin.setup(self)
 	brakes = BrakeKit.setup(self)
 	for f: String in ["res://scripts/vehicle/VanDamage.gd", "res://scripts/vehicle/FillerGauge.gd"]:
 		if ResourceLoader.exists(f):
@@ -363,14 +374,15 @@ func _build_body() -> void:
 		# rounded back corners
 		g.add_child(Build.cyl(0.10, 1.70, white, Vector3(s * 1.07, 1.72, 2.87), Vector3.ZERO, 12, "Corner"))
 
-	# rear wall + doors
-	g.add_child(Build.box(Vector3(2.14, 1.90, 0.10), white, Vector3(0, 1.70, 2.90), Vector3.ZERO, "Rear"))
-	g.add_child(Build.box(Vector3(2.24, 0.40, 0.12), black, Vector3(0, 0.94, 2.90), Vector3.ZERO, "RearSkirt"))
+	# the back: a frame round the opening, and the two doors in it (VanDoors.gd)
+	g.add_child(Build.box(Vector3(2.14, 0.16, 0.12), white, Vector3(0, 2.58, 2.90), Vector3.ZERO, "Rear"))
+	g.add_child(Build.box(Vector3(2.24, 0.14, 0.14), black, Vector3(0, 0.72, 2.90), Vector3.ZERO, "RearSkirt"))
+	g.add_child(Build.box(Vector3(1.50, 0.06, 0.34), steel, Vector3(0, 0.42, 3.10), Vector3.ZERO, "RearStep"))
 	for s in [-1.0, 1.0]:
-		g.add_child(Build.box(Vector3(0.98, 1.30, 0.06), white, Vector3(s * 0.52, 1.50, 2.96), Vector3.ZERO, "DoorL" if s < 0.0 else "DoorR"))
-		g.add_child(Build.box(Vector3(1.00, 0.30, 0.07), red, Vector3(s * 0.52, 1.29, 2.963), Vector3.ZERO, "RearBand"))
-		g.add_child(Build.box(Vector3(0.62, 0.42, 0.02), black, Vector3(s * 0.56, 1.86, 2.985), Vector3.ZERO, "RearGlass"))
-		g.add_child(Build.box(Vector3(0.05, 0.22, 0.05), steel, Vector3(s * 0.08, 1.34, 3.01), Vector3.ZERO, "RearHandle"))
+		g.add_child(Build.box(Vector3(0.06, 0.34, 0.08), black, Vector3(s * 0.60, 0.56, 2.96), Vector3.ZERO, "StepArm"))
+	back_doors = preload("res://scripts/vehicle/VanDoors.gd").new()
+	_body_root.add_child(back_doors)
+	back_doors.build(self)
 	# spare wheel on the back, a steel hub with a red centre
 	_spare_mesh = Build.cyl(0.44, 0.26, ToonMat.make(Color(0.12, 0.12, 0.14)), Vector3(0.0, 2.05, 3.10), Vector3(90, 0, 0), 20, "Spare")
 	_spare_mesh.add_child(Build.cyl(0.25, 0.28, steel, Vector3.ZERO, Vector3.ZERO, 14, "SpareHub"))
@@ -481,7 +493,7 @@ func _build_body() -> void:
 	for ts in [-1.0, 1.0]:
 		var tail := Build.box(Vector3(0.26, 0.14, 0.06), _tail_mat(0),
 			Vector3(ts * 0.88, 1.42, 2.96 if Plant.on("tail_flush") else 2.985), Vector3.ZERO, "TailLightL" if ts < 0.0 else "TailLightR")   # proud of the doors (coplanar at 2.96 they flickered, 2026-11-10)
-		g.add_child(tail)
+		back_doors.add_part(ts, tail)
 		_tail_faces.append(tail)
 	Build.join(g, ["DoorL", "DoorR", "LampL", "LampR", "TailLightL", "TailLightR", "Spare"])
 
@@ -681,12 +693,14 @@ func _build_interior() -> void:
 		g.add_child(Build.box(Vector3(0.58, 0.80, 0.14), uph, Vector3(sx, 1.62, -1.26), Vector3(8, 0, 0), "SeatBack"))
 
 	# living area: bunk, table, cupboards, and the travel journal
-	g.add_child(Build.box(Vector3(2.10, 0.12, 1.60), wood, Vector3(0, 1.55, 2.00), Vector3.ZERO, "Bunk"))
-	g.add_child(Build.box(Vector3(2.10, 0.60, 1.60), uph, Vector3(0, 1.20, 2.00), Vector3.ZERO, "BunkBase"))
-	g.add_child(Build.box(Vector3(0.80, 0.06, 0.70), wood, Vector3(-0.55, 1.44, 0.30), Vector3.ZERO, "Table"))
-	g.add_child(Build.cyl(0.05, 0.62, ToonMat.make(Color(0.55, 0.56, 0.58)), Vector3(-0.55, 1.10, 0.30), Vector3.ZERO, 8, "TableLeg"))
-	g.add_child(Build.box(Vector3(0.70, 0.70, 0.60), wood, Vector3(0.72, 1.13, 0.10), Vector3.ZERO, "Cupboard"))
-	g.add_child(Build.box(Vector3(0.26, 0.05, 0.34), ToonMat.make(Color(0.72, 0.24, 0.28), 0.01), Vector3(-0.55, 1.49, 0.30), Vector3(0, 18, 0), "Journal"))
+	# (List 13: against the walls, an aisle down the middle; a seat over the right back wheel in place of the bunk)
+	g.add_child(Build.box(Vector3(0.50, 0.10, 0.56), uph, Vector3(0.80, 1.25, 1.52), Vector3.ZERO, "Bunk"))
+	g.add_child(Build.box(Vector3(0.50, 0.70, 0.10), uph, Vector3(0.80, 1.62, 1.84), Vector3(-6, 0, 0), "BunkBack"))
+	g.add_child(Build.box(Vector3(0.50, 0.42, 0.12), uph, Vector3(0.80, 0.99, 1.34), Vector3.ZERO, "BunkBase"))
+	g.add_child(Build.box(Vector3(0.48, 0.05, 1.50), wood, Vector3(-0.81, 1.44, 1.45), Vector3.ZERO, "Table"))
+	g.add_child(Build.box(Vector3(0.44, 0.62, 0.04), wood, Vector3(-0.83, 1.10, 0.74), Vector3.ZERO, "TableLeg"))
+	g.add_child(Build.box(Vector3(0.28, 0.70, 0.90), wood, Vector3(0.92, 1.13, -0.10), Vector3.ZERO, "Cupboard"))
+	g.add_child(Build.box(Vector3(0.26, 0.05, 0.34), ToonMat.make(Color(0.72, 0.24, 0.28), 0.01), Vector3(-0.80, 1.49, 1.05), Vector3(0, 18, 0), "Journal"))
 
 
 func _build_seats() -> void:
@@ -724,10 +738,10 @@ func _build_seats() -> void:
 			if first and item is FlareGun:
 				_try_seat(p, role))
 		_body_root.add_child(area)
-	# the bunk in the back is his bench (hips 0.14 below the marker, as the seats)
+	# the seat in the back is his bench (hips 0.14 below the marker, as the seats)
 	bench = Node3D.new()
 	bench.name = "Seat_bench"
-	bench.position = Vector3(0.5, 1.75, 1.7)
+	bench.position = Vector3(0.80, 1.45, 1.52)
 	_body_root.add_child(bench)
 
 
@@ -876,56 +890,15 @@ func _build_service() -> void:
 	_glug.max_distance = 40.0
 	_body_root.add_child(_glug)
 
-	# rear rack on the back bumper: two places shaped for fuel cans, one for the
-	# coolant jug, and an open crate for whatever else you bring
-	var rack := Node3D.new()
-	rack.name = "RearRack"
-	rack.position = Vector3(0, 0.62, 3.26)
-	_body_root.add_child(rack)
-	rack.add_child(Build.box(Vector3(2.0, 0.06, 0.46), steel, Vector3(0, 0, 0), Vector3.ZERO, "Shelf"))
-	rack.add_child(Build.box(Vector3(2.0, 0.05, 0.05), steel, Vector3(0, 0.45, 0.2), Vector3.ZERO, "Bar"))
-	for bx in [-1.0, 1.0]:
-		rack.add_child(Build.box(Vector3(0.05, 0.5, 0.05), steel, Vector3(bx, 0.22, 0.2), Vector3.ZERO, "Upright"))
-	var labels := ["can", "can", "coolant", "any"]
-	var xs := [-0.76, -0.32, 0.07, 0.62]
-	for k in 4:
-		var slot := Node3D.new()
-		slot.name = "Slot%d" % k
-		slot.position = Vector3(xs[k], 0.04, 0.0)
-		slot.set_meta("accepts", labels[k])
-		rack.add_child(slot)
-		storage_slots.append(slot)
-		_build_rack_place(rack, xs[k], labels[k])
-		var area := Build.interact_area(Vector3([0.42, 0.42, 0.34, 0.70][k], 0.7, 0.8), rack.position + slot.position + Vector3(0, 0.3, 0.25), "", func(p): _take_from(p, slot), "RackSlot%d" % k)
-		area.set_meta("prompt_fn", func(_p) -> String:
-			var it := stowed_item(slot)
-			return "Take " + it.label() if it != null else "")
-		area.set_meta("blocked_fn", func() -> String:
-			return "" if stowed_item(slot) != null else {"can": "A fuel can goes here", "coolant": "The coolant jug goes here", "any": "Open crate: a wheel, a rock, whatever you bring"}[labels[k]])
-		area.set_meta("see_through", true)   # empty, it lets empty hands aim past it
-		area.set_meta("held_blocked_fn", func(_p, item) -> String:
-			if stowed_item(slot) == null and not _rack_takes(slot, item):
-				return {"can": "Only a fuel can fits here", "coolant": "Only the coolant jug fits here", "any": "It has its own place on the van's side" if item.kind in ["tape", "batteries"] else "It has its own place on the rack"}[labels[k]]
-			return "")
-		area.set_meta("held_prompt_fn", func(_p, item) -> String:
-			if stowed_item(slot) != null:
-				return ""
-			return "Stow " + item.label() + (" in the crate" if labels[k] == "any" else " on the rack"))
-		area.set_meta("held_action", func(_p, item, _dt: float, first: bool):
-			if not first or stowed_item(slot) != null:
-				return
-			if not _rack_takes(slot, item):
-				return
-			item.stow(slot))
-		_body_root.add_child(area)
+	VanStore.build_rack(self)
 
 
 ## Fuel cans and the jug only in their own shape; the crate takes the rest, and one
 ## of those only when its own places are full.
 func _rack_takes(slot: Node3D, item) -> bool:
-	var own: String = {"fuel_can": "can", "coolant": "coolant"}.get(item.kind, "any")
+	var own: String = VanStore.OWN.get(item.kind, "any")
 	var place := String(slot.get_meta("accepts", "any"))
-	if VanStore.fits("tape", item) or VanStore.fits("batteries", item):      # their holder is on the side
+	if VanStore.fits("tape", item) or VanStore.fits("batteries", item):      # their holder is on the back door
 		return place == "any" and stowed_item(VanStore.slot(self, item.kind)) != null
 	if place != "any" or own == "any":
 		return place == own
@@ -933,37 +906,6 @@ func _rack_takes(slot: Node3D, item) -> bool:
 		if String(s.get_meta("accepts")) == own and stowed_item(s) == null:
 			return false
 	return true
-
-
-## One place on the rack: a tray that fits the thing's foot, and behind it a white
-## board with the thing's own shape on it, like the tool board in a workshop.
-func _build_rack_place(rack: Node3D, x: float, what: String) -> void:
-	var black := ToonMat.make(Color(0.10, 0.10, 0.11), 0.006)
-	var shape := ToonMat.make(Color(0.24, 0.24, 0.27), 0.0)
-	var white := ToonMat.make(Color(0.93, 0.93, 0.94), 0.006)
-	var foot := Vector2(0.27, 0.19)
-	if what == "can":
-		foot = Vector2(0.37, 0.18)
-	elif what == "any":
-		foot = Vector2(0.66, 0.40)
-	var high := 0.18 if what == "any" else 0.055
-	for s in [-1.0, 1.0]:
-		rack.add_child(Build.box(Vector3(foot.x + 0.036, high, 0.018), black, Vector3(x, 0.03 + high * 0.5, s * (foot.y * 0.5 + 0.009)), Vector3.ZERO, "Tray"))
-		rack.add_child(Build.box(Vector3(0.018, high, foot.y), black, Vector3(x + s * (foot.x * 0.5 + 0.009), 0.03 + high * 0.5, 0), Vector3.ZERO, "Tray"))
-	if what == "any":
-		return
-	var z := -0.17
-	var high_board := 0.72 if what == "can" else 0.52
-	rack.add_child(Build.box(Vector3(foot.x + 0.055, high_board, 0.012), white, Vector3(x, 0.03 + high_board * 0.5, z), Vector3.ZERO, "ShapeBoard"))
-	z += 0.008
-	var parts: Array = [[Vector3(0.26, 0.36, 0.006), Vector3(0, 0.22, 0), 0.0], [Vector3(0.10, 0.08, 0.006), Vector3(0.06, 0.44, 0), 0.0],
-		[Vector3(0.06, 0.12, 0.006), Vector3(-0.08, 0.44, 0), 0.0]]
-	if what == "can":
-		parts = [[Vector3(0.36, 0.44, 0.006), Vector3(0, 0.26, 0), 0.0], [Vector3(0.19, 0.022, 0.006), Vector3(0.05, 0.565, 0), 0.0],
-			[Vector3(0.025, 0.09, 0.006), Vector3(-0.03, 0.52, 0), 0.0], [Vector3(0.025, 0.09, 0.006), Vector3(0.13, 0.52, 0), 0.0],
-			[Vector3(0.05, 0.17, 0.006), Vector3(-0.15, 0.53, 0.001), 27.0]]
-	for q in parts:
-		rack.add_child(Build.box(q[0], shape, Vector3(x, 0, z) + (q[1] as Vector3), Vector3(0, 0, q[2]), "Shape"))
 
 
 ## `drags`: ripped open, it hauls the van round to its side and nobody drives on
@@ -1050,18 +992,20 @@ func _build_tyre_service() -> void:
 	for n in _spare_mesh.get_children():
 		_spare_mesh.remove_child(n)
 		n.queue_free()
-	_spare_mesh.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 2.05, 3.17))
+	_spare_mesh.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(back_doors.SPARE_X, 2.05, 3.17))
 	(_spare_mesh as MeshInstance3D).material_override = SpareWheel.rubber()
 	SpareWheel.add_rim(_spare_mesh, 1.0)
-	var spare := Build.interact_area(Vector3(0.9, 0.9, 0.5), Vector3(0, 2.10, 3.15), "", func(p):
+	var spare := Build.interact_area(Vector3(1.12, 0.9, 0.5), Vector3(back_doors.SPARE_X, 2.10, 3.15), "", func(p):
 		if _spare_ready():
 			tyre.take_spare(p)
 		elif _old_flat_ready():
-			tyre.take_old_flat(p), "SpareMount")
+			tyre.take_old_flat(p)
+		else:
+			back_doors.use(p), "SpareMount")
 	spare.set_meta("prompt_fn", func(_p) -> String:
 		if _old_flat_ready():
 			return "Take the old flat off the back"
-		return "Take the spare wheel" if _spare_ready() else "")
+		return "Take the spare wheel" if _spare_ready() else back_doors.word())
 	spare.set_meta("blocked_fn", func() -> String:
 		return "No spare on the back" if tyre_flat and not spare_available else "")
 	# back onto the empty mount: one not needed after all, or (puzzle #3) the
@@ -1087,6 +1031,8 @@ func _build_tyre_service() -> void:
 				Sfx.play3d("latch", _spare_mesh.global_position, -2.0)
 				refresh_tyre_visuals())
 	_body_root.add_child(spare)
+	back_doors.carry(spare, 1.0)
+	back_doors.carry(_spare_mesh, 1.0)
 
 	# the bare hubs, for when the wheel is off
 	for i in 2:
@@ -1248,7 +1194,8 @@ func on_seat_entered(p: PlayerRig, role: String) -> void:
 	p.ray.add_exception(self)
 	for c in _body_root.get_children():
 		if c is Area3D:
-			p.ray.add_exception(c)
+			if c != cabin.back_way:
+				p.ray.add_exception(c)
 
 
 func on_seat_exited(p: PlayerRig, role: String) -> void:
@@ -1421,6 +1368,7 @@ func _physics_process(delta: float) -> void:
 	blinkers.tick(delta)
 	gearbox.tick(delta)
 	tyre.tick(delta, speed)
+	back_doors.tick(delta)
 	_update_phone_charger()
 	_check_pedestrians(speed)
 	if attack != null:
@@ -2182,7 +2130,7 @@ func _check_pedestrians(speed: float) -> void:
 	var reach := 0.45 + speed * get_physics_process_delta_time() * 2.0
 	for node in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("naresh"):
 		var p := node as CharacterBody3D
-		if p == null or float(p.get("knocked_t")) > 0.0 or (p is PlayerRig and (p as PlayerRig).seat != null) \
+		if p == null or float(p.get("knocked_t")) > 0.0 or (p is PlayerRig and ((p as PlayerRig).seat != null or (p as PlayerRig).inside != null)) \
 				or (p is Naresh and (p as Naresh).state in [Naresh.State.SEATED, Naresh.State.TAKEN]):
 			continue
 		var local := inv * (p.global_position + Vector3.UP * 0.9)
