@@ -341,7 +341,7 @@ func _pose_avatar(delta: float) -> void:
 	if not copy:
 		v = Vector2(velocity.x, velocity.z).length()
 	var hold := 0
-	if ladder != null or map_open or plan_open or (held != null and held.two_handed):
+	if ladder != null or map_open or plan_open or towing != null or (held != null and held.two_handed):
 		hold = 2
 	elif held != null or phone_open:
 		hold = 1

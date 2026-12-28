@@ -165,6 +165,13 @@ func _physics_process(delta: float) -> void:
 		linear_damp = 0.4
 	# a turning wheel keeps itself upright
 	angular_velocity = axle * angular_velocity.dot(axle) + axle.cross(level.normalized()) * 8.0
+	if hills:
+		# it leans down the hill and so turns down it
+		var at := global_position
+		var fall := Vector3(Landscape.ground(at.x - 0.6, at.z) - Landscape.ground(at.x + 0.6, at.z), 0,
+			Landscape.ground(at.x, at.z - 0.6) - Landscape.ground(at.x, at.z + 0.6)) / 1.2
+		var ahead := Vector3(linear_velocity.x, 0, linear_velocity.z).normalized()
+		angular_velocity += Vector3.UP * clampf(ahead.cross(fall).y * 6.0, -1.6, 1.6)
 
 
 func _ready() -> void:

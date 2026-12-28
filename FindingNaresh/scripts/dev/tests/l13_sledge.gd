@@ -29,7 +29,7 @@ func run(t: PlayTest) -> void:
 	pt.boot.viewports[0].add_child(cam)
 	await pt.wait(1.5)
 	var want := OS.get_environment("PART")
-	for part: String in ["look", "ride", "heels", "brake", "bail", "two", "load", "wheel", "crash", "many", "fps", "film"]:
+	for part: String in ["look", "ride", "heels", "brake", "bail", "two", "load", "wheel", "crash", "many", "bank", "react", "fps", "film"]:
 		if (want == "" and part != "film") or part in want.split(","):
 			await _again()
 			pt.log_line("---- %s" % part)
@@ -372,14 +372,14 @@ func _crash() -> void:
 	# straight at a tree, and at the wall
 	var tree: Node3D = null
 	for n in y.get_children():
-		if n.name.begins_with("Tree") and n.position.z > -45 and n.position.z < 10 and absf(n.position.x) < 30:
+		if n.name.begins_with("Tree") and n.has_node("Trunk") and n.position.z > -45 and n.position.z < 10 and absf(n.position.x) < 30:
 			tree = n
 			break
 	for at: Vector3 in [tree.position, Vector3(4, 0, 60.6)]:
 		await _again()
 		await _sit_p1()
 		await _sit_p2()
-		var from := at - Vector3(0, 0, 8.0)
+		var from := at - Vector3(0, 0, 4.0)
 		s.put(Transform3D(Basis(Vector3.UP, PI), Vector3(from.x, SledgeYard.height(from.x, from.z) + 0.1, from.z)))
 		s.linear_velocity = Vector3(0, 0, 10.0)
 		s._was = s.linear_velocity
@@ -443,6 +443,92 @@ func _many() -> void:
 	pt.check(lost == 0, "20 varied runs, the sledge never left the world")
 	pt.check(stuck == 0, "nobody lay longer than 3 s")
 	pt.check(home >= 12, "most of them get down (%d)" % home)
+
+
+## The shovel: heap a ramp up on the run, ride over it; a steep one met square bursts and nobody is hurt.
+func _bank() -> void:
+	await pt.place_player(p, y.shovel.global_position + Vector3(-1.0, 0.05, 1.0), 0.0)
+	await pt.look_at_point(p, y.shovel.global_position)
+	await pt.wait(0.15)
+	pt.log_line("at the shovel: '%s'" % p.prompt_text)
+	await pt.tap(KEY_E)
+	pt.check(p.held == y.shovel, "P1 has the shovel")
+	for turned in [false, true]:
+		var z := -30.0
+		var spot := Vector3(SledgeYard.run_x(z), SledgeYard.height(SledgeYard.run_x(z), z), z)
+		var f := Vector3(SledgeYard.run_dx(z), 0, 1).normalized() * (-1.0 if turned else 1.0)
+		var stand := spot - f * 1.9
+		await pt.place_player(p, Vector3(stand.x, SledgeYard.height(stand.x, stand.z) + 0.1, stand.z), 0.0)
+		await pt.wait(0.5)
+		await pt.look_at_point(p, spot)
+		await pt.wait(0.1)
+		if not turned:
+			pt.log_line("the shovel over the snow: '%s'" % p.prompt_text)
+		await pt.hold_physics(KEY_E, 1.8)
+		var heaps := y.get_tree().get_nodes_in_group("snow_bank")
+		pt.check(heaps.size() == 1 and heaps[0].tall > 0.7, "holding E heaps the snow up")
+		if heaps.is_empty():
+			return
+		await _over(spot + Vector3(-5, 1.8, 2.5), spot + Vector3.UP * 0.4)
+		await pt.shot("l13_bank%d" % int(turned))
+		p.cam.current = true
+		await _sit_p2()
+		_set_going(9.0, Vector3(SledgeYard.run_x(-42), 0, -42))
+		await pt.place_player(p, stand + Vector3(7, 2, 0), 0.0)
+		var air := 0.0
+		for i in 150:
+			await pt.get_tree().physics_frame
+			air = maxf(air, s.air_t)
+		var left := y.get_tree().get_nodes_in_group("snow_bank").size()
+		pt.log_line("%s: %.2f s in the air, heaps left %d, %.1f m/s, rider %s" % ["from its steep side" if turned else "up the ramp", air, left, s.linear_velocity.length(), "on" if q in s.riders else "off"])
+		if turned:
+			pt.check(q in s.riders, "a heap met square: still sitting")
+		else:
+			pt.check(air > 0.3 and q in s.riders, "the heap is a ramp: it flies")
+		if q in s.riders:
+			await pt.pad_tap(JOY_BUTTON_X)
+			await pt.wait(1.4)
+		for h in y.get_tree().get_nodes_in_group("snow_bank"):
+			h.queue_free()
+		s.put(s.home)
+
+
+## What the hollow answers: the tree's snow, the crows, the shape in the snow, the snow on the head, the van.
+func _react() -> void:
+	var a := y.answers
+	var tree: Node3D = null
+	for t in a.trees:
+		if t.position.z > -45 and t.position.z < 12 and absf(t.position.x) < 30:
+			tree = t
+			break
+	await _sit_p1()
+	var from := tree.position - Vector3(0, 0, 4.0)
+	s.put(Transform3D(Basis(Vector3.UP, PI), Vector3(from.x, SledgeYard.height(from.x, from.z) + 0.1, from.z)))
+	s.linear_velocity = Vector3(0, 0, 10.0)
+	s._was = s.linear_velocity
+	await _over(tree.position + Vector3(-9, 4.0, -7.0), tree.position + Vector3.UP * 2.0)
+	await pt.wait(0.95)
+	await pt.shot("l13_tree_snow")
+	pt.check(not tree.get_node("SnowCap").visible and a.done["tree"] == 1, "a tree that is hit drops its snow")
+	pt.check(a.done["crows"] == 1, "the crows go up")
+	await pt.wait(1.1)
+	pt.check(a.done["hole"] >= 1 and a.done["head"] >= 1, "a shape in the snow (%d) and snow on the head (%d)" % [a.done["hole"], a.done["head"]])
+	await _over(p.global_position + Vector3(-2.2, 2.6, -2.6), p.global_position + Vector3.UP * 0.7)
+	await pt.shot("l13_shape")
+	p.cam.current = true
+	await pt.wait(7.0)
+	pt.check(a._heads.is_empty() and a.holes.size() >= 1, "the snow slid off by itself, the shape stays")
+	# the empty sledge into the van
+	var van: Camper = pt.boot.camper
+	var side := van.global_transform * Vector3(-4.5, 0, 0)
+	s.put(Transform3D(Basis.looking_at(van.global_basis.x, Vector3.UP), Vector3(side.x, SledgeYard.height(side.x, side.z) + 0.1, side.z)))
+	s.linear_velocity = -s.global_basis.z * 8.0
+	s._was = s.linear_velocity
+	var tilt := 0.0
+	for i in 70:
+		await pt.get_tree().physics_frame
+		tilt = maxf(tilt, rad_to_deg(van.global_basis.y.angle_to(Vector3.UP)))
+	pt.check(a.done["van"] == 1 and tilt > 0.8, "the empty sledge rocks the van (%.1f degrees)" % tilt)
 
 
 ## PART=film with ENGINE_ARGS="--write-movie <file>.avi --fixed-fps 30": left the rider's eyes, right from outside.

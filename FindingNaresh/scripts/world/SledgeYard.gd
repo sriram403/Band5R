@@ -25,10 +25,14 @@ static var _fall := PackedFloat32Array()      ## the hill's height every metre o
 
 var sledge: Sledge
 var wheel: SpareWheel
+var shovel: SnowShovel
+var answers: SnowAnswers
+var _pines: Array[Node3D] = []
 var boot: Node
 var _starts: Array[Transform3D] = []
 var _van_at := Transform3D()
 var _wheel_at := Transform3D()
+var _shovel_at := Transform3D()
 
 
 # --- the ground --------------------------------------------------------------------
@@ -107,7 +111,7 @@ static func height(x: float, z: float) -> float:
 		var bend := (run_dx(q.x + 1.0) - run_dx(q.x - 1.0)) * 0.5      # + = turning to +x, so its outside is at -x
 		var outside := clampf(signf(q.y) * bend * 14.0, 0.0, 1.0)
 		var floor_h := hill(q.x) - 0.35 + (1.0 + 1.0 * outside) * smoothstep(1.9, 6.2, d)
-		floor_h += 0.85 * smoothstep(-22.5, -16.6, q.x) * (1.0 - smoothstep(-16.2, -13.6, q.x)) * (1.0 - smoothstep(2.2, 4.4, d))
+		floor_h += 1.25 * smoothstep(-22.0, -16.4, q.x) * (1.0 - smoothstep(-16.2, -13.6, q.x)) * (1.0 - smoothstep(2.2, 4.4, d))
 		h = lerpf(h, floor_h, there * (1.0 - smoothstep(5.6, 10.5, d)))
 	return h
 
@@ -383,13 +387,19 @@ func _trees() -> void:
 			continue
 		var h := rng.randf_range(4.5, 9.0)
 		n.add_child(Build.cyl(0.16 + h * 0.012, h * 0.5, bark, Vector3(0, h * 0.25, 0), Vector3.ZERO, 8, "Trunk"))
+		n.set_meta("h", h)
+		_pines.append(n)
+		var cap := Node3D.new()          # its snow by itself: it can come down (fx/SnowAnswers.gd)
+		cap.name = "SnowCap"
+		n.add_child(cap)
 		for k in 3:
 			var kr := h * lerpf(0.22, 0.10, k / 2.0)
 			var y := h * (0.36 + 0.23 * k)
 			n.add_child(Build.cone(kr, h * 0.34, green, Vector3(0, y, 0), Vector3.ZERO, 9, "Bough"))
-			n.add_child(Build.cone(kr * 0.72, h * 0.23, snow, Vector3(0, y + h * 0.075, 0), Vector3.ZERO, 9, "Snow"))
+			cap.add_child(Build.cone(kr * 0.72, h * 0.23, snow, Vector3(0, y + h * 0.075, 0), Vector3.ZERO, 9, "Snow"))
 		n.add_child(_pillar(0.24 + h * 0.012, 3.0))
-		Build.join(n)
+		Build.join(cap)
+		Build.join(n, ["SnowCap"])
 
 
 func _pillar(r: float, h: float) -> StaticBody3D:
@@ -421,6 +431,11 @@ func _twigs() -> void:
 			var h := rng.randf_range(0.18, 0.6)
 			var b := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))).scaled_local(Vector3(1, h, 1))
 			xfs.append(Transform3D(b, _spot(p + Vector2(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.2, 0.2)), h * 0.42)))
+	# needles and bark blown onto the run itself: they show how fast you go
+	for i in 260:
+		var tz := rng.randf_range(-55, 30)
+		var w := Vector2(run_x(tz) + rng.randf_range(-3.6, 3.6), tz)
+		xfs.append(Transform3D(Basis.from_euler(Vector3(PI * 0.5, rng.randf() * TAU, 0)).scaled_local(Vector3(rng.randf_range(1.5, 4.0), rng.randf_range(0.06, 0.24), 0.6)), _spot(w, 0.02)))
 	var t := -47.0
 	while t < 20.0:
 		var bend := run_dx(t + 1.0) - run_dx(t - 1.0)
@@ -449,6 +464,10 @@ func _things(b: LevelBuilder) -> void:
 	add_child(sledge)
 	sledge.home = Transform3D(Basis(Vector3.UP, down), _spot(SLEDGE, 0.06))
 	sledge.transform = sledge.home
+	answers = SnowAnswers.new()
+	answers.name = "SnowAnswers"
+	add_child(answers)
+	answers.open.call_deferred(sledge, _pines)
 	wheel = SpareWheel.new()
 	wheel.name = "SpareWheel"
 	b.world.add_child(wheel)
@@ -456,6 +475,12 @@ func _things(b: LevelBuilder) -> void:
 	_wheel_at.basis = Basis.from_euler(Vector3(PI * 0.5, 0, 0))
 	_wheel_at.origin.y -= 0.28
 	wheel.transform = _wheel_at
+	shovel = SnowShovel.new()
+	shovel.name = "SnowShovel"
+	b.world.add_child(shovel)
+	_shovel_at = Transform3D(Basis(Vector3.UP, 0.7), _spot(Vector2(3.4, -61.4), 0.08))
+	shovel.transform = _shovel_at
+	SnowShovel.works_on(get_node("Terrain"), self)
 	_van_at = Transform3D(Basis.looking_at(Vector3(1, 0, 0.16).normalized(), Vector3.UP), _spot(VAN, 0.8))
 	b.camper_spawn = _van_at
 	b.poi["camper_spawn"] = _van_at.origin
@@ -483,6 +508,10 @@ func put_back() -> void:
 	sledge.put_home()
 	wheel.put_back(_wheel_at)
 	wheel._roll_t = -1.0
+	answers.put_back()
+	shovel.put_back(_shovel_at)
+	for n in get_tree().get_nodes_in_group("snow_bank"):
+		n.queue_free()
 	sledge._weigh()
 	var van: Camper = boot.camper
 	van.global_transform = _van_at

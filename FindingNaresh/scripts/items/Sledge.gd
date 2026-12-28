@@ -8,7 +8,7 @@ extends SnowSlider
 ## front one and the back one both have heels: together they turn harder, against each other they brake. E or jump
 ## gets you off at any speed. Behind the seats a wheel can be tied on.
 
-const SEATS := [Vector3(0, 0.30, -0.16), Vector3(0, 0.30, 0.42)]
+const SEATS := [Vector3(0, 0.30, -0.16), Vector3(0, 0.38, 0.54)]
 const HEEL := 165.0                  ## N one dragged heel brakes
 const BOTH := 230.0                  ## N more with both
 const TURN := [1.0, 0.6]             ## how much the front and the back heels turn it
@@ -286,6 +286,8 @@ func mount(p: PlayerRig) -> bool:
 		keep += -global_basis.z * 1.2         # sat down in a hurry
 	p.set_seat_body(true, _seat[k].global_transform)
 	p.pitch = -0.16
+	if k == 1:
+		p.eye_height += 0.36              # he sits up behind, to see over the hat
 	_fov[k] = p.base_fov
 	_weigh()
 	linear_velocity = keep
@@ -345,6 +347,13 @@ func _crash(lost: float, was: Vector3) -> void:
 		return
 	Sfx.play3d("hit_metal_heavy", global_position, clampf(-8.0 + lost, -8.0, 4.0))
 	_puff(global_position + Vector3.UP * 0.4, 1.4)
+	for b: SnowBank in get_tree().get_nodes_in_group("snow_bank"):
+		if b.global_position.distance_to(global_position) < 3.2:
+			# heaped snow gives way: through it, white all over, still sitting
+			b.burst(_puff)
+			linear_velocity = was * 0.6
+			_was = linear_velocity
+			return
 	var i := 0
 	for p: PlayerRig in riders.duplicate():
 		if p == null:
