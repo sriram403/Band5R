@@ -22,6 +22,7 @@ const WHITE := Color(0.90, 0.90, 0.92)
 const COAL := Color(0.17, 0.17, 0.19)
 const RED := Color(0.80, 0.07, 0.06)
 const WALL_H := 6.2
+const HOME_FUEL := 10.0             ## L left in the drum: half a can. A full one is found at a fuel station (List 13 no. 7)
 
 
 func _ready() -> void:
@@ -531,8 +532,8 @@ func _chair(at: Vector3, yaw: float) -> void:
 		c.add_child(Build.box(Vector3(0.33, 0.08, 0.025), m, Vector3(0, y, 0.185), Vector3.ZERO, "Slat"))
 
 
-## A bedroom with the desk under the back window: the map and the journal lie
-## open in the light of the one red lamp in the house.
+## A bedroom with the desk under the back window. The lamp on it is dark grey and out: nothing points at the map and the
+## journal, they are to be known for what they are (List 13 no. 23).
 func _upstairs() -> void:
 	var f := UP - 0.005                # the floor's top
 	var mid := Color(0.52, 0.52, 0.56)
@@ -547,9 +548,8 @@ func _upstairs() -> void:
 	# the lamp: foot, stem and a shade that throws its light down on the papers
 	_decor.add_child(Build.cyl(0.09, 0.03, _mat(COAL), Vector3(-3.4, top + 0.015, -3.7), Vector3.ZERO, 16, "LampFoot"))
 	_decor.add_child(Build.cyl(0.012, 0.36, _mat(COAL), Vector3(-3.4, top + 0.2, -3.7), Vector3.ZERO, 8, "LampStem"))
-	_decor.add_child(Build.cone(0.17, 0.18, ToonMat.make(RED, 0.0, 0.9, Color(0.35, 0.02, 0.02)), Vector3(-3.4, top + 0.45, -3.66), Vector3.ZERO, 20, "DeskLampShade"))
-	_decor.add_child(Build.sphere(0.045, ToonMat.make(Color(1, 0.95, 0.85), 0.0, 0.9, Color(1, 0.9, 0.7)), Vector3(-3.4, top + 0.35, -3.66), Vector3.ONE, "Bulb"))
-	_lamp(Vector3(-3.4, top + 0.42, -3.3), 1.5, 4.5)
+	_decor.add_child(Build.cone(0.17, 0.18, _mat(COAL), Vector3(-3.4, top + 0.45, -3.66), Vector3.ZERO, 20, "DeskLampShade"))
+	_decor.add_child(Build.sphere(0.045, _mat(Color(0.90, 0.90, 0.88)), Vector3(-3.4, top + 0.35, -3.66), Vector3.ONE, "Bulb"))
 	# a shelf of books, a wardrobe, the bed under the front window and a suitcase
 	_block(Vector3(0.3, 1.5, 0.9), Vector3(-4.8, f + 0.75, -1.75), mid, true, Vector3.ZERO, "BookCase")
 	for r in 3:
@@ -575,21 +575,14 @@ func _upstairs() -> void:
 	_decor.add_child(Build.cyl(0.012, 0.20, _mat(COAL), Vector3(2.98, f + 0.57, 3.38), Vector3.ZERO, 8, "BedsideStem"))
 	_decor.add_child(shade(0.12, 0.16, Vector3(2.98, f + 0.72, 3.38)))
 	_lamp(Vector3(2.98, f + 0.90, 3.3), 0.7, 2.6)
-	# --- the paper map, unfolded: the pencilled ring round the windmill in red
+	# --- the road map, half unfolded (DeskPapers.gd)
 	var map_on_desk := Node3D.new()
 	map_on_desk.name = "PaperMapOnDesk"
 	map_on_desk.position = Vector3(-3.88, top + 0.006, -3.4)
 	map_on_desk.rotation_degrees.y = 5.0
 	add_child(map_on_desk)
-	map_on_desk.add_child(Build.box(Vector3(0.72, 0.008, 0.52), _mat(paper), Vector3.ZERO, Vector3.ZERO, "Sheet"))
-	for x in [-0.18, 0.0, 0.18]:
-		map_on_desk.add_child(Build.box(Vector3(0.004, 0.003, 0.52), _mat(Color(0.6, 0.6, 0.62)), Vector3(x, 0.005, 0), Vector3.ZERO, "Fold"))
-	for row in [[-0.2, 0.1, 0.3, 24.0], [0.03, -0.01, 0.28, 34.0], [0.2, -0.12, 0.2, 5.0]]:
-		map_on_desk.add_child(Build.box(Vector3(row[2], 0.004, 0.012), _mat(COAL), Vector3(row[0], 0.006, row[1]), Vector3(0, row[3], 0), "Road"))
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.05
-	ring.outer_radius = 0.064
-	map_on_desk.add_child(Build.node(ring, _mat(RED), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3(0.17, 0.006, -0.12)), "Ring"))
+	DeskPapers.map(map_on_desk)
+	DeskPapers.left_behind(_decor, top)
 	# the one paper map (puzzle #2): taken from here, then always in someone's pocket
 	var desk := Build.interact_area(Vector3(0.8, 0.3, 0.7), Vector3(-3.88, top + 0.13, -3.38),
 		"Take the paper map", func(p):
@@ -607,18 +600,13 @@ func _upstairs() -> void:
 		map_on_desk.visible = ms == null or ms.holder == -1 or (Plant.on("map_desk_too") and ms.holder < 0)
 		return "Take the paper map" if map_on_desk.visible else "")
 	add_child(desk)
-	# --- the journal, open at the last page written, a red ribbon in it
+	# --- the journal, shut on its pen
 	var book := Node3D.new()
 	book.name = "HouseJournal"
 	book.position = Vector3(-2.9, top, -3.36)
 	book.rotation_degrees.y = -9.0
 	add_child(book)
-	book.add_child(Build.box(Vector3(0.46, 0.012, 0.32), _mat(COAL), Vector3(0, 0.006, 0), Vector3.ZERO, "Cover"))
-	for sx in [-1.0, 1.0]:
-		book.add_child(Build.box(Vector3(0.21, 0.022, 0.29), _mat(paper), Vector3(sx * 0.108, 0.025, 0), Vector3(0, 0, sx * -3.0), "Page"))
-		for k in 6:
-			book.add_child(Build.box(Vector3(0.15 - 0.03 * (k % 3), 0.003, 0.005), _mat(mid), Vector3(sx * 0.108, 0.037, -0.1 + 0.038 * k), Vector3(0, 0, sx * -3.0), "Line"))
-	book.add_child(Build.box(Vector3(0.014, 0.004, 0.4), _mat(RED), Vector3(0.0, 0.034, 0.04), Vector3.ZERO, "Ribbon"))
+	DeskPapers.journal(book)
 	add_child(Build.interact_area(Vector3(0.6, 0.3, 0.7), Vector3(-2.88, top + 0.13, -3.38),
 		"Take the travel journal", func(p):
 			if journal_taken:
