@@ -1505,7 +1505,10 @@ func t_l5_start() -> void:
 func t_look() -> void:
 	boot.show_title()
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Play together online", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Play together online / Load game / Settings / Controls / Quit")
+	check(boot._menu_items() == ["New game", "Play together", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Play together / Load game / Settings / Controls / Quit")
+	boot.menu_sel = 1
+	boot._menu_accept()
+	check(boot.menu == "together" and boot._menu_items() == ["Local co-op", "Online", "Back"], "Play together asks: local co-op or online (the user, 2026-12-28)")
 	boot.menu_sel = 1
 	boot._menu_accept()
 	check(boot.menu == "online" and boot._menu_items().size() == 4 and boot._menu_items()[0] == "Host a game" and boot._menu_items()[1] == "Join a friend" and boot._menu_items()[3] == "Back", "Play online opens Host / Join / Controls / Back")
@@ -1516,7 +1519,9 @@ func t_look() -> void:
 	boot._menu_accept()
 	check(NetCoop.saved_controls() == ctl0, "and back")
 	boot._menu_back()
-	check(boot.menu == "title" and boot._menu_items()[boot.menu_sel] == "Play together online", "Back returns to the title menu on Play online")
+	check(boot.menu == "together" and boot._menu_items()[boot.menu_sel] == "Online", "Back returns to Play together, on Online")
+	boot._menu_back()
+	check(boot.menu == "title" and boot._menu_items()[boot.menu_sel] == "Play together", "and Back again to the title, on Play together")
 	await shot("title")
 	boot._begin(true)
 	await tap(KEY_ESCAPE)
