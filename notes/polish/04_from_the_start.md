@@ -221,3 +221,45 @@ Decided: the head-butt is taught at the windmill puzzle, not early at home.
 - Something that makes P2 enjoy the waiting time.
 - Controls swappable like It Takes Two: either side of the screen with keyboard, pad or the PXN wheel; "don't fix the P1 for keyboard or joystick and p2 for joystick or keyboard, that should be customizable".
 - First "we'll discuss this" for the phone and the split view, then "work on everything": built with my picks, theirs to change after playing.
+
+## List 13, 2026-12-28, about 15.10, after playing home to P2's house (the user's words, sorted, close to verbatim)
+STATE: written down, nothing built. Rule: the traffic parts are developed in the traffic gym first.
+
+**Menu**
+1. The control screen and settings look bad: make them good and professional. Scrolling changes the settings' values: it must not.
+2. The menu says "play together", not "play together online". Inside it: a choice of online or local co-op.
+
+**P1's home and garage**
+3. The van's right tyre is off at the start. P1's first task: put it on. All tools on the desk; garage cleaned up, professional.
+4. Teach it visually first, not through UI or text; "you have to teach them visually as well as text".
+5. Then teach where tools go: open the van's back door, everything is kept inside, not outside. Label everything: fuel, coolant, brakes, torch, tape.
+6. Players can go in at the back, walk about inside while driving, take the short way to the driver's seat.
+7. Less fuel: an empty or half can at home. Full fuel only at really abandoned places, fuel stations and the like.
+8. At home they learn every van thing: tyre and puncture, tape for repairs, fuel, coolant. The van starts under a tarp (make it look professional); take it off, open the bonnet, work on the parts.
+9. Brakes on hold: they only get stored. At most four "bricks" [brake discs?]. The disc is hard to see: make it easy to see and pick up.
+10. A door should open while holding the tape as well. Carried things get blocked by doors when you move a certain way: solve.
+    KEEP: a heavy brake disc breaks the window ("those kind of things which are sandbox ... really cool").
+
+**Traffic (in the gym first)**
+11. One quick, easier traffic puzzle right as P1 leaves home for the main road.
+12. Drivers ask for help a second or two after you arrive; it must always be clear that you are stuck and must do something.
+13. A tutorial goal may be shown there: get in front of the vehicle in the junction.
+14. The text bubbles are hard to see: make them pop.
+15. Whom to move is unclear, as some characters (arrogant) don't move. The one on his phone is unclear: show the phone clearly, a bubble like "oh my god, he is on his phone again", make it clear you must distract him. "I think we have to remove the phone one for [this one?]"
+16. The easy one makes no sense: the truck wanted to go the wrong way. Whoever is in a wrong lane moves when told; if there is no way to the right side, work out how.
+17. P1 alone gets one jam at home and one a few blocks after the fuel station. Not three.
+18. Driving fast uses more fuel than driving slowly.
+
+**The nails and the puncture**
+19. Now players think they must avoid it and lose time, and the drivers go away: it looks like a jam to clear. Instead: normal driving at any speed, then an accident happens right in front, a second before; nails, no way to avoid them.
+20. Show clearly that most traffic can be driven round: a bubble like "I'm not doing this again", not negative.
+21. Make it clear which tyre is flat. The van pulls gradually to that side; steering still works both ways.
+
+**P2's home**
+22. More for P2 to do while P1 drives: once they have the torch, a cave behind the house with a few things useful for the trip (we work out what).
+23. The map on the desk does not look like a map; map and journal clear to take, by environmental storytelling, no light on them.
+24. The snowball place is unclear and not professional: the player builds it for himself, plays with it, throws at oncoming traffic.
+25. Idea: only P2 learns the tyre change, then helps P1 when it goes flat before P2's house. How to teach it without a van? "I think this one should make more sense."
+26. The road at both houses blends into the ground: make it much clearer.
+27. The slope at P2's is there to teach the handbrake, but you can leave the van on the road. The van must come up to the house; both carry something to it.
+28. More to do in the sandbox. Throwing is not fun: delay, hard to hit. Make it fun.
