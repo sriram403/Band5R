@@ -181,7 +181,11 @@ func _home() -> void:
 	await pt.wait(2.0)
 	pt.key(KEY_S, false)
 	pt.camper().set_parking_brake(true)
-	await pt.wait(1.0)
+	for i in 50:                  # nobody gets out while she rolls
+		if pt.camper().linear_velocity.length() < 0.2:
+			break
+		await pt.wait(0.1)
+	await pt.wait(0.4)
 	await pt.tap(KEY_E)
 	await pt.wait(0.8)
 	pt.check(p.seat == null, "out of the van")
@@ -208,7 +212,7 @@ func _home() -> void:
 	pt.check(j.signs == signs + 1 and h.order == JunctionJam.BACK, "one wave and he backs up: '%s'" % CarBubble.read(h))
 	await pt.wait(0.5)
 	await pt.shot(tag + "_7_backs")
-	await pt.place_player(p, j.spot(KnotGate.GATE_X + 3.8, -9.5) + Vector3.UP * 0.5, 0.0)
+	await pt.place_player(p, j.spot(KnotGate.GATE_X + 3.8, -9.5) + Vector3.UP * 3.0, 0.0)
 	await pt.look_at_point(p, j.spot(KnotGate.GATE_X - 4.0, 0.0) + Vector3.UP)
 	await pt.wait(2.2)
 	await pt.shot(tag + "_8_behind_truck")
@@ -229,7 +233,7 @@ func _home() -> void:
 	await _before(e)
 	await _sign(true)
 	pt.check(e.order == JunctionJam.BACK, "the estate backs up as well when told: '%s'" % CarBubble.read(e))
-	await pt.place_player(p, j.spot(KnotGate.GATE_X, -9.5) + Vector3.UP * 0.5, 0.0)
+	await pt.place_player(p, j.spot(KnotGate.GATE_X, -9.5) + Vector3.UP * 3.0, 0.0)
 	await _free(j)
 	pt.check(j.signs == 1, "that counts too, one sign")
 
