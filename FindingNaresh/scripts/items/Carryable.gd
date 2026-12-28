@@ -11,6 +11,7 @@ extends RigidBody3D
 
 const LAYER := 16                ## physics layer for carryables
 const SNAG_DISTANCE := 2.4       ## m; further than this from the hold point and the item is let go
+const COMING_S := 0.7            ## s a thing just taken has to come to the hand: the reach is longer than SNAG_DISTANCE
 const SNAG_DISTANCE_COOP := 3.2  ## m; wider margin when two players carry a heavy item through doorways (#10)
 
 @export var item_name := "item"
@@ -28,8 +29,19 @@ var _safe_t := 0.0
 var small := false
 var in_hand := Vector3(0.15, -0.14, -0.50)   ## where, in the eyes' frame
 const DRAWN := 256               ## layer: floors drawn a few cm over the real ground, solid for small things only
+const ON_PUDDLE := 0.065         ## m the shape of a small thing in a puddle reaches lower: it lies on the puddle
+const SUNK := 0.4                ## m under the river: out of reach from the bank
+const SUNK_SEA := 0.9            ## m under the sea, which people wade into
 const PUT_CLEAR := 0.6           ## s a small thing put down falls past its holder's body
+## Things the way on hangs on: thrown on a roof or a ledge, they turn up again where the thrower stood (List 12).
+const NEEDED := ["tape", "coolant", "fuel_can", "batteries", "jack", "wheel_brace", "spare_wheel", "van_wheel", "brake_kit", "flare_gun"]
+const LOST_S := 5.0              ## s it lies out of reach before it may come back
+var stood := Transform3D()       ## where whoever held it last stood on their feet
+var _lost_t := 0.0
+var _asked_at := Vector3.INF     ## the resting place _reached was worked out for
+var _reached := true
 var _above := false              ## it was over the ground a tick ago (not in a tunnel)
+var _coming := 0.0               ## s left of COMING_S
 var _lift := 0.0                 ## m the drawn road stands over the ground here
 var _v_last := 0.0               ## m/s one tick ago, and ...
 var _v_in := 0.0                 ## ... the faster of the last two ticks: how hard a contact really was
@@ -101,6 +113,7 @@ func grab(p) -> void:
 	elif freeze:
 		freeze = false    # set out in place (e.g. in a drawer) until picked up
 	holders.append(p)
+	_coming = 0.0 if Plant.on("snag_at_once") else COMING_S
 	add_collision_exception_with(p)
 	sleeping = false
 	if small:
@@ -133,10 +146,34 @@ func _solid() -> void:
 func _find_lift() -> void:
 	var at := global_position
 	var lift := 0.0
-	if at.y - Landscape.ground(at.x, at.z) < 0.35:      # on the ground, not on the van's floor
+	var high := at.y - Landscape.ground(at.x, at.z)
+	var on := _lift >= ON_PUDDLE      # raised already: it stays so a little higher up, or it would go up and down at the limit
+	if high < (0.45 if on else 0.35):      # on the ground, not on the van's floor
 		var d := Landscape.road_distance(at.x, at.z)
 		lift = 0.065 if d < Landscape.ROAD_HALF + 0.2 else (0.03 if d < Landscape.ROAD_HALF + Landscape.SHOULDER else 0.0)
+		if lift < ON_PUDDLE and (on or high < 0.25) and _in_puddle(at):
+			if not on:                       # raised with its shape, or that would reach through the thin ground
+				global_position.y += ON_PUDDLE - _lift
+				reset_physics_interpolation()
+				sleeping = false
+			lift = ON_PUDDLE
 	_stand_on(lift)
+
+
+## Under a leaking van the puddle is drawn 5.8 cm over the ground, as high as a roll of tape: off the road it lay under
+## it (List 12). Also when the puddle grows round a thing that lies there already.
+func _in_puddle(at: Vector3) -> bool:
+	var van := get_tree().get_first_node_in_group("camper")
+	var damage := van.get_node_or_null("VanDamage") if van != null else null
+	if damage == null or Plant.on("puddle_buries"):
+		return false
+	var spots: MultiMesh = damage.get("_spots")
+	for i in spots.instance_count:
+		var xf := spots.get_instance_transform(i)
+		var to := at - xf.origin
+		if absf(to.y) < 0.5 and Vector2(to.x, to.z).length() < xf.basis.x.length() + 0.08:
+			return true
+	return false
 
 
 ## The ground is a skin without thickness, and a roll of tape is 5 cm: whatever just went through it is
@@ -259,7 +296,8 @@ func _physics_process(delta: float) -> void:
 
 	var to := target - global_position
 	var snag_lim := SNAG_DISTANCE_COOP if (two_handed and holders.size() >= 2) else SNAG_DISTANCE
-	if to.length() > snag_lim:
+	_coming -= delta
+	if to.length() > (snag_lim if _coming <= 0.0 else maxf(snag_lim, PlayerRig.INTERACT_RANGE + 0.8)):
 		# snagged on something, or the holder walked off: let go
 		print("[carry] %s snagged %.1f m from the hold point %s at %s (holder at %s); touching %s" % [item_name, to.length(), target, global_position,
 			(holders[0] as Node3D).global_position, str(get_colliding_bodies().map(func(b): return b.name))])
@@ -390,18 +428,211 @@ func _safety_net(delta: float) -> void:
 	_safe_t -= delta
 	if _safe_t <= 0.0:
 		_safe_t = 0.5
-		if linear_velocity.length() < 0.5 and holders.is_empty():
+		if not holders.is_empty():
+			_safe_with(holders[0])
+		elif _sunk(global_position):
+			# where nobody can fetch it: washed up where it was last on dry land, when nobody sees it go or come
+			if _last_safe == Transform3D():
+				_last_safe = _dry_bank()     # never lay on land yet, or an old save
+			if not freeze and _last_safe != Transform3D() and not Plant.on("water_keeps") and _unseen(global_position) and _unseen(_last_safe.origin):
+				print("[carry] %s washed up at %s" % [item_name, _last_safe.origin])
+				_to_safe()
+		elif linear_velocity.length() < 0.5:
+			if small and not freeze and _lift < ON_PUDDLE and _in_puddle(global_position):
+				_find_lift()         # a puddle has grown round it
 			var g := Landscape.ground(global_position.x, global_position.z)
-			if global_position.y > g - 0.5:
+			# lying on something, not hanging at the top of a throw; and not over water, where the rescue would drop it in
+			var rests := sleeping or freeze or get_contact_count() > 0
+			if _lost_up_there():
+				_fetch_down()
+			elif global_position.y > g - 0.5 and ((rests and not _over_water(global_position)) or Plant.on("safe_in_air")):
 				_last_safe = global_transform
 	var ground := Landscape.ground(global_position.x, global_position.z)
 	if global_position.y < ground - 3.0 and _last_safe != Transform3D():
 		for p in holders.duplicate():
 			p.drop_held()
-		global_transform = _last_safe.translated(Vector3.UP * 0.4)
-		linear_velocity = Vector3.ZERO
-		angular_velocity = Vector3.ZERO
-		reset_physics_interpolation()
+		_to_safe()
+
+
+## It lies where nobody gets at it, neither from the ground nor from where it was thrown.
+func _lost_up_there() -> bool:
+	if freeze or stood == Transform3D() or not kind in NEEDED or Plant.on("roof_keeps"):
+		_lost_t = 0.0
+		return false
+	if _asked_at.distance_to(global_position) > 0.15:
+		_asked_at = global_position
+		_reached = _within_reach()
+		_lost_t = 0.0
+	return not _reached
+
+
+## Where it comes back: the thrower's place; beside the van if it rode along on its roof or that place is far behind.
+## Transform3D() while the van rolls.
+func _way_down() -> Transform3D:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or Plant.on("roof_far"):
+		return stood
+	var l := van.global_transform.affine_inverse() * global_position
+	if not (absf(l.x) < 1.3 and absf(l.z) < 3.1) and stood.origin.distance_to(global_position) <= 30.0:
+		return stood
+	if van.linear_velocity.length() > 0.5:
+		return Transform3D()
+	var at := van.exit_transform_for("passenger")
+	return at if _unseen(at.origin) else van.exit_transform_for("driver")
+
+
+## After a while, when nobody sees it go or come and nobody is up there with it.
+func _fetch_down() -> void:
+	_lost_t += 0.5
+	if _lost_t < LOST_S or not _unseen(global_position):
+		return
+	var back := _way_down()
+	if back == Transform3D() or not _unseen(back.origin):
+		return
+	for n in get_tree().get_nodes_in_group("player"):
+		var to := (n as Node3D).global_position - global_position
+		if absf(to.y) < 2.5 and to.y + global_position.y > back.origin.y + 1.5 and Vector2(to.x, to.z).length() < 15.0:
+			return
+	_asked_at = Vector3.INF          # worked out afresh: the van it lay behind may have gone
+	if not _lost_up_there() or not _free_at(back.origin + Vector3.UP * 0.6, 0.25):
+		return
+	print("[carry] %s out of reach at %s: back at %s" % [item_name, global_position, back.origin])
+	_last_safe = back
+	_to_safe()
+
+
+func _free_at(at: Vector3, r: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = r
+	q.shape = ball
+	q.transform.origin = at
+	q.collision_mask = 1 | 8
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Somebody standing or crouched on the ground round it, or on the floor its last holder stood on, sees it within arm's
+## length (PlayerRig's ray).
+func _within_reach() -> bool:
+	var space := get_world_3d().direct_space_state
+	var mid := global_position
+	for c in get_children():
+		if c is CollisionShape3D:
+			mid = (c as CollisionShape3D).global_position
+			break
+	for r: float in [1.2, 0.7, 2.0, 2.7]:
+		for k in 10:
+			var at := mid + Vector3(0, 0, r).rotated(Vector3.UP, k * TAU / 10.0)
+			for level: float in [Landscape.ground(at.x, at.z), stood.origin.y]:
+				if absf(level - mid.y) > 5.0:
+					continue
+				var down := PhysicsRayQueryParameters3D.create(Vector3(at.x, level + 0.6, at.z), Vector3(at.x, level - 0.8, at.z), 1)
+				var floor_hit := space.intersect_ray(down)
+				if floor_hit.is_empty():
+					continue
+				var feet: Vector3 = floor_hit["position"]
+				if not _free_at(feet + Vector3.UP * 0.9, 0.3):
+					continue
+				for eye: float in [PlayerRig.STAND_HEIGHT - 0.16, 0.9]:
+					var from := feet + Vector3.UP * eye
+					var q := PhysicsRayQueryParameters3D.create(from, from + (mid - from).normalized() * PlayerRig.INTERACT_RANGE, 1 | 8 | LAYER)
+					if space.intersect_ray(q).get("collider") is Carryable:
+						return true
+	return false
+
+
+func _to_safe() -> void:
+	global_transform = Transform3D(_last_safe.basis, _beside_people(_last_safe.origin) + Vector3.UP * 0.4)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_above = false
+	sleeping = false
+	reset_physics_interpolation()
+
+
+## Whoever dropped it may still stand there: put into their body it was shot out, 6 m off. Next to their feet instead,
+## in front of them first.
+func _beside_people(at: Vector3) -> Vector3:
+	if Plant.on("safe_in_body"):
+		return at
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null or p.seat != null or absf(p.global_position.y - at.y) > 2.0 \
+				or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > 0.75:
+			continue
+		for k: int in [0, 1, -1, 2, -2, 3, -3, 4]:
+			var to := p.global_position + Vector3(0, 0, -1.0).rotated(Vector3.UP, p.yaw + k * TAU / 8.0)
+			var q := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.9, to + Vector3.DOWN * 0.8, 1)
+			var hit := get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty() and _free_at(hit["position"] + Vector3.UP * 0.4, 0.25) and not _over_water(to):
+				return hit["position"]
+	return at
+
+
+## In the hands, the safe place is where the holder stands: a thing lost after a long carry went back to where it first
+## lay, kilometres off.
+func _safe_with(p: Node) -> void:
+	if not p is PlayerRig or not (p as PlayerRig).is_on_floor() or p.seat != null or p.swimming or _sunk(p.global_position):
+		return
+	stood = Transform3D(Basis(Vector3.UP, p.yaw), p.global_position)      # a deck over water too: what lies there is in reach
+	if not _over_water(p.global_position) and not Plant.on("safe_far"):
+		_last_safe = stood
+
+
+## Deep in the sea, or in the river, where whoever goes in only swims for the bank.
+static func _sunk(at: Vector3) -> bool:
+	if at.y < Landscape.SEA_Y - SUNK_SEA and Landscape.coast_inland(at.x, at.z) < 0.0:
+		return true
+	return at.y < _river_y(at) - SUNK
+
+
+## The river's surface here, -INF beside it.
+static func _river_y(at: Vector3) -> float:
+	if Landscape.river == null or Landscape.river_distance(at.x, at.z) > Landscape.RIVER_HALF + 3.0:
+		return -INF
+	var i := int(Landscape.river.nearest(at.x, at.z)["index"])
+	return Landscape.river_water_level(i) if i >= 0 else -INF
+
+
+## The ground here is under water, however high above it `at` is.
+static func _over_water(at: Vector3) -> bool:
+	var g := Landscape.ground(at.x, at.z)
+	return g < _river_y(at) or (g < Landscape.SEA_Y and Landscape.coast_inland(at.x, at.z) < 0.0)
+
+
+## The nearest dry ground; by the broken bridge the bank a swimmer climbs out on, the van's side.
+func _dry_bank() -> Transform3D:
+	var at := global_position
+	var ramp := get_tree().get_first_node_in_group("ramp_jump") as RampJump
+	if ramp != null and ramp.water_y > -1e8 and at.distance_to(ramp.global_position) < 45.0:
+		return Transform3D(Basis(), ramp.far_bank if ramp.jumped else ramp.near_bank)
+	for r in range(1, 80):
+		for k in 16:
+			var p := at + Vector3(0, 0, r).rotated(Vector3.UP, k * TAU / 16.0)
+			p.y = Landscape.ground(p.x, p.z)
+			if not _over_water(p) and p.y > maxf(_river_y(at), Landscape.SEA_Y if _river_y(at) == -INF else -INF) + 0.2:
+				return Transform3D(Basis(), p)
+	return Transform3D()
+
+
+## After a load: the safe place it was saved with. A save from before has none: where it lies, or, if that is under
+## water, the nearest bank (worked out when it is needed).
+func load_safe(saved: Transform3D) -> void:
+	_last_safe = saved
+	if saved == Transform3D() and not _over_water(global_position):
+		_last_safe = global_transform
+
+
+## Neither player is near this place or has it on their screen.
+func _unseen(at: Vector3) -> bool:
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null:
+			continue
+		var to := at - p.head.global_position
+		if to.length() < 3.0 or (to.length() < 120.0 and (-p.head.global_basis.z).angle_to(to) < deg_to_rad(65.0)):
+			return false
+	return true
 
 
 # --- storage -------------------------------------------------------------------

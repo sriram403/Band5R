@@ -1,5 +1,6 @@
 extends RefCounted
 ## The user's own save of 2026-12-25, 19.26 (a copy: R6_SAVE): where they stand, and cars that wait for their side road.
+## Start it with R6_SAVE=<full path of a copy of a save file> before tools/run_test.sh.
 ## A car may stand before its turning for a gap, but not because the dark road below is "full". And the pause page.
 
 
@@ -7,7 +8,12 @@ func run(pt: PlayTest) -> void:
 	var boot := pt.boot
 	var tr: Traffic = boot.builder.traffic
 	tr.flow = true
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("R6_SAVE")))
+	var from := OS.get_environment("R6_SAVE")
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(from)) if from != "" and FileAccess.file_exists(from) else null
+	pt.check(read is Dictionary, "R6_SAVE names a save file ('%s')" % from)
+	if not read is Dictionary:
+		return
+	var d: Dictionary = read
 	SaveGame.apply(boot, d)
 	for e in tr.entries:
 		(e["car"] as TrafficCar).set_active(true)

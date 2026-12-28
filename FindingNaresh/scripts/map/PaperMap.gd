@@ -35,6 +35,7 @@ var looking := false                  ## over the partner's shoulder: nothing ca
 var grabbed := false                  ## the paper is held: the pencil takes it along
 var drag_px := 0.0                    ## how far it was dragged since it was grabbed
 var in_hands_of: PaperMap = null      ## this one is the sheet in somebody's hands, copying their view
+var _copied := []                     ## what that sheet showed when it was copied last
 var placed_labels: Array[Rect2] = []  ## the names drawn last (tests)
 var _font: Font
 var _sheet: ColorRect
@@ -43,7 +44,7 @@ var _mat: ShaderMaterial
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)      # the anchors alone keep the size it has: none, for the sheet in the hands
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_font = ThemeDB.fallback_font
@@ -85,8 +86,11 @@ func _on_shown() -> void:
 func _process(delta: float) -> void:
 	if in_hands_of != null:
 		var o := in_hands_of
-		if Vector3(view_center.x, view_center.y, shown_zoom) != Vector3(o.view_center.x, o.view_center.y, o.shown_zoom) or cursor != o.cursor:
+		var now := [o.view_center, o.shown_zoom, o.cursor, size]
+		if now != _copied and size.y >= 1.0:
+			_copied = now
 			copy_view(o)
+			_keep_on_paper()                # the holder's sheet may be wider than this one: their pencil stays on it
 			queue_redraw()
 		return
 	if not is_visible_in_tree():
@@ -105,26 +109,36 @@ func _process(delta: float) -> void:
 
 ## The pencil inside the sheet's edge, then the view inside the paper.
 func _keep_on_paper() -> void:
-	var half := 0.5 / shown_zoom
-	var room := Vector2.ONE * half * (1.0 - 2.0 * EDGE)
+	var half := _half()
+	var room := half * (1.0 - 2.0 * EDGE)
 	view_center = view_center.clamp(cursor - room, cursor + room)
-	view_center = view_center.clamp(Vector2(half, half), Vector2(1.0 - half, 1.0 - half))
+	view_center = view_center.clamp(half, Vector2.ONE - half)
 
 
 # --- geometry ------------------------------------------------------------------
 
-## The paper's rectangle inside this control (square, centred, on whole pixels).
+## The paper's rectangle inside this control (centred, on whole pixels): square, but in a low, wide view (one player
+## above the other) it is opened wider as you zoom in, never wider than the paper.
 func paper_rect() -> Rect2:
 	if in_hands_of != null:
 		return Rect2(Vector2.ZERO, size)
 	var s := floorf(minf(size.x * 0.94, size.y * 0.90))
-	return Rect2(((size - Vector2(s, s)) * 0.5).floor(), Vector2(s, s))
+	var w := s
+	if PlayerHUD.is_low(size):
+		w = floorf(clampf(s * shown_zoom, s, maxf(s, size.x * 0.56)))
+	return Rect2(((size - Vector2(w, s)) * 0.5).floor(), Vector2(w, s))
+
+
+## Half of what the sheet shows, in paper units.
+func _half() -> Vector2:
+	var r := paper_rect()
+	return Vector2(minf(r.size.x / r.size.y, shown_zoom), 1.0) * 0.5 / shown_zoom
 
 
 ## Paper point (0..1) to screen, through the current zoom.
 func paper_to_screen(u: Vector2) -> Vector2:
 	var r := paper_rect()
-	return r.position + ((u - view_center) * shown_zoom + Vector2(0.5, 0.5)) * r.size
+	return r.get_center() + (u - view_center) * shown_zoom * r.size.y
 
 
 func world_to_map(p: Vector2) -> Vector2:
@@ -198,14 +212,14 @@ func move_cursor(px: Vector2) -> void:
 		drag_px += px.length()
 		if drag_px < DRAG_PX:
 			return
-		var du := px / paper_rect().size / shown_zoom
-		var half := Vector2.ONE * 0.5 / shown_zoom
+		var du := px / paper_rect().size.y / shown_zoom
+		var half := _half()
 		var to := (view_center - du).clamp(half, Vector2.ONE - half)
 		cursor = (cursor + du + (to - view_center)).clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))
 		view_center = to
 		queue_redraw()
 		return
-	cursor += px / paper_rect().size / zoom
+	cursor += px / paper_rect().size.y / zoom
 	cursor = cursor.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))
 	queue_redraw()
 
@@ -252,11 +266,13 @@ func _draw() -> void:
 	_mat.set_shader_parameter("cloud", state.cloud())
 	_mat.set_shader_parameter("centre", view_center)
 	_mat.set_shader_parameter("zoom", shown_zoom)
+	_mat.set_shader_parameter("wide", r.size.x / r.size.y)
 	_ink.queue_redraw()
 	if in_hands_of != null:
 		return
-	draw_string_outline(_font, Vector2(r.position.x, r.end.y + 30), "[%s] put away" % put_away_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, INK)
-	draw_string(_font, Vector2(r.position.x, r.end.y + 30), "[%s] put away" % put_away_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+	var under := Vector2(r.position.x, r.end.y + 30) if not PlayerHUD.is_low(size) else Vector2(r.end.x + 26, r.end.y)      # no room under it
+	draw_string_outline(_font, under, "[%s] put away" % put_away_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, INK)
+	draw_string(_font, under, "[%s] put away" % put_away_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 
 
 ## What is drawn on the sheet by hand: names, the pin, north, the pencil. All one size at any zoom.
@@ -281,7 +297,7 @@ func _draw_ink() -> void:
 
 ## Roads, places and names, dark on the washed picture; the same size at any zoom.
 func _draw_places(o: Vector2) -> void:
-	var k := clampf(_ink.size.x / 900.0, 0.8, 1.15)
+	var k := clampf(_ink.size.y / 900.0, 0.8, 1.15)
 	_ink.draw_rect(Rect2(Vector2.ZERO, _ink.size), Color(1, 1, 1, 0.42))      # light paper: the ink stands out
 	for pass_i in 2:
 		for r in state.roads:

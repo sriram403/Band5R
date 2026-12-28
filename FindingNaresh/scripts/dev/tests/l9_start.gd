@@ -17,7 +17,7 @@ func run(t: PlayTest) -> void:
 			p.enter_seat(c, c.seat_nodes["driver"], "driver")
 		await pt.wait(1.0)
 		if not c.engine_on:
-			await pt.tap(KEY_X)
+			await pt.tap(KEY_Q)
 			await pt.wait(2.0)
 		pt.log_line("%s, before W: %s" % ["manual" if manual else "automatic", _state(c)])
 		var at := c.global_position

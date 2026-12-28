@@ -1,3 +1,11 @@
+## 2026-12-25, a zero from a wheel is not a middle
+Assumed: an axis at 0.0 is half way, a gear button that is up is neutral. Reality: Godot says 0.0 and "up" as well for a wheel it has not heard
+from (just started, just plugged in again): half gas, or the gear lost while driving. Habit: "no word yet" is a state of its own, in the game and in its tests.
+
+## 2026-12-25, the stutter was the measuring
+Assumed: 12 % slow frames are the game's. Reality: exactly 12 a second, at home as in town: the test viewer copying the screen. Habit: slow
+frames that come like a clock are looked for in the tools first.
+
 ## 2026-12-25, a closed window is not a closed game
 Assumed: the sound after quitting comes from the game just quit, and from today's changes. Reality: it was an earlier start, closed while loading,
 that had lived on without a window. Habit: look at when the leftover process was started before guessing at the cause; test closing at every stage.
@@ -2117,6 +2125,8 @@ happened, the fix, and the habit to keep.
 - 2026-12-22. Same slip twice in one evening: a wait loop ran out and the next test started in the busy lane, killing the first. Habit: after a wait loop, start the next run only if the end line is really there (grep && start), never after the loop in any case.
 
 - 2026-12-22. Told the user a proposal would take 45 minutes instead of asking. They cut it to 5 ("don't decide the proposal time, ask me"). It fitted: read the texts, one walk in one lane, stills in the other. Habit: ask for the time first, offer the short one, and keep a play-and-propose stage to minutes.
+
+- 2026-12-25. Told the user several times that List 12 "loads without errors" on the strength of `--import`. Reality: that passes scripts with plain syntax errors; loading every script found two broken new tests at once. Habit: before trusting a check, plant an error and see it fail.
 
 - 2026-12-22. Planted nine faults in one run and one check still passed: the new "tank is full" line hid the old prompt. Read the list of failures against the list of plants, never just "it failed". Fixed the plant, seen to fail alone.
 

@@ -37,8 +37,22 @@ extends RefCounted
 ##   fast_one_full  the fast car can't come while home's side track is full (l5_traffic)
 ##   signal_blind   nobody sees the van's indicator (l6_overtake)
 ##   jam_stays      cars nose to nose never back out (l6_jam)
+##   soft_view      the 3D picture is drawn at 1600x900 and blown up again (sharp)
+##   wheel_is_pad   a racing wheel or a virtual stick counts as a gamepad (controls)
+##   swap_press     a key held while the devices change hands, or that ended the pause, is a new press (l12_devices)
 ##   far_join_stale a moved piece stays in the joined far copy (far_join)
 ##   mast_cloud_early  the storm cloud stands at the far tower from the start of the game
+##   zone_first     a zone in the air before a thing on the ground keeps the crosshair (l12_items)
+##   puddle_buries  a roll of tape lies under the puddle off the road (l12_items)
+##   water_keeps    a thing sunk in the river stays there (l12_items)
+##   roof_far       a thing that rode on the van's roof goes back to where it was thrown (l12_stuck)
+##   roof_keeps     a needed thing out of reach on a roof stays there (l12_stuck)
+##   opening_stays  driving on past P2's house leaves the opening open (l12_stuck)
+##   safe_far       a thing lost after a carry goes back to where it first lay (l12_items)
+##   safe_in_air    the safe place is taken in mid-air, over water too (l12_items)
+##   safe_in_body   a rescued thing is put into the body of whoever stands there (l12_items)
+##   no_reach_under crouched by the van, its skirt keeps the hand from what lies under it (l12_items)
+##   snag_at_once   a thing taken at the end of the reach is let go again at once (l12_items)
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done
 ##   mast_dish_low  the dishes hang under the deck again
@@ -339,6 +353,7 @@ extends RefCounted
 ##   harbour_auto_lift      A trolley approaching a grounded load lifts it by itself.
 ##   harbour_block_return   Put the box drum across the walk back from the axle winch.
 ##   F1 menu (t_menu_replay, t_menu_let_go, t_menu_landing):
+##   butt_from_start       the head-butt works before the windmill taught it (l12_bonk)
 ##   windmill_flags_stay   #2 again keeps its story flags: the story runs on
 ##   ramp_flag_stays       #5 again keeps its story flag
 ##   harbour_no_reset      #12 again leaves the truck, winches and rescue as they were

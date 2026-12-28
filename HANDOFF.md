@@ -1,3 +1,12 @@
+# LIVE STATUS Dec 26, 21.40 IST. List 12 (van repair, lost tape, keys, right-mouse gears, bonk at the windmill, any device either side, top/bottom view and phone, player 2's snowballs) is built and tested on branch pc/2026-12-25-list12, with the racing wheel work in it. Pushed for a pull request with the user's yes; not in main.
+Details, open faults: "List 12" in notes/CHANGE_LEDGER.md. NEXT: the user plays from New game and says what to change; look at the easy junction on P1's way and the ramp jump's shutter.
+
+# LIVE STATUS Dec 25, 23.35 IST. Racing wheel, pedals, gear stick and clutch are built, with a setup page and tuning in Settings. Not committed, NOT pushed (ask).
+Details: "Racing wheel, pedals" in notes/CHANGE_LEDGER.md. All tests pass, online too (pretend wheel). NEXT: the user sets up the real wheel (Settings, Racing wheel, Set up the wheel) and says how it drives.
+
+# LIVE STATUS Dec 25, late evening IST. Player 2 no longer gets a racing wheel or virtual stick as controller; Settings has "Players use" (who has keyboard / controller). Not committed, NOT pushed (ask).
+Details: "Player 2 roamed by itself" in notes/CHANGE_LEDGER.md. NEXT: the user plays with their Xbox pad.
+
 # LIVE STATUS Dec 25, 20.45 IST. Closing the window while loading now really ends the game (it ran on unseen, with sound). Pushed (the user: "make sure this bug is not on the main too").
 Decided by the user: at the medium jams one player may solve it alone, for now. NEXT: they play from New game.
 

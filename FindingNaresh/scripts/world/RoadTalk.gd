@@ -18,7 +18,7 @@ const FORGETS := 150.0           ## s until he may speak of the same thing as if
 const SECS := 3.2
 const AFTER_JAM := 0.4           ## of those out of a jam
 const PLAIN := 0.4               ## of those who pass somebody who just stands there
-const NOW := ["touched", "crashed", "hit_person", "hit_van", "swerved"]      ## said at once, whoever else is talking
+const NOW := ["touched", "crashed", "hit_person", "hit_van", "swerved", "snowball"]      ## said at once, whoever else is talking
 
 static var luck := -1.0          ## tests: the dice always fall like this (below 0: real dice)
 

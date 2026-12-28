@@ -1,5 +1,58 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 12, 2026-12-25 (the user: "it should work without any issue"; "work on everything")
+STATE 2026-12-26: 30 of 35 test groups pass on the joined version, all eight l12 tests among them; the online script passes (net_test.sh 100, a 972 m lap, 0 starved frames). Frame rate (`lag`, 2560x1440, play PC, three runs each in turns, nothing else running): before List 12 168 / 178 / 174 fps, with it 175 / 172 / 174; 99 % within 10 to 12 ms in both.
+- Failing before List 12 too (run on 5003084): l6_jamgame (6, looks for the removed Back / Stop controls, needs rewriting; whether the five-car jam works is unproven), ramp (crate + leg-up through the shutter; steering pull 0.34 to 0.52 after the fix; the drive back to the road varies), l10_back when run right after l9_start (passes alone), t1_three "by hand: easy is solved" (the easy junction on P1's way: test or puzzle, not known).
+- Fails now and then: l8_tools "E takes the tape out again" (once in five runs, cause unknown), l7_bin's second throw (also on the old code). t1_knot has a script error at line 33 after t1_guide.
+- Van: coolant from about 65 % cools like full; the story's hose stays as it was: only the water works mends it (the user, 2026-12-26: "keep the level, do not disturb it"). The home jug (2.5 L) cannot pass it; the 5 L jug from the barn maze can, as before. Coolant poured before the split no longer counts; the cap opens by pressure, 6 s after the engine is off, 25 s after boiling dry, whoever sits inside; the battery recovers for one start; pushing works on hard ground from touching distance; "Right the van" also for a hung van, never across the river, without a safe spot to the nearest free road point.
+- Lost things: small things float on a puddle; the ray takes a thing behind a zone that has no use; sunk or fallen things come back to the last dry ground they rested on (saved, key `safe`); needed things on roofs come back unseen (key `stood`).
+- Refusals: area meta `held_blocked_fn(player, item)` shows the reason without a key; E then drops, G throws.
+- Keys: H horn, Q engine, phone on the arrows only, right mouse button holds the gear lever in manual. Hint key gone. The hand leaves the lever on a seat swap, focus loss and pause. Online: input field `lv`, `cab` has 4 values.
+- No head-butt until the windmill's lever (Story.knows_headbutt); holds for everything, not only cars.
+- "Who plays with what?" (core/SidePick.gd): any device on either half, before a game, in the pause menu and Settings. Left or top = player 1. A wheel only drives: its player needs a keyboard or pad too. Unpausing gives every device a fresh start: a key held through a pause must be pressed again.
+- Top/bottom split: own layout for the low view (PlayerHUD.is_low), phone lies on its side, home page is one list, Settings row "Split screen".
+- Player 2's wait: world/SnowYard.gd, snowballs at pans, a bell and passing cars, slate against 14. Closed by the van arriving, not by passing. Not sent online.
+- Also: R rights the van and a wave works with an item in hand; the opening ends when both are 60 m past the house; getting out of the van looks for floor and room.
+- Expectations changed: fun, l6_jamgame, bino_zoom set the flag `headbutt` (they butt before the windmill); t_story asks the story for its hint, the held hint key is gone; look expects "Who plays with what" in the pause menu; phone_van one step less (the van is second in the list).
+- Found by the tests and fixed: the map in a partner's hands was blank (older than List 12); the rescue put things inside the player's body; things taken from the far end of the reach were dropped at once; E dropped the can a step too far from the filler; the ramp's hint reached into the water works; a snowball on the van did not always count.
+- More expectations changed: l12_keys opens the journal in the parked van; l6_gearhand automatic only by its button (list 8); l8_ui a tap gives no sign (small knot); fun the map button beside the partner looks at their map (list 8); l10_phone puts a note away before Escape; carry stands 1.5 m from the filler, arms reach 1.7; wheel_setup 19 Settings rows; l8_map starts from a map never opened; van_crash the car really meets the van; ramp_load a wheel brace is no wheel.
+- Play-tests are deaf to the PC's own pads and wheels (tools/test_desktop.py; FN_REAL_PADS=1 leaves them on): the first joined run ran beside another game, a real pad dropped out and paused the tests. Nothing moves in a test: read `paused=` in rig.txt first.
+- Gyms: house=house, binoculars=binoculars, t1_*=traffic_yard, ts_clocks=ghat, gears=base. r6_save needs R6_SAVE=<copy of a save>.
+- Tests (new): l12_van, l12_items, l12_keys, l12_devices, l12_view, l12_stuck, l12_waiting, l12_bonk. Plants: cap_by_heat, push_soft_only, zone_first, puddle_buries, water_keeps, safe_far, safe_in_air, swap_press, roof_keeps, opening_stays, butt_from_start.
+- Could break: prompts while holding something, the van's heat, throwing at the filler, layouts in odd window shapes, held mouse buttons after Alt+Tab, online P2 driving, saves.
+
+## Racing wheel, pedals, gear stick and clutch, 2026-12-25 (the user: "Yes, add the wheel"; "tunable things on the control section in the setting as well")
+- The wheel is an add-on to one player's own keyboard or pad (InputDevice.wheel, core/WheelInput.gd), never a player's gamepad. It drives the van and nothing else; its buttons do nothing in menus. Found by its GUID: its number changes with the Xbox pad.
+- Settings, "Racing wheel": who uses it, steering amount / soft middle / dead spot, gas and brake feel, pedal dead spot, clutch pedal or automatic, bite point, back to normal, live bars. "Set up the wheel" learns every axis and button in 18 steps (core/WheelSetup.gd); nothing about the PXN is assumed.
+- Clutch (Gearbox._drive_clutch): the engine has its own revs, the clutch ties it to the wheels. Stalls, creeps, slips, grinds, revs can be matched. Only with a wheel, manual gears and a clutch pedal pressed once; otherwise -1 = by itself, the old code. An untouched pedal does not count, so keys with the wheel plugged in do not grind.
+- Unplugged in gear: the gear stays. Plugged in again the lever says nothing until it goes into a gear (Windows forgets which button was down).
+- Camper: with a clutch pedal the brake is taken off the engine force, for a wheel with force on it ignores `brake`.
+- Online: pedal, gear and wheel buttons go in the input packet, only when used; engine revs in the van's snapshot. For everybody: presses of driving actions now fire one a tick, at most three after a hold-up.
+- Measured in the game: creep 2.8 km/h; let out in 0.2 s without gas it stalls, in 0.5 s it creeps; half gas and a slow clutch 19 km/h after 6 s; 20 % hill from standing 11 m in 4 s, no rolling back.
+- Tests (new): wheel_input, wheel_setup, wheel_drive, wheel_clutch (GYM=base). They pass, with controls, pad, title, l6_gears, l8_gears, sharp, layout (layout alone; it fails right after `controls` in one launch: test order). wheel_clutch takes 3 minutes: `ARGS="--half=1"` and `ARGS="--half=2"` in two lanes at once.
+- Online: `NETARGS="--netwheel" tools/net_test.sh 100` (new part): player 2 with clutch and gear lever pulls away, second, a grind, a stop, a stall. All as on one PC, both games show the same gear, the van corrected by 3 cm at most. The rest of the script passes too.
+- Expectations changed in the new tests, with the reason: wheel_input lets the pedals report at rest first (half a pedal is raw 0.0 = "not heard from yet"); wheel_clutch switches to manual at 9 m/s, not 8.0, the exact limit between second and third; wheel_* put the grind and stall counters back, for l8_gears counts from 0; the dumped clutch asked for 20 % more pull than a gentle start and stood at 19 to 20 %: now 10 % more, and 5 m/s2 within 0.2 s (0.12 measured, a gentle start 0.88).
+- Could break: the van online for players without a wheel, manual gears, Settings rows.
+- NOT tested: the real wheel, how it feels, two real PCs. No force feedback (Godot 4.7 has none).
+
+## Frame rate measured again, 2026-12-25 (the user: "it should be a lot better on this system right?")
+- The test viewer copied the whole picture 12 times a second and stalled a frame by ~15 ms each time, also during frame rate tests. PlayTest.FPS_SCENARIOS now run without it. Lag drive, same code: 94 to 100 fps with it, 142 without (1600x900). Older fps notes made with the viewer open may be too low.
+- Now: ~200 at home, ~110 near the town, 70 at the worst. The graphics card needs 4 ms: the processor handing over 5000 to 6000 draws is the limit.
+- Tried, taken out: no outline on far joined places plus one shadow shape per house and car: 5 to 13 % fewer draws standing near the town, no gain in fps proven. --render-thread separate: 25 fps and errors.
+- The lag drive's draws swing between 3800 and 5700 from run to run: compare standing still (lag_census).
+- Found, not changed: in a window larger than 1600x900 or full screen the 3D picture is still drawn at about 1600x900 and stretched.
+- l5_traffic fails on "a fast one comes towards you", the known open point in TODO.
+
+## Player 2 roamed by itself, and who plays with what, 2026-12-25 (the user: "p2 is facing up and roaming around without me pressing anything"; "which player choose keyboard and controller option is not there")
+- Player 2 got the FIRST game device of any kind. This PC has a racing wheel (PXN V10) and a virtual stick (vJoy) beside the Xbox pad. The wheel was in when the game started, the pad came 74 s later and was ignored: the wheel stayed player 2. The wheel has no gamepad layout, so its axes are read as sticks. At rest, untouched, all three devices read 0; in one test run with the wheel as device 0, player 2 turned 0.86 rad by itself. The wheel also holds D-pad up all the time (PlayTest._pad_let_go).
+- InputDevice.gamepads(): only real gamepads (known layout, not vJoy, not a wheel). Used for local play and for this PC's player online.
+- Settings, last row "Players use": P1 keyboard + P2 controller / P1 controller + P2 keyboard / Two controllers. At once, also in a running game; saved. InputDevice.arrange() decides, Boot._use_devices() hands out.
+- "One person alone, TAB swaps" is now Boot.keyboard_shared() (both on the keyboard), no longer "player 2 is on the keyboard": SaveGame, PlayerRig (two-person carry), CallHome, CoolingStation, title page, signal prompts.
+- Play-tests and online start with the old arrangement whatever is saved. PlayTest: "a controller is connected" now means a gamepad, not a wheel (layout, _unplug_test_pad).
+- Could break: a no-name controller without a known layout is no longer picked up; old saves of the owner; plugging in and out.
+- Test: `controls` (new), fault wheel_is_pad.
+- NOT tested: a real pad in player 1's hands, two real pads, online with a real pad.
+
 ## The game that went on without its window, 2026-12-25 (the user: "the sound is still running from the game though, even after i quited")
 - Closing the window while the loading page is up: keys and clicks are dropped there (force_process_and_drop_events, since Dec 24), and with them the cross. Windows then removes the window itself and the game never hears of it. Their first start at 20.08 ended so and ran unseen for 16 minutes beside the next game; its sound was what they heard.
 - GameSettings.answer_windows(): after each such moment it looks whether the window is still there, else the game ends at once. Boot._process looks once a second as well.

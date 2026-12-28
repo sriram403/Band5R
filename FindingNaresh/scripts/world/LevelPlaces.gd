@@ -86,6 +86,7 @@ func _p2_home() -> void:
 	# under the house and the shed beside it, just below their floors
 	HomeYard.footing(self, h, Vector2.ZERO, Vector2(10.4, 8.4), -0.05)
 	HomeYard.footing(self, h, Vector2(8.5, 0), Vector2(5.2, 6.2), -0.05)
+	SnowYard.build(h)                  # something to do until P1 comes
 	poi["p2_home"] = h.position
 	poi["p2_window"] = h.position + h.basis * Vector3(-2.5, 4.65, 4.0)
 	# A constructed, drivable approach climbs roughly one metre in five from

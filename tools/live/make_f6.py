@@ -88,14 +88,14 @@ walk = {
          # to the top of a real slope past the tunnel (6 m down over 40 samples)
          "do": [{"do": "drive", "road": "tunnel", "to": "expr:%s.road.point(downhill_index(%s.road, %s.run.y + 12, 40, 6.0))" % (RT, RT, RT),
                  "until": "false", "kmh": 30, "max": 90},
-                {"do": "tap", "key": "X"}, {"do": "wait", "s": 0.5},       # engine off
+                {"do": "tap", "key": "Q"}, {"do": "wait", "s": 0.5},       # engine off
                 {"do": "menu", "tab": "Van", "row": "Flatten the battery"},
-                {"do": "tap", "key": "X"}, {"do": "wait", "s": 0.5}],
+                {"do": "tap", "key": "Q"}, {"do": "wait", "s": 0.5}],
          "expect": [{"name": "a flat battery: click, click", "expr": "not boot.camper.engine_on and boot.camper.battery < 0.05", "within": 1}]},
         {"name": "F6.5 roll it, X", "max": 60,
          "do": [{"do": "tap", "key": "SPACE"},                           # handbrake off: it rolls
                 {"do": "until", "expr": "boot.camper.linear_velocity.length() * 3.6 > 11.0", "max": 30},
-                {"do": "tap", "key": "X"}, {"do": "wait", "s": 0.5}],
+                {"do": "tap", "key": "Q"}, {"do": "wait", "s": 0.5}],
          "expect": [{"name": "rolling over 10 km/h: it bump-starts", "expr": "boot.camper.engine_on", "within": 1}]},
     ],
 }

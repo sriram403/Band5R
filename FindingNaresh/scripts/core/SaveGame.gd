@@ -132,10 +132,14 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		if it == null or it.is_queued_for_deletion():
 			continue
 		var e := {"name": String(it.name), "kind": it.kind, "xf": _xf(it.global_transform)}
+		if it._last_safe != Transform3D():
+			e["safe"] = _xf(it._last_safe)      # where it comes back to if it is lost (Carryable)
 		if "litres" in it:
 			e["litres"] = it.litres
 		if it.kind == "tape":
 			e["tape"] = it.state()
+		if it.stood != Transform3D():
+			e["stood"] = _xf(it.stood)       # lying on a roof, it still finds its way back
 		if stowed.has(it.name):
 			e["slot"] = stowed[it.name]
 		var tool_at: String = c.tyre.slot_of(it)
@@ -167,7 +171,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		"players": players,
 		"camper": {
 			"xf": _xf(c.global_transform), "fuel": c.fuel, "temp": c.temp, "battery": c.battery,
-			"odometer": c.odometer, "leak": c.coolant_leak, "lockout": c.heat_lockout,
+			"odometer": c.odometer, "leak": c.coolant_leak, "fuel_leak": c.fuel_leak, "fuel_leak_s": c.attack.leak_left, "lockout": c.heat_lockout,
 			"headlights": c.headlights_on, "tarp": c.attack.tarped, "coolant_added": c.coolant_added, "coolant": c.coolant,
 			"park_brake": c.parking_brake, "tyre_flat": c.tyre_flat, "wheel_off": c.wheel_off, "nuts_found": c.nuts_found,
 			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "brakes": c.brakes.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
@@ -201,7 +205,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 		var in_gallery: bool = tunnel != null and tunnel.lamp != null and (tunnel.inside(boot.players[0].global_position) or tunnel.inside(boot.players[1].global_position))
 		var at_mast: bool = mast != null and mast.running and (mast.foot.distance_to(boot.players[0].global_position) < 60.0 or mast.foot.distance_to(boot.players[1].global_position) < 60.0)
 		if at_mast or (in_gallery and not Plant.on("tunnel_solo")) or crane.driver != null or (boot.naresh != null and boot.naresh.planning_enabled):
-			data.owner = boot.kbm_owner
+			data.owner = boot.kbm_owner if boot.keyboard_shared() else 0
 			data.holds = [boot.devices[0].kept, boot.devices[1].kept]
 		out.harbour = Marshalls.variant_to_base64(data)
 	# #6: a save in the middle of the ghat's encounter goes back before it
@@ -255,6 +259,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	c.battery = float(cd.get("battery", c.battery))
 	c.odometer = float(cd.get("odometer", 0.0))
 	c.coolant_leak = bool(cd.get("leak", false))
+	c.fuel_leak = float(cd.get("fuel_leak", 0.0))
+	c.attack.leak_left = float(cd.get("fuel_leak_s", 0.0))
 	c.heat_lockout = bool(cd.get("lockout", false))
 	c.coolant_added = float(cd.get("coolant_added", 0.0))
 	c.coolant = float(cd.get("coolant", 1.0))
@@ -349,6 +355,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 			it.set_state(e["tape"])
 		it.global_transform = _to_xf(e.get("xf", []), it.global_transform)
 		it.linear_velocity = Vector3.ZERO
+		it.load_safe(_to_xf(e.get("safe", []), Transform3D()))
+		it.stood = _to_xf(e.get("stood", []), Transform3D())
 		it.reset_physics_interpolation()
 		if e.has("slot"):
 			it.stow(c.storage_slots[int(e["slot"])])
@@ -380,8 +388,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 			drum.amount = saved_port.drums[key]
 			drum._moved() # harbour travel, stops and completion derive from the drum
 		if saved_port.has("owner"):
-			boot.kbm_owner = saved_port.owner if boot.devices[1].kind == InputDevice.Kind.KBM else 0
-			boot._apply_kbm_owner()
+			boot._find_keyboard(saved_port.owner)
 			for p in boot.players:
 				if p.dev.active:
 					p.dev.take_over()

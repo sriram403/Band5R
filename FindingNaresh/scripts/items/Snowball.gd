@@ -16,6 +16,7 @@ const MELT_S := 240.0            ## s in your hands (or lying about) before it's
 var _life := MELT_S
 var _thrower = null
 var _burst := false
+var struck: Node = null          ## what it burst on (for the snow_targets)
 
 
 func _ready() -> void:
@@ -71,6 +72,7 @@ func _on_hit(body: Node) -> void:
 		super._on_hit(body)
 		return
 	_burst = true
+	struck = body
 	var at := global_position
 	_puff(at)
 	Sfx.play3d("hit_soft", at, -2.0)

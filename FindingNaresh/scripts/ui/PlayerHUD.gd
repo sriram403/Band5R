@@ -23,6 +23,7 @@ const WaveCard := preload("res://scripts/ui/WaveCard.gd")
 var wave_card: WaveCard
 const ThoughtBubble := preload("res://scripts/ui/ThoughtBubble.gd")
 var bubble: ThoughtBubble
+var line_rect := Rect2()                ## where the prompt's plate was last drawn (tests read it)
 var hold_shown := -1.0                 ## the hold bar: 0..1, -2 runs without a known end, -1 none (tests read it)
 var _who: Label
 var _role: Label
@@ -51,7 +52,7 @@ const HINT_SECONDS := 14.0
 func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	player = p
 	camper = van
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)      # whatever size the view has by now
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# the view through binoculars, under everything else on the HUD
@@ -133,7 +134,7 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	_warn.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_warn.offset_left = 16
 	_warn.offset_right = -16
-	_warn.offset_top = 132         # under the objective, its hint line and the "[P] Phone" line (~126)
+	_warn.offset_top = 132         # under the objective, its hint line and the "[Up] Phone" line (~126)
 	_warn.offset_bottom = 162
 	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -221,6 +222,7 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	_speech.offset_bottom = -118
 	_speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_speech.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_speech.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_speech)
 	# the wheel of jobs for Naresh
@@ -298,18 +300,12 @@ func _on_prompt(text: String) -> void:
 	var cab := player != null and player.crane != null
 	_prompt.anchor_top = 1.0 if cab else 0.5
 	_prompt.anchor_bottom = _prompt.anchor_top
-	var under_panel := cab and not Plant.on("harbour_hide_line")
-	_speech.offset_top = -60 if under_panel else -172
-	_speech.offset_bottom = -6 if under_panel else -118
-	if wave_card.visible:
-		_speech.offset_bottom = -242
-		_speech.offset_top = -296
 	_prompt.offset_top = -140 if cab else 40
 	_prompt.offset_bottom = -60 if cab else 72
 	if cab:
 		_prompt.text = text
 		return
-	# items are split by 3+ spaces ("[X]  Start engine     [E]  Get out"): spaces inside an item become
+	# items are split by 3+ spaces ("[Q]  Start engine     [E]  Get out"): spaces inside an item become
 	# no-break spaces, so a wrapped line never parts a key from its action
 	var items := _rx_items.sub(text.strip_edges(), "\n", true).split("\n")
 	for k in items.size():
@@ -327,10 +323,105 @@ var _rx_of := RegEx.create_from_string("([0-9.]+) ?(?:of|/) ?([0-9.]+)")
 var _rx_pct := RegEx.create_from_string("([0-9]+)%")
 
 
+## A low, wide view: one player above the other, in a window of any shape (16:9 gives 1600x448, 5:4 gives 1600x638). The
+## page is never under 900 high, so a view that is has only half of it; an ultrawide window's whole view is no low one.
+## The one place that decides it, for the phone, the map and the cards too.
+static func is_low(view: Vector2) -> bool:
+	return view.y < 880.0 and view.x > view.y * 2.2
+
+
+func low() -> bool:
+	return is_low(size)
+
+
+## `l` between `from` and `to`, as near to the middle of the view as that allows, at most `wide`.
+func _between(l: Control, from: float, to: float, wide: float) -> void:
+	var w := minf(wide, to - from)
+	var mid := clampf(size.x * 0.5, from + w * 0.5, to - w * 0.5)
+	if l.anchor_left != 0.0 or l.anchor_right != 0.0:
+		l.anchor_left = 0.0
+		l.anchor_right = 0.0
+	l.offset_left = mid - w * 0.5
+	l.offset_right = mid + w * 0.5
+
+
+## Where the notes, warnings, spoken lines and Naresh's list go: from the view's real size, and clear of the phone, the
+## gear lever's card, the card before a stopped car and each other. Every frame; what has not moved costs nothing.
+func _lay_out() -> void:
+	if size.x < 100.0:
+		return                      # not laid out yet (SharpView.hold)
+	var flat := low()
+	var phone := phone_panel.left_edge()
+	var cab := player.crane != null
+	if flat:
+		_hint.offset_left = -500
+		_naresh_plan.visible = _naresh_plan.visible and not player.phone_open
+	else:
+		_hint.offset_left = -570
+	_hint.visible = _hint.visible and not player.phone_open and not player.map_open       # they say their own keys, and lie over it
+	# from the top: warning, then the note (the tall phone moves down under it by itself)
+	var from := 16.0
+	var to := size.x - 16.0
+	if flat:
+		to = minf(to, phone - 12.0)
+		if _naresh_plan.visible:
+			to = minf(to, _naresh_plan.position.x - 12.0)
+		var frame := phone_panel.picture_frame()                  # the camera is up: over its picture
+		if frame.size.x > 0.0:
+			from = frame.position.x + 12.0
+			to = frame.end.x - 12.0
+	var top := 14.0 if flat else 130.0
+	if flat and _role.text != "":
+		top = 40.0
+	if not Plant.on("hud_box"):
+		_between(_warn, from, to, 1000.0)
+		_warn.offset_top = top + (0.0 if flat else 2.0)
+		_warn.offset_bottom = _warn.offset_top + 30.0
+		if _warn.text != "" and _note.visible:
+			top = _warn.position.y + _warn.size.y + 8.0
+	var note_w := 660.0 if not flat else minf(900.0, to - from)
+	_note_text.custom_minimum_size.x = note_w - 40.0
+	_between(_note, from, to, note_w)
+	_note.offset_top = top
+	_note.offset_bottom = top                                      # as high as its words
+	# from the bottom: what is said
+	var gears := get_node_or_null("GearView") as Control
+	from = gears.position.x + gears.size.x + 12.0 if gears != null and gears.visible else 16.0
+	to = size.x - 16.0
+	var foot := -118.0
+	if cab and not Plant.on("harbour_hide_line"):
+		foot = -6.0
+	elif flat:
+		foot = -10.0
+		to = minf(to, phone - 12.0)
+		if wave_card.visible:
+			to = wave_card.position.x - 12.0
+		elif _hint.visible and _hint.text != "":
+			to = minf(to, size.x - 512.0)
+		var frame := phone_panel.picture_frame()
+		if frame.size.x > 0.0:
+			from = frame.position.x + 12.0
+			to = frame.end.x - 12.0
+	elif wave_card.visible:
+		foot = wave_card.position.y - 8.0 - size.y
+	elif player.phone_open:
+		foot = -8.0                                                  # under the phone
+	_between(_speech, from, to, 760.0)
+	_speech.offset_bottom = foot
+	_speech.offset_top = foot - 54.0
+	if _breath_box != null and _breath_box.visible:
+		var y := size.y * 0.5 + 60.0
+		if _line.visible and line_rect.has_area():
+			y = maxf(y, line_rect.end.y + 8.0)
+		_breath_box.position = Vector2(size.x * 0.5 - 160.0, y)
+
+
 ## Every "[E]  Something" line: white keys and words on a soft dark plate, wrapped between items.
 func _draw_prompt() -> void:
 	var cab := player.crane != null
-	var most := _line.size.x - 56.0
+	# beside a phone held up, and in a wide view no line right across it
+	var free := minf(_line.size.x, phone_panel.left_edge())
+	var most := minf(free - 40.0, 900.0)
 	var rows: Array = []                       # each: [width, [[is key, text, width], ...]]
 	var gap := WaveCard.text_w(" ", PROMPT_SIZE)
 	for para: String in _prompt.text.split("\n", false):
@@ -359,6 +450,7 @@ func _draw_prompt() -> void:
 				row[0] += float(b[2]) + gap
 				row[1].append(b)
 		rows.append(row)
+	line_rect = Rect2()
 	if rows.is_empty():
 		return
 	var wide := 0.0
@@ -368,8 +460,11 @@ func _draw_prompt() -> void:
 	var bar := 12.0 if hold_shown != -1.0 else 0.0
 	wide = maxf(wide, 180.0) if bar > 0.0 else wide
 	var top := _line.size.y - 60.0 - high if cab else _line.size.y * 0.5 + 40.0
-	var mid := _line.size.x * 0.5
-	_line.draw_style_box(WaveCard._box(WaveCard.PLATE, 9), Rect2(mid - wide * 0.5 - 12.0, top - 4.0, wide + 24.0, high + 8.0 + bar))
+	if bubble.visible and not cab:
+		top = maxf(top, bubble.plate().end.y + 44.0)      # under the thought and its puffs
+	var mid := minf(_line.size.x * 0.5, free - 12.0 - (wide + 24.0) * 0.5)
+	line_rect = Rect2(mid - wide * 0.5 - 12.0, top - 4.0, wide + 24.0, high + 8.0 + bar)
+	_line.draw_style_box(WaveCard._box(WaveCard.PLATE, 9), line_rect)
 	for k in rows.size():
 		var x := mid - (float(rows[k][0]) - gap) * 0.5
 		var y := top + 17.0 + k * 34.0
@@ -549,12 +644,7 @@ func _process(delta: float) -> void:
 		_note.visible = false      # the journal has the reader's attention
 	var st := get_tree().get_first_node_in_group("story") as Story
 	if st != null:
-		var d := player.dev
 		_objective.text = "> " + st.objective_text(player.index)
-		if d != null and d.held("hint"):
-			_objective_hint.text = st.hint_text(player.index)
-		else:
-			_objective_hint.text = "(hold %s for a hint)" % (d.glyph("hint") if d else "H")
 	_arrows.queue_redraw()
 	_stars.amount = clampf(player.dazed_t / 0.5, 0.0, 1.0)
 	_white.color = Color(player.fade_color.r, player.fade_color.g, player.fade_color.b, player.whiteout)
@@ -594,12 +684,9 @@ func _process(delta: float) -> void:
 		_flash_dazzle.visible = false
 	var charger_aim: bool = player.current_target != null and is_instance_valid(player.current_target) and player.current_target.get_meta("phone_charger", false)
 	_prompt.visible = (not player.phone_open or charger_aim) and not player.phone_charging and _prompt.text != ""
-	var card := wave_card.visible
 	wave_card.tick(delta)
 	bubble.tick(delta)
-	if wave_card.visible != card:
-		_on_prompt(player.prompt_text)         # the speech line makes room, or comes back down
-	if wave_card.visible:
+	if wave_card.visible or player.wheel_open:
 		_prompt.visible = false
 	_hint.visible = not wave_card.visible
 	hold_shown = _hold_amount() if _prompt.visible else -1.0
@@ -636,6 +723,7 @@ func _process(delta: float) -> void:
 		var o := n as PlayerRig
 		if o != player and o.dev and not o.dev.active and not o.dev.kept.is_empty():
 			_role.text += ("  ·  " if _role.text != "" else "") + "P%d is holding %s" % [o.index + 1, o.dev.kept_text()]
+	_lay_out()
 
 
 ## A tag that is off screen (or behind you) gets an arrow at the edge of

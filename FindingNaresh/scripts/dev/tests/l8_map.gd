@@ -18,6 +18,8 @@ func run(pt: PlayTest) -> void:
 	ms.holder = 0
 	ms.find_napin()
 	ms.stamps.clear()
+	for who in [p, q]:
+		who.paper_map.homed = false      # the first look is what is checked: a scenario before this one may have had the map open
 	var pm := p.paper_map
 	await pt.tap(KEY_M)
 	await pt.wait(0.6)

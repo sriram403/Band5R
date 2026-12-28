@@ -11,7 +11,7 @@ const P2_TINT := Color(0.45, 0.82, 0.98)
 # than it is wide, so it needs a large vertical FOV to give a sane horizontal
 # one; stacked halves are the opposite.
 const FOV_SIDE_BY_SIDE := 78.0
-const FOV_STACKED := 46.0
+const FOV_STACKED := 46.0        # things as large as side by side (529 px a unit there, 556 here), 113 degrees across
 const FOV_SOLO := 62.0
 
 ## SOLO shows only the player the keyboard currently drives, full screen. It is
@@ -30,7 +30,7 @@ var viewports: Array[SubViewport] = []
 
 var split: BoxContainer
 var overlay: MenuScreen
-var title_view: SubViewportContainer   ## the live game behind the title menu (TitleCam)
+var title_view: SharpView   ## the live game behind the title menu (TitleCam)
 var title_cam: Camera3D
 var _glide := -1.0                 ## 0..1 from the title's view into P1's eyes, else -1
 const GLIDE_S := 1.8
@@ -44,7 +44,7 @@ var kbm_owner := 0                 ## which player the keyboard/mouse drives
 ## held (F1 → Puzzles, the first row). The user, 2026-10-07.
 var keep_holding := true
 var layout: int = Layout.SIDE_BY_SIDE
-var views: Array[SubViewportContainer] = []
+var views: Array[SharpView] = []
 
 const SENS_STEPS := [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1, 2.5]
 var mouse_sens := 1.0
@@ -157,7 +157,7 @@ func _ready() -> void:
 	story.add_to_group("story")
 	add_child(story)
 	story.setup(self)
-	_set_layout(Layout.SOLO if devices[1].kind == InputDevice.Kind.KBM else Layout.SIDE_BY_SIDE)
+	_set_layout(Layout.SOLO if keyboard_shared() else _split_layout())
 	# on its own layer above the players' HUDs, so nothing draws over it
 	var dev_layer := CanvasLayer.new()
 	dev_layer.name = "DevLayer"
@@ -383,14 +383,39 @@ func _hud_title(i: int) -> String:
 # --- devices -------------------------------------------------------------------
 
 func _assign_devices() -> void:
-	var pads := Input.get_connected_joypads()
-	var d1 := InputDevice.keyboard()
-	var d2: InputDevice
-	if pads.size() > 0:
-		d2 = InputDevice.gamepad(pads[0])
-	else:
-		d2 = InputDevice.keyboard()
-	devices = [d1, d2]
+	# online has its own choice (NetCoop)
+	var online := NetCoop.wanted() != ""
+	devices = InputDevice.arrange(0 if online else settings.controls, _pads(), [], _pad_wishes(_pads()))
+	_find_keyboard(0 if online else settings.alone_as)
+
+
+## The gamepads there are; a play-test's pretend ones (plugged in through _on_joy_changed) count too.
+var _test_pads: Array[int] = []
+var _only_test_pads := false
+
+func _pads() -> Array[int]:
+	var out: Array[int] = []
+	if not _only_test_pads:
+		out = InputDevice.gamepads()
+	for id in _test_pads:
+		if not id in out:
+			out.append(id)
+	return out
+
+
+## The pad each player had last time, if it is there.
+func _pad_wishes(pads: Array[int]) -> Array[int]:
+	return [InputDevice.pad_called(settings.local_pads[0], pads), InputDevice.pad_called(settings.local_pads[1], pads)]
+
+
+## Both players on the one keyboard: a person alone, TAB switches.
+func keyboard_shared() -> bool:
+	return devices.size() == 2 and devices[0].kind == InputDevice.Kind.KBM and devices[1].kind == InputDevice.Kind.KBM
+
+
+## The keyboard's player: whoever TAB chose while it is shared, else the one who has it.
+func _find_keyboard(shared_owner := 0) -> void:
+	kbm_owner = shared_owner if keyboard_shared() else (1 if devices[1].kind == InputDevice.Kind.KBM else 0)
 	_apply_kbm_owner()
 
 
@@ -414,11 +439,18 @@ func _apply_kbm_owner() -> void:
 	if title_view != null and title_view.visible:
 		for d in devices:
 			d.active = false
+	_attach_wheel()
 
 
 func _load_settings() -> void:
 	settings.load_file()
 	mouse_sens = settings.mouse_sens
+	if testing:
+		settings.controls = 0       # play-tests start the same on every PC
+		settings.local_pads.assign(["", ""])
+		settings.alone_as = 0
+		settings.wheel = WheelInput.new()      # and without a racing wheel, whatever is saved or plugged in
+		settings.wheel_for = 1
 
 
 func _step_sensitivity(dir: int) -> void:
@@ -435,35 +467,91 @@ func _step_sensitivity(dir: int) -> void:
 
 
 func _on_joy_changed(device: int, connected: bool) -> void:
+	if _wheel_changed(device, connected):
+		return      # a racing wheel is nobody's controller
 	if has_node("NetCoop"):
 		return      # online: each PC's player keeps the controls chosen in the Play online menu
-	if connected and devices.size() == 2 and devices[1].kind == InputDevice.Kind.KBM:
-		_set_p2_device(InputDevice.gamepad(device))
-		_set_layout(Layout.SIDE_BY_SIDE)
-	elif not connected and devices.size() == 2 and devices[1].kind == InputDevice.Kind.PAD and devices[1].pad == device:
-		# P2's pad dropped out (flat battery, cable): pause, like a console
-		# does, and hand P2 to another pad if there is one, else the keyboard
-		# (solo view, TAB switches) until one is plugged in again.
-		var others := Input.get_connected_joypads()
-		others.erase(device)
-		_set_p2_device(InputDevice.gamepad(others[0]) if others.size() > 0 else InputDevice.keyboard())
-		if devices[1].kind == InputDevice.Kind.KBM:
-			_set_layout(Layout.SOLO)
-		if started and not paused:
-			_toggle_pause()
-		pause_note = "Player 2's controller disconnected. Reconnect it to carry on in split-screen, or play on alone (TAB switches player)."
+	if devices.size() != 2:
+		return
+	if testing:
+		_test_pads.erase(device)
+		if connected:
+			_test_pads.append(device)
+	if connected and device in _pads():
+		if keyboard_shared():
+			_use_devices(settings.controls)
+			if not keyboard_shared():        # one keyboard for both was chosen: a pad lying about changes nothing
+				_set_layout(_split_layout())
+				if pause_note.contains("controller disconnected"):
+					pause_note = "The controller is back."
+		elif settings.controls == 2 and not (devices[0].kind == InputDevice.Kind.PAD and devices[1].kind == InputDevice.Kind.PAD):
+			_use_devices(2)
+	elif not connected:
+		var lost := -1
+		for i in 2:
+			if devices[i].kind == InputDevice.Kind.PAD and devices[i].pad == device:
+				lost = i
+		if lost >= 0:
+			# a player's pad dropped out (flat battery, cable): pause, like a
+			# console does, and hand them another pad if there is one, else the
+			# keyboard (shared: solo view, TAB switches) until one is plugged in.
+			_use_devices(settings.controls, device)
+			if keyboard_shared():
+				_set_layout(Layout.SOLO)
+			if started and not paused:
+				_toggle_pause()
+			if keyboard_shared():
+				pause_note = "Player %d's controller disconnected. Reconnect it to carry on in split-screen, or play on alone (TAB switches player). Or choose anew: Who plays with what." % (lost + 1)
+			else:
+				pause_note = "Player %d's controller disconnected. Player %d now plays with %s." % [lost + 1, lost + 1,
+					"the keyboard and mouse" if devices[lost].kind == InputDevice.Kind.KBM else "the other controller"]
+	_sides_plugged(-1 if connected else device)
 	_refresh_overlay()
 
 
+## Hand out keyboard and gamepads anew (`gone`: a pad just unplugged). Who has the keyboard now keeps it if it gets shared.
+## `now`: what each player holds and keeps, where that is not simply what they have (_sides_done).
+func _use_devices(choice: int, gone := -1, now: Array[InputDevice] = []) -> void:
+	var pads := _pads()
+	pads.erase(gone)
+	var was := devices
+	var was_active := [was[0].active, was[1].active]
+	devices = InputDevice.arrange(choice, pads, now if now.size() == 2 else was, _pad_wishes(pads))
+	for i in players.size():
+		players[i].dev = devices[i]
+	_find_keyboard(kbm_owner)
+	for i in 2:
+		if devices[i].active and (devices[i] != was[i] or not was_active[i]) and not Plant.on("swap_press"):
+			devices[i].take_over()          # what is held down now is not a new press
+		if i < players.size() and devices[i] != was[i] and players[i].map_open:
+			players[i].set_map_open(true)   # it stays up, with the new device's key under it
+	for i in huds.size():
+		if huds[i]._who != null:
+			huds[i]._who.text = _hud_title(i)
+
+
+## One player's controls set from outside (play-tests).
 func _set_p2_device(d: InputDevice) -> void:
 	devices[1] = d
 	if players.size() > 1:
 		players[1].dev = d
-	kbm_owner = 0
-	_apply_kbm_owner()
+	_find_keyboard()
 	if huds.size() > 1:
 		huds[0]._who.text = _hud_title(0)
 		huds[1]._who.text = _hud_title(1)
+
+
+## The Settings row: the choice, and what is missing for it.
+func _controls_row() -> String:
+	var found := _pads().size()
+	var note := ""
+	if has_node("NetCoop"):
+		note = "  (not online)"
+	elif found == 0:
+		note = "" if settings.controls == 3 else "  (none found)"
+	elif settings.controls == 2 and found == 1:
+		note = "  (only one found)"
+	return GameSettings.CONTROL_NAMES[settings.controls] + note
 
 
 # --- ui ------------------------------------------------------------------------
@@ -485,9 +573,8 @@ func _build_ui() -> void:
 	add_child(split)
 
 	for i in 2:
-		var svc := SubViewportContainer.new()
+		var svc := SharpView.new()
 		svc.name = "View%d" % (i + 1)
-		svc.stretch = true
 		svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -502,7 +589,7 @@ func _build_ui() -> void:
 		sv.msaa_3d = Viewport.MSAA_4X
 		sv.positional_shadow_atlas_size = 2048
 		sv.audio_listener_enable_3d = (i == 0)
-		svc.add_child(sv)
+		svc.hold(sv)
 		viewports.append(sv)
 
 		var hud := PlayerHUD.new()
@@ -523,9 +610,9 @@ func show_title() -> void:
 	for d in devices:
 		d.active = false             # nobody walks off behind the menu
 	if title_view == null:
-		title_view = SubViewportContainer.new()
+		title_view = SharpView.new()
 		title_view.name = "TitleView"
-		title_view.stretch = true
+		title_view.drop_when_hidden = true
 		title_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 		title_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(title_view)
@@ -536,7 +623,7 @@ func show_title() -> void:
 		sv.screen_space_aa = viewports[0].screen_space_aa
 		sv.scaling_3d_scale = viewports[0].scaling_3d_scale
 		sv.positional_shadow_atlas_size = 2048
-		title_view.add_child(sv)
+		title_view.hold(sv)
 		title_cam = Camera3D.new()
 		title_cam.name = "TitleCam"
 		title_cam.fov = TITLE_FOV
@@ -622,12 +709,15 @@ func _title_frame(delta: float) -> void:
 		return
 	_glide = minf(1.0, _glide + delta / GLIDE_S)
 	var k := smoothstep(0.0, 1.0, _glide)
-	var to: Transform3D = players[0].cam.global_transform
-	title_cam.global_transform = pose.interpolate_with(to, k)
-	title_cam.fov = lerpf(TITLE_FOV, players[0].cam.fov, k)
+	var eyes: Camera3D = players[kbm_owner if keyboard_shared() else 0].cam      # whose view the game opens on
+	title_cam.global_transform = pose.interpolate_with(eyes.global_transform, k)
+	title_cam.fov = lerpf(TITLE_FOV, eyes.fov, k)
 	overlay.modulate.a = 1.0 - smoothstep(0.0, 0.25, _glide)
 	if _glide >= 1.0:
 		_in_game()
+		for d in devices:
+			if d.active:
+				d.take_over()        # the Enter or A that started it is no jump
 
 
 func _refresh_overlay() -> void:
@@ -692,6 +782,9 @@ func _process(_delta: float) -> void:
 		_title_frame(_delta)
 	if _curtain != null:
 		_curtain_frame(_delta)
+	_setup_frame(_delta)
+	if menu == "wheel":
+		overlay.show_feel(settings.wheel)
 	if not started:
 		return
 
@@ -790,6 +883,452 @@ func _in_game() -> void:
 	mark_saved()
 
 
+# --- the racing wheel ------------------------------------------------------------
+
+## A wheel with pedals (core/WheelInput.gd) is an extra on one player's own device: it drives the van and nothing else,
+## the menus neither.
+const WHEEL_ROW := 16                    ## its row in the Settings menu
+const SPLIT_ROW := 17
+var test_f2_keeps := false              ## test only: F2 is remembered in a test run too
+const WHEEL_SETUP_ROW := 9               ## "Set up the wheel" on its own page
+const WHEEL_RESET_ROW := 10              ## "Back to normal feel"
+const WHEEL_FEEL := {                    ## row on that page: [field of WheelInput.FEEL, one step]
+	1: ["turn", 0.1], 2: ["steer_curve", 0.1], 3: ["steer_dead", 0.01], 4: ["gas_curve", 0.1],
+	5: ["brake_curve", 0.1], 6: ["pedal_dead", 0.01], 8: ["bite", 0.05],
+}
+var _settings_from := "title"            ## where Settings goes back to, while a wheel page is open
+var _wheel_setup: WheelSetup = null      ## only while its page is up
+var _setup_ids: Array[int] = []          ## the joypads it listens to
+var _setup_seen: Array = []              ## what the page shows now
+var _note_under := ""                    ## the pause note the wheel's took the place of (a pad lost before it)
+var _test_wheels: Array[int] = []       ## a play-test's pretend wheels, plugged in or not
+
+
+## Lend the wheel to its player, and take it from the other. Safe at any time, as often as wanted.
+func _attach_wheel() -> void:
+	var w := settings.wheel
+	var to: InputDevice = null
+	if w.is_set_up():
+		w.find()               # its number changes with what else is plugged in
+		if w.present() and settings.wheel_for > 0:
+			if has_node("NetCoop"):
+				to = (get_node("NetCoop") as NetCoop).local_dev
+			elif devices.size() == 2:
+				to = devices[kbm_owner if keyboard_shared() else settings.wheel_for - 1]
+	for d in devices:
+		var lent: WheelInput = w if d == to else null
+		if d.wheel != lent:
+			d.wheel = lent
+
+
+func _wheel_lent() -> bool:
+	return devices.any(func(d: InputDevice) -> bool: return d.wheel != null)
+
+
+## A racing wheel's joypad number. In a play-test only the pretend ones: the PC's own wheel may have a test pad's number.
+func _is_wheel(device: int) -> bool:
+	if device == settings.wheel.id or device in _test_wheels:
+		return true
+	if InputDevice.is_gamepad(device):
+		return false               # a real one may get the number a wheel had
+	return device in _setup_ids or (not testing and WheelInput.looks_like_wheel(device))
+
+
+## Something was plugged in or out. True if it was a wheel.
+func _wheel_changed(device: int, connected: bool) -> bool:
+	var w := settings.wheel
+	var is_one := _is_wheel(device)
+	var had := _wheel_lent()
+	if testing and is_one:
+		if not device in _test_wheels:
+			_test_wheels.append(device)
+		w.pinned = connected
+		w.id = device if connected else -1
+	_attach_wheel()
+	if menu == "wheel_setup" and _wheel_setup != null:
+		if _wheel_setup.step > 0:              # it waits for its wheel and goes on by itself
+			for id in _wheel_ids():
+				if not id in _setup_ids:
+					_setup_ids.append(id)
+		elif _wheel_ids() != _setup_ids:
+			_start_wheel_setup()
+	if had and not _wheel_lent() and started:
+		if not paused:
+			_toggle_pause()
+		_note_under = pause_note
+		pause_note = "The racing wheel was unplugged. Plug it back in to go on with it, or drive with your other controls."
+	elif not had and _wheel_lent() and pause_note.begins_with("The racing wheel"):
+		pause_note = _note_under
+	if is_one:
+		_wheel_new_ms = Time.get_ticks_msec()
+		_refresh_overlay()
+	return is_one
+
+
+func _wheel_ids() -> Array[int]:
+	return _test_wheels.duplicate() if testing else WheelInput.candidates()
+
+
+func _wheel_value() -> String:
+	if not settings.wheel.is_set_up():
+		return "Not set up"
+	if settings.wheel_for == 0:
+		return "Off"
+	return "Player %d" % settings.wheel_for + ("" if settings.wheel.present() else "  (not plugged in)")
+
+
+func _wheel_note() -> String:
+	var w := settings.wheel
+	if not w.is_set_up():
+		return "Plug the wheel in, then pick \"Set up the wheel\"."
+	var called := w.name if w.name != "" else "The wheel"
+	return "%s is %s." % [called, "plugged in" if w.present() else "not plugged in"]
+
+
+## The wheel page: [label, value, arrows (MenuScreen._value_row), what it does].
+func _wheel_rows() -> Array:
+	var w := settings.wheel
+	var pedal := w.axes.has("clutch")
+	var whose := "The wheel drives Bessi. Walking and looking stay on that player's other controls."
+	if has_node("NetCoop"):
+		whose += " Online it is always yours, unless it is off."
+	elif keyboard_shared():
+		whose += " While you share one keyboard, the wheel goes along with it."
+	return [
+		["Used by", "Nobody" if settings.wheel_for == 0 else "Player %d" % settings.wheel_for, "<>", whose],
+		["Steering amount", _percent(w.turn), "<>", "Higher: you turn the wheel less for the same bend."],
+		["Steering soft middle", "Off" if w.steer_curve < 1.05 else _percent((w.steer_curve - 1.0) / 1.5), "<>",
+			"Higher: calmer round the middle, for driving straight. Full lock stays the same."],
+		["Steering dead spot", _percent(w.steer_dead), "<>", "How far the wheel turns from the middle before Bessi steers."],
+		["Gas pedal feel", _pedal_feel(w.gas_curve), "<>", "Quicker: a light press already does a lot. Gentler: it comes slowly at first."],
+		["Brake pedal feel", _pedal_feel(w.brake_curve), "<>", "Quicker: a light press already does a lot. Gentler: it comes slowly at first."],
+		["Pedal dead spot", _percent(w.pedal_dead), "<>", "How much of a pedal's way does nothing, at the top and at the bottom."],
+		["Clutch", "No clutch pedal" if not pedal else "Pedal" if w.real_clutch else "Automatic", "<>" if pedal else "",
+			"Pedal: you press the clutch yourself to change gear. It needs Bessi's gears on Manual, in Settings."],
+		["Clutch bite point", _percent(w.bite) + " down" if pedal else "No clutch pedal", "<>" if pedal else "",
+			"How far down the pedal the clutch bites: there the bar below reaches its mark."],
+		["Set up the wheel", "", ">", "Shows the game which pedal, gear and button is which. The feel above stays."],
+		["Back to normal feel", "", ">", "Puts everything from the steering to the bite point back as it was at first."],
+		["Back", "", "", ""],
+	]
+
+
+func _percent(k: float) -> String:
+	return "%d %%" % roundi(k * 100.0)
+
+
+func _pedal_feel(curve: float) -> String:
+	if absf(curve - 1.0) < 0.05:
+		return "Normal"
+	return "%s, %s" % ["Quicker" if curve < 1.0 else "Gentler", _percent(absf(curve - 1.0))]
+
+
+func _wheel_adjust(row: int, dir: int) -> void:
+	var w := settings.wheel
+	match row:
+		0:
+			settings.wheel_for = wrapi(settings.wheel_for + dir, 0, 3)
+			_attach_wheel()
+		7:
+			if not w.axes.has("clutch"):
+				return
+			w.real_clutch = not w.real_clutch
+		WHEEL_SETUP_ROW:
+			if dir > 0:
+				_start_wheel_setup()
+			return
+		WHEEL_RESET_ROW:
+			if dir < 0:
+				return
+			w.reset_feel()
+		_:
+			if not WHEEL_FEEL.has(row) or (row == 8 and not w.axes.has("clutch")):
+				return
+			var what: String = WHEEL_FEEL[row][0]
+			var step: float = WHEEL_FEEL[row][1]
+			var ends: Array = WheelInput.FEEL[what]          # [normal, least, most]
+			w.set(what, clampf(snappedf(float(w.get(what)) + dir * step, step), ends[1], ends[2]))
+	Sfx.play_ui("ui_move")
+	settings.save()
+	_refresh_overlay()
+
+
+## A row that does something instead of holding a value: the mouse wheel passes over it.
+func _row_opens(row: int) -> bool:
+	return row in ([WHO_ROW, WHEEL_ROW] if menu == "settings" else [WHEEL_SETUP_ROW, WHEEL_RESET_ROW])
+
+
+## Left / right on a page with values.
+func _row_adjust(row: int, dir: int) -> void:
+	if menu == "wheel":
+		_wheel_adjust(row, dir)
+	else:
+		_settings_adjust(row, dir)
+
+
+func _open_wheel_page() -> void:
+	_settings_from = menu_from
+	_attach_wheel()
+	_open_menu("wheel", "settings")
+	if not settings.wheel.is_set_up():
+		menu_sel = WHEEL_SETUP_ROW
+		_refresh_overlay()
+
+
+func _start_wheel_setup() -> void:
+	_setup_ids = _wheel_ids()
+	_wheel_setup = WheelSetup.new()
+	if not _setup_ids.is_empty():
+		_wheel_setup.start(_setup_ids)
+	_setup_seen = _setup_state()
+	_open_menu("wheel_setup", "wheel")
+
+
+## [step, title, hint, can it be skipped]; empty without a wheel.
+func _setup_state() -> Array:
+	if _wheel_setup == null or _setup_ids.is_empty():
+		return []
+	return [_wheel_setup.step, _wheel_setup.title(), _wheel_setup.hint(), _wheel_setup.can_skip()]
+
+
+func _setup_words() -> Array:
+	if _setup_seen.is_empty():
+		return ["", "No wheel found", "Plug it in and switch it on. It must be in its normal PC mode, not in Xbox mode. This page goes on by itself."]
+	return ["Step %d of %d" % [int(_setup_seen[0]) + 1, WheelSetup.STEPS.size()], _setup_seen[1], _setup_seen[2]]
+
+
+func _setup_skippable() -> bool:
+	return not _setup_seen.is_empty() and bool(_setup_seen[3])
+
+
+func _setup_frame(delta: float) -> void:
+	if _wheel_setup == null:
+		return
+	if menu != "wheel_setup":
+		_wheel_setup = null          # left, by whatever way
+		_setup_ids = []
+		return
+	if _setup_ids.is_empty():
+		return
+	_wheel_setup.tick(delta)
+	_setup_moved()
+	if _wheel_setup != null:
+		overlay.show_level(_wheel_setup.level(), delta)
+
+
+## Show the step it is at now, or end when it was the last.
+func _setup_moved() -> void:
+	if _wheel_setup.done():
+		_wheel_learned()
+		return
+	var now := _setup_state()
+	if now == _setup_seen:
+		return
+	var could := _setup_skippable()
+	if now[0] != _setup_seen[0]:
+		Sfx.play_ui("ui_move")
+	_setup_seen = now
+	if _setup_skippable() != could:
+		menu_sel = maxi(menu_sel - 1, 0) if could else 0      # "Skip" stands first while there is one
+	_refresh_overlay()
+
+
+func _wheel_learned() -> void:
+	var w := _wheel_setup.wheel
+	w.copy_feel(settings.wheel)
+	if w.guid == "":
+		w.guid = Input.get_joy_guid(w.id)
+	if w.name == "":
+		w.name = Input.get_joy_name(w.id)
+	w.pinned = testing           # a pretend wheel is in no list of joypads
+	_wheel_setup = null
+	_setup_ids = []
+	settings.wheel = w
+	if settings.wheel_for == 0:
+		settings.wheel_for = 1
+	if not w.gate.is_empty():
+		settings.manual_gears = true
+		if camper != null:
+			camper.gearbox.set_manual(true, false)
+	settings.save()
+	_attach_wheel()
+	Sfx.play_ui("ui_ok")
+	_open_menu("wheel", "settings")
+	menu_sel = _wheel_rows().size() - 1      # "Back": one Enter too many changes nothing
+	_refresh_overlay()
+
+
+# --- who plays which half with what ------------------------------------------------
+
+const WHO := "Who plays with what"       ## its entry in the pause menu
+const WHO_ROW := 15                      ## its row in the Settings menu
+var sides: SidePick = null               ## only while its page is up
+var _sides_then := Callable()            ## what starts once everybody is ready (from the title)
+var _wheel_new_ms := -10000              ## when a wheel was last plugged in: its first report is no press
+static var sides_in_tests := false       ## a play-test goes from the title straight into the game, unless it asks
+
+
+## Before a local game: the page first, then `then`.
+func _after_sides(then: Callable) -> void:
+	if started or (testing and not sides_in_tests):
+		then.call()
+	else:
+		_open_sides("title", then)
+
+
+func _open_sides(from: String, then := Callable()) -> void:
+	if has_node("NetCoop"):
+		Sfx.play_ui("ui_back")           # online each PC has its own choice
+		return
+	if from == "settings":
+		_settings_from = menu_from
+	_attach_wheel()
+	var last := {}
+	for i in 2:
+		if devices[i].kind == InputDevice.Kind.PAD:
+			last[devices[i].pad] = i
+		else:
+			last[SidePick.KEYS] = kbm_owner if keyboard_shared() else i
+	var pads := _pads()
+	# on a shared keyboard the wheel is with whoever is at it (_attach_wheel)
+	var wheel_at := kbm_owner if keyboard_shared() and settings.wheel_for > 0 else settings.wheel_for - 1
+	sides = SidePick.new(pads, last, wheel_at)
+	for id in pads:
+		sides.stick(id, Input.get_joy_axis(id, JOY_AXIS_LEFT_X))      # one pushed already is no press
+	sides.wheel_turned(settings.wheel.steer())
+	_sides_then = then
+	_open_menu("sides", from)
+
+
+func _sides_plugged(gone: int) -> void:
+	if menu == "sides" and sides != null:
+		var pads := _pads()
+		pads.erase(gone)
+		sides.devices(pads)
+
+
+## A press on the page. True = it was for the page, nothing else may have it.
+func _sides_event(e: InputEvent) -> bool:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		if _from_wheel(e):
+			_sides_wheel(e)
+		elif e.device in sides.there:
+			if e is InputEventJoypadMotion:
+				if e.axis == JOY_AXIS_LEFT_X:
+					var dir := sides.stick(e.device, e.axis_value)
+					if dir != 0:
+						_sides_move(e.device, dir)
+			elif e.is_pressed():
+				match (e as InputEventJoypadButton).button_index:
+					JOY_BUTTON_DPAD_LEFT: _sides_move(e.device, -1)
+					JOY_BUTTON_DPAD_RIGHT: _sides_move(e.device, 1)
+					JOY_BUTTON_A, JOY_BUTTON_START: _sides_confirm(e.device)
+					JOY_BUTTON_B: _sides_back(e.device)
+		return true
+	if e is InputEventMouseButton:
+		if e.is_pressed() and e.button_index == MOUSE_BUTTON_LEFT:
+			var s := _menu_entry_at(e.position)
+			if s >= 0 and sides.side.get(SidePick.KEYS, -1) == s:
+				_sides_confirm(SidePick.KEYS)
+			elif s >= 0:
+				sides.take(SidePick.KEYS, s)
+				_sides_moved()
+		return true
+	if e is InputEventMouseMotion:
+		return true
+	if e is InputEventKey and e.is_pressed():
+		var k := (e as InputEventKey).keycode
+		if k == KEY_F11:
+			return false
+		if not e.is_echo():
+			match k:
+				KEY_LEFT, KEY_A: _sides_move(SidePick.KEYS, -1)
+				KEY_RIGHT, KEY_D: _sides_move(SidePick.KEYS, 1)
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E: _sides_confirm(SidePick.KEYS)
+				KEY_ESCAPE, KEY_BACKSPACE: _sides_back(SidePick.KEYS)
+		return true
+	return false
+
+
+func _sides_wheel(e: InputEvent) -> void:
+	var w := settings.wheel
+	if not w.is_set_up() or not w.present() or e.device != w.id:
+		return
+	if e is InputEventJoypadMotion:
+		if int(e.axis) == int(w.axes["steer"][0]) and sides.wheel_turned(w.steer()):
+			_sides_moved()
+	elif e.is_pressed() and Time.get_ticks_msec() - _wheel_new_ms > 1000 \
+			and not w.gate.values().has(int((e as InputEventJoypadButton).button_index)):      # the gear stick is no button
+		sides.wheel_button()
+		_sides_moved()
+
+
+func _sides_move(d: int, dir: int) -> void:
+	sides.move(d, dir)
+	_sides_moved()
+
+
+func _sides_moved() -> void:
+	Sfx.play_ui("ui_back" if sides.taken else "ui_move")
+	_refresh_overlay()
+
+
+func _sides_confirm(d: int) -> void:
+	if sides.confirm(d):
+		_sides_done()
+		return
+	Sfx.play_ui("ui_ok")
+	_refresh_overlay()
+
+
+func _sides_back(d: int) -> void:
+	if sides.undo(d):
+		_sides_moved()
+	else:
+		_menu_back()
+
+
+## Everybody is ready: hand the devices out, keep it in the settings, and on with the game.
+func _sides_done() -> void:
+	var s := settings
+	var pads := _pads()
+	var on := [sides.on(0), sides.on(1)]
+	var now: Array[InputDevice] = [null, null]
+	for i in 2:
+		if on[i] >= 0:
+			s.local_pads[i] = InputDevice.pad_key(on[i], pads)
+			if devices[i].kind == InputDevice.Kind.PAD and devices[i].pad == on[i]:
+				now[i] = devices[i]
+		elif devices[i].kind == InputDevice.Kind.KBM:
+			now[i] = devices[i]          # a half that nobody took is the keyboard's too
+	if on[0] >= 0 or on[1] >= 0:
+		s.controls = 2 if on[0] >= 0 and on[1] >= 0 else 1 if on[0] >= 0 else 0
+	else:
+		s.alone_as = sides.side[SidePick.KEYS]
+		# with pads lying about unused it must be said; without, a pad plugged in later is the other player's
+		s.controls = 3 if not pads.is_empty() else s.alone_as
+		kbm_owner = s.alone_as
+	if s.wheel.is_set_up() and s.wheel.present():
+		s.wheel_for = sides.wheel_ends_at() + 1
+	s.save()
+	var then := _sides_then
+	var from := menu_from
+	sides = null
+	_sides_then = Callable()
+	_use_devices(s.controls, -1, now)
+	_set_layout(Layout.SOLO if keyboard_shared() else _split_layout() if layout == Layout.SOLO else layout)
+	Sfx.play_ui("ui_ok")
+	if then.is_valid():
+		menu = "title"
+		menu_from = "title"
+		then.call()
+	elif from == "pause":
+		_toggle_pause()              # straight back into the game
+	else:
+		menu = "sides"
+		_menu_back()
+
+
 # --- menus -----------------------------------------------------------------------
 
 func _menu_items() -> Array:
@@ -816,7 +1355,7 @@ func _menu_items() -> Array:
 		"pause":
 			if has_node("NetCoop"):
 				return ["Resume", "Settings", "Controls", "Leave to main menu", "Quit"]
-			return ["Resume", "Load game", "Settings", "Controls", "Main menu", "Quit"]
+			return ["Resume", "Load game", "Settings", "Controls", WHO, "Main menu", "Quit"]
 		"lobby":
 			return (get_node("NetCoop") as NetCoop).lobby_items()
 		"settings":
@@ -824,6 +1363,10 @@ func _menu_items() -> Array:
 			for r in _settings_rows():
 				out.append("%s: %s" % r if r[1] != "" else r[0])
 			return out
+		"wheel":
+			return _wheel_rows().map(func(r: Array) -> String: return "%s: %s" % [r[0], r[1]] if r[1] != "" else String(r[0]))
+		"wheel_setup":
+			return ["Skip", "Start again", "Cancel"] if _setup_skippable() else ["Start again", "Cancel"]
 		"controls":
 			return ["Back"]
 		"load":
@@ -855,7 +1398,7 @@ func _menu_accept() -> void:
 	match menu:
 		"title":
 			match String(_menu_items()[item_i]):     # by name: "Continue" is there only with a bookmark
-				"Continue": load_slot(SaveGame.BOOKMARK)
+				"Continue": _after_sides(load_slot.bind(SaveGame.BOOKMARK))
 				"New game": _start_fresh(-1)
 				"Play together online":
 					if not testing:
@@ -911,6 +1454,7 @@ func _menu_accept() -> void:
 				"Load game": _open_menu("load", "pause")
 				"Settings": _open_menu("settings", "pause")
 				"Controls": _open_menu("controls", "pause")
+				WHO: _open_sides("pause")
 				"Quit":
 					if bookmark():
 						get_tree().quit()
@@ -921,6 +1465,18 @@ func _menu_accept() -> void:
 				_menu_back()
 			else:
 				_settings_adjust(item_i, 1)
+		"wheel":
+			if item_i >= _wheel_rows().size() - 1:
+				_menu_back()
+			else:
+				_wheel_adjust(item_i, 1)
+		"wheel_setup":
+			match String(_menu_items()[item_i]):
+				"Skip":
+					_wheel_setup.skip()
+					_setup_moved()
+				"Start again": _start_wheel_setup()
+				"Cancel": _menu_back()
 		"load":
 			if item_i >= SaveGame.SLOTS:
 				_menu_back()
@@ -942,15 +1498,24 @@ func _menu_accept() -> void:
 			if item_i == 0:
 				_menu_back()
 			elif fresh_slot >= 0:
-				load_slot(fresh_slot)
+				_after_sides(load_slot.bind(fresh_slot))
 			else:
-				_begin()
+				_after_sides(_begin)
 
 
 func _menu_back() -> void:
 	Sfx.play_ui("ui_back")
+	var was_sides := menu == "sides"
+	if was_sides:
+		sides = null
+		_sides_then = Callable()
+	if was_sides and menu_from == "settings":
+		_open_menu("settings", _settings_from)      # Settings keeps its own way back
+		menu_sel = WHO_ROW
+		_refresh_overlay()
+		return
 	match menu:
-		"load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
+		"sides", "load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, "title")
@@ -959,6 +1524,7 @@ func _menu_back() -> void:
 			for i in items.size():
 				if (came_from == "settings" and items[i] == "Settings") or (came_from == "load" and items[i] == "Load game") \
 						or (came_from == "controls" and items[i] == "Controls") \
+						or (came_from == "sides" and items[i] == (WHO if back_to == "pause" else "New game")) \
 						or (came_from == "fresh_confirm" and items[i] == "New game") \
 						or (came_from == "quit_confirm" and items[i] == "Quit") \
 						or (came_from == "online" and items[i] == "Play together online") \
@@ -966,6 +1532,14 @@ func _menu_back() -> void:
 						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
 						or (came_from == "menu_confirm" and items[i] == "Main menu"):
 					menu_sel = i
+			_refresh_overlay()
+		"wheel":
+			_open_menu("settings", _settings_from)      # Settings keeps its own way back
+			menu_sel = WHEEL_ROW
+			_refresh_overlay()
+		"wheel_setup":
+			_open_menu("wheel", "settings")
+			menu_sel = WHEEL_SETUP_ROW
 			_refresh_overlay()
 		"pause":
 			_toggle_pause()
@@ -980,7 +1554,7 @@ func _open_menu(m: String, from: String) -> void:
 
 ## The Settings menu: [label, value shown]; the last row is "Back". The headings
 ## stand over the row with that number.
-const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 13: "Sound", 14: "Driving"}
+const SETTINGS_HEADS := {0: "Picture", 7: "Screen", 9: "Mouse and controller", 13: "Sound", 14: "Driving", 15: "Who plays with what"}
 
 func _settings_rows() -> Array:
 	var s := settings
@@ -1000,6 +1574,9 @@ func _settings_rows() -> Array:
 		["Up and down look", "Inverted" if s.invert_y else "Normal"],
 		["Volume", "%d %%" % roundi(s.volume * 100.0)],
 		["Bessi's gears", "Manual" if s.manual_gears else "Automatic"],
+		["Players use", _controls_row()],
+		["Racing wheel", _wheel_value()],
+		["Split screen", GameSettings.SPLIT_NAMES[s.split]],
 		["Back", ""],
 	]
 
@@ -1047,6 +1624,18 @@ func _settings_adjust(row: int, dir: int) -> void:
 			s.manual_gears = not s.manual_gears
 			if camper != null:
 				camper.gearbox.set_manual(s.manual_gears, false)
+		WHO_ROW:
+			if dir > 0:
+				_open_sides("settings")
+			return
+		WHEEL_ROW:
+			if dir > 0:
+				_open_wheel_page()
+			return
+		SPLIT_ROW:
+			s.split = 1 - s.split
+			if layout != Layout.SOLO and not has_node("NetCoop"):
+				_set_layout(_split_layout())
 		_:
 			return
 	Sfx.play_ui("ui_move")
@@ -1097,13 +1686,21 @@ func _start_fresh(slot: int) -> void:
 	if menu_from == "title" and not started and SaveGame.exists(SaveGame.BOOKMARK):
 		_open_menu("fresh_confirm", "title")
 	elif slot >= 0:
-		load_slot(slot)
+		_after_sides(load_slot.bind(slot))
 	else:
-		_begin()
+		_after_sides(_begin)
 
 
 ## The window's own cross, Alt+F4: the same bookmark as Quit.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and started:
+		# the release goes to another window: without this a mouse button stays down for good
+		for b: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if Input.is_mouse_button_pressed(b):
+				var up := InputEventMouseButton.new()
+				up.button_index = b
+				Input.parse_input_event(up)
+		_hand_off_lever()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _minds_the_cross():
 		bookmark()
 		on_closed.call()
@@ -1140,7 +1737,7 @@ func is_dirty() -> bool:
 
 func _any_pad_start() -> bool:
 	for p in Input.get_connected_joypads():
-		if Input.is_joy_button_pressed(p, JOY_BUTTON_START):
+		if Input.is_joy_button_pressed(p, JOY_BUTTON_START) and not _is_wheel(p):
 			return true
 	return false
 
@@ -1149,7 +1746,8 @@ func _any_pad_start() -> bool:
 ## left click / wheel up steps the value forward, a right click / wheel down steps it back.
 func _menu_mouse(event: InputEvent) -> void:
 	var i := _menu_entry_at((event as InputEventMouse).position)
-	var n_settings := _settings_rows().size() - 1          # the Settings rows that hold a value (not "Back")
+	var valued := menu in ["settings", "wheel"]
+	var n_settings := (_wheel_rows() if menu == "wheel" else _settings_rows()).size() - 1          # the rows that hold a value (not "Back")
 	if event is InputEventMouseMotion:
 		if i >= 0 and i != menu_sel:
 			menu_sel = i
@@ -1170,16 +1768,16 @@ func _menu_mouse(event: InputEvent) -> void:
 		MOUSE_BUTTON_WHEEL_DOWN:
 			step = -1
 	if b.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if menu == "settings" and menu_sel < n_settings:
-			_settings_adjust(menu_sel, step)
+		if valued and menu_sel < n_settings and not _row_opens(menu_sel):
+			_row_adjust(menu_sel, step)
 		else:
 			_menu_move(-step)
 		return
 	if i < 0 or step == 0:
 		return
 	menu_sel = i
-	if menu == "settings" and i < n_settings:
-		_settings_adjust(i, step)
+	if valued and i < n_settings:
+		_row_adjust(i, step)
 	elif step > 0:
 		_menu_accept()
 
@@ -1189,10 +1787,16 @@ func _menu_entry_at(p: Vector2) -> int:
 	return overlay.entry_at(p)
 
 
+func _from_wheel(event: InputEvent) -> bool:
+	return (event is InputEventJoypadButton or event is InputEventJoypadMotion) and _is_wheel(event.device)
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and menu == "wheel_setup" and _wheel_setup != null:
+		_wheel_setup.feed(event)
 	if menu == "loading":
 		return
-	if _curtain != null and _curtain.modulate.a > 0.2 and event.is_pressed() and not event.is_echo():
+	if _curtain != null and _curtain.modulate.a > 0.2 and event.is_pressed() and not event.is_echo() and not _from_wheel(event):
 		_drop_curtain()            # in a hurry: the first press brings the menu at once, it picks nothing unseen
 		return
 	if event is InputEventMouseMotion and started and not paused:
@@ -1205,6 +1809,10 @@ func _input(event: InputEvent) -> void:
 	if started and not paused:
 		for d in devices:
 			d.feed_event(event)
+	if menu == "sides" and sides != null and not (dev_menu != null and dev_menu.visible) and _sides_event(event):
+		return
+	if event is InputEventJoypadButton and _from_wheel(event):
+		return                     # it drives, it never works a menu or the pause (one of its buttons is always down)
 
 	# menus with the mouse: point at an entry to select it, click to pick it
 	if menu != "" and overlay.visible and (event is InputEventMouseMotion or event is InputEventMouseButton) \
@@ -1226,15 +1834,15 @@ func _input(event: InputEvent) -> void:
 					_menu_accept()
 					return
 				KEY_LEFT, KEY_A:
-					if menu == "settings":
-						_settings_adjust(menu_sel, -1)
+					if menu in ["settings", "wheel"]:
+						_row_adjust(menu_sel, -1)
 						return
 					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
 						_toggle_online_controls()
 						return
 				KEY_RIGHT, KEY_D:
-					if menu == "settings":
-						_settings_adjust(menu_sel, 1)
+					if menu in ["settings", "wheel"]:
+						_row_adjust(menu_sel, 1)
 						return
 					if menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
 						_toggle_online_controls()
@@ -1246,13 +1854,13 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_DOWN:
 					_menu_move(1)
 				JOY_BUTTON_DPAD_LEFT:
-					if menu == "settings":
-						_settings_adjust(menu_sel, -1)
+					if menu in ["settings", "wheel"]:
+						_row_adjust(menu_sel, -1)
 					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
 						_toggle_online_controls()
 				JOY_BUTTON_DPAD_RIGHT:
-					if menu == "settings":
-						_settings_adjust(menu_sel, 1)
+					if menu in ["settings", "wheel"]:
+						_row_adjust(menu_sel, 1)
 					elif menu == "online" and String(_menu_items()[menu_sel]).begins_with("Play with"):
 						_toggle_online_controls()
 				JOY_BUTTON_A, JOY_BUTTON_START:
@@ -1275,7 +1883,7 @@ func _input(event: InputEvent) -> void:
 					for player in players:
 						player.message.emit(result, 2.5)
 			KEY_TAB:
-				if devices.size() > 1 and devices[1].kind == InputDevice.Kind.KBM:
+				if keyboard_shared():
 					var was := devices[kbm_owner]
 					kbm_owner = 1 - kbm_owner
 					_apply_kbm_owner()
@@ -1290,6 +1898,11 @@ func _input(event: InputEvent) -> void:
 					_set_layout(layout)
 			KEY_F2:
 				_set_layout((layout + 1) % 3)
+				if layout != Layout.SOLO and (not testing or test_f2_keeps):      # the Settings row "Split screen" says the same
+					settings.split = 1 if layout == Layout.STACKED else 0
+					settings.save()
+					if menu == "settings":
+						_refresh_overlay()
 			KEY_F11:
 				var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -1299,7 +1912,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite"]:
+				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "wheel", "wheel_setup", "controls", "online", "steam_friends", "steam_invite"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass
@@ -1314,7 +1927,7 @@ func _input(event: InputEvent) -> void:
 ## With the phone up ESC is the phone's own back key (PlayerRig reads it). Else ESC first puts away whatever the keyboard player has open (journal, paper
 ## map, then a note on screen); only with nothing open does it pause.
 func _esc_dismiss() -> bool:
-	if kbm_owner >= players.size():
+	if kbm_owner >= players.size() or (devices[kbm_owner].kind != InputDevice.Kind.KBM and not has_node("NetCoop")):
 		return false
 	var p: PlayerRig = players[kbm_owner]
 	if p.phone_open:
@@ -1399,7 +2012,7 @@ func _gym_checkpoint(writing: bool) -> String:
 		var data := _order_checkpoint()
 		data.people = []
 		data.machines = {}
-		data.owner = kbm_owner
+		data.owner = kbm_owner if keyboard_shared() else 0
 		for player in players:
 			data.people.append([player.global_position, player.yaw, player.pitch, player.dev.kept.has("interact")])
 		# The workshop's stop catches derive their state from each drum.
@@ -1434,8 +2047,7 @@ func _gym_checkpoint(writing: bool) -> String:
 		machine.amount = saved.machines[key]
 		machine.is_done = machine.kind == "work" and machine.amount >= 1.0
 		machine._moved()
-	kbm_owner = saved.owner if devices[1].kind == InputDevice.Kind.KBM else 0
-	_apply_kbm_owner()
+	_find_keyboard(saved.owner)
 	if crane != null:
 		crane.restore_checkpoint(saved.crane, players)
 	for player in players:
@@ -1471,13 +2083,31 @@ func _toggle_pause() -> void:
 	get_tree().paused = paused
 	if not paused:
 		pause_note = ""
+		if not has_node("NetCoop") and not Plant.on("swap_press"):      # online NetCoop._watch_focus does it
+			for d in devices:
+				if d.active:
+					d.take_over()        # the A, E or Enter that picked Resume or said ready does nothing in the game
+		_hand_off_lever()
 	menu = "pause" if paused else ""
 	menu_sel = 0
 	_refresh_overlay()
 
 
+func _hand_off_lever() -> void:
+	for d in devices:
+		if d != null and not d is RemoteInput:
+			d.drop("gear_hand")
+	if is_instance_valid(camper) and camper.gearbox != null:
+		camper.gearbox.let_go()
+
+
 func _show_pause() -> void:
 	_refresh_overlay()
+
+
+## How the players want the screen shared (Settings, F2).
+func _split_layout() -> int:
+	return Layout.STACKED if settings.split == 1 else Layout.SIDE_BY_SIDE
 
 
 func _set_layout(l: int) -> void:
@@ -1485,7 +2115,7 @@ func _set_layout(l: int) -> void:
 	split.vertical = (l == Layout.STACKED)
 	# Solo shows whoever holds the keyboard; with a controller attached both
 	# players are live, so solo just shows P1.
-	var shown := kbm_owner if devices[1].kind == InputDevice.Kind.KBM else 0
+	var shown := kbm_owner if keyboard_shared() else 0
 	for i in views.size():
 		views[i].visible = (l != Layout.SOLO) or i == shown
 		viewports[i].audio_listener_enable_3d = (i == shown)

@@ -421,13 +421,14 @@ func _physics_process(delta: float) -> void:
 	dev.set_phone_up(phone_open)
 	var phone_was := phone_open
 	if phone_open:
-		# P puts it away; on a pad the same button is the phone's own "right"
-		if dev.just_pressed("phone") and not dev.just_pressed("phone_right"):
+		if dev.just_pressed("phone_raise"):      # P, on a keyboard
 			set_phone_open(false)
-	elif dev.just_pressed("phone_raise") and not map_open and not plan_open and not journal_open and not wheel_open and not _editing_naresh():
+	elif dev.just_pressed("phone_raise"):
 		set_phone_open(true)
 	elif dev.just_pressed("phone") and not (seat != null and vehicle != null and vehicle.blinkers.owns_dpad(self)):
-		set_phone_open(true)
+		# the up arrow has other work in the journal, the command wheel and Naresh's list
+		if not dev.phone_by_arrows() or not (map_open or plan_open or journal_open or wheel_open or (seat == null and _editing_naresh())):
+			set_phone_open(true)
 	if not phone_open and (phone_mode != "messages" or phone_review_tex != null):
 		phone_mode = "messages"
 		phone_review_tex = null
@@ -695,7 +696,7 @@ func _walk(delta: float) -> void:
 	var boot := get_tree().current_scene
 	if held != null and held.two_handed and held.holders.size() == 2 \
 			and boot != null and boot.get("devices") != null and boot.devices.size() >= 2 \
-			and boot.devices[1].kind != InputDevice.Kind.PAD and int(boot.get("kbm_owner")) != index \
+			and boot.has_method("keyboard_shared") and boot.keyboard_shared() and int(boot.get("kbm_owner")) != index \
 			and not Plant.on("s10_no_solo_step"):
 		var other: PlayerRig = null
 		for h in held.holders:
@@ -965,6 +966,7 @@ func _scan() -> void:
 		skipped.append(sc)
 		ray.add_exception(sc)
 		ray.force_raycast_update()
+	var aim_at := ray.get_collision_point()
 	if ray.is_colliding():
 		var col := ray.get_collider()
 		var node := _find_interactable(col)
@@ -983,6 +985,12 @@ func _scan() -> void:
 				if label != "":
 					target = node
 					text = "[%s]  %s" % [dev.glyph("interact"), label]
+		if seat == null and (col is Area3D or (crouching and col is Camper)):
+			var thing := _thing_behind_zone()
+			if thing != null and (target == null or (thing.small and not thing.freeze)):
+				target = thing
+				aim_at = thing.global_position      # not the zone's near face: a partner between the two comes first
+				text = "[%s]  %s" % [dev.glyph("interact"), (thing.get_meta("prompt_fn") as Callable).call(self)]
 	# a stuck driver sees you wave from further off than you can touch him
 	if target == null and text == "" and seat == null:
 		var knot: Node = get_tree().get_first_node_in_group("jam")
@@ -995,7 +1003,7 @@ func _scan() -> void:
 	# P2 instead of taking the map, the 2026-10-07 walk)
 	var snatch := _snatch_target()
 	if snatch != null and target != null and ray.is_colliding() \
-			and head.global_position.distance_to(ray.get_collision_point()) > head.global_position.distance_to(snatch.head.global_position):
+			and head.global_position.distance_to(aim_at) > head.global_position.distance_to(snatch.head.global_position):
 		target = null
 		text = ""
 	elif target != null:
@@ -1021,10 +1029,7 @@ func _scan() -> void:
 		prompt_changed.emit(text)
 	current_target = target
 
-	if dev.just_pressed("recover") and not _editing_naresh():
-		var van = _near_upset_van()
-		if van != null:
-			van.recover()
+	_right_the_van()
 
 	# in sludge a tap takes a while to land (your hand moves in slow motion)
 	if _slow_use_t > 0.0:
@@ -1493,13 +1498,29 @@ func tag_look() -> TagMarker:
 
 ## A quick lunge of the head at whatever is right in front: a windmill leg
 ## (its "on_headbutt"), your partner, Naresh, the van, loose things. Not a
-## weapon: a creature only hears it.
+## weapon: a creature only hears it. Learned at the windmill (`Story.knows_headbutt`): before that nothing happens.
 func headbutt() -> void:
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st != null and not st.knows_headbutt():
+		return
 	if _butt_cd > 0.0 or _butt_wind > 0.0 or knocked_t > 0.0 or taken_hold > 0.0:
 		return
 	_butt_cd = BUTT_COOLDOWN + BUTT_WINDUP
 	_butt_wind = BUTT_WINDUP
 	Sfx.play3d("pluck", head.global_position, -16.0, 0.1, 0.6)
+
+
+## The head-butt is learned: two short nods, each with a knock on your own skull. The other one sees your head go too.
+func try_skull() -> void:
+	if seat != null or ladder != null or knocked_t > 0.0 or taken_hold > 0.0:
+		return
+	var tw := create_tween()
+	for k in 2:
+		tw.tween_callback(func():
+			_butt_t = 0.22
+			_shake_t = 0.12
+			Sfx.play3d("hit_wood", head.global_position, -2.0, 0.05, 1.25))
+		tw.tween_interval(0.38)
 
 
 ## The strike, after the wind-up: the lunge, then whatever it lands on.
@@ -1752,6 +1773,11 @@ func has_story_photo(st: Story = null) -> bool:
 	return false
 
 
+## The chat on show has the photo in it.
+func chat_has_photo(st: Story) -> bool:
+	return has_story_photo(st) and st.phone_threads[index].any(func(m: Dictionary) -> bool: return m.get("photo", false) and m["from"] == phone_contact)
+
+
 func set_phone_open(open: bool) -> void:
 	if open and phone_charging:
 		say("Phone is plugged into the van charger (%ds left)." % maxi(1, ceili(phone_charge_left)), 2.5)
@@ -1901,10 +1927,13 @@ func _phone_controls(delta: float) -> void:
 		current_target = null
 		prompt_changed.emit("")
 
-	# in = Enter / A (E / X as well), back = Esc or Backspace / B; the arrows / D-pad move the mark
-	var use := dev.just_pressed("phone_ok") or dev.just_pressed("interact")
-	var back := dev.just_pressed("phone_back") or dev.just_pressed("phone_back2")
-	var dx := int(dev.just_pressed("phone_right")) - int(dev.just_pressed("phone_left"))
+	# a pad: in = A (X as well), back = B, the D-pad moves the mark. A keyboard: the arrows alone, on every page:
+	# right = in, left = back, up / down = choose (Enter, E, Esc and Backspace still work, unnamed)
+	var arrows := dev.phone_by_arrows()
+	var right := arrows and dev.just_pressed("phone_right")
+	var use := right or dev.just_pressed("phone_ok") or dev.just_pressed("interact")
+	var back := dev.just_pressed("phone_back") or dev.just_pressed("phone_back2") or (arrows and dev.just_pressed("phone_left"))
+	var dx := 0 if arrows else int(dev.just_pressed("phone_right")) - int(dev.just_pressed("phone_left"))
 	var dy := int(dev.just_pressed("phone_down")) - int(dev.just_pressed("phone_up"))
 	var wheel := int(dev.just_pressed("zoom_in")) - int(dev.just_pressed("zoom_out"))
 
@@ -1919,7 +1948,7 @@ func _phone_controls(delta: float) -> void:
 	# Dead battery: nothing works until charged at the van
 	if phone_is_dead():
 		phone_mode = "home"
-		if back and dev.phone_back_closes():
+		if back:
 			set_phone_open(false)
 		elif use:
 			Sfx.play_ui("phone_dead", -4.0)
@@ -1927,8 +1956,8 @@ func _phone_controls(delta: float) -> void:
 		return
 
 	var st := get_tree().get_first_node_in_group("story") as Story
-	# right mouse / LT: straight to the camera, from the pages that are not one
-	if dev.just_pressed("zoom") and can_use_camera() and phone_mode in ["home", "messages", "zoom"]:
+	# right mouse / LT (not the driver's: the gear lever, the brake): straight to the camera, from the pages that are not one
+	if dev.just_pressed("zoom") and seat_role != "driver" and can_use_camera() and phone_mode in ["home", "messages", "zoom"]:
 		phone_mode = "camera"
 		Sfx.play_ui("ui_move", -8.0)
 		return
@@ -1936,28 +1965,25 @@ func _phone_controls(delta: float) -> void:
 		"messages":
 			if back:
 				_phone_home()
+			elif right and not chat_has_photo(st):
+				_phone_next_chat(st, 1)
 			elif use and has_story_photo(st):
 				phone_mode = "zoom"
 				phone_zoom = 1.0
 				Sfx.play_ui("ui_move", -8.0)
 			elif dx != 0:
-				var other := PhonePanel.next_contact(st, index, phone_contact, dx)
-				if other != phone_contact:
-					phone_contact = other
-					phone_scroll = 0
-					Sfx.play_ui("tick", -8.0)
+				_phone_next_chat(st, dx)
 			elif (dy < 0 and phone_older) or (dy > 0 and phone_scroll > 0):
 				phone_scroll -= dy
 				Sfx.play_ui("tick", -8.0)
 		"home":
 			if back:
-				if dev.phone_back_closes():
-					set_phone_open(false)
+				set_phone_open(false)
 			elif use:
 				_phone_open_app()
-			else:
-				# two by two
-				_phone_mark(clampi(phone_pick % 2 + dx, 0, 1) + 2 * clampi(phone_pick / 2 + dy, 0, 1))
+			elif dy + dx != 0:
+				# one list, down and round (a pad's right and left go down and up too, as on the van page)
+				_phone_mark(PHONE_DOWN[posmod(PHONE_DOWN.find(phone_pick) + signi(dy + dx), PHONE_DOWN.size())])
 		"van":
 			var van := get_tree().get_first_node_in_group("camper") as Camper
 			if back:
@@ -1973,6 +1999,9 @@ func _phone_controls(delta: float) -> void:
 			if back or dev.just_pressed("interact"):
 				phone_mode = "messages"
 				Sfx.play_ui("ui_back", -8.0)
+			elif right:
+				if _phone_next_chat(st, 1):
+					phone_mode = "messages"
 			elif wheel - dy != 0:
 				phone_zoom = clampf(snappedf(phone_zoom + 0.3 * signi(wheel - dy), 0.1), 1.0, 3.0)
 		"camera":
@@ -1984,12 +2013,24 @@ func _phone_controls(delta: float) -> void:
 			if back or photo_gallery.is_empty():
 				_phone_home()
 				return
-			var turn := signi(dx + wheel)
+			var turn := signi(dx + wheel + (dy + int(right) if arrows else 0))
 			if turn != 0:
 				gallery_index = wrapi(gallery_index + turn, 0, photo_gallery.size())
 				Sfx.play_ui("tick", -8.0)
 
 
+## The next chat, false when there is no other.
+func _phone_next_chat(st: Story, step: int) -> bool:
+	var other := PhonePanel.next_contact(st, index, phone_contact, step)
+	if other == phone_contact:
+		return false
+	phone_contact = other
+	phone_scroll = 0
+	Sfx.play_ui("tick", -8.0)
+	return true
+
+
+const PHONE_DOWN := [0, 1, 2, 3]       ## the four apps (PhonePanel.APPS, one list) in the order Down walks them
 func _phone_mark(at: int) -> void:
 	if at != phone_pick:
 		phone_pick = at
@@ -2414,20 +2455,40 @@ func say(text: String, seconds := 6.0) -> void:
 
 ## While carrying: E uses the item on what you are looking at (pour, stow...),
 ## or drops it if there is nothing to use it on; throw flings it.
+## A target's optional "held_blocked_fn" (player, item) says why the item is no use there: shown without a key, and E and
+## throw do what they do with no target at all.
 func _scan_holding() -> void:
 	var ctx: Node = null
 	var ctx_text := ""
+	var no := ""
 	if ray.is_colliding():
 		var n := ray.get_collider() as Node
-		while n != null and not n.has_meta("held_prompt_fn"):
+		while n != null and not n.has_meta("held_prompt_fn") and not n.has_meta("held_blocked_fn"):
 			n = n.get_parent()
-		if n != null:
+		if n != null and n.has_meta("held_blocked_fn"):
+			no = (n.get_meta("held_blocked_fn") as Callable).call(self, held)
+		if n != null and no == "" and n.has_meta("held_prompt_fn"):
 			ctx_text = (n.get_meta("held_prompt_fn") as Callable).call(self, held)
 			if ctx_text != "":
 				ctx = n
+	# a stuck driver: one free hand is enough to wave
+	var stuck: Node = null
+	var full := false
+	if ctx == null and no == "":
+		var knot: Node = get_tree().get_first_node_in_group("jam")
+		stuck = knot.call("waved_at", self) if knot != null else null
+		if stuck != null:
+			ctx_text = knot.call("prompt_for", self, stuck)
+			if not hand_free():
+				full = true
+				stuck = null
 	var text := ""
-	if ctx != null:
+	if ctx != null or stuck != null:
 		text = "[%s]  %s" % [dev.glyph("interact"), ctx_text]
+		if stuck != null:
+			text += "     [%s]  %s" % [dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
+	elif no != "":
+		text = no
 	else:
 		text = "%s     [%s]  Drop     [%s]  Throw" % [held.label().capitalize(), dev.glyph("interact"), dev.glyph("throw")]
 		if held.has_method("fire"):
@@ -2439,10 +2500,17 @@ func _scan_holding() -> void:
 				text = "[%s]  Put the box over P%d     [%s]  Throw" % [dev.glyph("interact"), bq.index + 1, dev.glyph("throw")]
 		if held is BatteryPack:
 			text = "[%s]  Fit the batteries in your torch     [%s]  Drop" % [dev.glyph("flashlight"), dev.glyph("interact")]
+	if full:
+		text += "\nBoth hands are full: put it down to signal"
+	if _near_upset_van() != null:
+		text += "\n[%s]  Right the van" % dev.glyph("recover")
 	if text != prompt_text:
 		prompt_text = text
 		prompt_changed.emit(text)
-	current_target = ctx
+	current_target = ctx if ctx != null else stuck
+	_right_the_van()
+	if guiding != null:
+		return                       # the free hand is busy with a driver
 
 	if dev.just_pressed("throw") and not (ctx != null and ctx.has_meta("pour")):     # at the filler a can is poured, never thrown
 		throw_held()
@@ -2451,6 +2519,8 @@ func _scan_holding() -> void:
 		if ctx != null:
 			_using = ctx
 			(ctx.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), true)
+		elif stuck != null:
+			(stuck.get_meta("callback") as Callable).call(self)
 		elif held is CardboardBox:
 			var bq2 := _box_partner_target()
 			if bq2 != null:
@@ -2477,6 +2547,11 @@ func _scan_holding() -> void:
 
 
 # --- carrying ------------------------------------------------------------------
+
+## One hand is free to wave: nothing in them, or a thing carried in the other.
+func hand_free() -> bool:
+	return held == null or not (held.two_handed or held is CardboardBox or held is SpareWheel or held.mass >= 24.0)
+
 
 ## Where a held item is steered to: low and to the right of the view, so it
 ## never covers the crosshair or what you are about to use it on. Heavier
@@ -2759,6 +2834,14 @@ func _near_upset_van():
 	return null
 
 
+## With full hands too: it was not to be had while holding anything (List 12).
+func _right_the_van() -> void:
+	if dev.just_pressed("recover") and not _editing_naresh():
+		var van = _near_upset_van()
+		if van != null:
+			van.recover()
+
+
 # --- travel journal ---------------------------------------------------------------
 
 func _van_parked() -> bool:
@@ -2826,12 +2909,17 @@ func _journal_controls() -> void:
 		journal_confirm = false
 
 
+const TOO_FAST := "Too fast to get out"
+
+
 func _can_exit() -> bool:
 	return vehicle == null or vehicle.linear_velocity.length() < EXIT_MAX_SPEED
 
 
 ## Out by your own door, if it lets you (forced exits call exit_vehicle themselves).
 func _leave_seat() -> void:
+	if not _can_exit() and cab_hover != "get_out":      # looked at, the handle says it itself
+		think(TOO_FAST, 2.0)
 	if _can_exit() and (not vehicle is Camper or vehicle.door_locks.pull(self, seat_role)):
 		exit_vehicle()
 
@@ -2852,6 +2940,8 @@ func _seated_prompt() -> String:
 	if cab == null or cab_hover == "":
 		return ""
 	var label := String(cab.call("label_for", cab_hover))
+	if cab_hover == "get_out" and not _can_exit():
+		return TOO_FAST              # no key: it would do nothing
 	if cab_hover == "get_out" and vehicle is Camper:
 		label = vehicle.door_locks.prompt(seat_role, label)
 	var action := String(CAB_KEYS[cab_hover])
@@ -2977,6 +3067,28 @@ func _press_cab(id: String) -> void:
 				_open_journal()
 		"get_out":
 			_leave_seat()
+
+
+## What lies right under the crosshair with only a zone in the air before it: the tape in the puddle under a split hose
+## could not be taken, the zone round the hose said "Leaking, needs tape" (List 12). It wins where the zone has nothing
+## to do for empty hands; a small loose thing always.
+func _thing_behind_zone() -> Carryable:
+	if Plant.on("zone_first"):
+		return null
+	var xf := ray.global_transform
+	var q := PhysicsRayQueryParameters3D.create(xf.origin, xf * ray.target_position, 1 | 8 | Carryable.LAYER, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var van: Camper = null if hit.is_empty() else hit["collider"] as Camper
+	if van != null and crouching and not Plant.on("no_reach_under"):
+		# crouched by the van you reach under its edge: the line to a roll in the middle met the skirt by 5 cm
+		q.exclude = [get_rid(), van.get_rid()]
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and not van.is_under(hit["position"]):
+			return null
+	var thing: Carryable = null if hit.is_empty() else hit["collider"] as Carryable
+	if thing == null or not thing.holders.is_empty() or (thing.get_meta("blocked_fn") as Callable).call() != "":
+		return null
+	return thing if (thing.get_meta("prompt_fn") as Callable).call(self) != "" else null
 
 
 func _find_interactable(col: Object) -> Node:

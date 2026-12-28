@@ -7,6 +7,8 @@ extends Node
 ##   walk      both walk and look round (P2's first step: time from the key press to moving on its own screen)
 ##   drive     P1 drives a lap of the gym loop, P2 rides and looks round
 ##   p2drive   seats swapped: P2 floors it (time from the throttle to the van moving on P2's screen), then brakes
+##   p2wheel   only with `--netwheel`: P2 has a racing wheel (clutch pedal, gear lever), gears by hand: pulls away,
+##             second, a grind, a stop, a stall
 ##   shutter   P2 holds the shutter up, P1 walks through the doorway; then P2 lets go
 ##   done      both games write their logs and quit
 
@@ -22,6 +24,8 @@ var _passed := false
 var _quit_t := -1.0
 var _seen_ph := ""
 var _p1_probed := false
+var _said := {}             ## p2wheel: what has been reported
+var _wheel_was: Array = []  ## host: grinds and stalls before it
 
 
 func _ready() -> void:
@@ -122,6 +126,16 @@ func _host(delta: float) -> void:
 				_go("p2drive")
 		"p2drive":
 			if t > 12.0:
+				if "--netwheel" in OS.get_cmdline_user_args():
+					_wheel_start()
+					_go("p2wheel")
+				else:
+					_to_shutter()
+					_go("toshutter")
+		"p2wheel":
+			_wheel_watch()
+			if t > 19.5:
+				c.gearbox.set_manual(false, false)
 				_to_shutter()
 				_go("toshutter")
 		"toshutter":
@@ -203,6 +217,57 @@ func _to_shutter() -> void:
 	_place(boot.players[0], Vector3(gx, 0.25, GymBuilder.NET_WALL_Z - 4.0), PI)
 
 
+## P2 in the driver's seat on the flat, gears by hand.
+func _wheel_start() -> void:
+	var c := boot.camper
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = Transform3D(Basis.IDENTITY, Vector3(-300, 0.9, 560))
+	c.snap_visuals()
+	if not c.engine_on:
+		c.toggle_engine()
+	c.parking_brake = false
+	c.gearbox.set_manual(true, false)
+	_wheel_was = [c.gearbox.grinds, c.gearbox.stalls]
+
+
+## P2's feet and hand, by the clock (the host sees them a moment later).
+func _wheel_hands() -> void:
+	var out1 := clampf((t - 2.5) / 1.5, 0.0, 1.0)
+	var out2 := clampf((t - 7.0) / 0.6, 0.0, 1.0)
+	dev.s_clutch = 1.0 - out1 if t < 6.0 else 1.0 - out2 if t < 11.5 else 1.0 if t < 17.0 else 0.0
+	dev.s_gate = 0 if t < 1.5 else 1 if t < 6.4 else 2 if t < 10.0 else 3 if t < 12.0 else 0 if t < 15.5 else 1
+	dev.s_throttle = 0.6 if (t > 2.2 and t < 6.0) or (t > 6.9 and t < 10.5) else 0.0
+	dev.s_brake = 1.0 if t > 11.5 and t < 16.5 else 0.0
+	var gb := boot.camper.gearbox
+	if t < 1.0:
+		net.van_corr_max = 0.0
+		net.van_corr_snaps = 0
+	for at: Array in [[5.5, 1], [9.5, 2], [11.3, 0], [16.5, 1]]:
+		if t > float(at[0]) and not _said.has(at[0]):
+			_said[at[0]] = true
+			net._note("RESULT wheel, P2 sees gear %d (should be %d), engine %.2f" % [gb.gear, at[1], gb._spin])
+	if t > 19.0 and not _said.has("corr"):
+		_said["corr"] = true
+		net._note("RESULT wheel, P2's van corrected by %.2f m at most, %d jumps" % [net.van_corr_max, net.van_corr_snaps])
+
+
+## What came of it on the host: [second, gear, grinds, stalls, least km/h, most km/h, engine on].
+func _wheel_watch() -> void:
+	var c := boot.camper
+	var gb := c.gearbox
+	for w: Array in [[2.2, 1, 0, 0, 0.0, 0.5, true], [5.7, 1, 0, 0, 8.0, 30.0, true], [9.7, 2, 0, 0, 18.0, 60.0, true],
+			[11.3, 0, 1, 0, 10.0, 60.0, true], [16.7, 1, 1, 0, 0.0, 0.5, true], [19.2, 1, 1, 1, 0.0, 1.0, false]]:
+		if t < float(w[0]) or _said.has(w[0]):
+			continue
+		_said[w[0]] = true
+		var kmh := c.linear_velocity.length() * 3.6
+		var got := [gb.gear, gb.grinds - int(_wheel_was[0]), gb.stalls - int(_wheel_was[1]), c.engine_on]
+		var ok: bool = got == [w[1], w[2], w[3], w[6]] and kmh >= float(w[4]) and kmh <= float(w[5])
+		net._note("RESULT wheel %s at %.1f s: gear, grinds, stalls, engine %s (should be %s), %.1f km/h (%.1f to %.1f)" %
+			["PASS" if ok else "FAIL", t, got, [w[1], w[2], w[3], w[6]], kmh, w[4], w[5]])
+
+
 func _nearest_i(at: Vector3) -> int:
 	var r: Route = boot.builder.route
 	var best := 1e18
@@ -275,6 +340,8 @@ func _join(delta: float) -> void:
 					net.probe("drive first 2 cm (P2 presses the throttle)", van, 0.02)
 				dev.s_throttle = 1.0 if t > 1.5 and t < 6.5 else 0.0
 				dev.s_brake = 1.0 if t >= 6.5 else 0.0
+		"p2wheel":
+			_wheel_hands()
 		"shutter":
 			_aim_at(net.boot.builder.poi["net_handle"], delta)
 			dev.hold["interact"] = t > 0.5

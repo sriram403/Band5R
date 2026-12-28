@@ -17,12 +17,15 @@ being built and tested), so this always shows where the work is right now.
       - [~] List 4 (35 points, up to the windmill road): built Dec 23, waiting for the user's play.
       - [~] List 5 (24 points: start, save, traffic, side roads, pick-ups, tyre, petrol, windmill place): built Dec 23, waiting for the user's play.
       - [~] List 6 (19 points: loading words, indicators, overtaking, drivers' tempers, horn, speeds, jams, shop, off the road, gears, nails, nuts, windmill): built Dec 24, waiting for the user's play.
+      - [~] Racing wheel, pedals, gear stick, clutch: built and tested Dec 25 with a pretend wheel, online too; waiting for the user to set up the real wheel. Force feedback: not there, maybe later.
+      - [~] Wheels and virtual sticks ignored, "Players use" in Settings: built Dec 25, waiting for the user's play.
       - [ ] The truck that cuts in and brakes: its test (`lorry`) expects the old version and fails; bring it up to date, then see whether the scene still works (Dec 25).
       - [~] Traffic alone: demo yard built Dec 25 (TrafficDemo.bat); next: the user plays it, then side roads two cars wide or the like, and find where cars drive into each other.
       - [~] Three junctions (easy, medium, hardest) in the demo: built Dec 25, waiting for the user's play. Then: one becomes the wedding.
       - [~] Jammed junctions in the game, home to windmill (3 required, optional ones, 33 variants, longer road): built Dec 25, waiting for the user's play. Then: a job for both players (their word), online, a whole drive by keys.
       - [ ] lorry_world: the truck needs longer than the 45 s the test gives it (fails on the old road too).
       - [~] Drivers that speak and react, head-on by character, calls for help, thanks: built Dec 25, waiting for the user's play. Then: bigger knot (their yes), send it online.
+      - [~] List 12 (van repair, P2 pouring, lost tape, keys, right-mouse gears, bonk unlock, any device either side, top/bottom view and phone, P2's waiting time): built and tested Dec 26, branch pc/2026-12-25-list12, waiting for the user's play. Open, older: easy junction by hand (t1_three), ramp shutter and steering pull, l6_jamgame needs rewriting; player 2's snow game is not sent online.
       - [~] List 11 (roses only for saving, 21 petals, bookmark on leaving): built Dec 24, waiting for the user's play.
       - [ ] Tests: start every run on automatic gears (a gear test leaves "manual" in the lane's settings.cfg).
       - [ ] Suggested: open up some of the roadside houses (solid blocks now) so petals can hide inside; proposal first.

@@ -26,8 +26,8 @@ var phone_seen := [0, 0]
 var photo_texture: Texture2D = null
 
 const P1_OPENING := [
-	["Read the message from Naresh's mother (P / D-pad right)", "The phone opens with P or D-pad right. Messages arrive by themselves."],
-	["Start the van and drive to the petrol station in town", "The fuel lamp is on. X / D-pad up starts the engine; release the handbrake before driving."],
+	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The phone opens with the up arrow or D-pad right. Messages arrive by themselves."],
+	["Start the van and drive to the petrol station in town", "The fuel lamp is on. Q / D-pad up starts the engine; release the handbrake before driving."],
 	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Somebody may have left a can inside: get in and have a look round. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
 	["Drive on to P2", "Along the lane, past the roadworks. P2's house is up the steep drive."],
 	["Swap the punctured tyre", "The jack, the wheel brace and the spare all hang on the back doors."],
@@ -36,7 +36,7 @@ const P1_OPENING := [
 	["Wait for P2, then set off together", "Both of you need to be in the van before the shared journey begins."],
 ]
 const P2_OPENING := [
-	["Read the message from Naresh's mother (P / D-pad right)", "P or D-pad right opens your read-only phone."],
+	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The up arrow or D-pad right opens your read-only phone."],
 	["Find batteries in the kitchen drawer and fit them", "The torch is dead. Open the kitchen drawer with E / X, carry the batteries and press F / Y."],
 	["Open the shed and fill the red fuel can", "Use the torch inside the shed. Carry the empty can to the drum and hold E / X to fill it."],
 	["Take the paper map from the desk upstairs", "It's on the desk in the upstairs room. There's only the one map: whoever has it opens it with M (D-pad down); the other has to take it off them."],
@@ -71,7 +71,7 @@ func setup(b: Node) -> void:
 			"hint": "The red can is by the garage door. Pick it up (E / X), carry it to the back of the van and stow it on the rack (E / X). The van is low on fuel.",
 			"done": func(): return _can_on_rack() or boot.camper.fuel >= 40.0},
 		{"id": "to_windmill", "text": "Drive up the lane to the windmill",
-			"hint": "Driver's door is on the left of the van. X / D-pad up starts the engine, W / RT to go. The windmill is where the lane ends.",
+			"hint": "Driver's door is on the left of the van. Q / D-pad up starts the engine, W / RT to go. The windmill is where the lane ends.",
 			"done": func(): return _van_near("windmill_gate", 45.0) or _van_near("j1", 45.0)},
 		{"id": "windmill", "text": "The junction gate has no power. Get the windmill turning",
 			"hint": "Naresh's note on the starter lever: \"Hold it down till she catches the wind, don't let go. The footings are cracked and the legs walk when she spins up. Head-butt them back (G / RB). Works every time.\" One holds the lever (E / X) and watches the legs; the other runs to whichever leg slides and butts it back.",
@@ -130,7 +130,7 @@ func setup(b: Node) -> void:
 			"done": func(): return _near_on_foot("beach", 90.0) or _near_on_foot("photo_spot", 60.0) \
 				or (_near_on_foot("lighthouse", 120.0) and not Plant.on("to_beach_old"))},
 		{"id": "photo", "text": "Find where Naresh's photo was taken",
-			"hint": "Only P2 has the photo (P / D-Right) — press E / X to zoom in and RMB / LT for the camera. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
+			"hint": "Only P2 has the photo (up arrow / D-Right): it is in the chat, right arrow / A looks closer, and the camera is on the phone's first page. Check Naresh's note at the radio chai stall. Several kiosks and masted boats look alike: scout up close, step onto the stone ledge so the lighthouse lamp sits right on the memorial spire, and guide your partner to stand still right where Naresh stood in the frame. Low battery? Plug into the van's dashboard charger.",
 			"done": func(): return flags.has("photo_spot")},
 		{"id": "roses", "text": "Wake the Five Roses",
 			"hint": "\"Five stops from our road here, carved in stone. Brush the sand off with E / X, stand on a stone seal to wake it, and keep it held down while your partner catches the next before the mist surges. Lost in the smoke? Tag a stone (T / RT) or whistle (Q / L3).\"",
@@ -250,15 +250,16 @@ func hint_text(player_index := -1) -> String:
 		var who := maxi(player_index, 0)
 		var s: Array = P1_OPENING if who == 0 else P2_OPENING
 		return s[mini(opening_steps[who], s.size() - 1)][1]
+	# the water works while it is the goal: before the ramp down the road, whose hint reached into the pump house
+	var st := _works()
+	if st != null and not Plant.on("ww_hint_all"):
+		return st.hint_step()
 	# a place's own hint wins while you're there (#4, the lookout)
 	if is_inside_tree():
 		for n in get_tree().get_nodes_in_group("place_hint"):
 			var ph := String(n.call("hint_for", player_index))
 			if ph != "":
 				return ph
-	var st := _works()
-	if st != null and not Plant.on("ww_hint_all"):
-		return st.hint_step()
 	return current()["hint"]
 
 
@@ -487,8 +488,9 @@ func _opening_update() -> void:
 	var changed := false
 	# getting in the van together at P2's house ends the opening, whatever
 	# was left undone (the gear is a checklist, not a gate: the user, 2026-10-05)
-	if boot.players[0].seat != null and boot.players[1].seat != null and _van_near("p2_home", 60.0) \
-			and opening_steps[0] >= 5:
+	# and so does going on towards the windmill together with P1's jobs left out: it stayed open for ever (List 12)
+	if (boot.players[0].seat != null and boot.players[1].seat != null and _van_near("p2_home", 60.0) \
+			and opening_steps[0] >= 5) or _both_past_p2():
 		if opening_steps[0] < P1_OPENING.size() or opening_steps[1] < P2_OPENING.size():
 			opening_steps = [P1_OPENING.size(), P2_OPENING.size()]
 			changed = true
@@ -515,6 +517,24 @@ func _opening_update() -> void:
 		index = 2  # the shared Milestone A journey resumes at the windmill
 		_tell_all("You're together. Naresh is out there; take the road to the windmill.", 6.0)
 		objective_changed.emit()
+
+
+const PAST_P2 := 60.0             ## m of the lane beyond P2's drive
+
+
+## Both players are on the lane beyond P2's house, on the way to the windmill.
+func _both_past_p2() -> bool:
+	var lane: Route = boot.builder.network.road("home_lane")
+	if lane == null or not boot.builder.poi.has("p2_home") or Plant.on("opening_stays"):
+		return false
+	var home: Vector3 = boot.builder.poi["p2_home"]
+	var from := int(lane.nearest(home.x, home.z)["index"])
+	if from < 0:
+		return false
+	for p: PlayerRig in boot.players:
+		if int(lane.nearest(p.global_position.x, p.global_position.z)["index"]) < from + int(PAST_P2 / Route.SAMPLE_SPACING):
+			return false
+	return true
 
 
 func _opening_done(who: int, step: int) -> bool:
@@ -597,8 +617,28 @@ P.S. The van's travel journal only keeps your progress when you write in it, and
 	objective_changed.emit()
 
 
+## The head-butt (the user: "keep the head butt on the windmill puzzle itself"): learned there, by both at once, from
+## his note on the lever or when the first leg slides. Past the windmill (an old save, an F1 jump) and in gyms: known.
+func knows_headbutt() -> bool:
+	return flags.has("headbutt") or flags.has("windmill_power") or index > index_of("windmill") or Plant.on("butt_from_start")
+
+
+func learn_headbutt() -> void:
+	if knows_headbutt():
+		return
+	flags["headbutt"] = true
+	for p in get_tree().get_nodes_in_group("player"):
+		(p as PlayerRig).try_skull()
+	var net := boot.get_node_or_null("NetCoop") as NetCoop
+	if net != null and net.is_host and net.connected:
+		net.send(&"rx_event", ["headbutt", true])
+	print("[story] the head-butt is learned")
+
+
 ## A note of Naresh's read (once each), for the journal's notes page.
 func add_note(id: String, text: String) -> void:
+	if id == "wm_lever":
+		learn_headbutt()
 	for n in notes:
 		if n["id"] == id:
 			return
@@ -744,4 +784,6 @@ func from_dict(d: Dictionary) -> void:
 	var seen: Array = d.get("phone_seen", [0, 0])
 	phone_seen = [int(seen[0]), int(seen[1])]
 	notes = (d.get("notes", []) as Array).duplicate(true)
+	if notes.any(func(n) -> bool: return n["id"] == "wm_lever"):       # an old save at the windmill, his note read
+		flags["headbutt"] = true
 	objective_changed.emit()

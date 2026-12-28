@@ -395,6 +395,7 @@ func _land(van: Camper) -> void:
 	var st = get_tree().current_scene.get("story")
 	if st != null:
 		st.flags["ramp_jumped"] = true
+	van.set_safe(far_start)       # hung up over here, it is never put back across the river
 	var vy := van.linear_velocity.y
 	var kmh := van.linear_velocity.length() * 3.6
 	print("[ramp] landed at %.1f km/h, %.1f m/s down, %.2f m past the far edge" % [kmh, -vy, -(global_transform.affine_inverse() * van.global_position).z - gap_len])

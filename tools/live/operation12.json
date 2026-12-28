@@ -215,7 +215,7 @@
     {"do":"wait","s":0.4},
     {"do":"walk","who":1,"to":[1650.5,2.13,-648],"arrive":0.75,"max":16},
     {"do":"call","fn":"walk_in_driver","args":["p1"]},
-    {"do":"hold","key":"X","s":0.35},
+    {"do":"hold","key":"Q","s":0.35},
     {"do":"wait","s":1}
    ],
    "expect": [

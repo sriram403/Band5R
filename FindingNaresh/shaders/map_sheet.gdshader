@@ -6,6 +6,7 @@ uniform sampler2D cloud : filter_linear, repeat_disable;   // 1 = clear
 uniform bool has_picture = false;
 uniform vec2 centre = vec2(0.5);
 uniform float zoom = 1.0;
+uniform float wide = 1.0;      // the sheet's width over its height
 
 float hash(vec2 p) {
 	// whole numbers only: the sine kind gave neighbours different values and the cloud square edges
@@ -33,7 +34,7 @@ float puffs(vec2 p) {
 }
 
 void fragment() {
-	vec2 u = centre + (UV - 0.5) / zoom;
+	vec2 u = centre + (UV - 0.5) * vec2(wide, 1.0) / zoom;
 	vec3 land = has_picture ? texture(picture, u).rgb : vec3(0.86);
 	vec2 drift = vec2(TIME * 0.02, TIME * 0.008);
 	float thick = puffs(u * 14.0 + drift);

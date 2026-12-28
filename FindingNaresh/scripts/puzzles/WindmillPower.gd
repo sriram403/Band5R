@@ -288,6 +288,9 @@ func _start_slip(k: int) -> void:
 	Sfx.play3d("creak", at, 8.0)
 	Sfx.play3d("groan", at, 2.0)
 	PlayerRig._dust_puff(global_transform * (_leg_out(k) * FOOT * 1.41) + Vector3.UP * 0.3, 14.0)
+	var st := get_tree().get_first_node_in_group("story") as Story
+	if st != null:
+		st.learn_headbutt()          # now it is needed (his note on the lever teaches it too)
 	for p in _players_near(80.0):
 		p.say("A screech of metal: one of the windmill's legs is sliding off its footing!", 3.5)
 
@@ -591,6 +594,8 @@ func reset() -> void:
 	if st != null and not Plant.on("windmill_flags_stay"):
 		st.flags.erase("windmill_power")
 		st.flags.erase("napin")
+		st.flags.erase("headbutt")
+		st.notes = st.notes.filter(func(n) -> bool: return n["id"] != "wm_lever")      # a load would learn it again from the note
 
 
 ## F1: a windmill coming down stands again at once, so its restart never

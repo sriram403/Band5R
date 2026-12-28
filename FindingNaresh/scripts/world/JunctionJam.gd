@@ -829,7 +829,7 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 		return ""                         # he comes first; and just woken he says sorry before he looks for signs
 	if c.to_local(p.global_position).z > -c.body_half + 1.9:
 		return ""                         # the driver doesn't see you there
-	return "Hold and move the mouse: signal"
+	return "Hold and move the right stick: signal" if p.dev.kind == InputDevice.Kind.PAD and not (p.dev is RemoteInput) else "Hold and move the mouse: signal"
 
 
 ## The car of the knot this player looks at, from as far as a raised hand counts.

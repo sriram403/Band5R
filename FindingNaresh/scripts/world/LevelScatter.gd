@@ -300,6 +300,8 @@ func _clear_setup() -> void:
 	_tracks.clear()
 	_strips.clear()
 	for k: String in GO_ROUND:
+		if not network.by_name.has(TURNINGS[k][0]):
+			continue                     # a gym with only its own roads
 		var r := network.road(TURNINGS[k][0])
 		var f := r.forward(TURNINGS[k][1])
 		_strips.append(Transform3D(Basis.looking_at(Vector3(f.x, 0.0, f.z), Vector3.UP), r.point(TURNINGS[k][1])))
@@ -314,6 +316,8 @@ func _clear_setup() -> void:
 				_crossings.append(p)
 			else:
 				_mouths.append(p)
+	if not network.by_name.has("home_lane"):
+		return
 	var lane := network.road("home_lane")
 	var at := int(lane.nearest(LORRY_AT.x, LORRY_AT.y)["index"])
 	for c in Lorry.keeps_clear(lane, at, at + LORRY_RUN):
@@ -328,12 +332,18 @@ func _clear_setup() -> void:
 	_track_box = _track_box.grow(TRACK_R + 3.0)
 
 
+const SNOW_WALL := Vector2(-523.6, 1582.6)      ## the garden wall and slate at the foot of P2's drive (SnowYard)
+const SNOW_WALL_R := 9.0
+
+
 ## `small`: a bush or a rock, which the big junctions keep away too.
 func _kept_clear(x: float, z: float, small: bool) -> bool:
 	var p := Vector2(x, z)
 	for m in _mouths:
 		if absf(m.x - x) < MOUTH_R and p.distance_to(m) < MOUTH_R:
 			return true
+	if absf(SNOW_WALL.x - x) < SNOW_WALL_R and p.distance_to(SNOW_WALL) < SNOW_WALL_R:
+		return true
 	if small:
 		for m in _crossings:
 			if absf(m.x - x) < CROSSING_R and p.distance_to(m) < CROSSING_R:
@@ -373,6 +383,8 @@ func _edge_size(x: float, z: float, road_d: float, forest: float) -> float:
 ## The first single trees out in the open beside that lane, and the few that
 ## hide the end of the track the truck leaves by. Own random numbers.
 func _first_trees(bodies: Dictionary, parent: Node3D, trunks: Array[Transform3D], pines: Array[Transform3D], cols: Array[Color]) -> int:
+	if not network.by_name.has("home_lane"):
+		return 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SCATTER_SEED + 33
 	var lane := network.road("home_lane")

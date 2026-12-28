@@ -1,5 +1,5 @@
 extends RefCounted
-## List 10 (the user, 2026-12-24): the phone by arrows, Enter and Escape / D-pad, A and B, and the door locks as a prank.
+## List 10 (the user, 2026-12-24): the phone by arrows (Enter, Escape and P as extras; the arrows alone: l12_keys) / D-pad, A and B, and the door locks as a prank.
 var pt: PlayTest
 
 
@@ -80,20 +80,20 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	pt.check(PhonePanel.unseen(st, 0) == 10 and st.phone_unread(0) == 10, "the new texts are still unread there")
 	await pt.wait(0.2)
 	await pt.shot("l10_phone_home")
-	pt.check(_footer(0) == "[Arrows] Choose · [Enter] Open · [P] Close", "home hints: %s" % _footer(0))
+	pt.check(_footer(0) == "[Up / Down] Choose · [Right] Open · [Left] Put away", "home hints: %s" % _footer(0))
 	var marks := []
-	for k: Key in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP, KEY_LEFT]:
+	for k: Key in [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_UP, KEY_DOWN]:
 		await _tap(k)
 		marks.append(p.phone_pick)
-	pt.check(marks == [1, 3, 2, 0, 0], "the arrows walk the four apps as they lie: %s" % [marks])
+	pt.check(marks == [1, 2, 3, 0, 3, 0], "Up and Down walk all four apps, round and round: %s" % [marks])
 	await _tap(KEY_ESCAPE)
-	await _tap(KEY_BACKSPACE)
-	pt.check(p.phone_open and p.phone_mode == "home" and not pt.boot.paused, "Escape and Backspace on the home page do nothing, no pause menu")
+	pt.check(not p.phone_open and not pt.boot.paused, "Escape on the home page puts it away too, no pause menu")
+	await _tap(KEY_UP)
 	await _tap(KEY_ENTER)
 	await pt.wait(0.3)
 	pt.check(p.phone_mode == "messages" and p.phone_contact == "Naresh's mother" and st.phone_unread(0) == 0, "Enter opens the chat, now it is read (%s)" % p.phone_contact)
 	await pt.shot("l10_phone_chat")
-	pt.check(_footer(0) == "[Left / Right] Other chat · [Up / Down] Scroll · [Esc] Back · [P] Close", "chat hints: %s" % _footer(0))
+	pt.check(_footer(0) == "[Right] Other chat · [Up / Down] Scroll · [Left] Back", "chat hints: %s" % _footer(0))
 	for i in 3:
 		await _tap(KEY_UP)
 	pt.check(p.phone_mode == "messages" and p.phone_scroll == 3, "Up scrolls to older texts (%d back)" % p.phone_scroll)
@@ -114,6 +114,7 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	# camera and photos
 	st.flags["photo_spot"] = true
 	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	pt.check(p.phone_mode == "camera", "Enter opens the camera")
 	var n := p.photo_gallery.size()
@@ -123,7 +124,7 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	pt.check(p.photo_gallery.size() == n + 1, "Enter takes the photo")
 	await pt.shot("l10_phone_camera")
 	await _tap(KEY_ESCAPE)
-	await _tap(KEY_RIGHT)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	pt.check(p.phone_mode == "gallery", "Escape leaves the camera, the photos open beside it")
 	await pt.wait(0.2)
@@ -136,6 +137,8 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	await _tap(KEY_P)
 	pt.check(p.phone_open and p.phone_mode == "home", "P opens it, home page again")
 	await _tap(KEY_P)
+	if pt.boot.huds[0].dismiss_note():
+		pt.log_line("a note was up: Escape would have put that away first")
 	await _tap(KEY_ESCAPE)
 	pt.check(pt.boot.paused, "with the phone away Escape pauses as always")
 	await _tap(KEY_ESCAPE)
@@ -148,6 +151,11 @@ func _pad(p: PlayerRig, q: PlayerRig) -> void:
 	var c := pt.camper()
 	await _pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	pt.check(q.phone_open and q.phone_mode == "home" and q.phone_pick == 0, "pad: D-Right takes it out, the mark stays on the first app (%d)" % q.phone_pick)
+	var marks := []
+	for b: JoyButton in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		await _pad_tap(b)
+		marks.append(q.phone_pick)
+	pt.check(marks == [1, 2, 3, 0, 3, 0], "pad: the D-pad walks the list, round and round: %s" % [marks])
 	await _pad_tap(JOY_BUTTON_A)
 	pt.check(q.phone_mode == "messages" and absf(q.velocity.y) < 0.5, "pad: A opens the chat, no jump (%.1f m/s up)" % q.velocity.y)
 	await _pad_tap(JOY_BUTTON_B)
@@ -188,7 +196,7 @@ func _prank(p: PlayerRig, q: PlayerRig) -> void:
 	q.enter_seat(c, c.seat_nodes["passenger"], "passenger")
 	await pt.wait(0.3)
 	var b0 := locks.blinks
-	for k: Key in [KEY_P, KEY_RIGHT, KEY_ENTER, KEY_DOWN, KEY_ENTER]:
+	for k: Key in [KEY_P, KEY_DOWN, KEY_ENTER, KEY_DOWN, KEY_ENTER]:
 		await _tap(k)
 	pt.check(p.phone_mode == "van" and locks.locked["passenger"] and not locks.locked["driver"], "P1 locks the passenger's door by arrows and Enter")
 	await pt.wait(0.6)

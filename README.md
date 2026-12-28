@@ -76,7 +76,7 @@ Player 2 and the game switches to split-screen on its own.
 | Flashlight | F | Y |
 | Throw what you carry | Left mouse (or G) | RB |
 | Paper map | M | D-pad Down |
-| Hint for the objective (hold) | H | R3 |
+| Whistle | Q | L3 (standing still) |
 | Right a tipped-over van | R | View |
 
 Carrying: **E** picks up a loose item (fuel cans, crates, the coolant jug) and **E** drops
@@ -96,13 +96,16 @@ Driving (once you are in the driver's seat):
 | Brake / reverse | S | LT |
 | Steer | A / D | Left stick |
 | Handbrake on / off (driver or passenger) | Space | B |
-| Ignition | **X** | D-pad Up |
+| Engine on / off | **Q** | D-pad Up |
+| Horn | **H** | L3 |
+| Manual gears: move the lever | hold right mouse, move the mouse | hold RB, right stick |
+| Manual gears: up / down, that gear | mouse wheel, 1-4, 0, R | RB / LB |
 | Headlights | L | D-pad Left |
 | Swap seats (stopped) | C | LB |
 | Get out (stopped) | E | X |
 | Travel journal (parked) | J | RB |
 | Swing the nav screen to the passenger / back (either seat) | N | A |
-| Phone (read-only texts; on foot too) | P | D-pad Right |
+| Phone (on foot too) | arrow Up, then only the arrows: Up / Down choose, Right in, Left back and away | D-pad Right, then D-pad, A, B |
 
 Two door mirrors and a rear-view mirror show the road behind. Swung aside, the nav
 screen can only be read from the passenger seat: the driver has to be told the way.
@@ -129,7 +132,7 @@ Other keys: **[ / ]** mouse sensitivity (saved) · **TAB** switch player (solo) 
 
 A new game starts split: P1 at the homestead beside a nearly dry van, P2 in the
 kitchen of their own house across town with a dead torch. Each player has their
-own objective line and a read-only phone (**P** / **D-pad Right**); the story and
+own objective line and a read-only phone (**arrow Up** / **D-pad Right**); the story and
 the other player text it.
 
 - **P1:** read Naresh's mother's text, start the van and drive to **Town Fuel**,

@@ -16,12 +16,20 @@ func _init() -> void:
 static func record(d: InputDevice, yaw: float) -> Dictionary:
 	var h := []
 	var jp := []
+	var rh := []
+	var rp := []
 	for a in InputDevice.all_actions():
 		if d.held(a):
 			h.append(a)
 		if d.just_pressed(a):
 			jp.append(a)
-	return {"m": d.move(), "h": h, "jp": jp, "y": yaw, "th": d.throttle(), "br": d.brake(), "st": d.steer()}
+	for a in WheelInput.ACTIONS:
+		if d.rim_held(a):
+			rh.append(a)
+		if d.rim_pressed(a):
+			rp.append(a)
+	return {"m": d.move(), "h": h, "jp": jp, "y": yaw, "th": d.throttle(), "br": d.brake(), "st": d.steer(),
+		"cl": d.clutch(), "wg": d.gate(), "rh": rh, "rp": rp}
 
 
 func label() -> String:
@@ -38,6 +46,15 @@ func held(action: String) -> bool:
 
 func just_pressed(action: String) -> bool:
 	return (rec.get("jp", []) as Array).has(action)
+
+
+## The part of those that came from the racing wheel.
+func rim_held(action: String) -> bool:
+	return (rec.get("rh", []) as Array).has(action)
+
+
+func rim_pressed(action: String) -> bool:
+	return (rec.get("rp", []) as Array).has(action)
 
 
 func move() -> Vector2:
@@ -62,3 +79,16 @@ func brake() -> float:
 
 func steer() -> float:
 	return float(rec.get("st", 0.0))
+
+
+## The racing wheel's clutch pedal (-1 = none: automatic) and H-shifter (WheelInput.NO_GATE = none).
+func clutch() -> float:
+	return float(rec.get("cl", -1.0))
+
+
+func gate() -> int:
+	return int(rec.get("wg", WheelInput.NO_GATE))
+
+
+func gate_clutch() -> float:
+	return float(rec.get("wc", -1.0))

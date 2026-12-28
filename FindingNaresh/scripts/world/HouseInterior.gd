@@ -92,7 +92,8 @@ func _build() -> void:
 
 func to_dict() -> Dictionary:
 	return {"front_open": front_open, "shed_open": shed_open,
-		"drawer_open": drawer_open, "drum_litres": drum.litres, "journal_taken": journal_taken}
+		"drawer_open": drawer_open, "drum_litres": drum.litres, "journal_taken": journal_taken,
+		"snow": get_node("SnowYard").to_dict() if has_node("SnowYard") else {}}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -103,6 +104,8 @@ func from_dict(d: Dictionary) -> void:
 	journal_taken = bool(d.get("journal_taken", false))
 	_show_journal()
 	_show_doors(true)
+	if has_node("SnowYard"):
+		get_node("SnowYard").from_dict(d.get("snow", {}))
 	if drawer_open:
 		get_node("BatteryDrawer").position.z = DRAWER_OUT
 		_retire_drawer_handle()

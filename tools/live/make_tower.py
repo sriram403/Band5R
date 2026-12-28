@@ -96,7 +96,7 @@ steps = [
      "expect": [{"name": "both in, engine on, up the road", "expr": "p1().seat != null and p2().seat != null and camper().engine_on and tw_van_to_layby() > 50.0", "within": 10}]},
     {"name": "2 drive in down Beach Road and STOP at the lay-by; engine off", "max": 55,
      "do": [{"do": "drive", "road": "beach_road", "to": "expr:_cw().layby", "kmh": 30, "max": 70}, wait(0.6),
-            {"do": "tap", "key": "X"}, wait(0.8)],
+            {"do": "tap", "key": "Q"}, wait(0.8)],
      "expect": [{"name": "parked at the lay-by, engine off, the keeper on its round, nothing coming", "expr": "tw_van_to_layby() < 8.0 and camper().linear_velocity.length() < 0.5 and not camper().engine_on and _cw().creature != null and not _cw().van_mode", "within": 50}]},
     {"name": "3 both out on the tower side", "max": 15,
      "do": [{"do": "tap", "key": "E"}, wait(0.5), pad("X"), wait(1.0)],
