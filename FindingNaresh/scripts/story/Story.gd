@@ -25,6 +25,7 @@ var phone_seen := [0, 0]
 ## Naresh's photo (E3): a snapshot taken by Bessi.gd; not saved (retaken on load)
 var photo_texture: Texture2D = null
 
+const HOME_START := preload("res://scripts/world/HomeStart.gd")
 const P1_OPENING := [
 	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The phone opens with the up arrow or D-pad right. Messages arrive by themselves."],
 	["Start the van and drive to the petrol station in town", "The fuel lamp is on. Q / D-pad up starts the engine; release the handbrake before driving."],
@@ -236,6 +237,8 @@ func objective_text(player_index := -1) -> String:
 	if opening_mode:
 		var who := maxi(player_index, 0)
 		var s: Array = P1_OPENING if who == 0 else P2_OPENING
+		if who == 0 and opening_steps[0] == 1 and HOME_START.goal(self) != "":
+			return HOME_START.goal(self)
 		return s[mini(opening_steps[who], s.size() - 1)][0]
 	var st := _works()
 	if st != null and not Plant.on("ww_goal_stuck"):
@@ -249,6 +252,8 @@ func hint_text(player_index := -1) -> String:
 	if opening_mode:
 		var who := maxi(player_index, 0)
 		var s: Array = P1_OPENING if who == 0 else P2_OPENING
+		if who == 0 and opening_steps[0] == 1 and HOME_START.hint(self) != "":
+			return HOME_START.hint(self)
 		return s[mini(opening_steps[who], s.size() - 1)][1]
 	# the water works while it is the goal: before the ramp down the road, whose hint reached into the pump house
 	var st := _works()
@@ -294,6 +299,7 @@ func _physics_process(delta: float) -> void:
 ## it (both players' steps, as if you'd met up at P2's house) and carry on at
 ## "drive to the windmill"; after it, the next objective in the chain.
 func skip() -> void:
+	_home_ready()
 	if opening_mode:
 		opening_steps = [P1_OPENING.size(), P2_OPENING.size()]
 		flags["opening_skipped"] = true
@@ -306,7 +312,14 @@ func skip() -> void:
 ## Developer menu: straight to objective `i` (ends the opening if it's on).
 ## Earlier objectives' flags are not faked: things they'd have set up (a
 ## solved puzzle) stay as they are in the world.
+## Past the start the van has all its wheels.
+func _home_ready() -> void:
+	if int(flags.get("home_start", 3)) < 3:
+		get_tree().call_group("home_start", "make_ready")
+
+
 func jump_to(i: int) -> void:
+	_home_ready()
 	if opening_mode:
 		opening_steps = [P1_OPENING.size(), P2_OPENING.size()]
 		flags["opening_skipped"] = true

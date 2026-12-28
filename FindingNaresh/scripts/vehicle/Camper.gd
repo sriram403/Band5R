@@ -125,6 +125,7 @@ var debug_steer := 0.0
 var indicator := 0                 ## 0 off, 1 right, 2 left, 3 hazards (the numbers of TrafficCar._blink)
 var blinkers: Indicators           ## the stalk and the amber lamps (Indicators.gd)
 var gearbox: Gearbox               ## the gear lever, automatic or by hand (Gearbox.gd)
+var bonnet: Node3D                  ## the lid over the radiator (Bonnet.gd)
 var brakes: BrakeKit               ## worn drums, or the discs fitted (BrakeKit.gd)
 var grip: GroundGrip               ## grass, snow and mud under the wheels (GroundGrip.gd)
 var _nav_timer := 0.0
@@ -379,21 +380,15 @@ func _build_body() -> void:
 	# nose: the bonnet's top stays high enough to meet the windscreen, so the
 	# driver's sightline starts just above the dash instead of into bodywork
 	# (red, not white: a pale bonnet glared across the bottom of the windscreen)
-	g.add_child(Build.box(Vector3(1.96, 0.72, 0.90), red, Vector3(0, 1.30, -3.32), Vector3.ZERO, "Bonnet"))
+	bonnet = preload("res://scripts/vehicle/Bonnet.gd").new()      # the hollow nose, what is under the lid, the lid
+	_body_root.add_child(bonnet)
+	bonnet.setup(self, g, red, black, steel)
 	for s in [-1.0, 1.0]:
 		g.add_child(Build.cyl(0.14, 0.90, red, Vector3(s * 0.97, 1.52, -3.32), Vector3(90, 0, 0), 14, "BonnetEdge"))
 		g.add_child(Build.box(Vector3(0.20, 0.52, 0.90), red, Vector3(s * 1.01, 1.24, -3.32), Vector3.ZERO, "Wing"))
 		g.add_child(Build.box(Vector3(0.24, 0.12, 0.92), black, Vector3(s * 1.01, 0.96, -3.32), Vector3.ZERO, "WingSkirt"))
 		for k in 3:
 			g.add_child(Build.box(Vector3(0.02, 0.05, 0.34), black, Vector3(s * 1.115, 1.22 + k * 0.10, -3.24), Vector3(-8, 0, 0), "Vent"))
-	# shut: a rounded lip, thin seams where the lid meets the wings, two clips
-	g.add_child(Build.cyl(0.08, 1.94, red, Vector3(0, 1.58, -3.77), Vector3(0, 0, 90), 14, "BonnetLip"))
-	g.add_child(Build.box(Vector3(1.72, 0.014, 0.02), black, Vector3(0, 1.495, -3.77), Vector3.ZERO, "BonnetSeam"))
-	for s in [-1.0, 1.0]:
-		g.add_child(Build.box(Vector3(0.014, 0.012, 0.76), black, Vector3(s * 0.86, 1.658, -3.38), Vector3.ZERO, "BonnetSeam"))
-		g.add_child(Build.box(Vector3(0.07, 0.13, 0.03), steel, Vector3(s * 0.62, 1.50, -3.845), Vector3.ZERO, "BonnetClip"))
-	g.add_child(Build.box(Vector3(0.50, 0.05, 0.46), red, Vector3(0, 1.665, -3.40), Vector3.ZERO, "Scoop"))
-	g.add_child(Build.box(Vector3(0.42, 0.018, 0.02), black, Vector3(0, 1.674, -3.63), Vector3.ZERO, "ScoopMouth"))
 	# the black strip between bonnet and windscreen
 	g.add_child(Build.box(Vector3(2.20, 0.06, 0.34), black, Vector3(0, 1.66, -3.00), Vector3.ZERO, "Cowl"))
 	# face: a black panel, slats, two big round lamps in steel rings
@@ -783,7 +778,7 @@ func _build_service() -> void:
 			return ""
 		if boiled_dry or temp > TEMP_WARN or hissing():
 			return "Open the radiator cap  -  %s%s" % [_radiator_word(), ", hissing" if hissing() else ""]
-		return "")
+		return ("Shut the bonnet  -  %s" if bonnet.open else "Open the bonnet  -  %s") % _radiator_word())
 	rad.set_meta("blocked_fn", func() -> String:
 		if attack != null and attack.tarped:
 			return "The net is over the bonnet. Pull it off first."
@@ -792,7 +787,7 @@ func _build_service() -> void:
 			return ""
 		if coolant_leak:
 			return "Radiator: the top hose has split and it's boiling dry. It needs coolant."
-		return "Radiator - " + _radiator_word())
+		return "")
 	# pressed up against the bonnet the eyes are inside the zone, and a ray does not see a box it starts in: the key put
 	# the jug down. A second slab, just before the hull, is still ahead of them there.
 	var deep := CollisionShape3D.new()
@@ -817,6 +812,7 @@ func _build_service() -> void:
 			return
 		if GameClock.ms() / 1000.0 - _cap_t < 1.0:        # just jumped back
 			return
+		bonnet.set_open(true)          # whoever pours has lifted it
 		var got: float = item.pour(minf(1.6 * dt, _radiator_room()))
 		coolant_added += got
 		coolant = minf(1.0, coolant + got / COOLANT_L)
@@ -2160,6 +2156,11 @@ func _update_phone_charger() -> void:
 func set_parking_brake(on: bool) -> void:
 	if on == parking_brake:
 		return
+	if not on and tyre != null and tyre.held_at_home():      # New game: it stands on the jack without its front wheel
+		if driver != null:
+			driver.think("It stands on the jack. The front wheel is off.", 3.0)
+		Sfx.play3d("latch", global_transform * Vector3(0, 1.0, -1.6), -8.0)
+		return
 	parking_brake = on
 	Sfx.play3d("creak" if on else "latch", global_transform * Vector3(0, 1.0, -1.6), -8.0)
 
@@ -2336,6 +2337,11 @@ func _blow_cap(p) -> void:
 func _open_cap(p) -> void:
 	if attack != null and attack.tarped:
 		return
+	var hot := boiled_dry or temp > TEMP_WARN or hissing()
+	if not hot and not coolant_leak:
+		bonnet.toggle()
+		return
+	bonnet.set_open(true)
 	if hissing():
 		_blow_cap(p)
 	else:

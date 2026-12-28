@@ -7,7 +7,14 @@ extends RefCounted
 ## Local frame of `root`: +Z faces the lane, the house in the middle.
 
 const TENT := Vector3(-12.0, 0, 15.0)       ## middle of the canvas garage
-const TENT_SIZE := Vector3(7.4, 3.5, 11.0)  ## inside width, eaves, length
+const TENT_SIZE := Vector3(8.4, 3.5, 11.0)  ## inside width, eaves, length
+## In the canvas garage's own frame: the bench along its left wall seen from the lane, what lies on it in the order it is
+## needed, the wheel leaning on its near end, the tray of nuts by the hub (HomeStart puts the things there).
+const BENCH := Vector3(-3.70, 0.0, -2.00)
+const BENCH_SIZE := Vector3(0.78, 0.90, 4.40)
+const ON_BENCH := {"brace": Vector3(-3.62, 0.925, 0.00), "tape": Vector3(-3.55, 0.935, -0.62), "jug": Vector3(-3.62, 0.91, -1.25), "can": Vector3(-3.62, 0.91, -1.90)}
+const WHEEL_AT := Vector3(-3.52, 0.46, 0.56)
+const TRAY_AT := Vector3(-1.95, 0.0, 3.35)
 const HOUSE_H := 3.4
 const PITCH := 36.0
 
@@ -264,25 +271,109 @@ static func _tent(b, root: Node3D) -> void:
 	pm.size = Vector3(w, rise, 0.05)
 	t.add_child(Build.node(pm, canvas, Transform3D(Basis(), Vector3(0, e + rise * 0.5, -l * 0.5)), "BackGable"))
 	body.add_child(_col(Vector3(w, e, 0.14), Vector3(0, e * 0.5, -l * 0.5)))
-	# a work light, and the bits of fixing-up round the walls
-	t.add_child(Build.box(Vector3(0.02, 0.5, 0.02), pole, Vector3(0, e + rise - 0.25, 1.9), Vector3.ZERO, "Flex"))
-	t.add_child(Build.sphere(0.13, lit(), Vector3(0, e + rise - 0.55, 1.9), Vector3.ONE, "Bulb"))
-	for z in [2.9, -2.6]:
+	_workshop(b, root, t, w, e, l, rise)
+
+
+## Tidy and ready to work in: a floor, a bench with everything on its painted place, a tool board, good light, and room
+## to walk all the way round the van (the user, 2026-12-28).
+static func _workshop(b, root: Node3D, t: Node3D, w: float, e: float, l: float, rise: float) -> void:
+	var paint := ToonMat.make(Color(0.95, 0.95, 0.95), 0.0)
+	var black := coal()
+	var board := ToonMat.make(Color(0.34, 0.35, 0.38), 0.006)
+	t.add_child(_floor(b, root, Rect2(-w * 0.5 + 0.06, -l * 0.5 + 0.06, w - 0.12, l + 0.3), 0.045, ToonMat.make(Color(0.56, 0.57, 0.60), 0.0)))
+	for r in [Rect2(-1.75, -3.6, 0.09, 8.9), Rect2(1.66, -3.6, 0.09, 8.9), Rect2(-1.75, -3.69, 3.5, 0.09)]:      # the van's place
+		t.add_child(_floor(b, root, r, 0.052, paint))
+	# light: two tubes under the ridge and one over the bench
+	for z in [2.7, -2.2]:
+		t.add_child(Build.box(Vector3(0.10, 0.06, 1.7), lit(), Vector3(0, e + rise - 0.30, z), Vector3.ZERO, "Tube"))
+		t.add_child(Build.box(Vector3(0.20, 0.03, 1.8), black, Vector3(0, e + rise - 0.25, z), Vector3.ZERO, "TubeRail"))
+	t.add_child(Build.box(Vector3(0.10, 0.05, 2.6), lit(), Vector3(-w * 0.5 + 0.62, 2.58, -0.6), Vector3.ZERO, "Tube"))
+	t.add_child(Build.box(Vector3(0.24, 0.03, 2.7), black, Vector3(-w * 0.5 + 0.62, 2.62, -0.6), Vector3.ZERO, "TubeRail"))
+	for z in [-1.7, 0.5]:
+		t.add_child(Build.box(Vector3(0.62, 0.03, 0.03), black, Vector3(-w * 0.5 + 0.31, 2.65, z), Vector3.ZERO, "TubeArm"))
+	for q in [[Vector3(0.6, e + 0.2, 2.9), 2.0, 9.0], [Vector3(-2.3, 2.5, 0.6), 1.7, 6.0], [Vector3(1.4, e, -3.0), 1.3, 8.0]]:
 		var li := OmniLight3D.new()
 		li.name = "TentLight"
-		li.position = Vector3(0.0 if z > 0.0 else 2.6, e + 0.35, z)
-		li.light_color = Color(1.0, 0.84, 0.60)
-		li.light_energy = 2.2 if z > 0.0 else 1.0
-		li.omni_range = 9.0
+		li.position = q[0]
+		li.light_color = Color(1.0, 0.93, 0.82)
+		li.light_energy = q[1]
+		li.omni_range = q[2]
 		li.omni_attenuation = 1.1
 		t.add_child(li)
-	t.add_child(Build.solid_box(Vector3(0.7, 0.9, 2.6), grey(), Vector3(-w * 0.5 + 0.5, 0.45, -3.4), Vector3.ZERO, "Workbench"))
-	t.add_child(Build.box(Vector3(0.5, 0.24, 0.3), coal(), Vector3(-w * 0.5 + 0.5, 1.02, -3.9), Vector3(0, 14, 0), "Toolbox"))
-	t.add_child(Build.box(Vector3(0.25, 0.2, 0.25), white(), Vector3(-w * 0.5 + 0.5, 1.0, -2.8), Vector3(0, 30, 0), "Tin"))
+	# the bench: a black top on closed white sides, drawers, and each thing's own shape painted where it lies
+	var bz := BENCH_SIZE.z
+	t.add_child(Build.solid_box(Vector3(BENCH_SIZE.x, 0.90, bz), white(), BENCH + Vector3(0, 0.45, 0), Vector3.ZERO, "Workbench"))
+	t.add_child(Build.box(Vector3(BENCH_SIZE.x + 0.05, 0.05, bz + 0.05), board, BENCH + Vector3(0, 0.878, 0), Vector3.ZERO, "BenchTop"))
+	for k in 6:
+		var z := BENCH.z + bz * 0.5 - 0.38 - k * 0.73
+		t.add_child(Build.box(Vector3(0.02, 0.24, 0.66), grey(), Vector3(BENCH.x + BENCH_SIZE.x * 0.5, 0.70, z), Vector3.ZERO, "Drawer"))
+		t.add_child(Build.box(Vector3(0.02, 0.025, 0.22), black, Vector3(BENCH.x + BENCH_SIZE.x * 0.5 + 0.02, 0.74, z), Vector3.ZERO, "Handle"))
+	var on := func(what: String, size: Vector2, off := Vector2.ZERO) -> void:
+		var at: Vector3 = ON_BENCH[what]
+		t.add_child(Build.box(Vector3(size.x, 0.006, size.y), paint, Vector3(at.x + off.x, 0.906, at.z + off.y), Vector3.ZERO, "Outline"))
+	on.call("tape", Vector2(0.24, 0.24))
+	on.call("jug", Vector2(0.24, 0.32))
+	on.call("can", Vector2(0.28, 0.46))
+	on.call("brace", Vector2(0.44, 0.10), Vector2(0.0, -0.24))
+	on.call("brace", Vector2(0.10, 0.34), Vector2(0.0, -0.10))
+	# the wall over it: his drawings on one board, first the wheel, then a drawing over each thing; then the tools
+	var wall := Node3D.new()
+	wall.name = "Drawings"
+	wall.position = Vector3(-w * 0.5 + 0.08, 0, 0)
+	wall.rotation_degrees.y = 90.0          # its X runs from the mouth to the back, left to right for who reads it
+	t.add_child(wall)
+	wall.add_child(Build.box(Vector3(6.05, 1.12, 0.04), board, Vector3(1.32, 1.72, 0), Vector3.ZERO, "Board"))
+	var sheets := preload("res://scripts/world/HomeSheets.gd")
+	for q in [["wheel", "1", "Wheel on", -1.36], ["nuts", "2", "All five nuts, tight", -0.76], ["down", "3", "Jack down", -0.16],
+			["tape", "4", "It drips: tape it", 0.62], ["coolant", "5", "Bonnet up, coolant in", 1.25], ["fuel", "6", "Petrol in", 1.88]]:
+		var s: Node3D = sheets.sheet(q[0], q[1], q[2])
+		s.position = Vector3(float(q[3]), 1.80, 0.022)
+		wall.add_child(s)
+	_tools(wall, black, paint)
+	# along the back: a cabinet with two tins, a pile of tyres
+	t.add_child(Build.solid_box(Vector3(1.7, 1.05, 0.5), white(), Vector3(0.9, 0.525, -l * 0.5 + 0.36), Vector3.ZERO, "Cabinet"))
+	for x in [0.48, 1.32]:
+		t.add_child(Build.box(Vector3(0.80, 0.90, 0.02), grey(), Vector3(x, 0.54, -l * 0.5 + 0.62), Vector3.ZERO, "CabinetDoor"))
+	for x in [0.35, 0.65]:
+		t.add_child(Build.cyl(0.10, 0.22, grey(), Vector3(x, 1.16, -l * 0.5 + 0.36), Vector3.ZERO, 14, "Tin"))
 	for k in 3:
-		t.add_child(Build.cyl(0.44, 0.24, _m(Color(0.13, 0.13, 0.15)), Vector3(w * 0.5 - 0.62 + 0.04 * (k % 2), 0.13 + k * 0.25, -4.7), Vector3.ZERO, 14, "OldTyre"))
-	t.add_child(Build.box(Vector3(0.8, 0.55, 0.6), white(), Vector3(w * 0.5 - 0.6, 0.28, -3.6), Vector3(0, -9, 0), "Box"))
-	t.add_child(Build.box(Vector3(0.6, 0.45, 0.5), grey(), Vector3(w * 0.5 - 0.6, 0.78, -3.55), Vector3(0, 11, 0), "Box"))
+		t.add_child(Build.solid_cyl(0.42, 0.24, _m(Color(0.13, 0.13, 0.15)), Vector3(w * 0.5 - 0.66, 0.15 + k * 0.25, -l * 0.5 + 0.66), Vector3.ZERO, "OldTyre"))
+
+
+## Hand tools on hooks, the shape of each painted white behind it.
+static func _tools(wall: Node3D, black: Material, paint: Material) -> void:
+	var one := func(x: float, y: float, sx: float, sy: float) -> void:
+		wall.add_child(Build.box(Vector3(sx + 0.03, sy + 0.03, 0.006), paint, Vector3(x, y, 0.022), Vector3.ZERO, "Shape"))
+		wall.add_child(Build.box(Vector3(sx, sy, 0.02), black, Vector3(x, y, 0.04), Vector3.ZERO, "Tool"))
+	for k in 5:                                # spanners, the longest first
+		var long := 0.44 - 0.06 * k
+		one.call(2.50 + k * 0.13, 2.12 - long * 0.5, 0.03, long)
+		one.call(2.50 + k * 0.13, 2.12, 0.065, 0.055)
+	one.call(3.35, 1.92, 0.04, 0.36)           # a hammer
+	one.call(3.35, 2.10, 0.20, 0.07)
+	one.call(3.80, 1.98, 0.04, 0.30)           # a screwdriver
+	one.call(3.80, 2.10, 0.06, 0.14)
+	one.call(4.05, 1.95, 0.05, 0.34)
+	one.call(3.05, 1.42, 1.1, 0.05)            # a saw's blade and grip
+	one.call(3.66, 1.42, 0.14, 0.16)
+
+
+## A piece of floor that follows the ground, `r` in the canvas garage's frame (x, z).
+static func _floor(b, root: Node3D, r: Rect2, up: float, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := maxi(1, int(ceil(r.size.x / 0.6)))
+	var nz := maxi(1, int(ceil(r.size.y / 0.6)))
+	var at := func(i: int, j: int) -> Vector3:
+		return _g(b, root, TENT.x + r.position.x + r.size.x * i / nx, TENT.z + r.position.y + r.size.y * j / nz, up) - TENT
+	for i in nx:
+		for j in nz:
+			for v: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]:
+				st.add_vertex(at.call(v.x, v.y))
+	st.generate_normals()
+	var mi := Build.node(st.commit(), mat, Transform3D.IDENTITY, "Floor")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 static func _col(size: Vector3, at: Vector3) -> CollisionShape3D:
@@ -346,7 +437,7 @@ static func _yard(b, root: Node3D) -> void:
 ## The drive from the canvas garage down to the lane, laid on the ground.
 static func drive(b, root: Node3D, to_world: Vector3) -> void:
 	var inv := root.transform.affine_inverse()
-	var a := TENT + Vector3(0, 0, -TENT_SIZE.z * 0.5)
+	var a := TENT + Vector3(0, 0, TENT_SIZE.z * 0.5 + 0.33)
 	var c := inv * to_world
 	var mid := Vector3(a.x, 0, lerpf(a.z, c.z, 0.62))
 	var st := SurfaceTool.new()

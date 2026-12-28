@@ -68,6 +68,8 @@ var _pull_idle := 0.0
 var _horn: NoiseLoop
 var _tarp: Node3D
 var _roll: Node3D
+var _cloth: Array[ShaderMaterial] = []
+var _nose: Array[Area3D] = []     ## the front corners, to be held only while it lies over the van
 
 
 func _init(v: Camper) -> void:
@@ -307,19 +309,32 @@ func _pull(p: PlayerRig, dt: float) -> void:
 	if fmod(tarp_work, 1.5) < dt:
 		Hearing.emit(van.global_position, Hearing.DOOR, "tarp")
 		Sfx.play3d("hit_soft", p.global_position + Vector3.UP, -8.0)
+	_show_pull.call_deferred()
 	tarp_work += dt / Engine.time_scale if Plant.on("hold_frames") else dt   # plant: a hold timed in frames
 	if tarp_work >= (TARP_OFF_S if tarped else TARP_ON_S):
 		tarp_work = 0.0
 		_done_f = f
 		set_tarp(not tarped)
-		p.say("The van is a dark lump under the old shade net now. Get in and keep still and quiet: from inside you can see out through the weave." if tarped else "The net is off and rolled up on the back.", 6.0)
+		p.say("The van is a dark lump under the old shade net now. Get in and keep still and quiet: from inside you can see out through the weave." if tarped else "The cover is off and rolled up on the back.", 6.0)
+
+
+## How far it lies over the van while it is pulled: its front edge slides back over the roof, or comes forward.
+func _show_pull() -> void:
+	var k := smoothstep(0.0, 1.0, tarp_progress())
+	_tarp.visible = tarped or tarp_work > 0.0
+	_roll.visible = not _tarp.visible
+	for m in _cloth:
+		m.set_shader_parameter("pull", k if tarped else 1.0 - k)
 
 
 func set_tarp(on: bool) -> void:
 	tarped = on
+	for a in _nose:
+		a.collision_layer = 4 if on else 0
 	_tarp.visible = on
 	_roll.visible = not on
 	tarp_work = 0.0
+	_show_pull()
 	if on:
 		attacked_t = 0.0
 		attacker = null
@@ -352,25 +367,30 @@ func _build_tarp() -> void:
 	net_out.shader = load("res://shaders/shade_net.gdshader" if Plant.on("one_layer_net") else "res://shaders/shade_net_out.gdshader")
 	var net_in := ShaderMaterial.new()
 	net_in.shader = load("res://shaders/shade_net.gdshader")
-	var rolled := ToonMat.make(Color(0.17, 0.20, 0.15))
+	if not Plant.on("one_layer_net"):
+		net_out.shader = load("res://shaders/van_cover.gdshader")
+	_cloth = [net_out, net_in]
+	var rolled := ToonMat.make(Color(0.40, 0.41, 0.44))
 	# rolled up on the back, above the spare wheel (clear of its handle)
 	_roll = Build.cyl(0.13, 1.5, rolled, Vector3(0, 2.80, 3.02), Vector3(0, 0, 90), 10, "TarpRoll")
+	for x in [-0.45, 0.45]:              # two straps round it (its axle is its own Y)
+		_roll.add_child(Build.cyl(0.136, 0.06, ToonMat.make(Color(0.12, 0.12, 0.14)), Vector3(0, x, 0), Vector3.ZERO, 10, "RollStrap"))
 	van._body_root.add_child(_roll)
 	# over the van: the whole van, down to just above the wheels' middle
 	_tarp = Node3D.new()
 	_tarp.name = "Tarp"
 	_tarp.visible = false
 	van._body_root.add_child(_tarp)
-	# bumper (z -3.95) to the spare wheel (3.23), roof rack and crate on top
-	for spec in [[Vector3(2.56, 2.25, 7.45), Vector3(0, 1.72, -0.325), "Sheet"],
-			[Vector3(2.2, 0.62, 5.6), Vector3(0, 3.1, 0.0), "OverRack"]]:
-		_tarp.add_child(Build.box(spec[0], net_out, spec[1], Vector3.ZERO, String(spec[2])))
-		_tarp.add_child(Build.box(spec[0], net_in, spec[1], Vector3.ZERO, String(spec[2]) + "In"))
+	# sewn to the van's own shape, in folds down to the hem (VanCover)
+	var shape: ArrayMesh = preload("res://scripts/vehicle/VanCover.gd").mesh()
+	_tarp.add_child(Build.node(shape, net_out, Transform3D.IDENTITY, "Sheet"))
+	_tarp.add_child(Build.node(shape, net_in, Transform3D.IDENTITY, "SheetIn"))
 	# handles: the roll up top, and both back corners at waist height (clear
 	# of the fuel filler, the rack and the spare wheel)
 	for spec in [[Vector3(1.6, 0.5, 0.5), Vector3(0, 2.75, 3.75), "TarpHandle"],
 			[Vector3(0.6, 1.8, 0.8), Vector3(-1.3, 1.3, 2.85), "TarpCornerL"],
-			[Vector3(0.6, 1.8, 0.8), Vector3(1.3, 1.3, 2.85), "TarpCornerR"]]:
+			[Vector3(0.6, 1.8, 0.8), Vector3(1.3, 1.3, 2.85), "TarpCornerR"],
+			[Vector3(0.8, 1.3, 0.9), Vector3(-1.2, 1.15, -3.95), "TarpNoseL"], [Vector3(0.8, 1.3, 0.9), Vector3(1.2, 1.15, -3.95), "TarpNoseR"]]:
 		var area := Build.interact_area(spec[0], spec[1], "", func(_p): pass, spec[2])
 		area.set_meta("tag_name", "the tarp")
 		area.set_meta("prompt_fn", func(p) -> String:
@@ -384,3 +404,6 @@ func _build_tarp() -> void:
 			return tarp_blocked())
 		area.set_meta("hold_fn", func(p, dt: float): _pull(p, dt))
 		van._body_root.add_child(area)
+		if String(spec[2]).begins_with("TarpNose"):
+			area.collision_layer = 0
+			_nose.append(area)

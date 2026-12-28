@@ -92,7 +92,11 @@ func run(pt: PlayTest) -> void:
 	await pt.look_at_point(p, wheel + out * 0.17)
 	await pt.wait(0.5)
 	pt.log_line("at the wheel: held %s, '%s'" % [p.held, p.prompt_text])
-	pt.check(p.prompt_text.contains("fit a brake disc"), "the wheel takes a disc")
+	# the user, 2026-12-28: fitting is on hold, the discs are only stowed; the parked fitting is still checked below
+	pt.check(not p.prompt_text.contains("fit a brake disc"), "the wheel does not ask for a disc (on hold)")
+	BrakeKit.fitting = true
+	await pt.wait(0.3)
+	pt.check(p.prompt_text.contains("fit a brake disc"), "switched on again, the wheel takes a disc")
 	pt.key(KEY_E, true)
 	await pt.wait(1.0)
 	pt.check(not c.brakes.discs[0], "not at a touch")
@@ -107,6 +111,7 @@ func run(pt: PlayTest) -> void:
 	c.brakes.from_dict(kept["camper"]["brakes"])
 	pt.check(c.brakes.count() == 1 and c.brakes.discs[0], "and back from it")
 	await pt.fresh_hands()
+	BrakeKit.fitting = false
 	# the road
 	pt.boot.builder.traffic.flow = false
 	await pt.seat_p1_driver()
