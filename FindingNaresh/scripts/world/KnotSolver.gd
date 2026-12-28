@@ -14,7 +14,25 @@ var minds: Array[int] = []
 var least: Array[int] = []
 var begins: Array[int] = []
 var ends: Array[int] = []         ## his nose here: he is away
+## He pulled out into the wrong lane: backed up to space `tuck` he is in his own again and goes on along `clean`; from then
+## on his place is counted from OWN. -1: he never was in the wrong one.
+const OWN := 1000
+var clean: Array = []
+var tuck: Array[int] = []
 var walls := {}                   ## spaces of the cars that wait behind
+
+
+## The space `p` of car `i`.
+func _space(i: int, p: int) -> Vector2i:
+	return clean[i][p - OWN] if p >= OWN - 100 else tracks[i][p]
+
+
+func _on(i: int, p: int) -> int:
+	return -1 if p + 1 >= (OWN + ends[i] - 2 if p >= OWN - 100 else ends[i]) else p + 1
+
+
+func _last(i: int, p: int) -> int:
+	return OWN + ends[i] - 2 if p >= OWN - 100 else ends[i]
 
 
 func _cells(at: Array, but: int) -> Dictionary:
@@ -23,8 +41,7 @@ func _cells(at: Array, but: int) -> Dictionary:
 		if i == but or at[i] < 0:
 			continue
 		for k in longs[i]:
-			if at[i] - k >= 0:
-				d[tracks[i][at[i] - k]] = true
+			d[_space(i, at[i] - k)] = true
 	return d
 
 
@@ -37,8 +54,8 @@ func _settle(at: Array) -> void:
 			if minds[i] != TrafficCar.Mind.AGGRESSIVE or at[i] < 0:
 				continue
 			var d := _cells(at, i)
-			while at[i] >= 0 and not d.has(tracks[i][at[i] + 1]):
-				at[i] = at[i] + 1 if at[i] + 1 < ends[i] else -1
+			while at[i] >= 0 and not d.has(_space(i, at[i] + 1)):
+				at[i] = _on(i, at[i])
 				again = true
 
 
@@ -59,21 +76,24 @@ func _after(s: Array, i: int, what: int) -> Array:
 		return []
 	if what == ON and minds[i] == TrafficCar.Mind.CAREFUL:
 		var d := _cells(at, i)
-		for k in range(at[i] + 1, ends[i] + 1):
-			if d.has(tracks[i][k]):
+		for k in range(at[i] + 1, _last(i, at[i]) + 1):
+			if d.has(_space(i, k)):
 				return []
 	var moved := false
 	while at[i] >= 0:
 		var d := _cells(at, i)
 		if what == ON:
-			if d.has(tracks[i][at[i] + 1]):
+			if d.has(_space(i, at[i] + 1)):
 				break
-			at[i] = at[i] + 1 if at[i] + 1 < ends[i] else -1
+			at[i] = _on(i, at[i])
 		else:
-			if at[i] <= least[i] or d.has(tracks[i][at[i] - longs[i]]):
+			var own := OWN if at[i] >= OWN - 100 else 0
+			if at[i] - own <= least[i] or d.has(_space(i, at[i] - longs[i])):
 				break
 			at[i] -= 1
-			made = made or at[i] < begins[i]
+			made = made or at[i] - own < begins[i]
+			if own == 0 and tuck[i] >= 0 and at[i] <= tuck[i]:
+				at[i] += OWN
 		moved = true
 		_settle(at)
 	return [at, awake, made] if moved else []

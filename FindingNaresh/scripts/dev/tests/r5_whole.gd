@@ -56,7 +56,7 @@ func run(t: PlayTest) -> void:
 		(e["car"] as TrafficCar).set_active(true)
 	st.opening_mode = true
 	st.opening_steps = [3, 1]
-	for k: String in ["knot_seen", "knot_fields", "knot_birch", "knot_gate", "windmill_power"]:
+	for k: String in ["knot_seen", "knot_drive", "knot_fields", "knot_birch", "knot_gate", "windmill_power"]:
 		st.flags.erase(k)
 	await pt.seat_p1_driver()
 	await pt.place_player(pt.p2(), pt.boot.builder.poi["p2_home"] + Vector3(3, 1.0, 3), 0.0)
@@ -71,7 +71,7 @@ func run(t: PlayTest) -> void:
 	pt.log_line("built in %d ms: %s, optional ones this time %s" % [Time.get_ticks_msec() - t0, ev._ready_at, ev._due])
 	ev.on = true
 	await pt.wait(4.0)
-	pt.check(_names() == ["fields"], "from the start the first one stands and no other (%s)" % [_names()])
+	pt.check(_names() == ["fields"], "past the station the second one stands and no other: List 13, none on P1's way but the gate and this (%s)" % [_names()])
 	# the town while it waits
 	_van(190)
 	var seen := {}
@@ -89,6 +89,9 @@ func run(t: PlayTest) -> void:
 	pt.check(ev.now == ev.standing_at("fields"), "the one nearest is the one they deal with")
 	await _solved("fields")
 	pt.check(st.flags.has("knot_fields") and ev.standing_at("fields") == null, "solved: remembered, and it doesn't come back")
+	pt.check(_names().all(func(k: String) -> bool: return not k in KnotEvents.MAY), "no optional one before the two have met (%s)" % [_names()])
+	st.opening_mode = false
+	st.index = st.index_of("to_windmill")
 	await pt.wait(14.0)                   # the optional ones come a little later (REST), one a second
 	var up := _names()
 	var may := up.filter(func(k: String) -> bool: return k in KnotEvents.MAY and k != "west_end")      # that one, behind them, comes by the dice

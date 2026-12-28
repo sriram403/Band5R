@@ -117,8 +117,8 @@ func _desk() -> void:
 	f.y = 0.0
 	desk.transform = Transform3D(Basis.looking_at(f.normalized(), Vector3.UP), spot(0, 8.5))      # you look over it at the lane
 	add_child(desk)
-	desk.add_child(Build.solid_box(Vector3(7.8, 0.9, 0.6), white, Vector3(1.28, 0.45, 0), Vector3.ZERO, "Table"))
-	var rows := [["FEWER CARS", _change.bind(-1.0 / 3.0)], ["MORE CARS", _change.bind(1.0 / 3.0)], ["STOP / GO", _hold], ["LABELS", _names], ["KNOT AT D", _knot], ["EASY", _junction.bind("easy")], ["MEDIUM", _junction.bind("medium")], ["HARDEST", _junction.bind("hardest")], ["START AGAIN", restart]]
+	desk.add_child(Build.solid_box(Vector3(9.5, 0.9, 0.6), white, Vector3(2.13, 0.45, 0), Vector3.ZERO, "Table"))
+	var rows := [["FEWER CARS", _change.bind(-1.0 / 3.0)], ["MORE CARS", _change.bind(1.0 / 3.0)], ["STOP / GO", _hold], ["LABELS", _names], ["KNOT AT D", _knot], ["P1'S GATE", gate], ["LAST FIRST", _junction.bind("second")], ["EASY", _junction.bind("easy")], ["MEDIUM", _junction.bind("medium")], ["HARDEST", _junction.bind("hardest")], ["START AGAIN", restart]]
 	for k in rows.size():
 		var x := (float(k) - 2.5) * 0.85
 		desk.add_child(Build.cyl(0.13, 0.12, red if k == 2 else black, Vector3(x, 0.96, 0), Vector3.ZERO, 16, "Button"))
@@ -211,6 +211,38 @@ func junction(which: String, n: int) -> void:
 	_number()
 	traffic.jam.start_now()
 	_shown = "%s, %d of %d" % [which.capitalize(), n + 1, KnotLevels.ALL[which].size()]
+
+
+## The first jam of the game, at a gate like P1's further down the lane, with P1 in the van behind it (the user, 2026-12-28:
+## in the gym first). Pressed again it starts anew.
+const GATE_AT := 288
+var _gate: Turning
+
+func gate() -> KnotPuzzle:
+	if _gate == null:
+		_gate = Turning.new()
+		_gate.key = "gate"
+		_gate.road = lane
+		_gate.track = (traffic.turnings["mill"] as Turning).track
+		_gate.i = GATE_AT
+		_gate._root = self
+		_puzzles["gate"] = KnotPuzzle.make(traffic, "first", 0, "gate", _gate)
+		var b := KnotBarrier.make(_gate, true)
+		b.show_snow(true)
+		var at: Vector3 = _puzzles["gate"].spot(KnotGate.GATE_X, -13.0)
+		var to: Vector3 = _puzzles["gate"].spot(KnotGate.GATE_X, -4.0)
+		add_child(Build.box(Vector3(4.8, 0.03, 19.0), ToonMat.make(Color(0.42, 0.40, 0.39)), at + Vector3.UP * 0.03, Vector3(0, rad_to_deg(atan2(-(to - at).x, -(to - at).z)), 0), "Drive"))
+		_number()
+	var j: KnotPuzzle = _puzzles["gate"]
+	_use(j)
+	j.start_now()
+	_shown = "P1's gate"
+	var boot := get_tree().current_scene
+	var x := j.from_van()
+	boot.get("dev_menu").van_to(x.origin, x.basis.get_euler().y)
+	var p: PlayerRig = boot.get("players")[0]
+	p.enter_seat.call_deferred(boot.get("camper"), boot.get("camper").seat_nodes["driver"], "driver")
+	return j
 
 
 func _use(j: JunctionJam) -> void:

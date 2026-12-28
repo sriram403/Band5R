@@ -90,6 +90,8 @@ func _physics_process(delta: float) -> void:
 		var want := Vector2.ZERO
 		if watching.has(c):
 			want = _angles(c, watching[c])
+		if CarBubble.talks(c):             # he nods along as he speaks
+			want.y += sin(_t * 17.0) * 0.10
 		var now: Vector2 = _turns[c]
 		if now.distance_to(want) > 0.002:
 			now = now.lerp(want, minf(1.0, 5.0 * delta))
@@ -109,7 +111,7 @@ static func curious(c: TrafficCar) -> bool:
 
 func _angles(c: TrafficCar, at: Vector3) -> Vector2:
 	var d := c.to_local(at) - (SEATS[c._kind()][0] as Vector3) - Vector3(0, 0.17, 0)
-	return Vector2(clampf(atan2(-d.x, -d.z), -1.3, 1.3), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.35, 0.45))
+	return Vector2(clampf(atan2(-d.x, -d.z), -1.5, 1.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.35, 0.45))
 
 
 func _scan() -> void:
@@ -179,6 +181,8 @@ func _sees(c: TrafficCar, people: Array) -> Vector3:
 		if d < near and _in_view(c, eye):
 			near = d
 			best = eye
+	if CarBubble.read(c) != "" and best.is_finite():
+		return best                        # he speaks to you
 	if not curious(c):
 		return Vector3.INF
 	if best.is_finite():

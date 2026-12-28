@@ -24,13 +24,17 @@ const LINES := {
 		"back_end": ["I'M NOT GOING BACK ANY FURTHER, DAMN IT!", "THAT'S FAR ENOUGH! SHIT!"],
 		"no_room": ["BACK WHERE?! THERE'S NO FUCKING ROOM!", "LOOK BEHIND ME, DAMN IT! NO ROOM!"],
 		"going": ["FINALLY! I'M GOING!", "ABOUT FUCKING TIME! I'M OFF!", "MOVE! I'M COMING THROUGH!"],
-		"refuse": ["NO FUCKING WAY! THEM FIRST!", "ME?! HELL NO! THEM FIRST!"],
 		"person": ["MOVE! YOU'RE IN MY FUCKING WAY!", "GET OFF THE ROAD! I'M DRIVING HERE!"],
 		"aside": ["IT'S CLEAR! GET OUT OF THE WAY!", "MOVE, DAMN IT! I CAN GO!"],
 		"clear": ["IT'S CLEAR! I'M GOING, DAMN IT!", "NOBODY IN MY WAY! FUCKING FINALLY!"],
 		"gap": ["THERE'S ROOM! I'M GOING IN!", "SCREW THIS, I'M GOING IN!"],
 		"thanks": ["FUCKING FINALLY! THANKS!", "THANKS! WHAT A SHITSHOW!"],
 		"bump": ["HEY! MY FUCKING CAR!", "HIT MY CAR AGAIN! I DARE YOU!"],
+		"help": ["HEY! YOU! HELP US! WE'RE ALL STUCK!", "FINALLY SOMEBODY! GET US OUT OF HERE!"],
+		"help_again": ["HELLO?! WE'RE STILL STUCK HERE!", "ARE YOU GONNA HELP US OR WHAT?!"],
+		"wrong_lane": ["{who} IS ON THE WRONG SIDE! SEND IT BACK!", "LOOK AT THAT! {who} IS IN MY LANE! WAVE IT BACK!"],
+		"phone_again": ["OH MY GOD, HE'S ON HIS PHONE AGAIN! KNOCK ON HIS WINDOW!", "PUT THE FUCKING PHONE AWAY! SOMEBODY HONK AT HIM!"],
+		"refuse": ["NO FUCKING WAY! {who} FIRST!", "ME?! HELL NO! {who} HAS TO MOVE FIRST!"],
 	},
 	M.ARROGANT: {
 		"doubt": ["And what{s} {he} gonna do about it?", "Oh look, somebody wants to help. Cute."],
@@ -45,13 +49,17 @@ const LINES := {
 		"back_end": ["That's it. I'm not going further back.", "That's far enough."],
 		"no_room": ["There's no room behind me. Look.", "Back where? There's no damn room."],
 		"going": ["Finally. I'm going.", "Me first. Obviously."],
-		"refuse": ["No. They move first.", "Why me? Tell them to move."],
 		"person": ["You're in my way. Move.", "Off the road. I'm driving here."],
 		"aside": ["I can go now. Step aside.", "It's clear. Only you're in my way."],
 		"clear": ["It's clear. Finally.", "Clear. Was that so hard?"],
 		"gap": ["That's my gap.", "I'm going in there. Watch out."],
 		"thanks": ["Thanks. Took you long enough.", "OK. Thank you."],
 		"bump": ["Hey. That's my car.", "Get your damn hands off my car."],
+		"help": ["You there. We're stuck. Do something.", "Somebody has to sort this out. You, for example."],
+		"help_again": ["Still stuck. I'm waiting.", "Any time now. We're still stuck."],
+		"wrong_lane": ["{who} is on the wrong side. Send it back.", "{who} is in my lane. Wave it back."],
+		"phone_again": ["Oh my God, he's on his phone again. Knock on his window.", "He's on his phone. Again. Honk at him."],
+		"refuse": ["Not me. {who} has to move first.", "Why me? {who} moves first, then I will."],
 	},
 	M.CARELESS: {
 		"doubt": ["wait, what{s} {he} doing", "uh, who's that"],
@@ -69,13 +77,19 @@ const LINES := {
 		"back_end": ["um, i can't go back any further", "that's as far as i can go, sorry"],
 		"no_room": ["oops, no room behind me", "uh, there's something behind me"],
 		"going": ["oh, me? ok, going! thanks", "ok ok, i'm going!"],
-		"refuse": ["uh, them first maybe?", "me? nah, them first"],
 		"person": ["uh, you're kinda in my way", "oh shit, you're right in front of me"],
 		"aside": ["i can go now, if you move", "um, it's free, but you're standing there"],
 		"clear": ["oh, it's clear? nice", "huh, nobody in my way now"],
 		"gap": ["oh, there's room", "oh, i think i fit in there"],
 		"thanks": ["oh, thank you! sorry again!", "thanks! wait, where was i going"],
 		"bump": ["ow! what was that?", "oh shit, did i hit something?"],
+		"help": ["oh hey, can you help? we're stuck", "um, hi, nobody can move here"],
+		"help_again": ["uh, we're still stuck", "so... can somebody wave us out?"],
+		"wrong_me": ["oops, i'm on the wrong side. wave me back?", "um, i have to go back into my lane. can you wave me?"],
+		"wrong_shut": ["i can't get back into my lane, {who} is there", "um, {who} is in my gap"],
+		"wrong_lane": ["uh, {who} is on the wrong side. wave it back?", "isn't {who} in the wrong lane?"],
+		"phone_again": ["haha, he's on his phone too. knock on his window", "oh my god, he's on his phone again. like me"],
+		"refuse": ["uh, {who} first maybe?", "me? nah, {who} has to move first"],
 	},
 	M.PASSIVE: {
 		"doubt": ["Oh, somebody's getting out. What{s} {he} gonna do?", "Is somebody coming to help us?"],
@@ -90,13 +104,19 @@ const LINES := {
 		"back_end": ["I can't go back any further, sorry.", "That's as far back as I can go."],
 		"no_room": ["Sorry, there's no room behind me.", "I would, but there's no room behind me."],
 		"going": ["Thank you, I'm going!", "OK, my turn. Thanks!"],
-		"refuse": ["Let them go first, please.", "They can go first. I'll wait."],
 		"person": ["Careful, you're in front of my car.", "Can you move, please? You're in my way."],
 		"aside": ["I can go now, if you step aside.", "It's clear. Can you step aside, please?"],
 		"clear": ["It's clear now. Thank you.", "OK, I can go now."],
 		"gap": ["There's some room, I'll move up.", "I'll just move up a bit."],
 		"thanks": ["Thank you! Have a good day!", "Thanks, that was really nice of you!"],
 		"bump": ["Oh! Are you OK?", "Whoa! Did you hurt yourself?"],
+		"help": ["Hello! Can you help us? We're stuck!", "Excuse me! Nobody can move. Can you help us?"],
+		"help_again": ["We're still stuck. Can you wave us out?", "Please, somebody has to tell us who goes first."],
+		"wrong_me": ["I'm on the wrong side! Can you wave me back?", "I have to back up, but I can't see behind me. Wave me back, please!"],
+		"wrong_shut": ["I want back into my lane, but {who} is in the gap.", "I can't back up. {who} has to make room first."],
+		"wrong_lane": ["{who} is on the wrong side. Can you wave it back?", "{who} has to go back into its own lane first."],
+		"phone_again": ["Oh my God, he's on his phone again. Knock on his window!", "He's on his phone again. Can you honk at him?"],
+		"refuse": ["{who} has to move first. I'll wait.", "Not yet. {who} first, please."],
 	},
 	M.CAREFUL: {
 		"doubt": ["What{s} {he} doing out there? Is that safe?", "Careful out there! Nobody's looking!"],
@@ -111,13 +131,19 @@ const LINES := {
 		"back_end": ["I can't go further back, sorry!", "That's enough. I'm scared I'll hit something."],
 		"no_room": ["I can't, there's no room behind me!", "There's something right behind me!"],
 		"going": ["OK, I'm going.", "Thank you. OK, I'm going. Slowly."],
-		"refuse": ["Can they go first, please?", "No, no, they go first. Sorry."],
 		"person": ["Please, you're right in front of me!", "I can't drive, you're in front of me!"],
 		"aside": ["I can go. Can you step aside, please?", "It's clear, but you're standing there."],
 		"clear": ["I think it's clear. Is it?", "It looks clear. Can I go?"],
 		"gap": ["Is that enough room? I'll try.", "There's some room. OK, slowly."],
 		"thanks": ["Oh, thank you! Finally!", "Thank you so much! Drive safe!"],
 		"bump": ["Hey! Please don't do that!", "Oh no, was that my car?"],
+		"help": ["Please help us! Nobody can move!", "Oh, thank God, somebody! Can you help us?"],
+		"help_again": ["We're still stuck! Please help us!", "Please, can you wave somebody out of the way?"],
+		"wrong_me": ["Oh no, I'm on the wrong side! Please wave me back!", "I can't see behind me! Can you wave me back?"],
+		"wrong_shut": ["I can't get back into my lane, {who} is there!", "{who} has to make room, then I can back up!"],
+		"wrong_lane": ["{who} is on the wrong side! Please wave it back!", "{who} is coming at me in my lane! Can you wave it back?"],
+		"phone_again": ["Oh my God, he's on his phone again! Please knock on his window!", "He's looking at his phone! Can somebody honk at him?"],
+		"refuse": ["No, no. {who} has to move first. Sorry.", "I can't. {who} has to move first, please."],
 	},
 }
 
@@ -131,8 +157,10 @@ static func line(mind: int, what: String, who: String, way: String, last: String
 
 
 static func _fill(mind: int, t: String, who: String, way: String) -> String:
-	var first := t.begins_with("{who}") or t.contains(". {who}") or t.contains("? {who}")
+	var first := t.begins_with("{who}") or t.contains(". {who}") or t.contains("? {who}") or t.contains("! {who}")
 	var two := helpers > 1
+	if who == "":
+		who = "somebody else"
 	t = t.format({"he": "they" if two else "he", "him": "them" if two else "him", "s": "'re" if two else "'s", "z": "" if two else "s"})
 	if t.begins_with("they") or t.begins_with("he"):
 		t = t[0].to_upper() + t.substr(1) if mind != M.CARELESS else t

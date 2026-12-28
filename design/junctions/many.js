@@ -1,3 +1,4 @@
+// AFTER THIS RUN easy.js: it writes the easy ones anew (List 13). This one overwrites the whole file: keep "first" and "second", made by hand.
 // node many.js [seconds]: lots of junctions for the game. Runs search.js many times side by side, keeps what holds under
 // the game's own rules (one sign = as far as he gets, a clear way out = he may go by himself, the queues behind get away
 // too), drops look-alikes and writes FindingNaresh/scripts/world/KnotLevels.gd

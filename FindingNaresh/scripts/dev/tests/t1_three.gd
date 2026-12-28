@@ -7,11 +7,22 @@ extends RefCounted
 const ON := JunctionJam.ON
 const BACK := JunctionJam.BACK
 const KNOCK := 0
-const WAYS := {
-	"easy": [[2, KNOCK], [2, BACK], [3, BACK], [2, ON], [3, ON]],
+## List 13: the easy ones are new (nobody wants to go the wrong way any more); their solution is read from KnotLevels.
+var WAYS := {
+	"easy": way_of("easy", 0),
 	"medium": [[2, KNOCK], [2, BACK], [4, ON], [3, ON], [3, BACK], [4, BACK], [2, ON], [3, ON], [4, ON]],
 	"hardest": [[3, BACK], [5, KNOCK], [1, BACK], [5, BACK], [2, BACK], [6, BACK], [5, ON], [6, ON], [2, ON], [3, ON], [1, ON]],
 }
+
+
+static func way_of(level: String, n: int) -> Array:
+	var out := []
+	for s: String in String(KnotLevels.ALL[level][n]["way"]).split(" "):
+		if s[1] != "*":
+			out.append([int(s[0]), {"k": KNOCK, "+": ON, "-": BACK}[s[1]]])
+	return out
+
+
 var y: TrafficYard
 var pt: PlayTest
 var j: KnotPuzzle
