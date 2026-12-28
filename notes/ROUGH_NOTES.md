@@ -1,3 +1,7 @@
+## 2026-12-28, a queue that let two in
+Assumed: odd failures (phone, lever, mixed logs) come from the new work or a busy PC. Reality: the test queue (appdata/slots/slot.sh) gave one place to two games: six ran
+instead of four, two shared a save folder and a log. Habit: when results contradict each other, count the running games and look at who shares a folder first.
+
 ## 2026-12-25, a zero from a wheel is not a middle
 Assumed: an axis at 0.0 is half way, a gear button that is up is neutral. Reality: Godot says 0.0 and "up" as well for a wheel it has not heard
 from (just started, just plugged in again): half gas, or the gear lost while driving. Habit: "no word yet" is a state of its own, in the game and in its tests.
