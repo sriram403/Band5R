@@ -378,6 +378,11 @@ func _reach(p: PlayerRig, from: Vector3, to: Vector3) -> Vector3:
 	q.collision_mask = GIVE_MASK
 	q.exclude = [p.get_rid(), get_rid()]
 	var space := get_world_3d().direct_space_state
+	# a cast passes through whatever its ball is in already: hard by a wall that was the wall itself
+	for r: float in [_ball, 0.2, 0.12, 0.05]:
+		ball.radius = minf(r, _ball)
+		if space.intersect_shape(q, 1).is_empty():
+			break
 	var far := space.cast_motion(q)
 	if far[0] >= 1.0:
 		return to
@@ -424,10 +429,15 @@ func _carry_by_one(p: PlayerRig, delta: float) -> void:
 			_struck = null
 	_want = to
 	var most := lerpf(16.0, 9.0, h) if _coming <= 0.0 else lerpf(11.0, 5.0, h)
+	var share := 0.6
 	var body := eye + Vector3.DOWN * low
-	if _coming <= 0.0 and goal.distance_to(body) > (global_position + _middle).distance_to(body) + 0.05:
-		most = minf(most, 4.0)       # in at once, out again at ease
-	linear_velocity = p.get_real_velocity() + ((goal - _middle - global_position) * 0.6 / delta).limit_length(most) - get_gravity() * gravity_scale * delta
+	var out_now := (global_position + _middle).distance_to(body)
+	if _coming <= 0.0 and goal.distance_to(body) > out_now + 0.05:
+		most = minf(most, 4.0)       # out again at ease ...
+	elif _coming <= 0.0 and goal.distance_to(to) > 0.02:
+		most = 30.0                  # ... in at once: turned quickly into a wall, a crate was in it for a tenth of a second
+		share = 1.0
+	linear_velocity = p.get_real_velocity() + ((goal - _middle - global_position) * share / delta).limit_length(most) - get_gravity() * gravity_scale * delta
 
 
 var _struck: Object = null       ## knocked against last: once each time, not every tick

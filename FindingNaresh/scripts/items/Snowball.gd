@@ -166,6 +166,11 @@ func _mark(at: Vector3) -> void:
 	var n: Vector3 = hit["normal"]
 	var s := Build.sphere(0.16, ToonMat.make(Color(0.95, 0.97, 1.0), 0.0), Vector3.ZERO, Vector3.ONE, "SnowMark")
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 6:                  # flung out round it, no two alike
+		var a := TAU * i / 6.0 + randf_range(-0.4, 0.4)
+		var bit := Build.sphere(randf_range(0.03, 0.075), ToonMat.make(Color(0.95, 0.97, 1.0), 0.0), Vector3(cos(a), 0.0, sin(a)) * randf_range(0.15, 0.27), Vector3.ONE, "Bit")
+		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.add_child(bit)
 	root.add_child(s)
 	var b := Basis(Quaternion(Vector3.UP, n)) if n.dot(Vector3.UP) > -0.99 else Basis()
 	s.global_transform = Transform3D(b.scaled_local(Vector3(1.1, 0.16, 0.9)), hit["position"])

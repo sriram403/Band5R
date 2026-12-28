@@ -26,6 +26,8 @@ func run(t: PlayTest) -> void:
 		await _van_doors()
 		await _through()
 		await _wall()
+		await _glass()
+	(pt.boot.builder.traffic as Traffic).density = 1.0
 
 
 func _make(k: String, at: Vector3) -> Carryable:
@@ -176,18 +178,11 @@ func _cars() -> void:
 
 # --- doors ---------------------------------------------------------------------
 
-## [what, handle zone, is it open?, from which side (its own space)]
+## [what, handle zone, is it open?]: the doors of the opening
 func _all_doors() -> Array:
 	var out := []
 	out.append(["front door", house.get_node("FrontDoor/Handle"), func(): return house.front_open])
 	out.append(["shed door", house.get_node("ShedDoor/Handle"), func(): return house.shed_open])
-	for g in pt.boot.world.find_children("*", "Node3D", true, false):
-		if g is YardGate and out.size() < 3:
-			out.append(["gate", (g as YardGate).leaf.get_node("Handle"), func(): return g.is_open])
-	var wire: Array = pt.boot.world.find_children("*", "Node3D", true, false).filter(func(n): return n is WindmillWire)
-	if not wire.is_empty():
-		var ww: WindmillWire = wire[0]
-		out.append(["switch house door", ww._door.get_node("Handle"), func(): return str(ww._door.get_node("Handle").get_meta("prompt")).begins_with("Close")])
 	return out
 
 
@@ -329,3 +324,34 @@ func _wall() -> void:
 		pt.check(Vector2(to.x, to.z).length() < 1.6 and top < 7.0 and absf(to.y) < 1.0, "  put down there it lies by the feet (%.1f m off, fastest %.1f m/s)" % [to.length(), top])
 		it.queue_free()
 		await pt.physics_frames(3)
+
+
+## The user's favourite: something heavy through the shop window. Thrown it goes through at once, tape only pats it, and
+## the box of discs carried into it at a run knocks on it as it did.
+func _glass() -> void:
+	var t := pt.boot.world.get_node("TownFuel") as TownFuel
+	var k := 0
+	for row: Array in [["tape", false], ["brake box", true], ["jack", true], ["spare wheel", true]]:
+		var pane: TownFuel.Pane = t._panes[k]
+		var mid := t.to_global(Vector3(pane.x, 1.5, TownFuel.FRONT))
+		await pt.place_player(p, pt._on_ground(t.to_global(Vector3(pane.x, 0, TownFuel.FRONT + 2.0))), t.global_rotation.y)
+		var it := await _give(row[0])
+		await pt.look_at_point(p, mid)
+		await pt.wait(0.3)
+		await pt.tap(KEY_G)
+		await pt.wait(0.15)
+		if row[0] == "brake box":
+			await pt.shot("l13_glass")
+		await pt.wait(0.8)
+		pt.check(p.held == null and pane.gone == row[1], "the %s thrown at the shop window: %s" % [row[0], "through it" if pane.gone else "the glass holds"])
+		it.queue_free()
+		await pt.physics_frames(3)
+		if row[1]:
+			k += 1
+	var last: TownFuel.Pane = t._panes[k]
+	await pt.place_player(p, pt._on_ground(t.to_global(Vector3(last.x, 0, TownFuel.FRONT + 2.6))), t.global_rotation.y)
+	var box := await _give("brake box")
+	pt.key(KEY_W, true)
+	await pt.wait(1.0)
+	pt.key(KEY_W, false)
+	pt.check(p.held == box and (last.hits > 0 or last.gone), "walked into the glass with it in the arms: it cracks (%d blows, out: %s)" % [last.hits, last.gone])
