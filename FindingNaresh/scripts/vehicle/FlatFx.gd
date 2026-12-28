@@ -4,7 +4,7 @@ extends Node3D
 ## lobe of rubber lies squashed under the rim, a torn strip slaps round, the rim throws sparks and scrapes a track into
 ## the road. Child of the van; Camper.gd says which wheel it is and sinks that corner.
 
-const STEP := 0.30               ## m between two pieces of the scraped track
+const STEP := 0.45               ## m between two pieces of the scraped track
 const MOST := 400
 
 var c: Camper
@@ -114,7 +114,7 @@ func _scrape(a: Vector3, z: Vector3) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var m := BoxMesh.new()
-		m.size = Vector3(0.20, 0.012, 1.0)
+		m.size = Vector3(0.15, 0.03, 1.0)
 		mm.mesh = m
 		mm.instance_count = MOST
 		mm.visible_instance_count = 0
@@ -129,7 +129,7 @@ func _scrape(a: Vector3, z: Vector3) -> void:
 		_track.global_transform = Transform3D.IDENTITY
 	var d := z - a
 	var b := Basis.looking_at(d.normalized(), Vector3.UP)
-	_track.multimesh.set_instance_transform(scraped % MOST, Transform3D(b * Basis.from_scale(Vector3(0.7 + 0.5 * randf(), 1, d.length() * 1.05)), (a + z) * 0.5 + Vector3.UP * 0.012))
+	_track.multimesh.set_instance_transform(scraped % MOST, Transform3D(b * Basis.from_scale(Vector3(0.85 + 0.3 * randf(), 1, d.length() * 1.15)), (a + z) * 0.5 + Vector3.UP * 0.02))
 	scraped += 1
 	_track.multimesh.visible_instance_count = mini(scraped, MOST)
 

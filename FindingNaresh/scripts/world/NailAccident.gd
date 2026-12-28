@@ -299,9 +299,15 @@ func _show_bank() -> void:
 		_bank = Node3D.new()
 		_bank.name = "Bank"
 		add_child(_bank)
-		var earth := SnowMat.make(Color(0.30, 0.29, 0.29), 0.012, 0.95, 0.25)
-		for q in [[-0.7, 0.75], [0.1, 0.95], [0.85, 0.7]]:
-			_bank.add_child(Build.dome(float(q[1]), earth, Vector3(float(q[0]), -0.12, -0.25 * absf(float(q[0]))), Vector3(1, 0.75, 0.8), "Earth"))
+		# fresh from under the snow: bare, low, crumbling out to the sides
+		var earth := ToonMat.make(Color(0.40, 0.34, 0.26), 0.0)
+		for q in [[0.0, 0.0, 1.2, 0.26], [-0.95, 0.2, 0.8, 0.24], [1.0, 0.15, 0.85, 0.25], [0.45, -0.7, 0.7, 0.18], [-0.5, -0.6, 0.65, 0.17]]:
+			_bank.add_child(Build.dome(float(q[2]), earth, Vector3(float(q[0]), -0.05, float(q[1])), Vector3(1, float(q[3]), 0.7), "Earth"))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5203
+		for k in 26:
+			var r := rng.randf_range(0.05, 0.15)
+			_bank.add_child(Build.box(Vector3(r * 1.4, r, r * 1.2), earth, Vector3(rng.randf_range(-1.9, 1.9), r * 0.3, rng.randf_range(-1.5, 0.5)), Vector3(rng.randf() * 60.0, rng.randf() * 180.0, 0), "Clod"))
 	var on := smoothstep(0.62, 1.0, ride.pose(ride.t).x / NailLoad.way_on(ride.v0))
 	_bank.visible = on > 0.02
 	var at := truck._wp + truck._wh * (truck.body_half + 0.35)

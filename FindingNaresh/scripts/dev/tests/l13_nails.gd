@@ -126,11 +126,25 @@ func _comes(kmh: float) -> void:
 		await pt.get_tree().physics_frame
 		w += 1.0 / 60.0
 	pt.key(KEY_S, false)
+	await pt.wait(0.2)              # S still read in the same tick would let the handbrake off again
 	c.set_parking_brake(true)
 	await pt.wait(1.0)
 	pt.log_line("stands at %.0f m, the nails at %.0f m" % [_s(), a._near])
+	await _stays(kmh)
 	if kmh == 50.0:
 		await _look_back()
+		# and the wheel is changed right there, as a player does it
+		await pt._change_tyre(pt.p1(), false)
+		pt.check(not c.tyre_flat, "the wheel is changed where the van came to stand")
+
+
+## On the handbrake with a flat, on the verge: it stands like a rock, or nobody can work at it.
+func _stays(kmh: float) -> void:
+	var from := c.global_position
+	await pt.wait(3.0)
+	var on := c._wheels.map(func(w: VehicleWheel3D) -> bool: return w.is_in_contact())
+	pt.log_line("%d km/h, handbrake %s: crept %.3f m in 3 s, held %s, wheels on the ground %s, tilt %.1f deg" % [int(kmh), c.parking_brake, c.global_position.distance_to(from), c.freeze, on, rad_to_deg(c.global_basis.y.angle_to(Vector3.UP))])
+	pt.check(c.freeze and c.global_position.distance_to(from) < 0.03, "%d km/h: with the flat the van stands still on its handbrake (%.3f m)" % [int(kmh), c.global_position.distance_to(from)])
 
 
 ## On foot: the wreck, and which tyre it is.
@@ -144,6 +158,10 @@ func _look_back() -> void:
 	await pt.look_at_point(pt.p1(), foot + Vector3.UP * 0.1)
 	await pt.wait(0.3)
 	await pt.shot("l13_flat_on_foot")
+	await pt.place_player(pt.p1(), pt._on_ground(foot + c.global_basis.z * 14.0 + out * 1.5), 0.0)
+	await pt.look_at_point(pt.p1(), foot + c.global_basis.z * 6.0)
+	await pt.wait(0.3)
+	await pt.shot("l13_track")
 	await pt.place_player(pt.p1(), pt._on_ground(Roadworks.p(lane, a._near - 9.0, -2.0)), 0.0)
 	await pt.look_at_point(pt.p1(), Roadworks.p(lane, a._near + 6.0, 1.5, 0.6))
 	await pt.wait(0.4)
@@ -173,6 +191,7 @@ func _stops_early() -> void:
 	while pt.kmh() > 0.8:
 		await pt.get_tree().physics_frame
 	pt.key(KEY_S, false)
+	await pt.wait(0.2)              # S still read in the same tick would let the handbrake off again
 	c.set_parking_brake(true)
 	t = 0.0
 	while t < 80.0 and a.state == NailAccident.Is.COMING:
@@ -196,6 +215,7 @@ func _brakes() -> void:
 	while pt.kmh() > 0.8:
 		await pt.get_tree().physics_frame
 	pt.key(KEY_S, false)
+	await pt.wait(0.2)              # S still read in the same tick would let the handbrake off again
 	c.set_parking_brake(true)
 	await pt.wait(1.5)
 	pt.log_line("full brakes 0.6 s after the strap: stands at %.1f m, the nails from %.1f m, flat %s" % [_s(), a._near, c.tyre_flat])
