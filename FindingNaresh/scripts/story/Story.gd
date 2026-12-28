@@ -38,7 +38,7 @@ const P1_OPENING := [
 const P2_OPENING := [
 	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The up arrow or D-pad right opens your read-only phone."],
 	["Find batteries in the kitchen drawer and fit them", "The torch is dead. Open the kitchen drawer with E / X, carry the batteries and press F / Y."],
-	["Open the shed and fill the red fuel can", "Use the torch inside the shed. Carry the empty can to the drum and hold E / X to fill it."],
+	["Open the shed and get what petrol is left into the red can", "Use the torch inside the shed. Carry the empty can to the drum and hold E / X. The drum is nearly dry: it gives about half a can."],
 	["Take the paper map from the desk upstairs", "It's on the desk in the upstairs room. There's only the one map: whoever has it opens it with M (D-pad down); the other has to take it off them."],
 	["Watch for P1's van", "The upstairs window looks out over the lane. Or wait by the drive."],
 	["Carry the can and coolant jug to the van rack", "Take both from the shed and stow them on P1's van. The jug only fits the rack's right-hand slot."],
@@ -457,10 +457,10 @@ func gear_checklist() -> Array:
 		for slot in boot.camper.storage_slots:
 			var item: Carryable = boot.camper.stowed_item(slot)
 			if item != null:
-				can = can or (item.name == "HouseFuelCan" and item.litres >= 19.0)
+				can = can or (item.name == "HouseFuelCan" and item.litres >= P2_CAN)
 				jug = jug or item.name == "HouseCoolantJug"
 	var batteries: bool = house != null and house.drawer_open and boot.players[1].flashlight_seconds > 0.0
-	return [["the red fuel can, filled from the drum in the shed", can],
+	return [["the red fuel can, with what is left in the drum in the shed", can],
 		["the white coolant jug from the shed", jug],
 		["torch batteries (kitchen drawer)", batteries or opening_steps[1] >= 2]]
 
@@ -519,6 +519,7 @@ func _opening_update() -> void:
 		objective_changed.emit()
 
 
+const P2_CAN := HouseInterior.HOME_FUEL * 0.9      ## L in P2's can: all but the last drops of the drum
 const PAST_P2 := 60.0             ## m of the lane beyond P2's drive
 
 
@@ -553,7 +554,7 @@ func _opening_done(who: int, step: int) -> bool:
 		match step:
 			0: return phone_unread(1) == 0
 			1: return house != null and house.drawer_open and boot.players[1].flashlight_seconds > 0.0
-			2: return house != null and house.fuel_can.litres >= 19.0
+			2: return house != null and house.fuel_can.litres >= P2_CAN
 			3: return boot.map_state.holder == 1
 			4:
 				# from the window, or already out at the drive when the van pulls up
