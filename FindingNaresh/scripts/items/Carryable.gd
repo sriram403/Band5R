@@ -395,47 +395,71 @@ func _reach(p: PlayerRig, from: Vector3, to: Vector3) -> Vector3:
 	return from + (to - from) * far[0]
 
 
+## How much of the arm's length there is room for when the arm is turned `aside` rad further round, from `from`.
+func _room_at(p: PlayerRig, from: Vector3, aside: float) -> float:
+	var to := p.head.global_position + _arm.rotated(Vector3.UP, aside)
+	return from.distance_to(_reach(p, from, to)) / maxf(from.distance_to(to), 0.01)
+
+
+const TURN_MOST := Vector2(12.0, 7.0)      ## rad/s it swings round the bearer at most, the lightest and the heaviest
+const LOOK_ROUND := [0.2, 0.45, 0.75, 1.1]       ## rad to both sides where the room is felt out
+const ROOM_SLOPE := 0.55                  ## of the arm's length more, per rad away from where something stands
+const DRAW_IN := 8.0                      ## arm's lengths a second it is drawn in ahead of a wall ...
+const LET_OUT := 3.5                       ## ... and let out again
+var _draw := 1.0                 ## how far out it is carried, 1 = at arm's length
+var _hip := 0.0                  ## 0 carried from the chest (over a table top), 1 from the hip
+
+
+## Seen on the wall (List 13): turned round at arm's length it met the wall from one tick to the next and was torn in at
+## 33 m/s. So the arm feels ahead to both sides and draws it in while it still comes round, as one does with a crate.
 func _carry_by_one(p: PlayerRig, delta: float) -> void:
+	var h := heaviness()
+	var eye := p.head.global_position
+	var arm := _hold_target(p) + _middle - eye
 	if not _loose:
 		_loose = true
 		collision_mask = 0
 		if not two_handed:
 			collision_layer = 0
-	var h := heaviness()
-	var eye := p.head.global_position
-	var arm := _hold_target(p) + _middle - eye
 	if _arm == Vector3.INF:
 		_arm = arm
+		_draw = 1.0
+		_hip = 0.0
 	# it swings round the bearer after their look, a heavy thing slower
 	var k := 1.0 - exp(-lerpf(24.0, 9.0, h) * delta)
-	var turn := lerp_angle(atan2(_arm.x, _arm.z), atan2(arm.x, arm.z), k)
+	var most_turn := lerpf(TURN_MOST.x, TURN_MOST.y, h) * delta
+	var was := atan2(_arm.x, _arm.z)
+	var turn := was + clampf(angle_difference(was, atan2(arm.x, arm.z)) * k, -most_turn, most_turn)
 	var out := lerpf(Vector2(_arm.x, _arm.z).length(), Vector2(arm.x, arm.z).length(), k)
 	_arm = Vector3(sin(turn) * out, lerpf(_arm.y, arm.y, k), cos(turn) * out)
 	var to := eye + _arm
 	var low := minf(0.8, (eye.y - p.global_position.y) * 0.5)
-	var side := Basis(Vector3.UP, p.yaw).x * 0.08
 	var goal := to
+	var near := false                # something is in its way, or will be
 	if not pouring:
-		goal = _reach(p, eye + Vector3.DOWN * low * 0.5, to)        # over a table top ...
-		if _met != null or goal.distance_to(to) > 0.02:
-			var met := _met
-			var hip := _reach(p, eye + Vector3.DOWN * low + side, to)      # ... or at the hip
-			if hip.distance_to(to) < goal.distance_to(to) + 0.12:
-				goal = hip
-			else:
-				_met = met
+		var chest := eye + Vector3.DOWN * low * 0.5
+		var hip := eye + Vector3.DOWN * low       # not to one side: there a crate's ball was in the wall already
+		var lower := _room_at(p, chest, 0.0) + 0.1 < _room_at(p, hip, 0.0)
+		_hip = move_toward(_hip, 1.0 if lower else 0.0, delta * 6.0)
+		var from := chest.lerp(hip, _hip)
+		var room := 1.0
+		for a: float in LOOK_ROUND:
+			for s: float in [-a, a]:
+				room = minf(room, _room_at(p, from, s) + a * ROOM_SLOPE)
+		var here := _reach(p, from, to)      # last: _met is what stands before it, not beside it
+		var free := from.distance_to(here) / maxf(from.distance_to(to), 0.01)
+		_draw = free if Plant.on("arm_torn_in") else minf(move_toward(_draw, room, (DRAW_IN if room < _draw else LET_OUT) * delta), free)
+		goal = from.lerp(to, _draw)
+		near = _draw < 0.999
+		if free < 0.98:
 			_knock(to, delta)
 		else:
 			_struck = null
 	_want = to
 	var most := lerpf(16.0, 9.0, h) if _coming <= 0.0 else lerpf(11.0, 5.0, h)
 	var share := 0.6
-	var body := eye + Vector3.DOWN * low
-	var out_now := (global_position + _middle).distance_to(body)
-	if _coming <= 0.0 and goal.distance_to(body) > out_now + 0.05:
-		most = minf(most, 4.0)       # out again at ease ...
-	elif _coming <= 0.0 and goal.distance_to(to) > 0.02:
-		most = 30.0                  # ... in at once: turned quickly into a wall, a crate was in it for a tenth of a second
+	if _coming <= 0.0 and near:
+		most = 30.0                  # beside a wall it is where the arm is, never a tick behind, in the wall
 		share = 1.0
 	linear_velocity = p.get_real_velocity() + ((goal - _middle - global_position) * share / delta).limit_length(most) - get_gravity() * gravity_scale * delta
 
@@ -490,6 +514,10 @@ func _physics_process(delta: float) -> void:
 	yaw /= holders.size()
 
 	var to := target - global_position
+	if _by_one() and _coming <= 0.0:
+		# swinging round behind the look it may be on the bearer's other side: only its distance from them counts
+		var bearer := holders[0] as PlayerRig
+		to = to.limit_length(maxf(0.0, global_position.distance_to(bearer.global_position + Vector3.UP * 0.9) - 0.5))
 	var snag_lim := SNAG_DISTANCE_COOP if (two_handed and holders.size() >= 2) else SNAG_DISTANCE
 	_coming -= delta
 	if to.length() > (snag_lim if _coming <= 0.0 else maxf(snag_lim, PlayerRig.INTERACT_RANGE + 0.8)):

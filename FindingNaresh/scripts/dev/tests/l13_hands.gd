@@ -15,19 +15,29 @@ func run(t: PlayTest) -> void:
 	pt = t
 	p = pt.p1()
 	house = pt.boot.world.get_node("P2Home") as HouseInterior
+	pt.log_line("faults put back on purpose: %s" % [Plant.all()])
+	var mood := pt.get_tree().get_first_node_in_group("mood") as Mood
+	var mood_was := mood.value
 	await pt.fresh_hands()
 	await pt.reset_camper(60)
 	pt.camper().set_parking_brake(true)
-	await _cars()
+	if _part("cars"):
+		await _cars()
 	(pt.boot.builder.traffic as Traffic).density = 0.0      # a car put away has no body
-	await _throws()
-	if not Plant.on("throws_only"):
-		await _doors()
-		await _van_doors()
-		await _through()
-		await _wall()
-		await _glass()
+	for row: Array in [["throws", _throws], ["doors", _doors], ["van", _van_doors], ["through", _through], ["wall", _wall], ["glass", _glass]]:
+		if _part(row[0]):
+			await (row[1] as Callable).call()
 	(pt.boot.builder.traffic as Traffic).density = 1.0
+	# standing on the coast road greyed the day, and with it went the cars of the test after this one (l12_waiting)
+	mood.set_now(mood_was)
+
+
+## ARGS="--hands=wall,glass" runs these parts only.
+func _part(name: String) -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hands="):
+			return name in a.get_slice("=", 1).split(",")
+	return true
 
 
 func _make(k: String, at: Vector3) -> Carryable:
@@ -307,12 +317,22 @@ func _wall() -> void:
 			await pt.get_tree().physics_frame
 			behind += int(not _seen_from_body(it))
 			fastest = maxf(fastest, it.linear_velocity.length())
+			if it.linear_velocity.length() > 12.0:
+				pt.log_line("%s tick %d: %.1f m/s, turned %d deg, arm drawn to %.2f, hip %.2f, bearer %.1f m/s" % [k, i, it.linear_velocity.length(), i * 6 % 360, it._draw, it._hip, p.get_real_velocity().length()])
 		pt.key(KEY_W, false)
 		p.yaw = house.global_rotation.y + PI
 		await pt.wait(0.4)
 		if k in ["fuel can", "crate"]:
 			await pt.shot("l13_wall_" + k.replace(" ", ""))
 		pt.check(p.held == it and behind <= 6, "%s turned round against the wall: held %s, behind it %d of 120 ticks, fastest %.1f m/s" % [k, p.held == it, behind, fastest])
+		pt.check(fastest < 16.0, "  and is drawn in, not flung (%.1f m/s)" % fastest)      # 30 to 33 before it felt ahead
+		if k == "crate":
+			var t0 := Time.get_ticks_usec()
+			for i in 200:
+				it._room_at(p, p.head.global_position + Vector3.DOWN * 0.5, 0.3)
+			var each := (Time.get_ticks_usec() - t0) / 200.0
+			pt.log_line("feeling out the room once: %.0f us, %d times a tick" % [each, Carryable.LOOK_ROUND.size() * 2 + 3])
+			pt.check(each * (Carryable.LOOK_ROUND.size() * 2 + 3) < 1500.0, "  and costs little (%.2f ms a tick)" % (each * (Carryable.LOOK_ROUND.size() * 2 + 3) / 1000.0))
 		p.pitch = 0.6                       # looks up at the sky: E puts it down
 		await pt.wait(0.2)
 		p.drop_held()
