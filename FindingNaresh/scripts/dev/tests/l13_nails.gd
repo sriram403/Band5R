@@ -297,9 +297,43 @@ func _saved() -> void:
 # --- the gym: the flat, the fuel ---------------------------------------------------------
 
 func _gym() -> void:
+	for flat: bool in [true, false]:
+		await _out_at_once(flat)
 	for left: bool in [true, false]:
 		await _flat(left)
 	await _fuel()
+
+
+## Out of the door the moment the handbrake is on, as people do: the van is not kicked about and stands
+## (the fault put back: --method-fixture=exit_kick).
+func _out_at_once(flat: bool) -> void:
+	c.repair_all()
+	await _go(4.0)
+	if flat:
+		c.puncture(true, c.to_global(Vector3(-2.0, 0, -3.0)))
+	await pt.wait(0.4)
+	c.set_parking_brake(true)
+	var w := 0.0
+	while c.linear_velocity.length() > 0.2 and w < 4.0:
+		await pt.get_tree().physics_frame
+		w += 1.0 / 60.0
+	var loose := not c.freeze
+	var from := c.global_position
+	pt.p1().force_exit = true
+	var top := 0.0
+	var far := 0.0
+	var held := -1
+	for k in 120:
+		await pt.get_tree().physics_frame
+		far = maxf(far, c.global_position.distance_to(from))
+		if not c.freeze:
+			top = maxf(top, c.linear_velocity.length())
+		elif held < 0:
+			held = k
+	pt.log_line("out at once, flat %s: loose then %s, up to %.2f m/s and %.3f m, held after %d ticks" % [flat, loose, top, far, held])
+	pt.check(loose and pt.p1().seat == null, "the driver is out before the van is locked in its place")
+	pt.check(far < 0.05 and held >= 0 and held < 60, "getting out at once does not shove the van, flat %s (%.3f m, held after %d ticks)" % [flat, far, held])
+	c.repair_all()
 
 
 func _go(v: float) -> void:

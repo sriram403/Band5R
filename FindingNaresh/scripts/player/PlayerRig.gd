@@ -133,6 +133,8 @@ var _step_phase := 0.0
 var _was_on_floor := true
 var _using: Node = null                ## thing being used with the held item while E is held
 var force_exit := false            ## request an exit from outside the physics step
+var _out_of: Camper = null        ## the van just got out of, passed through for `_out_ticks` more
+var _out_ticks := 0
 var knocked_t := 0.0                   ## > 0 while tumbling after being hit by the van
 var _tumble_spin := 0.0
 var _knock_van: PhysicsBody3D = null   ## no collision with it until we are clear of it
@@ -466,6 +468,10 @@ func _physics_process(delta: float) -> void:
 		if slime_t <= 0.0:
 			slime(0.0)
 			say("The sludge has dried and flaked off. You can move properly again.", 3.0)
+	if _out_ticks > 0:
+		_out_ticks -= 1
+		if _out_ticks == 0 and is_instance_valid(_out_of) and _out_of != _knock_van:
+			remove_collision_exception_with(_out_of)
 	if force_exit:
 		force_exit = false
 		exit_vehicle()
@@ -3208,6 +3214,12 @@ func exit_vehicle() -> void:
 	# resolve as a violent interpenetration on the next physics tick.
 	velocity = v.linear_velocity
 	_plan_vel = Vector2.ZERO
+	# The physics takes the new place over a tick later: until then this body still sits inside the van, and turning
+	# solid there it kicked a van that had only just stopped. The two pass through each other for that moment.
+	if v is Camper and not Plant.on("exit_kick"):
+		add_collision_exception_with(v)
+		_out_of = v
+		_out_ticks = 3
 	(get_node("Collider") as CollisionShape3D).disabled = false
 	_set_seated_pose(false)
 	if v.has_method("on_seat_exited"):
