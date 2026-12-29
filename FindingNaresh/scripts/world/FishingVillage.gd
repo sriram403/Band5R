@@ -111,6 +111,7 @@ func _shed(b) -> void:
 	door.add_child(Build.box(Vector3(0.12, DOOR.y, DOOR.x - 0.05), ToonMat.make(Color(0.36, 0.30, 0.24)), Vector3.ZERO, Vector3.ZERO, "Panel"))
 	door.add_child(Build.box(Vector3(0.2, 0.18, 0.12), ToonMat.make(Color(0.25, 0.25, 0.27)), Vector3(-0.1, 0.0, DOOR.x * 0.3), Vector3.ZERO, "Padlock"))
 	door.add_child(b._box_shape(Vector3(0.12, DOOR.y, DOOR.x - 0.05), Transform3D.IDENTITY))
+	door.set_meta("door", true)
 	door.set_meta("prompt", "Locked")
 	door.set_meta("prompt_fn", func(_p) -> String: return "Unlock the shed" if _flag("key_got") else "")
 	door.set_meta("blocked_fn", func() -> String: return "" if _flag("key_got") else "Padlocked. The key must be somewhere about")

@@ -26,6 +26,12 @@ func run(p_: PlayTest) -> void:
 	await pt.reset_camper(60)
 	pt.check(pt.camper().global_position.distance_to(house.global_position) > 200.0, "the van is far off")
 	yard.from_dict({})
+	# a bright morning and P1 at home, as when P2 waits: a test before this one left P1 on the coast road, where the day
+	# goes grey and the lane has no cars (Mood._way_out; failed after l12_items and l13_hands, passed alone, 2026-12-28)
+	var mood := pt.get_tree().get_first_node_in_group("mood") as Mood
+	pt.log_line("as the last test left it: mood %.2f (on its way to %.2f), traffic %.2f" % [mood.value, mood.target, traffic.density])
+	await pt.place_player(pt.p1(), pt.boot.builder.poi["homestead"] + Vector3(0, 2, 12), 0.0)
+	mood.set_now(1.0)
 	_room()
 	await _pictures("before")
 	traffic.flow = false

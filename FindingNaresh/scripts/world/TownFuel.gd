@@ -353,6 +353,7 @@ func _build_door() -> void:
 	leaf.add_child(note)
 	_door_area = Build.interact_area(Vector3(DOOR_W, DOOR_H, 0.34), Vector3(DOOR_L + DOOR_W * 0.5, DOOR_H * 0.5, FRONT), "Shop door", func(p): _try_door(p), "ShopDoor")
 	_door_area.set_meta("prompt_fn", func(p) -> String: return "Slide the bolt" if _is_inside(p) else "Shop door")
+	_door_area.set_meta("door", true)
 	# with the can in your hands too: this is the way it goes out
 	_door_area.set_meta("held_prompt_fn", func(p, _item) -> String: return "Slide the bolt" if _is_inside(p) else "")
 	_door_area.set_meta("held_action", func(p, _item, _delta: float, first: bool): if first: _try_door(p))
