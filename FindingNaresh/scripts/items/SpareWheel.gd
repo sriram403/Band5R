@@ -109,6 +109,24 @@ var _roll_t := -1.0             ## s it has been rolling by itself, -1: it is no
 var _roll_from: Node3D          ## the van it came off, passed through until it is clear
 
 
+## On a hill (the sledge's yard): a wheel thrown or let go of on the slope stands up and runs, and only falls over once
+## it has really slowed down.
+static var hills := false
+
+
+func throw_from(p, dir: Vector3) -> void:
+	super.throw_from(p, dir)
+	if hills and holders.is_empty() and stowed_in == null and not flat:
+		var v := linear_velocity
+		var ahead := Vector3(v.x, 0, v.z).normalized()
+		global_basis = Basis(Vector3.UP.cross(ahead), Vector3.UP, ahead).rotated(Vector3.UP, PI * 0.5).orthonormalized()
+		reset_physics_interpolation()
+		_roll_t = 0.0
+		angular_damp = 0.05
+		linear_damp = 0.05
+		angular_velocity = Vector3.UP.cross(v) / 0.44
+
+
 ## Off a moving van: it runs on upright at `v`, slows, and falls over.
 func roll_off(v: Vector3, van: Node3D) -> void:
 	_roll_t = 0.0
@@ -132,21 +150,29 @@ func _physics_process(delta: float) -> void:
 	var axle := global_basis.z.normalized()
 	var level := Vector3(axle.x, 0.0, axle.z)
 	var speed := linear_velocity.length()
-	var over := _roll_t > 9.0 or (_roll_t > 0.4 and speed < 1.3) or level.length() < 0.5
+	var over := (_roll_t > 9.0 and not (hills and speed > 1.3 and _roll_t < 40.0)) or (_roll_t > 0.4 and speed < 1.3) or level.length() < 0.5
 	if over or not holders.is_empty() or stowed_in != null:
 		angular_damp = 0.8
 		linear_damp = 0.1
-		if not holders.is_empty() or stowed_in != null or level.length() < 0.5 or _roll_t > 16.0:
+		if not holders.is_empty() or stowed_in != null or level.length() < 0.5 or _roll_t > (46.0 if hills else 16.0):
 			_roll_t = -1.0
 			return
 		_roll_t = maxf(_roll_t, 9.01)            # it has slowed: it leans until it lies on its side
 		angular_velocity += Vector3.UP.cross(axle).normalized() * 14.0 * delta
 		return
-	if _roll_t > 2.5:
+	if _roll_t > 2.5 and not hills:
 		angular_damp = 0.6
 		linear_damp = 0.4
 	# a turning wheel keeps itself upright
 	angular_velocity = axle * angular_velocity.dot(axle) + axle.cross(level.normalized()) * 8.0
+	if hills:
+		# it leans down the hill and so turns down it
+		var at := global_position
+		linear_damp = 0.03 + (0.30 * float(SnowSlider.snow_at.call(at)) if SnowSlider.snow_at.is_valid() else 0.0)
+		var fall := Vector3(Landscape.ground(at.x - 0.6, at.z) - Landscape.ground(at.x + 0.6, at.z), 0,
+			Landscape.ground(at.x, at.z - 0.6) - Landscape.ground(at.x, at.z + 0.6)) / 1.2
+		var ahead := Vector3(linear_velocity.x, 0, linear_velocity.z).normalized()
+		angular_velocity += Vector3.UP * clampf(ahead.cross(fall).y * 6.0, -1.6, 1.6)
 
 
 func _ready() -> void:

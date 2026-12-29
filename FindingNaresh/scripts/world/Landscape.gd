@@ -45,6 +45,7 @@ static var pads: Array = []
 static var driveways: Array = []
 ## Gyms replace the natural ground with their own shape (flat + test slopes).
 static var height_fn: Callable = Callable()
+static var exact := false       ## height_fn is already the finished ground, roads and all (the sledge yard)
 ## The coastline as (x, z) points, south-going; the sea lies east of it. Empty
 ## means no sea (gyms).
 static var coast := PackedVector2Array()
@@ -96,6 +97,8 @@ static func natural_height(x: float, z: float, _ponds = null, _mounds = null) ->
 ## The surface you actually stand and drive on. Once the terrain is built this
 ## is read off the terrain grid, so it matches the visible ground exactly.
 static func ground(x: float, z: float) -> float:
+	if exact and height_fn.is_valid():
+		return height_fn.call(x, z)
 	if grid_n > 0:
 		var gh := _grid_sample(grid_h, x, z, NAN)
 		if not is_nan(gh):

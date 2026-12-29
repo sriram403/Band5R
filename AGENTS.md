@@ -67,6 +67,9 @@ blocks: white, black and red, red only at the focal point. Final look later.
 - Built for people: look at every placed thing from where a player stands. Visible,
   reachable, readable, on the ground; blockers really block. Every action shows
   that it worked.
+- **The reaction makes the action** (the user, 2026-12-28): like a joke, the second half is the reaction. Whatever a
+  player does, the world answers: people, things, snow, animals, the partner. For everything built, write down who or
+  what reacts, at once and once more later. No reaction = not finished.
 - Lived in: placed as a person or nature would leave it, no rows or grids. A
   cramped space gets bigger.
 - Nothing on the screen: every reading and control is a physical thing in the world

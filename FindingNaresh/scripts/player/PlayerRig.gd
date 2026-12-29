@@ -64,6 +64,7 @@ var cam_roll := 0.0
 
 var seat: Node3D = null                ## non-null while seated in the camper
 var crane: Node3D = null               ## fixed cab, independent of the camper
+var towing: Node3D = null              ## the sledge whose rope or back edge is in these hands (items/Sledge.gd)
 var bench: Node3D                      ## shared outdoor bench, keeps on-foot camera and commands
 var vehicle = null                     ## Camper reference while seated
 var seat_role := ""                    ## "driver" | "passenger"
@@ -342,7 +343,7 @@ func _pose_avatar(delta: float) -> void:
 	if not copy:
 		v = Vector2(velocity.x, velocity.z).length()
 	var hold := 0
-	if ladder != null or map_open or plan_open or (held != null and held.two_handed):
+	if ladder != null or map_open or plan_open or towing != null or (held != null and held.two_handed):
 		hold = 2
 	elif held != null or phone_open:
 		hold = 1
@@ -739,6 +740,8 @@ func _walk(delta: float) -> void:
 		speed *= held.speed_factor()
 		if solo_step:
 			speed *= 1.15
+	if towing != null:
+		speed = towing.tow_speed(self, speed)
 	if Plant.on("ramp_slow"):
 		# planted (#7 job 3, cw_ramp_window): the watchtower's ramp only lets you climb at a crouch's pace
 		var cwr = get_tree().get_first_node_in_group("coast_watch")
@@ -875,6 +878,8 @@ func _knocked(delta: float) -> void:
 			knocked_t = 0.05     # wait until we land
 
 
+static var puff_tint := Color(0.72, 0.64, 0.52, 0.55)      ## what a hard landing throws up; white where all is snow
+
 static func _dust_puff(at: Vector3, strength: float) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var root := tree.get_first_node_in_group("world_root") if tree else null
@@ -901,7 +906,7 @@ static func _dust_puff(at: Vector3, strength: float) -> void:
 	sm.radial_segments = 8
 	sm.rings = 4
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.72, 0.64, 0.52, 0.55)
+	mat.albedo_color = puff_tint
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.material = mat
@@ -945,6 +950,9 @@ func _scan() -> void:
 			prompt_changed.emit(hint)
 		if not wheel_open and dev.just_pressed("interact"):
 			bench.stand(self)
+		return
+	if towing != null:
+		towing.tow_controls(self)
 		return
 	if in_box:
 		_scan_box()
@@ -3245,6 +3253,8 @@ func let_go_of_everything() -> void:
 		crane.leave(self)
 	if bench != null:
 		bench.stand(self)
+	if towing != null:
+		towing.let_go(self)
 	exit_vehicle()
 	if inside != null:
 		inside.step_out(self)
