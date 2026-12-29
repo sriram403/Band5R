@@ -60,6 +60,8 @@ func _nails(tr: Traffic, lane: Route, old_rule: bool) -> void:
 		Plant._names["nails_float"] = true
 	else:
 		Plant._names.erase("nails_float")
+	Roadworks.spilled = true           # List 13: the nails lie there after the accident only, and cars go round them
+	Roadworks.centre = -4.0            # NailStop counts from their middle: sample AT
 	for d: int in [-1, 1]:
 		var c := _spare(tr, lane)
 		c.put_away(tr.turnings["home"], 0.0)
@@ -79,8 +81,7 @@ func _nails(tr: Traffic, lane: Route, old_rule: bool) -> void:
 		pt.check((c.nails != null) == old_rule, "way %d, %s: one that turns round before the nails %s" % [d, "old rule" if old_rule else "now",
 			"was sent through them" if old_rule else "does not go through them"])
 		if c.nails != null:          # what follows
-			c.nails.slot = 48.0
-			c.nails._coming(-70.0)
+			c.nails._coming(-50.0)
 			if c.nails.wheel:
 				for k in 1500:
 					c._looked = false
@@ -89,7 +90,7 @@ func _nails(tr: Traffic, lane: Route, old_rule: bool) -> void:
 					c._position_on_road()
 					if k % 5 == 0:
 						_measure(c, "planted way %d" % d)
-					if NailStop.along(c) > 41.0:
+					if c.nails == null or NailStop.along(c) > 41.0:
 						break
 				_measure(c, "planted way %d" % d)
 				var o := c.global_position
@@ -99,11 +100,14 @@ func _nails(tr: Traffic, lane: Route, old_rule: bool) -> void:
 				c.reset_physics_interpolation()
 				await pt.place_player(pt.p1(), o + c.global_basis.x * 9.0 * float(1) + Vector3.UP * 0.5, 0.0)
 				await _side(c, "l10_float_nails_%s" % ("on" if d > 0 else "back"))
-			c.nails.end()
+			if c.nails != null:
+				c.nails.end()
 		c.mind = mind
 		c.set_physics_process(true)
 		c.sync_to_physics = true
 		c.put_away(tr.turnings["home"], 5.0)
+	Roadworks.spilled = false
+	Roadworks.centre = 0.0
 
 
 ## From the road, low, square on its side.

@@ -2005,15 +2005,17 @@ func t_carry() -> void:
 	check(c.fuel - f0 > 12.0 and full.litres < 6.0, "holding E pours the can into the tank")
 	check(p.held == full, "pouring keeps the can in your hands")
 
-	# stow it on the rear rack
+	# stow it on the rear rack: behind the back doors since List 13
 	var slot: Node3D = c.storage_slots[0]
-	var slot_look := slot.global_position + Vector3.UP * 0.3
-	await face_point(p, slot_look, 1.9, c.global_transform.basis.z)
-	await wait(0.4)
+	await _open_back(p)
+	await _at_shelf(p, 0)
 	log_line("at the rack: '%s'" % p.prompt_text)
-	check(p.prompt_text.contains("Stow"), "the rack offers to stow the can")
+	check(p.prompt_text.contains("Put away"), "the rack offers to stow the can")
 	await tap(KEY_E)
 	await physics_frames(5)
+	for s: Node3D in c.storage_slots:      # two places take a can: whichever it went to
+		if c.stowed_item(s) == full:
+			slot = s
 	check(c.stowed_item(slot) == full and p.held == null, "E stows the can on the rack")
 	log_line("cargo on the rack: %.1f kg" % c.cargo_mass())
 	# drive 60 m with it
@@ -2036,8 +2038,8 @@ func t_carry() -> void:
 	await wait(1.0)
 	p.force_exit = true
 	await physics_frames(5)
-	await face_point(p, slot.global_position + Vector3.UP * 0.3, 1.9, c.global_transform.basis.z)
-	await wait(0.4)
+	await _open_back(p)
+	await _at_shelf(p, c.storage_slots.find(slot))
 	log_line("at the loaded rack: '%s'" % p.prompt_text)
 	await tap(KEY_E)
 	await physics_frames(10)
