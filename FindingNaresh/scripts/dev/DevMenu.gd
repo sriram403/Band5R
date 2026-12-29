@@ -511,7 +511,7 @@ func _rows_for(t: int) -> Array:
 			for k in PUZZLES.size():
 				var e := _puzzle(k)
 				rows.append(_row("%2d. %s" % [k + 1, e[0]], "puzzle", k, _about("%d. %s" % [k + 1, e[0]], e[3])))
-			for q in [["easy", "Easy", KnotEvents.FIRST, "on P1's way to P2"], ["medium", "Medium", KnotEvents.SECOND, "on the way to the windmill"], ["hardest", "Hard", KnotEvents.SECOND, "on the way to the windmill"]]:
+			for q in [["first", "at P1's gate", KnotEvents.HOME, "right before P1's gate"], ["second", "after the station", KnotEvents.FIRST, "on P1's way to P2"], ["easy", "Easy", KnotEvents.FIRST, "somewhere on the way back"], ["medium", "Medium", KnotEvents.SECOND, "on the way to the windmill"], ["hardest", "Hard", KnotEvents.SECOND, "on the way to the windmill"]]:
 				rows.append(_row("Jammed junction: %s" % String(q[1]).to_lower(), "jam", q, _about("Jammed junction: %s" % String(q[1]).to_lower(),
 					"Cars stuck at a side road %s. Get out and wave them on or back.\n\nAnother one of its kind every time. You start in the van, just before it." % q[3])))
 			rows.append(_header("Playing alone"))

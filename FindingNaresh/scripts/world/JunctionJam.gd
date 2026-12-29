@@ -52,7 +52,7 @@ var given := {}                   ## player -> the last sign given (WaveCard)
 const SIGN_FROM := 34.0           ## px the mouse goes before it means a sign
 var _hands := {}                  ## player -> {"arm", "t", "kind", "car"}
 var _step_t := 0.0
-const HEARD := 25.0               ## m within which a player on foot reads what they say
+const HEARD := 32.0               ## m within which a player reads what they say, on foot or from the van
 const PHONE_NEAR := 3.6           ## m from his window: close to the one on his phone
 var _signed: Car                  ## the one last signalled: he always answers
 var _signed_t := 0.0
@@ -94,6 +94,9 @@ class Car extends TrafficCar:
 	var arm_t := 0.0
 	var arm_yes := false
 	var holder: Node3D             ## who is in his way: a car or the van
+	var sent: Node3D               ## who has to go first: he points there ...
+	var sent_at := Vector3.INF     ## ... or at this place
+	var sent_t := 0.0              ## ... for so long
 	var say_next := ""             ## what he says after this (JamTalk)
 	var about := ""                ## what he spoke of last
 	var said := {}                 ## about what -> his last words on it
@@ -295,6 +298,8 @@ func start_now() -> void:
 		c.holder = null
 		c.say_next = ""
 		c.said_t = 0.0
+		c.sent_t = 0.0
+		c.sent_at = Vector3.INF
 		c._blink = 0
 		c._blink = wants(c)
 		c.toot_in = randf_range(0.5, 5.0)
@@ -824,7 +829,7 @@ func _prompt(p: PlayerRig, c: Car) -> String:
 	if not c.knot or p.seat != null:
 		return ""
 	if at_window(p, c):
-		return "Get his attention"
+		return "Knock on his window"
 	if _phone_man_before(p) != null or (c.awake and c.say_next != ""):
 		return ""                         # he comes first; and just woken he says sorry before he looks for signs
 	if c.to_local(p.global_position).z > -c.body_half + 1.9:
@@ -941,6 +946,14 @@ func by_phone_man(p: PlayerRig) -> bool:
 func _knock_window(p: PlayerRig, c: Car) -> void:
 	idle = 0.0
 	helped = true
+	_wake(c)
+	Sfx.play3d("hit_metal", c.man.global_position, -2.0)
+	print("[jam] P%d knocks on the window of the %s" % [p.index + 1, c.who])
+
+
+func _wake(c: Car) -> void:
+	idle = 0.0
+	helped = true
 	c.awake = true
 	_helps(c, "woke")
 	c.help = "woke"
@@ -951,8 +964,6 @@ func _knock_window(p: PlayerRig, c: Car) -> void:
 	_heed(c)
 	_speak(c, "sorry", 2.4)
 	c.say_next = "want"
-	Sfx.play3d("hit_metal", c.man.global_position, -2.0)
-	print("[jam] P%d knocks on the window of the %s" % [p.index + 1, c.who])
 
 
 func _wave(p: PlayerRig, c: Car, what: int) -> void:
@@ -1023,6 +1034,7 @@ func _answer(c: Car, yes: bool) -> void:
 
 ## The driver acts out who he is, looks at the nearest player and points at whoever is in his way.
 func _act(c: Car, delta: float) -> void:
+	c.sent_t -= delta
 	var at := Vector3.INF
 	for p in get_tree().get_nodes_in_group("player"):
 		var eye: Vector3 = (p as PlayerRig).head.global_position
@@ -1036,6 +1048,10 @@ func _act(c: Car, delta: float) -> void:
 			c.said_t = 0.0
 			CarBubble.hush(c)                 # it moved: he doesn't go on blaming it
 		c.blocker = box_mid(c.holder) if c.holder != null else Vector3.INF
+		if c.sent_t > 0.0 and c.sent_at.is_finite():
+			c.blocker = c.sent_at
+		elif c.sent_t > 0.0 and is_instance_valid(c.sent):
+			c.blocker = box_mid(c.sent)
 		if c.said_t > 0.0 and _over(c):
 			c.said_t = 0.0
 			CarBubble.hush(c)
@@ -1078,22 +1094,21 @@ func _heed(c: Car) -> void:
 	_signed_t = 12.0
 
 
-## m to the nearest player on foot.
+## m to the nearest player, those in the van too: they have to see that they are stuck (the user, 2026-12-28).
 func _ear(c: Car) -> float:
 	var best := INF
 	for p in get_tree().get_nodes_in_group("player"):
-		if (p as PlayerRig).seat == null:
-			best = minf(best, (p as Node3D).global_position.distance_to(c._pos))
+		best = minf(best, (p as Node3D).global_position.distance_to(c._pos))
 	return best
 
 
 ## Over his car now. At most two at once: he and the one last signalled.
-const BLAMES := ["blocked", "turn_taken", "little", "close"]
+const BLAMES := ["blocked", "turn_taken", "little", "close", "wrong_lane", "wrong_shut", "phone_again"]
 
 
 ## What only somebody who stands there says: gone as soon as he drives (the user, 2026-12-25: "when they already left,
 ## there shouldn't be any text related to confusion or doubt").
-const STANDING := ["want", "clear", "aside", "person", "refuse", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close"]
+const STANDING := ["help", "help_again", "wrong_me", "wrong_shut", "wrong_lane", "phone_again", "want", "clear", "aside", "person", "refuse", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close"]
 
 
 ## Is what he is saying no longer true?
@@ -1120,7 +1135,8 @@ func _speak(c: Car, about: String, secs := 3.5) -> void:
 	for o in cars:
 		if o != c and o != _signed:
 			CarBubble.hush(o)
-	CarBubble.say(c, words, secs)
+	secs = maxf(secs, CarBubble.time_for(words))
+	CarBubble.say(c, words, secs, Vector3.ZERO, 3 if c == _signed and _signed_t > 0.0 else 2)
 	c.said_t = secs
 	_last_said = c
 	_talk_t = maxf(_talk_t, secs + 0.5)
@@ -1156,7 +1172,7 @@ func _talk(delta: float) -> void:
 		next.reverse()
 	for c in next:
 		var about := _state(c)
-		if about in ["blocked", "turn_taken"]:
+		if about in ["blocked", "turn_taken", "wrong_lane"]:
 			c.turns += 1
 			about = "want" if c.turns % 3 == 0 else about      # now and then where he wants to go
 		if about != "":

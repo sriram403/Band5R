@@ -141,7 +141,7 @@ func _calls(dt: float) -> void:
 		_idle = 0.0 if jam == null or not jam.on else jam.idle
 		return
 	var near: Array = jam.cars.filter(func(c: JunctionJam.Car) -> bool:
-		return c.knot and not _on_phone(c) and c.speed < 0.5 and _ear(c) < 30.0 and CarBubble.read(c) == "")
+		return c.knot and not c.get("parked") and jam.get("level") != "first" and not _on_phone(c) and c.speed < 0.5 and _ear(c) < 30.0 and CarBubble.read(c) == "")
 	if near.is_empty() or jam.idle - _idle < CALLS:
 		return
 	_idle = jam.idle + CALL_REST - CALLS

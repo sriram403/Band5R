@@ -48,7 +48,7 @@ func _one(tag: String, at: String, a: int, both: bool, flag: String) -> void:
 		return
 	var j := ev.standing_at(at)
 	pt.log_line("%s: %s number %d, optional %s" % [tag, j.level, j.number, j.optional])
-	pt.check(j.turning == t and not j.optional and j.level == ("medium" if both else "easy"), "%s: the right kind, to be solved" % tag)
+	pt.check(j.turning == t and not j.optional and j.level == ("medium" if both else "second"), "%s: the right kind, to be solved" % tag)
 	_van(float(t.i) - 26.0, 0.0)
 	await pt.wait(1.2)
 	var thought := await pt.until(func() -> bool: return p.thought_t > 0.0, 6.0)
@@ -115,6 +115,7 @@ func run(t: PlayTest) -> void:
 	if only == "" or only == "FIRST":
 		st.opening_mode = true
 		st.opening_steps = [3, 1]
+		st.flags.erase("knot_seen")      # as if they had driven round the one at the gate (List 13)
 		await pt.place_player(pt.p2(), pt.boot.builder.poi["p2_home"] + Vector3(3, 1.0, 3), 0.0)
 		await _one("first", KnotEvents.FIRST, 50, false, "knot_fields")
 		st.opening_mode = false

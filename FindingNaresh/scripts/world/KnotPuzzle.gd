@@ -39,16 +39,21 @@ class Piece extends JunctionJam.Car:
 	var stands := PackedFloat32Array()      ## m along the line with his nose in space k
 	var tail := false              ## only the next one in the queue
 	var into := false              ## he wants into the side road
+	var tuck := -1                 ## his nose at this space or behind: back in his own lane (-1: he never left it)
+	var strayed := false           ## stands in the wrong lane now
+	var home_way: Array = []       ## [track, out_no] once he is back in his own lane
+	var parked := false            ## nobody in it, stands there for a delivery
+	var way0: Array = []           ## ... and as he stands at the start
 	var called := 0                ## times he has said something about the players
 
 
-static func make(t: Traffic, which: String, n := 0, at := AT) -> KnotPuzzle:
-	var j := KnotPuzzle.new()
+static func make(t: Traffic, which: String, n := 0, at := AT, there: Turning = null) -> KnotPuzzle:
+	var j: KnotPuzzle = load("res://scripts/world/KnotGate.gd").new() if which == "first" else KnotPuzzle.new()
 	j.name = "Knot_%s_%d_%s" % [which, n, at]
 	j.level = which
 	j.number = n
 	j.traffic = t
-	j.turning = t.turnings[at]
+	j.turning = there if there != null else t.turnings[at]
 	assert(j.turning.side > 0.0)          # the spaces are laid out for a side road on the right
 	j.process_physics_priority = 20
 	j.narrow = KnotLevels.ALL[which][n]["narrow"]
@@ -74,6 +79,14 @@ static func spaces_of(from: String, to: String, shift: Variant, slim: bool) -> A
 		else:
 			for x in range(up + 1, EAST + EXTRA + 1):
 				o.append(Vector2i(x, 0))
+		return o
+	if shift is Array:                    # pulled out at shift[0], back in at shift[1] (easy.js)
+		var d := 1 if from == "W" else -1
+		var mine := 0 if from == "W" else 1
+		var a := WEST - EXTRA if from == "W" else EAST + EXTRA
+		for part: Array in [[a, int(shift[0]), mine], [int(shift[0]), int(shift[1]), 1 - mine], [int(shift[1]), EAST + EXTRA if from == "W" else WEST - EXTRA, mine]]:
+			for q in range(int(part[0]), int(part[1]) + d, d):
+				o.append(Vector2i(q, int(part[2])))
 		return o
 	var step := 1 if from == "W" else -1
 	var own := 0 if from == "W" else 1
@@ -117,6 +130,17 @@ func _make() -> void:
 		var front := EXTRA + int(r[3])
 		var c := _piece(str(k + 1), r, track, front, int(r[4]), r[5], r[7], r[8])
 		c.least = front - int(r[6])
+		if r[2] is Array:
+			c.tuck = EXTRA + absi(int(r[2][0]) - (WEST if r[0] == "W" else EAST))
+			if not KnotLevels.ALL[level][number].get("alone", false):
+				c.tuck -= 1
+				var own := spaces_of(r[0], r[1], null, narrow)
+				c.home_way = [own, own.size() - 2]
+				c.way0 = [c.track, c.out_no]
+		c.parked = r.size() > 9
+		c.tail = c.parked
+		if KnotLevels.ALL[level][number].get("alone", false):
+			continue
 		# the next one of the queue right behind as far as he can back; the pushy never back, and down the one-car road
 		# nobody can wait: the others have to get in there
 		if r[5] != M.AGGRESSIVE and not (r[0] == "S" and narrow):
@@ -158,6 +182,27 @@ func _piece(nm: String, r: Array, track: Array[Vector2i], front: int, long: int,
 	c.set_active(false)
 	cars.append(c)
 	return c
+
+
+## Backed up behind where he pulled out: from here on he keeps to his own lane.
+func _tuck(c: Piece) -> void:
+	c.strayed = false
+	if not c.home_way.is_empty():
+		_take(c, c.home_way)
+	print("[jam] %s is back in his own lane" % c.who)
+
+
+## The same place on another way.
+func _take(c: Piece, way: Array) -> void:
+	var n := _nose_at(c)
+	c.track = way[0]
+	c.out_no = way[1]
+	c.stands = PackedFloat32Array()
+	_line_of(c)
+	c._line = c.lines[0]
+	c._line_end = float(c._line.size() - 1) * LEN
+	c.out_at = c.stands[c.out_no] - 0.2
+	c._line_s = lerpf(c.stands[floori(n)], c.stands[mini(ceili(n), c.stands.size() - 1)], n - floorf(n))
 
 
 ## His line through the middles of his spaces, the corners driven round, a point each `LEN`; and where his middle is
@@ -209,12 +254,26 @@ func start_now() -> void:
 		c.route = turning.road            # it is another one once the windmill junction is open
 		if not c in TrafficCar._all:
 			TrafficCar._all.append(c)
+	for c: Piece in cars:
+		if c.tuck >= 0:
+			c._line_s = c.start
+			c.at = c.begins
+			if not c.strayed and not c.home_way.is_empty():
+				_take(c, c.way0)
+			c.strayed = true
 	super()
 	made = false
+	_way_for = ""
+	_way = []
 	signs = 0
 	moved = 0
 	for c: Piece in cars:
 		c.at = c.begins
+		if c.parked:
+			c.man.visible = false
+	_near_t = 0.0
+	_plead_t = 0.0
+	_pleaded = false
 	_bank(narrow)
 	_count()
 	print("[jam] the %s junction, number %d, at %s" % [level, number, turning.key])
@@ -425,6 +484,9 @@ func _physics_process(delta: float) -> void:
 		if c.knot:
 			_mood(c, delta)
 	_talk(delta)
+	_plead(delta)
+	_think()
+	_horn()
 	idle = idle + delta if away() < 60.0 else idle
 	var last: Piece = null
 	for c: Piece in cars:
@@ -454,7 +516,8 @@ func _mood(car_: Car, delta: float) -> void:
 	var through := _clear(c)
 	c.clear_t = c.clear_t + dt if through else minf(c.clear_t, 0.0)
 	if c.tail:
-		if c.order == NONE and _all_off() and _may_follow(c):
+		if c.order == NONE and (knotted() == 0 if c.parked else _all_off()) and _may_follow(c):
+			c.man.visible = true              # the parked one: its driver is back
 			_go(c, ON)
 		return
 	if c.mind == M.CARELESS and not c.awake:
@@ -478,7 +541,12 @@ func _mood(car_: Car, delta: float) -> void:
 			_go(c, ON)
 			_speak(c, "going" if through else "gap")
 			c.honk()
-	elif c.clear_t > SEES_IT and _may_follow(c):
+	elif level == "second" and not cars.any(func(o: Piece) -> bool: return o.knot and o.strayed):
+		c.room_t = c.room_t + dt if _may_follow(c) else 0.0      # all back in their lanes: they roll off one after the other
+		if c.room_t > 0.7:
+			_go(c, ON)
+			_speak(c, "going")
+	elif c.clear_t > (2.0 if level in ["first", "second"] else SEES_IT) and _may_follow(c):
 		_go(c, ON)
 		_speak(c, "going")
 
@@ -488,6 +556,8 @@ func _go(car_: Car, what: int) -> void:
 	c.next = NONE
 	c.late = 0.0
 	c.room_t = 0.0
+	if c.strayed and _nose_at(c) <= float(c.tuck) + 0.3:
+		_tuck(c)
 	var n := _nose_at(c)
 	c.at = ceili(n - 0.06) if what == ON else floori(n + 0.06)
 	if what == BACK:
@@ -541,20 +611,26 @@ func _drive(car_: Car, delta: float) -> void:
 	c.order_t = c.order_t + delta if c.waiting else 0.0
 	if c.order != NONE and c.waiting and not _follows(c) and c.order_t > (0.8 if to_go < 0.2 else 15.0 if c._anyone_within(12.0) else 5.0):
 		c.order = NONE
+	if c.strayed and c.waiting and c.order == NONE and _nose_at(c) <= float(c.tuck) + 0.1:
+		_tuck(c)
 	var i := turning.i
 	c.progress = clampf(float(i) + (c._pos - c.route.point(i)).dot(c.route.forward(i)) / Route.SAMPLE_SPACING, 0.0, float(c.route.point_count() - 2))
 	c._slope = clampf(c._heading.signed_angle_to((c._line_point(c._line, c._line_s + 3.0) - c._line_point(c._line, c._line_s)).normalized(), Vector3.UP) * 1.6, -0.8, 0.8)
-	c._blink = wants(c)
+	c._blink = 3 if c.parked and c.order == NONE else wants(c)
 	if c._line_s >= c.out_at:
 		_release(c)
 
 
-## The one right before him is driving off: he goes on behind him, and doesn't give up for the moment it takes.
+## The one right before him (backing: behind him) is driving off or just about to: he goes on after him, and doesn't give up
+## for the moment it takes.
 func _follows(c: Piece) -> bool:
-	if c.order != ON or c.at >= c.out_no:
+	var k := c.at + 1 if c.order == ON else c.at - c.spaces
+	if c.order == NONE or (c.order == ON and c.at >= c.out_no) or (c.order == BACK and c.at <= c.least) or k < 0:
 		return false
-	var o: Piece = _seen.get(c.track[c.at + 1])
-	return o != null and o != c and o.order == ON and o.speed > 0.3
+	var o: Piece = _seen.get(c.track[k])
+	if o == null or o == c or not o.knot:
+		return o != c
+	return (o.order == ON and o.at < o.out_no and _open(o, o.at + 1)) or o.speed > 0.05 or (o.mind == M.AGGRESSIVE and _open(o, o.at + 1))
 
 
 func wants(car_: Car) -> int:
@@ -609,11 +685,22 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 		M.AGGRESSIVE: yes = what == ON and _open(c, c.at + 1)
 		M.ARROGANT: yes = made
 		M.CAREFUL: yes = what == BACK or _clear(c)
+	if c.mind == M.CAREFUL and what == ON and c.strayed:
+		yes = false
 	yes = yes and not c.tail
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
 	c.say_next = ""
-	_speak(c, _reply(c, what, yes))
+	var says := _reply(c, what, yes)
+	if not yes and says == "refuse":
+		var first := first_to_go()
+		if first != null and first != c:
+			c.holder = first
+	if says in ["refuse", "no_room", "blocked", "turn_taken"] and c.holder != null:
+		c.sent = c.holder                 # and shows you who
+		c.sent_t = 5.0
+		c.arm_t = 5.0
+	_speak(c, says)
 	c.clear_t = maxf(c.clear_t, 0.0)
 	if not yes:
 		c._toot_t = 0.0
@@ -641,12 +728,140 @@ func _reply(car_: Car, what: int, yes: bool) -> String:
 			return "refuse"
 		if c.tail or not (c.at > c.least):
 			return "back_end"
-		return "backing" if _open(c, c.at - c.spaces) else "no_room"
+		if _open(c, c.at - c.spaces):
+			return "backing"
+		c.holder = _seen.get(c.track[c.at - c.spaces])      # who shuts it: named and pointed at
+		return "no_room"
+	if c.strayed and c.holder != null and not _open(c, c.at + 1):
+		return _astray(c)
 	if c.holder == null:
 		return "going" if yes else "refuse"
 	if not yes and c.mind == M.ARROGANT:
 		return "refuse"
 	return "little" if yes and _open(c, c.at + 1) else "turn_taken" if _further_on(c) else "blocked"
+
+
+# --- who has to go first (the user, 2026-12-28: "whom to move is unclear")
+
+var _way: Array = []              ## the shortest way out from here: [[car, what], ...]
+var _way_for := ""                ## worked out for this stand
+var _task := -1
+var _task_for := ""
+var _got: Array = []
+
+
+## Off the main thread, each time they have come to rest.
+func _think() -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_way = _got
+		_way_for = _task_for
+	if away() > 60.0 or not quiet():
+		return
+	var s := stand()
+	var key := str(s)
+	if key == _way_for:
+		return
+	_task_for = key
+	_got = []
+	var me := solver()
+	var out := _got
+	_task = WorkerThreadPool.add_task(func() -> void: out.assign(me.plan(s[0], s[1], s[2])))
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+
+
+## The one who has to move, or wake up, before anybody else can; null: not known yet, or nobody.
+func first_to_go() -> Piece:
+	if _way.is_empty():
+		return null
+	var c: Piece = _mains()[int(_way[0][0])]
+	return c if c.knot else null
+
+
+## They ask for help a second or so after somebody has come, in the van or on foot, and again as long as nothing happens (the
+## user, 2026-12-28: "it must always be clear that you are stuck and must do something"). Best the one who has to move.
+const ASK_AFTER := 1.2
+const ASK_AGAIN := 7.0
+const ASK_NEAR := 31.0            ## m from the nearest car
+var _near_t := 0.0                ## s somebody has been there
+var _plead_t := 0.0               ## s until they may ask again
+var _pleaded := false
+
+func _plead(dt: float) -> void:
+	var m := INF
+	for c in cars:
+		if c.knot:
+			m = minf(m, _ear(c))
+	if m > ASK_NEAR or knotted() == 0:
+		_near_t = 0.0
+		return
+	_near_t += dt
+	_plead_t -= dt
+	if _near_t < ASK_AFTER or _plead_t > 0.0 or not quiet() or (_pleaded and (idle < ASK_AGAIN or not _press.is_empty())):
+		return
+	_plead_t = ASK_AGAIN
+	var first := first_to_go()
+	if not _pleaded:
+		call_out("help", first)
+	elif first != null and first.strayed and randf() < 0.6:
+		call_out(_astray(first), first)
+	else:
+		call_out("help_again")
+	_pleaded = true
+
+
+## In the wrong lane: what he wants, or who is in the gap he came from.
+func _astray(c: Piece) -> String:
+	var k := c.at - c.spaces
+	if c.at > c.least and not _open(c, k):
+		c.holder = _seen[c.track[k]]
+		return "wrong_shut"
+	return "wrong_me"
+
+
+func _state(car_: Car) -> String:
+	var c := car_ as Piece
+	if c.parked:
+		return ""
+	if c.mind == M.CARELESS and not c.awake:
+		return "asleep"
+	if c.speed > 0.05 or c.tail:
+		return super(c)
+	if c.strayed:
+		return _astray(c)
+	var o := c.holder as Piece
+	if o != null and o.mind == M.CARELESS and not o.awake:
+		return "phone_again"
+	if o != null and o.strayed and o.speed < 0.05:
+		return "wrong_lane"
+	return super(c)
+
+
+## The van's horn wakes the one on his phone as well as a knock does.
+var _horn_ms := -1
+
+func _horn() -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or van.attack == null or van.attack.last_honk_ms == _horn_ms:
+		return
+	var first := _horn_ms < 0 and Time.get_ticks_msec() - van.attack.last_honk_ms > 500
+	_horn_ms = van.attack.last_honk_ms
+	if first:
+		return
+	for c in cars:
+		if c.knot and c.mind == M.CARELESS and not c.awake and van.global_position.distance_to(c._pos) < 30.0:
+			_wake(c)
+			c.clear_t = -2.0
+			signs += 1
+			moved += 1
+			print("[jam] the van's horn wakes %s" % c.who)
 
 
 # --- by themselves, and what they say about whoever comes to help (KnotEvents)
@@ -688,6 +903,9 @@ func solver() -> KnotSolver:
 		k.least.append(c.least)
 		k.begins.append(c.begins)
 		k.ends.append(c.track.size() - 1 - EXTRA)
+		var other := c.strayed and not c.home_way.is_empty()
+		k.clean.append(c.home_way[0] if other else [])
+		k.tuck.append(c.tuck if other else -1)
 	return k
 
 
@@ -718,15 +936,16 @@ func by_himself(i: int, what: int) -> bool:
 	return true
 
 
-## One of those standing near says something about the players; who has not spoken yet comes first.
-func call_out(about: String) -> void:
+## One of those standing near says something about the players; who has not spoken yet comes first. Asked for help, it is
+## best the one who has to move (`who`).
+func call_out(about: String, who: Piece = null) -> void:
 	var near: Array = cars.filter(func(c: Piece) -> bool:
-		return c.active and c.visible and _ear(c) < HEARD and not (c.mind == M.CARELESS and not c.awake) and not Spite.busy(c) and (c.knot or about == "hero"))
+		return c.active and c.visible and not c.parked and _ear(c) < HEARD and not (c.mind == M.CARELESS and not c.awake) and not Spite.busy(c) and (c.knot or about == "hero"))
 	if near.is_empty():
 		return
 	near.shuffle()
 	near.sort_custom(func(a: Piece, b: Piece) -> bool: return a.called < b.called)
-	var c: Piece = near[0]
+	var c: Piece = who if who != null and who in near else near[0]
 	c.called += 1
 	Talk.helpers = get_tree().get_nodes_in_group("player").filter(func(p: Node) -> bool: return (p as PlayerRig).seat == null and (p as Node3D).global_position.distance_to(c._pos) < 45.0).size()
 	_speak(c, about, 3.2)

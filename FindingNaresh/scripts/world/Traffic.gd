@@ -399,7 +399,7 @@ func _shut(a: int, b: int) -> JunctionJam:
 		for e in entries:
 			var c: TrafficCar = e["car"]
 			n += 1 if c.active and c.route == j.turning.road and c.spur == TrafficCar.Spur.NONE and c.speed < 1.0 and absf(c.progress - float(j.turning.i)) < 120.0 else 0
-		if n >= QUEUE:
+		if n >= (2 if (j as KnotPuzzle).level == "first" else QUEUE):      # by P1's drive no long queue: they have never seen one
 			best = j
 	return best
 

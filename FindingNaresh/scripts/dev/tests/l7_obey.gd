@@ -16,7 +16,7 @@ func run(pt: PlayTest) -> void:
 			o.set_active(o == c)
 		for k: Key in [KEY_D, KEY_A]:
 			await _stand(pt, c, tr)
-			pt.check(p.prompt_text.contains("Signs"), "%s can be waved: '%s'" % [c.name, p.prompt_text])
+			pt.check(p.prompt_text.contains("signal"), "%s can be waved: '%s'" % [c.name, p.prompt_text])
 			var right := p.head.global_basis.x * (1.0 if k == KEY_D else -1.0)
 			var from := c._pos
 			await pt.shot("l7_obey_%s_before" % c.name)

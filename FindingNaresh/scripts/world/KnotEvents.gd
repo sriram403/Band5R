@@ -5,9 +5,11 @@ extends Node
 ## the windmill", then "random events", "a variety", "few hard, more medium and more and more easy", "optional", and "let the
 ## player know by the thought bubble"; "we encourage the player like a main character"). Up to the windmill for now.
 ##
-##   MUST       has to be solved to get past: "fields" easy, P1 alone; "birch" medium, both; "gate" medium, the way into the
+##   MUST       has to be solved to get past: "drive", right before P1's gate, the one that teaches it (one car wrong, one wave;
+##              KnotGate, List 13); "fields", a while after the station, where the last one in the row has to go first; P1 alone; "birch" medium, both; "gate" medium, the way into the
 ##              windmill's area
-##   MAY        two of these on the drive, others on the way back: help, drive round on the grass, or wait and see the
+##              Before the two meet P1 comes past these two and no other.
+##   MAY        two of these on the drive to the windmill, others on the way back: help, drive round on the grass, or wait and see the
 ##              drivers sort it out themselves
 ##
 ## They are set up out of sight as soon as the story leads there, all of them at once, long before anybody comes near: one that
@@ -15,13 +17,16 @@ extends Node
 ## nearest to a player: his are the hand signs and the talk. The cars of the next one at each place are built with the world
 ## (half a second each, felt while driving). Which one of its kind is drawn: KnotLevels.
 
+const HOME := "drive"
+const HOME_AT := 20               ## its lane sample: P1's drive comes out at 17 (LevelLandmarks.DRIVE_AT), KnotGate.GATE_X from there
 const FIRST := "fields"
 const SECOND := "birch"
 const GATE := "gate"
-const MUST := {"fields": "easy", "birch": "medium", "gate": "medium"}
+const MUST := {"drive": "first", "fields": "second", "birch": "medium", "gate": "medium"}
 const MAY := ["hill", "orchard", "ditch", "west_end"]
 ## These leave a lane open that the van can just drive through (design/junctions/blocks.py): never where it has to be solved.
-const OPEN := {"easy": [0, 7, 18], "medium": [6]}
+## The easy ones all shut it (easy.js).
+const OPEN := {"medium": [6]}
 const ON_THE_WAY := 2             ## so many of the first three of MAY on a drive to the windmill
 const TINY := 420.0               ## m: from here a car is a few dots, nobody sees one come
 const FAR := 780.0                ## m from everybody: one they left is gone
@@ -53,6 +58,7 @@ var _task := -1
 var _task_of: KnotPuzzle
 var _found: Array = []
 var _solver: KnotSolver
+var _home: Turning                ## no side road: P1's drive is where it opens, its cars only go along the lane
 var _barriers := {}               ## side road -> KnotBarrier
 
 
@@ -76,6 +82,15 @@ static func make(t: Traffic) -> KnotEvents:
 	e.name = "KnotEvents"
 	e.traffic = t
 	t.add_child(e)
+	if t.turnings.has("home"):
+		var h: Turning = t.turnings["home"]
+		e._home = Turning.new()
+		e._home.key = HOME
+		e._home.road = h.road
+		e._home.track = h.track
+		e._home.i = HOME_AT
+		e._home._root = h._root
+		e._barriers[HOME] = KnotBarrier.make(e._home, true)
 	for at: String in MUST:        # the ones that have to be solved: nobody drives round them
 		if t.turnings.has(at):
 			e._barriers[at] = KnotBarrier.make(t.turnings[at])
@@ -92,32 +107,41 @@ func _ready() -> void:
 		_deal_all.call_deferred()        # now the world is still busy with its own children: they would not come into the tree
 
 
+## The junction there; null: none.
+func turn(at: String) -> Turning:
+	return _home if at == HOME else traffic.turnings.get(at)
+
+
 func _story() -> Story:
 	return get_tree().get_first_node_in_group("story") as Story
 
 
-## One of its kind that has not been there lately.
-func draw(level: String, shut := false) -> int:
+## One of its kind that has not been there lately. `plain`: nobody on his phone in it (P1 alone is spared him, List 13).
+func draw(level: String, shut := false, plain := false) -> int:
 	var left: Array = _bag.get(level, [])
 	if left.is_empty():
 		left = range(KnotLevels.ALL[level].size())
 		left.shuffle()
 	var n := -1
 	for k in range(left.size() - 1, -1, -1):
-		if not (shut and left[k] in OPEN.get(level, [])):
+		if not (shut and left[k] in OPEN.get(level, [])) and not (plain and _phones(level, left[k])):
 			n = left.pop_at(k)
 			break
 	if n < 0:                             # only open ones left: they wait, the bag is filled again
 		_bag.erase(level)
-		return draw(level, shut)
+		return draw(level, shut, plain)
 	_bag[level] = left
 	return n
+
+
+static func _phones(level: String, n: int) -> bool:
+	return (KnotLevels.ALL[level][n]["cars"] as Array).any(func(c: Array) -> bool: return c[5] == TrafficCar.Mind.CARELESS)
 
 
 func _puzzle(level: String, n: int, at: String) -> KnotPuzzle:
 	var id := "%s %d %s" % [level, n, at]
 	if not _made.has(id):
-		_made[id] = KnotPuzzle.make(traffic, level, n, at)
+		_made[id] = KnotPuzzle.make(traffic, level, n, at, turn(at))
 	return _made[id]
 
 
@@ -230,12 +254,12 @@ var _parked := 0.0
 
 
 func _deal(at: String) -> void:
-	if not traffic.turnings.has(at):
+	if turn(at) == null:
 		return
 	var level: String = MUST.get(at, "")
-	if level == "" or _flag(at):
+	if level == "" or (_flag(at) and at != HOME):
 		level = _by_weight()
-	_ready_at[at] = [level, draw(level, MUST.has(at))]
+	_ready_at[at] = [level, draw(level, MUST.has(at), at == FIRST and not _flag(FIRST))]
 	_puzzle(level, _ready_at[at][1], at)
 
 
@@ -261,6 +285,8 @@ func _flag(at: String) -> bool:
 func _must(key: String, story: Story) -> bool:
 	if not MUST.has(key) or _flag(key):
 		return false
+	if key == HOME:                        # until they have been at the station: nobody comes back for it
+		return story.opening_mode and not _flag(FIRST) and int(story.opening_steps[0]) < 2
 	if key == FIRST:
 		return story.opening_mode
 	return (not story.opening_mode or _flag(FIRST)) and not story.flags.has("windmill_power") \
@@ -292,14 +318,14 @@ func _next(dt: float) -> void:
 		if _must(key, story):
 			if _place(van, key, false):
 				return
-		elif _due.get(key, false) and _ready_at.has(key) and _rest <= 0.0 and traffic.density >= 0.3 \
+		elif not story.opening_mode and _due.get(key, false) and _ready_at.has(key) and _rest <= 0.0 and traffic.density >= 0.3 \
 				and _clock > float(_again.get(key, 0.0)) and story.flags.has("knot_seen"):
 			if _place(van, key, true):
 				return
 
 
 func _taken(key: String) -> bool:
-	return not traffic.turnings.has(key) or (standing + _old).any(func(j: KnotPuzzle) -> bool: return j.turning.key == key)
+	return turn(key) == null or (standing + _old).any(func(j: KnotPuzzle) -> bool: return j.turning.key == key)
 
 
 static func _by_weight() -> String:
@@ -316,7 +342,7 @@ static func _by_weight() -> String:
 
 ## Out of everybody's sight, those cars too that are moved out of the way for it.
 func _place(van: Camper, at: String, optional: bool) -> bool:
-	var t: Turning = traffic.turnings[at]
+	var t := turn(at)
 	var eyes := traffic._eyes(van)
 	if not optional and _on_t < FRESH:       # the page is still up: only nobody may stand where the cars come
 		if not _ready_at.has(at):
@@ -327,7 +353,7 @@ func _place(van: Camper, at: String, optional: bool) -> bool:
 				why = "somebody is in it"
 				return false
 		for q in _players():                 # who stood on the snow when it was written down stands on it again, not in it
-			if q.seat == null and q.global_position.distance_to(t.road.point(t.i)) < 75.0:
+			if at != HOME and q.seat == null and q.global_position.distance_to(t.road.point(t.i)) < 75.0:
 				q.global_position.y += 1.7
 		return _put(at, optional)
 	for x: float in [-KnotBarrier.LONG, -30.0, -12.0, 0.0, 12.0, 30.0, KnotBarrier.LONG]:
@@ -361,7 +387,7 @@ func _over(j: KnotPuzzle) -> void:
 	_rest = REST
 	_again[j.turning.key] = _clock + AGAIN
 	for at: String in MUST.keys() + MAY:      # the dice for the next time past
-		if at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
+		if at != HOME and at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
 			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
 	if story != null:
 		story.flags["knot_seen"] = true       # they know how it is done
@@ -395,6 +421,8 @@ func _people(dt: float) -> void:
 	var story := _story()
 	var first := story == null or not story.flags.has("knot_seen")
 	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if now.level == "first":               # there the drivers do the talking (KnotGate)
+		return
 	var near: Array[PlayerRig] = []
 	var afoot := false
 	for p in _players():
@@ -429,16 +457,16 @@ func _people(dt: float) -> void:
 				_once(p, "how", "If I wave at them, they'll drive on or back up.", 6.0, p.dev.glyph("interact"))
 			else:                             # and the key's line again, with a hand free
 				_once(p, "how full", "I need a free hand to wave at them. I'll put this down.", 6.0, p.dev.glyph("interact"))
-			if asleep and _st.foot_t > 25.0:
-				_once(p, "phone", "Is that one on his phone? I'll knock on his window.", 5.0)
+			if asleep and _st.foot_t > 12.0:
+				_once(p, "phone", "That one's on his phone. I'll knock on his window, or honk.", 5.0)
 
 
 # --- what the drivers say about them
 
 func _voices(dt: float) -> void:
-	if _st.foot_t > 1.5 and not _st.said.has("doubt"):
+	if _st.foot_t > 1.5 and now._near_t > 5.0 and now.level != "first" and not _st.said.has("doubt"):
 		_st.said["doubt"] = true
-		_st.calls = [[0.2, "doubt"], [3.4, "hope"], [3.4, "doubt"], [9.0, "hope"]]
+		_st.calls = [[0.2, "doubt"], [3.4, "hope"]]
 	var n := now.knotted()
 	if n < _st.was and now.moved > 0 and not _st.said.has("works") and n > 0:
 		_st.said["works"] = true
