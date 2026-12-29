@@ -15,7 +15,7 @@ function track(f,to,sh,nw){const CO=nw?CI:7;
  return sh?[...rng(A,sh[0]).map(x=>[x,own]),...rng(sh[0],sh[1]).map(x=>[x,1-own]),...rng(sh[1],Z).map(x=>[x,own])]:rng(A,Z).map(x=>[x,own])}
 const K=q=>q[0]+','+q[1];
 class G{constructor(cars,nw,tails=true){this.nw=nw;this.c=cars.map(c=>{const t=track(c.from,c.to,c.sh,nw).map(K),cl=track(c.from,c.to,null,nw).map(K);
-   return{...c,t,cl,back:c.sh?Math.abs(c.sh[0]-(c.from=='W'?W0:W1))-1:-99,min:c.p-c.room}});
+   return{...c,t,cl,back:c.sh?Math.abs(c.sh[0]-(c.from=='W'?W0:W1))-1:-99,min:Math.max(0,c.p-c.room)}});      // never below 0: that means "gone", and three were kept that nobody could solve (Dec 29)
   this.walls=new Set();this.q=[];this.ok=true;
   if(tails)for(const c of this.c){if(c.mind=='pushy'||(c.from=='S'&&nw))continue;const n=c.min-c.len;if(n<1)continue;this.q.push([c.cl.indexOf(c.t[n]),c.cl])}
   for(const[n,cl]of this.q)for(const k of[n,n-1]){if(n<1||this.walls.has(cl[k]))this.ok=false;this.walls.add(cl[k])}

@@ -358,6 +358,10 @@ func _all_easy() -> void:
 	var w := Ways.new()
 	w.pt = pt
 	_van(230.0)
+	# backed off the end of the side road is not gone: he stands there and shuts it (three of the easy ones, Dec 29)
+	for lv: String in KnotLevels.ALL:
+		for n in KnotLevels.ALL[lv].size():
+			pt.check(KnotLevels.ALL[lv][n]["cars"].all(func(c: Array) -> bool: return int(c[3]) >= int(c[6])), "%s %d: nobody can back further than his road goes" % [lv, n])
 	pt._ts_set(3.0)
 	for n in KnotLevels.ALL["easy"].size():
 		var j := ev.set_up("easy", n, KnotEvents.FIRST, false)
@@ -401,7 +405,7 @@ func _phone() -> void:
 	if p.seat != null:
 		p.exit_vehicle()
 	var n := 0
-	while not KnotEvents._phones("easy", n):
+	while not (KnotLevels.ALL["easy"][n]["way"] as String).substr(1, 1) == "k":      # one where he has to wake up before anybody can go
 		n += 1
 	var j := ev.set_up("easy", n, KnotEvents.FIRST, false)
 	_van(230.0)
@@ -436,6 +440,7 @@ func _phone() -> void:
 	await pt.wait(0.4)
 	pt.key(KEY_H, false)
 	await pt.wait(0.5)
+	pt.log_line("horn from %.1f m, sounded: %s" % [pt.camper().global_position.distance_to(c._pos), pt.camper().attack.last_honk_ms > 0])
 	pt.check(c.awake, "the van's horn wakes him")
 
 

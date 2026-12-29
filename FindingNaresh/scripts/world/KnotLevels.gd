@@ -70,18 +70,6 @@ const ALL := {
 			["W", "E", null, 8, 3, M.AGGRESSIVE, 0, "truck", 4],
 			["E", "W", [9,2], 11, 2, M.CARELESS, 3, "hatch", 0],
 			["W", "E", null, 10, 2, M.CAREFUL, 4, "van", 2]]},
-		{"narrow": true, "way": "2- 3+", "cars": [
-			["W", "S", null, 11, 3, M.AGGRESSIVE, 0, "truck", 4],
-			["S", "E", null, 3, 2, M.CAREFUL, 4, "estate", 3],
-			["E", "S", null, 10, 2, M.PASSIVE, 2, "pickup", 1]]},
-		{"narrow": true, "way": "2- 1+", "cars": [
-			["W", "S", null, 14, 3, M.PASSIVE, 4, "truck", 4],
-			["S", "E", null, 3, 2, M.PASSIVE, 4, "van", 2],
-			["W", "S", null, 11, 2, M.AGGRESSIVE, 0, "estate", 1]]},
-		{"narrow": true, "way": "1- 3+", "cars": [
-			["S", "W", null, 3, 3, M.PASSIVE, 4, "truck", 4],
-			["W", "S", null, 12, 2, M.AGGRESSIVE, 0, "pickup", 1],
-			["E", "S", null, 12, 2, M.PASSIVE, 3, "hatch", 2]]},
 	],
 	"medium": [
 		{"narrow": true, "way": "2k 2- 4+ 3+ 3- 4- 2+ 3+ 4+", "cars": [

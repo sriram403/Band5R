@@ -124,8 +124,9 @@ func _throw_at_board(k: String, m: float, on_pad: bool) -> void:
 		pt.key(KEY_G, false)
 	var off := INF if hit[0] == Vector3.INF else ((hit[0] as Vector3) - mid - to * ((hit[0] as Vector3) - mid).dot(to)).length()
 	pt.log_line("THROW %s%s %d m: left the hand after %d ticks, %d drawn frames (%.0f ms), %.1f m/s, met the board after %d ticks, %.2f m off the middle" % [k, " (pad)" if on_pad else "", m, left, frames, ms, fastest, n, off])
-	# the keys are read once a drawn frame: on a busy PC that is several ticks
-	pt.check(left >= 0 and frames <= 2, "%s: thrown within 2 drawn frames of the press (%d, %d ticks)" % [k, frames, left])
+	# the keys are read once a drawn frame: on a busy PC that is several ticks. On a fast one several frames fit into the
+	# 2 ticks (1/30 s) a throw takes, so either measure will do (Dec 29: 3 and 4 frames in 2 ticks failed)
+	pt.check(left >= 0 and (frames <= 2 or left <= 2), "%s: thrown within 2 drawn frames or 2 ticks of the press (%d, %d ticks)" % [k, frames, left])
 	pt.check(off < 0.35, "%s at %d m lands where one looks (%.2f m off)" % [k, m, off])
 	board.queue_free()
 	if is_instance_valid(it):

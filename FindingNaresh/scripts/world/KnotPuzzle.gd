@@ -810,6 +810,8 @@ func _plead(dt: float) -> void:
 	var first := first_to_go()
 	if not _pleaded:
 		call_out("help", first)
+	elif first != null and first.mind == M.CARELESS and not first.awake:
+		call_out("phone_again")           # nothing goes before he wakes: the others say so
 	elif first != null and first.strayed and randf() < 0.6:
 		call_out(_astray(first), first)
 	else:
@@ -844,7 +846,8 @@ func _state(car_: Car) -> String:
 	return super(c)
 
 
-## The van's horn wakes the one on his phone as well as a knock does.
+## The van's horn wakes the one on his phone as well as a knock does, from the end of the queue too (30 m did not reach, Dec 29).
+const HORN_HEARD := 45.0
 var _horn_ms := -1
 
 func _horn() -> void:
@@ -856,7 +859,7 @@ func _horn() -> void:
 	if first:
 		return
 	for c in cars:
-		if c.knot and c.mind == M.CARELESS and not c.awake and van.global_position.distance_to(c._pos) < 30.0:
+		if c.knot and c.mind == M.CARELESS and not c.awake and van.global_position.distance_to(c._pos) < HORN_HEARD:
 			_wake(c)
 			c.clear_t = -2.0
 			signs += 1
