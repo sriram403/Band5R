@@ -57,6 +57,7 @@ extends RefCounted
 ##   carry_jams     a thing carried by one catches on frames, leaves and the van (l13_hands)
 ##   ball_thin      a snowball hits only what its own 9 cm touch (l13_hands)
 ##   arm_torn_in    turned into a wall, a thing carried is torn in at 30 m/s, not drawn in ahead (l13_hands)
+##   falls_through  a big thing thrown hard may go through the ground (carry; now and then only)
 ##   snag_at_once   a thing taken at the end of the reach is let go again at once (l12_items)
 ##   mast_van_lure  the mast's generator sounds like the van's engine
 ##   mast_light     the storm keeps the light down after the mast is done
