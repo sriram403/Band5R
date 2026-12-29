@@ -18068,6 +18068,10 @@ func _walk_to_raw(p: PlayerRig, target: Vector3, what: String, arrive := 0.5, ma
 	var local := house.to_local(p.global_position) if house else p.global_position
 	log_line("WALK STUCK going to %s: at %s (house local %s), %.1f m short" % [what, p.global_position, local,
 		Vector2(target.x - p.global_position.x, target.z - p.global_position.z).length()])
+	for i in p.get_slide_collision_count():
+		var hit := p.get_slide_collision(i)
+		log_line("  against %s at %s, normal %s" % [(hit.get_collider() as Node).get_path(), house.to_local(hit.get_position()) if house else hit.get_position(), hit.get_normal().snapped(Vector3.ONE * 0.01)])
+	log_line("  speed %s, seat %s, bench %s, knocked %.1f, phone %s, map %s, W down %s" % [p.velocity.snapped(Vector3.ONE * 0.01), p.seat, p.bench, p.knocked_t, p.phone_open, p.map_open, Input.is_physical_key_pressed(KEY_W)])
 	await shot("walk_stuck_" + what.replace(" ", "_"))
 	return false
 
@@ -18801,7 +18805,8 @@ func t_opening_p2() -> void:
 	check(ok, "P2 carries the can to the top of the drive")
 	await tap(KEY_E)  # set it down
 	check(p.held == null, "P2 puts the can down by the drive")
-	ok = await walk_to(p, H.call(Vector3(0, 0, 2.5)), "back in the door")
+	ok = await walk_to(p, H.call(Vector3(0, 0, 6.0)), "before the front door")      # straight at it: slantwise he met the wall beside it
+	ok = ok and await walk_to(p, H.call(Vector3(0, 0, 2.5)), "back in the door")
 	ok = ok and await walk_to(p, H.call(Vector3(3.9, 0, 3.1)), "the foot of the stairs")
 	ok = ok and await walk_to(p, H.call(Vector3(3.9, 0, -3.2)), "up the stairs", 0.6)
 	check(ok and p.global_position.y > house.global_position.y + 3.0, "P2 climbs the stairs")
@@ -18813,6 +18818,8 @@ func t_opening_p2() -> void:
 	await wait(0.2)
 	log_line("at the desk: '%s'" % p.prompt_text)
 	await tap(KEY_E)
+	await until(func() -> bool: return st.opening_steps[1] == 4, 2.0)      # the story looks now and then, not every tick
+	log_line("map holder %d, step %d, can %.1f L" % [boot.map_state.holder, st.opening_steps[1], house.fuel_can.litres])
 	check(ok and boot.map_state.holder == 1 and st.opening_steps[1] == 4, "P2 takes the map from the desk: the jobs are done, watch for the van")
 	ok = await walk_to(p, H.call(Vector3(-2.5, 0, 2.9)), "back to the window")
 	await look_at_point(p, H.call(Vector3(-2.5, 3.9, 10.0)))

@@ -202,8 +202,9 @@ func _home() -> void:
 	pt.key(KEY_S, true)
 	await pt.wait(2.0)
 	pt.key(KEY_S, false)
+	await pt.wait(0.2)              # in the same tick S, still down, let the handbrake off again and she rolled down the drive
 	pt.camper().set_parking_brake(true)
-	for i in 50:                  # nobody gets out while she rolls
+	for i in 50:                 # nobody gets out while she rolls
 		if pt.camper().linear_velocity.length() < 0.2:
 			break
 		await pt.wait(0.1)
