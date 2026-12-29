@@ -113,6 +113,7 @@ func grab(p) -> void:
 	elif freeze:
 		freeze = false    # set out in place (e.g. in a drawer) until picked up
 	holders.append(p)
+	_above = false
 	_end_flight()
 	_arm = Vector3.INF
 	_measure()
@@ -184,14 +185,14 @@ func _in_puddle(at: Vector3) -> bool:
 
 ## The ground is a skin without thickness, and a roll of tape is 5 cm: whatever just went through it is
 ## laid back on top (List 5 no. 9: it fell through the road and was put back in the shop, kilometres off).
-func _catch() -> void:
+func _catch(deep := 0.0) -> void:
 	var g := Landscape.ground(global_position.x, global_position.z)
 	var y := global_position.y
-	if _above and y < g and y > g - 1.0:
+	if _above and y < g - deep and y > g - 1.0:
 		global_position.y = g + _lift + 0.03
 		linear_velocity = Vector3(linear_velocity.x * 0.5, 0.0, linear_velocity.z * 0.5)
 		reset_physics_interpolation()
-	_above = global_position.y >= g
+	_above = global_position.y >= g - deep
 
 
 func _stand_on(lift: float) -> void:
@@ -504,6 +505,8 @@ func _physics_process(delta: float) -> void:
 		if small and not sleeping and not freeze and (_lift > 0.0 or linear_velocity.length() > 0.5):
 			_find_lift()             # thrown or rolling: onto the road, or off it
 			_catch()
+		elif not small and not freeze and linear_velocity.y < -3.0 and not Plant.on("falls_through"):
+			_catch(0.25)             # thrown hard, a can went through too, and was back at the thrower's feet
 		return
 	var target := Vector3.ZERO
 	var yaw := 0.0
@@ -515,9 +518,14 @@ func _physics_process(delta: float) -> void:
 
 	var to := target - global_position
 	if _by_one() and _coming <= 0.0:
-		# swinging round behind the look it may be on the bearer's other side: only its distance from them counts
-		var bearer := holders[0] as PlayerRig
-		to = to.limit_length(maxf(0.0, global_position.distance_to(bearer.global_position + Vector3.UP * 0.9) - 0.5))
+		# it touches nothing, so nothing holds it back: swinging round it may be on the bearer's other side, and put down
+		# elsewhere with them (out of a seat, up a ladder) it comes along, out from the body again
+		var chest := (holders[0] as PlayerRig).global_position + Vector3.UP * 0.9
+		if to.length() > SNAG_DISTANCE and global_position.distance_to(chest) > SNAG_DISTANCE:
+			global_position = chest - _middle
+			reset_physics_interpolation()
+			_arm = Vector3.INF
+		to = Vector3.ZERO
 	var snag_lim := SNAG_DISTANCE_COOP if (two_handed and holders.size() >= 2) else SNAG_DISTANCE
 	_coming -= delta
 	if to.length() > (snag_lim if _coming <= 0.0 else maxf(snag_lim, PlayerRig.INTERACT_RANGE + 0.8)):
@@ -687,6 +695,7 @@ func _safety_net(delta: float) -> void:
 				_last_safe = global_transform
 	var ground := Landscape.ground(global_position.x, global_position.z)
 	if global_position.y < ground - 3.0 and _last_safe != Transform3D():
+		print("[carry] %s was under the ground at %s, put back at %s" % [item_name, global_position, _last_safe.origin])
 		for p in holders.duplicate():
 			p.drop_held()
 		_to_safe()
