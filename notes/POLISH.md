@@ -100,6 +100,9 @@ labels and hook stand from both views, and add detail to the tidal basin.
 
 ## Parked errors (the user, 2026-12-04: make it work first; non-blocking errors wait for the polish stage)
 
+- [ ] Dec 29, List 13, the nails. When the van stops among them an empty crate can lie over the jack and the brace beside the
+  flat wheel. They still work. Push crates further from the van's side (`world/NailAccident.gd` `_kick`, 1.6 m now).
+  Picture: `_shots/test_opening_full_swap.png` in the nails helper's copy.
 - Dec 22 #16. DONE. Frame rate on the radio mast hill, 50 to 130 (target 110).
   See jobs16/hill_speed.md. Not measured: side by side view, two controllers.
 - Dec 22. Treetops 1.35 to 1.5 km off, in their fade band, can come out as

@@ -19163,6 +19163,14 @@ func enter_door(p: PlayerRig, role: String) -> void:
 	await go_to(p, door, 2.2, c.global_basis.x * signf(sx))
 	await tap(KEY_E)
 	await physics_frames(3)
+	if p.seat == null:                   # missed the door once (Dec 29) and then "drove" on foot: what was there, and once more
+		log_line("NOT IN at the %s's door: '%s', looks at %s, stands %s, held %s" % [role, p.prompt_text, p.ray.get_collider() if "ray" in p else "?", c.to_local(p.global_position), p.held])
+		await shot("door_missed")
+		await go_to(p, door, 1.6, c.global_basis.x * signf(sx))
+		await wait(0.3)
+		await tap(KEY_E)
+		await physics_frames(3)
+	check(p.seat != null, "%s gets in at the door ('%s')" % [role, p.prompt_text])
 	if role == "driver" and p.seat_role == "driver" and not c.engine_on:
 		await tap(KEY_Q)
 		await wait(1.0)

@@ -1,3 +1,15 @@
+## 2026-12-29, "gone" in the tool, standing there in the game
+Assumed: the jams are proved solvable by the tool that makes them. Reality: easy.js counted a car backed off the end of the side road as gone; in
+the game it stands there and shuts it. 3 of 14 could lock up for good. Habit: play every generated puzzle's own solution in the game.
+
+## 2026-12-29, a list of tests in one game is not the same tests
+Assumed: 33 failures in the joined run are 33 faults. Reality: most came from the van being somewhere else after the test before. Habit: a test that
+needs the van at home gets a game of its own; one that fails in a row is run alone before anybody looks for a fault.
+
+## 2026-12-29, a getting-out body kicks the van
+Assumed: the van rolls on its handbrake. Reality: whoever got out became solid while still inside it and pushed it. And with S still held, pressing
+the handbrake does nothing. Habit: something heavy that creeps: ask what touches it first.
+
 ## 2026-12-25, a zero from a wheel is not a middle
 Assumed: an axis at 0.0 is half way, a gear button that is up is neutral. Reality: Godot says 0.0 and "up" as well for a wheel it has not heard
 from (just started, just plugged in again): half gas, or the gear lost while driving. Habit: "no word yet" is a state of its own, in the game and in its tests.

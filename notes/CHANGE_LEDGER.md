@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 13, 2026-12-28 and 29 (the opening, New game until both drive off from P2's house; the 31 points: notes/polish/04_from_the_start.md)
+- NOT built, waiting for the user's word: 22 the cave, 25 P2 learns the tyre change, 29 the mountain road in manual, 30 P2's house further up. 24 became the sledge yard.
+- Built in eight parts, joined on branch `list13`: menu; P1's garage; P2's home; the van's back doors and cargo shelf; first and second jam, bubbles; nails and flat; sledge (GYM=sledge); doors, carrying, throwing.
+- Could break: whoever leaves a van anywhere (`PlayerRig._out_of`: the body stays unsolid until it is clear of the van), every walk over a low edge (`_over_lip`, now for empty hands too, not on slopes), everything stowed (`VanStore`, the old rack is gone), every jam (KnotLevels easy: 11 left of 14).
+- Jams: easy 11 to 13 removed, nobody could solve them (see ROUGH_NOTES, Dec 29); easy.js no longer lets a car back off the end of its road. The phone driver: the others name him when he has to go first, the horn reaches 45 m (30 did not reach from the queue's end).
+- P2's front door: a gap 0.15 m deep before it caught whoever came out, now and then. Filled (`P2Doorstep`).
+- Expectations changed: carry goes through the back doors and reads "Put away" (the open rack is gone); l13_hands counts a throw as at once within 2 frames or 2 ticks (a fast PC draws 4 frames in 2 ticks); l13_traffic takes a jam where the phone driver has to go first; l13_sledge counts only its own part's reactions; opening_full solves both jams and opens the back doors; P2's drum holds 10 L.
+- Not tested: online, a person playing it, frame rate against main, the real wheel.
+- Parked: a crate can lie over the jack (POLISH.md).
+
 ## Pull request #9 merged, and a check before main, 2026-12-28 (the user: "whenever we try to push to main the old one is not deleted"; "up until the windmill section")
 - `tools/regression.sh <branch>`: are the old tests still there, then the old features from the start to the windmill (REGRESSION in tools/test_plan.sh). What fails runs again alone, on the branch and on main; only "fails twice there, not on main" is lost. Frame rate is not judged. Proved on two planted faults (tape mends one thing only, a test deleted): both caught.
 - Result for #9 at 097ec4b, before the merge: nothing lost. The merged main is that version plus four files (the check and its notes); compiled, 0 script errors, not played again.
