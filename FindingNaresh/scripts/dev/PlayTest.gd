@@ -18858,6 +18858,99 @@ func go_to(p: PlayerRig, target: Vector3, dist: float, side := Vector3.ZERO) -> 
 		log_line("go_to: %s dropped after aiming; item %s, hold point %s" % [had.name, had.global_position, p.hold_point(had)])
 
 
+## P1 out of the van and the jam at `at` solved (List 13: one before his gate, one after the station), then back in.
+## By his gate with the hand, as a player; the later one by whoever has to go first, in turn.
+func _solve_jam(at: String) -> void:
+	var j := boot.builder.traffic.events.standing_at(at) as KnotPuzzle
+	if j == null:
+		log_line("no jam stands at %s" % at)
+		return
+	var p := p1()
+	var c := camper()
+	c.set_parking_brake(true)
+	if p.seat != null:
+		await tap(KEY_E)
+		await wait(0.5)
+	check(p.seat == null, "%s: P1 gets out for the jam" % at)
+	if j is KnotGate:
+		var h := (j as KnotGate).hatch()
+		await place_player(p, h._pos + h._heading * (h.body_half + 1.4) + h._heading.cross(Vector3.UP) * 0.9 + Vector3.UP * 0.3, 0.0)
+		await look_at_point(p, h._pos + h._heading * h.body_half * 0.7 + Vector3.UP)
+		await wait(0.8)
+		key(KEY_E, true)
+		await wait(0.4)
+		mouse(Vector2(0, -90))
+		await wait(0.3)
+		key(KEY_E, false)
+		await wait(0.5)
+		check(h.order == JunctionJam.BACK, "%s: one wave and he backs up" % at)
+		await place_player(p, j.spot(KnotGate.GATE_X + 2.5, -6.2) + Vector3.UP, 0.0)
+	else:
+		await place_player(p, j.spot(-6.0, 10.0) + Vector3.UP * 2.0, 0.0)
+		await wait(2.0)
+		for k in 8:
+			var first := j.first_to_go() if j.on else null
+			if first == null:
+				break
+			j._wave(p, first, JunctionJam.BACK)
+			await until(func() -> bool: return not j.on or (first.order == JunctionJam.NONE and first.speed < 0.05), 20.0)
+	check(await until(func() -> bool: return not j.on, 90.0), "%s: the jam is solved" % at)
+	await wait(1.0)
+
+
+## Out between P1's gate posts first and only then round, as a person steers (AutoDriver cuts the corner into the post).
+func _out_of_drive() -> void:
+	var c := camper()
+	var b := boot.world.find_child("KnotBarrier_drive", true, false) as KnotBarrier
+	if b == null:
+		return
+	c.set_parking_brake(false)
+	var t := 0.0
+	# straight at the gate, then round to the left lane as soon as the nose is past the posts: the snow lies opposite
+	for at: Vector2 in [Vector2(0, -13.0), Vector2(0, -8.5), Vector2(15.0, 1.8)]:
+		var to: Vector3 = b._at(KnotBarrier.GATE + at.x, at.y)
+		while t < 40.0:
+			var l := c.global_transform.affine_inverse() * to
+			if l.z > -2.5:                   # there, or behind already
+				break
+			var ang := atan2(l.x, -l.z)
+			key(KEY_D, ang > 0.05)
+			key(KEY_A, ang < -0.05)
+			key(KEY_W, kmh() < 9.0)
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+	for k: Key in [KEY_W, KEY_A, KEY_D]:
+		key(k, false)
+	log_line("out of the drive in %.0f s, at %s" % [t, c.global_position])
+	check(t < 40.0, "P1 drives out between the gate posts")
+
+
+## In the open back of the van, looking at its place `k` (the doors have swung out on both sides).
+func _at_shelf(p: PlayerRig, k: int) -> void:
+	var c := camper()
+	var zone := c._body_root.get_node("RackSlot%d" % k) as Node3D
+	var stand := c.global_transform * Vector3(0, 1.0, 3.75)
+	stand.y = Landscape.ground(stand.x, stand.z) + 0.1
+	_walk_m[p.index] += p.global_position.distance_to(stand)
+	await place_player(p, stand, 0.0)
+	await look_at_point(p, zone.global_position)
+	await wait(0.3)
+
+
+## The van's back doors are shut on the road (List 13): E opens them, whatever is in the hands.
+func _open_back(p: PlayerRig) -> void:
+	var c := camper()
+	if c.back_doors.open:
+		return
+	await go_to(p, c.global_transform * Vector3(-0.4, 1.3 + Camper.BODY_Y, 2.96), 1.5, c.global_basis.z)
+	await wait(0.2)
+	var had := p.held
+	var said := p.prompt_text
+	await tap(KEY_E)
+	await wait(1.0)
+	check(c.back_doors.open and p.held == had, "E opens the van's back doors, the hands stay full ('%s')" % said)
+
+
 ## Drive P1's van along `path` with the keyboard until `done` or the stop index,
 ## then brake to a halt and set the handbrake. Returns the seconds driven.
 func _car_says(c: TrafficCar) -> String:
@@ -19146,6 +19239,18 @@ func t_opening_full() -> void:
 	var town_near := lane.nearest(town.global_position.x, town.global_position.z)
 	var town_i := int(town_near["index"])
 	log_line("Town Fuel stands %.0f m from the lane centre" % float(town_near["dist"]))
+	# the jams as a new game has them (tests start with them off), without the ones that only may come
+	var ev: KnotEvents = boot.builder.traffic.events
+	ev._deal_all()
+	for at: String in KnotEvents.MAY:
+		ev._due[at] = false
+	ev._on_t = 0.0
+	ev.on = true
+	await wait(4.0)
+	check(ev.standing_at("drive") != null and ev.standing_at("fields") != null, "both jams of P1's way stand (%s)" % ev.why)
+	await _solve_jam("drive")
+	await enter_door(p1(), "driver")
+	await _out_of_drive()
 	var drive_s := await drive_until(lane, town_i + 3, func(): return false, 240.0)
 	log_line("OPENING town fuel reached in %.0f s of driving, %.1f L left, van %.0f m from the station" % [drive_s, c.fuel,
 		Vector2(c.global_position.x - town.global_position.x, c.global_position.z - town.global_position.z).length()])
@@ -19160,15 +19265,17 @@ func t_opening_full() -> void:
 	var f0 := c.fuel
 	await hold_physics(KEY_E, 4.0)
 	log_line("OPENING poured %.1f L; tank %.1f L; holding %s" % [c.fuel - f0, c.fuel, p1().held])
-	await go_to(p1(), c.storage_slots[0].global_position + Vector3.UP * 0.3, 1.9, c.global_basis.z)
-	await wait(0.3)
+	await _open_back(p1())
+	await _at_shelf(p1(), 0)
 	log_line("at the rack: '%s', holding %s" % [p1().prompt_text, p1().held])
 	await tap(KEY_E)
-	check(c.stowed_item(c.storage_slots[0]) == can, "the town can rides on the rack")
+	log_line("the first can place holds %s, the town can is in %s" % [c.stowed_item(c.storage_slots[0]), can.stowed_in])
+	check(can.stowed_in in [c.storage_slots[0], c.storage_slots[1]], "the town can rides on the rack")      # either can place: P1 may have brought his own
 	await wait(0.4)
 	check(st.opening_steps[0] == 3, "refuelling sends P1 on towards P2")
 
-	# --- the roadworks and the wheel swap ---
+	# --- the second jam, the roadworks and the wheel swap ---
+	await _solve_jam("fields")
 	await enter_door(p1(), "driver")
 	var nails_i := 520
 	drive_s += await drive_until(lane, nails_i + 30, func(): return c.tyre_flat, 120.0)
@@ -19260,11 +19367,12 @@ func t_opening_full() -> void:
 	log_line("shed can: '%s' at %s" % [p2().prompt_text, house.fuel_can.global_position])
 	await tap(KEY_E)
 	check(p2().held == house.fuel_can, "P2 picks up the full shed can")
-	await go_to(p2(), c.storage_slots[1].global_position + Vector3.UP * 0.3, 1.9, c.global_basis.z)
+	await _open_back(p2())
+	await _at_shelf(p2(), 1)
 	await tap(KEY_E)
 	await go_to(p2(), house.coolant_jug.global_position + Vector3.UP * 0.2, 1.4, side)
 	await tap(KEY_E)
-	await go_to(p2(), c.storage_slots[2].global_position + Vector3.UP * 0.3, 1.9, c.global_basis.z)
+	await _at_shelf(p2(), 2)
 	await tap(KEY_E)
 	await wait(0.4)
 	check(st.opening_steps[0] == 7 and st.opening_steps[1] == 6, "P2 loads the can and coolant onto the rack")
