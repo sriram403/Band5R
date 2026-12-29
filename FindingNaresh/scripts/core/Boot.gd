@@ -776,7 +776,23 @@ func _live_friend_lists(delta: float) -> void:
 	_refresh_overlay()
 
 
+## What the mouse sends in the first seconds of a game, for the log (the user, Dec 29: "the cam is not moving").
+var _mouse_n := 0
+var _mouse_px := 0.0
+var _mouse_t := 0.0
+
+func _log_mouse(delta: float) -> void:
+	if not started or _mouse_t > 30.0:
+		return
+	var before := floori(_mouse_t / 3.0)
+	_mouse_t += delta
+	if floori(_mouse_t / 3.0) > before:
+		print("[mouse] %d moves, %d px, mode %d, window focused %s, paused %s, active %s, player %d turned to %.2f" % [_mouse_n, int(_mouse_px), Input.mouse_mode,
+			get_window().has_focus(), paused, devices.map(func(d: InputDevice) -> bool: return d.active), kbm_owner + 1, players[kbm_owner].yaw])
+
+
 func _process(_delta: float) -> void:
+	_log_mouse(_delta)
 	if Engine.get_process_frames() % 60 == 0:
 		GameSettings.end_without_window()      # closed in the last moment of the loading
 	_live_friend_lists(_delta)
@@ -1958,6 +1974,8 @@ func _input(event: InputEvent) -> void:
 		_drop_curtain()            # in a hurry: the first press brings the menu at once, it picks nothing unseen
 		return
 	if event is InputEventMouseMotion and started and not paused:
+		_mouse_n += 1
+		_mouse_px += (event as InputEventMouseMotion).screen_relative.length()
 		for d in devices:
 			# screen_relative: real mouse pixels. `relative` is scaled by the
 			# window stretch, so look speed changed with the window size
