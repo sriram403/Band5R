@@ -363,8 +363,11 @@ func _wheel() -> void:
 	await _over(w.global_position + Vector3(-4, 1.5, 1), w.global_position)
 	await pt.shot("l13_wheel")
 	p.cam.current = true
-	await pt.wait(20.0)
-	pt.log_line("the thrown wheel lies at %s, %.2f m/s" % [w.global_position, w.linear_velocity.length()])
+	var ran := 2.0
+	while ran < 50.0 and (ran < 12.0 or w.linear_velocity.length() > 0.3):      # it may roll 40 s (SpareWheel), then it has to lie
+		await pt.wait(0.5)
+		ran += 0.5
+	pt.log_line("the thrown wheel lies at %s after %.0f s, %.2f m/s" % [w.global_position, ran, w.linear_velocity.length()])
 	pt.check(w.global_position.z > -25.0, "thrown down the hill by itself the wheel rolls on")
 	pt.check(w.linear_velocity.length() < 0.5 and w.global_position.y > Landscape.ground(w.global_position.x, w.global_position.z) - 0.2, "and lies down in the end")
 
@@ -516,6 +519,8 @@ func _react() -> void:
 		if t.position.z > -45 and t.position.z < 12 and absf(t.position.x) < 30:
 			tree = t
 			break
+	var had: Dictionary = a.done.duplicate()       # the crashes of the parts before count on
+	pt.check(tree.get_node("SnowCap").visible, "after R the tree has its snow again")
 	await _sit_p1()
 	var from := tree.position - Vector3(0, 0, 4.0)
 	s.put(Transform3D(Basis(Vector3.UP, PI), Vector3(from.x, SledgeYard.height(from.x, from.z) + 0.1, from.z)))
@@ -524,10 +529,10 @@ func _react() -> void:
 	await _over(tree.position + Vector3(-9, 4.0, -7.0), tree.position + Vector3.UP * 2.0)
 	await pt.wait(0.95)
 	await pt.shot("l13_tree_snow")
-	pt.check(not tree.get_node("SnowCap").visible and a.done["tree"] == 1, "a tree that is hit drops its snow")
-	pt.check(a.done["crows"] == 1, "the crows go up")
+	pt.check(not tree.get_node("SnowCap").visible and a.done["tree"] == had["tree"] + 1, "a tree that is hit drops its snow")
+	pt.check(a.done["crows"] == had["crows"] + 1, "the crows go up")
 	await pt.wait(1.1)
-	pt.check(a.done["hole"] >= 1 and a.done["head"] >= 1, "a shape in the snow (%d) and snow on the head (%d)" % [a.done["hole"], a.done["head"]])
+	pt.check(a.done["hole"] > had["hole"] and a.done["head"] > had["head"], "a shape in the snow (%d) and snow on the head (%d)" % [a.done["hole"] - had["hole"], a.done["head"] - had["head"]])
 	await _over(p.global_position + Vector3(-2.2, 2.6, -2.6), p.global_position + Vector3.UP * 0.7)
 	await pt.shot("l13_shape")
 	p.cam.current = true
@@ -547,7 +552,7 @@ func _react() -> void:
 		tilt = maxf(tilt, rad_to_deg(van.global_basis.y.angle_to(Vector3.UP)))
 	await _over(van.global_position + Vector3(-7, 2.5, 7), van.global_position)
 	await pt.shot("l13_van")
-	pt.check(a.done["van"] >= 1 and tilt > 0.8, "the empty sledge rocks the van (%.1f degrees)" % tilt)
+	pt.check(a.done["van"] > had["van"] and tilt > 0.8, "the empty sledge rocks the van (%.1f degrees)" % tilt)
 
 
 ## Getting off anywhere: feet on the snow, never in it.
