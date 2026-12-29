@@ -765,7 +765,7 @@ func _walk(delta: float) -> void:
 	velocity.x = _plan_vel.x + _shove.x
 	velocity.z = _plan_vel.y + _shove.z
 	_shove = _shove.move_toward(Vector3.ZERO, 12.0 * delta)
-	if held != null and is_on_floor():
+	if is_on_floor():
 		_over_lip()
 	move_and_slide()
 	if net_predict:
@@ -2844,7 +2844,8 @@ func drop_held() -> void:
 
 
 ## Slowed by a load they had no swing to get over a low edge: with a full can one stood stuck at P2's front step, where
-## the drive begins 0.1 m higher (List 13, 10). They lift their feet over it.
+## the drive begins 0.1 m higher (List 13, 10). They lift their feet over it. With empty hands too: P2 caught there and in
+## the shed's door as well, now and then (Dec 29).
 const LIP := 0.16
 func _over_lip() -> void:
 	var go := Vector3(velocity.x, 0.0, velocity.z)
@@ -2854,6 +2855,8 @@ func _over_lip() -> void:
 	var hit := KinematicCollision3D.new()
 	if not test_move(global_transform, go, hit) or not hit.get_collider() is StaticBody3D:
 		return
+	if hit.get_normal().y > 0.7 and get_real_velocity().length() > 0.3:
+		return                       # a slope: that is walked, not stepped over (standing still on it: caught in a floor's seam)
 	var up := global_transform.translated(Vector3.UP * LIP)
 	if test_move(global_transform, Vector3.UP * LIP) or test_move(up, go):
 		return

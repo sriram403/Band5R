@@ -106,6 +106,10 @@ func _p2_home() -> void:
 	slab.transform = Transform3D(Basis.looking_at(along, Vector3.UP) * Basis(Vector3.RIGHT, slope),
 		(road_end + home_end) * 0.5)
 	world.add_child(slab)
+	# the flat bit before the door: between the wall and the slab's end lay a gap 0.15 m deep, and whoever came out caught on its edge
+	var step := Build.solid_box(Vector3(4.6, 0.25, 0.72), ToonMat.make(Color(0.41, 0.43, 0.43)), Vector3.ZERO, Vector3.ZERO, "P2Doorstep")
+	step.transform = Transform3D(h.basis, h.position + h.basis * Vector3(0, -0.11, 4.47))
+	world.add_child(step)
 	poi["p2_drive_mid"] = slab.position
 
 
