@@ -29,7 +29,8 @@ PT_DIR="$(dirname "$0")/../FindingNaresh/scripts/dev"
 # What must still work before anything goes into main (tools/regression.sh; the user, 2026-12-28): the start up to the
 # windmill, the part being polished now; later puzzles come in when their turn comes. "<gym>|<scenarios>", one word per launch. A finished feature adds its test here; none is taken out unasked.
 REGRESSION="base|smoke |roadworks,house_world,traffic_world,audio,mirrors,map,climb,look,cab,pad |opening |l9_tape,l9_brace,l9_start |l8_pour,l8_tools,l10_back |l8_map,l10_phone,l10_journal
-|l11_roses |l11_petals,windmill |r4_story,r5_whole |r7_beside,l7_obey |l8_ui,l8_looks |title |save"
+|l11_roses |l11_petals,windmill |r4_story,r5_whole |r7_beside,l7_obey |l8_ui,l8_looks |title |save
+|l13_menu |l13_home1 |l13_home2 |l13_out |l13_van |l13_hands |l13_nails |l13_hold |l13_traffic sledge|l13_sledge"
 
 # Lists that are written in PlayTest.gd, not scenarios of their own.
 PRESETS="smoke quick gym_quick full live"
