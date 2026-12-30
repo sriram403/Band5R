@@ -1293,7 +1293,7 @@ func push_out(victim: PlayerRig, by: PlayerRig) -> void:
 	var role := victim.seat_role
 	if door_locks.locked[role]:
 		door_locks.rattle(role)      # shoved against a locked door: it stays shut
-		by.think("Their door is locked...", 2.0)
+		by.think("Their door is locked... maybe I can unlock it on my phone.", 2.0, by.dev.glyph("phone") if by.dev != null else "")
 		return
 	var side := -1.0 if role == "driver" else 1.0
 	var v := linear_velocity
@@ -2151,7 +2151,7 @@ func set_parking_brake(on: bool) -> void:
 		return
 	if not on and tyre != null and tyre.held_at_home():      # New game: it stands on the jack without its front wheel
 		if driver != null:
-			driver.think("Oh... it's still on the jack. I should put the front wheel on first.", 3.0)
+			driver.think("It's still on the jack... maybe put the front wheel on first.", 3.0)
 		Sfx.play3d("latch", global_transform * Vector3(0, 1.0, -1.6), -8.0)
 		return
 	parking_brake = on
@@ -2283,6 +2283,20 @@ func _radiator_room() -> float:
 	return INF if coolant_leak else maxf(0.0, (1.0 - coolant) * COOLANT_L)
 
 
+## It won't start: what to do about the first thing that keeps it from it.
+func _start_hint() -> String:
+	var what := "let it cool down for a while"
+	if attack != null and attack.tarped:
+		what = "take the tarp off first"
+	elif battery < 0.05:
+		what = "the battery's flat. Lights off, then wait a bit"
+	elif fuel <= 0.0:
+		what = "it needs some fuel"
+	elif boiled_dry:
+		what = "the radiator needs water"
+	return "It won't start... maybe %s." % what
+
+
 ## Foot down and the van doesn't answer: the driver thinks why (neutral and a stall: Gearbox).
 func _tell_driver(delta: float, throttle_in: float, speed: float) -> void:
 	if driver == null or throttle_in < 0.5 or driver.thought_t > 0.0 or start_fail_t > 0.0:
@@ -2292,12 +2306,12 @@ func _tell_driver(delta: float, throttle_in: float, speed: float) -> void:
 	var k := ""
 	if not engine_on:
 		var no := _start_troubles()
-		why = "Hm... maybe the engine is off?" if no.is_empty() else "It won't start... maybe %s?" % String(no[0][1]).replace("no fuel", "there's no fuel left").replace("too hot,", "it's too hot,")
+		why = "Hm... maybe the engine is off?" if no.is_empty() else _start_hint()
 		k = driver.dev.glyph("ignition") if no.is_empty() and driver.dev != null else ""
 	elif tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 6.0:
-		why = "It pulls to one side... maybe the front %s tyre is flat?" % ("left" if flat_index() == 0 else "right")
+		why = "It pulls to one side... maybe stop and look at the front %s tyre." % ("left" if flat_index() == 0 else "right")
 	elif heat_power() < 0.95:
-		why = "It has no power... maybe it's too hot?" + (" The radiator might need water." if coolant < COOLANT_ENOUGH else "")
+		why = "It's too hot... maybe %s." % ("the radiator needs water" if coolant < COOLANT_ENOUGH else "stop and let it cool down")
 	_why_t = _why_t + delta if why != "" or _why_t < 0.0 else 0.0
 	if _why_t > 0.8 and why != "":
 		_why_t = -8.0

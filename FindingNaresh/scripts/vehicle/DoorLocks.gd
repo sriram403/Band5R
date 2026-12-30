@@ -49,10 +49,10 @@ func pull(p: PlayerRig, role: String) -> bool:
 			hits.pop_front()
 		if hits.size() >= PULLS:
 			set_lock(role, false)
-			_tell(p, "The button popped up!")
+			_tell(p, "The button popped up... maybe it opens now.")
 			return false           # the next pull opens it
 	rattle(role)
-	_tell(p, "Hm... I think it's locked.", p.dev.glyph("phone") if p.dev != null else "")
+	_tell(p, "It's locked... maybe I can unlock it on my phone.", p.dev.glyph("phone") if p.dev != null else "")
 	return false
 
 

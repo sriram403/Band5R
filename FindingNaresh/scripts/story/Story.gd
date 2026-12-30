@@ -521,7 +521,7 @@ func _station_thoughts() -> void:
 			who.think("Maybe I should get some fuel here...", 4.0)
 	elif not flags.has("station_doubt") and not _van_near("town_fuel", STATION_PAST):
 		flags["station_doubt"] = true
-		who.think("Hm... will the fuel last? Maybe I should have stopped back there.", 4.0)
+		who.think("Hm... will the fuel last? Maybe I should turn round and get some.", 4.0)
 
 
 func _opening_update() -> void:

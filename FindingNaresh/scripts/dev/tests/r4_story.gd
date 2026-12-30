@@ -93,7 +93,8 @@ func _one(tag: String, at: String, a: int, both: bool, flag: String) -> void:
 	pt._ts_set(1.0)
 	pt.log_line("%s at the end: %s" % [tag, " | ".join(hero)])
 	pt.check(not j.on and st.flags.has(flag), "%s: solved and remembered" % tag)
-	pt.check(p.thought.contains("That worked") or p.thought.contains("You're welcome"), "%s: P1 is pleased: '%s'" % [tag, p.thought])
+	# List 15, no. 8 (the user): no more "You're welcome, everybody!", the bubble only says what to do next
+	pt.check(p.thought.contains("Back to the van"), "%s: P1 knows what is next: '%s'" % [tag, p.thought])
 
 
 func run(t: PlayTest) -> void:

@@ -37,7 +37,8 @@ const CHANCE := 0.4               ## on later drives, for each place
 const REST := 8.0                 ## s after one before the next by chance
 const WEIGHTS := {"easy": 6, "medium": 3, "hardest": 1}
 const HELPLESS := 75.0            ## s somebody stands by without helping until the drivers of an optional one do it
-const IN_SIGHT := 110.0           ## m from its nearest car: the driver thinks of parking
+const MADE_OUT := 0.0045          ## of the view's height: a car this high in it can be made out (dev/tests/l15_words, pictures)
+const CAR_HIGH := 1.5              ## m
 const LOOKS := 45.0               ## m from the jam at which it is noticed
 
 var traffic: Traffic
@@ -263,6 +264,8 @@ func _deal(at: String) -> void:
 		level = _by_weight()
 	_ready_at[at] = [level, draw(level, MUST.has(at), at == FIRST and not _flag(FIRST))]
 	_puzzle(level, _ready_at[at][1], at)
+	if MUST.has(at) and at != HOME:
+		_trees(at)                         # now, not while they drive up to it
 
 
 func _deal_all() -> void:
@@ -397,7 +400,7 @@ func _over(j: KnotPuzzle) -> void:
 			story.flags["knot_" + j.turning.key] = true
 	for p in _players():
 		if p.seat == null and j.moved > 0 and p.global_position.distance_to(j.spot(0.0, 0.0)) < 60.0:
-			p.think(["That worked. I'm pretty good at this!", "And the road is free. You're welcome, everybody!"].pick_random(), 4.0)
+			p.think("The road's free. Back to the van.", 4.0)
 
 
 # --- what the players think
@@ -419,21 +422,60 @@ func _once(p: PlayerRig, key: String, text: String, secs := 4.0, glyph := "") ->
 	p.think(text, secs, glyph)
 
 
-## A jam that has to be solved, seen from the driver's seat from afar: time to stop at the side (the user, List 14).
+## A jam that has to be solved: thought of as soon as it can be made out in the player's own view, at the wheel, beside
+## the driver or on foot (the user, List 15). It goes before any other thought.
 func _in_sight() -> void:
-	var van := get_tree().get_first_node_in_group("camper") as Camper
-	if van == null or not van.driver is PlayerRig or van.driver.thought_t > 0.0:
-		return
 	for j in standing:
 		var st: Stand = _of[j]
-		if j.level == "first" or j.optional or not j.on or j.moved > 0 or st.said.has("in sight"):
+		if j.level == "first" or j.optional or not j.on or j.moved > 0:
 			continue
-		for c in j.cars:
-			var to: Vector3 = c._pos - van.global_position
-			if c.knot and to.length() < IN_SIGHT and to.dot(-van.global_basis.z) > to.length() * 0.6:
-				st.said["in sight"] = true
-				van.driver.think("That's a big jam... maybe I should park at the side and clear it.", 4.0)
-				return
+		for p in _players():
+			var id := "in sight %d" % p.index
+			if Plant.on("l15_sight") and (p.seat_role != "driver" or p.thought_t > 0.0 or p.global_position.distance_to(j.spot(0.0, 0.0)) > 120.0):
+				continue                       # as it was in List 14
+			if st.said.has(id) or not _makes_out(p, j):
+				continue
+			st.said[id] = true
+			if p.seat == null:
+				p.think("That's a big jam... maybe I should go and clear it.", 4.0)
+			elif p.vehicle is Camper and p.vehicle.driver == p:
+				p.think("That's a big jam... maybe I should park at the side and clear it.", 4.0)
+			else:
+				p.think("That's a big jam... maybe we should park at the side and clear it.", 4.0)
+
+
+const CrownSight := preload("res://scripts/world/CrownSight.gd")
+var _crowns := {}                 ## side road -> CrownSight
+
+func _trees(key: String) -> CrownSight:
+	if not _crowns.has(key):
+		var t := turn(key)
+		_crowns[key] = CrownSight.make(t.road.point(t.i), 340.0)
+	return _crowns[key]
+
+
+## One of its cars is in the view of this player's camera, high enough in it, and no ground, building, tree or other car
+## before it.
+func _makes_out(p: PlayerRig, j: KnotPuzzle) -> bool:
+	var cam := p.cam
+	if cam == null or not is_instance_valid(cam) or not cam.is_inside_tree():
+		return false                       # online: the other one's camera is not here
+	var eye := cam.global_position
+	var far := CAR_HIGH / (2.0 * tan(deg_to_rad(cam.fov) * 0.5) * MADE_OUT)
+	var skip: Array[RID] = []
+	for c in j.cars:
+		if not c.knot or not c.visible or eye.distance_to(c._pos) > far or not cam.is_position_in_frustum(c._pos + Vector3.UP):
+			continue
+		if skip.is_empty():
+			skip.append(p.get_rid())
+			for o in j.cars:
+				skip.append(o.get_rid())
+			if p.vehicle is CollisionObject3D:
+				skip.append(p.vehicle.get_rid())
+		if get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, c._pos + Vector3.UP * 1.2, 1, skip)).is_empty() \
+				and not _trees(j.turning.key).hides(eye, c._pos + Vector3.UP * 1.2):
+			return true
+	return false
 
 
 func _people(dt: float) -> void:
@@ -465,17 +507,17 @@ func _people(dt: float) -> void:
 			if first:
 				_once(p, "stuck", "Nobody's moving... maybe I should get out and help them.", 5.0)
 				if _st.seen_t > 14.0:
-					_once(p, "stuck again", "Hm... I don't think they can sort this out without me.", 5.0)
+					_once(p, "stuck again", "Still nobody's moving... maybe I should get out and wave at them.", 5.0)
 			elif now.optional:
-				_once(p, "stuck", "Another jam... I could help them. Or just wait?" if drives else "Hm... should we help them, or just wait?", 5.0)
+				_once(p, "stuck", "Another jam... maybe I can drive round it, or get out and help." if drives else "Another jam... maybe we can get out and help.", 5.0)
 			else:
-				_once(p, "stuck", "Not again... OK, I think I know how to do this." if drives else "What a mess... maybe we should help them.", 5.0)
+				_once(p, "stuck", "Another jam... maybe I should get out and wave at them." if drives else "Another jam... maybe we should get out and wave at them.", 5.0)
 		elif p.seat == null and first and now.moved == 0 and _st.foot_t > 5.0:
 			var asleep := now.cars.any(func(c: KnotPuzzle.Piece) -> bool: return c.knot and not c.tail and c.mind == TrafficCar.Mind.CARELESS and not c.awake)
 			if p.hand_free():
 				_once(p, "how", "Maybe if I wave at them... they'll drive on, or back up.", 6.0, p.dev.glyph("interact"))
 			else:                             # and the key's line again, with a hand free
-				_once(p, "how full", "Hm... I need a free hand to wave. Maybe I put this down first.", 6.0, p.dev.glyph("drop"))
+				_once(p, "how full", "I need a free hand to wave... maybe put this down first.", 6.0, p.dev.glyph("drop"))
 			if asleep and _st.foot_t > 12.0:
 				_once(p, "phone", "Is he on his phone? Maybe I should knock on his window... or honk.", 5.0)
 
