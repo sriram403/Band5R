@@ -23,6 +23,8 @@ const WaveCard := preload("res://scripts/ui/WaveCard.gd")
 var wave_card: WaveCard
 const ThoughtBubble := preload("res://scripts/ui/ThoughtBubble.gd")
 var bubble: ThoughtBubble
+const Checklist := preload("res://scripts/ui/Checklist.gd")
+var checklist: Checklist               ## the jobs of the opening (the user, List 14)
 var line_rect := Rect2()                ## where the prompt's plate was last drawn (tests read it)
 var hold_shown := -1.0                 ## the hold bar: 0..1, -2 runs without a known end, -1 none (tests read it)
 var _who: Label
@@ -105,6 +107,9 @@ func setup(p: PlayerRig, van: Camper, title: String, tint: Color) -> void:
 	bubble = ThoughtBubble.new()
 	bubble.player = p
 	add_child(bubble)
+	checklist = Checklist.new()
+	checklist.player = p
+	add_child(checklist)
 
 	_who = _label(18, tint)
 	_who.text = title
@@ -686,6 +691,7 @@ func _process(delta: float) -> void:
 	_prompt.visible = (not player.phone_open or charger_aim) and not player.phone_charging and _prompt.text != ""
 	wave_card.tick(delta)
 	bubble.tick(delta)
+	checklist.tick(delta, _note.visible and _note.get_rect().intersects(checklist.plate()))
 	if wave_card.visible or player.wheel_open:
 		_prompt.visible = false
 	_hint.visible = not wave_card.visible

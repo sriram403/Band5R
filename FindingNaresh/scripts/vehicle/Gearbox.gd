@@ -603,7 +603,7 @@ func _drive_self(delta: float, throttle: float, fwd: float) -> float:
 func _wonder(delta: float, dead: bool) -> void:
 	_dead_t = _dead_t + delta if dead else 0.0
 	if _dead_t > DEAD_S and _c.driver != null and _c.can_process():
-		_c.driver.think("Maybe it's in neutral...", 2.0, _c.driver.dev.glyph("gear_hand") if on_pad(_c.driver.dev) else "1")
+		_c.driver.think("Hm... maybe it's in neutral?", 2.0, _c.driver.dev.glyph("gear_hand") if on_pad(_c.driver.dev) else "1")
 
 
 ## drive() with a clutch pedal: engine and wheels each have their revs, the clutch drags them together. Clutch up and
@@ -634,7 +634,7 @@ func _drive_clutch(delta: float, throttle: float, fwd: float) -> float:
 				_spin = 0.0
 				_stall()
 				if _c.driver != null:
-					_c.driver.think("Stalled it. Clutch down, start it again.", 2.5, _c.driver.dev.glyph("ignition"))
+					_c.driver.think("Oh... I think I stalled it. Clutch down, and try again.", 2.5, _c.driver.dev.glyph("ignition"))
 				return 0.0
 			_spin = SPIN_STALL        # just taking over, or the online joiner: the host says when it dies
 	_rev_want = minf(_spin, 1.25)

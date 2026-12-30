@@ -113,9 +113,9 @@ func _make_box(bg: Color, border: Color, bw: int, radius: int, pad := 10) -> Sty
 
 
 func _build_badge() -> void:
-	# Top-left under the objective and its hint line
+	# Top-left, over the checklist
 	_badge = Label.new()
-	_badge.position = Vector2(18, 104)
+	_badge.position = Vector2(18, 34)
 	_badge.add_theme_font_size_override("font_size", 15)
 	_badge.add_theme_color_override("font_color", Color(0.83, 0.83, 0.83))
 	_badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))

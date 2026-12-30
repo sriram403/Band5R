@@ -2126,7 +2126,7 @@ func set_parking_brake(on: bool) -> void:
 		return
 	if not on and tyre != null and tyre.held_at_home():      # New game: it stands on the jack without its front wheel
 		if driver != null:
-			driver.think("It stands on the jack. The front wheel is off.", 3.0)
+			driver.think("Oh... it's still on the jack. I should put the front wheel on first.", 3.0)
 		Sfx.play3d("latch", global_transform * Vector3(0, 1.0, -1.6), -8.0)
 		return
 	parking_brake = on
@@ -2267,12 +2267,12 @@ func _tell_driver(delta: float, throttle_in: float, speed: float) -> void:
 	var k := ""
 	if not engine_on:
 		var no := _start_troubles()
-		why = "The engine is off." if no.is_empty() else "It won't start: %s." % no[0][1]
+		why = "Hm... maybe the engine is off?" if no.is_empty() else "It won't start... maybe %s?" % String(no[0][1]).replace("no fuel", "there's no fuel left").replace("too hot,", "it's too hot,")
 		k = driver.dev.glyph("ignition") if no.is_empty() and driver.dev != null else ""
 	elif tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 6.0:
-		why = "The front %s tyre is flat." % ("left" if flat_index() == 0 else "right")
+		why = "It pulls to one side... maybe the front %s tyre is flat?" % ("left" if flat_index() == 0 else "right")
 	elif heat_power() < 0.95:
-		why = "Too hot to pull." + (" The radiator is only %d%% full." % int(coolant * 100.0) if coolant < COOLANT_ENOUGH else "")
+		why = "It has no power... maybe it's too hot?" + (" The radiator might need water." if coolant < COOLANT_ENOUGH else "")
 	_why_t = _why_t + delta if why != "" or _why_t < 0.0 else 0.0
 	if _why_t > 0.8 and why != "":
 		_why_t = -8.0
