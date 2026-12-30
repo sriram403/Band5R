@@ -10,7 +10,12 @@
 - Tests: `QUICK=1 tools/run_test.sh` draws nothing and runs as fast as the PC can, on the private desktop too. No viewer window any more (FN_VIEW=1 brings it back). Logic only; pictures and frame rate need a drawn run.
 - Online: stopped at the user's word, it comes last of all. Branch `l16-online`; its first part is joined and does nothing offline.
 - Could break: everything that throws, stows or hits the van (`Camper` collision is several shapes now), the back doors, the tyre change at the back door, traffic at the nails and at P2's drive, `VanDamage` mirrors.
-RESULTS16
+- A tyre or dog that ran in front of a car (`RoadScare`) slowed the file before the van right at the nails, so the truck drove past (1 of 4 whole drives). None of that within 520 m while the nails are still to come.
+- Putting somebody out of the van at once (a load, a menu jump) threw the van at 47 m/s, its doors fell shut: whoever goes out and the van ignore each other for a few ticks now.
+- Results, joined version, undrawn: opening_full 64 pass, 0 fail (4.4 min); a second one failed after a spiteful driver had rammed the van at Town Fuel: it leaked, the town can was not in P1's hand any more (why was not looked into), the van ran dry. l16_walk + l14_van + l14_keys 338/0; l16_shell all pass (drives 200 m with things loose in the back); l13_van 87/0; l16_mirrors 0 failures (old mirrors planted: 93); l15_indicator + l14_talk 51/0; l14_nails_busy wild, leaves, long: 0 failures. Long rounds: 3 of the planned 10. P2's drive: 4 of 12 cases, road stretch 3 of 10 rounds, all good.
+- Expectations changed: l16_shell "shut doors" asks for outside and below the floor (the tape lay on the road, 3 mm nearer than the old number); a rider's throw to the back is tested with the doors shut (open, it slides out, as it would).
+- Open: pulling away in third with the clutch slipped a lot still dies (`wheel_clutch`; more torque from idle broke 1st and 4th, letting it live while revs climb did not help). `l14_crossing`: walking out the second way, the car just misses the walker, twice at the same spot. A car hit the standing van from behind at 63 km/h once, on an earlier version. Looking 25 degrees aside, the far side's mirror leaves the picture. The cab is one solid block: things bounce off the gap between the seats. l13_traffic (HOME, PLACE) not run to its end.
+- Not tested: online, a real wheel, a person playing it.
 
 ## List 15, 2026-12-30 (the opening again, 14 points: notes/polish/06_list_15.md)
 - Built by seven helpers, cut off once by a usage limit, joined on `list15` (copy join13).
