@@ -10,12 +10,15 @@ extends RefCounted
 
 const M := TrafficCar.Mind
 const ALL := {
-	# by hand: P1's gate (KnotGate). The truck stands parked in the far lane, the hatch pulled round it, the estate faces him
+	# by hand: P1's gate (KnotGate). The truck stands with its load slipped, the hatch overtook it, the estate faces him;
+		# a van and a pickup wait behind those two
 	"first": [
 		{"narrow": false, "alone": true, "way": "1- 2+ 1+", "cars": [
 			["W", "E", [4, 8], 9, 2, M.PASSIVE, 2, "hatch", 0],
-			["E", "W", null, 12, 2, M.PASSIVE, 6, "estate", 3],
-			["W", "E", null, 10, 3, M.PASSIVE, 0, "truck", 4, "parked"]]},
+			["E", "W", null, 12, 2, M.PASSIVE, 4, "estate", 1],
+			["W", "E", null, 10, 3, M.PASSIVE, 0, "truck", 4, "parked"],
+			["W", "E", [4, 8], 5, 2, M.PASSIVE, 0, "van", 2, "queue"],
+			["E", "W", null, 6, 2, M.PASSIVE, 0, "pickup", 3, "queue"]]},
 	],
 	# by hand: after the station, the same the other way round, but two pulled out: the last one in the row has to go first
 	"second": [

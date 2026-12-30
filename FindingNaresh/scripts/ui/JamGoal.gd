@@ -34,8 +34,9 @@ func _process(delta: float) -> void:
 		visible = false
 		return
 	done = jam.moved > 0 or jam.knotted() < 2
+	var called := jam is KnotGate and (jam as KnotGate).called_t > 1.2      # first he calls, then the goal (List 14, 5)
 	_done_t = _done_t + delta if done else 0.0
-	var on: bool = jam.on and jam._near_t > KnotGate.FIRST_AFTER + 0.8 and player.global_position.distance_to(jam.spot(0.0, 0.0)) < 40.0 and _done_t < 2.5 \
+	var on: bool = jam.on and called and player.global_position.distance_to(jam.spot(0.0, 0.0)) < 40.0 and _done_t < 2.5 \
 		and not player.phone_open and not player.map_open and not player.journal_open
 	_a = move_toward(_a, 1.0 if on else 0.0, delta * 5.0)
 	visible = _a > 0.0
