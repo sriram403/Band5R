@@ -319,7 +319,9 @@ func _to_manual() -> void:
 		w.gate = SHIFTER.duplicate()
 
 
-## The clutch pressed for the first time in the middle of driving.
+## The clutch pressed for the first time in the middle of driving. The foot on the gas comes up as the clutch goes down and
+## back with it, as anybody's does: held at half gas the engine races to the red line in between, and letting the clutch in on
+## that pulls as hard as first can, also with a pedal long in use.
 func _first_press() -> void:
 	await _stand(0)
 	await _put("clutch", 0.0)
@@ -340,7 +342,9 @@ func _first_press() -> void:
 	var step := 0.0
 	var speeds: Array[float] = [_fwd()]
 	for i in 60 * 2:
-		_set_to("clutch", clampf(i / 18.0, 0.0, 1.0) if i < 60 else clampf(1.0 - (i - 60) / 48.0, 0.0, 1.0))
+		var down := clampf(i / 18.0, 0.0, 1.0) if i < 60 else clampf(1.0 - (i - 60) / 48.0, 0.0, 1.0)
+		_set_to("clutch", down)
+		_set_to("gas", 0.5 * (1.0 - down))
 		await pt.get_tree().physics_frame
 		speeds.append(_fwd())
 		step = maxf(step, absf(speeds[-1] - speeds[-2]))
@@ -500,6 +504,10 @@ func _stand(gear: int) -> void:
 	if gear != 0:
 		await _gear(gear)
 	await pt.wait(0.5)
+	for i in 600:                        # revs left from the part before are a head start
+		if g._spin < Gearbox.IDLE + 0.03:
+			break
+		await pt.physics_frames(1)
 
 
 ## Pulled away cleanly, in first, clutch up, still on the gas.

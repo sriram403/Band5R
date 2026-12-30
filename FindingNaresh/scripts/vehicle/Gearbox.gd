@@ -22,8 +22,9 @@ const TOP := {R: 4.5, 1: 5.6, 2: 10.0, 3: 15.0, 4: 22.0}              ## m/s at 
 ## 50-70 hp: the van's drag in the game is higher too, and it must still reach today's speeds.
 const POWER := 64000.0
 const GRIP := 8000.0               ## N: more than this a driven wheel never gets (first gear)
-## revs -> torque, 1 = best: next to nothing near idle, flat in the middle, gone just past the red line
-const TORQUE: Array[Vector2] = [Vector2(0.06, 0.0), Vector2(0.14, 0.10), Vector2(0.20, 0.25), Vector2(0.30, 0.65),
+## revs -> torque, 1 = best: a diesel, half of it just above idle already (with next to nothing there half gas could not
+## get the revs up before a slowly let out clutch bit), flat in the middle, gone just past the red line, nothing below idle
+const TORQUE: Array[Vector2] = [Vector2(0.07, 0.0), Vector2(0.14, 0.50), Vector2(0.24, 0.50), Vector2(0.30, 0.65),
 	Vector2(0.45, 1.0), Vector2(0.75, 1.0), Vector2(1.0, 0.88), Vector2(1.06, 0.0)]
 const IDLE := 0.14
 const LUG := 0.17                  ## revs below which it labours in 2nd and up with the foot down
@@ -634,7 +635,6 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 		if turning - _spin > 0.2 and _c.can_process():       # far too early down: the whole van jerks
 			Sfx.play3d("hit_soft", _c.global_transform * Vector3(0, 0.6, -1.0), -4.0)
 	var pull := 0.0
-	var had := _spin
 	var dt := delta / 4.0
 	for _i in 4:
 		var passed := clampf((_spin - turning) * SLIP_GAIN, -1.0, 1.0) * e * CLUTCH_MAX
@@ -649,9 +649,7 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 	if strains and _spin < DYING:
 		_lug_t += delta
 	elif strains and _spin < LUG and gear > 1 and foot > 0.3:
-		# gaining revs, however slowly, it is over the worst: it knocks, but no engine dies while it picks up
-		if _spin <= had or Plant.on("lug_clock"):
-			_lug_t += delta * LUG_SLOW
+		_lug_t += delta * LUG_SLOW
 	else:
 		_lug_t = maxf(0.0, _lug_t - delta * 2.0)
 	if strains and (gear > 1 or _lug_t > 0.0):
@@ -681,6 +679,8 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 
 
 func _torque(r: float) -> float:
+	if r < 0.30 and Plant.on("weak_idle"):
+		return remap(maxf(r, 0.06), 0.06, 0.30, 0.0, 0.4)
 	for i in range(1, TORQUE.size()):
 		if r < TORQUE[i].x:
 			return remap(maxf(r, TORQUE[0].x), TORQUE[i - 1].x, TORQUE[i].x, TORQUE[i - 1].y, TORQUE[i].y)

@@ -57,7 +57,8 @@ static func board(who: PlayerRig, van: Camper, seat_role: String) -> void:
 		at = clampf(l.distance_to(beside) / 5.0 + 0.08, 0.26, 0.55)
 		m.knots.append([at, beside, true])
 		m.clear_t = at
-	at += 0.36 if round_it else 0.42      # the door needs that long to be out of the way
+	# the door needs that long to be out of the way; right before it, longer: its edge swung past 13 cm from the eyes
+	at += 0.36 if round_it else (0.60 if b.x < SWEEP + 0.45 and not Plant.on("door_brush") else 0.42)
 	m.knots.append([at, m._door_way(), true])
 	at += 0.36
 	m.knots.append([at, m._seat_eye(), true])
