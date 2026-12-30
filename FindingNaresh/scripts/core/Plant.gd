@@ -33,6 +33,7 @@ extends RefCounted
 ##   noise_far     hums nobody can hear are worked out again (mast_fps)
 ##   noise_bursts  every hum fills its whole buffer at once again (mast_fps)
 ##   far_detail_off  every far-off board and rail is drawn again (mast_fps, far_detail)
+##   late_detail_off  the van, the people and the jams throw a shadow for every knob again (l14_fps)
 ##   far_join_off   far places are drawn piece by piece again (far_join)
 ##   fast_one_full  the fast car can't come while home's side track is full (l5_traffic)
 ##   signal_blind   nobody sees the van's indicator (l6_overtake)

@@ -225,12 +225,12 @@ static func _same(p: Array) -> bool:
 
 
 ## A few pieces a frame: is each still where and how it was joined?
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not _todo.is_empty() or not _tasks.is_empty():
 		_join_more()
 	if _squares.is_empty():
 		return
-	for i in CHECKS:
+	for i in clampi(int(CHECKS * 60.0 * dt), 40, CHECKS):      # as many a second at any frame rate: 84 a frame at 143
 		if _at.x >= _squares.size():
 			_at = Vector2i.ZERO
 		var s := _squares[_at.x]
