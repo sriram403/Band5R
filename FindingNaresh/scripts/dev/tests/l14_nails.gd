@@ -23,6 +23,10 @@ func run(t: PlayTest) -> void:
 	for j in tr.jams.duplicate():
 		tr.drop_jam(j)
 	var part := OS.get_environment("L14_PART")      # each part a launch of its own, side by side
+	if part == "long":
+		for go in maxi(1, int(OS.get_environment("L14_ROUNDS"))):
+			await _long()
+		return
 	if part == "leaves":
 		await _leaves()
 		return
@@ -199,6 +203,120 @@ func _scare() -> void:
 	for k in hits:
 		pt.log_line("OVERLAP %s: %s" % [k, hits[k]])
 	pt.check(hits.is_empty(), "nobody behind drives into it (%d)" % hits.size())
+
+
+## Long after the wheel change: the van has left and drives on, the ordinary traffic and a queue from both sides go round
+## the wreck for 3 minutes, trucks among them, and the Lorry comes up from behind on its way to its track, which leaves the
+## lane right there (whole run of 17.31, 2026-12-30: both ways shut for minutes). L14_AT: where the nails lie.
+func _long() -> void:
+	randomize()
+	pt.boot.story.flags["opening_puncture_done"] = true
+	var s0 := float(OS.get_environment("L14_AT")) if OS.get_environment("L14_AT") != "" else [47.0, 60.0, 71.5, 20.0, -40.0].pick_random() as float
+	if a.state == NailAccident.Is.DONE:      # a second round
+		s0 = Roadworks.centre
+		for p in [pt.p1(), pt.p2()]:
+			if p.seat != null:
+				p.exit_vehicle()
+	hits.clear()
+	a.place(s0)
+	var lo := pt.boot.world.get_node("Lorry") as Lorry
+	var at := int(NailStop.at())
+	pt.log_line("long: nails at %.1f (sample %d), the Lorry's track leaves the lane at %.0f m" % [s0, at, float(lo.last - at) * 2.0])
+	var i := Roadworks.AT + int((a._near + 24.0) / 2.0)
+	var f := lane.forward(i)
+	c.repair_all()
+	c.fuel = 40.0
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * 2.0 + Vector3.UP * 0.8)
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	await pt.place_player(pt.p1(), pt._on_ground(Roadworks.p(lane, a._near - 12.0, -11.0)), 0.0)
+	var out: Array[TrafficCar] = []
+	var trucks := 0
+	for big in [true, false]:
+		for e in tr.entries:
+			var k: TrafficCar = e["car"]
+			if k.route != lane or (k.body_half > 2.6) != big or out.size() >= (2 if big else 10):
+				continue
+			out.append(k)
+			trucks += 1 if big else 0
+	out.shuffle()
+	for e in tr.entries:
+		var k: TrafficCar = e["car"]
+		if k.route == lane and not k in out and k.spur == TrafficCar.Spur.NONE:
+			k.put_away(tr.turnings["mill"], 25.0)
+	for k in out.size():
+		var way := 1 if k % 2 == 0 else -1
+		out[k].set_active(true)
+		out[k].enter_lane(float(at - way * (48 + 12 * int(k / 2.0))), way, tr.turnings["home"], tr.turnings["mill"])
+		out[k].speed = 8.0            # a file that rolls up, nobody dropped in at full speed behind another
+	pt.log_line("long: %d in the queue, %d of them big" % [out.size(), trucks])
+	lo.reset()                       # it comes by itself, when the van drives off past its track
+	lo._look_again = 0.0
+	pt.p2().enter_seat(c, c.seat_nodes["passenger"], "passenger")
+	var came := ""
+	var past := {}
+	var stood := {}
+	var said := {}
+	var worst := 0.0
+	var who := ""
+	var ad: PlayTest.AutoDriver = null
+	var t := 0.0
+	var leaves := 2.0 + randf() * 8.0
+	while t < leaves + 180.0 and worst < 45.0:
+		if ad == null and t > leaves:
+			await pt.seat_p1_driver()
+			if not c.engine_on:
+				c.toggle_engine()
+			c.set_parking_brake(false)
+			pt.log_line("long: %.0f s, the van sets off after a look of %.1f s" % [t, await pt.road_clear(8.0)])
+			ad = PlayTest.AutoDriver.new(pt, lane, c)
+			ad.lane = -2.2
+			ad.careful = true
+		for k in 6:
+			await pt.get_tree().physics_frame
+			if ad != null:
+				# briskly past the Lorry's track, then slowly on: never so far that the cars at the nails fall asleep
+				ad.step(35.0 if c.global_position.distance_to(a.global_position) < 450.0 else 18.0 if c.global_position.distance_to(a.global_position) < 900.0 else 0.0)
+		t += 0.1
+		if came == "" and lo.phase != Lorry.Phase.PARKED:
+			came = "at %.0f s from %.0f m after the nails, the van at %.0f m" % [t, NailStop.along(lo), Roadworks.where(lane, c.global_position).x - s0]
+			pt.log_line("long: the Lorry comes " + came)
+		_overlaps(t)
+		for k in TrafficCar._all:
+			var s := NailStop.along(k)
+			if k in out and (s > 30.0 or k.spur != TrafficCar.Spur.NONE) and not past.has(k.name):
+				past[k.name] = snappedf(t, 0.1)
+			var here: bool = k.active and k.visible and k.route == lane and not k.off_road() and absf(s) < 130.0
+			stood[k] = float(stood.get(k, 0.0)) + 0.1 if here and k.speed < 0.3 else 0.0
+			if stood[k] > worst:
+				worst = stood[k]
+				who = k.name
+			if stood[k] > 25.0 and t - float(said.get("t", -99.0)) > 20.0:
+				said["t"] = t
+				_print_all(t, stood)
+				await pt.shot("l14_long_stand")
+	ad.release()
+	if worst >= 45.0:
+		_print_all(t, stood)
+	pt.log_line("LONG past %d of %d, longest stand %.0f s (%s), Lorry %s, passed %s" % [past.size(), out.size(), worst, who, Lorry.Phase.keys()[lo.phase], past])
+	for k in hits:
+		pt.log_line("OVERLAP %s: %s" % [k, hits[k]])
+	pt.check(past.size() == out.size(), "everybody gets past the wreck: %d of %d" % [past.size(), out.size()])
+	pt.check(lo.phase == Lorry.Phase.PARKED or lo.phase == Lorry.Phase.DONE, "the Lorry gets to its track, if it came (%s)" % Lorry.Phase.keys()[lo.phase])
+	pt.check(worst < 45.0, "nobody stands longer than 45 s (%.0f s, %s)" % [worst, who])
+	pt.check(hits.is_empty(), "no two vehicles overlap (%d pairs)" % hits.size())
+
+
+func _print_all(t: float, stood: Dictionary) -> void:
+	var near := TrafficCar._all.filter(func(k: TrafficCar) -> bool: return k.active and k.visible and k.route == lane and absf(NailStop.along(k)) < 130.0)
+	near.sort_custom(func(p: TrafficCar, q: TrafficCar) -> bool: return p.progress < q.progress)
+	pt.log_line("STANDING at %.0f s, turn_way %d gone %d, van v %.1f" % [t, NailStop._turn_way, NailStop._gone, c.linear_velocity.length()])
+	for k: TrafficCar in near:
+		var n := k.nails
+		pt.log_line("   m %.0f lat %.1f %s stood %.0f %s%s | %s | hits4 %s lead %s" % [(k.progress - NailStop.at()) * 2.0, Roadworks.where(lane, k._pos).y, k.name, stood.get(k, 0.0), _say(k),
+			" LORRY %s out %.1f" % [Lorry.Phase.keys()[(k as Lorry).phase], (k as Lorry)._out] if k is Lorry else "",
+			"goes %s asked %.0f stood_t %.0f van_leaves %s line %s beside %s" % [n._goes, n._asked, n._stood_t, n._van_leaves(), n._van_on_line(), n._van_beside(NailStop.along(k))] if n != null and n.wheel and n.plan == NailStop.Plan.ROUND else "-",
+			k._hits(k._probe_pose(4.0), Vector3(k._probe_width(), 1.1, 4.0), false).map(func(q: Node3D) -> String: return q.name), k._lead.name if is_instance_valid(k._lead) else "-"])
 
 
 ## Every pair of vehicles on the whole map, the van and the wreck too: their real boxes, 10 cm of paint allowed.

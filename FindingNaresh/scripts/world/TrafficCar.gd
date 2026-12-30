@@ -128,6 +128,7 @@ var lets_van := false            ## stops for the van, which wants onto the road
 var let_van := false             ## has done so already: once
 var lets_t := 0.0
 var lets_stood := 0.0
+var gave_turn := false            ## has backed off once for the van that turns across his lane (LetTurn)
 var pushes_van := false          ## speeds up so that it can't get in before him
 var flash_t := 0.0               ## s its headlights still flash
 var _flash: Node3D
@@ -706,6 +707,7 @@ func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
 	hurry = false
 	creep = false
 	waiting = false
+	gave_turn = false
 	_drop_plan()
 	_waved = 0
 	_aside_t = 0.0
@@ -1201,7 +1203,8 @@ func _look(left_m: float) -> void:
 			var si := sqrt(1.0 - co * co)
 			var v := van.linear_velocity.dot(f)
 			_consider(van, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (mid - route.point(i)).dot(f),
-				_lat_of(mid, i), VAN_HALF * co + 1.12 * si, 1.12 * co + VAN_HALF * si, v, lerpf(7.0, 2.5, clampf(v / 4.0, 0.0, 1.0)))
+				_lat_of(mid, i), VAN_HALF * co + 1.12 * si, 1.12 * co + VAN_HALF * si, v,
+				LetTurn.room(self, van, lerpf(7.0, 2.5, clampf(v / 4.0, 0.0, 1.0))))
 	for w: Array in DriverMood.people(self):      # the players and Naresh, on foot
 		var p := w[0] as Node3D
 		var i := int(w[1])
@@ -1626,7 +1629,7 @@ func _unjam(delta: float) -> bool:
 			_wants_back = false
 			return false
 		_stand_t += LOOK_EVERY
-		if not told and _stand_t < (0.8 if why == 3 else float(YIELD_OUT[mind]) if why == 1 else float(YIELD_IN[mind])):
+		if not told and _stand_t < (0.8 if why == 3 else float(LetTurn.AFTER[mind]) if why == 4 else float(YIELD_OUT[mind]) if why == 1 else float(YIELD_IN[mind])):
 			return false
 		_wants_back = true
 		_look_back()
@@ -1636,6 +1639,7 @@ func _unjam(delta: float) -> bool:
 		_backed = 0.0
 		_back_stop_t = 0.0
 		_sent = told
+		gave_turn = gave_turn or why == 4
 		_back_least = 3.0 if why == 1 else 7.0 if told else 10.0
 		_waved = 0
 		_way = -1.0
@@ -1679,13 +1683,15 @@ func _stop_backing() -> void:
 
 
 ## 0 no jam (or not its turn), 1 it stands in the wrong lane, 2 somebody stands nose to nose with it in its own,
-## 3 the one in front wants to back up.
+## 3 the one in front wants to back up, 4 the van wants to turn across its lane.
 func _jammed() -> int:
 	if not _pass.is_empty() or _dodge < -1.2:
 		return 1
 	if _lead == null or _lead_gap > 12.0:
 		return 0
 	if _lead is Camper:
+		if _lead_gap < 9.0 and LetTurn.before(self, _lead as Camper):
+			return 4
 		return 2 if _wait_t > 9.0 and (_lead.global_basis.z).dot(_heading) > 0.3 else 0
 	var c := _lead as TrafficCar
 	if c == null or c.wreck != Wreck.NONE or c._backing or c.speed > 0.3:
@@ -1821,6 +1827,8 @@ func _held_up(delta: float) -> void:
 	_try_t -= delta
 	if b is Camper and (b as Camper).indicator == 1 and _told_off() and _wait_t < 10.0:
 		return                       # it waits to go right: not past it on that side
+	if b is Camper and _wait_t < LetTurn.GIVES and LetTurn.before(self, b as Camper):
+		return
 	if _wait_t > 3.0 and speed < 0.1 and _try_t <= 0.0 and not jam_hold:
 		_try_t = 0.7
 		_plan_pass(b)
@@ -1871,6 +1879,8 @@ func _plan_pass(b: Node3D) -> void:
 	for side: float in sides:
 		if absf(side) > most:
 			continue
+		if side < 1.0 and b is Camper and b.global_basis.z.dot(f) < 0.0 and LetTurn.turns(self, b as Camper):
+			continue                 # behind it: never past on the side it turns to
 		if side < 1.0:
 			# nobody coming for as long as it takes; after a while a shorter gap will do, they can brake
 			_over_who = b

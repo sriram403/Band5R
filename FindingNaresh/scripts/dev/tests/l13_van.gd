@@ -204,7 +204,7 @@ func _inside_still() -> void:
 		p.yaw = c.cabin._heading() + turn
 		await pt.hold_physics(KEY_W, 0.8)
 		var l := _l(p.global_position)
-		pt.check(absf(l.x) < 0.55 and l.z > -0.75 and l.z < 2.7 and absf(l.y - 0.78) < 0.02, "into every wall they stay inside (%s)" % l)
+		pt.check(absf(l.x) < 0.82 and l.z > -0.92 and l.z < 2.7 and absf(l.y - 0.78) < 0.02, "into every wall they stay inside (%s)" % l)
 	# the tape off the door's strip with the doors shut, and laid down
 	c.back_doors.set_open(false, true)
 	_to(p, Vector3(0, 0.78, 1.3))

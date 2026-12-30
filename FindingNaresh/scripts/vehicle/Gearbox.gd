@@ -22,8 +22,9 @@ const TOP := {R: 4.5, 1: 5.6, 2: 10.0, 3: 15.0, 4: 22.0}              ## m/s at 
 ## 50-70 hp: the van's drag in the game is higher too, and it must still reach today's speeds.
 const POWER := 64000.0
 const GRIP := 8000.0               ## N: more than this a driven wheel never gets (first gear)
-## revs -> torque, 1 = best: next to nothing near idle, flat in the middle, gone just past the red line
-const TORQUE: Array[Vector2] = [Vector2(0.06, 0.0), Vector2(0.14, 0.10), Vector2(0.20, 0.25), Vector2(0.30, 0.65),
+## revs -> torque, 1 = best: a diesel, half of it just above idle already (with next to nothing there half gas could not
+## get the revs up before a slowly let out clutch bit), flat in the middle, gone just past the red line, nothing below idle
+const TORQUE: Array[Vector2] = [Vector2(0.07, 0.0), Vector2(0.14, 0.50), Vector2(0.24, 0.50), Vector2(0.30, 0.65),
 	Vector2(0.45, 1.0), Vector2(0.75, 1.0), Vector2(1.0, 0.88), Vector2(1.06, 0.0)]
 const IDLE := 0.14
 const LUG := 0.17                  ## revs below which it labours in 2nd and up with the foot down
@@ -678,6 +679,8 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 
 
 func _torque(r: float) -> float:
+	if r < 0.30 and Plant.on("weak_idle"):
+		return remap(maxf(r, 0.06), 0.06, 0.30, 0.0, 0.4)
 	for i in range(1, TORQUE.size()):
 		if r < TORQUE[i].x:
 			return remap(maxf(r, TORQUE[0].x), TORQUE[i - 1].x, TORQUE[i].x, TORQUE[i - 1].y, TORQUE[i].y)

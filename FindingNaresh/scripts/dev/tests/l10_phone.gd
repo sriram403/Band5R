@@ -213,7 +213,7 @@ func _prank(p: PlayerRig, q: PlayerRig) -> void:
 	await pt.shot("l10_phone_van")
 	pt.check(locks.blinks == b0 and locks.rattles == 0 and q.thought_t <= 0.0, "no lamp winks, nothing tells the passenger")
 	await _tap(KEY_P)
-	await _pad_tap(JOY_BUTTON_X)
+	await _pad_tap(JOY_BUTTON_Y)
 	pt.check(q.seat != null and locks.rattles == 1 and q.thought.contains("locked") and q.thought_t > 0.0, "the passenger pulls the handle: it rattles, they stay in ('%s')" % q.thought)
 	await pt.shot("l10_locked_in")
 	q._press_cab("get_out")
@@ -227,7 +227,7 @@ func _prank(p: PlayerRig, q: PlayerRig) -> void:
 	pt.check(not locks.locked["passenger"] and locks.blinks > b0, "their own phone unlocks it, the lamps wink (%d)" % (locks.blinks - b0))
 	await _pad_tap(JOY_BUTTON_B)
 	await _pad_tap(JOY_BUTTON_B)
-	await _pad_tap(JOY_BUTTON_X)
+	await _pad_tap(JOY_BUTTON_Y)
 	pt.check(q.seat == null, "and out they go")
 	# locked out: every pull rattles, nothing opens it but the phone
 	locks.set_lock("passenger", true)
@@ -237,7 +237,7 @@ func _prank(p: PlayerRig, q: PlayerRig) -> void:
 	await pt.physics_frames(3)
 	pt.check(q.prompt_text.contains("Sit in"), "outside nothing shows that it is locked ('%s')" % q.prompt_text)
 	for i in 6:
-		await _pad_tap(JOY_BUTTON_X)
+		await _pad_tap(JOY_BUTTON_Y)
 	pt.check(q.seat == null and locks.locked["passenger"] and q.prompt_text.contains("locked") and q.thought_t <= 0.0, "six pulls from outside do not open it ('%s')" % q.prompt_text)
 	await pt.shot("l10_locked_out")
 	# locked in: a forced exit is never stopped, saved and loaded, five pulls pop the button

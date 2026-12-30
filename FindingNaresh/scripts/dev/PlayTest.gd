@@ -19236,6 +19236,49 @@ func enter_door(p: PlayerRig, role: String) -> void:
 		await wait(1.0)
 
 
+## The way from where the van stands up P2's drive: down the lane, a turning arc (tangent 9 m each side of the corner, about
+## the van's full lock) into the drive, then straight up the middle of it.
+func p2_drive_path() -> Dictionary:
+	var c := camper()
+	var house := boot.world.get_node("P2Home") as HouseInterior
+	var lane: Route = boot.builder.network.road("home_lane")
+	# the same two ends LevelPlaces._p2_home builds the drive between
+	var turn_i := int(lane.nearest(house.global_position.x, house.global_position.z)["index"])
+	var bottom := lane.point(turn_i) + Vector3.UP * 0.1
+	var top := house.to_global(Vector3(0, 0.1, 4.8)).lerp(bottom, 0.25)  # stop short of the front door
+	var tangent := 9.0
+	var arc_in_i := turn_i - int(tangent / Route.SAMPLE_SPACING)
+	var arc_in := lane.point(arc_in_i)
+	var arc_out := bottom.lerp(top, tangent / bottom.distance_to(top))
+	var pts := PackedVector3Array()
+	var cur_i := int(lane.nearest(c.global_position.x, c.global_position.z)["index"])
+	for i in range(cur_i, arc_in_i, 2):
+		# on the left like everybody, there is traffic now; to the middle for the turn
+		pts.append(lane.point(i) - lane.right(i) * 2.0 * clampf(float(arc_in_i - i) / 4.0, 0.0, 1.0))   # waiting in the middle it stood nose to nose with one turning too
+	for k in 12:
+		var s := float(k + 1) / 12.0
+		pts.append(arc_in.lerp(bottom, s).lerp(bottom.lerp(arc_out, s), s))
+	for k in 12:
+		pts.append(arc_out.lerp(top, float(k + 1) / 12.0))
+	return {"path": Route.from_points(pts, false), "bottom": bottom, "top": top, "turn_i": turn_i, "arc_in_i": arc_in_i}
+
+
+## As a person: looks before pulling out, and lets the oncoming ones by before turning across their lane (2026-12-30: in
+## one of three runs the van was hit side on in the turn, it had driven right in front of a fast one). Returns the s driven.
+func turn_up_p2_drive(up: Dictionary) -> float:
+	var c := camper()
+	var path: Route = up["path"]
+	var top: Vector3 = up["top"]
+	await road_clear(25.0)
+	var to_turn := await drive_until(path, maxi(1, path.point_count() - 27), func(): return false, 120.0, 12.0, 0.0, 2)
+	if to_turn > 0.0:
+		log_line("before P2's drive: let the oncoming ones by for %.1f s" % await road_clear(30.0, 45.0))
+	if c.parking_brake:
+		c.set_parking_brake(false)
+	return to_turn + await drive_until(path, path.point_count() - 4, func():
+		return c.global_position.distance_to(top) < 4.5, 120.0, 12.0, 0.0, 2)
+
+
 ## The whole opening played through in the real world with the real controls:
 ## P2's house jobs, P1's drive through town, filling and pouring a can, the
 ## roadworks puncture and full wheel swap, the drive up P2's steep drive,
@@ -19391,41 +19434,10 @@ func t_opening_full() -> void:
 
 	# --- P2's steep drive ---
 	await enter_door(p1(), "driver")
-	# the same two ends LevelPlaces._p2_home builds the drive between
-	var turn_i := int(lane.nearest(house.global_position.x, house.global_position.z)["index"])
-	var bottom := lane.point(turn_i) + Vector3.UP * 0.1
-	var top := house.to_global(Vector3(0, 0.1, 4.8))
-	top = top.lerp(bottom, 0.25)  # stop short of the front door
-	# down the lane, a turning arc (tangent 9 m each side of the corner, about
-	# the van's full lock) into the drive, then straight up the middle of it
-	var tangent := 9.0
-	var up_drive := top - bottom
-	up_drive.y = 0.0
-	up_drive = up_drive.normalized()
-	var arc_in_i := turn_i - int(tangent / Route.SAMPLE_SPACING)
-	var arc_in := lane.point(arc_in_i)
-	var arc_out := bottom.lerp(top, tangent / bottom.distance_to(top))
-	var pts := PackedVector3Array()
-	var cur_i := int(lane.nearest(c.global_position.x, c.global_position.z)["index"])
-	for i in range(cur_i, arc_in_i, 2):
-		# on the left like everybody, there is traffic now; to the middle for the turn
-		pts.append(lane.point(i) - lane.right(i) * 2.0 * clampf(float(arc_in_i - i) / 4.0, 0.0, 1.0))   # waiting in the middle it stood nose to nose with one turning too
-	for k in 12:
-		var s := float(k + 1) / 12.0
-		pts.append(arc_in.lerp(bottom, s).lerp(bottom.lerp(arc_out, s), s))
-	for k in 12:
-		pts.append(arc_out.lerp(top, float(k + 1) / 12.0))
-	var drive_path := Route.from_points(pts, false)
-	# as a person: looks before pulling out, and lets the oncoming ones by before turning across their lane (2026-12-30: in
-	# one of three runs the van was hit side on in the turn, it had driven right in front of a fast one)
-	await road_clear(25.0)
-	var to_turn := await drive_until(drive_path, maxi(1, drive_path.point_count() - 27), func(): return false, 120.0, 12.0, 0.0, 2)
-	if to_turn > 0.0:
-		log_line("before P2's drive: let the oncoming ones by for %.1f s" % await road_clear(30.0, 45.0))
-	if c.parking_brake:
-		c.set_parking_brake(false)
-	var to_p2 := to_turn + await drive_until(drive_path, drive_path.point_count() - 4, func():
-		return c.global_position.distance_to(top) < 4.5, 120.0, 12.0, 0.0, 2)
+	var up := p2_drive_path()
+	var bottom: Vector3 = up["bottom"]
+	var top: Vector3 = up["top"]
+	var to_p2 := await turn_up_p2_drive(up)
 	drive_s += to_p2
 	log_line("OPENING drive up: van %.1f m from the top of the drive, %.1f m from the house, grade under the van %.0f%%" % [
 		c.global_position.distance_to(top), Vector2(c.global_position.x - house.global_position.x,
@@ -20979,7 +20991,8 @@ class AutoDriver:
 	func steer_only() -> void:
 		_track()
 		var v := van.linear_velocity.length()
-		var look := int(look_min + v * look_gain)
+		var round_bends := careful and not Plant.on("driver_cuts")
+		var look := int(look_min + v * (minf(look_gain, 0.3) if round_bends else look_gain))
 		var target := route.point(idx + look) + route.right(idx + look) * lane
 		var local := van.global_transform.affine_inverse() * target
 		var ang := atan2(local.x, -local.z)
@@ -20988,6 +21001,11 @@ class AutoDriver:
 			want = 1
 		elif ang < -0.05:
 			want = -1
+		if round_bends:
+			# the wheels turned as far as the arc to that point needs: pointing the nose at it cut the bends, up to 3 m over
+			# the middle at 60 km/h (every whole run was hit head-on there, 2026-12-30)
+			var turn := atan(2.0 * Camper.WHEELBASE * 2.0 * local.x / maxf(local.x * local.x + local.z * local.z, 9.0))
+			want = 0 if absf(turn - van._steer) < 0.012 else 1 if turn > van._steer else -1
 		if want != _last_steer:
 			steer_switches += 1
 			_last_steer = want

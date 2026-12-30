@@ -13,7 +13,7 @@ import uuid
 
 def spectator(args, name):
     """Only rendered playtests publish pictures. No game input crosses desktops."""
-    if "--nodraw" in args or not any(a.startswith("--playtest") for a in args):
+    if os.environ.get("FN_VIEW", "0") == "0" or "--nodraw" in args or not any(a.startswith("--playtest") for a in args):
         return
     script = Path(__file__).resolve().with_name("spectator.ps1")
     folder = script.parent.parent / "appdata" / "spectator" / name
