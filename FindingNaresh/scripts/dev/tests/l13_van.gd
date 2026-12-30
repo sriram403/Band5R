@@ -52,8 +52,9 @@ func _home() -> void:
 	p.pick_up(can)
 	await _look(p, Vector3(0, 1.4, 2.3))
 	await pt.wait(0.4)
-	pt.check(p.held == can and p.prompt_text.contains("Step into the van"), "with the can at the opening: '%s'" % p.prompt_text)
-	await pt.tap(KEY_E)
+	# List 14, 27 (the user): Space alone jumps in, there is no button at the opening any more
+	pt.check(p.held == can and c.can_jump_in(p) and not p.prompt_text.contains("Step into the van"), "with the can at the opening: '%s'" % p.prompt_text)
+	c.jump_in(p)
 	await pt.wait(0.8)
 	pt.check(p.inside == c.cabin and p.held == can and _l(can.global_position).y > 0.75, "they step in with the can in the hand")
 	await pt.shot("l13_van_home_carry")
@@ -107,7 +108,7 @@ func _doors() -> void:
 	await pt.wait(1.0)
 	pt.check(c.back_doors.u == 1.0, "E opens them")
 	await _behind(0.0, 4.6, Vector3(0.0, 1.5, 2.4))
-	pt.check(p.prompt_text.contains("Step into the van"), "in the opening: '%s'" % p.prompt_text)
+	pt.check(c.can_jump_in(p) and not p.prompt_text.contains("Step into the van"), "in the opening, no button (List 14, 27): '%s'" % p.prompt_text)
 	await pt.shot("l13_van_open")
 	# with something in the hands
 	var tape := TAPE.new()

@@ -14,27 +14,37 @@ const FALLEN := "FloorPlace"
 var c: Camper
 var riders := {}                 ## PlayerRig -> {at, last, heading, set, eye, hand, item}
 var back_way: Area3D             ## between the seats, for whoever sits in one
-var _step_in: Area3D
-var _lying: Array = []           ## [slot, area] of things put down in here
+var places: VanPlaces
+var _lying: Array = []           ## [slot, area, where its foot stands, turned by] of things put down in here
+
+## The two chairs in the back, side by side against the right wall, facing the table (List 14, 28). Hips 0.14 below, as the
+## seats. Naresh sits in the one that is free (`Camper.bench`).
+const CHAIRS: Array[Vector3] = [Vector3(0.80, 1.44, 0.84), Vector3(0.80, 1.44, 1.52)]
+const CHAIR_YAW := PI * 0.5
+const CHAIR_LOOK := 2.0          ## rad to each side
 
 
 func setup(van: Camper) -> void:
 	c = van
 	name = "Cabin"
 	process_physics_priority = -10      # before the players: put in here by a load, they are taken up before the hull pushes them out
-	_step_in = Build.interact_area(Vector3(0.82, 1.6, 0.12), Vector3(0, 1.62, 2.30), "Step into the van", step_in, "BackStepIn")
-	_step_in.collision_layer = 0
-	_step_in.set_meta("held_blocked_fn", func(_p, item) -> String:
-		return "Too big to climb in with: it goes in from out here" if item.two_handed else "")
-	_step_in.set_meta("held_prompt_fn", func(_p, _i) -> String: return "Step into the van")
-	_step_in.set_meta("held_action", func(p, _i, _dt: float, first: bool):
-		if first:
-			step_in(p))
-	c._body_root.add_child(_step_in)
+	places = VanPlaces.new()
+	places.setup(self)
+	for i in CHAIRS.size():
+		var ch := Build.interact_area(Vector3(0.56, 0.62, 0.58), CHAIRS[i] + Vector3(0.0, 0.12, 0), "", func(p): sit(p, i), "Chair%d" % i)
+		ch.collision_layer = INNER
+		ch.set_meta("act", "enter")
+		ch.set_meta("prompt_fn", func(p) -> String: return "Stand up" if riders.has(p) and riders[p].chair == i else "Sit down")
+		ch.set_meta("blocked_fn", func(p) -> String:
+			var by := sitter(i)
+			return "" if by == null or by == p else "Somebody sits there")
+		ch.set_meta("held_blocked_fn", func(_p, _i) -> String: return "Put it down first, then sit")
+		c._body_root.add_child(ch)
 	for role: String in ["driver", "passenger"]:
 		var s := -1.0 if role == "driver" else 1.0
 		var a := Build.interact_area(Vector3(0.60, 1.0, 0.16), Vector3(s * 0.62, 1.66, -1.10), "", func(p): to_seat(p, role), "ToSeat_" + role)
 		a.collision_layer = INNER
+		a.set_meta("act", "enter")
 		var free := func() -> bool: return (c.driver if role == "driver" else c.passenger) == null
 		var words := "Climb into the %s seat" % ("driver's" if role == "driver" else "passenger")
 		a.set_meta("prompt_fn", func(_p) -> String: return words)
@@ -42,10 +52,85 @@ func setup(van: Camper) -> void:
 		a.set_meta("held_blocked_fn", func(_p, _i) -> String: return "Put it away first, then climb over" if free.call() else "Somebody sits there")
 		c._body_root.add_child(a)
 	back_way = Build.interact_area(Vector3(0.55, 0.95, 0.25), Vector3(0, 1.75, -1.50), "Climb into the back", from_seat, "BackWay")
+	back_way.set_meta("act", "enter")
 	c._body_root.add_child(back_way)
 
 
 # --- in and out ---------------------------------------------------------------------
+
+## At the open back, near enough to jump in, looking that way (Space, List 14, 27).
+func can_jump_in(p: PlayerRig) -> bool:
+	if p.seat != null or p.inside != null or p.bench != null or p.ladder != null or p.knocked_t > 0.0 or p.swimming or c.back_doors.u < 0.6:
+		return false
+	if p.held != null and p.held.two_handed:
+		return false
+	var l := c._body_root.global_transform.affine_inverse() * p.global_position
+	var ahead := Basis(Vector3.UP, p.yaw - _heading()) * Vector3(0, 0, -1)
+	return absf(l.x) < 0.95 and l.z > 2.7 and l.z < 4.7 and l.y > -0.9 and l.y < 1.6 and ahead.z < -0.5 \
+		and c.linear_velocity.length() < PlayerRig.EXIT_MAX_SPEED
+
+
+func jump_in(p: PlayerRig) -> bool:
+	if not can_jump_in(p):
+		return false
+	step_in(p)
+	c.apply_impulse(Vector3.DOWN * 500.0, c.global_basis.z * 2.6)      # the van dips as they land
+	return true
+
+
+## Who has chair `i`: a player or Naresh, or null.
+func sitter(i: int) -> Node:
+	for p in riders:
+		if riders[p].chair == i:
+			return p
+	return c.bench_by if c.bench_by != null and c.bench.position.distance_to(CHAIRS[i]) < 0.1 else null
+
+
+func sit(p: PlayerRig, i: int) -> void:
+	var r: Dictionary = riders.get(p, {})
+	if r.is_empty():
+		return
+	if r.chair == i:
+		stand(p)
+		return
+	if p.held != null or sitter(i) != null or r.stood == Engine.get_physics_frames():
+		return
+	if r.chair >= 0:
+		stand(p)
+	var eye_at: Vector3 = (r.at as Vector3) + Vector3.UP * p.eye_height + (r.eye as Vector3)
+	r.chair = i
+	r.at = CHAIRS[i]
+	r.last = r.at
+	r.sat = Engine.get_physics_frames()
+	p.eye_height = PlayerRig.SEATED_EYE
+	r.eye = eye_at - (r.at as Vector3) - Vector3.UP * p.eye_height
+	r.was = r.eye
+	p.crouching = false
+	p._plan_vel = Vector2.ZERO
+	p.bob_offset = Vector3.ZERO
+	p._set_seated_pose(true)
+	_put(p, r)
+	p.reset_physics_interpolation()
+	Sfx.play3d("hit_soft", p.global_position, -10.0)
+
+
+func stand(p: PlayerRig) -> void:
+	var r: Dictionary = riders.get(p, {})
+	if r.is_empty() or r.chair < 0:
+		return
+	var eye_at: Vector3 = (r.at as Vector3) + Vector3.UP * p.eye_height
+	r.at = Vector3(0.10, FLOOR_Y, CHAIRS[r.chair].z)
+	r.last = r.at
+	r.chair = -1
+	r.stood = Engine.get_physics_frames()
+	p._set_seated_pose(false)
+	p.eye_height = PlayerRig.STAND_HEIGHT - 0.16
+	r.eye = eye_at - (r.at as Vector3) - Vector3.UP * p.eye_height
+	r.was = r.eye
+	_put(p, r)
+	p.reset_physics_interpolation()
+	Sfx.play3d("step_wood", p.global_position, -8.0)
+
 
 func step_in(p: PlayerRig) -> void:
 	if p.seat == null and p.inside == null and (p.held == null or not p.held.two_handed):
@@ -82,7 +167,7 @@ func enter(p: PlayerRig, at: Vector3, from := Vector3.INF) -> void:
 	hand.name = "RiderHand%d" % p.index
 	c._body_root.add_child(hand)
 	riders[p] = {"at": at, "last": at, "heading": _heading(), "set": Vector3.INF, "eye": (eye - at - Vector3.UP * p.eye_height).limit_length(1.6),
-		"was": Vector3.ZERO, "hand": hand, "item": null}
+		"was": Vector3.ZERO, "hand": hand, "item": null, "chair": -1, "sat": -1, "stood": -1}
 	riders[p].was = riders[p].eye
 	p.inside = self
 	(p.get_node("Collider") as CollisionShape3D).disabled = true
@@ -98,6 +183,8 @@ func enter(p: PlayerRig, at: Vector3, from := Vector3.INF) -> void:
 func leave(p: PlayerRig) -> void:
 	var r: Dictionary = riders.get(p, {})
 	riders.erase(p)
+	if not r.is_empty() and r.chair >= 0:
+		p._set_seated_pose(false)
 	p.inside = null
 	(p.get_node("Collider") as CollisionShape3D).disabled = false
 	p.ray.collision_mask = 1 | 4 | 8 | Carryable.LAYER
@@ -144,6 +231,9 @@ func walk(p: PlayerRig, delta: float) -> void:
 	var turned := wrapf(_heading() - float(r.heading), -PI, PI)
 	r.heading = _heading()
 	p.yaw = wrapf(p.yaw + turned, -PI, PI)
+	if r.chair >= 0:
+		_sitting(p, r, delta)
+		return
 	p.crouching = p.dev.held("crouch")
 	p._pose_avatar(delta)
 	p.eye_height = lerpf(p.eye_height, (PlayerRig.CROUCH_HEIGHT if p.crouching else PlayerRig.STAND_HEIGHT) - 0.16, 1.0 - pow(0.001, delta))
@@ -183,13 +273,32 @@ func walk(p: PlayerRig, delta: float) -> void:
 		p.toggle_flashlight()
 
 
+## In a chair: they look about; F or a step gets them up.
+func _sitting(p: PlayerRig, r: Dictionary, delta: float) -> void:
+	r.last = r.at
+	r.was = r.eye
+	r.eye = (r.eye as Vector3) * exp(-EASE * delta)
+	p.cam_roll = lerpf(p.cam_roll, 0.0, 0.12)
+	var free: bool = not p.map_open and not p.phone_open and not p.plan_open and not p.journal_open and r.sat != Engine.get_physics_frames()
+	if free and (p.dev.just_pressed("enter") or p.movement_input().length() > 0.6 or p.dev.just_pressed("jump")):
+		stand(p)
+		return
+	p.yaw = float(r.heading) + CHAIR_YAW + clampf(wrapf(p.yaw - float(r.heading) - CHAIR_YAW, -PI, PI), -CHAIR_LOOK, CHAIR_LOOK)
+	_put(p, r)
+	p.body.look(p.pitch, wrapf(p.yaw - float(r.heading) - CHAIR_YAW, -PI, PI))
+	if p.dev.just_pressed("flashlight"):
+		p.toggle_flashlight()
+
+
 func _put(p: PlayerRig, r: Dictionary) -> void:
 	var body := c._body_root.global_transform.orthonormalized()
-	p.global_transform = body * Transform3D(Basis(Vector3.UP, p.yaw - float(r.heading)), r.at)
+	var turned := p.yaw - float(r.heading)
+	var facing: float = CHAIR_YAW if r.chair >= 0 else turned
+	p.global_transform = body * Transform3D(Basis(Vector3.UP, facing), r.at)
 	r.set = p.global_position
 	p.velocity = c.linear_velocity
 	p.head.position = Vector3(0, p.eye_height, 0)
-	p.head.rotation = Vector3(p.pitch, 0, 0)
+	p.head.rotation = Vector3(p.pitch, turned - facing, 0)
 	p.ray.force_raycast_update()
 	var it: Variant = r.item
 	if is_instance_valid(it) and p.held == it and it.get_parent() == r.hand:
@@ -226,7 +335,9 @@ static func _nearest(at: Vector3) -> Vector3:
 
 func _physics_process(_delta: float) -> void:
 	var opened: bool = c.back_doors.u > 0.6
-	_step_in.collision_layer = 4 if opened else 0
+	places.reach(opened)
+	if c.bench_by == null:           # Naresh gets the chair nobody sits in
+		c.bench.position = CHAIRS[0] if sitter(1) != null else CHAIRS[1]
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
 		if p == null or p.dev == null or p.net_predict:
@@ -245,6 +356,7 @@ func _physics_process(_delta: float) -> void:
 			_lying.erase(e)
 			(e[0] as Node).queue_free()
 			(e[1] as Node).queue_free()
+			places.settle()
 
 
 # --- things in the hand and on the floor -----------------------------------------------
@@ -290,13 +402,22 @@ func _let_go(p: PlayerRig) -> void:
 		lay(it, _nearest((r.at as Vector3) + ahead))
 
 
+## On the floor near `at`, beside what lies there.
 func lay(it: Carryable, at: Vector3) -> void:
+	at.y = FLOOR_Y
+	var free := places.near(it, at, 0.0)
+	lay_at(it, free.get("at", at), free.get("yaw", 0.0))
+
+
+## Its foot stands at `at` (body frame).
+func lay_at(it: Carryable, at: Vector3, yaw: float) -> void:
 	var slot := Node3D.new()
 	slot.name = FALLEN
-	slot.position = Vector3(at.x, FLOOR_Y + (0.11 if it.kind == "brake_kit" else 0.44 if it is SpareWheel else 0.02), at.z)
 	c._body_root.add_child(slot, true)
 	it.stow(slot)
-	var a := Build.interact_area(Vector3(0.42, 0.45, 0.42), Vector3(at.x, FLOOR_Y + 0.22, at.z), "", func(p): c._take_from(p, slot), "FloorThing")
+	var size := VanPlaces.size_of(it, yaw).size
+	var a := Build.interact_area(Vector3(maxf(size.x, 0.16), maxf(size.y, 0.10), maxf(size.z, 0.16)), Vector3.ZERO, "", func(p): c._take_from(p, slot), "FloorThing")
+	places.wire(a)
 	a.collision_layer = 4 | INNER
 	a.set_meta("prompt_fn", func(_p) -> String:
 		var on := c.stowed_item(slot)
@@ -305,14 +426,27 @@ func lay(it: Carryable, at: Vector3) -> void:
 	for n in get_tree().get_nodes_in_group("player"):
 		if (n as PlayerRig).seat != null:
 			(n as PlayerRig).ray.add_exception(a)
-	_lying.append([slot, a])
+	var e := [slot, a, at, yaw]
+	_lying.append(e)
+	move(e, at)
 
 
-## For a save: "floor:x:z" of a thing lying in here.
+func move(e: Array, at: Vector3) -> void:
+	e[2] = at
+	var it := c.stowed_item(e[0])
+	var own := VanPlaces.size_of(it, e[3])
+	var mid := own.get_center()
+	(e[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, e[3]), at - Vector3(mid.x, own.position.y - 0.003, mid.z))
+	(e[1] as Node3D).position = at + Vector3.UP * maxf(own.size.y, 0.10) * 0.5
+	it.reset_physics_interpolation()
+
+
+## For a save: "floor:x:z:y:turned" of a thing put down in here (before List 14 only x and z).
 func place_of(it: Carryable) -> String:
 	for e: Array in _lying:
 		if it.stowed_in == e[0]:
-			return "floor:%.2f:%.2f" % [(e[0] as Node3D).position.x, (e[0] as Node3D).position.z]
+			var at: Vector3 = e[2]
+			return "floor:%.3f:%.3f:%.3f:%.3f" % [at.x, at.z, at.y, e[3]]
 	for p in riders:
 		if riders[p].item == it and it.stowed_in == null and p.held == it:
 			return "floor:%.2f:%.2f" % [riders[p].at.x, riders[p].at.z]
@@ -321,4 +455,7 @@ func place_of(it: Carryable) -> String:
 
 func put(it: Carryable, where: String) -> void:
 	var w := where.split(":")
+	if w.size() > 4:
+		lay_at(it, Vector3(float(w[1]), float(w[3]), float(w[2])), float(w[4]))
+		return
 	lay(it, _nearest(Vector3(float(w[1]), FLOOR_Y, float(w[2]))))
