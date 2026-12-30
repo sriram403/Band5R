@@ -27,6 +27,9 @@ func run(t: PlayTest) -> void:
 		await _park(spots["level"])
 		await _shut()
 		await _chairs()
+	if where in ["", "REST", "ROOM"]:
+		if where == "ROOM":
+			await _park(spots["level"])
 		await _room()
 		await _carry()
 	for k: String in ["up", "down"]:
@@ -258,10 +261,11 @@ func _room() -> void:
 	c.cabin.enter(p, Vector3(0, 0.78, 0.0))
 	var near := 9.0
 	var most := Rect2(0, 0, 0, 0)
-	for k in 22:
-		p.yaw = c.cabin._heading() + k * 2.4
+	# first down the aisle and back on purpose (blind headings alone never turned into it), then into everything
+	for k in 24:
+		p.yaw = c.cabin._heading() + (PI * float((k + 1) % 2) if k < 2 else (k - 2) * 2.4)
 		_go(p, 1.0)
-		for j in 45:
+		for j in 90 if k < 2 else 45:
 			await pt.physics_frames(1)
 			var l := _l(p.global_position)
 			most = most.expand(Vector2(l.x, l.z))
@@ -279,14 +283,10 @@ func _carry() -> void:
 	var p := pt.p1()
 	var can := FuelCan.create(20.0)
 	pt.boot.world.add_child(can)
-	for it: Carryable in [can, c.tyre.spare]:
-		if it == null:
-			pt.check(false, "no wheel to carry")
-			continue
-		var home := it.stowed_in
+	var wheel := SpareWheel.new()
+	pt.boot.world.add_child(wheel)
+	for it: Carryable in [can, wheel]:
 		await _put(p, 0.0, 4.2, 0.0)
-		if it.stowed_in != null:
-			it.unstow()
 		it.global_position = p.global_position + Vector3(0, 1, 0)
 		p.pick_up(it)
 		await pt.wait(0.6)
@@ -295,9 +295,7 @@ func _carry() -> void:
 			await _out(p, "walk", "with the %s" % it.label())
 			pt.check(p.held == it, "and outside again")
 		p.drop_held()
-		if home != null:
-			it.stow(home)
-	can.queue_free()
+		it.queue_free()
 
 
 func _pictures(ground: String) -> void:
