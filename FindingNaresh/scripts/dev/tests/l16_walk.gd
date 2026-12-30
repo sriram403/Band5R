@@ -258,10 +258,11 @@ func _room() -> void:
 	c.cabin.enter(p, Vector3(0, 0.78, 0.0))
 	var near := 9.0
 	var most := Rect2(0, 0, 0, 0)
-	for k in 22:
-		p.yaw = c.cabin._heading() + k * 2.4
+	# first down the aisle and back on purpose (blind headings alone never turned into it), then into everything
+	for k in 24:
+		p.yaw = c.cabin._heading() + (PI * float((k + 1) % 2) if k < 2 else (k - 2) * 2.4)
 		_go(p, 1.0)
-		for j in 45:
+		for j in 90 if k < 2 else 45:
 			await pt.physics_frames(1)
 			var l := _l(p.global_position)
 			most = most.expand(Vector2(l.x, l.z))
