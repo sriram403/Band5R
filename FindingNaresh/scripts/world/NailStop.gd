@@ -224,6 +224,8 @@ func _round_van(s: float) -> void:
 func _may_go(delta: float) -> bool:
 	if _goes:
 		return true
+	if _van_on_line():
+		return false
 	_asked += delta
 	var theirs := false              # somebody opposite could go now
 	var called := false              # and a player waves them on
@@ -245,6 +247,17 @@ func _may_go(delta: float) -> bool:
 	_turn_way = way
 	_goes = true
 	return true
+
+
+## The van stands on the very strip they go round by: they wait well before it, so that it can pull out. A truck drove up
+## to its nose and the two stood there (2026-12-30, opening_full).
+func _van_on_line() -> bool:
+	var van := car.get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or van.linear_velocity.length() > 6.0 or Plant.on("nails_nose"):
+		return false
+	var w := Roadworks.where(car.route, van.global_position)
+	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
+	return m > along(car) and m < _pts[3].x + 12.0 and absf(-w.y * float(way) - _side) < 1.4 + car.half_width
 
 
 ## A player's hand: past the wreck now, before the other side, or stay there.

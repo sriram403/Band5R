@@ -1,3 +1,8 @@
+# LIVE STATUS Dec 30, 14.35 IST. Lists 13 and 14 (the opening, New game until both drive off from P2's house) are built on branch `list13`, copy `join13` next to main. Local, NOT in main, NOT pushed (ask).
+The user plays it from join13/Play.bat and says what to change. What was built, what the tests found, what could break: "List 14" and "List 13" in notes/CHANGE_LEDGER.md; the user's own words: notes/polish/05_list_14.md.
+Not built, waiting for their word: the cave, P2 learns the tyre change, the mountain road in manual, P2's house further up. Not tested: online, a person playing it, the real wheel.
+NEXT: their play, their changes; then their yes for main (ask about tools/regression.sh: it runs older areas too, and they want only the opening), then their yes for a push.
+
 # LIVE STATUS Dec 28, 14.55 IST. Pull request #9 (List 12 and the racing wheel, Adithiya) is merged into main and pushed with the user's yes. New rule: before anything goes into main, `tools/regression.sh <branch>`.
 Names: puzzle 1 on the road = the windmill, puzzle 2 = the coolant (the place is still called the water works). The user, Dec 28.
 SCOPE (the user, Dec 28, 15.33): only the opening, New game until both drive off from P2's house; fun for both all the way. No puzzles after it. New ideas are discussed and settled with the user first (papers: appdata/ideas13), then built. List 13 is being built by seven helpers in their own copies; traffic jam, P2's snow place and P1's wheel are held back until the ideas are settled.

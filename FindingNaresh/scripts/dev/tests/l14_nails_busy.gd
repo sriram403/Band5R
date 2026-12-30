@@ -1,0 +1,53 @@
+extends "res://scripts/dev/tests/l13_nails.gd"
+## The nails come although others are on the road (2026-12-30: in two of four whole drives a car was in between and the
+## truck went by with its load on). Six drives, each time one car before the van in its lane and one coming before the truck.
+
+
+func run(t: PlayTest) -> void:
+	pt = t
+	c = pt.camper()
+	await pt.fresh_hands()
+	a = pt.boot.world.get_node("RoadworksNails")
+	lane = a.lane
+	(pt.get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	var tr: Traffic = pt.boot.builder.traffic
+	for j in tr.jams.duplicate():
+		tr.drop_jam(j)
+	pt.boot.story.flags["opening_puncture_armed"] = true
+	var cars: Array[TrafficCar] = []
+	for e in tr.entries:
+		var k: TrafficCar = e["car"]
+		if k.route == lane and k.body_half < 2.6 and cars.size() < 2:
+			cars.append(k)
+	var came := 0
+	var said := []
+	for go in 6:
+		a.clear()
+		var kmh: float = [50.0, 40.0, 60.0][go % 3]
+		if OS.get_environment("L14_KMH") != "":
+			kmh = float(OS.get_environment("L14_KMH"))
+		var ad := await _set_off(-330.0, kmh)
+		cars[0].set_active(true)
+		cars[0].enter_lane(Roadworks.AT + (-330.0 + 28.0 + 8.0 * float(go % 3)) / 2.0, 1, tr.turnings["home"], tr.turnings["mill"])
+		cars[0].speed = kmh / 3.6
+		cars[0].cruise = kmh / 3.6
+		var sent := false
+		var t0 := 0.0
+		while t0 < 60.0 and not c.tyre_flat and _s() < 230.0:
+			await pt.get_tree().physics_frame
+			t0 += 1.0 / 60.0
+			ad.step(kmh)
+			if a.state == NailAccident.Is.COMING and not sent:
+				sent = true
+				var there := (a.truck.progress - Roadworks.AT) * Route.SAMPLE_SPACING
+				cars[1].set_active(true)
+				cars[1].enter_lane(Roadworks.AT + (there - 30.0) / 2.0, -1, tr.turnings["mill"], tr.turnings["home"])
+				cars[1].speed = NailAccident.PACE
+				cars[1].cruise = NailAccident.PACE
+		ad.release()
+		came += 1 if c.tyre_flat else 0
+		said.append("%.0f km/h: %s at %.0f m" % [kmh, "flat" if c.tyre_flat else "NOTHING", _s()])
+	pt.log_line("%s" % [said])
+	pt.check(came == 6, "the nails come with others on the road: %d of 6" % came)
+	a.clear()
+	c.repair_all()

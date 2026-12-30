@@ -39,6 +39,7 @@ var _bank: Node3D
 var _why := ""                   ## what was in the way, for the log
 var _past: Array[NailTruck] = []
 var _over := false               ## the van is among the nails
+var _hurried := {}               ## car -> its own pace, while it makes room
 
 
 func _ready() -> void:
@@ -87,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		if state == Is.COMING:
 			_past.append(truck)
 			truck = null
+			_calm()
 			state = Is.WAIT
 		_clear_past(van)
 		return
@@ -153,15 +155,20 @@ func _coming(van: Camper, tr: Traffic, at: Vector2, v: float) -> void:
 		print("[nails] the truck went past, nothing happened: %s" % (_why if _why != "" else "the van did not drive"))
 		_past.append(truck)              # past, and nothing happened: the next one may come
 		truck = null
+		_calm()
 		state = Is.WAIT
 		return
+	_make_room(at.x, there)
 	var nose := at.x + VAN_NOSE
 	if van.driver == null or v < SLOWEST or at.x < FROM or at.x > TO or absf(at.y) > 7.0 or truck.speed < 5.0:
+		if there - at.x < 90.0:
+			_why = "van at %.0f m doing %.1f m/s, truck at %.0f m doing %.1f m/s" % [at.x, v, there, truck.speed]
 		return
 	var first := nose + maxf(v * MEETS, 7.0)
 	var ends := there - NailLoad.way_on(clampf(truck.speed, 6.0, 14.0))
-	if ends > first + 5.0 or ends < first - 14.0 or there < nose + 12.0 or not _clear(at.x, there, ends):
+	if ends > first + 5.0 or ends < first - 14.0 or there < nose + 12.0 or not _clear(at.x, there, ends, first):
 		return
+	_calm()
 	_near = first
 	_t = 0.0
 	state = Is.HAPPENS
@@ -172,12 +179,42 @@ func _coming(van: Camper, tr: Traffic, at: Vector2, v: float) -> void:
 	print("[nails] the strap snaps: the van at %.0f m doing %.1f m/s, the truck at %.0f m" % [at.x, v, there])
 
 
-## Nobody else in between, on wheels or on foot, and room for the truck beside the road.
-func _clear(s: float, there: float, ends: float) -> bool:
+## Two of four drives had another car in between, and the truck went by with its load on (2026-12-30). Whoever drives
+## before the van steps on it, and the truck hangs back from those that come towards the van before him.
+func _make_room(s: float, there: float) -> void:
+	var back := false
 	for c in TrafficCar._all:
 		if c == truck or not c.active or c.route != lane or c.off_road():
 			continue
 		var m := (c.progress - Roadworks.AT) * Route.SAMPLE_SPACING
+		if m < s + 1.0 or m > there + 2.0:
+			continue
+		if c.direction == truck.direction:
+			back = back or there - m < 90.0
+		elif m < s + 110.0 and not _hurried.has(c):
+			_hurried[c] = c.cruise
+			c.cruise = maxf(c.cruise, 23.0)
+	if there - s > 75.0:
+		truck.cruise = 7.0 if back else PACE
+
+
+func _calm() -> void:
+	for c in _hurried:
+		if is_instance_valid(c):
+			c.cruise = _hurried[c]
+	_hurried.clear()
+
+
+## Nobody else where the load comes down, on wheels or on foot, and room for the truck beside the road. Whoever has
+## driven over that place before the crates are there (`first`: the first nails) may be in between.
+func _clear(s: float, there: float, ends: float, first: float) -> bool:
+	for c in TrafficCar._all:
+		if c == truck or not c.active or c.route != lane or c.off_road():
+			continue
+		var m := (c.progress - Roadworks.AT) * Route.SAMPLE_SPACING
+		var gone := m > first - 1.0 if c.direction != truck.direction else m - c.speed * (THROW + FLIES * 0.6) < first - 5.0
+		if gone and c.speed > 8.0 and absf(m - there) > 14.0:
+			continue
 		if m > s + 1.0 and m < there + 2.0:
 			_why = "%s in between at %.0f m" % [c.name, m]
 			return false

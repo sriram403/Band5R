@@ -43,17 +43,43 @@ func _process(_delta: float) -> void:
 			_treat(n)
 
 
+## Inside the van's cab: its shadow falls on the cab's own floor, and from further off nobody reads a dial.
+const CAB := ["Interior", "Gearbox", "Indicators", "FillerGauge"]
+const CAB_SEEN := 40.0           ## m
+
+
+static func in_cab(g: Node) -> bool:
+	var n := g.get_parent()
+	while n != null and not n is Camper:
+		if String(n.name) in CAB:
+			return true
+		n = n.get_parent()
+	return false
+
+
+func _hush(g: MeshInstance3D) -> void:
+	if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		quiet += 1
+		g.set_meta("late_quiet", true)
+
+
 func _treat(g: MeshInstance3D) -> void:
-	if g.mesh == null or not far._plain(g):
+	if g.mesh == null:
+		return
+	if in_cab(g):
+		_hush(g)
+		if g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0:
+			g.set_meta("late_far", true)
+			g.visibility_range_end = CAB_SEEN
+		return
+	if not far._plain(g):
 		return
 	var s := (g.mesh.get_aabb().size * g.global_basis.get_scale()).abs()
 	var size := sqrt(maxf(s.x * s.y, maxf(s.y * s.z, s.x * s.z)))
 	if size >= FarDetail.SHADOW_FROM:
 		return
-	if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		quiet += 1
-		g.set_meta("late_quiet", true)
+	_hush(g)
 	if size > 0.02 and g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0:
 		g.set_meta("late_far", true)
 		g.visibility_range_end = maxf(NEVER_UNDER, size * QUARTER)
