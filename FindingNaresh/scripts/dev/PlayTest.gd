@@ -31439,7 +31439,7 @@ func _lag_switch(what: String, on: bool) -> void:
 	var w: Node3D = boot.world
 	match what:
 		"mirrors":
-			camper().set_process(not on)
+			camper().mirrors.set_process(not on)
 			for sv in camper()._mirrors:
 				sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		"trees", "undergrowth":

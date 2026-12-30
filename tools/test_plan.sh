@@ -32,7 +32,7 @@ REGRESSION="base|smoke |roadworks,house_world,traffic_world,audio,mirrors,map,cl
 |l11_roses |l11_petals,windmill |r4_story,r5_whole |r7_beside,l7_obey |l8_ui,l8_looks |title |save
 |l13_menu |l13_home1 |l13_home2 |l13_out |l13_van |l13_hands |l13_nails |l13_hold |l13_traffic sledge|l13_sledge
 |l14_yard |l14_keys |l14_van |l14_guide |l14_fuel |l14_crossing |l14_jam1 |l14_nails_busy traffic_yard|l14_talk
-|l15_phone"
+|l15_phone traffic_yard|l16_mirrors"
 
 # Lists that are written in PlayTest.gd, not scenarios of their own.
 PRESETS="smoke quick gym_quick full live"

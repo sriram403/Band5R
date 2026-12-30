@@ -76,12 +76,9 @@ var _nav_t := 0.0                  ## 0 = middle, 1 = aside (animated)
 var _charger_areas: Array[Area3D] = []
 var _charger_led: MeshInstance3D
 var _charger_lamps: Array[MeshInstance3D] = []   ## five on the charger: how full the phone is
-var _mirrors: Array[SubViewport] = []
-var _mirror_turn := 0
-var _mirror_frame := 0
-var _mirror_env: Environment = null
-const MIRROR_FOLLOWS: Array[StringName] = [&"ambient_light_energy", &"adjustment_saturation", &"adjustment_brightness",
-	&"fog_light_color", &"fog_depth_begin", &"fog_depth_end", &"fog_density", &"fog_sky_affect", &"fog_height", &"fog_height_density"]
+var mirrors: VanMirrors            ## the glasses, their arms and what they show (VanMirrors.gd)
+var _mirrors: Array[SubViewport]:  ## the checks read them
+	get: return mirrors.views
 const NAV_MIDDLE := [Vector3(0.02, 1.735, -2.52), Vector3(-18, 22, 0)]
 const NAV_ASIDE := [Vector3(0.50, 1.735, -2.415), Vector3(-14, 62, 0)]
 ## Starts low on purpose: the lamp comes on around Last Fuel, where the pumps
@@ -244,7 +241,9 @@ func _ready() -> void:
 	_build_interior()
 	_build_seats()
 	_build_service()
-	_build_mirrors()
+	mirrors = VanMirrors.new()
+	add_child(mirrors)
+	mirrors.build(self)
 	attack = VanAttack.new(self)
 	add_child(attack)
 	_audio = EngineAudio.new()
@@ -1993,104 +1992,7 @@ func snap_visuals() -> void:
 		(n as Node3D).reset_physics_interpolation()
 
 
-# --- mirrors and the nav screen ---------------------------------------------------
-
-## Two door mirrors and a rear-view mirror. Each is a small camera looking back,
-## drawn into a texture on the mirror glass (flipped, like a real mirror). They
-## only render while someone sits in the van.
-func _build_mirrors() -> void:
-	var dark := ToonMat.make(Color(0.16, 0.16, 0.18), 0.01)
-	var eye := Vector3(-0.62, 1.98, -1.80)            # the driver's eye, body space
-	for side in [-1.0, 1.0]:
-		var pos := Vector3(side * 1.36, 1.92, -2.72)
-		_body_root.add_child(Build.box(Vector3(0.16, 0.05, 0.05), dark, Vector3(side * 1.24, 1.80, -2.74), Vector3.ZERO, "MirrorArm"))
-		var face := Basis.looking_at(-(eye - pos).normalized(), Vector3.UP)   # +Z at the driver
-		_body_root.add_child(Build.box(Vector3(0.25, 0.19, 0.03), dark, pos - face.z * 0.03, face.get_euler() * (180.0 / PI), "MirrorBack"))
-		_add_mirror(pos, face, Vector2(0.23, 0.17), Vector2i(256, 190),
-			Vector3(side * 1.40, 1.95, -2.55), side * 9.0, 32.0, "Mirror%s" % ("L" if side < 0 else "R"))
-	# rear-view: inside, top middle of the windscreen; its camera sits on the
-	# back of the roof (the van has no rear window)
-	var rpos := Vector3(0.0, 2.36, -2.62)
-	var rface := Basis.looking_at(-(eye - rpos).normalized(), Vector3.UP)
-	_body_root.add_child(Build.box(Vector3(0.38, 0.11, 0.04), dark, rpos - rface.z * 0.025, rface.get_euler() * (180.0 / PI), "RearMirrorBack"))
-	_add_mirror(rpos, rface, Vector2(0.34, 0.09), Vector2i(420, 112), Vector3(0.0, 2.75, 3.05), 0.0, 22.0, "RearMirror")
-
-
-func _add_mirror(pos: Vector3, face: Basis, size: Vector2, px: Vector2i, cam_pos: Vector3, yaw_out: float, fov: float, nm: String) -> void:
-	var sv := SubViewport.new()
-	sv.name = nm + "View"
-	sv.size = px
-	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	sv.positional_shadow_atlas_size = 0
-	sv.mesh_lod_threshold = 4.0
-	add_child(sv)
-	var cam := Camera3D.new()
-	cam.name = nm + "Cam"
-	cam.fov = fov
-	cam.cull_mask = 0xFFFFF & ~CarBubble.IN_EYES
-	cam.near = 0.3
-	cam.far = 120.0              # plenty behind a van, and far cheaper to draw
-	sv.add_child(cam)
-	# looking back (+Z in the van's frame), turned a little outward
-	cam.set_meta("local", Transform3D(Basis(Vector3.UP, PI + deg_to_rad(yaw_out)) * Basis(Vector3.RIGHT, deg_to_rad(-4.0)), cam_pos + Vector3(0, BODY_Y, 0)))
-	var q := QuadMesh.new()
-	q.size = size
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = sv.get_texture()
-	mat.uv1_scale = Vector3(-1, 1, 1)                  # a mirror shows it flipped
-	mat.uv1_offset = Vector3(1, 0, 0)
-	var glass := MeshInstance3D.new()
-	glass.name = nm
-	glass.mesh = q
-	glass.material_override = mat
-	glass.transform = Transform3D(face, pos)
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_body_root.add_child(glass)
-	_mirrors.append(sv)
-
-
-## Mirrors follow the rendered frame, not the physics tick.
-func _process(_delta: float) -> void:
-	_update_mirrors()
-
-
-## Each mirror is a whole extra view of the world, with a fixed cost however
-## little it shows. They take turns: one mirror is redrawn every second frame
-## (one every frame was tried on 2026-12-23: 2.7 ms more a frame on a busy PC
-## and hardly steadier). What a palm-sized glass can't show is left out
-## (_mirror_look).
-func _update_mirrors() -> void:
-	var occupied := driver != null or passenger != null
-	if not occupied or _mirrors.is_empty():
-		for sv in _mirrors:
-			sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		return
-	_mirror_frame += 1
-	if _mirror_frame % 2 == 1:
-		return
-	_mirror_turn = (_mirror_turn + 1) % _mirrors.size()
-	var sv := _mirrors[_mirror_turn]
-	var cam := sv.get_child(0) as Camera3D
-	cam.global_transform = get_global_transform_interpolated() * (cam.get_meta("local") as Transform3D)
-	cam.environment = _mirror_look()
-	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
-
-
-## The world's own light, sky and fog, without the corner shading and glow
-## (each a few full passes per view). Follows the weather and the hour.
-func _mirror_look() -> Environment:
-	var env := get_world_3d().environment
-	if env == null:
-		return null
-	if _mirror_env == null:
-		_mirror_env = env.duplicate() as Environment
-		_mirror_env.ssao_enabled = false
-		_mirror_env.glow_enabled = false
-	for k in MIRROR_FOLLOWS:
-		_mirror_env.set(k, env.get(k))
-	return _mirror_env
-
+# --- the nav screen ---------------------------------------------------
 
 func swing_nav() -> void:
 	nav_aside = not nav_aside
