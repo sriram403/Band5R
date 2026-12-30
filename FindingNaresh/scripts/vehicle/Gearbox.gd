@@ -83,6 +83,7 @@ var _aimed := false                ## it was moved sideways on purpose: it waits
 var _seen := Vector2.ZERO          ## the lever as drawn: smooth, and never across the plate between two slots
 var _held_t := 0.0
 var _dead_t := 0.0                 ## s of W with nothing happening
+var _dumped := false               ## the pedal was let go at once, no gas, van standing: the idle jet can't save it
 var _clutch := -1.0                ## the pedal this tick, -1 = works by itself
 var _spin := 0.0                   ## the engine's own revs with a clutch pedal (NetCoop reads and writes it)
 var _spun := 0.0                   ## how much the driven wheels spin on soft ground (GroundGrip.spin, smoothed)
@@ -587,6 +588,10 @@ func drive(delta: float, throttle: float, fwd: float, clutch := -1.0) -> float:
 		e = _driver_clutch(delta, throttle, r)
 		if gear != N and _bite < 1.0 and (_cut > 0.0 or (gear > 1 and r < DIP)):
 			foot = 0.0                # changing gear he lifts, and he does not rev it up for a start in second
+	if clutch < 0.0 or clutch > 0.6 or throttle > 0.1 or r > DIP or gear == N:
+		_dumped = false
+	elif was - clutch > 2.5 * delta and _ease_t <= 0.0:
+		_dumped = true
 	if clutch >= 0.0:
 		foot = lerpf(throttle, foot, _ease_t / EASE)
 		e = lerpf(_holds(), e, _ease_t / EASE)
@@ -635,7 +640,7 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 		var rubs := 0.08 + 0.2 * _spin * _spin
 		var given := foot * (_torque(_spin) + rubs)
 		# the idle jet keeps it ticking over, with the foot off
-		given += clampf((IDLE + 0.02 - _spin) * 6.0, 0.0, IDLE_HELP) * clampf((_spin - 0.035) / (IDLE - 0.035), 0.0, 1.0) * (1.0 - foot)
+		given += clampf((IDLE + 0.02 - _spin) * 6.0, 0.0, IDLE_HELP) * clampf((_spin - 0.035) / (IDLE - 0.035), 0.0, 1.0) * (0.0 if _dumped and e > 0.3 else 1.0 - foot)
 		rubs += maxf(_spin - 1.0, 0.0) * 0.8
 		_spin = clampf(_spin + (given - rubs - passed) * dt * ENGINE_LIGHT, SPIN_LOW, SPIN_MAX)
 		pull += passed * 0.25
