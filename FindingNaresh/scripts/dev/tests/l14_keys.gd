@@ -13,6 +13,7 @@ func run(t: PlayTest) -> void:
 	pt = t
 	c = pt.camper()
 	p = pt.p1()
+	pt.plain_e = true                # this test is about which key does what
 	pt.boot.builder.traffic.flow = false
 	await pt.fresh_hands()
 	c.repair_all()
@@ -23,6 +24,7 @@ func run(t: PlayTest) -> void:
 	await _done()
 	await _back()
 	await _torch()
+	pt.plain_e = false
 
 
 func _w(at: Vector3) -> Vector3:
@@ -50,7 +52,7 @@ func _drop() -> void:
 	var brace: Carryable = c.tyre.brace
 	if brace.stowed_in != null:
 		brace.unstow()
-	p.pick_up(brace)
+	c.tyre._take(p, brace)           # as the game does: into the hand at once, not 6 m away (out of reach it is dropped)
 	p.pitch = -0.4
 	await pt.physics_frames(10)
 	pt.check(p.prompt_text.contains("[X]  Drop") and not p.prompt_text.contains("[E]"), "the brace in hand: '%s'" % p.prompt_text)
@@ -165,6 +167,7 @@ func _back() -> void:
 	c.cabin.put(it, place)
 	l = c._body_root.global_transform.affine_inverse() * it.global_position
 	pt.check(l.y > 1.40 and l.x < -0.5, "saved and loaded it lies there too (%s, %s)" % [place, l])
+	await pt.physics_frames(4)
 	await pt.tap(KEY_E)
 	await pt.physics_frames(4)
 	pt.check(p.held == it, "and E takes it again: '%s'" % p.prompt_text)

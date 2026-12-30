@@ -10,7 +10,7 @@ extends Node
 
 const CELL := 128.0
 const NEAR := 150.0            # from the square's middle: its corner is 90 m off, so nothing nearer than ~60 m is joined
-const CHECKS := 200            # pieces looked at per frame
+const CHECKS := 100            # pieces looked at per frame
 const REBUILDS := 6            # a square changed more often than this stays in pieces
 
 class Square:

@@ -6,8 +6,8 @@ extends Node
 ## It adds no cars: it picks from those Traffic brings (out of sight, AWAY_M off). One engine sound and one pair of
 ## lamps are carried to the car that gets here next, so each is heard and seen before it arrives.
 
-## Off until l14_crossing has run and passed (no free test place on 2026-12-30). That test makes its own.
-const ON := false
+## On since l14_crossing has run (2026-12-30): looked one way only = one comes, looked both ways = nobody. l14_crossing makes its own.
+const ON := true
 const R := 60.0                ## m along the lane either way from the station
 const EDGE := Landscape.ROAD_HALF
 const NEAR_ROAD := 9.0           ## m from the edge: here it counts where somebody looks
@@ -18,6 +18,8 @@ const WARN_M := 40.0             ## m, the least it must have been heard from
 const HIT_REST := 70.0           ## s until it may happen again
 const TOP := 26.0                ## m/s, the fastest it comes
 const SLOWEST := 12.0
+const HOLD_M := 42.0             ## m: this near it only rolls until he walks (from 90 m off it never got here in time)
+const HOLDS := 4.0               ## m/s
 const WAVE_FROM := 65.0          ## m
 const WAVE_REST := 14.0          ## s between two that let you over
 const WAVE_FOR := 9.0            ## s one waits for you
@@ -220,17 +222,19 @@ func _come(delta: float) -> void:
 	var from := _lat(p.global_position, i)
 	var way := absf(from - c.lane_offset * float(c.direction))   # m he still has to walk to its lane
 	var want := 17.0
+	var low := SLOWEST
 	if v > 0.6 or d < EDGE:
 		want = g / maxf(way / maxf(absf(v), 1.4), 0.25)
 	elif g < 90.0:
-		want = SLOWEST
+		low = HOLDS if g < HOLD_M else SLOWEST       # near enough to be there when he steps out
+		want = low
 	# never upon somebody before it could be heard
 	if g < WARN_M and heard_s < 1.8:
 		want = minf(want, g / maxf(2.0 - heard_s, 0.2))
-	want = clampf(want, SLOWEST, TOP)
+	want = clampf(want, low, TOP)
 	c.cruise = want
 	if not c._lead is TrafficCar and not c._lead is Camper:
-		c.speed = move_toward(c.speed, minf(want, c._curve_top), (7.0 if want > c.speed else 5.0) * delta)
+		c.speed = move_toward(c.speed, minf(want, c._curve_top), (10.0 if want > c.speed else 6.0) * delta)
 	if g < WARN_S * maxf(c.speed, 6.0):
 		if heard_s == 0.0:
 			c.blare(0.5)

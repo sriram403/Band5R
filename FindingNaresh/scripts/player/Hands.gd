@@ -11,6 +11,8 @@ const LEVEL := 0.85              ## a surface this flat holds it
 static func act_of(node: Node, words := "") -> String:
 	if node == null:
 		return "interact"
+	if words.to_lower().begins_with("hold to pour"):
+		return "interact"            # coolant into the radiator: B is for the bonnet itself
 	if node.has_meta("act"):
 		return node.get_meta("act")
 	var n := String(node.name)

@@ -45,7 +45,7 @@ func build(van: Camper) -> void:
 			_part(d, Build.box(Vector3(0.05, TALL, 0.012), black, Vector3(0.0, MID, 2.922), Vector3.ZERO, "GapStrip"))
 		for y: float in [1.0, 2.3]:
 			_part(d, Build.cyl(0.03, 0.16, steel, Vector3(s * 1.03, y, 2.985), Vector3.ZERO, 8, "Hinge"))
-		var a := Build.interact_area(Vector3(1.0, TALL, 0.10), Vector3(mid, MID, 2.955), "", func(p): use(p), "BackDoor_" + ("L" if s < 0.0 else "R"))
+		var a := Build.interact_area(Vector3(1.04, TALL, 0.10), Vector3(mid, MID, 2.955), "", func(p): use(p), "BackDoor_" + ("L" if s < 0.0 else "R"))
 		wire(a)
 		van._body_root.add_child(a)
 		carry(a, s)

@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 14, 2026-12-30 (the opening, after the user played it; 45 points: notes/polish/05_list_14.md)
+- Built by eleven helpers in their own copies, joined on `list13`: yard, keys, tarp and van, checklists, fuel station, first jam, second jam, talk, hitting a car, nails, frame rate. Ideas of GPT and Neon asked first.
+- The camera that did not move: loading threw away Windows' "window active" message (`GameSettings.answer_windows`). Check: `tools/method/focus_check.py`, fails with the fault put back.
+- Keys: E use, F in / out / sit, X drop, T tarp, B bonnet, L torch, Q engine or whistle, Space jump (also into the open back). A thing's own key: meta `act`, else `Hands.act_of`. In tests `_read_key` presses the key the prompt names; `pt.plain_e = true` leaves E alone.
+- Found by the joined tests and fixed: 4 cm between the back doors' two halves where the look fell through (l13_van); coolant was poured with the bonnet's key (l13_home1); a driver behind the van rolled up, stood 0.7 s and drove round it without a word (l14_talk); the car at the station never got there in time (l14_crossing).
+- Frame rate: small pieces that come after the build throw no shadow and end at a distance (`LateDetail`, on now): 15 to 19 % fewer draws. Silent noises are fed ten times a second, not every frame.
+- Expectations changed: on the jack without its wheel the engine may run, the van stays (was: does not start); torch is L; the button "Step into the van" is gone (Space); the opening drive looks for the nails up to 220 m on (a car in between: the next truck brings them); l14_crossing waits until the car is 45 m off before walking out (stood 95).
+- Could break: everything with a prompt, everything stowed in the van, the horn and crash reactions (`HitStop`), all traffic near the station.
+
 ## List 13, 2026-12-28 and 29 (the opening, New game until both drive off from P2's house; the 31 points: notes/polish/04_from_the_start.md)
 - NOT built, waiting for the user's word: 22 the cave, 25 P2 learns the tyre change, 29 the mountain road in manual, 30 P2's house further up. 24 became the sledge yard.
 - Built in eight parts, joined on branch `list13`: menu; P1's garage; P2's home; the van's back doors and cargo shelf; first and second jam, bubbles; nails and flat; sledge (GYM=sledge); doors, carrying, throwing.

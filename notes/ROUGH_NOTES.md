@@ -1,3 +1,15 @@
+## 2026-12-30, a test that translates keys cannot see a wrong key
+Assumed: E still works, the old tests pass. Reality: the tests press whatever the prompt names, so "E does nothing" and "coolant is on B" went
+unseen. Habit: a test about keys says `pt.plain_e = true`.
+
+## 2026-12-30, the camera that stood still
+Assumed: the mouse works, tests turn the camera. Reality: the tests' own mouse goes round Windows; the real one was ignored because loading had
+thrown away the message that the window is active. Habit: something only a real mouse or window can break gets a check with a real window message.
+
+## 2026-12-30, eleven helpers, four places to test
+Assumed: more helpers, sooner done. Reality: they waited for a test place, two kept theirs with an endless run. Habit: as many testing helpers as
+test places; the run that decides goes first; a time limit on every run.
+
 ## 2026-12-29, "gone" in the tool, standing there in the game
 Assumed: the jams are proved solvable by the tool that makes them. Reality: easy.js counted a car backed off the end of the side road as gone; in
 the game it stands there and shuts it. 3 of 14 could lock up for good. Habit: play every generated puzzle's own solution in the game.

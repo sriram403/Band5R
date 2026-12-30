@@ -65,7 +65,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				_reply.erase(c)
 		# held up by somebody on foot he may edge about: that is no driving on
-		var stands := c.speed < 0.2 or (c.mood != null and c.speed < 1.5)
+		# he rolls up to the van slowly and drives round it soon after he stands: waiting for a full stop he said nothing
+		var stands := c.speed < 0.2 or (c.mood != null and c.speed < 1.5) or (c.waiting and c.speed < 1.2 and c._lead is Camper)
 		_still[c] = float(_still.get(c, 0.0)) + dt if stands else 0.0
 		if not stands:
 			if _why.has(c) and c.speed > 0.6 and not c._backing:

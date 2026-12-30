@@ -77,7 +77,7 @@ func _part_a() -> void:
 	var called := await pt.until(func() -> bool: return "1 ask on foot" in j.told or "1 ask" in j.told, 2.0)
 	goal = pt.boot.huds[0].get_node_or_null("JamGoal")
 	pt.check(called and (goal == null or not goal.visible), "at the road he calls at once, the goal not yet: '%s'" % CarBubble.read(j.hatch()))
-	await pt.wait(2.0)
+	await pt.until(func() -> bool: return (pt.boot.huds[0].get_node_or_null("JamGoal") as Control) != null and (pt.boot.huds[0].get_node("JamGoal") as Control).visible, 6.0)
 	goal = pt.boot.huds[0].get_node_or_null("JamGoal")
 	pt.check(goal != null and goal.visible, "then the goal")
 	await pt.shot("l14_jam1_1_call")

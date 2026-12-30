@@ -425,9 +425,10 @@ var flush_inputs := false
 ## player the test reads the prompt and presses the key it names; a prompt with [E] in it keeps E. The release follows the press.
 const OWN_KEYS := {"[F]": KEY_F, "[T]": KEY_T, "[B]": KEY_B, "[X]": KEY_X}
 var _e_is: Key = KEY_NONE
+var plain_e := false             ## true: E is E, whatever the prompt says (a test that E does nothing there)
 
 func _read_key(k: Key, down: bool) -> Key:
-	if k != KEY_E:
+	if k != KEY_E or plain_e:
 		return k
 	if down and _e_is == KEY_NONE:
 		_e_is = KEY_E
@@ -4814,6 +4815,7 @@ func _change_tyre(p: PlayerRig, looks: bool) -> void:
 	var c := camper()
 	var t: Variant = c.tyre
 	var back := c.global_basis.z
+	await _open_back(p)              # the jack hangs on their inner side
 	await _at_tyre(p, "jack_clamp", back)
 	check(p.prompt_text.contains("jack"), "the jack hangs on the back door ('%s')" % p.prompt_text)
 	await tap(KEY_E)
@@ -18773,7 +18775,7 @@ func t_opening_p2() -> void:
 	await wait(1.0)
 	await tap(KEY_P, 0.2)
 	# the dead torch
-	await tap(KEY_F)
+	await tap(KEY_L)
 	check(not p.flashlight.visible, "P2's torch starts dead")
 	# kitchen drawer
 	var ok: bool = await walk_to(p, H.call(Vector3(-3.0, 0, -1.1)), "kitchen drawer")
@@ -18795,9 +18797,9 @@ func t_opening_p2() -> void:
 	await wait(0.3)
 	log_line("holding the batteries: '%s'" % p.prompt_text)
 	check(p.prompt_text.contains(p.dev.glyph("flashlight")), "the prompt says which key fits the batteries")
-	await tap(KEY_F)
+	await tap(KEY_L)
 	await wait(2.4)
-	check(p.flashlight.visible and p.held == null, "F fits the batteries and the torch comes on")
+	check(p.flashlight.visible and p.held == null, "L fits the batteries and the torch comes on")
 	await shot("p2_torch_on")
 	# out of the front door
 	ok = await walk_to(p, H.call(Vector3(0, 0, 2.9)), "inside the front door")
@@ -19235,7 +19237,7 @@ func t_opening_full() -> void:
 		await wait(0.6)
 		await go_to(p2(), house.battery_pack.global_position + Vector3.UP * 0.05, 1.3, side)
 		await tap(KEY_E)
-		await tap(KEY_F)
+		await tap(KEY_L)             # the torch's key since List 14
 		await wait(2.4)
 	await wait(0.4)
 	check(st.opening_steps[1] == 2 and p2().flashlight.visible, "P2 fits the batteries and the torch works")
@@ -19277,7 +19279,10 @@ func t_opening_full() -> void:
 	check(not c.attack.tarped, "T held winds it off")
 	await enter_door(p1(), "driver")
 	check(p1().seat_role == "driver", "P1 gets into the driver's seat")
-	check(not c.engine_on and c.tyre.held_at_home(), "on the jack without its front wheel it does not start")
+	# the engine may run (before List 14 the tarp was still on and stopped it): the van stays where it is
+	var stood := c.global_position
+	await hold_physics(KEY_W, 1.5)
+	check(c.tyre.held_at_home() and c.parking_brake and c.global_position.distance_to(stood) < 0.1, "on the jack without its front wheel it does not drive off (%.2f m)" % c.global_position.distance_to(stood))
 	get_tree().call_group("home_start", "make_ready")      # the wheel fitted by hand: l13_home1
 	await wait(1.0)
 	if not c.engine_on:
@@ -19328,7 +19333,7 @@ func t_opening_full() -> void:
 	await _solve_jam("fields")
 	await enter_door(p1(), "driver")
 	var nails_i := 520
-	drive_s += await drive_until(lane, nails_i + 30, func(): return c.tyre_flat, 120.0)
+	drive_s += await drive_until(lane, nails_i + 110, func(): return c.tyre_flat, 150.0)      # a car in between: the next truck, up to 195 m on
 	check(c.tyre_flat and st.opening_steps[0] == 4, "the roadworks nails puncture the van")
 	check(c.flat_index() == 0, "it is the front wheel on the crate's side, the left one on the way out")
 	if not c.tyre_flat:

@@ -24,6 +24,8 @@ var _lp := 0.0
 var _lp2 := 0.0
 var _phase := 0.0
 var _gurgle := 0.0
+var _near := true
+var _near_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -51,7 +53,13 @@ func _process(delta: float) -> void:
 	var goal := 0.0 if Sfx.muted else target
 	_gain = lerpf(_gain, goal, clampf(delta * 4.0, 0.0, 1.0))
 	var frames := _playback.get_frames_available()
-	if (_gain < 0.002 and goal == 0.0) or not _in_earshot():
+	_near_t -= delta
+	if _near_t <= 0.0 and goal > 0.0:            # 39 of them asked for every player every frame (List 14, 1)
+		_near_t = 0.15
+		_near = _in_earshot()
+	if (_gain < 0.002 and goal == 0.0) or not _near:
+		if frames < int(MIX_RATE * 0.1) and not Plant.on("noise_every_frame"):
+			return                       # still a fifth of a second of silence in store
 		# silent: feed zeros in one call instead of a per-sample loop
 		var z := PackedVector2Array()
 		z.resize(frames)

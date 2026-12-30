@@ -69,9 +69,12 @@ func _until(want: String, secs: float) -> void:
 	for k in int(secs * 60.0):
 		await pt.get_tree().physics_frame
 		_note()
+		if k % 60 == 0 and want.begins_with("c:"):
+			pt.log_line("   %d s: at %.1f, speed %.2f, gap %.1f, waiting %s, scold %s, asleep %s, scare %.1f, mood %s, aside %.1f, pass %s, wreck %d, nails %s" % [k / 60, car.progress, car.speed, car._lead_gap, car.waiting, car.scold, car._asleep, car.scare, car.mood, car._aside_t, car._pass, car.wreck, car.nails])
 		if heard.values().any(func(a: Array) -> bool: return want in a):
 			await pt.wait(0.4)
 			return
+	pt.log_line("   not said: %s; why %s, speed %.1f, lead %s gap %.1f room %.1f, waiting %s, hush %s" % [want, CarTalk.why(car), car.speed, car._lead, car._lead_gap, car._lead_room, car.waiting, talk._quiet])
 
 
 ## `want` was said, and nothing that only fits one of `never`.
@@ -137,7 +140,7 @@ func _on_foot(p: PlayerRig) -> void:
 	_judge("carrying a wheel", "r:carries", VAN + ["r:in_road", "r:by_van", "r:passes", "c:you"])
 	pt.check(heard.keys().any(func(w: String) -> bool: return w.to_lower().contains("that spare wheel")), "and he names it")
 
-	_park(208, 8.5)
+	_park(207, 8.5)                  # 5 m from him, not 6.9 (that counts as walking alone)
 	_fresh(170.0, M.ARROGANT, 9.0)
 	await _until("r:by_van", 9.0)
 	_judge("beside the own van", "r:by_van", VAN + ["r:in_road", "r:passes", "r:carries", "c:you"])

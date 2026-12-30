@@ -27,7 +27,7 @@ const LINES := {
 	M.AGGRESSIVE: {"see": "YOU SCRATCHED MY CAR!", "ask": "DON'T YOU MOVE!", "sorry": "SORRY? I'LL SHOW YOU SORRY!", "ok": "NOW WE'RE EVEN!", "wait": "AH, FORGET IT!", "gone": "COME BACK HERE! I'LL FIND YOU!"},
 }
 
-## Off until dev/tests/l14_hit.gd has been seen to pass; off, drivers only scold, as before.
+## Off, drivers only scold, as before (dev/tests/l14_hit.gd).
 static var on := true
 static var now: HitStop           ## the one that is out there
 

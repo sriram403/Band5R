@@ -49,6 +49,7 @@ func _measure(where: String) -> Dictionary:
 		_undo(true)
 		await pt.wait(0.2)
 		var was: Array = await _draws(8)
+		await pt.shot("l14_fps_%s_before" % where)
 		_undo(false)
 		await pt.wait(0.2)
 		var now: Array = await _draws(8)

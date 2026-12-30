@@ -324,6 +324,9 @@ func _seats() -> void:
 	_to(p, Vector3(0, 0.78, 1.9))
 	await _look(p, Vector3(0, 1.5, 2.9))
 	said = p.prompt_text
+	pt.log_line("inside, at the doors: looks at %s, stands %s, chair %s, eyes %s, held %s, doors %s" % [p.ray.get_collider(), _l(p.global_position),
+		c.cabin.riders.get(p, {}).get("chair"), _l(p.head.global_position), p.held, c.back_doors.open])
+	await pt.shot("l13_van_inside_doors")
 	await pt.tap(KEY_E)
 	await pt.wait(1.0)
 	pt.check(c.back_doors.open, "the doors open from inside: '%s'" % said)

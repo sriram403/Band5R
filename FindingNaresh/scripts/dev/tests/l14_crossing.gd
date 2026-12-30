@@ -91,7 +91,7 @@ func _hit() -> void:
 			await pt.look_at_point(p, lane.point(i + way * 30) + Vector3.UP * 1.4)
 			await pt.physics_frames(6)
 			t0 += 0.1
-			got = f.coming != null and f._gap(f.coming, p) < 95.0
+			got = f.coming != null and f._gap(f.coming, p) < 45.0      # he stands there a few seconds, like anybody
 		pt.check(got, "looked one way only: one comes from the other side")
 		if not got:
 			continue
