@@ -13,8 +13,9 @@ enum Plan { ROUND, LOAD }
 enum Doing { COMING, PULL, BROKEN, WAIT }      # WAIT: see `patience`
 
 const SEES := 170.0               ## m before the nails: a driver makes up their mind
-const LEAVES := -52.0             ## m before them: from here it drives the way round
-const WAITS := -30.0              ## where it lets somebody else through first
+const LEAVES := -52.0             ## m before them: from here it drives the way round (earlier if the van stands there)
+const WAITS := -30.0              ## where it pulls out (earlier if the van stands there)
+const BATCH := 5                  ## as many go one behind the other before the other side has its turn
 const VERGE := 7.5                ## m from the road's middle, past the last nails
 const LINES := {
 	TrafficCar.Mind.PASSIVE: "Not doing that again! I'll just go round.",
@@ -29,6 +30,8 @@ static var patience := Vector2.ZERO
 static var pending := false       ## the accident is still to come: the road there stays free
 static var all: Array[NailStop] = []
 static var _spoke := -9999
+static var _turn_way := 0         ## which way has the verge now
+static var _gone := 0             ## how many of them went in a row
 
 var car: TrafficCar
 var plan := Plan.ROUND
@@ -50,6 +53,9 @@ var _stop := false
 var _told := false
 var _goes := false                ## it has the verge
 var _asked := 0.0                 ## s it has waited for it
+var _sign := 0                    ## a player waves it past (1) or holds it back (-1)
+var _sign_t := 0.0
+var _waits := WAITS
 
 
 # --- who does what -----------------------------------------------------------------
@@ -162,7 +168,7 @@ static func _round_at(c: TrafficCar, s: float) -> void:
 # --- the drive ---------------------------------------------------------------------
 
 func _coming(s: float) -> void:
-	if wheel or s < LEAVES:
+	if wheel or s < LEAVES + _bounds().x + 9.0:
 		return
 	if car._over == 1:                   # only thinking of overtaking: not here
 		car._over = 0
@@ -177,36 +183,75 @@ func _coming(s: float) -> void:
 	car._wh = car._heading
 	car._fence_at = INF
 	var lat := car.lane_offset + car._dodge
-	slot = 27.0
-	_pts = [Vector2(s, lat), Vector2(maxf(s + 2.0, WAITS), car.lane_offset), Vector2(-9.0, _side), Vector2(9.0, _side), Vector2(slot, car.lane_offset)]
+	_line(s, lat)
 
 
-## The van stands just past the nails, changing its wheel: round that too.
-func _round_van() -> void:
+func _line(s: float, lat: float) -> void:
+	var b := _bounds()
+	_waits = b.x - 21.0
+	slot = b.y + 18.0
+	_pts = [Vector2(s, lat), Vector2(maxf(s + 2.0, _waits), car.lane_offset), Vector2(maxf(s + 8.0, b.x), _side), Vector2(b.y, _side), Vector2(slot, car.lane_offset)]
+
+
+## From where to where the road is shut, along its way: the wreck, and the van if it stands near it. Both sides count
+## with the same stretch: who waits, waits clear of where the others come back into their lane.
+func _bounds() -> Vector2:
+	var b := Vector2(-9.0, 9.0)
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van.linear_velocity.length() > 1.0:
-		return
+		return b
 	var w := Roadworks.where(car.route, van.global_position)
-	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING + (3.0 if way > 0 else 4.0)
-	if absf(w.y) > 6.0 or m < 3.0 or m > 45.0:
+	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
+	if absf(w.y) > 6.0 or absf(m) > 45.0:
+		return b
+	return Vector2(minf(b.x, m - 7.0 - car.body_half), maxf(b.y, m + 7.0 + car.body_half))
+
+
+## The van has come to stand there, or has left: the way round is another one.
+func _round_van(s: float) -> void:
+	if not _goes:
+		_line(s, car.lane_offset + car._dodge)
 		return
-	var out := maxf(9.0, m + 3.0 + car.body_half)
-	if out > _pts[3].x and along(car) < _pts[3].x:
+	var out := _bounds().y
+	if out > _pts[3].x and s < _pts[3].x:
 		_pts[3].x = out
 		slot = out + 18.0
 		_pts[4].x = slot
 
 
-## Its turn on the verge? One way at a time; those behind it follow, unless somebody opposite has waited a while.
+## Its turn on the verge? One way at a time: up to BATCH of them, one behind the other, then the other side. (It was one
+## and one, each waiting until the one before was right through: the line only grew. The user, 2026-12-30.)
 func _may_go(delta: float) -> bool:
 	if _goes:
 		return true
 	_asked += delta
+	var theirs := false              # somebody opposite could go now
+	var called := false              # and a player waves them on
 	for n in _mine():
-		if n != self and n.wheel and n.plan == Plan.ROUND and n.way != way and (n._goes or n._asked > maxf(_asked, 6.0)):
+		if n == self or not n.wheel or n.plan != Plan.ROUND or n.way == way:
+			continue
+		if n._goes:
 			return false
+		if n._sign >= 0 and n._asked > 0.0 and n._stood_t < 4.0:
+			theirs = true
+			called = called or n._sign > 0
+	if _sign < 0 or (called and _sign <= 0):
+		return false
+	if theirs and _sign <= 0 and _turn_way == way and _gone >= BATCH:
+		return false
+	if theirs and _sign <= 0 and _turn_way == -way and _gone < BATCH and _asked < 6.0:
+		return false
+	_gone = _gone + 1 if _turn_way == way else 1
+	_turn_way = way
 	_goes = true
 	return true
+
+
+## A player's hand: past the wreck now, before the other side, or stay there.
+func wave(on: bool) -> bool:
+	_sign = 1 if on else -1
+	_sign_t = 14.0
+	return on or not _goes
 
 
 func _road_free() -> bool:
@@ -231,26 +276,33 @@ func drive(delta: float) -> void:
 	_pull(delta)
 
 
-var _stood_t := 0.0              ## s blocked on its way in, for the log
+var _stood_t := 0.0              ## s something stands right in front of it
+var _honk_ms := 0
 
 
 func _pull(delta: float) -> void:
 	var s := along(car)
 	var left := slot - s
+	_sign_t -= delta
+	if _sign_t <= 0.0:
+		_sign = 0
 	if car._looked:
-		_round_van()
-		_stop = car._blocked(4.0) or (car.speed > 6.0 and car._blocked(12.0)) or (s > WAITS - 12.0 and not _may_go(TrafficCar.LOOK_EVERY))
-		if _stop and car.speed < 0.1:
+		_round_van(s)
+		var shut := car._blocked(4.0) or (car.speed > 6.0 and car._blocked(12.0))
+		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY))
+		if not shut:
+			_stood_t = 0.0
+		if shut and car.speed < 0.1:
 			_stood_t += TrafficCar.LOOK_EVERY
-			if _stood_t > 5.0:
-				_stood_t = -20.0
+			if _stood_t > 5.0 and _honk_ms < Time.get_ticks_msec():
+				_honk_ms = Time.get_ticks_msec() + 20000
 				car.honk()
 				print("[nails] %s waits at %.0f m for %s" % [car.name, s, car._hits(car._probe_pose(5.0), Vector3(car._probe_width(), 1.1, 5.0), false)])
 		if not _told and s > -44.0 and car._anyone_within(70.0) and Time.get_ticks_msec() - _spoke > 5000:      # one at a time
 			_told = true
 			_spoke = Time.get_ticks_msec()
 			CarBubble.say(car, LINES[car.mind], 5.0)
-	var best := 5.0 if s > WAITS and s < _pts[3].x + 4.0 else 8.0
+	var best := 6.5 if s > _waits and s < _pts[3].x + 4.0 else 8.0
 	car.waiting = _stop
 	car.speed = move_toward(car.speed, 0.0 if _stop else minf(best, car.cruise), (car.HARD_BRAKE if _stop else 3.5) * delta)
 	car.progress += float(way) * minf(car.speed * delta, maxf(left, 0.0)) / Route.SAMPLE_SPACING

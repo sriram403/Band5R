@@ -41,6 +41,13 @@ var _past: Array[NailTruck] = []
 var _over := false               ## the van is among the nails
 
 
+func _ready() -> void:
+	var r := RoadScare.new()         # what runs across the road now and then, anywhere but here
+	r.name = "RoadScare"
+	r.b = b
+	b.world.add_child.call_deferred(r)
+
+
 func _story() -> Story:
 	return get_tree().get_first_node_in_group("story") as Story
 
