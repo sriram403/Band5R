@@ -140,6 +140,9 @@ func _follow(side: String, start: Callable, ticks: int) -> Dictionary:
 			out.ticks = k + 1
 	RenderingServer.frame_pre_draw.disconnect(_drawing)
 	pt.log_line("%s, metres a tick@time %s" % [side, trace.slice(0, int(out.ticks) + 4)])
+	if pt.headless:
+		pt.log_line("%s: nothing is drawn here, the drawn camera is not judged" % side)
+		return out
 	pt.check(_drawn > 3 and _off < 0.03 and _off_turn < 0.03, "%s: %d pictures drawn, the camera never off that way (%.3f m, %.3f rad)" % [side, _drawn, _off, _off_turn])
 	return out
 
