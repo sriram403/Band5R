@@ -40,6 +40,7 @@ var _why := ""                   ## what was in the way, for the log
 var _past: Array[NailTruck] = []
 var _over := false               ## the van is among the nails
 var _sweep := 0
+var missed := 0                   ## for the tests: trucks that went past with their load on
 var _hurried := {}               ## car -> its own pace, while it makes room
 
 
@@ -154,6 +155,7 @@ func _coming(van: Camper, tr: Traffic, at: Vector2, v: float) -> void:
 	var there := (truck.progress - Roadworks.AT) * Route.SAMPLE_SPACING
 	if not truck.active or truck.wreck != TrafficCar.Wreck.NONE or truck.spur != TrafficCar.Spur.NONE or there < at.x - 12.0:
 		print("[nails] the truck went past, nothing happened: %s" % (_why if _why != "" else "the van did not drive"))
+		missed += 1
 		_past.append(truck)              # past, and nothing happened: the next one may come
 		truck = null
 		_calm()

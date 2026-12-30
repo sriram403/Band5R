@@ -105,6 +105,8 @@ func run(p_: PlayTest) -> void:
 		pt.check(no["past"] and yes["past"], "%s: gets past both times" % who)
 	if VanSignal.BEHIND and (only == "" or "BEHIND" in only):
 		await _behind()
+	if only == "" or "INSIDE" in only:
+		await _inside()
 	pt.check(van.get_node("VanDamage").hits.size() == hits, "nobody touched the van")
 	van.indicator = 0
 	RoadTalk.luck = -1.0
@@ -134,3 +136,21 @@ func _behind() -> void:
 			least = minf(least, car._along_to(van) - TrafficCar.VAN_HALF - car.body_half)
 		pt.check(least > 0.3, "%s behind the blinking van: never into it, even when it stamps on the brake (%.1f m)" % [M.keys()[mind], least])
 	pt.check(gaps[M.PASSIVE] > gaps[M.AGGRESSIVE] + 3.0, "the kind one keeps back, the pushy one crowds %s" % gaps)
+
+
+## On his way back into the lane after going round something, another one has run into his back: both get away.
+func _inside() -> void:
+	_put(120.0, -6.2)
+	_fresh(200.0, M.CAREFUL, 0.0)
+	car.cruise = 12.0
+	car._pass = {"from": 0.0, "to": -3.0, "s": 18.5, "in": 4.0, "out": 18.0}
+	car._dodge = car._pass_offset(18.5)
+	var other: TrafficCar = y.traffic.entries[2]["car"]
+	other.enter_lane(199.0, 1, y.traffic.turnings["home"], y.traffic.turnings["mill"])
+	other.speed = 0.0
+	other.cruise = 12.0
+	other._dodge = car._dodge
+	await pt.wait(9.0)
+	pt.log_line("one inside the other: %.1f and %.1f, pass %s" % [car.progress, other.progress, car._pass])
+	pt.check(car.progress > 206.0 and other.progress > 203.0, "one inside the other: both drive on")
+	other.put_away(y.traffic.turnings["home"], 300.0)

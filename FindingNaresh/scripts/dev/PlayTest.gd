@@ -19005,8 +19005,8 @@ func _open_back(p: PlayerRig) -> void:
 ## then brake to a halt and set the handbrake. Returns the seconds driven.
 func _car_says(c: TrafficCar) -> String:
 	var l := c._lead
-	return "%s at %.0f way %d, %.1f m/s, spur %s, wreck %s, turn %.2f, over %d, dodge %.1f, touch %.1f, wait %.0f, dist %.1f m; its lead %s gap %.1f v %.1f%s" % [c.name,
-		c.progress, c.direction, c.speed, c.spur, c.wreck, c._turn, c._over, c._dodge, c._touch_t, c._wait_t,
+	return "%s at %.0f way %d, %.1f m/s, spur %s, wreck %s, turn %.2f, over %d, dodge %.1f, pass %s, scold %s, mood %s, touch %.1f, wait %.0f, dist %.1f m; its lead %s gap %.1f v %.1f%s" % [c.name,
+		c.progress, c.direction, c.speed, c.spur, c.wreck, c._turn, c._over, c._dodge, c._pass, c.scold, c.mood, c._touch_t, c._wait_t,
 		c._pos.distance_to(camper().global_position), l.name if is_instance_valid(l) else "nobody", c._lead_gap, c._lead_v,
 		(" <- " + _car_says(l as TrafficCar)) if l is TrafficCar and (l as TrafficCar)._lead != c and (l as TrafficCar).speed < 1.0 else ""]
 

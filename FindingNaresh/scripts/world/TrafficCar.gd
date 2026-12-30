@@ -1896,7 +1896,7 @@ func _pass_offset(at: float) -> float:
 
 
 ## Would the car fit `ahead` metres further along the way round?
-func _pose_free(ahead: float, spare := 0.2) -> bool:
+func _pose_free(ahead: float, spare := 0.2, inside: Array[Node3D] = []) -> bool:
 	var at := float(_pass["s"]) + ahead
 	var fr := _frame(progress + float(direction) * ahead / Route.SAMPLE_SPACING)
 	var off := _pass_offset(at)
@@ -1904,11 +1904,19 @@ func _pose_free(ahead: float, spare := 0.2) -> bool:
 	var l: Vector3 = fr[2]
 	var h := (f + l * (_pass_offset(at + 0.2) - off) / 0.2).normalized()
 	var p := (fr[0] as Vector3) + l * (lane_offset + off + _rear() * h.dot(l))
-	return _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + spare, 1.0, body_half * 2.0), true).is_empty()
+	return _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + spare, 1.0, body_half * 2.0), true) \
+		.all(func(n: Node3D) -> bool: return n in inside)
 
 
+## Another car that has run into its back while it goes round something does not hold it: driving on is what parts them.
+## Before, each waited for the other and nobody got past any more (whole run, 2026-12-30, after the second jam).
 func _pass_blocked() -> bool:
-	return not (_pose_free(1.0, 0.0) and _pose_free(3.0, 0.0))
+	var inside: Array[Node3D] = []
+	if not Plant.on("pass_inside"):
+		for n in _hits(global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * 1.1), Vector3(half_width * 2.0, 1.0, body_half * 2.0), false):
+			if n is TrafficCar and (n.global_position - global_position).dot(_heading) < 0.0:
+				inside.append(n)
+	return not (_pose_free(1.0, 0.0, inside) and _pose_free(3.0, 0.0, inside))
 
 
 ## Another vehicle coming the other way within `m` metres.

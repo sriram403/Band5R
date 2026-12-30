@@ -143,9 +143,11 @@ func _glide(what: Callable, pic: String) -> Dictionary:
 	var first := tick
 	what.call()
 	var shot := false
+	var trace := []
 	for k in 100:
 		await pt.boot.get_tree().process_frame
 		var now := Engine.get_physics_frames()
+		trace.append("%d:%.3f@%.2f" % [now - tick, p.cam.global_position.distance_to(last), p.climb.t if p.climb != null else -1.0])
 		out.step = maxf(out.step, p.cam.global_position.distance_to(last) / maxi(1, now - tick))
 		out.turn = maxf(out.turn, fwd.angle_to(-p.cam.global_basis.z) / maxi(1, now - tick))
 		last = p.cam.global_position
@@ -158,7 +160,11 @@ func _glide(what: Callable, pic: String) -> Dictionary:
 				pt.boot.get_tree().paused = true
 				await pt.shot("l15_doors_" + pic)
 				pt.boot.get_tree().paused = false
+				await pt.boot.get_tree().process_frame
+				last = p.cam.global_position      # the picture stood still, the climb did not jump
+				fwd = -p.cam.global_basis.z
 				tick = Engine.get_physics_frames()
+	pt.log_line("%s, ticks:metres@time %s" % [pic, trace])
 	return out
 
 

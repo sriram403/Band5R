@@ -26,6 +26,8 @@ func run(t: PlayTest) -> void:
 	var from := 6 if OS.get_environment("L15_SLOW") != "" else 0
 	for go in range(from, 9):
 		var slow := go >= 6
+		if go == 6:
+			a.missed = 0
 		a.clear()
 		var kmh: float = [50.0, 40.0, 60.0][go % 3]
 		if OS.get_environment("L14_KMH") != "":
@@ -53,5 +55,6 @@ func run(t: PlayTest) -> void:
 		said.append("%.0f km/h: %s at %.0f m" % [kmh, "flat" if c.tyre_flat else "NOTHING", _s()])
 	pt.log_line("%s" % [said])
 	pt.check(came == 9 - from, "the nails come with others on the road: %d of %d" % [came, 9 - from])
+	pt.check(a.missed == 0, "and coming slowly out of the jam it is the first truck each time (%d went past)" % a.missed)
 	a.clear()
 	c.repair_all()
