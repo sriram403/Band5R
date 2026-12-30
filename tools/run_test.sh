@@ -19,6 +19,8 @@
 #                                                 frame advances exactly 1/60 s (--fixed-fps 60),
 #                                                 no vsync, no frame cap: the game runs as fast
 #                                                 as the PC can. NOT qualified for any check yet.
+#   QUICK=1 tools/run_test.sh l14_van             draws nothing, every tick is exactly 1/60 s, as fast as
+#                                                 the PC can. Logic only: no pictures, no frame rate.
 #   ENGINE_ARGS="--fixed-fps 60" tools/run_test.sh ...  engine arguments (before the --)
 #   VERBOSE=1 tools/run_test.sh ...               the game's whole output on the screen too
 # The plans are in tools/test_plan.sh (shared with the headless runner).
@@ -112,6 +114,7 @@ if [ -z "$NO_CHECK" ]; then
 fi
 # engine arguments go before the -- (Godot's own), game arguments after it
 [ -n "$FAST" ] && ENGINE_ARGS="--fixed-fps 60 --disable-vsync --max-fps 0 $ENGINE_ARGS"
+[ -n "$QUICK" ] && ENGINE_ARGS="--headless --fixed-fps 60 $ENGINE_ARGS"
 [ -n "$ENGINE_ARGS" ] && echo "engine args: $ENGINE_ARGS"
 # the worked-out ground and forest are reused between launches until a world,
 # puzzle or core script changes; NO_CACHE=1 works them out afresh
