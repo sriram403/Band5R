@@ -14,6 +14,7 @@ const FLATS := {
 const TOP := 2.45                ## under the roof
 const EDGE := 0.05               ## m a thing may stick out over the edge of a narrow surface
 const STEP := 0.07
+const BOOK := AABB(Vector3(-0.98, 1.465, 0.85), Vector3(0.36, 0.05, 0.40))      ## the travel journal on the table
 
 var cabin: VanCabin
 var _areas: Array[Area3D] = []
@@ -95,9 +96,9 @@ func near(it: Carryable, l: Vector3, way: float) -> Dictionary:
 			continue
 		for yaw: float in [way, way + PI * 0.5]:
 			var size := size_of(it, yaw).size
-			var room := r.grow_individual(EDGE, EDGE, EDGE, EDGE).grow_individual(-size.x * 0.5, -size.z * 0.5, -size.x * 0.5, -size.z * 0.5)
-			if room.size.x < 0.0 or room.size.y < 0.0:
+			if size.x > r.size.x + EDGE * 2.0 or size.z > r.size.y + EDGE * 2.0:
 				continue
+			var room := r.grow_individual(EDGE - size.x * 0.5, EDGE - size.z * 0.5, EDGE - size.x * 0.5, EDGE - size.z * 0.5)
 			for i in range(-8, 9):
 				for j in range(-8, 9):
 					var at := Vector3(clampf(l.x + i * STEP, room.position.x, room.end.x), y, clampf(l.z + j * STEP, room.position.y, room.end.y))
@@ -115,6 +116,8 @@ func stands(it: Carryable, at: Vector3, yaw: float, under: AABB) -> bool:
 
 
 func _clear(b: AABB, but: Array) -> bool:
+	if BOOK.intersects(b):
+		return false
 	for e: Array in cabin._lying:
 		if not e in but and cabin.c.stowed_item(e[0]) != null and box_of(e).grow(-0.004).intersects(b):
 			return false

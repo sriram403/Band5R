@@ -24,7 +24,7 @@ func setup(van: Camper, shell: Node3D, red: Material, black: Material, steel: Ma
 	for s in [-1.0, 1.0]:
 		shell.add_child(Build.box(Vector3(0.10, 0.355, 0.90), red, Vector3(s * 0.93, 1.475, -3.32), Vector3.ZERO, "Bonnet"))
 	shell.add_child(Build.box(Vector3(1.96, 0.20, 0.06), red, Vector3(0, 1.40, -3.74), Vector3.ZERO, "Bonnet"))
-	shell.add_child(Build.box(Vector3(1.96, 0.355, 0.30), black, Vector3(0, 1.475, -3.02), Vector3.ZERO, "Bonnet"))
+	shell.add_child(Build.box(Vector3(1.95, 0.345, 0.31), black, Vector3(0, 1.475, -3.02), Vector3.ZERO, "Bonnet"))
 	shell.add_child(Build.box(Vector3(1.76, 0.012, 0.54), black, Vector3(0, 1.306, -3.44), Vector3.ZERO, "BayFloor"))
 	shell.add_child(Build.box(Vector3(0.62, 0.17, 0.26), grey, Vector3(0.05, 1.39, -3.33), Vector3.ZERO, "Engine"))
 	shell.add_child(Build.box(Vector3(0.50, 0.05, 0.16), steel, Vector3(0.05, 1.50, -3.33), Vector3.ZERO, "RockerCover"))
