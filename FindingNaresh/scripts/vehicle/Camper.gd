@@ -134,6 +134,7 @@ var _nav_timer := 0.0
 var storage_slots: Array[Node3D] = []
 var store := {}                    ## the tools' places on the back doors: kind -> slot (VanStore.gd)
 var back_doors: Node3D             ## VanDoors.gd
+var cab_doors: CabDoors
 var cabin: VanCabin                ## walking about in the back
 var coolant_leak := false:         ## the story's split top hose
 	set(on):
@@ -357,18 +358,17 @@ func _build_body() -> void:
 		g.add_child(Build.box(Vector3(0.04, 0.05, 5.60), black, Vector3(s * 1.18, 2.42, 0.05), Vector3.ZERO, "Gutter"))
 		# side walls, split so there is a window band you can actually see out of
 		g.add_child(Build.box(Vector3(0.10, 0.40, 5.81), black, Vector3(x, 0.94, 0), Vector3.ZERO, "Skirt"))
-		g.add_child(Build.box(Vector3(0.12, 0.30, 5.80), red, Vector3(x, 1.29, 0), Vector3.ZERO, "Band"))
+		CabDoors.strip(g, Vector3(0.12, 0.30, 5.80), red, x, 1.29, "Band")
 		g.add_child(Build.box(Vector3(0.13, 0.05, 5.82), white, Vector3(x, 1.12, 0), Vector3.ZERO, "Pinstripe"))
-		g.add_child(Build.box(Vector3(0.10, 0.08, 5.80), white, Vector3(x, 1.47, 0), Vector3.ZERO, "WindowSill"))
+		CabDoors.strip(g, Vector3(0.10, 0.08, 5.80), white, x, 1.47, "WindowSill")
 		g.add_child(Build.box(Vector3(0.10, 0.34, 5.80), white, Vector3(x, 2.33, 0), Vector3.ZERO, "UpperWall"))
 		# window band: glass + pillars, black so the windows read as one strip
-		g.add_child(Build.box(Vector3(0.04, 0.66, 5.60), glass, Vector3(x, 1.83, 0), Vector3.ZERO, "SideGlass"))
+		CabDoors.strip(g, Vector3(0.04, 0.66, 5.60), glass, x, 1.83, "SideGlass")
 		for pz in [-2.84, -1.15, 0.55, 2.75]:
 			g.add_child(Build.box(Vector3(0.12, 0.70, 0.12 if pz != 2.75 else 0.30), black, Vector3(x, 1.83, pz - signf(pz) * 0.005), Vector3.ZERO, "Pillar"))
-		# the cab door: its seams and handle
+		# the cab door's seams; the door itself: CabDoors
 		for dz in [-2.62, -1.12]:
 			g.add_child(Build.box(Vector3(0.135, 0.66, 0.025), black, Vector3(x, 1.16, dz), Vector3.ZERO, "DoorSeam"))
-		g.add_child(Build.box(Vector3(0.05, 0.05, 0.22), steel, Vector3(s * 1.20, 1.38, -1.32), Vector3.ZERO, "DoorHandle"))
 		g.add_child(Build.box(Vector3(0.24, 0.07, 1.30), steel, Vector3(s * 1.20, 0.66, -0.55), Vector3.ZERO, "SideStep"))
 		# wheel arches: half a ring of short black slabs
 		for wz in [-WHEELBASE, WHEELBASE]:
@@ -385,6 +385,9 @@ func _build_body() -> void:
 	g.add_child(Build.box(Vector3(1.50, 0.06, 0.34), steel, Vector3(0, 0.42, 3.10), Vector3.ZERO, "RearStep"))
 	for s in [-1.0, 1.0]:
 		g.add_child(Build.box(Vector3(0.06, 0.34, 0.08), black, Vector3(s * 0.60, 0.565, 2.96), Vector3.ZERO, "StepArm"))
+	cab_doors = CabDoors.new()
+	_body_root.add_child(cab_doors)
+	cab_doors.build(self, red, white, black, steel, dark, glass)
 	back_doors = preload("res://scripts/vehicle/VanDoors.gd").new()
 	_body_root.add_child(back_doors)
 	back_doors.build(self)
@@ -1201,7 +1204,7 @@ func _try_seat(p: PlayerRig, role: String) -> void:
 		return
 	if not door_locks.pull(p, role):
 		return
-	p.enter_seat(self, seat_nodes[role], role)
+	SeatClimb.board(p, self, role)
 
 
 func on_seat_entered(p: PlayerRig, role: String) -> void:
@@ -1364,7 +1367,7 @@ func _physics_process(delta: float) -> void:
 	var steer_in := debug_steer
 	var clutch_in := -1.0              # a racing wheel's clutch pedal; -1 = none, it works by itself
 
-	if driver != null and driver.dev != null and not driver.journal_open:
+	if driver != null and driver.dev != null and not driver.journal_open and driver.climb == null:      # sitting first
 		var dev := driver.dev
 		throttle_in = maxf(debug_throttle, dev.throttle())
 		brake_in = dev.brake()
@@ -1408,6 +1411,7 @@ func _physics_process(delta: float) -> void:
 	gearbox.tick(delta)
 	tyre.tick(delta, speed)
 	back_doors.tick(delta)
+	cab_doors.tick(delta)
 	_update_phone_charger()
 	_check_pedestrians(speed)
 	if attack != null:
@@ -1568,7 +1572,7 @@ func _update_condition(delta: float, speed: float, throttle_in: float) -> void:
 	_tell_driver(delta, throttle_in, speed)
 	if _audio:
 		var thr := 0.0
-		if driver != null and driver.dev != null and engine_on:
+		if driver != null and driver.dev != null and engine_on and driver.climb == null:
 			thr = driver.dev.throttle()
 		_audio.set_state(engine_on, rpm_norm, speed, maxf(thr, debug_throttle))
 
