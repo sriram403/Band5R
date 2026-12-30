@@ -205,26 +205,12 @@ func _take(c: Piece, way: Array) -> void:
 	c._line_s = lerpf(c.stands[floori(n)], c.stands[mini(ceili(n), c.stands.size() - 1)], n - floorf(n))
 
 
+const FINE := 12
+
 ## His line through the middles of his spaces, the corners driven round, a point each `LEN`; and where his middle is
 ## on it for each space.
 func _line_of(c: Piece) -> void:
-	const FINE := 12
-	var raw := PackedVector3Array()
-	for k in c.track.size() - 1:
-		var a := place(c.track[k])
-		var b := place(c.track[k + 1])
-		for f in FINE:
-			raw.append(a.lerp(b, float(f) / FINE))
-	raw.append(place(c.track[c.track.size() - 1]))
-	for turn in 2:
-		var soft := raw.duplicate()
-		for k in raw.size():
-			var w := mini(6, mini(k, raw.size() - 1 - k))
-			var sum := Vector3.ZERO
-			for q in range(k - w, k + w + 1):
-				sum += raw[q]
-			soft[k] = sum / float(2 * w + 1)
-		raw = soft
+	var raw := _middles(c)
 	var far := PackedFloat32Array([0.0])
 	for k in range(1, raw.size()):
 		far.append(far[k - 1] + raw[k].distance_to(raw[k - 1]))
@@ -241,6 +227,27 @@ func _line_of(c: Piece) -> void:
 		var mid := clampf(float(n) - float(c.spaces - 1) * 0.5, 0.0, float(c.track.size() - 1)) * FINE
 		var lo := mini(int(mid), far.size() - 2)
 		c.stands.append(lerpf(far[lo], far[lo + 1], mid - float(lo)))
+
+
+## The way itself, `FINE` points to a space.
+func _middles(c: Piece) -> PackedVector3Array:
+	var raw := PackedVector3Array()
+	for k in c.track.size() - 1:
+		var a := place(c.track[k])
+		var b := place(c.track[k + 1])
+		for f in FINE:
+			raw.append(a.lerp(b, float(f) / FINE))
+	raw.append(place(c.track[c.track.size() - 1]))
+	for turn in 2:
+		var soft := raw.duplicate()
+		for k in raw.size():
+			var w := mini(6, mini(k, raw.size() - 1 - k))
+			var sum := Vector3.ZERO
+			for q in range(k - w, k + w + 1):
+				sum += raw[q]
+			soft[k] = sum / float(2 * w + 1)
+		raw = soft
+	return raw
 
 
 # --- setting it up

@@ -700,7 +700,7 @@ func _free(c: Car, way: int, upto: float, look_only: bool) -> float:
 	while m < upto:
 		var b := _box(c, c._line_s + float(way) * (m + 0.25))
 		for o in others:
-			if gap_of(b, o) < near and gap_of(b, o) < gap_of(_box(c, c._line_s), o):
+			if gap_of(b, o) < _squeeze(c, o, near) and gap_of(b, o) < gap_of(_box(c, c._line_s), o):
 				return m
 		m += 0.25
 	if not look_only and upto > 0.0:
@@ -710,6 +710,11 @@ func _free(c: Car, way: int, upto: float, look_only: bool) -> float:
 			if not (n is TrafficCar or n is Camper or n is PlayerRig):
 				return 0.0
 	return maxf(0.0, upto)
+
+
+## m he keeps from that box.
+func _squeeze(_c: Car, _box_there: Array, near: float) -> float:
+	return near
 
 
 ## The whole way out of the knot, people not counted.

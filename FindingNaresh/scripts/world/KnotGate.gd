@@ -3,11 +3,10 @@ extends KnotPuzzle
 
 ## The first jam of the game, right before P1's gate (the user approved it, 2026-12-28: design/opening_ideas, part D). It
 ## teaches the one thing all the others need: get out, stand where a driver sees you, wave.
-## A truck has stopped in the far lane: its load has slipped, a heap of snow hides the road before it, and its driver waits
-## until somebody on foot waves him on (List 14; SlippedLoad). A hatch has overtaken it in the near lane and faces a calm estate; the
-## gap between the two lies before the gate, behind the hatch the road is free. One wave and he backs in behind the truck, the
-## estate passes, he goes round the truck with two toots, those who waited behind them follow, and the truck goes when it is
-## waved on, at any time. Once it is gone the others keep to their own lane.
+## A hatch tried to overtake a truck in the near lane, an estate came the other way: he stopped with his nose across the truck's
+## front corner (List 15, 7). The truck cannot move for the hatch, the hatch for the estate, the estate for the hatch. One wave
+## and he backs in behind the truck; the truck drives off by himself with a toot, the estate passes, the rest follow, all in
+## their own lane.
 ## Whatever a newcomer tries first gets an answer that leads on: waiting, the horn, driving round, pushing, knocking, waving
 ## the wrong way. Each shows with the arm what he means. If the estate is waved back far enough that counts as well.
 
@@ -16,7 +15,7 @@ const GATE_X := -6.0              ## m along the lane from the junction's middle
 const SEEN := 27.0                ## m from the gate: from here they see each other
 const CALLS := 17.5               ## m from the gate: at the road; now he calls (List 14, 5)
 const FIRST_AFTER := 0.4          ## s until he does
-const TRUCK_ALONE := 30.0         ## s with the road clear until the truck creeps out by himself
+const TRUCK_OFF := 0.7            ## s after his way is clear the truck sets off
 const AGAIN_AFTER := 7.0
 const WINDOW := 1.9               ## m from his door
 
@@ -24,7 +23,7 @@ const WINDOW := 1.9               ## m from his door
 const HATCH := {
 	"ask": ["Hey, red van! Is there anything behind my car? I can't see!"],
 	"ask on foot": ["Hey! Is there anything behind my car? I can't see clearly!"],
-	"again": ["The truck stopped, so I went round it. Now I'm stuck! Stand here and wave me back!", "I can't back up alone. Get out and wave me back, please!"],
+	"again": ["I tried to overtake the truck. Now I'm stuck! Stand here and wave me back!", "I can't back up alone. Get out and wave me back, please!"],
 	"horn": ["Honking won't help! Stand here, where I can see you!", "I hear you! But I need somebody to wave me back!"],
 	"round": ["You won't fit through there! See me back first!", "No room! Get out and wave me back!"],
 	"push": ["Hey! Give me room!", "Don't push! Get out and wave me back!"],
@@ -44,14 +43,11 @@ const ESTATE := {
 	"back": ["Me? OK, I'll back up."],
 }
 const TRUCK := {
-	"ask": ["Hey! My load slipped, and that snow hides the road! Can you wave me on?"],
-	"again": ["Is it clear up there? Stand in front and wave me on!", "I'm not driving out blind with this load! Wave me on!"],
-	"front": ["Is anything coming? I can't see past the snow!"],
-	"knock": ["My strap snapped! Go up front and wave me on when it's clear!"],
-	"back": ["Backwards? With this load? No way! Wave me on!"],
-	"on": ["I can't! {who} is right in front of me!"],
-	"go": ["Thanks! Nice and slow!"],
-	"alone": ["Oh well. Nice and slow, then."],
+	"near": ["I can't move, he cut right in front of me! Get him to back up!"],
+	"knock": ["I can't move, he cut right in front of me! Get him to back up!", "Not me! Go and wave {who} back!"],
+	"back": ["Me? No, {who} has to back up! He's right in front of me!"],
+	"on": ["I'd love to! But {who} is right in front of me. Wave him back!"],
+	"go": ["Finally! Thank you!"],
 }
 const QUEUE := {
 	"on": ["I can't! {who} is in the way!"],
@@ -65,9 +61,7 @@ var _stands_t := 0.0
 var _shoves_t := 0.0
 var told: Array[String] = []      ## what was answered so far (tests)
 var called_t := 0.0               ## s since he first called (JamGoal)
-var _clear_t := 0.0               ## s the truck has had the road to himself
-var _truck_t := 0.0               ## s since the truck last spoke
-var _heap: Node3D
+var _truck_t := 0.0               ## s the truck's way has been clear
 
 
 func hatch() -> Piece:
@@ -103,18 +97,8 @@ func _here() -> Vector3:
 
 
 func start_now() -> void:
-	for c: Piece in [cars[0], cars[3]]:       # once more round the truck
-		c.track = c.way0[0]
-		c.out_no = c.way0[1]
-		c.stands = PackedFloat32Array()
-		_line_of(c)
-		c.out_at = c.stands[c.out_no] - 0.2
-		c.home_way = []
 	super()
-	truck().man.visible = true                # he sits in it
-	_show_heap(true)
 	called_t = 0.0
-	_clear_t = 0.0
 	_truck_t = 0.0
 	_times.clear()
 	told.clear()
@@ -131,7 +115,7 @@ func _tell(c: Piece, about: String, at: Variant, secs := 4.0) -> void:
 	_times[key] = n + 1
 	told.append(key)
 	var words: String = from[mini(n, from.size() - 1) if n < from.size() else n % from.size()]
-	var who := looks(at as Node3D) if at is Node3D else looks(hatch() if c == estate() else estate())
+	var who := looks(at as Node3D) if at is Node3D else looks(estate() if c == hatch() else hatch())
 	var starts := words.contains("! {who}") or words.begins_with("{who}")
 	words = words.format({"who": who[0].to_upper() + who.substr(1) if starts else who})
 	for o in cars:
@@ -164,8 +148,6 @@ func _plead(delta: float) -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if called_t > 0.0:
 		called_t += delta
-	if _truck_asks(delta):
-		return
 	var near: PlayerRig
 	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
 		if p.global_position.distance_to(gate()) < (SEEN if called_t > 0.0 else CALLS) and (near == null or p.global_position.distance_to(gate()) < near.global_position.distance_to(gate())):
@@ -191,7 +173,7 @@ func _plead(delta: float) -> void:
 		return
 	if e.order != NONE or e.speed > 0.05 or not _press.is_empty():
 		return
-	if _shoved(van, delta):
+	if _shoved(van, delta) or _truck_says():
 		return
 	if before != null and _stands_t > 0.8 and _quiet > 1.5 and not _times.has("1 front"):
 		if before.hand_free():
@@ -313,14 +295,14 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 	c.about = "backing" if what == BACK else "going"
 
 
-## The truck: on, as soon as nobody stands right before him. Those behind the two: they tell who has to go first.
+## The truck and those behind the two: they tell who has to go first.
 func _wave_other(p: PlayerRig, c: Piece, what: int) -> void:
 	idle = 0.0
 	helped = true
 	signs += 1
 	_hand(p, "on" if what == ON else "back", c)
 	var o := _on_way(c)
-	var yes := what == ON and (_open(c, c.at + 1) if c == truck() else o == null and _may_follow(c))
+	var yes := what == ON and _may_follow(c)
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
 	if yes:
@@ -328,9 +310,9 @@ func _wave_other(p: PlayerRig, c: Piece, what: int) -> void:
 		c.help = "on"
 		_go(c, ON)
 		if c == truck():
-			_tell(c, "go", null, 3.0)
-		else:
-			_speak(c, "going")
+			_truck_goes()
+			return
+		_speak(c, "going")
 		c.about = "going"
 		return
 	c._toot_t = 0.0
@@ -341,80 +323,90 @@ func _wave_other(p: PlayerRig, c: Piece, what: int) -> void:
 	c.arm_t = 4.0
 
 
-## The truck's driver calls for a guide: once the road past him is sorted out, or when somebody stands before his nose.
-func _truck_asks(delta: float) -> bool:
+## Somebody on foot comes near the truck: once its driver says why he stands there.
+func _truck_says() -> bool:
 	var t := truck()
-	_truck_t += delta
-	t.man.poised = false
-	if not t.knot or t.order != NONE or t.speed > 0.05:
+	if _times.has("3 near") or _times.has("3 knock") or _quiet < 0.0 or called_t < 3.0:
 		return false
-	var by := false
-	var before := false
 	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
-		var m := p.global_position.distance_to(_nose(t))
-		by = by or m < SEEN
-		if p.seat == null and m < 4.5 and _prompt(p, t) != "" and not at_window(p, t):
-			before = true
-	t.man.poised = before
-	_clear_t = _clear_t + delta if _two_gone() and _on_way(t) == null else 0.0
-	if not by or not _press.is_empty() or t.said_t > 0.0:
-		return false
-	if before and not _times.has("3 front") and _quiet > 0.0:
-		_tell(t, "front", null, 4.0)
-		_truck_t = 0.0
-		return true
-	if not _two_gone():
-		_truck_t = 0.0
-		return false
-	if not _times.has("3 ask"):
-		if _truck_t > 5.0:                    # the others have said their thanks (KnotEvents)
-			_tell(t, "ask", null, 5.0)
-			_truck_t = 0.0
-	elif _truck_t > 11.0:
-		_tell(t, "again", null, 4.0)
-		_truck_t = 0.0
-	return true
+		var d := t.to_local(p.global_position)
+		if p.seat == null and Vector2(maxf(0.0, absf(d.x) - t.half_width), maxf(0.0, absf(d.z) - t.body_half)).length() < 2.6:
+			_tell(t, "near", hatch(), 4.0)
+			return true
+	return false
 
 
-## The truck waits for a sign; nobody there for long: he tries it alone.
-func _may_follow(c: Piece) -> bool:
-	if c != truck():
-		return super(c)
-	if _clear_t < TRUCK_ALONE or _in_front(c) != null:
-		return false
-	_tell(c, "alone", null, 3.0)
-	return true
-
-
-## The truck has gone: nobody has to go round anything any more. The two who were to overtake stay in their own lane.
+## The hatch is out of his way: he needs no sign.
 func _mood(car_: Car, delta: float) -> void:
 	var c := car_ as Piece
-	if c.home_way.is_empty() and c in [cars[0], cars[3]] and (not truck().knot or truck().at - truck().spaces >= EXTRA + 11):
-		if c.strayed or (c.at <= EXTRA + 7 and _nose_at(c) < float(EXTRA + 7) + 0.15):      # not yet where he would pull out
-			var own := spaces_of("W", "E", null, narrow)
-			c.home_way = [own, own.size() - 2]
-			if not c.strayed:
-				_take(c, c.home_way)
+	if c == truck() and c.order == NONE:
+		var free := _may_follow(c) and _clear(c) and _in_front(c) == null
+		_truck_t = _truck_t + delta if free else 0.0
+		if _truck_t > TRUCK_OFF:
+			_go(c, ON)
+			_truck_goes()
 	super(c, delta)
 
 
-func dress(c: Car) -> void:
-	if c.kind == "truck":
-		SlippedLoad.onto(c)
+func _truck_goes() -> void:
+	_toots(truck())
+	_tell(truck(), "go", null, 3.0)
+	truck().about = "going"
 
 
-func _show_heap(there: bool) -> void:
-	if _heap == null and there:
-		_heap = SlippedLoad.heap(self, 1.5)
-	if _heap != null:
-		_heap.visible = there
-		for s in _heap.find_children("*", "CollisionShape3D", true, false):
-			(s as CollisionShape3D).set_deferred("disabled", not there)
+func _toots(c: Piece) -> void:
+	c._toot_t = 0.0
+	c._toot = -1.0
+	c.honk()
 
 
-func put_off() -> void:
+## Nose against nose: the hatch stands across the truck's corner, and before the hatch is the estate.
+func _count() -> void:
 	super()
-	_show_heap(false)
+	var h := hatch()
+	var e := estate()
+	if not h.knot or not h.strayed or _nose_at(h) < 12.5:
+		return
+	_seen[Vector2i(5, 0)] = h
+	if e.knot and absf(_nose_at(e) - float(e.begins)) < 1.4:
+		_seen[Vector2i(6, 0)] = e
+
+
+## The hatch stands a hand's width from the truck, and gets out along it either way: there he only takes care not to touch.
+func _squeeze(c: Car, box_there: Array, near: float) -> float:
+	var t := box_of(truck())
+	return 0.03 if c == hatch() and (box_there[0] as Vector2).distance_to(t[0]) < 0.2 else near
+
+
+## Nothing to work out here.
+func _think() -> void:
+	pass
+
+
+func first_to_go() -> Piece:
+	return hatch() if hatch().knot and hatch().strayed else null
+
+
+## The three that are stuck stand as people do who met there: the hatch aslant, the other two a little to the middle.
+func _middles(c: Piece) -> PackedVector3Array:
+	var over := c.who == "1" and c.track.has(Vector2i(1, 1))
+	if not over and not c.who in ["2", "3"]:
+		return super(c)
+	var raw := PackedVector3Array()
+	for k in (c.track.size() - 1) * FINE + 1:
+		var n := float(k) / FINE
+		var x := (float(c.track[0].x) + n * (1.0 if c.track[0].x < 0 else -1.0) - 7.5) * CELL
+		var y := -2.4
+		if over:                              # n 8.5: behind the truck, 13.5: stuck
+			x = x if n < 8.5 else lerpf(-21.0, -9.0, (n - 8.5) / 5.0) if n < 13.5 else lerpf(-9.0, -1.5, (n - 13.5) / 3.5) if n < 17.0 else x - 2.0 * CELL
+			y = 2.4 - 4.8 * smoothstep(-21.5, -14.0, x) + 4.8 * smoothstep(-14.7, -2.7, x)
+		elif c.who == "2":
+			y += 1.3 * smoothstep(-13.0, -5.5, x) * (1.0 - smoothstep(6.0, 14.0, x))
+		else:
+			x += 1.3
+			y = 2.4 - 0.4 * smoothstep(-34.0, -20.0, x) * (1.0 - smoothstep(-8.0, 4.0, x))
+		raw.append(spot(x, y))
+	return raw
 
 
 ## Those who come up behind: from the west until the truck is away, from the east only until the overtaking is done.
@@ -430,9 +422,7 @@ func _release(car_: Car) -> void:
 	var home: Turning = traffic.turnings["home"]
 	var down: bool = c == estate() and home.road == turning.road and turning.i - home.i < 30 and turning.i > home.i
 	if c == hatch():
-		c._toot_t = 0.0
-		c._toot = -1.0
-		c.honk()                          # two tiny toots
+		_toots(c)                         # two tiny toots
 	super(c)
 	if not down:
 		return
@@ -460,11 +450,12 @@ func _make() -> void:
 	var e := estate()
 	e.out_no = EXTRA + EAST - 3
 	e.out_at = e.stands[e.out_no] - 0.2
-	for c: Piece in [cars[3], cars[4]]:       # they wait behind the two, no hazards, and follow
+	for c: Piece in [cars[2], cars[3], cars[4]]:       # no hazards; those behind wait and follow
 		c.parked = false
 		c.tuck = -1
-	for c: Piece in [cars[0], cars[3]]:
-		c.way0 = [c.track, c.out_no]
+	var own := spaces_of("W", "E", null, narrow)
+	hatch().way0 = [hatch().track, hatch().out_no]
+	hatch().home_way = [own, own.size() - 2]
 
 
 ## In P1's drive, behind the gate.
