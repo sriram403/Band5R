@@ -40,6 +40,7 @@ var _of := {}                    ## car -> its notes, see _notes
 func _init() -> void:
 	name = "RoadTalk"
 	process_physics_priority = 11        # after CarTalk
+	add_child(VanSignal.new())
 
 
 static func of(c: TrafficCar) -> RoadTalk:

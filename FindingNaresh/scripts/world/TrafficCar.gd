@@ -123,6 +123,16 @@ var _curve_top := 99.0           ## what the bends ahead allow, whoever drives
 var _ind_who: Node3D             ## whose indicator it is looking at, for how long
 var _ind_t := 0.0
 var _ind_ignore := false
+# the van's indicator, see VanSignal
+var lets_van := false            ## stops for the van, which wants onto the road
+var let_van := false             ## has done so already: once
+var lets_t := 0.0
+var lets_stood := 0.0
+var pushes_van := false          ## speeds up so that it can't get in before him
+var flash_t := 0.0               ## s its headlights still flash
+var _flash: Node3D
+var _sign_gap := INF
+var _van_top := INF
 
 var temper := Temper.NORMAL
 var mind := Mind.CAREFUL         ## the same car keeps the same driver all game
@@ -915,8 +925,10 @@ func _physics_process(delta: float) -> void:
 		spite.tick(delta)
 	_position_on_road()
 	if not _far:
-		_show_brakes(waiting or _pause > 0.0 or speed < was - 0.5 * delta)
+		_show_brakes(waiting or lets_van or _pause > 0.0 or speed < was - 0.5 * delta)
 		_show_blinkers(delta)
+	if flash_t > 0.0 or _flash != null:
+		VanSignal.show_flash(self)
 
 
 func _mood_drives(delta: float) -> bool:
@@ -982,6 +994,9 @@ func _drive_lane(delta: float) -> void:
 			to_end = maxf(to_end, 4.0)
 	to_end = minf(to_end, minf(FenceEye.top(self), NailStop.top(self)))
 	to_end = minf(to_end, _let_go_first(delta))
+	to_end = minf(to_end, VanSignal.top(self, delta))
+	if pushes_van:
+		rate = maxf(rate, 3.0)
 	if traffic != null and traffic.foot != null:
 		to_end = minf(to_end, traffic.foot.top(self))
 	if creep:
@@ -991,7 +1006,7 @@ func _drive_lane(delta: float) -> void:
 	if to_end < target:
 		target = to_end
 		if speed > target:
-			rate = maxf(rate, 5.0)
+			rate = maxf(rate, HARD_BRAKE if lets_van else 5.0)
 	if scare > 0.0:
 		scare -= delta
 		waiting = true
@@ -1095,13 +1110,13 @@ func _follow(delta: float) -> float:
 		if _lead is TrafficCar and speed > 3.0 and (_lead as TrafficCar)._dec > 1.0:      # its brake lights: where will it stand?
 			var on := _lead_v * _lead_v / (2.0 * (_lead as TrafficCar)._dec)
 			need = maxf(need, speed * speed / (2.0 * maxf(g - _lead_room + on, 0.3)))
-		want = clampf(_lead_v + (g - _lead_room - speed * ((0.5 if temper == Temper.FAST else 0.8) if van else 0.8 if temper == Temper.FAST else 1.2)) * 0.6, 0.0, top)
+		want = clampf(_lead_v + (g - _lead_room - speed * ((0.5 if temper == Temper.FAST else 0.8) * VanSignal.headway(self) if van else 0.8 if temper == Temper.FAST else 1.2)) * 0.6, 0.0, top)
 	waiting = _lead_v < 1.0 and g < LOOK_AHEAD
 	if waiting and _lead_v > -1.0 and g < _lead_room + 1.0:
 		want = 0.0
 	slowing = not waiting and want < top - 1.0
 	_notice = _notice + delta if need > 1.2 else maxf(0.0, _notice - delta * 0.5)
-	if want < speed and _notice >= (VAN_REACT if van else REACT):
+	if want < speed and _notice >= (0.35 if van and VanSignal.crowds(self) else VAN_REACT if van else REACT):
 		_brake_rate = clampf(need * 1.25, 2.5, HARD_BRAKE)
 	elif van and need > 2.5 and speed > 6.0:
 		_brake_rate = 0.4                # not seen yet: the foot only comes off
@@ -1131,7 +1146,7 @@ func _forget() -> void:
 
 func _look(left_m: float) -> void:
 	_load_frame(progress)
-	_top = _road_speed()
+	_top = VanSignal.eager(self, _road_speed())
 	var was := _lead
 	_lead = null
 	_lead_gap = INF
@@ -1325,7 +1340,8 @@ func _overtaking(left_m: float) -> void:
 			and _lead_gap < speed * 1.6 + 10.0 and not _lead is PlayerRig \
 			and not (_lead is TrafficCar and (_lead as TrafficCar)._over > 0)
 		_follow_t = _follow_t + LOOK_EVERY if slow_one else 0.0
-		if temper == Temper.SLOW or limping or _over_rest > 0.0 or _follow_t < float(TAILS[mind]):
+		var left := _lead is Camper and (_lead as Camper).indicator == 2 and VanSignal.headway(self) != 1.0      # it pulls over: past it sooner
+		if temper == Temper.SLOW or limping or _over_rest > 0.0 or _follow_t < float(TAILS[mind]) * (0.3 if left else 1.0):
 			return
 		if _told_off():
 			return                   # it wants to go right itself: stay behind
@@ -1565,7 +1581,7 @@ func _watch_signal(n: Node3D) -> void:
 	var on := false
 	if is_instance_valid(n):
 		if n is Camper:
-			on = (n as Camper).indicator in [1, 3] and not Plant.on("signal_blind")
+			on = (n as Camper).indicator in [1, 3] and not Plant.on("signal_blind") and not VanSignal.forgotten()
 		elif n is TrafficCar:
 			on = (n as TrafficCar)._blink in [1, 3] and not (n as TrafficCar)._mute
 	if n != _ind_who or not on:
