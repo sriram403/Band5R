@@ -17,6 +17,9 @@ func run(test: PlayTest) -> void:
 	t = pt.boot.world.get_node("TownFuel")
 	tr = pt.boot.builder.traffic
 	lane = tr.foot.lane
+	(pt.get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
+	for j in tr.jams.duplicate():            # solved: they shut the lane on either side of the town
+		tr.drop_jam(j)
 	await _hit()
 	await _busy()
 

@@ -216,7 +216,7 @@ func _come(delta: float) -> void:
 	var v: float = _to_road[p]
 	var i := int(lane.nearest(p.global_position.x, p.global_position.z)["index"])
 	var from := _lat(p.global_position, i)
-	var way := absf(from - c.lane_offset * 1.0)   # m he still has to walk to its lane
+	var way := absf(from - c.lane_offset * float(c.direction))   # m he still has to walk to its lane
 	var want := 17.0
 	if v > 0.6 or d < EDGE:
 		want = g / maxf(way / maxf(absf(v), 1.4), 0.25)
