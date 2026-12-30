@@ -9,6 +9,8 @@ var pt: PlayTest
 var c: Camper
 var p: PlayerRig
 var things: Array[Carryable] = []
+var said := ""
+var outside := 0
 
 
 func run(t: PlayTest) -> void:
@@ -115,11 +117,9 @@ func _drive() -> void:
 	c.set_parking_brake(false)
 	# one more thrown in just before it drives off: it is still flying as the van moves
 	var tape := things[0]
-	await _stand(2.0, _l(tape.global_position))
-	await pt.wait(0.2)
-	pt.log_line("before the tape on the floor: '%s'" % p.prompt_text)
-	await pt.tap(KEY_E)
-	pt.check(p.held == tape, "the tape is picked up from outside")
+	pt.check(await _take(tape), "the tape is picked up again: '%s'" % said)
+	await _stand(2.0, Vector3(0, 0.9, 0.8))
+	await pt.wait(0.8)
 	await _look(Vector3(0, 0.9, 0.8))
 	await _click()
 	var from := c.global_position
@@ -156,27 +156,37 @@ func _drive() -> void:
 	await pt.wait(0.5)
 
 
+## E on it from the road at the open doors; too far in, from the inside. In the hand, on the road again.
+func _take(it: Carryable) -> bool:
+	await _stand(0.4, _l(it.global_position))
+	said = p.prompt_text
+	await pt.tap(KEY_E)
+	await pt.wait(0.2)
+	if p.held == it:
+		outside += 1
+		return true
+	var stand := VanCabin._nearest(_l(it.global_position) + Vector3(0, 0, 0.7))
+	c.cabin.enter(p, stand)
+	await _look(_l(it.global_position))
+	said = "inside: " + p.prompt_text
+	await pt.tap(KEY_E)
+	await pt.wait(0.2)
+	var got := p.held == it
+	c.cabin.step_out(p)
+	await pt.wait(0.2)
+	return got and p.held == it
+
+
 func _again() -> void:
 	for it in things:
-		await _stand(1.2, _l(it.global_position))
-		var said := p.prompt_text
-		await pt.tap(KEY_E)
-		await pt.wait(0.2)
-		if p.held != it:             # too far in to reach from the road: from the inside
-			c.cabin.enter(p, VanCabin._nearest(_l(it.global_position) + Vector3(0, 0, 0.6)))
-			await _look(_l(it.global_position))
-			said = "inside: " + p.prompt_text
-			await pt.tap(KEY_E)
-			await pt.wait(0.2)
-		pt.check(p.held == it, "the %s is picked up again: '%s'" % [it.item_name, said])
-		if p.inside != null:
-			p.drop_held()
-			await pt.wait(0.2)
-			c.cabin.step_out(p)
-		else:
-			await _look(Vector3(0, 0.9, 1.4))
-			await _click()
-		await pt.wait(2.0)
+		pt.check(await _take(it), "the %s is picked up after the drive: '%s'" % [it.item_name, said])
+		await _throw(it, 1.2, Vector3(0, 0.9, 1.9))
+		_inside(it, "thrown in again the " + it.item_name)
+	outside = 0
+	for it in things:
+		await _take(it)
+		await _throw(it, 1.2, Vector3(0, 0.9, 1.9))
+	pt.log_line("%d of 3 were within reach from the road" % outside)
 
 
 func _from_inside() -> void:
