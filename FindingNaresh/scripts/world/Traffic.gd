@@ -73,7 +73,7 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			car.set_temper(temper)           # after the mind: it sets the pace
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
-	if b != null and t.turnings.has("home"):
+	if StationRoad.ON and b != null and t.turnings.has("home"):
 		t.foot = StationRoad.make(t)
 	JunctionJam.open(t)
 	if t.jam != null and b != null and b.TURNINGS.has("fields"):

@@ -6,7 +6,9 @@ extends Node
 ## It adds no cars: it picks from those Traffic brings (out of sight, AWAY_M off). One engine sound and one pair of
 ## lamps are carried to the car that gets here next, so each is heard and seen before it arrives.
 
-const R := 60.0                  ## m along the lane either way from the station
+## Off until l14_crossing has run and passed (no free test place on 2026-12-30). That test makes its own.
+const ON := false
+const R := 60.0                ## m along the lane either way from the station
 const EDGE := Landscape.ROAD_HALF
 const NEAR_ROAD := 9.0           ## m from the edge: here it counts where somebody looks
 const LOOKED := 0.62             ## how far the eyes must turn along the road (cosine, about 52 degrees)
