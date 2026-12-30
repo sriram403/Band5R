@@ -319,6 +319,7 @@ func _build_wheels() -> void:
 		holder.name = "Spin"
 		wheel.add_child(holder)
 		holder.add_child(Build.node(SpareWheel.tyre_mesh(false), SpareWheel.rubber(), Transform3D.IDENTITY, "Tyre"))
+		(holder.get_child(-1) as Node3D).scale.x = 1.22      # chunkier (List 14, 29): only its width; grip and height stay
 		var side: float = signf(float(w["pos"].x))
 		SpareWheel.add_rim(holder, side)
 		for k in 5:         # each nut in its own hole
@@ -415,12 +416,12 @@ func _build_body() -> void:
 	for s in [-1.0, 1.0]:
 		g.add_child(Build.cyl(0.255, 0.10, steel, Vector3(s * 0.78, 1.22, -3.78), Vector3(90, 0, 0), 20, "LampRing"))
 	# bumper and bull bar, winch in the middle, two hooks
-	g.add_child(Build.box(Vector3(2.24, 0.26, 0.26), black, Vector3(0, 0.74, -3.80), Vector3.ZERO, "Bumper"))
+	g.add_child(Build.box(Vector3(2.38, 0.32, 0.34), black, Vector3(0, 0.74, -3.86), Vector3.ZERO, "Bumper"))
 	(g.get_child(-1) as MeshInstance3D).visibility_range_end = LOOSE_PART
 	g.add_child(Build.cyl(0.11, 0.5, steel, Vector3(0, 0.90, -3.86), Vector3(0, 0, 90), 12, "Winch"))
 	for s in [-1.0, 1.0]:
 		g.add_child(Build.cyl(0.035, 0.72, black, Vector3(s * 0.48, 1.12, -3.91), Vector3.ZERO, 8, "BullBar"))
-		g.add_child(Build.box(Vector3(0.09, 0.09, 0.10), red, Vector3(s * 0.86, 0.70, -3.95), Vector3.ZERO, "Hook"))
+		g.add_child(Build.box(Vector3(0.12, 0.12, 0.12), red if s > 0.0 else steel, Vector3(s * 0.80, 0.68, -4.08), Vector3.ZERO, "Hook"))
 		(g.get_child(-1) as MeshInstance3D).visibility_range_end = LOOSE_PART
 	g.add_child(Build.cyl(0.035, 0.98, black, Vector3(0, 1.47, -3.91), Vector3(0, 0, 90), 8, "BullBar"))
 	# the windscreen leans back, foot on the bonnet, head on the roof (2026-12-23:
@@ -499,6 +500,7 @@ func _build_body() -> void:
 			Vector3(ts * 0.88, 1.42, 2.96 if Plant.on("tail_flush") else 2.985), Vector3.ZERO, "TailLightL" if ts < 0.0 else "TailLightR")   # proud of the doors (coplanar at 2.96 they flickered, 2026-11-10)
 		back_doors.add_part(ts, tail)
 		_tail_faces.append(tail)
+	preload("res://scripts/vehicle/VanLook.gd").dress(self, g, rack)
 	Build.join(g, ["DoorL", "DoorR", "LampL", "LampR", "TailLightL", "TailLightR", "Spare"])
 
 
@@ -698,9 +700,11 @@ func _build_interior() -> void:
 
 	# living area: bunk, table, cupboards, and the travel journal
 	# (List 13: against the walls, an aisle down the middle; a seat over the right back wheel in place of the bunk)
-	g.add_child(Build.box(Vector3(0.50, 0.10, 0.56), uph, Vector3(0.80, 1.25, 1.52), Vector3.ZERO, "Bunk"))
-	g.add_child(Build.box(Vector3(0.50, 0.70, 0.10), uph, Vector3(0.80, 1.62, 1.84), Vector3(-6, 0, 0), "BunkBack"))
-	g.add_child(Build.box(Vector3(0.50, 0.42, 0.12), uph, Vector3(0.80, 0.99, 1.34), Vector3.ZERO, "BunkBase"))
+	# two chairs side by side against the right wall, facing the table (List 14, 28)
+	for at: Vector3 in VanCabin.CHAIRS:
+		g.add_child(Build.box(Vector3(0.52, 0.10, 0.60), uph, Vector3(0.79, 1.25, at.z), Vector3.ZERO, "Chair"))
+		g.add_child(Build.box(Vector3(0.09, 0.62, 0.58), uph, Vector3(1.01, 1.60, at.z), Vector3(0, 0, -5), "ChairBack"))
+		g.add_child(Build.box(Vector3(0.44, 0.42, 0.50), dashmat, Vector3(0.82, 0.985, at.z), Vector3.ZERO, "ChairBase"))
 	g.add_child(Build.box(Vector3(0.48, 0.05, 1.50), wood, Vector3(-0.81, 1.44, 1.45), Vector3.ZERO, "Table"))
 	g.add_child(Build.box(Vector3(0.44, 0.62, 0.04), wood, Vector3(-0.83, 1.10, 0.74), Vector3.ZERO, "TableLeg"))
 	g.add_child(Build.box(Vector3(0.28, 0.70, 0.90), wood, Vector3(0.92, 1.13, -0.10), Vector3.ZERO, "Cupboard"))
@@ -725,6 +729,7 @@ func _build_seats() -> void:
 			"Sit in the %s seat" % ("driver's" if role == "driver" else "passenger"),
 			func(p: PlayerRig): _try_seat(p, role),
 			"SeatPrompt_" + role)
+		area.set_meta("act", "enter")
 		area.set_meta("prompt_fn", func(_p) -> String:
 			return door_locks.prompt(role, "Sit in the %s seat" % ("driver's" if role == "driver" else "passenger")))
 		area.set_meta("blocked_fn", func() -> String:
@@ -745,7 +750,8 @@ func _build_seats() -> void:
 	# the seat in the back is his bench (hips 0.14 below the marker, as the seats)
 	bench = Node3D.new()
 	bench.name = "Seat_bench"
-	bench.position = Vector3(0.80, 1.45, 1.52)
+	bench.position = VanCabin.CHAIRS[1]
+	bench.rotation.y = VanCabin.CHAIR_YAW
 	_body_root.add_child(bench)
 
 
@@ -791,6 +797,7 @@ func _build_service() -> void:
 	# the cap opens with empty hands too (S2: open it while it still hisses and
 	# it blows steam in your face; cool, it just comes off)
 	var rad := Build.interact_area(Vector3(1.4, 0.8, 0.8), Vector3(0, 1.45, -4.0), "", func(p): _open_cap(p), "RadiatorCap")
+	rad.set_meta("act", "bonnet")
 	rad.set_meta("prompt_fn", func(_p) -> String:
 		if attack != null and attack.tarped:
 			return ""
@@ -1295,6 +1302,24 @@ func push_out(victim: PlayerRig, by: PlayerRig) -> void:
 	victim.knock(v + global_transform.basis.x * side * 4.0 + Vector3.UP * 2.5, self)
 	Sfx.play3d("door_open", victim.global_position, 2.0)
 	victim.say("P%d shoved you out of the van!" % (by.index + 1), 3.0)
+
+
+## Space at the open back (PlayerRig): no button there (List 14, 27).
+func can_jump_in(p: PlayerRig) -> bool:
+	return cabin.can_jump_in(p)
+
+
+func jump_in(p: PlayerRig) -> bool:
+	return cabin.jump_in(p)
+
+
+## Puts what they hold where they look, on any flat surface in here; false if there is none (List 14, 26).
+func can_place(p: PlayerRig) -> bool:
+	return p.held != null and not cabin.places.spot(p, p.held).is_empty()
+
+
+func place_here(p: PlayerRig) -> bool:
+	return cabin.places.put_down(p)
 
 
 ## A head-butt: a hollow thump and the body rocks on its springs.
