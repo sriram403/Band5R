@@ -33,6 +33,9 @@ func _ready() -> void:
 static func works_on(ground: Node, into: Node) -> void:
 	ground.set_meta("held_prompt_fn", func(p, it) -> String:
 		return "Heap snow up  (hold)" if it is SnowShovel and _spot(p) != Vector3.INF else "")
+	ground.set_meta("progress_fn", func(p) -> float:
+		var b: Object = p.ray.get_collider() if p.ray.is_colliding() else null
+		return b.tall / SnowBank.TOP if b is SnowBank else (0.0 if p.held is SnowShovel and _spot(p) != Vector3.INF else -1.0))
 	ground.set_meta("held_action", func(p, it, dt: float, _first) -> void:
 		var at := _spot(p)
 		if not it is SnowShovel or at == Vector3.INF:

@@ -126,6 +126,7 @@ func setup(van: Camper) -> void:
 		var area := Build.interact_area(Vector3(0.40, 0.95, 0.95), at, "Clean the tyre", func(_p): pass, "TyreMud%d" % i)
 		area.set_meta("prompt_fn", func(p) -> String: return "Hold: clean the tyre" if p.seat == null and can_clean(i) else "")
 		area.set_meta("blocked_fn", func(p) -> String: return "Muddy tyre" if p.seat == null and not can_clean(i) else "")
+		area.set_meta("progress_fn", func(_p) -> float: return 1.0 - mud[i])
 		area.set_meta("hold_fn", func(_p, dt: float): clean(i, dt))
 		area.collision_layer = 0
 		add_child(area)

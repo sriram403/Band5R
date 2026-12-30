@@ -31,6 +31,8 @@ const SLOT_LOW := 0.07                       ## the level slot, bottom and heigh
 const SLOT_H := 0.34
 
 var litres := CAPACITY
+var _poured := 0.0               ## L out of it in this go at a tank (the bar)
+var _poured_all := false         ## ... which is over: the next pour starts from nothing
 var _tip := 0.0                  ## 0 carried upright .. 1 at the filler
 var _pour_s := 0.0               ## s it has been at the filler
 var _flow_t := 0.0               ## > 0: petrol ran in the last moments
@@ -97,6 +99,7 @@ func under_tap(tap: Node3D, at: Vector3) -> bool:
 
 func filled(amount: float) -> void:
 	litres += amount
+	_poured_all = true
 	_update_mass()
 	_refresh_prompt()
 	if amount > 0.0005:
@@ -113,13 +116,25 @@ func pour(amount: float) -> float:
 	if not holders.is_empty() and not two_handed and _pour_s < LIFT_S:
 		return 0.0               # still being lifted to the neck, or out of reach of it
 	var out := minf(amount, litres)
+	if _poured_all and out > 0.0:
+		_poured = 0.0
+		_poured_all = false
 	litres -= out
+	_poured += out
 	_update_mass()
 	_refresh_prompt()
 	if out > 0.0005:
 		_flow_t = 0.12
 		_tell_story()
 	return out
+
+
+## 0..1: how much of what this can give a tank with `room` L of room has run in. Let go half-way it stays where it was.
+func poured_part(room: float) -> float:
+	var still := minf(litres, room)
+	if _poured_all:
+		return 1.0 if still <= 0.1 else 0.0      # over: the can is empty or the tank full
+	return _poured / maxf(_poured + still, 0.01)
 
 
 ## The opening waits for petrol to go into the van: the station's can, or any other they brought.

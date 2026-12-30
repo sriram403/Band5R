@@ -237,6 +237,7 @@ var net_predict := false
 ## The host side of the same test: no new step from the joining Player 2 this tick, so this rig skips the tick
 ## (stands where it is) instead of walking the old step twice (see net/RemoteInput.gd).
 var net_hold := false
+var hold_job := HoldJob.new()          ## how far the job is that they hold a key on: the bar (PlayerHUD draws it)
 var _hold_done := {}                   ## action -> true: that hold is finished, nothing more until the key is let go
 var _torch_offs := 0                   ## times they put the torch out themselves: after TORCH_TAUGHT the key is not shown
 const TORCH_TAUGHT := 3
@@ -974,6 +975,7 @@ func _hold_ended(act: String, was: String, now: String, node: Node) -> void:
 	if was == now or Plant.on("hold_again") or (is_instance_valid(node) and node is Workable and (node as Workable).kind == "hold"):
 		return
 	_hold_done[act] = true
+	hold_job.end()
 	dev.drop(act)
 
 
@@ -991,6 +993,8 @@ func _scan() -> void:
 			prompt_changed.emit(hint)
 		if not wheel_open and dev.just_pressed("enter"):
 			bench.stand(self)
+		return
+	if _petal_first():
 		return
 	if towing != null:
 		towing.tow_controls(self)
@@ -1121,6 +1125,7 @@ func _scan() -> void:
 	if target != null and is_instance_valid(target) and target.has_meta("hold_fn") and holding(act):
 		var hdt := get_physics_process_delta_time()
 		var was := Hands.job_of(self, target)
+		hold_job.tick(self, target)
 		(target.get_meta("hold_fn") as Callable).call(self, hdt if target.has_meta("no_slow") else hdt * slow())
 		_hold_ended(act, was, Hands.job_of(self, target), target)
 
@@ -2521,6 +2526,36 @@ func say(text: String, seconds := 6.0) -> void:
 	Sfx.play3d("page", head.global_position, -10.0)
 
 
+## The key is held on `_using`, and it is still within reach.
+func _at_work() -> bool:
+	return is_instance_valid(_using) and holding("interact") and (_using as Node3D).global_position.distance_to(head.global_position) < 3.0
+
+
+## A rose petal looked at comes first, whatever is in the hands (or on the rope); nothing is put down for it (List 15).
+func _petal_first() -> bool:
+	if (held == null and towing == null) or seat != null or guiding != null or _at_work() or not ray.is_colliding():
+		return false
+	var n := _find_interactable(ray.get_collider())
+	if n == null or not n.has_meta("petal") or (n.get_meta("blocked_fn") as Callable).call(self) != "":
+		return false
+	_using = null
+	if held != null:
+		held.pouring = false
+	var text := "[%s]  %s     [%s]  %s" % [dev.glyph("interact"), n.get_meta("prompt"), dev.glyph("drop"), "Drop" if held != null else "Let go"]
+	if text != prompt_text:
+		prompt_text = text
+		prompt_changed.emit(text)
+	current_target = n
+	if dev.just_pressed("interact"):
+		(n.get_meta("callback") as Callable).call(self)
+	elif dev.just_pressed("drop"):
+		if towing != null:
+			towing.let_go(self)
+		else:
+			drop_held()
+	return true
+
+
 ## While carrying: E uses the item on what you are looking at (pour, stow, put it down on a table...) and never drops it;
 ## X lets go of it; throw flings it.
 ## A target's optional "held_blocked_fn" (player, item) says why the item is no use there: shown without a key; X and
@@ -2539,6 +2574,11 @@ func _scan_holding() -> void:
 			ctx_text = (n.get_meta("held_prompt_fn") as Callable).call(self, held)
 			if ctx_text != "":
 				ctx = n
+	# a hold that is going goes on with the aim a little off the thing: its line and bar stay (List 15)
+	if ctx == null and no == "" and _at_work():
+		ctx_text = (_using.get_meta("held_prompt_fn") as Callable).call(self, held) if _using.has_meta("held_prompt_fn") else ""
+		if ctx_text != "":
+			ctx = _using
 	# a stuck driver: one free hand is enough to wave
 	var stuck: Node = null
 	var full := false
@@ -2643,6 +2683,7 @@ func _use_held(act: String, first: bool) -> void:
 	var on := _using
 	var item := held
 	var was := Hands.job_of(self, on, item)
+	hold_job.tick(self, on)
 	(on.get_meta("held_action") as Callable).call(self, item, get_physics_process_delta_time(), first)
 	var still := is_instance_valid(item) and held == item
 	_hold_ended(act, was, Hands.job_of(self, on, item) if still else "", on)

@@ -23,7 +23,8 @@ const WRAPS := 5
 const SPOTS := 72               ## drips on the ground, the oldest used again
 const SPOT_EVERY := 1.8         ## m driven between two drips of the trail
 const PUDDLE := 0.85            ## m, as wide as a puddle gets
-const HOSE := Vector3(0.72, 0.52, -3.90)       ## in the body's frame
+const HOSE := Vector3(0.64, 0.68, -4.085)      ## in the body's frame: out in the open, in front of the bumper (List 15)
+const DRIP_S := 0.85            ## s from one heard drop to the next
 const PIPE := Vector3(-1.10, 0.60, 0.75)
 const COOLANT_COL := Color(0.80, 0.07, 0.10)
 const FUEL_COL := Color(0.05, 0.05, 0.06)
@@ -58,6 +59,7 @@ class Hole:
 	var last := Vector3.INF           ## where its last spot fell
 	var puddle := -1                  ## the spot growing under the standing van
 	var size := 0.0
+	var drop_t := 0.0                 ## s to the next drop heard
 
 var camper: Camper
 var holes: Array[Hole] = []
@@ -89,7 +91,7 @@ func _ready() -> void:
 	_dents = Node3D.new()
 	_dents.name = "Dents"
 	camper._body_root.add_child(_dents)
-	_build_hole(HOSE, COOLANT_COL, "CoolantLeak", Vector3(0.75, -0.02, -4.1), Vector3(0.8, 0.5, 0.7))
+	_build_hole(HOSE, COOLANT_COL, "CoolantLeak", Vector3(0.64, -0.04, -4.14), Vector3(0.64, 0.62, 0.56))
 	_build_hole(PIPE, FUEL_COL, "FuelLeak", Vector3(-1.38, -0.02, 0.75), Vector3(0.7, 0.54, 0.7))
 	_build_parts()
 	_build_steam()
@@ -371,6 +373,7 @@ func _part_area(p: Part, size: Vector3, at: Vector3) -> void:
 	p.area.set_meta("blocked_fn", func() -> String: return "Broken %s, needs tape" % p.name)
 	p.area.set_meta("held_prompt_fn", func(who, item) -> String:
 		return "Hold to tape the %s" % p.name if _can_tape(who, item) else "")
+	p.area.set_meta("progress_fn", func(_p) -> float: return p.taped / TAPE_S)
 	p.area.set_meta("held_action", func(who, item, dt: float, _first: bool): _tape_part(p, who, item, dt))
 	camper._body_root.add_child(p.area)
 
@@ -465,6 +468,8 @@ func _show_wraps(h: Hole) -> void:
 
 func _leak(delta: float, speed: float) -> void:
 	var cool_open := holes[0].state == Leak.OPEN
+	# it hangs a little further out than the cover
+	holes[0].root.visible = holes[0].state != Leak.NONE and not (camper.attack != null and camper.attack._tarp != null and camper.attack._tarp.visible)
 	var fuel_open := holes[1].state == Leak.OPEN
 	if cool_open and camper.coolant > COOLANT_HOLE:
 		camper.coolant = maxf(COOLANT_HOLE, camper.coolant - COOLANT_PER_S * delta)
@@ -489,11 +494,15 @@ func _drop(h: Hole, running: bool, col: Color, speed: float) -> void:
 		h.drip.emitting = running
 	if not running:
 		return
+	h.drop_t -= 0.1
+	if speed < 0.6 and h.drop_t <= 0.0:
+		h.drop_t = DRIP_S * randf_range(0.85, 1.2)
+		Sfx.play3d("pluck", h.root.global_position + Vector3.DOWN * 0.4, -9.0, 0.12, 1.7)
 	var from := camper._body_root.global_transform * h.at
 	var moved := INF if not h.last.is_finite() else h.last.distance_to(from)
 	if moved > 0.5 and (speed < 0.6 or moved > SPOT_EVERY):
 		h.last = from
-		h.size = randf_range(0.10, 0.19)
+		h.size = 0.5 if seep and h == holes[0] else randf_range(0.10, 0.19)      # at home it has dripped all night
 		h.puddle = _spot(from, h.size, col)
 	elif speed < 0.6 and h.puddle >= 0 and h.size < PUDDLE:
 		h.size += 0.0018 * (2.0 - h.size)
@@ -591,9 +600,15 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 	h.root.name = nm
 	h.root.position = at
 	camper._body_root.add_child(h.root)
-	var along := Vector3(0, 0, 90) if at.z < -2.0 else Vector3(90, 0, 0)
-	var way := Vector3.RIGHT if at.z < -2.0 else Vector3.BACK
-	h.root.add_child(Build.cyl(0.045, 0.62, ToonMat.make(Color(0.20, 0.20, 0.22)), Vector3.ZERO, along, 10, "Pipe"))
+	var front := at.z < -2.0
+	var along := Vector3.ZERO if front else Vector3(90, 0, 0)
+	var way := Vector3.UP if front else Vector3.BACK
+	if front:
+		h.root.add_child(_hose())
+		# what runs down from the split to the lowest point, where the drops let go
+		h.root.add_child(Build.box(Vector3(0.022, 0.17, 0.012), ToonMat.make(col, 0.0, 0.2), Vector3(0, -0.09, -0.044), Vector3.ZERO, "Run"))
+	else:
+		h.root.add_child(Build.cyl(0.045, 0.62, ToonMat.make(Color(0.20, 0.20, 0.22)), Vector3.ZERO, along, 10, "Pipe"))
 	h.root.add_child(Build.cyl(0.049, 0.05, ToonMat.make(Color(0.74, 0.09, 0.12)), way * 0.02, along, 10, "Split"))
 	for k in WRAPS:
 		var w := Build.cyl(0.058 + 0.003 * float(k % 2), 0.055, ToonMat.make(Color(0.90, 0.90, 0.91)), way * (0.045 * (float(k) - 2.0) + 0.02), along, 12, "Tape")
@@ -606,15 +621,15 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 	drip.emitting = false
 	drip.amount = 8
 	drip.lifetime = 0.45
-	drip.position = way * 0.02 + Vector3.DOWN * 0.05
+	drip.position = Vector3(0, -0.22, -0.03) if front else way * 0.02 + Vector3.DOWN * 0.05
 	drip.direction = Vector3.DOWN
 	drip.spread = 6.0
 	drip.initial_velocity_min = 0.1
 	drip.initial_velocity_max = 0.3
 	drip.gravity = Vector3(0, -7.0, 0)
 	var ball := SphereMesh.new()
-	ball.radius = 0.018
-	ball.height = 0.05
+	ball.radius = 0.024 if front else 0.018
+	ball.height = 0.066 if front else 0.05
 	ball.radial_segments = 6
 	ball.rings = 3
 	ball.material = ToonMat.make(col, 0.0, 0.2)
@@ -625,10 +640,38 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 	h.area = Build.interact_area(reach, Vector3(reach_at.x, at.y + reach_at.y + 0.02, reach_at.z), "", func(_p): pass, nm + "Tape")
 	h.area.set_meta("blocked_fn", func() -> String: return "Leaking, needs tape")
 	h.area.set_meta("held_prompt_fn", func(p, item) -> String: return "Hold to tape the leak" if _can_tape(p, item) else "")
+	h.area.set_meta("progress_fn", func(_p) -> float: return h.taped / TAPE_S)
 	h.area.set_meta("held_action", func(p, item, dt: float, _first: bool): _hold_tape(i, p, item, dt))
 	camper._body_root.add_child(h.area)
 	holes.append(h)
 	_set_hole(i, Leak.NONE)
+
+
+## The coolant hose: out from under the grille, over the bumper, down in front of it and back below. Light grey on the
+## black bumper; one mesh.
+func _hose() -> MeshInstance3D:
+	var pts: Array[Vector3] = [Vector3(0, 0.27, 0.32), Vector3(0, 0.285, 0.06), Vector3(0, 0.25, 0.015), Vector3(0, 0.18, 0),
+		Vector3(0, -0.13, 0), Vector3(0, -0.17, 0.02), Vector3(0, -0.185, 0.07), Vector3(0, -0.17, 0.34)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in pts.size():
+		var joint := SphereMesh.new()
+		joint.radius = 0.045
+		joint.height = 0.09
+		joint.radial_segments = 12
+		joint.rings = 6
+		st.append_from(joint, 0, Transform3D(Basis.IDENTITY, pts[k]))
+		if k > 0:
+			var d := pts[k] - pts[k - 1]
+			var rod := CylinderMesh.new()
+			rod.top_radius = 0.045
+			rod.bottom_radius = 0.045
+			rod.height = d.length()
+			rod.radial_segments = 12
+			rod.rings = 1
+			var y := d.normalized()
+			st.append_from(rod, 0, Transform3D(Basis(Vector3.RIGHT, y, Vector3.RIGHT.cross(y)), (pts[k] + pts[k - 1]) * 0.5))
+	return Build.node(st.commit(), ToonMat.make(Color(0.50, 0.50, 0.52), 0.004), Transform3D.IDENTITY, "Pipe") as MeshInstance3D
 
 
 func _build_steam() -> void:

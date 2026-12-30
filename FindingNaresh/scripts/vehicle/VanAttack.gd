@@ -307,6 +307,7 @@ func _pull(p: PlayerRig, dt: float) -> void:
 	_last_pull[p] = Engine.get_physics_frames()
 	if tarp_blocked() != "":
 		return
+	p.hold_job.tick(p, _crank)
 	# winding a big sheet of canvas is not quiet
 	if fmod(tarp_work, 1.5) < dt:
 		Hearing.emit(van.global_position, Hearing.DOOR, "tarp")
@@ -318,6 +319,7 @@ func _pull(p: PlayerRig, dt: float) -> void:
 		for q in _last_pull:
 			if Engine.get_physics_frames() - int(_last_pull[q]) < 30:
 				_spent[q] = true
+				(q as PlayerRig).hold_job.end()
 		set_tarp(not tarped)
 		snow = 0.0
 		Sfx.play3d("hit_metal", _roll.crank_at(), -10.0)
@@ -451,6 +453,7 @@ func _build_tarp() -> void:
 	_crank.set_meta("act", "tarp")
 	_crank.set_meta("prompt_fn", func(_p) -> String: return tarp_words())
 	_crank.set_meta("blocked_fn", func() -> String: return tarp_blocked())
+	_crank.set_meta("progress_fn", func(_p) -> float: return tarp_progress())
 	_crank.set_meta("hold_fn", func(p, dt: float): _pull(p, dt))
 	van._body_root.add_child(_crank)
 	_show_pull()
