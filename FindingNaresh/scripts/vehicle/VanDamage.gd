@@ -120,13 +120,14 @@ func _physics_process(delta: float) -> void:
 	_leak(delta, v.length())
 
 
-## Does the hull touch anything but a person?
+## Does the hull touch anything but a person or a thing one carries?
 func _touching() -> bool:
 	var st := PhysicsServer3D.body_get_direct_state(camper.get_rid())
 	if st == null:
 		return false
 	for i in st.get_contact_count():
-		if not st.get_contact_collider_object(i) is CharacterBody3D:
+		var o := st.get_contact_collider_object(i)
+		if not (o is CharacterBody3D or o is Carryable):      # nor a can rolling about in the back
 			return true
 	return false
 
@@ -139,7 +140,7 @@ func _hitter_kg() -> float:
 	var kg := 0.0
 	for i in st.get_contact_count():
 		var o := st.get_contact_collider_object(i)
-		if o is CharacterBody3D or o == null:
+		if o is CharacterBody3D or o is Carryable or o == null:
 			continue
 		if "mass_kg" in o:
 			kg = maxf(kg, float(o.get("mass_kg")))

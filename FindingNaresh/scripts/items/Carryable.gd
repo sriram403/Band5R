@@ -248,6 +248,8 @@ func throw_from(p, dir: Vector3) -> void:
 			linear_velocity = _lob(p as PlayerRig, dir, speed)
 	if holders.is_empty():
 		_thrown = true
+		if p is PlayerRig:
+			VanShell.thrown[self] = 0.0
 		angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)) * (1.0 - heaviness())
 
 
@@ -280,7 +282,8 @@ func _aim(p: PlayerRig, dir: Vector3, speed: float) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(eye, eye + dir * 60.0, 1 | 2 | 8 | LAYER | 64, [p.get_rid(), get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var at: Vector3 = hit["position"] if not hit.is_empty() else eye + dir * 60.0
-	var goes := _speed_of(hit.get("collider") as Node)
+	var base := p.inside.c.linear_velocity if p.inside != null else Vector3.ZERO      # out of a driving van it has the van's speed too
+	var goes := (_speed_of(hit.get("collider") as Node) if not hit.is_empty() else base) - base
 	var pull := 9.8 * gravity_scale
 	var v := dir * speed
 	var t := 0.0
@@ -288,13 +291,13 @@ func _aim(p: PlayerRig, dir: Vector3, speed: float) -> Vector3:
 		var to := at + goes * t - global_position
 		var x := Vector2(to.x, to.z).length()
 		if x < 0.15:
-			return dir * speed
+			return dir * speed + base
 		var most := atan2(at.y - eye.y, Vector2(at.x - eye.x, at.z - eye.z).length()) + deg_to_rad(FALLS_SHORT)
 		var root := pow(speed, 4) - pull * (pull * x * x + 2.0 * to.y * speed * speed)
 		var up := minf(most, atan((speed * speed - sqrt(root)) / (pull * x))) if root >= 0.0 else minf(most, PI * 0.25)
 		v = Vector3(to.x / x * cos(up), sin(up), to.z / x * cos(up)) * speed
 		t = x / maxf(speed * cos(up), 0.1)
-	return v + Vector3.UP * pull * 0.5 / Engine.physics_ticks_per_second
+	return v + base + Vector3.UP * pull * 0.5 / Engine.physics_ticks_per_second
 
 
 static func _speed_of(n: Node) -> Vector3:
@@ -608,7 +611,7 @@ var _last_hit_t := 0
 func _on_hit(_body: Node) -> void:
 	if _body != null and _body.has_meta("on_hit"):       # glass and the like: told what hit it and how fast
 		(_body.get_meta("on_hit") as Callable).call(self, maxf(_v_in, linear_velocity.length()))
-	var v := linear_velocity.length()
+	var v := (linear_velocity - (_speed_of(_body) if _body is Camper else Vector3.ZERO)).length()      # in the driving van: against its floor
 	var now := GameClock.ms()
 	if (v < 1.5 and not _thrown) or now - _last_hit_t < 150 or stowed_in != null:
 		return
@@ -910,6 +913,8 @@ func unstow() -> void:
 	var world := stowed_in.get_tree().get_first_node_in_group("world_root")
 	var xf := global_transform
 	stowed_in = null
+	if has_meta(VanPlaces.LIES):
+		remove_meta(VanPlaces.LIES)
 	process_mode = Node.PROCESS_MODE_INHERIT
 	reparent(world if world else get_tree().current_scene, false)
 	global_transform = xf.translated(Vector3.UP * 0.2)

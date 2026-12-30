@@ -136,6 +136,7 @@ var store := {}                    ## the tools' places on the back doors: kind 
 var back_doors: Node3D             ## VanDoors.gd
 var cab_doors: CabDoors
 var cabin: VanCabin                ## walking about in the back
+var shell: VanShell                ## what of the van is solid, and loose things in the back
 var coolant_leak := false:         ## the story's split top hose
 	set(on):
 		if on and not coolant_leak:
@@ -274,13 +275,7 @@ func _ready() -> void:
 # --- construction --------------------------------------------------------------
 
 func _build_collision() -> void:
-	var cs := CollisionShape3D.new()
-	cs.name = "Hull"
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.24, 2.00, 5.80)
-	cs.shape = box
-	cs.position = Vector3(0, BODY_Y + 1.70, 0)
-	add_child(cs)
+	shell = VanShell.build(self)
 
 
 ## Below the hull and within its outline.

@@ -11,6 +11,7 @@ const FLATS := {
 	"floor": [Rect2(-1.02, -0.98, 1.76, 1.66), 0.78],
 	"aisle": [Rect2(-0.55, 0.68, 0.97, 2.10), 0.78],
 }
+const LIES := "lies"              ## meta of a thing that came to rest by itself: how it is turned (VanShell), a Basis
 const TOP := 2.45                ## under the roof
 const EDGE := 0.05               ## m a thing may stick out over the edge of a narrow surface
 const STEP := 0.07
@@ -125,13 +126,30 @@ func _clear(b: AABB, but: Array) -> bool:
 
 
 ## The thing's own box, its foot at the origin's height, turned by `yaw`; `position.y` says how far it reaches below its middle.
-static func size_of(it: Carryable, yaw: float) -> AABB:
+static func size_of(it: Carryable, yaw: float, lies: Variant = null) -> AABB:
 	var out := AABB()
+	var turn := Basis(Vector3.UP, yaw) * ((lies as Basis) if lies != null else lies_of(it))
 	for n in it.get_children():
 		if n is CollisionShape3D and (n as CollisionShape3D).shape != null:
-			var b: AABB = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * ((n as CollisionShape3D).transform * (n as CollisionShape3D).shape.get_debug_mesh().get_aabb())
+			var b := _reach_of((n as CollisionShape3D).shape, Transform3D(turn, Vector3.ZERO) * (n as CollisionShape3D).transform)
 			out = b if out.size == Vector3.ZERO else out.merge(b)
 	return out if out.size != Vector3.ZERO else AABB(Vector3(-0.1, 0, -0.1), Vector3(0.2, 0.2, 0.2))
+
+
+static func lies_of(it: Carryable) -> Basis:
+	return it.get_meta(LIES, Basis.IDENTITY)
+
+
+## The upright box round a shape turned any way: round things by their own roundness, not by the corners of their box.
+static func _reach_of(sh: Shape3D, xf: Transform3D) -> AABB:
+	if not (sh is CylinderShape3D or sh is SphereShape3D):
+		return xf * sh.get_debug_mesh().get_aabb()
+	var half := Vector3.ONE * float(sh.get("radius"))
+	if sh is CylinderShape3D:
+		var up := xf.basis.y.normalized()
+		for i in 3:
+			half[i] = absf(up[i]) * (sh as CylinderShape3D).height * 0.5 + half[i] * sqrt(maxf(0.0, 1.0 - up[i] * up[i]))
+	return AABB(xf.origin - half, half * 2.0)
 
 
 ## Its box when its foot stands in the middle of `at`.
@@ -151,7 +169,7 @@ func settle() -> void:
 	all.sort_custom(func(a: Array, b: Array) -> bool: return (a[2] as Vector3).y < (b[2] as Vector3).y)
 	for i in all.size():
 		var b := box_of(all[i])
-		var y := VanCabin.FLOOR_Y
+		var y := VanShell.top_under(b.get_center() - Vector3(0, b.size.y * 0.5, 0))
 		for k: String in FLATS:
 			var foot := b.get_center()
 			if (FLATS[k][0] as Rect2).has_point(Vector2(foot.x, foot.z)) and float(FLATS[k][1]) <= b.position.y + 0.01:
@@ -160,6 +178,8 @@ func settle() -> void:
 			var o := box_of(all[j])
 			if o.end.y <= b.position.y + 0.01 and Rect2(o.position.x, o.position.z, o.size.x, o.size.z).grow(-0.004).intersects(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)):
 				y = maxf(y, o.end.y)
-		if y < b.position.y - 0.005:
+		if y < b.position.y - 0.005 and cabin.c.stowed_item(all[i][0]).has_meta(LIES):
+			cabin.c.shell.wake(all[i])        # it fell there by itself: it falls again
+		elif y < b.position.y - 0.005:
 			cabin.move(all[i], Vector3(all[i][2].x, y, all[i][2].z))
 			Sfx.play3d("drop", (all[i][0] as Node3D).global_position, -3.0)

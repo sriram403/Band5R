@@ -3263,9 +3263,9 @@ func _hits(at: Transform3D, size: Vector3, solid: bool) -> Array[Node3D]:
 	q.collision_mask = 1 | 2 | 8
 	q.exclude = [get_rid()]
 	q.transform = at
-	for hit in get_world_3d().direct_space_state.intersect_shape(q, 16):
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 32):
 		var body := hit["collider"] as Node3D
-		if body == null:
+		if body == null or (body is Camper and body in out):      # the van is many shapes: once is enough
 			continue
 		if body is Camper or body is TrafficCar or body is PlayerRig:
 			out.append(body)

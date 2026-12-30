@@ -1,7 +1,7 @@
 extends Node3D
 ## The van's two back doors: opened and shut by hand, from outside and from inside. The spare hangs on the outside of
 ## the right one, the small tools on the inner sides (VanStore), so everything on a door swings with it (`carry`).
-## Pulling away with them open, they fall shut. Not solid while open.
+## Pulling away with them open, they fall shut. Solid while shut (VanShell).
 
 const HINGE := Vector3(1.03, 0.0, 2.93)
 const OPEN_AT := deg_to_rad(112.0)
@@ -151,7 +151,8 @@ func _naresh(delta: float) -> void:
 			set_open(false)
 
 
-## The hull is one box, shut at the back. Whoever stands at the open doors looks and reaches past it.
+## Whoever stands at the open doors looks and reaches past the van's solid shapes: the zones on the shelves and the table
+## lie close against them.
 func _look_past() -> void:
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
