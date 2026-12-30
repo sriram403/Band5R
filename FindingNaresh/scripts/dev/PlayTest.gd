@@ -421,7 +421,32 @@ func ctrl_held() -> bool:
 var flush_inputs := false
 
 
+## E in the older tests means "do what the prompt offers". Since List 14 (the user, 2026-12-30) a thing has its own key: like a
+## player the test reads the prompt and presses the key it names; a prompt with [E] in it keeps E. The release follows the press.
+const OWN_KEYS := {"[F]": KEY_F, "[T]": KEY_T, "[B]": KEY_B, "[X]": KEY_X}
+var _e_is: Key = KEY_NONE
+
+func _read_key(k: Key, down: bool) -> Key:
+	if k != KEY_E:
+		return k
+	if down and _e_is == KEY_NONE:
+		_e_is = KEY_E
+		var said: String = boot.players[boot.kbm_owner].prompt_text if boot != null and boot.players.size() > boot.kbm_owner else ""
+		if not said.contains("[E]"):
+			var first := 1 << 20
+			for tag: String in OWN_KEYS:
+				var at := said.find(tag)
+				if at >= 0 and at < first:
+					first = at
+					_e_is = OWN_KEYS[tag]
+	var out := _e_is if _e_is != KEY_NONE else k
+	if not down:
+		_e_is = KEY_NONE
+	return out
+
+
 func key(k: Key, down: bool) -> void:
+	k = _read_key(k, down)
 	if not _gate_send("key", k, 1.0 if down else 0.0):
 		return
 	var e := InputEventKey.new()
