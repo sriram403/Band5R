@@ -100,6 +100,8 @@ func _hit() -> void:
 		pt.key(KEY_W, true)                      # and walks out
 		for k in 300:
 			await pt.physics_frames(1)
+			if k % 20 == 0:
+				pt.log_line("   %.1f s: %s gap %.1f, %.1f m/s, heard %.1f, he is %.1f m from the middle, walks %.1f, lead %s" % [k / 60.0, f.coming, f._gap(c, p), c.speed, f.heard_s, float(f._was.get(p, -1.0)), float(f._to_road.get(p, 0.0)), c._lead])
 			if f.hits > was:
 				break
 		pt.key(KEY_W, false)

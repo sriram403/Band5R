@@ -70,6 +70,8 @@ func _until(want: String, secs: float) -> void:
 		await pt.get_tree().physics_frame
 		_note()
 		if k % 60 == 0 and want.begins_with("c:"):
+			var ct := y.traffic.get_node("CarTalk") as CarTalk
+			pt.log_line("   still %s, why %s, reply %s, spite %s, busy %s, P1 %.1f m off, van %.2f m/s" % [ct._still.get(car), ct._why.get(car), ct._reply.get(car), car.spite, Spite.busy(car), pt.p1().global_position.distance_to(car._pos), van.linear_velocity.length()])
 			pt.log_line("   %d s: at %.1f, speed %.2f, gap %.1f, waiting %s, scold %s, asleep %s, scare %.1f, mood %s, aside %.1f, pass %s, wreck %d, nails %s" % [k / 60, car.progress, car.speed, car._lead_gap, car.waiting, car.scold, car._asleep, car.scare, car.mood, car._aside_t, car._pass, car.wreck, car.nails])
 		if heard.values().any(func(a: Array) -> bool: return want in a):
 			await pt.wait(0.4)

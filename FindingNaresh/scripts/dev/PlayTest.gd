@@ -4000,6 +4000,7 @@ func t_tyre() -> void:
 	await physics_frames(3)
 	var rear := c.global_transform * Vector3(0, 2.05 + Camper.BODY_Y, 3.25)
 	await _change_tyre(p1(), true)
+	c.back_doors.set_open(false, true)      # the spare's mount swings with its door: looked at shut from here on
 	check(not c.tyre_flat and not c.spare_available, "the spare is on, its nuts tight, the van down again (%s)" % c.tyre.state())
 	await shot("tyre_repaired")
 	# a second flat with the spare used up: nothing to take (the user, 2026-10-14)
@@ -4883,6 +4884,13 @@ func _change_tyre(p: PlayerRig, looks: bool) -> void:
 		p.drop_held()
 	await wait(0.3)
 	await _at_tyre(p, "jack")
+	log_line("before letting it down: '%s', ray on %s, brace at %s" % [p.prompt_text, p.ray.get_collider(), c.to_local((t.brace as Node3D).global_position)])
+	if p.prompt_text.contains("brace"):          # it lies at the jack: a person takes it away first
+		await tap(KEY_E)
+		await _at_tyre(p, "jack_clamp", back)
+		p.drop_held()
+		await _at_tyre(p, "jack")
+		log_line("the brace is out of the way: '%s'" % p.prompt_text)
 	await hold_physics(KEY_E, 3.4)
 	check(t.raised < 0.05, "the van comes down (%.2f)" % t.raised)
 

@@ -104,7 +104,7 @@ static func hush(car: Node3D) -> void:
 
 ## m from which this player reads what `car` says.
 static func reach(p: PlayerRig, car: Node3D) -> float:
-	var van := p.seat as Camper
+	var van := p.vehicle as Camper      # (`seat` is the chair)
 	if van == null:
 		return SEEN
 	var to := (car.global_position - van.global_position).normalized()

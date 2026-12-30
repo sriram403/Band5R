@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	for p in get_tree().get_nodes_in_group("player"):
 		if p is PlayerRig and (p as PlayerRig).seat == null:
 			feet.append((p as PlayerRig).global_position)
-		elif p is PlayerRig and (p as PlayerRig).seat is Camper and ((p as PlayerRig).seat as Camper).linear_velocity.length() < 0.5:
+		elif p is PlayerRig and (p as PlayerRig).vehicle is Camper and ((p as PlayerRig).vehicle as Camper).linear_velocity.length() < 0.5:
 			sits.append((p as PlayerRig).global_position)
 	var near := []                       # [m, car], those with something to say perhaps
 	var up := 0
