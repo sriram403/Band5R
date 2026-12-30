@@ -387,6 +387,7 @@ func leave(p: PlayerRig) -> void:
 		p._mesh_root.transform = Transform3D.IDENTITY
 	p.inside = null
 	(p.get_node("Collider") as CollisionShape3D).disabled = false
+	_past(p)
 	p.ray.collision_mask = 1 | 4 | 8 | Carryable.LAYER
 	p.velocity = c.linear_velocity
 	if r.is_empty():
@@ -395,6 +396,16 @@ func leave(p: PlayerRig) -> void:
 	if is_instance_valid(it) and it.stowed_in == null and it.get_parent() == r.hand:
 		_to_world(it)
 	(r.hand as Node3D).queue_free()
+
+
+## For the physics their body is still in here for one tick, going to its new place at 150 m/s: it threw the van off at
+## 47 m/s and the van knocked them down. Until it is there they touch nothing of the van.
+func _past(p: PlayerRig) -> void:
+	p.add_collision_exception_with(c)
+	for k in 3:
+		await get_tree().physics_frame
+	if is_instance_valid(p):
+		p.remove_collision_exception_with(c)
 
 
 ## Put out behind the van at once: a menu jump, a load. Walking out is `_falling`.
