@@ -785,6 +785,9 @@ func _build_service() -> void:
 		var d := _nearby_fuel_drum()
 		if d != null and fuel < FUEL_CAPACITY - 0.1 and d.open_up():
 			pour_fuel(d, dt))
+	inlet.set_meta("progress_fn", func(p) -> float:
+		var from: FuelCan = p.held as FuelCan if p.held is FuelCan else _nearby_fuel_drum()
+		return from.poured_part(FUEL_CAPACITY - fuel) if from != null else -1.0)
 	inlet.set_meta("held_prompt_fn", func(_p, item) -> String:
 		if item.kind != "fuel_can" or _filler_refuses(item) != "":
 			return ""
@@ -830,6 +833,7 @@ func _build_service() -> void:
 		return "Hold to pour coolant into the radiator  -  coolant %d%%" % int(coolant * 100.0))
 	rad.set_meta("held_blocked_fn", func(_p, item) -> String: return _radiator_refuses(item))
 	rad.set_meta("pour", true)
+	rad.set_meta("progress_fn", func(_p) -> float: return coolant)
 	rad.set_meta("held_action", func(_p, item, dt: float, _first: bool):
 		if item.kind != "coolant" or (attack != null and attack.tarped):
 			return
@@ -1107,6 +1111,8 @@ func pour_fuel(can, dt: float) -> float:
 	var room := FUEL_CAPACITY - fuel
 	var got: float = can.pour(minf(POUR_RATE * dt, room))
 	fuel += got
+	if can is FuelCan and (can.litres <= 0.05 or fuel >= FUEL_CAPACITY - 0.1):
+		can._poured_all = true
 	if got > 0.0005:           # an empty can (or a full tank) makes no pouring sound
 		_glug_at(Vector3(-1.2, 1.4, 1.9))
 	return got

@@ -50,6 +50,7 @@ func _ready() -> void:
 		a.set_meta("blocked_fn", func(_p) -> String: return "Disc brake fitted" if discs[i] else "")
 		a.set_meta("held_prompt_fn", func(p, item) -> String:
 			return "Hold to fit a brake disc" if can_fit(i, p, item) else "")
+		a.set_meta("progress_fn", func(_p) -> float: return work[i] / FIT_S)
 		a.set_meta("held_action", func(p, item, dt: float, _first: bool): fit(i, p, item, dt))
 		add_child(a)
 		a.collision_layer = 0

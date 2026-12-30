@@ -200,7 +200,7 @@ func _setup_mount(black: Material, red: Material) -> void:
 			_hang_use(p, item, dt, first)
 		elif first:
 			c.back_doors.use(p))
-	mount.set_meta("progress_fn", func(_p) -> float: return hang_u)
+	mount.set_meta("progress_fn", func(p) -> float: return hang_u if p.held != null and _hang_prompt(p, p.held) != "" else -1.0)
 
 
 func _hang_prompt(_p, item) -> String:
@@ -283,6 +283,7 @@ func _build_areas() -> void:
 		return "Flat tyre" if hub == "flat" else "Wheel")
 	_wheel_area.set_meta("held_prompt_fn", _held_wheel_prompt)
 	_wheel_area.set_meta("held_action", _held_wheel_use)
+	_wheel_area.set_meta("progress_fn", _nut_progress)
 	add_child(_wheel_area)
 
 	_jack_area = Build.interact_area(Vector3(0.80, JACK_TALL, 0.32), Vector3.ZERO, "Jack", _press_jack, "JackArea")
@@ -296,6 +297,7 @@ func _build_areas() -> void:
 		return "Crank the jack up" if _want_dir() > 0.0 else "Crank the jack down")
 	_jack_area.set_meta("blocked_fn", func(p) -> String:
 		return "Jack point" if p.seat == null and not jack_placed() else "")
+	_jack_area.set_meta("progress_fn", func(_p) -> float: return -1.0 if _dir == 0.0 else (raised if _dir > 0.0 else 1.0 - raised))
 	_jack_area.set_meta("hold_fn", func(_p, dt: float):
 		if _dir != 0.0:
 			crank(_dir, dt))
@@ -316,6 +318,7 @@ func _build_areas() -> void:
 		a.set_meta("held_prompt_fn", func(p, item) -> String:
 			return _held_wheel_prompt(p, item))
 		a.set_meta("held_action", _held_wheel_use)
+		a.set_meta("progress_fn", _nut_progress)
 		add_child(a)
 		_nut_areas.append(a)
 
@@ -412,6 +415,12 @@ func _held_wheel_prompt(p, item) -> String:
 	if item.kind == "wheel_brace" and can_pull():
 		return "Pull the wheel off"
 	return "Put the jack under the red mark" if _can_place(item) else ""
+
+
+## The nut the brace is on now: how far off, or how far on.
+func _nut_progress(p) -> float:
+	var k := _aim_nut(p) if p.held != null and p.held.kind == "wheel_brace" else -1
+	return -1.0 if k < 0 else (nuts[k] if hub == "flat" else 1.0 - nuts[k])
 
 
 func _held_wheel_use(p, item, dt: float, first: bool) -> void:

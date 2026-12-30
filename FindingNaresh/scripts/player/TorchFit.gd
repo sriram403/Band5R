@@ -89,6 +89,11 @@ func _physics_process(delta: float) -> void:
 	_pose()
 
 
+## 0..1: how far the batteries are in (the bar).
+func done() -> float:
+	return clampf(t / LIGHT_AT, 0.0, 1.0)
+
+
 func _k(from: float, to: float) -> float:
 	return smoothstep(from, to, t)
 

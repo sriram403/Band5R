@@ -26,7 +26,8 @@ var bubble: ThoughtBubble
 const Checklist := preload("res://scripts/ui/Checklist.gd")
 var checklist: Checklist               ## the jobs of the opening (the user, List 14)
 var line_rect := Rect2()                ## where the prompt's plate was last drawn (tests read it)
-var hold_shown := -1.0                 ## the hold bar: 0..1, -2 runs without a known end, -1 none (tests read it)
+var hold_shown := -1.0                 ## the hold bar: 0..1 (HoldJob), -1 none (tests read it)
+const BAR := Vector2(280, 18)           ## px
 var _who: Label
 var _role: Label
 var _fuel: Label
@@ -324,8 +325,6 @@ var _rx_items := RegEx.create_from_string(" {3,}")
 const PROMPT_SIZE := 20
 const CAP := 28.0
 var _rx_key := RegEx.create_from_string("\\[([^\\]\\n]{1,14})\\]")
-var _rx_of := RegEx.create_from_string("([0-9.]+) ?(?:of|/) ?([0-9.]+)")
-var _rx_pct := RegEx.create_from_string("([0-9]+)%")
 
 
 ## A low, wide view: one player above the other, in a window of any shape (16:9 gives 1600x448, 5:4 gives 1600x638). The
@@ -429,7 +428,8 @@ func _draw_prompt() -> void:
 	var most := minf(free - 40.0, 900.0)
 	var rows: Array = []                       # each: [width, [[is key, text, width], ...]]
 	var gap := WaveCard.text_w(" ", PROMPT_SIZE)
-	for para: String in _prompt.text.split("\n", false):
+	var says := "Done" if hold_shown >= 0.0 and player.hold_job.done else (_prompt.text if _prompt.visible else "")
+	for para: String in says.split("\n", false):
 		var row: Array = [0.0, []]
 		for item: String in _rx_items.sub(para.replace(String.chr(0xA0), " ").strip_edges(), "\n", true).split("\n", false):
 			var bits: Array = []
@@ -456,14 +456,14 @@ func _draw_prompt() -> void:
 				row[1].append(b)
 		rows.append(row)
 	line_rect = Rect2()
-	if rows.is_empty():
+	if rows.is_empty() and hold_shown < 0.0:
 		return
 	var wide := 0.0
 	for row: Array in rows:
 		wide = maxf(wide, float(row[0]) - gap)
 	var high := rows.size() * 34.0
-	var bar := 12.0 if hold_shown != -1.0 else 0.0
-	wide = maxf(wide, 180.0) if bar > 0.0 else wide
+	var bar := BAR.y + 8.0 if hold_shown >= 0.0 else 0.0
+	wide = maxf(wide, BAR.x) if bar > 0.0 else wide
 	var top := _line.size.y - 60.0 - high if cab else _line.size.y * 0.5 + 40.0
 	if bubble.visible and not cab:
 		top = maxf(top, bubble.plate().end.y + 44.0)      # under the thought and its puffs
@@ -480,13 +480,13 @@ func _draw_prompt() -> void:
 				WaveCard.word(_line, Vector2(x, y), b[1], PROMPT_SIZE, Color.WHITE)
 			x += float(b[2]) + gap
 	if bar > 0.0:
-		var track := Rect2(mid - wide * 0.5, top + high + 1.0, wide, 8.0)
-		_line.draw_style_box(WaveCard._box(Color(1, 1, 1, 0.28), 4), track)
-		var done := Rect2(track.position, Vector2(maxf(8.0, wide * hold_shown), 8.0))
-		if hold_shown < 0.0:                   # no known end: a piece that runs along
-			var run := fmod(Time.get_ticks_msec() / 1100.0, 1.0)
-			done = Rect2(track.position + Vector2((wide - wide * 0.25) * run, 0), Vector2(wide * 0.25, 8.0))
-		_line.draw_style_box(WaveCard._box(WaveCard.RED, 4), done)
+		# always the same size, whatever the words: white rim, black inside, white as far as the job is
+		var rim := Rect2(mid - BAR.x * 0.5, top + high + 2.0, BAR.x, BAR.y)
+		_line.draw_style_box(WaveCard._box(Color.WHITE, 5), rim)
+		_line.draw_style_box(WaveCard._box(Color(0.03, 0.03, 0.03), 4), rim.grow(-2.0))
+		var full := rim.grow(-4.0)
+		if hold_shown > 0.004:
+			_line.draw_rect(Rect2(full.position, Vector2(full.size.x * hold_shown, full.size.y)), Color.WHITE)
 
 
 func _words(t: String) -> Array:
@@ -494,32 +494,6 @@ func _words(t: String) -> Array:
 	for w: String in t.split(" ", false):
 		out.append([false, w, WaveCard.text_w(w, PROMPT_SIZE)])
 	return out
-
-
-## How far the thing you hold the key on has come. A thing may say so itself: meta "progress_fn" (player) -> 0..1.
-func _hold_amount() -> float:
-	var t: Node = player.current_target if is_instance_valid(player.current_target) else null
-	if t == null or player.dev == null or not player.dev.held(Hands.act_of(t, player.prompt_text.get_slice("]  ", 1))):
-		return -1.0
-	var text := player.prompt_text
-	if not (t.has_meta("hold_fn") or text.contains("Hold to")):
-		return -1.0
-	if t.has_meta("progress_fn"):
-		return clampf(float((t.get_meta("progress_fn") as Callable).call(player)), 0.0, 1.0)
-	if t is Workable:
-		return clampf((t as Workable).amount, 0.0, 1.0)
-	var m := _rx_pct.search(text)
-	if m != null:
-		return clampf(m.get_string(1).to_float() / 100.0, 0.0, 1.0)
-	if text.contains("on the back"):
-		return clampf(camper.tyre_work / 2.0, 0.0, 1.0)
-	if text.contains("the jack "):
-		var up: float = camper.tyre.raised
-		return clampf(up if text.contains("up") else 1.0 - up, 0.0, 1.0)
-	m = _rx_of.search(text)
-	if m != null and m.get_string(2).to_float() > 0.0:
-		return clampf(m.get_string(1).to_float() / m.get_string(2).to_float(), 0.0, 1.0)
-	return -2.0
 
 
 ## A note on screen. Plain text shows exactly as written; text starting
@@ -695,8 +669,9 @@ func _process(delta: float) -> void:
 	if wave_card.visible or player.wheel_open:
 		_prompt.visible = false
 	_hint.visible = not wave_card.visible
-	hold_shown = _hold_amount() if _prompt.visible else -1.0
-	_line.visible = _prompt.visible
+	var covered := (player.phone_open and not charger_aim) or player.phone_charging or wave_card.visible or player.wheel_open
+	hold_shown = -1.0 if covered else (player.torch_fit.done() if is_instance_valid(player.torch_fit) else player.hold_job.shown())
+	_line.visible = _prompt.visible or hold_shown >= 0.0
 	_line.queue_redraw()
 	var phone_full := player.phone_open and (player.phone_mode != "messages" or player.phone_review_tex != null)
 	_crosshair.visible = not phone_full and not player.map_open and not player.plan_open and not player.journal_open

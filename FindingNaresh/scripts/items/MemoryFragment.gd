@@ -102,6 +102,7 @@ func _ready() -> void:
 			_collect(p), "FragmentArea")
 	area.set_meta("blocked_fn", func(p) -> String:
 		return "" if _reachable(p) else "A rose petal - out of reach up there")
+	area.set_meta("petal", true)       # taken with full hands too (PlayerRig._petal_first)
 	add_child(area)
 
 

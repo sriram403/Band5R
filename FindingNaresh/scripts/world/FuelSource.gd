@@ -72,6 +72,10 @@ func _ready() -> void:
 		return "")
 	area.set_meta("held_prompt_fn", func(_p, item) -> String:
 		return "Hold to fill can at %s" % source_name if item is FuelCan else "")
+	# the can's level against what it can reach here: its brim, or all that is left in the drum
+	area.set_meta("progress_fn", func(p) -> float:
+		var it: FuelCan = p.held as FuelCan
+		return it.litres / maxf(it.litres + minf(litres, FuelCan.CAPACITY - it.litres), 0.01) if it != null else -1.0)
 	area.set_meta("held_action", func(_p, item, dt: float, _first: bool):
 		if not item is FuelCan or litres <= 0.0:
 			return
