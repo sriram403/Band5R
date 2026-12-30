@@ -61,7 +61,7 @@ func ahead(van: Camper) -> TrafficCar:
 		var on := d.dot(-van.global_basis.z)
 		if on < 10.0 or on > near or c._heading.dot(-van.global_basis.z) < 0.8 or absf(d.dot(van.global_basis.x)) > 6.0:
 			continue
-		if (b.traffic as Traffic)._jam_near(int(c.progress), 90) or (NailStop._on_it(c) and (NailStop.pending or Roadworks.spilled) and absf(NailStop.along(c)) < 280.0):
+		if (b.traffic as Traffic)._jam_near(int(c.progress), 90) or (NailStop._on_it(c) and (NailStop.pending or Roadworks.spilled) and absf(NailStop.along(c)) < 520.0):
 			continue
 		best = c
 		near = on

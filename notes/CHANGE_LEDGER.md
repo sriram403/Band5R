@@ -1,5 +1,17 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 16, 2026-12-30 (after List 15 was played: notes/polish/07_list_16.md)
+- Built by seven helpers in an hour, joined on `list16` (copy join13).
+- The back of the van is a real space (`VanShell`): floor, walls, roof, solid cab, furniture; the back is open when the doors are. Before it was one solid box, so whatever was thrown at the open doors bounced off. What comes to rest inside is handed to `VanCabin.lay_at`, as it lies (`VanPlaces.LIES`), and rides along.
+- In and out of the back without a jump of place (`VanCabin`): walk against the sill or Space, over the edge out; feet and eyes on one path. While the van drives the rider is still kept in the van's frame, out of the physics.
+- Mirrors (`VanMirrors`): left on an arm from the roof corner, right on an arm in front of the windscreen, all three inside the driver's picture in every split.
+- Nails: the Lorry cannot go round the wreck and stood nose to nose with a car coming back; it now comes only beyond the nails. Cars stop only for the van itself, not for anything ahead while it drives. Whoever has waited 18 s goes sooner (`NailStop`).
+- Turning into P2's drive: the oncoming driver leaves room, waves the van on or backs off (`LetTurn`). The head-on hits before the second jam were the test driver cutting the bends (up to 0.4 m over the middle).
+- Tests: `QUICK=1 tools/run_test.sh` draws nothing and runs as fast as the PC can, on the private desktop too. No viewer window any more (FN_VIEW=1 brings it back). Logic only; pictures and frame rate need a drawn run.
+- Online: stopped at the user's word, it comes last of all. Branch `l16-online`; its first part is joined and does nothing offline.
+- Could break: everything that throws, stows or hits the van (`Camper` collision is several shapes now), the back doors, the tyre change at the back door, traffic at the nails and at P2's drive, `VanDamage` mirrors.
+RESULTS16
+
 ## List 15, 2026-12-30 (the opening again, 14 points: notes/polish/06_list_15.md)
 - Built by seven helpers, cut off once by a usage limit, joined on `list15` (copy join13).
 - Phone: a list of chats, each read on its own; the phone line comes with "Read the message". Checklist: wheel brace and jack each have their own row; their places on the van glow (`StoreOutline`).
