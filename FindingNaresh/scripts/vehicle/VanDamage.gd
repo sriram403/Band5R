@@ -308,17 +308,16 @@ func _build_parts() -> void:
 		_lamp_part(parts[LAMP_L + i], camper._lamp_faces[i], -1.0, 0.19, Vector3(0.42, 0.42, 0.20), 0.15)
 		_lamp_part(parts[TAIL_L + i], camper._tail_faces[i], 1.0, 0.075, Vector3(0.40, 0.34, 0.40), 0.18)
 		var m := parts[MIRROR_L + i]
-		var glass := root.get_node("MirrorL" if i == 0 else "MirrorR") as Node3D
-		for c in root.get_children():
-			if c is MeshInstance3D and (c as Node3D).position.distance_to(glass.position) < 0.25:
-				m.nodes.append(c)
-		m.pivot = Vector3(s * 1.18, 1.80, -2.74)
-		m.at = m.pivot + Vector3(s * 0.10, -0.08, 0)
-		m.hang = Basis(Vector3.BACK, -s * deg_to_rad(105.0))      # down along the door, by its cable
+		var way: VanMirrors.Arm = camper.mirrors.arms[i]
+		for c in way.pieces:
+			m.nodes.append(c)
+		m.pivot = way.foot
+		m.at = Vector3(s * 1.28, 1.72, way.foot.z)      # where it hangs then
+		m.hang = way.hang
 		m.askew = Basis(Vector3.BACK, -s * deg_to_rad(5.0))
 		for t in 3:
-			m.tape.append(_strip(Vector3(0.036, 0.066, 0.066), Vector3(s * (1.20 + t * 0.032), 1.80, -2.74), Vector3(5.0 * t - 5.0, 0, 0)))
-		_part_area(m, Vector3(0.28, 0.62, 0.55), Vector3(s * 1.31, 1.66, -2.74))      # no further out than eyes come: a ray does not see a box it starts in
+			m.tape.append(_strip(Vector3(0.036, 0.066, 0.066), way.foot + way.along * (0.02 + t * 0.032), Vector3(5.0 * t - 5.0, 0, 0)))
+		_part_area(m, Vector3(0.28, 0.62, 0.55), Vector3(s * 1.31, 1.66, way.foot.z))      # no further out than eyes come: a ray does not see a box it starts in
 	var b := parts[BUMPER]
 	for c in root.get_node("Shell").get_children():
 		if c is MeshInstance3D and is_equal_approx((c as MeshInstance3D).visibility_range_end, Camper.LOOSE_PART):

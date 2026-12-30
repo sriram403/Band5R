@@ -599,7 +599,7 @@ func _process(delta: float) -> void:
 			_look(delta)
 	if cam == null:
 		return
-	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(base_fov) * 0.5) / zoom))
+	cam.fov = rad_to_deg(2.0 * atan(VanMirrors.half_view(self, delta) / zoom))      # wide enough for the driver's mirrors
 	var xf: Transform3D
 	if climb != null and climb.late(delta):
 		climb.stop()

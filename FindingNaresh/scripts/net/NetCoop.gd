@@ -1064,7 +1064,7 @@ func _place_camera() -> void:
 	else:
 		xf = Transform3D(Basis.from_euler(Vector3(my_pitch, my_yaw, 0)), p2_body_view() + Vector3(0, p.eye_height, 0))
 	p.cam.global_transform = xf
-	p.cam.fov = p.base_fov
+	p.cam.fov = rad_to_deg(2.0 * atan(VanMirrors.half_view(p, get_process_delta_time())))
 
 
 ## Where Player 2's body is drawn on this screen: predicted, between the last two physics ticks, plus whatever

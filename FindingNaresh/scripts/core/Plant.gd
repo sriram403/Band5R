@@ -53,6 +53,7 @@ extends RefCounted
 ##   turn_locked    an oncoming driver never makes room for the van that turns across his lane (l16_headon)
 ##   jam_stays      cars nose to nose never back out (l6_jam)
 ##   soft_view      the 3D picture is drawn at 1600x900 and blown up again (sharp)
+##   old_mirrors    the mirrors stand where they did up to List 15, the driver's picture is not widened (l16_mirrors)
 ##   wheel_is_pad   a racing wheel or a virtual stick counts as a gamepad (controls)
 ##   menu_wheel_values  the mouse wheel changes the settings' values again (l13_menu)
 ##   swap_press     a key held while the devices change hands, or that ended the pause, is a new press (l12_devices)
