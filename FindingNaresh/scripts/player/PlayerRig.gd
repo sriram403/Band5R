@@ -241,7 +241,8 @@ var _hold_done := {}                   ## action -> true: that hold is finished,
 var _torch_offs := 0                   ## times they put the torch out themselves: after TORCH_TAUGHT the key is not shown
 const TORCH_TAUGHT := 3
 var inside: VanCabin = null            ## on their feet in the back of the van (vehicle/VanCabin.gd)
-var through := false                   ## from the back into a seat or the other way: no door opens
+var climb: SeatClimb = null            ## on the way into or out of a seat; `seat` is already the new one
+var through := false                   ## SeatClimb is at it: the door makes its own sounds
 
 
 func _ready() -> void:
@@ -409,6 +410,8 @@ func recolor(c: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if dev == null or net_hold:
 		return
+	if climb != null and climb.broken():
+		climb.stop()
 	if bench != null and not bench.has_method("ride_controls") and global_position.distance_to(bench.global_position) > 2.0:
 		bench.stand(self)
 	if crane != null:
@@ -504,6 +507,8 @@ func _physics_process(delta: float) -> void:
 		_butt_wind -= delta
 		if _butt_wind <= 0.0:
 			_strike()
+	if climb != null and climb.step(delta):
+		return
 	if seat != null and _cab_controls():
 		if seat != null:
 			_seated(delta)
@@ -595,7 +600,11 @@ func _process(delta: float) -> void:
 		return
 	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(base_fov) * 0.5) / zoom))
 	var xf: Transform3D
-	if seat != null:
+	if climb != null and climb.late(delta):
+		climb.stop()
+	if climb != null:
+		xf = climb.view()
+	elif seat != null:
 		var sx := seat.get_global_transform_interpolated()
 		xf = sx * Transform3D(Basis.from_euler(Vector3(pitch, _seat_yaw, 0)), Vector3(0, SEATED_EYE, 0))
 	elif inside != null:
@@ -3079,7 +3088,7 @@ func _leave_seat() -> void:
 	if not _can_exit() and cab_hover != "get_out":      # looked at, the handle says it itself
 		think(TOO_FAST + "... maybe brake first.", 2.0)
 	if _can_exit() and (not vehicle is Camper or vehicle.door_locks.pull(self, seat_role)):
-		exit_vehicle()
+		SeatClimb.leave(self)
 
 
 ## Dashboard button -> the action whose key does the same thing.
@@ -3289,6 +3298,8 @@ func set_crane_cab(machine: Node3D, at: Transform3D, restoring := false) -> void
 
 
 func set_seat_body(aboard: bool, at: Transform3D) -> void:
+	if climb != null:
+		climb.stop()
 	velocity = Vector3.ZERO
 	_plan_vel = Vector2.ZERO
 	bob_offset = Vector3.ZERO
@@ -3312,6 +3323,8 @@ func set_seat_body(aboard: bool, at: Transform3D) -> void:
 ## Reparenting a CharacterBody3D under a moving VehicleBody3D made GodotPhysics
 ## blow the vehicle apart on exit, and this is simpler besides.
 func enter_seat(v, seat_node: Node3D, role: String) -> void:
+	if climb != null:                # called directly, it is done at once
+		climb.stop()
 	if bench != null:
 		bench.stand(self)
 	if seat != null:
@@ -3352,6 +3365,8 @@ func enter_seat(v, seat_node: Node3D, role: String) -> void:
 
 
 func exit_vehicle() -> void:
+	if climb != null:
+		climb.stop()
 	_set_cab_hover("")
 	_cab_horn = false
 	if seat == null:
