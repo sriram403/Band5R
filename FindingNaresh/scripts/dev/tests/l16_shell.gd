@@ -163,7 +163,7 @@ func _again() -> void:
 		await pt.tap(KEY_E)
 		await pt.wait(0.2)
 		if p.held != it:             # too far in to reach from the road: from the inside
-			c.cabin.enter(p, VanCabin._nearest(_l(it.global_position) + Vector3(0, 0, 0.6)))
+			c.cabin.enter(p, c.cabin._nearest(_l(it.global_position) + Vector3(0, 0, 0.6)))
 			await _look(_l(it.global_position))
 			said = "inside: " + p.prompt_text
 			await pt.tap(KEY_E)
