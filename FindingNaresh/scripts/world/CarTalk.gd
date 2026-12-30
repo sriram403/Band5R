@@ -7,7 +7,7 @@ extends Node
 ## first car explains. Those in the knot (JunctionJam) speak for themselves.
 
 const EVERY := 0.25              ## s between two looks round
-const NEAR := 25.0               ## m from somebody on foot
+const NEAR := CarBubble.SEEN     ## m from somebody on foot, or in the van that stands in his way
 const AFTER := 3.0               ## s it has stood
 const VAN_AFTER := 1.5           ## ... behind the players' van: after 3 s he drives round it, if there is room
 const MOST := 2                 ## bubbles at once
@@ -33,15 +33,23 @@ func _physics_process(delta: float) -> void:
 	var dt := _t
 	_t = 0.0
 	var feet: Array[Vector3] = []
+	var sits: Array[Vector3] = []        # in the standing van
 	for p in get_tree().get_nodes_in_group("player"):
 		if p is PlayerRig and (p as PlayerRig).seat == null:
 			feet.append((p as PlayerRig).global_position)
+		elif p is PlayerRig and (p as PlayerRig).seat is Camper and ((p as PlayerRig).seat as Camper).linear_velocity.length() < 0.5:
+			sits.append((p as PlayerRig).global_position)
 	var near := []                       # [m, car], those with something to say perhaps
 	var up := 0
 	for c: TrafficCar in _cars():
 		var m := INF
 		if c.active and c.visible and c.spur != TrafficCar.Spur.AWAY and c.wreck == TrafficCar.Wreck.NONE:
 			for f in feet:
+				m = minf(m, f.distance_to(c._pos))
+			_into_the_van(c)
+		var on_foot := m <= NEAR
+		if not on_foot:
+			for f in sits:
 				m = minf(m, f.distance_to(c._pos))
 		if m > NEAR:
 			_forget(c)
@@ -74,11 +82,15 @@ func _physics_process(delta: float) -> void:
 					up += 1
 			continue
 		if float(_still[c]) >= (VAN_AFTER if c._lead is Camper else AFTER) and not _reply.has(c):
-			near.append([m - (3.0 if _why.has(c) else 0.0), c])      # who is speaking goes on: no flicker between two
+			near.append([m - (3.0 if _why.has(c) else 0.0), c, on_foot])      # who is speaking goes on: no flicker between two
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for row: Array in near:
 		var c: TrafficCar = row[1]
 		var w := why(c) if up < MOST else []
+		if not w.is_empty() and w[1] == "your van" and w[0] == "other":
+			w[0] = van_word(get_tree().get_first_node_in_group("camper") as Camper)
+		elif not row[2]:
+			w = []                       # to those in the van he only talks about the van
 		if w.is_empty():
 			continue                     # `_why` stays until he drives: the way just got free, then he says thanks
 		up += 1
@@ -103,6 +115,25 @@ func _cars() -> Array:
 	if t.jam != null:
 		out.append_array(t.jam.cars)
 	return out
+
+
+## Who stood in his way sits in the van by now: what he said to somebody on foot is over (List 14, 34).
+func _into_the_van(c: TrafficCar) -> void:
+	var s := c.spite
+	if s == null or s.fleeing or s.step < Spite.TELLS or not is_instance_valid(s._who) or s._who.seat == null or s._who.seat == c:
+		return
+	s.step = Spite.CALM
+	s._talk_until = 0
+	CarBubble.hush(c)
+
+
+## The van stands in his way: which line fits, by who sits in it and whether it runs.
+static func van_word(van: Camper) -> String:
+	if van == null or (van.driver == null and van.passenger == null):
+		return "other"                   # nobody in it
+	if van.driver == null:
+		return "van_alone"
+	return "van_on" if van.engine_on else "van_off"
 
 
 ## Who holds him up, if it is one of the players or their van.
@@ -158,7 +189,45 @@ func _speak(c: TrafficCar, w: Array, secs: float) -> void:
 
 
 static func words(c: TrafficCar, w: Array) -> String:
-	return CarWords.line(c.mind, c.temper == TrafficCar.Temper.FAST, w[0], w[1] if w.size() > 1 else "", w[2] if w.size() > 2 else "")
+	var x := String(w[1]) if w.size() > 1 else ""
+	if w[0] in ["gap", "taken"]:
+		x = noun(_other(c, w[0] == "taken"))
+	return CarWords.line(c.mind, c.temper == TrafficCar.Temper.FAST, w[0], x, w[2] if w.size() > 2 else "",
+		RoadTalk.of(c).weather_at(c._pos) if RoadTalk.of(c) != null else "", look_of(c))
+
+
+## The one he lets go first: the one in the side road's mouth, or the nearest that comes along the road.
+static func _other(c: TrafficCar, inside: bool) -> Node3D:
+	var t := c._mouth() if c.spur == TrafficCar.Spur.NONE else c._at
+	if inside and t != null:
+		return t.moving if t.moving != null else t.leaving
+	var best: Node3D = null
+	var best_m := 60.0
+	for o in TrafficCar._all:
+		if o != c and o.active and o.visible and o.route == c.route and not o.off_road() and o.speed > 1.0:
+			var to := c._pos - o._pos
+			if to.dot(o._heading) > 0.0 and to.length() < best_m:
+				best = o
+				best_m = to.length()
+	return best
+
+
+## What sort of vehicle: car, truck, van, pickup, tractor (the user, 2026-12-30: "they call trucks cars").
+static func noun(n: Node3D) -> String:
+	if n is Camper:
+		return "van"
+	var c := n as TrafficCar
+	if c == null:
+		return "car"
+	var kind: String = (c as JunctionJam.Car).kind if c is JunctionJam.Car else c._kind()
+	if c is Lorry or kind in ["truck", "tanker"]:
+		return "truck"
+	return "car" if kind in ["hatch", "estate"] else kind
+
+
+## "white car", "truck": himself, for those who look for him in the mirror.
+static func look_of(c: TrafficCar) -> String:
+	return name_of(c).trim_prefix("the ").replace("tank truck", "truck")
 
 
 static func in_knot(c: TrafficCar) -> bool:
@@ -217,7 +286,9 @@ static func _by_whom(c: TrafficCar) -> Array:
 
 
 static func in_way(n: Node3D) -> Array:
-	return ["you", "", ""] if n is PlayerRig else ["other", name_of(n), ""]
+	if n is PlayerRig:
+		return ["you", "", ""] if (n as PlayerRig).seat == null else ["other", "your van", ""]
+	return ["other", name_of(n), ""]
 
 
 ## Another one as it looks from outside.
@@ -230,6 +301,8 @@ static func name_of(n: Node3D) -> String:
 	if c == null:
 		return "something"
 	var kind: String = (c as JunctionJam.Car).kind if c is JunctionJam.Car else c._kind()
+	if c is Lorry and kind != "tanker":
+		return "the truck"
 	match kind:
 		"truck": return "the truck"              # a white box behind a painted cab: no one colour
 		"tanker": return "the tank truck"

@@ -197,7 +197,7 @@ func _voices(pt: PlayTest) -> void:
 					bad.append("says too little: " + l)
 			var last := ""
 			for k in 12:
-				var t := CarWords.line(mind, k > 5, about, "the white car", "right")
+				var t := CarWords.line(mind, k > 5, about, "truck" if about in ["gap", "taken"] else "the white car", "right")      # there the lines say "that {v}" (List 14, 9)
 				var rude := t.to_lower().contains("fuck") or t.to_lower().contains("bloody") or t.to_lower().contains("shit")
 				if t == last or t.contains("{") or t.split(" ").size() > 12:
 					bad.append("twice or too long: " + t)

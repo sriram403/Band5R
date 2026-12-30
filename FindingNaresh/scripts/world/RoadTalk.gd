@@ -141,13 +141,13 @@ func _calls(dt: float) -> void:
 		_idle = 0.0 if jam == null or not jam.on else jam.idle
 		return
 	var near: Array = jam.cars.filter(func(c: JunctionJam.Car) -> bool:
-		return c.knot and not c.get("parked") and jam.get("level") != "first" and not _on_phone(c) and c.speed < 0.5 and _ear(c) < 30.0 and CarBubble.read(c) == "")
+		return c.knot and not c.get("parked") and jam.get("level") != "first" and not _on_phone(c) and c.speed < 0.5 and CarBubble.near(c) and CarBubble.read(c) == "")
 	if near.is_empty() or jam.idle - _idle < CALLS:
 		return
 	_idle = jam.idle + CALL_REST - CALLS
 	near.shuffle()
 	near.sort_custom(func(a: TrafficCar, b: TrafficCar) -> bool: return _told(a) < _told(b))      # who hasn't yet
-	if not _speak(near[0], "call"):
+	if not _speak(near[0], "call_van" if listener(near[0]).seat != null else "call"):
 		_idle = jam.idle + 2.0 - CALLS       # somebody else was talking: soon again
 
 
@@ -166,7 +166,8 @@ func _leaves(c: TrafficCar) -> bool:
 
 
 func _told(c: TrafficCar) -> int:
-	return int(((_notes(c)["times"] as Dictionary).get("call", [0])[0]))
+	var times: Dictionary = _notes(c)["times"]
+	return int(times.get("call", [0])[0]) + int(times.get("call_van", [0])[0])
 
 
 ## The van drives past somebody who is stuck: on the road, over the grass, however.
@@ -279,12 +280,29 @@ func _on_foot(c: TrafficCar, n: Dictionary) -> void:
 			continue
 		past[p] = true
 		var doing := doing_of(p)
-		if doing != "":
+		var holds := doing.begins_with("carrying ")
+		if doing != "" and not holds:
 			_speak(c, "odd", p)
 		elif beside < c.half_width + 1.6 and _stands_on_road(c, p) and not c._turns_before(p):
 			_speak(c, "in_road", p)
+		elif holds:
+			_speak(c, "carries", p)
 		elif _dice() < PLAIN:
-			_speak(c, "passes", p)
+			_speak(c, "by_van" if _by_the_van(p) else "passes", p)
+
+
+## The one he speaks to: whoever is nearest to him.
+func listener(c: TrafficCar) -> PlayerRig:
+	var best: PlayerRig = null
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if best == null or p.global_position.distance_to(c._pos) < best.global_position.distance_to(c._pos):
+			best = p
+	return best
+
+
+static func _by_the_van(p: PlayerRig) -> bool:
+	var van := p.get_tree().get_first_node_in_group("camper") as Camper
+	return van != null and van.driver == null and van.linear_velocity.length() < 0.5 and van.global_position.distance_to(p.global_position) < 6.0
 
 
 ## On the tarmac, not on the grass beside it: `beside` is measured from the car, and that reached a metre over the edge
@@ -304,6 +322,11 @@ static func doing_of(p: PlayerRig) -> String:
 		return "crouching there"
 	if not p.is_on_floor() and p.velocity.y > 0.5:
 		return "jumping around"
+	if is_instance_valid(p.held) and p.held.item_name != "" and p.held.item_name != "item":
+		var thing := p.held.item_name.trim_prefix("the ").to_lower()
+		if thing == "van's wheel":
+			thing = "wheel"
+		return "carrying " + ("those " if thing.ends_with("batteries") and not thing.begins_with("box") else "that ") + thing
 	return ""
 
 
@@ -326,10 +349,12 @@ func weather_at(p: Vector3) -> String:
 func _speak(c: TrafficCar, about: String, who: PlayerRig = null) -> bool:
 	var n := _notes(c)
 	var at_once := about in NOW
-	if _ear(c) > HEARD:
+	if (_ear(c) > HEARD) if at_once else not CarBubble.near(c):
+		return false                           # nobody is near enough to read it: he keeps it for later
+	if who != null and who.seat != null:
 		return false
 	if not at_once:
-		if about in ["call", "left"]:
+		if about in ["call", "call_van", "left"]:
 			CarBubble.hush(c)                # more to say than whose way he is in
 		elif float(n["rest"]) > 0.0 or _too_soon(c) or CarTalk.in_knot(c) or CarBubble.read(c) != "" \
 				or (Spite.busy(c) and about != "chased"):
@@ -344,9 +369,9 @@ func _speak(c: TrafficCar, about: String, who: PlayerRig = null) -> bool:
 	if at_once and _now - float(last[1]) < 5.0:
 		return false                           # still the same bump
 	var turn: int = last[0] if _now - float(last[1]) < FORGETS else 0
-	var words := RoadWords.line(c.mind, about, turn, doing_of(who) if who != null else "", weather_at(c._pos))
+	var words := RoadWords.line(c.mind, about, turn, doing_of(who) if who != null else "", weather_at(c._pos), CarTalk.noun(c))
 	if words == "" and at_once:
-		words = RoadWords.line(c.mind, about)
+		words = RoadWords.line(c.mind, about, 0, "", "", CarTalk.noun(c))
 	if words == "":
 		return false
 	times[about] = [turn + 1, _now]
@@ -405,11 +430,13 @@ func _still_true(c: TrafficCar, n: Dictionary, van: Camper) -> void:
 		"wrong_side", "chicken":
 			over = van == null or c._along_to(van) < -6.0 or absf(c._side_of(van) - c.lane_offset) > 2.0 \
 				or (about == "chicken" and (not c.reply is HeadOn or (c.reply as HeadOn).gave_up))
-		"call":
-			over = (get_parent() as Traffic).jam.idle < 1.0 or not CarTalk.in_knot(c)      # somebody helps
+		"call", "call_van":
+			over = (listener(c).seat != null) != (about == "call_van") or (get_parent() as Traffic).jam.idle < 1.0 or not CarTalk.in_knot(c)      # somebody helps
 		"left":
 			over = not _leaves(c)
-		"odd":
+		"passes", "by_van", "in_road":
+			over = not is_instance_valid(n["who"]) or (n["who"] as PlayerRig).seat != null
+		"odd", "carries":
 			var p := n["who"] as PlayerRig
 			# what he saw is over, but long enough to be read
 			over = p == null or p.seat != null or (p.global_position - c._pos).dot(c._heading) < -8.0 \
