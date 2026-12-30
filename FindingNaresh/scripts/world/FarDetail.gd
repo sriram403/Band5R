@@ -10,8 +10,10 @@ extends Node
 
 const PER_FRAME := 600
 const MIN_RANGE := 250.0     # nothing nearer than this is ever dropped
+const LATE := false           # LateDetail in the game: not run yet (2026-12-30), l14_fps measures it; then true
 const SHADOW_FROM := 0.2     # a piece that covers less (a bolt, a knob, a hinge) throws no shadow of its own
 
+var known := {}                         # instance ids of all that was there at the build (LateDetail does the rest)
 var _pieces: Array[MeshInstance3D] = []
 var _sizes := PackedFloat32Array()      # what the piece covers: sqrt(longest x middle side)
 var _radii := PackedFloat32Array()
@@ -26,6 +28,7 @@ func setup(world: Node) -> void:
 	var quiet := 0
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var g := n as MeshInstance3D
+		known[g.get_instance_id()] = true
 		if g.mesh == null or g.visibility_range_end > 0.0 or g.visibility_range_begin > 0.0 or not _plain(g):
 			continue
 		var s := g.mesh.get_aabb().size * _scale_in(g, world)
@@ -41,6 +44,10 @@ func setup(world: Node) -> void:
 		_sizes.append(size)
 		_radii.append(s.length() * 0.5)
 	print("[World] far detail: %d small pieces, %d of them without a shadow" % [_pieces.size(), quiet])
+	if LATE and not Plant.on("late_detail_off"):
+		var late := preload("res://scripts/world/LateDetail.gd").new()      # what comes after this
+		late.far = self
+		add_child(late)
 
 
 func count() -> int:
