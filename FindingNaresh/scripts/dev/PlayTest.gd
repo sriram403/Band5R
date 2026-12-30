@@ -471,9 +471,10 @@ func tap(k: Key, hold_s := 0.07) -> void:
 func hold_physics(k: Key, seconds: float) -> void:
 	var _mo := mrec.open("hold", seconds + 2.0) if mrec != null else ""
 	key(k, true)
+	var really := _e_is if k == KEY_E else k      # the key the prompt named
 	for _i in int(ceil(seconds * 60.0)):
 		await get_tree().physics_frame
-		if not Input.is_physical_key_pressed(k):
+		if not Input.is_physical_key_pressed(really):
 			key(k, true)
 	key(k, false)
 	await physics_frames(3)  # let the release land (a pour lets go of the can)
