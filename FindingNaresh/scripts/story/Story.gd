@@ -497,7 +497,28 @@ func mark_phone_read(who: int) -> void:
 	phone_seen[who] = phone_threads[who].size()
 
 
+## P1 drives up to the town's petrol station: a thought, so they know to stop; gone by without petrol, a doubt.
+const STATION_NEAR := 100.0
+const STATION_PAST := 150.0
+
+func _station_thoughts() -> void:
+	var van: Camper = boot.camper
+	if van == null or not van.driver is PlayerRig or not boot.builder.poi.has("town_fuel") or flags.has("town_fuel_filled"):
+		return
+	var who: PlayerRig = van.driver
+	if who.thought_t > 0.0:
+		return
+	if not flags.has("station_thought"):
+		if _van_near("town_fuel", STATION_NEAR):
+			flags["station_thought"] = true
+			who.think("Maybe I should get some fuel here...", 4.0)
+	elif not flags.has("station_doubt") and not _van_near("town_fuel", STATION_PAST):
+		flags["station_doubt"] = true
+		who.think("Hm... will the fuel last? Maybe I should have stopped back there.", 4.0)
+
+
 func _opening_update() -> void:
+	_station_thoughts()
 	var changed := false
 	# getting in the van together at P2's house ends the opening, whatever
 	# was left undone (the gear is a checklist, not a gate: the user, 2026-10-05)

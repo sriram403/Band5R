@@ -369,7 +369,7 @@ func _start_words() -> void:
 	c.coolant = 0.6
 	c._why_t = 0.0
 	await pt.hold_physics(KEY_W, 1.2)
-	pt.check(pt.p1().thought.contains("Too hot to pull") and pt.p1().thought.contains("radiator"), "hot and weak: the driver knows why ('%s')" % pt.p1().thought)
+	pt.check(pt.p1().thought.contains("too hot") and pt.p1().thought.contains("radiator"), "hot and weak: the driver knows why ('%s')" % pt.p1().thought)
 	await pt.hold_physics(KEY_S, 1.0)
 
 

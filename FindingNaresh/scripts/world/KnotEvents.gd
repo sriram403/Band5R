@@ -37,6 +37,7 @@ const CHANCE := 0.4               ## on later drives, for each place
 const REST := 8.0                 ## s after one before the next by chance
 const WEIGHTS := {"easy": 6, "medium": 3, "hardest": 1}
 const HELPLESS := 75.0            ## s somebody stands by without helping until the drivers of an optional one do it
+const IN_SIGHT := 110.0           ## m from its nearest car: the driver thinks of parking
 const LOOKS := 45.0               ## m from the jam at which it is noticed
 
 var traffic: Traffic
@@ -206,6 +207,7 @@ func _physics_process(delta: float) -> void:
 	_clock += 0.25
 	_tend()
 	_focus()
+	_in_sight()
 	if now != null:
 		_people(0.25)
 		_voices(0.25)
@@ -417,6 +419,23 @@ func _once(p: PlayerRig, key: String, text: String, secs := 4.0, glyph := "") ->
 	p.think(text, secs, glyph)
 
 
+## A jam that has to be solved, seen from the driver's seat from afar: time to stop at the side (the user, List 14).
+func _in_sight() -> void:
+	var van := get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or not van.driver is PlayerRig or van.driver.thought_t > 0.0:
+		return
+	for j in standing:
+		var st: Stand = _of[j]
+		if j.level == "first" or j.optional or not j.on or j.moved > 0 or st.said.has("in sight"):
+			continue
+		for c in j.cars:
+			var to: Vector3 = c._pos - van.global_position
+			if c.knot and to.length() < IN_SIGHT and to.dot(-van.global_basis.z) > to.length() * 0.6:
+				st.said["in sight"] = true
+				van.driver.think("That's a big jam... maybe I should park at the side and clear it.", 4.0)
+				return
+
+
 func _people(dt: float) -> void:
 	var story := _story()
 	var first := story == null or not story.flags.has("knot_seen")
@@ -444,21 +463,21 @@ func _people(dt: float) -> void:
 			p.thought_t = 0.0                 # out already: no more wondering whether to get out
 		if p.seat != null and _st.seen_t > 1.0 and now.moved == 0:
 			if first:
-				_once(p, "stuck", "Nobody's moving. Maybe I should get out and help them.", 5.0)
+				_once(p, "stuck", "Nobody's moving... maybe I should get out and help them.", 5.0)
 				if _st.seen_t > 14.0:
-					_once(p, "stuck again", "They're not going to sort this out without me.", 5.0)
+					_once(p, "stuck again", "Hm... I don't think they can sort this out without me.", 5.0)
 			elif now.optional:
-				_once(p, "stuck", "Another jam. I could help them, or just wait." if drives else "Should we help them, or just wait?", 5.0)
+				_once(p, "stuck", "Another jam... I could help them. Or just wait?" if drives else "Hm... should we help them, or just wait?", 5.0)
 			else:
-				_once(p, "stuck", "Not again. OK, I know how to do this." if drives else "What a mess. We should help them.", 5.0)
+				_once(p, "stuck", "Not again... OK, I think I know how to do this." if drives else "What a mess... maybe we should help them.", 5.0)
 		elif p.seat == null and first and now.moved == 0 and _st.foot_t > 5.0:
 			var asleep := now.cars.any(func(c: KnotPuzzle.Piece) -> bool: return c.knot and not c.tail and c.mind == TrafficCar.Mind.CARELESS and not c.awake)
 			if p.hand_free():
-				_once(p, "how", "If I wave at them, they'll drive on or back up.", 6.0, p.dev.glyph("interact"))
+				_once(p, "how", "Maybe if I wave at them... they'll drive on, or back up.", 6.0, p.dev.glyph("interact"))
 			else:                             # and the key's line again, with a hand free
-				_once(p, "how full", "I need a free hand to wave at them. I'll put this down.", 6.0, p.dev.glyph("interact"))
+				_once(p, "how full", "Hm... I need a free hand to wave. Maybe I put this down first.", 6.0, p.dev.glyph("interact"))
 			if asleep and _st.foot_t > 12.0:
-				_once(p, "phone", "That one's on his phone. I'll knock on his window, or honk.", 5.0)
+				_once(p, "phone", "Is he on his phone? Maybe I should knock on his window... or honk.", 5.0)
 
 
 # --- what the drivers say about them

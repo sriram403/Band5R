@@ -52,7 +52,7 @@ func pull(p: PlayerRig, role: String) -> bool:
 			_tell(p, "The button popped up!")
 			return false           # the next pull opens it
 	rattle(role)
-	_tell(p, "It's locked...", p.dev.glyph("phone") if p.dev != null else "")
+	_tell(p, "Hm... I think it's locked.", p.dev.glyph("phone") if p.dev != null else "")
 	return false
 
 
