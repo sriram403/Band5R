@@ -1,3 +1,8 @@
+# LIVE STATUS Dec 30, evening IST. List 16 (the back of the van open and real, mirrors, nails, P2's drive) is joined on branch `list16`, copy `join13`. Local, NOT in main, NOT pushed (ask).
+The user plays it from join13/Play.bat. What was built, tested and is open: "List 16" in notes/CHANGE_LEDGER.md; their words: notes/polish/07_list_16.md.
+Online comes last of all, once the whole game is finished (the user). Branch `l16-online`.
+NEXT: the talk about moving to UE5 (nothing built for it), then their play and changes.
+
 # LIVE STATUS Dec 30, 17.41 IST. List 15 is joined on branch `list15`, copy `join13`. Local, NOT in main, NOT pushed (ask).
 The user plays it from join13/Play.bat. What was built and tested: "List 15" in notes/CHANGE_LEDGER.md; their words: notes/polish/06_list_15.md.
 Whole run (opening_full): last three, 17.31 to 17.39: the nails came in all three, two clean to the end. One could not turn into P2's drive (3 failures): an oncoming car and the van stood nose to nose at the turn.
