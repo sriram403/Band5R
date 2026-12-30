@@ -28,7 +28,7 @@ const LINES := {
 }
 
 ## Off until dev/tests/l14_hit.gd has been seen to pass; off, drivers only scold, as before.
-static var on := false
+static var on := true
 static var now: HitStop           ## the one that is out there
 
 var car: TrafficCar

@@ -100,6 +100,7 @@ func _part_a() -> void:
 	await _aside()
 	pt.check(await _gone([e, h], 60.0), "the black and the white car get away %s" % _state())
 	pt.check(await _gone([j.cars[3], j.cars[4]], 40.0), "those queued behind follow %s" % _state())
+	await pt.until(func() -> bool: return "3 ask" in j.told, 6.0)      # he calls once the others are gone, not in the same tick
 	pt.check(k.knot and k.order == JunctionJam.NONE and "3 ask" in j.told, "the truck still waits and has asked: %s" % [j.told.slice(-2)])
 	await pt.place_player(p, j.spot(-3.0, -3.6) + Vector3.UP * 0.5, 0.0)
 	await pt.look_at_point(p, k._pos + Vector3.UP * 1.3)

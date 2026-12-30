@@ -439,6 +439,8 @@ func _read_key(k: Key, down: bool) -> Key:
 				if at >= 0 and at < first:
 					first = at
 					_e_is = OWN_KEYS[tag]
+			if _e_is == KEY_E and boot != null and boot.players.size() > boot.kbm_owner and boot.players[boot.kbm_owner].seat != null:
+				_e_is = KEY_F                # in a seat with nothing before you E used to get you out: F now
 	var out := _e_is if _e_is != KEY_NONE else k
 	if not down:
 		_e_is = KEY_NONE
@@ -19268,6 +19270,11 @@ func t_opening_full() -> void:
 	await wait(4.0)
 	await tap(KEY_P, 0.2)
 	check(st.opening_steps[0] == 1, "P1 reads the phone and is sent to Town Fuel")
+	# the tarp comes first: while it is on, the van offers nothing else (the user, List 14, 13)
+	await go_to(p1(), c.global_transform * Vector3(-1.2, 1.2, -1.8), 2.2, -c.global_basis.x)
+	check(c.attack.tarped and p1().prompt_text.begins_with("[T]"), "under the tarp the van only offers the tarp: '%s'" % p1().prompt_text)
+	await hold_physics(KEY_T, 4.5)
+	check(not c.attack.tarped, "T held winds it off")
 	await enter_door(p1(), "driver")
 	check(p1().seat_role == "driver", "P1 gets into the driver's seat")
 	check(not c.engine_on and c.tyre.held_at_home(), "on the jack without its front wheel it does not start")

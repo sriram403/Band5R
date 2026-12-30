@@ -22,8 +22,8 @@ const WINDOW := 1.9               ## m from his door
 
 ## What he is about -> what he says, the first time and after that.
 const HATCH := {
-	"ask": ["Red van! Can you get out and see me back?"],
-	"ask on foot": ["Hello! Can you see me back? I can't see behind me!"],
+	"ask": ["Hey, red van! Is there anything behind my car? I can't see!"],
+	"ask on foot": ["Hey! Is there anything behind my car? I can't see clearly!"],
 	"again": ["The truck stopped, so I went round it. Now I'm stuck! Stand here and wave me back!", "I can't back up alone. Get out and wave me back, please!"],
 	"horn": ["Honking won't help! Stand here, where I can see you!", "I hear you! But I need somebody to wave me back!"],
 	"round": ["You won't fit through there! See me back first!", "No room! Get out and wave me back!"],

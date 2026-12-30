@@ -41,6 +41,7 @@ func run(t: PlayTest) -> void:
 	await pt.shot("l14_tarp_crank")
 	# E does nothing, T winds; half way up a look from the front
 	await _from(2.7, 2.9, _body(VanTarp.CRANK.x, VanTarp.CRANK.y, VanTarp.CRANK.z))
+	pt._e_is = KEY_E                 # really E, not the key the prompt names
 	await pt.tap(KEY_E)
 	await pt.wait(0.2)
 	pt.check(a.tarped and a.tarp_work == 0.0 and p.seat == null, "E does nothing to it")
