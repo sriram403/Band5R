@@ -132,7 +132,7 @@ func _make() -> void:
 		c.least = front - int(r[6])
 		if r[2] is Array:
 			c.tuck = EXTRA + absi(int(r[2][0]) - (WEST if r[0] == "W" else EAST))
-			if not KnotLevels.ALL[level][number].get("alone", false):
+			if not rows.any(func(o: Array) -> bool: return o.size() > 9):      # nothing parked there: back in his lane he stays in it
 				c.tuck -= 1
 				var own := spaces_of(r[0], r[1], null, narrow)
 				c.home_way = [own, own.size() - 2]
@@ -394,6 +394,15 @@ func _may_follow(c: Piece) -> bool:
 	return true
 
 
+## He turns across the oncoming lane: whoever comes there goes first.
+func _lets_by(c: Piece) -> bool:
+	if not c.into or c.track[0].y != 0:
+		return false
+	return cars.any(func(o: Piece) -> bool:
+		var k := o.track.find(Vector2i(MOUTH, 1))
+		return o != c and o.knot and not o.strayed and k >= 0 and o.at - o.spaces < k)
+
+
 ## Everybody of the puzzle has gone or is driving out with nothing before him: nothing can go wrong any more.
 func _all_off() -> bool:
 	return cars.all(func(c: Piece) -> bool: return c.tail or not c.knot or (c.order == ON and c.speed > 0.5 and _on_way(c) == null))
@@ -542,7 +551,7 @@ func _mood(car_: Car, delta: float) -> void:
 			_speak(c, "going" if through else "gap")
 			c.honk()
 	elif level == "second" and not cars.any(func(o: Piece) -> bool: return o.knot and o.strayed):
-		c.room_t = c.room_t + dt if _may_follow(c) else 0.0      # all back in their lanes: they roll off one after the other
+		c.room_t = c.room_t + dt if _may_follow(c) and not _lets_by(c) else 0.0      # all back in their lanes: they roll off one after the other
 		if c.room_t > 0.7:
 			_go(c, ON)
 			_speak(c, "going")
@@ -680,22 +689,14 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 	if c.mind == M.CARELESS and not c.awake:
 		_speak(c, "asleep", 2.0)
 		return
-	var yes := true
-	match c.mind:
-		M.AGGRESSIVE: yes = what == ON and _open(c, c.at + 1)
-		M.ARROGANT: yes = made
-		M.CAREFUL: yes = what == BACK or _clear(c)
-	if c.mind == M.CAREFUL and what == ON and c.strayed:
-		yes = false
-	yes = yes and not c.tail
+	var yes := will(c, what)
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
 	c.say_next = ""
 	var says := _reply(c, what, yes)
-	if not yes and says == "refuse":
-		var first := first_to_go()
-		if first != null and first != c:
-			c.holder = first
+	c.sent_t = 0.0
+	if says == "room":
+		c.man.snub()                      # looks at his gap, at you, and up goes the window
 	if says in ["refuse", "no_room", "blocked", "turn_taken"] and c.holder != null:
 		c.sent = c.holder                 # and shows you who
 		c.sent_t = 5.0
@@ -720,25 +721,76 @@ func _knock_window(p: PlayerRig, c: Car) -> void:
 	c.clear_t = -2.0
 
 
+## Does he do as told?
+func will(c: Piece, what: int) -> bool:
+	if c.tail:
+		return false
+	match c.mind:
+		M.AGGRESSIVE: return what == ON and _open(c, c.at + 1)
+		M.ARROGANT: return made or (what == ON and _clear(c))
+		M.CAREFUL: return what == BACK or (_clear(c) and not c.strayed)
+	return true
+
+
+## What he says is true from his seat (the user, 2026-12-30): "room" there is room behind him and he won't, "no_room" somebody
+## stands right behind him, "enough" he has gone back as far as he will, "queue" he only waits behind the others.
 func _reply(car_: Car, what: int, yes: bool) -> String:
 	var c := car_ as Piece
 	c.holder = _in_his_way(c)
 	if what == BACK:
-		if c.mind == M.AGGRESSIVE or (not yes and not c.tail):
-			return "refuse"
-		if c.tail or not (c.at > c.least):
-			return "back_end"
+		if c.tail:
+			return "queue"
 		if _open(c, c.at - c.spaces):
-			return "backing"
+			return "room" if not yes else "backing" if c.at > c.least else "enough"
 		c.holder = _seen.get(c.track[c.at - c.spaces])      # who shuts it: named and pointed at
 		return "no_room"
 	if c.strayed and c.holder != null and not _open(c, c.at + 1):
 		return _astray(c)
 	if c.holder == null:
-		return "going" if yes else "refuse"
+		return "going" if yes else "queue" if c.tail else "wrong_me"
 	if not yes and c.mind == M.ARROGANT:
 		return "refuse"
 	return "little" if yes and _open(c, c.at + 1) else "turn_taken" if _further_on(c) else "blocked"
+
+
+const NAMES := ["blocked", "turn_taken", "little", "close", "wrong_lane", "wrong_shut", "refuse", "no_room"]
+
+## A driver names only somebody he sees in his way; else he says no more than that they are stuck (the user, 2026-12-30: the
+## truck said "the black car first" and could not see it).
+func honest(c: Piece, about: String) -> String:
+	if about == "phone_again":
+		var o := c.holder as Piece
+		return about if o != null and o.mind == M.CARELESS and not o.awake and sees(c, o) else "help_again"
+	return "help_again" if about in NAMES and (c.holder == null or not sees(c, c.holder)) else about
+
+
+## Any part of `o` in his sight past the others. From the truck he looks over a car.
+func sees(c: Piece, o: Node3D) -> bool:
+	if not is_instance_valid(o) or not o.is_visible_in_tree():
+		return false
+	if not o is Piece:
+		return true
+	var t := o as Piece
+	for at: float in [0.0, 0.8, -0.8]:
+		var to := t._pos + t._heading * t.body_half * at
+		var hidden := false
+		for q: Piece in cars:
+			if q == c or q == t or not q.active or not q.visible or (c.kind == "truck" and not q.kind in ["truck", "van"]):
+				continue
+			for k in range(1, 40):
+				var d := c._pos.lerp(to, float(k) / 40.0) - q._pos
+				if absf(d.dot(q._heading)) < q.body_half and absf(d.dot(q._heading.cross(Vector3.UP))) < q.half_width:
+					hidden = true
+					break
+			if hidden:
+				break
+		if not hidden:
+			return true
+	return false
+
+
+func _speak(c: Car, about: String, secs := 3.5) -> void:
+	super(c, honest(c as Piece, about), secs)
 
 
 # --- who has to go first (the user, 2026-12-28: "whom to move is unclear")

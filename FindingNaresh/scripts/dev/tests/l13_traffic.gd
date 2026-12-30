@@ -3,7 +3,7 @@ extends RefCounted
 ##   PLACE   two and no other before P2 is met: by P1's drive and past the station; an old save past the station gets none at home
 ##   HOME    the one before P1's gate, by a scripted newcomer who does every wrong thing first; also in the traffic gym
 ##   SECOND  the one after the station: the last one in the row first; also in the gym
-##   SAYS    every easy one: who refuses points at the one who has to move first, the one in the wrong lane goes back into his
+##   SAYS    every easy one: who refuses names only the one he sees (List 14, 40), the one in the wrong lane goes back into his
 ##           own; nobody pushy or arrogant stands in a wrong lane
 ##   PHONE   the lit phone, what the others say, knock and horn
 ## L13_ONLY picks one. GYM=traffic_yard: HOME and SECOND there.
@@ -378,8 +378,9 @@ func _all_easy() -> void:
 			j._wave(p, c, JunctionJam.BACK)
 			await pt.wait(0.4)
 			var said := CarBubble.read(c).to_lower()
-			pt.check(c.sent == first and JunctionJam.looks(first).to_lower() in said, "easy %d: %s refuses and names who goes first: '%s'" % [n, c.who, said])
-			pt.check(c.man.arm.visible and c.blocker.distance_to(JunctionJam.box_mid(first)) < 0.1, "easy %d: and points at him" % n)
+			# List 14, 40: he names whom he sees, no longer the one who has to go first
+			var others := j.cars.filter(func(o: KnotPuzzle.Piece) -> bool: return o != c and JunctionJam.looks(o).to_lower() in said)
+			pt.check(said != "" and (others.is_empty() or others.any(func(o: KnotPuzzle.Piece) -> bool: return j.sees(c, o))), "easy %d: %s refuses and names nobody he can't see: '%s'" % [n, c.who, said])
 		var strays := j.cars.filter(func(c: KnotPuzzle.Piece) -> bool: return c.strayed)
 		for s: String in way.split(" "):
 			var c := j.car(s.substr(0, 1)) as KnotPuzzle.Piece

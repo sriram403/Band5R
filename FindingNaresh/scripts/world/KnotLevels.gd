@@ -20,13 +20,15 @@ const ALL := {
 			["W", "E", [4, 8], 5, 2, M.PASSIVE, 0, "van", 2, "queue"],
 			["E", "W", null, 6, 2, M.PASSIVE, 0, "pickup", 3, "queue"]]},
 	],
-	# by hand: after the station, the same the other way round, but two pulled out: the last one in the row has to go first
+	# by hand: after the station (List 14). The truck waits to turn right into the side road; the two behind him would not wait
+	# and overtook him in the oncoming lane, where the van came at them. They stand where the truck has to turn. The van has all
+	# the room in the world behind it and won't: the arrogant one. The last one in the row has to go back first.
 	"second": [
-		{"narrow": false, "alone": true, "way": "2- 1- 3+ 1+ 2+", "cars": [
-			["E", "W", [9, 4], 14, 2, M.PASSIVE, 5, "hatch", 0],
-			["E", "W", [9, 4], 12, 2, M.CAREFUL, 5, "estate", 1],
-			["W", "E", null, 7, 2, M.PASSIVE, 0, "van", 2],
-			["E", "W", null, 13, 3, M.PASSIVE, 0, "truck", 4, "parked"]]},
+		{"narrow": false, "alone": true, "way": "2- 1- 3+ 4+ 1+ 2+", "cars": [
+			["W", "E", [4, 9], 12, 2, M.PASSIVE, 6, "hatch", 0],
+			["W", "E", [4, 9], 10, 2, M.CAREFUL, 6, "estate", 1],
+			["E", "W", null, 9, 2, M.ARROGANT, 6, "van", 2],
+			["W", "S", null, 11, 3, M.CAREFUL, 2, "truck", 4]]},
 	],
 	"easy": [
 		{"narrow": true, "way": "1- 1+ 3+", "cars": [

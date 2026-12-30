@@ -1114,7 +1114,7 @@ const BLAMES := ["blocked", "turn_taken", "little", "close", "wrong_lane", "wron
 
 ## What only somebody who stands there says: gone as soon as he drives (the user, 2026-12-25: "when they already left,
 ## there shouldn't be any text related to confusion or doubt").
-const STANDING := ["help", "help_again", "wrong_me", "wrong_shut", "wrong_lane", "phone_again", "want", "clear", "aside", "person", "refuse", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close"]
+const STANDING := ["help", "help_again", "wrong_me", "wrong_shut", "wrong_lane", "phone_again", "want", "clear", "aside", "person", "refuse", "room", "enough", "queue", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close"]
 
 
 ## Is what he is saying no longer true?
