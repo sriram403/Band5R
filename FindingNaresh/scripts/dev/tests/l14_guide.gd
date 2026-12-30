@@ -86,10 +86,8 @@ func run(t: PlayTest) -> void:
 	b._apply_kbm_owner()
 	await pt.tap(KEY_UP, 0.2)
 	await pt.wait(0.6)
-	for k in 3:
-		if st.phone_unread(1) == 0:
-			break
-		await pt.tap(KEY_ENTER, 0.2)
+	for k: Key in [KEY_ENTER, KEY_LEFT, KEY_DOWN, KEY_ENTER]:      # List 15: a list of chats, each read on its own
+		await pt.tap(k, 0.2)
 		await pt.wait(0.6)
 	pt.check(pt.p2().phone_open and st.phone_unread(1) == 0, "P2 reads the message with the keys")
 	pt.check(not two.visible, "the phone up: the list is out of its way")

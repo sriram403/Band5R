@@ -88,11 +88,11 @@ var _plan_t := 0.0                     ## s since the plan was opened
 var _plan_vel := Vector2.ZERO          ## intended horizontal velocity (see _walk)
 var journal_open := false              ## reading the van's travel journal
 var phone_open := false                ## handset open (messages / photo zoom / camera / gallery)
-var phone_mode := "messages"           ## "home" | "messages" | "van" | "zoom" | "camera" | "gallery"
+var phone_mode := "messages"           ## "home" | "chats" (the list) | "messages" (one chat) | "van" | "zoom" | "camera" | "gallery"
 var phone_pick := 0                    ## the marked app (home) or door (van page)
 var phone_scroll := 0                  ## texts scrolled back from the newest in the chat
 var phone_older := false               ## there is something older above what the chat shows (PhonePanel sets it)
-var phone_contact := ""                ## whose chat is up ("" = PhonePanel picks)
+var phone_contact := ""                ## whose chat is up, or marked in the list ("" = PhonePanel picks)
 var phone_zoom := 1.0                  ## 1.0..3.0 zoom inside Photo Zoom overlay
 var phone_battery := 1.0               ## 0..1; starts at 0.16 (4 snaps) for P2 during #8
 var photo_gallery: Array[ImageTexture] = []   ## recent snaps (up to 6, newest first)
@@ -1853,7 +1853,9 @@ func set_phone_open(open: bool) -> void:
 	phone_open = open
 	if dev != null:
 		dev.set_phone_up(open)
-	phone_mode = "home" if open else "messages"
+	var story := get_tree().get_first_node_in_group("story") as Story if is_inside_tree() else null
+	# something new: straight to the list of chats
+	phone_mode = "messages" if not open else ("chats" if story != null and story.phone_unread(index) > 0 else "home")
 	phone_pick = 0
 	phone_scroll = 0
 	phone_contact = ""
@@ -1955,7 +1957,7 @@ func _scan_phone_charger() -> Node:
 
 ## Back to the home page, the mark on the app you came from.
 func _phone_home() -> void:
-	phone_pick = {"messages": 0, "van": 1, "camera": 2, "gallery": 3}.get(phone_mode, 0)
+	phone_pick = {"messages": 0, "chats": 0, "van": 1, "camera": 2, "gallery": 3}.get(phone_mode, 0)
 	phone_mode = "home"
 	phone_contact = ""
 	Sfx.play_ui("ui_back", -8.0)
@@ -1963,7 +1965,7 @@ func _phone_home() -> void:
 
 func _phone_open_app() -> void:
 	match PhonePanel.APPS[phone_pick]:
-		"chat": phone_mode = "messages"
+		"chat": phone_mode = "chats"
 		"van": phone_mode = "van"
 		"camera":
 			if not can_use_camera():
@@ -2025,14 +2027,29 @@ func _phone_controls(delta: float) -> void:
 
 	var st := get_tree().get_first_node_in_group("story") as Story
 	# right mouse / LT (not the driver's: the gear lever, the brake): straight to the camera, from the pages that are not one
-	if dev.just_pressed("zoom") and seat_role != "driver" and can_use_camera() and phone_mode in ["home", "messages", "zoom"]:
+	if dev.just_pressed("zoom") and seat_role != "driver" and can_use_camera() and phone_mode in ["home", "chats", "messages", "zoom"]:
 		phone_mode = "camera"
 		Sfx.play_ui("ui_move", -8.0)
 		return
 	match phone_mode:
-		"messages":
+		"chats":
+			if phone_contact == "":
+				phone_contact = PhonePanel.list_start(st, index, is_photo_puzzle_active())
 			if back:
 				_phone_home()
+			elif use and phone_contact != "":
+				phone_mode = "messages"
+				phone_scroll = 0
+				Sfx.play_ui("ui_move", -8.0)
+			elif dy + dx != 0:
+				var to := PhonePanel.list_step(st, index, phone_contact, signi(dy + dx))
+				if to != phone_contact:
+					phone_contact = to
+					Sfx.play_ui("tick", -8.0)
+		"messages":
+			if back:
+				phone_mode = "chats"         # the mark on the chat you were in
+				Sfx.play_ui("ui_back", -8.0)
 			elif right and not chat_has_photo(st):
 				_phone_next_chat(st, 1)
 			elif use and has_story_photo(st):

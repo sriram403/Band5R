@@ -137,7 +137,7 @@ func _states(l: int) -> void:
 	p.phone_battery = 0.6
 	b.story.flags["photo_spot"] = true
 	p.set_phone_open(true)
-	for page: String in ["home", "messages", "van", "zoom", "camera"]:
+	for page: String in ["home", "chats", "messages", "van", "zoom", "camera"]:
 		p.phone_mode = page
 		p.phone_contact = "Naresh" if page == "zoom" else "Naresh's mother"
 		await pt.wait(0.35)
@@ -241,7 +241,7 @@ func _turned() -> void:
 		DisplayServer.window_set_size(px)
 		await pt.wait(0.4)
 		p.set_phone_open(true)
-		for page: String in ["home", "messages", "van"]:
+		for page: String in ["home", "chats", "messages", "van"]:
 			p.phone_mode = page
 			for l: int in [Boot.Layout.SIDE_BY_SIDE, Boot.Layout.STACKED, Boot.Layout.SOLO, Boot.Layout.STACKED, Boot.Layout.SIDE_BY_SIDE]:
 				b._set_layout(l)

@@ -1,7 +1,7 @@
 class_name PhonePanel
 extends Control
 
-## Per-player phone UI (handset: home screen, chat, van page; Dead Battery screen, Photo Zoom
+## Per-player phone UI (handset: home screen, list of chats, chat, van page; Dead Battery screen, Photo Zoom
 ## 1x..3x, live Camera Viewfinder with reference thumbnail & battery bar,
 ## Side-by-Side Review, and Recent Photo Gallery).
 ## Sized from the player's own viewport so it fits solo (1600x900) and
@@ -10,6 +10,7 @@ extends Control
 ## view, the middle and left free for the road. Camera: the bright middle is exactly what the photo will show.
 ## No words under 13 (21 px on the 2560x1440 screen).
 
+const Checklist := preload("res://scripts/ui/Checklist.gd")
 const APP_NAME := "Baat"               ## our own chat app ("a talk")
 const APPS := ["chat", "van", "camera", "photos"]
 const APP_LABELS := [APP_NAME, "Van", "Camera", "Photos"]
@@ -331,6 +332,39 @@ static func first_contact(story: Story, who: int, photo_job: bool) -> String:
 	return best
 
 
+## The list of chats, the one with the newest text on top: [name, last text, mine, unread].
+static func chat_rows(story: Story, who: int) -> Array:
+	stamp(story)
+	var out: Array = []
+	for c: String in contacts(story, who):
+		var e: Array = talk(story, who, c)[-1]
+		out.append([c, e[0], e[1], unseen(story, who, c)])
+	out.sort_custom(func(a, b) -> bool: return int(a[1]["n"]) > int(b[1]["n"]))
+	for r: Array in out:
+		if r[3] > 0:      # something unread: the line shows their text, not my answer after it
+			r[1] = talk(story, who, r[0]).filter(func(e: Array) -> bool: return not e[1])[-1][0]
+			r[2] = false
+	return out
+
+
+## Where the mark stands when the list opens: his photo (new, or its place still looked for), else the top one with
+## something new, else the top one.
+static func list_start(story: Story, who: int, photo_job: bool) -> String:
+	var rows := chat_rows(story, who)
+	for m in story.phone_threads[who]:
+		if m.get("photo", false) and (photo_job or not m.get("seen", false)):
+			return m["from"]
+	for r: Array in rows:
+		if r[3] > 0:
+			return r[0]
+	return "" if rows.is_empty() else rows[0][0]
+
+
+static func list_step(story: Story, who: int, now: String, step: int) -> String:
+	var names := chat_rows(story, who).map(func(r: Array) -> String: return r[0])
+	return now if names.is_empty() else names[posmod(names.find(now) + step, names.size())]
+
+
 static func next_contact(story: Story, who: int, now: String, step := 1) -> String:
 	var all := contacts(story, who)
 	return now if all.is_empty() else all[posmod(all.find(now) + step, all.size())]
@@ -338,14 +372,14 @@ static func next_contact(story: Story, who: int, now: String, step := 1) -> Stri
 
 ## Both sides of one chat in order: [message, mine]. What I wrote sits in my
 ## partner's thread, so both phones show the same talk.
-func _talk(story: Story, contact: String) -> Array:
+static func talk(story: Story, who: int, contact: String) -> Array:
 	var out: Array = []
-	var me := "P%d" % (player.index + 1)
-	for m in story.phone_threads[player.index]:
+	var me := "P%d" % (who + 1)
+	for m in story.phone_threads[who]:
 		if m["from"] == contact:
 			out.append([m, false])
-	if contact == "P%d" % (2 - player.index):
-		for m in story.phone_threads[1 - player.index]:
+	if contact == "P%d" % (2 - who):
+		for m in story.phone_threads[1 - who]:
 			if m["from"] == me:
 				out.append([m, true])
 	out.sort_custom(func(a, b) -> bool: return int(a[0]["n"]) < int(b[0]["n"]))
@@ -417,17 +451,20 @@ func _face(d: float, fresh: bool) -> Control:
 	f.custom_minimum_size = Vector2(d, d)
 	f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	f.draw.connect(func() -> void:
-		var c := Vector2(d, d) * 0.5
-		f.draw_circle(c, d * 0.5, Color(0.72, 0.72, 0.72), true, -1.0, true)
-		f.draw_circle(c + Vector2(0, -d * 0.10), d * 0.17, Color.WHITE, true, -1.0, true)
-		var pts := PackedVector2Array()
-		for i in 17:
-			var a := PI + PI * i / 16.0
-			pts.append(c + Vector2(cos(a) * d * 0.29, d * 0.36 + sin(a) * d * 0.25))
-		f.draw_colored_polygon(pts, Color.WHITE)
+		_draw_face(f, Vector2(d, d) * 0.5, d)
 		if fresh:
 			f.draw_circle(Vector2(d * 0.88, d * 0.14), 5.0, RED, true, -1.0, true))
 	return f
+
+
+static func _draw_face(on: Control, c: Vector2, d: float) -> void:
+	on.draw_circle(c, d * 0.5, Color(0.72, 0.72, 0.72), true, -1.0, true)
+	on.draw_circle(c + Vector2(0, -d * 0.10), d * 0.17, Color.WHITE, true, -1.0, true)
+	var pts := PackedVector2Array()
+	for i in 17:
+		var a := PI + PI * i / 16.0
+		pts.append(c + Vector2(cos(a) * d * 0.29, d * 0.36 + sin(a) * d * 0.25))
+	on.draw_colored_polygon(pts, Color.WHITE)
 
 
 func _clear(box: Node) -> void:
@@ -452,15 +489,15 @@ func _update_chat(story: Story, w: float, delta: float) -> void:
 	if player.phone_contact == "":
 		player.phone_contact = first_contact(story, who, player.is_photo_puzzle_active())
 	var contact := player.phone_contact
-	var talk := _talk(story, contact)
+	var said := talk(story, who, contact)
 	# a text that comes in while you read is typed first
 	if _live != contact:
 		_live = contact
-		_live_n = talk.size()
+		_live_n = said.size()
 		_typing = 0.0
-	elif talk.size() > _live_n:
+	elif said.size() > _live_n:
 		_typing += delta
-		if talk[_live_n][1] or _typing >= TYPING_S:
+		if said[_live_n][1] or _typing >= TYPING_S:
 			_live_n += 1
 			player.phone_scroll = 0      # the new one comes into view
 			_typing = 0.0
@@ -469,9 +506,8 @@ func _update_chat(story: Story, w: float, delta: float) -> void:
 	var first := maxi(0, last - SHOWN)
 	player.phone_older = last > 1 and (first > 0 or _thread.size.y > (_thread.get_parent() as Control).size.y + 1.0)
 	var sig := "%s|%.0f|%d|%d|%s|%s|%s" % [contact, w, last, _live_n, typing, story.photo_texture != null, story.checklist_sig()]
-	for e in talk.slice(0, _live_n):
-		if not e[1]:
-			e[0]["seen"] = true
+	story.mark_phone_read(who, said.slice(0, _live_n).filter(func(e: Array) -> bool: return not e[1]).map(func(e: Array) -> Dictionary: return e[0]))
+	for e in said.slice(0, _live_n):
 		sig += "1" if e[0].get("seen", false) else "0"
 	for c in contacts(story, who):
 		sig += "%s%d" % [c, unseen(story, who, c)]
@@ -490,16 +526,16 @@ func _update_chat(story: Story, w: float, delta: float) -> void:
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(nm)
-	var last_at := float(talk[_live_n - 1][0]["at"]) if _live_n > 0 else 0.0
+	var last_at := float(said[_live_n - 1][0]["at"]) if _live_n > 0 else 0.0
 	names.add_child(_label("typing..." if typing else ("last seen %s" % clock_text(last_at) if _live_n > 0 else ""), 13, Color(0.75, 0.75, 0.75)))
 	for c in contacts(story, who):
-		if c != contact:
-			_head.add_child(_face(24.0, unseen(story, who, c) > 0))
+		if c != contact and unseen(story, who, c) > 0:      # somebody else has written
+			_head.add_child(_face(24.0, true))
 
 	_clear(_thread)
 	_thread.add_child(_chip("Today"))
 	var most := w - 96.0 if not _flat else w * 0.74
-	for e in talk.slice(first, last):
+	for e in said.slice(first, last):
 		_thread.add_child(_bubble(e[0], e[1], story.message_body(e[0]), minf(most, 280.0) if _flat and e[0].get("photo", false) else most, story.photo_texture if e[0].get("photo", false) else null))
 	if typing and last == _live_n:
 		_thread.add_child(_bubble({}, false, ". . .", most))
@@ -523,6 +559,9 @@ func _draw_page() -> void:
 	var s := _page.size
 	if player.phone_mode == "van":
 		_draw_van(s)
+		return
+	if player.phone_mode == "chats":
+		_draw_chats(s, story)
 		return
 	# one list, as Down walks it; the clock over it, or left of it when the phone lies on its side
 	var top := 10.0
@@ -550,6 +589,48 @@ func _draw_page() -> void:
 			var b := Vector2(r.end.x - 28.0, c.y)
 			_page.draw_circle(b, 14, RED, true, -1.0, true)
 			_text(b + Vector2(-14, 6), str(n), 16, Color.WHITE, 28, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The list of chats: face, name, the start of the last text, its time, and how many are unread.
+func _draw_chats(s: Vector2, story: Story) -> void:
+	var rows := chat_rows(story, player.index)
+	var high := 82.0 if _flat else 74.0
+	var fit := maxi(1, int((s.y - 8.0) / high))
+	var at := 0
+	for i in rows.size():
+		if rows[i][0] == player.phone_contact:
+			at = i
+	var first := clampi(at - fit + 1, 0, maxi(0, rows.size() - fit))
+	var big := _px(17, 21)
+	var small := _px(14, 17)
+	for i in range(first, mini(rows.size(), first + fit)):
+		var row: Array = rows[i]
+		var r := Rect2(8, 8.0 + high * (i - first), s.x - 16.0, high - 8.0)
+		var fresh: bool = row[3] > 0
+		_round(r, Color.WHITE, 12, 4 if row[0] == player.phone_contact else 0, INK)
+		var d := r.size.y - 18.0
+		var mid := r.get_center().y
+		_draw_face(_page, Vector2(r.position.x + 12.0 + d * 0.5, mid), d)
+		var x := r.position.x + d + 24.0
+		var right := r.end.x - 14.0
+		_text(Vector2(right - 60.0, mid - 8.0), clock_text(float(row[1]["at"])), small, INK if fresh else Color(0.45, 0.45, 0.45), 60.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		_short(Vector2(x, mid - 8.0), row[0], big, INK, right - 58.0 - x)
+		var last := ("You: " if row[2] else "") + ("Photo. " if row[1].get("photo", false) else "") + String(row[1]["body"]).replace("\n", " ")
+		_short(Vector2(x, mid + 17.0), last, small, INK if fresh else Color(0.42, 0.42, 0.42), right - (34.0 if fresh else 4.0) - x)
+		if fresh:
+			var b := Vector2(right - 12.0, mid + 12.0)
+			_page.draw_circle(b, 12.0, RED, true, -1.0, true)
+			_text(b + Vector2(-12, 5), str(row[3]), 14, Color.WHITE, 24, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## One line, cut with "..." where the room ends; `at` is its base line.
+func _short(at: Vector2, text: String, px: int, color: Color, width: float) -> void:
+	least_px = mini(least_px, px)
+	var line := TextLine.new()
+	line.add_string(text, get_theme_default_font(), px)
+	line.width = width
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.draw(_page.get_canvas_item(), at - Vector2(0, line.get_line_ascent()), color)
 
 
 func _icon(id: String, c: Vector2, k: float, col: Color) -> void:
@@ -979,14 +1060,14 @@ func _process(delta: float) -> void:
 	if story == null:
 		return
 	var who := player.index
-	var unread := maxi(unseen(story, who), story.phone_unread(who))
+	var unread := story.phone_unread(who)
 	var g_phone := player.dev.glyph("phone") if player.dev else "Up"
 	var batt_pct := roundi(clampf(player.phone_battery, 0.0, 1.0) * 100.0)
 	var batt_suffix := ""
 	if player.phone_battery_active():
 		batt_suffix = "  (%s)" % ("DEAD" if player.phone_is_dead() else "%d%%" % batt_pct)
 	_badge.text = "[%s]  Phone%s%s" % [g_phone, "  -  %d new" % unread if unread > 0 else "", batt_suffix]
-	_badge.visible = not player.phone_open and not player.map_open and (not story.phone_threads[who].is_empty() or player.can_use_camera())
+	_badge.visible = not Checklist.only_the_tarp(story, who) and not player.phone_open and not player.map_open and (not story.phone_threads[who].is_empty() or player.can_use_camera())
 
 	if not player.phone_open:
 		_show_only(null)
@@ -999,8 +1080,6 @@ func _process(delta: float) -> void:
 		_show_only(_review_panel)
 		_update_review(story)
 	elif player.phone_is_dead() or not player.phone_mode in ["zoom", "camera", "gallery"]:
-		if player.phone_mode == "messages":
-			story.mark_phone_read(who)
 		_show_only(_phone)
 		_update_handset(story, batt_pct, delta)
 	elif player.phone_mode == "zoom":
@@ -1041,7 +1120,7 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 
 	var dead := player.phone_is_dead()
 	var arrows := player.dev != null and player.dev.phone_by_arrows()
-	var chat := not dead and not player.phone_mode in ["home", "van"]
+	var chat := not dead and not player.phone_mode in ["home", "chats", "van"]
 	_thread_pad.visible = chat
 	_page.visible = not dead and not chat
 	_dead_box.visible = dead
@@ -1074,7 +1153,17 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 	else:
 		_page.queue_redraw()
 		foot_parts.append(_keys(["phone_pick", "Choose"]))
-		if player.phone_mode == "van":
+		if player.phone_mode == "chats":
+			if player.phone_contact == "":
+				player.phone_contact = list_start(story, player.index, player.is_photo_puzzle_active())
+			if _built_sig != "chats":
+				_built_sig = "chats"
+				_clear(_head)
+				_head.add_child(_back_arrow())
+				_head.add_child(_label(APP_NAME, _px(17, 18), Color.WHITE))
+			foot_parts.append(_keys(["phone_ok", "Open"]))
+			foot_parts.append(_keys(["phone_back", "Back"]))
+		elif player.phone_mode == "van":
 			if _built_sig != "van":
 				_built_sig = "van"
 				_clear(_head)
