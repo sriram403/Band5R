@@ -46,6 +46,8 @@ func _queue(behind: bool) -> void:
 		var k: TrafficCar = e["car"]
 		if k.route == lane and out.size() < 10 and k.body_half < 4.5:
 			out.append(k)
+		elif k.route == lane and k.spur == TrafficCar.Spur.NONE:
+			k.put_away(tr.turnings["mill"], 25.0)      # nobody where the test puts its queue; they come back by themselves
 	for k in out.size():
 		var way := 1 if k % 2 == 0 else -1
 		out[k].set_active(true)
@@ -68,6 +70,8 @@ func _queue(behind: bool) -> void:
 			var here: bool = k.active and k.route == lane and not k.off_road() and absf(NailStop.along(k)) < 130.0
 			stood[k] = float(stood.get(k, 0.0)) + 0.1 if here and k.speed < 0.3 else 0.0
 			worst = maxf(worst, stood[k])
+		if fmod(t, 15.0) < 0.1:
+			pt.log_line("%s, %.0f s: past %d of %d, longest stand %.0f s, overlaps %s" % ["behind" if behind else "before", t, past.size(), out.size(), worst, hits])
 		if t > 12.0 * (pics + 1) and pics < 2:
 			pics += 1
 			await pt.shot("l14_queue_%s_%d" % ["behind" if behind else "before", pics])
@@ -91,8 +95,8 @@ func _scare() -> void:
 		var k: TrafficCar = e["car"]
 		if k.route == lane and out.size() < 3 and k.body_half < 2.6 and k.temper == TrafficCar.Temper.NORMAL:
 			out.append(k)
-		else:
-			k.set_active(false)
+		elif k.route == lane:
+			k.put_away(tr.turnings["mill"], 999.0)
 	for kind in RoadScare.What.size():
 		var from := Roadworks.AT + 60
 		for k in out.size():

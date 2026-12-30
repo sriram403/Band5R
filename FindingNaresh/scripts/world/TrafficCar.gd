@@ -1231,7 +1231,12 @@ func _turns_before(p: Node3D) -> bool:
 func _consider(n: Node3D, along: float, lat: float, half: float, wide: float, v: float, room: float) -> void:
 	var gap := along - half - body_half
 	if gap < -1.0:
-		return
+		# already in the back of one that drives ahead in the same lane: let it go on. Not looked at, the two drove on
+		# inside each other (the user, 2026-12-30)
+		var c := n as TrafficCar
+		if c == null or along < 0.3 or v < 0.0 or _over != 0 or c._over != 0 or c.direction != direction \
+				or c.spur != Spur.NONE or c._turn >= 0.0 or c.wreck != Wreck.NONE:
+			return
 	var reach := wide + half_width + 0.25
 	var here := absf(lat - lane_offset - _dodge) < reach
 	if _over >= 2 and n == _over_who:
