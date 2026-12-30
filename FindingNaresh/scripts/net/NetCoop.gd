@@ -1403,8 +1403,8 @@ func _van_reconcile() -> void:
 		e_r = Quaternion(Vector3.UP, yaw_err)
 		e_lv.y = 0.0
 		e_av = Vector3(0.0, e_av.y, 0.0)
-	# the engine speed matters only with a real clutch (an older host doesn't send it)
-	var e_sp := float(v[6]) - float(h["sp"]) if _van_cl >= 0.0 and v.size() > 6 else 0.0
+	# the engine's own speed, manual gears (an older host doesn't send it)
+	var e_sp := float(v[6]) - float(h["sp"]) if v.size() > 6 else 0.0
 	_van_err = {"p": e_p, "r": e_r, "lv": e_lv, "av": e_av, "sp": e_sp}
 	size = e_p.length()
 	var snapped := big
