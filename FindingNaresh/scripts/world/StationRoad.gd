@@ -189,6 +189,9 @@ func _pick() -> void:
 			if c == null or c.body_half > 2.6 or not traffic._bring(c, lane, i, side, -side, eyes, Traffic.AWAY_M, true):
 				_ask_t = 1.0
 				continue
+			if _gap(c, p) > 330.0:                 # no hidden place nearer was free: it drives on by itself, this one is tried again
+				_ask_t = 4.0
+				continue
 			best = c
 		coming = best
 		victim = p
