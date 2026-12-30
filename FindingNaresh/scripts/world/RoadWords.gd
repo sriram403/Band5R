@@ -202,6 +202,60 @@ const LINES := {
 		M.ARROGANT: ["Are they following me?", "Stop following me.", "It was one little bump. Go home.", "Leave me alone or I'm calling the police."],
 		M.AGGRESSIVE: ["SHIT! THEY'RE BEHIND ME!", "LEAVE ME ALONE! IT WAS AN ACCIDENT!", "WHY ARE THEY STILL THERE?!", "STOP FUCKING FOLLOWING ME!"],
 	},
+	# the van's indicator (VanSignal): it wants onto the road and he stops for it
+	"let_in": {
+		M.PASSIVE: ["After you! Go on!", "Go ahead, I'll wait!", "Come on out, I'll wait."],
+		M.CAREFUL: ["You can go. I'll wait.", "OK, go. Quickly, please.", "I see you. Go on."],
+		M.CARELESS: ["whoa! ok, go, go", "oh shit, you're coming out. go", "didn't see you! go on"],
+	},
+	# ... and he won't
+	"not_you": {
+		M.ARROGANT: ["Not in front of me.", "You can wait.", "Behind me. Not in front."],
+		M.AGGRESSIVE: ["NOT IN FRONT OF ME!", "DON'T YOU FUCKING DARE!", "STAY THERE! I'M COMING THROUGH!"],
+	},
+	# it drives before him and blinks right
+	"turns": {
+		M.PASSIVE: ["Turning right? Take your time.", "I see your blinker. No rush."],
+		M.CAREFUL: ["They're turning. I'll stay back.", "OK, blinker. Keep back."],
+		M.CARELESS: ["oh, you're turning", "ah, blinker. ok"],
+		M.ARROGANT: ["Then turn. Today.", "Nice blinker. Now turn."],
+		M.AGGRESSIVE: ["TURN, THEN!", "I SEE YOUR BLINKER! TURN!"],
+	},
+	# ... or left
+	"pulls_over": {
+		M.PASSIVE: ["Going left? Take your time.", "I see your blinker. No rush."],
+		M.CAREFUL: ["They're going left. I'll stay back.", "OK, blinker. Keep back."],
+		M.CARELESS: ["oh, you're going left", "ah, blinker. ok"],
+		M.ARROGANT: ["Then get off the road.", "Go left, then. I'm waiting."],
+		M.AGGRESSIVE: ["GET OFF THE ROAD, THEN!", "GO LEFT, THEN! MOVE!"],
+	},
+	"still_on": {
+		M.PASSIVE: ["Your blinker's still on!", "Hey, you left your blinker on!"],
+		M.CAREFUL: ["Your blinker's still on! Are you turning?", "Excuse me, your blinker's on!"],
+		M.CARELESS: ["your blinker's still on", "um, blinker?"],
+		M.ARROGANT: ["Your blinker's still on. Genius.", "Turn that blinker off."],
+		M.AGGRESSIVE: ["TURN OFF THAT FUCKING BLINKER!", "YOUR BLINKER'S STILL ON!"],
+	},
+	"no_blinker": {
+		M.PASSIVE: ["Hey, use your blinker!", "A blinker would be nice!"],
+		M.CAREFUL: ["You didn't use your blinker!", "Blinker! Please use your blinker!"],
+		M.CARELESS: ["whoa, no blinker?", "um, where was your blinker"],
+		M.ARROGANT: ["Is your blinker broken?", "That van has a blinker, you know."],
+		M.AGGRESSIVE: ["EVER HEARD OF A BLINKER?!", "USE YOUR FUCKING BLINKER!"],
+	},
+	"wrong_blinker": {
+		M.PASSIVE: ["Hey, that was the wrong blinker!", "You blinked the other way!"],
+		M.CAREFUL: ["But you blinked the other way!", "Wrong blinker! That was close!"],
+		M.CARELESS: ["wait, you blinked the other way", "uh, wrong blinker"],
+		M.ARROGANT: ["Wrong blinker. Well done.", "Other way, genius. You blinked the other way."],
+		M.AGGRESSIVE: ["YOU BLINKED THE OTHER WAY, YOU IDIOT!", "WRONG FUCKING BLINKER!"],
+	},
+	# it stands with its hazard lights on
+	"hazards": {
+		M.PASSIVE: ["Are you all right?", "Everything OK? Need help?"],
+		M.CAREFUL: ["Oh no, did you break down?", "Hazards. I'll go slowly."],
+		M.CARELESS: ["oh, hazards. you ok?", "why's that van blinking"],
+	},
 	# out of a jam and on his way: he still thinks about it. To himself, no question to the players
 	"after": {
 		M.PASSIVE: ["Finally. I just want to go home.", "OK, that took a while.", "I hope everybody gets home OK.", "My dinner is cold by now."],
