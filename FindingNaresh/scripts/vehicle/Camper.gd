@@ -2207,7 +2207,7 @@ func _start_troubles() -> Array:
 		out.append(["Too hot to start - %d C. Needs to cool below %d.%s" % [int(temp), int(RESTART_BELOW), " Coolant in the radiator cools it quickly." if coolant < COOLANT_RUN else ""],
 			"too hot, %d C" % int(temp)])
 	if attack != null and attack.tarped:
-		out.append(["It's under the tarp. Get out and pull it off first (hold E / X at a back corner).", "the tarp is over it"])
+		out.append(["It's under the tarp. Get out and wind it off first (hold T).", "the tarp is over it"])
 	return out
 
 

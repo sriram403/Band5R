@@ -79,6 +79,9 @@ static func lay_drive(b, nm: String, line: Array, bank_from: int) -> PloughedRoa
 	me.name = nm
 	b.world.add_child(me)
 	me._begin()
+	# where it runs onto the road it lies under the road's own surface: two dark layers there flickered (List 14, 4)
+	var on := func(q: Vector3, up: float) -> Vector3:
+		return _down(q, up if float(b.network.nearest(q.x, q.z)["dist"]) > Landscape.ROAD_HALF else 0.03)
 	var last := line.size() - 1
 	var road: Array = []
 	var wheels := [[], []]
@@ -91,12 +94,12 @@ static func lay_drive(b, nm: String, line: Array, bank_from: int) -> PloughedRoa
 		var wide := DRIVE_HALF + 2.6 * smoothstep(last - 7.0, last, i)      # it opens out where it meets the road
 		var row: Array = []
 		for k in 7:
-			row.append(_down(p + side * lerpf(-wide, wide, k / 6.0), 0.085))
+			row.append(on.call(p + side * lerpf(-wide, wide, k / 6.0), 0.085))
 		road.append(row)
 		for s in 2:
 			var o := side * (-1.0 if s == 0 else 1.0)
-			wheels[s].append([_down(p + o * 0.62, 0.10), _down(p + o * 1.06, 0.10)])
-			rims[s].append([_down(p + o * (wide - 0.42 + 0.10 * sin(i * 1.7 + s)), 0.105), _down(p + o * (wide + 0.12), 0.09)])
+			wheels[s].append([on.call(p + o * 0.62, 0.115), on.call(p + o * 1.06, 0.115)])
+			rims[s].append([on.call(p + o * (wide - 0.42 + 0.10 * sin(i * 1.7 + s)), 0.13), on.call(p + o * (wide + 0.12), 0.11)])
 			var clear := true               # neither edge of the bank on the road it comes out on
 			for m: float in [wide, wide + DRIVE_BANK.x]:
 				var q := p + o * m

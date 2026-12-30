@@ -90,12 +90,12 @@ func run(t: PlayTest) -> void:
 	await pt.shot("l13_home_1_cover")
 	await _walk(-1.7, 6.0, "the van's nose")
 	var says := await _look(_body(1.2, 1.2, -3.9))
-	pt.check(says.contains("pull the tarp off"), "the cover offers itself at the nose: '%s'" % says)
-	pt.key(KEY_E, true)
+	pt.check(says.contains("wind the tarp off") and says.contains("[T]"), "the cover offers itself at the nose: '%s'" % says)
+	pt.key(KEY_T, true)              # T is the tarp's own key since List 14
 	await pt.wait(1.1)
 	await pt.shot("l13_home_2_pulling")
 	await pt.wait(1.4)
-	pt.key(KEY_E, false)
+	pt.key(KEY_T, false)
 	pt.check(not c.attack.tarped and not c.attack._tarp.visible and c.attack._roll.visible, "held: it is off and rolled up")
 	await pt.wait(6.0)          # the line on the screen goes
 	await _pic("l13_home_3_garage", Vector3(3.4, 2.0, 7.2), Vector3(-1.6, 1.0, 0.5))

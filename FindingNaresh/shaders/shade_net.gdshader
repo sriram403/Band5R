@@ -5,13 +5,13 @@ shader_type spatial;
 // inside); the outside is an opaque dark skin (shade_net_out.gdshader), so
 // nothing inside the van (glass, the bonnet) shows through from outside.
 render_mode cull_front, depth_draw_never, unshaded;
+#include "res://shaders/van_cover_drop.gdshaderinc"
 
 uniform vec4 thread_col : source_color = vec4(0.08, 0.10, 0.07, 1.0);
 uniform float pitch = 0.03;       // m between threads
 uniform float thread = 0.18;      // fraction of the pitch a thread covers
 uniform float thread_alpha = 0.26;
 uniform float gap_alpha = 0.03;
-uniform float pull = 0.0;         // as in van_cover.gdshader: its front edge slides back over the van
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -19,10 +19,7 @@ varying vec3 wnorm;
 void vertex() {
 	wpos = VERTEX;            // the box's own axes: the weave follows the van
 	wnorm = abs(NORMAL);
-	float edge = mix(-4.2, 3.5, pull);
-	if (pull > 0.0 && VERTEX.z < edge) {
-		VERTEX.z = edge + (VERTEX.z - edge) * 0.05;
-	}
+	VERTEX = cover_drop(VERTEX);
 }
 
 void fragment() {

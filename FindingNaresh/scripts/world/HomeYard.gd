@@ -282,7 +282,7 @@ static func _workshop(b, root: Node3D, t: Node3D, w: float, e: float, l: float, 
 	var board := ToonMat.make(Color(0.34, 0.35, 0.38), 0.006)
 	t.add_child(_floor(b, root, Rect2(-w * 0.5 + 0.06, -l * 0.5 + 0.06, w - 0.12, l + 0.3), 0.045, ToonMat.make(Color(0.56, 0.57, 0.60), 0.0)))
 	for r in [Rect2(-1.75, -3.6, 0.09, 8.9), Rect2(1.66, -3.6, 0.09, 8.9), Rect2(-1.75, -3.69, 3.5, 0.09)]:      # the van's place
-		t.add_child(_floor(b, root, r, 0.052, paint))
+		t.add_child(_floor(b, root, r, 0.066, paint))
 	# light: two tubes under the ridge and one over the bench
 	for z in [2.7, -2.2]:
 		t.add_child(Build.box(Vector3(0.10, 0.06, 1.7), lit(), Vector3(0, e + rise - 0.30, z), Vector3.ZERO, "Tube"))
@@ -302,8 +302,8 @@ static func _workshop(b, root: Node3D, t: Node3D, w: float, e: float, l: float, 
 		t.add_child(li)
 	# the bench: a black top on closed white sides, drawers, and each thing's own shape painted where it lies
 	var bz := BENCH_SIZE.z
-	t.add_child(Build.solid_box(Vector3(BENCH_SIZE.x, 0.90, bz), white(), BENCH + Vector3(0, 0.45, 0), Vector3.ZERO, "Workbench"))
-	t.add_child(Build.box(Vector3(BENCH_SIZE.x + 0.05, 0.05, bz + 0.05), board, BENCH + Vector3(0, 0.878, 0), Vector3.ZERO, "BenchTop"))
+	t.add_child(Build.solid_box(Vector3(BENCH_SIZE.x, 0.852, bz), white(), BENCH + Vector3(0, 0.426, 0), Vector3.ZERO, "Workbench"))
+	t.add_child(Build.solid_box(Vector3(BENCH_SIZE.x + 0.05, 0.05, bz + 0.05), board, BENCH + Vector3(0, 0.878, 0), Vector3.ZERO, "BenchTop"))
 	for k in 6:
 		var z := BENCH.z + bz * 0.5 - 0.38 - k * 0.73
 		t.add_child(Build.box(Vector3(0.02, 0.24, 0.66), grey(), Vector3(BENCH.x + BENCH_SIZE.x * 0.5, 0.70, z), Vector3.ZERO, "Drawer"))
@@ -327,7 +327,7 @@ static func _workshop(b, root: Node3D, t: Node3D, w: float, e: float, l: float, 
 	for q in [["wheel", "1", "Wheel on", -1.36], ["nuts", "2", "All five nuts, tight", -0.76], ["down", "3", "Jack down", -0.16],
 			["tape", "4", "It drips: tape it", 0.62], ["coolant", "5", "Bonnet up, coolant in", 1.25], ["fuel", "6", "Petrol in", 1.88]]:
 		var s: Node3D = sheets.sheet(q[0], q[1], q[2])
-		s.position = Vector3(float(q[3]), 1.80, 0.022)
+		s.position = Vector3(float(q[3]), 1.80, 0.028)
 		wall.add_child(s)
 	_tools(wall, black, paint)
 	# along the back: a cabinet with two tins, a pile of tyres
@@ -343,7 +343,7 @@ static func _workshop(b, root: Node3D, t: Node3D, w: float, e: float, l: float, 
 ## Hand tools on hooks, the shape of each painted white behind it.
 static func _tools(wall: Node3D, black: Material, paint: Material) -> void:
 	var one := func(x: float, y: float, sx: float, sy: float) -> void:
-		wall.add_child(Build.box(Vector3(sx + 0.03, sy + 0.03, 0.006), paint, Vector3(x, y, 0.022), Vector3.ZERO, "Shape"))
+		wall.add_child(Build.box(Vector3(sx + 0.03, sy + 0.03, 0.006), paint, Vector3(x, y, 0.028), Vector3.ZERO, "Shape"))
 		wall.add_child(Build.box(Vector3(sx, sy, 0.02), black, Vector3(x, y, 0.04), Vector3.ZERO, "Tool"))
 	for k in 5:                                # spanners, the longest first
 		var long := 0.44 - 0.06 * k
@@ -424,7 +424,7 @@ static func _yard(b, root: Node3D) -> void:
 	y.add_child(Build.solid_box(Vector3(0.6, 0.5, 0.5), white(), _g(b, root, pit.x - 0.3, pit.y + 1.8, 0.22), Vector3(0, 25, 0), "SeatCrate"))
 	# stepping stones from the porch towards the lane
 	for k in 9:
-		y.add_child(Build.cyl(0.42 - 0.05 * (k % 3), 0.06, grey(), _g(b, root, -2.4 + 0.35 * sin(k * 1.7) - k * 0.12, 7.8 + k * 1.15, 0.02), Vector3(0, k * 40, 0), 7, "SteppingStone"))
+		y.add_child(Build.cyl(0.42 - 0.05 * (k % 3), 0.06, grey(), _g(b, root, -2.4 + 0.35 * sin(k * 1.7) - k * 0.12, 7.8 + k * 1.15, 0.05), Vector3(0, k * 40, 0), 7, "SteppingStone"))
 	# rain barrel at the corner, a bin, a sledge left where it stopped
 	y.add_child(Build.solid_cyl(0.42, 1.05, coal(), Vector3(6.1, 0.52, 3.6), Vector3.ZERO, "RainBarrel"))
 	y.add_child(Build.box(Vector3(0.12, HOUSE_H, 0.12), grey(), Vector3(5.75, HOUSE_H * 0.5 + 0.4, 4.15), Vector3.ZERO, "Downpipe"))
@@ -432,6 +432,29 @@ static func _yard(b, root: Node3D) -> void:
 	for s in [-1.0, 1.0]:
 		var o := Vector3(s * 0.2, 0, 0).rotated(Vector3.UP, deg_to_rad(35.0))
 		y.add_child(Build.box(Vector3(0.05, 0.18, 1.3), coal(), _g(b, root, 1.3 + o.x, 17.5 + o.z, 0.11), Vector3(0, 35, 0), "Runner"))
+
+
+## Where the van drives out, from the canvas garage's mouth to the middle of the lane, in the world. One line for all who
+## clear it: the ploughed drive, the banks along the lane (List 14, 2 and 3).
+static func way_out(home: Transform3D, mouth: Vector3) -> Array[Vector3]:
+	var a := TENT + Vector3(0, 0, -TENT_SIZE.z * 0.5)
+	var c := home.affine_inverse() * mouth
+	var mid := Vector3(a.x, 0, lerpf(a.z, c.z, 0.62))
+	var from := TENT.z + TENT_SIZE.z * 0.5 + 0.36         # where the garage's floor ends
+	var out: Array[Vector3] = [home * Vector3(a.x, 0, from)]
+	for k in 61:
+		var t := k / 60.0
+		var p := a.lerp(mid, t).lerp(mid.lerp(c, t), t)
+		if p.z > from + 0.4:
+			out.append(home * p)
+	return out
+
+
+## P1's home stands here, its door to the lane (LevelLandmarks._homestead).
+static func home_at(lane: Route) -> Transform3D:
+	var to := lane.point(6) - LevelBuilder.HOMESTEAD
+	to.y = 0.0
+	return Transform3D(Basis.looking_at(-to, Vector3.UP), LevelBuilder.HOMESTEAD)
 
 
 ## The drive from the canvas garage down to the lane, laid on the ground.
