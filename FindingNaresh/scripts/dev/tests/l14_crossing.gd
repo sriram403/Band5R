@@ -16,6 +16,8 @@ func run(test: PlayTest) -> void:
 	await pt.fresh_hands()
 	t = pt.boot.world.get_node("TownFuel")
 	tr = pt.boot.builder.traffic
+	if tr.foot == null:                      # still off in the game (StationRoad.ON)
+		tr.foot = StationRoad.make(tr)
 	lane = tr.foot.lane
 	(pt.get_tree().get_first_node_in_group("mood") as Mood).set_now(1.0)
 	for j in tr.jams.duplicate():            # solved: they shut the lane on either side of the town
