@@ -4,7 +4,7 @@ extends RefCounted
 ## drive by you, overtake you, you overtake them and so many different scenarios ... we need dialogue and intelligence
 ## on that"). RoadTalk notices it, this puts it in the driver's own words.
 ## Whole phrases filled in from what is true right now: {do}: what the one on foot does ("crouching"), {w}: the weather
-## (" in this snow", or nothing). Swearing is at the driving and the situation, never at who somebody is.
+## (" in this snow", or nothing), {thing}: what they carry ("that wheel"), {mine}: what he drives ("truck"). Swearing is at the driving and the situation, never at who somebody is.
 ## AGAIN: the same thing a second time from the same driver: short, he remembers having said it. After that: nothing.
 
 const M := TrafficCar.Mind
@@ -68,7 +68,7 @@ const LINES := {
 		M.PASSIVE: ["That was close! Stay on your side!", "I'm OK! Just watch where you're going!", "Phew. Nobody got hurt.", "Hey, you pushed me off the road!"],
 		M.CAREFUL: ["I almost died!", "My hands are shaking.", "They pushed me off the road!", "I can't do this. I want to go home."],
 		M.CARELESS: ["why am i in a field", "ok, that was scary", "did i fall asleep", "whoa, they almost hit me"],
-		M.ARROGANT: ["Are you out of your mind?", "You're paying for the car wash.", "Great. Now there's mud on my car.", "Who gave you a licence?"],
+		M.ARROGANT: ["Are you out of your mind?", "You're paying for the car wash.", "Great. Now there's mud on my {mine}.", "Who gave you a licence?"],
 		M.AGGRESSIVE: ["YOU PUSHED ME OFF THE FUCKING ROAD!", "ARE YOU FUCKING CRAZY?!", "I'LL REMEMBER THAT VAN!", "YOU ALMOST KILLED ME, YOU IDIOT!"],
 	},
 	# stuck, the players are there and do nothing: some call for help, some make fun of them
@@ -78,6 +78,14 @@ const LINES := {
 		M.CARELESS: ["hey, can you guys help", "um, help? anyone?", "we're kinda stuck here", "can one of you tell him to move"],
 		M.ARROGANT: ["You two. Do something.", "Are you just going to stand there?", "Hey, you. Make them move.", "Enjoying the show? Come and help."],
 		M.AGGRESSIVE: ["DON'T JUST STAND THERE! DO SOMETHING!", "HEY, YOU TWO! HELP US, DAMN IT!", "WHAT ARE YOU LOOKING AT?! HELP US!", "SOMEBODY MOVE THESE FUCKING CARS!"],
+	},
+	# ... and sit in their van meanwhile
+	"call_van": {
+		M.PASSIVE: ["Hello in the van! Can you help us?", "Hey, could you get out and help us?", "You in the van! We're all stuck here!"],
+		M.CAREFUL: ["Excuse me, you in the van! Please help!", "Could you get out and help us, please?", "Please don't just sit in your van!"],
+		M.CARELESS: ["hey van, we're kinda stuck here", "are you just gonna sit in there", "um, van people? help?"],
+		M.ARROGANT: ["Comfortable in your van? Get out and help.", "You two in the van. Do something.", "Get out of that van and sort this out."],
+		M.AGGRESSIVE: ["GET OUT OF YOUR VAN AND HELP US!", "HEY, VAN! DO SOMETHING, DAMN IT!", "ARE YOU JUST GOING TO SIT IN THERE?!"],
 	},
 	# ... and drive past them all
 	"left": {
@@ -97,7 +105,7 @@ const LINES := {
 	},
 	# the van honked at him
 	"honked": {
-		M.PASSIVE: ["Hi! Everything OK?", "Yes, I heard you.", "Is something wrong with my car?", "What is it? Did I do something?"],
+		M.PASSIVE: ["Hi! Everything OK?", "Yes, I heard you.", "Is something wrong with my {mine}?", "What is it? Did I do something?"],
 		M.CAREFUL: ["What? What did I do?", "Oh! Sorry! Sorry!", "Don't do that! You scared me!", "Is that for me? What's wrong?"],
 		M.CARELESS: ["was that for me", "what", "ok, ok, i heard you", "do i know you"],
 		M.ARROGANT: ["Yes, I can hear you.", "Honk again. See if I care.", "What do you want?", "Now I'm going even slower."],
@@ -105,26 +113,42 @@ const LINES := {
 	},
 	# the van ran into him: a touch, a real crash
 	"touched": {
-		M.PASSIVE: ["Hey, careful! You hit me.", "It's OK, nothing's broken.", "Watch it, please!", "That was my car!"],
-		M.CAREFUL: ["You hit my car!", "Oh no, is there a scratch?", "Please be careful! This isn't my car!", "What was that? Did you just hit me?"],
-		M.CARELESS: ["hey, did you just hit me", "ow. what was that", "dude, my car", "um, that was me you hit"],
-		M.ARROGANT: ["You just hit my car.", "If that's a scratch, you're paying.", "Hands off my car.", "Learn to brake."],
-		M.AGGRESSIVE: ["THAT'S MY FUCKING CAR!", "DID YOU JUST HIT ME?!", "USE YOUR FUCKING BRAKES!", "WATCH WHERE YOU'RE GOING!", "TOUCH MY CAR AGAIN! I DARE YOU!"],
+		M.PASSIVE: ["Hey, careful! You hit me.", "It's OK, nothing's broken.", "Watch it, please!", "That was my {mine}!"],
+		M.CAREFUL: ["You hit my {mine}!", "Oh no, is there a scratch?", "Please be careful! This isn't my {mine}!", "What was that? Did you just hit me?"],
+		M.CARELESS: ["hey, did you just hit me", "ow. what was that", "dude, my {mine}", "um, that was me you hit"],
+		M.ARROGANT: ["You just hit my {mine}.", "If that's a scratch, you're paying.", "Hands off my {mine}.", "Learn to brake."],
+		M.AGGRESSIVE: ["THAT'S MY FUCKING {mine}!", "DID YOU JUST HIT ME?!", "USE YOUR FUCKING BRAKES!", "WATCH WHERE YOU'RE GOING!", "TOUCH MY {mine} AGAIN! I DARE YOU!"],
 	},
 	"crashed": {
-		M.PASSIVE: ["Oh my God. Is everybody OK?", "I'm OK. Are you OK?", "Well, that's my car gone.", "What happened? Are you hurt?"],
-		M.CAREFUL: ["My car! Oh no, my car!", "I'm shaking. I can't stop shaking.", "Oh God, what do I do now?", "My dad is going to kill me."],
+		M.PASSIVE: ["Oh my God. Is everybody OK?", "I'm OK. Are you OK?", "Well, that's my {mine} gone.", "What happened? Are you hurt?"],
+		M.CAREFUL: ["My {mine}! Oh no, my {mine}!", "I'm shaking. I can't stop shaking.", "Oh God, what do I do now?", "My dad is going to kill me."],
 		M.CARELESS: ["whoa. was that me?", "mum is going to kill me", "ok, that's bad", "is my phone ok"],
-		M.ARROGANT: ["Do you know what this car costs?", "You're paying for this. All of it.", "I'm calling my lawyer.", "Look what you did. Look at it."],
-		M.AGGRESSIVE: ["WHAT THE FUCK IS WRONG WITH YOU?!", "LOOK AT MY CAR! LOOK AT IT!", "WHO TAUGHT YOU TO DRIVE?!", "YOU WRECKED MY FUCKING CAR!", "ARE YOU HAPPY NOW?!"],
+		M.ARROGANT: ["Do you know what this {mine} costs?", "You're paying for this. All of it.", "I'm calling my lawyer.", "Look what you did. Look at it."],
+		M.AGGRESSIVE: ["WHAT THE FUCK IS WRONG WITH YOU?!", "LOOK AT MY {mine}! LOOK AT IT!", "WHO TAUGHT YOU TO DRIVE?!", "YOU WRECKED MY FUCKING {mine}!", "ARE YOU HAPPY NOW?!"],
 	},
 	# he goes past somebody on foot beside the road
 	"passes": {
 		M.PASSIVE: ["Hello!", "Hi there! Are you OK?", "Be careful out here!", "Aren't you cold?"],
 		M.CAREFUL: ["Please stay off the road!", "Oh, there's somebody there. Slow down.", "They must be freezing.", "Please don't run in front of me."],
 		M.CARELESS: ["was that a person", "oh, hi", "who walks out here", "where are they going"],
-		M.ARROGANT: ["No, I'm not giving you a lift.", "Who walks out here?", "Stay away from my car.", "Get a car."],
+		M.ARROGANT: ["No, I'm not giving you a lift.", "Who walks out here?", "Stay away from my {mine}.", "Get a car."],
 		M.AGGRESSIVE: ["WHAT ARE YOU LOOKING AT?!", "STAY OFF THE ROAD!", "GET A FUCKING CAR!", "WHO THE HELL WALKS OUT HERE?!"],
+	},
+	# ... who carries something: {thing}: "that wheel"
+	"carries": {
+		M.PASSIVE: ["Do you need a hand with {thing}?", "Careful with {thing}{w}!", "{thing} looks heavy. Are you OK?"],
+		M.CAREFUL: ["Please don't drop {thing} on the road!", "Why are they carrying {thing}{w}?", "Careful with {thing}, please!"],
+		M.CARELESS: ["lol, where are you going with {thing}", "is that person carrying {thing}", "nice. what's {thing} for"],
+		M.ARROGANT: ["Keep {thing} away from my {mine}.", "Where did you steal {thing}?", "Carrying {thing}{w}. Sure."],
+		M.AGGRESSIVE: ["DON'T YOU DARE DROP {thing}!", "WHAT THE HELL DO YOU NEED {thing} FOR?!", "KEEP {thing} OFF THE ROAD!"],
+	},
+	# ... who stands beside their own van
+	"by_van": {
+		M.PASSIVE: ["Is your van OK?", "Need help with the van?", "Good luck with the van!"],
+		M.CAREFUL: ["Oh no, did their van break down?", "I hope that van still drives.", "Careful, stay close to your van!"],
+		M.CARELESS: ["is that van dead", "cool van", "does that thing even drive"],
+		M.ARROGANT: ["You call that a van?", "Buy a new one.", "Broken down? What a surprise."],
+		M.AGGRESSIVE: ["WHO PARKS A VAN THERE?!", "GET THAT WRECK FIXED!", "NICE PLACE TO PARK, IDIOTS!"],
 	},
 	# ... who does something odd: {do}
 	"odd": {
@@ -160,18 +184,18 @@ const LINES := {
 	# a snowball hit his car (SnowYard, P2's home)
 	"snowball": {
 		M.PASSIVE: ["Haha! Good throw!", "Hey! I had just washed that!", "OK, you got me!", "I used to do that too!"],
-		M.CAREFUL: ["What was that?! What was that?!", "Something hit the car!", "Oh God, is it hailing?", "Please don't throw things at cars!"],
+		M.CAREFUL: ["What was that?! What was that?!", "Something hit the {mine}!", "Oh God, is it hailing?", "Please don't throw things at cars!"],
 		M.CARELESS: ["huh, it's snowing", "did a bird just hit me", "what was that thud", "lol, snowball"],
 		M.ARROGANT: ["That's going on your bill.", "Very funny. How old are you?", "Do you know what this paint costs?", "Grow up. Seriously."],
-		M.AGGRESSIVE: ["WHO THREW THAT?!", "DO THAT AGAIN! I DARE YOU!", "I'LL PUT YOU IN THAT SNOW!", "MY CAR! MY FUCKING CAR!"],
+		M.AGGRESSIVE: ["WHO THREW THAT?!", "DO THAT AGAIN! I DARE YOU!", "I'LL PUT YOU IN THAT SNOW!", "MY {mine}! MY FUCKING {mine}!"],
 	},
 	# ... and further on he meets the players' van
 	"snowed": {
 		M.PASSIVE: ["Watch out, somebody's throwing snowballs!", "They got me with a snowball! Haha!", "Good aim, whoever lives up there!"],
-		M.CAREFUL: ["Be careful! They throw things up there!", "Is there still snow on my car?", "Somebody attacked me with a snowball!"],
-		M.CARELESS: ["is there something on my car", "some kid got me with a snowball", "why is there snow on only my car"],
-		M.ARROGANT: ["Somebody up there needs a job.", "Snowballs. At my car. Unbelievable.", "If that's a friend of yours, you're paying."],
-		M.AGGRESSIVE: ["SOME IDIOT IS THROWING SNOWBALLS!", "WHO THROWS SNOWBALLS AT A FUCKING CAR?!", "IS THAT YOUR FRIEND WITH THE SNOWBALLS?!"],
+		M.CAREFUL: ["Be careful! They throw things up there!", "Is there still snow on my {mine}?", "Somebody attacked me with a snowball!"],
+		M.CARELESS: ["is there something on my {mine}", "some kid got me with a snowball", "why is there snow on only my {mine}"],
+		M.ARROGANT: ["Somebody up there needs a job.", "Snowballs. At my {mine}. Unbelievable.", "If that's a friend of yours, you're paying."],
+		M.AGGRESSIVE: ["SOME IDIOT IS THROWING SNOWBALLS!", "WHO THROWS SNOWBALLS AT A FUCKING {mine}?!", "IS THAT YOUR FRIEND WITH THE SNOWBALLS?!"],
 	},
 	# he runs and the players come after him
 	"chased": {
@@ -193,6 +217,8 @@ const AGAIN := {
 	"chicken": ["", "", "", "Again? I'm still not moving.", "AGAIN?! COME ON THEN!"],
 	"swerved": ["Off the road again!", "Not again! Please!", "in the field again", "Again? Seriously?", "AGAIN?! ARE YOU KIDDING ME?!"],
 	"call": ["Hey, we're still stuck!", "Please? Anybody?", "still stuck here", "Still just watching? Great.", "ARE YOU STILL JUST WATCHING?!"],
+	"call_van": ["Hello, van? Still stuck here!", "Please, you in the van? Anybody?", "still stuck here, van people", "Still sitting in your van? Great.", "ARE YOU STILL SITTING IN THAT VAN?!"],
+	"carries": ["Still carrying {thing}?", "They still have {thing}...", "still got {thing} lol", "Still carrying {thing}. Wow.", "YOU'VE STILL GOT {thing}?!"],
 	"left": ["There they go again.", "They're leaving us again!", "bye again", "Leaving again. Of course.", "YOU'RE LEAVING AGAIN?!"],
 	"overtakes": ["Me again! Bye!", "Sorry, me again!", "oh, same van", "Stay behind me this time.", "AND STAY BEHIND ME!"],
 	"overtaken": ["There they go again.", "Oh no, them again.", "that van again", "You again?", "YOU AGAIN?!"],
@@ -214,7 +240,7 @@ static var _spoken: Array[String] = []
 
 
 ## `turn` 0: the first time this driver speaks of it, 1: the second. "" when he has nothing (new) to say.
-static func line(mind: int, about: String, turn := 0, doing := "", weather := "") -> String:
+static func line(mind: int, about: String, turn := 0, doing := "", weather := "", mine := "car") -> String:
 	var from: Array = []
 	if turn == 0:
 		from = (LINES[about] as Dictionary).get(mind, [])
@@ -227,11 +253,12 @@ static func line(mind: int, about: String, turn := 0, doing := "", weather := ""
 	_spoken.append(t)
 	if _spoken.size() > FRESH:
 		_spoken.pop_front()
-	return fill(mind, t, doing, weather)
+	return fill(mind, t, doing, weather, mine)
 
 
-static func fill(mind: int, t: String, doing: String, weather: String) -> String:
-	var s := t.replace("{do}", doing).replace("{w}", weather)
+static func fill(mind: int, t: String, doing: String, weather: String, mine := "car") -> String:
+	var thing := doing.trim_prefix("carrying ")
+	var s := t.replace("{do}", doing).replace("{w}", weather).replace("{mine}", mine).replace("{thing}", thing if thing != "" else "that thing")
 	if mind == M.AGGRESSIVE:
 		return s.to_upper()
 	return s if mind == M.CARELESS else s.left(1).to_upper() + s.substr(1)

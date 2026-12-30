@@ -4,7 +4,8 @@ extends RefCounted
 ## The drivers' lines, by who they are (the user, 2026-12-25: "those msg boxes should also represent their character ...
 ## if they are arrogant and fast driver they should swear more"). Swearing is at the driving and the situation only:
 ## no slurs, nothing about who somebody is. Each line still says what matters: who blocks him, where he wants to go.
-## {x}: who is in the way ("the white car", "your van"); {way}: left or right.
+## {x}: who is in the way ("the white car", "your van"); {way}: left or right;
+## {v}: what the one he waits for is ("truck").
 
 const KIND := TrafficCar.Mind.PASSIVE
 const NERVOUS := TrafficCar.Mind.CAREFUL
@@ -29,22 +30,45 @@ const LINES := {
 		COLD: ["Get {x} out of my way.", "Can somebody move {x}?"],
 		PUSHY: ["Are you fucking kidding me?! Move {x}!", "{x} is in my fucking way!", "Somebody move {x}, for fuck's sake!"],
 	},
+	# the players' van stands before him and somebody sits in it: engine running, engine off, nobody at the wheel.
+	# {me}: himself ("white car"), {w}: the weather
+	"van_on": {
+		KIND: ["Hello in the van! Can you drive on, please?", "I'm the {me} behind you. Can you move the van?"],
+		NERVOUS: ["Sorry, are you going to drive on?", "Why did the van stop? I can't get past."],
+		ABSENT: ["um, are you driving or not", "hey van, can you go"],
+		COLD: ["Your engine's running. So drive.", "Move the van. You're blocking me."],
+		PUSHY: ["Drive the fucking van!", "Your foot's asleep?! Drive!"],
+	},
+	"van_off": {
+		KIND: ["Did your engine die? You're blocking me.", "Is the van OK? I can't hear your engine."],
+		NERVOUS: ["Oh no, did your van break down?", "Can you start the van, please? I'm stuck."],
+		ABSENT: ["is your van asleep", "um, maybe turn the engine on"],
+		COLD: ["Try starting the engine.", "This isn't a car park. Start the van."],
+		PUSHY: ["Start the fucking engine!", "Start that van and move!"],
+	},
+	"van_alone": {
+		KIND: ["Is nobody driving your van?", "Can you get your driver? The van's in my way."],
+		NERVOUS: ["Where's your driver? I can't get past.", "Is somebody coming back to drive the van?"],
+		ABSENT: ["wait, who's driving that van", "you know you're in the other seat, right"],
+		COLD: ["Find your driver. The van's in my way.", "Wrong seat. Somebody has to drive the van."],
+		PUSHY: ["Who the hell is driving that van?!", "Get behind the wheel and move the van!"],
+	},
 	# waits for a gap to turn {way}
 	# about the cars, never as if a player on foot were meant (the user, 2026-12-25: "they asked me to step away")
 	"gap": {
-		KIND: ["I'm turning {way}. I'll let that car go first.", "There's a car. Then I'll go {way}."],
-		NERVOUS: ["I'm turning {way}, but there's a car.", "Too many cars. I just want to go {way}."],
-		ABSENT: ["i'm going {way}, after that car", "so many cars. i need to go {way}"],
-		COLD: ["I'm turning {way}, once that car's gone.", "All these cars. I only want to go {way}."],
+		KIND: ["I'm turning {way}. I'll let that {v} go first.", "There's a {v}. Then I'll go {way}."],
+		NERVOUS: ["I'm turning {way}, but there's a {v}.", "Too many cars. I just want to go {way}."],
+		ABSENT: ["i'm going {way}, after that {v}", "so many cars. i need to go {way}"],
+		COLD: ["I'm turning {way}, once that {v}'s gone.", "All these cars. I only want to go {way}."],
 		PUSHY: ["Too many fucking cars! I'm going {way}!", "Come on, drive! I need to go {way}!"],
 	},
 	# another one is still in the side road's mouth
 	"taken": {
-		KIND: ["I'm going {way}, right after that car.", "I'll go {way} when that car's through."],
-		NERVOUS: ["There's a car in there. I need to go {way}.", "I can't go {way} yet, there's a car."],
-		ABSENT: ["i'm going {way}, after that one", "can't go {way}, there's a car in there"],
-		COLD: ["I'm going {way}, once that car moves.", "That car's slow. I need to go {way}."],
-		PUSHY: ["Drive, you idiot! I need to go {way}!", "That fucking car! I'm going {way}!"],
+		KIND: ["I'm going {way}, right after that {v}.", "I'll go {way} when that {v}'s through."],
+		NERVOUS: ["There's a {v} in there. I need to go {way}.", "I can't go {way} yet, there's a {v}."],
+		ABSENT: ["i'm going {way}, after that one", "can't go {way}, there's a {v} in there"],
+		COLD: ["I'm going {way}, once that {v} moves.", "That {v}'s slow. I need to go {way}."],
+		PUSHY: ["Drive, you idiot! I need to go {way}!", "That fucking {v}! I'm going {way}!"],
 	},
 	"thanks": {
 		KIND: ["Thank you!", "Thanks, that's kind!"],
@@ -152,20 +176,21 @@ const LINES := {
 const FASTER := {
 	KIND: "Come on. ", NERVOUS: "Damn. ", ABSENT: "shit, ", COLD: "Bloody hell. ", PUSHY: "Fuck! ",
 }
-const GRUMBLES := ["you", "other", "gap", "taken"]
+const GRUMBLES := ["you", "other", "gap", "taken", "van_on", "van_off", "van_alone"]
 
 static var _last := {}           ## "mind situation" -> the line last used, by whichever car
 
 
 ## What a driver of this `mind` says about `about`; never the line that was said last.
-static func line(mind: int, fast: bool, about: String, x := "", way := "") -> String:
+static func line(mind: int, fast: bool, about: String, x := "", way := "", weather := "", me := "car") -> String:
 	var lines: Array = LINES[about][mind]
 	var key := "%d %s" % [mind, about]
 	var k := randi() % lines.size()
 	if k == int(_last.get(key, -1)):
 		k = (k + 1) % lines.size()
 	_last[key] = k
-	var t := String(lines[k]).replace("{x}", x).replace("{way}", way)
+	var t := String(lines[k]).replace("{x}", x).replace("{way}", way) \
+		.replace("{v}", x if x != "" else "car").replace("{w}", weather).replace("{me}", me)
 	if fast and about in GRUMBLES:
 		t = String(FASTER[mind]) + (t if mind == ABSENT else _capital(t))
 	match mind:

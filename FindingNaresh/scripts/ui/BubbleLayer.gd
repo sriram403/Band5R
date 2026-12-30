@@ -72,7 +72,7 @@ func _pick(cam: Camera3D) -> CarBubble:
 		if not b.visible or b.text == "":
 			continue
 		var d := cam.global_position.distance_to(b.mouth())
-		if d > CarBubble.SEEN or not b.get_parent_node_3d().is_visible_in_tree():
+		if d > CarBubble.reach(player, b.get_parent_node_3d()) or not b.get_parent_node_3d().is_visible_in_tree():
 			continue
 		var v := float(b.rank) * 100.0 - d
 		if b == now:                       # he finishes, unless something matters more
@@ -97,6 +97,9 @@ func _process(delta: float) -> void:
 		_side = -1
 	if now != null:
 		now.shown_t = HOLD
+		var far := CarBubble.reach(player, now.get_parent_node_3d())
+		var a := 1.0 - 0.85 * smoothstep(far * CarBubble.FADES, far, cam.global_position.distance_to(now.mouth()))
+		modulate.a = a if other else move_toward(modulate.a, a, delta * 3.0)
 		_lay(cam, other, delta)
 	queue_redraw()
 

@@ -11,7 +11,10 @@ extends Node3D
 ## In the van's mirrors the same words stand flipped, as a thing in the world (`_mirrored`).
 
 const BubbleLayer := preload("res://scripts/ui/BubbleLayer.gd")
-const SEEN := 45.0                ## m from which it can be read
+const SEEN := 20.0                ## m from which it can be read, on foot or slowly (the user, 2026-12-30: "only when I am near the car")
+const COMING := 15.0              ## ... and up to so much more when driving towards him: 1 m for each m/s
+const FADES := 0.75               ## from this part of the way on it fades
+const MIRROR_SEEN := 30.0
 const PX := 0.0009                ## in the mirrors
 const LETTERS := 40.0             ## a second
 const PAUSE := {",": 0.10, ".": 0.18, "!": 0.18, "?": 0.18}
@@ -99,6 +102,28 @@ static func hush(car: Node3D) -> void:
 		b.visible = false
 
 
+## m from which this player reads what `car` says.
+static func reach(p: PlayerRig, car: Node3D) -> float:
+	var van := p.seat as Camper
+	if van == null:
+		return SEEN
+	var to := (car.global_position - van.global_position).normalized()
+	var closing := van.linear_velocity.dot(to)
+	if closing < 1.0:                # he drives up to a parked van: that is not driving towards him
+		return SEEN
+	if car is TrafficCar:
+		closing -= (car as TrafficCar)._heading.dot(to) * (car as TrafficCar).speed
+	return SEEN + clampf(closing, 0.0, COMING)
+
+
+## Is a player near enough to read him?
+static func near(car: Node3D) -> bool:
+	for p in car.get_tree().get_nodes_in_group("player"):
+		if p is PlayerRig and (p as PlayerRig).global_position.distance_to(car.global_position) < reach(p, car):
+			return true
+	return false
+
+
 ## What is up there now, "" for nothing (tests).
 static func read(car: Node3D) -> String:
 	var b := of(car)
@@ -140,7 +165,7 @@ func _mirrored() -> void:
 	var car := get_parent() as Node3D
 	var to := van.global_position - car.global_position if van != null else Vector3.ZERO
 	to.y = 0.0
-	var on := van != null and (van.driver != null or van.passenger != null) and to.length() > 3.0 and to.length() < SEEN and to.normalized().dot(-van.global_basis.z) > 0.5
+	var on := van != null and (van.driver != null or van.passenger != null) and to.length() > 3.0 and to.length() < MIRROR_SEEN and to.normalized().dot(-van.global_basis.z) > 0.5
 	if _back == null:
 		if not on:
 			return
@@ -159,7 +184,7 @@ func _mirrored() -> void:
 		for g: GeometryInstance3D in _back.get_children():
 			g.layers = IN_MIRRORS
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			g.visibility_range_end = SEEN
+			g.visibility_range_end = MIRROR_SEEN
 			g.extra_cull_margin = 8.0
 	_back.visible = on
 	if not on:
