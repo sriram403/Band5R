@@ -353,8 +353,15 @@ func _comes() -> bool:
 	var v := van.linear_velocity.dot(route.forward(i))
 	if short < COMES.x or short > COMES.y or v < 5.0:
 		return false
+	# it can't drive round the wreck at the nails: it came up from before it as the accident happened, pulled out past the
+	# queue and stood nose to nose with those coming round, for good (2026-12-30). Now it comes from beyond the nails only
+	var nails := not Plant.on("nails_lorry")
+	if nails and NailStop.pending:
+		return false
 	for m in range(110, 480, 15):
 		var at := i - int(float(m) / Route.SAMPLE_SPACING)
+		if nails and Roadworks.spilled and at < int(NailStop.at()) + 30:
+			return false
 		if at < _start + 4:
 			return false
 		var p := _spot_at(route, at, LANE_OFFSET, 0.0) + Vector3.UP * route.point(at).y

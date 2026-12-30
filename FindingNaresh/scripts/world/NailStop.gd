@@ -16,6 +16,7 @@ const SEES := 170.0               ## m before the nails: a driver makes up their
 const LEAVES := -52.0             ## m before them: from here it drives the way round (earlier if the van stands there)
 const WAITS := -30.0              ## where it pulls out (earlier if the van stands there)
 const BATCH := 5                  ## as many go one behind the other before the other side has its turn
+const LONG := 18.0                ## s: whoever has waited so long gets it sooner (a thin stream took half a minute for its BATCH)
 const VERGE := 7.5                ## m from the road's middle, past the last nails
 const LINES := {
 	TrafficCar.Mind.PASSIVE: "Not doing that again! I'll just go round.",
@@ -63,6 +64,11 @@ var _waits := WAITS
 ## The lane sample the nails lie at.
 static func at() -> float:
 	return Roadworks.AT + ((Roadworks.centre + 4.0) / Route.SAMPLE_SPACING if Roadworks.spilled else 0.0)
+
+
+## ms of the game itself: a quick test run is faster than the wall clock.
+static func _gms() -> int:
+	return int(Engine.get_physics_frames() * 1000 / Engine.physics_ticks_per_second)
 
 
 ## Metres along the car's way, 0 at the nails.
@@ -232,6 +238,7 @@ func _may_go(delta: float) -> bool:
 	_asked += delta
 	var theirs := false              # somebody opposite could go now
 	var called := false              # and a player waves them on
+	var longest := 0.0               # s the first of them has waited
 	for n in _mine():
 		if n == self or not n.wheel or n.plan != Plan.ROUND or n.way == way:
 			continue
@@ -239,10 +246,11 @@ func _may_go(delta: float) -> bool:
 			return false
 		if n._sign >= 0 and n._asked > 0.0 and n._stood_t < 4.0:
 			theirs = true
+			longest = maxf(longest, n._asked)
 			called = called or n._sign > 0
 	if _sign < 0 or (called and _sign <= 0):
 		return false
-	if theirs and _sign <= 0 and _turn_way == way and _gone >= BATCH:
+	if theirs and _sign <= 0 and _turn_way == way and (_gone >= BATCH or (longest > LONG and longest > _asked)):
 		return false
 	if theirs and _sign <= 0 and _turn_way == -way and _gone < BATCH and _asked < 6.0:
 		return false
@@ -262,9 +270,9 @@ func _van_leaves() -> bool:
 	if van == null or Plant.on("nails_leaves"):
 		return false
 	if not is_instance_valid(van.driver):
-		_no_driver_ms = Time.get_ticks_msec()
+		_no_driver_ms = _gms()
 		return false
-	if van.linear_velocity.length() < 0.3 and Time.get_ticks_msec() - _no_driver_ms > SITS_MS:
+	if van.linear_velocity.length() < 0.3 and _gms() - _no_driver_ms > SITS_MS:
 		return false
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING - along(car)
@@ -279,6 +287,16 @@ func _van_beside(s: float) -> bool:
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
 	return absf(w.y) < 5.0 and absf(m - s) < 15.0
+
+
+## The van comes at it, within `m` metres. Only the van counts, and only near: this look grows with the van's speed, and
+## anything in it stopped the car. While the van drove on to P2's, far away, the wreck, a parked car or the queue opposite
+## was enough: "waits at -50 m for []" for minutes (2026-12-30).
+func _van_ahead(m: float) -> bool:
+	m = snappedf(m, 3.0)
+	if Plant.on("nails_van_far"):
+		return car._blocked(m)
+	return car._hits(car._probe_pose(m), Vector3(car._probe_width(), 1.1, m), false).any(func(n: Node3D) -> bool: return n is Camper)
 
 
 ## The van stands on the very strip they go round by: they wait well before it, so that it can pull out. A truck drove up
@@ -335,23 +353,26 @@ func _pull(delta: float) -> void:
 		_round_van(s)
 		var van := car.get_tree().get_first_node_in_group("camper") as Camper
 		var comes := maxf(0.0, -van.linear_velocity.dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
-		var shut := car._blocked(4.0) or (comes > 0.5 and car._blocked(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
+		var shut := car._blocked(4.0) or (comes > 0.5 and _van_ahead(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
 		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY)) or _van_beside(s)
 		if not shut:
 			_stood_t = 0.0
 		if shut and car.speed < 0.1:
 			_stood_t += TrafficCar.LOOK_EVERY
-			if _stood_t > 5.0 and _honk_ms < Time.get_ticks_msec():
-				_honk_ms = Time.get_ticks_msec() + 20000
+			if _stood_t > 5.0 and _honk_ms < _gms():
+				_honk_ms = _gms() + 20000
 				car.honk()
 				print("[nails] %s waits at %.0f m for %s" % [car.name, s, car._hits(car._probe_pose(5.0), Vector3(car._probe_width(), 1.1, 5.0), false)])
-		if not _told and s > -44.0 and car._anyone_within(70.0) and Time.get_ticks_msec() - _spoke > 5000:      # one at a time
+		if not _told and s > -44.0 and car._anyone_within(70.0) and _gms() - _spoke > 5000:      # one at a time
 			_told = true
-			_spoke = Time.get_ticks_msec()
+			_spoke = _gms()
 			CarBubble.say(car, LINES[car.mind], 5.0)
 	var best := 6.5 if s > _waits and s < _pts[3].x + 4.0 else 8.0
 	car.waiting = _stop
-	car.speed = move_toward(car.speed, 0.0 if _stop else minf(best, car.cruise), (car.HARD_BRAKE if _stop else 3.5) * delta)
+	if car._looked:
+		_file = _file_top(s)
+	best = minf(best, _file)
+	car.speed = move_toward(car.speed, 0.0 if _stop else minf(best, car.cruise), (car.HARD_BRAKE if _stop else 6.0 if car.speed > best + 0.5 else 3.5) * delta)
 	car.progress += float(way) * minf(car.speed * delta, maxf(left, 0.0)) / Route.SAMPLE_SPACING
 	s = along(car)
 	car._blink = (1 if _side < 0.0 else 2) if s < 0.0 else 0
@@ -369,7 +390,29 @@ func _pull(delta: float) -> void:
 		car._goal = 0.0
 		car._blink = 0
 		car._forget()
+		var c := car
 		end()
+		if not Plant.on("nails_slot"):       # it has seen all along who stands ahead: no time lost noticing it
+			c._look(400.0)
+			c._lead_t = 1.0
+			c._notice = 1.0
+
+
+## m/s it may do behind those that already stand or creep in the lane further on. It drove back into its lane at full
+## speed, saw them only then, and stood inside the last one; the next ones too (2026-12-30).
+var _file := INF
+
+func _file_top(s: float) -> float:
+	var out := INF
+	if Plant.on("nails_slot"):
+		return out
+	for c in TrafficCar._all:
+		if c == car or not c.active or c.route != car.route or c.direction != way or c.off_road():
+			continue
+		var gap := along(c) - s - c.body_half - car.body_half
+		if gap > -2.0 and gap < 45.0:
+			out = minf(out, sqrt(c.speed * c.speed + 2.0 * 2.5 * maxf(0.0, gap - 3.0)))
+	return out
 
 
 func _go(what: Doing) -> void:
