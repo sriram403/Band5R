@@ -19238,7 +19238,8 @@ func t_opening_full() -> void:
 	var p2_start := Time.get_ticks_msec()
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
-	await tap(KEY_ENTER, 0.2)
+	for k: Key in [KEY_ENTER, KEY_LEFT, KEY_DOWN, KEY_ENTER]:      # List 15: two chats, each read on its own
+		await tap(k, 0.2)
 	await wait(4.0)  # reading the mother's text
 	await tap(KEY_P, 0.2)
 	check(st.opening_steps[1] == 1, "P2 reads the phone and is sent for the batteries")
@@ -19279,7 +19280,8 @@ func t_opening_full() -> void:
 	var p1_start := Time.get_ticks_msec()
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
-	await tap(KEY_ENTER, 0.2)
+	for k: Key in [KEY_ENTER, KEY_LEFT, KEY_DOWN, KEY_ENTER]:
+		await tap(k, 0.2)
 	await wait(4.0)
 	await tap(KEY_P, 0.2)
 	check(st.opening_steps[0] == 1, "P1 reads the phone and is sent to Town Fuel")
