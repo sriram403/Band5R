@@ -412,7 +412,7 @@ func _spare(want: int, lane: Route, people: Array, eyes: Array[Vector3]) -> Traf
 		var car: TrafficCar = e["car"]
 		if car.route != lane or not car.active or car == called or car == surprise_car and _clock - float(_placed.get(car, -99.0)) < 60.0:
 			continue
-		if car.wreck != TrafficCar.Wreck.NONE or car.nails != null or car._turn >= 0.0 or _clock - float(_placed.get(car, -99.0)) < 12.0:
+		if car.wreck != TrafficCar.Wreck.NONE or car.nails != null or car.scold != null or car._turn >= 0.0 or _clock - float(_placed.get(car, -99.0)) < 12.0:
 			continue
 		var near := INF
 		var coming := false

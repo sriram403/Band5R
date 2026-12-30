@@ -122,6 +122,8 @@ func _scan() -> void:
 			continue
 		if c is JunctionJam.Car and (c as JunctionJam.Car).knot:      # leans out of his window (JamDriver)
 			continue
+		if c.scold != null and c.scold.person != null:
+			continue
 		if c.nails != null and c.nails.person != null:      # he got out
 			continue
 		if people.any(func(p: Node) -> bool: return (p as Node3D).global_position.distance_to(c.global_position) < NEAR):

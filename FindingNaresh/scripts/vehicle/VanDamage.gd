@@ -225,6 +225,37 @@ func hit(speed: float, local_point: Vector3, kg := CAR_KG) -> void:
 		_open(1)
 
 
+const MALLET := 9                 ## a hit's level: an angry driver's rubber mallet (HitStop)
+
+
+## One swing of a rubber mallet: a small dent in the side, nothing breaks.
+func mallet(local_point: Vector3) -> void:
+	var at := Vector3(1.188 if local_point.x >= 0.0 else -1.188, 1.0, clampf(local_point.z, -2.6, 2.3))
+	Sfx.play3d("bang", camper._body_root.global_transform * at, 3.0)
+	print("[hit] the mallet dents the van at %s" % at)
+	if hits.size() < 14:
+		var h := [MALLET, at.x, at.y, at.z]
+		hits.append(h)
+		_build_scratches(h)
+
+
+## A shallow round bowl: the shadow in it, its lit lower rim.
+func _build_mallet_dent(at: Vector3) -> void:
+	var n := Node3D.new()
+	n.name = "MalletDent"
+	n.position = at
+	n.rotation.y = PI * 0.5 * signf(at.x)
+	_dents.add_child(n)
+	_marks.append(n)
+	for k in 3:
+		var g := 0.46 - 0.13 * k
+		n.add_child(Build.cyl(0.15 - 0.042 * k, 0.008 + 0.004 * k, ToonMat.make(Color(g, g, g + 0.02), 0.0, 0.6), Vector3(0, 0.010 * k, 0), Vector3(90, 0, 0), 18, "Bowl"))
+	for k in 5:
+		var a := deg_to_rad(-150.0 + 30.0 * k)
+		n.add_child(Build.box(Vector3(0.085, 0.014, 0.014), ToonMat.make(Color(0.93, 0.93, 0.94), 0.0, 0.3),
+			Vector3(cos(a) * 0.152, sin(a) * 0.152, 0.004), Vector3(0, 0, rad_to_deg(a) + 90.0), "Rim"))
+
+
 ## The nearest place on the bodywork, in the body's frame.
 func _on_skin(p: Vector3) -> Vector3:
 	if p.z < -2.4:
@@ -237,6 +268,9 @@ func _on_skin(p: Vector3) -> Vector3:
 ## A few thin scratches where it touched, none longer than a hand.
 func _build_scratches(h: Array) -> void:
 	var at := Vector3(float(h[1]), float(h[2]), float(h[3]))
+	if int(h[0]) == MALLET:
+		_build_mallet_dent(at)
+		return
 	var bare := ToonMat.make(Color(0.70, 0.72, 0.75), 0.0, 0.3)
 	var n := Node3D.new()
 	n.name = "Scratches"

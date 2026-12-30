@@ -182,6 +182,7 @@ var spite: Spite                 ## how angry he is at whoever blocks him, and h
 var reply: HornReply             ## what it does about the van's horn, for a few seconds
 var _heard_ms := -1
 var _long := 0.0                 ## s its horn still sounds in one long blast
+var scold: HitStop               ## the van hit it: its driver pulls over and gets out
 var nails: NailStop              ## parks at the road works' nails, or drove over them
 var _fence_at := INF             ## sample of something solid in its way (FenceEye)
 var _fence_what := ""
@@ -558,7 +559,7 @@ func _probe_width() -> float:
 
 ## Off the lane, on a side turning: nobody on the lane has to mind it.
 func off_road() -> bool:
-	if nails != null and nails.aside():
+	if (nails != null and nails.aside()) or (scold != null and scold.aside()):
 		return true
 	return spur == Spur.AWAY or (spur != Spur.NONE and absf(_lat_of(_pos, clampi(int(progress), 0, route.point_count() - 1))) > 4.0 + body_half)
 
@@ -628,6 +629,8 @@ func _shed_unseen() -> bool:
 func put_away(t: Turning, for_s: float) -> void:
 	if nails != null:
 		nails.end()
+	if scold != null:
+		scold.end()
 	if _at != null:
 		_at.parked.erase(self)
 		_at.let_go(self)
@@ -659,6 +662,8 @@ func put_away(t: Turning, for_s: float) -> void:
 func enter_lane(at: float, way: int, a: Turning, z: Turning) -> void:
 	if nails != null:
 		nails.end()
+	if scold != null:
+		scold.end()
 	_fence_at = INF
 	if _at != null:
 		_at.parked.erase(self)
@@ -842,6 +847,8 @@ func set_active(on: bool) -> void:
 	_drop_mood()
 	if nails != null and not on:
 		nails.end()
+	if scold != null and not on:
+		scold.end()
 	_show(on and (spur != Spur.AWAY))
 	set_physics_process(on)
 	_toot = -1.0
@@ -862,6 +869,8 @@ func _physics_process(delta: float) -> void:
 		var near := get_tree().get_first_node_in_group("camper") as Camper
 		_near_van = near != null and near.global_position.distance_to(global_position) < 60.0
 	if _asleep:
+		if scold != null:
+			scold.end()
 		return
 	var every := 6 if spur == Spur.AWAY and not visible else 3 if _far else 1
 	if every > 1:
@@ -884,7 +893,9 @@ func _physics_process(delta: float) -> void:
 		_drop_mood()
 	if _looked and _near_van:
 		HornReply.listen(self)
-	if wreck != Wreck.NONE:
+	if scold != null and scold.drive(delta):
+		pass
+	elif wreck != Wreck.NONE:
 		_drive_wreck(delta)
 	elif nails != null and nails.wheel:
 		nails.drive(delta)
@@ -1987,7 +1998,7 @@ func _know_stuck(delta: float) -> void:
 		stuck_t = 0.0
 		return
 	var lead: Node3D = _lead if _turn < 0.0 and spur == Spur.NONE and is_instance_valid(_lead) else null
-	if speed > 0.8 or not active or wreck != Wreck.NONE or spur == Spur.LEAVING or off_road() or nails != null \
+	if speed > 0.8 or not active or wreck != Wreck.NONE or spur == Spur.LEAVING or off_road() or nails != null or scold != null \
 			or (lead is Camper and lead.global_basis.z.dot(_heading) < 0.3):      # queues behind the van
 		stuck_t = 0.0
 		return
@@ -2939,7 +2950,7 @@ func _touch_van(delta: float) -> void:
 	after.y = 0.0
 	if mine.dot(n) > maxf(0.2, -theirs.dot(n)):      # he drove into it, not it into him
 		Spite.did(self, "van")
-	elif closing > 0.6:
+	elif not HitStop.begin(self, van, p, closing) and closing > 0.6:
 		RoadTalk.happened(self, "touched" if closing < CRASH_FROM else "crashed")
 	if closing < CRASH_FROM or _hit_rest > 0.0:
 		if wreck == Wreck.SLIDE:
@@ -3250,7 +3261,7 @@ func _position_on_road() -> void:
 		return
 	_load_frame(progress)
 	var p := _fp
-	if wreck != Wreck.NONE or (nails != null and nails.wheel):
+	if wreck != Wreck.NONE or (nails != null and nails.wheel) or (scold != null and scold.wheel):
 		p = _wp
 		_heading = _wh
 	elif spur != Spur.NONE:
