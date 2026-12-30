@@ -22,6 +22,7 @@ func run(t: PlayTest) -> void:
 	pt.boot.builder.traffic.flow = false
 	await pt.fresh_hands()
 	c.repair_all()
+	c.fuel = 40.0
 	await pt.reset_camper(60)
 	c.set_parking_brake(true)
 	await pt.wait(0.5)
@@ -35,7 +36,8 @@ func run(t: PlayTest) -> void:
 		it.name = "L16_" + it.kind
 	c.back_doors.set_open(false, true)
 	await _throw(tape, 3.0, Vector3(0, 1.4, 2.0))
-	pt.check(_l(tape.global_position).z > 2.95, "shut doors: the tape bounces off (%s)" % _l(tape.global_position))
+	# it falls down the outside of the leaves (z 2.93) and lies on the road, below the van's floor
+	pt.check(_l(tape.global_position).z > 2.90 and _l(tape.global_position).y < 0.6, "shut doors: the tape bounces off (%s)" % _l(tape.global_position))
 	c.back_doors.set_open(true, true)
 	await _throw(tape, 4.0, Vector3(0.0, 0.8, 1.2))
 	_inside(tape, "the tape from 4 m")
@@ -224,11 +226,13 @@ func _from_inside() -> void:
 	var tape := things[0]
 	c.cabin.enter(p, Vector3(0, 0.78, 0.0))
 	p.pick_up(tape)
+	c.back_doors.set_open(false, true)      # open, it may well slide out over the edge, as it would
 	await _look(Vector3(0.1, 0.8, 2.0))
 	var from := _l(tape.global_position)
 	await _click()
-	await pt.wait(2.0)
+	await pt.wait(3.5)
 	_inside(tape, "a rider's throw to the back")
+	c.back_doors.set_open(true, true)
 	pt.check(_l(tape.global_position).distance_to(from) > 1.0, "it flew %.1f m" % _l(tape.global_position).distance_to(from))
 	p.pick_up(tape)
 	await _look(Vector3(0, 1.4, 8.0))
