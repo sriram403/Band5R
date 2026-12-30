@@ -1,3 +1,8 @@
+# LIVE STATUS Dec 30, 16.40 IST. List 15 is joined on branch `list15`, copy `join13`. Local, NOT in main, NOT pushed (ask).
+The user plays it from join13/Play.bat. What was built and tested: "List 15" in notes/CHANGE_LEDGER.md; their words: notes/polish/06_list_15.md.
+Open: the indicator's second half is switched off (`VanSignal.BEHIND`, `MORE`); online untested; P2 learns the tyre change (proposal first); the cave, the mountain road, P2's house further up wait for their word.
+NEXT: their play, their changes; then the next section when they say so.
+
 # LIVE STATUS Dec 30, 14.35 IST. Lists 13 and 14 (the opening, New game until both drive off from P2's house) are built on branch `list13`, copy `join13` next to main. Local, NOT in main, NOT pushed (ask).
 The user plays it from join13/Play.bat and says what to change. What was built, what the tests found, what could break: "List 14" and "List 13" in notes/CHANGE_LEDGER.md; the user's own words: notes/polish/05_list_14.md.
 Not built, waiting for their word: the cave, P2 learns the tyre change, the mountain road in manual, P2's house further up. Not tested: online, a person playing it, the real wheel.

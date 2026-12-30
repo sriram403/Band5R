@@ -1,5 +1,17 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 15, 2026-12-30 (the opening again, 14 points: notes/polish/06_list_15.md)
+- Built by seven helpers, cut off once by a usage limit, joined on `list15` (copy join13).
+- Phone: a list of chats, each read on its own; the phone line comes with "Read the message". Checklist: wheel brace and jack each have their own row; their places on the van glow (`StoreOutline`).
+- Thoughts only guide. The big jam is thought of as soon as the camera sees it (`CrownSight`, 272 m measured at the wheel).
+- First jam: no crooked load, no asking (`SlippedLoad` is gone). The hatch stands across the truck's corner; one wave, he backs out, the truck goes by himself. Fault on the way: his own safety gap to the truck held him (`KnotGate._squeeze`, 3 cm there). Waving the black car back works too. l14_jam1 both ways: 0 failures.
+- Every hold has one bar that shows the job's own progress (`HoldJob`, meta `progress_fn`); no progress, no bar. The split hose hangs in front of the bumper. l15_hold: 0 failures. Petals can be taken with full hands.
+- In and out of the cab is seen (`SeatClimb`, `CabDoors`): the seat is taken at once, only eyes, body and door take their time. Not for the back, the chairs, or online. Two checks of l15_doors failed at first: see HANDOFF.
+- Manual gears: one engine, clutch and gearbox (`Gearbox._turn_engine`). 2nd from standing dies in 0.9 s; 1st at 39 km/h is refused. A dropped clutch pedal without gas stalls (`_dumped`).
+- My indicator at the road's edge (`VanSignal`): kind stops and flashes, careful stops if he can, careless brakes late, arrogant closes the gap. Off, untested: `BEHIND`, `MORE` (the one behind me, forgotten or missing blinker, hazards).
+- Expectations changed: tests read both chats (they are two now); l14_jam1 no longer expects the truck to ask; waved on, either the truck or the white car may answer (his nose stands before the truck).
+- Could break: every held key, every way into a seat, manual driving with a wheel, all jams that use `JunctionJam._free`.
+
 ## List 14, 2026-12-30 (the opening, after the user played it; 45 points: notes/polish/05_list_14.md)
 - Built by eleven helpers in their own copies, joined on `list13`: yard, keys, tarp and van, checklists, fuel station, first jam, second jam, talk, hitting a car, nails, frame rate. Ideas of GPT and Neon asked first.
 - The camera that did not move: loading threw away Windows' "window active" message (`GameSettings.answer_windows`). Check: `tools/method/focus_check.py`, fails with the fault put back.

@@ -54,10 +54,10 @@ static func board(who: PlayerRig, van: Camper, seat_role: String) -> void:
 	var at := 0.0
 	if round_it:
 		var beside := Vector3(s * SIDE.x, l.y + 0.02, SIDE.z)
-		at = clampf(l.distance_to(beside) / 5.5 + 0.06, 0.18, 0.50)
+		at = clampf(l.distance_to(beside) / 5.0 + 0.08, 0.26, 0.55)
 		m.knots.append([at, beside, true])
 		m.clear_t = at
-	at += 0.28 if round_it else 0.42
+	at += 0.36 if round_it else 0.42      # the door needs that long to be out of the way
 	m.knots.append([at, m._door_way(), true])
 	at += 0.36
 	m.knots.append([at, m._seat_eye(), true])
