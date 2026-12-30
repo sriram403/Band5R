@@ -13,9 +13,45 @@ const PATH := "user://settings.cfg"
 ## While the world is being built no frame passes: this lets Windows know that we are alive, and drops keys and clicks. The
 ## window's cross is dropped too, but Windows then takes the window away without telling the game: it went on for ever unseen,
 ## with its sound (the user, 2026-12-25: "the sound is still running even after i quited"). There is nothing to save yet.
+##
+## The rest has to arrive (the user, 2026-12-29: "the cam is not moving"): force_process_and_drop_events() also threw away
+## "your window is active now". Whoever clicked into the window while it loaded had keys and menus, but the engine gives a
+## captured mouse only to an active window: the view never turned.
+static var answering := false            ## while true nothing of the game may act on what Windows says
+
 static func answer_windows() -> void:
-	DisplayServer.force_process_and_drop_events()
+	if Plant.on("focus_lost"):
+		DisplayServer.force_process_and_drop_events()
+		_log_active()
+		end_without_window()
+		return
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var deaf := root.is_input_disabled()
+	if not root.close_requested.is_connected(_closed_while_loading):
+		root.close_requested.connect(_closed_while_loading)
+	root.set_disable_input(true)         # keys and clicks reach nobody
+	answering = true
+	DisplayServer.process_events()
+	answering = false
+	root.set_disable_input(deaf)
+	_log_active()
 	end_without_window()
+
+
+static var _was_active := -1
+
+## Into the log when it changes while loading: false while somebody plays in it = the view cannot turn.
+static func _log_active() -> void:
+	var now := int(DisplayServer.window_is_focused())
+	if now != _was_active:
+		_was_active = now
+		print("[Boot] window active: %s" % (now == 1))
+
+
+static func _closed_while_loading() -> void:
+	if answering:
+		print("[Boot] the window was closed: the game ends")
+		OS.kill(OS.get_process_id())
 
 
 ## True without a window of our own: Windows gives no size for one that is gone (a small one has a size).

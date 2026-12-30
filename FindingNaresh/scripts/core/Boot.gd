@@ -240,6 +240,7 @@ func _log_first_picture(t0: int) -> void:
 	await RenderingServer.frame_post_draw
 	print("[Boot] load total %.1f s (first picture), %.1f s since the game started" % [
 		(Time.get_ticks_msec() - t0) / 1000.0, Time.get_ticks_msec() / 1000.0])
+	print("[Boot] window active: %s" % get_window().has_focus())      # false while you play in it = the view cannot turn
 
 
 # --- the loading page, alive ------------------------------------------------------
@@ -1796,7 +1797,7 @@ func _notification(what: int) -> void:
 				up.button_index = b
 				Input.parse_input_event(up)
 		_hand_off_lever()
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and _minds_the_cross():
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _minds_the_cross() and not GameSettings.answering:      # half a world: no bookmark
 		bookmark()
 		on_closed.call()
 
