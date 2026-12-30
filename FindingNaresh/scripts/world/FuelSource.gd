@@ -84,7 +84,7 @@ func _ready() -> void:
 			litres = 0.0
 			Sfx.play3d("hit_metal_heavy", global_position + Vector3.UP * 1.4, -8.0, 0.02, 0.6)
 			if _p is PlayerRig:
-				_p.think("Hm... that was the last of it. Half a can, maybe.", 3.0)
+				_p.think("That was the last of it... maybe I can take the can out to the van now.", 3.0)
 		if pump_style and moved > 0.0:
 			var story := get_tree().get_first_node_in_group("story") as Story
 			if story != null:

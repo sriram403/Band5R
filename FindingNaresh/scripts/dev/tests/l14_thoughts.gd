@@ -56,9 +56,9 @@ func run(t: PlayTest) -> void:
 	var ev := pt.get_tree().root.find_children("KnotEvents", "", true, false)[0] as KnotEvents
 	var j := ev.set_up("second", 0, "fields", false)
 	var i := j.turning.i
-	_van(lane, i - int(220.0 / Route.SAMPLE_SPACING))
+	_van(lane, i - int(450.0 / Route.SAMPLE_SPACING))      # List 15, no. 12: it comes much sooner; here the hill still hides it
 	await pt.wait(1.0)
-	pt.check(not p.thought.contains("big jam"), "220 m off: nothing yet")
+	pt.check(not p.thought.contains("big jam"), "450 m off, behind the hill: nothing yet")
 	p.thought_t = 0.0
 	_van(lane, i - int(95.0 / Route.SAMPLE_SPACING))
 	pt.check(await pt.until(func() -> bool: return p.thought_t > 0.0 and p.thought.contains("big jam"), 3.0), "in sight: '%s' (%.0f m from the junction)" % [p.thought, c.global_position.distance_to(lane.point(i))])

@@ -695,7 +695,7 @@ func _walk(delta: float) -> void:
 	elif dev.just_pressed("jump") and guiding == null and not map_open and not plan_open and not in_box:
 		var back := Hands.open_back(self) if not net_predict else null
 		if back != null and held != null and held.two_handed:
-			think("Too big to climb in with. It goes in from out here.", 2.5)
+			think("Too big to climb in with... maybe put it in from out here.", 2.5)
 		elif back != null:
 			back.jump_in(self)            # up and in, no button (List 14, 27)
 			if inside != null:
@@ -3060,7 +3060,7 @@ func _can_exit() -> bool:
 ## Out by your own door, if it lets you (forced exits call exit_vehicle themselves).
 func _leave_seat() -> void:
 	if not _can_exit() and cab_hover != "get_out":      # looked at, the handle says it itself
-		think(TOO_FAST, 2.0)
+		think(TOO_FAST + "... maybe brake first.", 2.0)
 	if _can_exit() and (not vehicle is Camper or vehicle.door_locks.pull(self, seat_role)):
 		exit_vehicle()
 

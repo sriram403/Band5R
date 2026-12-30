@@ -256,7 +256,7 @@ func _burst(p: Node3D) -> void:
 	p.add_child(Build.sphere(1.0, _ice(), at + Vector3(-0.02, 0.01, 0.10), Vector3(0.34, 0.07, 0.36), "IceFloor"))
 
 
-const TRIES := ["Frozen on. It won't come off.", "The pipe's burst. There's nothing in there.", "Pump's dead. Maybe there's a can in the shop."]
+const TRIES := ["It's frozen on... maybe there's petrol somewhere else here.", "The pipe's burst... maybe there's a can in the shop.", "This pump's dead... maybe there's a can in the shop."]
 
 ## It answers every time: the nozzle rattles in its ice and stays on; the second pull breaks the icicle off it.
 func _try_pump(hand: Node3D, who = null) -> void:

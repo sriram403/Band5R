@@ -51,7 +51,7 @@ func grab(p) -> void:
 	took = mini(n, MOST)
 	left = took
 	if n > MOST and p is PlayerRig:
-		p.think("Hm... one roll won't mend all that, I think.", 3.0)
+		p.think("One roll won't do for all of it... maybe tape the leaks first.", 3.0)
 
 
 ## It has just mended one thing.
@@ -80,7 +80,7 @@ func _gone() -> void:
 	for p in holders.duplicate():
 		p.drop_held()
 		if p is PlayerRig:
-			p.think("Hm... that was the last of the tape.", 2.5)
+			p.think("The tape's all gone... maybe there's another roll in a shop.", 2.5)
 	queue_free()
 
 
