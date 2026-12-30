@@ -15,6 +15,10 @@ var _mouth: Node3D
 var _talk := 0.0
 var poised := false               ## somebody stands where he can see him: his hand comes up a little, waiting for the sign
 var _folded: Array[Node3D] = []
+var _snub := 0.0                  ## s left of "I know there's room": looks at his gap, at you, folds his arms, window up, revs
+var _glass: Node3D
+var _motor: NoiseLoop
+const SNUB := 5.0
 
 
 func build(mind_: int, coat: Color) -> void:
@@ -85,10 +89,45 @@ func startle() -> void:
 	_jump = 0.6
 
 
+## There is room behind him and he won't.
+func snub() -> void:
+	_snub = SNUB
+	if _glass == null:
+		_glass = Build.box(Vector3(0.03, 0.44, 0.62), ToonMat.make(Color(0.55, 0.57, 0.60)), Vector3.ZERO, Vector3.ZERO, "Glass")
+		add_child(_glass)
+
+
+func _snubs(delta: float, at: Vector3) -> void:
+	_snub -= delta
+	var t := SNUB - _snub
+	var look := Vector3(0, -2.7, 0) if t < 1.2 else _toward(at, head.position) if t < 2.4 and at.is_finite() else Vector3(0.35, 0.2, 0)
+	head.rotation = head.rotation.lerp(look, 1.0 - exp(-9.0 * delta))
+	arm.visible = false
+	for f in _folded:
+		f.visible = t > 1.8
+	# up goes the window before his folded arms, and down again at the end
+	var up := smoothstep(2.6, 3.4, t) * (1.0 - smoothstep(SNUB - 0.5, SNUB, t))
+	_glass.visible = up > 0.01 and _snub > 0.0
+	_glass.scale.y = maxf(0.02, up)
+	_glass.position = Vector3(0.36, -0.16 + 0.22 * up, 0)
+	var rev := maxf(0.0, sin((t - 3.0) * 5.0)) if t > 3.0 else 0.0
+	head.position.y = 0.12 + rev * 0.02 * sin(t * 60.0)
+	if _motor == null:
+		_motor = NoiseLoop.new()
+		_motor.kind = NoiseLoop.Kind.ENGINE
+		_motor.max_distance = 35.0
+		add_child(_motor)
+	_motor.target = rev if _snub > 0.0 else 0.0
+	_motor.pitch = 1.0 + rev
+
+
 ## `at`: the player he looks at, INF for none. `blocker`: who is in his way, INF for none.
 func tick(c: Node3D, delta: float, at: Vector3, blocker: Vector3, answer: int) -> void:
 	_t += delta
 	_jump = maxf(0.0, _jump - delta)
+	if _snub > 0.0:
+		_snubs(delta, at)
+		return
 	var asleep: bool = mind == M.CARELESS and not c.get("awake")
 	if phone != null:
 		phone.visible = asleep

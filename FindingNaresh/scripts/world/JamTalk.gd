@@ -12,6 +12,9 @@ static var helpers := 1
 ## doubt, hope, works, hero: about whoever gets out to help (the user, 2026-12-25: "we encourage the player like a main character").
 const LINES := {
 	M.AGGRESSIVE: {
+		"room": ["YEAH, I SEE THE ROOM! I'M NOT BACKING UP!", "I KNOW THERE'S ROOM! I DON'T GO BACKWARDS!"],
+		"enough": ["THAT'S ENOUGH! NOW MOVE!"],
+		"queue": ["I'M JUST IN THE LINE! SORT IT OUT UP FRONT!"],
 		"doubt": ["OH GREAT, WHAT{s} {he} GONNA DO?!", "YOU GONNA FIX THIS?! GOOD LUCK, BUDDY!"],
 		"hope": ["JUST DO WHAT {he} SAY{z} SO WE CAN ALL GO!", "FINALLY SOMEBODY GETS OFF THEIR ASS!"],
 		"works": ["HOLY SHIT, IT'S WORKING!", "YES! KEEP GOING, DAMN IT!"],
@@ -37,6 +40,9 @@ const LINES := {
 		"refuse": ["NO FUCKING WAY! {who} FIRST!", "ME?! HELL NO! {who} HAS TO MOVE FIRST!"],
 	},
 	M.ARROGANT: {
+		"room": ["Yeah, I know there's room. I was here first.", "I can see the gap, thanks. I'm still not moving."],
+		"enough": ["That's enough. I've moved plenty."],
+		"queue": ["I'm only waiting in line. Talk to the ones in front."],
 		"doubt": ["And what{s} {he} gonna do about it?", "Oh look, somebody wants to help. Cute."],
 		"hope": ["Fine, let {him} try. I've been here for an hour.", "Can't get any worse. Go on."],
 		"works": ["Huh. {he} actually know{z} what to do.", "OK. That's not bad."],
@@ -62,6 +68,9 @@ const LINES := {
 		"refuse": ["Not me. {who} has to move first.", "Why me? {who} moves first, then I will."],
 	},
 	M.CARELESS: {
+		"room": ["yeah there's room, but nah"],
+		"enough": ["i think that's enough, right?"],
+		"queue": ["me? i'm just in the line"],
 		"doubt": ["wait, what{s} {he} doing", "uh, who's that"],
 		"hope": ["oh nice, somebody's doing something", "maybe we'll get home today after all"],
 		"works": ["whoa, it's working", "oh, we're moving? nice"],
@@ -92,6 +101,9 @@ const LINES := {
 		"refuse": ["uh, {who} first maybe?", "me? nah, {who} has to move first"],
 	},
 	M.PASSIVE: {
+		"room": ["There's room, but I'd rather not."],
+		"enough": ["That should be enough room for you.", "I've made room. Is that enough?"],
+		"queue": ["I'm just waiting in line. It's stuck further up."],
 		"doubt": ["Oh, somebody's getting out. What{s} {he} gonna do?", "Is somebody coming to help us?"],
 		"hope": ["Maybe {he}'ll get us out of this hell.", "Let {him} try. Nobody else is doing anything."],
 		"works": ["It's working! Keep going!", "Look at that, we're moving!"],
@@ -119,6 +131,9 @@ const LINES := {
 		"refuse": ["{who} has to move first. I'll wait.", "Not yet. {who} first, please."],
 	},
 	M.CAREFUL: {
+		"room": ["There's room, but I don't dare."],
+		"enough": ["Is that enough? I'd rather stop here."],
+		"queue": ["I'm only in the line! It's stuck further up!"],
 		"doubt": ["What{s} {he} doing out there? Is that safe?", "Careful out there! Nobody's looking!"],
 		"hope": ["Please let {him} fix this. I really need to pee.", "Maybe {he} can help. I just want to go home."],
 		"works": ["Oh my God, we're moving!", "It's working! I can't believe it!"],
