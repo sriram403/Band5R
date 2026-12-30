@@ -55,43 +55,97 @@ func _stand(side: String, at: Vector3) -> void:
 	await _look(Vector3(s * 1.2, 1.74, clampf(at.z, -2.4, -1.2)))
 
 
-## Watches the drawn camera until things are still: [greatest step a tick, nearest to the door's edge line, door angle as they
-## pass the wall, eye height there, ticks until the climb is over].
-func _watch(side: String) -> Dictionary:
+## The view as the last physics tick left it (`late` 0) or the tick before (1). What PlayerRig draws lies between the two, so how
+## busy the PC is does not matter.
+func _view(late := 0) -> Transform3D:
+	if p.climb != null:
+		var m := p.climb
+		var keep := [m.was, m.t]
+		var when: float = keep[1 - late]
+		m.was = when
+		m.t = when
+		var xf := m.view()
+		m.was = keep[0]
+		m.t = keep[1]
+		return xf
+	if p.seat != null:
+		return p.seat.global_transform * Transform3D(Basis.from_euler(Vector3(p.pitch, p._seat_yaw, 0)), Vector3(0, PlayerRig.SEATED_EYE, 0))
+	if p.inside != null:
+		return p.inside.eye(p)
+	return Transform3D(Basis.from_euler(Vector3(p.pitch, p.yaw, 0)), p.global_position + Vector3.UP * p.eye_height)
+
+
+var _off := 0.0                  ## how far a drawn picture was from the path measured, m
+var _off_turn := 0.0
+var _drawn := 0
+
+
+## Just before a picture is drawn: the camera stands on the way between the last two ticks and looks between their two ways.
+func _drawing() -> void:
+	if p.climb == null:
+		return
+	var a := _view(1)
+	var b := _view(0)
+	var at := p.cam.global_position
+	_drawn += 1
+	_off = maxf(_off, at.distance_to(Geometry3D.get_closest_point_to_segment(at, a.origin, b.origin)))
+	var to := -p.cam.global_basis.z
+	_off_turn = maxf(_off_turn, to.angle_to(-a.basis.z) + to.angle_to(-b.basis.z) - a.basis.z.angle_to(b.basis.z))
+
+
+## Follows the eyes tick by tick until things are still: [greatest step a tick, nearest to the door's edge line, door angle as
+## they pass the wall, eye height there, ticks until the climb is over]. No picture is taken meanwhile. The faults, put
+## back by ARGS=--method-fixture=<name>: climb_jumps (0.1 s of the way left out), door_late (the door opens at a third of its speed).
+func _follow(side: String, start: Callable, ticks: int) -> Dictionary:
 	var s := -1.0 if side == "driver" else 1.0
 	var out := {"step": 0.0, "door": 9.0, "open": -1.0, "high": 0.0, "ticks": 0, "turn": 0.0}
-	var last := p.cam.global_position
-	var fwd := -p.cam.global_basis.z
-	var tick := Engine.get_physics_frames()
-	var first := tick
-	pt.key(KEY_F, true)
-	for k in 140:
-		await pt.boot.get_tree().process_frame
+	await pt.physics_frames(1)
+	var last := _view()
+	var trace := []
+	var jumped := false
+	var door := 0.0
+	_off = 0.0
+	_off_turn = 0.0
+	_drawn = 0
+	RenderingServer.frame_pre_draw.connect(_drawing)
+	start.call()
+	for k in ticks:
 		if k == 4:
 			pt.key(KEY_F, false)
-		var now := Engine.get_physics_frames()
-		var at := p.cam.global_position
-		out.step = maxf(out.step, at.distance_to(last) / maxi(1, now - tick))
-		out.turn = maxf(out.turn, fwd.angle_to(-p.cam.global_basis.z) / maxi(1, now - tick))
-		var a := _l(last)
-		var b := _l(at)
-		var hinge := c._body_root.get_node_or_null("CabDoors/CabDoor_" + side) as Node3D
-		if hinge != null:
-			var turn := absf(hinge.rotation.y)
-			var foot := Vector2(s * 1.12, -2.62)
-			var tip := foot + Vector2(s * sin(turn), cos(turn)) * 1.5
-			var e := Vector2(b.x, b.z)
-			if turn > 0.05:
-				out.door = minf(out.door, Geometry2D.get_closest_point_to_segment(e, foot, tip).distance_to(e))
-			if (a.x * s - 1.12) * (b.x * s - 1.12) <= 0.0:
-				out.open = rad_to_deg(turn)
-				out.high = b.y
-		last = at
-		fwd = -p.cam.global_basis.z
-		tick = now
-		if p.get("climb") != null:
-			out.ticks = now - first
+		await pt.physics_frames(1)
+		if p.climb != null and p.climb.t > 0.3 and not jumped and Plant.on("climb_jumps"):
+			jumped = true
+			p.climb.t += 0.1
+		if Plant.on("door_late") and c.cab_doors.angle[side] > door:
+			c.cab_doors.angle[side] = lerpf(door, c.cab_doors.angle[side], 0.33)
+			c.cab_doors.hinge[side].rotation.y = s * c.cab_doors.angle[side]
+		door = c.cab_doors.angle[side]
+		var now := _view()
+		out.step = maxf(out.step, now.origin.distance_to(last.origin))
+		out.turn = maxf(out.turn, (-last.basis.z).angle_to(-now.basis.z))
+		trace.append("%.3f@%.2f" % [now.origin.distance_to(last.origin), p.climb.t if p.climb != null else -1.0])
+		var a := _l(last.origin)
+		var b := _l(now.origin)
+		var turn := absf((c.cab_doors.hinge[side] as Node3D).rotation.y)
+		var foot := Vector2(s * 1.12, -2.62)
+		var tip := foot + Vector2(s * sin(turn), cos(turn)) * 1.5
+		var e := Vector2(b.x, b.z)
+		if turn > 0.05:
+			out.door = minf(out.door, Geometry2D.get_closest_point_to_segment(e, foot, tip).distance_to(e))
+		if (a.x * s - 1.12) * (b.x * s - 1.12) <= 0.0:
+			out.open = rad_to_deg(turn)
+			out.high = b.y
+		last = now
+		if p.climb != null:
+			out.ticks = k + 1
+	RenderingServer.frame_pre_draw.disconnect(_drawing)
+	pt.log_line("%s, metres a tick@time %s" % [side, trace.slice(0, int(out.ticks) + 4)])
+	pt.check(_drawn > 3 and _off < 0.03 and _off_turn < 0.03, "%s: %d pictures drawn, the camera never off that way (%.3f m, %.3f rad)" % [side, _drawn, _off, _off_turn])
 	return out
+
+
+func _watch(side: String) -> Dictionary:
+	return await _follow(side, func() -> void: pt.key(KEY_F, true), 110)
 
 
 func _in_and_out(side: String, at: Vector3) -> void:
@@ -116,12 +170,13 @@ func _over_and_back(side: String) -> void:
 	p.yaw = c._body_root.global_basis.get_euler().y
 	p.pitch = 0.0
 	await pt.wait(0.8)
-	var w := await _glide(func() -> void: c.cabin.to_seat(p, side), "over_" + side)
+	var w := await _follow(side, func() -> void: c.cabin.to_seat(p, side), 70)
 	pt.check((c.driver if side == "driver" else c.passenger) == p and p.climb == null, "%s: from the back into the seat" % side)
 	pt.check(w.ticks > 30 and w.ticks < 60 and w.step < 0.16 and w.turn < 0.2, "%s over: %d ticks, %.3f m and %.2f rad a tick at most" % [side, w.ticks, w.step, w.turn])
-	w = await _glide(func() -> void: c.cabin.from_seat(p), "back_" + side)
+	w = await _follow(side, func() -> void: c.cabin.from_seat(p), 70)
 	pt.check(p.seat == null and p.inside == c.cabin and p.climb == null, "%s: and into the back again" % side)
 	pt.check(w.ticks > 30 and w.ticks < 60 and w.step < 0.16 and w.turn < 0.2, "%s back: %d ticks, %.3f m and %.2f rad a tick at most" % [side, w.ticks, w.step, w.turn])
+	await _over_pictures(side)
 	# straight back again halfway
 	c.cabin.to_seat(p, side)
 	await pt.physics_frames(20)
@@ -134,38 +189,20 @@ func _over_and_back(side: String) -> void:
 	await pt.wait(0.3)
 
 
-func _glide(what: Callable, pic: String) -> Dictionary:
-	var out := {"step": 0.0, "turn": 0.0, "ticks": 0}
-	await pt.boot.get_tree().process_frame
-	var last := p.cam.global_position
-	var fwd := -p.cam.global_basis.z
-	var tick := Engine.get_physics_frames()
-	var first := tick
-	what.call()
-	var shot := false
-	var trace := []
-	for k in 100:
+## The same once more for the pictures alone: the world stands still for each.
+func _over_pictures(side: String) -> void:
+	for way: String in ["over", "back"]:
+		if way == "over":
+			c.cabin.to_seat(p, side)
+		else:
+			c.cabin.from_seat(p)
+		while p.climb != null and p.climb.t <= 0.33:
+			await pt.physics_frames(1)
 		await pt.boot.get_tree().process_frame
-		var now := Engine.get_physics_frames()
-		trace.append("%d:%.3f@%.2f" % [now - tick, p.cam.global_position.distance_to(last), p.climb.t if p.climb != null else -1.0])
-		out.step = maxf(out.step, p.cam.global_position.distance_to(last) / maxi(1, now - tick))
-		out.turn = maxf(out.turn, fwd.angle_to(-p.cam.global_basis.z) / maxi(1, now - tick))
-		last = p.cam.global_position
-		fwd = -p.cam.global_basis.z
-		tick = now
-		if p.climb != null:
-			out.ticks = now - first
-			if not shot and p.climb.t > 0.33:
-				shot = true
-				pt.boot.get_tree().paused = true
-				await pt.shot("l15_doors_" + pic)
-				pt.boot.get_tree().paused = false
-				await pt.boot.get_tree().process_frame
-				last = p.cam.global_position      # the picture stood still, the climb did not jump
-				fwd = -p.cam.global_basis.z
-				tick = Engine.get_physics_frames()
-	pt.log_line("%s, ticks:metres@time %s" % [pic, trace])
-	return out
+		pt.boot.get_tree().paused = true
+		await pt.shot("l15_doors_%s_%s" % [way, side])
+		pt.boot.get_tree().paused = false
+		await pt.wait(0.7)
 
 
 func _good(way: String, side: String, at: Vector3, w: Dictionary) -> void:

@@ -268,12 +268,14 @@ func _end() -> void:
 	await pt.physics_frames(5)
 
 
+## Delivered at once, not with the next picture: on a busy PC a pedal moved tick by tick came in lumps of ten ticks.
 func _axis(axis: int, v: float) -> void:
 	var e := InputEventJoypadMotion.new()
 	e.device = ID
 	e.axis = axis as JoyAxis
 	e.axis_value = v
 	Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 func _button(b: int, down: bool) -> void:
@@ -283,6 +285,7 @@ func _button(b: int, down: bool) -> void:
 	e.pressed = down
 	e.pressure = 1.0 if down else 0.0
 	Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 ## A pedal 0..1 or the wheel -1..1, at once and without waiting.

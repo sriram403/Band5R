@@ -8,6 +8,9 @@ extends RefCounted
 ## game reads them only at the line each plant breaks; nothing judges by them.
 ##   title_cut      New game cuts to the player instead of gliding (title)
 ##   hold_runs      the bar of a hold runs round by itself, whatever the job does (l15_hold)
+##   lug_clock      a labouring engine dies by the clock, even while it gains revs (wheel_clutch, half 1)
+##   climb_jumps    0.1 s of the way into or out of a seat is left out (l15_doors puts it in)
+##   door_late      the cab door opens at a third of its speed (l15_doors puts it in)
 ##   no_join        the house and van stay thousands of separate pieces (home_cost)
 ##   block_gone     the closed roads at the start stand open (home_block)
 ##   sunny_start    the opening sky is half clear again (weather)

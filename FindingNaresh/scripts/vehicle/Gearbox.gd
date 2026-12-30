@@ -634,6 +634,7 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 		if turning - _spin > 0.2 and _c.can_process():       # far too early down: the whole van jerks
 			Sfx.play3d("hit_soft", _c.global_transform * Vector3(0, 0.6, -1.0), -4.0)
 	var pull := 0.0
+	var had := _spin
 	var dt := delta / 4.0
 	for _i in 4:
 		var passed := clampf((_spin - turning) * SLIP_GAIN, -1.0, 1.0) * e * CLUTCH_MAX
@@ -648,7 +649,9 @@ func _turn_engine(delta: float, foot: float, r: float, e: float) -> float:
 	if strains and _spin < DYING:
 		_lug_t += delta
 	elif strains and _spin < LUG and gear > 1 and foot > 0.3:
-		_lug_t += delta * LUG_SLOW
+		# gaining revs, however slowly, it is over the worst: it knocks, but no engine dies while it picks up
+		if _spin <= had or Plant.on("lug_clock"):
+			_lug_t += delta * LUG_SLOW
 	else:
 		_lug_t = maxf(0.0, _lug_t - delta * 2.0)
 	if strains and (gear > 1 or _lug_t > 0.0):

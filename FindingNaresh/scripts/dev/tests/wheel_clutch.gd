@@ -154,8 +154,12 @@ func _stalling() -> void:
 	stalls = g.stalls
 	await _put("gas", 0.5)
 	await _ease("clutch", 0.0, 1.5)
-	await pt.wait(3.5)
-	pt.log_line("third, half gas, let out over 1.5 s, 5 s after: %.1f km/h, engine %.2f" % [pt.kmh(), _spin()])
+	var knock := 0.0
+	for i in 210:
+		knock = maxf(knock, g.labour)
+		await pt.physics_frames(1)
+	pt.log_line("third, half gas, let out over 1.5 s, 5 s after: %.1f km/h, engine %.2f, hardest knocking %.2f" % [pt.kmh(), _spin(), knock])
+	pt.check(knock > 0.3, "and it complains all the way: it knocks and shakes (%.2f)" % knock)
 	pt.check(c.engine_on and g.stalls == stalls and pt.kmh() > 5.0, "third slipped a lot: it gets going (%.1f km/h)" % pt.kmh())
 
 
@@ -364,12 +368,15 @@ func _automatic_clutch() -> void:
 			await pt.tap(KEY_1)
 			await pt.wait(0.5)
 			pt.key(KEY_W, true)
-			await pt.wait(0.1)
 		else:
 			pt.check(dev.clutch() == -1.0, "automatic clutch: no pedal (%.1f)" % dev.clutch())
 			await _gear(1)
 			await pt.wait(0.25)
-			await _put("gas", 1.0)
+			_set_to("gas", 1.0)
+		for i in 60:                      # both clocks start when the van gets the gas
+			if dev.throttle() > 0.9:
+				break
+			await pt.physics_frames(1)
 		pt.check(g.gear == 1 and g.grinds == grinds, "%s, automatic clutch: first goes in with the pedal up" % how)
 		var line: Array[float] = []
 		for _i in 5:
