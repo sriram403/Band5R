@@ -1,3 +1,7 @@
+## 2026-12-30, the nails were "done" three times
+Assumed: cars placed neatly by the test stand for traffic. Reality: the crowd a solved jam lets go slowed for a side road right at the place; 3 of 6
+whole drives had no nails. Habit: test a scene with what the scene before it leaves behind, and drive it ten times before saying done.
+
 ## 2026-12-30, a test that translates keys cannot see a wrong key
 Assumed: E still works, the old tests pass. Reality: the tests press whatever the prompt names, so "E does nothing" and "coolant is on B" went
 unseen. Habit: a test about keys says `pt.plain_e = true`.

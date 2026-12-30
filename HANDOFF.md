@@ -1,7 +1,8 @@
-# LIVE STATUS Dec 30, 16.40 IST. List 15 is joined on branch `list15`, copy `join13`. Local, NOT in main, NOT pushed (ask).
+# LIVE STATUS Dec 30, 17.41 IST. List 15 is joined on branch `list15`, copy `join13`. Local, NOT in main, NOT pushed (ask).
 The user plays it from join13/Play.bat. What was built and tested: "List 15" in notes/CHANGE_LEDGER.md; their words: notes/polish/06_list_15.md.
-Whole run (opening_full, 16.37): clean up to the second jam, then the nails did not come (2 failures) and it ended there: nails to P2's house NOT tested on the joined version. First thing to do.
-Also open: l15_words "on foot" gets no thought of the big jam; wheel_clutch "third slipped a lot" (dies now; test or model?); frame rate not measured. The indicator's second half is switched off (`VanSignal.BEHIND`, `MORE`); online untested; P2 learns the tyre change (proposal first); the cave, the mountain road, P2's house further up wait for their word.
+Whole run (opening_full): last three, 17.31 to 17.39: the nails came in all three, two clean to the end. One could not turn into P2's drive (3 failures): an oncoming car and the van stood nose to nose at the turn.
+FIRST OPEN: the cars at the nails can lock up for good after the van has left (TownCar2 at 17 m waited for the Lorry, both ways stood behind it, run of 17.31). In every whole run the test van drives near the middle of the road at samples 263 to 297 and is hit head-on: test driver or road, not looked at. l15_doors fails 1 or 2 limits when several games run at once.
+Open: wheel_clutch "third slipped a lot" (dies now; test or model?); l10_phone's passenger-lock part presses the old key; frame rate, online and the real wheel not tested. `VanSignal.MORE` stays off (nobody asked for it). P2 learns the tyre change (proposal first); the cave, the mountain road, P2's house further up wait for their word.
 NEXT: their play, their changes; then the next section when they say so.
 
 # LIVE STATUS Dec 30, 14.35 IST. Lists 13 and 14 (the opening, New game until both drive off from P2's house) are built on branch `list13`, copy `join13` next to main. Local, NOT in main, NOT pushed (ask).
