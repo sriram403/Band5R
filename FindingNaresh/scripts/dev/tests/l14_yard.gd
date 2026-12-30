@@ -110,7 +110,17 @@ func run(t: PlayTest) -> void:
 			if n.contains("Knot") or n.contains("Fence") or n.contains("Tent"):
 				hits[n] = true
 		return float(lane.nearest(c.global_position.x, c.global_position.z)["dist"]) < 5.0
-	await pt.drive_until(lane, LevelLandmarks_DRIVE_AT + 6, watch, 30.0)
+	# down the drive itself, 2 m from point to point as a road has them
+	var pts := PackedVector3Array()
+	for k in 7:
+		var q := home * Vector3(-12.0, 0, 9.5 + k * 2.0)
+		pts.append(Vector3(q.x, Landscape.ground(q.x, q.z), q.z))
+	for q in out:
+		while pts[-1].distance_to(Vector3(q.x, pts[-1].y, q.z)) >= Route.SAMPLE_SPACING:
+			var step := pts[-1].move_toward(Vector3(q.x, pts[-1].y, q.z), Route.SAMPLE_SPACING)
+			step.y = Landscape.ground(step.x, step.z)
+			pts.append(step)
+	await pt.drive_until(Route.from_points(pts, false), pts.size() - 2, watch, 30.0, 12.0, 0.0)
 	pt.check(float(lane.nearest(c.global_position.x, c.global_position.z)["dist"]) < 6.0, "the van is out on the lane")
 	pt.check(hits.is_empty(), "it touched nothing on the way: %s" % [hits.keys()])
 	await pt.shot("l14_yard_out")
