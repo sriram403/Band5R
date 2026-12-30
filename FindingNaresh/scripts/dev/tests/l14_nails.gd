@@ -240,7 +240,8 @@ func _long() -> void:
 	for k in out.size():
 		var way := 1 if k % 2 == 0 else -1
 		out[k].set_active(true)
-		out[k].enter_lane(float(at - way * (48 + 10 * int(k / 2.0))), way, tr.turnings["home"], tr.turnings["mill"])
+		out[k].enter_lane(float(at - way * (48 + 12 * int(k / 2.0))), way, tr.turnings["home"], tr.turnings["mill"])
+		out[k].speed = 8.0            # a file that rolls up, nobody dropped in at full speed behind another
 	pt.log_line("long: %d in the queue, %d of them big" % [out.size(), trucks])
 	lo.reset()                       # it comes by itself, when the van drives off past its track
 	lo._look_again = 0.0
@@ -253,14 +254,14 @@ func _long() -> void:
 	var who := ""
 	var ad: PlayTest.AutoDriver = null
 	var t := 0.0
-	var leaves := 14.0 + randf() * 20.0
-	while t < leaves + 180.0:
+	var leaves := 2.0 + randf() * 8.0
+	while t < leaves + 180.0 and worst < 45.0:
 		if ad == null and t > leaves:
 			await pt.seat_p1_driver()
 			if not c.engine_on:
 				c.toggle_engine()
 			c.set_parking_brake(false)
-			pt.log_line("long: %.0f s, the van sets off after a look of %.1f s" % [t, await pt.road_clear(25.0)])
+			pt.log_line("long: %.0f s, the van sets off after a look of %.1f s" % [t, await pt.road_clear(8.0)])
 			ad = PlayTest.AutoDriver.new(pt, lane, c)
 			ad.lane = -2.2
 			ad.careful = true
@@ -288,6 +289,8 @@ func _long() -> void:
 				_print_all(t, stood)
 				await pt.shot("l14_long_stand")
 	ad.release()
+	if worst >= 45.0:
+		_print_all(t, stood)
 	pt.log_line("LONG past %d of %d, longest stand %.0f s (%s), Lorry %s, passed %s" % [past.size(), out.size(), worst, who, Lorry.Phase.keys()[lo.phase], past])
 	for k in hits:
 		pt.log_line("OVERLAP %s: %s" % [k, hits[k]])
