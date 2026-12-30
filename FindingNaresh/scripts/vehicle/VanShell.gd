@@ -42,7 +42,7 @@ const INSIDE := {
 const DOOR_SOLID := 0.3          ## the leaves are solid when less open than this; open, they catch nothing
 const STILL_V := 0.25            ## m/s against the van ...
 const STILL_S := 0.25            ## ... for so long: it lies
-const LONGEST := 5.0             ## s after which it is laid down whatever it does (a can rolling to and fro)
+const LONGEST := 3.0             ## s after which it is laid down whatever it does (a can rolling to and fro)
 const LOOK_EVERY := 0.1          ## s between two looks for things that came in
 
 var c: Camper
@@ -191,7 +191,11 @@ func _follow(it: Carryable, e: Dictionary, delta: float) -> void:
 	e.last = now
 	e.world = it.global_position
 	e.age += delta
-	var v := it.linear_velocity - c.linear_velocity - c.angular_velocity.cross(it.global_position - c.global_position)
+	var along := c.linear_velocity + c.angular_velocity.cross(it.global_position - c.global_position)
+	if e.age > 0.4 and it.get_contact_count() > 0:      # the mat takes its slide, its roll and its rattle: it lies within a second or so
+		it.linear_velocity = along + (it.linear_velocity - along) * pow(0.012, delta)
+		it.angular_velocity = c.angular_velocity + (it.angular_velocity - c.angular_velocity) * pow(0.004, delta)
+	var v := it.linear_velocity - along
 	e.still = e.still + delta if v.length() < STILL_V and (it.angular_velocity - c.angular_velocity).length() < 1.0 else 0.0
 	if (e.still > STILL_S or e.age > LONGEST) and c.global_basis.y.y > 0.5:
 		loose.erase(it)

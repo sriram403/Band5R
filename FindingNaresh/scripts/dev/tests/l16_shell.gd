@@ -11,6 +11,7 @@ var p: PlayerRig
 var things: Array[Carryable] = []
 var said := ""
 var outside := 0
+var moved: Array = []            ## what was taken out only to get at another
 
 
 func run(t: PlayTest) -> void:
@@ -92,11 +93,12 @@ func _throw(it: Carryable, back: float, at: Vector3) -> void:
 	await _click()
 	pt.check(p.held == null, "%s has left the hand" % it.item_name)
 	var way := ""
-	for k in 240:
+	for k in 360:
 		await pt.physics_frames(1)
 		if k < 60 and k % 3 == 0:
 			way += " (%.2f %.2f %.2f)" % [_l(it.global_position).x, _l(it.global_position).y, _l(it.global_position).z]
 		if it.stowed_in != null:
+			way += " and lay after %.1f s" % (k / 60.0)
 			break
 	pt.log_line("%s flew%s" % [it.item_name, way])
 
@@ -120,6 +122,15 @@ func _drive() -> void:
 	pt.check(await _take(tape), "the tape is picked up again: '%s'" % said)
 	await _stand(2.0, Vector3(0, 0.9, 0.8))
 	await pt.wait(0.8)
+	for it: Carryable in moved:      # what lay in front goes in first
+		p.drop_held()
+		await _throw(it, 1.2, Vector3(0, 0.9, 1.9))
+	if not moved.is_empty():
+		tape.global_position = p.global_position + Vector3.UP
+		p.pick_up(tape)
+		moved.clear()
+		await pt.wait(0.8)
+		await _stand(2.0, Vector3(0, 0.9, 0.8))
 	await _look(Vector3(0, 0.9, 0.8))
 	await _click()
 	var from := c.global_position
@@ -132,8 +143,10 @@ func _drive() -> void:
 		var i: int = pt.boot.builder.route.nearest(c.global_position.x, c.global_position.z)["index"]
 		var to: Vector3 = c.global_transform.affine_inverse() * pt.boot.builder.route.point(i + 6)
 		c.debug_steer = clampf(atan2(to.x, -to.z) * 2.0 + sin(k * 0.05) * 0.25, -1.0, 1.0)
-		var hard := k % 420 > 360
-		c.debug_throttle = -1.0 if hard else 1.0
+		var hard := k % 300 > 250
+		c.debug_throttle = 0.0 if hard else 1.0
+		if hard != c.parking_brake:
+			c.set_parking_brake(hard)
 		await pt.physics_frames(1)
 		far += c.global_position.distance_to(last)
 		last = c.global_position
@@ -162,10 +175,20 @@ func _take(it: Carryable) -> bool:
 	said = p.prompt_text
 	await pt.tap(KEY_E)
 	await pt.wait(0.2)
+	if p.held != null and p.held != it:      # that one lay in front of it: out of the way first
+		moved.append(p.held)
+		p.drop_held()
+		await _stand(0.4, _l(it.global_position))
+		said = p.prompt_text
+		await pt.tap(KEY_E)
+		await pt.wait(0.2)
 	if p.held == it:
 		outside += 1
 		return true
-	var stand := c.cabin._nearest(_l(it.global_position) + Vector3(0, 0, 0.7))
+	if p.held != null:
+		moved.append(p.held)
+		p.drop_held()
+	var stand: Vector3 = c.cabin._nearest(_l(it.global_position) + Vector3(0, 0, 0.7))
 	c.cabin.enter(p, stand)
 	await _look(_l(it.global_position))
 	said = "inside: " + p.prompt_text
@@ -177,15 +200,23 @@ func _take(it: Carryable) -> bool:
 	return got and p.held == it
 
 
+func _back() -> void:
+	for it: Carryable in moved:
+		await _throw(it, 1.2, Vector3(0, 0.9, 1.9))
+	moved.clear()
+
+
 func _again() -> void:
 	for it in things:
 		pt.check(await _take(it), "the %s is picked up after the drive: '%s'" % [it.item_name, said])
 		await _throw(it, 1.2, Vector3(0, 0.9, 1.9))
 		_inside(it, "thrown in again the " + it.item_name)
+		await _back()
 	outside = 0
 	for it in things:
 		await _take(it)
 		await _throw(it, 1.2, Vector3(0, 0.9, 1.9))
+		await _back()
 	pt.log_line("%d of 3 were within reach from the road" % outside)
 
 
