@@ -14,6 +14,9 @@ func run(t: PlayTest) -> void:
 	for j in tr.jams.duplicate():
 		tr.drop_jam(j)
 	pt.boot.story.flags["opening_puncture_armed"] = true
+	if OS.get_environment("L15_WILD") != "":
+		await _wild(tr)
+		return
 	var cars: Array[TrafficCar] = []
 	for e in tr.entries:
 		var k: TrafficCar = e["car"]
@@ -58,3 +61,41 @@ func run(t: PlayTest) -> void:
 	pt.check(a.missed == 0, "and coming slowly out of the jam it is the first truck each time (%d went past)" % a.missed)
 	a.clear()
 	c.repair_all()
+
+
+## The stretch from the second junction on, the traffic as it comes, the van driven as in the whole drive (List 15: the
+## nails missed in 2 of 3 whole drives although the six arranged ones were fine). L15_WILD=1, side by side in several lanes.
+func _wild(tr: Traffic) -> void:
+	randomize()
+	var came := 0
+	var first := 0
+	for go in 3:
+		a.clear()
+		a.missed = 0
+		pt.boot.story.flags["opening_puncture_armed"] = true
+		var ad := await _set_off(-390.0, 0.0)
+		c.set_parking_brake(true)
+		await pt.wait(3.0 + randf() * 4.0)      # the ordinary traffic comes to the place
+		# and those the junction has just let go: a file before the van, one coming towards it
+		var n := 0
+		for e in tr.entries:
+			var k: TrafficCar = e["car"]
+			if k.route != lane or n >= 9 or k == a.truck or k._pos.distance_to(c.global_position) < 15.0:
+				continue
+			var m := -365.0 + 17.0 * n if n < 5 else -40.0 + 45.0 * (n - 5) + 20.0 * randf()
+			k.set_active(true)
+			k.enter_lane(Roadworks.AT + m / 2.0, 1 if n < 5 else -1, tr.turnings["home"], tr.turnings["mill"])
+			k.speed = 6.0
+			n += 1
+		c.set_parking_brake(false)
+		var t0 := 0.0
+		while t0 < 100.0 and not c.tyre_flat and _s() < 195.0:
+			await pt.get_tree().physics_frame
+			t0 += 1.0 / 60.0
+			ad.step(-1.0)
+		ad.release()
+		came += 1 if c.tyre_flat else 0
+		first += 1 if c.tyre_flat and a.missed == 0 else 0
+		pt.log_line("wild %d: %s at %.0f m after %.0f s, %d went past" % [go, "flat" if c.tyre_flat else "NOTHING", _s(), t0, a.missed])
+	pt.log_line("WILD came %d first %d of 3" % [came, first])
+	pt.check(came == 3, "with the traffic as it comes: a flat in %d of 3" % came)

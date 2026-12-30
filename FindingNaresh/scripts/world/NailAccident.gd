@@ -40,6 +40,7 @@ var _why := ""                   ## what was in the way, for the log
 var _past: Array[NailTruck] = []
 var _over := false               ## the van is among the nails
 var _sweep := 0
+var _last_v := 0.0
 var missed := 0                   ## for the tests: trucks that went past with their load on
 var _hurried := {}               ## car -> its own pace, while it makes room
 
@@ -161,6 +162,7 @@ func _coming(van: Camper, tr: Traffic, at: Vector2, v: float) -> void:
 		_calm()
 		state = Is.WAIT
 		return
+	_last_v = v
 	_make_room(van, tr, at.x, there, v)
 	var nose := at.x + VAN_NOSE
 	if van.driver == null or v < SLOWEST or at.x < FROM or at.x > TO or absf(at.y) > 7.0 or truck.speed < 5.0:
@@ -200,6 +202,7 @@ func _make_room(van: Camper, tr: Traffic, s: float, there: float, v: float) -> v
 				c.put_away(tr.turnings["home"], 20.0)
 	var back := false
 	var near := INF
+	var ahead := INF                 # m from the van to the car right before it
 	for c in TrafficCar._all:
 		if c == truck or not c.active or c.route != lane or c.off_road():
 			continue
@@ -209,15 +212,24 @@ func _make_room(van: Camper, tr: Traffic, s: float, there: float, v: float) -> v
 		if c.direction == truck.direction:
 			back = back or there - m < 90.0
 			near = minf(near, there - m)
-		elif m < s + 110.0 and not _hurried.has(c):
+			continue
+		ahead = minf(ahead, m - s)
+		# nobody slows down to turn off right before the van: it stood behind him, at the very place
+		var mouth := c._mouth()
+		if mouth != null and mouth != tr.through.end() and c._turn < 0.0 and not Plant.on("nails_file") \
+				and (float(mouth.i) - c.progress) * Route.SAMPLE_SPACING > 12.0:
+			c.set_stretch(tr.turnings["home"], tr.through.end())
+		if not _hurried.has(c) and (m < s + 110.0 or not Plant.on("nails_file")):                      # all of them up to the truck: the first in a file sets the pace
 			_hurried[c] = c.cruise
 			c.cruise = maxf(c.cruise, 23.0)
-	if there - s > 75.0:
+	if there - s > (75.0 if Plant.on("nails_file") else 85.0):
 		truck.cruise = 7.0 if back else PACE
 		if Plant.on("nails_no_time"):
 			return
 		if near < 60.0:
 			truck.cruise = 4.0
+		if ahead < 36.0 and not Plant.on("nails_file"):
+			truck.cruise = 2.5           # until the one before the van has drawn away: the crates come down behind him
 		var wait_m := FROM + 25.0 - s          # so far the van still has to go before it may happen
 		if wait_m > 0.0 and v > SLOWEST:
 			var room := there - s - VAN_NOSE - maxf(v, 15.0) * MEETS - NailLoad.way_on(PACE)      # it may speed up yet
@@ -240,11 +252,12 @@ func _clear(s: float, there: float, ends: float, first: float) -> bool:
 		if c == truck or not c.active or c.route != lane or c.off_road():
 			continue
 		var m := (c.progress - Roadworks.AT) * Route.SAMPLE_SPACING
-		var gone := m > first - 1.0 if c.direction != truck.direction else m - c.speed * (THROW + FLIES * 0.6) < first - 5.0
+		var gone := (m > first - 1.0 if Plant.on("nails_file") else m + c.speed * (THROW + FLIES * 0.6) > first + Roadworks.DEEP + 3.0) if c.direction != truck.direction else m - c.speed * (THROW + FLIES * 0.6) < first - 5.0
 		if gone and c.speed > 8.0 and absf(m - there) > 14.0:
 			continue
 		if m > s + 1.0 and m < there + 2.0:
-			_why = "%s in between at %.0f m" % [c.name, m]
+			_why = "%s in between at %.0f m, way %d, %.1f m/s, its lead %s; van at %.0f m doing %.1f, truck at %.0f m doing %.1f" % [c.name, m, c.direction, c.speed,
+				c._lead.name if is_instance_valid(c._lead) else "nobody", s, _last_v, there, truck.speed]
 			return false
 	for q: PlayerRig in get_tree().get_nodes_in_group("player"):
 		var w := Roadworks.where(lane, q.global_position)

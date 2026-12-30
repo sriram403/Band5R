@@ -120,7 +120,7 @@ static func _make_room(c: TrafficCar, s: float) -> void:
 		var t: Turning = c.traffic.turnings.get(k)
 		if t == null or t == c.ends[1] or t.i > c.last:
 			continue
-		if (float(t.i) - c.progress) * Route.SAMPLE_SPACING > 45.0 and c.traffic._bound(t) < 2:
+		if (van.global_position.distance_to(c._pos) > 130.0 or Plant.on("nails_file")) and (float(t.i) - c.progress) * Route.SAMPLE_SPACING > 45.0 and c.traffic._bound(t) < 2:
 			c.set_stretch(c.traffic.turnings["home"], t)
 			break
 	if s > -200.0 and Roadworks.where(c.route, van.global_position).x < s:
