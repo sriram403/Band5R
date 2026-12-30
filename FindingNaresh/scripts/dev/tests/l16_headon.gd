@@ -107,6 +107,19 @@ func _road() -> void:
 
 # --- the turn
 
+var _watch_on := false
+
+
+## Whoever comes up fast behind the standing van: does he see it?
+func _watch_behind() -> void:
+	while _watch_on:
+		await pt.wait(0.25)
+		for k: TrafficCar in TrafficCar._all:
+			var m := k._along_to(van) if k.visible and k.active and k.route == lane and k.direction == 1 else -1.0
+			if m > 0.0 and m < 60.0 and k.speed > 8.0:
+				pt.log_line("  behind, %.0f m: %.1f m/s, lead %s for %.1f s, notice %.1f, over %d; van %.1f m to his left, nose %.2f right" % [m, k.speed,
+					k._lead.name if is_instance_valid(k._lead) else "nobody", k._lead_t, k._notice, k._over, k._side_of(van), (-van.global_basis.z).dot(k._heading.cross(Vector3.UP))])
+
 func _turns() -> void:
 	seed(_num("L16_SEED", 1))
 	var up0 := pt.p2_drive_path()
@@ -138,9 +151,10 @@ func _turns() -> void:
 		var at := float(turn_i - 6) + (far + 6.0) / Route.SAMPLE_SPACING
 		# two come towards it, one comes up behind it
 		for n in 3:
-			var c: TrafficCar = tr.entries[[1, 2, 4][n]]["car"]
+			# near the middle a wide slow one comes (SlowCar4, as in the whole run that locked): it can't slip past
+			var c: TrafficCar = pt.boot.world.get_node("SlowCar4") if n == 0 and middle else tr.entries[[1, 2, 3][n]]["car"]
 			c.mind = ((mind + n) % 5) as TrafficCar.Mind
-			c.set_temper(TrafficCar.Temper.NORMAL)
+			c.set_temper(c.temper)
 			if n < 2:
 				c.enter_lane(at + 9.0 * n, -1, tr.turnings["home"], tr.turnings["mill"])
 				c.speed = minf(13.0, far / 2.6)      # he appears out of nothing: slow enough that anybody could still brake
@@ -156,7 +170,10 @@ func _turns() -> void:
 		van.set_parking_brake(false)
 		var t0 := Engine.get_physics_frames()
 		var up := pt.p2_drive_path()
+		_watch_on = true
+		_watch_behind()
 		await pt.turn_up_p2_drive(up)
+		_watch_on = false
 		var s := float(Engine.get_physics_frames() - t0) / 60.0
 		var there := van.global_position.distance_to(up["top"]) < 7.0
 		var dents := _hits() - before

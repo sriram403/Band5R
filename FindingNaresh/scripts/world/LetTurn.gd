@@ -13,7 +13,7 @@ const GIVES := 8.0               ## s he waits for it to go before he looks for 
 const ACROSS := 0.17             ## how far its nose points to the right of the road, without an indicator
 
 
-## Does the van want to go right, off this road?
+## Does the van want to go right, off this road? Handbrake on or not: who waits there has pulled it.
 static func turns(c: TrafficCar, van: Camper) -> bool:
 	if Plant.on("turn_locked") or not is_instance_valid(van.driver) or van.linear_velocity.length() > 2.0:
 		return false
@@ -21,7 +21,7 @@ static func turns(c: TrafficCar, van: Camper) -> bool:
 		return true
 	var nose := VanSignal._flat(-van.global_basis.z)
 	var f := c._heading if c._heading.dot(nose) > 0.0 else -c._heading
-	return not van.parking_brake and nose.dot(VanSignal._flat(f.cross(Vector3.UP))) > ACROSS
+	return nose.dot(VanSignal._flat(f.cross(Vector3.UP))) > ACROSS
 
 
 ## ... across the lane of `c`, who comes towards it?

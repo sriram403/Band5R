@@ -19132,17 +19132,20 @@ func t_l5_queue() -> void:
 
 
 ## Looks before setting off or turning across the road, as a person does: until nobody comes towards the van on its side of
-## the road within 35 m (`across`: on any side, within that many m). Returns the s it took.
+## the road within 35 m (`across`: on any side, within that many m; one who has stood for 1.5 s lets it go first, else both
+## waited for each other the whole time). Returns the s it took.
 func road_clear(most: float, across := 0.0) -> float:
 	var c := camper()
 	var t := 0.0
+	var stood := {}
 	while t < most:
 		var busy := false
 		for k in TrafficCar._all:
 			if not k.active or not k.visible or k._heading.dot(-c.global_basis.z) > -0.3:
 				continue
 			var l := c.global_transform.affine_inverse() * k._pos
-			busy = busy or (-l.z > 0.0 and ((-l.z < 35.0 and absf(l.x) < 2.6 and k.speed > 0.2) or -l.z < across))
+			stood[k] = float(stood.get(k, 0.0)) + 0.2 if k.speed < 0.2 else 0.0
+			busy = busy or (-l.z > 0.0 and ((-l.z < 35.0 and absf(l.x) < 2.6 and k.speed > 0.2) or (-l.z < across and float(stood[k]) < 1.5)))
 		if not busy:
 			break
 		await wait(0.2)
@@ -19252,9 +19255,12 @@ func p2_drive_path() -> Dictionary:
 	var arc_out := bottom.lerp(top, tangent / bottom.distance_to(top))
 	var pts := PackedVector3Array()
 	var cur_i := int(lane.nearest(c.global_position.x, c.global_position.z)["index"])
+	var at_now := minf((c.global_position - lane.point(cur_i)).dot(lane.right(cur_i)), 0.5)      # waits near the middle: not back to the left first
+	if at_now < -1.0:
+		at_now = -2.0
 	for i in range(cur_i, arc_in_i, 2):
 		# on the left like everybody, there is traffic now; to the middle for the turn
-		pts.append(lane.point(i) - lane.right(i) * 2.0 * clampf(float(arc_in_i - i) / 4.0, 0.0, 1.0))   # waiting in the middle it stood nose to nose with one turning too
+		pts.append(lane.point(i) + lane.right(i) * maxf(at_now, -2.0 * clampf(float(arc_in_i - i) / 4.0, 0.0, 1.0)))   # waiting in the middle it stood nose to nose with one turning too
 	for k in 12:
 		var s := float(k + 1) / 12.0
 		pts.append(arc_in.lerp(bottom, s).lerp(bottom.lerp(arc_out, s), s))
