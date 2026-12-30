@@ -474,7 +474,7 @@ func tap(k: Key, hold_s := 0.07) -> void:
 func hold_physics(k: Key, seconds: float) -> void:
 	var _mo := mrec.open("hold", seconds + 2.0) if mrec != null else ""
 	key(k, true)
-	var really := _e_is if k == KEY_E else k      # the key the prompt named
+	var really := _e_is if k == KEY_E and _e_is != KEY_NONE else k      # the key the prompt named (plain_e: E)
 	for _i in int(ceil(seconds * 60.0)):
 		await get_tree().physics_frame
 		if not Input.is_physical_key_pressed(really):
@@ -19398,8 +19398,12 @@ func t_opening_full() -> void:
 	var can := (town as TownFuel).can as FuelCan
 	var inlet := c.global_transform * (Vector3(-1.2, 1.40, 1.9) + Vector3(0, Camper.BODY_Y, 0))
 	await go_to(p1(), inlet, 1.5, -c.global_basis.x)
+	if not p1().prompt_text.contains("pour"):      # a spiteful driver shoved the van while he walked: to where the cap is now
+		await go_to(p1(), c.global_transform * (Vector3(-1.2, 1.40, 1.9) + Vector3(0, Camper.BODY_Y, 0)), 1.5, -c.global_basis.x)
 	var f0 := c.fuel
+	plain_e = true      # E itself: beside the cap the prompt names X, and the test dropped the can
 	await hold_physics(KEY_E, 4.0)
+	plain_e = false
 	log_line("OPENING poured %.1f L; tank %.1f L; holding %s" % [c.fuel - f0, c.fuel, p1().held])
 	await _open_back(p1())
 	await _at_shelf(p1(), 0)
