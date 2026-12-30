@@ -371,6 +371,7 @@ func _crash_and_save() -> void:
 	p.let_go_of_everything()
 	await pt.wait(0.3)
 	pt.check(p.inside == null and _l(p.global_position).z > 3.0, "a bookmark's 'let go' puts them out")
+	pt.check(p.knocked_t <= 0.0 and c.linear_velocity.length() < 1.0, "and neither they nor the van are thrown (%.1f m/s)" % c.linear_velocity.length())
 
 
 ## The old wheel change, by one player, with the doors open (PlayTest's own steps).
