@@ -405,7 +405,7 @@ func _to_world(it: Carryable) -> void:
 	it.reset_physics_interpolation()
 
 
-## Dropped or thrown in here, it lies on the floor in front of them.
+## Dropped in here, it lies on the floor in front of them; thrown, it flies (Carryable.throw_from has said how fast).
 func _let_go(p: PlayerRig) -> void:
 	var r: Dictionary = riders[p]
 	var it: Variant = r.item
@@ -414,6 +414,16 @@ func _let_go(p: PlayerRig) -> void:
 		return
 	r.item = null
 	if is_instance_valid(it) and not it.is_queued_for_deletion() and it.stowed_in == null and it.holders.is_empty() and it.get_parent() == r.hand:
+		if it._thrown and not Plant.on("van_box"):
+			var v: Vector3 = it.linear_velocity
+			var spin: Vector3 = it.angular_velocity
+			_to_world(it)
+			it.global_position = it._reach(p, p.head.global_position, it.global_position + it._middle) - it._middle      # not out of the far side of a wall
+			it.linear_velocity = v
+			it.angular_velocity = spin
+			it.reset_physics_interpolation()
+			c.shell.watch(it)
+			return
 		var ahead := Basis(Vector3.UP, p.yaw - float(r.heading)) * Vector3(0, 0, -0.5)
 		lay(it, _nearest((r.at as Vector3) + ahead))
 
@@ -452,7 +462,7 @@ func move(e: Array, at: Vector3) -> void:
 	var it := c.stowed_item(e[0])
 	var own := VanPlaces.size_of(it, e[3])
 	var mid := own.get_center()
-	(e[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, e[3]), at - Vector3(mid.x, own.position.y - 0.003, mid.z))
+	(e[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, e[3]) * VanPlaces.lies_of(it), at - Vector3(mid.x, own.position.y - 0.003, mid.z))
 	(e[1] as Node3D).position = at + Vector3.UP * maxf(own.size.y, 0.10) * 0.5
 	it.reset_physics_interpolation()
 
@@ -462,7 +472,8 @@ func place_of(it: Carryable) -> String:
 	for e: Array in _lying:
 		if it.stowed_in == e[0]:
 			var at: Vector3 = e[2]
-			return "floor:%.3f:%.3f:%.3f:%.3f" % [at.x, at.z, at.y, e[3]]
+			var q := VanPlaces.lies_of(it).get_rotation_quaternion()
+			return "floor:%.3f:%.3f:%.3f:%.3f" % [at.x, at.z, at.y, e[3]] + (":%.4f:%.4f:%.4f:%.4f" % [q.x, q.y, q.z, q.w] if it.has_meta(VanPlaces.LIES) else "")
 	for p in riders:
 		if riders[p].item == it and it.stowed_in == null and p.held == it:
 			return "floor:%.2f:%.2f" % [riders[p].at.x, riders[p].at.z]
@@ -471,6 +482,8 @@ func place_of(it: Carryable) -> String:
 
 func put(it: Carryable, where: String) -> void:
 	var w := where.split(":")
+	if w.size() > 8:                 # as it came to rest (VanShell)
+		it.set_meta(VanPlaces.LIES, Basis(Quaternion(float(w[5]), float(w[6]), float(w[7]), float(w[8])).normalized()))
 	if w.size() > 4:
 		lay_at(it, Vector3(float(w[1]), float(w[3]), float(w[2])), float(w[4]))
 		return
