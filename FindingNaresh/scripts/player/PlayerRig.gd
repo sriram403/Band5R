@@ -1011,7 +1011,7 @@ func _scan() -> void:
 				var label: String = (node.get_meta("prompt_fn") as Callable).call(self) if node.has_meta("prompt_fn") else node.get_meta("prompt", "Use")
 				if label != "":
 					target = node
-					text = "[%s]  %s" % [dev.glyph("interact"), label]
+					text = "[%s]  %s" % [dev.glyph(node.get_meta("act", "interact")), label]
 		if seat == null and inside == null and (col is Area3D or (crouching and col is Camper)):
 			var thing := _thing_behind_zone()
 			if thing != null and (target == null or (thing.small and not thing.freeze)):
@@ -1065,7 +1065,9 @@ func _scan() -> void:
 			var scb: Callable = target.get_meta("callback", Callable())
 			if scb.is_valid():
 				scb.call(self)
-	if dev.just_pressed("interact"):
+	# a thing can have its own key: set_meta("act", "tarp" / "bonnet" / "enter" / ...), any action of InputDevice; else E
+	var act: String = target.get_meta("act", "interact") if target != null else "interact"
+	if dev.just_pressed(act):
 		if target != null:
 			var cb: Callable = target.get_meta("callback", Callable())
 			if cb.is_valid():
@@ -1079,7 +1081,7 @@ func _scan() -> void:
 		elif seat != null:
 			_leave_seat()
 	# things you hold E on (pump handles, cranks) get called every tick
-	if target != null and target.has_meta("hold_fn") and dev.held("interact"):
+	if target != null and target.has_meta("hold_fn") and dev.held(act):
 		var hdt := get_physics_process_delta_time()
 		(target.get_meta("hold_fn") as Callable).call(self, hdt if target.has_meta("no_slow") else hdt * slow())
 

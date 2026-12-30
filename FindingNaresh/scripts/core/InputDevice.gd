@@ -55,7 +55,10 @@ var _rim_awake := false          ## it has sent its first report
 const KEYS := {
 	"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
 	"sprint": KEY_SHIFT, "crouch": KEY_CTRL, "jump": KEY_SPACE,
-	"interact": KEY_E, "flashlight": KEY_F, "map": KEY_M, "phone": KEY_UP,
+	# one purpose a key (the user, 2026-12-30, List 14): E uses what you look at, F in and out of a vehicle or a seat,
+	# X lets go of what you hold, T the tarp, B the bonnet, L light (torch on foot, headlights at the wheel)
+	"interact": KEY_E, "enter": KEY_F, "drop": KEY_X, "tarp": KEY_T, "bonnet": KEY_B,
+	"flashlight": KEY_L, "map": KEY_M, "phone": KEY_UP,
 	"handbrake": KEY_SPACE, "ignition": KEY_Q, "headlights": KEY_L,
 	"swap_seat": KEY_C, "recover": KEY_R, "throw": KEY_G,
 	# paper map (only read while the map is up)
@@ -66,8 +69,7 @@ const KEYS := {
 	"nav_swing": KEY_N,
 	# in the van: wipers and the inside light (on a pad: their dashboard buttons)
 	"wipers": KEY_B, "cab_light": KEY_K,
-	# the way out: tag a spot for your partner; binocular zoom / peek (held)
-	"tag": KEY_T,
+	# tagging a spot for your partner is the middle mouse button alone (T is the tarp)
 	# the driver's horn (heard 150 m away, by everything)
 	"horn": KEY_H,
 	# (Q is the engine for the driver, the whistle on foot, "previous" in the map)
@@ -97,7 +99,8 @@ const MOUSE := {"throw": MOUSE_BUTTON_LEFT, "map_place": MOUSE_BUTTON_LEFT, "map
 # --- Controller bindings (Xbox layout) -----------------------------------------
 const BUTTONS := {
 	"jump": JOY_BUTTON_A, "interact": JOY_BUTTON_X, "crouch": JOY_BUTTON_B,
-	"flashlight": JOY_BUTTON_Y, "sprint": JOY_BUTTON_LEFT_STICK,
+	"enter": JOY_BUTTON_Y, "drop": JOY_BUTTON_LEFT_SHOULDER, "tarp": JOY_BUTTON_X, "bonnet": JOY_BUTTON_X,
+	"flashlight": JOY_BUTTON_DPAD_LEFT, "sprint": JOY_BUTTON_LEFT_STICK,
 	"map": JOY_BUTTON_DPAD_DOWN, "throw": JOY_BUTTON_RIGHT_SHOULDER, "swap_seat": JOY_BUTTON_LEFT_SHOULDER,
 	"handbrake": JOY_BUTTON_B, "ignition": JOY_BUTTON_DPAD_UP,
 	"headlights": JOY_BUTTON_DPAD_LEFT,
@@ -258,7 +261,10 @@ func glyph(action: String) -> String:
 			"interact": return "X"
 			"jump": return "A"
 			"crouch": return "B"
-			"flashlight": return "Y"
+			"flashlight": return "D-Left"
+			"enter": return "Y"
+			"drop": return "LB"
+			"tarp", "bonnet": return "X"
 			"map": return "D-Down"
 			"throw": return "RB"
 			"sprint": return "L3"
@@ -297,7 +303,11 @@ func glyph(action: String) -> String:
 		"interact": return "E"
 		"jump": return "Space"
 		"crouch": return "Ctrl"
-		"flashlight": return "F"
+		"flashlight": return "L"
+		"enter": return "F"
+		"drop": return "X"
+		"tarp": return "T"
+		"bonnet": return "B"
 		"map": return "M"
 		"sprint": return "Shift"
 		"swap_seat": return "C"
@@ -318,7 +328,7 @@ func glyph(action: String) -> String:
 		"throw": return "LMB"
 		"zoom_in": return "Wheel up"
 		"zoom_out": return "Wheel down"
-		"tag": return "T"
+		"tag": return "Middle mouse"
 		"zoom": return "RMB"
 		"horn": return "H"
 		"whistle": return "Q"
