@@ -174,7 +174,7 @@ func _home() -> void:
 	var h := j.hatch()
 	var e := j.estate()
 	pt.check(await _heard(j, "1 ask", 4.0) and j._near_t < 2.6, "he calls %.1f s after they see each other: '%s'" % [j._near_t, CarBubble.read(h)])
-	await pt.wait(0.9)
+	await pt.wait(1.6)                       # List 14, 5: first he calls, the goal comes 1.2 s after (JamGoal)
 	await pt.shot(tag + "_1_ask")
 	var goal: Control = pt.boot.huds[0].get_node_or_null("JamGoal")
 	pt.check(goal != null and goal.visible, "the goal line is up")
