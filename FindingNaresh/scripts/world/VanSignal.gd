@@ -11,7 +11,7 @@ extends Node
 const M := TrafficCar.Mind
 const EVERY := 0.1
 const MORE := false              ## written, never tried, so switched off: missing, wrong or forgotten blinker complaints, hazards
-const BEHIND := false            ## keeping back from, or crowding, the blinking van before him: not tested yet (l15_indicator BEHIND), so off
+const BEHIND := true             ## keeping back from, or crowding, the blinking van before him
 const SEE := 120.0
 const OFF_ROAD := 4.0            ## m from the road's middle: further out the van's middle is beside it
 const STOPS := 8.0               ## m he leaves before the van's way out

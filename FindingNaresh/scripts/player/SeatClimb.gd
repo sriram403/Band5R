@@ -5,7 +5,7 @@ extends RefCounted
 ## moves the player otherwise (thrown out, a load, a menu jump, enter_seat / exit_vehicle called directly) ends it at once.
 ## Path points are Hermite knots; those of the van are kept in its body frame, so a rolling van takes them along.
 
-enum { IN, OUT, OVER, BACK }     ## at the door in / out; from the back into the seat and out of it (not called yet: VanCabin still does it at once)
+enum { IN, OUT, OVER, BACK }     ## at the door in / out; from the back into the seat and out of it (VanCabin.to_seat, from_seat)
 
 const DUCK := 1.90               ## eye height in the door (body frame): the frame's top is at 2.16
 const SIDE := Vector3(1.95, 0, -0.95)       ## beside the door's sweep

@@ -21,6 +21,10 @@ func run(t: PlayTest) -> void:
 	c.set_parking_brake(true)
 	await pt.physics_frames(60)
 	for side: String in ["driver", "passenger"]:
+		await _over_and_back(side)
+	if OS.get_environment("L15_ONLY") == "OVER":
+		return
+	for side: String in ["driver", "passenger"]:
 		for at: Vector3 in [Vector3(2.9, 0, -1.8), Vector3(1.6, 0, -1.2)]:
 			await _in_and_out(side, at)
 	await _pictures("driver")
@@ -104,6 +108,58 @@ func _in_and_out(side: String, at: Vector3) -> void:
 	await pt.wait(0.3)
 	pt.check(p.prompt_text.contains("Sit in"), "out, they look at the door: '%s'" % p.prompt_text)
 	pt.check(c.cab_doors.angle[side] == 0.0, "and it has shut")
+
+
+## From the back between the seats and back again: seen, no jump, and they end where they should.
+func _over_and_back(side: String) -> void:
+	c.cabin.enter(p, Vector3(0.0, 0.78, -0.3))
+	p.yaw = c._body_root.global_basis.get_euler().y
+	p.pitch = 0.0
+	await pt.wait(0.8)
+	var w := await _glide(func() -> void: c.cabin.to_seat(p, side), "over_" + side)
+	pt.check((c.driver if side == "driver" else c.passenger) == p and p.climb == null, "%s: from the back into the seat" % side)
+	pt.check(w.ticks > 30 and w.ticks < 60 and w.step < 0.16 and w.turn < 0.2, "%s over: %d ticks, %.3f m and %.2f rad a tick at most" % [side, w.ticks, w.step, w.turn])
+	w = await _glide(func() -> void: c.cabin.from_seat(p), "back_" + side)
+	pt.check(p.seat == null and p.inside == c.cabin and p.climb == null, "%s: and into the back again" % side)
+	pt.check(w.ticks > 30 and w.ticks < 60 and w.step < 0.16 and w.turn < 0.2, "%s back: %d ticks, %.3f m and %.2f rad a tick at most" % [side, w.ticks, w.step, w.turn])
+	# straight back again halfway
+	c.cabin.to_seat(p, side)
+	await pt.physics_frames(20)
+	c.cabin.from_seat(p)
+	await pt.physics_frames(15)
+	c.cabin.to_seat(p, side)
+	await pt.wait(1.0)
+	pt.check(p.seat != null and p.climb == null, "%s: changing their mind twice ends in the seat" % side)
+	p.exit_vehicle()
+	await pt.wait(0.3)
+
+
+func _glide(what: Callable, pic: String) -> Dictionary:
+	var out := {"step": 0.0, "turn": 0.0, "ticks": 0}
+	await pt.boot.get_tree().process_frame
+	var last := p.cam.global_position
+	var fwd := -p.cam.global_basis.z
+	var tick := Engine.get_physics_frames()
+	var first := tick
+	what.call()
+	var shot := false
+	for k in 100:
+		await pt.boot.get_tree().process_frame
+		var now := Engine.get_physics_frames()
+		out.step = maxf(out.step, p.cam.global_position.distance_to(last) / maxi(1, now - tick))
+		out.turn = maxf(out.turn, fwd.angle_to(-p.cam.global_basis.z) / maxi(1, now - tick))
+		last = p.cam.global_position
+		fwd = -p.cam.global_basis.z
+		tick = now
+		if p.climb != null:
+			out.ticks = now - first
+			if not shot and p.climb.t > 0.33:
+				shot = true
+				pt.boot.get_tree().paused = true
+				await pt.shot("l15_doors_" + pic)
+				pt.boot.get_tree().paused = false
+				tick = Engine.get_physics_frames()
+	return out
 
 
 func _good(way: String, side: String, at: Vector3, w: Dictionary) -> void:

@@ -141,22 +141,38 @@ func step_in(p: PlayerRig) -> void:
 func to_seat(p: PlayerRig, role: String) -> void:
 	if (c.driver if role == "driver" else c.passenger) != null or p.held != null:
 		return
+	var from := _eyes(p)
+	var look := Vector2(p.yaw, p.pitch)
 	leave(p)
 	p.through = true
 	p.enter_seat(c, c.seat_nodes[role], role)
 	p.through = false
+	SeatClimb.over(p, c, role, from, look)      # between the seats, seen (List 15, 9)
 
 
 func from_seat(p: PlayerRig) -> void:
 	if p.seat == null or p.vehicle != c:
 		return
 	var way := _heading() + p._seat_yaw
-	var eye := p.seat.global_position + p.seat.global_basis.y * PlayerRig.SEATED_EYE
+	var role := p.seat_role
+	var from := p.climb._eye if p.climb != null and p.climb._eye.is_finite() else p.seat.global_position + p.seat.global_basis.y * PlayerRig.SEATED_EYE
 	p.through = true
 	p.exit_vehicle()
 	p.through = false
 	p.yaw = way
-	enter(p, Vector3(0, FLOOR_Y, -0.55), eye)
+	enter(p, Vector3(0, FLOOR_Y, -0.55), from)
+	SeatClimb.back(p, c, role, from)
+	if p.climb != null:              # the climb brings the eyes over, not the short glide
+		riders[p].eye = Vector3.ZERO
+		riders[p].was = Vector3.ZERO
+
+
+## Where the eyes of somebody in here are now (world), also halfway through climbing over.
+func _eyes(p: PlayerRig) -> Vector3:
+	if p.climb != null and p.climb._eye.is_finite():
+		return p.climb._eye
+	var r: Dictionary = riders[p]
+	return c._body_root.global_transform.orthonormalized() * ((r.at as Vector3) + (r.eye as Vector3) + Vector3.UP * p.eye_height)
 
 
 ## `from`: where their eyes were (world), so the view glides in from there.

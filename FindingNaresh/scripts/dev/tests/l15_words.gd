@@ -108,13 +108,24 @@ func run(t: PlayTest) -> void:
 	pt.check(await pt.until(func() -> bool: return q.thought.contains("big jam"), 2.0), "looks at it: '%s'" % q.thought)
 	# on foot
 	q.exit_vehicle()
-	var up := i - int(180.0 / Route.SAMPLE_SPACING)      # on the road itself: beside the van its own queue is in the way
-	await pt.place_player(q, lane.point(up) + Vector3.UP * 0.5, 0.0)
-	await pt.wait(1.0)
-	q.thought = ""
-	st.said.clear()
-	await pt.look_at_point(q, j.spot(0.0, 0.0) + Vector3.UP)
-	pt.check(await pt.until(func() -> bool: return q.thought.contains("big jam"), 2.0), "on foot: '%s'" % q.thought)
+	# walking up the road towards it: at 180 m a tree's crown is before all of it, so not everywhere, but well before they are there
+	var seen_at := 0
+	for m: int in [180, 160, 140, 120, 100, 80, 60]:
+		await pt.place_player(q, lane.point(i - int(m / Route.SAMPLE_SPACING)) + Vector3.UP * 0.5, 0.0)
+		q.thought = ""
+		q.thought_t = 0.0
+		st.said.clear()
+		await pt.look_at_point(q, j.spot(0.0, 0.0) + Vector3.UP)
+		if m == 180:
+			await pt.shot("l15_sight_foot_180")
+		if await pt.until(func() -> bool: return q.thought.contains("big jam"), 1.2):
+			seen_at = m
+			break
+	pt.check(seen_at >= 100, "on foot, %d m before it: '%s'" % [seen_at, q.thought])
+	for k in j.cars:
+		if k.knot:
+			var hit := q.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(q.cam.global_position, k._pos + Vector3.UP * 1.2, 1, [q.get_rid()] + j.cars.map(func(o: KnotPuzzle.Piece) -> RID: return o.get_rid())))
+			pt.log_line("on foot at %s, eyes %s, seat %s, fov %.0f, %s: %.0f m, before it: %s, crown %s, in view %s" % [q.global_position, q.cam.global_position, q.seat, q.cam.fov, k.name, q.cam.global_position.distance_to(k._pos), hit.get("collider"), ev._trees("fields").hides(q.cam.global_position, k._pos + Vector3.UP * 1.2), q.cam.is_position_in_frustum(k._pos + Vector3.UP)])
 	await pt.wait(3.0)
 	await pt.shot("l15_sight_foot")
 	# over: who is on foot beside it knows what is next, who sits in the van needs nothing

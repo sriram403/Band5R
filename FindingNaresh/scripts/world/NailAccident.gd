@@ -39,6 +39,7 @@ var _bank: Node3D
 var _why := ""                   ## what was in the way, for the log
 var _past: Array[NailTruck] = []
 var _over := false               ## the van is among the nails
+var _sweep := 0
 var _hurried := {}               ## car -> its own pace, while it makes room
 
 
@@ -158,7 +159,7 @@ func _coming(van: Camper, tr: Traffic, at: Vector2, v: float) -> void:
 		_calm()
 		state = Is.WAIT
 		return
-	_make_room(at.x, there)
+	_make_room(van, tr, at.x, there, v)
 	var nose := at.x + VAN_NOSE
 	if van.driver == null or v < SLOWEST or at.x < FROM or at.x > TO or absf(at.y) > 7.0 or truck.speed < 5.0:
 		if there - at.x < 90.0:
@@ -181,8 +182,22 @@ func _coming(van: Camper, tr: Traffic, at: Vector2, v: float) -> void:
 
 ## Two of four drives had another car in between, and the truck went by with its load on (2026-12-30). Whoever drives
 ## before the van steps on it, and the truck hangs back from those that come towards the van before him.
-func _make_room(s: float, there: float) -> void:
+## In the whole drive of List 15 both trucks still went by: the van came slowly out of the jam, so the first one met it
+## before the place where it may happen, and the second one had a slow car right before it. So the truck now times its
+## way, and whoever is in between and out of everybody's sight is put away.
+func _make_room(van: Camper, tr: Traffic, s: float, there: float, v: float) -> void:
+	_sweep += 1
+	if _sweep % 15 == 0 and not Plant.on("nails_no_time"):
+		var eyes := tr._eyes(van)
+		for e in tr.entries:
+			var c: TrafficCar = e["car"]
+			var m := (c.progress - Roadworks.AT) * Route.SAMPLE_SPACING
+			if c.active and c.route == lane and c.spur == TrafficCar.Spur.NONE and c.wreck == TrafficCar.Wreck.NONE and not c.off_road() \
+					and m > s + 40.0 and m < there + 2.0 and tr._hidden(c._pos, eyes, 100.0):
+				_hurried.erase(c)
+				c.put_away(tr.turnings["home"], 20.0)
 	var back := false
+	var near := INF
 	for c in TrafficCar._all:
 		if c == truck or not c.active or c.route != lane or c.off_road():
 			continue
@@ -191,11 +206,22 @@ func _make_room(s: float, there: float) -> void:
 			continue
 		if c.direction == truck.direction:
 			back = back or there - m < 90.0
+			near = minf(near, there - m)
 		elif m < s + 110.0 and not _hurried.has(c):
 			_hurried[c] = c.cruise
 			c.cruise = maxf(c.cruise, 23.0)
 	if there - s > 75.0:
 		truck.cruise = 7.0 if back else PACE
+		if Plant.on("nails_no_time"):
+			return
+		if near < 60.0:
+			truck.cruise = 4.0
+		var wait_m := FROM + 25.0 - s          # so far the van still has to go before it may happen
+		if wait_m > 0.0 and v > SLOWEST:
+			var room := there - s - VAN_NOSE - maxf(v, 15.0) * MEETS - NailLoad.way_on(PACE)      # it may speed up yet
+			truck.cruise = minf(truck.cruise, clampf(room * v / wait_m - v, 2.5, PACE))
+	elif not Plant.on("nails_no_time"):
+		truck.cruise = PACE
 
 
 func _calm() -> void:
