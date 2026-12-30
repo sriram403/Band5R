@@ -27,7 +27,9 @@ const LINES := {
 	M.AGGRESSIVE: {"see": "YOU SCRATCHED MY CAR!", "ask": "DON'T YOU MOVE!", "sorry": "SORRY? I'LL SHOW YOU SORRY!", "ok": "NOW WE'RE EVEN!", "wait": "AH, FORGET IT!", "gone": "COME BACK HERE! I'LL FIND YOU!"},
 }
 
-static var now: HitStop            ## the one that is out there
+## Off until dev/tests/l14_hit.gd has been seen to pass; off, drivers only scold, as before.
+static var on := false
+static var now: HitStop           ## the one that is out there
 
 var car: TrafficCar
 var van: Camper
@@ -63,7 +65,7 @@ var _bow := 0.0
 
 ## The van touched `c` at `p` (world), closing at `closing`. True: he gets out about it.
 static func begin(c: TrafficCar, van_: Camper, p: Vector3, closing: float) -> bool:
-	if closing < LEAST:
+	if not on or closing < LEAST:
 		return false
 	if c.scold != null:
 		return true

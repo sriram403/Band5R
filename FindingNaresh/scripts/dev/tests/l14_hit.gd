@@ -110,6 +110,7 @@ func run(pt: PlayTest) -> void:
 			car = c
 			continue
 		c.set_active(false)
+	HitStop.on = true
 	pt._ts_set(3.0)
 	await pt.place_player(pt.p1(), y.lane.point(AT) + y.lane.right(AT) * 7.0 + Vector3.UP * 0.4, 0.0)
 	await pt.place_player(pt.p2(), y.lane.point(AT) + y.lane.right(AT) * 9.0 + Vector3.UP * 0.4, 0.0)
