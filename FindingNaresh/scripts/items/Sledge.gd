@@ -250,9 +250,9 @@ func _loose_kg() -> float:
 
 ## Every tick with the rope or the back edge in hand (PlayerRig._scan).
 func tow_controls(p: PlayerRig) -> void:
-	var text := "[%s]  Let go" % p.dev.glyph("interact")
+	var text := "[%s]  Let go" % p.dev.glyph("drop")
 	if p == pusher:
-		text = "[%s]  Jump on" % p.dev.glyph("interact")
+		text = "[%s]  Jump on     [%s]  Let go" % [p.dev.glyph("enter"), p.dev.glyph("drop")]
 	if text != p.prompt_text:
 		p.prompt_text = text
 		p.prompt_changed.emit(text)
@@ -261,11 +261,11 @@ func tow_controls(p: PlayerRig) -> void:
 	if p.knocked_t > 0.0 or p.seat != null or p.bench != null or far > (5.0 if p == tower else 3.4):
 		let_go(p)
 		return
-	if p == pusher and (p.dev.just_pressed("interact") or p.dev.just_pressed("jump")):
+	if p == pusher and (p.dev.just_pressed("enter") or p.dev.just_pressed("jump")):
 		let_go(p)
 		if riders[0] == null or riders[1] == null:
 			mount(p)
-	elif p.dev.just_pressed("interact"):
+	elif p.dev.just_pressed("drop"):
 		let_go(p)
 
 
@@ -449,7 +449,7 @@ func ride_controls(p: PlayerRig) -> void:
 	if k < 0:
 		return
 	_in[k] = p.movement_input()
-	if p.dev.just_pressed("interact") or p.dev.just_pressed("jump"):
+	if p.dev.just_pressed("enter") or p.dev.just_pressed("jump"):
 		bail(p)
 
 

@@ -649,8 +649,9 @@ const ON_FOOT := [
 	["Move", ["W", "A", "S", "D"], ["Left stick"]], ["Look", ["Mouse"], ["Right stick"]],
 	["Use, pick up, hold", ["E"], ["X"]], ["Jump", ["Space"], ["A"]], ["Crouch", ["Ctrl"], ["B"]],
 	["Run", ["Shift"], ["L3"]], ["Head-butt, throw", ["G", "Left click"], ["RB"]],
-	["Binoculars", ["Right click"], ["LT"]], ["Torch", ["F"], ["Y"]],
-	["Whistle", ["Q"], ["L3"]], ["Mark a spot", ["T", "Middle click"], ["RT"]],
+	["Binoculars", ["Right click"], ["LT"]], ["Torch", ["L"], ["D-pad left"]],
+	["Get in, sit down", ["F"], ["Y"]], ["Drop", ["X"], ["LB"]],
+	["Whistle", ["Q"], ["L3"]], ["Tarp, bonnet", ["T", "B"], ["X"]], ["Mark a spot", ["Middle click"], ["RT"]],
 	["Ask Naresh to do a job", ["V"], ["D-pad up"]],
 ]
 const VAN := [
@@ -659,7 +660,7 @@ const VAN := [
 	["Headlights", ["L"], ["D-pad left"]], ["Horn", ["H"], ["L3"]],
 	["Swap seats", ["C"], ["LB"]], ["Turn the nav screen", ["N"], ["A"]],
 	["Wipers", ["B"], []], ["Cabin light", ["K"], []],
-	["Get out", ["E"], ["X"]], ["Tip the van back up", ["R"], ["View"]],
+	["Get out", ["F"], ["Y"]], ["Tip the van back up", ["R"], ["View"]],
 ]
 const DRIVER := [
 	["Indicate left, right", [",", "."], ["D-pad left", "D-pad right"]], ["Hazard lights", [",", "+", "."], ["Button"]],

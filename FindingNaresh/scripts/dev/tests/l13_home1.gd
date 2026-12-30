@@ -51,7 +51,7 @@ func _take(nm: String) -> void:
 func _down(x: float, z: float) -> void:
 	var it := p.held
 	await _look(_at(x, z))
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_X)
 	await pt.wait(0.5)
 	pt.check(p.held == null, "%s is put down with the key" % (it.item_name if it != null else "nothing"))
 
@@ -171,9 +171,9 @@ func run(t: PlayTest) -> void:
 	await _walk(-0.2, 6.0, "the bonnet")
 	says = await _look(_body(0, 1.45, -3.7))
 	pt.check(says.contains("Open the bonnet"), "the bonnet: '%s'" % says)
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_B)
 	await pt.wait(0.7)
-	pt.check(c.bonnet.open, "E opens it")
+	pt.check(c.bonnet.open, "B opens it")
 	await pt.shot("l13_home_7_bonnet")
 	await _pic("l13_home_7b_bay", Vector3(-1.4, 2.35, 5.5), Vector3(0.0, 1.45, 4.0))
 	await _walk(-2.5, 5.4, "round the corner")
@@ -186,7 +186,7 @@ func run(t: PlayTest) -> void:
 	pt.check(c.coolant > 0.95, "the coolant is in: %d%% ('%s')" % [int(c.coolant * 100.0), says])
 	await _down(1.4, 7.0)
 	await _look(_body(0, 1.45, -3.7))
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_B)
 	await pt.wait(0.6)
 	pt.check(not c.bonnet.open, "and shut again")
 	await _walk(-2.6, 5.4, "round the corner")
@@ -207,7 +207,7 @@ func run(t: PlayTest) -> void:
 	await _down(3.0, -2.2)
 	await _walk(2.4, 1.8, "the driver's door")
 	says = await _look(_body(-1.15, 1.5, -1.9))
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	await pt.wait(1.0)
 	pt.check(p.seat != null, "in at the driver's door ('%s')" % says)
 	if p.seat == null:

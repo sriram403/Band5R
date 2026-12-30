@@ -237,6 +237,9 @@ var net_predict := false
 ## The host side of the same test: no new step from the joining Player 2 this tick, so this rig skips the tick
 ## (stands where it is) instead of walking the old step twice (see net/RemoteInput.gd).
 var net_hold := false
+var _hold_done := {}                   ## action -> true: that hold is finished, nothing more until the key is let go
+var _torch_offs := 0                   ## times they put the torch out themselves: after TORCH_TAUGHT the key is not shown
+const TORCH_TAUGHT := 3
 var inside: VanCabin = null            ## on their feet in the back of the van (vehicle/VanCabin.gd)
 var through := false                   ## from the back into a seat or the other way: no door opens
 
@@ -690,6 +693,13 @@ func _walk(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * f * f * delta
 	elif dev.just_pressed("jump") and guiding == null and not map_open and not plan_open and not in_box:
+		var back := Hands.open_back(self) if not net_predict else null
+		if back != null and held != null and held.two_handed:
+			think("Too big to climb in with. It goes in from out here.", 2.5)
+		elif back != null:
+			back.jump_in(self)            # up and in, no button (List 14, 27)
+			if inside != null:
+				return
 		var lp := _legup_partner() if not net_predict else null
 		if lp != null:
 			# off their back: higher still if they're crouched on something (a
@@ -948,20 +958,38 @@ func toggle_flashlight() -> void:
 		return
 	flashlight.visible = not flashlight.visible
 	beam.visible = flashlight.visible
+	if not flashlight.visible:
+		_torch_offs += 1
 
 
 # --- interaction ---------------------------------------------------------------
 
+## The key is down and its hold is not finished yet. Every hold on a thing goes through here (List 14, 17).
+func holding(act: String) -> bool:
+	return dev.held(act) and not _hold_done.has(act)
+
+
+## After one tick of a hold: the thing asks for something else now (or nothing) = done. Let go first, then hold again.
+func _hold_ended(act: String, was: String, now: String, node: Node) -> void:
+	if was == now or Plant.on("hold_again") or (is_instance_valid(node) and node is Workable and (node as Workable).kind == "hold"):
+		return
+	_hold_done[act] = true
+	dev.drop(act)
+
+
 func _scan() -> void:
+	for a: String in _hold_done.keys():
+		if not dev.held(a) and not dev._ignore.has(a):
+			_hold_done.erase(a)
 	if bench != null:
 		if bench.has_method("ride_controls"):
 			bench.ride_controls(self)
 			return
-		var hint := "[%s]  Stand up" % dev.glyph("interact")
+		var hint := "[%s]  Stand up" % dev.glyph("enter")
 		if hint != prompt_text:
 			prompt_text = hint
 			prompt_changed.emit(hint)
-		if not wheel_open and dev.just_pressed("interact"):
+		if not wheel_open and dev.just_pressed("enter"):
 			bench.stand(self)
 		return
 	if towing != null:
@@ -971,7 +999,7 @@ func _scan() -> void:
 		_scan_box()
 		return
 	if ladder != null:
-		var t := "[%s/%s]  Climb     [%s]  Let go" % [dev.glyph("fwd"), dev.glyph("back"), dev.glyph("interact")]
+		var t := "[%s/%s]  Climb     [%s]  Let go" % [dev.glyph("fwd"), dev.glyph("back"), dev.glyph("drop")]
 		if t != prompt_text:
 			prompt_text = t
 			prompt_changed.emit(t)
@@ -983,6 +1011,7 @@ func _scan() -> void:
 		_scan_holding()
 		return
 	var target: Node = null
+	var act := "interact"
 	var text := ""
 	# an empty rack slot ("see_through") doesn't catch the aim of empty hands:
 	# look past it (the can in the right-hand slot, aimed at from the middle of
@@ -1013,11 +1042,13 @@ func _scan() -> void:
 				var label: String = (node.get_meta("prompt_fn") as Callable).call(self) if node.has_meta("prompt_fn") else node.get_meta("prompt", "Use")
 				if label != "":
 					target = node
-					text = "[%s]  %s" % [dev.glyph(node.get_meta("act", "interact")), label]
+					act = Hands.act_of(node, label)
+					text = "[%s]  %s" % [dev.glyph(act), label]
 		if seat == null and inside == null and (col is Area3D or (crouching and col is Camper)):
 			var thing := _thing_behind_zone()
 			if thing != null and (target == null or (thing.small and not thing.freeze)):
 				target = thing
+				act = "interact"
 				aim_at = thing.global_position      # not the zone's near face: a partner between the two comes first
 				text = "[%s]  %s" % [dev.glyph("interact"), (thing.get_meta("prompt_fn") as Callable).call(self)]
 	# a stuck driver sees you wave from further off than you can touch him
@@ -1047,6 +1078,8 @@ func _scan() -> void:
 		var lp := _legup_partner()
 		if lp != null:
 			text = "[%s]  Leg-up off P%d's back" % [dev.glyph("jump"), lp.index + 1]
+	if text == "" and seat == null and flashlight.visible and _torch_offs < TORCH_TAUGHT:
+		text = "[%s]  Torch off" % dev.glyph("flashlight")
 	if seat != null and (text == "" or cab_hover != ""):
 		text = _seated_prompt()
 		if cab_hover != "":
@@ -1067,8 +1100,9 @@ func _scan() -> void:
 			var scb: Callable = target.get_meta("callback", Callable())
 			if scb.is_valid():
 				scb.call(self)
-	# a thing can have its own key: set_meta("act", "tarp" / "bonnet" / "enter" / ...), any action of InputDevice; else E
-	var act: String = target.get_meta("act", "interact") if target != null else "interact"
+	# a thing can have its own key: set_meta("act", "tarp" / "enter" / ...), any action of InputDevice; else Hands.act_of
+	if target == null:
+		act = "interact"
 	if dev.just_pressed(act):
 		if target != null:
 			var cb: Callable = target.get_meta("callback", Callable())
@@ -1080,12 +1114,15 @@ func _scan() -> void:
 					cb.call(self)
 		elif snatch != null:
 			take_map_from(snatch)
-		elif seat != null:
-			_leave_seat()
+	if seat != null and dev.just_pressed("enter") and (target == null or act != "enter"):
+		_leave_seat()
+		return
 	# things you hold E on (pump handles, cranks) get called every tick
-	if target != null and target.has_meta("hold_fn") and dev.held(act):
+	if target != null and is_instance_valid(target) and target.has_meta("hold_fn") and holding(act):
 		var hdt := get_physics_process_delta_time()
+		var was := Hands.job_of(self, target)
 		(target.get_meta("hold_fn") as Callable).call(self, hdt if target.has_meta("no_slow") else hdt * slow())
+		_hold_ended(act, was, Hands.job_of(self, target), target)
 
 
 # --- giving Naresh jobs ----------------------------------------------------------
@@ -1318,7 +1355,7 @@ func _climb(delta: float) -> void:
 	if int(before / Ladder.RUNG) != int(_climb_h / Ladder.RUNG):
 		Sfx.play3d("hit_metal", global_position + Vector3.UP * 0.4, -18.0)
 		Hearing.emit(global_position, Hearing.WALK_STEP, "step")
-	if Engine.get_physics_frames() > _climb_since + 3 and (dev.just_pressed("jump") or dev.just_pressed("interact")):
+	if Engine.get_physics_frames() > _climb_since + 3 and (dev.just_pressed("jump") or dev.just_pressed("drop") or dev.just_pressed("interact")):
 		ladder = null      # let go
 
 
@@ -2484,10 +2521,10 @@ func say(text: String, seconds := 6.0) -> void:
 	Sfx.play3d("page", head.global_position, -10.0)
 
 
-## While carrying: E uses the item on what you are looking at (pour, stow...),
-## or drops it if there is nothing to use it on; throw flings it.
-## A target's optional "held_blocked_fn" (player, item) says why the item is no use there: shown without a key, and E and
-## throw do what they do with no target at all.
+## While carrying: E uses the item on what you are looking at (pour, stow, put it down on a table...) and never drops it;
+## X lets go of it; throw flings it.
+## A target's optional "held_blocked_fn" (player, item) says why the item is no use there: shown without a key; X and
+## throw work as always.
 func _scan_holding() -> void:
 	var ctx: Node = null
 	var ctx_text := ""
@@ -2522,26 +2559,34 @@ func _scan_holding() -> void:
 			no = Doors.blocked(self, door)
 			if no != "":
 				door = null
+	var act := "interact"
+	if ctx != null:
+		act = Hands.act_of(ctx, ctx_text)
+	elif door != null:
+		act = Hands.act_of(door, Doors.label(self, door))
+	var top := Hands.top_seen(self) if ctx == null and no == "" and stuck == null and door == null and guiding == null and not held is CardboardBox else {}
 	var text := ""
 	if door != null:
-		text = "[%s]  %s     [%s]  %s" % [dev.glyph("interact"), Doors.label(self, door), dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
+		text = "[%s]  %s     [%s]  %s" % [dev.glyph(act), Doors.label(self, door), dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
 	elif ctx != null or stuck != null:
-		text = "[%s]  %s" % [dev.glyph("interact"), ctx_text]
+		text = "[%s]  %s" % [dev.glyph(act), ctx_text]
 		if stuck != null:
 			text += "     [%s]  %s" % [dev.glyph("throw"), "Fire a flare" if held.has_method("fire") else "Throw"]
 	elif no != "":
 		text = no
+	elif not top.is_empty():
+		text = "[%s]  Put the %s down here     [%s]  Drop" % [dev.glyph("interact"), held.item_name, dev.glyph("drop")]
 	else:
-		text = "%s     [%s]  Drop     [%s]  Throw" % [held.label().capitalize(), dev.glyph("interact"), dev.glyph("throw")]
+		text = "%s     [%s]  Drop     [%s]  Throw" % [held.label().capitalize(), dev.glyph("drop"), dev.glyph("throw")]
 		if held.has_method("fire"):
-			text = "%s     [%s]  Drop     [%s]  Fire a flare" % [held.label().capitalize(), dev.glyph("interact"), dev.glyph("throw")]
+			text = "%s     [%s]  Drop     [%s]  Fire a flare" % [held.label().capitalize(), dev.glyph("drop"), dev.glyph("throw")]
 		if held is CardboardBox:
-			text = "Cardboard box     [%s]  Get under it     [%s]  Throw" % [dev.glyph("interact"), dev.glyph("throw")]
+			text = "Cardboard box     [%s]  Get under it     [%s]  Drop     [%s]  Throw" % [dev.glyph("interact"), dev.glyph("drop"), dev.glyph("throw")]
 			var bq := _box_partner_target()
 			if bq != null:
 				text = "[%s]  Put the box over P%d     [%s]  Throw" % [dev.glyph("interact"), bq.index + 1, dev.glyph("throw")]
 		if held is BatteryPack:
-			text = "[%s]  Fit the batteries in your torch     [%s]  Drop" % [dev.glyph("flashlight"), dev.glyph("interact")]
+			text = "[%s]  Fit the batteries in your torch     [%s]  Drop" % [dev.glyph("flashlight"), dev.glyph("drop")]
 	if full:
 		text += "\nBoth hands are full: put it down to signal"
 	if _near_upset_van() != null:
@@ -2557,10 +2602,13 @@ func _scan_holding() -> void:
 	if dev.just_pressed("throw") and not (ctx != null and ctx.has_meta("pour")):     # at the filler a can is poured, never thrown
 		throw_held()
 		return
-	if dev.just_pressed("interact"):
+	if dev.just_pressed("drop"):
+		drop_held()
+		return
+	if dev.just_pressed(act):
 		if ctx != null:
 			_using = ctx
-			(ctx.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), true)
+			_use_held(act, true)
 		elif door != null:
 			Doors.use(self, door)
 		elif stuck != null:
@@ -2571,15 +2619,15 @@ func _scan_holding() -> void:
 				box_partner(bq2)
 			else:
 				enter_box()
-		else:
-			drop_held()
+		elif not top.is_empty():
+			Hands.put_down(self, top)
 		return
 	if _using != null:
 		# Keep pouring while E is held and you are still right there, even if
 		# the aim wobbles off the (small) target for a moment.
 		var still_there := _using == ctx or (is_instance_valid(_using) and (_using as Node3D).global_position.distance_to(head.global_position) < 3.0)
-		if dev.held("interact") and still_there and held != null:
-			(_using.get_meta("held_action") as Callable).call(self, held, get_physics_process_delta_time(), false)
+		if holding("interact") and still_there and held != null:
+			_use_held("interact", false)
 			if held != null:  # an action may consume the carried item
 				held.pouring = _using.has_meta("pour")
 			else:
@@ -2588,6 +2636,16 @@ func _scan_holding() -> void:
 			_using = null
 			if held != null:
 				held.pouring = false
+
+
+## One tick of what is in the hand on `_using`; the same thing asking for something else after it = that hold is done.
+func _use_held(act: String, first: bool) -> void:
+	var on := _using
+	var item := held
+	var was := Hands.job_of(self, on, item)
+	(on.get_meta("held_action") as Callable).call(self, item, get_physics_process_delta_time(), first)
+	var still := is_instance_valid(item) and held == item
+	_hold_ended(act, was, Hands.job_of(self, on, item) if still else "", on)
 
 
 # --- carrying ------------------------------------------------------------------
@@ -3010,7 +3068,7 @@ func _leave_seat() -> void:
 ## Dashboard button -> the action whose key does the same thing.
 const CAB_KEYS := {"ignition": "ignition", "handbrake": "handbrake", "headlights": "headlights",
 	"wipers": "wipers", "cab_light": "cab_light", "nav": "nav_swing", "horn": "horn",
-	"swap_seat": "swap_seat", "journal": "journal", "get_out": "interact",
+	"swap_seat": "swap_seat", "journal": "journal", "get_out": "enter",
 	"blink_l": "blink_l", "blink_r": "blink_r", "hazard": "interact", "gear": "interact", "gear_mode": "interact"}
 const CAB_AIM := 0.061             ## rad (3.5 degrees): how near the centre of the view a button must be
 var cab_hover := ""                ## the dashboard button this player is looking at

@@ -188,7 +188,7 @@ func leave(p: PlayerRig) -> void:
 
 
 func drive(p: PlayerRig, _delta: float) -> void:
-	if p.dev.just_pressed("interact"):
+	if p.dev.just_pressed("enter"):
 		leave(p)
 		return
 	aimed = _aim(p.cam)
@@ -206,7 +206,7 @@ func drive(p: PlayerRig, _delta: float) -> void:
 		controls = "[%s] %s" % [p.dev.glyph("throw"), focus]
 	var text := "%s   %.1f m   %s   [%s] Brake\n[%s] Wiper %s   [%s] Horn   [%s] Exit" % [
 		warning if warning != "" else state, lift, controls, p.dev.glyph("handbrake"),
-		p.dev.glyph("flashlight"), "on" if wipers_on else "off", p.dev.glyph("horn"), p.dev.glyph("interact")]
+		p.dev.glyph("flashlight"), "on" if wipers_on else "off", p.dev.glyph("horn"), p.dev.glyph("enter")]
 	if text != p.prompt_text:
 		p.prompt_text = text
 		p.prompt_changed.emit(text)
