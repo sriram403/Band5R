@@ -204,6 +204,7 @@ func _lay(it: Carryable, at: Transform3D) -> void:
 	var own := VanPlaces.size_of(it, 0.0, turned)
 	var mid := own.get_center()
 	var foot := at.origin + Vector3(mid.x, own.position.y, mid.z)
+	foot.y = maxf(foot.y, VanCabin.FLOOR_Y)
 	foot.z = minf(foot.z, DOOR_Z - 0.01 - own.size.z * 0.5)      # clear of the doors
 	it.set_meta(VanPlaces.LIES, turned)
 	it._thrown = false
