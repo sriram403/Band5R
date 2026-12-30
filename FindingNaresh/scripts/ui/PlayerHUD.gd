@@ -494,7 +494,7 @@ func _words(t: String) -> Array:
 ## How far the thing you hold the key on has come. A thing may say so itself: meta "progress_fn" (player) -> 0..1.
 func _hold_amount() -> float:
 	var t: Node = player.current_target if is_instance_valid(player.current_target) else null
-	if t == null or player.dev == null or not player.dev.held("interact"):
+	if t == null or player.dev == null or not player.dev.held(Hands.act_of(t, player.prompt_text.get_slice("]  ", 1))):
 		return -1.0
 	var text := player.prompt_text
 	if not (t.has_meta("hold_fn") or text.contains("Hold to")):

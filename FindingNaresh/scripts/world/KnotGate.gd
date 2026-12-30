@@ -149,7 +149,7 @@ func _plead(delta: float) -> void:
 			_tell(h, "front", null, 5.0)
 		else:
 			_times["1 front"] = 1
-			before.think("I need a free hand to wave. I'll put this down.", 5.0, before.dev.glyph("interact"))
+			before.think("I need a free hand to wave. I'll put this down.", 5.0, before.dev.glyph("drop"))
 	elif _near_t > FIRST_AFTER + 1.0 and _quiet > AGAIN_AFTER:
 		if int(_times.get("1 again", 0)) > int(_times.get("2 again", 0)):
 			_tell(e, "again", h)

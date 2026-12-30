@@ -225,8 +225,7 @@ static func _nearest(at: Vector3) -> Vector3:
 
 
 func _physics_process(_delta: float) -> void:
-	var opened: bool = c.back_doors.u > 0.6
-	_step_in.collision_layer = 4 if opened else 0
+	_step_in.collision_layer = 0      # Space jumps in (Hands.open_back), no button (List 14, 27)
 	for n in get_tree().get_nodes_in_group("player"):
 		var p := n as PlayerRig
 		if p == null or p.dev == null or p.net_predict:
@@ -293,10 +292,12 @@ func _let_go(p: PlayerRig) -> void:
 func lay(it: Carryable, at: Vector3) -> void:
 	var slot := Node3D.new()
 	slot.name = FALLEN
-	slot.position = Vector3(at.x, FLOOR_Y + (0.11 if it.kind == "brake_kit" else 0.44 if it is SpareWheel else 0.02), at.z)
+	var base := at.y if at.y > FLOOR_Y + 0.2 else FLOOR_Y      # on the table, or on the floor
+	slot.set_meta("base", base)
+	slot.position = Vector3(at.x, base + (0.11 if it.kind == "brake_kit" else 0.44 if it is SpareWheel else 0.02), at.z)
 	c._body_root.add_child(slot, true)
 	it.stow(slot)
-	var a := Build.interact_area(Vector3(0.42, 0.45, 0.42), Vector3(at.x, FLOOR_Y + 0.22, at.z), "", func(p): c._take_from(p, slot), "FloorThing")
+	var a := Build.interact_area(Vector3(0.42, 0.45, 0.42), Vector3(at.x, base + 0.22, at.z), "", func(p): c._take_from(p, slot), "FloorThing")
 	a.collision_layer = 4 | INNER
 	a.set_meta("prompt_fn", func(_p) -> String:
 		var on := c.stowed_item(slot)
@@ -312,7 +313,9 @@ func lay(it: Carryable, at: Vector3) -> void:
 func place_of(it: Carryable) -> String:
 	for e: Array in _lying:
 		if it.stowed_in == e[0]:
-			return "floor:%.2f:%.2f" % [(e[0] as Node3D).position.x, (e[0] as Node3D).position.z]
+			var s := e[0] as Node3D
+			var base: float = s.get_meta("base", FLOOR_Y)
+			return "floor:%.2f:%.2f" % [s.position.x, s.position.z] + (":%.3f" % base if base > FLOOR_Y + 0.2 else "")
 	for p in riders:
 		if riders[p].item == it and it.stowed_in == null and p.held == it:
 			return "floor:%.2f:%.2f" % [riders[p].at.x, riders[p].at.z]
@@ -321,4 +324,7 @@ func place_of(it: Carryable) -> String:
 
 func put(it: Carryable, where: String) -> void:
 	var w := where.split(":")
+	if w.size() > 3:                 # it stood on the table
+		lay(it, Vector3(float(w[1]), float(w[3]), float(w[2])))
+		return
 	lay(it, _nearest(Vector3(float(w[1]), FLOOR_Y, float(w[2]))))

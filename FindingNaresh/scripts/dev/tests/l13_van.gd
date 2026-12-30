@@ -52,8 +52,8 @@ func _home() -> void:
 	p.pick_up(can)
 	await _look(p, Vector3(0, 1.4, 2.3))
 	await pt.wait(0.4)
-	pt.check(p.held == can and p.prompt_text.contains("Step into the van"), "with the can at the opening: '%s'" % p.prompt_text)
-	await pt.tap(KEY_E)
+	pt.check(p.held == can and not p.prompt_text.contains("Step into"), "with the can at the opening: '%s'" % p.prompt_text)
+	await pt.tap(KEY_SPACE)
 	await pt.wait(0.8)
 	pt.check(p.inside == c.cabin and p.held == can and _l(can.global_position).y > 0.75, "they step in with the can in the hand")
 	await pt.shot("l13_van_home_carry")
@@ -107,7 +107,7 @@ func _doors() -> void:
 	await pt.wait(1.0)
 	pt.check(c.back_doors.u == 1.0, "E opens them")
 	await _behind(0.0, 4.6, Vector3(0.0, 1.5, 2.4))
-	pt.check(p.prompt_text.contains("Step into the van"), "in the opening: '%s'" % p.prompt_text)
+	pt.check(not p.prompt_text.contains("Step into"), "no button in the opening, Space jumps in (List 14): '%s'" % p.prompt_text)
 	await pt.shot("l13_van_open")
 	# with something in the hands
 	var tape := TAPE.new()
@@ -192,9 +192,9 @@ func _inside_still() -> void:
 	await _behind(0.0, 3.6, Vector3(0, 1.5, 2.6))
 	await pt.wait(1.5)
 	var from := c.global_position
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_SPACE)
 	await pt.wait(0.6)
-	pt.check(p.inside == c.cabin and _l(p.global_position).distance_to(Vector3(0, 0.78, 2.45)) < 0.1, "E at the opening: P1 stands in the van (%s)" % _l(p.global_position))
+	pt.check(p.inside == c.cabin and _l(p.global_position).distance_to(Vector3(0, 0.78, 2.45)) < 0.1, "Space at the opening: P1 stands in the van (%s)" % _l(p.global_position))
 	pt.check(c.global_position.distance_to(from) < 0.03, "the van stands still under them (%.3f m, %.2f m/s)" % [c.global_position.distance_to(from), c.linear_velocity.length()])
 	await _look(p, Vector3(0, 1.7, -2.0))
 	await pt.shot("l13_van_inside_fwd")
@@ -296,7 +296,7 @@ func _seats() -> void:
 	await _look(p, Vector3(0.62, 1.7, -1.15))
 	await pt.shot("l13_van_to_seat")
 	var said := p.prompt_text
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	await pt.wait(0.4)
 	pt.check(p.seat_role == "passenger" and p.inside == null, "on the move into the passenger's seat: '%s'" % said)
 	# back again, by looking between the seats
@@ -305,19 +305,19 @@ func _seats() -> void:
 	await pt.wait(0.3)
 	said = p.prompt_text
 	await pt.shot("l13_van_from_seat")
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	await pt.wait(0.4)
 	pt.check(p.inside == c.cabin and p.seat == null and c.passenger == null, "and into the back: '%s'" % said)
 	q.force_exit = true
 	c.set_parking_brake(true)
 	await pt.wait(3.0)
 	await _look(p, Vector3(-0.62, 1.7, -1.15))
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	await pt.wait(0.4)
 	pt.check(c.driver == p, "the driver's seat too")
 	p._seat_yaw = deg_to_rad(-116.0)
 	await pt.wait(0.3)
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	await pt.wait(0.4)
 	pt.check(p.inside == c.cabin and c.driver == null, "and back")
 	# out through the doors, on foot

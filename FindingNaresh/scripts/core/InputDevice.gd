@@ -397,7 +397,7 @@ func _down(a: String, raw: bool, ignored: Dictionary, latched: Dictionary) -> bo
 func park_keeping() -> void:
 	kept.clear()
 	for a in _held:
-		if _held[a] and a in ["interact", "fwd", "back", "left", "right", "sprint", "crouch", "zoom"]:
+		if _held[a] and a in ["interact", "tarp", "bonnet", "fwd", "back", "left", "right", "sprint", "crouch", "zoom"]:
 			kept[a] = true
 	active = false
 

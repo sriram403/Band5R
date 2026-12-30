@@ -456,7 +456,7 @@ func _people(dt: float) -> void:
 			if p.hand_free():
 				_once(p, "how", "If I wave at them, they'll drive on or back up.", 6.0, p.dev.glyph("interact"))
 			else:                             # and the key's line again, with a hand free
-				_once(p, "how full", "I need a free hand to wave at them. I'll put this down.", 6.0, p.dev.glyph("interact"))
+				_once(p, "how full", "I need a free hand to wave at them. I'll put this down.", 6.0, p.dev.glyph("drop"))
 			if asleep and _st.foot_t > 12.0:
 				_once(p, "phone", "That one's on his phone. I'll knock on his window, or honk.", 5.0)
 

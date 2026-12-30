@@ -82,7 +82,7 @@ func _sit_p1() -> bool:
 	await pt.wait(0.15)
 	if not p.prompt_text.contains("Sit on it"):
 		pt.log_line("prompt: '%s'" % p.prompt_text)
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	return s.riders[0] == p
 
 
@@ -167,7 +167,7 @@ func _ride() -> void:
 	pt.check(_in_bowl(), "and it comes to rest in the bowl")
 	await pt.shot("l13_rest")
 	# off, take the rope, and up the path again
-	await pt.tap(KEY_E)
+	await pt.tap(KEY_F)
 	await pt.wait(0.4)
 	pt.log_line("off it: %.2f m over the ground, %s" % [p.global_position.y - Landscape.ground(p.global_position.x, p.global_position.z), p.bench])
 	pt.check(p.bench == null and p.global_position.y > Landscape.ground(p.global_position.x, p.global_position.z) - 0.1, "E: off it again, on his feet")
@@ -199,8 +199,8 @@ func _ride() -> void:
 	pt.log_line("back up in %.1f s, the sledge %.1f m behind" % [up, s.global_position.distance_to(p.global_position)])
 	pt.check(s.tower == p and s.global_position.z < -52.0, "the sledge came all the way up on the rope")
 	pt.check(up < 20.0, "back at the top in under 20 s (%.1f)" % up)
-	await pt.tap(KEY_E)
-	pt.check(s.tower == null and p.towing == null, "E lets the rope go")
+	await pt.tap(KEY_X)
+	pt.check(s.tower == null and p.towing == null, "X lets the rope go")
 
 
 ## The same start three times: straight, left heel, right heel.
@@ -565,7 +565,7 @@ func _off() -> void:
 		_hold(KEY_S, true)
 		await pt.wait(0.4)
 		_hold(KEY_S, false)
-		await pt.tap(KEY_E)
+		await pt.tap(KEY_F)
 		var line := ""
 		for i in 40:
 			await pt.get_tree().physics_frame

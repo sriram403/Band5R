@@ -372,9 +372,9 @@ func _zones_first() -> void:
 	var seat := c._body_root.get_node("SeatPrompt_passenger") as Area3D
 	c.door_locks.set_lock("passenger", false)
 	if await _zone_keeps(seat, "the seat"):
-		await pt.tap(KEY_E)
+		await pt.tap(KEY_F)
 		await pt.wait(0.4)
-		pt.check(p.seat != null and p.held == null, "E sits down")
+		pt.check(p.seat != null and p.held == null, "F sits down")
 	await pt.place_player(p, c.global_transform * Vector3(4, 0, 0), 0.0)
 	var door: MazeDoor = null
 	for n in pt.boot.world.find_children("*", "MazeDoor", true, false):
