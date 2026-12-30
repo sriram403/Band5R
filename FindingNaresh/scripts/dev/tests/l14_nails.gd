@@ -24,7 +24,8 @@ func run(t: PlayTest) -> void:
 		tr.drop_jam(j)
 	var part := OS.get_environment("L14_PART")      # each part a launch of its own, side by side
 	if part == "long":
-		await _long()
+		for go in maxi(1, int(OS.get_environment("L14_ROUNDS"))):
+			await _long()
 		return
 	if part == "leaves":
 		await _leaves()
@@ -211,6 +212,12 @@ func _long() -> void:
 	randomize()
 	pt.boot.story.flags["opening_puncture_done"] = true
 	var s0 := float(OS.get_environment("L14_AT")) if OS.get_environment("L14_AT") != "" else [47.0, 60.0, 71.5, 20.0, -40.0].pick_random() as float
+	if a.state == NailAccident.Is.DONE:      # a second round
+		s0 = Roadworks.centre
+		for p in [pt.p1(), pt.p2()]:
+			if p.seat != null:
+				p.exit_vehicle()
+	hits.clear()
 	a.place(s0)
 	var lo := pt.boot.world.get_node("Lorry") as Lorry
 	var at := int(NailStop.at())
