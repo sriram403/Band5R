@@ -65,6 +65,7 @@ extends RefCounted
 ##   safe_far       a thing lost after a carry goes back to where it first lay (l12_items)
 ##   safe_in_air    the safe place is taken in mid-air, over water too (l12_items)
 ##   safe_in_body   a rescued thing is put into the body of whoever stands there (l12_items)
+##   van_teleport   into and out of the van's back and its chairs at once, as before List 16 (l16_walk)
 ##   no_reach_under crouched by the van, its skirt keeps the hand from what lies under it (l12_items)
 ##   door_needs_hands a door does nothing for whoever carries something (l13_hands)
 ##   carry_jams     a thing carried by one catches on frames, leaves and the van (l13_hands)
