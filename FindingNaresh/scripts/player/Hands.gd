@@ -87,6 +87,6 @@ static func open_back(p: PlayerRig) -> Camper:
 		var inv := c._body_root.global_transform.affine_inverse()
 		var at := inv * p.global_position
 		var look := inv.basis * (Basis(Vector3.UP, p.yaw) * Vector3.FORWARD)
-		if absf(at.x) < 0.85 and at.z > 2.7 and at.z < 4.6 and absf(at.y) < 1.2 and look.z < -0.5:
+		if absf(at.x) < 0.95 and at.z > 2.7 and at.z < 4.7 and absf(at.y) < 1.2 and look.z < -0.5:
 			return c
 	return null
