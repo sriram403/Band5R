@@ -8,7 +8,6 @@ extends RefCounted
 ## game reads them only at the line each plant breaks; nothing judges by them.
 ##   title_cut      New game cuts to the player instead of gliding (title)
 ##   hold_runs      the bar of a hold runs round by itself, whatever the job does (l15_hold)
-##   weak_idle      the engine gives next to nothing just above idle: third slipped a lot dies (wheel_clutch, half 1)
 ##   climb_jumps    0.1 s of the way into or out of a seat is left out (l15_doors puts it in)
 ##   door_brush     who gets in from right before the door does not wait for it: its edge brushes past the eyes (l15_doors)
 ##   door_late      the cab door opens at a third of its speed (l15_doors puts it in)
