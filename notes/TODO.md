@@ -6,6 +6,7 @@ Updated live as each small step lands (sub-steps are added under an item while i
 being built and tested), so this always shows where the work is right now.
 
 ## Right now
+- [ ] LAST OF ALL, once the whole game is finished (the user, Dec 30): online. Do not build or test it before. Begun work: branch `l16-online`.
 - [x] Radio hill speed, 50 to about 130, Dec 22. Local g22. See jobs16/hill_speed.md.
 - [x] g22 joined into main, Dec 22, local. #12 to #16 and the hill speed.
 - [x] Final polish, part 1: the F1 test menu. Approved and pushed at ee7e0b2, Dec 22.
