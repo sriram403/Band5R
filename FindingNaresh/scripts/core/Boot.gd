@@ -101,9 +101,11 @@ func _ready() -> void:
 				gym = a.get_slice("=", 1) if a.contains("=") else "base"
 	# online co-op test (scripts/net/NetCoop.gd): its own small map unless a gym was named
 	var net_mode := NetCoop.wanted()
-	if net_mode != "" and gym == "":
-		gym = "net"
-	if OS.get_cmdline_user_args().has("--nettest"):
+	if net_mode != "" and gym == "" and OS.get_cmdline_user_args().has("--nettest"):
+		gym = "net"                    # the scripted test of the connection; a game online is the real one (List 16)
+	elif net_mode != "" and gym == "":
+		seed(NetCoop.WORLD_SEED)       # both PCs must build the same world, down to the colour of each car
+	if OS.get_cmdline_user_args().has("--nettest") or OS.get_cmdline_user_args().has("--netopen"):
 		testing = true                 # scripted: never grab the mouse
 		(load(TEST_CODE) as GDScript).send_window_behind()
 	shot_mode = OS.get_cmdline_args().has("--shot") or OS.get_cmdline_user_args().has("--shot")
@@ -111,7 +113,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
 			has_playtest = true
-			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l13_out") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_shell")
+			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l13_out") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_shell") or a.begins_with("--playtest=l16_net")
 	opening_run = gym == "" and (opening_run or not has_playtest)
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
@@ -816,10 +818,10 @@ func _process(_delta: float) -> void:
 		_teleport_to_camper()
 
 
-## "Play online": restart the scene as the small online map, hosting or joining (NetCoop reads the mode).
+## "Play online": restart the scene as a new game, hosting or joining (NetCoop reads the mode).
 func _start_online(mode: String) -> void:
 	NetCoop.menu_mode = mode
-	gym_request = "net"
+	gym_request = ""
 	reload_with_loading("Getting the online game ready...")
 
 
@@ -839,6 +841,10 @@ func enter_lobby() -> void:
 
 func leave_lobby() -> void:
 	get_tree().paused = false
+	if gym == "" and not testing:
+		_in_game()                   # from the title's own picture into the players' eyes
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(get_node("NetCoop") as NetCoop).only_my_view()
 	started = true
 	menu = ""
 	overlay.visible = false
