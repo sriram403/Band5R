@@ -155,7 +155,7 @@ func _sign(up: bool) -> void:
 
 func _free(j: KnotGate) -> void:
 	var k := 0
-	while j.on and k < 600:
+	while j.on and k < 1100:             # List 14: the truck, not waved on, waits 30 s on a clear road before he goes alone
 		await pt.wait(0.1)
 		k += 1
 	pt.check(not j.on, "the road is free %.0f s after the wave%s" % [float(k) * 0.1, "" if not j.on else " (left: %s)" % [j.cars.filter(func(c: KnotPuzzle.Piece) -> bool: return c.knot).map(func(c: KnotPuzzle.Piece) -> String: return "%s at %d order %d, before him %s" % [c.who, c.at, c.order, j._in_his_way(c)])]])

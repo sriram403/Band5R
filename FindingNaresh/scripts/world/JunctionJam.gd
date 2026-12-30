@@ -116,6 +116,7 @@ class Car extends TrafficCar:
 	func _build() -> void:
 		_paint = PAINT[paint_no]
 		var size := build_body(self, kind, _paint)
+		jam.dress(self)
 		mass_kg = 1250.0 if size.z < 4.8 else 3500.0
 		body_half = size.z * 0.5
 		half_width = size.x * 0.5
@@ -322,6 +323,11 @@ func start_now() -> void:
 		e._position_on_road()
 		e.reset_physics_interpolation()
 	print("[jam] a knot at %s" % AT)
+
+
+## Something of its own on one of them, before its parts are joined (KnotGate).
+func dress(_c: Car) -> void:
+	pass
 
 
 ## All five gone at once: only where nobody looks, or before a new one.
