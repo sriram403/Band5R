@@ -23,6 +23,9 @@ func run(t: PlayTest) -> void:
 	for j in tr.jams.duplicate():
 		tr.drop_jam(j)
 	var part := OS.get_environment("L14_PART")      # each part a launch of its own, side by side
+	if part == "leaves":
+		await _leaves()
+		return
 	if part != "scare":
 		await _queue(part != "before")
 	if part == "" or part == "scare":
@@ -81,6 +84,59 @@ func _queue(behind: bool) -> void:
 	pt.check(past.size() == out.size(), "the queue drains: %d of %d past the wreck" % [past.size(), out.size()])
 	pt.check(worst < 45.0, "nobody stands longer than 45 s (%.0f s)" % worst)
 	pt.check(hits.is_empty(), "no two vehicles overlap in %.0f s (%d pairs)" % [t, hits.size()])
+
+
+## The wheel is changed, somebody sits down and drives off, while cars go round from both sides: nobody drives into the
+## van, and it gets away. The driver looks first, as a person does (`PlayTest.road_clear`).
+func _leaves() -> void:
+	pt.boot.story.flags["opening_puncture_done"] = true
+	a.place(60.0)
+	var gone := 0
+	for go in 4:
+		c.repair_all()
+		c.fuel = 40.0
+		var i := Roadworks.AT + int((a._near + [24.0, 14.0][go % 2]) / 2.0)
+		var f := lane.forward(i)
+		c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * 2.0 + Vector3.UP * 0.8)
+		c.linear_velocity = Vector3.ZERO
+		c.set_parking_brake(true)
+		await pt.place_player(pt.p1(), pt._on_ground(Roadworks.p(lane, a._near - 16.0, -9.0)), 0.0)
+		var at := int(NailStop.at())
+		var n := 0
+		for e in tr.entries:
+			var k: TrafficCar = e["car"]
+			if k.route != lane or k.body_half > 4.5 or n >= 8:
+				continue
+			var way := 1 if n % 4 == 0 else -1
+			k.set_active(true)
+			k.enter_lane(float(at - way * (44 + 9 * n)), way, tr.turnings["home"], tr.turnings["mill"])
+			n += 1
+		await pt.wait(12.0 + 1.5 * go)
+		var before := c.global_position
+		var dents: int = c.get_node("VanDamage").hits.size()
+		hits.clear()
+		await pt.seat_p1_driver()
+		if not c.engine_on:
+			c.toggle_engine()
+		c.set_parking_brake(false)
+		var looked := await pt.road_clear(25.0)
+		var ad := PlayTest.AutoDriver.new(pt, lane, c)
+		ad.lane = -2.0
+		ad.careful = true
+		var t := 0.0
+		while t < 40.0 and c.global_position.distance_to(before) < 70.0:
+			await pt.get_tree().physics_frame
+			t += 1.0 / 60.0
+			ad.step(12.0 if go < 2 else 25.0)
+			if int(t * 60.0) % 6 == 0:
+				_overlaps(t)
+		ad.release()
+		var with_van := hits.keys().filter(func(k: String) -> bool: return "van" in k)
+		var bad: int = c.get_node("VanDamage").hits.size() - dents
+		pt.log_line("go %d: looked %.1f s, %.0f m in %.0f s, dents %d, overlaps %s" % [go, looked, c.global_position.distance_to(before), t, bad, hits])
+		gone += 1 if t < 40.0 and bad == 0 and with_van.is_empty() else 0
+		pt.p1().exit_vehicle()
+	pt.check(gone == 4, "off after the wheel change, nobody drives into the van: %d of 4" % gone)
 
 
 ## The van follows a car: something crosses, the car stands on its brakes and gets going again.

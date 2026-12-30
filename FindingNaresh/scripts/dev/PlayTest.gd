@@ -19131,6 +19131,25 @@ func t_l5_queue() -> void:
 	check(at >= 495, "the drive from the station to the roadworks is not stopped by a jam (%.0f s, from %d to %d of 505)" % [s, from, at])
 
 
+## Looks before setting off or turning across the road, as a person does: until nobody comes towards the van on its side of
+## the road within 35 m (`across`: on any side, within that many m). Returns the s it took.
+func road_clear(most: float, across := 0.0) -> float:
+	var c := camper()
+	var t := 0.0
+	while t < most:
+		var busy := false
+		for k in TrafficCar._all:
+			if not k.active or not k.visible or k._heading.dot(-c.global_basis.z) > -0.3:
+				continue
+			var l := c.global_transform.affine_inverse() * k._pos
+			busy = busy or (-l.z > 0.0 and ((-l.z < 35.0 and absf(l.x) < 2.6 and k.speed > 0.2) or -l.z < across))
+		if not busy:
+			break
+		await wait(0.2)
+		t += 0.2
+	return t
+
+
 func drive_until(path: Route, stop_idx: int, done: Callable, limit_s: float, target_kmh := -1.0, lane := -1.8, look_min := 4) -> float:
 	var c := camper()
 	c.freeze = false
@@ -19397,7 +19416,15 @@ func t_opening_full() -> void:
 	for k in 12:
 		pts.append(arc_out.lerp(top, float(k + 1) / 12.0))
 	var drive_path := Route.from_points(pts, false)
-	var to_p2 := await drive_until(drive_path, drive_path.point_count() - 4, func():
+	# as a person: looks before pulling out, and lets the oncoming ones by before turning across their lane (2026-12-30: in
+	# one of three runs the van was hit side on in the turn, it had driven right in front of a fast one)
+	await road_clear(25.0)
+	var to_turn := await drive_until(drive_path, maxi(1, drive_path.point_count() - 27), func(): return false, 120.0, 12.0, 0.0, 2)
+	if to_turn > 0.0:
+		log_line("before P2's drive: let the oncoming ones by for %.1f s" % await road_clear(30.0, 45.0))
+	if c.parking_brake:
+		c.set_parking_brake(false)
+	var to_p2 := to_turn + await drive_until(drive_path, drive_path.point_count() - 4, func():
 		return c.global_position.distance_to(top) < 4.5, 120.0, 12.0, 0.0, 2)
 	drive_s += to_p2
 	log_line("OPENING drive up: van %.1f m from the top of the drive, %.1f m from the house, grade under the van %.0f%%" % [

@@ -240,3 +240,4 @@ Parked #12 playground observations. Avatars can overlap props, the crate and lev
 
 - 2026-12-20 PR 8 headless localhost walk, 100 ms. ENet warned about a 1444-byte unreliable packet
   above the 1392-byte limit. Both sides finished. Check packet size during network polish.
+- At the nails (l14_nails, L14_PART=leaves, once in 8 drives): two cars brush by 20 cm for a third of a second, one pulling out past one that stands behind the van. Seen Dec 30.

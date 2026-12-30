@@ -222,6 +222,9 @@ func _round_van(s: float) -> void:
 ## Its turn on the verge? One way at a time: up to BATCH of them, one behind the other, then the other side. (It was one
 ## and one, each waiting until the one before was right through: the line only grew. The user, 2026-12-30.)
 func _may_go(delta: float) -> bool:
+	if _van_leaves() and absf(car._dodge) < 0.6:      # still in its own lane: the van goes first
+		_goes = false
+		return false
 	if _goes:
 		return true
 	if _van_on_line():
@@ -247,6 +250,35 @@ func _may_go(delta: float) -> bool:
 	_turn_way = way
 	_goes = true
 	return true
+
+
+## Somebody has just sat down at the van's wheel, or it rolls: who still has the way round before him lets it get away
+## first. They pulled out across its lane as it set off after the wheel change, and hit it (2 of 3 whole runs, 2026-12-30).
+static var _no_driver_ms := -99999
+const SITS_MS := 15000
+
+func _van_leaves() -> bool:
+	var van := car.get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or Plant.on("nails_leaves"):
+		return false
+	if not is_instance_valid(van.driver):
+		_no_driver_ms = Time.get_ticks_msec()
+		return false
+	if van.linear_velocity.length() < 0.3 and Time.get_ticks_msec() - _no_driver_ms > SITS_MS:
+		return false
+	var w := Roadworks.where(car.route, van.global_position)
+	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING - along(car)
+	return absf(w.y) < 9.0 and m > -4.0 and m < 65.0
+
+
+## On the verge, about to go back into the lane, and the van drives off right there: it goes first.
+func _van_beside(s: float) -> bool:
+	var van := car.get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or s < _pts[3].x - 6.0 or s > _pts[3].x + 4.0 or Plant.on("nails_leaves") or van.linear_velocity.dot(car.route.forward(int(car.progress))) * float(way) < 0.5:
+		return false
+	var w := Roadworks.where(car.route, van.global_position)
+	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
+	return absf(w.y) < 5.0 and absf(m - s) < 15.0
 
 
 ## The van stands on the very strip they go round by: they wait well before it, so that it can pull out. A truck drove up
@@ -301,8 +333,10 @@ func _pull(delta: float) -> void:
 		_sign = 0
 	if car._looked:
 		_round_van(s)
-		var shut := car._blocked(4.0) or (car.speed > 6.0 and car._blocked(12.0))
-		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY))
+		var van := car.get_tree().get_first_node_in_group("camper") as Camper
+		var comes := maxf(0.0, -van.linear_velocity.dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
+		var shut := car._blocked(4.0) or (comes > 0.5 and car._blocked(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
+		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY)) or _van_beside(s)
 		if not shut:
 			_stood_t = 0.0
 		if shut and car.speed < 0.1:
