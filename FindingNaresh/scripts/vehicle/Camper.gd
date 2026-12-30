@@ -356,15 +356,15 @@ func _build_body() -> void:
 		g.add_child(Build.cyl(0.15, 5.60, white, Vector3(s * 1.03, 2.55, 0.05), Vector3(90, 0, 0), 14, "RoofEdge"))
 		g.add_child(Build.box(Vector3(0.04, 0.05, 5.60), black, Vector3(s * 1.18, 2.42, 0.05), Vector3.ZERO, "Gutter"))
 		# side walls, split so there is a window band you can actually see out of
-		g.add_child(Build.box(Vector3(0.10, 0.40, 5.80), black, Vector3(x, 0.94, 0), Vector3.ZERO, "Skirt"))
+		g.add_child(Build.box(Vector3(0.10, 0.40, 5.81), black, Vector3(x, 0.94, 0), Vector3.ZERO, "Skirt"))
 		g.add_child(Build.box(Vector3(0.12, 0.30, 5.80), red, Vector3(x, 1.29, 0), Vector3.ZERO, "Band"))
-		g.add_child(Build.box(Vector3(0.13, 0.05, 5.80), white, Vector3(x, 1.12, 0), Vector3.ZERO, "Pinstripe"))
+		g.add_child(Build.box(Vector3(0.13, 0.05, 5.82), white, Vector3(x, 1.12, 0), Vector3.ZERO, "Pinstripe"))
 		g.add_child(Build.box(Vector3(0.10, 0.08, 5.80), white, Vector3(x, 1.47, 0), Vector3.ZERO, "WindowSill"))
 		g.add_child(Build.box(Vector3(0.10, 0.34, 5.80), white, Vector3(x, 2.33, 0), Vector3.ZERO, "UpperWall"))
 		# window band: glass + pillars, black so the windows read as one strip
 		g.add_child(Build.box(Vector3(0.04, 0.66, 5.60), glass, Vector3(x, 1.83, 0), Vector3.ZERO, "SideGlass"))
 		for pz in [-2.84, -1.15, 0.55, 2.75]:
-			g.add_child(Build.box(Vector3(0.12, 0.70, 0.12 if pz != 2.75 else 0.30), black, Vector3(x, 1.83, pz), Vector3.ZERO, "Pillar"))
+			g.add_child(Build.box(Vector3(0.12, 0.70, 0.12 if pz != 2.75 else 0.30), black, Vector3(x, 1.83, pz - signf(pz) * 0.005), Vector3.ZERO, "Pillar"))
 		# the cab door: its seams and handle
 		for dz in [-2.62, -1.12]:
 			g.add_child(Build.box(Vector3(0.135, 0.66, 0.025), black, Vector3(x, 1.16, dz), Vector3.ZERO, "DoorSeam"))
@@ -381,10 +381,10 @@ func _build_body() -> void:
 
 	# the back: a frame round the opening, and the two doors in it (VanDoors.gd)
 	g.add_child(Build.box(Vector3(2.14, 0.16, 0.12), white, Vector3(0, 2.58, 2.90), Vector3.ZERO, "Rear"))
-	g.add_child(Build.box(Vector3(2.24, 0.14, 0.14), black, Vector3(0, 0.72, 2.90), Vector3.ZERO, "RearSkirt"))
+	g.add_child(Build.box(Vector3(2.23, 0.14, 0.14), black, Vector3(0, 0.72, 2.90), Vector3.ZERO, "RearSkirt"))
 	g.add_child(Build.box(Vector3(1.50, 0.06, 0.34), steel, Vector3(0, 0.42, 3.10), Vector3.ZERO, "RearStep"))
 	for s in [-1.0, 1.0]:
-		g.add_child(Build.box(Vector3(0.06, 0.34, 0.08), black, Vector3(s * 0.60, 0.56, 2.96), Vector3.ZERO, "StepArm"))
+		g.add_child(Build.box(Vector3(0.06, 0.34, 0.08), black, Vector3(s * 0.60, 0.565, 2.96), Vector3.ZERO, "StepArm"))
 	back_doors = preload("res://scripts/vehicle/VanDoors.gd").new()
 	_body_root.add_child(back_doors)
 	back_doors.build(self)

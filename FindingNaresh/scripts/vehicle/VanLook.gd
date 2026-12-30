@@ -19,7 +19,7 @@ static func dress(van: Node3D, g: Node3D, rack: Node3D) -> void:
 	for s: float in [-1.0, 1.0]:
 		# wide flares outside the arches, bolted on
 		for wz: float in [-1.95, 1.95]:
-			for k in 11:
+			for k in range(2 if wz < 0.0 else 0, 11):      # in front it ends above the jack's mark and its arrow
 				var ang := PI * (float(k) + 0.5) / 11.0
 				var turn := Vector3(90.0 - rad_to_deg(ang), 0, 0)
 				g.add_child(Build.box(Vector3(0.17, 0.09, 0.225), black, Vector3(s * 1.315, 0.655 + sin(ang) * 0.555, wz + cos(ang) * 0.70), turn, "Flare"))
