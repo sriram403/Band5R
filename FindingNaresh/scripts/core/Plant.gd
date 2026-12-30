@@ -41,6 +41,8 @@ extends RefCounted
 ##   no_store_outline  the jack's and the wheel brace's places do not show (l15_phone)
 ##   fast_one_full  the fast car can't come while home's side track is full (l5_traffic)
 ##   signal_blind   nobody sees the van's indicator (l6_overtake)
+##   driver_cuts    the test driver aims straight at a point ahead and so cuts every bend (l16_headon)
+##   turn_locked    an oncoming driver never makes room for the van that turns across his lane (l16_headon)
 ##   jam_stays      cars nose to nose never back out (l6_jam)
 ##   soft_view      the 3D picture is drawn at 1600x900 and blown up again (sharp)
 ##   wheel_is_pad   a racing wheel or a virtual stick counts as a gamepad (controls)
