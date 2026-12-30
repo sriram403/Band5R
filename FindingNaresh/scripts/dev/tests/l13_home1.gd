@@ -78,8 +78,9 @@ func run(t: PlayTest) -> void:
 	await pt.shot("l13_home_0_spawn")
 	pt.tap(KEY_P, 0.2)
 	await pt.wait(0.4)
-	await pt.tap(KEY_ENTER, 0.2)
-	await pt.wait(0.5)
+	for k: Key in [KEY_ENTER, KEY_LEFT, KEY_DOWN, KEY_ENTER]:      # List 15: a list of chats, each read on its own
+		await pt.tap(k, 0.2)
+		await pt.wait(0.5)
 	await pt.tap(KEY_P, 0.2)
 	await pt.wait(0.5)
 	pt.log_line("goal: '%s' / '%s'" % [st.objective_text(0), st.hint_text(0)])

@@ -46,11 +46,11 @@ func tick(delta: float, covered: bool) -> void:
 		var now := _rows(story) if story != null and story.boot != null and story.opening_mode else []
 		if not now.is_empty():
 			for r: Array in now:
-				if r[1] and _was.has(r[0]) and not _was[r[0]]:
-					_flash[r[0]] = 1.0
+				if r[1] and _was.has(_job(r)) and not _was[_job(r)]:
+					_flash[_job(r)] = 1.0
 			_was.clear()
 			for r: Array in now:
-				_was[r[0]] = r[1]
+				_was[_job(r)] = r[1]
 		rows = now
 	for k: String in _flash.keys():
 		_flash[k] -= delta
@@ -65,11 +65,39 @@ func tick(delta: float, covered: bool) -> void:
 		queue_redraw()
 
 
+## The row without what is left of it ("  3 of 5", "  from P2").
+func _job(r: Array) -> String:
+	return String(r[0]).get_slice("  ", 0)
+
+
 func _rows(story: Story) -> Array:
 	return _van_rows(story) if player.index == 0 else _house_rows(story)
 
 
 # --- P1: the van in the garage (HomeStart lays it out)
+
+## A new game's first look: P1 has one thing to do, the tarp, and nothing else is on the glass, the phone's line neither
+## (the user, List 15). Once the tarp was off the phone's line stays, whatever is pulled over the van again.
+static func only_the_tarp(story: Story, who: int) -> bool:
+	if who != 0 or not story.opening_mode or story.flags.has("phone_line") or story.opening_steps[0] > 1 or Plant.on("phone_line_early"):
+		return false
+	var home := int(story.flags.get("home_start", 0))
+	var van: Camper = story.boot.camper if story.boot != null else null
+	if home == 0 or van == null:
+		return false
+	if home == 1 or (van.attack != null and van.attack.tarped):
+		return true
+	story.flags["phone_line"] = true
+	return false
+
+
+## The first texts, and whose chat is still unopened. Later ones do not take the tick away again.
+func _phone_row(story: Story, who: int) -> Array:
+	var rows_now: Array = PhonePanel.chat_rows(story, who)
+	var from: Array = rows_now.filter(func(r: Array) -> bool: return r[3] > 0).map(func(r: Array) -> String: return r[0])
+	var done: bool = from.is_empty() or story.opening_steps[who] > 0
+	return ["Read the message on your phone" + ("" if done or from.size() == rows_now.size() else "  from " + " and ".join(from)), done, "phone"]
+
 
 func _van_rows(story: Story) -> Array:
 	var van: Camper = story.boot.camper
@@ -88,11 +116,12 @@ func _van_rows(story: Story) -> Array:
 	var tight: bool = whole or (on_hub and tyre.nuts.max() <= 0.0)
 	if _jack_stood < 0:
 		_jack_stood = 1 if tyre.jack_placed() and tyre.raised >= 1.0 else 0
-	var out := [["Read the message on your phone", story.phone_unread(0) == 0, "phone"]]
+	var out := [_phone_row(story, 0)]
 	if _jack_stood == 0:
 		out.append(["Put the jack under the van, by the missing wheel", whole or on_hub or (tyre.jack_placed() and tyre.raised >= 0.92), ""])
 	out.append(["Put the front wheel on", on_hub, ""])
 	out.append(["Screw the nuts tight" + ("  %d of 5" % (5 - off) if on_hub and not tight and off < 5 else ""), tight, ""])
+	out.append(["Hang the wheel brace on the van", _stowed(tyre.brace, van), ""])
 	out.append(["Let the van down off the jack", whole or (on_hub and tyre.raised <= 0.0), ""])
 	out.append(["Hang the jack on the van", _stowed(tyre.jack, van), ""])
 	var hose := not bool(van.get_node("VanDamage").call("leaking", 0))
@@ -126,7 +155,7 @@ func _house_rows(story: Story) -> Array:
 		return []
 	if story.phone_unread(1) > 0 and story.opening_steps[1] == 0:
 		title = "Home"
-		return [["Read the message on your phone", false, "phone"]]
+		return [_phone_row(story, 1)]
 	var house := story.boot.world.get_node_or_null("P2Home") as HouseInterior
 	if house == null:
 		return []
@@ -173,7 +202,7 @@ func _draw() -> void:
 		var r: Array = rows[k]
 		var mid := box.position.y + 24.0 + (k + 0.5) * ROW + 2.0
 		var c := Vector2(x + 7.0, mid)
-		var glow: float = _flash.get(r[0], 0.0)
+		var glow: float = _flash.get(_job(r), 0.0)
 		var ink := Color(1, 1, 1, _a * (lerpf(0.45, 1.0, glow) if r[1] else 0.95))
 		if r[1]:
 			draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-2, 5), c + Vector2(7, -6)]), ink, 2.0, true)

@@ -76,7 +76,10 @@ func run(t: PlayTest) -> void:
 
 func _keyboard(p: PlayerRig, st: Story) -> void:
 	await _tap(KEY_UP)
-	pt.check(p.phone_open and p.phone_mode == "home" and p.phone_pick == 0, "Up takes the phone out on the home page (%s, mark %d)" % [p.phone_mode, p.phone_pick])
+	# List 15: with something new it opens on the list of chats, home is behind it
+	pt.check(p.phone_open and p.phone_mode == "chats" and p.phone_contact == "P2", "Up takes the phone out on the list of chats (%s, mark %s)" % [p.phone_mode, p.phone_contact])
+	await _tap(KEY_LEFT)
+	pt.check(p.phone_mode == "home" and p.phone_pick == 0, "Left: the home page (%s, mark %d)" % [p.phone_mode, p.phone_pick])
 	pt.check(PhonePanel.unseen(st, 0) == 10 and st.phone_unread(0) == 10, "the new texts are still unread there")
 	await pt.wait(0.2)
 	await pt.shot("l10_phone_home")
@@ -89,9 +92,10 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	await _tap(KEY_ESCAPE)
 	pt.check(not p.phone_open and not pt.boot.paused, "Escape on the home page puts it away too, no pause menu")
 	await _tap(KEY_UP)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	await pt.wait(0.3)
-	pt.check(p.phone_mode == "messages" and p.phone_contact == "Naresh's mother" and st.phone_unread(0) == 0, "Enter opens the chat, now it is read (%s)" % p.phone_contact)
+	pt.check(p.phone_mode == "messages" and p.phone_contact == "Naresh's mother" and st.phone_unread(0) == 1, "Enter opens the chat, now it is read, P2's is not (%s)" % p.phone_contact)
 	await pt.shot("l10_phone_chat")
 	pt.check(_footer(0) == "[Right] Other chat · [Up / Down] Scroll · [Left] Back", "chat hints: %s" % _footer(0))
 	for i in 3:
@@ -104,7 +108,9 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 	await _tap(KEY_RIGHT)
 	pt.check(p.phone_contact == "P2", "Right shows the other chat (%s)" % p.phone_contact)
 	await _tap(KEY_BACKSPACE)
-	pt.check(p.phone_open and p.phone_mode == "home", "Backspace goes back to the home page")
+	pt.check(p.phone_open and p.phone_mode == "chats", "Backspace goes back to the list")
+	await _tap(KEY_BACKSPACE)
+	pt.check(p.phone_open and p.phone_mode == "home", "and to the home page")
 	# walking goes on with the phone up
 	var at := p.global_position
 	pt.key(KEY_S, true)
@@ -150,14 +156,18 @@ func _keyboard(p: PlayerRig, st: Story) -> void:
 func _pad(p: PlayerRig, q: PlayerRig) -> void:
 	var c := pt.camper()
 	await _pad_tap(JOY_BUTTON_DPAD_RIGHT)
-	pt.check(q.phone_open and q.phone_mode == "home" and q.phone_pick == 0, "pad: D-Right takes it out, the mark stays on the first app (%d)" % q.phone_pick)
+	pt.check(q.phone_open and q.phone_mode == "chats", "pad: D-Right takes it out on the list, there is a new text")
+	await _pad_tap(JOY_BUTTON_B)
+	pt.check(q.phone_open and q.phone_mode == "home" and q.phone_pick == 0, "pad: B: home, the mark stays on the first app (%d)" % q.phone_pick)
 	var marks := []
 	for b: JoyButton in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
 		await _pad_tap(b)
 		marks.append(q.phone_pick)
 	pt.check(marks == [1, 2, 3, 0, 3, 0], "pad: the D-pad walks the list, round and round: %s" % [marks])
 	await _pad_tap(JOY_BUTTON_A)
+	await _pad_tap(JOY_BUTTON_A)
 	pt.check(q.phone_mode == "messages" and absf(q.velocity.y) < 0.5, "pad: A opens the chat, no jump (%.1f m/s up)" % q.velocity.y)
+	await _pad_tap(JOY_BUTTON_B)
 	await _pad_tap(JOY_BUTTON_B)
 	pt.check(q.phone_open and q.phone_mode == "home" and not q.crouching, "pad: B goes back, no crouch")
 	pt.pad_button(JOY_BUTTON_B, true)

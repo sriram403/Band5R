@@ -77,6 +77,8 @@ func setup(van: Camper) -> void:
 	# the tools on the inner side of the left back door
 	_jack_clamp = VanStore.door_place(c, "jack", _take)
 	_brace_clamp = VanStore.door_place(c, "wheel_brace", _take)
+	for kind: String in ["jack", "wheel_brace"]:
+		preload("res://scripts/vehicle/StoreOutline.gd").add(c, kind)
 	_spot = Node3D.new()
 	_spot.name = "JackSpot"
 	add_child(_spot)

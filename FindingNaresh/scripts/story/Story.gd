@@ -489,12 +489,19 @@ func phone_text(who: int) -> String:
 	return "\n\n".join(lines)
 
 
+## Texts not read yet, over all chats. Each text knows it itself ("seen"); phone_seen is for saves from before that.
 func phone_unread(who: int) -> int:
-	return maxi(0, phone_threads[who].size() - int(phone_seen[who]))
+	return PhonePanel.unseen(self, who)
 
 
-func mark_phone_read(who: int) -> void:
-	phone_seen[who] = phone_threads[who].size()
+## These texts were on the screen: read. The other chats stay as they are.
+func mark_phone_read(who: int, texts: Array) -> void:
+	for m: Dictionary in (phone_threads[who] if Plant.on("phone_reads_all") else texts):
+		m["seen"] = true
+	var n := 0
+	while n < phone_threads[who].size() and phone_threads[who][n].get("seen", false):
+		n += 1
+	phone_seen[who] = n
 
 
 ## P1 drives up to the town's petrol station: a thought, so they know to stop; gone by without petrol, a doubt.
@@ -576,7 +583,7 @@ func _opening_done(who: int, step: int) -> bool:
 	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
 	if who == 0:
 		match step:
-			0: return phone_unread(0) == 0
+			0: return phone_unread(0) == 0 or _opening_done(0, 1)      # in town with a chat unopened: the story does not wait for it
 			1: return _van_near("town_fuel", 35.0)
 			2: return flags.has("town_fuel_filled") and boot.camper.fuel >= 12.0
 			3: return flags.has("opening_puncture_done") or _van_near("p2_home", 30.0)   # even if it came before the refuel; or they got round the nails
@@ -586,7 +593,7 @@ func _opening_done(who: int, step: int) -> bool:
 			7: return boot.players[0].seat != null and boot.players[1].seat != null
 	else:
 		match step:
-			0: return phone_unread(1) == 0
+			0: return phone_unread(1) == 0 or _opening_done(1, 1)
 			1: return house != null and house.drawer_open and boot.players[1].flashlight_seconds > 0.0
 			2: return house != null and house.fuel_can.litres >= P2_CAN
 			3: return boot.map_state.holder == 1
