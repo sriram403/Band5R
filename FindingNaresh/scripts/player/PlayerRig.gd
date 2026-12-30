@@ -977,6 +977,8 @@ func _scan() -> void:
 			prompt_changed.emit(t)
 		current_target = null
 		return
+	if VanAttack.look(self):         # the van under its cover: only the cover, whatever is behind it (T)
+		return
 	if held != null:
 		_scan_holding()
 		return

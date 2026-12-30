@@ -13,19 +13,15 @@ const PLOUGHED_TO := 500
 
 func _plough(lane: Route, home: Node3D) -> void:
 	var mouth := lane.point(DRIVE_AT)
-	PloughedRoad.lay(self, "PloughedLane", lane, 1, PLOUGHED_TO, [[mouth, 12.0], [TOWN_FUEL, 26.0]])
-	# the curve HomeYard.drive lays, now dark, with its edges
-	var a := HomeYard.TENT + Vector3(0, 0, -HomeYard.TENT_SIZE.z * 0.5)
-	var c := home.transform.affine_inverse() * mouth
-	var mid := Vector3(a.x, 0, lerpf(a.z, c.z, 0.62))
 	var line: Array = []
-	for k in 45:
-		var t := k / 44.0
-		var p := home.transform * a.lerp(mid, t).lerp(mid.lerp(c, t), t)
+	var gaps: Array = [[mouth, 12.0], [TOWN_FUEL, 26.0]]
+	for p in HomeYard.way_out(home.transform, mouth):
 		if Vector2(p.x - mouth.x, p.z - mouth.z).length() > Landscape.ROAD_HALF - 0.1:
 			line.append(p)
+			gaps.append([p, 5.6])            # no bank across the way out, however slantwise it comes to the lane
+	PloughedRoad.lay(self, "PloughedLane", lane, 1, PLOUGHED_TO, gaps)
 	(home.get_node("Drive") as Node3D).free()
-	PloughedRoad.lay_drive(self, "PloughedDrive", line, 14)
+	PloughedRoad.lay_drive(self, "PloughedDrive", line, 2)
 
 
 func _homestead() -> void:

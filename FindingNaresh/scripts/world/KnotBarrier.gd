@@ -35,7 +35,6 @@ static func make(t: Turning, lane_only := false) -> KnotBarrier:
 	t.road_side().add_child(b)
 	if lane_only:
 		b._lane_snow()
-		b._gate_posts()
 	else:
 		b._fences()
 		b._snow()
@@ -167,37 +166,39 @@ func _bushes(root: Node3D, pts: Array) -> void:
 
 # --- the snow
 
-const GATE := -6.0                 ## m along the lane: the middle of P1's gate (KnotGate.GATE_X)
-
-## Two posts and a bit of fence each: the van fits through, and past the cars before them it doesn't.
-func _gate_posts() -> void:
-	var white := ToonMat.make(Color(0.93, 0.93, 0.94))
-	var black := ToonMat.make(Color(0.09, 0.09, 0.10))
-	var root := Node3D.new()
-	root.name = "Gate"
-	add_child(root)
-	for e: float in [-1.0, 1.0]:
-		var p := _at(GATE + e * 3.1, -CREST - 0.6)
-		p.y = _ground(p)
-		root.add_child(Build.solid_box(Vector3(0.34, 1.7, 0.34), white, p + Vector3.UP * 0.85, Vector3.ZERO, "GatePost"))
-		root.add_child(Build.box(Vector3(0.42, 0.14, 0.42), black, p + Vector3.UP * 1.76, Vector3.ZERO, "Cap"))
-		var q := _at(GATE + e * 7.6, -CREST - 0.9)
-		q.y = _ground(q)
-		Build.join(Fence.build(root, [p, q], 77 + int(e), "Wing"))
-
+const WAY_OUT := 5.6              ## m kept free on both sides of the line the van drives out on
+const GATE := -6.0                 ## m along the lane: the middle of P1's way out (KnotGate.GATE_X)
 
 func _lane_snow() -> void:
 	snow = Node3D.new()
 	snow.name = "Snow"
 	add_child(snow)
-	# opposite the gate in one go, from past the side road the cars come out of; on the gate's side up to its posts
-	for e: Array in [[1.0, -13.0, 36.0], [-1.0, GATE - 40.0, GATE - 5.5], [-1.0, GATE + 5.5, 36.0]]:
-		var line := PackedVector3Array()
-		var x := float(e[1])
-		while x <= float(e[2]):
-			line.append(_at(x, float(e[0]) * CREST))
-			x += 2.0
-		_bank(line, float(e[0]) + x * 0.1, true, float(e[0]))
+	# opposite the way out in one go, from past the side road the cars come out of
+	var line := PackedVector3Array()
+	var x := -13.0
+	while x <= 36.0:
+		line.append(_at(x, CREST))
+		x += 2.0
+	_bank(line, 1.0 + x * 0.1, true, 1.0)
+	# on P1's side nothing at all where the van drives out: no posts, no bank (the user, List 14: it had to go through the snow)
+	var out: Array[Vector3] = []
+	var lane := turning.road
+	if _at(GATE, 0.0).distance_to(LevelBuilder.HOMESTEAD) < 90.0:
+		out = HomeYard.way_out(HomeYard.home_at(lane), lane.point(turning.i + int(GATE / Route.SAMPLE_SPACING)))
+	var part := PackedVector3Array()
+	x = GATE - 40.0
+	while x <= 38.0:
+		var p := _at(x, -CREST)
+		var free := absf(x - GATE) < 5.5 or x > 36.0
+		for q in out:
+			free = free or Vector2(p.x - q.x, p.z - q.z).length() < WAY_OUT
+		if not free:
+			part.append(p)
+		elif not part.is_empty():
+			if part.size() > 4:
+				_bank(part, -1.0 + x * 0.1, true, -1.0)
+			part = PackedVector3Array()
+		x += 2.0
 
 
 func _snow() -> void:

@@ -8,8 +8,8 @@ extends Node
 ##   engine failing (power down 40%, coughing) after 30 s, a puncture after
 ##   60 s. Nothing is permanent: once nothing has been near for a few seconds
 ##   it all stops (a flat tyre stays flat).
-## - The tarp, rolled up on the back: stop, engine off, and hold E at either
-##   back corner (or the roll) for 4 s; the lights go off with it and the van
+## - The tarp, on a roller along the roof (VanTarp): stop, engine off, and hold T
+##   at the red crank at the rear pillar for 4 s; the lights go off with it and the van
 ##   becomes a lump under canvas that they do not notice. The pulling is
 ##   kept, so one player can start it and the other finish. You can sit
 ##   inside a tarped van and hide; only the door mirrors poke out past the
@@ -67,9 +67,10 @@ var _cough_t := 3.0
 var _pull_idle := 0.0
 var _horn: NoiseLoop
 var _tarp: Node3D
-var _roll: Node3D
+var _roll: VanTarp
+var _crank: Area3D
+var snow := 0.0                  ## 0..1 lying on it
 var _cloth: Array[ShaderMaterial] = []
-var _nose: Array[Area3D] = []     ## the front corners, to be held only while it lies over the van
 
 
 func _init(v: Camper) -> void:
@@ -194,6 +195,9 @@ func tick(delta: float, speed: float, throttle: float) -> void:
 		leak_left -= delta
 		if leak_left <= 0.0:
 			van.fuel_leak = 0.0
+	if tarped and tarp_work <= 0.0 and snow < 1.0:
+		snow = minf(1.0, snow + delta / 240.0)
+		_cloth[0].set_shader_parameter("snow", snow)
 	# the pulling is kept when you let go: the other player can finish it
 
 
@@ -289,50 +293,110 @@ func tarp_progress() -> float:
 	return clampf(tarp_work / (TARP_OFF_S if tarped else TARP_ON_S), 0.0, 1.0)
 
 
-## a hold that was going when the net finished does nothing more until it is
-## let go: kept holding, it pulled the net straight back off (2026-11-10)
+## a hold that was going when it finished does nothing more until the key is let go: kept holding, it pulled the
+## cover straight back off (2026-11-10)
 var _last_pull := {}
-var _hold_start := {}
-var _done_f := -1
+var _spent := {}                 ## players who still hold the key from the time it finished
 
 
 func _pull(p: PlayerRig, dt: float) -> void:
-	var f := Engine.get_physics_frames()
-	if f - int(_last_pull.get(p, -100)) > 2:
-		_hold_start[p] = f
-	_last_pull[p] = f
-	if int(_hold_start[p]) <= _done_f and not Plant.on("hold_through"):
+	if not p.dev.held("tarp"):
+		_spent.erase(p)
+	if _spent.has(p) and not Plant.on("hold_through"):
 		return
+	_last_pull[p] = Engine.get_physics_frames()
 	if tarp_blocked() != "":
 		return
-	# pulling a big sheet of canvas is not quiet
+	# winding a big sheet of canvas is not quiet
 	if fmod(tarp_work, 1.5) < dt:
 		Hearing.emit(van.global_position, Hearing.DOOR, "tarp")
-		Sfx.play3d("hit_soft", p.global_position + Vector3.UP, -8.0)
-	_show_pull.call_deferred()
+		Sfx.play3d("hit_soft", van.global_transform * Vector3(0, 2.6, 0), -8.0)
 	tarp_work += dt / Engine.time_scale if Plant.on("hold_frames") else dt   # plant: a hold timed in frames
+	_roll.turn(dt)
+	_show_pull.call_deferred()
 	if tarp_work >= (TARP_OFF_S if tarped else TARP_ON_S):
-		tarp_work = 0.0
-		_done_f = f
+		for q in _last_pull:
+			if Engine.get_physics_frames() - int(_last_pull[q]) < 30:
+				_spent[q] = true
 		set_tarp(not tarped)
-		p.say("The van is a dark lump under the old shade net now. Get in and keep still and quiet: from inside you can see out through the weave." if tarped else "The cover is off and rolled up on the back.", 6.0)
+		snow = 0.0
+		Sfx.play3d("hit_metal", _roll.crank_at(), -10.0)
+		p.say("The van is a dark lump under its cover now. Nothing sees in, and from inside you can see out through the weave." if tarped else "The cover is up on its roller.", 5.0)
 
 
-## How far it lies over the van while it is pulled: its front edge slides back over the roof, or comes forward.
+## How far down it hangs while it is wound: from the roof to the ground, or back up.
 func _show_pull() -> void:
 	var k := smoothstep(0.0, 1.0, tarp_progress())
+	var up := k if tarped else 1.0 - k
 	_tarp.visible = tarped or tarp_work > 0.0
-	_roll.visible = not _tarp.visible
+	_roll.show_cloth(1.0 - up)
+	if tarped and k > 0.12 and snow > 0.3:
+		snow = 0.0
+		_roll.dump_snow()
 	for m in _cloth:
-		m.set_shader_parameter("pull", k if tarped else 1.0 - k)
+		m.set_shader_parameter("pull", up)
+		m.set_shader_parameter("snow", snow)
+
+
+## Looking at the van under its cover there is only the cover, whatever lies behind it and whatever is in the hands;
+## with it rolled up, the crank. True: this look is dealt with (PlayerRig._scan asks first).
+static func look(p: PlayerRig) -> bool:
+	if p.seat != null or p.inside != null:
+		return false
+	var v: Camper = null
+	if p.ray.is_colliding():
+		var n := p.ray.get_collider() as Node
+		var crank := n != null and n.name == "TarpCrank"
+		while n != null and not n is Camper:
+			n = n.get_parent()
+		v = n as Camper
+		if v != null and (v.attack == null or not (v.attack.tarped or crank)):
+			v = null
+		if v != null and not crank and v.attack.hiding():
+			var door := p._find_interactable(p.ray.get_collider())
+			if door != null and Doors.is_seat(door):
+				v = null                 # something is after them: in under the cover
+	var a: VanAttack = v.attack if v != null else null
+	if not p.dev.held("tarp"):
+		for c in p.get_tree().get_nodes_in_group("camper"):
+			if c is Camper and (c as Camper).attack != null:
+				(c as Camper).attack._spent.erase(p)
+	if a == null:
+		return false
+	var text := a.tarp_blocked()
+	if text == "":
+		text = "[%s]  %s" % [p.dev.glyph("tarp"), a.tarp_words()]
+	if p.held != null:
+		text += "     [%s]  Put down" % p.dev.glyph("drop")
+	if text != p.prompt_text:
+		p.prompt_text = text
+		p.prompt_changed.emit(text)
+	p.current_target = a._crank
+	if p.held != null and p.dev.just_pressed("drop"):
+		p.drop_held()
+	elif p.dev.held("tarp"):
+		a._pull(p, p.get_physics_process_delta_time() * p.slow())
+	return true
+
+
+func tarp_words() -> String:
+	var pct := "" if tarp_work <= 0.0 else "  (%d%%)" % roundi(tarp_progress() * 100.0)
+	return ("Hold to wind the tarp off" if tarped else "Hold to wind the tarp over the van") + pct
+
+
+## Something is after the van: then the doors work under the cover, to hide in it.
+func hiding() -> bool:
+	if _interested or interest_t > 0.0 or attacked_t > 0.0:
+		return true
+	for c in van.get_tree().get_nodes_in_group("creature"):
+		if c is Node3D and (c as Node3D).is_visible_in_tree() and (c as Node3D).global_position.distance_to(van.global_position) < 150.0:
+			return true
+	return false
 
 
 func set_tarp(on: bool) -> void:
 	tarped = on
-	for a in _nose:
-		a.collision_layer = 4 if on else 0
-	_tarp.visible = on
-	_roll.visible = not on
+	snow = 1.0 if on else 0.0        # it has lain there; wound on by hand it starts clean (_pull)
 	tarp_work = 0.0
 	_show_pull()
 	if on:
@@ -370,11 +434,8 @@ func _build_tarp() -> void:
 	if not Plant.on("one_layer_net"):
 		net_out.shader = load("res://shaders/van_cover.gdshader")
 	_cloth = [net_out, net_in]
-	var rolled := ToonMat.make(Color(0.40, 0.41, 0.44))
-	# rolled up on the back, above the spare wheel (clear of its handle)
-	_roll = Build.cyl(0.13, 1.5, rolled, Vector3(0, 2.80, 3.02), Vector3(0, 0, 90), 10, "TarpRoll")
-	for x in [-0.45, 0.45]:              # two straps round it (its axle is its own Y)
-		_roll.add_child(Build.cyl(0.136, 0.06, ToonMat.make(Color(0.12, 0.12, 0.14)), Vector3(0, x, 0), Vector3.ZERO, 10, "RollStrap"))
+	_roll = VanTarp.new()
+	_roll.name = "TarpRoll"
 	van._body_root.add_child(_roll)
 	# over the van: the whole van, down to just above the wheels' middle
 	_tarp = Node3D.new()
@@ -385,25 +446,11 @@ func _build_tarp() -> void:
 	var shape: ArrayMesh = preload("res://scripts/vehicle/VanCover.gd").mesh()
 	_tarp.add_child(Build.node(shape, net_out, Transform3D.IDENTITY, "Sheet"))
 	_tarp.add_child(Build.node(shape, net_in, Transform3D.IDENTITY, "SheetIn"))
-	# handles: the roll up top, and both back corners at waist height (clear
-	# of the fuel filler, the rack and the spare wheel)
-	for spec in [[Vector3(1.6, 0.5, 0.5), Vector3(0, 2.75, 3.75), "TarpHandle"],
-			[Vector3(0.6, 1.8, 0.8), Vector3(-1.3, 1.3, 2.85), "TarpCornerL"],
-			[Vector3(0.6, 1.8, 0.8), Vector3(1.3, 1.3, 2.85), "TarpCornerR"],
-			[Vector3(0.8, 1.3, 0.9), Vector3(-1.2, 1.15, -3.95), "TarpNoseL"], [Vector3(0.8, 1.3, 0.9), Vector3(1.2, 1.15, -3.95), "TarpNoseR"]]:
-		var area := Build.interact_area(spec[0], spec[1], "", func(_p): pass, spec[2])
-		area.set_meta("tag_name", "the tarp")
-		area.set_meta("prompt_fn", func(p) -> String:
-			if p.held is FuelCan:        # petrol in hand: the filler beside it is what they came for
-				return ""
-			var pct := "" if tarp_work <= 0.0 else "  (%d%%)" % roundi(tarp_progress() * 100.0)
-			if tarped:
-				return "Hold to pull the tarp off" + pct
-			return ("Hold to pull the tarp over the van" + pct) if tarp_blocked() == "" else "")
-		area.set_meta("blocked_fn", func() -> String:
-			return tarp_blocked())
-		area.set_meta("hold_fn", func(p, dt: float): _pull(p, dt))
-		van._body_root.add_child(area)
-		if String(spec[2]).begins_with("TarpNose"):
-			area.collision_layer = 0
-			_nose.append(area)
+	_crank = Build.interact_area(Vector3(0.55, 1.1, 0.75), VanTarp.CRANK + Vector3(0.06, 0.05, 0), "", func(_p): pass, "TarpCrank")
+	_crank.set_meta("tag_name", "the tarp")
+	_crank.set_meta("act", "tarp")
+	_crank.set_meta("prompt_fn", func(_p) -> String: return tarp_words())
+	_crank.set_meta("blocked_fn", func() -> String: return tarp_blocked())
+	_crank.set_meta("hold_fn", func(p, dt: float): _pull(p, dt))
+	van._body_root.add_child(_crank)
+	_show_pull()
