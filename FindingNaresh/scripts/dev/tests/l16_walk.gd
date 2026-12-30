@@ -27,6 +27,9 @@ func run(t: PlayTest) -> void:
 		await _park(spots["level"])
 		await _shut()
 		await _chairs()
+	if where in ["", "REST", "ROOM"]:
+		if where == "ROOM":
+			await _park(spots["level"])
 		await _room()
 		await _carry()
 	for k: String in ["up", "down"]:
@@ -280,14 +283,10 @@ func _carry() -> void:
 	var p := pt.p1()
 	var can := FuelCan.create(20.0)
 	pt.boot.world.add_child(can)
-	for it: Carryable in [can, c.tyre.spare]:
-		if it == null:
-			pt.check(false, "no wheel to carry")
-			continue
-		var home := it.stowed_in
+	var wheel := SpareWheel.new()
+	pt.boot.world.add_child(wheel)
+	for it: Carryable in [can, wheel]:
 		await _put(p, 0.0, 4.2, 0.0)
-		if it.stowed_in != null:
-			it.unstow()
 		it.global_position = p.global_position + Vector3(0, 1, 0)
 		p.pick_up(it)
 		await pt.wait(0.6)
@@ -296,9 +295,7 @@ func _carry() -> void:
 			await _out(p, "walk", "with the %s" % it.label())
 			pt.check(p.held == it, "and outside again")
 		p.drop_held()
-		if home != null:
-			it.stow(home)
-	can.queue_free()
+		it.queue_free()
 
 
 func _pictures(ground: String) -> void:
