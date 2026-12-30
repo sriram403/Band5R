@@ -39,6 +39,7 @@ func _put(i: int, side: float, yaw := 0.0) -> void:
 	van.angular_velocity = Vector3.ZERO
 	van.snap_visuals()
 	van.engine_on = true
+	van.gearbox.manual = false       # once it stood there in neutral
 	van.fuel = 40.0
 
 
@@ -69,6 +70,10 @@ func _road() -> void:
 	var head_on := 0
 	for r in rounds:
 		van.set_parking_brake(true)
+		for e in tr.entries:             # put down right before a fast one it was hit from behind
+			var c: TrafficCar = e["car"]
+			if c.route == lane and c.direction == 1 and c.progress > 150 and c.progress < 232:
+				c.put_away(tr.turnings["home"], 60.0)
 		_put(225, -2.0)
 		await pt.wait(0.4)
 		await pt.road_clear(20.0)
@@ -116,7 +121,7 @@ func _watch_behind() -> void:
 		await pt.wait(0.25)
 		for k: TrafficCar in TrafficCar._all:
 			var m := k._along_to(van) if k.visible and k.active and k.route == lane and k.direction == 1 else -1.0
-			if m > 0.0 and m < 60.0 and k.speed > 8.0:
+			if m > 0.0 and m < 60.0 and k.speed > 8.0 and k._pos.distance_to(van.global_position) < 65.0:
 				pt.log_line("  behind, %.0f m: %.1f m/s, lead %s for %.1f s, notice %.1f, over %d; van %.1f m to his left, nose %.2f right" % [m, k.speed,
 					k._lead.name if is_instance_valid(k._lead) else "nobody", k._lead_t, k._notice, k._over, k._side_of(van), (-van.global_basis.z).dot(k._heading.cross(Vector3.UP))])
 

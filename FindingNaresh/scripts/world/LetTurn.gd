@@ -9,7 +9,7 @@ extends RefCounted
 
 const AFTER := [0.8, 1.5, 2.5, 3.5, 4.5]    ## s nose to nose until he backs off, by Mind
 const ROOM := 13.0               ## m he leaves for it to turn
-const GIVES := 8.0               ## s he waits for it to go before he looks for a way past
+const GIVES := 20.0              ## s he waits for it to go before he looks for a way past: squeezing by he scraped it
 const ACROSS := 0.17             ## how far its nose points to the right of the road, without an indicator
 
 
