@@ -7,6 +7,7 @@ NEXT: the talk about moving to UE5 (nothing built for it), then their play and c
 The user plays it from join13/Play.bat. What was built and tested: "List 15" in notes/CHANGE_LEDGER.md; their words: notes/polish/06_list_15.md.
 Whole run (opening_full): last three, 17.31 to 17.39: the nails came in all three, two clean to the end. One could not turn into P2's drive (3 failures): an oncoming car and the van stood nose to nose at the turn.
 FIRST OPEN: the cars at the nails can lock up for good after the van has left (TownCar2 at 17 m waited for the Lorry, both ways stood behind it, run of 17.31). In every whole run the test van drives near the middle of the road at samples 263 to 297 and is hit head-on: test driver or road, not looked at. l15_doors fails 1 or 2 limits when several games run at once.
+OPEN FIRST (List 16): the queue at the nails can block the turning into P2's drive for 2 minutes and more (1 of 3 whole drives; ledger).
 Open: wheel_clutch "third slipped a lot" (dies now; test or model?); l10_phone's passenger-lock part presses the old key; frame rate, online and the real wheel not tested. `VanSignal.MORE` stays off (nobody asked for it). P2 learns the tyre change (proposal first); the cave, the mountain road, P2's house further up wait for their word.
 NEXT: their play, their changes; then the next section when they say so.
 
