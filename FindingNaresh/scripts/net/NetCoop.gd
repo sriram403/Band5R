@@ -25,12 +25,14 @@ extends Node
 
 const PORT := 24565
 const SNAP_HZ := 30.0
+const WORLD_SEED := 20261230         ## both games build the same world from it (Boot)
 const INTERP_S := 0.10
 const LOG_DIR := "user://net"
 
 var boot: Boot
 var is_host := false
 var join_ip := "127.0.0.1"
+var port := PORT
 var lag_ms := 0.0                    ## round trip added on purpose
 var jitter_ms := 0.0
 var test_mode := false
@@ -60,6 +62,7 @@ var rtt_ms := -1.0
 var _ping_t := 0.0
 
 # what both games list the same way (built once, sorted by path)
+var mirror: NetMirror = null          ## the real world (null on the small test map): everything in it that changes
 var bodies: Array = []               ## loose RigidBody3D items
 var works: Array = []                ## Workable (the shutter)
 var wheels: Array = []               ## the van's VehicleWheel3D
@@ -227,8 +230,10 @@ func _ready() -> void:
 				join_ip = parts[1]
 		elif a.begins_with("--lag="):
 			lag_ms = float(a.substr(6))
-		elif a == "--nettest":
+		elif a == "--nettest" or a == "--netopen":
 			test_mode = true
+		elif a.begins_with("--netport="):
+			port = int(a.substr(10))      # several test pairs side by side
 		elif a == "--netcapture":
 			capture = true
 		elif a.begins_with("--vanmode="):
@@ -241,6 +246,14 @@ func _ready() -> void:
 	if not test_mode and not boot.free_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the mouse is yours until you click into this window
 	_list_things()
+	if boot.gym == "":
+		bodies.clear()                # the mirror has them, and all the rest
+		works.clear()
+		mirror = NetMirror.new()
+		mirror.setup(self)
+		add_child(mirror)
+		if is_host:
+			randomize()               # built alike; what happens in it is new each time
 	_setup_devices()
 	_setup_view()
 	_build_label()
@@ -273,6 +286,9 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(func(): _on_peer_connected(1))
 	multiplayer.connection_failed.connect(func():
 		_note("connection failed")
+		if test_mode and mirror != null:              # both games load at once: the host may be the slower one
+			multiplayer.multiplayer_peer = _make_peer()
+			return
 		failed = true
 		boot._refresh_overlay())
 	if use_steam:
@@ -287,7 +303,12 @@ func _ready() -> void:
 			_open_failed("another game on this PC is already hosting" if is_host else "could not open the connection")
 			return
 		multiplayer.multiplayer_peer = peer
-	if test_mode:
+	if test_mode and mirror != null:
+		if not is_host:
+			script_node = load("res://scripts/net/NetHands.gd").new()
+			script_node.set("net", self)
+			add_child(script_node)
+	elif test_mode:
 		script_node = load("res://scripts/net/NetScript.gd").new()
 		script_node.name = "NetScript"
 		script_node.set("net", self)
@@ -295,7 +316,10 @@ func _ready() -> void:
 	if use_steam:
 		_note("%s through Steam" % ("hosting" if is_host else "joining lobby %d" % _steam_target))
 	else:
-		_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, PORT, int(lag_ms)])
+		_note("%s, port %d, fake round trip %d ms" % ["hosting" if is_host else "joining " + join_ip, port, int(lag_ms)])
+	if test_mode and mirror != null:
+		boot._in_game()
+		only_my_view()
 	if not test_mode:
 		in_lobby = true                 # the scripted test plays straight away
 		boot.enter_lobby()
@@ -377,7 +401,7 @@ func _exit_tree() -> void:
 ## THE SEAM (see the header): the one place that picks the connection. Swap ENet for a Steam peer here.
 func _make_peer() -> MultiplayerPeer:
 	var p := ENetMultiplayerPeer.new()
-	var err := p.create_server(PORT, 1) if is_host else p.create_client(join_ip, PORT)
+	var err := p.create_server(port, 1) if is_host else p.create_client(join_ip, port)
 	if err != OK:
 		push_error("[net] ENet %s failed: %s" % ["server" if is_host else "client", error_string(err)])
 		return null
@@ -385,10 +409,14 @@ func _make_peer() -> MultiplayerPeer:
 
 
 func _on_peer_connected(id: int) -> void:
+	if connected and other == id:
+		return                        # the guest hears of it twice
 	other = id
 	connected = true
 	lobby_note = ""
 	_note("connected to peer %d" % id)
+	if not is_host and mirror != null:
+		send(&"rx_event", ["world", mirror.marks()])
 	if not is_host and local_dev != null:
 		send(&"rx_event", ["p2_controls", local_dev.kind])   # the host writes Player 2's hints with these buttons
 	boot._refresh_overlay()
@@ -554,7 +582,7 @@ func _setup_devices() -> void:
 	if is_host:
 		_reset_remote()
 		# the host plays Player 1 with what the menu chose (or the test script)
-		var h: InputDevice = ScriptInput.new() if test_mode else make_local_device()
+		var h: InputDevice = ScriptInput.new() if test_mode and mirror == null else InputDevice.keyboard() if test_mode else make_local_device()
 		boot.devices[0] = h
 		boot.players[0].dev = h
 		local_dev = boot.devices[0]
@@ -564,6 +592,8 @@ func _setup_devices() -> void:
 		boot.devices[1] = d
 		boot.players[1].dev = d
 		boot.devices[0].active = false
+		if test_mode and mirror != null:
+			d.kind = InputDevice.Kind.KBM          # the test's guest plays with a keyboard, as most do
 		boot.kbm_owner = 1
 		local_dev = d
 	if boot.has_method("_attach_wheel"):
@@ -571,6 +601,13 @@ func _setup_devices() -> void:
 	_p2_seat = boot.players[1].seat
 	for i in boot.huds.size():
 		boot.huds[i]._who.text = "P%d  %s" % [i + 1, "online, this PC" if i == me else "online, the other PC"]
+
+
+## Only this PC's player is on this screen.
+func only_my_view() -> void:
+	for i in boot.views.size():
+		boot.views[i].visible = i == me
+		boot.viewports[i].audio_listener_enable_3d = i == me
 
 
 func _setup_view() -> void:
@@ -689,8 +726,25 @@ func rx_event(what: String, data: Variant) -> void:
 		remote.shown_kind = int(data)
 		_note("Player 2 plays with %s" % ("keyboard + mouse" if remote.shown_kind == InputDevice.Kind.KBM else "a controller"))
 		return
+	if what == "world" and is_host and mirror != null:
+		mirror.guest_ready(int(data[0]), data[1])
+		return
+	if what == "answer":
+		answers.append(data)
+		return
 	if script_node != null and script_node.has_method("on_event"):
 		script_node.on_event(what, data)
+
+
+## What the mirror has to say: every word of it arrives, in order.
+@rpc("authority", "call_remote", "reliable")
+func rx_news(what: String, data: Array) -> void:
+	_bytes_in += var_to_bytes(data).size()
+	if mirror != null and not is_host:
+		mirror.hear(what, data)
+
+
+var answers: Array = []              ## test only: what the guest's hands reported (NetHands)
 
 
 # --- the loop -----------------------------------------------------------------------
@@ -700,6 +754,8 @@ func _physics_process(delta: float) -> void:
 	if not connected:
 		return
 	if is_host:
+		if mirror != null:
+			mirror.host_tick()
 		_snap_acc += delta
 		if _snap_acc >= 1.0 / SNAP_HZ - 0.0001:
 			_snap_acc = fmod(_snap_acc, 1.0 / SNAP_HZ)
@@ -804,7 +860,8 @@ func _build_snap() -> Dictionary:
 	_snap_seq += 1
 	var ps := []
 	for p in boot.players:
-		ps.append([p.global_position, p.yaw, p.pitch, p._seat_yaw, p.eye_height, p.seat_role, p.prompt_text, p.flashlight.visible])
+		ps.append([p.global_position, p.yaw, p.pitch, p._seat_yaw, p.eye_height, p.seat_role, p.prompt_text, p.flashlight.visible,
+			mirror.id_of(p.seat) if mirror != null else -1])
 	var c := boot.camper
 	var wx := []
 	for w in wheels:
@@ -821,7 +878,8 @@ func _build_snap() -> Dictionary:
 	var a := [remote.applied_q, p2.global_position, p2.velocity, p2._plan_vel, p2._shove, p2.crouching, p2.eye_height, walking]
 	return {"t": sim_now(), "q": _snap_seq, "p": ps, "c": c.global_transform, "kmh": c.linear_velocity.length() * 3.6,
 		"eng": c.engine_on, "cw": wx, "b": bx, "w": wk, "e": host_epoch, "ph": phase, "a": a, "v": _van_snap_part(),
-		"cab": [c.indicator, c.gearbox.manual, c.gearbox.gear, c.gearbox.hand_by == p2]}
+		"cab": [c.indicator, c.gearbox.manual, c.gearbox.gear, c.gearbox.hand_by == p2],
+		"mv": mirror.moves() if mirror != null else {}, "cam": p2.cam.global_position if p2.cam != null else p2.global_position}
 
 
 ## Called from RemoteInput.poll at the start of each physics tick, before the players move.
@@ -853,7 +911,8 @@ func host_extra_step() -> bool:
 
 func _p2_walking(p2: PlayerRig) -> bool:
 	return p2.seat == null and p2.knocked_t <= 0.0 and p2.taken_hold <= 0.0 and not p2.swimming \
-		and p2.ladder == null and not p2.journal_open and not p2.map_open and not p2.plan_open
+		and p2.ladder == null and p2.inside == null and p2.climb == null and p2.crane == null and p2.bench == null and not p2.in_box \
+		and not p2.journal_open and not p2.map_open and not p2.plan_open
 
 
 ## The host moved Player 2's view itself (a teleport, a seat): joiner packets from before it are ignored.
@@ -1004,6 +1063,9 @@ func _apply_snaps() -> void:
 		var w: Workable = works[i]
 		w.amount = lerpf(float(sa["w"][i]), float(sb["w"][i]), k)
 		w._moved()
+	_cam_at = (sa.get("cam", Vector3.ZERO) as Vector3).lerp(sb.get("cam", Vector3.ZERO), k)
+	if mirror != null:
+		mirror.draw_moves(sa["mv"], sb["mv"], k)
 	for i in 2:
 		var p: PlayerRig = boot.players[i]
 		var pa: Array = sa["p"][i]
@@ -1011,7 +1073,7 @@ func _apply_snaps() -> void:
 		# my own seat follows the NEWEST snapshot (my body is predicted on foot, not drawn from the past)
 		var role: String = pb[5] if i != me else String(_snaps[-1][1]["p"][i][5])
 		if role != _role_was[i]:
-			_set_seat(p, role)
+			_set_seat(p, role, int((pb if i != me else _snaps[-1][1]["p"][i] as Array)[8]))
 			_role_was[i] = role
 		if i == me and predicting and p.seat == null:
 			pass                            # placed by the prediction (_predict_tick); the camera blends it
@@ -1023,7 +1085,7 @@ func _apply_snaps() -> void:
 		if not (i == me and predicting and p.seat == null):
 			p.eye_height = lerpf(float(pa[4]), float(pb[4]), k)
 			p.crouching = p.eye_height < PlayerRig.STAND_HEIGHT - 0.3
-			if p.seat == null:
+			if p.seat == null and mirror == null:
 				p._pose_avatar(1.0)
 		p.flashlight.visible = bool(pb[7])
 		p.beam.visible = bool(pb[7])
@@ -1032,7 +1094,7 @@ func _apply_snaps() -> void:
 			p.prompt_changed.emit(p.prompt_text)
 
 
-func _set_seat(p: PlayerRig, role: String) -> void:
+func _set_seat(p: PlayerRig, role: String, seat_id := -1) -> void:
 	# seated, the body's capsule is off (as PlayerRig.enter_seat does): inside the van it would fight a live van
 	(p.get_node("Collider") as CollisionShape3D).disabled = role != ""
 	if role == "":
@@ -1041,8 +1103,8 @@ func _set_seat(p: PlayerRig, role: String) -> void:
 		p.seat_role = ""
 		p._set_seated_pose(false)
 	else:
-		p.seat = boot.camper.seat_nodes[role]
-		p.vehicle = boot.camper
+		p.seat = boot.camper.seat_nodes.get(role, mirror.node(seat_id) if mirror != null else null)      # a chair, too
+		p.vehicle = boot.camper if boot.camper.seat_nodes.has(role) else null
 		p.seat_role = role
 		p._set_seated_pose(true)
 
@@ -1062,7 +1124,8 @@ func _place_camera() -> void:
 			sx = p.seat.get_global_transform_interpolated()
 		xf = sx * Transform3D(Basis.from_euler(Vector3(my_pitch, my_seat_yaw, 0)), Vector3(0, PlayerRig.SEATED_EYE, 0))
 	else:
-		xf = Transform3D(Basis.from_euler(Vector3(my_pitch, my_yaw, 0)), p2_body_view() + Vector3(0, p.eye_height, 0))
+		var by_host := mirror != null and not predicting      # in the back of the van, thrown, on a ladder: the host has the eyes
+		xf = Transform3D(Basis.from_euler(Vector3(my_pitch, my_yaw, 0)), _cam_at if by_host else p2_body_view() + Vector3(0, p.eye_height, 0))
 	p.cam.global_transform = xf
 	p.cam.fov = p.base_fov
 
@@ -1073,6 +1136,9 @@ func p2_body_view() -> Vector3:
 	if predicting and boot.players[1].seat == null:
 		return _p2_prev.lerp(_p2_cur, Engine.get_physics_interpolation_fraction()) + _p2_off
 	return boot.players[1].global_position
+
+
+var _cam_at := Vector3.ZERO           ## Player 2's eyes as the host has them
 
 
 # --- joiner: Player 2's own body, predicted -----------------------------------------------

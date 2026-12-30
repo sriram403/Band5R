@@ -8,10 +8,10 @@ export APPDATA="$MPG_DATA"
 export LOCALAPPDATA="$MPG_DATA/local"
 # Create the window on a private Windows desktop before Godot starts. No focus hand-back.
 case " $* " in
-*" --headless "*" --playtest"*)     # no picture, but the same private desktop: deaf to the PC's pads, and the log says so
+*" --headless "*" --playtest"* | *" --headless "*" --netopen"*)     # no picture, but the same private desktop: deaf to the PC's pads, and the log says so
     exec python "$MPG/tools/test_desktop.py" "$MPG/tools/godot/Godot_v4.7.1-stable_win64_console.exe" --path "$MPG/FindingNaresh" "$@" --nodraw ;;
 *" --headless "*) ;;
-*" --gym"* | *" --playtest"* | *" --nettest "* | *" --shot "* | *" --write-movie "*)
+*" --gym"* | *" --playtest"* | *" --nettest "* | *" --netopen"* | *" --shot "* | *" --write-movie "*)
     exec python "$MPG/tools/test_desktop.py" "$MPG/tools/godot/Godot_v4.7.1-stable_win64_console.exe" --path "$MPG/FindingNaresh" "$@" ;;
 esac
 exec "$MPG/tools/godot/Godot_v4.7.1-stable_win64_console.exe" --path "$MPG/FindingNaresh" "$@"

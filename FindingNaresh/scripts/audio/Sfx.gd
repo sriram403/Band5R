@@ -59,7 +59,11 @@ static func _pick(key: String) -> AudioStream:
 
 ## Positional one-shot, heard by whoever is near.
 ## `pitch` < 1 slows it down (a player covered in sludge moves in slow motion).
+static var heard := Callable()      ## online: the host passes each sound on (net/NetMirror.gd)
+
 static func play3d(key: String, at: Vector3, volume_db := 0.0, pitch_wobble := 0.08, pitch := 1.0) -> void:
+	if heard.is_valid():
+		heard.call([key, at, volume_db, pitch_wobble, pitch])
 	if muted:
 		return
 	var s := _pick(key)
