@@ -183,6 +183,7 @@ var reply: HornReply             ## what it does about the van's horn, for a few
 var _heard_ms := -1
 var _long := 0.0                 ## s its horn still sounds in one long blast
 var scold: HitStop               ## the van hit it: its driver pulls over and gets out
+var blind_to: PlayerRig           ## has not seen this one, on foot at the station's road (StationRoad)
 var nails: NailStop              ## parks at the road works' nails, or drove over them
 var scare := 0.0                 ## s it still stands on its brakes: something ran across (RoadScare)
 var _fence_at := INF             ## sample of something solid in its way (FenceEye)
@@ -940,7 +941,7 @@ func _drive_lane(delta: float) -> void:
 	if _looked:
 		if _pass.is_empty():
 			_look(left_m)
-			mood = DriverMood.wanted(self, left_m) if not is_stuck() and not told() and _aside_t <= 0.0 else null      # no games with whoever helps it
+			mood = DriverMood.wanted(self, left_m) if (blind_to == null or _lead != blind_to) and not is_stuck() and not told() and _aside_t <= 0.0 else null      # no games with whoever helps it
 		else:
 			waiting = _pass_blocked()
 			slowing = true
@@ -981,6 +982,8 @@ func _drive_lane(delta: float) -> void:
 			to_end = maxf(to_end, 4.0)
 	to_end = minf(to_end, minf(FenceEye.top(self), NailStop.top(self)))
 	to_end = minf(to_end, _let_go_first(delta))
+	if traffic != null and traffic.foot != null:
+		to_end = minf(to_end, traffic.foot.top(self))
 	if creep:
 		target = minf(target, 4.0)
 	if hurry and speed > 10.5:
@@ -1067,11 +1070,12 @@ func _follow(delta: float) -> float:
 	var g := _lead_gap
 	# before the driver has even seen them: stepping out right in front of one hits just the same
 	if g < 0.4 and speed > 2.5 and _lead is PlayerRig:
-		(_lead as PlayerRig).knock(_heading * speed * 0.9 + Vector3.UP * 2.5, self)
+		if blind_to == null or not traffic.foot.hit(self, _lead as PlayerRig):
+			(_lead as PlayerRig).knock(_heading * speed * 0.9 + Vector3.UP * 2.5, self)
 		honk()
 		_touch_t = 3.0
 		Spite.did(self, "knock")
-	if _lead_t < REACT:
+	if _lead_t < REACT or (blind_to != null and _lead == blind_to):
 		return minf(top, speed + 0.01)
 	var need := 0.0
 	var want := top

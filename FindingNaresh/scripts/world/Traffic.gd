@@ -20,6 +20,7 @@ var jams: Array[JunctionJam] = []  ## all that stand on the road; `jam` is the o
 var events: KnotEvents           ## where and when junctions jam (not in the traffic yard)
 var through: ThroughTraffic      ## on over the windmill junction, once that is open
 var station := Vector3.INF
+var foot: StationRoad            ## people on foot at the station's road
 var visiting := false            ## the van stands at the station: fast ones come past, nobody turns off beside it
 var last_out := 0.0              ## s since a car last came out beside it
 var called: TrafficCar           ## the one about to come past as the van pulls off
@@ -72,6 +73,8 @@ static func build(world: Node3D, network: RoadNetwork, table: Array, b = null) -
 			car.set_temper(temper)           # after the mind: it sets the pace
 			world.add_child(car)
 			t.entries.append({"car": car, "n": n, "k": k, "ends": car.ends, "first": a, "last": z})
+	if b != null and t.turnings.has("home"):
+		t.foot = StationRoad.make(t)
 	JunctionJam.open(t)
 	if t.jam != null and b != null and b.TURNINGS.has("fields"):
 		t.events = KnotEvents.make(t)
@@ -239,6 +242,7 @@ const REACH_M := 660.0           ## m, the farthest it looks for a place
 const STANDING_GAP := 9.0        ## s between two cars each way past somebody who stands
 const ONCOMING_GAP := 8.0        ## s between two oncoming ones while you drive
 const CALM := 1.2                ## times longer while the van stands at the station (5 until 2026-12-24: the user wants to have to take care there)
+const STATION_GAP := 5.0         ## s between two cars each way while somebody walks about at the station (the user, 2026-12-30: busy)
 const BEHIND_TRUCK := 7.0        ## m of air between a truck and the car hidden behind it
 
 ## Now and then a fast one comes while the driver looks the other way (the user's trick): looking left it
@@ -351,7 +355,8 @@ func _feed(van: Camper) -> void:
 		var driving := absf(v) > 4.0
 		var want := TrafficCar.Temper.NORMAL
 		var side := -d                # which way along the lane from here it starts
-		var gap := ONCOMING_GAP if driving else STANDING_GAP
+		var station_busy := not driving and foot != null and foot.busy() and absi(at - foot.at) < 60
+		var gap := ONCOMING_GAP if driving else STATION_GAP if station_busy else STANDING_GAP
 		if driving and signf(v) == float(d):
 			# somebody ahead to catch up with; with enough of those, a fast one from behind
 			gap = 4.0
@@ -364,7 +369,7 @@ func _feed(van: Camper) -> void:
 		else:
 			# by the station more of them come through really fast (the user, 2026-12-24)
 			var dice := randf()
-			want = TrafficCar.Temper.SLOW if dice < (0.1 if visiting else 0.22) else TrafficCar.Temper.FAST if dice < (0.7 if visiting else 0.38) else TrafficCar.Temper.NORMAL
+			want = TrafficCar.Temper.SLOW if dice < (0.1 if visiting or station_busy else 0.22) else TrafficCar.Temper.FAST if dice < (0.7 if visiting or station_busy else 0.38) else TrafficCar.Temper.NORMAL
 		var car := _spare(want, lane, people, eyes)
 		var ok := false
 		if car != null:
@@ -373,7 +378,7 @@ func _feed(van: Camper) -> void:
 				ok = _from_track(car, at, d)
 		if ok and side == -d and car.temper == TrafficCar.Temper.SLOW and car.spur == TrafficCar.Spur.NONE:
 			_tuck_in(car, lane, people, eyes)
-		_due[key] = _clock + (gap * randf_range(0.6, 1.4) * (CALM if visiting else 1.0) / maxf(density, 0.2) if ok else 1.0)
+		_due[key] = _clock + (gap * randf_range(0.6, 1.4) * (CALM if visiting and not station_busy else 1.0) / maxf(density, 0.2) if ok else 1.0)
 
 
 func _ahead(at: int, d: int) -> int:

@@ -34,7 +34,7 @@ const CANOPY_Y := 4.2            ## m clear under the canopy
 
 const TAPE_AT := Vector3(3.35, 1.095, -9.42)   ## on its mat on the counter
 
-const STONE := Color(0.90, 0.90, 0.88)     ## broken kerb: pale on the dark forecourt
+const STONE := Color(0.66, 0.66, 0.67)     ## rough stones: paler than the dark forecourt, darker than the snow on them
 const TRIED := Vector3(2.62, 1.42, FRONT)  ## somebody threw one before: a hole, cracks all round it
 
 const TAP := 3.0                 ## m/s, for a rock: slower than this only knocks
@@ -167,9 +167,12 @@ func _forecourt() -> void:
 	_pump(Vector3(-3.0, 0.16, mid_z + 0.05), -1.0, "2")
 	_pump(Vector3(3.05, 0.16, mid_z), -1.0, "3")
 	_pump(Vector3(5.3, 0.16, mid_z - 0.04), 1.0, "4")
+	_pump_paper(Vector3(-3.0, 0.93, mid_z + 0.05), 3.0)
+	_pump_paper(Vector3(3.05, 0.93, mid_z), -4.0)
 
 
-## A dead pump: its nozzle lifts and clicks, and nothing comes.
+## A pump frozen and broken, to be seen: its pipe burst behind it, ice down the front, a dead display with a crack,
+## the hose stiff as a rod, the nozzle in a lump of ice.
 func _pump(at: Vector3, face: float, number: String) -> void:
 	var p := Node3D.new()
 	p.name = "Pump" + number
@@ -182,17 +185,30 @@ func _pump(at: Vector3, face: float, number: String) -> void:
 	p.add_child(Build.box(Vector3(0.80, 0.10, 0.50), _snow(), Vector3(0.02, 1.92, 0), Vector3.ZERO, "PumpSnow"))
 	for s in [-1.0, 1.0]:
 		p.add_child(Build.box(Vector3(0.52, 0.30, 0.03), _black(), Vector3(-0.06, 1.24, 0.255 * s), Vector3.ZERO, "Dial"))
+		p.add_child(Build.box(Vector3(0.46, 0.012, 0.01), _steel(), Vector3(-0.06, 1.25, 0.273 * s), Vector3(0, 0, 24.0 * s), "DialCrack"))
+		p.add_child(Build.box(Vector3(0.20, 0.010, 0.01), _steel(), Vector3(0.04, 1.20, 0.273 * s), Vector3(0, 0, -48.0 * s), "DialCrack"))
+		# ice run down from the head over the dial's rim
+		for i in 7:
+			var long: float = [0.16, 0.30, 0.12, 0.22, 0.38, 0.14, 0.26][(i + int(number)) % 7]
+			p.add_child(Build.cone(0.028, long, _ice(), Vector3(-0.36 + i * 0.12, 1.56 - long * 0.5, 0.285 * s), Vector3(180, 0, 0), 6, "Icicle"))
 		_text(p, number, Vector3(0, 1.72, 0.29 * s), 0.0 if s > 0.0 else 180.0, 0.26, Color(0.93, 0.93, 0.94))
 	# holster and nozzle on the right end; the hose loops from the head
 	p.add_child(Build.box(Vector3(0.08, 0.34, 0.20), _black(), Vector3(0.43, 0.98, 0), Vector3.ZERO, "Holster"))
-	var pts := [Vector3(0.44, 1.62, 0.12), Vector3(0.62, 1.30, 0.16), Vector3(0.66, 0.80, 0.18), Vector3(0.60, 0.42, 0.17),
-		Vector3(0.53, 0.52, 0.12), Vector3(0.50, 0.86, 0.06)]
+	# frozen stiff: it stands out from the pump instead of hanging
+	var pts := [Vector3(0.44, 1.62, 0.12), Vector3(0.78, 1.46, 0.20), Vector3(0.98, 0.98, 0.24), Vector3(0.80, 0.62, 0.20),
+		Vector3(0.50, 0.86, 0.06)]
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]
 		var c: Vector3 = pts[i + 1]
 		var y := (c - a).normalized()
 		var x := y.cross(Vector3.BACK).normalized()
 		p.add_child(Build.node(_tube(0.02, a.distance_to(c) + 0.02), _black(), Transform3D(Basis(x, y, x.cross(y)), (a + c) * 0.5), "Hose"))
+		if i < 3:                    # ice along it, icicles under it
+			p.add_child(Build.node(_tube(0.034, a.distance_to(c) * 0.55), _ice(), Transform3D(Basis(x, y, x.cross(y)), (a + c) * 0.5), "HoseIce"))
+			for k in 2:
+				var h := 0.13 + 0.06 * ((i + k) % 3)
+				p.add_child(Build.cone(0.016, h, _ice(), a.lerp(c, 0.3 + 0.4 * k) + Vector3(0, -h * 0.5, 0), Vector3(180, 0, 0), 6, "Icicle"))
+	_burst(p)
 	var hand := Node3D.new()
 	hand.name = "Nozzle" + number
 	hand.transform = p.transform * Transform3D(Basis(), Vector3(0.50, 1.0, 0))
@@ -200,8 +216,13 @@ func _pump(at: Vector3, face: float, number: String) -> void:
 	hand.add_child(Build.box(Vector3(0.05, 0.22, 0.05), _steel(), Vector3(0, 0, 0), Vector3(0, 0, -8), "Grip"))
 	hand.add_child(Build.box(Vector3(0.05, 0.05, 0.16), _steel(), Vector3(0, 0.11, 0.03), Vector3.ZERO, "Head"))
 	hand.add_child(Build.cyl(0.014, 0.2, _steel(), Vector3(-0.05, 0.05, 0.0), Vector3(0, 0, 40), 8, "Pipe"))
-	var area := Build.interact_area(Vector3(1.05, 1.5, 0.75), Vector3(0.05, 1.0, 0), "Pump %s" % number, func(_p): pass, "PumpArea" + number)
-	area.set_meta("callback", func(_p): _try_pump(hand))
+	# the nozzle sits in a lump of ice that holds it to the pump
+	for e in [[Vector3(0.49, 0.94, 0.0), Vector3(0.10, 0.16, 0.13)], [Vector3(0.47, 1.10, 0.05), Vector3(0.08, 0.09, 0.09)], [Vector3(0.50, 0.78, 0.02), Vector3(0.055, 0.12, 0.07)]]:
+		p.add_child(Build.sphere(1.0, _ice(), e[0], e[1], "NozzleIce"))
+	var loose := Build.cone(0.022, 0.26, _ice(), Vector3(0, -0.28, 0.02), Vector3(180, 0, 0), 6, "LooseIcicle")
+	hand.add_child(loose)
+	var area := Build.interact_area(Vector3(1.25, 1.7, 0.95), Vector3(0.10, 0.95, 0), "Take the nozzle", func(_p): pass, "PumpArea" + number)
+	area.set_meta("callback", func(who): _try_pump(hand, who))
 	p.add_child(area)
 
 
@@ -215,25 +236,93 @@ static func _tube(r: float, h: float) -> CylinderMesh:
 	return m
 
 
-func _try_pump(hand: Node3D) -> void:
+static func _ice() -> Material:
+	return ToonMat.make(Color(0.80, 0.86, 0.91), 0.0, 0.25)
+
+
+## The supply pipe comes out of the island beside the pump: split open, the water stands frozen as it shot out.
+func _burst(p: Node3D) -> void:
+	var at := Vector3(-0.62, 0, 0.12)
+	p.add_child(Build.cyl(0.055, 0.46, _steel(), at + Vector3(0, 0.23, 0), Vector3.ZERO, 12, "PipeLow"))
+	p.add_child(Build.cyl(0.055, 0.34, _steel(), at + Vector3(0.03, 0.86, 0), Vector3(0, 0, -9), 12, "PipeHigh"))
+	p.add_child(Build.cyl(0.055, 0.26, _steel(), at + Vector3(0.14, 1.04, 0), Vector3(0, 0, 90), 12, "PipeIn"))
+	for i in 6:                      # the metal bent open round the split
+		var a := TAU * i / 6.0
+		p.add_child(Build.box(Vector3(0.045, 0.15, 0.010), _steel(), at + Vector3(sin(a) * 0.075, 0.51, cos(a) * 0.075), Vector3(28.0 * cos(a), rad_to_deg(a), 0), "Torn"))
+	p.add_child(Build.sphere(1.0, _ice(), at + Vector3(0, 0.58, 0.03), Vector3(0.12, 0.17, 0.12), "BurstIce"))
+	for e in [[-0.10, 0.10, 0.50, -30.0], [-0.02, 0.17, 0.58, 0.0], [0.08, 0.13, 0.44, 24.0], [-0.15, 0.02, 0.38, -48.0]]:
+		var h: float = e[2]
+		p.add_child(Build.cone(0.045, h, _ice(), at + Vector3(float(e[0]), 0.60 - h * 0.5, float(e[1])), Vector3(180, 0, float(e[3]) * 0.3), 7, "BurstIcicle"))
+	p.add_child(Build.sphere(1.0, _ice(), at + Vector3(-0.02, 0.01, 0.10), Vector3(0.34, 0.07, 0.36), "IceFloor"))
+
+
+const TRIES := ["Frozen on. It won't come off.", "The pipe's burst. There's nothing in there.", "Pump's dead. Maybe there's a can in the shop."]
+
+## It answers every time: the nozzle rattles in its ice and stays on; the second pull breaks the icicle off it.
+func _try_pump(hand: Node3D, who = null) -> void:
 	if hand.has_meta("busy"):
 		return
 	hand.set_meta("busy", true)
+	var n := int(hand.get_meta("tries", 0))
+	hand.set_meta("tries", n + 1)
 	var home := hand.position
 	var at := hand.global_position
-	Sfx.play3d("latch", at, -4.0)
+	Sfx.play3d("hit_metal", at, 0.0)
 	var tw := create_tween()
-	tw.tween_property(hand, "position", home + Vector3(0, 0.26, 0), 0.22).set_trans(Tween.TRANS_SINE)
-	for k in 2:                      # two pulls on the trigger: click, click, nothing
-		tw.tween_interval(0.22)
-		tw.tween_callback(func(): Sfx.play3d("click", at, -4.0))
-		tw.tween_property(hand, "rotation:x", 0.16, 0.05)
-		tw.tween_property(hand, "rotation:x", 0.0, 0.10)
-	tw.tween_interval(0.3)
-	tw.tween_property(hand, "position", home, 0.25).set_trans(Tween.TRANS_SINE)
+	for k in 5:
+		tw.tween_property(hand, "position", home + Vector3(0.012 if k % 2 == 0 else -0.008, 0.012, 0), 0.05)
+		tw.parallel().tween_property(hand, "rotation:z", 0.07 if k % 2 == 0 else -0.07, 0.05)
+	tw.tween_callback(func(): Sfx.play3d("crack", at, -10.0))
+	tw.tween_property(hand, "position", home, 0.06)
+	tw.parallel().tween_property(hand, "rotation:z", 0.0, 0.06)
+	_crumbs(at, 7)
+	var loose := hand.get_node_or_null("LooseIcicle") as Node3D
+	if n >= 1 and loose != null:
+		tw.tween_property(loose, "position:y", loose.position.y - 0.62, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			Sfx.play3d("glass", at + Vector3.DOWN * 0.8, -10.0, 0.05, 1.5)
+			_crumbs(at + Vector3.DOWN * 0.75, 12)
+			loose.queue_free())
 	tw.tween_callback(func():
-		Sfx.play3d("latch", at, -8.0)
-		hand.remove_meta("busy"))
+		hand.remove_meta("busy")
+		if is_instance_valid(who) and who is PlayerRig:
+			who.think(TRIES[mini(n, TRIES.size() - 1)], 3.5))
+
+
+## Bits of ice off the pump.
+func _crumbs(at: Vector3, n: int) -> void:
+	var f := CPUParticles3D.new()
+	f.one_shot = true
+	f.amount = n
+	f.lifetime = 0.7
+	f.explosiveness = 0.9
+	f.direction = Vector3.UP
+	f.spread = 70.0
+	f.initial_velocity_min = 0.4
+	f.initial_velocity_max = 1.3
+	f.gravity = Vector3(0, -9.8, 0)
+	var m := BoxMesh.new()
+	m.size = Vector3(0.022, 0.016, 0.02)
+	f.mesh = m
+	f.material_override = _ice()
+	_live.add_child(f)
+	f.global_position = at
+	f.emitting = true
+	f.finished.connect(f.queue_free)
+
+
+## The owner's paper, taped to the pumps nearest the drive: the same words as on the shop's door.
+func _pump_paper(at: Vector3, tilt: float) -> void:
+	for s in [-1.0, 1.0]:
+		var on := Node3D.new()
+		on.name = "PumpPaper"
+		on.position = at + Vector3(0, 0, 0.262 * s)
+		on.rotation_degrees = Vector3(0, 0.0 if s > 0.0 else 180.0, tilt * s)
+		add_child(on)
+		on.add_child(Build.box(Vector3(0.62, 0.58, 0.006), ToonMat.make(Color(0.96, 0.96, 0.94), 0.0), Vector3.ZERO, Vector3.ZERO, "Paper"))
+		for x in [-0.25, 0.25]:
+			on.add_child(Build.box(Vector3(0.12, 0.045, 0.004), _black(), Vector3(x, 0.275, 0.005), Vector3(0, 0, 38.0 * signf(-x)), "PaperTape"))
+		_text(on, "Pipes frozen.\nPump's done.\nGone to my\nsister's.", Vector3(0, 0, 0.007), 0.0, 0.098)
 
 
 ## The price sign by the road, square to the traffic: digits gone, one on the ground.
@@ -348,7 +437,7 @@ func _build_door() -> void:
 	leaf.add_child(Build.box(Vector3(0.22, 0.05, 0.05), _steel(), Vector3(0.40, 0.32, -0.06), Vector3.ZERO, "Bolt"))
 	# the owner's note, taped on not quite straight
 	leaf.add_child(Build.box(Vector3(0.46, 0.56, 0.006), ToonMat.make(Color(0.94, 0.94, 0.92), 0.0), Vector3(-0.06, 0.42, 0.040), Vector3(0, 0, 3), "Paper"))
-	var note := Build.label3d("CLOSED\n\nPipes frozen,\npumps too.\nGone to my\nsister's.\n- Mani", Vector3(-0.06, 0.42, 0.046), Vector3(0, 0, 3), 0.062, Color(0.12, 0.12, 0.16))
+	var note := Build.label3d("CLOSED\n\nPipes frozen.\nPump's done.\nGone to my\nsister's.\n- Mani", Vector3(-0.06, 0.42, 0.046), Vector3(0, 0, 3), 0.062, Color(0.12, 0.12, 0.16))
 	note.outline_size = 0
 	leaf.add_child(note)
 	_door_area = Build.interact_area(Vector3(DOOR_W, DOOR_H, 0.34), Vector3(DOOR_L + DOOR_W * 0.5, DOOR_H * 0.5, FRONT), "Shop door", func(p): _try_door(p), "ShopDoor")
@@ -535,8 +624,9 @@ func _items(b) -> void:
 	b.world.add_child(brakes)
 	brakes.position = transform * BRAKES_AT
 	brakes.rotation.y = rotation.y + 0.14
-	# pieces of the broken kerb: three in front of the cracked pane, one inside under its hole, the rest by the bed
-	var spots := [[2.75, -4.55, 1.3], [3.65, -5.35, 1.1], [1.6, -5.2, 1.2], [6.9, -4.7, 1.15], [-6.6, -5.1, 1.1], [3.05, -7.75, 1.2]]
+	# pieces of the broken kerb: three in front of the cracked pane, one inside under its hole, the rest by the bed and beside the shop
+	var spots := [[2.75, -4.55, 1.3], [3.65, -5.35, 1.1], [1.6, -5.2, 1.2], [6.9, -4.7, 1.15], [-6.6, -5.1, 1.1], [3.05, -7.75, 1.2],
+		[5.75, -5.7, 1.25], [6.3, -6.6, 1.05], [5.55, -7.3, 1.35], [-6.9, -6.0, 1.2]]
 	for i in spots.size():
 		var at: Vector3 = transform * Vector3(float(spots[i][0]), 0, float(spots[i][1]))
 		at.y = b._h(at.x, at.z)
