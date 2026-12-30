@@ -709,6 +709,7 @@ func _walk(delta: float) -> void:
 		elif back != null:
 			back.jump_in(self)            # up and in, no button (List 14, 27)
 			if inside != null:
+				inside.walk(self, delta)  # this tick already: no standstill in a run
 				return
 		var lp := _legup_partner() if not net_predict else null
 		if lp != null:
