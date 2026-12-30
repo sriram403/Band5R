@@ -372,6 +372,12 @@ func _count() -> void:
 		_seen[Vector2i(6, 0)] = e
 
 
+## The hatch stands a hand's width from the truck and backs out along it: there he only takes care not to touch.
+func _squeeze(c: Car, box_there: Array, near: float) -> float:
+	var t := box_of(truck())
+	return 0.03 if c == hatch() and (box_there[0] as Vector2).distance_to(t[0]) < 0.2 else near
+
+
 ## Nothing to work out here.
 func _think() -> void:
 	pass

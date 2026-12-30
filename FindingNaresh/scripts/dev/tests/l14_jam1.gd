@@ -100,7 +100,8 @@ func _part_a() -> void:
 	await pt.shot("l14_jam1_2_truck")
 	await _before(k)
 	await _sign(false)
-	pt.check(k.order == JunctionJam.NONE and "3 on" in j.told and k.sent == h, "waved on he can't and shows who: '%s'" % CarBubble.read(k))
+	# before the truck stands the white car's nose, so the sign may be read by him: either one says why he can't
+	pt.check(k.order == JunctionJam.NONE and h.order == JunctionJam.NONE and ("3 on" in j.told or "1 on" in j.told), "waved on nobody can, and they say why: %s" % [j.told])
 	pt.check(await pt.until(func() -> bool: return "2 again" in j.told, 25.0), "the black car: '%s'" % CarBubble.read(e))
 	await pt.wait(5.5)
 	await _before(h)
