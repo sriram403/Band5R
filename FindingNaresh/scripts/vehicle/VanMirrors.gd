@@ -53,9 +53,9 @@ func build(c: Camper) -> void:
 		return
 	var dark := ToonMat.make(Color(0.16, 0.16, 0.18), 0.01)
 	# left: from the roof's corner, over the oncoming cars
-	var l := Vector3(-1.08, 2.28, -3.50)
-	_glass("MirrorL", l, Vector2(0.30, 0.22), Vector2i(248, 182), Vector3(-1.40, 1.95, -2.55), -9.0, -4.0, 27.0)
-	_arm(l, Vector2(0.30, 0.22), Vector3(-1.13, 2.60, -2.84), [Vector3(-1.17, 2.62, -3.20), Vector3(-1.10, 2.48, -3.54)],
+	var l := Vector3(-1.06, 2.28, -3.50)
+	_glass("MirrorL", l, Vector2(0.29, 0.22), Vector2i(240, 182), Vector3(-1.40, 1.95, -2.55), -9.0, -4.0, 26.0)
+	_arm(l, Vector2(0.29, 0.22), Vector3(-1.13, 2.60, -2.84), [Vector3(-1.17, 2.62, -3.20), Vector3(-1.10, 2.48, -3.54)],
 		Basis(Vector3.BACK, deg_to_rad(-15.0)) * Basis(Vector3.RIGHT, deg_to_rad(-70.0)), dark)
 	# right: out in front on the wing
 	var r := Vector3(0.925, 1.93, -4.05)

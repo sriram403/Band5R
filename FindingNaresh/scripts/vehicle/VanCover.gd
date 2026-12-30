@@ -78,9 +78,13 @@ static func mesh() -> ArrayMesh:
 		var p: Vector2 = e[0]
 		var o: Vector2 = e[1]
 		var s: float = float(e[2]) / total * TAU
-		var high := minf(top_at(p.y - o.y * 0.05), SHOULDER) + 0.02      # its edge lies on the top's
 		var pocket := _pocket(p.x, p.y)
-		high = lerpf(high, maxf(high, pocket.y), pocket.x)
+		var high := 0.0                    # its edge lies on the top's; where that is steep, a little over it, or the seam gapes
+		for near: float in [-0.05, 0.0, 0.05]:
+			var z := clampf(p.y - o.y * 0.05 + near, FRONT, BACK)
+			var at := _pocket(p.x, z)
+			var y := minf(top_at(z), SHOULDER) + 0.02
+			high = maxf(high, lerpf(y, maxf(y, at.y), at.x))
 		# whole numbers of folds, so the two ends meet
 		var fold := 0.5 + 0.5 * sin(s * 23.0 + 1.4 * sin(s * 5.0))
 		var fine := 0.5 + 0.5 * sin(s * 51.0 + 2.0 * sin(s * 3.0))
