@@ -184,6 +184,7 @@ var _heard_ms := -1
 var _long := 0.0                 ## s its horn still sounds in one long blast
 var scold: HitStop               ## the van hit it: its driver pulls over and gets out
 var nails: NailStop              ## parks at the road works' nails, or drove over them
+var scare := 0.0                 ## s it still stands on its brakes: something ran across (RoadScare)
 var _fence_at := INF             ## sample of something solid in its way (FenceEye)
 var _fence_what := ""
 var _fence_n := randi() % 3
@@ -988,6 +989,11 @@ func _drive_lane(delta: float) -> void:
 		target = to_end
 		if speed > target:
 			rate = maxf(rate, 5.0)
+	if scare > 0.0:
+		scare -= delta
+		waiting = true
+		target = 0.0
+		rate = HARD_BRAKE
 	speed = move_toward(speed, target, rate * delta)
 	_held_up(delta)
 	var step := minf(speed * delta, maxf(left_m, 0.0))
@@ -2020,7 +2026,7 @@ func _know_stuck(delta: float) -> void:
 ## (the user, 2026-12-24: "I can guide the truck to clear the road").
 func wave_prompt(p: PlayerRig) -> String:
 	if p.seat != null or not active or not visible or speed > 1.5 or wreck != Wreck.NONE or spur == Spur.AWAY \
-			or (nails != null and nails.wheel) or to_local(p.global_position).z > body_half:
+			or (nails != null and nails.wheel and nails.plan != NailStop.Plan.ROUND) or to_local(p.global_position).z > body_half:
 		return ""
 	return "Hold and move the right stick: signal" if p.dev.kind == InputDevice.Kind.PAD and not (p.dev is RemoteInput) else "Hold and move the mouse: signal"
 
@@ -2030,6 +2036,8 @@ func wave_prompt(p: PlayerRig) -> String:
 func wave(on: bool) -> bool:
 	if Spite.flees(self):
 		return false                 # he sees no sign
+	if nails != null and nails.wheel:
+		return _answer_wave(nails.wave(on))
 	if _turn >= 0.0 and _plan_kind == Plan.ASIDE and on:
 		_aside_t = 1.0
 		_end_plan()                  # on from where it is, still to that side
