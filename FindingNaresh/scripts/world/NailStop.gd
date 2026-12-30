@@ -281,6 +281,16 @@ func _van_beside(s: float) -> bool:
 	return absf(w.y) < 5.0 and absf(m - s) < 15.0
 
 
+## The van comes at it, within `m` metres. Only the van counts, and only near: this look grows with the van's speed, and
+## anything in it stopped the car. While the van drove on to P2's, far away, the wreck, a parked car or the queue opposite
+## was enough: "waits at -50 m for []" for minutes (2026-12-30).
+func _van_ahead(m: float) -> bool:
+	m = snappedf(m, 3.0)
+	if Plant.on("nails_van_far"):
+		return car._blocked(m)
+	return car._hits(car._probe_pose(m), Vector3(car._probe_width(), 1.1, m), false).any(func(n: Node3D) -> bool: return n is Camper)
+
+
 ## The van stands on the very strip they go round by: they wait well before it, so that it can pull out. A truck drove up
 ## to its nose and the two stood there (2026-12-30, opening_full).
 func _van_on_line() -> bool:
@@ -335,7 +345,7 @@ func _pull(delta: float) -> void:
 		_round_van(s)
 		var van := car.get_tree().get_first_node_in_group("camper") as Camper
 		var comes := maxf(0.0, -van.linear_velocity.dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
-		var shut := car._blocked(4.0) or (comes > 0.5 and car._blocked(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
+		var shut := car._blocked(4.0) or (comes > 0.5 and _van_ahead(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
 		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY)) or _van_beside(s)
 		if not shut:
 			_stood_t = 0.0

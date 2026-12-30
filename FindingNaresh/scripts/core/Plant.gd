@@ -34,6 +34,8 @@ extends RefCounted
 ##   noise_far     hums nobody can hear are worked out again (mast_fps)
 ##   noise_bursts  every hum fills its whole buffer at once again (mast_fps)
 ##   far_detail_off  every far-off board and rail is drawn again (mast_fps, far_detail)
+##   nails_lorry    the Lorry comes up through the nails and shuts both ways (l14_nails, L14_PART=long)
+##   nails_van_far  cars at the nails stop for anything while the van drives, however far off (the same)
 ##   late_detail_off  the van, the people and the jams throw a shadow for every knob again (l14_fps)
 ##   far_join_off   far places are drawn piece by piece again (far_join)
 ##   phone_line_early  the phone line stands beside the tarp at the very start (l15_phone)
