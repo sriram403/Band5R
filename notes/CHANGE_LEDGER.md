@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## List 17, 2026-12-31 (notes/polish/08_list_17.md)
+- Mirrors where a real van has them (`VanMirrors`): a tall one on two rods at each front door's pillar, the rear one in the middle. To see all three without turning the head the driver's eye sits 0.40 m behind the seat's own, the picture reaches 47 degrees to each side and is turned up to 14.5 degrees to the right (`seat_view`; the climb in and out eases into it, `SeatClimb.led`). The post in the front of the door windows is gone: it stood before the glass. Cover: two pockets at the doors.
+- Nav screen on a real arm (`Camper._update_nav_screen`): post on the dash, arm, joint behind the screen; 1.1 s from one seat to the other, a click at the end. Turned to the passenger the driver sees its back. The first place is turned to the driver now, not half to the passenger.
+- Thoughts go as soon as they are no longer true (`PlayerRig.think(..., while_true)`); the "turn back for fuel" one is gone; "get some fuel here" only with under 12 L, near the station, and no petrol in a can at hand or by the van.
+- Expectations changed, l16_mirrors: smallest sizes (the far mirror is 2.4 m away, as in a real van); looking aside only that side's mirror has to stay in the picture (the rear one left the driver's nose); no mirror before the road from 14 m on, not 8 (a real left mirror covers a little of the other lane close by).
+- `tools/t.py`: a run of one or two tests has a seventh place; long lists had kept it waiting for 8 minutes.
+- Could break: everything aimed at from the driver's seat (dash buttons, gear lever), getting in and out, `NetCoop` (same view, online not tested).
+
 ## Faster work, 2026-12-31 (the user: "change the test to minimize the dev time, do that for everything"; "remove all the old one")
 - One test command, `tools/t.py`: side by side, undrawn, six places shared by all copies, waits while the user plays, stops at the first script error, tries a failure twice, makes a new copy that is ready to test (28 s). Replaces `run_test.sh`, the lanes, the hand-made queue and `runner_check.py`. The viewer window and `spectator.ps1` are gone.
 - `PlayTest.gd` split: 3300 lines every test needs, 28000 lines of older scenarios in `PlayTestWorld.gd`, read only when one of those, a set or the live game is asked for. No scenario changed.

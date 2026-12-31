@@ -400,7 +400,7 @@ func _over(j: KnotPuzzle) -> void:
 			story.flags["knot_" + j.turning.key] = true
 	for p in _players():
 		if p.seat == null and j.moved > 0 and p.global_position.distance_to(j.spot(0.0, 0.0)) < 60.0:
-			p.think("The road's free. Back to the van.", 4.0)
+			p.think("The road's free. Back to the van.", 4.0, "", func() -> bool: return p.seat == null)
 
 
 # --- what the players think
@@ -419,7 +419,10 @@ func _once(p: PlayerRig, key: String, text: String, secs := 4.0, glyph := "") ->
 	_st.said[id] = true
 	if key.begins_with("stuck"):
 		_st.stuck[p] = text
-	p.think(text, secs, glyph)
+	var on_foot := p.seat == null
+	var hands := p.hand_free()
+	var j := now
+	p.think(text, secs, glyph, func() -> bool: return j.on and j.moved == 0 and (p.seat == null) == on_foot and (key != "how full" or p.hand_free() == hands))
 
 
 ## A jam that has to be solved: thought of as soon as it can be made out in the player's own view, at the wheel, beside
@@ -436,12 +439,14 @@ func _in_sight() -> void:
 			if st.said.has(id) or not _makes_out(p, j):
 				continue
 			st.said[id] = true
+			var seat := p.seat
+			var still := func() -> bool: return j.on and j.moved == 0 and p.seat == seat
 			if p.seat == null:
-				p.think("That's a big jam... maybe I should go and clear it.", 4.0)
+				p.think("That's a big jam... maybe I should go and clear it.", 4.0, "", still)
 			elif p.vehicle is Camper and p.vehicle.driver == p:
-				p.think("That's a big jam... maybe I should park at the side and clear it.", 4.0)
+				p.think("That's a big jam... maybe I should park at the side and clear it.", 4.0, "", still)
 			else:
-				p.think("That's a big jam... maybe we should park at the side and clear it.", 4.0)
+				p.think("That's a big jam... maybe we should park at the side and clear it.", 4.0, "", still)
 
 
 const CrownSight := preload("res://scripts/world/CrownSight.gd")

@@ -1,10 +1,10 @@
 extends RefCounted
-## List 16, 2: all three mirrors in the driver's picture, in every split, size and field of view, nothing before them, and
+## List 16, 2 and List 17, 1 (door mirrors on the doors, the rear one in the middle): all three mirrors in the driver's picture, in every split, size and field of view, nothing before them, and
 ## what they show. GYM=traffic_yard. Fails with the old ones: ARGS="--method-fixture=old_mirrors".
 
 const NAMES := ["left", "right", "rear-view"]
 const EDGE := 0.02                ## of the picture stays free round every glass
-const LEAST := [Vector2(60, 50), Vector2(60, 46), Vector2(100, 28)]      ## px, on the smallest window
+const LEAST := [Vector2(50, 90), Vector2(36, 60), Vector2(80, 26)]      ## px, on the smallest window; the far one is 2.4 m away, as in a real van
 const CAR_PX := 14.0              ## a car 10 m behind is at least this wide on the screen
 const TURN := 25.0                ## deg the driver looks aside
 
@@ -124,7 +124,7 @@ func _cases() -> void:
 							pt.check(real.x >= least.x and real.y >= least.y, "%s: the %s mirror is %dx%d px" % [where, NAMES[k], real.x, real.y])
 					pt.log_line("MIRROR %s, looks %+d: %s, view %.0f deg high" % [where, turn, ", ".join(says), p.cam.fov])
 					if turn != 0.0:
-						pt.check(seen[2] and seen[0 if turn > 0.0 else 1], "%s, looks 25 degrees %s: the rear-view and that side's mirror stay in the picture" % [where, "left" if turn > 0.0 else "right"])
+						pt.check(seen[0 if turn > 0.0 else 1], "%s, looks 25 degrees %s: that side's mirror stays in the picture" % [where, "left" if turn > 0.0 else "right"])
 					else:
 						_road(where)
 					if add == 0.0 or (turn == 0.0 and px.x == 2560):
@@ -133,10 +133,10 @@ func _cases() -> void:
 	b.settings.fov_add = 0.0
 
 
-## The road ahead, both lanes and a car's height over them, behind no glass.
+## The road ahead from 14 m on (nearer, a real door mirror does cover some of the other lane), both lanes and a car's height over them, behind no glass.
 func _road(where: String) -> void:
 	var hidden := []
-	for z: float in [8.0, 12.0, 20.0, 35.0, 60.0]:
+	for z: float in [14.0, 20.0, 35.0, 60.0]:
 		for x: float in [-6.0, -4.4, -2.2, 0.0, 1.8]:
 			for y: float in [0.3, 1.6]:
 				var q := p.cam.unproject_position(c._body_root.global_transform * Vector3(x, y, -1.8 - z))

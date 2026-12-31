@@ -318,7 +318,8 @@ func to_seat(p: PlayerRig, role: String) -> void:
 func from_seat(p: PlayerRig) -> void:
 	if p.seat == null or p.vehicle != c:
 		return
-	var way := _heading() + p._seat_yaw
+	var way := _heading() + p._seat_yaw - VanMirrors.aside(p)
+	var led := VanMirrors.driving(p) if p.climb == null else 0.0
 	var role := p.seat_role
 	var from := p.climb._eye if p.climb != null and p.climb._eye.is_finite() else p.seat.global_position + p.seat.global_basis.y * PlayerRig.SEATED_EYE
 	p.through = true
@@ -328,6 +329,7 @@ func from_seat(p: PlayerRig) -> void:
 	enter(p, Vector3(0, FLOOR_Y, -0.55), from)
 	SeatClimb.back(p, c, role, from)
 	if p.climb != null:              # the climb brings the eyes over, not the short glide
+		p.climb.led = led
 		riders[p].eye = Vector3.ZERO
 		riders[p].was = Vector3.ZERO
 		riders[p].ease = null

@@ -51,7 +51,7 @@ func grab(p) -> void:
 	took = mini(n, MOST)
 	left = took
 	if n > MOST and p is PlayerRig:
-		p.think("One roll won't do for all of it... maybe tape the leaks first.", 3.0)
+		p.think("One roll won't do for all of it... maybe tape the leaks first.", 3.0, "", func() -> bool: return p.held == self)
 
 
 ## It has just mended one thing.

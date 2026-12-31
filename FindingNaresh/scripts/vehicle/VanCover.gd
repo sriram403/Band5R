@@ -22,14 +22,9 @@ static func top_at(z: float) -> float:
 	return TOP[-1][1]
 
 
-## The pockets over the outside mirrors (VanMirrors), the right one on the wing, the left one from the roof: (how far up
-## into it, 0..1; its top).
-static func _pocket(x: float, z: float) -> Vector2:
-	if Plant.on("old_mirrors"):
-		return Vector2.ZERO
-	if x > 0.0:
-		return Vector2(1.0 - smoothstep(0.10, 0.42, Vector2(x - clampf(x, 0.74, 1.11), z + 4.05).length()), 2.17)
-	return Vector2(1.0 - smoothstep(0.10, 0.42, Vector2(x - clampf(x, -1.20, -0.94), z - clampf(z, -3.55, -3.0)).length()), 2.72)
+## The two pockets sewn in for the door mirrors (VanMirrors): how far out it stands there, m.
+static func _pocket(z: float, y: float) -> float:
+	return 0.27 * (1.0 - smoothstep(0.16, 0.50, absf(z + 2.76))) * (1.0 - smoothstep(0.18, 0.62, absf(y - 1.90)))
 
 
 static func _half_at(z: float) -> float:
@@ -78,13 +73,10 @@ static func mesh() -> ArrayMesh:
 		var p: Vector2 = e[0]
 		var o: Vector2 = e[1]
 		var s: float = float(e[2]) / total * TAU
-		var pocket := _pocket(p.x, p.y)
 		var high := 0.0                    # its edge lies on the top's; where that is steep, a little over it, or the seam gapes
 		for near: float in [-0.05, 0.0, 0.05]:
 			var z := clampf(p.y - o.y * 0.05 + near, FRONT, BACK)
-			var at := _pocket(p.x, z)
-			var y := minf(top_at(z), SHOULDER) + 0.02
-			high = maxf(high, lerpf(y, maxf(y, at.y), at.x))
+			high = maxf(high, minf(top_at(z), SHOULDER) + 0.02)
 		# whole numbers of folds, so the two ends meet
 		var fold := 0.5 + 0.5 * sin(s * 23.0 + 1.4 * sin(s * 5.0))
 		var fine := 0.5 + 0.5 * sin(s * 51.0 + 2.0 * sin(s * 3.0))
@@ -92,9 +84,8 @@ static func mesh() -> ArrayMesh:
 			var v := float(r) / ROWS
 			var loose := pow(1.0 - v, 0.8)
 			var out := loose * (0.105 * fold * fold + 0.025 * fine) - 0.05 * smoothstep(0.90, 1.0, v)
-			var fore := out + 0.09 * pocket.x * smoothstep(0.3, 0.8, v)      # over the glass in front
 			var y := lerpf(HEM + 0.025 * sin(s * 23.0), high, v)
-			st.add_vertex(Vector3(p.x + o.x * out, y, p.y + o.y * fore))
+			st.add_vertex(Vector3(p.x + o.x * (out + _pocket(p.y, y)), y, p.y + o.y * out))
 	var w := ROWS + 1
 	for k in ring.size() - 1:
 		for r in ROWS:
@@ -118,8 +109,7 @@ static func mesh() -> ArrayMesh:
 			var sag := 0.055 * pow(sin(z * 2.3 + 0.6), 2.0) * up * (1.0 - 0.5 * u * u) if top > 3.2 else 0.012 * sin(u * 9.0 + z * 4.0) * up
 			var crease := 0.018 * sin(z * 17.0) * (1.0 - up)
 			var y := lerpf(low, top, up) + 0.03 * up - sag + crease
-			var pocket := _pocket(u * hw, z)
-			st.add_vertex(Vector3(u * hw, lerpf(y, maxf(y, pocket.y), pocket.x), z - 0.09 * pocket.x * smoothstep(-3.95, FRONT, z)))
+			st.add_vertex(Vector3(u * hw, y, z))
 	for i in LONG:
 		for j in WIDE:
 			var a := base + i * (WIDE + 1) + j

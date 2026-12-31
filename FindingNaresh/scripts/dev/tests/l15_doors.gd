@@ -69,7 +69,7 @@ func _view(late := 0) -> Transform3D:
 		m.t = keep[1]
 		return xf
 	if p.seat != null:
-		return p.seat.global_transform * Transform3D(Basis.from_euler(Vector3(p.pitch, p._seat_yaw, 0)), Vector3(0, PlayerRig.SEATED_EYE, 0))
+		return p.seat.global_transform * VanMirrors.seat_view(p, p._seat_yaw, p.pitch)
 	if p.inside != null:
 		return p.inside.eye(p)
 	return Transform3D(Basis.from_euler(Vector3(p.pitch, p.yaw, 0)), p.global_position + Vector3.UP * p.eye_height)

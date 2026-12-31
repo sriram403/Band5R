@@ -1122,7 +1122,7 @@ func _place_camera() -> void:
 		var sx: Transform3D = p.seat.global_transform
 		if van_predicting:
 			sx = p.seat.get_global_transform_interpolated()
-		xf = sx * Transform3D(Basis.from_euler(Vector3(my_pitch, my_seat_yaw, 0)), Vector3(0, PlayerRig.SEATED_EYE, 0))
+		xf = sx * VanMirrors.seat_view(p, my_seat_yaw, my_pitch)
 	else:
 		var by_host := mirror != null and not predicting      # in the back of the van, thrown, on a ladder: the host has the eyes
 		xf = Transform3D(Basis.from_euler(Vector3(my_pitch, my_yaw, 0)), _cam_at if by_host else p2_body_view() + Vector3(0, p.eye_height, 0))

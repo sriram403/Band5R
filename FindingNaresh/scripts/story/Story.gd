@@ -504,24 +504,30 @@ func mark_phone_read(who: int, texts: Array) -> void:
 	phone_seen[who] = n
 
 
-## P1 drives up to the town's petrol station: a thought, so they know to stop; gone by without petrol, a doubt.
+## P1 drives up to the town's petrol station with little left: a thought, so they know to stop. Not with petrol already
+## along (List 17), and it goes once they are past, out or have some.
 const STATION_NEAR := 100.0
-const STATION_PAST := 150.0
+const LOW := 12.0                 ## L
+const CAN_COUNTS := 1.0           ## L in a can
+
+func _wants_fuel(who: PlayerRig) -> bool:
+	var van: Camper = boot.camper
+	if van == null or van.driver != who or van.fuel >= LOW or not _van_near("town_fuel", STATION_NEAR):
+		return false
+	for n in get_tree().get_nodes_in_group("carryable"):
+		var can := n as FuelCan
+		if can != null and can.litres >= CAN_COUNTS and (not can.holders.is_empty() or can.global_position.distance_to(van.global_position) < 4.0):
+			return false
+	return true
+
 
 func _station_thoughts() -> void:
-	var van: Camper = boot.camper
-	if van == null or not van.driver is PlayerRig or not boot.builder.poi.has("town_fuel") or flags.has("town_fuel_filled"):
+	var who: PlayerRig = boot.camper.driver as PlayerRig if boot.camper != null else null
+	if who == null or not boot.builder.poi.has("town_fuel") or flags.has("town_fuel_filled") or flags.has("station_thought") \
+			or who.thought_t > 0.0 or not _wants_fuel(who):
 		return
-	var who: PlayerRig = van.driver
-	if who.thought_t > 0.0:
-		return
-	if not flags.has("station_thought"):
-		if _van_near("town_fuel", STATION_NEAR):
-			flags["station_thought"] = true
-			who.think("Maybe I should get some fuel here...", 4.0)
-	elif not flags.has("station_doubt") and not _van_near("town_fuel", STATION_PAST):
-		flags["station_doubt"] = true
-		who.think("Hm... will the fuel last? Maybe I should turn round and get some.", 4.0)
+	flags["station_thought"] = true
+	who.think("Maybe I should get some fuel here...", 4.0, "", _wants_fuel.bind(who))
 
 
 func _opening_update() -> void:

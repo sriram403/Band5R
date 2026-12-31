@@ -65,22 +65,25 @@ var headlights_on := false
 ## it rolls on any slope, engine running or not, driver or no driver. Throttle
 ## (or reverse) with the engine running lets it off, like a drive-away assist.
 var parking_brake := true
-## The nav screen swung over to the passenger (N / pad A, either seat). Then only
-## the passenger can read it: its display is on the driver's private visual
-## layer, which the driver's camera never draws. They have to talk.
+## The nav screen swung over to the passenger (N / pad A, either seat). Then only the passenger can read it: the driver
+## looks at its back. They have to talk. It hangs on a real arm (List 17): a post on the dash, an arm that turns on it,
+## and a joint behind the screen. Turned to the driver, the passenger sees little more than its edge.
 var nav_aside := false
 var nav_override: Callable              ## returns text to show instead (the ghat's pace notes), or ""
 var nav_signal_lost := false           ## Bessi: no signal (the screen flickers "NO SIGNAL")
 var _nav: Node3D
-var _nav_t := 0.0                  ## 0 = middle, 1 = aside (animated)
+var _nav_arm: Node3D
+var _nav_t := 0.0                  ## 0 = to the driver, 1 = to the passenger (animated)
 var _charger_areas: Array[Area3D] = []
 var _charger_led: MeshInstance3D
 var _charger_lamps: Array[MeshInstance3D] = []   ## five on the charger: how full the phone is
 var mirrors: VanMirrors            ## the glasses, their arms and what they show (VanMirrors.gd)
 var _mirrors: Array[SubViewport]:  ## the checks read them
 	get: return mirrors.views
-const NAV_MIDDLE := [Vector3(0.02, 1.735, -2.52), Vector3(-18, 22, 0)]
-const NAV_ASIDE := [Vector3(0.50, 1.735, -2.415), Vector3(-14, 62, 0)]
+const NAV_POST := Vector3(0.26, 1.735, -2.60)      ## the arm's hinge, on the post
+const NAV_ARM := 0.25
+const NAV_SWING_S := 1.1
+const NAV_AT := [[-75.0, Vector3(-14, -32, 0)], [60.0, Vector3(-14, 52, 0)]]      ## to the driver, to the passenger: the arm's turn, the screen's
 ## Starts low on purpose: the lamp comes on around Last Fuel, where the pumps
 ## are dead but cans are lying about - the first refuel teaches the cans.
 var fuel := 26.0
@@ -621,20 +624,29 @@ func _build_interior() -> void:
 	_steering_wheel.add_child(rim)
 	_steering_wheel.add_child(Build.box(Vector3(0.30, 0.03, 0.05), ToonMat.make(Color(0.20, 0.20, 0.22), 0.008), Vector3.ZERO, Vector3.ZERO, "Spoke"))
 
-	# Navigation screen on the centre console, turned toward the passenger.
+	# Navigation screen on its arm on the dash (_update_nav_screen places it).
 	# The label is a child sitting just proud of the glass, so it can never end
 	# up buried inside the screen box.
 	var nav := Node3D.new()
 	nav.name = "NavScreen"
-	nav.position = NAV_MIDDLE[0]
-	nav.rotation_degrees = NAV_MIDDLE[1]
 	g.add_child(nav)
+	var steel_dark := ToonMat.make(Color(0.24, 0.25, 0.28), 0.006)
+	g.add_child(Build.cyl(0.040, 0.016, steel_dark, NAV_POST + Vector3(0, -0.130, 0), Vector3.ZERO, 16, "NavFoot"))
+	g.add_child(Build.cyl(0.013, 0.135, steel_dark, NAV_POST + Vector3(0, -0.065, 0), Vector3.ZERO, 12, "NavPost"))
+	_nav_arm = Node3D.new()
+	_nav_arm.name = "NavArm"
+	_nav_arm.position = NAV_POST
+	g.add_child(_nav_arm)
+	_nav_arm.add_child(Build.cyl(0.022, 0.044, steel_dark, Vector3.ZERO, Vector3.ZERO, 14, "Hinge"))
+	_nav_arm.add_child(Build.box(Vector3(0.020, 0.028, NAV_ARM), steel_dark, Vector3(0, 0, NAV_ARM * 0.5), Vector3.ZERO, "Arm"))
+	_nav_arm.add_child(Build.cyl(0.019, 0.050, steel_dark, Vector3(0, 0, NAV_ARM), Vector3.ZERO, 14, "Joint"))
 	_nav = nav
 	nav.add_child(Build.box(Vector3(0.40, 0.25, 0.04), ToonMat.make(Color(0.16, 0.17, 0.20), 0.01), Vector3.ZERO, Vector3.ZERO, "Bezel"))
 	nav.add_child(Build.box(Vector3(0.36, 0.21, 0.01), ToonMat.flat(Color(0.05, 0.13, 0.14)), Vector3(0, 0, 0.021), Vector3.ZERO, "Glass"))
-	nav.add_child(Build.cyl(0.012, 0.06, ToonMat.make(Color(0.16, 0.17, 0.20), 0.0), Vector3(0, -0.135, -0.01), Vector3.ZERO, 10, "Foot"))      # stands on the dash (top 1.60)
+	nav.add_child(Build.box(Vector3(0.07, 0.07, 0.030), steel_dark, Vector3(0, 0, -0.033), Vector3.ZERO, "Mount"))
 	var navlabel := Build.label3d("", Vector3(0, 0, 0.03), Vector3.ZERO, 0.040, Color(0.50, 0.98, 0.82))
 	navlabel.outline_size = 0
+	navlabel.double_sided = false            # not read through its back
 	nav.add_child(navlabel)
 	_needles["nav_label"] = navlabel
 
@@ -1296,7 +1308,7 @@ func push_out(victim: PlayerRig, by: PlayerRig) -> void:
 	var role := victim.seat_role
 	if door_locks.locked[role]:
 		door_locks.rattle(role)      # shoved against a locked door: it stays shut
-		by.think("Their door is locked... maybe I can unlock it on my phone.", 2.0, by.dev.glyph("phone") if by.dev != null else "")
+		by.think("Their door is locked... maybe I can unlock it on my phone.", 2.0, by.dev.glyph("phone") if by.dev != null else "", func() -> bool: return door_locks.locked[role])
 		return
 	var side := -1.0 if role == "driver" else 1.0
 	var v := linear_velocity
@@ -1991,23 +2003,28 @@ func snap_visuals() -> void:
 
 func swing_nav() -> void:
 	nav_aside = not nav_aside
-	Sfx.play3d("creak", global_transform * Vector3(0.3, 1.0, -2.4), -10.0)
+	Sfx.play3d("creak", _nav.global_position, -10.0)
 
 
 func _update_nav_screen(delta: float) -> void:
 	if _nav == null:
 		return
-	_nav_t = move_toward(_nav_t, 1.0 if nav_aside else 0.0, delta * 3.0)
+	var goal := 1.0 if nav_aside else 0.0
+	var moves := _nav_t != goal
+	_nav_t = move_toward(_nav_t, goal, delta / NAV_SWING_S)
+	if moves and _nav_t == goal:
+		Sfx.play3d("latch", _nav.global_position, -16.0)      # it clicks into its place
 	var k := smoothstep(0.0, 1.0, _nav_t)
-	_nav.position = (NAV_MIDDLE[0] as Vector3).lerp(NAV_ASIDE[0], k)
-	_nav.rotation_degrees = (NAV_MIDDLE[1] as Vector3).lerp(NAV_ASIDE[1], k)
-	# aside: draw the display only for eyes other than the driver's - when
+	_nav_arm.rotation_degrees.y = lerpf(NAV_AT[0][0], NAV_AT[1][0], k)
+	_nav.rotation_degrees = (NAV_AT[0][1] as Vector3).lerp(NAV_AT[1][1], k)
+	_nav.position = NAV_POST + _nav_arm.basis.z * NAV_ARM + _nav.basis.z * 0.060
+	# turned to the passenger: draw the display only for eyes other than the driver's - when
 	# there are two screens. In the solo view one person plays (or tests)
 	# both, so hiding it from the only view would just hide it.
 	var layer := 1
 	var boot = get_tree().current_scene
 	var solo: bool = boot != null and boot.get("layout") == Boot.Layout.SOLO
-	if nav_aside and driver != null and not solo:
+	if nav_aside and _nav_t > 0.5 and driver != null and not solo:
 		layer = 1 << (1 + driver.index)
 	for n in _nav.get_children():
 		if n is Label3D and (n as Label3D).layers != layer:
@@ -2058,7 +2075,7 @@ func set_parking_brake(on: bool) -> void:
 		return
 	if not on and tyre != null and tyre.held_at_home():      # New game: it stands on the jack without its front wheel
 		if driver != null:
-			driver.think("It's still on the jack... maybe put the front wheel on first.", 3.0)
+			driver.think("It's still on the jack... maybe put the front wheel on first.", 3.0, "", tyre.held_at_home)
 		Sfx.play3d("latch", global_transform * Vector3(0, 1.0, -1.6), -8.0)
 		return
 	parking_brake = on
@@ -2204,25 +2221,29 @@ func _start_hint() -> String:
 	return "It won't start... maybe %s." % what
 
 
+## Why the van doesn't go as it should, as its driver would put it; "" = it does.
+func _why_slow(speed: float) -> String:
+	if not engine_on:
+		return "Hm... maybe the engine is off?" if _start_troubles().is_empty() else _start_hint()
+	if tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 6.0:
+		return "It pulls to one side... maybe stop and look at the front %s tyre." % ("left" if flat_index() == 0 else "right")
+	if heat_power() < 0.95:
+		return "It's too hot... maybe %s." % ("the radiator needs water" if coolant < COOLANT_ENOUGH else "stop and let it cool down")
+	return ""
+
+
 ## Foot down and the van doesn't answer: the driver thinks why (neutral and a stall: Gearbox).
 func _tell_driver(delta: float, throttle_in: float, speed: float) -> void:
 	if driver == null or throttle_in < 0.5 or driver.thought_t > 0.0 or start_fail_t > 0.0:
 		_why_t = minf(_why_t, 0.0) + (delta if _why_t < 0.0 else 0.0)
 		return
-	var why := ""
-	var k := ""
-	if not engine_on:
-		var no := _start_troubles()
-		why = "Hm... maybe the engine is off?" if no.is_empty() else _start_hint()
-		k = driver.dev.glyph("ignition") if no.is_empty() and driver.dev != null else ""
-	elif tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 6.0:
-		why = "It pulls to one side... maybe stop and look at the front %s tyre." % ("left" if flat_index() == 0 else "right")
-	elif heat_power() < 0.95:
-		why = "It's too hot... maybe %s." % ("the radiator needs water" if coolant < COOLANT_ENOUGH else "stop and let it cool down")
+	var why := _why_slow(speed)
+	var k := driver.dev.glyph("ignition") if not engine_on and driver.dev != null and _start_troubles().is_empty() else ""
 	_why_t = _why_t + delta if why != "" or _why_t < 0.0 else 0.0
 	if _why_t > 0.8 and why != "":
 		_why_t = -8.0
-		driver.think(why, 3.0, k)
+		var who := driver
+		who.think(why, 3.0, k, func() -> bool: return driver == who and _why_slow(speed) == why)      # the speed of then: slowing down is what it asks for
 
 
 ## S2 (#6): the radiator cap opened while it still hisses. A WHOOSH of steam

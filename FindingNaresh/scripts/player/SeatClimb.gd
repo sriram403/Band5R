@@ -21,6 +21,7 @@ var was := 0.0
 var long := 0.9
 var knots: Array = []            ## [time, point, in the van's frame?]
 var clear_t := 0.0               ## until then the eyes may still be in the door's sweep
+var led := 0.0                   ## 1 when they come from the driver's seat, whose view sits further back (VanMirrors)
 var off := Vector2.ZERO          ## look at the start against the end's: yaw, pitch
 var feet := Vector3.ZERO         ## OUT: where they stand
 var _eye := Vector3.INF
@@ -78,9 +79,10 @@ static func leave(who: PlayerRig) -> void:
 	var inv := van._body_root.global_transform.affine_inverse()
 	var going := who.climb
 	var from := inv * (going._eye if going != null and going._eye.is_finite() else who.seat.global_transform * Vector3(0, PlayerRig.SEATED_EYE, 0))
-	var look := Vector2(who.seat.global_basis.get_euler().y + who._seat_yaw, who.pitch)
+	var look := Vector2(who.seat.global_basis.get_euler().y + who._seat_yaw - VanMirrors.aside(who), who.pitch)
 	if going != null:
 		look += going.off * (1.0 - going._turned(going.t))
+	var was_led := VanMirrors.driving(who) if going == null else 0.0
 	who.through = true
 	who.exit_vehicle()
 	who.through = false
@@ -98,6 +100,7 @@ static func leave(who: PlayerRig) -> void:
 	who.reset_physics_interpolation()
 	var m := SeatClimb.new()
 	m._begin(who, van, seat_role, OUT)
+	m.led = was_led
 	m.feet = who.global_position
 	m.knots = [[0.0, from, true]]
 	var at := 0.0
@@ -205,13 +208,15 @@ func view() -> Transform3D:
 	var k := _turned(when)
 	var at := eye_at(when, van)
 	if kind == BACK:
+		at += van.basis.z * VanMirrors.BACK * led * (1.0 - k)
 		return Transform3D(p.inside.eye(p).basis if p.inside != null else p.global_basis, at)
 	var rest := off * (1.0 - k)
+	at += van.basis.z * VanMirrors.BACK * (led * (1.0 - k) if kind == OUT else k if role == "driver" else 0.0)
 	if kind == OUT:
 		return Transform3D(Basis.from_euler(Vector3(p.pitch + rest.y, p.yaw + rest.x, 0)), at)
 	# from the level world into the van's own lean
 	var level := Basis(Vector3.UP, van.basis.get_euler().y)
-	return Transform3D(level.slerp(van.basis, k) * Basis.from_euler(Vector3(p.pitch + rest.y, p._seat_yaw + rest.x, 0)), at)
+	return Transform3D(level.slerp(van.basis, k) * Basis.from_euler(Vector3(p.pitch + rest.y, p._seat_yaw - (VanMirrors.aside(p) * k if role == "driver" else 0.0) + rest.x, 0)), at)
 
 
 # --- each tick ---------------------------------------------------------------------
