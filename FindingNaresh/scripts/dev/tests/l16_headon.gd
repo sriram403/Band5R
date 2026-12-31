@@ -3,6 +3,7 @@ extends RefCounted
 ## across the road into P2's drive. Run parts side by side, L16_ONLY:
 ##   ROAD   L16_ROUNDS (5) times down the stretch 230 to 330 of home_lane in ordinary traffic: nobody meets head-on
 ##   TURN   L16_FROM..L16_TO of 12 cases before P2's drive, one coming towards it: up the drive within 60 s, no dents
+##   PASS   a fast one from behind goes past the standing van with 0.3 m to spare: no crash (plant `passing_rams`)
 ## Plants: `driver_cuts` (the test driver aims through the bends as before), `turn_locked` (the oncoming one waits for ever).
 
 var pt: PlayTest
@@ -22,6 +23,8 @@ func run(p_: PlayTest) -> void:
 	var only := OS.get_environment("L16_ONLY")
 	if only == "" or only == "ROAD":
 		await _road()
+	if only == "" or only == "PASS":
+		await _drives_past()
 	if only == "" or only == "TURN":
 		await _turns()
 
@@ -108,6 +111,43 @@ func _road() -> void:
 		pt.check(float(most[0]) < 0.0, "round %d: the van stays on its own side (%.1f m over the middle at %d)" % [r, most[0], most[1]])
 		pt.check(van.global_position.distance_to(lane.point(330)) < 30.0, "round %d: it gets to the second junction" % r)
 	pt.log_line("RESULT road: %d head-on in %d rounds" % [head_on, rounds])
+
+
+# --- past the standing van
+
+func _drives_past() -> void:
+	var at := 500                    # the straightest bit before P2's drive
+	var least := INF
+	for i in range(480, 580):
+		var bend := lane.forward(i - 8).angle_to(lane.forward(i + 8)) + lane.forward(i - 4).angle_to(lane.forward(i + 4))
+		if bend < least:
+			least = bend
+			at = i
+	for e in tr.entries:
+		(e["car"] as TrafficCar).put_away(tr.turnings["home"], 240.0)
+	var c: TrafficCar = pt.boot.world.get_node("FastCar2")
+	van.set_parking_brake(true)
+	_put(at, 1.12 + 0.3 - (c.lane_offset - c.half_width))
+	await pt.wait(1.0)
+	var before := _hits()
+	c.enter_lane(float(at) - 20.0, 1, tr.turnings["home"], tr.turnings["mill"])
+	c.speed = 20.0
+	var spare := INF
+	var top := 0.0
+	var by := false
+	for n in 480:
+		await pt.get_tree().physics_frame
+		var l := van.to_local(c._pos)
+		if absf(l.z) < 3.0:
+			spare = minf(spare, -l.x - 1.12 - c.half_width)
+			top = maxf(top, c.speed)
+		by = by or (l.z < -12.0 and c.wreck == TrafficCar.Wreck.NONE)
+		if by or c.wreck != TrafficCar.Wreck.NONE:
+			break
+	pt.log_line("drives past at %d (bend %.3f): %.2f m beside the van, %.1f m/s" % [at, least, spare, top])
+	pt.check(by and top > 12.0 and spare > 0.05 and spare < 0.4, "a fast one drives past the standing van, %.2f m to spare" % spare)
+	pt.check(_hits() == before, "and leaves no dent (%d)" % (_hits() - before))
+	c.put_away(tr.turnings["home"], 240.0)
 
 
 # --- the turn

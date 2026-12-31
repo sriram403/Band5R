@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## P2's drive: dents and running wide, 2026-12-31 (branch list17-drive)
+- Rear-end hits on the waiting van (game): `_touch_van` strikes a little before the boxes meet (closing speed x 1.5 ticks: 0.55 m at 20.8 m/s) and never asked whether the car clears the van beside it. FastCar2 had 0.38 m to spare and rammed it. Now all four directions must close (`TrafficCar.gd`).
+- Never up the drive (test driver, `PlayTest.turn_up_p2_drive`, `road_clear`): already at the turning it still "drove" there, crept and straightened its nose, so nobody saw that it turns; then set off while the oncoming one stood in its arc, was stopped halfway, ran wide into P2's garden wall. Now it waits braked until 7 m are free (15 s at most).
+- New: `l16_headon` part PASS with plant `passing_rams`; L16_TRACE=1 prints twice a second what is round the van.
+- Could break: real crashes with the van (`t1_headon` 24/0: the angry one still hits it).
+- Results: before, cases 1 and 9 alone 0 of 2; after, all 12 cases 36/0 once, cases 1 and 9 alone again 6/0, PASS 2/0 and with its plant 0/2.
+- OPEN: with other traffic (L16_SEED=2) case 1 passes, case 9 (no blinker) still does not get up the drive, 23 m short, no dent; when it passes it takes 49 to 52 s of its 60. The queue across P2's drive: not touched; the drive is no `Turning`, so nobody in a queue keeps it free.
+
 ## Faster work, 2026-12-31 (the user: "change the test to minimize the dev time, do that for everything"; "remove all the old one")
 - One test command, `tools/t.py`: side by side, undrawn, six places shared by all copies, waits while the user plays, stops at the first script error, tries a failure twice, makes a new copy that is ready to test (28 s). Replaces `run_test.sh`, the lanes, the hand-made queue and `runner_check.py`. The viewer window and `spectator.ps1` are gone.
 - `PlayTest.gd` split: 3300 lines every test needs, 28000 lines of older scenarios in `PlayTestWorld.gd`, read only when one of those, a set or the live game is asked for. No scenario changed.

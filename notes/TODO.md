@@ -7,8 +7,8 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
 1. Mirrors as on a real van: left and right on the doors, the rear one in the middle, all three seen by the driver.
 2. Thought bubbles that fit the moment; the "turn back for fuel" one goes.
 3. The queue at the nails can stand across the turning into P2's drive for 2 minutes (1 of 3 whole drives).
-   Also there, 2026-12-31: turning into P2's drive, cases 1 and 9 of `l16_headon` TURN dent the van or never get up the drive;
-   the nails with other cars (`l14_nails_busy`) came in 7 of 9 runs.
+   Likely why: the drive is no `Turning`, a queue leaves only real turnings free. (Dents there: mended; case 9 of `l16_headon` TURN with L16_SEED=2 still gets stuck, see the ledger.)
+   The nails with other cars (`l14_nails_busy`) came in 7 of 9 runs.
 4. Pulling away in third with the clutch slipped a lot stalls (`wheel_clutch`; two fixes failed: bare test map next).
 5. `l14_crossing`: walking out the second way, the car just misses the walker.
 6. Things bounce off the gap between the front seats, and take up to 3 s to lie still.
