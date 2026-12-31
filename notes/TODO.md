@@ -6,7 +6,7 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
 ## Next: List 17 (branch `list17`, copy `join17`; the user's words: notes/polish/08_list_17.md)
 1. DONE 2026-12-31, the user has not played it yet: mirrors, thought bubbles, the nav screen's arm.
 3. The queue at the nails can stand across the turning into P2's drive for 2 minutes (1 of 3 whole drives). The dents and the
-   getting stuck there had two causes, both mended 2026-12-31: a car that passes close by rammed the waiting van, and the test
+   getting stuck there had two causes, both mended (case 9 with L16_SEED=2 still open) 2026-12-31: a car that passes close by rammed the waiting van, and the test
    driver drove off too early. The nails with other cars came in 7 of 9 runs.
 4. Pulling away in third with the clutch slipped a lot stalls (`wheel_clutch`; two fixes failed: bare test map next).
 5. `l14_crossing`: walking out the second way, the car just misses the walker.

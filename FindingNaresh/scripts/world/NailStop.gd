@@ -235,6 +235,9 @@ func _may_go(delta: float) -> bool:
 		return true
 	if _van_on_line():
 		return false
+	if not _room_beyond():
+		_asked = 0.0                 # the other side may go meanwhile
+		return false
 	_asked += delta
 	var theirs := false              # somebody opposite could go now
 	var called := false              # and a player waves them on
@@ -258,6 +261,25 @@ func _may_go(delta: float) -> bool:
 	_turn_way = way
 	_goes = true
 	return true
+
+
+## Off the verge again there must be room for it and for those already on their way: else it stands on the verge, and nobody
+## opposite can go (2026-12-31, the circle round P2's drive, `LetTurn.keep_clear`).
+func _room_beyond() -> bool:
+	if Plant.on("nails_box"):
+		return true
+	var s := along(car)
+	var free := INF
+	var need := car.body_half * 2.0 + 4.0
+	for c in TrafficCar._all:
+		if c == car or not c.active or c.route != car.route or c.direction != way or c.off_road():
+			continue
+		var m := along(c)
+		if c.nails != null and c.nails._goes:
+			need += c.body_half * 2.0 + 4.0
+		elif m > 0.0 and m > s and c.speed < 1.5 and (c.nails == null or c.nails.wheel == false):
+			free = minf(free, m - c.body_half - slot + car.body_half)      # back in its lane at `slot`, clear of the verge
+	return free > need
 
 
 ## Somebody has just sat down at the van's wheel, or it rolls: who still has the way round before him lets it get away

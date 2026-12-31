@@ -1,5 +1,19 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The queue at the nails and P2's drive, 2026-12-31 (branch list17-drive)
+- Cause (1 of 3 whole drives): a circle. The van waits for the queue across P2's drive, that queue for the verge at the nails, three cars on the verge for the file beyond it, that file for the van.
+- `LetTurn.keep_clear`: in a queue nobody drives into P2's mouth (10 m before to 4 m after its middle) until the whole car fits in beyond. `NailStop._room_beyond`: nobody takes the verge without room to come off it again; meanwhile the other side goes.
+- Test `l17_queue` (15 cars, L17_SEED), plants `p2_mouth`, `nails_box`.
+- Could break: the flow round the wreck (longer turns for one side), traffic past P2's drive.
+
+## P2's drive: dents and running wide, 2026-12-31 (branch list17-drive)
+- Rear-end hits on the waiting van (game): `_touch_van` strikes a little before the boxes meet (closing speed x 1.5 ticks: 0.55 m at 20.8 m/s) and never asked whether the car clears the van beside it. FastCar2 had 0.38 m to spare and rammed it. Now all four directions must close (`TrafficCar.gd`).
+- Never up the drive (test driver, `PlayTest.turn_up_p2_drive`, `road_clear`): already at the turning it still "drove" there, crept and straightened its nose, so nobody saw that it turns; then set off while the oncoming one stood in its arc, was stopped halfway, ran wide into P2's garden wall. Now it waits braked until 7 m are free (15 s at most).
+- New: `l16_headon` part PASS with plant `passing_rams`; L16_TRACE=1 prints twice a second what is round the van.
+- Could break: real crashes with the van (`t1_headon` 24/0: the angry one still hits it).
+- Results: before, cases 1 and 9 alone 0 of 2; after, all 12 cases 36/0 once, cases 1 and 9 alone again 6/0, PASS 2/0 and with its plant 0/2.
+- OPEN: with other traffic (L16_SEED=2) case 1 passes, case 9 (no blinker) still does not get up the drive, 23 m short, no dent; when it passes it takes 49 to 52 s of its 60. The queue across P2's drive: not touched; the drive is no `Turning`, so nobody in a queue keeps it free.
+
 ## List 17, 2026-12-31 (notes/polish/08_list_17.md)
 - Mirrors where a real van has them (`VanMirrors`): a tall one on two rods at each front door's pillar, the rear one in the middle. To see all three without turning the head the driver's eye sits 0.40 m behind the seat's own, the picture reaches 47 degrees to each side and is turned up to 14.5 degrees to the right (`seat_view`; the climb in and out eases into it, `SeatClimb.led`). The post in the front of the door windows is gone: it stood before the glass. Cover: two pockets at the doors.
 - Nav screen on a real arm (`Camper._update_nav_screen`): post on the dash, arm, joint behind the screen; 1.1 s from one seat to the other, a click at the end. Turned to the passenger the driver sees its back. The first place is turned to the driver now, not half to the passenger.

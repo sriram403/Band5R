@@ -1,3 +1,7 @@
+## 2026-12-31, the van's tail in the bend
+Assumed: cars from behind clip the waiting van because its tail sticks out further in the bend than they reckon. Reality: both sums agreed within
+2 cm; the crash check itself struck up to 0.5 m early, though the car had 0.4 m to spare beside the van. Habit: print both numbers before keeping a fix.
+
 ## 2026-12-30, the nails were "done" three times
 Assumed: cars placed neatly by the test stand for traffic. Reality: the crowd a solved jam lets go slowed for a side road right at the place; 3 of 6
 whole drives had no nails. Habit: test a scene with what the scene before it leaves behind, and drive it ten times before saying done.
