@@ -620,7 +620,8 @@ func _driver_clutch(delta: float, throttle: float, r: float) -> float:
 func _wonder(delta: float, dead: bool) -> void:
 	_dead_t = _dead_t + delta if dead else 0.0
 	if _dead_t > DEAD_S and _c.driver != null and _c.can_process():
-		_c.driver.think("Hm... maybe it's in neutral?", 2.0, _c.driver.dev.glyph("gear_hand") if on_pad(_c.driver.dev) else "1")
+		var p := _c.driver
+		p.think("Hm... maybe it's in neutral?", 2.0, p.dev.glyph("gear_hand") if on_pad(p.dev) else "1", func() -> bool: return gear == N and _c.engine_on and _c.driver == p)
 
 
 ## Engine and wheels each have their revs (`_spin`, `r`), the clutch (`e`, 0..1) drags them together. What it passes on
@@ -689,10 +690,11 @@ func _stall_thought() -> void:
 	var p := _c.driver
 	if p == null:
 		return
+	var still := func() -> bool: return not _c.engine_on and _c.driver == p
 	if _clutch >= 0.0:
-		p.think("Oh... I think I stalled it. Clutch down, and try again.", 2.5, p.dev.glyph("ignition"))
+		p.think("Oh... I think I stalled it. Clutch down, and try again.", 2.5, p.dev.glyph("ignition"), still)
 	elif gear > 1 and stalls % 3 == 1:
-		p.think("Too slow for %s. Maybe back to first." % {2: "second", 3: "third", 4: "fourth"}[gear], 3.0, p.dev.glyph("ignition"))
+		p.think("Too slow for %s. Maybe back to first." % {2: "second", 3: "third", 4: "fourth"}[gear], 3.0, p.dev.glyph("ignition"), still)
 
 
 func _stall() -> void:

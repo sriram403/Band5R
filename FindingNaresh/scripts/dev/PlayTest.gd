@@ -3148,8 +3148,8 @@ const MENU_LOOSE := {
 
 ## Turns a seated player's head (not the body) at a point.
 func _look_seated(p: PlayerRig, target: Vector3) -> void:
-	var d := p.seat.global_transform.affine_inverse() * target - Vector3(0, PlayerRig.SEATED_EYE, 0)
-	p._seat_yaw = atan2(-d.x, -d.z)
+	var d := p.seat.global_transform.affine_inverse() * target - VanMirrors.seat_view(p, 0.0, 0.0).origin
+	p._seat_yaw = atan2(-d.x, -d.z) + VanMirrors.aside(p)
 	p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	await physics_frames(4)
 

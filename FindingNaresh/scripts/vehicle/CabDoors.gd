@@ -47,7 +47,7 @@ func build(van: Camper, red: Material, white: Material, black: Material, steel: 
 		d.add_child(Build.box(Vector3(0.10, 0.08, long), white, Vector3(0, 1.47, mid), Vector3.ZERO, "Sill"))
 		d.add_child(Build.box(Vector3(0.04, 0.65, long), glass, Vector3(0, 1.83, mid), Vector3.ZERO, "Window"))
 		d.add_child(Build.box(Vector3(0.07, 0.035, long), black, Vector3(0, 2.138, mid), Vector3.ZERO, "FrameTop"))
-		for z: float in [0.035, WIDE - 0.095]:
+		for z: float in [WIDE - 0.095]:      # none in front: it would stand before the door mirror (List 17)
 			d.add_child(Build.box(Vector3(0.07, 0.64, 0.035), black, Vector3(0, 1.83, z), Vector3.ZERO, "Frame"))
 		d.add_child(Build.box(Vector3(0.05, 0.05, 0.22), steel, Vector3(s * 0.08, 1.38, WIDE - 0.20), Vector3.ZERO, "Handle"))
 		# inside: a dark lining, a grab bar, the catch

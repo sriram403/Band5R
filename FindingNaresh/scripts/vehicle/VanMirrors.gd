@@ -1,14 +1,15 @@
 class_name VanMirrors
 extends Node
-## The van's three mirrors (List 16: "make sure all the mirrors always visible for the driver"). All three stand in the
-## driver's picture while they look down the road, in every split: the left one hangs from the roof's corner before the windscreen, as on a
-## coach (beside the door the pillar and the window's frame hide it); the right one far out in front, on an arm from the wing (the only place the driver's seat sees past the dash without
-## turning the head); the rear-view one hangs before the driver, above the horizon. A picture too narrow for them gets
-## wider while its player drives (`half_view`). Each is a small camera looking back, drawn on the glass, flipped.
+## The van's three mirrors where a real van has them (List 17): a tall one on each front door's pillar, the rear-view one
+## in the middle over the windscreen. The driver sees all three without turning the head: their eye sits BACK further
+## behind, the picture is at least WIDE to each side and, where that is not enough for the far mirror, turned a
+## little towards it (`half_view`, `seat_view`). Each is a small camera looking back, drawn on the glass, flipped.
 
-const EYE := Vector3(-0.62, 1.98, -1.80)      ## the driver's eye, body frame
-const SIDE := 0.845               ## the driver's picture reaches at least this far to each side (tangent) ...
-const UP := 0.4245                ## ... and this far up and down
+const EYE := Vector3(-0.62, 1.98, -1.40)      ## the driver's eye, body frame
+const BACK := 0.40                ## m the driver's eye sits behind the seat's own
+const WIDE := deg_to_rad(47.0)    ## the driver's picture reaches at least this far to each side ...
+const UP := 0.46                ## ... this far up and down (tangent) ...
+const FAR_SIDE := deg_to_rad(61.5)      ## ... and this far to the right, where the far mirror ends
 const WIDEN := 5.0                ## 1/s: how fast it gets there after sitting down
 const FOLLOWS: Array[StringName] = [&"ambient_light_energy", &"adjustment_saturation", &"adjustment_brightness",
 	&"fog_light_color", &"fog_depth_begin", &"fog_depth_end", &"fog_density", &"fog_sky_affect", &"fog_height", &"fog_height_density"]
@@ -42,38 +43,46 @@ static func half_view(p: PlayerRig, delta: float) -> float:
 	if k <= 0.0:
 		return own
 	var px := p.cam.get_viewport().get_visible_rect().size
-	return lerpf(own, maxf(own, maxf(UP, SIDE * px.y / maxf(px.x, 1.0))), smoothstep(0.0, 1.0, k))
+	var wide := px.x / maxf(px.y, 1.0)
+	var full := maxf(own, maxf(UP, tan(WIDE) / wide))
+	p.cam.set_meta("aside", maxf(0.0, FAR_SIDE - atan(full * wide)))
+	return lerpf(own, full, smoothstep(0.0, 1.0, k))
+
+
+## How far into the driver's view this player is, 0..1.
+static func driving(p: PlayerRig) -> float:
+	return smoothstep(0.0, 1.0, float(p.cam.get_meta("drives", 0.0))) if p.cam != null else 0.0
+
+
+## How far the picture is turned to the right of where the head looks, rad.
+static func aside(p: PlayerRig) -> float:
+	return float(p.cam.get_meta("aside", 0.0)) * driving(p) if p.cam != null else 0.0
+
+
+## What somebody in a seat sees, in the seat's frame.
+static func seat_view(p: PlayerRig, yaw: float, pitch: float) -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(pitch, yaw - aside(p), 0)), Vector3(0, PlayerRig.SEATED_EYE, BACK * driving(p)))
 
 
 func build(c: Camper) -> void:
 	van = c
 	name = "VanMirrors"
-	if Plant.on("old_mirrors"):
-		_build_old()
-		return
 	var dark := ToonMat.make(Color(0.16, 0.16, 0.18), 0.01)
-	# left: from the roof's corner, over the oncoming cars
-	var l := Vector3(-1.06, 2.28, -3.50)
-	_glass("MirrorL", l, Vector2(0.29, 0.22), Vector2i(240, 182), Vector3(-1.40, 1.95, -2.55), -9.0, -4.0, 26.0)
-	_arm(l, Vector2(0.29, 0.22), Vector3(-1.13, 2.60, -2.84), [Vector3(-1.17, 2.62, -3.20), Vector3(-1.10, 2.48, -3.54)],
-		Basis(Vector3.BACK, deg_to_rad(-15.0)) * Basis(Vector3.RIGHT, deg_to_rad(-70.0)), dark)
-	# right: out in front on the wing
-	var r := Vector3(0.925, 1.93, -4.05)
-	_glass("MirrorR", r, Vector2(0.38, 0.30), Vector2i(256, 202), Vector3(1.40, 1.95, -2.55), 9.0, -4.0, 31.0)
-	_arm(r, Vector2(0.38, 0.30), Vector3(1.03, 1.63, -3.66), [Vector3(1.05, 1.75, -3.95), Vector3(1.0, 1.90, -4.12)], Basis(Vector3.BACK, deg_to_rad(-150.0)), dark)
-	# rear-view: before the driver, over the horizon; its camera looks down past the back doors from over the spare wheel
-	var m := Vector3(-0.58, 2.16, -2.80)
-	_glass("RearMirror", m, Vector2(0.34, 0.10), Vector2i(372, 110), Vector3(0.0, 2.56, 3.30), 0.0, -14.0, 29.5)
-	_back(m, Vector2(0.34, 0.10), dark, "RearMirrorBack")
-	_rod(Vector3(-0.58, 2.55, -2.80), m + Vector3(0, 0.05, -0.03), 0.010, dark, "RearMirrorStalk")
+	const SIZE := Vector2(0.24, 0.36)
+	for s: float in [-1.0, 1.0]:
+		var at := Vector3(1.40, 1.90, -2.72) if s > 0.0 else Vector3(-1.38, 1.90, -2.92)      # each clear of the pillar, from the driver
+		var face := Basis(Vector3.UP, -s * deg_to_rad(27.0))                 # back, and in towards the driver
+		_glass("MirrorL" if s < 0.0 else "MirrorR", at, face, SIZE, Vector2i(184, 276), Vector3(s * 1.40, 1.95, -2.55), s * 9.0, -5.0, 38.0)
+		_arm(at, face, SIZE, s, dark)
+	var m := Vector3(0.0, 2.25, -2.62)
+	var to_eye := Basis.looking_at(-(EYE - m).normalized(), Vector3.UP)      # +Z at the driver
+	# its camera looks down past the back doors from over the spare wheel
+	_glass("RearMirror", m, to_eye, Vector2(0.52, 0.158), Vector2i(400, 122), Vector3(0.0, 2.56, 3.30), 0.0, -14.7, 28.6)
+	_back(m, to_eye, Vector2(0.52, 0.158), dark, "RearMirrorBack")
+	_rod(Vector3(0.0, 2.56, -2.72), m + Vector3(0, 0.07, -0.03), 0.010, dark, "RearMirrorStalk")
 
 
-func _facing(pos: Vector3) -> Basis:
-	return Basis.looking_at(-(EYE - pos).normalized(), Vector3.UP)      # +Z at the driver
-
-
-func _back(pos: Vector3, size: Vector2, mat: Material, nm: String) -> MeshInstance3D:
-	var face := _facing(pos)
+func _back(pos: Vector3, face: Basis, size: Vector2, mat: Material, nm: String) -> MeshInstance3D:
 	var b := Build.box(Vector3(size.x + 0.024, size.y + 0.024, 0.035), mat, pos - face.z * 0.025, face.get_euler() * (180.0 / PI), nm)
 	van._body_root.add_child(b)
 	return b
@@ -86,21 +95,20 @@ func _rod(a: Vector3, b: Vector3, r: float, mat: Material, nm: String) -> MeshIn
 	return m
 
 
-func _arm(pos: Vector3, size: Vector2, foot: Vector3, by: Array, hang: Basis, mat: Material) -> void:
+## Two short rods from the pillar before the door, as on a real van.
+func _arm(pos: Vector3, face: Basis, size: Vector2, s: float, mat: Material) -> void:
 	var a := Arm.new()
-	a.foot = foot
-	a.hang = hang
+	a.foot = Vector3(s * 1.17, 1.79, -2.86)
+	a.hang = Basis(Vector3.BACK, -s * deg_to_rad(105.0))
+	a.along = Vector3(s, 0, 0)
 	a.pieces.append(glasses[-1])
-	a.pieces.append(_back(pos, size, mat, "MirrorBack"))
-	var from := foot
-	for p: Vector3 in by + [pos - _facing(pos).z * 0.03]:
-		a.pieces.append(_rod(from, p, 0.016, mat, "MirrorArm"))
-		from = p
-	a.along = ((by[0] as Vector3) - foot).normalized()
+	a.pieces.append(_back(pos, face, size, mat, "MirrorBack"))
+	for y: float in [1.79, 2.01]:
+		a.pieces.append(_rod(Vector3(s * 1.17, y, -2.86), Vector3(pos.x, y, pos.z) - face.z * 0.03, 0.014, mat, "MirrorArm"))
 	arms.append(a)
 
 
-func _glass(nm: String, pos: Vector3, size: Vector2, px: Vector2i, cam_pos: Vector3, yaw_out: float, tilt: float, fov: float) -> void:
+func _glass(nm: String, pos: Vector3, face: Basis, size: Vector2, px: Vector2i, cam_pos: Vector3, yaw_out: float, tilt: float, fov: float) -> void:
 	var sv := SubViewport.new()
 	sv.name = nm + "View"
 	sv.size = px
@@ -128,7 +136,7 @@ func _glass(nm: String, pos: Vector3, size: Vector2, px: Vector2i, cam_pos: Vect
 	glass.name = nm
 	glass.mesh = q
 	glass.material_override = mat
-	glass.transform = Transform3D(_facing(pos), pos)
+	glass.transform = Transform3D(face, pos)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	van._body_root.add_child(glass)
 	views.append(sv)
@@ -169,14 +177,3 @@ func _look() -> Environment:
 	for k in FOLLOWS:
 		_env.set(k, env.get(k))
 	return _env
-
-
-## Planted only (l16_mirrors): the mirrors as they were up to List 15.
-func _build_old() -> void:
-	var dark := ToonMat.make(Color(0.16, 0.16, 0.18), 0.01)
-	for s: float in [-1.0, 1.0]:
-		var at := Vector3(s * 1.36, 1.92, -2.72)
-		_glass("MirrorL" if s < 0.0 else "MirrorR", at, Vector2(0.23, 0.17), Vector2i(256, 190), Vector3(s * 1.40, 1.95, -2.55), s * 9.0, -4.0, 32.0)
-		_arm(at, Vector2(0.23, 0.17), Vector3(s * 1.18, 1.80, -2.74), [Vector3(s * 1.32, 1.80, -2.74)], Basis(Vector3.BACK, -s * deg_to_rad(105.0)), dark)
-	_glass("RearMirror", Vector3(0.0, 2.36, -2.62), Vector2(0.34, 0.09), Vector2i(420, 112), Vector3(0.0, 2.75, 3.05), 0.0, -4.0, 22.0)
-	_back(Vector3(0.0, 2.36, -2.62), Vector2(0.34, 0.09), dark, "RearMirrorBack")

@@ -286,7 +286,9 @@ func _try_pump(hand: Node3D, who = null) -> void:
 	tw.tween_callback(func():
 		hand.remove_meta("busy")
 		if is_instance_valid(who) and who is PlayerRig:
-			who.think(TRIES[mini(n, TRIES.size() - 1)], 3.5))
+			var empty: bool = who.held is FuelCan      # with a can along nobody wonders where to find one
+			if not empty or who.held.litres < 1.0:
+				who.think(TRIES[0 if empty else mini(n, TRIES.size() - 1)], 3.5, "", func() -> bool: return who.seat == null and (who.held is FuelCan) == empty and not (empty and who.held.litres >= 1.0)))
 
 
 ## Bits of ice off the pump.

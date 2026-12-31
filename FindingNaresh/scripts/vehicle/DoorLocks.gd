@@ -52,14 +52,14 @@ func pull(p: PlayerRig, role: String) -> bool:
 			_tell(p, "The button popped up... maybe it opens now.")
 			return false           # the next pull opens it
 	rattle(role)
-	_tell(p, "It's locked... maybe I can unlock it on my phone.", p.dev.glyph("phone") if p.dev != null else "")
+	_tell(p, "It's locked... maybe I can unlock it on my phone.", p.dev.glyph("phone") if p.dev != null else "", func() -> bool: return locked[role])
 	return false
 
 
 ## A thought, unless they are looking at the handle: the line there says it, and the two would lie on each other.
-func _tell(p: PlayerRig, text: String, key := "") -> void:
+func _tell(p: PlayerRig, text: String, key := "", while_true := Callable()) -> void:
 	if p.prompt_text == "":
-		p.think(text, 2.0, key)
+		p.think(text, 2.0, key, while_true)
 
 
 func rattle(role: String) -> void:

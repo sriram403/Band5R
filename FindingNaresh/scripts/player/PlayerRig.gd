@@ -78,6 +78,7 @@ var _map_zoom_held := 0.0
 var thought := ""
 var thought_key := ""
 var thought_t := 0.0
+var thought_while := Callable()          ## it goes at once when this is no longer true
 var map_open := false
 const MAP_LOOK_M := 4.0                ## your partner this near: you can look at the map in their hands
 var _map_sheet: Node3D = null          ## the open map in my hands, as the others see it
@@ -411,6 +412,7 @@ func recolor(c: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if dev == null or net_hold:
 		return
+	_still_true()
 	if climb != null and climb.broken():
 		climb.stop()
 	if bench != null and not bench.has_method("ride_controls") and global_position.distance_to(bench.global_position) > 2.0:
@@ -524,7 +526,7 @@ func _physics_process(delta: float) -> void:
 		head.rotation = Vector3(pitch, yaw - rotation.y, 0)
 	else:
 		rotation.y = yaw
-		head.rotation = Vector3(pitch, _seat_yaw if seat != null else 0.0, 0)
+		head.rotation = Vector3(pitch, _seat_yaw - VanMirrors.aside(self) if seat != null else 0.0, 0)
 	if journal_open:
 		_journal_controls()
 		if seat != null:
@@ -607,7 +609,7 @@ func _process(delta: float) -> void:
 		xf = climb.view()
 	elif seat != null:
 		var sx := seat.get_global_transform_interpolated()
-		xf = sx * Transform3D(Basis.from_euler(Vector3(pitch, _seat_yaw, 0)), Vector3(0, SEATED_EYE, 0))
+		xf = sx * VanMirrors.seat_view(self, _seat_yaw, pitch)
 	elif inside != null:
 		xf = inside.eye(self)
 	else:
@@ -2541,11 +2543,19 @@ func _plan_controls(dt: float) -> void:
 			Sfx.play3d("page", head.global_position, -8.0)
 
 
-## This character's own thought, in a bubble in their view (ui/ThoughtBubble.gd); `key`: the key that helps.
-func think(text: String, seconds := 2.5, key := "") -> void:
+## This character's own thought, in a bubble in their view (ui/ThoughtBubble.gd); `key`: the key that helps; `while_true`:
+## what has to stay true for it to make sense (List 17: "the engine is off" stood there with the engine on).
+func think(text: String, seconds := 2.5, key := "", while_true := Callable()) -> void:
+	thought_while = while_true
 	thought = text
 	thought_key = key
 	thought_t = seconds
+
+
+func _still_true() -> void:
+	if thought_t > 0.0 and not thought_while.is_null() and not Plant.on("stale_thoughts") \
+			and not (thought_while.is_valid() and thought_while.call()):
+		thought_t = 0.0
 
 
 func say(text: String, seconds := 6.0) -> void:
@@ -3193,7 +3203,7 @@ func _find_cab_button() -> String:
 	if cab == null or map_open or plan_open or phone_open or journal_open or wheel_open or phone_charging or zoom > 1.2:
 		return ""
 	# from the seat, not the camera: the camera is a frame behind a moving van
-	var view := seat.global_transform * Transform3D(Basis.from_euler(Vector3(pitch, _seat_yaw, 0)), Vector3(0, SEATED_EYE, 0))
+	var view := seat.global_transform * VanMirrors.seat_view(self, _seat_yaw, pitch)
 	var best := ""
 	var best_a := CAB_AIM
 	for b in cab.get("buttons"):

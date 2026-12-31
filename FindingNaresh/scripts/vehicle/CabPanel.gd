@@ -318,7 +318,7 @@ func _glow(m: StandardMaterial3D, on: bool, energy: float) -> void:
 
 
 func _nav_aside() -> bool:
-	return _c._nav != null and _c._nav.position.x > 0.25
+	return _c.nav_aside
 
 
 ## The van's real state, never a memory of what was pressed.
@@ -355,7 +355,7 @@ func label_for(id: String) -> String:
 		"headlights": return "Headlights off" if _c.headlights_on else "Headlights on"
 		"wipers": return "Wipers: " + ["auto", "on", "off"][clampi(_c.wiper_mode, 0, 2)]
 		"cab_light": return "Cabin light off" if _c.cab_light_on else "Cabin light on"
-		"nav": return "Nav screen to the middle" if _nav_aside() else "Nav screen aside"
+		"nav": return "Nav screen to the driver" if _c.nav_aside else "Nav screen to the passenger"
 		"blink_l", "blink_r", "hazard": return _c.blinkers.label(id)
 		"gear", "gear_mode": return _c.gearbox.label(id)
 	for b in buttons:

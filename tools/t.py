@@ -18,7 +18,7 @@ import json, msvcrt, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-PLACES = 6                     # Ryzen 5600G: six cores
+PLACES = 6                     # Ryzen 5600G: six cores; one more for a run of one or two tests, or a long list never lets it in
 COMMON = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                              capture_output=True, text=True).stdout.strip()).parent / "appdata" / "slots"
 SETUP = json.loads((HERE / "tools" / "tests.json").read_text())
@@ -77,7 +77,7 @@ class Test:
 
 
 def run(t, root, o):
-    with Place(1, PLACES) as n:
+    with Place(1, PLACES + (1 if o["few"] else 0)) as n:
         data = root / "appdata" / f"playtest_t{n}"
         runs = data / "runs"; runs.mkdir(parents=True, exist_ok=True)
         log = root / "appdata" / "t" / (re.sub(r"[^\w=.-]+", "_", t.key) + (f"_{t.round}" if t.round else "") + ".log")
@@ -133,6 +133,7 @@ def go(tests, root, o):
             with lock:
                 print(f"  {'ok  ' if t.ok else 'FAIL'} {t.key}  {t.took:.0f} s, {t.passes} checks" + (f"  ({t.note})" if t.note else ""), flush=True)
                 for f in t.fails[:6]: print("      " + f, flush=True)
+    o["few"] = len(tests) <= 2
     crew = [threading.Thread(target=worker) for _ in range(1 if o["alone"] else PLACES)]
     for c in crew: c.start()
     for c in crew: c.join()

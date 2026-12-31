@@ -291,7 +291,7 @@ func _lands(p: PlayerRig) -> void:
 	while is_instance_valid(p) and p.knocked_t > 0.0:
 		await get_tree().physics_frame
 	if is_instance_valid(p):
-		p.think("Maybe I should look left and right before I cross.", 3.5)
+		p.think("Maybe I should look left and right before I cross.", 3.5, "", func() -> bool: return p.seat == null)
 
 
 # --- 32: a patient one stops and waves you over, the others don't

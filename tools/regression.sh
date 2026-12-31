@@ -26,6 +26,13 @@ python tools/t.py --root=../regress_new ${LIST:-old}
 bad=$(failed regress_new) || exit 2
 lost=""
 if [ -n "$bad" ]; then
+	# a test main does not have yet has nothing to be compared with: it fails, but nothing old is lost
+	had=" $(names "$OLD" | sort -u | tr '\n' ' ') "
+	both=""
+	for t in $bad; do n=${t#*/}; case "$had" in *" ${n%%:*} "*) both="$both $t" ;; *) echo "NEW TEST, FAILING: $t" ;; esac; done
+	bad=$both
+fi
+if [ -n "$bad" ]; then
 	echo "== the same on main: $bad"
 	python tools/t.py --copy ../regress_old regress_old "$OLD" || exit 2
 	python tools/t.py --root=../regress_old $bad
