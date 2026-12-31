@@ -6,7 +6,7 @@ The aim: the least real time until a change is proven, with nothing false. Befor
 `python tools/t.py l14_van l16_mirrors l16_headon:L16_ONLY=ROAD` (all it can do: `python tools/t.py`)
 - Side by side, nothing drawn, as fast as the PC can. It checks the scripts first, picks each test's map, runs the longest
   first, stops a test at its first script error, tries a failure a second time ("now and then" is not a pass: look at it).
-- All copies and helpers share the PC's six places; no lanes, queues or markers to set by hand. While the user plays it waits.
+- All copies and helpers share the PC's six places; no lanes, queues or markers to set by hand. One or two tests by themselves have a seventh place. While the user plays it waits.
 - `t.py old`: every old feature, start to windmill. `tools/tests.json`: that list, each test's map, what needs drawing.
 - Logs: `appdata/t/<test>.log`. Verdict: the last lines, `appdata/t/result.json`.
 

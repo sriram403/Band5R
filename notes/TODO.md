@@ -4,11 +4,10 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
 `notes/archive/TODO_until_2026-12-31.md`.
 
 ## Next: List 17 (branch `list17`, copy `join17`; the user's words: notes/polish/08_list_17.md)
-1. Mirrors as on a real van: left and right on the doors, the rear one in the middle, all three seen by the driver.
-2. Thought bubbles that fit the moment; the "turn back for fuel" one goes.
-3. The queue at the nails can stand across the turning into P2's drive for 2 minutes (1 of 3 whole drives).
-   Also there, 2026-12-31: turning into P2's drive, cases 1 and 9 of `l16_headon` TURN dent the van or never get up the drive;
-   the nails with other cars (`l14_nails_busy`) came in 7 of 9 runs.
+1. DONE 2026-12-31, the user has not played it yet: mirrors, thought bubbles, the nav screen's arm.
+3. The queue at the nails can stand across the turning into P2's drive for 2 minutes (1 of 3 whole drives). The dents and the
+   getting stuck there had two causes, both mended 2026-12-31: a car that passes close by rammed the waiting van, and the test
+   driver drove off too early. The nails with other cars came in 7 of 9 runs.
 4. Pulling away in third with the clutch slipped a lot stalls (`wheel_clutch`; two fixes failed: bare test map next).
 5. `l14_crossing`: walking out the second way, the car just misses the walker.
 6. Things bounce off the gap between the front seats, and take up to 3 s to lie still.
