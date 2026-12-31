@@ -1028,7 +1028,11 @@ func _build_tyre_service() -> void:
 	_spare_mesh.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(back_doors.SPARE_X, 2.05, 3.17))
 	(_spare_mesh as MeshInstance3D).material_override = SpareWheel.rubber()
 	SpareWheel.add_rim(_spare_mesh, 1.0)
-	var spare := Build.interact_area(Vector3(1.12, 0.9, 0.5), Vector3(back_doors.SPARE_X, 2.10, 3.15), "", func(p):
+	# right through the door: with it open, whoever looked at the wheel from behind the van met the door first
+	var zone := AABB(Vector3(-0.04, 1.58, 2.87), Vector3(1.12, 0.97, 0.59))
+	if Plant.on("spare_one_side"):
+		zone = AABB(Vector3(-0.04, 1.65, 2.90), Vector3(1.12, 0.9, 0.5))
+	var spare := Build.interact_area(zone.size, zone.get_center(), "", func(p):
 		if _spare_ready():
 			tyre.take_spare(p)
 		elif _old_flat_ready():
@@ -1040,7 +1044,7 @@ func _build_tyre_service() -> void:
 			return "Take the old flat off the back"
 		return "Take the spare wheel" if _spare_ready() else back_doors.word())
 	spare.set_meta("blocked_fn", func() -> String:
-		return "No spare on the back" if tyre_flat and not spare_available else "")
+		return "No spare on the back" if tyre_flat and not spare_available and not tyre.flat_on_back else "")
 	# back onto the empty mount: one not needed after all, or (puzzle #3) the
 	# spare from the barn maze's chest
 	spare.set_meta("held_prompt_fn", func(_p, item) -> String:
@@ -1089,6 +1093,13 @@ func _spare_ready() -> bool:
 
 func _mount_empty() -> bool:
 	return (not spare_available or bool(tyre.spare_out)) and not tyre.flat_on_back
+
+
+## Something to do at the wheel's place on the back door: one to take, or one in the hands to hang there.
+func wheel_job(p: PlayerRig) -> bool:
+	if p.held != null:
+		return tyre._hang_prompt(p, p.held) != ""
+	return _spare_ready() or _old_flat_ready()
 
 
 func _old_flat_ready() -> bool:

@@ -93,7 +93,9 @@ func plate() -> Rect2:
 	var most := minf(size.x - 40.0, 900.0) - _key_w() - 44.0
 	var words := ThemeDB.fallback_font.get_multiline_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, most, SIZE)
 	var w := minf(ceilf(words.x), most) + _key_w() + 44.0
-	return Rect2((size.x - w) * 0.5, size.y * 0.54, w, maxf(52.0, words.y + 22.0))
+	var h := maxf(52.0, words.y + 22.0)
+	# well under the middle (List 17: it lay on the road), but in a low view the key's line still goes under it
+	return Rect2((size.x - w) * 0.5, minf(size.y * 0.64, size.y - h - 94.0), w, h)
 
 
 const WaveCard := preload("res://scripts/ui/WaveCard.gd")

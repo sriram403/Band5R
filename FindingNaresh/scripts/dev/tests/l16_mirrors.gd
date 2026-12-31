@@ -87,11 +87,11 @@ func _free(why: String) -> void:
 		var g: MeshInstance3D = c.mirrors.glasses[k]
 		var s := (g.mesh as QuadMesh).size * 0.48
 		var hidden := []
-		for i in 25:
-			var at := inv * (g.global_transform * Vector3(s.x * (i % 5 - 2) * 0.5, s.y * (i / 5 - 2) * 0.5, 0.004))
+		for i in 11 * 21:                  # 2 cm apart: a rod is 3 cm thick
+			var at := inv * (g.global_transform * Vector3(s.x * (i % 11 - 5) * 0.2, s.y * (i / 11 - 10) * 0.1, 0.004))
 			var by := _between(eye, at)
 			if by != "":
-				hidden.append("%s at %d,%d" % [by, i % 5, i / 5])
+				hidden.append("%s at %d,%d" % [by, i % 11, i / 11])
 		pt.check(hidden.is_empty(), "%s: nothing between the driver's eye and the %s mirror %s" % [why, NAMES[k], hidden])
 
 

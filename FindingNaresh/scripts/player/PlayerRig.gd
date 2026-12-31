@@ -2593,6 +2593,15 @@ func _petal_first() -> bool:
 	return true
 
 
+func _nothing_for_held(col: Object) -> bool:
+	if col is Carryable:
+		return (col as Carryable).stowed_in != null
+	var a := col as Area3D
+	return a != null and a.get_meta("see_through", false) \
+		and (not a.has_meta("held_prompt_fn") or (a.get_meta("held_prompt_fn") as Callable).call(self, held) == "") \
+		and (not a.has_meta("held_blocked_fn") or (a.get_meta("held_blocked_fn") as Callable).call(self, held) == "")
+
+
 ## While carrying: E uses the item on what you are looking at (pour, stow, put it down on a table...) and never drops it;
 ## X lets go of it; throw flings it.
 ## A target's optional "held_blocked_fn" (player, item) says why the item is no use there: shown without a key; X and
@@ -2601,6 +2610,14 @@ func _scan_holding() -> void:
 	var ctx: Node = null
 	var ctx_text := ""
 	var no := ""
+	# a tool on the door, or its empty place, with no word for what is held lets the aim past it: the wheel's place lies behind
+	var past: Array[CollisionObject3D] = []
+	while ray.is_colliding() and past.size() < 3 and _nothing_for_held(ray.get_collider()):
+		past.append(ray.get_collider())
+		ray.add_exception(past[-1])
+		ray.force_raycast_update()
+	for sc in past:
+		ray.remove_exception(sc)
 	if ray.is_colliding():
 		var n := ray.get_collider() as Node
 		while n != null and not n.has_meta("held_prompt_fn") and not n.has_meta("held_blocked_fn"):

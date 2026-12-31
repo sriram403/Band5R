@@ -354,6 +354,8 @@ static func look(p: PlayerRig) -> bool:
 		v = n as Camper
 		if v != null and (v.attack == null or not (v.attack.tarped or crank)):
 			v = null
+		if v != null and crank and not v.attack.tarped and _wheel_behind(p, v):
+			return false
 		if v != null and not crank and v.attack.hiding():
 			var door := p._find_interactable(p.ray.get_collider())
 			if door != null and Doors.is_seat(door):
@@ -379,6 +381,21 @@ static func look(p: PlayerRig) -> bool:
 	elif p.dev.held("tarp"):
 		a._pull(p, p.get_physics_process_delta_time() * p.slow())
 	return true
+
+
+## The winding handle sits at the corner the back door opens to, right before the spare on it: looking at the wheel, the
+## hands go to the wheel. The look then rests on it (the ray keeps what it found until its next turn).
+static func _wheel_behind(p: PlayerRig, v: Camper) -> bool:
+	if Plant.on("tarp_before_wheel") or not v.wheel_job(p):
+		return false
+	p.ray.add_exception(v.attack._crank)
+	p.ray.force_raycast_update()
+	p.ray.remove_exception(v.attack._crank)
+	var on := p.ray.get_collider() as Node
+	if on != null and on.name == "SpareMount":
+		return true
+	p.ray.force_raycast_update()
+	return false
 
 
 func tarp_words() -> String:

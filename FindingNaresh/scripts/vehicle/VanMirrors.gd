@@ -95,7 +95,8 @@ func _rod(a: Vector3, b: Vector3, r: float, mat: Material, nm: String) -> MeshIn
 	return m
 
 
-## Two short rods from the pillar before the door, as on a real van.
+## Two short rods from the pillar before the door, as on a real van. The driver's one goes round behind its glass: straight
+## across, both lay over the picture as two black bars.
 func _arm(pos: Vector3, face: Basis, size: Vector2, s: float, mat: Material) -> void:
 	var a := Arm.new()
 	a.foot = Vector3(s * 1.17, 1.79, -2.86)
@@ -104,7 +105,13 @@ func _arm(pos: Vector3, face: Basis, size: Vector2, s: float, mat: Material) -> 
 	a.pieces.append(glasses[-1])
 	a.pieces.append(_back(pos, face, size, mat, "MirrorBack"))
 	for y: float in [1.79, 2.01]:
-		a.pieces.append(_rod(Vector3(s * 1.17, y, -2.86), Vector3(pos.x, y, pos.z) - face.z * 0.03, 0.014, mat, "MirrorArm"))
+		var from := Vector3(s * 1.17, y, -2.86)
+		var to := Vector3(pos.x, y, pos.z) - face.z * 0.04
+		if s < 0.0 and not Plant.on("mirror_bars"):
+			var bend := Vector3(pos.x + 0.15, y, pos.z - 0.14)
+			a.pieces.append(_rod(from, bend, 0.014, mat, "MirrorArm"))
+			from = bend
+		a.pieces.append(_rod(from, to, 0.014, mat, "MirrorArm"))
 	arms.append(a)
 
 
