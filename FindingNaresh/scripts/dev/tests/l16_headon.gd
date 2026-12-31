@@ -125,6 +125,34 @@ func _watch_behind() -> void:
 				pt.log_line("  behind, %.0f m: %.1f m/s, lead %s for %.1f s, notice %.1f, over %d; van %.1f m to his left, nose %.2f right" % [m, k.speed,
 					k._lead.name if is_instance_valid(k._lead) else "nobody", k._lead_t, k._notice, k._over, k._side_of(van), (-van.global_basis.z).dot(k._heading.cross(Vector3.UP))])
 
+
+## L16_TRACE=1: twice a second where the van is, what it touches and who stands near (off the turn's line, over the road's middle).
+func _trace(path: Route) -> void:
+	var touched := {}
+	var n := 0
+	while _watch_on:
+		await pt.get_tree().physics_frame
+		n += 1
+		var st := PhysicsServer3D.body_get_direct_state(van.get_rid())
+		for i in st.get_contact_count():
+			var o := st.get_contact_collider_object(i) as Node
+			if o != null and not touched.has(o):
+				touched[o] = true
+				pt.log_line("  TOUCH %s at %s of the van, which is at %s" % [o.get_path(), van.to_local(st.get_contact_collider_position(i)), van.global_position])
+		if n % 30 != 0:
+			continue
+		var on := path.nearest(van.global_position.x, van.global_position.z)
+		var r := lane.nearest(van.global_position.x, van.global_position.z)
+		var ri := int(r["index"])
+		var near := ""
+		for k: TrafficCar in TrafficCar._all:
+			if k.visible and k.active and k._pos.distance_to(van.global_position) < 14.0:
+				var l := van.to_local(k._pos)
+				near += " | %s way %d ahead %.1f right %.1f, %.1f m/s, dodge %.1f, wait %.1f, gap %.1f, back %s, pass %s" % [k.name, k.direction, -l.z, l.x, k.speed, k._dodge, k._wait_t, k._lead_gap, k._backing, not k._pass.is_empty()]
+		pt.log_line("  van line %d off %.1f, road %d right %.1f, nose %.2f right, %.1f km/h, wheels %.2f, brake %s%s" % [on["index"], on["dist"], ri,
+			(van.global_position - lane.point(ri)).dot(lane.right(ri)), (-van.global_basis.z).dot(lane.right(ri)), pt.kmh(), van._steer, van.parking_brake, near])
+
+
 func _turns() -> void:
 	seed(_num("L16_SEED", 1))
 	var up0 := pt.p2_drive_path()
@@ -177,6 +205,8 @@ func _turns() -> void:
 		var up := pt.p2_drive_path()
 		_watch_on = true
 		_watch_behind()
+		if _num("L16_TRACE", 0) > 0:
+			_trace(up["path"])
 		await pt.turn_up_p2_drive(up)
 		_watch_on = false
 		var s := float(Engine.get_physics_frames() - t0) / 60.0
