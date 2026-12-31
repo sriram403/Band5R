@@ -1212,6 +1212,7 @@ func _look(left_m: float) -> void:
 			continue
 		_consider(p, (float(i) - progress) * float(direction) * Route.SAMPLE_SPACING + (p.global_position - route.point(i)).dot(_along(i)),
 			_lat_of(p.global_position, i), 0.4, 0.4, 0.0, 3.5)
+	LetTurn.keep_clear(self)
 	if _lead != was:
 		_lead_t = 0.0 if was == null else minf(_lead_t, REACT * 0.5)      # already watching: quicker
 		_follow_t = 0.0

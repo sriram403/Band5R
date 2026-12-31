@@ -1,5 +1,11 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The queue at the nails and P2's drive, 2026-12-31 (branch list17-drive)
+- Cause (1 of 3 whole drives): a circle. The van waits for the queue across P2's drive, that queue for the verge at the nails, three cars on the verge for the file beyond it, that file for the van.
+- `LetTurn.keep_clear`: in a queue nobody drives into P2's mouth (10 m before to 4 m after its middle) until the whole car fits in beyond. `NailStop._room_beyond`: nobody takes the verge without room to come off it again; meanwhile the other side goes.
+- Test `l17_queue` (15 cars, L17_SEED), plants `p2_mouth`, `nails_box`.
+- Could break: the flow round the wreck (longer turns for one side), traffic past P2's drive.
+
 ## P2's drive: dents and running wide, 2026-12-31 (branch list17-drive)
 - Rear-end hits on the waiting van (game): `_touch_van` strikes a little before the boxes meet (closing speed x 1.5 ticks: 0.55 m at 20.8 m/s) and never asked whether the car clears the van beside it. FastCar2 had 0.38 m to spare and rammed it. Now all four directions must close (`TrafficCar.gd`).
 - Never up the drive (test driver, `PlayTest.turn_up_p2_drive`, `road_clear`): already at the turning it still "drove" there, crept and straightened its nose, so nobody saw that it turns; then set off while the oncoming one stood in its arc, was stopped halfway, ran wide into P2's garden wall. Now it waits braked until 7 m are free (15 s at most).

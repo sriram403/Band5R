@@ -99,6 +99,7 @@
   "l16_shell",
   "l16_headon:L16_ONLY=ROAD",
   "l16_headon:L16_ONLY=TURN",
+  "l17_queue",
   "l15_indicator",
   "opening_full"
  ],

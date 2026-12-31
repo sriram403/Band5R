@@ -40,3 +40,42 @@ static func room(c: TrafficCar, van: Camper, usual: float) -> float:
 			if VanSignal._me.say(c, "let_in"):
 				c.flash_t = 1.8
 	return ROOM if c.mind < TrafficCar.Mind.ARROGANT or c.gave_turn else usual
+
+
+# --- nobody stops across P2's drive
+
+const MOUTH := Vector2(10.0, 4.0)     ## m of road kept free before and after the drive's middle: where the van swings in from
+static var _mouth_road: Route
+static var _mouth_i := -1.0
+
+
+## The lane's sample at P2's drive, -1 on another road.
+static func mouth(c: TrafficCar) -> float:
+	if not NailStop._on_it(c):
+		return -1.0
+	if _mouth_road != c.route:
+		_mouth_road = c.route
+		var home := c.get_parent().get_node_or_null("P2Home") as Node3D
+		_mouth_i = float(c.route.nearest(home.global_position.x, home.global_position.z)["index"]) if home != null else -1.0
+	return _mouth_i
+
+
+## In a queue it waits before the drive until all of it fits in beyond. The queue at the nails stood across it, the van waited
+## for the queue, those behind the van for the van, those at the nails for them, and the queue for the nails (2026-12-31).
+static func keep_clear(c: TrafficCar) -> void:
+	var ahead := c._lead as TrafficCar
+	if ahead == null or ahead.direction != c.direction or ahead.speed > 7.0 or c._over != 0 or (c.told() and c._waved > 0) or Plant.on("p2_mouth"):
+		return
+	var at := mouth(c)
+	if at < 0.0:
+		return
+	var m := (at - c.progress) * float(c.direction) * Route.SAMPLE_SPACING - c.body_half      # its nose to the middle of the drive
+	var stop := m - (MOUTH.x if c.direction > 0 else MOUTH.y)
+	var out := m + (MOUTH.y if c.direction > 0 else MOUTH.x)
+	if stop < -1.0 or stop > 60.0 or c._lead_gap - out > c.body_half * 2.0 + c._lead_room + 1.0 or c._lead_gap < stop:
+		return
+	if c.speed * c.speed / 9.0 > stop + 1.0:
+		return                       # can't stop any more
+	c._lead_gap = maxf(stop, 0.0) + 0.5
+	c._lead_v = 0.0
+	c._lead_room = 0.5
