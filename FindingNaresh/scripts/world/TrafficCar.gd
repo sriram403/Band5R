@@ -2987,6 +2987,16 @@ func _touch_van(delta: float) -> void:
 	var closing := (mine - theirs).dot(n)
 	if closing < 0.25 or best > closing * delta * 1.5 + 0.03:
 		return
+	# clear of it to the side: a fast one was caught 0.5 m "before they meet" though it drove past with 0.4 m to spare, and
+	# rammed the van waiting to turn into P2's drive (2026-12-31)
+	for a: Vector3 in [h, hs, vf, vs]:
+		var along := d.dot(a)
+		var gap := absf(along) - body_half * absf(h.dot(a)) - half_width * absf(hs.dot(a)) \
+			- VAN_HALF * absf(vf.dot(a)) - 1.12 * absf(vs.dot(a))
+		if gap > maxf(0.0, (mine - theirs).dot(a) * signf(along)) * delta * 1.5 + 0.03:
+			if not Plant.on("passing_rams"):
+				return
+			print("[crash] %s drives past the van with %.2f m to spare, planted: rams it" % [name, gap])
 	if van.freeze:
 		if closing < 1.0:
 			speed = 0.0

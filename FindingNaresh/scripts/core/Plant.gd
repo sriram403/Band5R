@@ -7,6 +7,7 @@ extends RefCounted
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
 ##   title_cut      New game cuts to the player instead of gliding (title)
+##   passing_rams   a fast car that just clears the van beside it rams it all the same (l16_headon TURN, case 1)
 ##   van_box        the van is one solid box again, thrown things bounce off its open back (l16_shell)
 ##   hold_runs      the bar of a hold runs round by itself, whatever the job does (l15_hold)
 ##   climb_jumps    0.1 s of the way into or out of a seat is left out (l15_doors puts it in)

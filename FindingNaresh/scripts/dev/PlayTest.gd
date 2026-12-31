@@ -2608,6 +2608,8 @@ func road_clear(most: float, across := 0.0) -> float:
 				continue
 			var l := c.global_transform.affine_inverse() * k._pos
 			stood[k] = float(stood.get(k, 0.0)) + 0.2 if k.speed < 0.2 else 0.0
+			# he stands where the van has to swing through: off it went, stuck in the arc, wide into P2's garden wall (2026-12-31)
+			busy = busy or (across > 0.0 and t < 15.0 and absf(l.x) < 4.0 and -l.z > 0.0 and -l.z - 4.0 - k.body_half < 7.0)
 			busy = busy or (-l.z > 0.0 and ((-l.z < 35.0 and absf(l.x) < 2.6 and k.speed > 0.2) or (-l.z < across and float(stood[k]) < 1.5)))
 		if not busy:
 			break
@@ -2738,10 +2740,15 @@ func turn_up_p2_drive(up: Dictionary) -> float:
 	var c := camper()
 	var path: Route = up["path"]
 	var top: Vector3 = up["top"]
-	await road_clear(25.0)
-	var to_turn := await drive_until(path, maxi(1, path.point_count() - 27), func(): return false, 120.0, 12.0, 0.0, 2)
-	if to_turn > 0.0:
-		log_line("before P2's drive: let the oncoming ones by for %.1f s" % await road_clear(30.0, 45.0))
+	var to_turn := 0.0
+	if path.point_count() > 28:
+		await road_clear(25.0)
+		to_turn = await drive_until(path, path.point_count() - 27, func(): return false, 120.0, 12.0, 0.0, 2)
+	else:
+		# there already: waits as it stands, foot on the brake. "Driving" the last 2 m behind the oncoming one it crept and
+		# straightened its nose, nobody could see any more that it turns, and they squeezed by on that side (2026-12-31)
+		c.set_parking_brake(true)
+	log_line("before P2's drive: let the oncoming ones by for %.1f s" % await road_clear(30.0, 45.0))
 	if c.parking_brake:
 		c.set_parking_brake(false)
 	return to_turn + await drive_until(path, path.point_count() - 4, func():
