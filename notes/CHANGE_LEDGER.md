@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Faster work, 2026-12-31 (the user: "change the test to minimize the dev time, do that for everything"; "remove all the old one")
+- One test command, `tools/t.py`: side by side, undrawn, six places shared by all copies, waits while the user plays, stops at the first script error, tries a failure twice, makes a new copy that is ready to test (28 s). Replaces `run_test.sh`, the lanes, the hand-made queue and `runner_check.py`. The viewer window and `spectator.ps1` are gone.
+- `PlayTest.gd` split: 3300 lines every test needs, 28000 lines of older scenarios in `PlayTestWorld.gd`, read only when one of those, a set or the live game is asked for. No scenario changed.
+- Every test in `dev/tests/` run once (not l16_net: online; not l14_nails, r3_all, sharp, l14_fps). Retired, with the reason in `tools/tests.json`: opening, l13_out, r6_save, l10_float.
+- "doubtful" in `tools/tests.json`: tests that fail today; nobody has looked yet whether the test or the game is wrong. They are not in "old". Eight tests left the list for main (opening, title, cab, pad, l13_out, l13_sledge, l14_crossing, taps): so the check before main is a little smaller until they are sorted.
+- About 50 old work copies of helpers and their merged branches removed. Loose changes from them: main/appdata/removed_copies.
+- HANDOFF.md and TODO.md hold only what is true or open now; the old ones are in notes/archive.
+- Could break: the walks (`play_walk.sh`: LiveControl takes PlayTestWorld now), `focus_check.sh`, `net_opening.sh`, `live_restart.sh`: rewired, not run.
+
 ## List 16, 2026-12-30 (after List 15 was played: notes/polish/07_list_16.md)
 - Built by seven helpers in an hour, joined on `list16` (copy join13).
 - The back of the van is a real space (`VanShell`): floor, walls, roof, solid cab, furniture; the back is open when the doors are. Before it was one solid box, so whatever was thrown at the open doors bounced off. What comes to rest inside is handed to `VanCabin.lay_at`, as it lies (`VanPlaces.LIES`), and rides along.

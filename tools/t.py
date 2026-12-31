@@ -1,0 +1,214 @@
+"""The one way to test: python tools/t.py <tests...>      (how and why: notes/TESTING_METHOD.md)
+  t.py l14_van l16_mirrors          these, side by side, nothing drawn, as fast as the PC can
+  t.py l16_headon:L16_ONLY=ROAD     one part of a test (more settings: another :NAME=value)
+  t.py traffic_yard/l14_nails       in another test map than its usual one
+  t.py old                          every old feature from the start to the windmill
+  t.py doubtful                     those that failed on 2026-12-31: the test or the game? not sorted yet
+  t.py set:puzzles                  a set of tools/test_plan.sh
+  t.py --draw l16_mirrors           with pictures (_shots_t<n>)          --alone: one at a time (frame rate, tight timing)
+  t.py --plant=<name> l14_van       with a planted fault                 --once: a failure is not tried a second time
+  t.py --rounds=5 l14_nails         the same test five times             --limit=<s>: seconds for one test
+  t.py --failed                     what failed the last time
+  t.py --alone --draw --size=2560x1440 lag        frame rate
+  t.py --copy ../join18 list18 [from]   a new work copy that can play and test at once
+Checks that the scripts compile, waits while the user plays, never runs more games than the PC takes (all copies share the
+places), longest first, stops a test at its first script error, tries a failure once more. 0 = all passed.
+"""
+import json, msvcrt, os, re, shutil, subprocess, sys, threading, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+PLACES = 6                     # Ryzen 5600G: six cores
+COMMON = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True).stdout.strip()).parent / "appdata" / "slots"
+SETUP = json.loads((HERE / "tools" / "tests.json").read_text())
+TIMES = COMMON / "times.json"
+EXE = "Godot_v4.7.1-stable_win64_console.exe"
+lock = threading.Lock()
+
+
+def times():
+    try: return json.loads(TIMES.read_text())
+    except (OSError, ValueError): return {}
+
+
+def user_plays():
+    """A game window that is no test: the user's. Asked at most every 10 s."""
+    with lock:
+        if time.time() - user_plays.at > 10:
+            ps = ("Get-CimInstance Win32_Process -Filter \"Name like 'Godot%'\" | Where-Object { $_.CommandLine -match 'FindingNaresh' "
+                  "-and $_.CommandLine -notmatch '--playtest|--headless|--net|--shot|--gym|--write-movie' } | ForEach-Object { $_.ProcessId }")
+            out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True).stdout
+            user_plays.now, user_plays.at = bool(out.strip()), time.time()
+        return user_plays.now
+user_plays.at, user_plays.now = 0.0, False
+
+
+class Place:
+    """One of the PC's places, shared by every copy. Windows frees it by itself when the program ends."""
+    def __init__(self, first, count): self.first, self.count = first, count
+    def __enter__(self):
+        COMMON.mkdir(parents=True, exist_ok=True)
+        told = False
+        while True:
+            if user_plays():
+                if not told: print("  the user is playing: waiting", flush=True)
+                told = True; time.sleep(10); continue
+            for n in range(self.first, self.first + self.count):
+                f = open(COMMON / f"place{n}.lock", "a+")
+                try:
+                    f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    self.f, self.n = f, n
+                    return n
+                except OSError: f.close()
+            time.sleep(1)
+    def __exit__(self, *_): self.f.close()
+
+
+class Test:
+    def __init__(self, text):
+        self.text = text
+        name, *sets = text.split(":")
+        gym, _, self.name = name.rpartition("/")
+        self.gym = gym if "/" in name else SETUP["map"].get(self.name, "")
+        if self.gym == "world": self.gym = ""
+        self.env = dict(s.split("=", 1) for s in sets)
+        self.key = f"{self.gym or 'world'}/{self.name}" + "".join(":" + s for s in sorted(sets))
+
+
+def run(t, root, o):
+    with Place(1, PLACES) as n:
+        data = root / "appdata" / f"playtest_t{n}"
+        runs = data / "runs"; runs.mkdir(parents=True, exist_ok=True)
+        log = root / "appdata" / "t" / (re.sub(r"[^\w=.-]+", "_", t.key) + (f"_{t.round}" if t.round else "") + ".log")
+        log.parent.mkdir(parents=True, exist_ok=True)
+        prog = runs / "progress.txt"; prog.write_text("")
+        draw = o["draw"] or t.name in SETUP["draw"]
+        env = dict(os.environ, APPDATA=str(data), LOCALAPPDATA=str(data / "local"), MPG_DATA=str(data), **t.env)
+        cmd = [sys.executable, str(HERE / "tools/test_desktop.py"), str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh")]
+        cmd += ["--resolution", o["size"]] if draw else ["--headless", "--fixed-fps", "60"]
+        cmd += ["--", f"--playtest={t.name}", *([f"--gym={t.gym}"] if t.gym else []), "--world-cache", "--refocus=0",
+                f"--progress={prog.as_posix()}", f"--shots-dir=res://{o['shots'] or f'_shots_t{n}'}", *o["args"].split()]
+        cmd += [f"--method-fixture={o['plant']}"] if o["plant"] else []
+        cmd += [] if draw else ["--nodraw"]
+        limit = o["limit"] or SETUP["limit"].get(t.name) or max(180, 4 * times().get(t.key, 60))
+        start, text, why = time.time(), "", ""
+        with open(log, "wb") as out:
+            p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
+            while p.poll() is None:
+                time.sleep(0.5)
+                if time.time() - start > limit: why = f"no end after {limit:.0f} s"
+                elif "SCRIPT ERROR" in (text := log.read_text("utf-8", "replace")): why = "script error"; time.sleep(1)
+                elif time.time() - start > 20 and "[test desktop]" not in text: why = "not on the test desktop"
+                if why:
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)   # its own game only
+                    p.wait(); break
+        text = log.read_text("utf-8", "replace")
+    t.took, t.log = time.time() - start, log
+    t.fails = [l.split("FAIL", 1)[1].strip(" :") for l in text.splitlines() if l.startswith("[test]") and "FAIL" in l]
+    t.passes = len(re.findall(r"^\[test\] PASS", text, re.M))
+    if not why and "SCRIPT ERROR" in text: why = "script error"
+    if not why and not re.search(r"==== \d+ failure\(s\) ====", text): why = "broke off before its end"
+    if not why and f"[test] time {t.name}" not in text: why = "never ran (no such test?)"
+    if why: t.fails.insert(0, why + "".join("\n      " + l.strip() for l in re.findall(r"SCRIPT ERROR.*(?:\n +at:.*)?", text)[:2]))
+    t.ok = not t.fails and "==== 0 failure(s) ====" in text
+    if t.ok and not t.passes and t.name not in SETUP["draw"]: t.note = "checked nothing"
+    if t.ok:
+        with lock:
+            all_ = times(); all_[t.key] = round(t.took, 1)
+            TIMES.write_text(json.dumps(all_, indent=1, sort_keys=True))
+    return t
+
+
+def go(tests, root, o):
+    """All of them, longest first. What nobody timed yet counts as long."""
+    known = times()
+    todo = sorted(tests, key=lambda t: -known.get(t.key, 999))
+    def worker():
+        while True:
+            with lock:
+                if not todo: return
+                t = todo.pop(0)
+            run(t, root, o)
+            with lock:
+                print(f"  {'ok  ' if t.ok else 'FAIL'} {t.key}  {t.took:.0f} s, {t.passes} checks" + (f"  ({t.note})" if t.note else ""), flush=True)
+                for f in t.fails[:6]: print("      " + f, flush=True)
+    crew = [threading.Thread(target=worker) for _ in range(1 if o["alone"] else PLACES)]
+    for c in crew: c.start()
+    for c in crew: c.join()
+
+
+def compiles(root):
+    log = root / "appdata" / "t" / "compile.log"; log.parent.mkdir(parents=True, exist_ok=True)
+    data = root / "appdata"
+    with open(log, "wb") as f:
+        subprocess.run([str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh"), "--headless", "--import"], stdout=f,
+                       stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=dict(os.environ, APPDATA=str(data), LOCALAPPDATA=str(data / "local")))
+    bad = [l for l in log.read_text("utf-8", "replace").splitlines() if "SCRIPT ERROR" in l and "depended scripts" not in l]
+    for l in bad[:10]: print("  " + l)
+    return not bad
+
+
+def copy(folder, branch, start="HEAD"):
+    new = Path(folder).resolve()
+    has = subprocess.run(["git", "-C", str(HERE), "rev-parse", "-q", "--verify", "refs/heads/" + branch], capture_output=True).returncode == 0
+    if not new.exists():
+        subprocess.run(["git", "-C", str(HERE), "worktree", "add", *([] if has else ["-b", branch]), str(new), *([branch] if has else [start])], check=True)
+    listed = subprocess.run(["git", "-C", str(HERE), "worktree", "list", "--porcelain"], capture_output=True, text=True).stdout
+    full = [Path(l[9:]) for l in listed.splitlines() if l.startswith("worktree ")]
+    src = next(w for w in [HERE] + full if (w / "tools/godot" / EXE).exists() and (w / "FindingNaresh/.godot").exists())
+    for exe in (src / "tools/godot").glob("*.exe"):
+        if not (new / "tools/godot" / exe.name).exists(): os.link(exe, new / "tools/godot" / exe.name)
+    if not (new / "FindingNaresh/.godot").exists():
+        shutil.copytree(src / "FindingNaresh/.godot", new / "FindingNaresh/.godot")
+    print(("ready: " if compiles(new) else "DOES NOT COMPILE: ") + str(new))
+
+
+def main(args):
+    if "--copy" in args: return copy(*args[args.index("--copy") + 1:])
+    o = {"draw": "--draw" in args, "alone": "--alone" in args, "plant": "", "shots": "", "args": "", "size": "1600x900", "limit": 0.0, "rounds": 1, "root": str(HERE)}
+    for a in args:
+        k, _, v = a.lstrip("-").partition("=")
+        if a.startswith("--") and v: o[k] = type(o[k])(v)
+    root = Path(o["root"]).resolve()
+    names = []
+    for a in (a for a in args if not a.startswith("--")):
+        for one in a.split(","):
+            if one in ("old", "doubtful"): names += SETUP[one]
+            elif one.startswith("set:"):
+                out = subprocess.run(["sh", "-c", f". tools/test_plan.sh; test_plan {one}"], cwd=HERE, capture_output=True, text=True).stdout
+                names += [f"{l.split('|')[0] or 'world'}/{n}" for l in out.split() for n in l.split("|")[1].split(",")]
+            else: names.append(one)
+    if "--failed" in args: names = [t["test"] for t in json.loads((root / "appdata/t/result.json").read_text()) if not t["ok"]]
+    tests = []
+    for name in dict.fromkeys(names):
+        for r in range(o["rounds"]):
+            t = Test(name); t.round = r; t.note = ""; tests.append(t)
+    dev = root / "FindingNaresh/scripts/dev"
+    have = {p.stem for p in (dev / "tests").glob("*.gd")} | {n for f in dev.glob("PlayTest*.gd") for n in re.findall(r"^func t_(\w+)\(", f.read_text("utf-8"), re.M)}
+    wrong = [t.name for t in tests if t.name not in have]
+    if wrong or not tests: print("No such test: " + ", ".join(wrong) if wrong else __doc__); return 2
+    start = time.time()
+    if not compiles(root): print("The scripts do not compile: nothing run."); return 1
+    print(f"{len(tests)} test(s), compiled in {time.time() - start:.0f} s", flush=True)
+    go(tests, root, o)
+    again = [t for t in tests if not t.ok and "script error" not in t.fails[0]] if "--once" not in args else []
+    if again:
+        print(f"once more: {len(again)}")
+        first = {id(t): list(t.fails) for t in again}
+        go(again, root, o)
+        for t in again:
+            if t.ok: t.note = "failed once, passed the second time: " + first[id(t)][0]
+    bad = [t for t in tests if not t.ok]
+    wall = time.time() - start
+    print(f"==== {len(tests) - len(bad)} of {len(tests)} passed, {wall:.0f} s (one after another: {sum(t.took for t in tests):.0f} s) ====")
+    for t in tests:
+        if t.ok and t.note: print(f"  now and then: {t.key}: {t.note}")
+    for t in bad: print(f"  FAIL {t.key}: {t.fails[0] if t.fails else '?'}   {t.log}")
+    (root / "appdata/t/result.json").write_text(json.dumps([{"test": t.key, "ok": t.ok, "s": round(t.took), "checks": t.passes, "note": t.note, "fails": t.fails} for t in tests], indent=1))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main(sys.argv[1:]))

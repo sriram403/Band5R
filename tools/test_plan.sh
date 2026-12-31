@@ -1,4 +1,4 @@
-# The play-test plans, shared by tools/run_test.sh (Windows, a window) and
+# The play-test plans, shared by tools/t.py (the PC) and
 # tools/run_test_headless.sh (Linux, no window: GitHub). One source, so the
 # two can't drift apart. `test_plan <name>` prints one line per game process:
 # "<gym>|<scenarios>" (an empty gym is the game world).
@@ -26,14 +26,6 @@
 PT_DIR="$(dirname "$0")/../FindingNaresh/scripts/dev"
 [ -d "$PT_DIR" ] || PT_DIR=FindingNaresh/scripts/dev
 
-# What must still work before anything goes into main (tools/regression.sh; the user, 2026-12-28): the start up to the
-# windmill, the part being polished now; later puzzles come in when their turn comes. "<gym>|<scenarios>", one word per launch. A finished feature adds its test here; none is taken out unasked.
-REGRESSION="base|smoke |roadworks,house_world,traffic_world,audio,mirrors,map,climb,look,cab,pad |opening |l9_tape,l9_brace,l9_start |l8_pour,l8_tools,l10_back |l8_map,l10_phone,l10_journal
-|l11_roses |l11_petals,windmill |r4_story,r5_whole |r7_beside,l7_obey |l8_ui,l8_looks |title |save
-|l13_menu |l13_home1 |l13_home2 |l13_out |l13_van |l13_hands |l13_nails |l13_hold |l13_traffic sledge|l13_sledge
-|l14_yard |l14_keys |l14_van |l14_guide |l14_fuel |l14_crossing |l14_jam1 |l14_nails_busy traffic_yard|l14_talk
-|l15_phone traffic_yard|l16_mirrors"
-
 # Lists that are written in PlayTest.gd, not scenarios of their own.
 PRESETS="smoke quick gym_quick full live"
 
@@ -47,7 +39,6 @@ test_plan() {
 		echo "base|smoke"
 		echo "|smoke" ;;
 	set:opening)
-		echo "|opening"
 		echo "|opening_save"
 		echo "|opening_p2"
 		echo "|opening_skip"

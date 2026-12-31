@@ -4,7 +4,7 @@
 # Exit code: the run's (tools/run_test.sh), or 5 when a picture is missing.
 D="$(cd "$(dirname "$0")/.." && pwd)"
 rm -f "$D"/FindingNaresh/_shots/test_look_*.png
-"$D/tools/run_test.sh" looks
+python "$D/tools/t.py" --draw --shots=_shots looks
 rc=$?
 python - "$D" "${1:-looks}" <<'PY'
 import sys, json, os

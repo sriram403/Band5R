@@ -209,34 +209,16 @@ every fix. What it found and what changed:
 | Engine audio could run dry on a frame hitch | Larger audio buffer; 0 underruns in 12 s of driving |
 | `user://` data (13 MB) was being written to C: despite the project setting | See the folder notes above |
 
-Run the windowed play-test behind your other windows:
+Run the play-test (unseen, muted, on a desktop of its own; nothing takes the mouse or keyboard):
 
 ```
-tools/run_test.sh                  (Smoke: base gym controls + one short world check per system, ~2.5 min)
-tools/run_test.sh ghat,ghat_menu   (just these scenarios: after a fix, the ones for the change)
-tools/run_test.sh set:puzzles      (one area: set:opening / gyms / puzzles / creatures / driving / world)
-tools/run_test.sh full             (Full: everything, before a push or a hand-over; GitHub runs it on every push)
-tools/run_test.sh resume           (carry on with a run that broke off: crash, timeout, PC restart; done scenarios are skipped)
-python tools/gen/layout_check.py  (Road check when roads or hills change, ~2 s)
-SHOW=1 tools/run_test.sh drive     (on screen, with sound, to watch it)
+python tools/t.py l14_van l16_mirrors     these tests, side by side
+python tools/t.py old                     every old feature from the start to the windmill
+python tools/t.py                         all it can do
+python tools/gen/layout_check.py          road check when roads or hills change, ~2 s
 ```
 
-Each run ends with one summary of all its parts (also saved in
-`appdata/playtest/runs/summary.txt`, with a log per part next to it). A failing
-part no longer stops the run; a part that crashes or hangs (killed after
-`TIMEOUT` seconds, default 3600) does, and `tools/run_test.sh resume` then
-carries on from the scenario it was in, keeping the results so far.
-
-By default the window starts at the screen edge, then goes **behind** your other
-windows and hands focus back to whatever you were using (about 3 seconds). It is
-muted and never grabs the mouse. Click it or its taskbar button to watch (sound comes
-on while it has focus); click anything else and it goes back behind. Keys you press
-while it has focus reach the game and can fail a check; that scenario is just re-run. It prints `PASS`/`FAIL`
-lines, per-scenario times, and `_shots/test_*.png`. The plans (which game
-process runs which scenarios) are in `tools/test_plan.sh`, shared with the
-headless runner: while working, run the scenarios for the change, then smoke;
-the long playthroughs (the opening, the puzzles, the drives) are in the sets and
-in full.
+How we test: `notes/TESTING_METHOD.md`.
 
 ## What is in this build
 
@@ -363,6 +345,6 @@ GYM=base tools/run_test_headless.sh        the base gym
 GitHub runs it on every push and pull request (`.github/workflows/playtest.yml`),
 after the road check (`tools/gen/layout_check.py`). The result shows as a green
 tick or a red cross next to each commit; the log is attached to the run.
-Looks, sound and smoothness still need a run on the PC (`tools/run_test.sh`).
+Looks, sound and smoothness still need a run on the PC (`tools/t.py --draw`).
 The headless shell script requires the Linux Godot build; the Windows PC uses
-`tools/run_test.sh` for local windowed testing.
+`tools/t.py` on the PC.

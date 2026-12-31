@@ -75,7 +75,7 @@ const REVIEWED_2X := ["place_player", "_to_tarp_corner", "_to_door", "walk_breat
 ## fields a resume re-applies from the point's record at release (wall / frame stamps, the hearing queue's times)
 var _rx_stamps := RegEx.create_from_string(r"^(problem\._item_ms|item\[.*\]\._last_hit_t|van\._cap_t|static\.Hearing\.recent|van\.attack\._(last_pull|hold_start|done_f)|p[12]\._climb_since)$")
 
-var pt: PlayTest
+var pt: PlayTestWorld
 var dir := ""
 var _run := ""                   ## this walk run's points folder name (T4 v2)
 var _trace_msgs: Array = []      ## [game ms, who, sees/hears, text]: the +3 s sample reads it
@@ -110,7 +110,7 @@ var _stage_info := {}            ## a staged resume's record (end.json "stage")
 var _t0_unix := 0.0              ## when the retry / run was invoked (tools/play_walk.sh's WALK_T0), unix s
 
 
-func _init(test: PlayTest) -> void:
+func _init(test: PlayTestWorld) -> void:
 	pt = test
 	rv = ResumeV1.new(self)
 	sv = StageV2.new(self)

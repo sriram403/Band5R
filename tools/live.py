@@ -1,7 +1,7 @@
 """The live control line's client (dev/LiveControl.gd).
 
 Start the game waiting for commands (window behind yours, as the tests are):
-    tools/run_test.sh live            (in the background; GYM=<name> for a gym)
+    tools/live_restart.sh             (GYM=<name> for a gym)
 Then, one step at a time:
     python tools/live.py '{"do": "state"}'
     python tools/live.py '[{"do": "menu", "tab": "Story", "row": "Nearly out of fuel"}, {"do": "shot", "name": "a"}]'
@@ -24,7 +24,7 @@ import walk_end  # noqa: E402
 # LIVE_DIR overrides the folder (only the misroute control uses it: the lane check then refuses).
 LANE = os.environ.get("LANE", "")
 LIVE = os.environ.get("LIVE_DIR") or os.path.join(HERE, "..", "appdata", "playtest" + ("_" + LANE if LANE else ""), "FindingNaresh", "live")
-# the game's output when started as: tools/run_test.sh live > appdata/live_run.log
+# the game's output when started as: tools/live_restart.sh
 LOG = os.path.join(HERE, "..", "appdata", "live_run%s.log" % ("_" + LANE if LANE else ""))
 SEEN = os.path.join(LIVE, "log_seen")
 # the dry check's window in the game's log ("[dry] <expression's place>" ... "[dry] end"): an error printed inside it
@@ -426,7 +426,7 @@ def main() -> int:
             for e in new_errors():
                 print("ERROR in log:", e)
             return 0 if all(r.get("ok", True) for r in res.get("results", [])) else 1
-    print("no answer in %.0f s%s (is the game running? tools/run_test.sh live)" % (
+    print("no answer in %.0f s%s (is the game running? tools/live_restart.sh)" % (
         timeout, ", last step begun: %s" % (walk_end.begun(lines) or "none") if walk is not None else ""))
     return 2
 

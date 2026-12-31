@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 python tools/live.py --quit --timeout 8 >/dev/null 2>&1
 sleep 2
 rm -f appdata/playtest/FindingNaresh/live/log_seen
-TIMEOUT=${TIMEOUT:-7200} nohup tools/run_test.sh live > appdata/live_run.log 2>&1 &
+export MPG_DATA="$(pwd -W)/appdata/playtest"
+nohup tools/run_game.sh --resolution 1600x900 --position 4000,0 -- --playtest=live ${GYM:+--gym=$GYM} --refocus=0 > appdata/live_run.log 2>&1 &
 for i in $(seq 1 90); do
   grep -q "\[live\] ready" appdata/live_run.log 2>/dev/null && { echo "ready"; exit 0; }
   grep -m3 "Parse Error\|SCRIPT ERROR" appdata/live_run.log 2>/dev/null && { echo "failed"; exit 1; }

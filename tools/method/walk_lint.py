@@ -94,6 +94,10 @@ def functions(path=PLAYTEST):
     """{helper name: [(param, type, has a default)]} from PlayTest.gd's func lines (a long one may run on)."""
     with open(path, encoding="utf-8") as f:
         src = f.read()
+    more = path.replace("PlayTest.gd", "PlayTestWorld.gd")
+    if more != path and os.path.exists(more):
+        with open(more, encoding="utf-8") as f:
+            src += "\n" + f.read()
     out = {}
     for m in re.finditer(r"^(?:static )?func (\w+)\(", src, re.M):
         depth, i = 1, m.end()

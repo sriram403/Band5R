@@ -83,6 +83,7 @@ static var gym_request := "?"
 var gym := ""
 ## Never named by its class: naming it made every start of the game read 1.2 MB of tests (2 s).
 const TEST_CODE := "res://scripts/dev/PlayTest.gd"
+const TEST_WORLD := "res://scripts/dev/PlayTestWorld.gd"     ## the older scenarios too: 28000 lines, read only when one of them is asked for
 
 var dev_menu: DevMenu
 var _frame := 0
@@ -113,7 +114,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
 			has_playtest = true
-			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l13_out") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net")
+			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net")
 	opening_run = gym == "" and (opening_run or not has_playtest)
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
@@ -213,7 +214,10 @@ func _ready() -> void:
 			started = true
 			menu = ""
 			overlay.visible = false
-			var pt = (load(TEST_CODE) as GDScript).new()
+			var own := a.contains("=")              # every test asked for is a file of its own
+			for s in a.get_slice("=", 1).split(","):
+				own = own and ResourceLoader.exists("res://scripts/dev/tests/%s.gd" % s)
+			var pt = (load(TEST_CODE if own else TEST_WORLD) as GDScript).new()
 			pt.boot = self
 			add_child(pt)
 	# the player's graphics and window choices; tests and captures keep the defaults

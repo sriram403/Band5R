@@ -37,7 +37,7 @@ MPG/
   appdata/                      user:// data (settings, logs, saves) - gitignored
   design/                       map, beat chart, approved opening; D/E/F and
                                 puzzle/creature/Naresh proposals
-  tools/run_test.sh             the play-test launcher (behind other windows)
+  tools/t.py                    the one test command (unseen, side by side)
   tools/gen/                    generators: glug.py (pour sound), map_plan.py (plan image)
   DESIGN.md                     the agreed design (pushed)
   notes/                        MASTER_PROMPT.md, TODO.md, CODE_REVIEW.md

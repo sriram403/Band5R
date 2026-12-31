@@ -5,7 +5,7 @@ models). One home per rule. Newest word from the user wins. Older notes that say
 otherwise are history (`notes/archive/`).
 
 **Start:** the top entry of `HANDOFF.md`, then only the files the task needs.
-Map: `notes/TODO.md` (open work), `notes/TESTING_METHOD.md` (how to test),
+Map: `notes/TODO.md` (open work only), `notes/TESTING_METHOD.md` (how to test),
 `notes/MASTER_PROMPT.md` (how the game is built, technical traps),
 `design/PUZZLE_CHANGES.md` (what each puzzle is), `notes/POLISH.md` (parked).
 Before starting something similar to earlier work, search `notes/ROUGH_NOTES.md`
@@ -18,14 +18,14 @@ blocks: white, black and red, red only at the focal point. Final look later.
 
 ## Safety
 - Nothing on C:, apart from the session's scratch folder. Start the game only
-  through `tools/run_test.sh`, `play_walk.sh`, `record_walk.sh`, `looks.sh` or
+  through `tools/t.py`, `play_walk.sh`, `record_walk.sh`, `looks.sh` or
   `run_game.sh`.
 - Tests run on the private desktop, muted. The log must say `[test desktop]`; if
   it does not, stop. Never take the user's focus, mouse or keyboard.
 - The user's own game (Play.bat) is theirs: never close it. While they play, start
   no game of your own unless they say so.
-- As many test games as the PC takes (the user, 2026-12-28): four on the Ryzen 5600G (processor then at 87 to 100 %), each
-  with its own `LANE` (none, b, c, d). Frame rate and tight timings: alone.
+- As many test games as the PC takes: `tools/t.py` sees to it (six places, shared by all copies; frame rate and tight
+  timings: `--alone`) and waits while the user plays.
 - **Pushing:** anything that carries game changes needs the user's yes each time.
   Notes may go by themselves, after checking the push carries nothing else. Never
   force. Push as sriram403 without switching the PC's active account.
@@ -106,7 +106,7 @@ The user, 2026-12-25: this spec is always taken care of, also when developing on
   (ui/SharpView.gd), never a `SubViewportContainer` with stretch: that draws 1600x900 and blows it up. Check: `sharp`.
 - **Fast:** aim for 143 fps; a change must not make the drive home to town slower. Measure at 2560x1440, before and
   after in the same minutes, nothing else running:
-  `ENGINE_ARGS="--resolution 2560x1440" tools/run_test.sh lag` (numbers of today: "Sharp picture" in the ledger).
+  `python tools/t.py --alone --draw --size=2560x1440 lag` (numbers of today: "Sharp picture" in the ledger).
   The processor is the limit (draws), not the graphics card: join still pieces, count draws with `lag_census`.
 - **Controllers:** pads are picked only through `InputDevice.gamepads()` / `arrange()`, never `get_connected_joypads()[0]`:
   this PC also has a racing wheel (PXN V10 Pro) and a virtual stick (vJoy). "One person on the keyboard" is
