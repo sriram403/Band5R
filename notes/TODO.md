@@ -4,10 +4,8 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
 `notes/archive/TODO_until_2026-12-31.md`.
 
 ## Next: List 17 (branch `list17`, copy `join17`; the user's words: notes/polish/08_list_17.md)
-1. DONE 2026-12-31, the user has not played it yet: mirrors, thought bubbles, the nav screen's arm.
-3. The queue at the nails can stand across the turning into P2's drive for 2 minutes (1 of 3 whole drives). The dents and the
-   getting stuck there had two causes, both mended (case 9 with L16_SEED=2 still open) 2026-12-31: a car that passes close by rammed the waiting van, and the test
-   driver drove off too early. The nails with other cars came in 7 of 9 runs.
+1. DONE 2026-12-31, played once by the user, their three points and the queue at P2's drive built after it (ledger).
+3. The test driver turning up P2's drive without a blinker (`L16_SEED=2`, case 9) does not get there: the driver or the traffic?
 4. Pulling away in third with the clutch slipped a lot stalls (`wheel_clutch`; two fixes failed: bare test map next).
 5. `l14_crossing`: walking out the second way, the car just misses the walker.
 6. Things bounce off the gap between the front seats, and take up to 3 s to lie still.
@@ -17,7 +15,8 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
    home road in 12 places (`l10_bump`); a thrown thing misses the bin and a tyre cannot be picked out again (`l7_bin`).
 
 ## Waiting for the user
-- Their play of List 16, then List 17. Then main: their yes, `tools/regression.sh`, their yes for the push.
+- Their next section: which one, and their words for it.
+- Frame rate of List 17 against List 16 (the driver sees wider now): needs the whole PC for about 5 minutes.
 - Unreal Engine 5: a talk, nothing built before it.
 - Ideas on hold until their word: P2 learns the tyre change; the cave; the mountain road in manual; P2's house further up;
   the windmill puzzle changed; the coolant puzzle replaced (design/COOLANT_NEW.md); chests (design/CHESTS.md).

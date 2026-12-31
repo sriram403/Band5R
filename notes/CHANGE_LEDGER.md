@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## After their play of List 17: the spare wheel, the mirror bars, the thoughts, 2026-12-31, 23.40
+- Spare wheel (their words: "only at certain angle it works"): 45 of 165 looks at it with the back door open gave no wheel. The tarp's winding handle has its place at the corner the door opens to, and came first. Looking at the wheel with something to do there, the wheel wins (`VanAttack._wheel_behind`, `Camper.wheel_job`). Its place now reaches through the door, so it can be taken from the inner side too.
+- Hanging one back: full hands look past a tool on the door, or its empty place, that has no word for what is held (`PlayerRig._nothing_for_held`).
+- Found with it: with no spare left, the old flat could not be taken off the back ("No spare on the back").
+- Left mirror: its two rods lay straight across the glass as two black bars; now bent round behind it. `l16_mirrors` looked at 5 x 5 points and missed them; now 11 x 21.
+- Thought bubble: at 0.64 of the view's height instead of 0.54; in a low view (one over the other) only as low as leaves room for the key's line under it.
+- Tests: new `l17_spare` (about 165 looks open, 80 shut, for taking, the old flat and hanging; plants `tarp_before_wheel`, `spare_one_side`). l12_view 551, l16_mirrors 180, l14_thoughts 25, l14_van 25.
+- Could break: winding the tarp near the open door while a tyre is flat (step off the wheel to get the handle), putting tools back on the doors.
+
 ## The queue at the nails and P2's drive, 2026-12-31 (branch list17-drive)
 - Cause (1 of 3 whole drives): a circle. The van waits for the queue across P2's drive, that queue for the verge at the nails, three cars on the verge for the file beyond it, that file for the van.
 - `LetTurn.keep_clear`: in a queue nobody drives into P2's mouth (10 m before to 4 m after its middle) until the whole car fits in beyond. `NailStop._room_beyond`: nobody takes the verge without room to come off it again; meanwhile the other side goes.
