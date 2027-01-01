@@ -74,7 +74,7 @@ var shot_mode := false
 ## Automated play-test running: never grab the mouse (the window sits off screen).
 var testing := false
 ## `-- --freemouse`: never lock the mouse into the window (two game windows side by side on one PC).
-var free_mouse := OS.get_cmdline_user_args().has("--freemouse")
+var free_mouse := Args.user().has("--freemouse")
 var opening_run := false
 ## Name of the gym (test map) loaded instead of the world, or "" for the game.
 ## From `-- --gym=<name>`, or set before reloading the scene (the dev menu does;
@@ -103,21 +103,21 @@ func _ready() -> void:
 	if gym_request != "?":
 		gym = gym_request
 	else:
-		for a in OS.get_cmdline_user_args():
+		for a in Args.user():
 			if a.begins_with("--gym"):
 				gym = a.get_slice("=", 1) if a.contains("=") else "base"
 	# online co-op test (scripts/net/NetCoop.gd): its own small map unless a gym was named
 	var net_mode := NetCoop.wanted()
-	if net_mode != "" and gym == "" and OS.get_cmdline_user_args().has("--nettest"):
+	if net_mode != "" and gym == "" and Args.user().has("--nettest"):
 		gym = "net"                    # the scripted test of the connection; a game online is the real one (List 16)
 	elif net_mode != "" and gym == "":
 		seed(NetCoop.WORLD_SEED)       # both PCs must build the same world, down to the colour of each car
-	if OS.get_cmdline_user_args().has("--nettest") or OS.get_cmdline_user_args().has("--netopen"):
+	if Args.user().has("--nettest") or Args.user().has("--netopen"):
 		testing = true                 # scripted: never grab the mouse
 		(load(TEST_CODE) as GDScript).send_window_behind()
-	shot_mode = OS.get_cmdline_args().has("--shot") or OS.get_cmdline_user_args().has("--shot")
+	shot_mode = OS.get_cmdline_args().has("--shot") or Args.user().has("--shot")
 	var has_playtest := false
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--playtest"):
 			has_playtest = true
 			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net") or a.begins_with("--playtest=m1_wheel") or a.begins_with("--playtest=m1_jump") or a.begins_with("--playtest=m1_wood")
@@ -154,14 +154,18 @@ func _ready() -> void:
 	map_state.holder = -1 if opening_run else 0
 
 	_alive()
+	var laps := [Time.get_ticks_msec()]       # where the start's time goes after the world itself (2027-01-01)
 	_spawn_camper()
+	laps.append(Time.get_ticks_msec())
 	_alive()
 	if _load_page != null:
 		DisplayServer.window_set_vsync_mode(_load_sync)
 	_load_settings()
 	_assign_devices()
 	_build_ui()
+	laps.append(Time.get_ticks_msec())
 	_spawn_players()
+	laps.append(Time.get_ticks_msec())
 	if gym == "house":
 		players[1].flashlight_seconds = 0.0
 	if builder.poi.has("naresh_spawn"):
@@ -171,6 +175,7 @@ func _ready() -> void:
 	story.add_to_group("story")
 	add_child(story)
 	story.setup(self)
+	laps.append(Time.get_ticks_msec())
 	if opening_run:
 		preload("res://scripts/world/HomeStart.gd").begin(self)
 	_set_layout(Layout.SOLO if keyboard_shared() and gym != "sledge" else _split_layout())
@@ -200,6 +205,9 @@ func _ready() -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	Input.joy_connection_changed.connect(_on_joy_changed)
+	laps.append(Time.get_ticks_msec())
+	print("[Boot] after the world: van %d ms, screens %d, people %d, story %d, the rest %d" % [laps[1] - laps[0], laps[2] - laps[1],
+		laps[3] - laps[2], laps[4] - laps[3], laps[5] - laps[4]])
 	print("[Boot] world built in %d ms" % (Time.get_ticks_msec() - t0))
 	_drop_input()
 	menu = menu_after
@@ -219,7 +227,7 @@ func _ready() -> void:
 		started = true
 		menu = ""
 		overlay.visible = false
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--playtest") and not as_player:
 			testing = true
 			started = true
@@ -228,7 +236,9 @@ func _ready() -> void:
 			var own := a.contains("=")              # every test asked for is a file of its own
 			for s in a.get_slice("=", 1).split(","):
 				own = own and ResourceLoader.exists("res://scripts/dev/tests/%s.gd" % s)
+			var t_read := Time.get_ticks_msec()
 			var pt = (load(TEST_CODE if own else TEST_WORLD) as GDScript).new()
+			print("[Boot] the tests read in %d ms" % (Time.get_ticks_msec() - t_read))
 			pt.boot = self
 			add_child(pt)
 	# the player's graphics and window choices; tests and captures keep the defaults

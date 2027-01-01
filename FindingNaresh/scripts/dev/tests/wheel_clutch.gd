@@ -15,7 +15,7 @@ func run(t: PlayTest) -> void:
 	pt.check(g.manual and g.gear == Gearbox.N, "by hand, the shifter in neutral")
 	pt.check(g.get("_spin") != null, "the engine has a speed of its own")
 	# ARGS="--half=1" and "--half=2" in two lanes at once: half the wait
-	var args := OS.get_cmdline_user_args()
+	var args := Args.user()
 	if not "--half=2" in args:
 		await _untouched()
 		await _pulling_away()

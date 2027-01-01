@@ -31,7 +31,7 @@ static func dress(van: Node3D, g: Node3D, rack: Node3D) -> void:
 		g.add_child(Build.box(Vector3(0.26, 0.20, 0.30), black, Vector3(s * 1.045, 0.985, -3.90), Vector3.ZERO, "BumperHorn"))
 	# a steel plate under the nose
 	g.add_child(Build.box(Vector3(1.30, 0.05, 0.50), steel, Vector3(0, 0.535, -3.78), Vector3(-28, 0, 0), "SkidPlate"))
-	if " ".join(OS.get_cmdline_user_args()).contains("l14_van"):
+	if " ".join(Args.user()).contains("l14_van"):
 		found = shared(g)
 
 

@@ -25,7 +25,7 @@ var boot: Node
 
 
 static func from_args(b: Node) -> RigInject:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--inject="):
 			var r := RigInject.new()
 			r.boot = b

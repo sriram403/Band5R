@@ -167,6 +167,8 @@ func _process(delta: float) -> void:
 
 ## Tyre and wind roar: present even with the engine off while rolling.
 func _fill() -> void:
+	if NoiseLoop.deaf:
+		return
 	var frames := _playback.get_frames_available()
 	if frames <= 0:
 		return

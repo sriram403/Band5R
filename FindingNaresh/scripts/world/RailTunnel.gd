@@ -49,7 +49,7 @@ var _restoring := false
 
 
 static func last_lamp() -> bool:
-	return NetCoop.wanted() == "" and not OS.get_cmdline_user_args().has("--legacy-tunnel")
+	return NetCoop.wanted() == "" and not Args.user().has("--legacy-tunnel")
 
 
 func lure(at: Vector3, kind: String) -> void:

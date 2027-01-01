@@ -8415,7 +8415,7 @@ func t_cw_sidestep_bench() -> void:
 	var s4: Dictionary = nb.cases.get("s4", {})
 	_cw_trace = true
 	var rounds := 5
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--bench-rounds="):
 			rounds = int(a.get_slice("=", 1))
 	for i in rounds:
@@ -9009,7 +9009,7 @@ func t_tower() -> void:
 
 func _cw_speed_on() -> void:
 	var k := 2.0
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--test-speed="):
 			k = _ts_k()
 	_ts_set(k)
@@ -16433,11 +16433,11 @@ func t_opening_full() -> void:
 	if not st.opening_mode or house == null:
 		return
 	_walk_m = [0.0, 0.0]
-	var t_start := Time.get_ticks_msec()
+	var t_start := clk()   # the game's clock where that is longer: a fast test hid a slow opening
 	var side := house.global_basis * Vector3(0, 0, 1)
 
 	# --- P2 in the house, while P1 gets going (the two run side by side) ---
-	var p2_start := Time.get_ticks_msec()
+	var p2_start := clk()
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
 	for k: Key in [KEY_ENTER, KEY_LEFT, KEY_DOWN, KEY_ENTER]:      # List 15: two chats, each read on its own
@@ -16476,10 +16476,10 @@ func t_opening_full() -> void:
 	check(p2().map_open, "P2 takes the map from the desk and raises it")
 	await tap(KEY_M, 0.2)
 	check(st.opening_steps[1] == 4, "having the map sends P2 to watch from the window")
-	var p2_solo_s := (Time.get_ticks_msec() - p2_start) / 1000.0 + 20.0  # + ~20 s to go up for the map
+	var p2_solo_s := el_ms(p2_start) / 1000.0 + 20.0  # + ~20 s to go up for the map
 
 	# --- P1: phone, van, Town Fuel ---
-	var p1_start := Time.get_ticks_msec()
+	var p1_start := clk()
 	await tap(KEY_TAB, 0.2)
 	await tap(KEY_P, 0.2)
 	for k: Key in [KEY_ENTER, KEY_LEFT, KEY_DOWN, KEY_ENTER]:
@@ -16581,10 +16581,10 @@ func t_opening_full() -> void:
 	await wait(0.3)
 	check(c.spare_available and p2().held == null, "and hangs it on the van's empty mount")
 	await tap(KEY_TAB, 0.2)
-	var swap_start := Time.get_ticks_msec()
+	var swap_start := clk()
 	await _change_tyre(p1(), false)
 	await wait(0.4)
-	var swap_s := (Time.get_ticks_msec() - swap_start) / 1000.0
+	var swap_s := el_ms(swap_start) / 1000.0
 	log_line("OPENING wheel swap took %.0f s (walks as teleports)" % swap_s)
 	check(not c.tyre_flat and not c.spare_available and st.opening_steps[0] >= 5 and str(st.phone_threads[1]).contains("no spare"),
 		"P1 fits the wheel and P2 heard about the puncture")
@@ -16617,10 +16617,10 @@ func t_opening_full() -> void:
 	check(c.parking_brake and c.global_position.distance_to(parked) < 0.15 and st.opening_steps[0] == 6,
 		"P1 parks on P2's steep drive with the handbrake")
 	await shot("opening_full_driveway")
-	var p1_arrive_s := (Time.get_ticks_msec() - p1_start) / 1000.0
+	var p1_arrive_s := el_ms(p1_start) / 1000.0
 
 	# --- together: the window, the gear, into the van ---
-	var after_start := Time.get_ticks_msec()
+	var after_start := clk()
 	await tap(KEY_TAB, 0.2)
 	var out := house.global_basis * Vector3(0, 0, 1)
 	_walk_m[1] += 12.0  # up the stairs
@@ -16646,7 +16646,7 @@ func t_opening_full() -> void:
 	check(p2().seat_role == "passenger", "P2 gets in beside P1")
 	check(not st.opening_mode and st.flags.has("opening_complete") and st.index == 2,
 		"together in the van, the shared journey begins")
-	var after_s := (Time.get_ticks_msec() - after_start) / 1000.0
+	var after_s := el_ms(after_start) / 1000.0
 
 	var walk1: float = _walk_m[0] / PlayerRig.WALK
 	var walk2: float = _walk_m[1] / PlayerRig.WALK
@@ -16657,7 +16657,7 @@ func t_opening_full() -> void:
 		p1_total, drive_s, swap_s, _walk_m[0], walk1])
 	log_line("OPENING timing: P2 %.0f s of house jobs before the van comes (%.0f m walked)" % [p2_ready, _walk_m[1]])
 	log_line("OPENING timing: loading and boarding %.0f s; whole opening about %.1f min (script, no hesitation; the test ran %.0f s)" % [
-		after_s, total / 60.0, (Time.get_ticks_msec() - t_start) / 1000.0])
+		after_s, total / 60.0, el_ms(t_start) / 1000.0])
 	check(total < 600.0, "the scripted opening stays inside the 10-minute ceiling")
 
 
@@ -17058,7 +17058,7 @@ func t_taps() -> void:
 
 
 func _ts_k() -> float:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--test-speed="):
 			return maxf(0.1, a.get_slice("=", 1).to_float())
 	return 1.0
@@ -26750,7 +26750,7 @@ func _menu_windmill_save() -> void:
 # --- where the F1 menu puts you down -----------------------------------------
 
 func _menu_part() -> int:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--ma-part="):
 			return int(a.get_slice("=", 1))
 	return -1
@@ -27948,7 +27948,7 @@ func t_lag() -> void:
 	var turns := ["all", "mirrors"]
 	var turn_s := 2.5
 	var total_s := 34.0
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--lag="):
 			turns = Array(a.trim_prefix("--lag=").split(","))
 		elif a.begins_with("--lag_s="):
@@ -28189,7 +28189,7 @@ func _lag_switch(what: String, on: bool) -> void:
 ## What the slow stretch of the home lane is made of: the van stands there, each part of the world is hidden in turn.
 func t_lag_census() -> void:
 	var at := 0.55
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--lag_at="):
 			at = float(a.trim_prefix("--lag_at="))
 	var c := camper()

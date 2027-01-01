@@ -184,7 +184,7 @@ func run() -> void:
 			_trace_msgs.append([PlayTest.gms(), who, "hears", String(t)]))
 	# T4 v2 lanes: who answers here (tools/live.py refuses an answer from another lane's game)
 	var lane := ""
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--lane="):
 			lane = a.substr(7)
 	var inst := FileAccess.open(dir + "/instance.json", FileAccess.WRITE)

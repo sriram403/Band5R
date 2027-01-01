@@ -27,6 +27,9 @@ var _gurgle := 0.0
 var _near := true
 var _near_t := 0.0
 var _rng := RandomNumberGenerator.new()
+## No picture and no sound in this run (`--headless`): the samples are not worked out, all else goes on as ever. They were
+## 7 of the 12 ms a tick of every test, for a loudspeaker that isn't there (2027-01-01).
+static var deaf := DisplayServer.get_name() == "headless" and not Plant.on("noise_deaf_off")
 
 
 func _ready() -> void:
@@ -57,6 +60,8 @@ func _process(delta: float) -> void:
 	if _near_t <= 0.0 and goal > 0.0:            # 39 of them asked for every player every frame (List 14, 1)
 		_near_t = 0.15
 		_near = _in_earshot()
+	if deaf:
+		return
 	if (_gain < 0.002 and goal == 0.0) or not _near:
 		if frames < int(MIX_RATE * 0.1) and not Plant.on("noise_every_frame"):
 			return                       # still a fifth of a second of silence in store

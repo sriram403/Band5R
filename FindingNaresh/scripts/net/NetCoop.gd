@@ -140,7 +140,7 @@ static func wanted() -> String:
 		return ""                    # left an online game: back to the title menu, whatever the launch flags said
 	if menu_mode != "":
 		return menu_mode.get_slice("=", 0)
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--net="):
 			return a.get_slice("=", 1)
 	return ""
@@ -170,7 +170,7 @@ static func save_address(a: String) -> void:
 
 ## What this PC's player plays with online: "kbm" (keyboard + mouse) or "pad" (a controller). `--netinput=` overrides.
 static func saved_controls() -> String:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--netinput="):
 			return a.get_slice("=", 1)
 	return _pref("controls", "kbm")
@@ -216,7 +216,7 @@ func sim_now() -> float:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var args := OS.get_cmdline_user_args()
+	var args := Args.user()
 	if menu_mode != "" and menu_mode != "off":
 		args.append("--net=" + menu_mode)
 	for a in args:

@@ -420,7 +420,7 @@ static func on(name: String) -> bool:
 		return false             # v8 (GPT audit #14): plants act only in the dev (debug) build
 	if not _read:
 		_read = true
-		for a in OS.get_cmdline_user_args():
+		for a in Args.user():
 			if a.begins_with("--method-fixture="):
 				for n in a.get_slice("=", 1).split(","):
 					_names[n.strip_edges()] = true

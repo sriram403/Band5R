@@ -25,7 +25,7 @@ var join: Array = []
 
 func _init() -> void:
 	var out := ""
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		out += _one(int(a)) + "\n"
 	out += "OVERALL: %s\n" % ("FAIL" if failed else "PASS")
 	print(out)

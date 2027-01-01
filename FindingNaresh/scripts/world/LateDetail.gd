@@ -18,6 +18,9 @@ var _next := 0
 
 func _ready() -> void:
 	name = "LateDetail"
+	if DisplayServer.get_name() == "headless":               # only how it is drawn
+		set_process(false)
+		return
 	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 		if not far.known.has(n.get_instance_id()):
 			_todo.append(n)

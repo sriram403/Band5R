@@ -1225,9 +1225,16 @@ func touch(k: int, p: PlayerRig) -> void:
 
 ## Opening (or closing after a wrong one): each rose's crimson petals unfold radially,
 ## its crimson self-glow warms, and its stone floor channel lights into the central medallion.
+var _shown := []                 ## what _show_open last showed, once it had come to rest
+
+
 func _show_open(delta: float) -> void:
 	var st := get_tree().get_first_node_in_group("story") as Story
 	var n := int(st.flags.get("roses_open", 0)) if st != null else 0
+	var now := [n, open_amount.duplicate(), _seal_states.duplicate(), delta < 1.0]
+	if now == _shown:
+		return                   # 0.34 ms a tick all through the game, for roses that stand still (2027-01-01)
+	_shown = now
 	var base_energies := [0.72, 0.92, 1.15]
 	var open_energies := [1.35, 1.65, 2.05]
 	var sum_open := 0.0

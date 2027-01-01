@@ -97,7 +97,7 @@ var _screen_off: MeshInstance3D
 
 
 static func call_home() -> bool:
-	return NetCoop.wanted() == "" and not OS.get_cmdline_user_args().has("--legacy-mast")
+	return NetCoop.wanted() == "" and not Args.user().has("--legacy-mast")
 
 
 func setup(b) -> void:

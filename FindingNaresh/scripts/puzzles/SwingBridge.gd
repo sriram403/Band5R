@@ -43,7 +43,7 @@ var _hum: NoiseLoop
 
 ## `road` crosses the river; `mid` is the index of the middle pier.
 static func boat_crossing() -> bool:
-	if NetCoop.wanted() != "" or OS.get_cmdline_user_args().has("--legacy-swing"):
+	if NetCoop.wanted() != "" or Args.user().has("--legacy-swing"):
 		return false
 	return true
 

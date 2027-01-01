@@ -25,7 +25,7 @@ const SHEET_H := 125
 
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := Args.user()
 	lag = int(args[0])
 	sheet_path = args[1] if args.size() > 1 else ""
 	host_dir = ProjectSettings.globalize_path("user://net/frames_host_lag%d" % lag)

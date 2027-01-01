@@ -102,7 +102,7 @@ static func make(t: Traffic) -> KnotEvents:
 func _ready() -> void:
 	var boot := get_tree().current_scene
 	on = boot != null and boot.get("gym") == "" and not boot.get("testing")
-	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+	for a in OS.get_cmdline_args() + Args.user():
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
 			on = OS.get_environment("KNOT_GAME") == "1"      # a test of the start as it is in the game
 	if on:

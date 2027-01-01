@@ -27,8 +27,8 @@ var _px := 860.0               # pixels per metre at 1 m, for what is too small 
 
 
 func setup(world: Node) -> void:
-	if Plant.on("far_join_off"):
-		return
+	if Plant.on("far_join_off") or DisplayServer.get_name() == "headless":
+		return                     # only how it is drawn: 5 s of a processor in every test that draws nothing (2027-01-01)
 	var t0 := Time.get_ticks_msec()
 	var sets := {}
 	_scan(world, Transform3D.IDENTITY, _handled(world), sets)

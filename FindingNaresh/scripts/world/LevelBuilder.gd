@@ -270,7 +270,7 @@ func _build_roads() -> void:
 	network = RoadNetwork.new()
 	Landscape.height_fn = Callable()     # a gym may have set its own ground
 	Landscape.EXTENT = WORLD_EXTENT
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--extent="):
 			Landscape.EXTENT = a.get_slice("=", 1).to_float()
 	Landscape.coast = PackedVector2Array(COAST)

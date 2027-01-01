@@ -54,7 +54,7 @@ func _physics_process(delta: float) -> void:
 ## Short runs while building (`--netuntil=<phase>`: that phase becomes "done"; `--netlap=<s>`: the lap ends after
 ## that many seconds). The full script is the default and the only one that counts as a pass.
 func _go(p: String) -> void:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a == "--netuntil=" + p:
 			p = "done"
 	ph = p
@@ -126,7 +126,7 @@ func _host(delta: float) -> void:
 				_go("p2drive")
 		"p2drive":
 			if t > 12.0:
-				if "--netwheel" in OS.get_cmdline_user_args():
+				if "--netwheel" in Args.user():
 					_wheel_start()
 					_go("p2wheel")
 				else:
@@ -370,7 +370,7 @@ func _finish() -> void:
 
 
 func _lap_cap() -> float:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--netlap="):
 			return float(a.substr(9))
 	return 1e9

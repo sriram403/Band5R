@@ -34,7 +34,7 @@ func run(t: PlayTest) -> void:
 
 ## ARGS="--hands=wall,glass" runs these parts only.
 func _part(name: String) -> bool:
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--hands="):
 			return name in a.get_slice("=", 1).split(",")
 	return true

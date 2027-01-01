@@ -25,7 +25,7 @@ var headless := DisplayServer.get_name() == "headless"
 ## Speed research P1c (2026-11-10, test code): `--nodraw` (after the --) switches the engine's
 ## drawing off for the whole run (RenderingServer.render_loop_enabled = false; physics and scripts
 ## run on) and back on only for the one frame a picture needs (shot / grab_p1). Off by default.
-var nodraw := OS.get_cmdline_user_args().has("--nodraw") and DisplayServer.get_name() != "headless"
+var nodraw := Args.user().has("--nodraw") and DisplayServer.get_name() != "headless"
 ## T1: where shot() writes (--shots-dir=res://_shots_b: a second game of this copy, method_run.sh LANE=b)
 var shots_dir := "res://_shots"
 ## c1, the rig layer (research trial c1): the heartbeat and input receipts
@@ -62,7 +62,7 @@ const QUICK_WORLD := ["roadworks", "house_world", "traffic_world", "mood", "driv
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--playtest="):
 			only = a.get_slice("=", 1)
 		elif a.begins_with("--progress="):
@@ -74,7 +74,7 @@ func _ready() -> void:
 		_viewer = OS.get_environment("FN_SPECTATOR")
 	# Recording (--write-movie) plays no sound through the speakers (the movie
 	# writer's own audio driver), so it isn't muted: the video keeps its sound.
-	if not OS.get_cmdline_user_args().has("--show"):
+	if not Args.user().has("--show"):
 		if not _recording():
 			AudioServer.set_bus_mute(0, true)
 		# The user's real mouse and keyboard never reach a test (the user,
@@ -112,7 +112,7 @@ func _notification(what: int) -> void:
 	if fk.has(what):
 		focus_log.append([gms(), Engine.get_physics_frames(), fk[what]])
 		print("[focus] %s at %d ms, physics frame %d" % [fk[what], gms(), Engine.get_physics_frames()])
-	var quiet := not OS.get_cmdline_user_args().has("--show") and not _recording()
+	var quiet := not Args.user().has("--show") and not _recording()
 	if OS.has_environment("FN_TEST_DESKTOP"):
 		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
@@ -179,7 +179,7 @@ static func send_window_behind() -> void:
 		return # no window, and pumping input here precedes the menu's creation
 	if OS.has_environment("FN_TEST_DESKTOP"):
 		return  # no desktop interaction, including late refocusing of the user's old window
-	if OS.get_name() != "Windows" or OS.get_cmdline_user_args().has("--show"):
+	if OS.get_name() != "Windows" or Args.user().has("--show"):
 		return
 	# Godot activates its window when it opens, ~4 s before this runs (measured 2026-12-01): too late to step aside
 	# here (minimising here made it worse). tools/run_game.sh starts tools/focus_guard.ps1 first, which hands the
@@ -197,7 +197,7 @@ static func send_window_behind() -> void:
 	# (clicks pass through), drawn fully opaque.
 	var ex := 0x08080020
 	var prev := 0
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--refocus="):
 			prev = a.get_slice("=", 1).to_int()
 	var ps := "Add-Type -Name W -Namespace U -MemberDefinition '%s'; " % sig
@@ -910,6 +910,10 @@ func _finish() -> void:
 	log_line("==== %d failure(s) ====" % _failures.size())
 	for f in _failures:
 		log_line("  - " + f)
+	var queue: Variant = (load("res://scripts/dev/TestQueue.gd") as GDScript).get("on")
+	if queue != null and is_instance_valid(queue):
+		queue.done()                 # the next test, in this same game
+		return
 	get_tree().quit(1 if not _failures.is_empty() else 0)
 
 
@@ -2800,7 +2804,7 @@ func _ts_set(k: float) -> void:
 	if not OS.is_debug_build():
 		k = 1.0                  # v8 (GPT audit #14): a release build launched with test arguments stays 1x / 60
 	Engine.time_scale = k
-	var same := not "--test-physics=big" in OS.get_cmdline_user_args()
+	var same := not "--test-physics=big" in Args.user()
 	Engine.physics_ticks_per_second = int(round(60.0 * k)) if same else 60
 	Engine.max_physics_steps_per_frame = maxi(8, int(ceil(8.0 * k)))
 

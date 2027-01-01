@@ -181,7 +181,7 @@ static func open(t: Traffic) -> void:
 	j.traffic = t
 	j.turning = t.turnings[AT]
 	j.process_physics_priority = 20       # after the cars and the players
-	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+	for a in OS.get_cmdline_args() + Args.user():
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
 			j.auto = false
 	t.jam = j

@@ -563,19 +563,23 @@ static func cache_open() -> void:
 	cache = {}
 	cache_hit = false
 	_cache_path = ""
-	var args := OS.get_cmdline_user_args()
+	var args := Args.user()
 	if not args.is_empty() and not args.has("--world-cache"):
 		return
 	if OS.get_user_data_dir().to_upper().begins_with("C:"):
 		return
 	_cache_path = "user://world_cache.bin" if args.is_empty() else "user://world_cache_test.bin"
+	var shared := OS.get_environment("FN_GROUND")      # tests: one folder for all work copies, a file for each ground
 	# which test runs does not change the world; any other argument might
 	var own := Array(args).filter(func(a: String) -> bool:
-		return not (a == "--world-cache" or a == "--nodraw" or a.begins_with("--playtest=") or a.begins_with("--progress=") or a.begins_with("--refocus=")))
+		return not (a == "--world-cache" or a == "--nodraw" or a.begins_with("--playtest=") or a.begins_with("--progress=") or a.begins_with("--refocus=") \
+			or a.begins_with("--shots-dir=") or a.begins_with("--queue=")))
 	var parts := PackedStringArray([str(EXTENT), str(FishingVillage.use_harbour()), " ".join(PackedStringArray(own))])
 	for f: String in GROUND_SCRIPTS:
 		parts.append(f + FileAccess.get_md5("res://scripts/world/%s.gd" % f))
 	_cache_key = "\n".join(parts).md5_text()
+	if shared != "" and not args.is_empty():
+		_cache_path = shared.path_join("ground_%s.bin" % _cache_key)
 	if not FileAccess.file_exists(_cache_path):
 		return
 	var file := FileAccess.open(_cache_path, FileAccess.READ)
@@ -590,7 +594,7 @@ static func cache_open() -> void:
 ## After the scatter: write what was worked out, and let the memory go.
 static func cache_close() -> void:
 	if _cache_path != "" and not cache_hit and cache.has_all(["grid", "scatter"]):
-		var tmp := _cache_path + ".tmp"
+		var tmp := "%s.%d.tmp" % [_cache_path, OS.get_process_id()]      # two games may write it at once
 		var file := FileAccess.open(tmp, FileAccess.WRITE)
 		if file != null:
 			file.store_pascal_string(_cache_key)

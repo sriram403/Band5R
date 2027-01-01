@@ -22,6 +22,10 @@ var _applied := -1.0                    # pixels per metre at 1 m the ranges are
 var _next := 1 << 30                    # the next piece to set; past the end = all set
 
 
+func _ready() -> void:
+	set_process(DisplayServer.get_name() != "headless")       # only how it is drawn
+
+
 func setup(world: Node) -> void:
 	if Plant.on("far_detail_off"):
 		return

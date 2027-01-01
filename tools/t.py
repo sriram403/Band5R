@@ -10,12 +10,13 @@
   t.py --rounds=5 l14_nails         the same test five times             --limit=<s>: seconds for one test
   t.py --movie=D:/x.avi m1_tub      films it, 25 pictures a second, with its sound (ffmpeg makes it small)
   t.py --failed                     what failed the last time
+  t.py --fresh old                  every test in a game of its own (slow: else one game runs several, a new world for each)
   t.py --alone --draw --size=2560x1440 lag        frame rate
   t.py --copy ../join18 list18 [from]   a new work copy that can play and test at once
 Checks that the scripts compile, waits while the user plays, never runs more games than the PC takes (all copies share the
 places), longest first, stops a test at its first script error, tries a failure once more. 0 = all passed.
 """
-import json, msvcrt, os, re, shutil, subprocess, sys, threading, time
+import hashlib, json, msvcrt, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -24,6 +25,7 @@ COMMON = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--path-forma
                              capture_output=True, text=True).stdout.strip()).parent / "appdata" / "slots"
 SETUP = json.loads((HERE / "tools" / "tests.json").read_text())
 TIMES = COMMON / "times.json"
+TESTS_A_GAME = 12              # then a new one is started
 EXE = "Godot_v4.7.1-stable_win64_console.exe"
 lock = threading.Lock()
 
@@ -77,6 +79,63 @@ class Test:
         self.key = f"{self.gym or 'world'}/{self.name}" + "".join(":" + s for s in sorted(sets))
 
 
+class Game:
+    """A started game that runs one test after another (FindingNaresh/scripts/dev/TestQueue.gd)."""
+    def __init__(self, root, n):
+        self.data = root / "appdata" / f"playtest_t{n}"
+        self.box = self.data / "queue"; self.box.mkdir(parents=True, exist_ok=True)
+        (self.data / "runs").mkdir(exist_ok=True)
+        (self.box / "job.txt").unlink(missing_ok=True)
+        self.log = root / "appdata" / "t" / f"game_{n}.log"; self.log.parent.mkdir(parents=True, exist_ok=True)
+        self.done, self.seen = 0, 0
+        env = dict(os.environ, APPDATA=str(self.data), LOCALAPPDATA=str(self.data / "local"), MPG_DATA=str(self.data), FN_GROUND=str(COMMON))
+        self.out = open(self.log, "wb")
+        self.p = subprocess.Popen([sys.executable, str(HERE / "tools/test_desktop.py"), str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh"),
+                                   "--headless", "--fixed-fps", "60", "res://scenes/TestQueue.tscn", "--", "--playtest=queue", f"--queue={self.box.as_posix()}"],
+                                  stdout=self.out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
+
+    def read(self):
+        with open(self.log, "rb") as f:
+            f.seek(self.seen); new = f.read()
+        new = new[:new.rfind(b"\n") + 1]; self.seen += len(new)
+        return new.decode("utf-8", "replace")
+
+    def give(self, args, env):
+        self.done += 1
+        job = self.box / "job.new"; job.write_text("\n".join([str(self.done), "\t".join(args), "\t".join(f"{k}={v}" for k, v in env.items())]), newline="\n")
+        job.rename(self.box / "job.txt")
+        return str(self.done)
+
+    def stop(self):
+        if self.p.poll() is None: subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.p.pid)], capture_output=True)    # its own game only
+        self.p.wait(); self.out.close()
+
+
+games = {}            # place -> the game standing there
+
+
+def shared_run(t, root, o, n, log, args, limit):
+    """In the game that stands at this place. Gives (the test's own lines, what went wrong)."""
+    g = games.get(n)
+    if g is None or g.p.poll() is not None or g.done >= TESTS_A_GAME:
+        if g: g.stop()
+        g = games[n] = Game(root, n)
+    num, start, text, why, over = g.give(args, t.env), time.time(), "", "", False
+    while not over and not why:
+        time.sleep(0.1)
+        ended = g.p.poll() is not None
+        text += g.read()
+        over = f"[queue] end {num} " in text
+        if over: break
+        if ended: why = "the game ended by itself"
+        elif "SCRIPT ERROR" in text: time.sleep(1); text += g.read(); why = "script error"
+        elif time.time() - start > limit: why = f"no end after {limit:.0f} s"
+        elif time.time() - start > 40 and g.done == 1 and "[test desktop]" not in text: why = "not on the test desktop"
+    log.write_text(text, "utf-8")
+    if why or "SCRIPT ERROR" in text: games.pop(n).stop()
+    return text, why
+
+
 def run(t, root, o):
     with Place(1, PLACES + (1 if o["few"] else 0)) as n:
         data = root / "appdata" / f"playtest_t{n}"
@@ -89,22 +148,28 @@ def run(t, root, o):
         cmd = [sys.executable, str(HERE / "tools/test_desktop.py"), str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh")]
         cmd += ["--resolution", o["size"]] if draw else ["--headless", "--fixed-fps", "60"]
         cmd += ["--write-movie", o["movie"], "--fixed-fps", "25"] if o["movie"] else []
+        cmd += o["engine"].split()
         cmd += ["--", f"--playtest={t.name}", *([f"--gym={t.gym}"] if t.gym else []), "--world-cache", "--refocus=0",
                 f"--progress={prog.as_posix()}", f"--shots-dir=res://{o['shots'] or f'_shots_t{n}'}", *o["args"].split()]
         cmd += [f"--method-fixture={o['plant']}"] if o["plant"] else []
         cmd += [] if draw else ["--nodraw"]
         limit = o["limit"] or SETUP["limit"].get(t.name) or max(180, 4 * times().get(t.key, 60))
         start, text, why = time.time(), "", ""
-        with open(log, "wb") as out:
-            p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
-            while p.poll() is None:
-                time.sleep(0.5)
-                if time.time() - start > limit: why = f"no end after {limit:.0f} s"
-                elif "SCRIPT ERROR" in (text := log.read_text("utf-8", "replace")): why = "script error"; time.sleep(1)
-                elif time.time() - start > 20 and "[test desktop]" not in text: why = "not on the test desktop"
-                if why:
-                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)   # its own game only
-                    p.wait(); break
+        shared = not (draw or o["alone"] or o["fresh"] or o["plant"] or o["engine"] or o["args"] or t.name in SETUP["own_game"])
+        t.fresh = not shared
+        if shared: text, why = shared_run(t, root, o, n, log, cmd[cmd.index("--") + 1:], limit)
+        else:
+          env["FN_GROUND"] = str(COMMON)
+          with open(log, "wb") as out:
+              p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
+              while p.poll() is None:
+                  time.sleep(0.5)
+                  if time.time() - start > limit: why = f"no end after {limit:.0f} s"
+                  elif "SCRIPT ERROR" in (text := log.read_text("utf-8", "replace")): why = "script error"; time.sleep(1)
+                  elif time.time() - start > 20 and "[test desktop]" not in text: why = "not on the test desktop"
+                  if why:
+                      subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)   # its own game only
+                      p.wait(); break
         text = log.read_text("utf-8", "replace")
     t.took, t.log = time.time() - start, log
     t.fails = [l.split("FAIL", 1)[1].strip(" :") for l in text.splitlines() if l.startswith("[test]") and "FAIL" in l]
@@ -139,9 +204,31 @@ def go(tests, root, o):
     crew = [threading.Thread(target=worker) for _ in range(1 if o["alone"] else PLACES)]
     for c in crew: c.start()
     for c in crew: c.join()
+    for n in list(games): games.pop(n).stop()
+
+
+def state(root):
+    """Every file of the game (the ground it makes itself left out): what the compile check has to be repeated for."""
+    h = hashlib.sha1()
+    for p in sorted((root / "FindingNaresh").rglob("*")):
+        part = p.relative_to(root / "FindingNaresh").parts
+        if part[0] == ".godot" or part[0].startswith("_shots") or p.suffix.upper() == ".TMP" or not p.is_file(): continue
+        h.update("/".join(part).encode())
+        h.update(p.read_bytes() if p.suffix in (".gd", ".tscn", ".tres", ".godot", ".cfg", ".gdshader", ".import", ".gdextension") else str(p.stat().st_size).encode())
+    return h.hexdigest()
 
 
 def compiles(root):
+    """Godot reads every script once (13 to 17 s). The same files passed already: not again."""
+    seen, now = root / "appdata" / "t" / "compiled.txt", state(root)
+    if seen.exists() and seen.read_text() == now: return True
+    seen.unlink(missing_ok=True)
+    good = _compiles(root)
+    if good: seen.write_text(state(root))         # it may have written .import and .uid files itself
+    return good
+
+
+def _compiles(root):
     log = root / "appdata" / "t" / "compile.log"; log.parent.mkdir(parents=True, exist_ok=True)
     data = root / "appdata"
     with open(log, "wb") as f:
@@ -169,7 +256,7 @@ def copy(folder, branch, start="HEAD"):
 
 def main(args):
     if "--copy" in args: return copy(*args[args.index("--copy") + 1:])
-    o = {"draw": "--draw" in args, "alone": "--alone" in args, "plant": "", "shots": "", "movie": "", "args": "", "size": "1600x900", "limit": 0.0, "rounds": 1, "root": str(HERE)}
+    o = {"draw": "--draw" in args, "alone": "--alone" in args, "fresh": "--fresh" in args, "plant": "", "shots": "", "movie": "", "args": "", "engine": "", "size": "1600x900", "limit": 0.0, "rounds": 1, "root": str(HERE)}
     for a in args:
         k, _, v = a.lstrip("-").partition("=")
         if a.startswith("--") and v: o[k] = type(o[k])(v)
@@ -195,9 +282,10 @@ def main(args):
     if not compiles(root): print("The scripts do not compile: nothing run."); return 1
     print(f"{len(tests)} test(s), compiled in {time.time() - start:.0f} s", flush=True)
     go(tests, root, o)
-    again = [t for t in tests if not t.ok and "script error" not in t.fails[0]] if "--once" not in args else []
+    again = [t for t in tests if not t.ok and not (t.fresh and "script error" in t.fails[0])] if "--once" not in args else []
     if again:
-        print(f"once more: {len(again)}")
+        print(f"once more, each in a game of its own: {len(again)}")
+        o["fresh"] = True
         first = {id(t): list(t.fails) for t in again}
         go(again, root, o)
         for t in again:

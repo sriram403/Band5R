@@ -35,7 +35,7 @@ static func ensure(p: Node, progress_path: String) -> MethodRec:
 		inst = MethodRec.new()
 		inst.name = "MethodRec"
 		inst.path = progress_path.get_base_dir().path_join("method_events.txt")
-		for a in OS.get_cmdline_user_args():
+		for a in Args.user():
 			if a.begins_with("--method-profile="):
 				inst.profile = a.get_slice("=", 1)
 			elif a.begins_with("--method-fixture="):

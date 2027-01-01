@@ -46,11 +46,11 @@ var _mistake_at := Vector3.ZERO         ## where the van was when he "filled" it
 
 ## Old decoy walks can still run with --legacy-decoy in the game arguments.
 static func use_harbour() -> bool:
-	if NetCoop.wanted() != "" or OS.get_cmdline_user_args().has("--legacy-decoy"):
+	if NetCoop.wanted() != "" or Args.user().has("--legacy-decoy"):
 		return false
 	# A scenario bundle shares one world. Keep pre-harbour checks on their
 	# original map until each old expectation has been reconciled.
-	for arg in OS.get_cmdline_user_args():
+	for arg in Args.user():
 		if arg.begins_with("--playtest="):
 			for test in arg.get_slice("=", 1).split(","):
 				if test in ["full", "decoy", "decoy_save", "decoy_save_verify", "step_jumps", "sheet_f3", "return_run"]:

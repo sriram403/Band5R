@@ -26,7 +26,7 @@ func run(t: PlayTest) -> void:
 	pt.check(net != null and net.is_host and net.mirror != null, "this game hosts the real world (start it with tools/net_opening.sh)")
 	if net == null or net.mirror == null:
 		return
-	for a in OS.get_cmdline_user_args():
+	for a in Args.user():
 		if a.begins_with("--netcut="):
 			for x in a.get_slice("=", 1).split(","):
 				net.mirror.cut[x] = true

@@ -46,7 +46,7 @@ func _ready() -> void:
 
 
 func _for_a_player() -> bool:
-	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+	for a in OS.get_cmdline_args() + Args.user():
 		if a.begins_with("--playtest") or a == "--nettest" or a == "--shot":
 			return false
 	return true
