@@ -54,7 +54,7 @@ func build(van: Camper, red: Material, white: Material, black: Material, steel: 
 		d.add_child(Build.box(Vector3(0.02, 0.24, long - 0.08), dark, Vector3(-s * 0.068, 1.30, mid), Vector3.ZERO, "Lining"))
 		d.add_child(Build.box(Vector3(0.045, 0.045, 0.42), black, Vector3(-s * 0.095, 1.37, WIDE - 0.50), Vector3.ZERO, "GrabBar"))
 		d.add_child(Build.box(Vector3(0.03, 0.03, 0.12), steel, Vector3(-s * 0.09, 1.30, WIDE - 0.18), Vector3.ZERO, "Catch"))
-		Build.join(d)
+		Build.join(d, ["Window"] if role == "passenger" else [])      # the passenger's winds down (CabToys)
 
 
 static func hinge_roles() -> Array[String]:

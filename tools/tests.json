@@ -4,6 +4,7 @@
   "l14_talk": "traffic_yard",
   "l16_mirrors": "traffic_yard",
   "l17_nav": "traffic_yard",
+  "m1_seat": "traffic_yard",
   "l17_spare": "traffic_yard",
   "l14_fields": "traffic_yard",
   "l14_hit": "traffic_yard",
@@ -101,6 +102,8 @@
   "l16_headon:L16_ONLY=ROAD",
   "l16_headon:L16_ONLY=TURN",
   "l17_queue",
+  "m1_seat:M1_ONLY=CAB",
+  "m1_seat:M1_ONLY=ROAD",
   "l15_indicator",
   "opening_full"
  ],

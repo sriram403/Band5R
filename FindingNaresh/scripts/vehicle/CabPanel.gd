@@ -169,6 +169,8 @@ func _build_console() -> void:
 		_button(p, id, row[i][1], row[i][2], Vector3(-0.30 + i * 0.10, 0.055, 0), RED if id == "ignition" else BLACK)
 	_button(p, "swap_seat", "SEATS", "Swap seats", Vector3(0, -0.055, 0), BLACK)
 	_button(p, "hazard", "HAZARD", "Hazard lights", Vector3(-0.10, -0.055, 0), BLACK)
+	_button(p, "radio", "RADIO", "Radio", Vector3(0.10, -0.055, 0), BLACK)
+	_button(p, "demist", "HEATER", "Window heater", Vector3(0.20, -0.055, 0), BLACK)
 
 
 func _button(parent: Node3D, id: String, tag: String, plain: String, pos: Vector3, col: Color) -> void:
@@ -332,6 +334,8 @@ func _is_on(id: String) -> bool:
 		"nav": return _nav_aside()
 		"hazard": return _c.indicator == 3
 		"gear_mode": return not _c.gearbox.manual
+		"radio": return _c.toys != null and _c.toys.station > 0
+		"demist": return _c.toys != null and _c.toys.demist
 	return false
 
 
@@ -349,6 +353,9 @@ func hover(id: String) -> void:
 
 ## What a press will do now; the wipers name the setting they are on.
 func label_for(id: String) -> String:
+	var toy := _c.toys.label(id) if _c.toys != null else ""
+	if toy != "":
+		return toy
 	match id:
 		"ignition": return "Stop engine" if _c.engine_on else "Start engine"
 		"handbrake": return "Release handbrake" if _c.parking_brake else "Pull handbrake"
