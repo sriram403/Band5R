@@ -9,6 +9,8 @@
   - By chance, passed the next time: `opening_full` (the wheel brace was still falling when the van was let down, probably; the test waits for it now), `l14_yard`, `l16_shell`, `m1_tub` (once under the snow for a moment, put back by the game).
   - Red on the version before too: `t1_bubble` (what matters more does not cut in), `l12_van` (a full radiator takes water, and out of time), `l8_consequence` (the arrogant driver does nothing), `l8_looks` (known since the morning).
 - A second reader (fresh, read only) found two faults, both fixed: a save opened from a small Try map stayed on that map (`m1_jump` LOAD); the driver never spoke of a leak that was there before he sat down (`m1_leak`).
+- Last round on what the user plays (993ef777), 30 tests: 28, then `opening_full` 3 of 3 (66 checks, 9.4 to 9.9 min by its sum) and `l13_nails` 3 of 3. The two reds: the test's driver pulled out before a town car; a car rammed the van and another stood between it and the next nail truck.
+- The whole old list was not run again after the last fixes, only those 30.
 - Not tested: two people on pads, sounds by ear, the trail of a leak on snow, frame rate (see below if measured), online.
 
 ## P2's house and the great wood, 2027-01-01 (branch mountain, copy join19, after the user's play)
