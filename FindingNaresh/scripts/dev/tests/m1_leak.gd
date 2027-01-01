@@ -60,6 +60,16 @@ func run(pt: PlayTest) -> void:
 	pt.check(d._spot_n - n >= 7, "moving leak leaves a trail %d" % (d._spot_n - n))
 	await pt.look_at_point(p, c.global_position)
 	await pt.shot("leak_trail")
+	# it runs already before anybody sits down (the hose at the start): said once he does, and only once
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	d._open(0)
+	await pt.wait(0.5)
+	await pt.seat_p1_driver()
+	await pt.wait(0.6)
+	pt.check(p.thought.contains("running out of the van"), "who sits down in a leaking van says so: '%s'" % p.thought)
+	await pt.wait(8.0)
+	pt.check(not p.thought.contains("running out of the van"), "and not again and again ('%s')" % p.thought)
 
 
 func _face(c: Camper, m: MeshInstance3D) -> AABB:

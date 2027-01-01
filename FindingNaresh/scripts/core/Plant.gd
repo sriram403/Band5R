@@ -15,7 +15,6 @@ extends RefCounted
 ##   dead_rolls     a dead engine in gear does not hold the van on a hill (m1_hill)
 ##   nails_bend     the nail truck may meet a van behind another car in the middle of the bend (l14_nails_busy)
 ##   nails_no_back  the nail truck never starts again further back for a van out of a jam (l14_nails_busy)
-##   cab_block      the gap between the front seats is solid (l16_shell L16_GAP=1)
 ##   hold_runs      the bar of a hold runs round by itself, whatever the job does (l15_hold)
 ##   climb_jumps    0.1 s of the way into or out of a seat is left out (l15_doors puts it in)
 ##   door_brush     who gets in from right before the door does not wait for it: its edge brushes past the eyes (l15_doors)

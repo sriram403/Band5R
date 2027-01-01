@@ -29,6 +29,8 @@ func run(t: PlayTest) -> void:
 	for k: String in MIXED_TRIES:
 		if part in ["", k]:
 			await _tries(MIXED_TRIES[k])
+	if not SKIP._of(SKIP.TRIES, part).is_empty():
+		await _tries([part, part])               # M1J=lift: this one alone, twice
 	var all := []
 	for l: Array in MIXED.values() + MIXED_TRIES.values():
 		all.append_array(l)
@@ -38,11 +40,31 @@ func run(t: PlayTest) -> void:
 		pt.check(e[2] == "" or e[2] in GymBuilder.GYMS, "'%s' has a map" % e[0])
 	if part in ["", "TITLE"]:
 		await _title()
+	if part in ["", "LOAD"]:
+		await _load_from_small_map()
 	pt.log_line("the longest way there: %.1f s" % longest)
 	Boot.as_player = false
 	Boot.gym_request = "?"
 	pt.get_tree().auto_accept_quit = true
 	pt.reparent(b)
+
+
+## A save of the real world, opened while a small map is up, opens the real world.
+func _load_from_small_map() -> void:
+	var at := c_now().global_position
+	pt.check(SaveGame.write(b, 2), "the real world is saved")
+	if not await _by_menu("Try", "Tub on a rope", true):
+		return
+	pt.check(b.gym == "toy_tow", "the small map is up: '%s'" % b.gym)
+	var was := b.get_instance_id()
+	b.load_slot(2)
+	if await _next(was, Time.get_ticks_msec()):
+		pt.check(b.gym == "" and b.world.get_node_or_null("P2Home") != null, "the save opens the real world ('%s')" % b.gym)
+		pt.check(c.global_position.distance_to(at) < 5.0, "the van stands where it was saved (%.1f m off)" % c.global_position.distance_to(at))
+
+
+func c_now() -> Camper:
+	return b.camper
 
 
 func _p(i: int) -> PlayerRig:
@@ -272,9 +294,9 @@ func _tries(list: Array) -> void:
 		var q := _p(1)
 		_on_ground(p, "P1")
 		_on_ground(q, "P2")
-		await _ready(id, p, q)
 		if not been.has(id):
-			await pt.shot("m1j_try_%s" % id)
+			await pt.shot("m1j_try_%s" % id)     # as they land, before it is used
+		await _ready(id, p, q)
 		been[id] = true
 
 
@@ -293,7 +315,7 @@ func _ready(id: String, p: PlayerRig, q: PlayerRig) -> void:
 			tub.global_position += Vector3(0, 2, 60)
 		"lift":
 			var l := b.world.get_node("CableLift") as CableLift
-			_near(p, q, l.deck_point(true), 9.0, "lift")
+			_near(p, q, l.deck_point(true), 2.5, "lift")
 			pt.check(l.at_m < 0.1 and l.going == 0, "its basket waits at the top")
 			l.pull_lever(p)
 			await pt.wait(1.5)

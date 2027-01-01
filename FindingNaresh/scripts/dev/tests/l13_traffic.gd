@@ -236,11 +236,13 @@ func _home() -> void:
 	await pt.wait(0.5)
 	await pt.shot(tag + "_7_backs")
 	# still standing where they waved, in the estate's way: he waits, and says so
+	# (his words are gone sooner since 2027-01-01, before the other one is all the way back: heard from the wave on)
 	var said := ""
 	for k in 90:
 		await pt.wait(0.1)
-		if CarBubble.read(e) != "" and h.order == JunctionJam.NONE:
+		if CarBubble.read(e) != "":
 			said = CarBubble.read(e)
+		if said != "" and h.order == JunctionJam.NONE:
 			break
 	pt.check(said != "" and p.knocked_t <= 0.0, "standing in the estate's way: '%s'" % said)
 	await pt.look_at_point(p, e.man.global_position)

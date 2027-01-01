@@ -1843,6 +1843,7 @@ func _minds_the_cross() -> bool:
 
 
 func load_slot(slot: int) -> void:
+	gym_request = ""            # a save belongs to the real world, also when it is opened from a small map
 	SaveGame.pending_load = slot
 	reload_with_loading("Going on..." if slot == SaveGame.BOOKMARK else "Opening your journal entry...")
 
