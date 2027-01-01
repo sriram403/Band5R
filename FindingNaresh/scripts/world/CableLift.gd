@@ -539,17 +539,17 @@ func _carry(k: int, was: Vector3, to: Vector3, dt: float) -> void:
 		var on: bool = p.seat == null and p.inside == null and _inside(b, p.global_position)
 		if on and not riders.has(p):
 			riders[p] = b
-			p.set_meta("lift_floors", p.platform_floor_layers)
+			if p.platform_floor_layers != 0:
+				p.set_meta("lift_floors", p.platform_floor_layers)
 			p.platform_floor_layers = 0          # carried here, not by the physics as well
 			_swing_v[k] += 0.12
 			Sfx.play3d("creak", to, -8.0, 0.1, 1.2)
 		elif not on and riders.get(p) == b:
 			riders.erase(p)
-			p.platform_floor_layers = p.get_meta("lift_floors")
 			_swing_v[k] -= 0.15
+			_off[p] = [p.global_position.y, 0.0]
 			if p.seat == null:
 				p.nudge(by / dt * 0.8)
-				_off[p] = [p.global_position.y, 0.0]
 		if riders.get(p) == b:
 			p.global_position += by
 	_goods(b, by, dt)
@@ -601,11 +601,15 @@ func _aside(b: Node3D, it: Node3D, by: Vector3, dt: float) -> void:
 func _landed() -> void:
 	for p: PlayerRig in _off.keys():
 		_off[p][1] += get_physics_process_delta_time()
-		if p.seat != null or riders.has(p):
+		if riders.has(p):
+			_off.erase(p)
+		elif p.seat != null:
+			p.platform_floor_layers = p.get_meta("lift_floors")
 			_off.erase(p)
 		elif p.is_on_floor() and _off[p][1] > 0.2:
 			var fell: float = _off[p][0] - p.global_position.y
 			_off.erase(p)
+			p.platform_floor_layers = p.get_meta("lift_floors")
 			if fell > 1.4 and absf(p.global_position.y - Landscape.ground(p.global_position.x, p.global_position.z)) < 0.5:
 				jumped += 1
 				p._plan_vel = Vector2.ZERO
