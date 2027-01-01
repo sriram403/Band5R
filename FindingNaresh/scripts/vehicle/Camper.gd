@@ -999,6 +999,9 @@ func refresh_tyre_visuals() -> void:
 	var spare_on: bool = spare_available and not tyre.spare_out
 	_spare_mesh.visible = spare_on or tyre.flat_on_back
 	(_spare_mesh as MeshInstance3D).mesh = SpareWheel.tyre_mesh(not spare_on)
+	for i in 2:
+		(_wheel_meshes[i].get_node("Hub") as MeshInstance3D).material_override = SpareWheel.rim_mat(tyre.red_on == i)
+	(_spare_mesh.get_node("Hub") as MeshInstance3D).material_override = SpareWheel.rim_mat(tyre.red_back)
 
 
 ## m the springs over wheel `i` give because its tyre is flat (GroundGrip sets them).
@@ -1459,7 +1462,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	# can't hold it straight or turn the other way. With no spare left it can be nursed on: slow, pulling, but it goes where you steer.
 	var rim: bool = tyre_flat and not wheel_off and tyre.on_the_rim()
 	var bad: bool = tyre_flat and tyre.hub != "wheel"      # a good wheel on loose nuts drives, until it comes off
-	var dragged := bad and not wheel_off and flat_drags and not rim
+	# after the bang it pulls harder and harder, spare or none; once the tyre is in rags and there is none, it is nursed
+	var dragged := bad and not wheel_off and flat_drags and not (rim and flat_worn >= 1.0)
 	var to_flat := -1.0 if flat_index() == 0 else 1.0      # our steering: + is right
 	if dragged and speed > 0.15:
 		flat_worn = minf(1.0, flat_worn + clampf(speed / 4.0, 0.0, 1.0) * delta / FLAT_GROWS)
@@ -1486,6 +1490,8 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 		out *= clampf(2.0 - speed * 2.0 / lerpf(FLAT_TOP.x, FLAT_TOP.y, flat_worn), 0.0, 1.0)
 	elif rim:
 		out *= clampf(2.0 - speed * 2.0 / RIM_TOP, 0.0, 1.0)
+	if bad and not wheel_off and out > 0.0 and tyre.good_wheel_about():
+		out = minf(out, _flat_climbs(out))
 	if attack != null:
 		out *= attack.power()
 	if tyre.dug_in:              # down on the bare hub: it stops here, whatever the pedals say
@@ -1529,6 +1535,25 @@ func drive_forces(delta: float, throttle_in: float, brake_in: float, steer_in: f
 	if gearbox.manual and clutch_in >= 0.0 and out * fwd_speed > -0.05 * absf(out):
 		engine_force = -signf(out) * maxf(absf(out) - b / delta, 0.0)
 	grip.tick(delta, throttle_in, brake_in)      # last: what the ground under each wheel makes of it
+
+
+const FLAT_STEEP := Vector2(0.03, 0.05)     ## the grades between which a flat stops climbing
+
+## What is left of the pull up a hill with a front wheel flat: the flat slides instead of biting, so the van slows,
+## stands and sinks back. On the level and downhill it goes.
+func _flat_climbs(out: float) -> float:
+	var up := _steep_ahead()
+	return lerpf(out, mass * 9.8 * up * 0.44, smoothstep(FLAT_STEEP.x, FLAT_STEEP.y, up))
+
+
+## The ground's own grade under the van, up + (the van's nose hangs on a flat).
+func _steep_ahead() -> float:
+	var f := -global_basis.z * Vector3(1, 0, 1)
+	if f.length() < 0.1:
+		return 0.0
+	f = f.normalized() * 2.0
+	var at := global_position
+	return maxf((Landscape.ground(at.x + f.x, at.z + f.z) - Landscape.ground(at.x - f.x, at.z - f.z)) / 4.0, _grade())
 
 
 ## Litres a km: the engine and tyres cost the same at any speed, the air far more the faster you go (the user,
@@ -2241,6 +2266,8 @@ func _start_hint() -> String:
 func _why_slow(speed: float) -> String:
 	if not engine_on:
 		return "Hm... maybe the engine is off?" if _start_troubles().is_empty() else _start_hint()
+	if tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 1.5 and _steep_ahead() > FLAT_STEEP.y and tyre.good_wheel_about():
+		return "No way up there on a flat. We need a wheel."
 	if tyre_flat and not wheel_off and tyre.hub == "flat" and speed < 6.0:
 		return "It pulls to one side... maybe stop and look at the front %s tyre." % ("left" if flat_index() == 0 else "right")
 	if heat_power() < 0.95:

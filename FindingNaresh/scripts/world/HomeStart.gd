@@ -31,6 +31,10 @@ static func begin(b: Node) -> void:
 func lay_out(tent: Node3D) -> void:
 	add_to_group("home_start")
 	boot.story.flags["home_start"] = 1
+	# no spare on the van (the user, 2027-01-01): a whole wheel waits in P2's winter store
+	van.spare_available = false
+	van.refresh_tyre_visuals()
+	WinterStore.lay_wheel(boot.world)
 	van.attack.set_tarp(true)
 	van.coolant = LOW_COOLANT
 	var dmg := van.get_node("VanDamage")

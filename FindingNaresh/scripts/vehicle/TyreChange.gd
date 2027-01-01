@@ -28,6 +28,8 @@ var nuts: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]     ## 0 tight .. 1 off
 var raised := 0.0              ## 0 on the ground .. 1 hanging clear
 var flat_on_back := false      ## an old flat hangs on the spare's mount
 var spare_out := false         ## the spare is off its mount, not on the hub yet
+var red_on := -1               ## the front wheel with the winter wheel's red rim, -1 none
+var red_back := false          ## what hangs on the back has it
 var active := false            ## a wheel is being changed
 var jack: Carryable
 var brace: Carryable
@@ -172,6 +174,19 @@ func _setup_mount(black: Material, red: Material) -> void:
 	SpareWheel.add_rim(_hang_look, 1.0)
 	_hang_look.visible = false
 	c._body_root.add_child(_hang_look)
+	# what the wheel sits on: an iron cross with three bare bolts, plain to see while nothing hangs there
+	var iron := ToonMat.make(Color(0.30, 0.31, 0.33), 0.006)
+	var cross := Node3D.new()
+	cross.name = "WheelBracket"
+	cross.position = Vector3(c.back_doors.SPARE_X, 2.05, 3.0)
+	c._body_root.add_child(cross)
+	for turn: float in [45.0, -45.0]:
+		cross.add_child(Build.box(Vector3(0.62, 0.07, 0.03), iron, Vector3.ZERO, Vector3(0, 0, turn), "Arm"))
+	for k in 3:
+		var a := TAU * k / 3.0
+		cross.add_child(Build.cyl(0.014, 0.12, iron, Vector3(sin(a) * 0.10, cos(a) * 0.10, 0.06), Vector3(90, 0, 0), 8, "Bolt"))
+	Build.join(cross)
+	c.back_doors.carry(cross, 1.0)
 	# the strap runs from the left hook across the wheel to the right one
 	_strap = Node3D.new()
 	_strap.name = "WheelStrap"
@@ -227,6 +242,7 @@ func _hang_use(p, item, dt: float, first: bool) -> void:
 		return
 	_hang_stop()
 	p.drop_held()
+	red_back = item.red
 	item.queue_free()
 	if item.kind == "flat_wheel":
 		flat_on_back = true
@@ -571,8 +587,9 @@ func pull_wheel(p) -> void:
 		tool.angular_velocity = Vector3.ZERO
 		tool.reset_physics_interpolation()
 	hub = "empty"
-	var w := SpareWheel.make_flat()
-	w.name = "FlatWheel"
+	var w := SpareWheel.called(SpareWheel.make_flat(), "FlatWheel", red_on == c.flat_index())
+	if w.red:
+		red_on = -1
 	get_tree().get_first_node_in_group("world_root").add_child(w)
 	w.global_transform = _off_hub(0.40)
 	w.reset_physics_interpolation()
@@ -623,7 +640,9 @@ func _run_loose(delta: float, speed: float) -> void:
 func _come_off() -> void:
 	var was_flat := hub == "flat"
 	var w := SpareWheel.make_flat() if was_flat else SpareWheel.make_van_wheel()
-	w.name = "LostWheel"
+	SpareWheel.called(w, "LostWheel", red_on == c.flat_index())
+	if w.red:
+		red_on = -1
 	get_tree().get_first_node_in_group("world_root").add_child(w)
 	w.global_transform = _off_hub(0.32)
 	w.reset_physics_interpolation()
@@ -663,6 +682,7 @@ func _scrape(delta: float, speed: float) -> void:
 func fit_wheel(p, item) -> void:
 	if not can_fit(item):
 		return
+	red_on = c.flat_index() if item.red else (-1 if red_on == c.flat_index() else red_on)
 	if item.kind == "flat_wheel":
 		p.drop_held()
 		item.queue_free()
@@ -676,6 +696,8 @@ func fit_wheel(p, item) -> void:
 		p.drop_held()
 	item.queue_free()
 	hub = "wheel"
+	if p is PlayerRig and item.red:
+		p.think("One red wheel. They'll see us coming.", 4.0)
 	if not own:
 		c.spare_available = false
 		spare_out = false
@@ -684,8 +706,8 @@ func fit_wheel(p, item) -> void:
 
 
 func take_spare(p) -> void:
-	var wheel := SpareWheel.new()
-	wheel.name = "OpeningSpareWheel"
+	var wheel := SpareWheel.called(SpareWheel.new(), "OpeningSpareWheel", red_back)
+	red_back = false
 	get_tree().get_first_node_in_group("world_root").add_child(wheel)
 	wheel.global_position = c.global_transform * Vector3(0, 0.9, 4.1)
 	spare_out = true
@@ -694,8 +716,8 @@ func take_spare(p) -> void:
 
 
 func take_old_flat(p) -> void:
-	var w := SpareWheel.make_flat()
-	w.name = "FlatWheel"
+	var w := SpareWheel.called(SpareWheel.make_flat(), "FlatWheel", red_back)
+	red_back = false
 	get_tree().get_first_node_in_group("world_root").add_child(w)
 	w.global_position = c.global_transform * Vector3(0, 0.9, 4.1)
 	flat_on_back = false
@@ -706,6 +728,23 @@ func take_old_flat(p) -> void:
 ## No good wheel left on the van: it is driven on the flat (or the bare hub), slowly.
 func on_the_rim() -> bool:
 	return active and hub != "wheel" and not c.spare_available and not spare_out
+
+
+## A good wheel lies somewhere round here (P2's mountain): the flat then does not pull the van up a hill, it is fetched.
+## With none about the van is nursed on over anything, or it would be stuck for good.
+const ABOUT := 700.0             ## m
+var _about := false
+var _about_at := -99.0
+
+func good_wheel_about() -> bool:
+	var now := GameClock.ms() / 1000.0
+	if now - _about_at > 1.0 or now < _about_at:
+		_about_at = now
+		_about = false
+		for n in get_tree().get_nodes_in_group("carryable"):
+			if n is SpareWheel and not n.flat and not n.is_queued_for_deletion() and n.global_position.distance_to(c.global_position) < ABOUT:
+				_about = true
+	return _about
 
 
 ## Off the jack with a thump: the handbrake let go, or the van was moved.
@@ -1084,7 +1123,7 @@ func _ground(at: Vector3) -> Vector3:
 # --- saves and tests ------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"hub": hub, "nuts": nuts.duplicate(), "nut_by": nut_by.duplicate(), "raised": raised, "spare_out": spare_out, "flat_on_back": flat_on_back,
+	return {"hub": hub, "nuts": nuts.duplicate(), "nut_by": nut_by.duplicate(), "raised": raised, "spare_out": spare_out, "flat_on_back": flat_on_back, "red_on": red_on, "red_back": red_back,
 		"jack_side": jack_side, "base_r": _base_r}
 
 
@@ -1095,6 +1134,8 @@ func from_dict(d: Dictionary, old_stage: int) -> void:
 	dug_in = false
 	spare_out = false
 	flat_on_back = bool(d.get("flat_on_back", false))
+	red_on = int(d.get("red_on", -1))
+	red_back = bool(d.get("red_back", false))
 	nut_by.fill(-1)
 	sync()
 	if not c.tyre_flat:

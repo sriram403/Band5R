@@ -456,6 +456,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 
 
 static func _make_item(e: Dictionary) -> Carryable:
+	var red := String(e.get("name", "")).begins_with("WinterWheel")
 	match e.get("kind", ""):
 		"fuel_can":
 			return FuelCan.create(float(e.get("litres", FuelCan.CAPACITY)))
@@ -466,11 +467,11 @@ static func _make_item(e: Dictionary) -> Carryable:
 		"crate":
 			return Crate.new()
 		"spare_wheel":
-			return SpareWheel.new()
+			return SpareWheel.called(SpareWheel.new(), "Wheel", red)
 		"flat_wheel":
-			return SpareWheel.make_flat()
+			return SpareWheel.called(SpareWheel.make_flat(), "Wheel", red)
 		"van_wheel":
-			return SpareWheel.make_van_wheel()
+			return SpareWheel.called(SpareWheel.make_van_wheel(), "Wheel", red)
 		"jack":
 			return preload("res://scripts/items/Jack.gd").new()
 		"wheel_brace":
