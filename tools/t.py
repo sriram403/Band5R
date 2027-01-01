@@ -8,6 +8,7 @@
   t.py --draw l16_mirrors           with pictures (_shots_t<n>)          --alone: one at a time (frame rate, tight timing)
   t.py --plant=<name> l14_van       with a planted fault                 --once: a failure is not tried a second time
   t.py --rounds=5 l14_nails         the same test five times             --limit=<s>: seconds for one test
+  t.py --movie=D:/x.avi m1_tub      films it, 25 pictures a second, with its sound (ffmpeg makes it small)
   t.py --failed                     what failed the last time
   t.py --alone --draw --size=2560x1440 lag        frame rate
   t.py --copy ../join18 list18 [from]   a new work copy that can play and test at once
@@ -83,10 +84,11 @@ def run(t, root, o):
         log = root / "appdata" / "t" / (re.sub(r"[^\w=.-]+", "_", t.key) + (f"_{t.round}" if t.round else "") + ".log")
         log.parent.mkdir(parents=True, exist_ok=True)
         prog = runs / "progress.txt"; prog.write_text("")
-        draw = o["draw"] or t.name in SETUP["draw"]
+        draw = o["draw"] or o["movie"] or t.name in SETUP["draw"]
         env = dict(os.environ, APPDATA=str(data), LOCALAPPDATA=str(data / "local"), MPG_DATA=str(data), **t.env)
         cmd = [sys.executable, str(HERE / "tools/test_desktop.py"), str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh")]
         cmd += ["--resolution", o["size"]] if draw else ["--headless", "--fixed-fps", "60"]
+        cmd += ["--write-movie", o["movie"], "--fixed-fps", "25"] if o["movie"] else []
         cmd += ["--", f"--playtest={t.name}", *([f"--gym={t.gym}"] if t.gym else []), "--world-cache", "--refocus=0",
                 f"--progress={prog.as_posix()}", f"--shots-dir=res://{o['shots'] or f'_shots_t{n}'}", *o["args"].split()]
         cmd += [f"--method-fixture={o['plant']}"] if o["plant"] else []
@@ -167,7 +169,7 @@ def copy(folder, branch, start="HEAD"):
 
 def main(args):
     if "--copy" in args: return copy(*args[args.index("--copy") + 1:])
-    o = {"draw": "--draw" in args, "alone": "--alone" in args, "plant": "", "shots": "", "args": "", "size": "1600x900", "limit": 0.0, "rounds": 1, "root": str(HERE)}
+    o = {"draw": "--draw" in args, "alone": "--alone" in args, "plant": "", "shots": "", "movie": "", "args": "", "size": "1600x900", "limit": 0.0, "rounds": 1, "root": str(HERE)}
     for a in args:
         k, _, v = a.lstrip("-").partition("=")
         if a.startswith("--") and v: o[k] = type(o[k])(v)

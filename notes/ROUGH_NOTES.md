@@ -1,3 +1,12 @@
+## 2027-01-01, five helpers, one mountain
+- Assumed: the tub is thrown about by its crash rule. Reality: the rule let it bounce, and 0.4 s later it tipped over and emptied itself; my first fix
+  (the rule) changed nothing. Habit: one line printed at the moment it happens before the first fix, not after it.
+- Assumed: the heap's snow is there when the tub is laid on it. Reality: the world is built outside the tree, `_enter_tree` comes later, so the slide did
+  not know its own snow and the tub lay under it. Habit: while building the world nothing may lean on `_enter_tree` or `_ready`.
+- Assumed: a helper's last commit is a proved one. Reality: a gearbox change went in unproved. Habit: a helper commits only what its old tests passed.
+- Assumed: a red test on the new branch is ours. Reality: `l13_sledge` is red on the old version too. Habit: run the same test on the old copy before digging.
+- A test driver that counts path points ("4 before the end") stops 8 m short when the path gets longer. Habit: count metres.
+
 ## 2027-01-01, ten snowballs that cost less than nothing
 Assumed: the whole tick before and with ten balls shows what they cost. Reality: -54 ms, and the check passed; the PC's own load swings more than that.
 Timed by themselves (`GiantSnowball.spent`) they take 1.18 ms, over the limit. Habit: time the thing's own work, and a cost below zero is a failed check.

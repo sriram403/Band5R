@@ -9,6 +9,12 @@
 - Expectations changed: `PlayTest.p2_drive_path` and `r1_road` know the longer drive and the shifted lane; `opening_full` and `l15_gears`: no spare on the van.
 - Could break: everything placed by a lane sample after P2's house; roadworks, snow yard, traffic turnings; saves from before.
 - Not done: `tools/gen/layout_check.py` still holds the old lane tables.
+- A second reader (fresh, did not build it) found seven faults, all fixed: the chest tied on in a crash; a sledge left alone took its load back up; a giant
+  snowball knocked the van off its jack; old saves under the mountain; the flat climbed once the good wheel hung on the back; the lift's place not saved;
+  a click while drawing counted as the shove. Only saving was tested of these (`save` 22).
+- After joining: the tub tipped over after the second jump and threw its rider (now it bounces flat); tub and sledge lay under their heap at the start.
+- `t.py --movie=<file.avi>` films a test.
+RESULTS
 
 ## The bathtub and the long slide, first rough version, 2027-01-01 (branch m-tub)
 - `world/LongSlide.gd`: a strip of snow on a 1 m grid along Mountain.RUN, from a heap at the top to below the last road, with a 4.2 m jump over each of the three roads. Built by one line in LevelPlaces.
