@@ -102,3 +102,18 @@ What that settles:
 - First chest: in the abandoned place at P2's. Found -> the finder's thought bubble, about: "Maybe I should check abandoned places
   on the way to Naresh." Chests open only once Naresh is with them, by him, at random moments (design/CHESTS.md).
 - The torch (the user, corrected 12.40; "shape" was a dictation mistake): P2 really uses it, for fun and useful things while exploring. Which ones: our pick.
+
+## FUN FIRST (the user, 2027-01-01, about 12.45). NEWEST WORD, wins over everything above
+Their words, dictated: "Make it fun. Remember that if it's not fun, throw it up. I don't care. ... don't do cliche stuff. So be creative, ask other models
+to also be creative if needed ... make the whole traveling, the driving, everything needs to be have fun, have adventure, have creativeness. If that means
+changing the world, changing the puzzle, I don't give a shit. I care about the story, I care about the puzzle kind of adventure, but I'm more into firewatch
+kind of gameplay and the outer world kind of exploration and something related to van, [Euro Truck Simulator], American Truck Simulator ... Not that kind of
+fully technical, but close to that. Are we there yet? Kind of fun and adventurous thing. ... it doesn't have to be like state-of-the-art puzzle, but just
+spending time together, having fun, having the clever openness ... This is far more important. Not all this shit in this project info directory."
+
+What follows from it:
+- The measure is: do two friends want to hang about here? Exploring, driving, views, silly toys, talk. A part that is not fun when played is thrown out.
+- No chain of tasks. The mountain is open: several things seen from afar, any order, several ways down. Nothing has to be solved to go on.
+- The project's older plans and rules about puzzles are ideas, not orders. World and puzzles may change for fun. Safety, pushing and testing rules stay.
+- The drive is part of the fun: gears, bends, views, and the passenger has things to do.
+- The hut's counterweight puzzle is out. Claude's pick: its cable lift still runs and carries a person and the chest down over the road.
