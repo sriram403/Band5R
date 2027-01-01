@@ -213,9 +213,17 @@ func _floor(at: Vector3) -> float:
 	return maxf(g, hit["position"].y) if not hit.is_empty() and not hit["collider"] is TrafficCar else g
 
 
+static var spent := 0                ## us all of them took so far (tests)
+
 func _physics_process(delta: float) -> void:
 	if burst:
 		return
+	var t0 := Time.get_ticks_usec()
+	_roll(delta)
+	spent += Time.get_ticks_usec() - t0
+
+
+func _roll(delta: float) -> void:
 	for p: PlayerRig in _spare.keys():
 		_spare[p] -= delta
 		if _spare[p] <= 0.0:
