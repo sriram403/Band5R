@@ -11,6 +11,8 @@ extends RefCounted
 ##   p2_mouth       a queue stands across P2's drive (l17_queue)
 ##   nails_box      cars drive onto the verge at the nails with no room to leave it (l17_queue)
 ##   van_box        the van is one solid box again, thrown things bounce off its open back (l16_shell)
+##   second_dumps   second put in with the engine revved up is not slipped: it dies on a hill (m1_hill)
+##   dead_rolls     a dead engine in gear does not hold the van on a hill (m1_hill)
 ##   hold_runs      the bar of a hold runs round by itself, whatever the job does (l15_hold)
 ##   climb_jumps    0.1 s of the way into or out of a seat is left out (l15_doors puts it in)
 ##   door_brush     who gets in from right before the door does not wait for it: its edge brushes past the eyes (l15_doors)

@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Second gear on the 9 % road (t-hill, 2027-01-01)
+- Second put in from standing with the engine revved up is slipped in, as first is; the handbrake lets go once it bites. From idle it still dies (`l15_gears` unchanged).
+- A dead engine in gear holds the van on a hill (third: 5.1 m back before, 0.0 now). Forward it coasts as before.
+- Before: stall, 1.3 m back. Now 27 m up in 4 s, 0.02 m back, 37 km/h; first to second at 13 km/h: 37 km/h.
+- `m1_hill` changed: it stood in second and pressed W from idle, which `l15_gears` says must die. Now it revs in neutral, then second; from idle it must die once and hold.
+- Could break: pushing a dead van backwards with a gear in (harder now; neutral is free). Not tested.
+- Tests: m1_hill 21 (fails with `second_dumps`), l15_gears 20, l14_van 25.
+
 ## The mountain, first rough version, 2027-01-01 (branch mountain, copy join19, design/FUN.md)
 - The user's new direction: fun first, open roaming, light truck feel, silly time together; what is not fun goes out.
 - P2's house stands on a mountain: about 800 m of lane more, three legs up one side, over the top, down the other (`world/Mountain.gd`). Every lane sample after the mountain is shifted by `Mountain.SHIFT` (818).

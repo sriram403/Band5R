@@ -33,6 +33,8 @@ const LUG_SLOW := 0.35             ## between the two it takes this much longer
 const DIP := 0.17                  ## no gas and slower than this: the driver dips the clutch
 const TAKES := Vector2(0.20, 0.35) ## s he lets it in: rolling, from standing
 const SLIPS := Vector2(0.20, 0.45) ## revs between which he lets it bite, pulling away in first
+const SLIPS_2 := Vector2(0.30, 0.60)    ## ... and in second, when it goes in from standing with the engine already revved up
+const DEAD_HOLDS := 130.0          ## a dead engine in gear against rolling the other way: impulse on each wheel x the gear's top
 const SYNCHRO := 1.35              ## a gear that would turn the engine faster than this does not go in
 const CLUTCH := 0.14               ## s after the lever is home until it pulls again
 const LEVER_SPEED := 14.0          ## gate units a second when a shortcut moves it
@@ -57,6 +59,7 @@ const BITES := 0.15                ## from here the clutch moves the van
 
 var manual := false
 var gear := N                      ## R, N, 1..4: the gear that is in
+var _revved := false               ## second is being slipped in from standing
 var drag := 0.0                    ## engine braking this tick
 var rev := 0.0                     ## 0 stopped, IDLE, 1 red line, above = screaming
 var lever := Vector2.ZERO          ## where it stands in the gate
@@ -555,9 +558,9 @@ func _holds() -> float:
 	return 1.0 if _clutch < 0.0 else 1.0 - smoothstep(BITE.x, BITE.y, _clutch)
 
 
-## The clutch moves the van (always, when it works by itself): the handbrake may let go.
+## The clutch moves the van (always, when it works by itself): the handbrake may let go. Second slipped in from standing: once it bites.
 func bites() -> bool:
-	return _holds() >= BITES
+	return _holds() >= BITES and not (gear == 2 and _clutch < 0.0 and _bite < 0.5 and _spin > SLIPS_2.y)
 
 
 ## The pull at each driven wheel, N forward. Sets `drag`. Called from Camper.drive_forces (also by the online joiner's
@@ -573,6 +576,10 @@ func drive(delta: float, throttle: float, fwd: float, clutch := -1.0) -> float:
 		_lug_t = 0.0
 		_spin = 0.0
 		_bite = 0.0
+		_revved = false
+		# a dead engine in gear holds the van on a hill, the lower the gear the harder; forward it still coasts as before
+		if gear != N and fwd * (-1.0 if gear == R else 1.0) < 0.05 and not Plant.on("dead_rolls"):
+			drag = DEAD_HOLDS / float(TOP[gear]) * _holds()
 		return 0.0
 	if _spin <= 0.0:
 		_spin = IDLE                  # just started
@@ -582,11 +589,16 @@ func drive(delta: float, throttle: float, fwd: float, clutch := -1.0) -> float:
 	var r := 0.0 if gear == N else fwd * way / float(TOP[gear])
 	# the pedal comes in while driving (it counts from its first press): from the one to the other without a jolt
 	_ease_t = 0.0 if clutch < 0.0 else EASE if was < 0.0 else maxf(0.0, _ease_t - delta)
+	# second put in from standing with the foot down and the revs up: he keeps them and slips it. From idle it still dies.
+	if gear != 2 or throttle < 0.1 or r > 0.32:
+		_revved = false
+	elif _cut > 0.0 and throttle > 0.5 and r < DIP and _spin > SLIPS_2.y and not Plant.on("second_dumps"):
+		_revved = true
 	var foot := throttle
 	var e := 0.0
 	if clutch < 0.0 or _ease_t > 0.0:
 		e = _driver_clutch(delta, throttle, r)
-		if gear != N and _bite < 1.0 and (_cut > 0.0 or (gear > 1 and r < DIP)):
+		if gear != N and not _revved and _bite < 1.0 and (_cut > 0.0 or (gear > 1 and r < DIP)):
 			foot = 0.0                # changing gear he lifts, and he does not rev it up for a start in second
 	if clutch < 0.0 or clutch > 0.6 or throttle > 0.1 or r > DIP or gear == N:
 		_dumped = false
@@ -612,9 +624,10 @@ func _driver_clutch(delta: float, throttle: float, r: float) -> float:
 		_bite = 0.0
 		return 0.0
 	_bite = minf(1.0, _bite + delta / (TAKES.x if r > DIP else TAKES.y))
-	if gear > 1:
+	if gear > 1 and not _revved:
 		return _bite
-	return _bite * maxf(clampf((_spin - SLIPS.x) / (SLIPS.y - SLIPS.x), 0.0, 1.0), smoothstep(DIP, 0.32, r))
+	var s := SLIPS_2 if _revved else SLIPS
+	return _bite * maxf(clampf((_spin - s.x) / (s.y - s.x), 0.0, 1.0), smoothstep(DIP, 0.32, r))
 
 
 func _wonder(delta: float, dead: bool) -> void:

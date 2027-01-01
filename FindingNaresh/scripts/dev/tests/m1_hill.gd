@@ -1,5 +1,5 @@
 extends "res://scripts/dev/tests/wheel_drive.gd"
-## Hills (2027-01-01), on a bare 9 % slope: pulling away in first and second with W, a pad's trigger and a wheel's clutch,
+## Hills (2027-01-01), with the load of a 9 % slope: pulling away in first and second with W and a wheel's clutch,
 ## with and without the handbrake, how far it rolls back; what each gear holds up the hill; what stalls. GYM=base
 
 const GRADE := 0.09
@@ -15,6 +15,7 @@ func run(t: PlayTest) -> void:
 	# a hill without an end: the pull of 9 % on level ground, so every gear can reach its own speed
 	foot = c.global_transform
 	pt.p1().dev.wheel = null
+	await _climb()
 	for n: int in [1, 2, 3]:
 		await _away(n, false)
 	for n: int in [1, 2]:
@@ -44,6 +45,7 @@ func _stand_on(n: int, brake := true) -> void:
 	await pt.wait(0.3)
 	await pt.tap(KEYS[n])
 	await pt.wait(0.8)
+	c.set_parking_brake(true)           # the last of the gas before may have let it off
 	_hill(true)
 	c.sleeping = false
 	if not brake:
@@ -54,15 +56,49 @@ func _up() -> float:
 	return -(foot.affine_inverse() * c.global_position).z
 
 
-## W from standing. `loose`: the handbrake was let off half a second before the gas.
+## The ordinary route up: keep W down, change as the bend opens. At a stop use first again.
+func _climb() -> void:
+	await _stand_on(1)
+	pt.key(KEY_W, true)
+	for i in 180:
+		await pt.physics_frames(1)
+		if _fwd() * 3.6 >= 13.0:
+			break
+	var entry := _fwd() * 3.6
+	await pt.tap(KEY_2)
+	await pt.wait(3.0)
+	pt.check(entry >= 13.0 and g.gear == 2 and c.engine_on and _fwd() * 3.6 > 27.0,
+		"9 %%, first to second: %.1f to %.1f km/h" % [entry, _fwd() * 3.6])
+	await pt.shot("m1_hill_second")
+	pt.key(KEY_W, false)
+	await _stand_on(2)
+	var stalls := g.stalls
+	pt.key(KEY_W, true)
+	await pt.wait(2.0)
+	pt.key(KEY_W, false)
+	pt.check(not c.engine_on and g.stalls == stalls + 1 and _up() > -0.05 and _up() < 0.6,
+		"second from idle stalls once and holds (%.2f m)" % _up())
+	await pt.tap(KEY_1)
+	await pt.tap(KEY_Q)
+	pt.key(KEY_W, true)
+	await pt.wait(2.5)
+	pt.key(KEY_W, false)
+	pt.check(g.gear == 1 and c.engine_on and _up() > 4.0, "restart in first: %.1f m up" % _up())
+
+
+## W from standing. Second needs revs before engaging. Also try releasing the handbrake early.
 func _away(n: int, loose: bool) -> void:
-	await _stand_on(n)
+	await _stand_on(0 if n == 2 else n)
 	var stalls := g.stalls
 	var from := _up()
 	if loose:
 		await pt.tap(KEY_SPACE)
 		await pt.wait(0.5)
 	pt.key(KEY_W, true)
+	if n == 2:
+		await pt.wait(0.4)
+		pt.check(g.gear == 0 and g._spin > 0.3 and (loose or c.parking_brake), "revs in neutral before second: %.2f, the handbrake holds" % g._spin)
+		await pt.tap(KEY_2)
 	var back := 0.0
 	var line: Array[String] = []
 	for i in 240:
@@ -73,7 +109,7 @@ func _away(n: int, loose: bool) -> void:
 	pt.key(KEY_W, false)
 	pt.log_line("9 %%, gear %d, %s: %s, back %.2f m, %.1f m up after 4 s, stalls %d" % [n, "handbrake let off first" if loose else "handbrake", "  ".join(line), -back, _up() - from, g.stalls - stalls])
 	if n <= 2:
-		pt.check(c.engine_on and g.stalls == stalls and _up() - from > 4.0, "9 %%, gear %d, %s: it pulls away (%.1f m in 4 s)" % [n, "rolling" if loose else "handbrake", _up() - from])
+		pt.check(g.gear == n and c.engine_on and g.stalls == stalls and _up() - from > 4.0, "9 %%, gear %d, %s: it pulls away (%.1f m in 4 s)" % [n, "rolling" if loose else "handbrake", _up() - from])
 		pt.check(back > (-1.2 if loose else -0.25), "and rolls back %.2f m" % -back)
 	else:
 		pt.check(g.stalls == stalls + 1 and back > -1.0, "third on the hill by itself: it dies, once (%d), and the gear holds the van (%.2f m back)" % [g.stalls - stalls, -back])

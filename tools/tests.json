@@ -109,6 +109,7 @@
   "l16_headon:L16_ONLY=ROAD",
   "l16_headon:L16_ONLY=TURN",
   "l17_queue",
+  "m1_hill",
   "m1_seat:M1_ONLY=CAB",
   "m1_seat:M1_ONLY=ROAD",
   "m1_wheel:M1=AFTER",
@@ -147,7 +148,6 @@
   "t1_road": "",
   "t1_spite": "",
   "t1_as_player": "",
-  "m1_hill": "second gear dies on 9 %, the gearbox fix is not proved",
   "wheel_clutch": "third gear, known",
   "l14_crossing": "known"
  }
