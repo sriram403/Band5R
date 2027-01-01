@@ -914,7 +914,8 @@ func _knocked(delta: float) -> void:
 			knocked_t = 0.05     # wait until we land
 
 
-static var puff_tint := Color(0.72, 0.64, 0.52, 0.55)      ## what a hard landing throws up; white where all is snow
+const PUFF := Color(0.72, 0.64, 0.52, 0.55)
+static var puff_tint := PUFF      ## what a hard landing throws up; white where all is snow
 
 static func _dust_puff(at: Vector3, strength: float) -> void:
 	var tree := Engine.get_main_loop() as SceneTree

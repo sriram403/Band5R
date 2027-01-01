@@ -182,6 +182,7 @@ func refresh() -> void:
 			_text("Loading...", Vector2(72, 150), 44, PALE, true)
 			_text(boot.loading_note, Vector2(74, 215), 19, SOFT, false, 430.0)
 		"menu_confirm": _list("Back to the main menu without saving?", _lost())
+		"skip": _list("Skip to", "A new game, straight to this moment.")
 		"quit_confirm": _list("Quit without saving?", _lost())
 		"fresh_confirm": _list("Leave your game behind?", "Your journal entries stay.")
 	if list == null:

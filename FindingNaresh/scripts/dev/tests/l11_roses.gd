@@ -30,6 +30,7 @@ func _next_scene(pt: PlayTest, was: int, playing: bool) -> void:
 
 func run(pt: PlayTest) -> void:
 	await pt.fresh_hands()
+	Boot.with_continue = true                    # off in the game since 2027-01-01 (Boot.CONTINUE); it must still work
 	var mark := ProjectSettings.globalize_path(SaveGame.path(SaveGame.BOOKMARK))
 	DirAccess.remove_absolute(mark)
 	for i in SaveGame.SLOTS:
@@ -124,6 +125,7 @@ func run(pt: PlayTest) -> void:
 		"the cross writes the bookmark first, then closes (%d)" % closed[0])
 	pt.get_tree().auto_accept_quit = true
 	Boot.as_player = false
+	Boot.with_continue = Boot.CONTINUE
 	DirAccess.remove_absolute(mark)
 	pt.reparent(boot)
 
