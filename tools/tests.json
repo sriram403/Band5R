@@ -139,6 +139,7 @@
   "m1_jump:M1J=TRY1",
   "m1_jump:M1J=TRY2",
   "m1_jump:M1J=TRY3",
+  "m1_jump:M1J=LOAD",
   "m1_jump:M1J=TITLE",
   "l15_indicator",
   "opening_full",
