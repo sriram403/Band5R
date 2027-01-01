@@ -9,7 +9,7 @@ const NX := 17
 const NY := 9
 const HALF := Vector2(1.05, 0.52)
 const SWEEP := 0.17                  ## of a lump's thickness a blade takes with it
-const MELTS := 75.0                  ## s what no blade reaches stays (the warm glass)
+const MELTS := 40.0                  ## s what no blade reaches stays (the warm glass)
 const BEND := 2.3                    ## m/s2 sideways that the roof slab does not hold
 const BRAKES := 4.6
 
@@ -96,9 +96,10 @@ func _show() -> void:
 	for i in thick.size():
 		var t := thick[i]
 		var p := _at(i)
-		var s := 0.24 * smoothstep(0.0, 0.5, t) if t > 0.04 else 0.0
+		var s := (0.24 + 0.09 * absf(sin(i * 12.9))) * smoothstep(0.0, 0.5, t) if t > 0.04 else 0.0
+		p += Vector2(sin(i * 7.3), cos(i * 4.1)) * 0.035      # thrown there, no rows
 		any = any or s > 0.0
-		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s * 0.95, 0.05 + 0.09 * t) if s > 0.0 else Vector3.ZERO), Vector3(p.x, p.y, -0.05)))
+		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, i * 2.4) * Basis.from_scale(Vector3(s, s * 0.8, 0.05 + 0.09 * t) if s > 0.0 else Vector3.ZERO), Vector3(p.x, p.y, -0.05)))
 	_glass.visible = any
 
 

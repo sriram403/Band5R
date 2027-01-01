@@ -405,7 +405,7 @@ func _carry(delta: float) -> void:
 		var turn := _look.global_basis.orthonormalized()
 		var out := turn * (Vector3.UP if i == 0 else Vector3.DOWN)
 		var along := turn * Vector3.FORWARD
-		var deep := sqrt(maxf(0.0, r * r - 0.46))
+		var deep := sqrt(maxf(0.0, r * r - 0.20))
 		p._mesh_root.global_transform = Transform3D(Basis(along.cross(out), along, along.cross(out).cross(along)), global_position + out * deep - along * 0.82)
 
 
