@@ -5,10 +5,8 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
 
 ## Next: the journey on from P2's house, in road order (the user, 2027-01-01: "let's start cooking the rest")
 What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "Left from List 17".
-1. **P2's part while P1 drives to them, and P1's way up** (the user, 2027-01-01: "that is the next step, why did you skip it").
-   Their yes to all of it: 2026-12-28, design/OPENING_NEW.md (round 3, the dominoes, the forest). Built so far: the sledge, the
-   first jam, snow in the hand. Left: the cave, the wheel P2 brings (and learns the tyre on), house up the mountain, road with
-   gears and three bends, porch with binoculars and horn, second jam under it, the chest, the forest.
+1. **P2's part while P1 drives to them, the mountain first** (agreed 2027-01-01, design/OPENING_NEW.md, last section). In work in
+   its own thread. Built before: the sledge (gym only, not at the house), the first jam, snow in the hand.
 2. The windmill: proposal ready since Dec 23 (notes/polish/03_puzzle_02_windmill.md). Waits for their pick.
 3. The coolant: a new co-op puzzle in place of the old one (design/COOLANT_NEW.md, pick: the water lift). Waits for their pick.
 4. Then the rest of the way in order, each one played, proposed, agreed, built: barn maze or lookout, the ghat, the watchtower,
@@ -16,7 +14,6 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 
 ## Waiting for the user
 - Unreal Engine 5: a talk, nothing built before it.
-- Chests from abandoned places (design/CHESTS.md): after the opening.
 - The real racing wheel: set up and driven by them.
 
 ## Known faults, parked

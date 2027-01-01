@@ -73,3 +73,32 @@ to be used step by step while polishing:
 | Clears the jam | Two toots, thumbs up | The estate lets you out at the next junction |
 | Partner does something silly | Both can laugh, clap or shake the head (one key) | |
 Rule for tone: people react as people would, never the same line twice in a row, and never punish curiosity.
+
+## The mountain and who does what (the user, 2027-01-01, 12.35). AGREED: build it, mountain first. Newest word, wins over the above
+Picks: **mountain first** (house up there, road, sledge run as rough blocks, then the rest on it); **no spare wheel on the van at
+the start**. "Swarm it."
+
+Their words, dictated, close to verbatim: "player 2 should be able to traverse through the world like they can be a navigator,
+and player 1 can be the driver in basic scenario, and player 2 should be able to use their flashlight and do some shape with it
+and player one would mostly be like technical things, so they are really good at mechanical stuff ... the driver would be
+mechanical related or anything physical related. Player 2 would be intellectually related. So when the van gets punctured,
+player one can join the player 2 in the forest journey behind the cave, or something like that, and then they could find stuff,
+and the chest they could find in an abandoned place, and right there and then we'll tell the player in a message box or
+something or in their thinking box that maybe I should check abandoned places while I go and rescue Naresh or something. So we
+incentivize the players to search abandoned buildings, and in return, we give rewards in the chest, but that can only open after
+they meet Naresh, and Naresh only opens [at] random times ... That's how the house and the whole gameplay should build around.
+So, player 2 would look around, search stuff, do some adventure shit while player one [is] getting up until the nail point. Once
+it's punctured, either player 2 can quickly get all the resources if he already collected, then he can go and join player 1 and
+get the van and get to the first puzzle, or player one can join player 2, and then they can go and do the adventure and then find
+everything related to repairing the punctured tire, and then they can get into the van and get out of their house. ... Ask GPT as
+well as NEON for any help on this for the idea generation and list of things that we're gonna do and give me the list and then
+you can start swarming."
+
+What that settles:
+- P1: driver, mechanic, strong hands. P2: navigator, searcher, thinker. Basic roles, not locks: either can do the other's part.
+- P2's time alone = an adventure on foot: house, cave, forest behind it, an abandoned place. Map and torch are P2's tools.
+- After the nails two ways, both complete: (a) P2 has already gathered what the tyre needs and comes down to P1; (b) P1 walks up,
+  and both do the cave, forest and abandoned place together. Neither waits, neither is stuck, whatever the order.
+- First chest: in the abandoned place at P2's. Found -> the finder's thought bubble, about: "Maybe I should check abandoned places
+  on the way to Naresh." Chests open only once Naresh is with them, by him, at random moments (design/CHESTS.md).
+- OPEN, a suggestion needed: what "do some shape with the flashlight" is. Bring options that have a use in play.
