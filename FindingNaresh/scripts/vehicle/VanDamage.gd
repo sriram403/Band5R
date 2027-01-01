@@ -20,11 +20,10 @@ const CAR_KG := 1250.0          ## what the speeds above are meant for
 const TRUCK_KG := 2500.0        ## from here on a hit is a major one; below it never is
 const TAPE_S := 4.0             ## s of holding to wrap it
 const WRAPS := 5
-const SPOTS := 72               ## drips on the ground, the oldest used again
-const SPOT_EVERY := 1.8         ## m driven between two drips of the trail
+const SPOTS := 110              ## drips on the ground, the oldest used again
+const SPOT_EVERY := 1.1         ## m driven between two drips of the trail
 const PUDDLE := 0.85            ## m, as wide as a puddle gets
 const HOSE := Vector3(0.64, 0.68, -4.085)      ## in the body's frame: out in the open, in front of the bumper (List 15)
-const DRIP_S := 0.85            ## s from one heard drop to the next
 const PIPE := Vector3(-1.10, 0.60, 0.75)
 const COOLANT_COL := Color(0.80, 0.07, 0.10)
 const FUEL_COL := Color(0.05, 0.05, 0.06)
@@ -59,7 +58,7 @@ class Hole:
 	var last := Vector3.INF           ## where its last spot fell
 	var puddle := -1                  ## the spot growing under the standing van
 	var size := 0.0
-	var drop_t := 0.0                 ## s to the next drop heard
+	var flow: AudioStreamPlayer3D     ## its running and dripping, heard from where it is
 
 var camper: Camper
 var holes: Array[Hole] = []
@@ -78,6 +77,7 @@ var _v2 := Vector3.ZERO
 var _v3 := Vector3.ZERO
 var _rest := 2.0                     ## s before the next hit counts
 var _spot_t := 0.0
+var _warn: LeakWarning                ## the sign on the back door and the lamp on the dash
 
 
 func _init() -> void:
@@ -96,6 +96,7 @@ func _ready() -> void:
 	_build_parts()
 	_build_steam()
 	_build_spots()
+	_warn = LeakWarning.build(camper)
 
 
 # --- being hit
@@ -478,7 +479,10 @@ func _leak(delta: float, speed: float) -> void:
 	var steaming := cool_open and camper.temp > 75.0 and camper.coolant > COOLANT_HOLE
 	if _steam.emitting != steaming:
 		_steam.emitting = steaming
+	_warn.show_it(cool_open, fuel_open)
 	if not cool_open and not fuel_open:
+		_run(holes[0], false)
+		_run(holes[1], false)
 		return
 	_spot_t -= delta
 	if _spot_t > 0.0:
@@ -488,24 +492,33 @@ func _leak(delta: float, speed: float) -> void:
 	_drop(holes[1], fuel_open and camper.fuel > FUEL_HOLE, FUEL_COL, speed)
 
 
+## It runs, seen and heard, or it does not.
+func _run(h: Hole, on: bool) -> void:
+	if not on and Plant.on("leak_stays"):
+		return
+	if h.drip.emitting != on:
+		h.drip.emitting = on
+	var heard := on and not Sfx.muted and not Plant.on("leak_faint")
+	if h.flow.playing != heard:
+		if heard:
+			h.flow.play(randf() * 1.5)
+		else:
+			h.flow.stop()
+
+
 ## A spot on the ground every couple of metres; standing, one that grows.
 func _drop(h: Hole, running: bool, col: Color, speed: float) -> void:
-	if h.drip.emitting != running:
-		h.drip.emitting = running
+	_run(h, running)
 	if not running:
 		return
-	h.drop_t -= 0.1
-	if speed < 0.6 and h.drop_t <= 0.0:
-		h.drop_t = DRIP_S * randf_range(0.85, 1.2)
-		Sfx.play3d("pluck", h.root.global_position + Vector3.DOWN * 0.4, -9.0, 0.12, 1.7)
 	var from := camper._body_root.global_transform * h.at
 	var moved := INF if not h.last.is_finite() else h.last.distance_to(from)
-	if moved > 0.5 and (speed < 0.6 or moved > SPOT_EVERY):
+	if moved > 0.5 and (speed < 0.6 or moved > (1.8 if Plant.on("leak_faint") else SPOT_EVERY)):
 		h.last = from
 		h.size = 0.5 if seep and h == holes[0] else randf_range(0.10, 0.19)      # at home it has dripped all night
 		h.puddle = _spot(from, h.size, col)
 	elif speed < 0.6 and h.puddle >= 0 and h.size < PUDDLE:
-		h.size += 0.0018 * (2.0 - h.size)
+		h.size += (0.0018 if Plant.on("leak_faint") else 0.006) * (2.0 - h.size)
 		var xf := _spots.get_instance_transform(h.puddle)
 		_spots.set_instance_transform(h.puddle, Transform3D(xf.basis.orthonormalized() * Basis.from_scale(Vector3(h.size, 1.0, h.size * 0.8)), xf.origin))
 
@@ -619,7 +632,7 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 	var drip := CPUParticles3D.new()
 	drip.name = "Drip"
 	drip.emitting = false
-	drip.amount = 8
+	drip.amount = 8 if Plant.on("leak_faint") else 22
 	drip.lifetime = 0.45
 	drip.position = Vector3(0, -0.22, -0.03) if front else way * 0.02 + Vector3.DOWN * 0.05
 	drip.direction = Vector3.DOWN
@@ -636,6 +649,8 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 	drip.mesh = ball
 	h.root.add_child(drip)
 	h.drip = drip
+	h.flow = LeakWarning.flow(col == FUEL_COL)
+	h.root.add_child(h.flow)
 	var i := holes.size()
 	h.area = Build.interact_area(reach, Vector3(reach_at.x, at.y + reach_at.y + 0.02, reach_at.z), "", func(_p): pass, nm + "Tape")
 	h.area.set_meta("blocked_fn", func() -> String: return "Leaking, needs tape")

@@ -119,6 +119,13 @@ extends RefCounted
 ##   endless_window  every window visit that gives you away restarts its search
 ##   leave_sees      once it gives up it still sees and takes people
 ##   jack_no_brake   the jack goes under without the handbrake: it jumps out part way up
+##   jack_offset     the jack goes under 4 cm beside its mark (m1_jackplace)
+##   jack_paint      the jack's painted shape is 5 cm beside the jack (m1_jackplace)
+##   bubble_road     a speech bubble stands in the middle of the road for who drives (m1_bubbles)
+##   bubble_big      bubbles are as big, wordy and long-lived as before (m1_bubbles)
+##   leak_faint      a leak is silent and dark again, drips rarely, its puddle grows slowly (m1_leak)
+##   leak_stays      a taped leak runs, sounds and warns on (m1_leak)
+##   leak_sign_low   the leak sign sits in the back window's glass, and smaller (m1_leak)
 ##   no_breath_lock  B (the pad's handbrake) toggles the handbrake while you hold your breath
 ##   cap_text        the radiator's status text hides "Open the radiator cap"
 ##   marks_unsaved   the van's marks aren't saved

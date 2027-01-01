@@ -1,5 +1,7 @@
 {
  "map": {
+  "m1_bubbles": "traffic_yard",
+  "m1_leak": "traffic_yard",
   "m1_jackplace": "traffic_yard",
   "l13_sledge": "sledge",
   "m1_lift": "world",
@@ -51,6 +53,8 @@
   "l14_nails_busy": 480
  },
  "old": [
+  "m1_bubbles",
+  "m1_leak",
   "m1_jackplace",
   "m1_echo",
   "m1_cave",
