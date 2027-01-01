@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Red tests left over (t-red, 2027-01-01)
+- Nails with others on the road: they fell in 7 of 9 drives, now 9 of 9, each time from the first truck. Behind another car the truck meets the van before the hairpin; a car that has passed
+  the truck in the other lane no longer blocks it; for a van coming slowly out of a jam the truck starts again further back, out of sight. `l14_nails_busy` has L14_GO=0-2, 3-5, 6-7, 8 to run side by side.
+- The gap between the front seats is open: a thrown tape flies in, lies there, can be taken out (`l16_shell:L16_GAP=1`, fails with `cab_block`). `l16_shell` now also checks that a thing lies still within 2 s.
+- Ten giant snowballs: 0.63 ms a tick (1.04 before; PC busy), `m1_ball` 38.
+- Late Orchard jam: not seen again, no game change. R5_WITH=orchard puts it among the two; passed 3 of 3, once with P2 at home. Cause of the one failure unknown; the check now prints why a jam is missing.
+- Known: `l14_nails` "no two vehicles overlap" fails with and without this change (two cars the test puts there, 1 s in).
+- Could break: the nails on a drive nobody arranged (L15_WILD not run), things kept near the handbrake.
+- Open: l8_looks, l10_bump, l7_bin not looked into.
+
 ## Test sledge boarding with the prompted Y button (t-red, Jan 1)
 X pushes, Y boards and dismounts. The old test pressed X again and reached the snow heaps without a rider. Now checks the prompt and rider too. No game change. l13_sledge PART=two 7/7, bank 11/11.
 
