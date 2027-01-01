@@ -1,5 +1,14 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## No spare at the start, 2027-01-01 (branch m-wheel)
+- A new game starts without a spare: bare mount and bracket on the back door, jack and brace still on the van. A whole wheel with a red rim leans in the winter store beside P2's shed (`WinterStore`, pad 2.6 x 2.4 m). It is a `SpareWheel`: carried, rolled, put on a sledge, fitted. Rolling off it stops at the next road or bank. Old saves keep their spare.
+- On the flat the van limps on the level (about 24 km/h) and does not climb (`Camper._flat_climbs`). The opening ends with both in the van and no flat, wherever it stands after the nails; can and jug are optional.
+- Reactions: first hold of the wheel, the skis clatter over and the roof snow comes down, "Oops. Well, it's a wheel."; on the flat uphill "No way up there on a flat. We need a wheel."; fitted, "One red wheel. They'll see us coming.", and the red rim stays on the van.
+- Hills: NOT in. The tuned gearbox let second pull away on 9 % (28 m in 4 s, no rolling back), but from walking speed into fourth it no longer dies (`l15_gears`), so it was taken out. Patch kept: main/appdata/m1/gearbox_unproved.patch. Today second still dies on 9 %.
+- Tests new: `m1_wheel`: AFTER passed but for one (the shed door hid the wheel from the drive; the store was moved forward since, not run again); BEFORE and ROLL never run. `m1_hill` fails on second gear with today's gearbox: in "doubtful".
+- `opening_full` does not pass: P1 does not get out between the gate posts (seen with the tuned gearbox in; cause not looked at).
+- Could break: tyre changes, old saves with a flat, meeting P2 at the road.
+
 ## After their play of List 17: the spare wheel, the mirror bars, the thoughts, 2026-12-31, 23.40
 - Spare wheel (their words: "only at certain angle it works"): 45 of 165 looks at it with the back door open gave no wheel. The tarp's winding handle has its place at the corner the door opens to, and came first. Looking at the wheel with something to do there, the wheel wins (`VanAttack._wheel_behind`, `Camper.wheel_job`). Its place now reaches through the door, so it can be taken from the inner side too.
 - Hanging one back: full hands look past a tool on the door, or its empty place, that has no word for what is held (`PlayerRig._nothing_for_held`).
