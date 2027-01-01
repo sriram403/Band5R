@@ -114,7 +114,6 @@
   "m1_wheel:M1=AFTER",
   "m1_wheel:M1=BEFORE",
   "m1_wheel:M1=ROLL",
-  "m1_hill",
   "m1_seat:M1_ONLY=CAR",
   "l15_indicator",
   "opening_full",
@@ -148,6 +147,7 @@
   "t1_road": "",
   "t1_spite": "",
   "t1_as_player": "",
+  "m1_hill": "second gear dies on 9 %, the gearbox fix is not proved",
   "wheel_clutch": "third gear, known",
   "l14_crossing": "known"
  }
