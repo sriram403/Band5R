@@ -1,5 +1,6 @@
 {
  "map": {
+  "m1_toy_ladder": "toy_ladder",
   "l13_sledge": "sledge",
   "m1_lift": "world",
   "l14_talk": "traffic_yard",
@@ -50,6 +51,7 @@
   "l14_nails_busy": 480
  },
  "old": [
+  "m1_toy_ladder",
   "m1_echo",
   "m1_cave",
   "m1_mountain",
