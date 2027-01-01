@@ -11,7 +11,8 @@
 - A second reader (fresh, read only) found two faults, both fixed: a save opened from a small Try map stayed on that map (`m1_jump` LOAD); the driver never spoke of a leak that was there before he sat down (`m1_leak`).
 - Last round on what the user plays (993ef777), 30 tests: 28, then `opening_full` 3 of 3 (66 checks, 9.4 to 9.9 min by its sum) and `l13_nails` 3 of 3. The two reds: the test's driver pulled out before a town car; a car rammed the van and another stood between it and the next nail truck.
 - The whole old list was not run again after the last fixes, only those 30.
-- Not tested: two people on pads, sounds by ear, the trail of a leak on snow, frame rate (see below if measured), online.
+- Not tested: two people on pads, sounds by ear, the trail of a leak on snow, online.
+- Frame rate (this PC: Ryzen 5600G, RTX 3060, 2560x1440, nothing else running): `lag`, the drive from P1's house, old against new right after each other: 54.7 and 54.8 fps, median 17.6 ms both. In the wood (`m1_wood:M1=FPS`, both players): front yard 41 fps, gate 52, shed 56, further in 72. The yard is the slowest: look there first. Not measured on the play PC (4070 SUPER).
 
 ## P2's house and the great wood, 2027-01-01 (branch mountain, copy join19, after the user's play)
 - The user: from outside the house was confusing and pulled towards the highway; P2 did not know of the shed or what to do with the flat; the cave goes.
