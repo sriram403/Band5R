@@ -7,7 +7,7 @@ extends Node3D
 ## One model for everybody (the user, List 15: "as physical and real as possible"): the engine turns on its own
 ## (`_spin`), its torque goes through the clutch and the gear to the wheels, and the wheels turn it back. Only who works
 ## the clutch differs: a racing wheel's pedal (0 or more), or by itself (-1) like a decent driver: he slips it to pull
-## away in first and reverse, dips it before standing still without gas, and does not save anybody from a wrong gear.
+## away in first, second and reverse, dips it before standing still without gas, and does not save anybody from a wrong gear.
 
 const R := -1
 const N := 0
@@ -22,17 +22,20 @@ const TOP := {R: 4.5, 1: 5.6, 2: 10.0, 3: 15.0, 4: 22.0}              ## m/s at 
 ## 50-70 hp: the van's drag in the game is higher too, and it must still reach today's speeds.
 const POWER := 64000.0
 const GRIP := 8000.0               ## N: more than this a driven wheel never gets (first gear)
-## revs -> torque, 1 = best: next to nothing near idle, flat in the middle, gone just past the red line
-const TORQUE: Array[Vector2] = [Vector2(0.06, 0.0), Vector2(0.14, 0.10), Vector2(0.20, 0.25), Vector2(0.30, 0.65),
+## revs -> torque, 1 = best: weak near idle, flat in the middle, gone just past the red line. At .14 and .20 it was .10 and
+## .25: too little to pick up third once the clutch was home, however long it had slipped (2027-01-01).
+const TORQUE: Array[Vector2] = [Vector2(0.06, 0.0), Vector2(0.14, 0.22), Vector2(0.20, 0.42), Vector2(0.30, 0.65),
 	Vector2(0.45, 1.0), Vector2(0.75, 1.0), Vector2(1.0, 0.88), Vector2(1.06, 0.0)]
 const IDLE := 0.14
+const DEAD_HOLDS := 130.0          ## brake of each wheel x m/s of the gear's top: first holds 20 %, second 12 %, third creeps on 9 %
 const LUG := 0.17                  ## revs below which it labours in 2nd and up with the foot down
 const DYING := 0.115               ## ... and below which it is about to die in any gear
-const LUG_STALL := {R: 0.9, 1: 0.9, 2: 0.8, 3: 0.4, 4: 0.3}           ## s of that until it does
+const LUG_STALL := {R: 0.9, 1: 0.9, 2: 0.8, 3: 0.7, 4: 0.3}           ## s of that until it does
 const LUG_SLOW := 0.35             ## between the two it takes this much longer
 const DIP := 0.17                  ## no gas and slower than this: the driver dips the clutch
 const TAKES := Vector2(0.20, 0.35) ## s he lets it in: rolling, from standing
-const SLIPS := Vector2(0.20, 0.45) ## revs between which he lets it bite, pulling away in first
+const SLIPS := Vector2(0.20, 0.45) ## revs between which he lets it bite, pulling away in first ...
+const SLIPS_2 := Vector2(0.30, 0.60)     ## ... and in second, as a light truck does when empty: more revs, slower away
 const SYNCHRO := 1.35              ## a gear that would turn the engine faster than this does not go in
 const CLUTCH := 0.14               ## s after the lever is home until it pulls again
 const LEVER_SPEED := 14.0          ## gate units a second when a shortcut moves it
@@ -573,6 +576,9 @@ func drive(delta: float, throttle: float, fwd: float, clutch := -1.0) -> float:
 		_lug_t = 0.0
 		_spin = 0.0
 		_bite = 0.0
+		# a dead engine still in gear holds the van, the lower the gear the harder: a stall on a hill is a laugh, not a ride back down
+		if gear != N and not Plant.on("dead_rolls"):
+			drag = DEAD_HOLDS / float(TOP[gear]) * _holds()
 		return 0.0
 	if _spin <= 0.0:
 		_spin = IDLE                  # just started
@@ -586,8 +592,8 @@ func drive(delta: float, throttle: float, fwd: float, clutch := -1.0) -> float:
 	var e := 0.0
 	if clutch < 0.0 or _ease_t > 0.0:
 		e = _driver_clutch(delta, throttle, r)
-		if gear != N and _bite < 1.0 and (_cut > 0.0 or (gear > 1 and r < DIP)):
-			foot = 0.0                # changing gear he lifts, and he does not rev it up for a start in second
+		if gear != N and _bite < 1.0 and (_cut > 0.0 or (gear > 2 and r < DIP)):
+			foot = 0.0                # changing gear he lifts, and he does not rev it up for a start in third
 	if clutch < 0.0 or clutch > 0.6 or throttle > 0.1 or r > DIP or gear == N:
 		_dumped = false
 	elif was - clutch > 2.5 * delta and _ease_t <= 0.0:
@@ -612,9 +618,10 @@ func _driver_clutch(delta: float, throttle: float, r: float) -> float:
 		_bite = 0.0
 		return 0.0
 	_bite = minf(1.0, _bite + delta / (TAKES.x if r > DIP else TAKES.y))
-	if gear > 1:
+	if gear > 2:
 		return _bite
-	return _bite * maxf(clampf((_spin - SLIPS.x) / (SLIPS.y - SLIPS.x), 0.0, 1.0), smoothstep(DIP, 0.32, r))
+	var s := SLIPS if gear != 2 else SLIPS_2
+	return _bite * maxf(clampf((_spin - s.x) / (s.y - s.x), 0.0, 1.0), smoothstep(DIP, 0.32, r))
 
 
 func _wonder(delta: float, dead: bool) -> void:
