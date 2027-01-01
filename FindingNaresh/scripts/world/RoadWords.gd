@@ -189,6 +189,14 @@ const LINES := {
 		M.ARROGANT: ["That's going on your bill.", "Very funny. How old are you?", "Do you know what this paint costs?", "Grow up. Seriously."],
 		M.AGGRESSIVE: ["WHO THREW THAT?!", "DO THAT AGAIN! I DARE YOU!", "I'LL PUT YOU IN THAT SNOW!", "MY {mine}! MY FUCKING {mine}!"],
 	},
+	# the hole beside the mountain road blew a horn at him (EchoCave)
+	"mountain_horn": {
+		M.PASSIVE: ["Oh! What was that?", "Did the mountain just honk at me?", "Jesus! Hello?"],
+		M.CAREFUL: ["Is there a train coming?!", "What was THAT? I'm slowing down.", "Something is in there!"],
+		M.CARELESS: ["was that me?", "whoa, the rock farted", "cool, a ship"],
+		M.ARROGANT: ["Who honks at ME?", "Very funny. Who's in there?", "I nearly spilled my coffee."],
+		M.AGGRESSIVE: ["WHAT THE HELL WAS THAT?!", "COME OUT OF THERE!", "I NEARLY SHIT MYSELF!"],
+	},
 	# ... and further on he meets the players' van
 	"snowed": {
 		M.PASSIVE: ["Watch out, somebody's throwing snowballs!", "They got me with a snowball! Haha!", "Good aim, whoever lives up there!"],

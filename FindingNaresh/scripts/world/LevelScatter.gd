@@ -130,7 +130,7 @@ func _scatter() -> void:
 					var fx := x + rng.randf_range(-2.5, 2.5)
 					var fz := z + rng.randf_range(-2.5, 2.5)
 					var fs := rng.randf_range(0.8, 1.3)
-					if not _in_bessi_carpark(fx, fz) and not _in_roses_corridor(fx, fz):
+					if Mountain.snow(fx, fz, _h(fx, fz)) < 0.3 and not _in_bessi_carpark(fx, fz) and not _in_roses_corridor(fx, fz):
 						flowers.append(_xf(Vector3(fx, _h(fx, fz) + 0.18, fz), 0.0, Vector3.ONE * fs))
 						flower_cols.append(col)
 			continue
