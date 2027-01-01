@@ -79,7 +79,7 @@ Picks: **mountain first** (house up there, road, sledge run as rough blocks, the
 the start**. "Swarm it."
 
 Their words, dictated, close to verbatim: "player 2 should be able to traverse through the world like they can be a navigator,
-and player 1 can be the driver in basic scenario, and player 2 should be able to use their flashlight and do some shape with it
+and player 1 can be the driver in basic scenario, and player 2 should be able to use their flashlight and do some shit with it
 and player one would mostly be like technical things, so they are really good at mechanical stuff ... the driver would be
 mechanical related or anything physical related. Player 2 would be intellectually related. So when the van gets punctured,
 player one can join the player 2 in the forest journey behind the cave, or something like that, and then they could find stuff,
@@ -101,4 +101,4 @@ What that settles:
   and both do the cave, forest and abandoned place together. Neither waits, neither is stuck, whatever the order.
 - First chest: in the abandoned place at P2's. Found -> the finder's thought bubble, about: "Maybe I should check abandoned places
   on the way to Naresh." Chests open only once Naresh is with them, by him, at random moments (design/CHESTS.md).
-- OPEN, a suggestion needed: what "do some shape with the flashlight" is. Bring options that have a use in play.
+- The torch (the user, corrected 12.40; "shape" was a dictation mistake): P2 really uses it, for fun and useful things while exploring. Which ones: our pick.
