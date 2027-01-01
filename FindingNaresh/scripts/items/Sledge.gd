@@ -61,9 +61,9 @@ func _ready() -> void:
 	set_meta("prompt", "Sit on it")
 	set_meta("prompt_fn", _prompt)
 	set_meta("callback", _use)
-	set_meta("held_prompt_fn", func(_p, it) -> String: return "Tie it on" if it is SpareWheel and load_item() == null else "")
+	set_meta("held_prompt_fn", func(_p, it) -> String: return "Tie it on" if (it is SpareWheel or it is NareshChest) and load_item() == null else "")
 	set_meta("held_action", func(p, it, _dt, first) -> void:
-		if first and it is SpareWheel and load_item() == null:
+		if first and (it is SpareWheel or it is NareshChest) and load_item() == null:
 			tie(it, p))
 
 
@@ -400,19 +400,21 @@ func _puff(at: Vector3, k: float) -> void:
 	Sfx.play3d("hit_soft", at, 0.0, 0.1, 0.8)
 
 
-func load_item() -> SpareWheel:
+func load_item() -> Carryable:
 	for c in _slot.get_children():
-		if c is SpareWheel:
+		if c is SpareWheel or c is NareshChest:
 			return c
 	return null
 
 
-func tie(w: SpareWheel, _p: PlayerRig = null) -> void:
+func tie(w: Carryable, _p: PlayerRig = null) -> void:
 	w.stow(_slot)
+	if w is NareshChest:                 # upright and square across it
+		w.transform = Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0, 0)), Vector3.ZERO)
 	# stowed things are out of the physics world: the hand has to find it to untie it
-	var a := Build.interact_area(Vector3(0.95, 0.5, 0.95), Vector3(0, 0.45, 0.95), "Untie the wheel", _use, "Untie")
+	var a := Build.interact_area(Vector3(0.95, 0.5, 0.95), Vector3(0, 0.45, 0.95), "Untie it", _use, "Untie")
 	a.set_meta("prompt_fn", func(p) -> String:
-		return "Untie the wheel" if load_item() != null and p.held == null and p.bench == null and absf(to_local(p.global_position).x) > 0.75 else _prompt(p))
+		return "Untie it" if load_item() != null and p.held == null and p.bench == null and absf(to_local(p.global_position).x) > 0.75 else _prompt(p))
 	a.set_meta("callback", func(p):
 		var it := load_item()
 		if it != null and p.held == null and absf(to_local(p.global_position).x) > 0.75:

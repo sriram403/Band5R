@@ -1,6 +1,7 @@
 {
  "map": {
   "l13_sledge": "sledge",
+  "m1_lift": "world",
   "l14_talk": "traffic_yard",
   "l16_mirrors": "traffic_yard",
   "l17_nav": "traffic_yard",
@@ -107,7 +108,9 @@
   "m1_seat:M1_ONLY=CAB",
   "m1_seat:M1_ONLY=ROAD",
   "l15_indicator",
-  "opening_full"
+  "opening_full",
+  "m1_lift:M1L=CHEST",
+  "m1_lift:M1L=OFF"
  ],
  "retired": {
   "opening": "the opening before List 13; opening_full plays today's",

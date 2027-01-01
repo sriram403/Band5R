@@ -116,6 +116,7 @@ func _p2_home() -> void:
 	poi["p2_drive_mid"] = slab.position
 	MountainEcho.build(self)
 	EchoCave.build(self,Transform3D(Basis.IDENTITY, Vector3(Mountain.CAVE.x, _h(Mountain.CAVE.x, Mountain.CAVE.y - 4.0), Mountain.CAVE.y)))
+	CableLift.build(self)
 
 
 ## A few houses along the lane and the town fuel station.

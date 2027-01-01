@@ -47,6 +47,7 @@ const GATE := Vector2(-240, 1650)    ## where P2's drive meets the road
 const LOOKOUT := Vector2(-291, 1543)  ## the rock beside the house, higher than the yard: from here the whole road up lies below you
 const CAVE := Vector2(-234, 1502)     ## its mouth, behind the house, looking south
 const HUT := Vector2(-340, 1505)     ## the old cable lift
+const LIFT := [Vector2(-331, 1503), Vector2(-299, 1825)]     ## its line: the top station beside the long slide's start, the foot south of the lowest road (CableLift)
 const RUN := [Vector2(-340, 1512), Vector2(-340, 1560), Vector2(-344, 1620), Vector2(-345, 1690), Vector2(-350, 1765), Vector2(-356, 1840)]     ## the long slide
 
 static var _grid := PackedFloat32Array()
@@ -186,6 +187,8 @@ static func bare(x: float, z: float) -> bool:
 	if p.distance_to(Vector2(HOUSE.x, HOUSE.z)) < 24.0 or p.distance_to(HUT) < 15.0 or p.distance_to(LOOKOUT) < 14.0 or p.distance_to(CAVE + Vector2(0, -6)) < 13.0:
 		return true
 	if absf(x - GATE.x) < 9.0 and z > HOUSE.z and z < GATE.y:
+		return true
+	if p.distance_to(Geometry2D.get_closest_point_to_segment(p, LIFT[0], LIFT[1])) < 5.5 or p.distance_to(LIFT[1]) < 11.0:
 		return true
 	for k in RUN.size() - 1:
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, RUN[k], RUN[k + 1])) < 8.5:
