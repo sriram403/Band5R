@@ -1,3 +1,7 @@
+## 2027-01-01, ten snowballs that cost less than nothing
+Assumed: the whole tick before and with ten balls shows what they cost. Reality: -54 ms, and the check passed; the PC's own load swings more than that.
+Timed by themselves (`GiantSnowball.spent`) they take 1.18 ms, over the limit. Habit: time the thing's own work, and a cost below zero is a failed check.
+
 ## 2026-12-31, the van's tail in the bend
 Assumed: cars from behind clip the waiting van because its tail sticks out further in the bend than they reckon. Reality: both sums agreed within
 2 cm; the crash check itself struck up to 0.5 m early, though the car had 0.4 m to spare beside the van. Habit: print both numbers before keeping a fix.
