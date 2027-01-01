@@ -111,6 +111,15 @@ func _steer(delta: float) -> void:
 func _crash(lost: float, was: Vector3) -> void:
 	if _t < 1.0:
 		return
+	if was.y < -4.0 and Vector3(linear_velocity.x, 0, linear_velocity.z).dot(Vector3(was.x, 0, was.z)) > 0.0 and lost < 9.0:
+		# it came down hard out of the air: that is a bounce, it keeps its way
+		linear_velocity = Vector3(was.x * 0.92, 2.2, was.z * 0.92)
+		_was = linear_velocity
+		_late.clear()
+		bounces += 1
+		Sfx.play3d("bell", global_position, 0.0, 0.1, 0.4)
+		_puff(global_position, 1.2)
+		return
 	var heap := false
 	for b: SnowBank in get_tree().get_nodes_in_group("snow_bank"):
 		heap = heap or b.global_position.distance_to(global_position) < 3.2
