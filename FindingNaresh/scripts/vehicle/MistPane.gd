@@ -16,7 +16,8 @@ void fragment() {
 	vec2 at = UV - vec2(0.0, down);
 	if (at.y < 0.0) { discard; }
 	float m = texture(marks, at).r;
-	ALBEDO = stain ? vec3(0.035, 0.025, 0.02) : vec3(0.93, 0.95, 0.97);
+	ALBEDO = stain ? vec3(0.50, 0.29, 0.14) : vec3(0.93, 0.95, 0.97);
+	EMISSION = stain ? vec3(0.05, 0.03, 0.012) : vec3(0.16);
 	float edge = soft > 0.0 ? smoothstep(0.0, soft, UV.x) : 1.0;
 	ALPHA = stain ? m * 0.8 : mist * edge * (1.0 - m * 0.95);
 }"
@@ -76,7 +77,7 @@ func hit(from: Vector3, dir: Vector3) -> Vector2:
 
 
 ## A touch from `a` to `b` (own x / y), `r` m thick.
-func stroke(a: Vector2, b: Vector2, r := 0.011, v := 1.0) -> void:
+func stroke(a: Vector2, b: Vector2, r := 0.017, v := 1.0) -> void:
 	var n := maxi(1, int(a.distance_to(b) * PX / 2.0))
 	for k in n + 1:
 		_dot(a.lerp(b, float(k) / n), r * PX, v)

@@ -115,6 +115,7 @@
   "m1_wheel:M1=BEFORE",
   "m1_wheel:M1=ROLL",
   "m1_hill",
+  "m1_seat:M1_ONLY=CAR",
   "l15_indicator",
   "opening_full",
   "m1_lift:M1L=CHEST",
