@@ -126,6 +126,7 @@ var debug_throttle := 0.0          ## used by the dev capture mode only
 var debug_steer := 0.0
 var indicator := 0                 ## 0 off, 1 right, 2 left, 3 hazards (the numbers of TrafficCar._blink)
 var blinkers: Indicators           ## the stalk and the amber lamps (Indicators.gd)
+var toys: CabToys                  ## what the passenger gets up to (CabToys.gd)
 var gearbox: Gearbox               ## the gear lever, automatic or by hand (Gearbox.gd)
 var bonnet: Node3D                  ## the lid over the radiator (Bonnet.gd)
 var brakes: BrakeKit               ## worn drums, or the discs fitted (BrakeKit.gd)
@@ -258,6 +259,9 @@ func _ready() -> void:
 	gearbox = Gearbox.new()
 	_body_root.add_child(gearbox)
 	gearbox.setup(self)
+	toys = CabToys.new()
+	_body_root.add_child(toys)
+	toys.setup(self)
 	for n in blinkers.get_children():      # the amber lamps at the back sit on the doors
 		if n is MeshInstance3D and (n as Node3D).position.z > 2.8:
 			back_doors.carry(n, signf((n as Node3D).position.x))
@@ -1432,6 +1436,7 @@ func _physics_process(delta: float) -> void:
 	_update_visuals(delta, speed, fwd_speed)
 	blinkers.tick(delta)
 	gearbox.tick(delta)
+	toys.tick(delta)
 	tyre.tick(delta, speed)
 	back_doors.tick(delta)
 	cab_doors.tick(delta)

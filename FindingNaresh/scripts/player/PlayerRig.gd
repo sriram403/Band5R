@@ -3164,7 +3164,9 @@ func _leave_seat() -> void:
 const CAB_KEYS := {"ignition": "ignition", "handbrake": "handbrake", "headlights": "headlights",
 	"wipers": "wipers", "cab_light": "cab_light", "nav": "nav_swing", "horn": "horn",
 	"swap_seat": "swap_seat", "journal": "journal", "get_out": "enter",
-	"blink_l": "blink_l", "blink_r": "blink_r", "hazard": "interact", "gear": "interact", "gear_mode": "interact"}
+	"blink_l": "blink_l", "blink_r": "blink_r", "hazard": "interact", "gear": "interact", "gear_mode": "interact",
+	"radio": "interact", "demist": "interact", "crank": "interact", "flask": "interact", "cup": "interact", "coaster": "interact",
+	"give": "interact", "drink": "interact", "mist": "interact", "hand": "interact", "answer": "interact", "ask": "whistle"}
 const CAB_AIM := 0.061             ## rad (3.5 degrees): how near the centre of the view a button must be
 var cab_hover := ""                ## the dashboard button this player is looking at
 var _cab_horn := false             ## the horn button is being held down
@@ -3221,6 +3223,9 @@ func _find_cab_button() -> String:
 		return ""
 	# from the seat, not the camera: the camera is a frame behind a moving van
 	var view := seat.global_transform * VanMirrors.seat_view(self, _seat_yaw, pitch)
+	var toys: CabToys = vehicle.toys if vehicle is Camper else null
+	if toys != null and toys.look_first(self, view) != "":
+		return toys.look_first(self, view)
 	var best := ""
 	var best_a := CAB_AIM
 	for b in cab.get("buttons"):
@@ -3228,22 +3233,28 @@ func _find_cab_button() -> String:
 		if n == null or not n.is_visible_in_tree():
 			continue
 		var id := String(n.get_meta("cab_id", ""))
-		# the passenger has no ignition or horn, by key or by button
-		if not CAB_KEYS.has(id) or (seat_role != "driver" and id in ["ignition", "horn", "blink_l", "blink_r"]):
+		# the passenger has no ignition; the horn only by reaching over for it (CabToys)
+		if not CAB_KEYS.has(id) or (seat_role != "driver" and id in ["ignition", "blink_l", "blink_r"]):
 			continue
 		if String(n.get_meta("door_role", seat_role)) != seat_role:
 			continue             # the other seat's door
 		var a := (-view.basis.z).angle_to(n.global_position - view.origin)
 		if a < best_a:
+			if toys != null and not toys.allowed(self, id):
+				continue
 			best_a = a
 			best = id
-	return best
+	return best if best != "" or toys == null else toys.look(self, view)
 
 
 ## Dashboard buttons: look at one and click (pad: the interact button).
 ## True when a press was used up, so nothing else reads it this tick.
 func _cab_controls() -> bool:
 	_set_cab_hover(_find_cab_button())
+	if vehicle is Camper and not journal_open:
+		if vehicle.toys.first_press(self):
+			return true
+		vehicle.toys.controls(self)
 	if not journal_open:
 		if dev.just_pressed("wipers"):
 			_press_cab("wipers")
@@ -3258,7 +3269,7 @@ func _cab_controls() -> bool:
 		_cab_horn = false
 	var clicked := cab_hover != "" and (dev.just_pressed(action) or dev.just_pressed("interact"))
 	if clicked:
-		if cab_hover == "horn":
+		if cab_hover == "horn" and seat_role == "driver":
 			_cab_horn = true
 			_cab().call("press", "horn")
 		else:
@@ -3273,9 +3284,15 @@ func _cab_controls() -> bool:
 
 ## Does what the button's key does, under the same conditions.
 func _press_cab(id: String) -> void:
+	if vehicle is Camper and vehicle.toys.meddle(self, id):
+		return
 	var cab := _cab()
 	if cab != null:
 		cab.call("press", id)
+	_do_cab(id)
+
+
+func _do_cab(id: String) -> void:
 	match id:
 		"ignition":
 			vehicle.toggle_engine()
@@ -3303,6 +3320,9 @@ func _press_cab(id: String) -> void:
 				_open_journal()
 		"get_out":
 			_leave_seat()
+		_:
+			if vehicle is Camper:
+				vehicle.toys.press(self, id)
 
 
 ## What lies right under the crosshair with only a zone in the air before it: the tape in the puddle under a split hose
