@@ -45,10 +45,14 @@ func run(pt: PlayTest) -> void:
 			await pt.wait(0.35)
 			var l := layer(pt)
 			var early := CarBubble.of(c).typed
-			var size0: Vector2 = l.plate.size
-			await pt.wait(2.6)
+			# a long line comes a few words at a time: the plate keeps its size for as long as the same words stand on it
+			var sizes := {l._for: l.plate.size}
+			var steady := true
+			for k in 26:
+				await pt.wait(0.1)
+				steady = steady and (sizes.get_or_add(l._for, l.plate.size) as Vector2).is_equal_approx(l.plate.size)
 			pt.check(fits(l, c), "%s from %d m, looking level: his words are in the picture, beside him (%s of %s, tail at %s)" % [c.who, int(m), l.plate, l.size, l.tip])
-			pt.check(early > 3.0 and early < float(WORDS[c.mind].length()) and int(CarBubble.of(c).typed) == WORDS[c.mind].length() and size0.is_equal_approx(l.plate.size), "%s: typed out, the size as at the start" % c.who)
+			pt.check(early > 3.0 and early < float(WORDS[c.mind].length()) and int(CarBubble.of(c).typed) == WORDS[c.mind].length() and steady, "%s: typed out, the size as at the start" % c.who)
 			if m != 20.0 or c.who == "hatch":
 				await pt.shot("t1_bubble_%s_%d" % [c.who, int(m)])
 	# five at once: one is shown, and somebody who matters more cuts in

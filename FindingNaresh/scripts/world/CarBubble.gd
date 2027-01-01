@@ -16,10 +16,10 @@ const COMING := 15.0              ## ... and up to so much more when driving tow
 const FADES := 0.75               ## from this part of the way on it fades
 const MIRROR_SEEN := 30.0
 const PX := 0.0009                ## in the mirrors
-const LETTERS := 40.0             ## a second
+const LETTERS := 48.0             ## a second
 const PAUSE := {",": 0.10, ".": 0.18, "!": 0.18, "?": 0.18}
-const READ := 0.035               ## s more for each letter, once it is all there ...
-const READ_LEAST := 1.3           ## ... and at least so long
+const READ := 0.022               ## s per letter, including pauses between phrases
+const READ_LEAST := 0.90
 const WAITS := 3.0                ## s it keeps while another one is speaking
 
 const IN_MIRRORS := 1 << 11       ## render layer only the van's mirrors see: the same words flipped, so they read right
@@ -50,6 +50,9 @@ var left := 0.0
 var rank := 1                     ## how much it matters to the players now: a jam they stand at 2, an answer to them 3
 var typed := 0.0                  ## letters that are there
 var shown_t := 0.0                ## s until no view shows it any more (BubbleLayer keeps it up)
+var phrases := PackedStringArray()
+var phrase_index := 0
+var phrase_start := 0
 var _home := Vector3.ZERO
 var _pause := 0.0
 var _waited := 0.0
@@ -57,12 +60,34 @@ var _blip := 0.0
 var _back: Node3D                 ## what the mirrors show: rim, plate, label
 
 
+## Keep the full line for dialogue logic, exposing a few words at a time in both views.
+static func _phrases(words: String) -> PackedStringArray:
+	if Plant.on("bubble_big"):
+		return PackedStringArray([words])
+	var out := PackedStringArray()
+	var line := ""
+	var count := 0
+	for word in words.split(" "):
+		if count >= 7 or (count > 0 and line.length() + word.length() >= 32) or (count >= 3 and line.right(1) in [".", "!", "?"]):
+			out.append(line)
+			line = ""
+			count = 0
+		line += (" " if count else "") + word
+		count += 1
+	out.append(line)
+	return out
+
+
+func phrase() -> String:
+	return phrases[phrase_index] if not phrases.is_empty() else text
+
+
 ## How long it takes to say and to read.
 static func time_for(words: String) -> float:
 	var t := float(words.length()) / LETTERS
 	for k in PAUSE:
 		t += float(words.count(k)) * float(PAUSE[k])
-	return t + maxf(READ_LEAST, float(words.length()) * READ)
+	return t + maxf(READ_LEAST, float(words.length()) * READ) + 0.25 * (_phrases(words).size() - 1)
 
 
 ## `at`: where he speaks from, seen from the car; ZERO: the driver's mouth.
@@ -78,13 +103,16 @@ static func say(car: Node3D, words: String, secs := 4.0, at := Vector3.ZERO, ran
 	b.rank = rank_
 	if words != b.text or not b.visible:
 		b.text = words
+		b.phrases = _phrases(words)
+		b.phrase_index = 0
+		b.phrase_start = 0
 		b.typed = 0.0
 		b._pause = 0.0
 		b._waited = 0.0
 		b._blip = 0.0
-		b.left = maxf(secs, time_for(words))
+		b.left = maxf(secs * (1.0 if Plant.on("bubble_big") else 0.55), time_for(words))
 	else:
-		b.left = maxf(b.left, secs)
+		b.left = maxf(b.left, secs * 0.55)
 	b.visible = words != ""
 	b.position = b._spot()
 	BubbleLayer.ready_for(car)
@@ -192,12 +220,12 @@ func _mirrored() -> void:
 	var z := to.normalized()
 	_back.global_transform = Transform3D(Basis(-Vector3.UP.cross(z), Vector3.UP, z).scaled(Vector3.ONE * MIRROR_BIG), car.global_position + Vector3.UP * 0.7)
 	var l := _back.get_child(2) as Label3D
-	if l.text == text and _back.get_meta("mind", -1) == mind:
+	if l.text == phrase() and _back.get_meta("mind", -1) == mind:
 		return
 	_back.set_meta("mind", mind)
-	l.text = text
+	l.text = phrase()
 	l.width = MIRROR_WIDE
-	var half := _half(text, MIRROR_WIDE)
+	var half := _half(l.text, MIRROR_WIDE)
 	l.offset = Vector2(0, half.y + TAIL + (26.0 if mind == M.AGGRESSIVE else 0.0))
 	l.pixel_size = PX
 	l.font_size = LOOKS[mind][3]
@@ -288,13 +316,21 @@ func _type(delta: float) -> void:
 	_pause -= delta
 	if _pause > 0.0:
 		return
+	var end := phrase_start + phrase().length()
+	if int(typed) >= end and phrase_index + 1 < phrases.size():
+		phrase_start = end + 1
+		phrase_index += 1
+		typed = float(phrase_start)
+		end = phrase_start + phrase().length()
 	var was := int(typed)
-	typed = minf(typed + LETTERS * delta, float(text.length()))
+	typed = minf(typed + LETTERS * delta, float(end))
 	for k in range(was, int(typed)):
 		if PAUSE.has(text[k]) and (k + 1 >= text.length() or text[k + 1] == " "):
 			_pause = PAUSE[text[k]]
 			typed = float(k + 1)
 			break
+	if int(typed) == end and end < text.length():
+		_pause += 0.42
 	_blip -= delta
 	if _blip <= 0.0 and was < text.length() and text[was] != " ":
 		_blip = 0.075
