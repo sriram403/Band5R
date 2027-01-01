@@ -51,7 +51,10 @@
  },
  "old": [
   "m1_echo",
-  "m1_cave",
+  "m1_wood:M1=WALK",
+  "m1_wood:M1=FLAT",
+  "m1_wood:M1=FENCE",
+  "m1_wood:M1=NORTH",
   "m1_mountain",
   "m1_ball",
   "base/mouse",

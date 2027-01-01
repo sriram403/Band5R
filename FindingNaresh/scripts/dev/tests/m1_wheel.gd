@@ -33,11 +33,14 @@ func run(t: PlayTest) -> void:
 	c.fuel = 30.0
 	st.flags["town_fuel_filled"] = true
 	st.opening_steps = [3, 4]
-	# seen from the drive
-	var eye := house.to_global(Vector3(0, 0, 14))
+	# seen from the shed's open doors (it stands inside since 2027-01-01)
+	house.shed_open = true
+	house._show_doors(true)
+	await pt.wait(0.2)
+	var eye := house.to_global(house.shed + Vector3(-0.7, 0, 4.2))
 	eye.y = Landscape.ground(eye.x, eye.z) + 1.65
 	var hit := c.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, store.wheel.global_position, 1 | 16))
-	pt.check(hit.get("collider") == store.wheel, "from the drive nothing stands before it (%s)" % hit.get("collider"))
+	pt.check(hit.get("collider") == store.wheel, "from the doors nothing stands before it (%s)" % hit.get("collider"))
 	await pt.place_player(pt.p2(), eye - Vector3.UP * 1.6, 0.0)
 	await pt.look_at_point(pt.p2(), store.wheel.global_position)
 	await pt.place_player(pt.p1(), pt._on_ground(c.to_global(Vector3(1.0, 0, 6.0))), 0.0)
@@ -57,7 +60,7 @@ func _take() -> void:
 	var p := pt.p2()
 	if p.held != null:
 		p.drop_held()
-	await pt.go_to(p, store.wheel.global_position, 1.3, house.global_basis.z)
+	await pt.go_to(p, store.wheel.global_position, 1.2, -house.global_basis.x)
 	await pt.wait(0.2)
 	var said := p.prompt_text
 	if not pt.boot.players[1].dev.active:

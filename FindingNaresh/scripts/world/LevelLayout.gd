@@ -206,7 +206,7 @@ const BESSI_CARPARK := Vector3(1843, 0, 856)     ## south beach car park beside 
 
 ## Flat pads under buildings (centre, flat radius, blend distance).
 const PADS := [
-	{"pos": Vector3(Mountain.CAVE.x, 0, Mountain.CAVE.y - 6.0), "radius": 11.0, "blend": 7.0},   # the cave behind P2's house
+	{"pos": Vector3(BigWood.SHED.x, 0, BigWood.SHED.y + 1.5), "radius": 7.0, "blend": 20.0},   # P2's shed in the wood
 	{"pos": FACILITY, "radius": 22.0, "blend": 14.0},
 	{"pos": GAS_STATION, "radius": 14.0, "blend": 10.0},
 	{"pos": HOMESTEAD, "radius": 26.0, "blend": 12.0},   # the canvas garage and the yard stand on it too

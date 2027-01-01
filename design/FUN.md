@@ -40,6 +40,22 @@ Read this before designing or building anything. Older puzzle papers are ideas t
 8. Later on the way: a tractor that tows you up (GPT), a family in another car who know you hours later (GPT), a tea hut (Neon), standing in the roof hatch (Neon).
 Not taken: a missed turning with a frozen waterfall (needs a second road; maybe later), the map over the speedometer.
 
+## After their first play of the mountain (2027-01-01, afternoon; dictated, close to verbatim)
+- "When I come out of the house the outside view is confusing ... I'm more eager to go in front of the house on that highway rather than behind the building." -> a huge wood behind the
+  house, big trees, several paths, "the main path should guide them towards all the things you build for the other part of the journey where the truck got stuck".
+- "Make it like a fence, the player needs to open the fence and go backside the house to get something, in the get ready list." "Put the tire inside the shed itself."
+- "Remove the cave, it's not useful. We'll figure out how we can use the flashlight later."
+- "Player 2 still doesn't know how to do the puncture thing."
+- "I love mostly whatever you built here ... I like the big scale: from the mountain we can see most of the area."
+- "The leaking needs to be much more obvious ... localized sound ... symbol on the back of the van." "Where I'm putting the jack is not aligned like the wheel brace is." "The NPC message box is hiding my view of the road, make them smaller, much more realistic."
+- "Show that player 1 can get up there ... his thinking box saying maybe I should go and visit player 2."
+- **How we work from now on:** mechanism by mechanism. Build it as a rough prototype in the gym, they test it, fun or not fun, then it goes into the world. Ideas from them, from Claude, from
+  GPT and Neon (ideas only: GPT "drinks tokens like water", it does not build). World building is done as the full story, in place.
+- **Skip to:** "a teleportation point so I can easily get to the scripted scenario we are setting ... so I don't waste time." They do one full test without it when the whole section up to the windmill is done.
+- Where they see it: P1's house being tuned, P1 -> P2 "about 80 %, good", P2's house now, P2 -> windmill in the traffic stage (TRAFFIC_NEXT.md). More ideas for P2's house are welcome (GYM_IDEAS.md).
+
 ## Played and judged (fill in after each play: fun / not fun / out)
 | What | When | Verdict |
 |---|---|---|
+| Cave with the horn | 2027-01-01 | out: "not useful" |
+| Bathtub, lift, snowball and the rest of the mountain | 2027-01-01 | "I love mostly whatever you built here"; each one still to be judged in the gym |

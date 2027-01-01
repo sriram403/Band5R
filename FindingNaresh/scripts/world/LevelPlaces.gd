@@ -83,10 +83,11 @@ func _p2_home() -> void:
 	var to := near - h.position
 	to.y = 0.0
 	h.basis = Basis.looking_at(-to, Vector3.UP)
+	h.shed = h.transform.affine_inverse() * Vector3(BigWood.SHED.x, _h(BigWood.SHED.x, BigWood.SHED.y) + 0.11, BigWood.SHED.y)
 	world.add_child(h)
-	# under the house and the shed beside it, just below their floors
+	# under the house and the shed in the wood, just below their floors
 	HomeYard.footing(self, h, Vector2.ZERO, Vector2(10.4, 8.4), -0.05)
-	HomeYard.footing(self, h, Vector2(8.5, 0), Vector2(5.2, 6.2), -0.05)
+	HomeYard.footing(self, h, Vector2(h.shed.x, h.shed.z), Vector2(5.2, 6.2), h.shed.y - 0.05)
 	LongSlide.build(world)             # down the mountain in a bathtub
 	SnowYard.build(h)                  # something to do until P1 comes
 	SnowballBrow.build(world, Transform3D(Basis(), Vector3(Mountain.LOOKOUT.x, _h(Mountain.LOOKOUT.x, Mountain.LOOKOUT.y), Mountain.LOOKOUT.y)))
@@ -115,7 +116,7 @@ func _p2_home() -> void:
 	world.add_child(step)
 	poi["p2_drive_mid"] = slab.position
 	MountainEcho.build(self)
-	EchoCave.build(self,Transform3D(Basis.IDENTITY, Vector3(Mountain.CAVE.x, _h(Mountain.CAVE.x, Mountain.CAVE.y - 4.0), Mountain.CAVE.y)))
+	BigWood.build(self, h)
 	CableLift.build(self)
 
 

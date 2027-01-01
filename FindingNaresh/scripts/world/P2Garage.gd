@@ -16,10 +16,10 @@ const LAMP_AT := Vector3(0.1, 2.55, 0.2)       ## the shade of the lamp in the m
 const BENCH_LAMP_AT := Vector3(-1.98, 2.18, -1.35)  ## the one over the bench
 
 
-static func build(house: Node3D, sx: float) -> void:
+static func build(house: Node3D, middle: Vector3) -> void:
 	var g := Node3D.new()
 	g.name = "Garage"
-	g.position = Vector3(sx, 0, 0)
+	g.position = middle
 	house.add_child(g)
 	var white := ToonMat.make(Color(0.86, 0.87, 0.88))
 	var pale := ToonMat.make(Color(0.70, 0.71, 0.73))

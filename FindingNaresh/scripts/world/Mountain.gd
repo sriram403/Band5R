@@ -46,7 +46,6 @@ const CELL := 10.0
 const HOUSE := Vector3(-240, 0, 1530)
 const GATE := Vector2(-240, 1650)    ## where P2's drive meets the road
 const LOOKOUT := Vector2(-291, 1543)  ## the rock beside the house, higher than the yard: from here the whole road up lies below you
-const CAVE := Vector2(-234, 1502)     ## its mouth, behind the house, looking south
 const HUT := Vector2(-340, 1505)     ## the old cable lift
 const LIFT := [Vector2(-331, 1503), Vector2(-299, 1825)]     ## its line: the top station beside the long slide's start, the foot south of the lowest road (CableLift)
 const RUN := [Vector2(-340, 1512), Vector2(-340, 1560), Vector2(-344, 1620), Vector2(-345, 1690), Vector2(-350, 1765), Vector2(-356, 1840)]     ## the long slide
@@ -180,12 +179,17 @@ static func forest(x: float, z: float) -> float:
 	return 0.45
 
 
-## Nothing grows here: the house and its drive, the hut, the long slide.
+## Nothing grows here: the house and its yard, the paths of the great wood, and all that is `built`.
 static func bare(x: float, z: float) -> bool:
 	if absf(z - MIDDLE.y) >= WIDE.y or absf(x - MIDDLE.x) >= WIDE.x:
 		return false
+	return Vector2(x, z).distance_to(Vector2(HOUSE.x, HOUSE.z)) < 24.0 or built(x, z) or BigWood.keeps_clear(x, z)
+
+
+## The drive, the hut, the lift, the rock with the view, the long slide.
+static func built(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
-	if p.distance_to(Vector2(HOUSE.x, HOUSE.z)) < 24.0 or p.distance_to(HUT) < 15.0 or p.distance_to(LOOKOUT) < 14.0 or p.distance_to(CAVE + Vector2(0, -6)) < 13.0:
+	if p.distance_to(HUT) < 15.0 or p.distance_to(LOOKOUT) < 14.0:
 		return true
 	if absf(x - GATE.x) < 9.0 and z > HOUSE.z and z < GATE.y:
 		return true

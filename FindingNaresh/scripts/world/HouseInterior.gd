@@ -8,6 +8,8 @@ extends Node3D
 
 var front_open := false
 var shed_open := false
+var gate_open := false              ## the gate in the yard's fence, to the wood (BigWood)
+var shed := Vector3(8.5, 0, 0)     ## the middle of the shed's floor in the house's frame; set before the house is built
 var drawer_open := false
 var journal_taken := false
 var battery_pack: BatteryPack
@@ -54,46 +56,46 @@ func _build() -> void:
 	_part(Vector3(2.8, 1.0, 0.85), Vector3(-3.0, 0.5, -2.7), wood, "KitchenCounter")
 	_build_drawer()
 	# Shed: an enclosed workspace with a door on its front face.
-	var sx := 8.5
 	var shed_wall := Color(0.74, 0.75, 0.77)
-	_part(Vector3(5.2, 0.25, 6.2), Vector3(sx, -0.1, 0), Color(0.52, 0.53, 0.55), "ShedFloor")
-	_part(Vector3(5.2, 0.25, 6.2), Vector3(sx, 3.25, 0), Color(0.37, 0.39, 0.44), "ShedRoof")
-	for x in [sx - 2.5, sx + 2.5]:
-		_part(Vector3(0.25, 3.2, 6.1), Vector3(x, 1.6, 0), shed_wall, "ShedSide")
-	_part(Vector3(5.2, 3.2, 0.25), Vector3(sx, 1.6, -3), shed_wall, "ShedBack")
-	for x in [sx - 1.8, sx + 1.8]:
-		_part(Vector3(1.5, 3.2, 0.25), Vector3(x, 1.6, 3), Color(0.86, 0.87, 0.88), "ShedFront")
+	_part(Vector3(5.2, 0.25, 6.2), shed + Vector3(0, -0.1, 0), Color(0.52, 0.53, 0.55), "ShedFloor")
+	_part(Vector3(5.2, 0.25, 6.2), shed + Vector3(0, 3.25, 0), Color(0.37, 0.39, 0.44), "ShedRoof")
+	for x in [-2.5, 2.5]:
+		_part(Vector3(0.25, 3.2, 6.1), shed + Vector3(x, 1.6, 0), shed_wall, "ShedSide")
+	_part(Vector3(5.2, 3.2, 0.25), shed + Vector3(0, 1.6, -3), shed_wall, "ShedBack")
+	for x in [-1.8, 1.8]:
+		_part(Vector3(1.5, 3.2, 0.25), shed + Vector3(x, 1.6, 3), Color(0.86, 0.87, 0.88), "ShedFront")
 	# a pair of doors that fold right back against the front, wide enough for a can
-	_part(Vector3(2.1, 0.6, 0.23), Vector3(sx, 2.82, 3), wood, "ShedLintel")
+	_part(Vector3(2.1, 0.6, 0.23), shed + Vector3(0, 2.82, 3), wood, "ShedLintel")
 	for side in [1.0, -1.0]:
-		_door("ShedDoor" if side > 0.0 else "ShedDoorRight", "Shed door", Vector3(sx - side * 1.04, 0.05, 3.17), 1.03, 2.44, side, -side * 160.0,
+		_door("ShedDoor" if side > 0.0 else "ShedDoorRight", "Shed door", shed + Vector3(-side * 1.04, 0.05, 3.17), 1.03, 2.44, side, -side * 160.0,
 			func(): shed_open = not shed_open)
-	P2Garage.build(self, sx)
+	P2Garage.build(self, shed)
 	preload("res://scripts/items/TapeRoll.gd").lay(self, get_node("Garage") as Node3D, Vector3(1.98, 0.69, -0.72), "GarageTape")      # on the lower shelf
-	WinterStore.build(self, Transform3D(Basis.IDENTITY, Vector3(sx + 2.63, 0, 5.2)))
-	_lamp(Vector3(sx, 0, 0) + P2Garage.LAMP_AT + Vector3.DOWN * 0.16, 1.5, 4.2)
-	_lamp(Vector3(sx, 0, 0) + P2Garage.BENCH_LAMP_AT + Vector3(0.1, -0.06, 0), 0.6, 1.7)
+	WinterStore.build(self, shed)
+	_wood_gate()
+	_lamp(shed + P2Garage.LAMP_AT + Vector3.DOWN * 0.16, 1.5, 4.2)
+	_lamp(shed + P2Garage.BENCH_LAMP_AT + Vector3(0.1, -0.06, 0), 0.6, 1.7)
 	Build.join(_decor)
 	_show_doors(true)
 	drum = FuelSource.new()
 	drum.name = "FuelDrum"
 	add_child(drum)
-	drum.position = Vector3(sx, 0, -1.7)
+	drum.position = shed + Vector3(0, 0, -1.7)
 	fuel_can = FuelCan.create(0.0)
 	fuel_can.name = "HouseFuelCan"
 	add_child(fuel_can)
-	fuel_can.position = Vector3(sx, 0, 0) + P2Garage.CAN_AT
+	fuel_can.position = shed + P2Garage.CAN_AT
 	fuel_can.rotation_degrees.y = 28.0
 	coolant_jug = CoolantJug.new()
 	coolant_jug.name = "HouseCoolantJug"
 	coolant_jug.litres = CoolantJug.CAPACITY * 0.5
 	add_child(coolant_jug)
-	coolant_jug.position = Vector3(sx, 0, 0) + P2Garage.JUG_AT
+	coolant_jug.position = shed + P2Garage.JUG_AT
 	coolant_jug.rotation_degrees.y = -62.0
 
 
 func to_dict() -> Dictionary:
-	return {"front_open": front_open, "shed_open": shed_open,
+	return {"front_open": front_open, "shed_open": shed_open, "gate_open": gate_open,
 		"drawer_open": drawer_open, "drum_litres": drum.litres, "journal_taken": journal_taken,
 		"snow": get_node("SnowYard").to_dict() if has_node("SnowYard") else {}}
 
@@ -101,6 +103,7 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	front_open = bool(d.get("front_open", false))
 	shed_open = bool(d.get("shed_open", false))
+	gate_open = bool(d.get("gate_open", false))
 	drawer_open = bool(d.get("drawer_open", false))
 	drum.litres = float(d.get("drum_litres", drum.litres))
 	journal_taken = bool(d.get("journal_taken", false))
@@ -233,10 +236,42 @@ func _door(nm: String, label: String, hinge: Vector3, w: float, h: float, side: 
 	leaf.add_child(zone)
 
 
+## The garden gate to the wood: pale boards on a Z frame, a small bell on its top rail that rings when it swings.
+func _wood_gate() -> void:
+	var w := BigWood.GATE_W
+	var inv := transform.affine_inverse()
+	var hinge := inv * BigWood.at(BigWood.GATE - Vector2(w * 0.5, 0), 0.10)
+	var leaf := StaticBody3D.new()
+	leaf.name = "WoodGate"
+	leaf.position = hinge
+	leaf.set_meta("swing", 104.0)       # away from the yard, into the wood
+	add_child(leaf)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(w, 1.9, 0.07)
+	cs.shape = shape
+	cs.position = Vector3(w * 0.5, 0.95, 0)
+	leaf.add_child(cs)
+	var pale := _mat(Color(0.86, 0.87, 0.89))
+	var dark := _mat(COAL)
+	for k in 7:
+		leaf.add_child(Build.box(Vector3(0.17, 1.62 + 0.10 * sin(PI * (k + 0.5) / 7.0), 0.03), pale, Vector3(0.12 + k * 0.21, 0.86, 0.0), Vector3.ZERO, "Board"))
+	for y in [0.30, 1.35]:
+		leaf.add_child(Build.box(Vector3(w - 0.06, 0.11, 0.04), dark, Vector3(w * 0.5, y, -0.035), Vector3.ZERO, "Rail"))
+	leaf.add_child(Build.box(Vector3(1.68, 0.10, 0.04), dark, Vector3(w * 0.5, 0.825, -0.036), Vector3(0, 0, 37), "Brace"))
+	leaf.add_child(Build.box(Vector3(0.05, 0.20, 0.06), _mat(RED), Vector3(w - 0.12, 1.06, 0.045), Vector3.ZERO, "Latch"))
+	leaf.add_child(Build.cyl(0.055, 0.09, _mat(Color(0.75, 0.76, 0.79)), Vector3(w * 0.5, 1.80, 0.0), Vector3.ZERO, 10, "Bell"))
+	Build.join(leaf)
+	leaf.add_child(Build.interact_area(Vector3(w + 0.06, 1.9, 0.40), cs.position, "Open gate", func(_p):
+		gate_open = not gate_open
+		_show_doors()
+		Sfx.play3d("bell", leaf.to_global(Vector3(w * 0.5, 1.8, 0)), -6.0, 0.05, 1.5), "Handle"))
+
+
 ## Doors and their prompts follow the open/closed state; `now` puts them there
 ## at once (a loaded save), otherwise they swing on their hinges.
 func _show_doors(now := false) -> void:
-	for row in [["FrontDoor", front_open, "front door"], ["ShedDoor", shed_open, "shed door"], ["ShedDoorRight", shed_open, "shed door"]]:
+	for row in [["FrontDoor", front_open, "front door"], ["ShedDoor", shed_open, "shed door"], ["ShedDoorRight", shed_open, "shed door"], ["WoodGate", gate_open, "gate"]]:
 		var door := get_node(row[0]) as StaticBody3D
 		var open: bool = row[1]
 		var to: float = deg_to_rad(float(door.get_meta("swing"))) if open else 0.0

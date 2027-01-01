@@ -31,7 +31,7 @@ const P1_OPENING := [
 	["Start the van and drive to the petrol station in town", "The fuel lamp is on. Q / D-pad up starts the engine; release the handbrake before driving."],
 	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Somebody may have left a can inside: get in and have a look round. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
 	["Drive on to P2", "Along the lane, out of town and up the mountain. P2's house stands at the top, above the road."],
-	["Find a good wheel and fit it", "The jack and the brace hang on the back doors, but there is no spare. P2 has a winter wheel, in the lean-to by the shed at the top. The van won't climb on a flat."],
+	["Find a good wheel and fit it", "The jack and the brace hang on the back doors, but there is no spare. P2 has a winter wheel, in the shed in the wood behind the house: right above you, you can walk up. The van won't climb on a flat."],
 	["Meet P2", "Down at the road or up at the house. The drive is steep: Space or B sets the handbrake."],
 	["Take P2's fuel can and coolant jug along, if you like", "They stand in the shed. Carry each to the rear rack and press E / X. Cans fit any slot; the jug only fits the right-hand one."],
 	["Wait for P2, then set off together", "Both of you need to be in the van before the shared journey begins."],
@@ -39,7 +39,7 @@ const P1_OPENING := [
 const P2_OPENING := [
 	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The up arrow or D-pad right opens your read-only phone."],
 	["Find batteries in the kitchen drawer and fit them", "The torch is dead. Open the kitchen drawer with E / X, carry the batteries and press F / Y."],
-	["Open the shed and get what petrol is left into the red can", "Use the torch inside the shed. Carry the empty can to the drum and hold E / X. The drum is nearly dry: it gives about half a can."],
+	["Open the shed and get what petrol is left into the red can", "The shed stands in the wood: through the gate behind the house and along the path. Carry the empty can to the drum and hold E / X. The drum is nearly dry: it gives about half a can."],
 	["Take the paper map from the desk upstairs", "It's on the desk in the upstairs room. There's only the one map: whoever has it opens it with M (D-pad down); the other has to take it off them."],
 	["Watch for P1's van", "The upstairs window looks out over the lane. Or go down to the road and get in there."],
 	["Take the can and the coolant jug along, if you like", "Both are in the shed. Stow them on P1's van. The jug only fits the rack's right-hand slot."],
@@ -532,6 +532,7 @@ func _station_thoughts() -> void:
 
 func _opening_update() -> void:
 	_station_thoughts()
+	_wood_thoughts()
 	var changed := false
 	# getting in the van together at P2's house ends the opening, whatever
 	# was left undone (the gear is a checklist, not a gate: the user, 2026-10-05)
@@ -556,7 +557,7 @@ func _opening_update() -> void:
 				flags["opening_puncture_armed"] = true
 			if who == 0 and finished == 3 and flags.has("opening_puncture_done"):
 				if boot.players[1].global_position.distance_to(boot.camper.global_position) > 40.0:
-					_send_phone(1, "P1", "Flat tyre! And there's no spare on the van. Have you still got that winter wheel?")
+					_send_phone(1, "P1", "Flat tyre! I'm on the road right under your house, and there's no spare on the van. That red winter wheel in your shed, is it any good? Bring it down!")
 			if who == 1 and finished == 1:
 				_send_phone(0, "P2", "Found the torch batteries. I'll get the can ready.")
 			if who == 0 and finished == 5 and _van_near("p2_home", 30.0):
@@ -570,6 +571,39 @@ func _opening_update() -> void:
 		index = 2  # the shared Milestone A journey resumes at the windmill
 		_tell_all("You're together. Naresh is out there; take the road to the windmill.", 6.0)
 		objective_changed.emit()
+
+
+## What P2 thinks on the way to the shed, and what both make of the flat tyre (the user, 2027-01-01: P2 did not know what to do).
+var _flat_s := 0.0
+
+
+func _wood_thoughts() -> void:
+	var p2: PlayerRig = boot.players[1]
+	var p1: PlayerRig = boot.players[0]
+	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
+	if house == null:
+		return
+	var at := house.to_local(p2.global_position)
+	if not flags.has("shed_found") and p2.global_position.distance_to(house.to_global(house.shed)) < 6.0:
+		flags["shed_found"] = true
+	if p2.seat == null and not flags.has("round_the_back") and not flags.has("shed_found") and at.z > 4.6 and at.z < 14.0 and absf(at.x) < 12.0:
+		flags["round_the_back"] = true
+		p2.think("The shed's round the back. Through the gate, into the wood.", 5.0)
+	if not boot.camper.tyre_flat or not flags.has("opening_puncture_done"):
+		return
+	_flat_s += 0.25
+	var apart := p2.global_position.distance_to(boot.camper.global_position) > 60.0
+	if not flags.has("heard_bang") and apart:
+		flags["heard_bang"] = true
+		var way: Vector3 = (boot.camper.global_position - p2.global_position).normalized()
+		Sfx.play3d("rose_boom", p2.global_position + way * 9.0, -4.0, 0.05, 1.5)
+		p2.think("What was that bang? Down on the road!", 4.0)
+	if not flags.has("walk_up") and apart and _flat_s > 9.0 and p1.seat == null:
+		flags["walk_up"] = true
+		p1.think("That's their house, right up there. I could just walk up and get them.", 6.0)
+	if not flags.has("their_wheel") and apart and p2.seat == null and phone_unread(1) == 0 and _flat_s > 4.0:
+		flags["their_wheel"] = true
+		p2.think("The red wheel in the shed! I have to get it down to them. Somehow.", 5.0)
 
 
 const P2_CAN := HouseInterior.HOME_FUEL * 0.9      ## L in P2's can: all but the last drops of the drum

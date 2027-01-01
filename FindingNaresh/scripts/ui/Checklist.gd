@@ -71,6 +71,9 @@ func _job(r: Array) -> String:
 
 
 func _rows(story: Story) -> Array:
+	var flat := _flat_rows(story)
+	if not flat.is_empty():
+		return flat
 	return _van_rows(story) if player.index == 0 else _house_rows(story)
 
 
@@ -148,6 +151,38 @@ func _taken(it: Node, van: Camper) -> bool:
 	return not c.holders.is_empty() or c.stowed_in != null or van.is_ancestor_of(c)
 
 
+# --- both: the flat tyre on the mountain
+
+## There is no spare on the van: the wheel is in P2's shed. Who carries, who jacks is up to them; each sees their own half.
+func _flat_rows(story: Story) -> Array:
+	var van: Camper = story.boot.camper
+	if van == null or not story.opening_mode or not van.tyre_flat or not story.flags.has("opening_puncture_done"):
+		return []
+	var tyre: Variant = van.tyre
+	var store := story.boot.world.find_child("WinterStore", true, false) as WinterStore
+	var wheel: SpareWheel = store.wheel if store != null and is_instance_valid(store.wheel) else null
+	var on: bool = tyre.hub == "wheel"
+	var here := on or wheel == null or wheel.global_position.distance_to(van.global_position) < WHEEL_HERE
+	if player.index == 0:
+		title = "Flat tyre"
+		return [["Jack the van up, by the flat wheel", tyre.raised >= 0.92 or on, ""],
+			["Undo the nuts, take the flat wheel off", tyre.hub != "flat", ""],
+			["Get the red wheel from P2: their house is right above, you can walk up", here, ""],
+			["Put it on and tighten the nuts" + ("  %d of 5" % (5 - int(tyre.nuts_off())) if on else ""), on and tyre.nuts.max() <= 0.0, ""],
+			["Let the van down", false, ""]]
+	if player.seat != null and not here:
+		return []
+	title = "P1 has a flat tyre"
+	var taken := here or wheel == null or store.global_position.distance_to(wheel.global_position) > 6.0 or not wheel.holders.is_empty()
+	return [["Fetch the red wheel: the shed in the wood, behind the house", taken, ""],
+		["Get it down to P1: roll it, or take the tub or the lift", here, ""],
+		["Hold the wheel on the van for P1", on, ""],
+		["Help with the nuts" + ("  %d of 5" % (5 - int(tyre.nuts_off())) if on else ""), on and tyre.nuts.max() <= 0.0, ""]]
+
+
+const WHEEL_HERE := 14.0          ## m from the van: it has arrived
+
+
 # --- P2: the house
 
 func _house_rows(story: Story) -> Array:
@@ -164,7 +199,8 @@ func _house_rows(story: Story) -> Array:
 	var gear := story.gear_checklist()
 	var out := [
 		["Torch batteries, in the kitchen drawer", bool(gear[2][1]), ""],
-		["Fill the red can at the drum in the shed", step > 2 or house.fuel_can.litres >= Story.P2_CAN, ""],
+		["Find the shed: through the gate behind the house", step > 2 or story.flags.has("shed_found"), ""],
+		["Fill the red can at the drum in there", step > 2 or house.fuel_can.litres >= Story.P2_CAN, ""],
 		["Take the map, upstairs", story.boot.map_state.holder >= 0, ""],
 		["Take the journal, upstairs", house.journal_taken, ""]]
 	if story._van_near("p2_home", ARRIVED):

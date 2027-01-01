@@ -178,7 +178,7 @@ func _home() -> void:
 		await press("interact")
 	await pt.wait(0.8)
 	await step("P2 opens the front door")
-	await p2_to(house.to_global(Vector3(8.5, 1.3, 3.46)), 1.5, side)
+	await p2_to(house.to_global(house.shed + Vector3(0, 1.3, 3.46)), 1.5, side)
 	await press("interact")
 	await pt.wait(0.8)
 	await p2_to(house.fuel_can.global_position + Vector3.UP * 0.2, 1.4, side)
