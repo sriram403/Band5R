@@ -18,6 +18,7 @@
   "l8_gears": "base",
   "wheel_clutch": "base",
   "wheel_drive": "base",
+  "m1_hill": "base",
   "l14_jam1": "traffic_yard",
   "l15_indicator": "traffic_yard",
   "t1_bubble": "traffic_yard",
@@ -101,6 +102,10 @@
   "l16_headon:L16_ONLY=ROAD",
   "l16_headon:L16_ONLY=TURN",
   "l17_queue",
+  "m1_wheel:M1=AFTER",
+  "m1_wheel:M1=BEFORE",
+  "m1_wheel:M1=ROLL",
+  "m1_hill",
   "l15_indicator",
   "opening_full"
  ],

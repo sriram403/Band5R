@@ -16551,7 +16551,7 @@ func t_opening_full() -> void:
 	# --- the second jam, the roadworks and the wheel swap ---
 	await _solve_jam("fields")
 	await enter_door(p1(), "driver")
-	var nails_i := 520
+	var nails_i := Roadworks.AT
 	drive_s += await drive_until(lane, nails_i + 110, func(): return c.tyre_flat, 150.0)      # a car in between: the next truck, up to 195 m on
 	check(c.tyre_flat and st.opening_steps[0] == 4, "the roadworks nails puncture the van")
 	check(c.flat_index() == 0, "it is the front wheel on the crate's side, the left one on the way out")
@@ -16567,13 +16567,27 @@ func t_opening_full() -> void:
 	check(c.parking_brake, "P1 stops on the handbrake for the repair")
 	await tap(KEY_E)
 	await physics_frames(3)
+	# no spare on the van since 2027-01-01: P2 takes the winter wheel from the store by the shed, comes down the drive
+	# with it and hangs it on the empty mount; P1 fits it
+	await tap(KEY_TAB, 0.2)
+	var store := house.get_node("WinterStore") as WinterStore
+	await go_to(p2(), store.wheel.global_position, 1.3, side)
+	await tap(KEY_E)
+	check(p2().held == store.wheel, "P2 takes the winter wheel out of the store")
+	await go_to(p2(), (c.tyre as Node3D).call("point", "spare"), 1.5, c.global_basis.z)
+	await wait(0.5)
+	log_line("at the empty mount: '%s', holding %s" % [p2().prompt_text, p2().held])
+	await hold_physics(KEY_E, 2.4)
+	await wait(0.3)
+	check(c.spare_available and p2().held == null, "and hangs it on the van's empty mount")
+	await tap(KEY_TAB, 0.2)
 	var swap_start := Time.get_ticks_msec()
 	await _change_tyre(p1(), false)
 	await wait(0.4)
 	var swap_s := (Time.get_ticks_msec() - swap_start) / 1000.0
 	log_line("OPENING wheel swap took %.0f s (walks as teleports)" % swap_s)
-	check(not c.tyre_flat and not c.spare_available and st.opening_steps[0] == 5,
-		"P1 swaps the wheel and P2 hears about the puncture")
+	check(not c.tyre_flat and not c.spare_available and st.opening_steps[0] >= 5 and str(st.phone_threads[1]).contains("no spare"),
+		"P1 fits the wheel and P2 heard about the puncture")
 	await shot("opening_full_swap")
 
 	# --- P2's steep drive ---

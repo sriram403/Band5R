@@ -30,10 +30,10 @@ const P1_OPENING := [
 	["Read the message from Naresh's mother (Up arrow / D-pad right)", "The phone opens with the up arrow or D-pad right. Messages arrive by themselves."],
 	["Start the van and drive to the petrol station in town", "The fuel lamp is on. Q / D-pad up starts the engine; release the handbrake before driving."],
 	["Find petrol at the station and get it into the van", "The pumps are frozen and the shop is shut. Somebody may have left a can inside: get in and have a look round. The van's filler is on its left side, towards the back: hold E / X there with a can in your hands."],
-	["Drive on to P2", "Along the lane, out of town. P2's house is up the steep drive."],
-	["Swap the punctured tyre", "The jack, the wheel brace and the spare all hang on the back doors."],
-	["Park on P2's steep drive with the handbrake", "The drive is steep enough to roll the van. Space or B sets the handbrake."],
-	["Stow P2's fuel can and coolant jug on the rack", "Carry each to the rear rack and press E / X. Cans fit any slot; the jug only fits the right-hand one."],
+	["Drive on to P2", "Along the lane, out of town and up the mountain. P2's house stands at the top, above the road."],
+	["Find a good wheel and fit it", "The jack and the brace hang on the back doors, but there is no spare. P2 has a winter wheel, in the lean-to by the shed at the top. The van won't climb on a flat."],
+	["Meet P2", "Down at the road or up at the house. The drive is steep: Space or B sets the handbrake."],
+	["Take P2's fuel can and coolant jug along, if you like", "They stand in the shed. Carry each to the rear rack and press E / X. Cans fit any slot; the jug only fits the right-hand one."],
 	["Wait for P2, then set off together", "Both of you need to be in the van before the shared journey begins."],
 ]
 const P2_OPENING := [
@@ -41,9 +41,9 @@ const P2_OPENING := [
 	["Find batteries in the kitchen drawer and fit them", "The torch is dead. Open the kitchen drawer with E / X, carry the batteries and press F / Y."],
 	["Open the shed and get what petrol is left into the red can", "Use the torch inside the shed. Carry the empty can to the drum and hold E / X. The drum is nearly dry: it gives about half a can."],
 	["Take the paper map from the desk upstairs", "It's on the desk in the upstairs room. There's only the one map: whoever has it opens it with M (D-pad down); the other has to take it off them."],
-	["Watch for P1's van", "The upstairs window looks out over the lane. Or wait by the drive."],
-	["Carry the can and coolant jug to the van rack", "Take both from the shed and stow them on P1's van. The jug only fits the rack's right-hand slot."],
-	["Get into the van with P1", "Join P1 in the van when the gear is loaded."],
+	["Watch for P1's van", "The upstairs window looks out over the lane. Or go down to the road and get in there."],
+	["Take the can and the coolant jug along, if you like", "Both are in the shed. Stow them on P1's van. The jug only fits the rack's right-hand slot."],
+	["Get into the van with P1", "Wherever the van stands."],
 ]
 
 ## #7 the coast watchtower (spec L9 / L10): the hints. Keys name both devices, "(keyboard / pad)", as every text does
@@ -536,8 +536,13 @@ func _opening_update() -> void:
 	# getting in the van together at P2's house ends the opening, whatever
 	# was left undone (the gear is a checklist, not a gate: the user, 2026-10-05)
 	# and so does going on towards the windmill together with P1's jobs left out: it stayed open for ever (List 12)
-	if (boot.players[0].seat != null and boot.players[1].seat != null and _van_near("p2_home", 60.0) \
-			and opening_steps[0] >= 5) or _both_past_p2():
+	# wherever the van stands once the nails are behind them: P2 may come down to the road
+	var together: bool = boot.players[0].seat != null and boot.players[1].seat != null
+	if flags.has("opening_puncture_done") and boot.camper.tyre_flat and opening_steps[0] > 4 and opening_steps[0] < P1_OPENING.size():
+		opening_steps[0] = 4             # they had met already when the tyre went
+		changed = true
+	if not boot.camper.tyre_flat and ((together and opening_steps[0] >= 5 and (_van_near("p2_home", 60.0) or flags.has("opening_puncture_done"))) \
+			or _both_past_p2()):
 		if opening_steps[0] < P1_OPENING.size() or opening_steps[1] < P2_OPENING.size():
 			opening_steps = [P1_OPENING.size(), P2_OPENING.size()]
 			changed = true
@@ -550,10 +555,11 @@ func _opening_update() -> void:
 			if who == 0 and finished == 2:
 				flags["opening_puncture_armed"] = true
 			if who == 0 and finished == 3 and flags.has("opening_puncture_done"):
-				_send_phone(1, "P1", "Got a puncture past town. Two minutes; I'm fitting the spare.")
+				if boot.players[1].global_position.distance_to(boot.camper.global_position) > 40.0:
+					_send_phone(1, "P1", "Flat tyre! And there's no spare on the van. Have you still got that winter wheel?")
 			if who == 1 and finished == 1:
 				_send_phone(0, "P2", "Found the torch batteries. I'll get the can ready.")
-			if who == 0 and finished == 5:
+			if who == 0 and finished == 5 and _van_near("p2_home", 30.0):
 				_send_phone(1, "P1", "I'm here. The van's on the drive.")
 	if changed:
 		objective_changed.emit()
@@ -592,10 +598,10 @@ func _opening_done(who: int, step: int) -> bool:
 			0: return phone_unread(0) == 0 or _opening_done(0, 1)      # in town with a chat unopened: the story does not wait for it
 			1: return _van_near("town_fuel", 35.0)
 			2: return flags.has("town_fuel_filled") and boot.camper.fuel >= 12.0
-			3: return flags.has("opening_puncture_done") or _van_near("p2_home", 30.0)   # even if it came before the refuel; or they got round the nails
+			3: return flags.has("opening_puncture_done") or _van_near("p2_home", 30.0) or _van_near("p2_gate", 20.0)   # even if it came before the refuel; or they got round the nails
 			4: return not boot.camper.tyre_flat and (not boot.camper.spare_available or not flags.has("opening_puncture_done"))
-			5: return _van_near("p2_home", 30.0) and boot.camper.parking_brake
-			6: return _opening_gear_stowed()
+			5: return (_van_near("p2_home", 30.0) and boot.camper.parking_brake) or boot.players[1].global_position.distance_to(boot.camper.global_position) < 12.0
+			6: return _opening_gear_stowed() or boot.players[1].seat != null
 			7: return boot.players[0].seat != null and boot.players[1].seat != null
 	else:
 		match step:
@@ -606,9 +612,9 @@ func _opening_done(who: int, step: int) -> bool:
 			4:
 				# from the window, or already out at the drive when the van pulls up
 				var p2: PlayerRig = boot.players[1]
-				return _van_near("p2_home", 40.0) and (p2.global_position.distance_to(boot.builder.poi["p2_window"]) < 6.0
-					or p2.global_position.distance_to(boot.camper.global_position) < 20.0)
-			5: return _opening_gear_stowed()
+				return p2.global_position.distance_to(boot.camper.global_position) < 20.0 or ((_van_near("p2_home", 40.0) or _van_near("p2_gate", 130.0)) \
+					and p2.global_position.distance_to(boot.builder.poi["p2_window"]) < 6.0)
+			5: return _opening_gear_stowed() or boot.players[1].seat != null
 			6: return boot.players[1].seat != null
 	return false
 

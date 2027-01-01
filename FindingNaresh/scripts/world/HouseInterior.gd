@@ -70,6 +70,7 @@ func _build() -> void:
 			func(): shed_open = not shed_open)
 	P2Garage.build(self, sx)
 	preload("res://scripts/items/TapeRoll.gd").lay(self, get_node("Garage") as Node3D, Vector3(1.98, 0.69, -0.72), "GarageTape")      # on the lower shelf
+	WinterStore.build(self, Transform3D(Basis.IDENTITY, Vector3(sx + 2.63, 0, 5.2)))
 	_lamp(Vector3(sx, 0, 0) + P2Garage.LAMP_AT + Vector3.DOWN * 0.16, 1.5, 4.2)
 	_lamp(Vector3(sx, 0, 0) + P2Garage.BENCH_LAMP_AT + Vector3(0.1, -0.06, 0), 0.6, 1.7)
 	Build.join(_decor)
