@@ -575,7 +575,7 @@ func _both_past_p2() -> bool:
 	var lane: Route = boot.builder.network.road("home_lane")
 	if lane == null or not boot.builder.poi.has("p2_home") or Plant.on("opening_stays"):
 		return false
-	var home: Vector3 = boot.builder.poi["p2_home"]
+	var home: Vector3 = boot.builder.poi["p2_gate"]
 	var from := int(lane.nearest(home.x, home.z)["index"])
 	if from < 0:
 		return false

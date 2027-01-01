@@ -92,7 +92,7 @@ static func _sheet() -> ImageTexture:
 			_line(img, r, 0, -1, k, 4, Color(0.98, 0.98, 0.96) if r.surface != "gravel" else Color(0.70, 0.70, 0.69))
 		if net.by_name.has("home_lane"):
 			var lane := net.road("home_lane")
-			var home := int(lane.nearest(LevelBuilder.P2_HOME.x, LevelBuilder.P2_HOME.z)["index"])
+			var home := int(lane.nearest(LevelBuilder.P2_GATE.x, LevelBuilder.P2_GATE.y)["index"])
 			_line(img, lane, home, -1, k, 7, RED)
 			var end := (Vector2(lane.end_point().x, lane.end_point().z) - SHOWS.position) * k
 			for a in 150:       # the pencil went round it one and a half times

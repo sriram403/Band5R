@@ -68,7 +68,7 @@ const WEST_ROAD := [NARESH_JN, Vector2(-1720, -700), Vector2(-1745, -420), Vecto
 	Vector2(-1640, 1380)]
 ## From West Road past the ending watchtower to P2's home (both ends snapped).
 const TOWER_ROAD := [Vector2(-1560, 800), Vector2(-1420, 870), Vector2(-1270, 980), Vector2(-1100, 1100),
-	Vector2(-900, 1270), Vector2(-720, 1450), Vector2(-560, 1580)]
+	Vector2(-900, 1270), Vector2(-770, 1470), Vector2(-700, 1620), Vector2(-672, 1690)]
 
 ## Road profiles: smoothed over this many metres, then held to a grade limit.
 const ROAD_SMOOTH_M := 150.0
@@ -130,7 +130,8 @@ const MOUNDS := [
 ]
 
 const HOMESTEAD := Vector3(-1600, 0, 1480)   ## P1's home
-const P2_HOME := Vector3(-490, 0, 1590)
+const P2_HOME := Mountain.HOUSE
+const P2_GATE := Mountain.GATE     ## where its drive meets the lane, far below
 ## Side turnings down into an underground road, where the lane's cars come from and go
 ## to (world/Turning.gd): [road, sample, side (+1 right of its direction), bends
 ## off along (+1) or against (-1) that direction]. They lie between the houses.
@@ -139,16 +140,16 @@ const TURNINGS := {
 	"town_west": ["home_lane", 159, -1.0, -1.0],
 	"town_east": ["home_lane", 203, 1.0, 1.0],
 	"town_end": ["home_lane", 467, 1.0, -1.0],
-	"works": ["home_lane", 560, 1.0, -1.0],
-	"p2": ["home_lane", 650, -1.0, 1.0],
-	"mill": ["home_lane", 1460, 1.0, -1.0],
+	"works": ["home_lane", 516, 1.0, -1.0],
+	"p2": ["home_lane", 650 + Mountain.SHIFT, -1.0, 1.0],
+	"mill": ["home_lane", 1460 + Mountain.SHIFT, 1.0, -1.0],
 	"west_end": ["home_lane", 105, 1.0, -1.0],    # these three for the junctions that jam (KnotEvents.gd)
 	"fields": ["home_lane", 330, 1.0, -1.0],
-	"birch": ["home_lane", 868, 1.0, 1.0],
-	"hill": ["home_lane", 979, 1.0, 1.0],         # and these on the bow; one can go round the next three
-	"orchard": ["home_lane", 1156, 1.0, -1.0],
-	"ditch": ["home_lane", 1269, 1.0, 1.0],
-	"gate": ["home_lane", 1405, 1.0, -1.0],
+	"birch": ["home_lane", 868 + Mountain.SHIFT, 1.0, 1.0],
+	"hill": ["home_lane", 979 + Mountain.SHIFT, 1.0, 1.0],         # and these on the bow; one can go round the next three
+	"orchard": ["home_lane", 1156 + Mountain.SHIFT, 1.0, -1.0],
+	"ditch": ["home_lane", 1269 + Mountain.SHIFT, 1.0, 1.0],
+	"gate": ["home_lane", 1405 + Mountain.SHIFT, 1.0, -1.0],
 	"valley": ["valley_road", 150, 1.0, 1.0],     # past the junction, once it is open (ThroughTraffic.gd)
 }
 ## Traffic, per stretch of road: [road, from, to, cars, node name pattern, temper
@@ -209,7 +210,7 @@ const PADS := [
 	{"pos": GAS_STATION, "radius": 14.0, "blend": 10.0},
 	{"pos": HOMESTEAD, "radius": 26.0, "blend": 12.0},   # the canvas garage and the yard stand on it too
 	{"pos": MAZE_YARD, "radius": 64.0, "blend": 12.0},   # the barn and its maze (puzzle #3), one level
-	{"pos": P2_HOME, "radius": 16.0, "blend": 10.0, "height_offset": 10.2, "driveway": true},
+	{"pos": P2_HOME, "radius": 16.0, "blend": 12.0, "driveway": true, "gate": Mountain.GATE},
 	{"pos": Vector3(-1250, 0, 1610), "radius": 20.0, "blend": 6.0},   # behind TOWN_FUEL: level under all 26 x 18 m of it, and off the lane
 	{"pos": NARESH_HOME, "radius": 18.0, "blend": 10.0},
 	{"pos": FISHING_VILLAGE, "radius": 30.0, "blend": 12.0},
@@ -276,8 +277,13 @@ static func home_lane() -> PackedVector2Array:
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var old := Route.new(PackedVector2Array(HOME_LANE), false, flat, NAN, NAN, 0)
 	var out := PackedVector2Array()
-	for i in range(0, HOME_KEPT + 1, 2):
-		out.append(Vector2(old.point(i).x, old.point(i).z))
+	var flat2 := func(i: int) -> Vector2: return Vector2(old.point(i).x, old.point(i).z)
+	for i in range(0, Mountain.LEAVES + 1, 2):
+		out.append(flat2.call(i))
+	out.append_array(Mountain.way(flat2.call(Mountain.LEAVES - 15), flat2.call(Mountain.LEAVES), flat2.call(Mountain.JOINS), flat2.call(Mountain.JOINS + 15),
+		(Mountain.JOINS - Mountain.LEAVES + Mountain.SHIFT) / 2))
+	for i in range(Mountain.JOINS + 2, HOME_KEPT + 1, 2):
+		out.append(flat2.call(i))
 	var before := old.point(HOME_KEPT - 15)
 	var c := PackedVector2Array([Vector2(before.x, before.z), out[out.size() - 1]])
 	c.append_array(PackedVector2Array(HOME_BOW))

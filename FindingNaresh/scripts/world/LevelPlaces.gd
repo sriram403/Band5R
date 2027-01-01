@@ -75,7 +75,8 @@ func _door_steps(root: Node3D, front: float) -> void:
 
 func _p2_home() -> void:
 	var lane := network.road("home_lane")
-	var near := _snap(lane, Vector2(P2_HOME.x, P2_HOME.z))
+	var near := _snap(lane, P2_GATE)
+	poi["p2_gate"] = near
 	var h := HouseInterior.new()
 	h.name = "P2Home"
 	h.position = Vector3(P2_HOME.x, _h(P2_HOME.x, P2_HOME.z) + 0.11, P2_HOME.z)   # the lawn behind lies 8 cm higher than here: it came through the floors
@@ -89,7 +90,7 @@ func _p2_home() -> void:
 	SnowYard.build(h)                  # something to do until P1 comes
 	poi["p2_home"] = h.position
 	poi["p2_window"] = h.position + h.basis * Vector3(-2.5, 4.65, 4.0)
-	# A constructed, drivable approach climbs roughly one metre in five from
+	# A constructed, drivable approach climbs roughly one metre in five (120 m of it since the mountain) from
 	# the lane to the front door. It also gives the handbrake a clear job here.
 	# the slab's top face (0.125 above its centre line) sits flush with the road
 	# and with the ground at the front door, so there is no lip to walk into

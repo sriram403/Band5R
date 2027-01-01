@@ -2711,7 +2711,7 @@ func p2_drive_path() -> Dictionary:
 	var house := boot.world.get_node("P2Home") as HouseInterior
 	var lane: Route = boot.builder.network.road("home_lane")
 	# the same two ends LevelPlaces._p2_home builds the drive between
-	var turn_i := int(lane.nearest(house.global_position.x, house.global_position.z)["index"])
+	var turn_i := int(lane.nearest(LevelBuilder.P2_GATE.x, LevelBuilder.P2_GATE.y)["index"])
 	var bottom := lane.point(turn_i) + Vector3.UP * 0.1
 	var top := house.to_global(Vector3(0, 0.1, 4.8)).lerp(bottom, 0.25)  # stop short of the front door
 	var tangent := 9.0

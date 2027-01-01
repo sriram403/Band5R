@@ -7,7 +7,7 @@ extends RefCounted
 ## afterwards: burst crates, boards, nails from verge to verge.
 ## Places are (s, x): metres along the lane from sample AT (on towards P2's is +), and metres right of its middle.
 
-const AT := 520
+const AT := 824                     ## on the mountain's third leg, just before P2's long slide reaches the road
 const NEAR := -1.5                   ## m from `centre`: the first nails the van meets ...
 const DEEP := 9.0                    ## ... and the last
 const HALF := 5.7                    ## m of road and shoulder they cover, each side

@@ -10,17 +10,18 @@ extends Node3D
 ## Child of HouseInterior "P2Home" and in its frame: the front is +Z, the lane 46 m down that way.
 ## Reused: Snowball, LookoutRelay.make_snowball, RoadTalk / RoadWords ("snowball", "snowed").
 
-const HEAPS := [Vector2(-3.7, 9.6), Vector2(-7.3, 32.9)]
+const FOOT := 74.0                 ## m the drive is longer since the house stands on the mountain
+const HEAPS := [Vector2(-3.7, 9.6), Vector2(-7.3, 32.9 + FOOT)]
 const LINE := [Vector2(-10.5, 14.0), Vector2(-6.0, 17.5)]      ## the washing line's two posts
 const LINE_Y := 0.5
-const WALL_Z := 34.4
+const WALL_Z := 34.4 + FOOT
 const WALL_X := Vector2(-9.4, -4.4)
-const SLATE := Vector2(-10.4, 33.0)
+const SLATE := Vector2(-10.4, 33.0 + FOOT)
 const NARESH := 14                ## what he once got
 const ROOM := 50                  ## strokes that fit under it
 const GROW := 0.35                ## m round a car that still counts: a snowball is quick, and so is the car
 const COUNTS := 75.0              ## m from the wall
-const DRIVE := Rect2(-3.5, 3.0, 7.0, 38.0)      ## the drive in the house's frame, short of the lane (its middle is 45 m out)
+const DRIVE := Rect2(-3.5, 3.0, 7.0, 38.0 + FOOT)      ## the drive in the house's frame, short of the lane (its middle is 45 m out)
 const NEAR := 60.0                ## m from the house: standing still there is arriving too
 const STANDS := 2.0               ## s
 const SPLATS := 3                 ## on one car at most

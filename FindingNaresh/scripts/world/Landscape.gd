@@ -173,6 +173,7 @@ static func _base_fast(x: float, z: float, row_m: Array, row_p: Array, cx: float
 			var prof := SEA_Y + 0.4 + d * 0.035 if d >= 0.0 else maxf(SEA_Y - 14.0, SEA_Y + 0.4 + d * 0.12)
 			var v := lerpf(prof, h, smoothstep(BEACH_W, COAST_BLEND, d))
 			h = lerpf(maxf(v, prof), v, smoothstep(200.0, COAST_BLEND, d))
+	h = Mountain.shape(x, z, h)
 	for m in row_m:
 		if not m.has("plateau"):
 			continue
@@ -191,7 +192,7 @@ static func plateau_height(m: Dictionary, _ponds = null, _mounds = null) -> floa
 
 
 static func _raw_height(x: float, z: float) -> float:
-	return coast_shape(x, z, Route.ground_noise(x, z) + mound_raise(x, z) - pond_carve(x, z))
+	return Mountain.shape(x, z, coast_shape(x, z, Route.ground_noise(x, z) + mound_raise(x, z) - pond_carve(x, z)))
 
 
 ## Metres inland of the waterline at this z (negative out at sea; 1e9 with no
@@ -305,10 +306,12 @@ static func set_pads(list: Array) -> void:
 		pads.append(d)
 		if bool(p.get("driveway", false)) and network != null:
 			var road := network.road("home_lane")
-			var nearest := road.nearest(c.x, c.z)
+			var gate: Vector2 = p.get("gate", Vector2(c.x, c.z))
+			var nearest := road.nearest(gate.x, gate.y)
 			var a := road.point(int(nearest["index"]))
 			var toward := Vector2(a.x - c.x, a.z - c.z).normalized()
-			driveways.append({"a": Vector2(a.x, a.z),
+			# from the verge on, not from the road's middle: it lay 0.9 m over the asphalt there
+			driveways.append({"a": Vector2(a.x, a.z) - toward * (ROAD_HALF + 1.5),
 				"b": Vector2(c.x, c.z) + toward * 4.8,
 				"y0": a.y, "y1": float(d["height"])})
 
@@ -397,6 +400,7 @@ static func _solve_grid(grew := Callable()) -> void:
 				row_pads.append(pad)
 		var cx := coast_inland(0.0, z)
 		var c1 := cos(z * 0.0104 - 0.4)
+		var hilly := not gym and Mountain.row_near(z)
 		var c2 := cos(z * 0.0233 + 1.1)
 		var c4 := cos(z * 0.0518 - 1.9)
 		for ix in n:
@@ -430,6 +434,8 @@ static func _solve_grid(grew := Callable()) -> void:
 						var prof := SEA_Y + 0.4 + d * 0.035 if d >= 0.0 else maxf(SEA_Y - 14.0, SEA_Y + 0.4 + d * 0.12)
 						var v := lerpf(prof, h, smoothstep(BEACH_W, COAST_BLEND, d))
 						h = lerpf(maxf(v, prof), v, smoothstep(200.0, COAST_BLEND, d))
+				if hilly:
+					h = Mountain.shape(x, z, h)
 				for m in row_plateaus:
 					var c: Vector3 = m["pos"]
 					var pr: float = m["plateau"]
@@ -459,6 +465,8 @@ static func _solve_grid(grew := Callable()) -> void:
 				var ab := b - a
 				var u := clampf((Vector2(x, z) - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 				var across := (Vector2(x, z) - (a + ab * u)).length()
+				if u <= 0.0:
+					across *= 2.0                # its foot, towards the road: not onto the asphalt
 				# Flat out to one grid step (5 m) either side: narrower, and the
 				# triangles spanning the 4.6 m slab rose through it as a grass hump.
 				if across < 9.0:
@@ -538,7 +546,7 @@ static var _colors := PackedColorArray()
 
 ## Everything the roads, the ground and the scatter take a number from. They are worked out before any
 ## place, puzzle or car is built, so other scripts can't change them. The "start" test finds a missing one.
-const GROUND_SCRIPTS := ["Landscape", "Lorry", "Turning", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment",
+const GROUND_SCRIPTS := ["Landscape", "Mountain", "Lorry", "Turning", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment",
 	"Harbour", "FishingVillage", "Bessi", "CoastWatch", "RailTunnel"]
 
 ## The solved ground and the scatter come out the same on every start, so they
