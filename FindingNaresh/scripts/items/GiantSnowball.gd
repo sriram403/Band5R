@@ -36,6 +36,11 @@ var last_by: PlayerRig = null        ## who pushed it last
 var on_snow := true
 var _look: Node3D
 var _shape: SphereShape3D
+var _probe := SphereShape3D.new()
+var _wall_query := PhysicsShapeQueryParameters3D.new()
+var _floor_query := PhysicsRayQueryParameters3D.new()
+var _slope_at := Vector3.INF
+var _normal := Vector3.UP
 var _rumble: NoiseLoop
 var _spare := {}                     ## who it has just touched: PlayerRig -> s
 var _ride_t := 0.0
@@ -53,6 +58,9 @@ func _init() -> void:
 	collision_layer = Carryable.LAYER
 	collision_mask = 0
 	sync_to_physics = false
+	_wall_query.shape = _probe
+	_wall_query.collision_mask = GROUND
+	_floor_query.collision_mask = GROUND
 	_shape = SphereShape3D.new()
 	var cs := CollisionShape3D.new()
 	cs.shape = _shape
@@ -112,6 +120,7 @@ func _resize() -> void:
 
 
 func put(at: Vector3, radius: float, frozen := 0.0) -> void:
+	_slope_at = Vector3.INF
 	r = radius
 	stuck = frozen
 	vel = Vector3.ZERO
@@ -170,7 +179,7 @@ func tow_controls(p: PlayerRig) -> void:
 ## What the hands on it do this tick: m/s2 along the ground.
 func _pushed(delta: float) -> Vector3:
 	var sum := Vector3.ZERO
-	for p: PlayerRig in hands.duplicate():
+	for p: PlayerRig in hands:
 		var mv := p.movement_input()
 		if mv.y < 0.2:
 			continue
@@ -208,8 +217,9 @@ func _pushed(delta: float) -> Vector3:
 
 func _floor(at: Vector3) -> float:
 	var g := Landscape.ground(at.x, at.z)
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * r * 0.4, Vector3(at.x, g - 0.3, at.z), GROUND)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	_floor_query.from = at + Vector3.UP * r * 0.4
+	_floor_query.to = Vector3(at.x, g - 0.3, at.z)
+	var hit := get_world_3d().direct_space_state.intersect_ray(_floor_query)
 	return maxf(g, hit["position"].y) if not hit.is_empty() and not hit["collider"] is TrafficCar else g
 
 
@@ -234,9 +244,13 @@ func _roll(delta: float) -> void:
 		_rest_ends()
 		return
 	var at := global_position
-	var e := maxf(0.5, r)
-	var n := Vector3(Landscape.ground(at.x - e, at.z) - Landscape.ground(at.x + e, at.z), 2.0 * e,
-		Landscape.ground(at.x, at.z - e) - Landscape.ground(at.x, at.z + e)).normalized()
+	# Sample the slope every quarter metre on the 5 m terrain grid. Floor contact still runs every tick.
+	if at.distance_squared_to(_slope_at) >= 0.0625:
+		_slope_at = at
+		var e := maxf(0.5, r)
+		_normal = Vector3(Landscape.ground(at.x - e, at.z) - Landscape.ground(at.x + e, at.z), 2.0 * e,
+			Landscape.ground(at.x, at.z - e) - Landscape.ground(at.x, at.z + e)).normalized()
+	var n := _normal
 	var v := vel
 	if air_t <= 0.0:
 		var flat := Vector3(v.x, 0, v.z)
@@ -314,7 +328,7 @@ func _hard(to: Vector3, v: Vector3) -> Dictionary:
 		var near := l.clamp(Vector3(-1.12, 0.35, -3.95), Vector3(1.12, 2.84, 2.95))
 		if near.distance_to(l) < r:
 			return {"what": van, "at": van._body_root.to_global(near)}
-	for c: TrafficCar in get_tree().get_nodes_in_group("traffic_car"):
+	for c in TrafficCar._all:
 		if not c.active or not c.visible or c._pos.distance_squared_to(to) > 64.0:
 			continue
 		var l := c.global_transform.affine_inverse() * to
@@ -322,12 +336,9 @@ func _hard(to: Vector3, v: Vector3) -> Dictionary:
 		if near.distance_to(l) < r:
 			return {"what": c, "at": c.global_transform * near}
 	# trees and walls: the upper part of the ball, so that a step or a stone is rolled over
-	var q := PhysicsShapeQueryParameters3D.new()
-	var s := SphereShape3D.new()
-	s.radius = r * 0.72
-	q.shape = s
+	var q := _wall_query
+	_probe.radius = r * 0.72
 	q.transform.origin = to + Vector3.UP * r * 0.28 + v.normalized() * r * 0.1
-	q.collision_mask = GROUND
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 6):
 		var o := h["collider"] as Node
 		if o == null or o.name == "Terrain" or o is TrafficCar or o is SnowBank:
