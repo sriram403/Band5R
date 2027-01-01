@@ -2056,12 +2056,12 @@ func _know_stuck(delta: float) -> void:
 	if speed > 0.3 or _pause > 0.0 or mood != null or lead is PlayerRig or lead is Naresh:
 		return
 	stuck_t = stuck_t + delta if waiting else maxf(0.0, stuck_t - delta * 3.0)
-	if not is_stuck() or _toot_t > 6.0 - _stuck_rest or Time.get_ticks_msec() - _stuck_honk_ms < 1500:
+	if not is_stuck() or _toot_t > 6.0 - _stuck_rest or GameClock.ms() - _stuck_honk_ms < 1500:
 		return
 	for n: Node3D in get_tree().get_nodes_in_group("player"):
 		if n.global_position.distance_to(_pos) < 60.0:
 			_stuck_rest = randf_range(8.0, 14.0)
-			_stuck_honk_ms = Time.get_ticks_msec()
+			_stuck_honk_ms = GameClock.ms()
 			honk()
 			return
 
@@ -2189,7 +2189,7 @@ var _state_ms := -1000
 
 ## What a hand may ask of it now, for the signs a player sees. Worked out four times a second at most.
 func wave_state(_p: PlayerRig) -> Dictionary:
-	var now := Time.get_ticks_msec()
+	var now := GameClock.ms()
 	if not _state.is_empty() and now - _state_ms < 250:
 		return _state
 	_state_ms = now
@@ -2293,7 +2293,7 @@ func _base() -> float:
 
 ## One sign after the other, a few times a second, and only while somebody chooses: each is a whole way worked out.
 func _look_signs(choosing: bool) -> void:
-	var now := Time.get_ticks_msec()
+	var now := GameClock.ms()
 	if not choosing or _turn >= 0.0 or spur != Spur.NONE:
 		if now - _sign_ms > 4000:
 			for k: float in _sign_ok:

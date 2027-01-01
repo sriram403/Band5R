@@ -36,7 +36,7 @@ static func listen(c: TrafficCar) -> void:
 	var ms: int = van.attack.last_honk_ms
 	var fresh := ms - c._heard_ms > 900      # a long press is one honk
 	c._heard_ms = ms
-	if c.reply is HeadOn or not fresh or Time.get_ticks_msec() - ms > 400 or c.wreck != TrafficCar.Wreck.NONE or c.spur != TrafficCar.Spur.NONE:
+	if c.reply is HeadOn or not fresh or GameClock.ms() - ms > 400 or c.wreck != TrafficCar.Wreck.NONE or c.spur != TrafficCar.Spur.NONE:
 		return
 	var to := c._pos - van.global_position
 	to.y = 0.0
@@ -138,7 +138,7 @@ static func clear_people(van: Camper) -> void:
 	if ms - _people_ms < 1500 and ms >= _people_ms:
 		return
 	_people_ms = ms
-	if Time.get_ticks_msec() - ms > 400:
+	if GameClock.ms() - ms > 400:
 		return
 	for g: String in ["naresh", "road_person"]:
 		for n: Node3D in van.get_tree().get_nodes_in_group(g):

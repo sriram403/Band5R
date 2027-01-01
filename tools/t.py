@@ -10,13 +10,14 @@
   t.py --rounds=5 l14_nails         the same test five times             --limit=<s>: seconds for one test
   t.py --movie=D:/x.avi m1_tub      films it, 25 pictures a second, with its sound (ffmpeg makes it small)
   t.py --failed                     what failed the last time
+  t.py --stop                       ends the game that stays up five minutes for the next call (before you take the copy away)
   t.py --fresh old                  every test in a game of its own (slow: else one game runs several, a new world for each)
   t.py --alone --draw --size=2560x1440 lag        frame rate
   t.py --copy ../join18 list18 [from]   a new work copy that can play and test at once
 Checks that the scripts compile, waits while the user plays, never runs more games than the PC takes (all copies share the
 places), longest first, stops a test at its first script error, tries a failure once more. 0 = all passed.
 """
-import hashlib, json, msvcrt, os, re, shutil, subprocess, sys, threading, time
+import ctypes, hashlib, json, math, msvcrt, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -26,6 +27,7 @@ COMMON = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--path-forma
 SETUP = json.loads((HERE / "tools" / "tests.json").read_text())
 TIMES = COMMON / "times.json"
 TESTS_A_GAME = 12              # then a new one is started
+STAY = 1                       # games left up for the next call
 EXE = "Godot_v4.7.1-stable_win64_console.exe"
 lock = threading.Lock()
 
@@ -79,20 +81,46 @@ class Test:
         self.key = f"{self.gym or 'world'}/{self.name}" + "".join(":" + s for s in sorted(sets))
 
 
+def born(pid):
+    """When the running process with this number was started (0: it has ended). Numbers are used again: never stop one
+    without this being the same as when it was ours."""
+    k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = ctypes.c_void_p
+    h = ctypes.c_void_p(k.OpenProcess(0x00101000, False, pid))
+    if not h: return 0
+    t = [ctypes.c_ulonglong() for _ in range(4)]
+    try: return t[0].value if k.WaitForSingleObject(h, 0) != 0 and k.GetProcessTimes(h, *map(ctypes.byref, t)) else 0
+    finally: k.CloseHandle(h)
+
+
 class Game:
-    """A started game that runs one test after another (FindingNaresh/scripts/dev/TestQueue.gd)."""
-    def __init__(self, root, n):
+    """A started game that runs one test after another (FindingNaresh/scripts/dev/TestQueue.gd). One or two stay up for
+    the next call of t.py and end by themselves after five minutes without work; changed scripts: a new one."""
+    def __init__(self, root, n, read):
         self.data = root / "appdata" / f"playtest_t{n}"
         self.box = self.data / "queue"; self.box.mkdir(parents=True, exist_ok=True)
         (self.data / "runs").mkdir(exist_ok=True)
+        self.card, self.log = self.box / "game.json", root / "appdata" / "t" / f"game_{n}.log"
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        try: c = json.loads(self.card.read_text())
+        except (OSError, ValueError): c = {}
+        if c:
+            self.pid, self.born, self.done, self.seen, self.readsum = c["pid"], c["born"], c["done"], c["seen"], c["read"]
+            if self.up() and c["read"] == read and self.done < TESTS_A_GAME: return
+            self.stop()
         (self.box / "job.txt").unlink(missing_ok=True)
-        self.log = root / "appdata" / "t" / f"game_{n}.log"; self.log.parent.mkdir(parents=True, exist_ok=True)
-        self.done, self.seen = 0, 0
+        self.done, self.seen, self.readsum = 0, 0, read
         env = dict(os.environ, APPDATA=str(self.data), LOCALAPPDATA=str(self.data / "local"), MPG_DATA=str(self.data), FN_GROUND=str(COMMON))
-        self.out = open(self.log, "wb")
-        self.p = subprocess.Popen([sys.executable, str(HERE / "tools/test_desktop.py"), str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh"),
+        with open(self.log, "wb") as out:
+            self.pid = subprocess.Popen([sys.executable, str(HERE / "tools/test_desktop.py"), str(root / "tools/godot" / EXE), "--path", str(root / "FindingNaresh"),
                                    "--headless", "--fixed-fps", "60", "res://scenes/TestQueue.tscn", "--", "--playtest=queue", f"--queue={self.box.as_posix()}"],
-                                  stdout=self.out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
+                                  stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP).pid
+        self.born = born(self.pid)
+        self.keep()
+
+    def keep(self):
+        self.card.write_text(json.dumps({"pid": self.pid, "done": self.done, "seen": self.seen, "read": self.readsum, "born": self.born}))
+
+    def up(self): return self.born != 0 and born(self.pid) == self.born
 
     def read(self):
         with open(self.log, "rb") as f:
@@ -103,12 +131,15 @@ class Game:
     def give(self, args, env):
         self.done += 1
         job = self.box / "job.new"; job.write_text("\n".join([str(self.done), "\t".join(args), "\t".join(f"{k}={v}" for k, v in env.items())]), newline="\n")
-        job.rename(self.box / "job.txt")
+        job.replace(self.box / "job.txt")
         return str(self.done)
 
     def stop(self):
-        if self.p.poll() is None: subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.p.pid)], capture_output=True)    # its own game only
-        self.p.wait(); self.out.close()
+        if self.up(): subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.pid)], capture_output=True)    # its own game only
+        for k in range(50):
+            if not self.up(): break
+            time.sleep(0.1)
+        self.card.unlink(missing_ok=True)
 
 
 games = {}            # place -> the game standing there
@@ -117,22 +148,23 @@ games = {}            # place -> the game standing there
 def shared_run(t, root, o, n, log, args, limit):
     """In the game that stands at this place. Gives (the test's own lines, what went wrong)."""
     g = games.get(n)
-    if g is None or g.p.poll() is not None or g.done >= TESTS_A_GAME:
+    if g is None or not g.up() or g.done >= TESTS_A_GAME:
         if g: g.stop()
-        g = games[n] = Game(root, n)
+        g = games[n] = Game(root, n, o["read"])
     num, start, text, why, over = g.give(args, t.env), time.time(), "", "", False
     while not over and not why:
         time.sleep(0.1)
-        ended = g.p.poll() is not None
+        ended = not g.up()
         text += g.read()
         over = f"[queue] end {num} " in text
         if over: break
         if ended: why = "the game ended by itself"
         elif "SCRIPT ERROR" in text: time.sleep(1); text += g.read(); why = "script error"
         elif time.time() - start > limit: why = f"no end after {limit:.0f} s"
-        elif time.time() - start > 40 and g.done == 1 and "[test desktop]" not in text: why = "not on the test desktop"
+        elif time.time() - start > 40 and g.done == 1 and "[test desktop]" not in g.log.read_text("utf-8", "replace")[:400]: why = "not on the test desktop"
     log.write_text(text, "utf-8")
     if why or "SCRIPT ERROR" in text: games.pop(n).stop()
+    else: g.keep()
     return text, why
 
 
@@ -201,31 +233,51 @@ def go(tests, root, o):
                 print(f"  {'ok  ' if t.ok else 'FAIL'} {t.key}  {t.took:.0f} s, {t.passes} checks" + (f"  ({t.note})" if t.note else ""), flush=True)
                 for f in t.fails[:6]: print("      " + f, flush=True)
     o["few"] = len(tests) <= 2
-    crew = [threading.Thread(target=worker) for _ in range(1 if o["alone"] else PLACES)]
+    # starting a game takes about as long as 20 s of tests: no second one for less
+    crew = [threading.Thread(target=worker) for _ in range(1 if o["alone"] else min(PLACES, len(tests), math.ceil(sum(known.get(t.key, 60) for t in tests) / 20)))]
     for c in crew: c.start()
     for c in crew: c.join()
-    for n in list(games): games.pop(n).stop()
+    for k, n in enumerate(sorted(games)):
+        if k >= STAY: games[n].stop()
+    games.clear()
 
 
 def state(root):
-    """Every file of the game (the ground it makes itself left out): what the compile check has to be repeated for."""
-    h = hashlib.sha1()
+    """The game's files as three sums: what Godot must take in first (files, pictures, class names), every script, and the
+    scripts a standing game has read (all but the tests' own files: those are read anew each time)."""
+    first, scripts, read = hashlib.sha1(), hashlib.sha1(), hashlib.sha1()
     for p in sorted((root / "FindingNaresh").rglob("*")):
         part = p.relative_to(root / "FindingNaresh").parts
-        if part[0] == ".godot" or part[0].startswith("_shots") or p.suffix.upper() == ".TMP" or not p.is_file(): continue
-        h.update("/".join(part).encode())
-        h.update(p.read_bytes() if p.suffix in (".gd", ".tscn", ".tres", ".godot", ".cfg", ".gdshader", ".import", ".gdextension") else str(p.stat().st_size).encode())
-    return h.hexdigest()
+        if part[0] == ".godot" or part[0].startswith("_shots") or p.suffix.upper() == ".TMP" or p.suffix == ".uid" or p.name.startswith("~") or not p.is_file(): continue
+        first.update("/".join(part).encode())
+        if p.suffix == ".gd":
+            text = p.read_bytes()
+            first.update(b"".join(re.findall(rb"^(?:class_name|extends|@tool).*$", text, re.M)))
+            scripts.update(text)
+            if "tests" not in part: read.update(text)
+        else: first.update(p.read_bytes() if p.suffix in (".tscn", ".tres", ".godot", ".cfg", ".gdshader", ".import", ".gdextension") else str(p.stat().st_size).encode())
+    return [first.hexdigest(), scripts.hexdigest(), read.hexdigest()]
 
 
-def compiles(root):
-    """Godot reads every script once (13 to 17 s). The same files passed already: not again."""
+def compiles(root, o=None):
+    """Godot reads every script once (13 to 17 s). The same files passed already: not again. Only lines changed inside
+    scripts: it runs beside the tests (o["beside"]), and the run counts as failed if it finds something."""
     seen, now = root / "appdata" / "t" / "compiled.txt", state(root)
-    if seen.exists() and seen.read_text() == now: return True
-    seen.unlink(missing_ok=True)
-    good = _compiles(root)
-    if good: seen.write_text(state(root))         # it may have written .import and .uid files itself
-    return good
+    had = seen.read_text().split() if seen.exists() else []
+    if o is not None: o["read"] = now[0] + now[2]
+    if had == now: return True
+    def check():
+        seen.unlink(missing_ok=True)
+        good = _compiles(root)
+        if good: seen.write_text("\n".join(now if had[:1] == now[:1] else state(root)))      # it may have written .import files itself
+        return good
+    if o is None or had[:1] != now[:1]:
+        good = check()
+        if o is not None: now = state(root); o["read"] = now[0] + now[2]
+        return good
+    def beside(): o["bad"] = not check()
+    o["beside"] = threading.Thread(target=beside); o["beside"].start()
+    return True
 
 
 def _compiles(root):
@@ -261,6 +313,12 @@ def main(args):
         k, _, v = a.lstrip("-").partition("=")
         if a.startswith("--") and v: o[k] = type(o[k])(v)
     root = Path(o["root"]).resolve()
+    if "--stop" in args:
+        for card in (root / "appdata").glob("playtest_t*/queue/game.json"):
+            g, c = Game.__new__(Game), json.loads(card.read_text())
+            g.card, g.pid, g.born = card, c["pid"], c["born"]
+            g.stop()
+        return 0
     names = []
     for a in (a for a in args if not a.startswith("--")):
         for one in a.split(","):
@@ -279,7 +337,7 @@ def main(args):
     wrong = [t.name for t in tests if t.name not in have]
     if wrong or not tests: print("No such test: " + ", ".join(wrong) if wrong else __doc__); return 2
     start = time.time()
-    if not compiles(root): print("The scripts do not compile: nothing run."); return 1
+    if not compiles(root, o): print("The scripts do not compile: nothing run."); return 1
     print(f"{len(tests)} test(s), compiled in {time.time() - start:.0f} s", flush=True)
     go(tests, root, o)
     again = [t for t in tests if not t.ok and not (t.fresh and "script error" in t.fails[0])] if "--once" not in args else []
@@ -290,6 +348,7 @@ def main(args):
         go(again, root, o)
         for t in again:
             if t.ok: t.note = "failed once, passed the second time: " + first[id(t)][0]
+    if o.get("beside"): o["beside"].join()
     bad = [t for t in tests if not t.ok]
     wall = time.time() - start
     print(f"==== {len(tests) - len(bad)} of {len(tests)} passed, {wall:.0f} s (one after another: {sum(t.took for t in tests):.0f} s) ====")
@@ -297,7 +356,8 @@ def main(args):
         if t.ok and t.note: print(f"  now and then: {t.key}: {t.note}")
     for t in bad: print(f"  FAIL {t.key}: {t.fails[0] if t.fails else '?'}   {t.log}")
     (root / "appdata/t/result.json").write_text(json.dumps([{"test": t.key, "ok": t.ok, "s": round(t.took), "checks": t.passes, "note": t.note, "fails": t.fails} for t in tests], indent=1))
-    return 1 if bad else 0
+    if o.get("bad"): print("==== THE SCRIPTS DO NOT COMPILE (above): the results do not count ====")
+    return 1 if bad or o.get("bad") else 0
 
 
 if __name__ == "__main__":

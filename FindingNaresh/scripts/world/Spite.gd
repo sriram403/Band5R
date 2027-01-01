@@ -315,7 +315,7 @@ func _somebody_behind() -> bool:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van.attack == null or van.attack.last_honk_ms < 0:
 		return false
-	return Time.get_ticks_msec() - int(van.attack.last_honk_ms) < 5000 and van.global_position.distance_to(car._pos) < 60.0 \
+	return GameClock.ms() - int(van.attack.last_honk_ms) < 5000 and van.global_position.distance_to(car._pos) < 60.0 \
 		and (van.global_position - car._pos).dot(car._heading) < 0.0
 
 

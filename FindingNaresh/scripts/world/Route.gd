@@ -27,6 +27,7 @@ var forwards: PackedVector3Array = PackedVector3Array() ## unit tangent per samp
 var total_length := 0.0
 
 var _hash: Dictionary = {}
+var _close: Dictionary = {}      ## cells with a piece of the road within two cells: everywhere else one look is enough
 
 
 ## height_fn(x, z) -> float gives the ground to follow; defaults to ground_noise.
@@ -115,6 +116,8 @@ func nearest(x: float, z: float) -> Dictionary:
 	var best_i := -1
 	var cx := int(floor(x / CELL))
 	var cz := int(floor(z / CELL))
+	if not _close.has(Vector2i(cx, cz)):
+		return {"dist": 1e9, "height": 0.0, "index": -1}
 	for ox in range(-2, 3):
 		for oz in range(-2, 3):
 			var bucket = _hash.get(Vector2i(cx + ox, cz + oz))
@@ -289,10 +292,14 @@ func make_monotonic_descending() -> void:
 
 func _build_hash() -> void:
 	_hash.clear()
+	_close.clear()
 	for i in points.size():
 		var key := Vector2i(int(floor(points[i].x / CELL)), int(floor(points[i].z / CELL)))
 		if not _hash.has(key):
 			_hash[key] = PackedInt32Array()
+			for ox in range(-2, 3):
+				for oz in range(-2, 3):
+					_close[key + Vector2i(ox, oz)] = true
 		var bucket: PackedInt32Array = _hash[key]
 		bucket.append(i)
 		_hash[key] = bucket

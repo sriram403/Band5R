@@ -138,7 +138,7 @@ func run(p_: PlayTest) -> void:
 		await _road(190.0, 1, M.ARROGANT, 8.0, 8.0)
 		HornReply.luck = 1.0
 		await _drive(178.0, 8.0, 1.0)
-		van.attack.last_honk_ms = Time.get_ticks_msec()
+		van.attack.last_honk_ms = GameClock.ms()
 		await _drive(s, 8.0, 3.0, LANE, 1, "honked")
 		HornReply.luck = -1.0
 		_has("honked", "honked at: he answers")

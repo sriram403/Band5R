@@ -67,6 +67,7 @@ def run(args):
                 raise c.WinError(c.get_last_error())
             if not kernel.GetExitCodeProcess(proc.process, c.byref(code)):
                 raise c.WinError(c.get_last_error())
+            print("[test desktop] ended with", code.value, flush=True)
             return code.value
         finally:
             kernel.CloseHandle(proc.process)

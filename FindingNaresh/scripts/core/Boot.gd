@@ -62,7 +62,7 @@ var _curtain_t := 0.0
 const CURTAIN_HOLD := 0.3          ## the game's first pictures come in jerks: behind the black
 const CURTAIN_S := 2.0
 static var _opened := false        ## the first title of this start has been shown
-var on_closed := func() -> void: get_tree().quit()      ## a test swaps it, to live on after the cross
+var on_closed := func() -> void: leave("the cross")      ## a test swaps it, to live on after the cross
 static var as_player := false      ## test only: this start of the scene goes to the title, as a player's does
 var _explore_t := 0.0
 ## A line shown on the pause screen until it is resumed (a controller dropped out).
@@ -96,6 +96,14 @@ var _frame := 0
 var _shot_n := 0
 
 
+## The tests that begin as a new game does (the rest stand in a world whose opening is over).
+const OPENS := ["opening", "l13_home1", "l14_guide", "l14_yard", "l15_phone", "l15_hold", "l16_net", "m1_wheel", "m1_jump", "m1_wood"]
+
+
+static func opens(a: String) -> bool:
+	return OPENS.any(func(n: String) -> bool: return a.begins_with("--playtest=" + n))
+
+
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	print("[Boot] begins %.1f s after the start" % (t0 / 1000.0))
@@ -120,7 +128,7 @@ func _ready() -> void:
 	for a in Args.user():
 		if a.begins_with("--playtest"):
 			has_playtest = true
-			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net") or a.begins_with("--playtest=m1_wheel") or a.begins_with("--playtest=m1_jump") or a.begins_with("--playtest=m1_wood")
+			opening_run = opens(a)
 	opening_run = gym == "" and (opening_run or not has_playtest or SKIP.pending != "")
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
@@ -227,6 +235,11 @@ func _ready() -> void:
 		started = true
 		menu = ""
 		overlay.visible = false
+	if has_playtest and not as_player:
+		# a test game may build its world before it is asked for a test: here it stands still until then
+		var queue: Variant = (load("res://scripts/dev/TestQueue.gd") as GDScript).get("on")
+		if queue != null and is_instance_valid(queue) and not queue.take():
+			return                       # another kind of world is wanted: this one goes
 	for a in Args.user():
 		if a.begins_with("--playtest") and not as_player:
 			testing = true
@@ -1523,7 +1536,7 @@ func _menu_accept() -> void:
 				"Load game": _open_menu("load", "title")
 				"Settings": _open_menu("settings", "title")
 				"Controls": _open_menu("controls", "title")
-				"Quit": get_tree().quit()
+				"Quit": leave("Quit on the title")
 		"together":
 			match item_i:
 				0: _open_menu("local", "together")
@@ -1595,7 +1608,7 @@ func _menu_accept() -> void:
 				WHO: _open_sides("pause")
 				"Quit":
 					if bookmark():
-						get_tree().quit()
+						leave("Quit on the pause page")
 					else:
 						_open_menu("quit_confirm", "pause")
 		"settings":
@@ -1626,7 +1639,7 @@ func _menu_accept() -> void:
 			if item_i == 0:
 				_menu_back()
 			else:
-				get_tree().quit()
+				leave("Quit all the same")
 		"menu_confirm":
 			if item_i == 0:
 				_menu_back()
@@ -1850,6 +1863,12 @@ func _notification(what: int) -> void:
 ## The window's cross writes the bookmark first; a test's own window just closes, unless it plays a player's start.
 func _minds_the_cross() -> bool:
 	return (not testing or as_player) and not shot_mode
+
+
+## The game ends: the log says who wanted it.
+func leave(why: String) -> void:
+	print("[Boot] the game ends: %s" % why)
+	get_tree().quit()
 
 
 func load_slot(slot: int) -> void:
@@ -2371,7 +2390,7 @@ func _shot_sequence() -> void:
 		250:
 			_shoot("04_five_roses")
 		260:
-			get_tree().quit()
+			leave("the pictures are taken")
 	if _frame == 170:
 		camper.debug_steer = 0.7
 

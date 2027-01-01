@@ -219,7 +219,7 @@ func _noises(delta: float, speed: float, throttle: float) -> void:
 	honk = honk or (_honk_extra > 0.0 and van.battery > 0.05)
 	_horn.target = 1.0 if honk else 0.0
 	if honk:
-		last_honk_ms = Time.get_ticks_msec()
+		last_honk_ms = GameClock.ms()
 		_horn_t -= delta
 		if _horn_t <= 0.0:
 			_horn_t = 1.0

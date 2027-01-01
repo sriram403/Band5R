@@ -69,7 +69,7 @@ static func begin(c: TrafficCar, van_: Camper, p: Vector3, closing: float) -> bo
 		return false
 	if c.scold != null:
 		return true
-	var ms := Time.get_ticks_msec()
+	var ms := GameClock.ms()
 	if now != null and is_instance_valid(now.car) and now.car.scold == now:
 		return false
 	if not c.active or c._far or c.spur != TrafficCar.Spur.NONE or c._turn >= 0.0 or c.nails != null or c is NailTruck or Spite.flees(c) \
@@ -671,7 +671,7 @@ func end() -> void:
 	if not is_instance_valid(car) or car.scold != self:
 		return
 	car.scold = null
-	car.set_meta("scolded", Time.get_ticks_msec() + int(REST * 1000.0))
+	car.set_meta("scolded", GameClock.ms() + int(REST * 1000.0))
 	car._blink = 0
 	if wheel and car.wreck == TrafficCar.Wreck.NONE:
 		car._dodge = car._lat - car.lane_offset

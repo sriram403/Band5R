@@ -18385,10 +18385,10 @@ func t_naresh() -> void:
 	n.act_gap = Vector2(3.0, 4.0)
 	n.act_t = 1.0
 	n.acts_on = true
-	var t0 := Time.get_ticks_msec()
+	var t0 := GameClock.ms()
 	var honked := false
 	var cut := {}
-	while Time.get_ticks_msec() - t0 < 110000:
+	while GameClock.ms() - t0 < 110000:
 		await get_tree().physics_frame
 		if c.attack.is_honking():
 			honked = true

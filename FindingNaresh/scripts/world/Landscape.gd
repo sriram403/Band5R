@@ -59,6 +59,13 @@ static func setup(net: RoadNetwork, river_route: Route, pond_list: Array, mound_
 	river = river_route
 	ponds = pond_list
 	mounds = mound_list
+	_mounds_n.clear()
+	for m: Dictionary in mounds:
+		var c: Vector3 = m["pos"]
+		_mounds_n.append_array([c.x, c.z, float(m["radius"]), float(m["height"])])
+
+
+static var _mounds_n := PackedFloat64Array()      ## x, z, radius, height of each: read 26 000 times while the roads are laid
 
 
 # --- height layers -------------------------------------------------------------
@@ -230,12 +237,14 @@ static func coast_shape(x: float, z: float, h: float) -> float:
 ## navigated by.
 static func mound_raise(x: float, z: float, _mounds = null) -> float:
 	var lift := 0.0
-	for m in mounds:
-		var c: Vector3 = m["pos"]
-		var r: float = m["radius"]
-		var pd := Vector2(x - c.x, z - c.z).length()
+	for k in range(0, _mounds_n.size(), 4):
+		var dx := x - _mounds_n[k]
+		var r := _mounds_n[k + 2]
+		if absf(dx) >= r:
+			continue
+		var pd := Vector2(dx, z - _mounds_n[k + 1]).length()
 		if pd < r:
-			lift += float(m["height"]) * (1.0 - smoothstep(0.0, r, pd))
+			lift += _mounds_n[k + 3] * (1.0 - smoothstep(0.0, r, pd))
 	return lift
 
 

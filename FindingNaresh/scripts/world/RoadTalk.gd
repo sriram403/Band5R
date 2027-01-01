@@ -213,7 +213,7 @@ func _with_van(c: TrafficCar, n: Dictionary, van: Camper, dt: float) -> void:
 	if int(n["heard"]) != c._heard_ms:           # HornReply heard it: the van's nose points at him
 		var before := int(n["heard"])
 		n["heard"] = c._heard_ms
-		if c._heard_ms - before > 900 and Time.get_ticks_msec() - c._heard_ms < 600 and _faces(van, c):
+		if c._heard_ms - before > 900 and GameClock.ms() - c._heard_ms < 600 and _faces(van, c):
 			_speak(c, "honked")
 	if Spite.flees(c):
 		if c.spite._chased:

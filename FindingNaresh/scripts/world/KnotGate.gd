@@ -216,7 +216,7 @@ func _horn() -> void:
 	if van == null or van.attack == null or van.attack.last_honk_ms == _horn_ms:
 		return
 	var ms := van.attack.last_honk_ms
-	var fresh := Time.get_ticks_msec() - ms < 500 and ms - _horn_ms > 900
+	var fresh := GameClock.ms() - ms < 500 and ms - _horn_ms > 900
 	_horn_ms = ms
 	if fresh and van.global_position.distance_to(gate()) < SEEN and hatch().knot and hatch().strayed and hatch().order == NONE and quiet():
 		if int(_times.get("1 horn", 0)) == 1 and int(_times.get("2 horn", 0)) == 0:

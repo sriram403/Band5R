@@ -913,7 +913,7 @@ func _horn() -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van.attack == null or van.attack.last_honk_ms == _horn_ms:
 		return
-	var first := _horn_ms < 0 and Time.get_ticks_msec() - van.attack.last_honk_ms > 500
+	var first := _horn_ms < 0 and GameClock.ms() - van.attack.last_honk_ms > 500
 	_horn_ms = van.attack.last_honk_ms
 	if first:
 		return
