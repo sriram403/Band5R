@@ -105,6 +105,8 @@ func _line() -> void:
 			var z := float(FROM + i)
 			if z > q - LIP + 0.5 and z < q + LAND:
 				_top[i] = NAN
+			elif z >= q + LAND and z < q + LAND + 9.0:
+				_top[i] = lerpf(g[i] + 0.08, _top[i], (z - q - LAND) / 9.0)
 
 
 ## The slide's own height there, or the land's where it is not.
@@ -165,6 +167,8 @@ func _piece(a: int, b: int, mat: Material) -> void:
 			var x := _mid[k] + u
 			var land := Landscape.ground(x, z)
 			var y := land - 0.5
+			if i < a and a > 0 and not edge:
+				y = land - 0.04              # below a road it begins flush: the tub comes down just there
 			if not edge and not end:
 				y = maxf(land + 0.08, _top[k] + float(BANK[c - 1]))
 			vs.append(Vector3(x, y, z))
