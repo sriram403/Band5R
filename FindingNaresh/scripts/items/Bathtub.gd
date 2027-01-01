@@ -114,6 +114,7 @@ func _crash(lost: float, was: Vector3) -> void:
 	if was.y < -4.0 and _on_the_run():
 		# it came down hard out of the air: that is a bounce, it keeps its way
 		linear_velocity = Vector3(was.x * 0.92, 2.2, was.z * 0.92)
+		angular_velocity = Vector3.UP * angular_velocity.y * 0.3      # and flat: the knock in front tipped it right over
 		_was = linear_velocity
 		_late.clear()
 		bounces += 1

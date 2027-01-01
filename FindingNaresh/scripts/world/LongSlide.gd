@@ -215,8 +215,10 @@ func _things() -> void:
 	for s: Sledge in [tub, sledge]:
 		add_child(s)
 		var at := middle(FROM + 3.5 if s == tub else FROM + 2.5) + Vector3(0.0 if s == tub else 3.1, 0, 0)
-		at.y = LongSlide.ground(at.x, at.z) + 0.06
-		s.home = Transform3D(Basis(Vector3.UP, PI + (0.0 if s == tub else 0.5)), at)
+		at.y = LongSlide.ground(at.x, at.z) + 0.14
+		# lying on the slope, not level in it: with a corner in the snow it fell right through
+		var n := Vector3(0, 2.0, LongSlide.ground(at.x, at.z - 1.0) - LongSlide.ground(at.x, at.z + 1.0)).normalized()
+		s.home = Transform3D(Basis.looking_at((Basis(Vector3.UP, PI + (0.0 if s == tub else 0.5)) * Vector3.FORWARD).slide(n), n), at)
 		s.transform = s.home
 		s.freeze = true
 		s.van_roof.connect(_on_van)

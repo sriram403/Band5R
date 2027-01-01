@@ -2753,7 +2753,7 @@ func turn_up_p2_drive(up: Dictionary) -> float:
 	log_line("before P2's drive: let the oncoming ones by for %.1f s" % await road_clear(30.0, 45.0))
 	if c.parking_brake:
 		c.set_parking_brake(false)
-	return to_turn + await drive_until(path, path.point_count() - 4, func():
+	return to_turn + await drive_until(path, path.point_count() - 1, func():
 		return c.global_position.distance_to(top) < 4.5, 120.0, 12.0, 0.0, 2)
 
 
