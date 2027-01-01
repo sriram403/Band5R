@@ -16278,6 +16278,16 @@ func _out_of_drive() -> void:
 	var b := boot.world.find_child("KnotBarrier_drive", true, false) as KnotBarrier
 	if b == null:
 		return
+	# looks up and down the road first: without it 1 drive in 3 ended in the side of a car passing the gate (old and new alike)
+	var gate := b._at(KnotBarrier.GATE, 0.0)
+	var looked := 0.0
+	while looked < 30.0 and TrafficCar._all.any(func(k: TrafficCar) -> bool:
+			var d := Vector2(gate.x - k._pos.x, gate.z - k._pos.z)
+			return k.active and k.visible and k.speed > 0.2 and d.length() < 30.0 \
+				and (d.length() < 9.0 or d.dot(Vector2(k._heading.x, k._heading.z)) > 0.0)):
+		await wait(0.2)
+		looked += 0.2
+	log_line("before the gate: let the passing ones by for %.1f s" % looked)
 	c.set_parking_brake(false)
 	var t := 0.0
 	# straight at the gate, then round to the left lane as soon as the nose is past the posts: the snow lies opposite

@@ -1,3 +1,9 @@
+## 2027-01-01, nine minutes that were eleven
+- Assumed: the opening takes 9.4 minutes, the check has passed for days. Reality: it was timed by the PC's clock while the game ran 1.28 times too fast; true: 11.
+  Habit: a length of play is counted in the game's time only.
+- Assumed: most of a test is the test. Reality: of 48 s, 36 were starting up, compiling and building the world. Habit: split the time before making anything faster.
+- Assumed: three reds after my change are mine, then "just dice". Reality: both guesses were made before running the old version beside it. Habit: old and new, same test, same minutes, three rounds each.
+
 ## 2027-01-01, the ground that was not there
 - Assumed: P2 sticks on a slope, so make the slope gentler. Reality: same spot, same height after the change; the run used ground saved on disk from before.
   Habit: when a change to the ground changes nothing, look for "disk cache (used)" in the log first; a new class the ground reads goes into `GROUND_SCRIPTS` in the same edit.

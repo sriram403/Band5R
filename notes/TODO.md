@@ -14,10 +14,13 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
    Bessi (photo, roses, shutter, boat), the village, the salt pans, the estuary bridge, the tunnel, the mast, home.
 
 ## Waiting for the user
+- The opening is 11 minutes at the game's own time, the limit was 10 (`opening_full`): A) keep the length, limit 12 B) shorten it.
 - Unreal Engine 5: a talk, nothing built before it.
 - The real racing wheel: set up and driven by them.
 
 ## Known faults, parked
+- The second jam with the Orchard does not come: it waits until nobody sees its place, and some of it stays in view (`r5_whole:R5_WITH=orchard`, 0 of 5, older than the faster tests).
+- Idea, not measured: the made-up noises (engine, wind) worked out once and stored; they cost more than half of a tick in a profile.
 - Thrown things do not fall into the gap between the front seats (opened and taken out again on 2027-01-01, commit f86d4701: a player must not fit in).
 - A more important speech bubble does not cut in (`t1_bubble`); the arrogant driver does not cut in, honk, bump (`l8_consequence`); a full radiator still takes water (`l12_van`); a truck driver's head 0.17 rad off (`l8_looks`); third gear at half gas (`wheel_clutch`); `l14_nails`: "no two vehicles overlap".
 - `l10_bump`, `l7_bin`: not looked at.

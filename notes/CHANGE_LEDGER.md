@@ -1,5 +1,22 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Tests faster, 2027-01-01 evening (branch faster2, built on mountain 7f13906b)
+- The user: "90 % faster, everywhere". Ideas: Claude, GPT, Gemini; built by Claude.
+- One started game runs many tests, each in a world from nothing (`dev/TestQueue.gd`); one game stays ready for the next call; the ground is shared by all
+  copies; no made-up noise and no far joining where nothing is drawn; compile check once per state; the longest two tests in parts. How: notes/TESTING_METHOD.md.
+- In the game itself: eight scripts count on `GameClock.ms()` instead of the PC's clock (HitStop, HornReply, KnotGate, KnotPuzzle, RoadTalk, Spite, TrafficCar,
+  VanAttack and a test); `Route.nearest` and `Landscape.mound_raise` find the same answer sooner; `Roses` shows itself only when it changed. Play at normal speed is the same.
+- Expectation changed: `opening_full` reckons its length by the game's time. By the PC's clock the 11 minutes read as 9.4, as the test runs 1.1 to 1.3 times too fast.
+  The check is NOT loosened, so it is red: the user decides (shorter way, or a longer limit).
+- The driver of `opening_full` looks up and down the road before P1's gate. Before: old 1 of 3 through, new 1 of 3 through, side by side, both hit by a passing car.
+- Times on this PC, nothing else running: one small test (`l14_van`) 37 s before; now 22 s after an edit in the game, 6 s when only the test changed or nothing did.
+  The old list: about 19 min before (86 entries, from the saved times); now 16.5 min with the retries of the reds, the first pass alone about 10 to 12. 8 at once: no gain.
+- Old list, three whole runs: 83 of 86, 91 of 94, 91 of 94 (the last with the driver that looks). Red every time: `l8_looks`, `r5_whole`, `opening_full` (length). Chance, passed
+  the second time: `m1_tub`, `audio` (only with 8 at once). `opening_full` once more "up onto P2's drive": old version too. `m1_jump` STORY1 ended by itself once in the first build, then 4 of 4; cause unknown.
+- Red on the version before too: `l8_looks`; `r5_whole` with the orchard among the two (old 0 of 3, new 0 of 2).
+- Could break: a test that leans on something the one before left behind (that is why a failure is tried in a game of its own), anything timed on `GameClock` in the pause menu.
+- Frame rate, `lag`, 2560x1440, right after each other on this PC (Ryzen 5600G, RTX 3060): old 56.1 fps, new 57.7, the same. Not tested: two people on pads, online.
+
 ## The user's list after the mountain, joined, 2027-01-01 (branch mountain, copy join19)
 - Joined: P2's house and wood, skip-to moments and the Try list (t-jump), leak, jack and bubbles (t-van), nails and the gap between the seats (t-red), hills (t-hill), three gym toys. Details: the entries below. Built by Claude (Opus 5.6, medium) only, at the user's word.
 - Expectations changed: `opening_full` may drive 240 s to the nails (was 150: behind a slow car the time ran out as the truck came); `t1_bubble`: a bubble keeps its size per phrase, no longer per whole sentence, because a sentence is now shown a few words at a time (the user: smaller, the road stays visible).

@@ -21,7 +21,7 @@ import ctypes, hashlib, json, math, msvcrt, os, re, shutil, subprocess, sys, thr
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-PLACES = 6                     # Ryzen 5600G: six cores; one more for a run of one or two tests, or a long list never lets it in
+PLACES = 6                     # Ryzen 5600G: six cores (8 tried 2027-01-01: each test slower, no sooner done, two chance reds); one more for a run of one or two tests, or a long list never lets it in
 COMMON = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                              capture_output=True, text=True).stdout.strip()).parent / "appdata" / "slots"
 SETUP = json.loads((HERE / "tools" / "tests.json").read_text())
