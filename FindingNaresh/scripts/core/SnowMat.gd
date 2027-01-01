@@ -44,6 +44,7 @@ void fragment() {
 	vec3 c = albedo.rgb;
 	if (use_vcol) {
 		c *= COLOR.rgb;
+		if (vcol_mask) { c = mix(c, vec3(0.70, 0.73, 0.79), smoothstep(0.80, 1.0, min(COLOR.r, min(COLOR.g, COLOR.b)))); }      // painted white: snow that always lies there (P2s mountain)
 	}
 	float s = 0.0;
 	if (snow_cover > 0.001) {
