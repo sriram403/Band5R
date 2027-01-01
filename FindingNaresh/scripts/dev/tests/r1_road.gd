@@ -41,15 +41,19 @@ func _shape() -> void:
 	var old := Route.new(PackedVector2Array(b.HOME_LANE), false, func(_x: float, _z: float) -> float: return 0.0, NAN, NAN, 0)
 	var off := 0.0
 	for i in b.HOME_KEPT + 1:
-		off = maxf(off, Vector2(old.point(i).x - lane.point(i).x, old.point(i).z - lane.point(i).z).length())
-	var truck := lane.point(656).distance_to(Vector3(old.point(656).x, lane.point(656).y, old.point(656).z)) \
-		+ lane.point(764).distance_to(Vector3(old.point(764).x, lane.point(764).y, old.point(764).z))
+		if i > Mountain.LEAVES and i < Mountain.JOINS:
+			continue                     # the mountain lies in between since 2027-01-01 (m1_mountain)
+		var n := i if i <= Mountain.LEAVES else i + Mountain.SHIFT
+		off = maxf(off, Vector2(old.point(i).x - lane.point(n).x, old.point(i).z - lane.point(n).z).length())
+	var s := Mountain.SHIFT
+	var truck := lane.point(656 + s).distance_to(Vector3(old.point(656).x, lane.point(656 + s).y, old.point(656).z)) \
+		+ lane.point(764 + s).distance_to(Vector3(old.point(764).x, lane.point(764 + s).y, old.point(764).z))
 	pt.check(off < 0.25 and truck < 0.01, "the lane up to sample %d lies where it was (at most %.2f m off, at the truck's tracks %.3f)" % [b.HOME_KEPT, off, truck])
 	var worst := [0.0, 0.0]
 	var tight := [INF, INF]
 	var step := 0.0
 	for i in range(8, lane.point_count() - 9):
-		var part := 0 if i <= b.HOME_KEPT else 1
+		var part := 0 if i <= b.HOME_KEPT + s else 1
 		worst[part] = maxf(worst[part], absf(lane.point(i + 5).y - lane.point(i).y) / 10.0)
 		var turn := absf(Vector2(lane.forward(i - 4).x, lane.forward(i - 4).z).angle_to(Vector2(lane.forward(i + 4).x, lane.forward(i + 4).z)))
 		tight[part] = minf(tight[part], 16.0 / maxf(turn, 0.0001))
@@ -164,7 +168,7 @@ func _drive() -> void:
 	var van := pt.camper()
 	var worst := 0.0
 	var turned := 0.0
-	for i in range(b.HOME_KEPT - 6, lane.point_count() - 40, 30):      # short of the boom
+	for i in range(b.HOME_KEPT + Mountain.SHIFT - 6, lane.point_count() - 40, 30):      # short of the boom
 		_van_at(i)
 		van.linear_velocity = lane.forward(i) * 9.0
 		van.angular_velocity = Vector3.ZERO

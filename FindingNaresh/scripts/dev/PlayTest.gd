@@ -2729,9 +2729,11 @@ func p2_drive_path() -> Dictionary:
 	for k in 12:
 		var s := float(k + 1) / 12.0
 		pts.append(arc_in.lerp(bottom, s).lerp(bottom.lerp(arc_out, s), s))
-	for k in 12:
-		pts.append(arc_out.lerp(top, float(k + 1) / 12.0))
-	return {"path": Route.from_points(pts, false), "bottom": bottom, "top": top, "turn_i": turn_i, "arc_in_i": arc_in_i}
+	var bend_k := pts.size()
+	var ups := maxi(12, int(arc_out.distance_to(top) / 2.5))      # the drive is 115 m long since the mountain
+	for k in ups:
+		pts.append(arc_out.lerp(top, float(k + 1) / ups))
+	return {"before": bend_k - 15, "path": Route.from_points(pts, false), "bottom": bottom, "top": top, "turn_i": turn_i, "arc_in_i": arc_in_i}
 
 
 ## As a person: looks before pulling out, and lets the oncoming ones by before turning across their lane (2026-12-30: in
@@ -2741,9 +2743,9 @@ func turn_up_p2_drive(up: Dictionary) -> float:
 	var path: Route = up["path"]
 	var top: Vector3 = up["top"]
 	var to_turn := 0.0
-	if path.point_count() > 28:
+	if int(up["before"]) > 1:
 		await road_clear(25.0)
-		to_turn = await drive_until(path, path.point_count() - 27, func(): return false, 120.0, 12.0, 0.0, 2)
+		to_turn = await drive_until(path, int(up["before"]), func(): return false, 120.0, 12.0, 0.0, 2)
 	else:
 		# there already: waits as it stands, foot on the brake. "Driving" the last 2 m behind the oncoming one it crept and
 		# straightened its nose, nobody could see any more that it turns, and they squeezed by on that side (2026-12-31)
