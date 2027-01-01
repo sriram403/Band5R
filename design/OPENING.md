@@ -6,7 +6,7 @@ opening decisions (`DESIGN.md` section 8).
 
 ## Goal
 
-Two friends, two homes, 1.3 km apart. In 5-10 minutes each player learns their half
+Two friends, two homes, 1.3 km apart. In 5-12 minutes (the user, 2027-01-01) each player learns their half
 of the game **alone and at the same time**, then they meet, load up and set off.
 Nothing is explained in a menu: every lesson is a small need the world creates
 ("this happened, which caused that").

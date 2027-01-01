@@ -7,7 +7,7 @@
 - In the game itself: eight scripts count on `GameClock.ms()` instead of the PC's clock (HitStop, HornReply, KnotGate, KnotPuzzle, RoadTalk, Spite, TrafficCar,
   VanAttack and a test); `Route.nearest` and `Landscape.mound_raise` find the same answer sooner; `Roses` shows itself only when it changed. Play at normal speed is the same.
 - Expectation changed: `opening_full` reckons its length by the game's time. By the PC's clock the 11 minutes read as 9.4, as the test runs 1.1 to 1.3 times too fast.
-  The check is NOT loosened, so it is red: the user decides (shorter way, or a longer limit).
+  The user, 2027-01-01: 11 minutes is fine. The limit is 12 minutes now (was 10).
 - The driver of `opening_full` looks up and down the road before P1's gate. Before: old 1 of 3 through, new 1 of 3 through, side by side, both hit by a passing car.
 - Times on this PC, nothing else running: one small test (`l14_van`) 37 s before; now 22 s after an edit in the game, 6 s when only the test changed or nothing did.
   The old list: about 19 min before (86 entries, from the saved times); now 16.5 min with the retries of the reds, the first pass alone about 10 to 12. 8 at once: no gain.

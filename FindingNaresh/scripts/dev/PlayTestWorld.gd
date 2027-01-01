@@ -16668,7 +16668,7 @@ func t_opening_full() -> void:
 	log_line("OPENING timing: P2 %.0f s of house jobs before the van comes (%.0f m walked)" % [p2_ready, _walk_m[1]])
 	log_line("OPENING timing: loading and boarding %.0f s; whole opening about %.1f min (script, no hesitation; the test ran %.0f s)" % [
 		after_s, total / 60.0, el_ms(t_start) / 1000.0])
-	check(total < 600.0, "the scripted opening stays inside the 10-minute ceiling")
+	check(total < 720.0, "the scripted opening stays inside the 12-minute ceiling")      # the user, 2027-01-01: 11 minutes is fine
 
 
 ## Door and rear-view mirrors; the nav screen swung over to the passenger.
