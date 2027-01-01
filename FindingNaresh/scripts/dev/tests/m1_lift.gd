@@ -11,9 +11,9 @@ func _aim_area(pt, p, nm: String, from: Node) -> void:
 	await pt.look_at_point(p, (from.find_child(nm, true, false) as Node3D).global_position)
 
 
-func _into(pt, p, k: int, x := 0.0) -> void:
+func _into(pt, p, k: int, x := 0.0, z := -0.1) -> void:
 	var b := l.baskets[k]
-	await pt.place_player(p, b.global_transform * Vector3(x, 0.05, 0.2), b.global_rotation.y)
+	await pt.place_player(p, b.global_transform * Vector3(x, 0.05, z), b.global_rotation.y)
 
 
 ## Until the lift stands; what its baskets clear on the way.
@@ -88,8 +88,8 @@ func _down_with_chest(pt, p: PlayerRig, q: PlayerRig, top: Node3D, draw: bool) -
 	await pt.wait(1.5)
 	pt.check(l._loads.has(l.chest), "the chest stands in the basket (%.1f m from its middle)" % l.chest.global_position.distance_to(mid))
 	# down with both and the chest: the cord
-	await _into(pt, q, 0, -0.5)
-	await _into(pt, p, 0, 0.2)
+	await _into(pt, q, 0, 0.35, 0.95)
+	await _into(pt, p, 0, 0.3)
 	await _aim_area(pt, p, "CordZone", l.baskets[0])
 	await pt.wait(0.2)
 	pt.log_line("prompt at the cord: " + p.prompt_text)
@@ -179,5 +179,7 @@ func _pictures(pt, p, q) -> void:
 		p.yaw = l.baskets[0].global_rotation.y
 		await pt.look_at_point(q, l.baskets[0].global_position)
 		await pt.shot("m1l_ride%d" % int(m))
+	var seat: Node3D = pt.camper().seat_nodes["driver"]
+	await pt.obs_shot("m1l_van", seat.global_position + Vector3.UP * 0.62 - pt.camper().global_basis.z * 0.35, l.baskets[0].global_position + Vector3.UP * 1.5)
 	await pt.obs_shot("m1l_side", pt.camper().global_position + Vector3(32, 7, 12), l.baskets[0].global_position)
-	await _into(pt, q, 0, -0.5)
+	await _into(pt, q, 0, 0.35, 0.95)

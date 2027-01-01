@@ -40,7 +40,7 @@ var _wheels: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _loads := {}                   ## Carryable -> [basket, place in it]
 var _still := {}                   ## Carryable -> s it has lain in there
-var _off := {}                     ## PlayerRig -> height they left a basket at
+var _off := {}                     ## PlayerRig -> [height they left a basket at, s since]
 var _seen := {}                    ## TrafficCar -> s since it was flown over
 var _told := {}
 var _snow: SnowAnswers
@@ -547,9 +547,9 @@ func _carry(k: int, was: Vector3, to: Vector3, dt: float) -> void:
 			riders.erase(p)
 			p.platform_floor_layers = p.get_meta("lift_floors")
 			_swing_v[k] -= 0.15
-			if p.seat == null and not p.is_on_floor():
+			if p.seat == null:
 				p.nudge(by / dt * 0.8)
-				_off[p] = p.global_position.y
+				_off[p] = [p.global_position.y, 0.0]
 		if riders.get(p) == b:
 			p.global_position += by
 	_goods(b, by, dt)
@@ -569,6 +569,8 @@ func _goods(b: Node3D, by: Vector3, dt: float) -> void:
 				_still.erase(it)
 			else:
 				it.global_position += by
+				if it is NareshChest:
+					_aside(b, it, by, dt)
 			continue
 		if not it.holders.is_empty() or it.freeze or it.stowed_in != null or not _inside(b, it.global_position, -0.05):
 			_still.erase(it)
@@ -580,13 +582,29 @@ func _goods(b: Node3D, by: Vector3, dt: float) -> void:
 			_loads[it] = [b, 0]
 
 
+## The chest in the middle left no way past it: it slides along the floor to the side, lengthwise.
+func _aside(b: Node3D, it: Node3D, by: Vector3, dt: float) -> void:
+	var frame := Transform3D(b.global_basis, b.global_position + by)
+	var l := frame.affine_inverse() * it.global_transform
+	if absf(l.origin.x + 0.55) < 0.005:
+		return
+	l.origin.x = move_toward(l.origin.x, -0.55, dt * 1.1)
+	l.origin.z = move_toward(l.origin.z, clampf(l.origin.z, -0.85, 0.85), dt * 1.1)
+	l.basis = Basis(l.basis.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, PI * 0.5), clampf(dt * 7.0, 0.0, 1.0)))
+	if absf(l.origin.x + 0.55) < 0.005:
+		l.basis = Basis(Vector3.UP, PI * 0.5)
+		Sfx.play3d("hit_wood_heavy", it.global_position, -4.0, 0.08, 0.8)
+	it.global_transform = frame * l
+
+
 ## Off on the way down: soft, deep snow, and your shape in it for good.
 func _landed() -> void:
 	for p: PlayerRig in _off.keys():
+		_off[p][1] += get_physics_process_delta_time()
 		if p.seat != null or riders.has(p):
 			_off.erase(p)
-		elif p.is_on_floor():
-			var fell: float = _off[p] - p.global_position.y
+		elif p.is_on_floor() and _off[p][1] > 0.2:
+			var fell: float = _off[p][0] - p.global_position.y
 			_off.erase(p)
 			if fell > 1.4 and absf(p.global_position.y - Landscape.ground(p.global_position.x, p.global_position.z)) < 0.5:
 				jumped += 1
