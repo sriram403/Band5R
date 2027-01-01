@@ -14,7 +14,7 @@ const SCALE := [0, 2, 4, 7, 9]    ## semitones: no speed sounds wrong
 const KMH_FROM := 10.0
 const KMH_NOTE := 5.0             ## km/h from one note to the next
 const COASTER := Vector3(0.68, 1.606, -2.43)
-const FLASK := Vector3(1.0, 1.60, -2.60)
+const FLASK := Vector3(0.82, 1.60, -2.61)      # at 1.0 it stood before the driver's right mirror
 const ASKS: Array[String] = ["Are we there yet?", "Are we there yet?!", "How about now?", "And now?", "My bum's asleep.",
 	"Are we there now, though?", "I need to pee.", "You said we were nearly there.", "Aaaare weeee theeeere yeeeet?", "I'm not going to stop, you know."]
 const ANSWERS: Array[String] = ["Nope.", "Five minutes.", "Ask me again and you're walking.", "Yes. Get out.", "We passed it an hour ago.",

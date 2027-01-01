@@ -49,6 +49,8 @@ func _collect() -> void:
 	var inv := c._body_root.global_transform.affine_inverse()
 	for n in c.find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
+		if m is MistPane and (m as MistPane).mist <= 0.35:      # breath on the glass (2027-01-01): a thin veil, the heater clears it
+			continue
 		if m.mesh == null or not m.is_visible_in_tree() or m in c.mirrors.glasses or (p.cam.cull_mask & m.layers) == 0 or String(c.get_path_to(m)).contains("Wipers"):
 			continue
 		var xf := inv * m.global_transform

@@ -3714,28 +3714,28 @@ func t_roadworks() -> void:
 	var flags: Dictionary = boot.story.flags
 	flags.erase("opening_puncture_armed")
 	flags.erase("opening_puncture_done")
-	var f: Vector3 = lane.forward(520)
+	var f: Vector3 = lane.forward(Roadworks.AT)
 	var basis := Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP)
 	c.parking_brake = true
 	c.linear_velocity = Vector3.ZERO
 	c.angular_velocity = Vector3.ZERO
-	c.global_transform = Transform3D(basis, lane.point(520) + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(basis, lane.point(Roadworks.AT) + Vector3.UP * 0.8)
 	c.snap_visuals()
 	await physics_frames(8)
 	check(not c.tyre_flat, "unarmed roadworks leave an older route run alone")
 	# what the driver sees coming up to the spill
-	c.global_transform = Transform3D(basis, lane.point(505) + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(basis, lane.point(Roadworks.AT - 15) + Vector3.UP * 0.8)
 	c.snap_visuals()
 	await seat_p1_driver()
 	await wait(0.6)
 	await shot("roadworks_approach")
 	p1().force_exit = true
 	await physics_frames(3)
-	c.global_transform = Transform3D(basis, lane.point(510) + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(basis, lane.point(Roadworks.AT - 10) + Vector3.UP * 0.8)
 	c.snap_visuals()
 	await physics_frames(8)
 	flags["opening_puncture_armed"] = true
-	c.global_transform = Transform3D(basis, lane.point(520) + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(basis, lane.point(Roadworks.AT) + Vector3.UP * 0.8)
 	c.snap_visuals()
 	await physics_frames(8)
 	check(c.tyre_flat and flags.has("opening_puncture_done"),
@@ -3746,10 +3746,10 @@ func t_roadworks() -> void:
 	c.tyre_flat = false
 	c.refresh_tyre_visuals()
 	boot.story.opening_mode = true
-	c.global_transform = Transform3D(basis, lane.point(505) + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(basis, lane.point(Roadworks.AT - 15) + Vector3.UP * 0.8)
 	c.snap_visuals()
 	await physics_frames(8)
-	c.global_transform = Transform3D(basis, lane.point(520) + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(basis, lane.point(Roadworks.AT) + Vector3.UP * 0.8)
 	c.snap_visuals()
 	await physics_frames(8)
 	boot.story.opening_mode = false
