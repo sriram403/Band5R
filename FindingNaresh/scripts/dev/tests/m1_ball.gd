@@ -168,7 +168,7 @@ func _rolled_up() -> void:
 		await pt.physics_frames(2)
 		white = maxf(white, p.whiteout)
 		clear = minf(clear, p.whiteout)
-		if k in [10, 16, 22, 28] and is_instance_valid(b):
+		if k in [10, 13, 16, 19, 22, 25] and is_instance_valid(b):
 			await pt.look_at_point(pt.p1(), b.global_position)
 			await pt.shot("m1_ball_inside_%d" % k)
 	pt.check(white > 0.8 and clear < 0.1, "he sees sky and snow in turn (%.2f to %.2f)" % [clear, white])

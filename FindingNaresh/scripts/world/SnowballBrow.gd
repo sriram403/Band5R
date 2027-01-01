@@ -174,7 +174,7 @@ func _van(van: Camper, b: GiantSnowball, at: Vector3, go: Vector3) -> void:
 			for a: float in [0.07, -0.05, 0.03, 0.0]:
 				tw.tween_property(p, "cam_roll", a * k, 0.11)
 			if p.seat_role == "driver":
-				p.think("I can't see a thing! The wipers!", 3.5, "wipers", func() -> bool: return VanSnow.of(van).left() > 0.4)
+				p.think("I can't see a thing! The wipers!", 3.5, p.dev.glyph("wipers"), func() -> bool: return VanSnow.of(van).left() > 0.4)
 
 
 func _car(c: TrafficCar, b: GiantSnowball, go: Vector3) -> void:
