@@ -118,14 +118,14 @@ func _ground() -> void:
 
 
 func _pine(at: Vector3) -> void:
-	var trunk := Build.solid_cyl(0.28,7,timber,at+Vector3.UP*3.5)
+	var trunk := Build.solid_cyl(0.28,9,timber,at+Vector3.UP*4.5)
 	yard.add_child(trunk)
 	_support(trunk,at)
 	for i in 3:
 		var r := 1.55-i*0.38
-		yard.add_child(Build.cyl(r,0.66,iron,at+Vector3.UP*(5.6+i*0.83)))
-		yard.add_child(Build.cyl(r+0.03,0.22,white,at+Vector3.UP*(6+i*0.83)))
-	yard.add_child(Build.solid_box(Vector3(2.9,0.18,1.7),timber,at+Vector3(0,4.41,0.65)))
+		yard.add_child(Build.cyl(r,0.66,iron,at+Vector3.UP*(7.6+i*0.83)))
+		yard.add_child(Build.cyl(r+0.03,0.22,white,at+Vector3.UP*(8+i*0.83)))
+	yard.add_child(Build.solid_cyl(1.25,0.18,timber,at+Vector3.UP*4.41))
 	var bough := Node3D.new()
 	bough.position = at+Vector3.UP*3.3
 	yard.add_child(bough)
@@ -186,7 +186,8 @@ func grab(p) -> void:
 	if leaning:
 		side = -1
 		leaning = false
-		axis = climb.basis.z
+		lift = 0.97 # comes off nearly upright, then sinks away from the wall
+		axis = climb.basis.z*sqrt(1-lift*lift)+Vector3.UP*lift
 		centre = climb.position + axis*HALF
 	super.grab(p)
 	freeze = true
@@ -223,21 +224,21 @@ func _prop(p: PlayerRig, at: Vector3) -> void:
 		var hit := yard.to_local(p.ray.get_collision_point())
 		outward = yard.global_basis.inverse()*p.ray.get_collision_normal()
 		outward.y = 0
-		top = Vector3(hit.x,0,hit.z)
+		top = Vector3(hit.x,0,hit.z)+outward.normalized()*0.2
 	else:
-		top += outward.normalized()*0.35
+		top += outward.normalized()*1.42 # just clear of the round floor
 	if outward.length() < 0.5:
 		return
 	outward = outward.normalized()
 	for h in holders.duplicate():
 		h.drop_held()
 	leaning = true
-	climb.height = 4.5
+	climb.height = 4.7 # the rails stand out above the floor, to get back on
 	climb.run = sqrt(4*HALF*HALF-climb.height*climb.height)
 	climb.position = top + outward*climb.run
 	climb.basis = Basis.looking_at(-outward,Vector3.UP)
 	climb.exit_bottom = Vector3(0,0,1)
-	climb.exit_top = Vector3(0,4.53,-climb.run-0.6) if at == SHED else Vector3(0,4.53,0.52-climb.run)
+	climb.exit_top = Vector3(0,4.53,-climb.run-(0.85 if at == SHED else 0.55))
 	axis = (Vector3.UP*climb.height-outward*climb.run)/(HALF*2)
 	centre = climb.position + axis*HALF
 	_pose()
@@ -274,7 +275,7 @@ func _physics_process(dt: float) -> void:
 		var end: int = grips[p]
 		var hand := _hand(p)
 		slope = (hand.y-REST)*end/(HALF*2)
-		mid = hand-flat*end*HALF*sqrt(1-slope*slope)
+		mid = hand-flat*end*HALF*sqrt(1-lift*lift)
 		mid.y = (hand.y+REST)*0.5
 	else:
 		mid.y = REST
@@ -372,7 +373,7 @@ func _shower(at: Vector3) -> void:
 			continue
 		var hat := Node3D.new()
 		p.add_child(hat)
-		hat.position = Vector3.UP*1.87
+		hat.position = Vector3.UP*1.66
 		hat.add_child(Build.box(Vector3(0.56,0.17,0.53),white))
 		hat.add_child(Build.box(Vector3(0.36,0.16,0.34),white,Vector3(0.06,0.13,0)))
 		caps[p] = hat
