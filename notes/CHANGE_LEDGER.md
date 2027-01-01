@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The mountain, first rough version, 2027-01-01 (branch mountain, copy join19, design/FUN.md)
+- The user's new direction: fun first, open roaming, light truck feel, silly time together; what is not fun goes out.
+- P2's house stands on a mountain: about 800 m of lane more, three legs up one side, over the top, down the other (`world/Mountain.gd`). Every lane sample after the mountain is shifted by `Mountain.SHIFT` (818).
+- Cave behind P2's house: the horn in it comes out of a hole beside P1's road, cars brake at it; the other way round too (`EchoCave`). Horn, whistle and engine come back from the mountain (`MountainEcho`).
+- Helpers' parts (Claude Opus 5.6, one each): the bathtub slide with jumps (`m-tub`), the cable lift with laundry and the first chest (`m-lift`), the giant snowball (`m-ball`), things to do beside the driver (`m-seat`), no spare wheel at the start, the winter wheel at P2's shed, hills in the gearbox (`m-wheel`).
+- Tests new: m1_mountain, m1_cave, m1_echo, m1_tub, m1_lift, m1_ball, m1_seat, m1_wheel, m1_hill.
+- Expectations changed: `PlayTest.p2_drive_path` and `r1_road` know the longer drive and the shifted lane; `opening_full` and `l15_gears`: no spare on the van, hills count.
+- Could break: everything placed by a lane sample after P2's house; roadworks, snow yard, traffic turnings; saves from before.
+- Not done: `tools/gen/layout_check.py` still holds the old lane tables.
+
 ## The bathtub and the long slide, first rough version, 2027-01-01 (branch m-tub)
 - `world/LongSlide.gd`: a strip of snow on a 1 m grid along Mountain.RUN, from a heap at the top to below the last road, with a 4.2 m jump over each of the three roads. Built by one line in LevelPlaces.
 - `items/Bathtub.gd` (a Sledge): brush over the side, second seat backwards, spins where the sledge throws you, bounces. The plain sledge lies beside it. Both go back to the top after 40 s unseen.

@@ -5,8 +5,9 @@ Only open work, one line each. Done = delete the line (the ledger keeps what was
 
 ## Next: the journey on from P2's house, in road order (the user, 2027-01-01: "let's start cooking the rest")
 What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "Left from List 17".
-1. **P2's part while P1 drives to them, the mountain first** (agreed 2027-01-01, design/OPENING_NEW.md, last section). In work in
-   its own thread. Built before: the sledge (gym only, not at the house), the first jam, snow in the hand.
+1. **The mountain, rough version built** (design/FUN.md): they play, we keep what is fun. Still to build from that sheet: finds in
+   the wood, the torch, the jam under the porch, the heavy chest into the van, truck manners on the road, trouble that follows Naresh.
+   Which 3 or 4 of today's puzzles stay: asked, waits for the user.
 2. The windmill: proposal ready since Dec 23 (notes/polish/03_puzzle_02_windmill.md). Waits for their pick.
 3. The coolant: a new co-op puzzle in place of the old one (design/COOLANT_NEW.md, pick: the water lift). Waits for their pick.
 4. Then the rest of the way in order, each one played, proposed, agreed, built: barn maze or lookout, the ghat, the watchtower,
