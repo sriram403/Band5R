@@ -15,6 +15,19 @@ agrees a change "for later". When one is built, tick it and say when.
       Check shared list editing, winch, crane, rescue, save and reconnect with
       both players. Preserve shared events and local observations.
 
+## Left from List 17, home to the nails (the user, 2027-01-01: for the final polishing stage)
+
+- [ ] Frame rate of List 17 against List 16: the driver sees wider now. Needs the whole PC for about 5 minutes.
+- [ ] Pulling away in third with the clutch slipped a lot stalls (`wheel_clutch`; two fixes failed: bare test map next).
+- [ ] Walking out the second way at the crossing, the car just misses the walker (`l14_crossing`).
+- [ ] Things bounce off the gap between the front seats and take up to 3 s to lie still.
+- [ ] Two far cars overlapped once, 500 m away. A car hit the standing van from behind once (older version).
+- [ ] The ground lies over the home road in 12 places (`l10_bump`); a thrown thing misses the bin and a tyre cannot be picked
+      out again (`l7_bin`). Both likely real.
+- [ ] The automatic test driver, not the game: turning up P2's drive without a blinker takes nearly all its time; it pulls out
+      of P1's gate without looking (1 of 4 whole drives); the nails with other cars 8 of 9, the van bumps a car at the start.
+- [ ] Sort the other failing older tests: `python tools/t.py doubtful`, each one: old test or real fault?
+
 ## Travelling with Naresh (user, 2026-12-12)
 
 - [ ] Revisit the whole trip with [Naresh's character notes](../design/NARESH.md),
