@@ -1188,6 +1188,10 @@ func _change_tyre(p: PlayerRig, looks: bool) -> void:
 	if p.held != null:
 		p.drop_held()
 	await wait(0.3)
+	for k in 20:                                 # it rolled in front of the jack while he cranked: first it lies still
+		if (t.brace as RigidBody3D).linear_velocity.length() < 0.05:
+			break
+		await wait(0.1)
 	await _at_tyre(p, "jack")
 	log_line("before letting it down: '%s', ray on %s, brace at %s" % [p.prompt_text, p.ray.get_collider(), c.to_local((t.brace as Node3D).global_position)])
 	if p.prompt_text.contains("brace"):          # it lies at the jack: a person takes it away first
@@ -1197,6 +1201,8 @@ func _change_tyre(p: PlayerRig, looks: bool) -> void:
 		await _at_tyre(p, "jack")
 		log_line("the brace is out of the way: '%s'" % p.prompt_text)
 	await hold_physics(KEY_E, 3.4)
+	if t.raised >= 0.05:
+		log_line("he stopped cranking: '%s', ray on %s, brace at %s" % [p.prompt_text, p.ray.get_collider(), c.to_local((t.brace as Node3D).global_position)])
 	check(t.raised < 0.05, "the van comes down (%.2f)" % t.raised)
 
 
