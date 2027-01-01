@@ -112,7 +112,8 @@ func _p2_home() -> void:
 	step.transform = Transform3D(h.basis, h.position + h.basis * Vector3(0, -0.11, 4.47))
 	world.add_child(step)
 	poi["p2_drive_mid"] = slab.position
-	EchoCave.build(self, Transform3D(Basis.IDENTITY, Vector3(Mountain.CAVE.x, _h(Mountain.CAVE.x, Mountain.CAVE.y - 4.0), Mountain.CAVE.y)))
+	MountainEcho.build(self)
+	EchoCave.build(self,Transform3D(Basis.IDENTITY, Vector3(Mountain.CAVE.x, _h(Mountain.CAVE.x, Mountain.CAVE.y - 4.0), Mountain.CAVE.y)))
 
 
 ## A few houses along the lane and the town fuel station.
