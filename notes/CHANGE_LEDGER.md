@@ -14,7 +14,17 @@
   a click while drawing counted as the shove. Only saving was tested of these (`save` 22).
 - After joining: the tub tipped over after the second jump and threw its rider (now it bounces flat); tub and sledge lay under their heap at the start.
 - `t.py --movie=<file.avi>` films a test.
-RESULTS
+- Results, joined: m1_mountain 7, m1_cave 6, m1_echo 3, m1_lift 19, m1_seat CAB 22 and ROAD 12, m1_wheel 81 (three parts), m1_tub ride 10 and again 4; l17_queue 4,
+  r4_story 21, save 22, l14_van 25, l15_gears 20. Old list: 43 of 49 the first time; l10_phone and l16_shell passed the second time; roadworks and l16_mirrors
+  repaired (the flask stood in the right mirror; the nails' place was a number in the test) and passed.
+- OPEN, red: opening_full 64 of 65 (12.0 min by its own sum, its ceiling is 10: the mountain and the fetched wheel; the user decides); l14_nails_busy 7 of 9
+  (at 50 km/h a car that is slow on the climb is in between, the truck passes, the next one does it; one drive of the old version at that speed was fine);
+  r5_whole (the orchard jam is not up yet: probably P2's house now sees its place, not proved); l8_looks (a truck driver's head 0.17 rad off, old version fine);
+  m1_ball (ten balls 1.04 ms a tick, limit 1); m1_hill (second gear dies on 9 %). l13_sledge is red on the old version too.
+- l16_headon TURN: cases 0 and 1 passed with the repaired driver, then stopped for the frame rate.
+- Expectation changed: l16_mirrors looks through breath on the side window (a veil of 35 % at most, the heater clears it).
+- Frame rate (this PC: Ryzen 5600G, RTX 3060, 2560x1440, the drive from P1's house, not the mountain): old 31 (busy PC) and 71 fps, new 57 and 67; median of the quiet pair 15.0 against 15.1 ms.
+- Not tested: two people on pads, online, sounds by ear, frame rate on the mountain, two in the tub, six of the second reader's seven repairs.
 
 ## The bathtub and the long slide, first rough version, 2027-01-01 (branch m-tub)
 - `world/LongSlide.gd`: a strip of snow on a 1 m grid along Mountain.RUN, from a heap at the top to below the last road, with a 4.2 m jump over each of the three roads. Built by one line in LevelPlaces.
