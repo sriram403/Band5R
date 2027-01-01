@@ -16,7 +16,7 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_shadow", "toy_ladder"]
 const WORKSHOP_SITE := Vector3(-40, 0, 0)
 const CRANE_SITE := Vector3(-40, 0, 0)
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
@@ -91,12 +91,19 @@ func build() -> Node3D:
 	world.add_to_group("world_root")
 	world.add_child(_environment())
 	world.add_child(_sun())
+	if gym == "toy_ladder":
+		return preload("res://scripts/world/toys/OldLadder.gd").gym(self)
 	world.add_child(Landscape.build_terrain())
 	var lift := 0.0
 	for r in network.roads:
 		world.add_child(Landscape.build_road(r, lift))
 		lift += 0.004
 	world.add_child(Landscape.build_river())
+	if gym == "toy_tow":
+		_world_edge()
+		_gym_spawns()
+		preload("res://scripts/world/toys/Tow.gd").gym_setup(self)
+		return world
 	_grid()
 	_slope_signs()
 	_gym_props()
@@ -141,6 +148,11 @@ func build() -> Node3D:
 		_storm_gym()
 	_world_edge()
 	_gym_spawns()
+	if gym == "toy_shadow":
+		var stage := Vector3(-65, 0, -45)
+		preload("res://scripts/world/toys/Shadow.gd").build(world, Transform3D(Basis(), stage))
+		player_spawns[0].origin = stage + Vector3(0, 0.2, -3.85)
+		player_spawns[1].origin = stage + Vector3(-0.85, 0.2, 0)
 	return world
 
 

@@ -1,5 +1,8 @@
 {
  "map": {
+  "m1_toy_tow": "toy_tow",
+  "m1_toy_shadow": "toy_shadow",
+  "m1_toy_ladder": "toy_ladder",
   "l13_sledge": "sledge",
   "m1_lift": "world",
   "l14_talk": "traffic_yard",
@@ -50,6 +53,9 @@
   "l14_nails_busy": 480
  },
  "old": [
+  "m1_toy_tow",
+  "m1_toy_shadow",
+  "m1_toy_ladder",
   "m1_echo",
   "m1_wood:M1=WALK",
   "m1_wood:M1=FLAT",
