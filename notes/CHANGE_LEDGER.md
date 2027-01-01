@@ -17,6 +17,8 @@
 - `m1_hill` changed: it stood in second and pressed W from idle, which `l15_gears` says must die. Now it revs in neutral, then second; from idle it must die once and hold.
 - Could break: pushing a dead van backwards with a gear in (harder now; neutral is free). Not tested.
 - Tests: m1_hill 21 (fails with `second_dumps`), l15_gears 20, l14_van 25.
+## Test sledge boarding with the prompted Y button (t-red, Jan 1)
+X pushes, Y boards and dismounts. The old test pressed X again and reached the snow heaps without a rider. Now checks the prompt and rider too. No game change. l13_sledge PART=two 7/7, bank 11/11.
 
 ## The mountain, first rough version, 2027-01-01 (branch mountain, copy join19, design/FUN.md)
 - The user's new direction: fun first, open roaming, light truck feel, silly time together; what is not fun goes out.
