@@ -1,5 +1,13 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The bathtub and the long slide, first rough version, 2027-01-01 (branch m-tub)
+- `world/LongSlide.gd`: a strip of snow on a 1 m grid along Mountain.RUN, from a heap at the top to below the last road, with a 4.2 m jump over each of the three roads. Built by one line in LevelPlaces.
+- `items/Bathtub.gd` (a Sledge): brush over the side, second seat backwards, spins where the sledge throws you, bounces. The plain sledge lies beside it. Both go back to the top after 40 s unseen.
+- On the van's roof: thud, the driver's thought, snow down the windscreen, the tub slides off over the glass. Drivers stop, honk, speak ("tub", "sledge") and tell the van later ("tub_told").
+- Found: the tub fell through its heap while the world was loading (now held until the snow is solid); "on the roof" also counted flying over it.
+- Could break: the sledge yard (Sledge, SnowSlider, SnowAnswers changed; `l13_sledge` not run), where wheels and sledges slide in the real world.
+- Test: `m1_tub`. Not tested: two in the tub, a driver telling the van later, the tow up, frame rate.
+
 ## After their play of List 17: the spare wheel, the mirror bars, the thoughts, 2026-12-31, 23.40
 - Spare wheel (their words: "only at certain angle it works"): 45 of 165 looks at it with the back door open gave no wheel. The tarp's winding handle has its place at the corner the door opens to, and came first. Looking at the wheel with something to do there, the wheel wins (`VanAttack._wheel_behind`, `Camper.wheel_job`). Its place now reaches through the door, so it can be taken from the inner side too.
 - Hanging one back: full hands look past a tool on the door, or its empty place, that has no word for what is held (`PlayerRig._nothing_for_held`).
