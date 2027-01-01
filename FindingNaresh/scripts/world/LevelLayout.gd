@@ -68,7 +68,7 @@ const WEST_ROAD := [NARESH_JN, Vector2(-1720, -700), Vector2(-1745, -420), Vecto
 	Vector2(-1640, 1380)]
 ## From West Road past the ending watchtower to P2's home (both ends snapped).
 const TOWER_ROAD := [Vector2(-1560, 800), Vector2(-1420, 870), Vector2(-1270, 980), Vector2(-1100, 1100),
-	Vector2(-900, 1270), Vector2(-770, 1470), Vector2(-700, 1620), Vector2(-672, 1690)]
+	Vector2(-900, 1270), Vector2(-780, 1470), Vector2(-722, 1620), Vector2(-706, 1692)]
 
 ## Road profiles: smoothed over this many metres, then held to a grade limit.
 const ROAD_SMOOTH_M := 150.0
