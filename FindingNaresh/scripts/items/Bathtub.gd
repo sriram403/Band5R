@@ -74,9 +74,9 @@ func _build() -> void:
 	_look.add_child(tin)
 	tin.add_child(Build.node(_rings([Vector3(0.02, 0.05, 0.14), Vector3(0.28, 0.72, 0.14), Vector3(0.40, 0.90, 0.30), Vector3(0.47, 1.0, 0.62), Vector3(0.53, 1.07, 0.66),
 		Vector3(0.52, 1.06, 0.69), Vector3(0.45, 0.99, 0.66), Vector3(0.38, 0.88, 0.30), Vector3(0.26, 0.70, 0.19), Vector3(0.02, 0.05, 0.19)]), white, Transform3D.IDENTITY, "Enamel"))
-	for x: float in [-0.30, 0.30]:
-		for z: float in [-0.62, 0.62]:
-			tin.add_child(Build.sphere(0.09, steel, Vector3(x, 0.09, z), Vector3(0.9, 1.0, 1.3), "Claw"))
+	for x: float in [-0.25, 0.25]:
+		for z: float in [-0.55, 0.55]:
+			tin.add_child(Build.sphere(0.11, steel, Vector3(x, 0.10, z), Vector3(0.9, 1.0, 1.3), "Claw"))
 	tin.add_child(Build.cyl(0.025, 0.24, steel, Vector3(0, 0.78, 1.02), Vector3.ZERO, 8, "Tap"))
 	tin.add_child(Build.cyl(0.022, 0.18, steel, Vector3(0, 0.89, 0.95), Vector3(80, 0, 0), 8, "Spout"))
 	for x: float in [-0.10, 0.10]:
@@ -114,7 +114,7 @@ func _crash(lost: float, was: Vector3) -> void:
 	var heap := false
 	for b: SnowBank in get_tree().get_nodes_in_group("snow_bank"):
 		heap = heap or b.global_position.distance_to(global_position) < 3.2
-	if heap or lost > THROWS:
+	if heap or (lost > THROWS and _roof_cd <= 0.0):      # on the van's roof and off it again he stays in
 		super(lost, was)
 		return
 	if _spin_t > SPIN_S - 0.5:

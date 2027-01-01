@@ -210,6 +210,7 @@ func _things() -> void:
 		at.y = LongSlide.ground(at.x, at.z) + 0.06
 		s.home = Transform3D(Basis(Vector3.UP, PI + (0.0 if s == tub else 0.5)), at)
 		s.transform = s.home
+		s.freeze = true
 		s.van_roof.connect(_on_van)
 	add_child(answers)
 	answers.open(tub, [])
@@ -237,6 +238,19 @@ func _physics_process(delta: float) -> void:
 		return
 	_t = 0.2
 	for s: Sledge in [tub, sledge]:
+		if s.freeze:                     # the world is still going up: it fell through the heap before that was solid
+			var h := s.home.origin
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(h + Vector3.UP * 2.0, h + Vector3.DOWN, 1))
+			if not hit.is_empty() and absf((hit["position"] as Vector3).y - h.y) < 0.3:
+				s.put(s.home)
+				s.freeze = false
+			continue
+		var at := s.global_position
+		if at.y < LongSlide.ground(at.x, at.z) - 0.5:
+			print("[slide] %s was under the snow at %s" % [s.name, at])
+			s.lifted_out += 1
+			s.global_position.y = LongSlide.ground(at.x, at.z) + 0.1
+			s.reset_physics_interpolation()
 		if s.riders != [null, null] and s.linear_velocity.length() > 4.0:
 			_cars_see(s)
 		_back_up(s, 0.2)

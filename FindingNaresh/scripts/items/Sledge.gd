@@ -516,6 +516,10 @@ func _against_van() -> void:
 		if _roof_cd <= 0.0:
 			_roof_cd = 4.0
 			van_roof.emit(van as Camper, clampf(-_was.y, 0.0, 9.0))
+			# the roof takes its way across; what is left goes forward, where the roof slopes
+			linear_velocity = (van as RigidBody3D).linear_velocity - van.global_basis.z * 5.0 + Vector3.UP * 1.2
+			_was = linear_velocity
+			_late.clear()
 		linear_velocity += -van.global_basis.z * 7.0 * get_physics_process_delta_time()
 	var nose := van.global_basis.inverse() * global_basis.z
 	var out := VAN + Vector2(absf(nose.x), absf(nose.z)) * 0.9 + Vector2.ONE * 0.2

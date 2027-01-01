@@ -136,7 +136,7 @@ func _roof() -> void:
 	await pt.van_to(Vector3(s.middle(z).x - 1.0, 0, z))
 	var van: Camper = pt.camper()
 	var roof := van.global_position.y + 2.7 - s.road_y[0]
-	for v: float in [16.0, 10.5, 9.0, 8.0]:
+	for v: float in [16.0, 11.5, 10.5, 9.0]:
 		hits[0] = 0
 		t.put(Transform3D(Basis(Vector3.UP, PI), s.middle(z - 16.0) + Vector3.UP * 0.1))
 		await _get_in()
@@ -193,11 +193,14 @@ func _cars() -> void:
 
 
 func _again() -> void:
-	await pt.place_player(p, s.middle(1800) + Vector3(60, 3, 30), 0.0)
-	await pt.place_player(pt.p2(), s.middle(1800) + Vector3(64, 3, 30), 0.0)
-	t.put(Transform3D(Basis(Vector3.UP, PI), s.middle(1700) + Vector3.UP * 0.1))
-	p.yaw = PI
-	pt.p2().yaw = PI
+	# both up by the house with their backs to the slide, the tub where a ride ends
+	for k in 2:
+		var at := Vector3(-228.0 + 3.0 * k, 0, 1556)
+		at.y = Landscape.ground(at.x, at.z) + 0.2
+		await pt.place_player(pt.boot.players[k], at, -PI * 0.5)
+	t.put(Transform3D(Basis(Vector3.UP, PI), s.middle(1843) + Vector3.UP * 0.1))
+	await pt.wait(5.0)
+	pt.check(t.global_position.z > 1835.0, "the tub lies below (z %.0f)" % t.global_position.z)
 	await pt.wait(LongSlide.BACK_S + 4.0)
 	pt.check(t.global_position.distance_to(t.home.origin) < 1.0, "left alone it lies at the top again")
 
