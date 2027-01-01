@@ -27,7 +27,8 @@ func _process(delta: float) -> void:
 	if get_child_count() == 0:
 		_copy(it)
 	_t += delta
-	scale = Vector3.ONE * (1.0 + 0.05 * sin(_t * 4.0))
+	if kind != "jack":
+		scale = Vector3.ONE * (1.0 + 0.05 * sin(_t * 4.0))
 
 
 ## The tool in the hands of somebody on foot at the van, its work done, its place empty.
@@ -49,6 +50,10 @@ func _copy(it: Carryable) -> void:
 	for n in it.find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
 		var at := it.global_transform.affine_inverse() * m.global_transform
+		# A jack taken from the ground may have its handle up. It hangs handle down.
+		if kind == "jack" and m.get_parent().name == "Crank":
+			var crank := m.get_parent() as Node3D
+			at = Transform3D(Basis(Vector3.RIGHT, PI), crank.position) * m.transform
 		for k in 2:
 			var g := MeshInstance3D.new()
 			g.mesh = m.mesh

@@ -19,7 +19,7 @@ const HIGH := 0.92             ## `raised` from which a wheel goes on or comes o
 const NUT_RING := SpareWheel.NUT_RING
 const NUT_OUT := 0.196         ## m from the wheel's centre to a tight nut
 const JACK_Z := -1.33          ## van frame: right behind the front wheel
-const JACK_TALL := 1.20         ## m the jack's spot reaches up: over the red jack point
+const JACK_TALL := 1.55         ## from the ground past the tip and shaft of the painted arrow
 const POINT_Y := 0.40          ## body frame: the underside of the jack point
 
 var c: Camper
@@ -497,7 +497,11 @@ func place_jack() -> void:
 
 
 func _put_spot() -> void:
-	_spot_at = _ground(c.global_transform * Vector3(jack_side * 1.0, 0.0, JACK_Z))
+	var contact := c._body_root.to_global(Vector3(jack_side * 0.98, POINT_Y, JACK_Z))
+	var up := c.global_basis.y.normalized()
+	_spot_at = contact - up * ((contact.y - _ground(contact).y) / up.y)
+	if Plant.on("jack_offset"):
+		_spot_at += c.global_basis.x * jack_side * 0.04
 	_van_at = c.global_position
 	_base_r = standing_radius()
 	_pose_spot()
@@ -893,7 +897,7 @@ func tick(delta: float, speed: float) -> void:
 	_pose_van()
 	if jack_placed():
 		_pose_spot()
-		var gap := (c._body_root.global_transform * Vector3(jack_side * 0.98, POINT_Y, JACK_Z)).y - _spot_at.y
+		var gap := _spot.to_local(c._body_root.to_global(Vector3(jack_side * 0.98, POINT_Y, JACK_Z))).y
 		jack.call("pose", gap - (0.0 if raised > 0.0 else 0.03), raised * TURNS * TAU)
 	_run_loose(delta, speed)
 	_scrape(delta, speed)
@@ -943,6 +947,9 @@ func _pose_van() -> void:
 	var lift := (CLEAR - _base_r + 0.04) * _shown()
 	c._body_root.position = Vector3(0, Camper.BODY_Y + lift * 0.35, 0)
 	c._body_root.rotation = Vector3(lift * 0.325 / Camper.WHEELBASE, 0, jack_side * lift * 0.325)
+	# Tilt about the saddle so the sill doesn't slide across the planted jack.
+	var pivot := Vector3(jack_side * 0.98, POINT_Y, JACK_Z)
+	c._body_root.position += (pivot - c._body_root.basis * pivot) * Vector3(1, 0, 1)
 
 
 func _place_areas() -> void:
