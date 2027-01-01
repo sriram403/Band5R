@@ -26,7 +26,8 @@ const WAY := [Vector3(-669, 4, 1698),
 	Vector3(-395, 28, 1394), Vector3(-444, 23, 1418), Vector3(-471, 19, 1456),
 	# third bend, back onto the lane
 	Vector3(-475, 16, 1488), Vector3(-483, 14, 1508), Vector3(-500, 12.5, 1516), Vector3(-518, 11, 1508), Vector3(-526, 8.5, 1489)]
-const LAND := [Vector3(-292, 99, 1541), Vector3(-284, 97, 1534), Vector3(-300, 97, 1536), Vector3(-292, 74, 1572), Vector3(-310, 66, 1585), Vector3(-270, 68, 1590), Vector3(-320, 72, 1545),
+const LAND := [Vector3(-292, 99, 1541), Vector3(-284, 97, 1534), Vector3(-300, 97, 1536), Vector3(-292, 74, 1572), Vector3(-310, 66, 1585), Vector3(-270, 68, 1590), Vector3(-320, 72, 1545), Vector3(-291, 60, 1596),      # the last one: hollow, so a ball let go at the lookout stays in sight to the road
+	
 	Vector3(-240, 81, 1530), Vector3(-240, 82, 1505), Vector3(-215, 83, 1520), Vector3(-180, 86, 1500), Vector3(-130, 84, 1520),
 	Vector3(-240, 76, 1560), Vector3(-240, 70, 1590), Vector3(-300, 74, 1500), Vector3(-340, 64, 1505), Vector3(-340, 62, 1530), Vector3(-340, 57, 1580),
 	Vector3(-400, 56, 1540), Vector3(-400, 50, 1590), Vector3(-430, 40, 1560), Vector3(-280, 62, 1450), Vector3(-200, 68, 1450), Vector3(-370, 46, 1450),
