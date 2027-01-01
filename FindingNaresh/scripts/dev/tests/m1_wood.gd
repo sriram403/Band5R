@@ -22,6 +22,7 @@ func run(t: PlayTest) -> void:
 		"FLAT": await _flat(p)
 		"FENCE": await _hold(p)
 		"NORTH": await _north(p)
+		"FPS": await _fps(p)
 		_:
 			await _walk(p)
 			await _flat(p)
@@ -192,3 +193,24 @@ func _looks() -> void:
 	await pt.look_at_point(q, house.global_position)
 	await pt.wait(0.6)
 	await pt.shot("m1_wood_from_below")
+
+
+## How fast it is drawn in the thick of it, both looking into the wood: t.py --alone --draw --size=2560x1440 m1_wood:M1=FPS
+func _fps(p: PlayerRig) -> void:
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var main := BigWood.line("main")
+	for e: Array in [["yard", main[1], main[18]], ["gate", main[17], main[30]], ["shed", main[40], BigWood.SHED], ["fork", main[66], main[80]]]:
+		for who: PlayerRig in [p, pt.p1()]:
+			await pt.place_player(who, BigWood.at(e[1], 0.1), 0.0)
+			await pt.look_at_point(who, BigWood.at(e[2], 2.2))
+		await pt.wait(2.0)
+		var ms: Array[float] = []
+		var t0 := Time.get_ticks_usec()
+		while ms.size() < 3000 and Time.get_ticks_usec() - t0 < 5000000:
+			var was := Time.get_ticks_usec()
+			await pt.get_tree().process_frame
+			ms.append((Time.get_ticks_usec() - was) / 1000.0)
+		ms.sort()
+		pt.log_line("FPS %s: median %.1f ms = %.0f fps, slowest 1 in 20 %.1f ms, %d frames" % [e[0], ms[ms.size() / 2], 1000.0 / ms[ms.size() / 2], ms[int(ms.size() * 0.95)], ms.size()])
+		pt.check(ms[ms.size() / 2] < 25.0, "the wood from the %s: at least 40 fps on the PC it is built on" % e[0])
