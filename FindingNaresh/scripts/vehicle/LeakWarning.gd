@@ -10,7 +10,9 @@ const BLINK := 0.55
 var c: Camper
 var _signs: Array[Node3D] = []
 var _was := false
+var _told := [false, false]                ## the driver has said it: coolant, petrol
 var _t := 0.0
+var _quiet := 0.0
 
 
 static func build(van: Camper) -> LeakWarning:
@@ -69,8 +71,12 @@ static func _drop(to: Node3D, high: float, mat: Material, z: float) -> void:
 
 func show_it(coolant: bool, fuel: bool) -> void:
 	var on := (coolant or fuel or (_was and Plant.on("leak_stays"))) and not Plant.on("leak_faint")
-	if on and not _was and c.attack != null and not c.attack.tarped and c.driver is PlayerRig:
-		(c.driver as PlayerRig).think("Something's running out of the van. Hear that? Better stop and look." if coolant else "I smell petrol. It's running out somewhere. Better stop and look.", 5.0)
+	_told = [_told[0] and coolant, _told[1] and fuel]
+	var news := 0 if coolant and not _told[0] else (1 if fuel and not _told[1] else -1)
+	if on and news >= 0 and c.attack != null and not c.attack.tarped and c.driver is PlayerRig and _quiet <= 0.0:
+		_quiet = 6.0                # a second leak: one line after the other
+		_told[news] = true          # only once it is said: the hose drips from the start, with nobody at the wheel
+		(c.driver as PlayerRig).think("Something's running out of the van. Hear that? Better stop and look." if news == 0 else "I smell petrol. It's running out somewhere. Better stop and look.", 5.0)
 	_was = on
 	if not on:
 		_t = 0.0
@@ -79,6 +85,7 @@ func show_it(coolant: bool, fuel: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_quiet -= delta
 	if _was:
 		_t += delta
 
