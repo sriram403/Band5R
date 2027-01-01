@@ -29,6 +29,8 @@ func run(t: PlayTest) -> void:
 	for k: String in MIXED_TRIES:
 		if part in ["", k]:
 			await _tries(MIXED_TRIES[k])
+	if not SKIP._of(SKIP.TRIES, part).is_empty():
+		await _tries([part, part])               # M1J=lift: this one alone, twice
 	var all := []
 	for l: Array in MIXED.values() + MIXED_TRIES.values():
 		all.append_array(l)
@@ -272,9 +274,9 @@ func _tries(list: Array) -> void:
 		var q := _p(1)
 		_on_ground(p, "P1")
 		_on_ground(q, "P2")
-		await _ready(id, p, q)
 		if not been.has(id):
-			await pt.shot("m1j_try_%s" % id)
+			await pt.shot("m1j_try_%s" % id)     # as they land, before it is used
+		await _ready(id, p, q)
 		been[id] = true
 
 
@@ -293,7 +295,7 @@ func _ready(id: String, p: PlayerRig, q: PlayerRig) -> void:
 			tub.global_position += Vector3(0, 2, 60)
 		"lift":
 			var l := b.world.get_node("CableLift") as CableLift
-			_near(p, q, l.deck_point(true), 9.0, "lift")
+			_near(p, q, l.deck_point(true), 2.5, "lift")
 			pt.check(l.at_m < 0.1 and l.going == 0, "its basket waits at the top")
 			l.pull_lever(p)
 			await pt.wait(1.5)

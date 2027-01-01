@@ -22,7 +22,7 @@ const JUMPS := [
 ## On the mountain: what lives from the long way down, the road's cars and the echo of the far side.
 const TRIES := [
 	["tub", "Bathtub", "", "Down the long slide, over the road three times.\n\nOn the mountain: the slide and the cars it flies over are the fun of it.", "", Mountain.RUN[0] + TUB_FROM, Mountain.RUN[0] + TUB_LOOK],
-	["lift", "Cable lift", "", "The old lift beside the slide. Pull the lever, get in.\n\nOn the mountain: it hangs over the slope and the road.", "", Mountain.LIFT[0] + LIFT_FROM, Mountain.LIFT[0]],
+	["lift", "Cable lift", "", "The old lift beside the slide. Pull the lever, get in.\n\nOn the mountain: it hangs over the slope and the road.", "_on_the_deck", Mountain.LIFT[0], Mountain.LIFT[1]],
 	["ball", "Giant snowball", "", "Push a lump off the lookout and watch it grow.\n\nOn the mountain: it needs the whole way down, and somebody to hit.", "", Mountain.LOOKOUT + BALL_FROM, Mountain.LOOKOUT + BALL_LOOK],
 	["seat", "Seat toys in the van", "traffic_yard", "Both sit in the van: window, flask, misty glass, the driver's buttons.\n\nA small map with a road and cars.", "_in_the_seats"],
 	["wheel", "The wheel", "wheel", "P2 stands at the shed with the good wheel on top of a hill, P1 at the van with the flat at its foot. Fetch it, roll it, change it.\n\nA small map.", "_flat_below"],
@@ -32,7 +32,6 @@ const TRIES := [
 ## THE PLACES that may have to follow when the mountain changes: x, z in metres from the thing's own place (Mountain).
 const TUB_FROM := Vector2(1.5, 7.0)         ## on the heap, behind the tub and the sledge
 const TUB_LOOK := Vector2(0.5, 16.0)
-const LIFT_FROM := Vector2(1.5, -7.0)
 const BALL_FROM := Vector2(0.5, -1.2)
 const BALL_LOOK := Vector2(0.9, 2.2)
 const ECHO_FROM := Vector2(-3.5, -1.5)
@@ -321,6 +320,7 @@ static func _ready_for(boot: Boot, what: String) -> void:
 	match what:
 		"_in_the_seats": _in_the_seats(boot)
 		"_flat_below": _flat_below(boot)
+		"_on_the_deck": _on_the_deck(boot)
 		_: push_error("SkipTo: no '%s'" % what)
 
 
@@ -328,6 +328,13 @@ static func _in_the_seats(boot: Boot) -> void:
 	_sit(boot.players[0], boot.camper, "driver")
 	_sit(boot.players[1], boot.camper, "passenger")
 	boot.camper.engine_on = true
+
+
+## Up on the lift's top station, before the lever and the basket.
+static func _on_the_deck(boot: Boot) -> void:
+	var deck := boot.world.get_node("CableLift/TopStation") as Node3D
+	for k in 2:
+		_face(boot.players[k], deck.to_global(Vector3(-0.8 + 1.6 * k, 0.05, 2.7)), deck.to_global(Vector3(0, 0.6, 0)))
 
 
 static func _flat_below(boot: Boot) -> void:
