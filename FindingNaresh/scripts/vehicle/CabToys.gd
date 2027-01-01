@@ -61,6 +61,7 @@ var _tea: MeshInstance3D
 var _stream: MeshInstance3D
 var _coaster: Node3D
 var _arm: Node3D
+var _grip: Node3D
 var _palm: StandardMaterial3D
 var _finger: MeshInstance3D
 var _whistle: AudioStreamPlayer3D
@@ -122,6 +123,11 @@ func setup(van: Camper) -> void:
 	_arm.add_child(Build.box(Vector3(0.085, 0.085, 0.50), black, Vector3(0, 0, 0.34), Vector3.ZERO, "Sleeve"))
 	_arm.add_child(Build.box(Vector3(0.085, 0.035, 0.10), _palm, Vector3(0, 0, 0.05), Vector3.ZERO, "Palm"))
 	_arm.add_child(Build.box(Vector3(0.022, 0.022, 0.07), _palm, Vector3(-0.02, 0, -0.03), Vector3.ZERO, "Finger"))
+	_grip = Node3D.new()                # the hand round the cup
+	_grip.visible = false
+	k.add_child(_grip)
+	var skin := ToonMat.make(Color(0.72, 0.52, 0.40), 0.003)      # not `_palm`: that one goes red
+	_grip.add_child(Build.box(Vector3(0.035, 0.045, 0.07), skin, Vector3(0.05, -0.005, 0.01), Vector3.ZERO, "Fist"))
 	_finger = Build.box(Vector3(0.022, 0.022, 0.09), _palm, Vector3.ZERO, Vector3.ZERO, "DrawFinger")
 	_finger.visible = false
 	add_child(_finger)
@@ -135,7 +141,7 @@ func setup(van: Camper) -> void:
 	add_child(_wind)
 	_music = _speaker(null, Vector3(0.1, 1.5, -2.3))
 	_music.volume_db = -12.0
-	_steam = _puffs(Color(1, 1, 1, 0.35), 0.03, 8, 1.1)
+	_steam = _puffs(Color(1, 1, 1, 0.22), 0.016, 7, 1.1)
 	_steam.direction = Vector3.UP
 	_steam.initial_velocity_min = 0.06
 	_steam.initial_velocity_max = 0.12
@@ -332,6 +338,8 @@ func _ask() -> void:
 
 
 func _say(p: PlayerRig, words: String) -> void:
+	if other(p) != null:
+		CarBubble.hush(other(p))         # the newest word is the one to read
 	CarBubble.say(p, words, 2.5, Vector3(0, 0.56, -0.12), 3)
 
 
@@ -406,17 +414,17 @@ func _mist(delta: float, p: PlayerRig) -> void:
 	var people := c.driver != null or p != null
 	cold = clampf(cold + (open * delta / 8.0 if open > 0.1 else -delta / 90.0), 0.0, 1.0)
 	# warm breath on cold glass: wind the window up again and it mists over
-	var want := 0.0 if open > 0.1 or demist or not people else maxf(0.25, cold * 0.88)
+	var want := 0.0 if open > 0.1 or demist or not people else maxf(0.25, minf(0.92, cold * 1.8))
 	if want > mist:
 		mist = minf(want, mist + delta * 0.10)
 	else:
 		mist = maxf(want, mist - delta * (0.02 + 0.07 * open + (0.07 if demist else 0.0)))
-	for m in panes:
-		if not is_equal_approx(m.mist, mist):
-			m.mist = mist
+	if not is_equal_approx(panes[0].mist, mist):
+		panes[0].mist = mist
+		panes[1].mist = mist * 0.35      # the driver needs the mirror out there
 	if mist < 0.05 and not _was_dry:
 		for m in panes:
-			m.fade(0.4)                 # the grease of the finger stays
+			m.fade(0.55)                # the grease of the finger stays
 	_was_dry = mist < 0.05
 	# the finger
 	var on: MistPane = null
@@ -508,6 +516,8 @@ func _tea_time(delta: float) -> void:
 			p.set_meta("pour_s", GameClock.ms() + 600.0)
 			Sfx.play3d("gurgle", _cup.global_position, -14.0, 0.1, 1.8)
 	# where the cup is
+	_grip.visible = cup_by != null
+	_grip.scale.x = -1.0 if cup_by == p else 1.0
 	var drinks := cup_by != null and level > 0.0 and _uses(cup_by) and cup_by.cab_hover in ["", "drink"] and not (cup_by == c.driver and _out())
 	if cup_by == null:
 		_cup.position = COASTER + Vector3(0, 0.04, 0)
@@ -538,7 +548,7 @@ func _tea_time(delta: float) -> void:
 	for d: Array in _drops.duplicate():
 		d[1] -= delta
 		var was: Vector2 = d[0]
-		d[0] = was + Vector2(-_acc.x, -_acc.y) * 0.10 * delta
+		d[0] = was + Vector2(-_acc.x, -_acc.y * 0.3) * 0.25 * delta
 		dash.stroke(was, d[0], 0.010, clampf(0.25 + float(d[1]) * 0.25, 0.25, 0.9))
 		if d[1] <= 0.0 or _drops.size() > 24:
 			_drops.erase(d)
@@ -598,7 +608,7 @@ func _draw_back(t: TrafficCar) -> void:
 	var seat: Array = DriverHeads.SEATS[t._kind()]
 	var s := signf(t.to_local(c.global_position).x)
 	var m := MistPane.make(Vector2(0.46, 0.32))
-	m.transform = Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(s * (float(seat[2].x) + 0.03), float(seat[0].y) + 0.17, float(seat[0].z)))
+	m.transform = Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(s * (maxf(float(seat[2].x), t.half_width) + 0.05),float(seat[0].y) + 0.17, float(seat[0].z)))
 	t.add_child(m)
 	_replies[t] = [m, 0.0]
 	drawn_back += 1

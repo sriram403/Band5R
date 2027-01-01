@@ -45,7 +45,9 @@ func run(t: PlayTest) -> void:
 	await pt.physics_frames(5)
 	pt.plain_e = true                  # E is E: the driver smacks without looking at anything
 	var only := OS.get_environment("M1_ONLY")
-	if only != "ROAD":
+	if only in ["", "CAR"]:
+		await _neighbour()
+	if only in ["", "CAB"]:
 		await _meddling()
 		await _tea()
 		await _there_yet()
@@ -54,7 +56,7 @@ func run(t: PlayTest) -> void:
 		pt.release_all()
 		await pt._l6_stop()
 		await pt.p2_pad()
-	if only != "CAB":
+	if only in ["", "ROAD"]:
 		await _window()
 		await _drawing()
 		await _saved()
@@ -137,7 +139,9 @@ func _there_yet() -> void:
 		await pt.pad_tap(JOY_BUTTON_LEFT_STICK)
 		await pt.wait(0.4)
 	pt.check(y.asked == 3 and CarBubble.read(q) == CabToys.ASKS[2] and p.thought_t > 0.0, "three times: '%s'" % CarBubble.read(q))
+	pt.check(CarBubble.read(p) == "", "the driver's old words make way for it")
 	await _ahead(p)
+	await pt.wait(1.2)
 	await _pics("there_yet")
 	await pt.tap(KEY_E)
 	pt.check(CarBubble.read(p) in CabToys.ANSWERS, "the driver: '%s'" % CarBubble.read(p))
@@ -189,7 +193,7 @@ func _drawing() -> void:
 		await pt.physics_frames(8)
 	pt.check(y.open <= 0.0 and y.cold > 0.3, "the window is up, the glass cold (%.2f)" % y.cold)
 	await pt.wait(7.0)
-	pt.check(y.mist > 0.3, "the windscreen mists over: %.2f" % y.mist)
+	pt.check(y.mist > 0.6, "the windscreen mists over: %.2f" % y.mist)
 	var mid := Vector3(0.62, 2.10, -2.94)
 	await pt._look_seated(q, c._body_root.to_global(mid + Vector3(0.14, 0, 0)))
 	pt.check(q.prompt_text.contains("Draw"), "'%s'" % q.prompt_text)
@@ -224,18 +228,42 @@ func _saved() -> void:
 	pt.check(y.dash.stamps == 0 and y.dash.image.get_data() != was, "a new van is clean")
 	y.restore(d)
 	pt.check(y.dash.image.get_data() == was and y.panes[0].stamps > 0, "stain and drawing come back from a save")
-	var found := false
-	for car: TrafficCar in TrafficCar._all:
-		if car.active and DriverHeads.SEATS.has(car._kind()):
-			found = true
-			y._draw_back(car)            # only how he draws; that he notices is not tried here
-			await pt.wait(5.0)
-			pt.check(y._replies.has(car) and y._replies[car][0].stamps > 20, "a driver draws a face back")
-			var side := signf(car.to_local(c.global_position).x)
-			await pt.obs_shot("m1_face", car.to_global(Vector3(side * 3.0, 1.5, -0.3)), car.to_global(Vector3(0, 1.1, -0.3)))
+
+
+## Standing beside another car with a drawing on the glass: he notices, and draws one back.
+func _neighbour() -> void:
+	var q := pt.p2()
+	var car: TrafficCar
+	for t: TrafficCar in TrafficCar._all:
+		if t.active and t.is_visible_in_tree() and t._kind() in ["hatch", "estate", "pickup"]:
+			car = t
 			break
-	if not found:
-		pt.log_line("NOT TRIED: no car about to draw back")
+	pt.check(car != null, "there is a car to stand beside")
+	if car == null:
+		return
+	car.set_physics_process(false)      # it stands, as in a jam
+	car.speed = 0.0
+	await pt.wait(0.5)
+	var side := car.global_basis.x.normalized()
+	c.linear_velocity = Vector3.ZERO
+	c.global_transform = Transform3D(car.global_basis.orthonormalized(), car.global_position - side * 2.9 + Vector3.UP * 0.9)
+	c.snap_visuals()
+	c.set_parking_brake(true)
+	y.cold = 1.0
+	y.mist = 0.8
+	for k in 30:
+		y.panes[1].stroke(Vector2(-0.3 + 0.02 * k, 0.0), Vector2(-0.28 + 0.02 * k, 0.05 * sin(k)))
+	await pt.wait(7.0)
+	pt.log_line("car %s, %.1f m away, %.1f m/s, %s" % [car._kind(), car.global_position.distance_to(c.global_position), car.speed, y._replies.keys()])
+	pt.check(y._replies.has(car) and y._replies[car][0].stamps > 20, "the driver beside them draws a face back")
+	if not y._replies.has(car):
+		return
+	await pt._look_seated(q, (y._replies[car][0] as Node3D).global_position)
+	await _pics("face")
+	y.open = 1.0                     # through the open window it is clearer
+	y._glass.scale.y = 0.04
+	y.panes[1].down = 0.6
+	await _pics("face_open")
 
 
 ## One keyboard for both: TAB, and the gas stays down.
