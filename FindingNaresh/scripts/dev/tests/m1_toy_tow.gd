@@ -45,7 +45,10 @@ func run(pt: PlayTest) -> void:
 		await pt.physics_frames(1)
 		var d := start.distance_to(c.global_position)
 		gap = maxf(gap, y.eyes[0].global_position.distance_to(y.eyes[1].global_position))
-		peak = maxf(peak, last.distance_to(y.tub.global_position) * Engine.physics_ticks_per_second)
+		var now: float = last.distance_to(y.tub.global_position) * Engine.physics_ticks_per_second if last.is_finite() else 0.0
+		if now > peak + 2:
+			pt.log_line("faster at %d: %.1f, van %.1f, swing %.1f" % [i, now, c.linear_velocity.length(), c.to_local(y.tub.global_position).x])
+		peak = maxf(peak, now)
 		last = y.tub.global_position
 		high = maxf(high, y.lift)
 		swing = maxf(swing, absf(c.to_local(last).x))
@@ -63,6 +66,7 @@ func run(pt: PlayTest) -> void:
 			pt.pad_axis(JOY_AXIS_LEFT_X, 1)
 		if i == 168 or i == 288:
 			await pt.shot("tow_drive%d" % i)
+			last = Vector3.INF # frames went by during the picture
 		if y.tub.spills > 0:
 			break
 		if i == 240 and d < 1:
@@ -78,4 +82,19 @@ func run(pt: PlayTest) -> void:
 	await pt.shot("tow_fall")
 	await pt.wait(2.2)
 	pt.check(q.knocked_t <= 0 and q.bench == null, "back up after 2 s")
+	# The driver reverses at the empty tub: it is shoved along, never run through.
+	var inside := 0
+	last = y.tub.global_position
+	peak = 0.0
+	gap = 0.0
+	for i in 240:
+		await pt.physics_frames(1)
+		var l := c.to_local(y.tub.global_position)
+		if absf(l.x) < 1.9 and absf(l.z) < 4.0:
+			inside += 1
+		peak = maxf(peak, last.distance_to(y.tub.global_position) * Engine.physics_ticks_per_second)
+		last = y.tub.global_position
+		gap = maxf(gap, y.eyes[0].global_position.distance_to(y.eyes[1].global_position))
+	pt.check(inside == 0 and peak < 20 and gap < 6.85, "reversing: inside %d, %.1f m/s, rope %.2f, van %.1f m/s" % [inside, peak, gap, c.linear_velocity.length()])
+	await pt.shot("tow_reverse")
 	pt.release_all()
