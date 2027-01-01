@@ -343,27 +343,20 @@ func _tree() -> void:
 
 func _ten() -> void:
 	await pt.place_player(pt.p1(), SnowballBrow._ground(brow.global_position) + Vector3.UP * 0.2, PI)
-	var before := await _tick_ms(60)
 	for k in 10:
 		var at := brow.global_transform * Vector3(-9.0 + k * 2.4, 0, 9.0)
 		_send(at + Vector3.BACK * 9.0, at, 0.5, 4.0)
 	await pt.wait(1.0)
 	var alive := _balls(true).size()
-	var with := await _tick_ms(120)
-	pt.log_line("%d rolling: a tick takes %.2f ms, before %.2f ms" % [alive, with, before])
+	# their own work, timed by itself: the whole tick swings by far more than they cost on a busy PC
+	var from := GiantSnowball.spent
+	await pt.physics_frames(120)
+	var ms := (GiantSnowball.spent - from) / 120.0 / 1000.0
 	pt.check(alive >= 8, "%d of ten are still rolling" % alive)
-	pt.check(with - before < 1.5, "ten cost %.2f ms a tick" % (with - before))
+	pt.check(ms > 0.0 and ms < 1.0, "ten cost %.2f ms a tick" % ms)
 	var t := 0.0
 	while not _balls(true).is_empty() and t < 90.0:
 		await pt.physics_frames(6)
 		t += 0.1
 	pt.check(_balls(true).is_empty(), "all have ended after %.0f s" % t)
 	pt.check(brow.heaps.size() <= SnowballBrow.HEAPS, "%d heaps stay" % brow.heaps.size())
-
-
-func _tick_ms(n: int) -> float:
-	var sum := 0.0
-	for k in n:
-		await pt.physics_frames(1)
-		sum += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
-	return sum / n * 1000.0
