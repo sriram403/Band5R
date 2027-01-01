@@ -1,8 +1,9 @@
 class_name DevMenu
 extends Control
 
-## Test menu (F1): set up any moment of the game in seconds. Four tabs:
-## Puzzles (start one fresh), Places (both players to a place), Story (the
+## Test menu (F1): set up any moment of the game in seconds. First two tabs in
+## big rows, one click each (dev/SkipTo.gd): Skip to (the story so far) and Try
+## a mechanism. Then: Puzzles (start one fresh), Places (both players to a place), Story (the
 ## moments between the puzzles) and Tools (the van, things, light and
 ## weather). The game pauses while it is open. Cut down to what is used (the
 ## user, 2026-12-22): actions with no row still work for the tests.
@@ -17,8 +18,9 @@ extends Control
 ## with room above it) and turns you to face the place.
 
 ## The tabs' names in the code; what the user reads is TAB_NAMES.
-const TABS := ["Puzzles", "Travel", "Story", "Van"]
-const TAB_NAMES := ["Puzzles", "Places", "Story", "Tools"]
+const TABS := ["Skip", "Try", "Puzzles", "Travel", "Story", "Van"]
+const TAB_NAMES := ["Skip to", "Try a mechanism", "Puzzles", "Places", "Story", "Tools"]
+const BIG := ["Skip", "Try"]            ## these in big rows, done with one click
 
 ## The Puzzles tab (the user, 2026-10-05: to replay a puzzle after doing it):
 ## the 16 puzzles of `notes/TEST_PUZZLES.md`, in journey order. Enter puts it
@@ -319,6 +321,10 @@ func _build() -> void:
 	_list.add_theme_color_override("font_hovered_selected_color", k.text)
 	_list.add_theme_color_override("guide_color", Color(0, 0, 0, 0))
 	_list.item_selected.connect(func(i: int): _select(i, false))
+	_list.item_clicked.connect(func(i: int, _at: Vector2, b: int) -> void:
+		if b == MOUSE_BUTTON_LEFT and TABS[tab] in BIG:
+			_select(i, false)
+			activate())
 	_list.item_activated.connect(func(i: int): _select(i, false); activate())
 	body.add_child(_list)
 	var side := VBoxContainer.new()
@@ -488,6 +494,10 @@ func _about(title: String, text: String) -> String:
 
 func _rows_for(t: int) -> Array:
 	match TABS[t]:
+		"Skip":
+			return Boot.SKIP.JUMPS.map(func(j: Array) -> Dictionary: return _row(j[1], "skip_to", j[0], _about(j[1], j[3])))
+		"Try":
+			return Boot.SKIP.TRIES.map(func(m: Array) -> Dictionary: return _row(m[1], "skip_to", m[0], _about(m[1], m[3])))
 		"Travel":
 			return _travel_rows()
 		"Story":
@@ -550,6 +560,9 @@ func _refresh() -> void:
 	for i in _tabs.size():
 		_tabs[i].button_pressed = i == tab
 	_rows = _rows_for(tab)
+	var big: bool = TABS[tab] in BIG
+	_list.add_theme_font_size_override("font_size", 28 if big else 16)
+	_list.add_theme_constant_override("v_separation", 26 if big else 4)
 	_list.clear()
 	for r in _rows:
 		var idx := _list.add_item(("   " + r["text"]) if not r["header"] else String(r["text"]).to_upper())
@@ -636,7 +649,8 @@ func activate() -> void:
 	if i < 0 or i >= _rows.size() or _rows[i]["header"]:
 		return
 	run(_rows[i]["action"], _rows[i]["arg"])
-	_refresh()
+	if is_inside_tree():
+		_refresh()
 
 
 # --- doing it -------------------------------------------------------------------
@@ -647,6 +661,13 @@ func run(action: String, arg = null) -> void:
 	if action in ["teleport", "jump", "puzzle", "van_seat", "van_here"]:
 		_let_go_all()
 	match action:
+		"skip_to":
+			if boot.has_node("NetCoop"):
+				_note = "Not in an online game."
+				return
+			if open:
+				toggle()
+			Boot.SKIP.go(boot, String(arg))
 		"teleport":
 			teleport_to(String(arg))
 			_note = "You're both at: %s." % _place_name(String(arg))

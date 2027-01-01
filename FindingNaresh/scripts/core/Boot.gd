@@ -85,6 +85,12 @@ var gym := ""
 const TEST_CODE := "res://scripts/dev/PlayTest.gd"
 const TEST_WORLD := "res://scripts/dev/PlayTestWorld.gd"     ## the older scenarios too: 28000 lines, read only when one of them is asked for
 
+## "Continue" on the title goes on from where the last game was left (SaveGame.BOOKMARK). Off for now (the user, 2027-01-01):
+## a start is a new start. The bookmark is still written; true here brings it back. (`with_continue`: a test may.)
+const CONTINUE := false
+static var with_continue := CONTINUE
+const SKIP := preload("res://scripts/dev/SkipTo.gd")
+
 var dev_menu: DevMenu
 var _frame := 0
 var _shot_n := 0
@@ -114,12 +120,17 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
 			has_playtest = true
-			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net") or a.begins_with("--playtest=m1_wheel") or a.begins_with("--playtest=m1_wood")
-	opening_run = gym == "" and (opening_run or not has_playtest)
+			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net") or a.begins_with("--playtest=m1_wheel") or a.begins_with("--playtest=m1_jump") or a.begins_with("--playtest=m1_wood")
+	opening_run = gym == "" and (opening_run or not has_playtest or SKIP.pending != "")
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.
 		testing = not Plant.on("late_test_input")
 		(load(TEST_CODE) as GDScript).send_window_behind()  # in place before the world build, not after
+	# what a small map may have left switched on for the next one
+	Landscape.exact = false
+	SnowSlider.snow_at = Callable()
+	SpareWheel.hills = false
+	PlayerRig.puff_tint = PlayerRig.PUFF
 	builder = GymBuilder.new(gym) if gym != "" else LevelBuilder.new()
 	var menu_after := menu
 	menu = "loading"                    # keys and clicks pick nothing until all of it stands
@@ -227,6 +238,11 @@ func _ready() -> void:
 		settings.apply_graphics(self)
 		settings.apply_display()
 		settings.apply_sound()
+	if SKIP.pending != "":
+		menu = "loading"             # the page stays up until they stand there
+		overlay.visible = false
+		SKIP.land.call_deferred(self)
+		return
 	if menu == "title" and not started:
 		show_title()
 		if not _opened:
@@ -1418,14 +1434,16 @@ func _sides_done() -> void:
 func _menu_items() -> Array:
 	match menu:
 		"title":
-			var out := ["New game", "Play together", "Load game", "Settings", "Controls", "Quit"]
-			if SaveGame.exists(SaveGame.BOOKMARK):
+			var out := ["New game", "Skip to", "Play together", "Load game", "Settings", "Controls", "Quit"]
+			if with_continue and SaveGame.exists(SaveGame.BOOKMARK):
 				out.push_front("Continue")
 			return out
 		"together":
 			return ["Local co-op", "Online", "Back"]
 		"local":
-			return (["Continue"] if SaveGame.exists(SaveGame.BOOKMARK) else []) + ["New game", "Load game", "Back"]
+			return (["Continue"] if with_continue and SaveGame.exists(SaveGame.BOOKMARK) else []) + ["New game", "Load game", "Back"]
+		"skip":
+			return SKIP.jump_names() + ["Back"]
 		"online":
 			return ["Host a game", "Join a friend", "Play with:  %s" % NetCoop.controls_name(NetCoop.saved_controls()), "Back"]
 		"steam_friends":
@@ -1490,6 +1508,7 @@ func _menu_accept() -> void:
 			match String(_menu_items()[item_i]):     # by name: "Continue" is there only with a bookmark
 				"Continue": _after_sides(load_slot.bind(SaveGame.BOOKMARK))
 				"New game": _start_fresh(-1)
+				"Skip to": _open_menu("skip", "title")
 				"Play together": _open_menu("together", "title")
 				"Load game": _open_menu("load", "title")
 				"Settings": _open_menu("settings", "title")
@@ -1509,6 +1528,11 @@ func _menu_accept() -> void:
 				"New game": _start_fresh(-1)
 				"Load game": _open_menu("load", "local")
 				"Back": _menu_back()
+		"skip":
+			if item_i < SKIP.JUMPS.size():
+				_after_sides(SKIP.go.bind(self, String(SKIP.JUMPS[item_i][0])))
+			else:
+				_menu_back()
 		"lobby":
 			(get_node("NetCoop") as NetCoop).lobby_pick(item_i)
 		"online":
@@ -1619,7 +1643,7 @@ func _menu_back() -> void:
 		_refresh_overlay()
 		return
 	match menu:
-		"sides", "load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite", "together", "local":
+		"sides", "load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "controls", "online", "steam_friends", "steam_invite", "together", "local", "skip":
 			var back_to := menu_from
 			var came_from := menu
 			_open_menu(back_to, {"local": "together", "online": "together"}.get(back_to, "title"))
@@ -1634,6 +1658,7 @@ func _menu_back() -> void:
 						or (came_from == "online" and items[i] == "Online") \
 						or (came_from == "local" and items[i] == "Local co-op") \
 						or (came_from == "together" and items[i] == "Play together") \
+						or (came_from == "skip" and items[i] == "Skip to") \
 						or (came_from == "steam_friends" and items[i] == "Join a friend") \
 						or (came_from == "steam_invite" and items[i] == "Invite a friend") \
 						or (came_from == "menu_confirm" and items[i] == "Main menu"):
@@ -1789,7 +1814,7 @@ func bookmark() -> bool:
 ## will write over it.
 func _start_fresh(slot: int) -> void:
 	fresh_slot = slot
-	if menu_from != "pause" and not started and SaveGame.exists(SaveGame.BOOKMARK):
+	if with_continue and menu_from != "pause" and not started and SaveGame.exists(SaveGame.BOOKMARK):
 		_open_menu("fresh_confirm", _home_menu())
 	elif slot >= 0:
 		_after_sides(load_slot.bind(slot))
@@ -2085,7 +2110,7 @@ func _input(event: InputEvent) -> void:
 					if menu == "settings":
 						_refresh_overlay()
 			KEY_ESCAPE:
-				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "wheel", "wheel_setup", "controls", "online", "steam_friends", "steam_invite", "together", "local"]:
+				if menu in ["load", "fresh_confirm", "quit_confirm", "menu_confirm", "settings", "wheel", "wheel_setup", "controls", "online", "steam_friends", "steam_invite", "together", "local", "skip"]:
 					_menu_back()
 				elif started and not paused and _esc_dismiss():
 					pass

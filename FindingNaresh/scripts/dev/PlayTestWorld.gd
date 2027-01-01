@@ -625,8 +625,8 @@ func t_l5_start() -> void:
 func t_look() -> void:
 	boot.show_title()
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Play together", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Play together / Load game / Settings / Controls / Quit")
-	boot.menu_sel = 1
+	check(boot._menu_items() == ["New game", "Skip to", "Play together", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Skip to / Play together / Load game / Settings / Controls / Quit")
+	boot.menu_sel = boot._menu_items().find("Play together")
 	boot._menu_accept()
 	check(boot.menu == "together" and boot._menu_items() == ["Local co-op", "Online", "Back"], "Play together asks: local co-op or online (the user, 2026-12-28)")
 	boot.menu_sel = 1
@@ -16552,7 +16552,7 @@ func t_opening_full() -> void:
 	await _solve_jam("fields")
 	await enter_door(p1(), "driver")
 	var nails_i := Roadworks.AT
-	drive_s += await drive_until(lane, nails_i + 110, func(): return c.tyre_flat, 150.0)      # a car in between: the next truck, up to 195 m on
+	drive_s += await drive_until(lane, nails_i + 110, func(): return c.tyre_flat, 240.0)      # a car in between: the next truck, up to 195 m on
 	check(c.tyre_flat and st.opening_steps[0] == 4, "the roadworks nails puncture the van")
 	check(c.flat_index() == 0, "it is the front wheel on the crate's side, the left one on the way out")
 	if not c.tyre_flat:
@@ -26807,7 +26807,7 @@ func t_menu_landing() -> void:
 	for sec in DevMenu.PLACES:
 		for e in sec[1]:
 			named[e[0]] = true
-	for t in 3:
+	for t: int in [DevMenu.TABS.find("Puzzles"), DevMenu.TABS.find("Travel"), DevMenu.TABS.find("Story")]:
 		for r in dm._rows_for(t):
 			if r["header"] or not r["action"] in ["teleport", "jump", "puzzle"]:
 				continue

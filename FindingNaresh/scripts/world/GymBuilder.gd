@@ -16,7 +16,7 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_shadow", "toy_ladder"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_shadow", "toy_ladder", "wheel"]
 const WORKSHOP_SITE := Vector3(-40, 0, 0)
 const CRANE_SITE := Vector3(-40, 0, 0)
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
@@ -65,6 +65,8 @@ func build() -> Node3D:
 		return _traffic_yard()
 	if gym == "sledge":
 		return SledgeYard.build_in(self)
+	if gym == "wheel":
+		return _wheel_gym()
 	Landscape.height_fn = GymBuilder.slope_height
 	Landscape.EXTENT = 1200.0
 	network = RoadNetwork.new()
@@ -753,6 +755,17 @@ func _traffic_yard() -> Node3D:
 	poi["camper_spawn"] = camper_spawn.origin
 	for k in 2:
 		player_spawns.append(Transform3D(Basis.looking_at(route.right(i), Vector3.UP), yard.spot(-2 * k, 10.6) + Vector3.UP * 0.25))
+	return world
+
+
+## The wheel by itself (the F1 menu, "Try a mechanism"): the sledge's hill, a shed at its top, the van
+## at its foot. The flat and the good wheel in the shed are put there by dev/SkipTo.gd.
+func _wheel_gym() -> Node3D:
+	SledgeYard.build_in(self)
+	var yard := world.get_node("SledgeYard") as SledgeYard
+	yard.set_physics_process(false)         # its "put everything back" knows nothing of this wheel
+	yard.wheel.free()
+	yard.wheel = null
 	return world
 
 
