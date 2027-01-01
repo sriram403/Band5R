@@ -197,6 +197,21 @@ const LINES := {
 		M.ARROGANT: ["Who honks at ME?", "Very funny. Who's in there?", "I nearly spilled my coffee."],
 		M.AGGRESSIVE: ["WHAT THE HELL WAS THAT?!", "COME OUT OF THERE!", "I NEARLY SHIT MYSELF!"],
 	},
+	# a snowball as big as his car came down the mountain onto it (GiantSnowball)
+	"giant": {
+		M.PASSIVE: ["Wow! Where did that come from?!", "Haha! That was HUGE!", "OK. Wow. I'm awake now."],
+		M.CAREFUL: ["Avalanche! Avalanche!", "Oh God! Oh God! What was that?!", "I knew it. I knew this road was dangerous!"],
+		M.CARELESS: ["whoa", "where did the road go", "uh, there's a lot of snow on my {mine}"],
+		M.ARROGANT: ["Are you insane?! That's my {mine}!", "Who did this? I want a name!", "Somebody is paying for this!"],
+		M.AGGRESSIVE: ["WHAT THE FUCK WAS THAT?!", "WHO ROLLED THAT?! WHO?!", "MY {mine}! ARE YOU KIDDING ME?!"],
+	},
+	"giant_told": {
+		M.PASSIVE: ["A giant snowball hit me! I'm serious!", "Look up when you drive there! Snowballs, this big!"],
+		M.CAREFUL: ["Don't go up there! It rolls down at you!", "Watch the slope! Something huge came down!"],
+		M.CARELESS: ["a snowball ate my {mine}", "dude, the snowballs up there are huge"],
+		M.ARROGANT: ["Some idiot is rolling snowballs down that hill.", "See my roof? Somebody up there did that."],
+		M.AGGRESSIVE: ["SOMEBODY DROPPED A MOUNTAIN ON ME!", "SEE THIS SNOW?! I'LL FIND WHOEVER DID THIS!"],
+	},
 	# ... and further on he meets the players' van
 	"snowed": {
 		M.PASSIVE: ["Watch out, somebody's throwing snowballs!", "They got me with a snowball! Haha!", "Good aim, whoever lives up there!"],
@@ -291,6 +306,7 @@ const AGAIN := {
 	"touched": ["Hey, you hit me again!", "You did it again!", "ow. again", "That's twice now. You're paying.", "AGAIN?! ARE YOU SERIOUS?!"],
 	"crashed": ["Oh no, not again. Are you OK?", "Why does this keep happening?", "again??", "Again? Are you doing this on purpose?", "AGAIN?! WHAT IS YOUR PROBLEM?!"],
 	"snowball": ["Haha! Again?", "Again! They did it again!", "snowing again", "That's twice. I'm counting.", "AGAIN?! ARE YOU FUCKING KIDDING ME?!"],
+	"giant": ["Another one?! Haha!", "Not again! Not again!", "ok, two now", "Twice. You did this twice.", "AGAIN?! I'M COMING UP THERE!"],
 	"passes": ["Still walking? Take care!", "They're still out here.", "same person again", "You're still here?", "YOU'RE STILL HERE?!"],
 	"odd": ["You're still {do}?", "They're still {do}...", "still {do} lol", "Still {do}. Wow.", "YOU'RE STILL {do}?!"],
 	"in_road": ["You're on the road again!", "Please, not the road again!", "on the road again, dude", "Off the road. Again.", "GET OFF THE FUCKING ROAD! AGAIN!"],
