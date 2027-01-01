@@ -576,7 +576,8 @@ func _neighbours(delta: float) -> void:
 			for t: TrafficCar in TrafficCar._all:
 				if not t.active or not t.is_visible_in_tree() or _replies.has(t) or not DriverHeads.SEATS.has(t._kind()):
 					continue
-				if t.global_position.distance_to(c.global_position) < 8.0 and absf(t.speed - c.linear_velocity.length()) < 3.0:
+				if t.global_position.distance_to(c.global_position) < 8.0 and absf(t.speed - c.linear_velocity.length()) < 3.0 \
+						and c.to_local(t.to_global(DriverHeads.SEATS[t._kind()][0])).z < -2.0:      # further back the door post hides him
 					_near[t] = float(_near.get(t, 0.0)) + 0.5
 					if _near[t] >= 2.0:
 						_draw_back(t)

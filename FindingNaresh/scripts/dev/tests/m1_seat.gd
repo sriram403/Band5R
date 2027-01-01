@@ -246,7 +246,7 @@ func _neighbour() -> void:
 	await pt.wait(0.5)
 	var side := car.global_basis.x.normalized()
 	c.linear_velocity = Vector3.ZERO
-	c.global_transform = Transform3D(car.global_basis.orthonormalized(), car.global_position - side * 2.9 + Vector3.UP * 0.9)
+	c.global_transform = Transform3D(car.global_basis.orthonormalized(), car.global_position - side * 2.9 + car.global_basis.z.normalized() * 3.2 + Vector3.UP * 0.9)      # its driver ahead of the passenger, not behind the door post
 	c.snap_visuals()
 	c.set_parking_brake(true)
 	y.cold = 1.0

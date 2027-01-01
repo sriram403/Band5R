@@ -146,8 +146,8 @@ func _along(nm: String, from: int, to: int) -> void:
 
 ## 1 ticked, 0 open, -1 not on the list.
 func _row(who: int, starts: String) -> int:
-	for n in pt.boot.find_children("*", "Checklist", true, false):
-		if n.player != null and n.player.index == who:
+	for n in pt.boot.find_children("*Checklist*", "", true, false):
+		if n.get("player") != null and n.player.index == who:
 			for r: Array in n._rows(pt.boot.story):
 				if String(r[0]).begins_with(starts):
 					return 1 if r[1] else 0

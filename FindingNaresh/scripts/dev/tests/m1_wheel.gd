@@ -220,7 +220,7 @@ func _roll() -> void:
 	await _take()
 	var w := store.wheel
 	var p := pt.p2()
-	for from: Vector2 in [Vector2(0, 16), Vector2(12, 14), Vector2(-16, 16)]:
+	for from: Vector2 in [Vector2(0, 16), Vector2(1.5, 20), Vector2(-16, 16)]:      # beside the drive the young firs (BigWood.HEDGE) catch it since 2027-01-01
 		if p.held == null:
 			w.freeze = false
 			w.global_position = p.global_position + Vector3.UP
@@ -245,7 +245,7 @@ func _roll() -> void:
 		var far := Vector2(w.global_position.x - start.x, w.global_position.z - start.z).length()
 		var road := Landscape.road_distance(w.global_position.x, w.global_position.z)
 		pt.log_line("thrown from %s: %.0f m in %.0f s, top %.1f m/s, lies at %s, %.1f m from a road, to the van's place %.0f m" % [from, far, t, top, w.global_position, road, w.global_position.distance_to(lane.point(Roadworks.AT))])
-		pt.check(far > 15.0, "from %s it rolls off down the hill (%.0f m)" % [from, far])
+		pt.check(far > (8.0 if absf(from.x) > 4.0 else 100.0), "from %s it rolls off down the hill, or into the firs (%.0f m)" % [from, far])
 		pt.check(w._within_reach() and not Carryable._over_water(w.global_position) and w.global_position.y > Landscape.ground(w.global_position.x, w.global_position.z) - 0.3, "and lies where a hand gets at it")
 		await pt.face_point(p, w.global_position, 1.3)
 		await pt.shot("m1_wheel_rolled")
