@@ -52,6 +52,8 @@ func _note_all(dir: String) -> void:
 		var s := load(path) as GDScript
 		var was := {}
 		for m in found:
+			if path.get_file() == "Sfx.gd" and m.get_string(1) == "_cache":
+				continue                 # the sound files, read once
 			was[m.get_string(1)] = _copy(s.get(m.get_string(1)))
 		_start[s] = was
 	for d in DirAccess.get_directories_at(dir):
