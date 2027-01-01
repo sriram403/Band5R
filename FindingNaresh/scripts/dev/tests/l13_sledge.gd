@@ -90,7 +90,8 @@ func _sit_p2() -> bool:
 	await pt.place_player(q, s.global_position - s.global_basis.x * 1.25 + Vector3.UP * 0.1, 0.0)
 	await pt.look_at_point(q, s.global_position + Vector3.UP * 0.25)
 	await pt.wait(0.15)
-	await pt.pad_tap(JOY_BUTTON_X)
+	await pt.pad_tap(JOY_BUTTON_Y)
+	pt.check(q in s.riders, "P2 sits with Y from the side")
 	return q in s.riders
 
 
@@ -296,10 +297,11 @@ func _two() -> void:
 	p.cam.current = true
 	await pt.wait(0.3)
 	var v := s.linear_velocity.length()
+	pt.check(s.pusher == q and "[Y]  Jump on" in q.prompt_text, "the push still offers Y to jump on (%s)" % q.prompt_text)
 	pt.pad_button(JOY_BUTTON_LEFT_STICK, false)
 	_stick(Vector2.ZERO)
-	await pt.pad_tap(JOY_BUTTON_X)
-	pt.check(s.riders[1] == q, "X again: he is on it, at %.1f m/s" % v)
+	await pt.pad_tap(JOY_BUTTON_Y)
+	pt.check(s.riders[1] == q, "Y: he is on it, at %.1f m/s" % v)
 	pt.check(v > 3.0, "the push gave it a real start (%.1f m/s)" % v)
 	await pt.wait(1.6)
 	await _over(s.to_global(Vector3(-3.6, 1.3, -3.0)), s.global_position + Vector3.UP * 0.6)
@@ -504,7 +506,7 @@ func _bank() -> void:
 		else:
 			pt.check(air > 0.3 and q in s.riders, "the heap is a ramp: it flies")
 		if q in s.riders:
-			await pt.pad_tap(JOY_BUTTON_X)
+			await pt.pad_tap(JOY_BUTTON_Y)
 			await pt.wait(1.4)
 		for h in y.get_tree().get_nodes_in_group("snow_bank"):
 			h.queue_free()

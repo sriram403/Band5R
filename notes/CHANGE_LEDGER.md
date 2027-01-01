@@ -1,5 +1,8 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Test sledge boarding with the prompted Y button (t-red, Jan 1)
+X pushes, Y boards and dismounts. The old test pressed X again and reached the snow heaps without a rider. Now checks the prompt and rider too. No game change. l13_sledge PART=two 7/7, bank 11/11.
+
 ## The mountain, first rough version, 2027-01-01 (branch mountain, copy join19, design/FUN.md)
 - The user's new direction: fun first, open roaming, light truck feel, silly time together; what is not fun goes out.
 - P2's house stands on a mountain: about 800 m of lane more, three legs up one side, over the top, down the other (`world/Mountain.gd`). Every lane sample after the mountain is shifted by `Mountain.SHIFT` (818).
