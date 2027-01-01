@@ -25,7 +25,7 @@ const ONLY := {"can": "Only a fuel can fits here", "coolant": "Only the coolant 
 	"any": "It has its own place in the van"}
 ## the doors: kind -> side, slot (body frame, doors shut), turned (deg), zone middle and size, prompt name, label, label's place
 const TOOLS := {
-	"jack": [-1.0, Vector3(-0.42, 1.22, 2.83), Vector3(0, 180, 0), Vector3(-0.54, 1.34, 2.80), Vector3(0.90, 0.40, 0.22), "jack", "JACK", Vector3(-0.62, 1.44, 2.922)],
+	"jack": [-1.0, Vector3(-0.39, 1.25, 2.83), Vector3(0, 180, 0), Vector3(-0.53, 1.315, 2.83), Vector3(0.96, 0.40, 0.20), "jack", "JACK", Vector3(-0.53, 1.46, 2.922)],
 	"wheel_brace": [-1.0, Vector3(-0.22, 1.72, 2.86), Vector3(0, 0, 90), Vector3(-0.40, 1.84, 2.82), Vector3(0.50, 0.46, 0.18), "wheel brace", "WHEEL BRACE", Vector3(-0.40, 2.12, 2.922)],
 	"tape": [1.0, Vector3(0.26, 2.02, 2.885), Vector3(90, 0, 0), Vector3(0.26, 2.02, 2.83), Vector3(0.32, 0.36, 0.16), "tape", "TAPE", Vector3(0.26, 2.17, 2.922)],
 	"batteries": [1.0, Vector3(0.26, 1.50, 2.835), Vector3.ZERO, Vector3(0.26, 1.58, 2.82), Vector3(0.32, 0.36, 0.18), "batteries", "TORCH BATTERIES", Vector3(0.26, 1.74, 2.922)],
@@ -188,6 +188,8 @@ static func door_place(van: Camper, kind: String, take: Callable) -> Node3D:
 static func _picture(to: Node3D, kind: String, at: Vector3, k: float, turn: float) -> void:
 	if _ink == null:
 		_ink = ToonMat.make(Color(0.16, 0.16, 0.18), 0.0)
+	if kind == "jack" and Plant.on("jack_paint"):
+		at.x += 0.05
 	var flat := Basis(Vector3.UP, deg_to_rad(turn))
 	var put := func(x: float, y: float, w: float, h: float, tilt := 0.0) -> void:
 		to.add_child(Build.box(Vector3(w * k, h * k, 0.004), _ink, at + flat * Vector3(x, y, 0) * k, Vector3(0, turn, tilt), "Picture"))
@@ -215,9 +217,18 @@ static func _picture(to: Node3D, kind: String, at: Vector3, k: float, turn: floa
 			put.call(-0.17, 0.0, 0.05, 0.255)
 			put.call(0.17, 0.0, 0.05, 0.255)
 		"jack":
-			put.call(0.09, -0.09, 0.66, 0.045)
-			put.call(0.09, -0.03, 0.30, 0.03, 20.0)
-			put.call(0.09, -0.03, 0.30, 0.03, -20.0)
+			# The centre of the sign includes the crank. Its folded screw sits 14 cm to the left.
+			var jack := preload("res://scripts/items/Jack.gd")
+			var rise := (jack.FOLDED - 0.03) * 0.5
+			var run := sqrt(jack.ARM * jack.ARM - rise * rise)
+			for side: float in [-1.0, 1.0]:
+				for end: float in [-1.0, 1.0]:
+					put.call(-0.14 + side * run * 0.5, end * rise * 0.5, jack.ARM, 0.030, -side * end * rad_to_deg(atan2(rise, run)))
+			put.call(-0.14, -rise - 0.005, 0.24, 0.024)
+			put.call(-0.14, rise, 0.12, 0.028)
+			put.call(-0.05, 0, run * 2.0 + 0.18, 0.024)
+			put.call(run + 0.04, -0.05, 0.024, 0.11)
+			put.call(run + 0.09, -0.10, 0.10, 0.035)
 		"wheel_brace":
 			put.call(-0.18, 0.0, 0.05, 0.24)
 			put.call(-0.02, 0.115, 0.32, 0.035)

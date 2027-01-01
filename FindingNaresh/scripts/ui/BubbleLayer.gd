@@ -106,14 +106,14 @@ func _process(delta: float) -> void:
 
 func _font_px(d: float) -> int:
 	var px := minf(minf(size.y * 0.040, size.x * 0.0265), maxf(size.y, size.x * 0.5625) * 0.025)
-	return maxi(12, int(px * lerpf(1.08, 0.86, smoothstep(6.0, 24.0, d)) * float(CarBubble.LOOKS[now.mind][3]) / 44.0))
+	return maxi(12, int(px * (1.5 if Plant.on("bubble_big") else 1.0) * lerpf(0.76, 0.56, smoothstep(3.0, 20.0, d)) * float(CarBubble.LOOKS[now.mind][3]) / 44.0))
 
 
 ## The lines of the whole sentence, broken at the words.
 func _break(font: Font, wide: float) -> void:
 	_lines.clear()
 	var line := ""
-	for w: String in now.text.split(" "):
+	for w: String in _for.split(" "):
 		var more := w if line == "" else line + " " + w
 		if line != "" and font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs).x > wide:
 			_lines.append(line)
@@ -170,30 +170,35 @@ func _lay(cam: Camera3D, fresh: bool, delta: float) -> void:
 	var d := cam.global_position.distance_to(now.mouth())
 	var font := ThemeDB.fallback_font
 	var fs := _font_px(d)
-	if fresh or _for != now.text or absi(fs - _fs) > 1:
-		_for = now.text
+	if fresh or _for != now.phrase() or absi(fs - _fs) > 1:
+		_for = now.phrase()
 		_fs = fs
-		_break(font, minf(size.x * 0.40, float(_fs) * 15.0))
+		_break(font, minf(size.x * 0.26, float(_fs) * 14.0))
 	var w := 0.0
 	for l in _lines:
 		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs).x)
-	var pad := Vector2(0.75, 0.5) * float(_fs) * (1.25 if now.mind == M.AGGRESSIVE else 1.0)
+	var pad := Vector2(0.55, 0.30) * float(_fs)
 	var box := Vector2(w, font.get_height(_fs) * float(_lines.size())) + pad * 2.0
 	var at := _anchor(cam)
 	var m := size.y * EDGE + (float(_fs) * 0.8 if now.mind == M.AGGRESSIVE else 0.0)
 	var room := Rect2(m, size.y * TOP, size.x - m * 2.0, size.y * (LOW - TOP))
 	# his head as large as it is seen: the plate stands clear of it
 	var face := size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5) * 0.34 / maxf(d, 0.8)
-	var off := clampf(face, float(_fs) * 0.5, size.y * 0.36) + float(_fs) * 1.3
+	var off := clampf(face * 0.70, float(_fs) * 0.5, size.y * 0.25) + float(_fs) * 0.75
 	var spots := [at + Vector2(off, -box.y * 0.62), at + Vector2(-off - box.x, -box.y * 0.62),
 		at + Vector2(-box.x * 0.5, -off - box.y), at + Vector2(-box.x * 0.5, off)]
 	var best := 0
 	var best_v := INF
 	var full := taken()
+	var driving: bool = player.vehicle is Camper and player.vehicle.driver == player
+	# Leave the central windscreen clear, including spikes and motion between frames.
+	var road := Rect2(size * Vector2(0.28, 0.39), size * Vector2(0.44, 0.32)).grow(float(_fs))
+	if driving:
+		full.append(road)
 	for k in 4:
 		var r := Rect2(spots[k], box)
 		var inside := _clear(r.position.clamp(room.position, (room.end - box).max(room.position)), box, room, full)
-		var v := inside.distance_to(r.position) + float([0, 0, 40, 120][k]) * float(_fs) / 36.0
+		var v := inside.distance_to(r.position) + float([2, 2, 0, 4][k]) * float(_fs)
 		if Rect2(inside, box).grow(float(_fs) * 0.2).has_point(at):
 			v += size.y                    # over his face
 		if full.any(func(q: Rect2) -> bool: return q.intersects(Rect2(inside, box))):
@@ -210,7 +215,18 @@ func _lay(cam: Camera3D, fresh: bool, delta: float) -> void:
 		plate = Rect2(to, box)
 	else:
 		plate.position = plate.position.lerp(to, 1.0 - exp(-14.0 * delta))
-	tip = at
+	if driving and not Plant.on("bubble_road"):
+		if plate.intersects(road):
+			plate.position.y = road.position.y - box.y
+		# The tail points towards the speaker without crossing the windscreen.
+		var edge := at.clamp(plate.position, plate.end)
+		tip = edge.move_toward(at, float(_fs) * 0.9)
+		if road.grow(-float(_fs)).has_point(tip):
+			tip = edge
+	else:
+		tip = at
+		if driving:
+			plate.position = size * 0.5 - box * 0.5
 
 
 func _outline(r: Rect2, grow_: float) -> PackedVector2Array:
@@ -241,6 +257,17 @@ func _tail(r: Rect2, end: Vector2, wide: float, more: float) -> PackedVector2Arr
 	return PackedVector2Array([from - across, stop, from + across])
 
 
+## Plate and tail as one shape: two would show through each other while it fades.
+func _fill(board: PackedVector2Array, tail: PackedVector2Array, col: Color) -> void:
+	var whole: Array[PackedVector2Array] = [board]
+	if not tail.is_empty():
+		whole = Geometry2D.merge_polygons(board, tail)
+		if whole.size() != 1:
+			whole = [board, tail]
+	for p in whole:
+		draw_colored_polygon(p, col)
+
+
 func _draw() -> void:
 	if now == null or not is_instance_valid(now) or not now.visible:
 		return
@@ -255,17 +282,13 @@ func _draw() -> void:
 	if l[0].v < 0.5:                       # the black one: a dark edge round its white rim as well, against the snow
 		draw_colored_polygon(_outline(r, rim * 1.6), l[0])
 	var tail := _tail(r, tip, wide, 0.0)
-	var far := r.get_center().distance_to(tip) > 1.0 and not r.has_point(tip)
-	draw_colored_polygon(_outline(r, rim), l[2])
-	if far:
-		draw_colored_polygon(_tail(r, tip, wide + rim * 2.6, rim * 1.5), l[2])
-	draw_colored_polygon(_outline(r, 0.0), l[0])
-	if far:
-		draw_colored_polygon(tail, l[0])
+	var far := r.get_center().distance_to(tip) > 1.0 and not r.grow(1.0).has_point(tip)
+	_fill(_outline(r, rim), _tail(r, tip, wide + rim * 2.6, rim * 1.5) if far else PackedVector2Array(), l[2])
+	_fill(_outline(r, 0.0), tail if far else PackedVector2Array(), l[0])
 	var font := ThemeDB.fallback_font
 	var high := font.get_height(_fs)
 	var y := r.get_center().y - high * float(_lines.size()) * 0.5 + font.get_ascent(_fs)
-	var still := int(now.typed)
+	var still := int(now.typed) - now.phrase_start
 	for line in _lines:
 		if still <= 0:
 			break
