@@ -161,7 +161,7 @@ func _slide(delta: float) -> void:
 	var fwd := -global_basis.z
 	fwd = (fwd - normal * fwd.dot(normal)).normalized()
 	var right := fwd.cross(normal)
-	powder = clampf(snow_at.call(global_position), 0.0, 1.0) if snow_at.is_valid() else PLAIN
+	powder = clampf(snow_at.call(global_position), 0.0, 1.0) if snow_at.is_valid() else LongSlide.powder(global_position)
 	speed = v.dot(fwd)
 	slip = v.dot(right)
 	var g := Vector3.DOWN * 9.8

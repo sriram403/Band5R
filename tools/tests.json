@@ -50,6 +50,7 @@
  "old": [
   "m1_ball",
   "base/mouse",
+  "m1_tub",
   "base/enter",
   "base/exit",
   "base/swap",
