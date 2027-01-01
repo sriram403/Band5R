@@ -26,7 +26,8 @@ const WAY := [Vector3(-669, 4, 1698),
 	Vector3(-395, 28, 1394), Vector3(-444, 23, 1418), Vector3(-471, 19, 1456),
 	# third bend, back onto the lane
 	Vector3(-475, 16, 1488), Vector3(-483, 14, 1508), Vector3(-500, 12.5, 1516), Vector3(-518, 11, 1508), Vector3(-526, 8.5, 1489)]
-const LAND := [Vector3(-240, 81, 1530), Vector3(-240, 82, 1505), Vector3(-215, 83, 1520), Vector3(-270, 80, 1525), Vector3(-180, 86, 1500), Vector3(-130, 84, 1520),
+const LAND := [Vector3(-292, 99, 1541), Vector3(-284, 97, 1534), Vector3(-300, 97, 1536), Vector3(-292, 74, 1572), Vector3(-310, 66, 1585), Vector3(-270, 68, 1590), Vector3(-320, 72, 1545),
+	Vector3(-240, 81, 1530), Vector3(-240, 82, 1505), Vector3(-215, 83, 1520), Vector3(-180, 86, 1500), Vector3(-130, 84, 1520),
 	Vector3(-240, 76, 1560), Vector3(-240, 70, 1590), Vector3(-300, 74, 1500), Vector3(-340, 64, 1505), Vector3(-340, 62, 1530), Vector3(-340, 57, 1580),
 	Vector3(-400, 56, 1540), Vector3(-400, 50, 1590), Vector3(-430, 40, 1560), Vector3(-280, 62, 1450), Vector3(-200, 68, 1450), Vector3(-370, 46, 1450),
 	Vector3(-120, 72, 1460), Vector3(-100, 78, 1570), Vector3(-160, 76, 1580), Vector3(-480, 24, 1600), Vector3(-540, 10, 1640), Vector3(-530, 8, 1570),
@@ -43,7 +44,7 @@ const CELL := 10.0
 
 const HOUSE := Vector3(-240, 0, 1530)
 const GATE := Vector2(-240, 1650)    ## where P2's drive meets the road
-const LOOKOUT := Vector2(-232, 1549)  ## the brow of the yard: from here the whole road up lies below you
+const LOOKOUT := Vector2(-291, 1543)  ## the rock beside the house, higher than the yard: from here the whole road up lies below you
 const HUT := Vector2(-340, 1505)     ## the old cable lift
 const RUN := [Vector2(-340, 1512), Vector2(-340, 1560), Vector2(-344, 1620), Vector2(-345, 1690), Vector2(-350, 1765), Vector2(-356, 1840)]     ## the long slide
 
@@ -156,6 +157,11 @@ static func _solve() -> void:
 			_grid[j * _nx + i] = (top + 1e-6 * h_best) / (all + 1e-6)
 
 
+## How white the ground is up there, whatever the weather does to the land below.
+static func snow(x: float, z: float, y: float) -> float:
+	return on_it(x, z) * smoothstep(7.0, 20.0, y)
+
+
 # --- what grows there -----------------------------------------------------------------
 
 ## How thick the wood is there, 0 to 1; -1: not on the mountain.
@@ -176,7 +182,7 @@ static func bare(x: float, z: float) -> bool:
 	if absf(z - MIDDLE.y) >= WIDE.y or absf(x - MIDDLE.x) >= WIDE.x:
 		return false
 	var p := Vector2(x, z)
-	if p.distance_to(Vector2(HOUSE.x, HOUSE.z)) < 24.0 or p.distance_to(HUT) < 15.0:
+	if p.distance_to(Vector2(HOUSE.x, HOUSE.z)) < 24.0 or p.distance_to(HUT) < 15.0 or p.distance_to(LOOKOUT) < 14.0:
 		return true
 	if absf(x - GATE.x) < 9.0 and z > HOUSE.z and z < GATE.y:
 		return true

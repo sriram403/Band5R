@@ -940,6 +940,8 @@ static func _ground_color(x: float, z: float, y: float, slope: float, dist_to_ro
 	if dist_to_river < RIVER_HALF + RIVER_BANK + 4.0:
 		c = c.lerp(SAND, 1.0 - smoothstep(RIVER_HALF, RIVER_HALF + RIVER_BANK + 4.0, dist_to_river))
 		c = c.lerp(MUD, 1.0 - smoothstep(RIVER_HALF * 0.6, RIVER_HALF + 1.0, dist_to_river))
+	# P2's mountain is white from a few metres up
+	c = c.lerp(Color(1.0, 1.0, 1.0), Mountain.snow(x, z, y))
 	# scuffed dirt beside the road, wider and browner on gravel tracks
 	var edge := 7.0 if gravel else 12.0
 	if dist_to_road < edge:
