@@ -511,6 +511,8 @@ func _against_van() -> void:
 	var l := van.to_local(global_position)
 	if l.y > 2.2 and l.y < 3.7 and absf(l.x) < 1.5 and l.z > -3.9 and l.z < 3.4:
 		# on its roof: down over the windscreen
+		if not grounded and l.y > 2.95:
+			return                       # only flying over it
 		if _roof_cd <= 0.0:
 			_roof_cd = 4.0
 			van_roof.emit(van as Camper, clampf(-_was.y, 0.0, 9.0))

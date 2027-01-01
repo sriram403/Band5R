@@ -7,11 +7,12 @@ extends Node3D
 ## Every row lies along x at one z (the run goes south all the way), so a place on it is z and metres beside the middle.
 ## LongSlide.build(world) after the ground stands. Landscape.ground knows nothing of it: ask LongSlide.ground.
 
-const FROM := 1510
+const FROM := 1518
+const START := 3.8                   ## m of snow heaped up at the top: its slope gives the first speed
 const TO := 1846
 const LIP := 6.6                     ## m before the road's middle the heap ends
 const LAND := 6.4                    ## m after it the strip goes on
-const LIP_UP := 3.3                  ## m over the road: a van fits under it
+const LIP_UP := 4.2                 ## m over the road: a van fits under it
 const LIFT := 0.3                    ## m the strip lies on the land
 const COLS := [-4.7, -3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6, 4.7]
 const BANK := [0.85, 0.42, 0.06, 0.0, 0.0, 0.0, 0.06, 0.42, 0.85]
@@ -82,12 +83,12 @@ func _line() -> void:
 			crossings.append(float(FROM + i))
 			road_y.append(float(Landscape.network.nearest(_mid[i], FROM + i)["height"]))
 	for i in n:
-		_top[i] = g[i] + LIFT
+		_top[i] = g[i] + LIFT + START * (1.0 - smoothstep(4.0, 46.0, float(i)))
 	for k in crossings.size():
 		for i in n:
 			var b := crossings[k] - LIP - (FROM + i)      # m before the lip
 			if b >= -0.5 and b < 42.0:
-				var y := road_y[k] + LIP_UP - 0.24 * b + 0.016 * b * b if b < 16.0 else road_y[k] + LIP_UP + 0.256 + 0.16 * (b - 16.0)
+				var y := road_y[k] + LIP_UP - 0.28 * b + 0.0175 * b * b if b < 16.0 else road_y[k] + LIP_UP + 0.16 * (b - 16.0)
 				_top[i] = maxf(_top[i], y)
 	# no kinks, but the lips stay sharp
 	for round_ in 3:
@@ -151,14 +152,14 @@ func _piece(a: int, b: int, mat: Material) -> void:
 	for i in range(a - 1, b + 2):
 		var end := i < a or i > b            # its two ends go down into the land
 		var k := clampi(i, a, b)
-		var z := float(FROM + k) + (0.35 if i > b else (-1.5 if i < a else 0.0))
+		var z := float(FROM + k) + (0.35 if i > b else ((-6.5 if a == 0 else -1.5) if i < a else 0.0))
 		for c in n:
 			var side := -1.0 if c == 0 else 1.0
 			var edge := c == 0 or c == n - 1
 			var u := 0.0
 			if edge:
 				var tall := maxf(0.0, _top[k] - Landscape.ground(_mid[k] + side * 5.5, z))
-				u = side * (5.6 + tall * 1.1)
+				u = side * (5.6 + tall * 1.4)
 			else:
 				u = COLS[c - 1]
 			var x := _mid[k] + u
@@ -205,7 +206,7 @@ func _things() -> void:
 	answers.name = "SnowAnswers"
 	for s: Sledge in [tub, sledge]:
 		add_child(s)
-		var at := middle(FROM + 5.0 if s == tub else FROM + 3.0) + Vector3(0.0 if s == tub else 3.1, 0, 0)
+		var at := middle(FROM + 3.5 if s == tub else FROM + 2.5) + Vector3(0.0 if s == tub else 3.1, 0, 0)
 		at.y = LongSlide.ground(at.x, at.z) + 0.06
 		s.home = Transform3D(Basis(Vector3.UP, PI + (0.0 if s == tub else 0.5)), at)
 		s.transform = s.home

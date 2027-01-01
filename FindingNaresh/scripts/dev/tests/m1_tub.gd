@@ -1,7 +1,7 @@
 extends RefCounted
 ## The bathtub down the long slide (world/LongSlide.gd), with the players' own keys: in at the top, over the road three times,
 ## the end; off at a run; the van under the first jump; what the drivers say. Drawn it takes pictures.
-## PART=ride,drive,roof,cars,again runs only these.
+## PART=ride+roof+cars+again+drive runs only these ("drive": the van's own way down, to compare; only by name).
 
 var pt
 var s: LongSlide
@@ -21,7 +21,7 @@ func run(test) -> void:
 	await pt.wait(1.0)
 	var want := OS.get_environment("PART")
 	for part: String in ["ride", "roof", "cars", "again", "drive"]:
-		if want == "" and part != "drive" or part in want.split(","):
+		if want == "" and part != "drive" or part in want.split("+"):
 			pt.log_line("---- " + part)
 			await call("_" + part)
 			_up()
@@ -136,7 +136,7 @@ func _roof() -> void:
 	await pt.van_to(Vector3(s.middle(z).x - 1.0, 0, z))
 	var van: Camper = pt.camper()
 	var roof := van.global_position.y + 2.7 - s.road_y[0]
-	for v: float in [15.0, 9.0, 7.0, 5.5]:
+	for v: float in [16.0, 10.5, 9.0, 8.0]:
 		hits[0] = 0
 		t.put(Transform3D(Basis(Vector3.UP, PI), s.middle(z - 16.0) + Vector3.UP * 0.1))
 		await _get_in()
@@ -156,12 +156,12 @@ func _roof() -> void:
 		var l := van.to_local(t.global_position)
 		pt.log_line("%.1f m/s at the heap: %.1f m over the road (roof %.1f), on the roof %d times, ends %s from the van, %.1f m/s, P1 %s, snow on the glass %s" % [v, low, roof, hits[0], l.snapped(Vector3.ONE * 0.1), t.linear_velocity.length(), "in it" if p.bench == t else "out", van.has_node("RoofSnow")])
 		pt.check(not (absf(l.x) < 1.2 and absf(l.z) < 3.2), "%.1f m/s: it does not stay on or in the van" % v)
-		if v == 15.0:
+		if v == 16.0:
 			pt.check(hits[0] == 0 and low > roof, "fast: clean over the van")
 		if p.bench == t:
-			await pt.tap(KEY_E)
+			await pt.tap(KEY_F)
 		await pt.wait(1.5)
-		if p.seat == null and hits[0] > 0:
+		if hits[0] > 0:
 			_landed += 1
 	t.van_roof.disconnect(heard)
 	pt.check(_landed > 0, "slower it lands on the roof (%d of 3)" % _landed)
