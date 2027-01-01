@@ -39,6 +39,7 @@ static func build(world: Node3D) -> LongSlide:
 	var s := LongSlide.new()
 	s.name = "LongSlide"
 	world.add_child(s)
+	here = s                          # the world is not in the tree yet: without it its own snow was not there for it, and the tub lay under the heap
 	s._line()
 	s._snow()
 	s._things()
