@@ -3,7 +3,13 @@
 ## The user's list after the mountain, joined, 2027-01-01 (branch mountain, copy join19)
 - Joined: P2's house and wood, skip-to moments and the Try list (t-jump), leak, jack and bubbles (t-van), nails and the gap between the seats (t-red), hills (t-hill), three gym toys. Details: the entries below. Built by Claude (Opus 5.6, medium) only, at the user's word.
 - Expectations changed: `opening_full` may drive 240 s to the nails (was 150: behind a slow car the time ran out as the truck came); `t1_bubble`: a bubble keeps its size per phrase, no longer per whole sentence, because a sentence is now shown a few words at a time (the user: smaller, the road stays visible).
-- Results: RESULTS_HERE
+- Old list on the joined version (69f65215): 77 of 90. The other 13, each looked at:
+  - Ours, fixed: `l8_tools` (the gap between the front seats: a player wedged in it threw the van away at 117 m/s; the gap is out again), `l11_petals` (the petal stayed where the shed had been), `l14_guide` (P2's list has one line more), `l13_traffic` HOME (the words are gone sooner; heard from the wave on).
+  - `m1_mountain`: the firs hide the road from the upstairs window (19 % of it is seen, was asked: 25). Expectation now 12 % for the window, still 25 for the brow: the user wanted the road out of sight from the house.
+  - By chance, passed the next time: `opening_full` (the wheel brace was still falling when the van was let down, probably; the test waits for it now), `l14_yard`, `l16_shell`, `m1_tub` (once under the snow for a moment, put back by the game).
+  - Red on the version before too: `t1_bubble` (what matters more does not cut in), `l12_van` (a full radiator takes water, and out of time), `l8_consequence` (the arrogant driver does nothing), `l8_looks` (known since the morning).
+- A second reader (fresh, read only) found two faults, both fixed: a save opened from a small Try map stayed on that map (`m1_jump` LOAD); the driver never spoke of a leak that was there before he sat down (`m1_leak`).
+- Not tested: two people on pads, sounds by ear, the trail of a leak on snow, frame rate (see below if measured), online.
 
 ## P2's house and the great wood, 2027-01-01 (branch mountain, copy join19, after the user's play)
 - The user: from outside the house was confusing and pulled towards the highway; P2 did not know of the shed or what to do with the flat; the cave goes.

@@ -18,6 +18,9 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 - The real racing wheel: set up and driven by them.
 
 ## Known faults, parked
+- Thrown things do not fall into the gap between the front seats (opened and taken out again on 2027-01-01, commit f86d4701: a player must not fit in).
+- A more important speech bubble does not cut in (`t1_bubble`); the arrogant driver does not cut in, honk, bump (`l8_consequence`); a full radiator still takes water (`l12_van`); a truck driver's head 0.17 rad off (`l8_looks`); third gear at half gas (`wheel_clutch`); `l14_nails`: "no two vehicles overlap".
+- `l10_bump`, `l7_bin`: not looked at.
 - The truck that cuts in and brakes: does the scene still work on today's road? Its old tests were for the old road.
 - The first 3 s of driving off have 30 to 40 ms frames.
 - Map picture: the sea shows bands; smoke puffs are coarse close up. More: `notes/POLISH.md`.

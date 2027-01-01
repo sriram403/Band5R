@@ -1,9 +1,9 @@
-# LIVE STATUS Jan 1, 2027. The user's list after playing the mountain is built and joined.
-- The user plays `join13/Play.bat`: since 2027-01-01 13:47 the mountain version (branch `mountain`), not yet played. They should press New game.
-  List 17 before it: notes/polish/08_list_17.md.
-- All of it is in main and pushed (Jan 1); nothing old lost. The leftovers wait in notes/POLISH.md.
-- THE MOUNTAIN, first rough version: branch `mountain` (copy `join19`), not in main, not pushed (their yes first). What: top of
-  notes/CHANGE_LEDGER.md. The direction since 2027-01-01 is FUN FIRST: design/FUN.md (read it before any idea). Next: they play it
-  and say which parts are fun; what is not goes out. Then the rest of FUN.md's list, and which 3 or 4 puzzles stay.
-- Open red tests: in the ledger, top entry. Not tested: online (comes last).
+# LIVE STATUS Jan 1, 2027. The user's list after playing the mountain is built and joined; they play it next.
+- The user plays `join13/Play.bat` (press New game): branch `mountain` (copy `join19`). Not in main, not pushed: their yes first, then `tools/regression.sh mountain`.
+- In it: P2's house with the wood, gate, paths and shed; the flat explained to both; no Continue, "Skip to" and "Try" (F1 and title); the leak seen and heard; the
+  jack in its shape; small speech bubbles; nails for a slow van; second gear on the hill; three toys on the Try list (tub on a rope, shadow animals, ladder).
+- What was built, tested and not: top of notes/CHANGE_LEDGER.md. Known faults: notes/TODO.md.
+- Way of working since 2027-01-01: every puzzle or mechanism first as a small thing on the Try list, the user says fun or not, then it goes into the world. FUN FIRST: design/FUN.md.
+  Claude builds; GPT and Gemini only give ideas.
+- Next: their word on the toys and P2's house. Once P1's house, P2's house, windmill is settled: the traffic stage (design/TRAFFIC_NEXT.md).
 - Only the newest state stands here, replaced each time. Before: notes/archive/HANDOFF_until_2026-12-31.md.
