@@ -27,7 +27,13 @@ func run(t: PlayTest) -> void:
 	# from the seventh on as in the whole drive of List 15: once the truck is under way the van comes on slowly for a long
 	# time (out of the jam), then at its old speed, and the car before the truck is a slow one
 	var from := 6 if OS.get_environment("L15_SLOW") != "" else 0
-	for go in range(from, 9):
+	# L14_GO=7 or 0-3: only those drives, so that several can run side by side
+	var to := 9
+	if OS.get_environment("L14_GO") != "":
+		var part := OS.get_environment("L14_GO").split("-")
+		from = int(part[0])
+		to = int(part[-1]) + 1
+	for go in range(from, to):
 		var slow := go >= 6
 		if go == 6:
 			a.missed = 0
@@ -48,6 +54,8 @@ func run(t: PlayTest) -> void:
 			ad.step(15.0 if slow and sent and _s() < -120.0 else kmh)
 			if a.state == NailAccident.Is.COMING and not sent:
 				sent = true
+				if go == from:
+					pt.log_line("no room on the verge at %s" % [range(-100, 200, 4).filter(func(m: int) -> bool: return not a._verge(m))])
 				var there := (a.truck.progress - Roadworks.AT) * Route.SAMPLE_SPACING
 				cars[1].set_active(true)
 				cars[1].enter_lane(Roadworks.AT + (there - 30.0) / 2.0, -1, tr.turnings["mill"], tr.turnings["home"])
@@ -57,7 +65,7 @@ func run(t: PlayTest) -> void:
 		came += 1 if c.tyre_flat else 0
 		said.append("%.0f km/h: %s at %.0f m" % [kmh, "flat" if c.tyre_flat else "NOTHING", _s()])
 	pt.log_line("%s" % [said])
-	pt.check(came == 9 - from, "the nails come with others on the road: %d of %d" % [came, 9 - from])
+	pt.check(came == to - from, "the nails come with others on the road: %d of %d" % [came, to - from])
 	pt.check(a.missed == 0, "and coming slowly out of the jam it is the first truck each time (%d went past)" % a.missed)
 	a.clear()
 	c.repair_all()
