@@ -68,6 +68,13 @@ func run(t: PlayTest) -> void:
 		pt.check(not ev._made.is_empty() and ev._made.values().all(func(j: KnotPuzzle) -> bool: return j.is_inside_tree()), "those built with the world are in the world (%d)" % ev._made.size())
 	else:
 		ev._deal_all()
+		# the optional two come by the dice: R5_WITH=orchard deals until that one is among them
+		var want := OS.get_environment("R5_WITH")
+		for k in 30:
+			if want == "" or ev._due[want]:
+				break
+			ev._ready_at.clear()
+			ev._deal_all()
 	pt.log_line("built in %d ms: %s, optional ones this time %s" % [Time.get_ticks_msec() - t0, ev._ready_at, ev._due])
 	ev.on = true
 	await pt.wait(4.0)
@@ -95,7 +102,7 @@ func run(t: PlayTest) -> void:
 	await pt.wait(14.0)                   # the optional ones come a little later (REST), one a second
 	var up := _names()
 	var may := up.filter(func(k: String) -> bool: return k in KnotEvents.MAY and k != "west_end")      # that one, behind them, comes by the dice
-	pt.check("birch" in up and "gate" in up and may.size() == 2, "then both that have to be solved and two optional ones stand at once (%s)" % [up])
+	pt.check("birch" in up and "gate" in up and may.size() == 2, "then both that have to be solved and two optional ones stand at once (%s; due %s, last no: %s)" % [up, ev._due, ev.why])
 	var after := await _ms(3.0)
 	pt.log_line("physics per tick: %.2f ms before, %.2f ms with all of them standing" % [before, after])
 	pt.check(up.all(func(k: String) -> bool: return ev._of[ev.standing_at(k)].asleep == (ev.standing_at(k).away() > KnotEvents.AWAKE)) and up.any(func(k: String) -> bool: return ev._of[ev.standing_at(k)].asleep), "the far ones sleep, the one near P2 does not (%s)" % [up.map(func(k: String) -> int: return int(ev.standing_at(k).away()))])

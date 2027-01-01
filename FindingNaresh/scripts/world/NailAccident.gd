@@ -120,7 +120,16 @@ func _physics_process(delta: float) -> void:
 func _send(van: Camper, tr: Traffic, s: float, v: float) -> void:
 	if s < -420.0 or s > TO - 40.0:
 		return
+	# If following a car, meet before it slows for the hairpin. Sending the truck
+	# to the middle of the bend left no safe gap behind the braking car.
 	var meet := maxf(-10.0, s + 60.0)
+	if s < FROM and not Plant.on("nails_bend"):
+		for c in TrafficCar._all:
+			if c.active and c.route == lane and c.direction == 1 and not c.off_road():
+				var ahead := (c.progress - Roadworks.AT) * Route.SAMPLE_SPACING - s
+				if ahead > 0.0 and ahead < 90.0:
+					meet = maxf(FROM + 30.0, s + 60.0)
+					break
 	var d := meet + (meet - s) / v * PACE
 	if d - s < 120.0 or (d > 330.0 and s < -30.0):
 		if d - s >= 120.0:
@@ -230,12 +239,27 @@ func _make_room(van: Camper, tr: Traffic, s: float, there: float, v: float) -> v
 			truck.cruise = 4.0
 		if ahead < 36.0 and not Plant.on("nails_file"):
 			truck.cruise = 2.5           # until the one before the van has drawn away: the crates come down behind him
-		var wait_m := FROM + 25.0 - s          # so far the van still has to go before it may happen
+		var wait_m := FROM + (25.0 if v > 8.0 or Plant.on("nails_no_back") else 45.0) - s          # (slow, out of a jam: it speeds up on the way) so far the van still has to go before it may happen
 		if wait_m > 0.0 and v > SLOWEST:
 			var room := there - s - VAN_NOSE - maxf(v, 15.0) * MEETS - NailLoad.way_on(PACE)      # it may speed up yet
-			truck.cruise = minf(truck.cruise, clampf(room * v / wait_m - v, 2.5, PACE))
+			var due_v := room * v / wait_m - v
+			truck.cruise = minf(truck.cruise, clampf(due_v, 2.5, PACE))
+			# even a crawl brings it too early (the van came out of a jam): out of everybody's sight it starts further back
+			if due_v < 2.5 and _sweep % 15 == 0 and not Plant.on("nails_no_back"):
+				_further_back(van, tr, there)
 	elif not Plant.on("nails_no_time"):
 		truck.cruise = PACE
+
+
+func _further_back(van: Camper, tr: Traffic, there: float) -> void:
+	var eyes := tr._eyes(van)
+	var i := Roadworks.AT + int((there + 50.0) / Route.SAMPLE_SPACING)
+	if there + 50.0 > 420.0 or not tr._hidden(truck._pos, eyes, 100.0) or not tr._hidden(lane.point(i), eyes, 100.0) or not tr._free(truck, lane, i, -1):
+		return
+	var v := truck.speed
+	truck.enter_lane(float(i), -1, tr.turnings["home" if tr._jam_near((tr.turnings["town_end"] as Turning).i, 20) else "town_end"], tr.turnings["mill"])
+	truck.speed = v
+	print("[nails] the truck starts again further back, from %.0f to %.0f m" % [there, there + 50.0])
 
 
 func _calm() -> void:
@@ -253,7 +277,12 @@ func _clear(s: float, there: float, ends: float, first: float) -> bool:
 			continue
 		var m := (c.progress - Roadworks.AT) * Route.SAMPLE_SPACING
 		var gone := (m > first - 1.0 if Plant.on("nails_file") else m + c.speed * (THROW + FLIES * 0.6) > first + Roadworks.DEEP + 3.0) if c.direction != truck.direction else m - c.speed * (THROW + FLIES * 0.6) < first - 5.0
-		if gone and c.speed > 8.0 and absf(m - there) > 14.0:
+		# On a bend a car can be alongside the truck when the strap snaps. In opposite
+		# lanes they pass safely if both tails are clear before the load leaves the deck.
+		var closing := c.speed + clampf(truck.speed, 6.0, 14.0)
+		var passing := c.direction != truck.direction and c._over == 0 and c._lead == null \
+			and m + closing * THROW - there > c.body_half + truck.body_half + 3.5 and not Plant.on("nails_bend")
+		if gone and c.speed > 8.0 and (absf(m - there) > 14.0 or passing):
 			continue
 		if m > s + 1.0 and m < there + 2.0:
 			_why = "%s in between at %.0f m, way %d, %.1f m/s, its lead %s; van at %.0f m doing %.1f, truck at %.0f m doing %.1f" % [c.name, m, c.direction, c.speed,
@@ -265,13 +294,17 @@ func _clear(s: float, there: float, ends: float, first: float) -> bool:
 			_why = "somebody on foot"
 			return false
 	for m: float in [ends, ends + 5.0]:
-		var at := Roadworks.p(lane, m, NailLoad.OUT)
-		_why = "no room on the verge at %.0f m" % m
-		if absf(at.y - Roadworks.p(lane, m, 0.0).y) > 1.4:
-			return false
-		if not truck._hits(Transform3D(Roadworks.dir(lane, m), at + Vector3.UP * 1.3), Vector3(2.2, 1.2, 6.0), true).is_empty():
+		if not _verge(m):
+			_why = "no room on the verge at %.0f m" % m
 			return false
 	return true
+
+
+## Room for the truck beside the road there.
+func _verge(m: float) -> bool:
+	var at := Roadworks.p(lane, m, NailLoad.OUT)
+	return absf(at.y - Roadworks.p(lane, m, 0.0).y) <= 1.4 \
+		and truck._hits(Transform3D(Roadworks.dir(lane, m), at + Vector3.UP * 1.3), Vector3(2.2, 1.2, 6.0), true).is_empty()
 
 
 ## Those that drove past are gone once nobody can see them.

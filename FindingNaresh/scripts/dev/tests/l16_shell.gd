@@ -10,6 +10,7 @@ var c: Camper
 var p: PlayerRig
 var things: Array[Carryable] = []
 var said := ""
+var furthest := INF
 var outside := 0
 var moved: Array = []            ## what was taken out only to get at another
 
@@ -41,6 +42,14 @@ func run(t: PlayTest) -> void:
 	c.back_doors.set_open(true, true)
 	await _throw(tape, 4.0, Vector3(0.0, 0.8, 1.2))
 	_inside(tape, "the tape from 4 m")
+	if OS.get_environment("L16_GAP") != "":       # from close by, aimed at the gap between the seats
+		pt.check(await _take(tape), "the tape in the hand again")
+		await _throw(tape, 0.6, Vector3(0.0, 1.35, -1.6))
+		pt.check(furthest < -1.4, "tape flew between the seat backs to z %.2f" % furthest)
+		await _stand(0.45, Vector3(0, 1.15, -1.6))
+		await pt.shot("l16_shell_gap")
+		pt.check(await _take(tape), "recovered the tape from the aisle: %s" % said)
+		return
 	await _throw(can, 2.0, Vector3(0.0, 0.8, 1.4))
 	_inside(can, "the can from 2 m")
 	await _throw(brace, 3.0, Vector3(0.1, 0.8, 1.6))
@@ -94,12 +103,15 @@ func _throw(it: Carryable, back: float, at: Vector3) -> void:
 	await _look(at)
 	await _click()
 	pt.check(p.held == null, "%s has left the hand" % it.item_name)
+	furthest = INF
 	var way := ""
 	for k in 360:
 		await pt.physics_frames(1)
+		furthest = minf(furthest, _l(it.global_position).z)
 		if k < 60 and k % 3 == 0:
 			way += " (%.2f %.2f %.2f)" % [_l(it.global_position).x, _l(it.global_position).y, _l(it.global_position).z]
 		if it.stowed_in != null:
+			pt.check(k < 120, "%s settled within two seconds (%.2f s)" % [it.item_name, k / 60.0])
 			way += " and lay after %.1f s" % (k / 60.0)
 			break
 	pt.log_line("%s flew%s" % [it.item_name, way])
@@ -107,7 +119,7 @@ func _throw(it: Carryable, back: float, at: Vector3) -> void:
 
 func _in(it: Carryable) -> bool:
 	var l := _l(it.global_position)
-	return it.stowed_in != null and absf(l.x) < 1.05 and l.z > -1.0 and l.z < 2.85 and l.y > 0.77 and l.y < 2.5
+	return it.stowed_in != null and absf(l.x) < 1.05 and (l.z > -1.0 or (absf(l.x) < 0.33 and l.z > -2.37)) and l.z < 2.85 and l.y > 0.77 and l.y < 2.5
 
 
 func _inside(it: Carryable, said: String) -> void:

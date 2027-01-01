@@ -9,13 +9,17 @@ const OUT := Vector3(1.12, 2.70, 2.90)      ## the outside: half its width, its 
 const LOW := 0.70                ## the underside
 const IN_X := 1.05
 const HEAD := 2.56               ## the roof's inside
-const CAB_Z := -1.0              ## solid from here forward: the cab, seen from the back its seats
+const CAB_Z := -1.0              ## back of the seats
+const DASH_Z := -2.37
+const GAP := 0.33                ## seat centres at +/-0.62, each 0.58 wide
 const DOOR_Z := 2.82
 ## name -> [from, to] in the body's frame, where the things stand that are drawn there
 const WALLS := {
 	"Floor": [Vector3(-1.12, 0.70, -2.90), Vector3(1.12, 0.78, 2.90)],
 	"Top": [Vector3(-1.12, 2.56, -2.90), Vector3(1.12, 2.70, 2.90)],
-	"Cab": [Vector3(-1.12, 0.78, -2.90), Vector3(1.12, 2.56, -1.0)],
+	"Cab": [Vector3(-1.12, 0.78, -2.90), Vector3(1.12, 2.56, DASH_Z)],
+	"SeatL": [Vector3(-1.12, 0.78, DASH_Z), Vector3(-GAP, 2.56, CAB_Z)],
+	"SeatR": [Vector3(GAP, 0.78, DASH_Z), Vector3(1.12, 2.56, CAB_Z)],
 	"WallL": [Vector3(-1.12, 0.78, -1.0), Vector3(-1.05, 2.56, 2.90)],
 	"WallR": [Vector3(1.05, 0.78, -1.0), Vector3(1.12, 2.56, 2.90)],
 }
@@ -69,6 +73,8 @@ static func build(van: Camper) -> VanShell:
 				van.add_child(cs)
 				if set_ == DOORS:
 					s._leaves.append(cs)
+		if Plant.on("cab_block"):
+			van.add_child(_box([Vector3(-GAP, LOW, DASH_Z), Vector3(GAP, HEAD, CAB_Z)], "BlockedAisle"))
 	# several shapes, one weight: it turns and leans as the one box did, about the same middle
 	var size := (hull.shape as BoxShape3D).size
 	var off := hull.position - van.center_of_mass
@@ -108,7 +114,8 @@ func _body() -> Transform3D:
 
 
 static func _within(l: Vector3) -> bool:
-	return absf(l.x) < IN_X and l.y > VanCabin.FLOOR_Y - 0.03 and l.y < HEAD and l.z > CAB_Z and l.z < OUT.z
+	return absf(l.x) < IN_X and l.y > VanCabin.FLOOR_Y - 0.03 and l.y < HEAD and l.z < OUT.z \
+		and (l.z > CAB_Z or (absf(l.x) < GAP and l.z > DASH_Z))
 
 
 static func _is_loose(it: Carryable) -> bool:
@@ -167,7 +174,7 @@ func _follow(it: Carryable, e: Dictionary, delta: float) -> void:
 	# hard onto the floor it is some way into it, or through, before the physics know: it stops on top
 	var own := VanPlaces.size_of(it, 0.0, now.basis.orthonormalized())
 	var deep := VanCabin.FLOOR_Y - (now.origin.y + own.position.y)
-	if deep > 0.012 and (last * _centre(it)).y > VanCabin.FLOOR_Y and absf(now.origin.x) < OUT.x and now.origin.z < OUT.z and now.origin.z > CAB_Z:
+	if deep > 0.012 and (last * _centre(it)).y > VanCabin.FLOOR_Y and absf(now.origin.x) < OUT.x and now.origin.z < OUT.z and now.origin.z > DASH_Z:
 		now.origin.y += deep
 		it.global_transform = body * now
 		var up := body.basis.y
