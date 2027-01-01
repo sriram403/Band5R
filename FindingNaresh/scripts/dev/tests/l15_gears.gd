@@ -77,11 +77,15 @@ func _from_rest() -> void:
 	await pt.wait(2.0)
 	pt.key(KEY_S, false)
 	pt.check(c.engine_on and pt.kmh() < 0.5, "braked to a stop in first, no gas: it runs on")
-	for n: int in [2, 3, 4]:
+	# second pulls away too, as a light truck's does, only slower (2027-01-01; before that it died like third)
+	await _put(flat, 2)
+	var two := await _gas("flat, 2nd from rest", 2.0)
+	pt.check(two["died"] < 0.0 and two["kmh"] > 12.0, "second pulls away with more revs (%.1f km/h)" % two["kmh"])
+	for n: int in [3, 4]:
 		await _put(flat, n)
 		pt.p1().thought_t = 0.0
 		var stalls := g.stalls
-		if n == 2:
+		if n == 3:
 			pt.key(KEY_W, true)
 			await pt.wait(0.75)
 			await pt.shot("l15_gears_bog")
@@ -90,23 +94,23 @@ func _from_rest() -> void:
 			stalls = g.stalls - g.stalls % 3
 			g.stalls = stalls            # the thought comes on the first stall of three
 		var b := await _gas("flat, gear %d from rest" % n, 3.0)
-		pt.check(b["died"] > 0.0 and b["died"] < (1.4 if n == 2 else 1.0) and b["kmh"] < 4.0 and b["knock"] > 0.6 and g.stalls == stalls + 1,
+		pt.check(b["died"] > 0.0 and b["died"] < (1.6 if n == 3 else 1.0) and b["kmh"] < 4.0 and b["knock"] > 0.6 and g.stalls == stalls + 1,
 			"gear %d from rest: it shudders and dies (%.2f s, %.1f km/h)" % [n, b["died"], b["kmh"]])
-		if n == 2:
-			pt.check(pt.p1().thought.begins_with("Too slow for second") and pt.p1().thought_t > 0.0, "and the driver knows why ('%s' [%s])" % [pt.p1().thought, pt.p1().thought_key])
+		if n == 3:
+			pt.check(pt.p1().thought.begins_with("Too slow for third") and pt.p1().thought_t > 0.0, "and the driver knows why ('%s' [%s])" % [pt.p1().thought, pt.p1().thought_key])
 			await pt.shot("l15_gears_stalled")
 			await pt.tap(KEY_Q)
 			await pt.tap(KEY_1)
 			await pt.wait(0.4)
 			var again := await _gas("started again, first", 2.0)
 			pt.check(again["died"] < 0.0 and again["kmh"] > 10.0, "the key, first, and it drives (%.1f km/h)" % again["kmh"])
-	# braked to a stop in second without gas, then gas from there
-	await _put(flat, 2, 5.0)
+	# braked to a stop in third without gas, then gas from there
+	await _put(flat, 3, 7.0)
 	pt.key(KEY_S, true)
 	await pt.wait(2.0)
 	pt.key(KEY_S, false)
-	pt.check(c.engine_on and pt.kmh() < 0.5, "braked to a stop in second, no gas: no stall")
-	var d := await _gas("then gas in 2nd", 3.0)
+	pt.check(c.engine_on and pt.kmh() < 0.5, "braked to a stop in third, no gas: no stall")
+	var d := await _gas("then gas in 3rd", 3.0)
 	pt.check(d["died"] > 0.0, "but gas from there bogs it down")
 
 
@@ -115,7 +119,7 @@ func _on_the_hill() -> void:
 	var from := c.global_transform
 	var a := await _gas("20 % hill, 1st from rest", 2.0)
 	pt.check(a["died"] < 0.0 and (from.affine_inverse() * c.global_position).z < -3.0, "up the hill in first (%.1f m)" % -(from.affine_inverse() * c.global_position).z)
-	for n: int in [2, 3]:
+	for n: int in [3, 4]:
 		await _put(hill, n)
 		var b := await _gas("20 %% hill, gear %d from rest" % n, 2.5)
 		pt.check(b["died"] > 0.0, "gear %d on the hill: it dies" % n)
