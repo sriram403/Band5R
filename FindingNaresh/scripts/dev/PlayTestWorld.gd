@@ -27715,7 +27715,7 @@ func t_start() -> void:
 	await shot("start_page")
 	layer.queue_free()
 	# the ground's makers: a class they name must be on the list, or be one that gives the ground no number
-	var harmless := ["Plant", "ToonMat", "SnowMat", "Build", "NetCoop", "CoolingStation", "Traffic"]
+	var harmless := ["Plant", "ToonMat", "SnowMat", "Build", "NetCoop", "CoolingStation", "Traffic", "GameSettings"]      # GameSettings: only answers the window while it loads
 	var missing := []
 	for f in ["Landscape", "LevelScatter", "LevelLayout", "LevelBuilder", "RoadNetwork", "Route", "Alignment"]:
 		var code := FileAccess.get_file_as_string("res://scripts/world/%s.gd" % f)

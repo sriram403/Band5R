@@ -584,7 +584,7 @@ func _wood_thoughts() -> void:
 	if house == null:
 		return
 	var at := house.to_local(p2.global_position)
-	if not flags.has("shed_found") and p2.global_position.distance_to(house.to_global(house.shed)) < 6.0:
+	if not flags.has("shed_found") and p2.global_position.distance_to(house.to_global(house.shed)) < 9.0:
 		flags["shed_found"] = true
 	if p2.seat == null and not flags.has("round_the_back") and not flags.has("shed_found") and at.z > 4.6 and at.z < 14.0 and absf(at.x) < 12.0:
 		flags["round_the_back"] = true
