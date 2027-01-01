@@ -625,8 +625,8 @@ func t_l5_start() -> void:
 func t_look() -> void:
 	boot.show_title()
 	await wait(0.3)
-	check(boot._menu_items() == ["New game", "Play together", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Play together / Load game / Settings / Controls / Quit")
-	boot.menu_sel = 1
+	check(boot._menu_items() == ["New game", "Skip to", "Play together", "Load game", "Settings", "Controls", "Quit"], "the title menu offers New game / Skip to / Play together / Load game / Settings / Controls / Quit")
+	boot.menu_sel = boot._menu_items().find("Play together")
 	boot._menu_accept()
 	check(boot.menu == "together" and boot._menu_items() == ["Local co-op", "Online", "Back"], "Play together asks: local co-op or online (the user, 2026-12-28)")
 	boot.menu_sel = 1
@@ -26807,7 +26807,7 @@ func t_menu_landing() -> void:
 	for sec in DevMenu.PLACES:
 		for e in sec[1]:
 			named[e[0]] = true
-	for t in 3:
+	for t: int in [DevMenu.TABS.find("Puzzles"), DevMenu.TABS.find("Travel"), DevMenu.TABS.find("Story")]:
 		for r in dm._rows_for(t):
 			if r["header"] or not r["action"] in ["teleport", "jump", "puzzle"]:
 				continue

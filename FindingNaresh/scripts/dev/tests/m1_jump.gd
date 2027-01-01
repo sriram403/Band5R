@@ -1,12 +1,12 @@
 extends RefCounted
 ## "Skip to" and "Try a mechanism" (dev/SkipTo.gd) with real keys and the mouse: every moment twice, in mixed order, its state
 ## and that the story goes on from there; every mechanism twice; the title without Continue and with "Skip to".
-## M1J=STORY, TRY or TITLE for one part. KNOT_GAME=1: the jams as in the game. Pictures with --draw.
+## M1J= one part, they are independent: STORY1 and STORY2 (the moments), TRY1 (the mountain) and TRY2 (small maps), TITLE. KNOT_GAME=1: the jams as in the game. Pictures with --draw.
 
 const SKIP := preload("res://scripts/dev/SkipTo.gd")
-const MIXED := ["flat", "drive_off", "together", "before_nails", "p2_ready", "past_jam", "fuelled",
-	"fuelled", "before_nails", "drive_off", "flat", "together", "past_jam", "p2_ready"]
-const MIXED_TRIES := ["wheel", "tub", "seat", "ball", "lift", "echo", "tub", "wheel", "wheel", "echo", "seat", "ball", "lift"]
+const MIXED := {"STORY1": ["flat", "drive_off", "together", "flat", "drive_off", "together"],
+	"STORY2": ["before_nails", "p2_ready", "past_jam", "fuelled", "fuelled", "before_nails", "past_jam", "p2_ready"]}
+const MIXED_TRIES := {"TRY1": ["tub", "ball", "lift", "echo", "tub", "lift", "ball", "echo"], "TRY2": ["wheel", "seat", "wheel", "wheel", "seat"]}
 
 var pt: PlayTest
 var b: Boot
@@ -23,10 +23,19 @@ func run(t: PlayTest) -> void:
 	Boot.as_player = true
 	pt.reparent(pt.get_tree().root)              # this test outlives the scene
 	var part := OS.get_environment("M1J")
-	if part in ["", "STORY"]:
-		await _story()
-	if part in ["", "TRY"]:
-		await _tries()
+	for k: String in MIXED:
+		if part in ["", k]:
+			await _story(MIXED[k])
+	for k: String in MIXED_TRIES:
+		if part in ["", k]:
+			await _tries(MIXED_TRIES[k])
+	var all := []
+	for l: Array in MIXED.values() + MIXED_TRIES.values():
+		all.append_array(l)
+	for e: Array in SKIP.JUMPS + SKIP.TRIES.filter(func(t: Array) -> bool: return not String(t[2]).begins_with("toy_")):
+		pt.check(all.count(e[0]) >= 2, "'%s' is taken twice in one of the parts" % e[0])      # a toy has its own test
+	for e: Array in SKIP.TRIES:
+		pt.check(e[2] == "" or e[2] in GymBuilder.GYMS, "'%s' has a map" % e[0])
 	if part in ["", "TITLE"]:
 		await _title()
 	pt.log_line("the longest way there: %.1f s" % longest)
@@ -41,8 +50,7 @@ func _p(i: int) -> PlayerRig:
 
 
 ## Until the next world stands and is being played (or its title is up).
-func _next(was: int, title := false) -> bool:
-	var t0 := Time.get_ticks_msec()
+func _next(was: int, t0: int, title := false) -> bool:
 	for i in 7200:
 		await pt.get_tree().process_frame
 		var sc := pt.get_tree().current_scene
@@ -78,6 +86,7 @@ func _by_menu(tab: String, name: String, click: bool) -> bool:
 		seen[tab] = true
 		await pt.shot("m1j_tab_%s" % tab.to_lower())
 	var was := b.get_instance_id()
+	var t0 := Time.get_ticks_msec()
 	if click:
 		var at: Vector2 = m._list.global_position + m._list.get_item_rect(row).get_center()
 		at = b.get_viewport().get_final_transform() * at
@@ -98,7 +107,7 @@ func _by_menu(tab: String, name: String, click: bool) -> bool:
 				break
 			await pt.tap(KEY_DOWN if m._sel[m.tab] < row else KEY_UP)
 		await pt.tap(KEY_ENTER)
-	return await _next(was)
+	return await _next(was, t0)
 
 
 func _on_ground(p: PlayerRig, who: String) -> void:
@@ -108,10 +117,10 @@ func _on_ground(p: PlayerRig, who: String) -> void:
 
 # --- the story -------------------------------------------------------------------------
 
-func _story() -> void:
+func _story(list: Array) -> void:
 	var been := {}
-	for k in MIXED.size():
-		var id: String = MIXED[k]
+	for k in list.size():
+		var id: String = list[k]
 		var name := ""
 		for j: Array in SKIP.JUMPS:
 			if j[0] == id:
@@ -129,7 +138,6 @@ func _story() -> void:
 		else:
 			await _goes_on(id)                   # the second time it is played on
 		been[id] = true
-	pt.check(been.size() == SKIP.JUMPS.size(), "every moment was there (%d)" % been.size())
 
 
 func _state(id: String) -> void:
@@ -199,7 +207,7 @@ func _goes_on(id: String) -> void:
 	match id:
 		"drive_off":
 			await pt.enter_door(_p(0), "driver")
-			pt.check(c.engine_on, "the engine starts")
+			pt.check(c.engine_on, "the engine starts (%s, '%s')" % [_p(0).seat_role, c.start_fail])
 			await pt.van_to(b.builder.poi["town_fuel"] + Vector3(0, 0, 0))
 			await pt.wait(0.6)
 			pt.check(st.opening_steps[0] == 2, "at the station the next job comes (%d)" % st.opening_steps[0])
@@ -245,10 +253,10 @@ func _goes_on(id: String) -> void:
 
 # --- the mechanisms ----------------------------------------------------------------------
 
-func _tries() -> void:
+func _tries(list: Array) -> void:
 	var been := {}
-	for k in MIXED_TRIES.size():
-		var id: String = MIXED_TRIES[k]
+	for k in list.size():
+		var id: String = list[k]
 		var t: Array = []
 		for e: Array in SKIP.TRIES:
 			if e[0] == id:
@@ -265,7 +273,6 @@ func _tries() -> void:
 		if not been.has(id):
 			await pt.shot("m1j_try_%s" % id)
 		been[id] = true
-	pt.check(been.size() == SKIP.TRIES.size(), "every mechanism was there (%d)" % been.size())
 
 
 func _near(p: PlayerRig, q: PlayerRig, at: Vector3, m: float, what: String) -> void:
@@ -277,7 +284,7 @@ func _ready(id: String, p: PlayerRig, q: PlayerRig) -> void:
 	match id:
 		"tub":
 			var tub: Bathtub = (b.world.get_node("LongSlide") as LongSlide).tub
-			_near(p, q, tub.global_position, 9.0, "tub")
+			_near(p, q, tub.global_position, 5.0, "tub")
 			pt.check(tub.global_position.distance_to(tub.home.origin) < 0.5, "it lies at the top")
 			tub.freeze = false
 			tub.global_position += Vector3(0, 2, 60)
@@ -295,24 +302,24 @@ func _ready(id: String, p: PlayerRig, q: PlayerRig) -> void:
 			for g: GiantSnowball in lumps:
 				g.queue_free()
 		"seat":
-			pt.check(p.seat_role == "driver" and p.seat == c and q.seat_role == "passenger" and q.seat == c, "both sit in the van")
+			pt.check(p.seat_role == "driver" and p.vehicle == c and q.seat_role == "passenger" and q.vehicle == c, "both sit in the van")
 			pt.check(c.toys.open == 0.0 and c.engine_on, "the window is shut, the engine runs")
 			c.toys.open = 1.0
 		"wheel":
-			var s := b.world.find_child("WinterStore", true, false) as WinterStore
+			var w := b.world.find_child("WinterWheel*", true, false) as SpareWheel
 			pt.check(c.tyre_flat and not c.spare_available, "the van stands on a flat, no spare")
 			pt.check(p.global_position.distance_to(c.global_position) < 5.0, "P1 at the van (%.1f m)" % p.global_position.distance_to(c.global_position))
-			pt.check(s.wheel != null and q.global_position.distance_to(s.wheel.global_position) < 5.0, "P2 at the good wheel")
+			pt.check(w != null and q.global_position.distance_to(w.global_position) < 6.0, "P2 at the good wheel (%.1f m)" % q.global_position.distance_to(w.global_position))
 			pt.check(q.global_position.y - p.global_position.y > 8.0, "the wheel is %.0f m higher up" % (q.global_position.y - p.global_position.y))
 			if b.kbm_owner != 1:
 				await pt.tap(KEY_TAB, 0.2)
-			await pt.go_to(q, s.wheel.global_position, 1.3, Vector3(0, 0, 1))
+			await pt.go_to(q, w.global_position, 1.3, (b.world.find_child("Shed", true, false) as Node3D).global_basis.z)
 			await pt.wait(0.2)
 			await pt.tap(KEY_E)
-			pt.check(q.held == s.wheel, "E takes it ('%s')" % q.prompt_text)
+			pt.check(q.held == w, "E takes it ('%s')" % q.prompt_text)
 			if q.held != null and not seen.has("rolled"):
 				seen["rolled"] = true
-				await _fit_it(p, q, s.wheel)
+				await _fit_it(p, q, w)
 		"echo":
 			var e := b.world.get_node("MountainEcho") as MountainEcho
 			pt.check(e.answered == 0, "quiet")
@@ -356,7 +363,7 @@ func _title() -> void:
 	for name: String in ["After the tutorial", "Flat tyre"]:
 		var was := b.get_instance_id()
 		b.to_main_menu()
-		if not await _next(was, true):
+		if not await _next(was, Time.get_ticks_msec(), true):
 			return
 		for i in 240:
 			await pt.get_tree().process_frame
@@ -370,13 +377,13 @@ func _title() -> void:
 		await pt.tap(KEY_ENTER)
 		was = b.get_instance_id()
 		await _pick(name)
-		if not await _next(was):
+		if not await _next(was, Time.get_ticks_msec()):
 			return
 		_state("drive_off" if name == "After the tutorial" else "flat")
 	# a new game: no question about the one left behind
 	var w := b.get_instance_id()
 	b.to_main_menu()
-	if not await _next(w, true):
+	if not await _next(w, Time.get_ticks_msec(), true):
 		return
 	for i in 240:
 		await pt.get_tree().process_frame

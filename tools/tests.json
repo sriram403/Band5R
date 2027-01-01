@@ -2,6 +2,7 @@
  "map": {
   "l13_sledge": "sledge",
   "m1_lift": "world",
+  "m1_jump": "world",
   "l14_talk": "traffic_yard",
   "l16_mirrors": "traffic_yard",
   "l17_nav": "traffic_yard",
@@ -47,6 +48,7 @@
  "limit": {
   "opening_full": 900,
   "l14_nails": 600,
+  "m1_jump": 600,
   "l14_nails_busy": 480
  },
  "old": [
@@ -115,6 +117,11 @@
   "m1_wheel:M1=BEFORE",
   "m1_wheel:M1=ROLL",
   "m1_seat:M1_ONLY=CAR",
+  "m1_jump:M1J=STORY1:KNOT_GAME=1",
+  "m1_jump:M1J=STORY2:KNOT_GAME=1",
+  "m1_jump:M1J=TRY1",
+  "m1_jump:M1J=TRY2",
+  "m1_jump:M1J=TITLE",
   "l15_indicator",
   "opening_full",
   "m1_lift:M1L=CHEST",

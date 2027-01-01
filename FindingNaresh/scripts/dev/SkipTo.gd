@@ -15,18 +15,36 @@ const JUMPS := [
 	["together", "Both in the van", -1, "The good wheel is on, P2's things are on board, both sit in the van past P2's house.\n\nDrive to the windmill."],
 ]
 
-## One line for each mechanism: [id, name, its own small map or "" for the mountain, where both stand, what they look at (x, z),
-## what else has to be made ready ("" or a function below), what it is]. A small map puts the players where it wants them.
+## THE LIST OF MECHANISMS, one line each: [id, name, its own small map (GymBuilder.GYMS) or "" for the mountain, what it is,
+## then only if needed: what else is made ready (_ready_for, "" = nothing), where both stand and what they look at (x, z)].
+## A small map that puts the players in the right place by itself needs the first four only:
+##	["shadow", "Shadow play", "toy_shadow", "What you do there."],
 ## On the mountain: what lives from the long way down, the road's cars and the echo of the far side.
 const TRIES := [
-	["tub", "Bathtub", "", Mountain.RUN[0] + Vector2(2.5, 1.0), Mountain.RUN[0] + Vector2(0, 9.5), "", "Down the long slide, over the road three times.\n\nOn the mountain: the slide and the cars it flies over are the fun of it."],
-	["lift", "Cable lift", "", Mountain.LIFT[0] + Vector2(1.5, -7.0), Mountain.LIFT[0], "", "The old lift beside the slide. Pull the lever, get in.\n\nOn the mountain: it hangs over the slope and the road."],
-	["ball", "Giant snowball", "", Mountain.LOOKOUT + Vector2(0.5, -1.2), Mountain.LOOKOUT + Vector2(0.9, 2.2), "", "Push a lump off the lookout and watch it grow.\n\nOn the mountain: it needs the whole way down, and somebody to hit."],
-	["seat", "Seat toys in the van", "traffic_yard", Vector2.ZERO, Vector2.ZERO, "_in_the_seats", "Both sit in the van: window, flask, misty glass, the driver's buttons.\n\nA small map with a road and cars."],
-	["wheel", "The wheel", "wheel", Vector2.ZERO, Vector2.ZERO, "_flat_below", "P2 stands at the store with the good wheel on top of a hill, P1 at the van with the flat at its foot. Fetch it, roll it, change it.\n\nA small map."],
-	["echo", "Echo", "", Mountain.LOOKOUT + Vector2(-3.5, -1.5), Mountain.LOOKOUT + Vector2(-3.5, 60.0), "", "Whistle from the lookout, the far side answers twice.\n\nOn the mountain: it is the mountain that answers."],
+	["tub", "Bathtub", "", "Down the long slide, over the road three times.\n\nOn the mountain: the slide and the cars it flies over are the fun of it.", "", Mountain.RUN[0] + TUB_FROM, Mountain.RUN[0] + TUB_LOOK],
+	["lift", "Cable lift", "", "The old lift beside the slide. Pull the lever, get in.\n\nOn the mountain: it hangs over the slope and the road.", "", Mountain.LIFT[0] + LIFT_FROM, Mountain.LIFT[0]],
+	["ball", "Giant snowball", "", "Push a lump off the lookout and watch it grow.\n\nOn the mountain: it needs the whole way down, and somebody to hit.", "", Mountain.LOOKOUT + BALL_FROM, Mountain.LOOKOUT + BALL_LOOK],
+	["seat", "Seat toys in the van", "traffic_yard", "Both sit in the van: window, flask, misty glass, the driver's buttons.\n\nA small map with a road and cars.", "_in_the_seats"],
+	["wheel", "The wheel", "wheel", "P2 stands at the shed with the good wheel on top of a hill, P1 at the van with the flat at its foot. Fetch it, roll it, change it.\n\nA small map.", "_flat_below"],
+	["echo", "Echo", "", "Whistle from the lookout, the far side answers twice.\n\nOn the mountain: it is the mountain that answers.", "", Mountain.LOOKOUT + ECHO_FROM, Mountain.LOOKOUT + ECHO_LOOK],
 ]
 
+## THE PLACES that may have to follow when the mountain changes: x, z in metres from the thing's own place (Mountain).
+const TUB_FROM := Vector2(1.5, 7.0)         ## on the heap, behind the tub and the sledge
+const TUB_LOOK := Vector2(0.5, 16.0)
+const LIFT_FROM := Vector2(1.5, -7.0)
+const BALL_FROM := Vector2(0.5, -1.2)
+const BALL_LOOK := Vector2(0.9, 2.2)
+const ECHO_FROM := Vector2(-3.5, -1.5)
+const ECHO_LOOK := Vector2(-3.5, 60.0)
+## In the frame of P2's house (front door at +Z).
+const FRONT_DOOR := Vector3(0.0, 0.2, 5.4)
+const BEHIND_HOUSE := Vector3(0.0, 0.0, -7.5)
+const OLD_SHED := Vector3(8.5, 0.0, 0.0)    ## where the shed stands as long as the house does not say so itself (house.shed)
+const BEFORE_GATE := 3.5                    ## m from the yard's gate to the wood (house "WoodGate"), when there is one
+const PAST_JAM := 75                        ## lane samples after the first jam's place
+const WHEEL_IN_SHED := Vector3(1.45, 0.56, -1.42)      ## the small map's: leaning on the back wall, in the shed's frame
+const PAST_GATE := 14                       ## lane samples after P2's drive
 const NAILS_AT := 20.0            ## m from Roadworks.AT: where the nails lie when it has happened
 const BEFORE_NAILS := -230.0      ## m from there: the truck comes round out of sight, and meets the van
 const KEEPS_LEFT := 1.8           ## m from the lane's middle
@@ -73,9 +91,9 @@ static func land(boot: Boot) -> void:
 	else:
 		if t[2] == "":
 			_story_at(boot, "fuelled")
-			_stand(boot, t[3], t[4])
-		if t[5] != "":
-			_ready_for(boot, t[5])
+			_stand(boot, t[5], t[6])
+		if t.size() > 4 and t[4] != "":
+			_ready_for(boot, t[4])
 	if boot.keyboard_shared():
 		boot._find_keyboard(owner)
 	boot._set_layout(_view.get("layout", boot.layout))
@@ -122,13 +140,13 @@ static func _story_at(boot: Boot, id: String) -> void:
 	st.mark_phone_read(0, st.phone_threads[0])
 	st.opening_steps[0] = 1
 	if far == 0:
-		boot.dev_menu._beside_van()
+		_face(p1, c.to_global(Vector3(-2.8, 0, -1.8)), c.to_global(Vector3(-1.0, 1.0, -1.8)))      # at the driver's door; P2 stays home
 		return
 	# the first jam
 	st.flags["knot_drive"] = true
 	st.flags["knot_seen"] = true
 	if far == 1:
-		_on_lane(boot, KnotEvents.HOME_AT + 75, true)
+		_on_lane(boot, KnotEvents.HOME_AT + PAST_JAM, true)
 		_sit(p1, c, "driver")
 		return
 	# the station: its can stands empty by the van
@@ -147,8 +165,8 @@ static func _story_at(boot: Boot, id: String) -> void:
 		if far == 5:
 			st.mark_phone_read(1, st.phone_threads[1])
 			st.opening_steps[1] = 1
-			_open_house(house, false)
-			_face(p2, house.to_global(Vector3(0.0, 0.2, 5.4)), house.to_global(Vector3(0, 0, 30)))
+			_open_house(house, {"front_open": true})
+			_face(p2, house.to_global(FRONT_DOOR), house.to_global(Vector3(0, 0, 30)))
 		return
 	# the second jam
 	st.flags["knot_" + KnotEvents.FIRST] = true
@@ -164,7 +182,9 @@ static func _story_at(boot: Boot, id: String) -> void:
 	(boot.world.get_node("RoadworksNails") as NailAccident).place(NAILS_AT)
 	st.mark_phone_read(1, st.phone_threads[1])
 	st.opening_steps[1] = 2
-	_open_house(house, true)
+	st.flags["heard_bang"] = true                # P2's own thoughts on the way: past
+	st.flags["round_the_back"] = true
+	_open_house(house, {"front_open": true, "drawer_open": true})
 	p2.flashlight_seconds = 600.0
 	if far == 4:
 		_on_lane(boot, Roadworks.AT + int((NAILS_AT + Roadworks.DEEP + 16.0) / Route.SAMPLE_SPACING), false)
@@ -173,7 +193,7 @@ static func _story_at(boot: Boot, id: String) -> void:
 		c.tyre_flat = true
 		c.refresh_tyre_visuals()
 		_face(p1, c.to_global(Vector3(-2.6, 0, -2.6)), c.to_global(Vector3(-0.9, 0, -1.9)))
-		_face(p2, house.to_global(Vector3(0, 0, -7.5)), house.to_global(Vector3(20, 0, -7.5)))
+		_in_the_yard(p2, house)
 		return                                   # the story itself sends P2 the message about the wheel
 	# the winter wheel on the van, the old one on its back door, P2's things on board: the story itself ends the opening
 	var store := boot.world.find_child("WinterStore", true, false) as WinterStore
@@ -184,6 +204,8 @@ static func _story_at(boot: Boot, id: String) -> void:
 	c.tyre.flat_on_back = true
 	c.tyre._changed()
 	c.refresh_tyre_visuals()
+	st.flags["shed_found"] = true
+	_open_house(house, {"shed_open": true, "gate_open": true, "journal_taken": true, "drum_litres": HouseInterior.HOME_FUEL * 0.05})
 	house.fuel_can.litres = HouseInterior.HOME_FUEL * 0.95
 	house.fuel_can._update_mass()
 	house.fuel_can._refresh_prompt()
@@ -192,19 +214,26 @@ static func _story_at(boot: Boot, id: String) -> void:
 	boot.map_state.holder = 1
 	st.opening_steps = [5, 5]
 	var gate: Vector3 = boot.builder.poi["p2_gate"]
-	_on_lane(boot, int(lane.nearest(gate.x, gate.z)["index"]) + 14, true)
+	_on_lane(boot, int(lane.nearest(gate.x, gate.z)["index"]) + PAST_GATE, true)
 	_sit(p1, c, "driver")
 	_sit(p2, c, "passenger")
 
 
-static func _open_house(house: HouseInterior, batteries: bool) -> void:
+static func _open_house(house: HouseInterior, what: Dictionary) -> void:
 	var d := house.to_dict()
-	d["front_open"] = true
-	d["shed_open"] = batteries
-	d["drawer_open"] = batteries
-	if batteries:
-		d["drum_litres"] = 0.0 if house.fuel_can.litres > 0.0 else d["drum_litres"]
+	d.merge(what, true)
 	house.from_dict(d)
+
+
+## Behind the house on the way to the shed: at the gate to the wood when there is one, else in the yard.
+static func _in_the_yard(p: PlayerRig, house: HouseInterior) -> void:
+	var gate := house.get_node_or_null("WoodGate") as Node3D
+	if gate != null:
+		var mid := gate.position + Vector3(0.75, 0, 0)      # its node is its hinge
+		_face(p, house.to_global(mid + Vector3(0, 0, BEFORE_GATE)), house.to_global(mid))
+		return
+	var shed: Variant = house.get("shed")
+	_face(p, house.to_global(BEHIND_HOUSE), house.to_global(shed if shed is Vector3 else OLD_SHED))
 
 
 # --- putting things there ---------------------------------------------------------------
@@ -229,8 +258,8 @@ static func _face(p: PlayerRig, at: Vector3, to: Vector3) -> void:
 
 
 static func _stand(boot: Boot, from: Vector2, at: Vector2) -> void:
-	var a := Vector3(from.x, Landscape.ground(from.x, from.y), from.y)
-	var b := Vector3(at.x, Landscape.ground(at.x, at.y), at.y)
+	var a := Vector3(from.x, LongSlide.ground(from.x, from.y), from.y)      # the land, and the slide's snow on it
+	var b := Vector3(at.x, LongSlide.ground(at.x, at.y), at.y)
 	var side := (b - a).cross(Vector3.UP)
 	side.y = 0.0
 	side = side.normalized() * 0.8
@@ -293,11 +322,17 @@ static func _in_the_seats(boot: Boot) -> void:
 
 static func _flat_below(boot: Boot) -> void:
 	var c: Camper = boot.camper
-	var store := boot.world.find_child("WinterStore", true, false) as WinterStore
-	WinterStore.lay_wheel(boot.world)
+	var shed := boot.world.find_child("Shed", true, false) as Node3D
+	var w := SpareWheel.called(SpareWheel.new(), "", true)
+	w.item_name = "winter wheel"
+	boot.world.add_child(w)
+	w.freeze = true
+	w.global_transform = shed.global_transform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0)), WHEEL_IN_SHED)
+	w._last_safe = w.global_transform
+	w.reset_physics_interpolation()
 	c.spare_available = false
 	c.flat_left = true
 	c.tyre_flat = true
 	c.refresh_tyre_visuals()
 	_face(boot.players[0], c.to_global(Vector3(-2.6, 0, -2.6)), c.to_global(Vector3(-0.9, 0, -1.9)))
-	_face(boot.players[1], store.to_global(Vector3(1.0, 0, 2.2)), store.wheel.global_position - Vector3.UP * 0.3)
+	_face(boot.players[1], shed.to_global(Vector3(0.5, 0.1, 3.4)), w.global_position)

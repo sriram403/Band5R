@@ -746,16 +746,14 @@ func _traffic_yard() -> Node3D:
 	return world
 
 
-## The wheel by itself (the F1 menu, "Try a mechanism"): the sledge's hill, P2's winter store beside the shed at its top, the
-## van at its foot. The flat and the good wheel are put there by dev/SkipTo.gd.
+## The wheel by itself (the F1 menu, "Try a mechanism"): the sledge's hill, a shed at its top, the van
+## at its foot. The flat and the good wheel in the shed are put there by dev/SkipTo.gd.
 func _wheel_gym() -> Node3D:
 	SledgeYard.build_in(self)
 	var yard := world.get_node("SledgeYard") as SledgeYard
 	yard.set_physics_process(false)         # its "put everything back" knows nothing of this wheel
 	yard.wheel.free()
 	yard.wheel = null
-	var at := SledgeYard.SHED + Vector2(-13.5, 2.0)
-	WinterStore.build(world, Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y)))
 	return world
 
 

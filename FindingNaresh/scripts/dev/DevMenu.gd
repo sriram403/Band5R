@@ -497,7 +497,7 @@ func _rows_for(t: int) -> Array:
 		"Skip":
 			return Boot.SKIP.JUMPS.map(func(j: Array) -> Dictionary: return _row(j[1], "skip_to", j[0], _about(j[1], j[3])))
 		"Try":
-			return Boot.SKIP.TRIES.map(func(m: Array) -> Dictionary: return _row(m[1], "skip_to", m[0], _about(m[1], m[6])))
+			return Boot.SKIP.TRIES.map(func(m: Array) -> Dictionary: return _row(m[1], "skip_to", m[0], _about(m[1], m[3])))
 		"Travel":
 			return _travel_rows()
 		"Story":
