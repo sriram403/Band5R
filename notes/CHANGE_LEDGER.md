@@ -14,6 +14,7 @@
 - Old list, three whole runs: 83 of 86, 91 of 94, 91 of 94 (the last with the driver that looks). Red every time: `l8_looks`, `r5_whole`, `opening_full` (length). Chance, passed
   the second time: `m1_tub`, `audio` (only with 8 at once). `opening_full` once more "up onto P2's drive": old version too. `m1_jump` STORY1 ended by itself once in the first build, then 4 of 4; cause unknown.
 - Red on the version before too: `l8_looks`; `r5_whole` with the orchard among the two (old 0 of 3, new 0 of 2).
+- `start` was red from this (`Args` unknown to the ground's list) and not in the old list: fixed, `Args` counts as harmless because its values are in the ground's key already, `start` is in the list now (95), in a game of its own.
 - Could break: a test that leans on something the one before left behind (that is why a failure is tried in a game of its own), anything timed on `GameClock` in the pause menu.
 - Frame rate, `lag`, 2560x1440, right after each other on this PC (Ryzen 5600G, RTX 3060): old 56.1 fps, new 57.7, the same. Not tested: two people on pads, online.
 
