@@ -1,4 +1,4 @@
-# How we test, v10 (2026-12-31)
+# How we test, v11 (2027-01-01)
 
 The aim: the least real time until a change is proven, with nothing false. Before: `notes/archive/TESTING_METHOD_history.md`.
 
@@ -8,7 +8,20 @@ The aim: the least real time until a change is proven, with nothing false. Befor
   first, stops a test at its first script error, tries a failure a second time ("now and then" is not a pass: look at it).
 - All copies and helpers share the PC's six places; no lanes, queues or markers to set by hand. One or two tests by themselves have a seventh place. While the user plays it waits.
 - `t.py old`: every old feature, start to windmill. `tools/tests.json`: that list, each test's map, what needs drawing.
+- **One started game runs many tests** (`scripts/dev/TestQueue.gd`): each gets a world built from nothing and every `static var` as
+  at the start. What fails there is tried again in a game of its own; only that failure counts. `--fresh`: all in their own.
+- One game stays up for five minutes with its world ready, so the next call starts at once: the same scripts, or only a file in
+  `dev/tests` changed. `t.py --stop` ends it (before a copy is taken away).
+- The compile check runs once per state of the files, and beside the tests when only lines inside scripts changed.
+- A new `static var` needs nothing. Something kept on the engine itself (Engine, servers, project settings) is put back in `TestQueue._clear`.
+- Arguments are asked of `Args.user()`, never of `OS`.
 - Logs: `appdata/t/<test>.log`. Verdict: the last lines, `appdata/t/result.json`.
+
+## What is slow (measure first, 2027-01-01)
+`python tools/t.py --once "--engine=-d --profiling" <test>`, then `python tools/profile.py appdata/t/<test>.log`: the cost of every
+function, while building and while playing. `speed_idle` gives one tick at rest. A busy PC: old and new at the same moment.
+- Only for the eye or the ear (joined far scenery, made-up noise)? Not worked out under `--headless`. The game's rules always are.
+- Game rules count on `GameClock.ms()`, never on the PC's clock: a test runs faster than real time.
 
 ## The order
 1. **The change alone**: its tests by name. Not the whole list after every edit.
@@ -29,8 +42,8 @@ The aim: the least real time until a change is proven, with nothing false. Befor
 ## Writing a test: `FindingNaresh/scripts/dev/tests/<name>.gd` with `run(pt)`
 Real input only: `tap(KEY_X)`, `key(k, down)`, `pad_button()`, `pad_axis()`. Helpers in PlayTest.gd: `wait()`, `physics_frames()`,
 `place_player()`, `face_point()`, `look_at_point()`, `seat_p1_driver()`, `van_to()`, `check(ok, what)`, `shot(tag)`, `log_line()`.
-Code may set up the start, never the thing being tested. Time in physics ticks, never the wall clock. Under a minute: a start costs
-15 s, so put checks of one thing in one test, and long ones in parts by a setting. Its map goes into `tools/tests.json`.
+Code may set up the start, never the thing being tested. Time in physics ticks, never the wall clock. Under a minute: a world costs
+5 to 8 s, so put checks of one thing in one test, and long ones in parts by a setting (each part its own line in "old"). Its map goes into `tools/tests.json`.
 A finished feature adds its test to "old".
 
 ## What tests can't tell
