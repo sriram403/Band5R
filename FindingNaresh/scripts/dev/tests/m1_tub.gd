@@ -193,6 +193,8 @@ func _cars() -> void:
 
 
 func _again() -> void:
+	if p.bench != null:                # still in it from the part before
+		t.stand(p)
 	# both up by the house with their backs to the slide, the tub where a ride ends
 	for k in 2:
 		var at := Vector3(-228.0 + 3.0 * k, 0, 1556)

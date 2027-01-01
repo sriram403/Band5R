@@ -110,6 +110,10 @@ func _line() -> void:
 
 
 ## The slide's own height there, or the land's where it is not.
+static func middle_x(z: float) -> float:
+	return here._mid[int(z) - FROM] if here != null and z >= FROM and z < TO else INF
+
+
 static func ground(x: float, z: float) -> float:
 	var land := Landscape.ground(x, z)
 	if here == null or z < FROM or z >= TO:

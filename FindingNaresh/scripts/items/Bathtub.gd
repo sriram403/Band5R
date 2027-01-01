@@ -111,7 +111,7 @@ func _steer(delta: float) -> void:
 func _crash(lost: float, was: Vector3) -> void:
 	if _t < 1.0:
 		return
-	if was.y < -4.0 and Vector3(linear_velocity.x, 0, linear_velocity.z).dot(Vector3(was.x, 0, was.z)) > 0.0 and lost < 9.0:
+	if was.y < -4.0 and _on_the_run():
 		# it came down hard out of the air: that is a bounce, it keeps its way
 		linear_velocity = Vector3(was.x * 0.92, 2.2, was.z * 0.92)
 		_was = linear_velocity
@@ -138,6 +138,17 @@ func _crash(lost: float, was: Vector3) -> void:
 	angular_velocity = Vector3.UP * (1.0 if randf() < 0.5 else -1.0) * clampf(4.0 + lost * 0.5, 4.5, 8.0)
 	_was = linear_velocity
 	_late.clear()
+
+
+## On the slide's snow with no car near: there is nothing to run into but the slope itself, however hard it takes it.
+func _on_the_run() -> bool:
+	var at := global_position
+	if absf(at.x - LongSlide.middle_x(at.z)) > 5.0 or at.y > LongSlide.ground(at.x, at.z) + 1.2:
+		return false
+	for c: Node3D in get_tree().get_nodes_in_group("traffic_car") + get_tree().get_nodes_in_group("camper"):
+		if c.is_visible_in_tree() and c.global_position.distance_to(at) < 5.0:
+			return false
+	return true
 
 
 func _touched_down(hard: float) -> void:
