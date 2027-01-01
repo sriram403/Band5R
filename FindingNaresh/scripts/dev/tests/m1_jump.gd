@@ -98,9 +98,8 @@ func _by_menu(tab: String, name: String, click: bool) -> bool:
 			e.pressed = down
 			Input.parse_input_event(e)
 			Input.flush_buffered_events()
-			await pt.get_tree().process_frame
-			if not is_instance_valid(b) or b.menu == "loading":
-				break
+			if is_instance_valid(b) and b.menu != "loading":
+				await pt.get_tree().process_frame
 	else:
 		for i in 12:
 			if m._sel[m.tab] == row:
@@ -148,11 +147,11 @@ func _state(id: String) -> void:
 	var tape: Carryable = b.world.find_child("HomeTape", true, false)
 	var can: FuelCan = b.world.find_child("FuelCan_home_can", true, false)
 	pt.check(int(st.flags.get("home_start", 0)) == 3 and not c.attack.tarped and c.coolant > 0.9, "%s: the tutorial is done" % id)
-	pt.check(tools and tape != null and tape.stowed_in != null and can != null and can.stowed_in != null and can.litres > 5.0, "jack, brace, tape and the can with %.0f L are on board" % (can.litres if can != null else 0.0))
+	pt.check(tools and tape != null and tape.stowed_in != null and can != null and can.stowed_in != null and can.litres < 0.5, "jack, brace, tape and the can, poured out (%.0f L), are on board" % (can.litres if can != null else 0.0))
 	pt.check(not c.spare_available, "no spare on the van")
 	pt.check(c.tyre_flat == (id == "flat"), "the tyre is %s" % ("flat" if c.tyre_flat else "whole"))
 	pt.check(c.parking_brake and c.linear_velocity.length() < 0.3 and c.global_basis.y.y > 0.95, "the van stands on its brake (%.2f m/s, upright %.2f)" % [c.linear_velocity.length(), c.global_basis.y.y])
-	pt.check(c.fuel > 60.0 if at >= 2 else c.fuel < 8.0, "%.0f L in the tank" % c.fuel)
+	pt.check(c.fuel > 60.0 if at >= 2 else (c.fuel > 12.0 and c.fuel < 20.0), "%.0f L in the tank" % c.fuel)
 	pt.check(st.phone_unread(0) == 0, "P1 has read the phone")
 	pt.check(st.flags.has("knot_drive") == (at >= 1) and st.flags.has("knot_fields") == (at in [3, 4, 6]), "the jams behind them: %s" % [st.flags.keys().filter(func(f: String) -> bool: return f.begins_with("knot"))])
 	var steps: Array = {"drive_off": [1, 0], "past_jam": [1, 0], "fuelled": [3, 0], "before_nails": [3, 0], "flat": [4, 2], "p2_ready": [3, 1]}.get(id, [Story.P1_OPENING.size(), Story.P2_OPENING.size()])
@@ -207,6 +206,10 @@ func _goes_on(id: String) -> void:
 	match id:
 		"drive_off":
 			await pt.enter_door(_p(0), "driver")
+			await pt.wait(0.8)                   # still climbing in: Q does nothing before that (as in l14_yard)
+			if not c.engine_on:
+				await pt.tap(KEY_Q)
+				await pt.wait(1.0)
 			pt.check(c.engine_on, "the engine starts (%s, '%s')" % [_p(0).seat_role, c.start_fail])
 			await pt.van_to(b.builder.poi["town_fuel"] + Vector3(0, 0, 0))
 			await pt.wait(0.6)
@@ -330,15 +333,16 @@ func _ready(id: String, p: PlayerRig, q: PlayerRig) -> void:
 			pt.check(e.answered == 2, "a whistle comes back twice (%d)" % e.answered)
 
 
-## Let go on the slope it rolls; carried to the van it goes on.
+## Thrown down the slope it rolls; carried to the van it goes on.
 func _fit_it(p: PlayerRig, q: PlayerRig, w: SpareWheel) -> void:
 	await pt.place_player(q, pt._on_ground(Vector3(0, 0, -50)), PI)
 	await pt.wait(0.4)
 	var from := w.global_position
-	q.drop_held()
-	w.global_transform = Transform3D(Basis.from_euler(Vector3(0, PI * 0.5, 0)), q.global_position + Vector3(0, 0.6, 1.6))
+	pt.mouse_button(MOUSE_BUTTON_LEFT, true)
+	await pt.wait(0.1)
+	pt.mouse_button(MOUSE_BUTTON_LEFT, false)
 	await pt.wait(6.0)
-	pt.log_line("let go on the slope the wheel went %.1f m, %.1f m down" % [from.distance_to(w.global_position), from.y - w.global_position.y])
+	pt.check(q.held == null and from.y - w.global_position.y > 5.0, "thrown down the slope the wheel rolls %.0f m, %.0f m down" % [from.distance_to(w.global_position), from.y - w.global_position.y])
 	pt.check(c.tyre.good_wheel_about(), "the van's side knows a good wheel is about")
 	p.pick_up(w)
 	pt.check(p.held == w, "P1 has it at the van")

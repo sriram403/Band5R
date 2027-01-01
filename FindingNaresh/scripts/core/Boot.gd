@@ -120,7 +120,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--playtest"):
 			has_playtest = true
-			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net") or a.begins_with("--playtest=m1_wheel")
+			opening_run = a.begins_with("--playtest=opening") or a.begins_with("--playtest=l13_home1") or a.begins_with("--playtest=l14_guide") or a.begins_with("--playtest=l14_yard") or a.begins_with("--playtest=l15_phone") or a.begins_with("--playtest=l15_hold") or a.begins_with("--playtest=l16_net") or a.begins_with("--playtest=m1_wheel") or a.begins_with("--playtest=m1_jump")
 	opening_run = gym == "" and (opening_run or not has_playtest or SKIP.pending != "")
 	if has_playtest:
 		# Gym startup runs before the PlayTest node exists. Never capture desktop input.

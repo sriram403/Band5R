@@ -6,7 +6,7 @@ extends RefCounted
 
 ## The story's own, in its order: [id, name, who has the keyboard when one person plays alone, what it is].
 const JUMPS := [
-	["drive_off", "After the tutorial", 0, "The van is whole, its tools and the can of petrol are on board. P1 stands beside it at home, P2 is at their house.\n\nDrive to the petrol station."],
+	["drive_off", "After the tutorial", 0, "The van is whole, its petrol poured in, its tools on board. P1 stands beside it at home, P2 is at their house.\n\nDrive to the petrol station."],
 	["past_jam", "After the first traffic", 0, "P1 sits in the van on the lane, the first jam behind them, the town ahead."],
 	["fuelled", "After the fuel station", 0, "P1 sits in the van at the station, the tank full, everything on board.\n\nDrive to P2's house. The second jam, the mountain and the nails are still to come."],
 	["before_nails", "Just before the nails", 0, "P1 sits in the van on the mountain road.\n\nDrive on, and it happens."],
@@ -101,6 +101,12 @@ static func land(boot: Boot) -> void:
 		p.clear_messages()
 		p.reset_physics_interpolation()
 	boot.camper.reset_physics_interpolation()
+	var still := 0                               # the van sinks onto its springs behind the loading page
+	for k in 150:
+		await boot.get_tree().physics_frame
+		still = still + 1 if boot.camper.linear_velocity.length() < 0.05 else 0
+		if still > 10:
+			break
 	boot.story.objective_changed.emit()
 	boot._in_game()
 	for d in boot.devices:
@@ -120,7 +126,7 @@ static func _story_at(boot: Boot, id: String) -> void:
 	var p2: PlayerRig = boot.players[1]
 	var house := boot.world.get_node("P2Home") as HouseInterior
 	var lane: Route = boot.builder.network.road("home_lane")
-	# the tutorial: the wheel on, the hose mended, tools, tape and the half can of petrol on board
+	# the tutorial: the wheel on, the hose mended, tools, tape and the emptied can on board
 	boot.get_tree().call_group("home_start", "make_ready")
 	var nuts := boot.world.find_child("NutTray", true, false) as Node3D
 	if nuts != null:
@@ -131,6 +137,10 @@ static func _story_at(boot: Boot, id: String) -> void:
 		c.tyre.put_tool(tape, "store")
 	var can := boot.world.find_child("FuelCan_home_can", true, false) as FuelCan
 	if can != null:
+		c.fuel = minf(Camper.FUEL_CAPACITY, c.fuel + can.litres)      # poured in: the last job on P1's list
+		can.litres = 0.0
+		can._update_mass()
+		can._refresh_prompt()
 		can.stow(c.storage_slots[0])
 	var used := boot.world.find_child("HomeJug", true, false) as CoolantJug
 	if used != null:                             # its coolant is in the van

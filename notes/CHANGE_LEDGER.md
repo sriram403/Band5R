@@ -1,5 +1,15 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## Jump points, the mechanism gym, no "Continue", 2027-01-01 (branch t-jump)
+- `dev/SkipTo.gd`: F1's first tab "Skip to" and a row on the title (seven moments of the opening); F1's second tab "Try a mechanism". Every one starts a new world and sets what playing up to there leaves behind.
+- A mechanism is one line in `SkipTo.TRIES`; its own small map, when it has one, is a name in `GymBuilder.GYMS`. Places that may move with the mountain are named constants under it.
+- "Continue" is off: `Boot.CONTINUE`. The bookmark is still written; `l11_roses` switches it on for itself.
+- Small maps no longer leave their ground, snow, wheel and puff settings on for the next map (Boot, at its start).
+- Could break: the title's and F1's order of rows, anything that reads them by number.
+- Expectations changed: `look` knows the title's new row; the menu sweep in PlayTestWorld asks for its three tabs by name.
+- Tests (m1_jump, five parts side by side): STORY1 151, STORY2 190, TRY1 77, TRY2 66, TITLE 73. Older: look 23, l11_roses 22, l13_menu 66, l13_newgame 8, m1_wheel ROLL 14. A landing on the mountain 10 to 16 s on a busy PC, a small map 2 to 3.
+- Not tested: pads, two people, the whole old list, joined with the wood and the gym toys.
+
 ## The mountain, first rough version, 2027-01-01 (branch mountain, copy join19, design/FUN.md)
 - The user's new direction: fun first, open roaming, light truck feel, silly time together; what is not fun goes out.
 - P2's house stands on a mountain: about 800 m of lane more, three legs up one side, over the top, down the other (`world/Mountain.gd`). Every lane sample after the mountain is shifted by `Mountain.SHIFT` (818).
