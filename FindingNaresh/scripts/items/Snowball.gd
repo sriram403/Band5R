@@ -34,6 +34,18 @@ func _ready() -> void:
 	add_child(cs)
 	super._ready()
 	max_contacts_reported = 4
+	# put down on the mountain's snow, two hands roll it on: it grows (GiantSnowball)
+	var pick: Callable = get_meta("prompt_fn")
+	set_meta("prompt_fn", func(p) -> String: return "Roll it" if _rolls() else pick.call(p))
+	set_meta("callback", func(p) -> void:
+		if _rolls():
+			SnowballBrow.from_ball(self, p)
+		else:
+			p.pick_up(self))
+
+
+func _rolls() -> bool:
+	return holders.is_empty() and not _thrown and not _burst and stowed_in == null and SnowballBrow.snow_at(global_position)
 
 
 func throw_speed() -> float:
