@@ -1,3 +1,7 @@
+## 2027-01-01, the ground that was not there
+- Assumed: P2 sticks on a slope, so make the slope gentler. Reality: same spot, same height after the change; the run used ground saved on disk from before.
+  Habit: when a change to the ground changes nothing, look for "disk cache (used)" in the log first; a new class the ground reads goes into `GROUND_SCRIPTS` in the same edit.
+
 ## 2027-01-01, five helpers, one mountain
 - Assumed: the tub is thrown about by its crash rule. Reality: the rule let it bounce, and 0.4 s later it tipped over and emptied itself; my first fix
   (the rule) changed nothing. Habit: one line printed at the moment it happens before the first fix, not after it.

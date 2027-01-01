@@ -1,5 +1,16 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## P2's house and the great wood, 2027-01-01 (branch mountain, copy join19, after the user's play)
+- The user: from outside the house was confusing and pulled towards the highway; P2 did not know of the shed or what to do with the flat; the cave goes.
+- New `world/BigWood.gd`: fence with a gate (E), 516 big trees, a main path with lamps to shed, lift and tub, side paths (view, camp, road and north), boards, young firs across the yard's front so the road is not seen from the front door.
+- The shed stands in the wood; the red wheel and the skis are in it. "Get ready" says where it is; both lists say what to do about the flat; P2 hears the bang; P1 thinks of walking up.
+- Out: EchoCave, `m1_cave` and the cave talk.
+- Fault found: P2 stuck at a wall of ground near the shed. The saved ground (`Landscape.GROUND_SCRIPTS`) did not watch BigWood, so each test place kept ground from before the shed moved; the user's own game keeps such a file too. BigWood is on the list now; the `start` test also names missing ones.
+- Expectations changed: `start` counts GameSettings as harmless (only answers the window while loading, gives no number); `m1_wheel` ROLL: two places roll over 100 m, the third is caught by firs; the shed counts as found from 9 m (was 6, the door is further out).
+- Gym toys joined: tub on a rope (`toy_tow`), shadow animals (`toy_shadow`), old ladder (`toy_ladder`). Not in the world yet: the user judges them first.
+- Results, joined: m1_wood WALK 15, start 5, m1_toy_tow 13, m1_toy_shadow 6, m1_toy_ladder 20. Before the ground fix, not run again yet: m1_wood FENCE 2 and NORTH 3, m1_wheel AFTER 35, BEFORE 32, ROLL 14. m1_wood FLAT 6 on new ground.
+- Could break: saves from before, anything placed by the old shed or cave, frame rate in the wood (not measured).
+
 ## The mountain, first rough version, 2027-01-01 (branch mountain, copy join19, design/FUN.md)
 - The user's new direction: fun first, open roaming, light truck feel, silly time together; what is not fun goes out.
 - P2's house stands on a mountain: about 800 m of lane more, three legs up one side, over the top, down the other (`world/Mountain.gd`). Every lane sample after the mountain is shifted by `Mountain.SHIFT` (818).
