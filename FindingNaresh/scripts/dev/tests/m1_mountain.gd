@@ -59,7 +59,8 @@ func run(pt) -> void:
 			seen += 1 if free else 0
 			bits += "o" if free else "."
 		pt.log_line("%s sees %d of %d: %s" % [e[0], seen, all, bits])
-		pt.check(seen > all / 4, "the %s sees %d %% of the road up" % [e[0], 100 * seen / all])
+		pt.check(seen > (all / 4 if e[0] == "brow of the yard" else all / 8),      # firs hide the road from the house since 2027-01-01 (the user): the brow is the place to look
+			 "the %s sees %d %% of the road up" % [e[0], 100 * seen / all])
 	if DisplayServer.get_name() != "headless":
 		await _look(pt, eye, lane)
 	s = "ground, x -600 .. 60 step 30"

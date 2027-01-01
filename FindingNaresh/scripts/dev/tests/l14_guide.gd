@@ -94,7 +94,7 @@ func run(t: PlayTest) -> void:
 	pt.p2().phone_open = false
 	await pt.wait(0.8)
 	pt.log_line("P2: " + _says(two))
-	pt.check(two.rows.size() == 5 and two.visible and _row(two, "batteries") == false, "read: P2's list appears")
+	pt.check(two.rows.size() == 6 and two.visible and _row(two, "batteries") == false, "read: P2's list appears")
 	b.map_state.holder = 1
 	await pt.wait(0.4)
 	pt.check(_row(two, "map") == true and _row(two, "red can") == false, "the map taken: ticked, before the rest")

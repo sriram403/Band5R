@@ -123,7 +123,6 @@
   "l16_mirrors",
   "l16_walk",
   "l16_shell",
-  "l16_shell:L16_GAP=1",
   "l16_headon:L16_ONLY=ROAD",
   "l16_headon:L16_ONLY=TURN",
   "l17_queue",

@@ -13,7 +13,7 @@ const OLD_FOUR := ["dock", "lookout", "shed", "water_works"]
 const SPOTS := {
 	"tent": ["VanTent", Vector3(-3.55, 0.91, -3.25)],                # the start: the workbench beside the van
 	"p2_suitcase": ["P2Home", Vector3(4.12, 3.565, 3.36)],
-	"p2_garage": ["P2Home/Garage", Vector3(1.92, 1.37, -0.92)],       # the upper shelf in the shed, wherever that stands
+	"p2_garage": ["P2Home", Vector3(1.92, 1.37, -0.92)],       # the upper shelf in the shed, wherever that stands
 	"town_shelf": ["TownFuel", Vector3(-2.6, 1.52, -11.70)],
 	"windmill_top": ["Windmill", Vector3(2.7, 22.6, 1.2)],
 	"loft": ["LoftBody", Vector3(-9.55, 5.075, 0.95)],
@@ -64,6 +64,8 @@ static func lay_all(b) -> void:
 			if n == null:
 				push_error("no place for the petal " + id)
 				continue
+			if n is HouseInterior:
+				at += (n as HouseInterior).shed if id == "p2_garage" else Vector3.ZERO
 			while n != null and n != b.world:
 				if n is Node3D:
 					at = (n as Node3D).transform * at
