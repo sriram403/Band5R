@@ -174,7 +174,7 @@ static func collect(boot: Node, raw := false) -> Dictionary:
 			"odometer": c.odometer, "leak": c.coolant_leak, "fuel_leak": c.fuel_leak, "fuel_leak_s": c.attack.leak_left, "lockout": c.heat_lockout,
 			"headlights": c.headlights_on, "tarp": c.attack.tarped, "coolant_added": c.coolant_added, "coolant": c.coolant,
 			"park_brake": c.parking_brake, "tyre_flat": c.tyre_flat, "wheel_off": c.wheel_off, "nuts_found": c.nuts_found,
-			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "brakes": c.brakes.to_dict(), "toys": c.toys.to_dict(), "flat_drags": c.flat_drags, "flat_left": c.flat_left,
+			"tyre_stage": c.tyre_stage, "tyre_work": c.tyre_work, "damage": c.get_node("VanDamage").call("damage_state"), "tyre": c.tyre.to_dict(), "brakes": c.brakes.to_dict(), "toys": c.toys.to_dict(), "lift": _lift().at_m if _lift() != null else 0.0, "flat_drags": c.flat_drags, "flat_left": c.flat_left,
 			"spare_available": c.spare_available, "door_locks": c.door_locks.to_dict(),
 			"boiled_dry": c.boiled_dry, "marks": [] if Plant.on("marks_unsaved") else c.marks.duplicate(true),
 		},
@@ -246,12 +246,22 @@ static func nearest_place(boot: Node, at: Vector3) -> String:
 
 # --- restore ---------------------------------------------------------------------
 
+static func _lift() -> CableLift:
+	return (Engine.get_main_loop() as SceneTree).get_first_node_in_group("cable_lift") as CableLift
+
+
 static func apply(boot: Node, d: Dictionary) -> void:
 	var world: Node3D = boot.world
 	var c: Camper = boot.camper
 	var cd: Dictionary = d.get("camper", {})
 	c.freeze = false
 	c.global_transform = _to_xf(cd.get("xf", []), c.global_transform)
+	# saved before the mountain stood here (2027-01-01): not under it
+	var at := c.global_position
+	if Mountain.on_it(at.x, at.z) > 0.0:
+		c.global_position.y = maxf(at.y, Landscape.ground(at.x, at.z) + 0.6)
+	if _lift() != null:
+		_lift().at_m = float(cd.get("lift", 0.0))
 	c.linear_velocity = Vector3.ZERO
 	c.angular_velocity = Vector3.ZERO
 	c.fuel = float(cd.get("fuel", c.fuel))
@@ -409,6 +419,8 @@ static func apply(boot: Node, d: Dictionary) -> void:
 		if not saved_port.is_empty() and p.crane != null:
 			p.set_crane_cab(null, p.global_transform, true)
 		p.global_position = _to_v(e.get("pos", []), p.global_position)
+		if Mountain.on_it(p.global_position.x, p.global_position.z) > 0.0:      # from before the mountain
+			p.global_position.y = maxf(p.global_position.y, Landscape.ground(p.global_position.x, p.global_position.z))
 		p.yaw = float(e.get("yaw", 0.0))
 		if not saved_port.is_empty() and saved_port.crane.driver == i:
 			p.set_crane_cab(harbour.get_node("HarbourCrane"), Transform3D(Basis(Vector3.UP, p.yaw), p.global_position), true)

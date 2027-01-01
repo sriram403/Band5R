@@ -740,7 +740,7 @@ func good_wheel_about() -> bool:
 	var now := GameClock.ms() / 1000.0
 	if now - _about_at > 1.0 or now < _about_at:
 		_about_at = now
-		_about = false
+		_about = c.spare_available      # hung on the back it is about, too
 		for n in get_tree().get_nodes_in_group("carryable"):
 			if n is SpareWheel and not n.flat and not n.is_queued_for_deletion() and n.global_position.distance_to(c.global_position) < ABOUT:
 				_about = true

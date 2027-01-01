@@ -218,6 +218,11 @@ func look(p: PlayerRig, view: Transform3D) -> String:
 	return ""
 
 
+## Drawing or holding the cup: a click is no shove then.
+func busy(p: PlayerRig) -> bool:
+	return p == c.passenger and (cup_by == p or (mist > 0.3 and _drawn_s > 0.0))
+
+
 func allowed(p: PlayerRig, id: String) -> bool:
 	if id == "coaster":
 		return cup_by == p

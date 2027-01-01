@@ -161,11 +161,12 @@ func _van(van: Camper, b: GiantSnowball, at: Vector3, go: Vector3) -> void:
 	var damage := van.get_node_or_null("VanDamage")
 	if damage != null:
 		damage.set("_rest", 1.0)           # snow: it shakes the van, it breaks nothing
-	van._teleport_hold = maxf(van._teleport_hold, 1.2)
-	van.freeze = false
-	van.sleeping = false
-	van.linear_velocity += d * clampf(go.length() * 0.10, 0.4, 1.5) * k
-	van.angular_velocity += Vector3.UP * clampf((at - van.global_position).cross(d).y * 0.12, -0.35, 0.35) * k
+	if van.tyre.raised <= 0.0:             # never off its jack
+		van._teleport_hold = maxf(van._teleport_hold, 1.2)
+		van.freeze = false
+		van.sleeping = false
+		van.linear_velocity += d * clampf(go.length() * 0.10, 0.4, 1.5) * k
+		van.angular_velocity += Vector3.UP * clampf((at - van.global_position).cross(d).y * 0.12, -0.35, 0.35) * k
 	van.thump(at, d)
 	VanSnow.of(van).cover(k)
 	for p: PlayerRig in get_tree().get_nodes_in_group("player"):

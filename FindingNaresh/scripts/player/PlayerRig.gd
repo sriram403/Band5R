@@ -516,7 +516,7 @@ func _physics_process(delta: float) -> void:
 		if seat != null:
 			_seated(delta)
 		return
-	if seat != null and can_push():
+	if seat != null and can_push() and not (vehicle is Camper and (vehicle as Camper).toys.busy(self)):
 		_push_controls(delta)
 		if seat == null:
 			return

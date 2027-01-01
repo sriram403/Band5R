@@ -369,7 +369,10 @@ func _crash(lost: float, was: Vector3) -> void:
 	var w := load_item()
 	if w != null and lost > 6.0:       # the knot gives way
 		w.unstow()
-		w.roll_off(was * 0.7 + Vector3.UP * 1.5, self)
+		if w is SpareWheel:
+			w.roll_off(was * 0.7 + Vector3.UP * 1.5, self)
+		else:                          # the chest
+			(w as RigidBody3D).linear_velocity = was * 0.7 + Vector3.UP * 1.5
 		_weigh()
 
 
