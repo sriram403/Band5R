@@ -188,6 +188,8 @@ static func door_place(van: Camper, kind: String, take: Callable) -> Node3D:
 static func _picture(to: Node3D, kind: String, at: Vector3, k: float, turn: float) -> void:
 	if _ink == null:
 		_ink = ToonMat.make(Color(0.16, 0.16, 0.18), 0.0)
+	if kind == "jack" and Plant.on("jack_paint"):
+		at.x += 0.05
 	var flat := Basis(Vector3.UP, deg_to_rad(turn))
 	var put := func(x: float, y: float, w: float, h: float, tilt := 0.0) -> void:
 		to.add_child(Build.box(Vector3(w * k, h * k, 0.004), _ink, at + flat * Vector3(x, y, 0) * k, Vector3(0, turn, tilt), "Picture"))
