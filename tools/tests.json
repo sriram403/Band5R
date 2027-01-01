@@ -50,6 +50,9 @@
   "l14_nails_busy": 480
  },
  "old": [
+  "m1_echo",
+  "m1_cave",
+  "m1_mountain",
   "m1_ball",
   "base/mouse",
   "m1_tub",
