@@ -47,7 +47,7 @@
   "l14_nails_busy": 480
  },
  "old": [
-  "base/mouse",
+  "m1_tub", "base/mouse",
   "base/enter",
   "base/exit",
   "base/swap",

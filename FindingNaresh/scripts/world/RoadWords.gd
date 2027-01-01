@@ -197,6 +197,29 @@ const LINES := {
 		M.ARROGANT: ["Somebody up there needs a job.", "Snowballs. At my {mine}. Unbelievable.", "If that's a friend of yours, you're paying."],
 		M.AGGRESSIVE: ["SOME IDIOT IS THROWING SNOWBALLS!", "WHO THROWS SNOWBALLS AT A FUCKING {mine}?!", "IS THAT YOUR FRIEND WITH THE SNOWBALLS?!"],
 	},
+	# a bathtub with somebody in it comes down the mountain and over the road (LongSlide)
+	"tub": {
+		M.PASSIVE: ["Was that a bathtub?!", "Haha! Did you see that?!", "Hey! Are you OK in there?!", "Now I've seen everything!"],
+		M.CAREFUL: ["Oh God! There's somebody in that!", "A bathtub! That's a bathtub!", "Stop! Stop! You'll get killed!", "Please tell me that's not a bathtub."],
+		M.CARELESS: ["was that a bathtub", "ok, i need more sleep", "did that guy have a brush", "lol what"],
+		M.ARROGANT: ["A bathtub. On a public road.", "Do you have a licence for that?", "Is there even a brake on that thing?", "I have right of way. Even over a bathtub."],
+		M.AGGRESSIVE: ["WHAT THE FUCK WAS THAT?!", "IS THAT A FUCKING BATHTUB?!", "GET THAT TUB OFF THE ROAD!", "ARE YOU OUT OF YOUR MIND?!"],
+	},
+	"sledge": {
+		M.PASSIVE: ["Whoa! Nice jump!", "Haha! I want a go too!", "Careful! There are cars here!"],
+		M.CAREFUL: ["Oh God, I almost hit you!", "There's a road here! A road!", "Somebody stop them!"],
+		M.CARELESS: ["did somebody just fly past", "whoa", "is that a car bonnet"],
+		M.ARROGANT: ["This is a road, not a playground.", "Of course. A sledge. Why not.", "Find another hill."],
+		M.AGGRESSIVE: ["WATCH THE FUCKING ROAD!", "DO YOU WANT TO DIE?!", "THERE ARE CARS HERE, YOU IDIOT!"],
+	},
+	# ... and further on he meets the players' van
+	"tub_told": {
+		M.PASSIVE: ["Somebody just flew over me in a bathtub!", "Watch out, there's a bathtub coming down!", "You won't believe what I just saw!"],
+		M.CAREFUL: ["Be careful! There's somebody in a bathtub up there!", "A bathtub! Over the road! I'm not making this up!", "I almost hit a bathtub. A bathtub!"],
+		M.CARELESS: ["did you guys see the bathtub too", "there's a guy in a bathtub up there", "i think i saw a bathtub"],
+		M.ARROGANT: ["Is that your friend in the bathtub?", "Somebody is up there in a bathtub. Of course.", "I was overtaken by a bathtub. Don't ask."],
+		M.AGGRESSIVE: ["SOME IDIOT IS DRIVING A BATHTUB!", "A BATHTUB! A FUCKING BATHTUB!", "IS THAT YOUR FRIEND IN THE BATHTUB?!"],
+	},
 	# he runs and the players come after him
 	"chased": {
 		M.ARROGANT: ["Are they following me?", "Stop following me.", "It was one little bump. Go home.", "Leave me alone or I'm calling the police."],

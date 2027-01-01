@@ -236,7 +236,7 @@ func _hole(p: PlayerRig) -> void:
 	add_child(n)
 	var f := Basis(Vector3.UP, p.yaw + randf_range(-0.5, 0.5)) * Vector3.FORWARD
 	var x := f.cross(up).normalized()
-	n.global_transform = Transform3D(Basis(x, up, x.cross(up)), Vector3(at.x, Landscape.ground(at.x, at.z), at.z))
+	n.global_transform = Transform3D(Basis(x, up, x.cross(up)), Vector3(at.x, LongSlide.ground(at.x, at.z), at.z))
 	var pose := _other("pose", 4)          # a star, a run, a dive, one arm up
 	var arms: Array = [[1.0, -1.0], [0.4, -2.2], [0.15, -0.15], [0.1, -1.7]][pose]
 	var legs: Array = [[2.6, -2.6], [2.4, -3.0], [3.0, -3.0], [2.7, -3.1]][pose]

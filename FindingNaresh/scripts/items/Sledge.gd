@@ -8,6 +8,8 @@ extends SnowSlider
 ## front one and the back one both have heels: together they turn harder, against each other they brake. E or jump
 ## gets you off at any speed. Behind the seats a wheel can be tied on.
 
+signal van_roof(van: Camper, hard: float)      ## it came down on the van's roof
+
 const SEATS := [Vector3(0, 0.30, -0.16), Vector3(0, 0.38, 0.54)]
 const HEEL := 165.0                  ## N one dragged heel brakes
 const BOTH := 230.0                  ## N more with both
@@ -40,6 +42,7 @@ var _runner: NoiseLoop
 var _hiss: NoiseLoop
 var _wind: NoiseLoop
 var _t := 0.0
+var _roof_cd := 0.0
 var _lean := 0.0
 
 
@@ -316,7 +319,7 @@ func stand(p: PlayerRig) -> void:
 	var left := global_basis.x * (-1.0 if to_local(p.global_position).x <= 0.0 else 1.0)
 	left.y = 0.0
 	var at := global_position + left.normalized() * 0.55
-	at.y = maxf(Landscape.ground(at.x, at.z), global_position.y - 0.3) + 0.12
+	at.y = maxf(LongSlide.ground(at.x, at.z), global_position.y - 0.3) + 0.12
 	var pitch := p.pitch
 	var yaw := p.yaw
 	p.set_seat_body(false, Transform3D(Basis(Vector3.UP, yaw), at))
@@ -473,6 +476,7 @@ func _physics_process(delta: float) -> void:
 	if landed > 2.0 and last_air > 0.25:
 		_puff(global_position, clampf(landed * 0.25, 0.5, 1.2))
 		Sfx.play3d("hit_metal_heavy", global_position, clampf(-16.0 + landed * 2.0, -14.0, -2.0), 0.1, 0.8)
+		_touched_down(landed)
 		landed = 1.9
 	if _over_t > 0.12:
 		for p: PlayerRig in riders.duplicate():
@@ -493,7 +497,7 @@ func _physics_process(delta: float) -> void:
 		var at := Vector3.INF
 		if h > 0.4 and grounded and absf(speed) > 1.0:
 			at = to_global(Vector3(0.68 * (i * 2 - 1), 0.0, -0.6))
-			at.y = Landscape.ground(at.x, at.z)
+			at.y = LongSlide.ground(at.x, at.z)
 		_heels.mark(i, at, normal)
 
 
@@ -501,9 +505,16 @@ func _physics_process(delta: float) -> void:
 const VAN := Vector2(1.0, 2.7)        ## half its width and length
 func _against_van() -> void:
 	var van := get_tree().get_first_node_in_group("camper") as Node3D
+	_roof_cd -= get_physics_process_delta_time()
 	if van == null:
 		return
 	var l := van.to_local(global_position)
+	if l.y > 2.2 and l.y < 3.7 and absf(l.x) < 1.5 and l.z > -3.9 and l.z < 3.4:
+		# on its roof: down over the windscreen
+		if _roof_cd <= 0.0:
+			_roof_cd = 4.0
+			van_roof.emit(van as Camper, clampf(-_was.y, 0.0, 9.0))
+		linear_velocity += -van.global_basis.z * 7.0 * get_physics_process_delta_time()
 	var nose := van.global_basis.inverse() * global_basis.z
 	var out := VAN + Vector2(absf(nose.x), absf(nose.z)) * 0.9 + Vector2.ONE * 0.2
 	var in_x := out.x - absf(l.x)
@@ -516,6 +527,11 @@ func _against_van() -> void:
 	var into := linear_velocity.dot(n)
 	if into < 0.0:
 		linear_velocity -= n * into * 1.25       # the next tick sees the speed gone: that is the crash
+
+
+## It came down after a flight, `hard` m/s.
+func _touched_down(_hard: float) -> void:
+	pass
 
 
 func _steer(delta: float) -> void:
