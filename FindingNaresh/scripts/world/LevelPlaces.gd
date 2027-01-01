@@ -112,6 +112,7 @@ func _p2_home() -> void:
 	step.transform = Transform3D(h.basis, h.position + h.basis * Vector3(0, -0.11, 4.47))
 	world.add_child(step)
 	poi["p2_drive_mid"] = slab.position
+	CableLift.build(self)
 
 
 ## A few houses along the lane and the town fuel station.
