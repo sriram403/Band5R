@@ -1,4 +1,4 @@
-# LIVE STATUS Jan 1, 2027. The user's points after playing List 17 are built.
+# LIVE STATUS Jan 1, 2027. The user's list after playing the mountain is built and joined.
 - The user plays `join13/Play.bat`: since 2027-01-01 13:47 the mountain version (branch `mountain`), not yet played. They should press New game.
   List 17 before it: notes/polish/08_list_17.md.
 - All of it is in main and pushed (Jan 1); nothing old lost. The leftovers wait in notes/POLISH.md.

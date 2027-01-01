@@ -1,5 +1,10 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The user's list after the mountain, joined, 2027-01-01 (branch mountain, copy join19)
+- Joined: P2's house and wood, skip-to moments and the Try list (t-jump), leak, jack and bubbles (t-van), nails and the gap between the seats (t-red), hills (t-hill), three gym toys. Details: the entries below. Built by Claude (Opus 5.6, medium) only, at the user's word.
+- Expectations changed: `opening_full` may drive 240 s to the nails (was 150: behind a slow car the time ran out as the truck came); `t1_bubble`: a bubble keeps its size per phrase, no longer per whole sentence, because a sentence is now shown a few words at a time (the user: smaller, the road stays visible).
+- Results: RESULTS_HERE
+
 ## P2's house and the great wood, 2027-01-01 (branch mountain, copy join19, after the user's play)
 - The user: from outside the house was confusing and pulled towards the highway; P2 did not know of the shed or what to do with the flat; the cave goes.
 - New `world/BigWood.gd`: fence with a gate (E), 516 big trees, a main path with lamps to shed, lift and tub, side paths (view, camp, road and north), boards, young firs across the yard's front so the road is not seen from the front door.
