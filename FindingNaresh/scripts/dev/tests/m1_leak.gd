@@ -43,13 +43,20 @@ func run(pt: PlayTest) -> void:
 		await pt.look_at_point(p, h.root.global_position)
 		await pt.wait(0.4)
 		await pt.shot("leak_%d" % i)
-		var sound := h.root.get_node_or_null("Flow") as AudioStreamPlayer3D
-		pt.check(sound != null and sound.playing and sound.global_position.distance_to(h.root.global_position) < 0.03, "local sound %d" % i)
-		pt.check(h.drip.emitting and h.drip.amount >= 16, "rapid drops %d" % i)
+		# 2027-01-02 (the user): no running noise any more, each drop is heard as it lands
+		var fell: int = h.drip.landed
+		var plips: int = h.drip.heard
+		await pt.wait(2.0)
+		fell = h.drip.landed - fell
+		plips = h.drip.heard - plips
+		pt.check(h.drip.emitting and fell >= 4, "steady drops %d: %d in 2 s" % [i, fell])
+		pt.check(plips == fell, "each heard where it lands %d: %d" % [i, plips])
 		pt.check(p.prompt_text.contains("tape the leak"), "aim %d %s" % [i, p.prompt_text])
 		await pt.hold_physics(KEY_E, 4.4)
-		await pt.wait(0.2)
-		pt.check(h.state == 2 and not h.drip.emitting and sound != null and not sound.playing, "taped and silent %d" % i)
+		await pt.wait(0.8)
+		plips = h.drip.heard
+		await pt.wait(1.5)
+		pt.check(h.state == 2 and not h.drip.emitting and h.drip.heard == plips, "taped and silent %d" % i)
 		if lamp != null and rear != null:
 			pt.check(lamp.get_node("Lit").visible == (i == 0) and rear.get_node("Lit").visible == (i == 0), "both warnings until last repair")
 	var n: int = d._spot_n

@@ -131,6 +131,15 @@ static func page() -> Control:
 	return p
 
 
+## The page for something else than the first start: these words alone, never the building steps (the user, 2027-01-02).
+static func say(p: Control, what: String) -> void:
+	var note := p.get_node("Note")
+	note.set_meta("only", true)
+	for k in note.get_child_count():
+		(note.get_child(k) as CanvasItem).modulate.a = 1.0 if k == 0 else 0.0
+	(note.get_child(0) as Label).text = what
+
+
 ## One picture's worth of life: the wheel turns, the bar goes up to what is really done (0..1), the words of
 ## step `says` show (-1: "Loading...").
 static func roll(p: Control, done: float, says: int, delta: float) -> void:
@@ -140,6 +149,8 @@ static func roll(p: Control, done: float, says: int, delta: float) -> void:
 	wheel.position.x = LINE.size.x * bar.scale.x
 	wheel.rotation = fmod(wheel.rotation + delta * 4.0, TAU)
 	var note := p.get_node("Note")
+	if note.has_meta("only"):
+		return
 	for k in note.get_child_count():
 		(note.get_child(k) as CanvasItem).modulate.a = 1.0 if k == says + 1 else 0.0
 

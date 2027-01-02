@@ -15,6 +15,8 @@ const KMH_FROM := 10.0
 const KMH_NOTE := 5.0             ## km/h from one note to the next
 const COASTER := Vector3(0.68, 1.606, -2.43)
 const FLASK := Vector3(0.82, 1.60, -2.61)      # at 1.0 it stood before the driver's right mirror
+const HEATER := Vector3(0.40, 1.665, -2.50)      ## on the dash before the passenger, in the driver's reach too
+const HAND_S := 0.10               ## s from the lap to the glass
 const ASKS: Array[String] = ["Are we there yet?", "Are we there yet?!", "How about now?", "And now?", "My bum's asleep.",
 	"Are we there now, though?", "I need to pee.", "You said we were nearly there.", "Aaaare weeee theeeere yeeeet?", "I'm not going to stop, you know."]
 const ANSWERS: Array[String] = ["Nope.", "Five minutes.", "Ask me again and you're walking.", "Yes. Get out.", "We passed it an hour ago.",
@@ -63,7 +65,17 @@ var _coaster: Node3D
 var _arm: Node3D
 var _grip: Node3D
 var _palm: StandardMaterial3D
-var _finger: MeshInstance3D
+var _draws: Node3D                ## the passenger's own hand on the glass: finger tip at its origin, +Z back to the wrist
+var _sleeve: Array[Node3D] = []   ## its forearm and upper arm, each 1 m long, +Z away from the hand
+var _skin: StandardMaterial3D
+var _coat: StandardMaterial3D
+var _cuff: StandardMaterial3D
+var _hand_k := 0.0                ## 0 in the lap, 1 on the glass
+var _touch := Transform3D.IDENTITY
+var _body: PlayerBody             ## whose lap arm is away while it draws
+var warmth := 0.0                 ## the heater: 0 cold, 1 hot; its knob glows by it
+var _knob: Node3D
+var _glow: StandardMaterial3D
 var _whistle: AudioStreamPlayer3D
 var _wind: NoiseLoop
 var _steam: CPUParticles3D
@@ -128,9 +140,8 @@ func setup(van: Camper) -> void:
 	k.add_child(_grip)
 	var skin := ToonMat.make(Color(0.72, 0.52, 0.40), 0.003)      # not `_palm`: that one goes red
 	_grip.add_child(Build.box(Vector3(0.035, 0.045, 0.07), skin, Vector3(0.05, -0.005, 0.01), Vector3.ZERO, "Fist"))
-	_finger = Build.box(Vector3(0.022, 0.022, 0.09), _palm, Vector3.ZERO, Vector3.ZERO, "DrawFinger")
-	_finger.visible = false
-	add_child(_finger)
+	_build_hand()
+	_build_heater(white, black)
 	# sounds, steam, snow
 	_whistle = _speaker(_tone(), Vector3(1.05, 1.95, -1.9))
 	_wind = NoiseLoop.new()
@@ -193,6 +204,88 @@ func _puffs(col: Color, r: float, n: int, life: float) -> CPUParticles3D:
 	return s
 
 
+func _own_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.9
+	return m
+
+
+## A hand that points: the finger on the glass, three curled in, the thumb beside them, the cuff and the sleeve.
+func _build_hand() -> void:
+	_skin = _own_mat()
+	_coat = _own_mat()
+	_cuff = _own_mat()
+	_draws = Node3D.new()
+	_draws.name = "DrawHand"
+	_draws.visible = false
+	add_child(_draws)
+	_draws.add_child(_rod(0.0095, 0.045, _skin, Vector3(0, 0, 0.026), 0.0, "FingerTip"))
+	_draws.add_child(_rod(0.0110, 0.052, _skin, Vector3(0, 0.005, 0.068), 0.22, "FingerBase"))
+	_draws.add_child(Build.box(Vector3(0.082, 0.032, 0.085), _skin, Vector3(0.024, 0.004, 0.130), Vector3(-6, 0, 0), "Back"))
+	for k in 3:
+		var x := 0.022 + 0.0205 * k
+		_draws.add_child(_rod(0.0105, 0.046, _skin, Vector3(x, -0.006 - 0.003 * k, 0.082 + 0.004 * k), 0.75, "Knuckle%d" % k))
+		_draws.add_child(_rod(0.0100, 0.040, _skin, Vector3(x, -0.030 - 0.002 * k, 0.088 + 0.004 * k), -1.0, "Curled%d" % k))
+	var thumb := _rod(0.0115, 0.062, _skin, Vector3(-0.020, -0.018, 0.100), 0.15, "Thumb")
+	thumb.rotation.y = -0.45
+	_draws.add_child(thumb)
+	for thick: Array in [[0.036, 0.047], [0.050, 0.060]]:
+		var part := Node3D.new()
+		part.name = "Sleeve%d" % _sleeve.size()
+		_draws.add_child(part)
+		part.top_level = true
+		var arm := CylinderMesh.new()
+		arm.bottom_radius = thick[0]
+		arm.top_radius = thick[1]
+		arm.height = 1.0
+		part.add_child(Build.node(arm, _coat, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.5)), "Arm"))
+		_sleeve.append(part)
+	_draws.add_child(_rod(0.038, 0.030, _cuff, Vector3(0.022, 0, 0.180), 0.0, "Cuff"))
+	_draws.add_child(_rod(0.026, 0.04, _skin, Vector3(0.023, 0.002, 0.165), 0.0, "Wrist"))
+
+
+## Round, along Z, tipped by `tip` rad.
+static func _rod(r: float, long: float, mat: Material, at: Vector3, tip: float, nm: String) -> MeshInstance3D:
+	var m := CapsuleMesh.new()
+	m.radius = r
+	m.height = maxf(long + r, r * 2.0)
+	m.radial_segments = 12
+	m.rings = 4
+	return Build.node(m, mat, Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + tip), at), nm)
+
+
+## The heater: a knob as big as a jam-jar lid before the passenger. Cold black, and the longer it runs the redder its ring.
+func _build_heater(white: Material, black: Material) -> void:
+	_knob = _thing("demist", HEATER, Vector3(-28, 0, 0), 0.0)
+	_knob.add_child(Build.box(Vector3(0.150, 0.135, 0.07), black, Vector3(0, 0.004, -0.036), Vector3.ZERO, "Housing"))
+	_glow = _own_mat()
+	_glow.albedo_color = Color(0.20, 0.20, 0.21)
+	_glow.emission_enabled = true
+	_glow.emission = Color(1.0, 0.10, 0.03)
+	_glow.emission_energy_multiplier = 0.0
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.041
+	ring.outer_radius = 0.053
+	_knob.add_child(Build.node(ring, _glow, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.002)), "Ring"))
+	for s: float in [-1.0, 0.0, 1.0]:      # three waves of warm air, as on any dash
+		for k in 3:
+			_knob.add_child(Build.box(Vector3(0.0035, 0.0085, 0.002), white, Vector3(s * 0.011 + (0.0012 if k % 2 == 0 else -0.0012), 0.053 + 0.0065 * k, 0.001),
+				Vector3(0, 0, 24.0 if k % 2 == 0 else -24.0), "Wave"))
+	var cap := _knob.get_meta("cap") as Node3D
+	cap.add_child(Build.cyl(0.036, 0.034, white, Vector3(0, 0, 0.018), Vector3(90, 0, 0), 24, "Knob"))
+	cap.add_child(Build.box(Vector3(0.008, 0.032, 0.004), black, Vector3(0, 0.018, 0.0365), Vector3.ZERO, "Pointer"))
+
+
+func _heater(delta: float) -> void:
+	warmth = move_toward(warmth, 1.0 if demist else 0.0, delta / (2.0 if demist else 7.0))
+	_glow.emission_energy_multiplier = 0.0 if Plant.on("heater_cold") else warmth * 2.2
+	var cap := _knob.get_meta("cap") as Node3D
+	cap.rotation.z = lerp_angle(cap.rotation.z, deg_to_rad(-120.0 if demist else 0.0), 1.0 - exp(-12.0 * delta))
+	for m in panes:
+		if not is_equal_approx(m.warm, warmth):
+			m.warm = warmth
+
+
 # --- what is looked at, and its words --------------------------------------------------
 
 func other(p: PlayerRig) -> PlayerRig:
@@ -213,7 +306,7 @@ func look(p: PlayerRig, view: Transform3D) -> String:
 		return "give" if cup_by == p else "answer" if p == c.driver and _offer > 0.0 else "ask" if p == c.passenger else ""
 	if cup_by == p and level > 0.0 and (-view.basis.z).angle_to(_cup.global_position - view.origin) < 0.35:
 		return "drink"
-	if p == c.passenger and cup_by != p and p.current_target == null and mist > 0.3 and _drawn_s < 4.0 and _pane(view) != null:
+	if p == c.passenger and cup_by != p and p.current_target == null and mist > 0.3 and _drawn_s < 4.0 and _hand_k <= 0.0 and _pane(view) != null:
 		return "mist"
 	return ""
 
@@ -322,7 +415,9 @@ func press(p: PlayerRig, id: String) -> void:
 						_say(cup_by, "Ta." if cup_by == c.passenger else "Ooh, tea.")])
 		"ask": _ask()
 		"radio": _tune()
-		"demist": demist = not demist
+		"demist":
+			demist = not demist
+			Sfx.play3d("click", _knob.global_position, -8.0)
 		"horn": c.attack.honk_for(0.1)
 
 
@@ -372,6 +467,7 @@ func tick(delta: float) -> void:
 			_later.erase(l)
 			(l[1] as Callable).call()
 	_window(delta, p, kmh)
+	_heater(delta)
 	_mist(delta, p)
 	_reach(delta, p)
 	_tea_time(delta)
@@ -438,15 +534,58 @@ func _mist(delta: float, p: PlayerRig) -> void:
 		on = _pane(view)
 		if on != null:
 			var at := on.hit(view.origin, -view.basis.z)
-			if at != _last_at or on != _last_pane:
+			_hand_k = minf(1.0, _hand_k + delta / HAND_S)
+			_touch = on.global_transform * Transform3D(Basis(), Vector3(at.x, at.y, 0.002))
+			if _hand_k < 0.7:            # the finger is not there yet
+				at = Vector2.INF
+				on = null
+			elif at != _last_at or on != _last_pane:
 				on.stroke(_last_at if on == _last_pane else at, at)
 				if on == _last_pane and at.distance_to(_last_at) > 0.02:
 					Sfx.play3d("creak", on.global_position, -26.0, 0.2, 2.6)
 			_last_at = at
 			_drawn_s += delta
-			_finger.global_transform = on.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(at.x, at.y - 0.025, 0.04))
-	_last_pane = on
-	_finger.visible = on != null
+			_show_hand(p)
+			_last_pane = on
+			return
+	_last_pane = null
+	_hand_k = maxf(0.0, _hand_k - delta / (HAND_S * 2.0))
+	_show_hand(p)
+
+
+## The passenger's hand and arm, in the colours of who sits there. The arm in the lap is away meanwhile: nobody has three.
+func _show_hand(p: PlayerRig) -> void:
+	var shown := _hand_k > 0.0 and p != null and not Plant.on("no_hand")
+	_draws.visible = shown
+	var mine := p.body if shown else null
+	if mine != _body:
+		for b: PlayerBody in [_body, mine]:
+			if b != null and is_instance_valid(b.root):
+				(b.root.get_node("ArmR") as Node3D).visible = b != mine
+		_body = mine
+	if not shown:
+		return
+	var first := p.index == 0
+	_skin.albedo_color = (Color(0.86, 0.67, 0.52) if first else Color(0.62, 0.43, 0.31)).lerp(Color(0.90, 0.10, 0.10), clampf(_sore / 10.0, 0.0, 1.0))
+	_coat.albedo_color = Color(0.90, 0.90, 0.91) if first else Color(0.09, 0.09, 0.10)
+	_cuff.albedo_color = Color(0.09, 0.09, 0.10) if first else Color(0.52, 0.53, 0.56)
+	var eye := VanMirrors.seat_view(p, 0.0, 0.0).origin
+	var shoulder := p.seat.global_transform * (eye + Vector3(0.24, -0.34, -0.02))
+	var up := c._body_root.global_basis.y
+	var at := shoulder.lerp(_touch.origin, smoothstep(0.0, 1.0, _hand_k))
+	# the elbow hangs low and out, so the eyes look over the sleeve at the hand
+	var side := p.seat.global_basis.x.normalized()
+	var elbow := shoulder.lerp(at, 0.55) - up * 0.24 * _hand_k + side * 0.07
+	var back := (_touch.basis.z.normalized() * 0.35 + (elbow - at).normalized()).normalized()
+	_draws.global_transform = Transform3D(Basis.looking_at(-back, up) * Basis.from_scale(Vector3.ONE * 1.15), at)
+	var from := _draws.global_transform * Vector3(0.022, 0, 0.185)
+	for k in 2:
+		var to := elbow if k == 0 else shoulder
+		var long := from.distance_to(to)
+		_sleeve[k].visible = long > 0.03
+		if long > 0.03:
+			_sleeve[k].global_transform = Transform3D(Basis.looking_at(from - to, side) * Basis.from_scale(Vector3(1, 1, long)), from)
+		from = to
 
 
 func _reach(delta: float, p: PlayerRig) -> void:
