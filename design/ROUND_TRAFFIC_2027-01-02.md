@@ -1,5 +1,5 @@
 # The traffic round, 2027-01-02: who builds what
-Mode: swarm (whole run). The user: "i played, let's do the traffic thing next, then windmill", then "Continue". Start 15:25. Helpers hand in by 16:10 (hard stop 16:15), all done by 16:30.
+Mode: swarm (whole run). The user: "i played, let's do the traffic thing next, then windmill", then "Continue". Start 15:22. Times set by the user at 15:45: build 30 min, join 5, check 10, the rest 5 = all done by 16:35. Queue and rhythm hand in 16:05, all levels 16:15 (older times below are void).
 
 ## Rules for every helper
 - You are a helper: do the work yourself, start no helpers. Claude Opus 5.6, medium. Work ONLY in your copy (D:\mine\Agentics\T3_Code_Works\FindingNaresh\<copy>); your branch is checked out. Scripts: FindingNaresh/scripts.
