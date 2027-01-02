@@ -1,5 +1,16 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The traffic round, 2027-01-02 (branch traffic, copy join19)
+- Jobs, the user's words and the levels: design/ROUND_TRAFFIC_2027-01-02.md. Helpers: Claude Opus 5.6, medium; cut off once by the usage limit at 15:58, new ones carried on in the same copies.
+- On the Try list, each easy, medium, hard: **hand-worked light** (toys/TrafficLight), **timber lorry in a bend** (toys/TightBend), **toll booth gone mad** (toys/TollBooth). Not in the world yet: the user says keep, change or out first.
+- **One jam per drive** from P2's house to the windmill, another one than last time, saved and the same for both online. Also fixed: the first repeat was lost, a second friend's jam never cleared, the fast car kept its speed. The "works" side road: no harm, left.
+- **Queue at the nails:** a van that has not moved for a second stands whatever its speed reads; one far along the verge is steered round; a car with its nose at the van backs off; a driver pulls the handbrake of a van leaning on his car. Better, not finished: notes/TODO.md.
+- A second reader found cars standing for ever in the light (3 ways) and the toll booth (1): each red first, then fixed. Found when joined: the van ran over whoever held the toll bar at the post (`Camper._check_pedestrians` reaches half a metre sideways; a slow van now has to touch who holds it), and the test had looked too late to see it.
+- My own slip, caught by the last run: "the far end counts as near the buttons" kept the bus from coming back; it counts only until their van is through.
+- Could break: the van knocking people over (one line in Camper), cars backing off at the nails, `TrafficCar._back_pose_free`.
+- Results on the joined game: 29 of 31, then the light's part green after the fix (5 of 5). Red: `r3_queue` loose 4.5. Green among them: all nine toys to their end, `r2_nails` all nine places, `l16_headon` ROAD, `l17_queue`, `m1_jump` TRY1 to 3 and LOAD; `r5_whole` and the jam parts earlier on the joined game.
+- NOT run: the whole old list (due before main), `l16_headon` TURN, `l14_nails`, `m1_jump` STORY, light hard MANY (red on its branch), frame rate, sounds by ear, real people, online apart from the jam's check.
+
 ## The user's list after their second play, 2027-01-02 (branch mountain, copy join19)
 - The list with the user's words and who built what: design/ROUND_2027-01-02.md. Nine helpers (Claude Opus 5.6, medium) built, one hour, all nine parts joined. Our picks: "LTC car" = many cars to throw snow at; "back to the top" = the tub rides up on the lift.
 - Traffic: cars get past the nails with the van on the verge (the user's spot, all four verges, half in the lane: 8 of 8 each, was 0 of 8 with the old rule put back); a lane really shut: the driver asks, and goes on by himself once the van is moved; the one who lets you past no longer scolds; only wave signs that work.
