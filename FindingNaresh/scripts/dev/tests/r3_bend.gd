@@ -1,14 +1,18 @@
 extends RefCounted
 ## The timber lorry in the hairpin (toys/TightBend), easy, medium and hard: toy_bend_easy/r3_bend, r3_bend, toy_bend_hard/r3_bend.
 ## Nothing set: the geometry of that level (FIT), then it is played to its end (EASY, TIGHT, HARD).
-## Other parts, each from a fresh map: PART=WIDE, FORCE, BACK, VAN, ONE (medium), LAZY (hard: only signs, no hands on the tail).
-## Planted faults: bend_ghost (he drives through things), bend_rigid (the trailer does not cut the corner).
+## Other parts, each from a fresh map: PART=WIDE, FORCE, BACK, VAN, ONE (medium), LAZY (hard, one side cleared and
+## only signs), ALL (hard, both sides cleared and the widest line, no hands).
+## Planted faults: bend_ghost (he drives through things), bend_rigid (the trailer does not cut the corner),
+## bend_anyway (told back he breaks what is before him), bend_spin (his wheels dig a heap away), bend_blind (he needs nobody
+## in front).
 
 var y
 var pt: PlayTest
 var p: PlayerRig
 var q: PlayerRig
 var c: Camper
+var pushed_with := 0.0            ## m the tail went in one go, at most
 
 
 func run(test: PlayTest) -> void:
@@ -41,6 +45,8 @@ func _sign(who: PlayerRig, what: String, at_cab := false) -> void:
 	var from: Vector3 = part.to_global(Vector3(0.5, 0, far + 2.6) if not at_cab else Vector3(0.5, 0, -far - 2.6))
 	if what == "back" and not at_cab:          # not in his way
 		from = part.to_global(Vector3(5.0, 0, 3.0))
+	if at_cab and what == "on":               # before him on the road, with room to walk back
+		from = y.world(y.spot_on(y.along + 11.0, 0.3))
 	from.y = Landscape.ground(from.x, from.z) + 0.1
 	if who.global_position.distance_to(from) > 0.8:
 		await pt.place_player(who, from, 0.0)
@@ -73,19 +79,45 @@ func _stands() -> void:
 
 
 ## On, and on, until he is round or stands against the same thing for the third time.
-func _on(who: PlayerRig, most := 14) -> bool:
+func _on(who: PlayerRig, most := 14, at_cab := false) -> bool:
 	var same := 0
 	for k in most:
 		if y.state == 2:
 			return true
 		var from: float = y.along
-		await _sign(who, "on")
+		if y.has["eyes"] and not at_cab:
+			await _walk_ahead(q if who == p else p)
+		await _sign(who, "on", at_cab)
 		await _stands()
 		pt.log_line("on %d: %.1f m in, %.1f out, against %s: '%s'" % [k, y.along, y.off, y.against.name if y.against != null else "nothing", y.last_words])
 		same = same + 1 if y.along - from < 0.1 and y.state != 2 else 0
 		if same >= 3:
 			return false
 	return y.state == 2
+
+
+## The other one, in the road before the bumper: walks on round the bend as he comes.
+func _walk_ahead(who: PlayerRig) -> void:
+	var to: Vector3 = y.world(y.spot_on(y.along + 11.0, 0.3), 0.1)
+	if who.global_position.distance_to(to) > 7.5:
+		await pt.place_player(who, to, 0.0)
+	elif who.global_position.distance_to(to) > 0.8:
+		await _walk(who, to, "ahead of the lorry")
+
+
+func _walk(who: PlayerRig, to: Vector3, what: String, near := 0.5) -> bool:
+	return await pt.walk_to(who, to, what, near, 12.0) if who == p else await pt.pad_walk_to(who, to, near, 12.0)
+
+
+## On the road round the bend from `a` to `b` degrees.
+func _walk_round(who: PlayerRig, a: float, b: float, r: float) -> bool:
+	var s := -signf(a - b) * 20.0
+	var d := a
+	while (d - b) * s < 0.0:
+		if not await _walk(who, y.world(y.round_at(d, r), 0.1), "%.0f degrees round" % d, 0.7):
+			return false
+		d += s
+	return true
 
 
 func _hold(who: PlayerRig, until_: Callable, most: float) -> bool:
@@ -129,7 +161,12 @@ func _clear_outside() -> void:
 func _push_car(who: PlayerRig) -> void:
 	var back: Vector3 = y.parked.to_global(Vector3(0, 0, 3.0))
 	back.y = 0.1
-	await pt.place_player(who, back, 0.0)
+	var there := await _walk_round(who, 170.0, 88.0, 8.6) if who.held == null else false
+	there = there and await _walk(who, y.parked.to_global(Vector3(-2.2, 0, 1.0)), "beside the parked car") and await _walk(who, back, "behind the parked car")
+	if who.held == null:
+		pt.check(there, "one walks there, behind the parked car: %.1f m off" % who.global_position.distance_to(back))
+	if not there:
+		await pt.place_player(who, back, 0.0)
 	await pt.look_at_point(who, y.parked.to_global(Vector3(0, 0.9, 1.9)))
 	await pt.physics_frames(4)
 	pt.log_line("behind the parked car: '%s'" % who.prompt_text)
@@ -168,13 +205,30 @@ func _leaves_well() -> void:
 
 ## P2 on the pad gets the shovel and digs every heap away.
 func _shovel_out(q: PlayerRig) -> void:
-	await _before(q, y.shovel.global_position, 1.3, y.world(Vector2(-9, -6)))
+	var by: Vector3 = y.shovel.global_position + (y.world(Vector2(-9, -6)) - y.shovel.global_position).normalized() * 1.3
+	pt.check(await _walk(q, by, "the shovel", 0.4), "P2 walks to the shovel: %.1f m off" % q.global_position.distance_to(by))
+	await pt.look_at_point(q, y.shovel.global_position)
+	await pt.physics_frames(4)
 	await pt.pad_tap(JOY_BUTTON_X)
 	await pt.physics_frames(20)
 	pt.check(q.held == y.shovel, "P2 has the shovel ('%s')" % q.prompt_text)
 	var n := 0
-	for h: Node3D in y.heaps.duplicate():
-		await _before(q, h.global_position, maxf(2.3, h.big + 0.9), h.global_position * 2.0, 0.4)
+	var all: Array = y.heaps.duplicate()
+	all.reverse()                     # the one nearest to the shovel first
+	for h: Node3D in all:
+		var far := maxf(2.3, h.big + 0.9)
+		if h == all[0]:
+			var deg := rad_to_deg(atan2(h.global_position.x, h.global_position.z))
+			var ok := await _walk_round(q, 170.0, deg + 15.0, 8.0)
+			var to := q.global_position - h.global_position
+			to.y = 0.0
+			var stand := h.global_position + to.normalized() * far
+			ok = ok and await _walk(q, stand, "the first heap", 0.4)
+			pt.check(ok, "P2 walks round to the first heap: %.1f m off" % Vector2(q.global_position.x - stand.x, q.global_position.z - stand.z).length())
+			await pt.look_at_point(q, h.global_position + Vector3.UP * 0.4)
+			await pt.physics_frames(4)
+		else:
+			await _before(q, h.global_position, far, h.global_position * 2.0, 0.4)
 		if n == 2:
 			await pt.shot("r3_bend_dig")
 		var was: int = y.heaps.size()
@@ -191,6 +245,8 @@ func _shovel_out(q: PlayerRig) -> void:
 ## Does it truly not fit, and truly fit once the one or the other side is clear? Every line he could be told, no signs.
 func _fit() -> void:
 	var start: Array = y._save()
+	var goal: float = y.off_goal
+	var stood: Node3D = y.against
 	pt.log_line("he stands %.1f m in, %.1f out, against %s" % [y.along, y.off, y.against.name])
 	var inside: Array = y.heaps.duplicate()
 	var outside: Array = y.poles + ([y.parked] if y.parked != null else [])
@@ -210,6 +266,19 @@ func _fit() -> void:
 	pt.check(not straight_on.begins_with("ROUND"), "doing nothing but 'on' does not do it: %s" % straight_on)
 	match int(y.level):
 		0:
+			var h: Node3D = y.heaps[0]
+			h.size = 0.6                  # as small as his wheels get it
+			h._shape()
+			await pt.physics_frames(2)
+			var thin := []
+			for k in 7:
+				var r := _through(start, clampf(float(start[4]) + 0.9 * (k - 3), -2.7, 2.7), y.queue)
+				if r.begins_with("ROUND"):
+					thin.append(k)
+			h.size = 1.0
+			h._shape()
+			await pt.physics_frames(2)
+			pt.check(thin.is_empty(), "what his wheels leave of the heap still stops him on every line (%s)" % str(thin))
 			pt.check(float(start[4]) in rounds["all clear"], "with the heap away it fits on the line he has (%s)" % str(rounds["all clear"]))
 		1:
 			pt.check(rounds["as it is"].is_empty(), "as it stands no line gets him round (%s)" % str(rounds["as it is"]))
@@ -217,17 +286,20 @@ func _fit() -> void:
 			pt.check(not rounds["outside clear"].is_empty(), "with poles and car away a wide line does (%s)" % str(rounds["outside clear"]))
 			pt.check(rounds["inside clear"] != rounds["outside clear"], "and they are not the same lines")
 		2:
-			pt.check(rounds["all clear"].is_empty(), "with everything cleared still no line alone does (%s)" % str(rounds["all clear"]))
-			var can := []
-			for name: String in ["inside clear", "outside clear", "all clear"]:
+			pt.check((rounds["inside clear"] + rounds["outside clear"]).is_empty(), "one side cleared is not enough here, whatever the line (%s)" % str(rounds["inside clear"] + rounds["outside clear"]))
+			pt.check(rounds["all clear"].size() in [1, 2, 3], "both sides cleared only the widest lines do (%s)" % str(rounds["all clear"]))
+			for name: String in ["inside clear", "outside clear"]:
+				var can := []
 				for k in 7:
 					var o := clampf(float(start[4]) + 0.9 * (k - 3), -2.7, 2.7)
 					var r := _through(start, o, rows[name] + y.queue, true)
 					pt.log_line("%s, %.1f m out, the tail pushed: %s" % [name, o, r])
 					if r.begins_with("ROUND"):
-						can.append("%s %.1f" % [name, o])
-			pt.check(not can.is_empty(), "with the tail pushed over by hand it goes: %s" % str(can))
+						can.append(o)
+				pt.check(not can.is_empty(), "%s and the tail pushed over by hand: it goes (%s)" % [name, str(can)])
 	y._load(start)
+	y.off_goal = goal
+	y.against = stood
 
 
 func _through(start: Array, o: float, without: Array, hands := false) -> String:
@@ -277,6 +349,14 @@ func _easy() -> void:
 	await _sign(p, "on")
 	await _stands()
 	pt.check(y.state != 2 and y.against in y.heaps, "the heap stops him: '%s'" % y.last_words)
+	var was: float = y.heaps[0].size
+	await _sign(p, "back")
+	await _stands()
+	pt.check(y.heaps.size() == 1 and y.heaps[0].size > was - 0.01, "sent back he leaves what is before him alone")
+	for k in 7:
+		await _sign(p, "on")
+		await _stands()
+	pt.check(y.heaps.size() == 1 and y.state != 2, "signs alone never dig it away: %s left, '%s'" % [y.heaps[0].size if not y.heaps.is_empty() else 0.0, y.last_words])
 	await _shovel_out(q)
 	await pt.place_player(q, y.world(Vector2(17, -4), 0.1), 0.0)
 	var ok := await _on(p)
@@ -310,10 +390,15 @@ func _wide() -> void:
 func _tight() -> void:
 	await _shovel_out(q)
 	await pt.place_player(q, y.world(Vector2(17, -4), 0.1), 0.0)
+	var from: float = y.along
+	await _sign(p, "on")
+	await _stands()
+	pt.check(y.along - from < 0.1 and y.last_words.contains("in front"), "with nobody before the bumper he stays: '%s'" % y.last_words)
+	await pt.place_player(q, y.world(Vector2(17, -4), 0.1), 0.0)
 	for k in 3:
 		await _sign(p, "back")
 		await _stands()
-	while y.off_goal > -0.5 and y.signs < 12:
+	while y.off_goal > -0.4 and y.signs < 12:
 		await _sign(p, "left")
 	pt.check(y.off_goal < 0.0, "'Left' from behind the tail is tighter: %.1f m" % y.off_goal)
 	var ok := await _on(p)
@@ -329,6 +414,7 @@ func _force() -> void:
 	for k in 60:
 		if y.state == 2:
 			break
+		await _walk_ahead(q)
 		await _sign(p, "on")
 		await _stands()
 		var n: String = y.against.name if y.against != null else "nothing"
@@ -412,23 +498,44 @@ func _one() -> void:
 	for k in 3:
 		await _sign(p, "back")
 		await _stands()
-	while y.off_goal > -0.5 and y.signs < 12:
+	while y.off_goal > -0.4 and y.signs < 12:
 		await _sign(p, "left")
-	pt.check(await _on(p), "one alone gets him round, %d signs" % y.signs)
+	pt.check(await _on(p, 24, true), "one alone gets him round, %d signs" % y.signs)
 
 
-## Hard: bank and outside cleared, back as far as the cars behind let him, wide; where the trailer meets the rock both put
-## their hands on the tail; then on.
+## Hard: only the outside cleared, wide; where the trailer meets the bank or the rock both put their hands on the tail.
 func _hard() -> void:
-	await _shovel_out(q)
 	await _clear_outside()
 	await _shunt(true)
 
 
-func _lazy() -> void:
+## Both sides cleared: twice the work, then the widest line needs no hands.
+func _all() -> void:
 	await _shovel_out(q)
 	await _clear_outside()
 	await _shunt(false)
+	pt.check(y.state == 2 and y.shoved < 0.01, "all cleared and widest: round by signs alone, %d signs (against %s)" % [y.signs, y.against.name if y.against != null else "nothing"])
+
+
+## One side cleared and only signs: the rock stops him, and he says what to do.
+func _lazy() -> void:
+	await _shovel_out(q)
+	await pt.place_player(q, y.world(Vector2(17.5, -4), 0.1), 0.0)
+	await _sign(p, "back")
+	await _stands()
+	while y.off_goal > -0.4 and y.signs < 12:
+		await _sign(p, "left")
+	var ok := await _on(p)
+	pt.check(not ok and String(y.against.name) == "Rock", "signs alone end at the rock: '%s'" % y.last_words)
+	for k in 30:
+		if y.state == 2:
+			break
+		if y.against != null:
+			await _both_push()
+		await _sign(p, "on")
+		await _stands()
+	pt.check(q.held == y.shovel and pushed_with > 0.5, "with the shovel in the hand one pushes all the same: both together %.2f m a go" % pushed_with)
+	pt.check(y.state == 2, "and it is no dead end: hands on the tail get him round, %.1f m pushed (against %s)" % [y.shoved, y.against.name if y.against != null else "nothing"])
 
 
 func _shunt(hands: bool) -> void:
@@ -436,7 +543,9 @@ func _shunt(hands: bool) -> void:
 	await _stands()
 	while y.off_goal < 2.1 and y.signs < 12:
 		await _sign(p, "right")
+	pt.check(y.off_goal > 2.1 and y.signs > 2, "the wide line is given by hand: %.1f m out after %d signs" % [y.off_goal, y.signs])
 	var pushes := 0
+	var same := 0
 	for k in 40:
 		if y.state == 2:
 			break
@@ -444,18 +553,17 @@ func _shunt(hands: bool) -> void:
 		await _sign(p, "on")
 		await _stands()
 		pt.log_line("on %d: %.1f m in, %.1f out, against %s: '%s'" % [k, y.along, y.off, y.against.name if y.against != null else "nothing", y.last_words])
-		if y.against != null and String(y.against.name) == "Rock" and hands:
+		same = same + 1 if y.along - from < 0.05 else 0
+		if same > 3:
+			break
+		if y.against != null and hands:
 			pushes += 1
 			await _both_push()
-		elif y.along - from < 0.05 and y.state != 2 and not hands:
-			break
 	if hands:
 		pt.check(pushes > 0 and y.shoved > 0.3, "it took hands on the tail: %d times, %.1f m" % [pushes, y.shoved])
 		pt.check(y.state == 2, "round, %d signs, %d scratches, swept %s" % [y.signs, y.scratches, y.swept])
 		if y.state == 2:
 			await _leaves_well()
-	else:
-		pt.check(y.state != 2 and String(y.against.name) == "Rock", "signs alone end at the rock: '%s'" % y.last_words)
 
 
 ## Both at the inner side of the tail's end, E and X held, for a second and a half.
@@ -465,7 +573,11 @@ func _both_push() -> void:
 		var z := b - (0.9 if who == p else 2.1)
 		var at: Vector3 = y.tail.to_global(Vector3(-2.35, 0.1, z))
 		at.y = Landscape.ground(at.x, at.z) + 0.1
-		await pt.place_player(who, at, 0.0)
+		if who == p and y.shoved < 0.01:
+			var ok := await _walk(p, y.tail.to_global(Vector3(-2.6, 0.1, b + 1.6)), "round the tail's end") and await _walk(p, at, "the inner side of the tail", 0.4)
+			pt.check(ok, "P1 walks to the inner side of the tail")
+		if who.global_position.distance_to(at) > 0.6:
+			await pt.place_player(who, at, 0.0)
 		await pt.look_at_point(who, y.tail.to_global(Vector3(-1.45, 1.3, z)))
 	await pt.physics_frames(4)
 	var was: float = y.shoved
@@ -478,4 +590,5 @@ func _both_push() -> void:
 	pt.key(KEY_E, false)
 	pt.pad_button(JOY_BUTTON_X, false)
 	await pt.physics_frames(4)
+	pushed_with = maxf(pushed_with, y.shoved - was)
 	pt.log_line("pushed %.2f m ('%s')" % [y.shoved - was, words])

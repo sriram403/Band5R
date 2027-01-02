@@ -22,17 +22,19 @@ const MOST := 2.7                 ## m out of the middle, at most
 const LANE := -2.0                ## where he drives when nothing is wrong
 const COMES_FROM := -34.0         ## m along the road where he was still straight
 ## What each level has. `axle`: m from the hitch to the trailer's axle, `aft`: m the logs reach behind the hitch, `sign`: m
-## he goes for one sign, `heaps`: [degrees round the bend, m from its middle, size], `poles` and `parked`: the same without
+## he goes for one sign, `spin`: how small his spinning wheels can make a heap, `eyes`: he goes on only while somebody
+## walks where he sees him before the bumper, `heaps`: [degrees round the bend, m from its middle, size], `poles` and `parked`: the same without
 ## a size, `rock`: m, `gap`: m the cars keep behind him, `aside`: m one of them backs when only he asks.
-## Easy: a short one, one heap. Medium: the bank inside or poles and car outside, one of the two. Hard: so long that no line
-## alone takes him round the thick rock: stop him in the bend and push the tail over, with the cars right behind.
+## Easy: a short one, one heap, and the snowman too near the road. Medium: clear the inside or the outside, and the line that
+## goes with it. Hard: one side cleared is never enough: stop him in the bend and push the tail over together, or do the
+## work on both sides; and the cars stand so close behind that there is hardly any way back.
 const LEVELS := [
-	{"axle": 4.6, "aft": 7.0, "sign": 9.0, "rock": 1.5, "gap": 5.0, "aside": 6.0, "behind": 1,
+	{"axle": 4.6, "aft": 7.0, "sign": 9.0, "rock": 1.5, "gap": 5.0, "aside": 6.0, "behind": 1, "man": 5.7, "spin": 0.6, "eyes": false,
 		"heaps": [[62.0, 7.2, 2.3]], "poles": [], "parked": []},
-	{"axle": 7.5, "aft": 11.0, "sign": 4.5, "rock": 1.65, "gap": 4.2, "aside": 6.0, "behind": 2,
+	{"axle": 7.5, "aft": 11.0, "sign": 4.5, "rock": 1.65, "gap": 4.2, "aside": 6.0, "behind": 2, "man": 4.55, "spin": 0.0, "eyes": true,
 		"heaps": [[28.0, 3.75, 1.05], [48.0, 3.87, 1.25], [68.0, 3.65, 1.15], [88.0, 3.85, 1.3], [108.0, 3.8, 1.1], [128.0, 3.7, 1.2]],
 		"poles": [[22.0, 11.1], [44.0, 11.0], [112.0, 11.1], [136.0, 11.0]], "parked": [78.0, 11.8]},
-	{"axle": 9.6, "aft": 13.2, "sign": 4.5, "rock": 2.9, "gap": 1.8, "aside": 2.5, "behind": 3,
+	{"axle": 9.6, "aft": 13.2, "sign": 4.5, "rock": 2.9, "gap": 1.8, "aside": 2.5, "behind": 3, "man": 4.55, "spin": 0.0, "eyes": false,
 		"heaps": [[40.0, 4.3, 1.15], [70.0, 4.4, 1.3], [100.0, 4.3, 1.2], [130.0, 4.4, 1.1]],
 		"poles": [[22.0, 11.1], [44.0, 11.0], [112.0, 11.1], [136.0, 11.0]], "parked": [78.0, 11.8]},
 ]
@@ -70,7 +72,10 @@ var track: Array = []             ## every step he came by: backing up is the sa
 var order := 0                    ## 1 on, -1 back
 var left_m := 0.0
 var against: Node3D               ## what he stands against
-var insists := 0
+var _with := ""                   ## and with which part: "cab", "bed", "logs"
+var owner_: RoadPerson            ## whose car it was
+var _owner_t := 0.0
+var _stuck_way := 1               ## the order that brought him against it
 var signs := 0
 var scratches := 0
 var shoved := 0.0                 ## m the tail was pushed by hand (tests)
@@ -368,6 +373,7 @@ func _stops(hits: Array, going: Vector2) -> Node3D:
 			(n as Carryable).sleeping = false
 			(n as Carryable).apply_central_impulse((dir * 1.5 + Vector3.UP) * (n as Carryable).mass)
 			continue
+		_with = h[1]
 		return n
 	return null
 
@@ -444,6 +450,7 @@ func _physics_process(dt: float) -> void:
 	tail.speed = cab.speed
 	_talk(dt)
 	_driver(dt)
+	_owner(dt)
 
 
 func _creep(dt: float) -> void:
@@ -451,12 +458,16 @@ func _creep(dt: float) -> void:
 		state = WAITS
 		return
 	state = ROLLS
+	if order > 0 and not seen():
+		order = 0
+		_yes = false
+		_say("Where did you go? I'm not driving blind!", 3.0)
+		return
 	var m := minf(PACE * dt, left_m)
 	if not _step(m):
 		_stuck_now()
 		return
 	_blocked_t = 0.0
-	insists = 0
 	left_m -= m
 	_put()
 	var axle := at - pull * axle_m
@@ -471,6 +482,7 @@ func _creep(dt: float) -> void:
 
 func _stuck_now() -> void:
 	var back := order < 0
+	_stuck_way = order
 	order = 0
 	_yes = false
 	Sfx.play3d("hit_metal", against.global_position if against != null else cab.global_position, 0.0)
@@ -487,7 +499,7 @@ func _stuck_now() -> void:
 	elif against is Pole:
 		_say("Something's scratching! Is that a pole?", 3.5)
 	elif against is Heap:
-		_say("Snow under the trailer. Dig it out!" if not back else "Snow behind me!", 3.5)
+		_say("Snow behind me!" if back else "I can't get through that snow!" if _with == "cab" else "Snow under the trailer. Dig it out!" if level < 2 else "Trailer's in the snow! Dig, or push my tail!", 3.5)
 	elif against is Parked:
 		_say("Who parks in a bend?", 3.5)
 	else:
@@ -498,8 +510,8 @@ func _stuck_now() -> void:
 func _forces() -> bool:
 	if against == null or not is_instance_valid(against) or order == 0:
 		return true
-	insists += 1
-	if insists < 1:
+	if order != _stuck_way and not Plant.on("bend_anyway"):       # away from it: it stays as it is
+		against = null
 		return true
 	if against is Pole:
 		scratches += 1
@@ -510,7 +522,7 @@ func _forces() -> bool:
 		against = null
 	elif against is Heap:
 		Sfx.play3d("squelch", against.global_position, 0.0)
-		(against as Heap).dig(0.16)
+		(against as Heap).dig(clampf((against as Heap).size - float(has["spin"]), 0.0, 0.16) if not Plant.on("bend_spin") else 0.16)
 		_say("She's only spinning! Dig!", 2.5)
 	elif against is Parked:
 		Sfx.play3d("bang", against.global_position, 2.0)
@@ -542,6 +554,10 @@ func told(what: String, side := 0.0) -> bool:
 	if now < 0 and track.size() < 5:
 		_yes = false
 		return false
+	if now > 0 and not seen():
+		_yes = false
+		_say("I can't see the edge! One of you walk in front!", 3.5)
+		return false
 	if order != now:
 		order = now
 	left_m = has["sign"]
@@ -550,6 +566,17 @@ func told(what: String, side := 0.0) -> bool:
 		_say(["Coming!", "Off we go.", "On your word!"][signs % 3] if now > 0 else ["Back it is.", "Backing up!", "All the way back again?"][signs % 3], 2.0)
 	print("[bend] told %s at %.1f m" % [what, along])
 	return true
+
+
+## Somebody on foot before the bumper, where he sees him (only asked for on the level that has `eyes`).
+func seen() -> bool:
+	if not has["eyes"] or Plant.on("bend_blind"):
+		return true
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		var l := cab.to_local(p.global_position)
+		if p.seat == null and l.z < -3.0 and l.length() < 13.0 and absf(l.x) < -l.z * 1.75:
+			return true
+	return false
 
 
 ## Which way a hand pointing along `to` means: +1 outside, -1 inside, and 0 along the part he looks at.
@@ -578,11 +605,13 @@ func _shove(dt: float) -> void:
 		return
 	var m := 0.16 * dt * sum * (1.5 if many > 1 else 1.0)
 	var was := pull
+	var before := against
 	pull = pull.rotated(-m / axle_m)
 	# tail.x points right of `pull`: pushed to the right the axle goes right
 	var stop := _stops(_hits(), -_left(was) * signf(m))
 	if (stop != null and not stop is PlayerRig) or pull.dot(way) < 0.25:
 		pull = was
+		against = before
 		return
 	shoved += absf(m)
 	if int(shoved * 4.0) != int((shoved - absf(m)) * 4.0):
@@ -663,6 +692,7 @@ func _talk(dt: float) -> void:
 	var w: Waiter = near[randi() % near.size()]
 	var lines: Array = {TrafficCar.Mind.AGGRESSIVE: ["Left! LEFT! Your other left!", "I'd have been round by now!", "My soup's getting cold!"],
 		TrafficCar.Mind.CAREFUL: ["Oh, I can't watch.", "Mind the snowman!", "Is he allowed up here?"],
+		TrafficCar.Mind.ARROGANT: ["I'm not backing up. I was here first.", "I could park that in my sleep.", "Amateurs."],
 		TrafficCar.Mind.PASSIVE: ["Take your time. I've got tea.", "Ten says he hits the post box.", "I came by here in summer. Easy."]}[w.mind]
 	w.words(lines[randi() % lines.size()], 3.5)
 	if w.mind == TrafficCar.Mind.AGGRESSIVE:
@@ -677,6 +707,38 @@ func _driver(dt: float) -> void:
 			who = p
 	var near := who != null and who.global_position.distance_to(cab.global_position) < 22.0
 	cab.man.tick(cab, dt, who.global_position + Vector3.UP * 1.5 if near else Vector3.INF, Vector3.INF, 0 if _told <= 0.0 else 1 if _yes else -1)
+
+
+## Somebody rolled his car off: a good while later he comes out of the wood for it.
+func _owner(dt: float) -> void:
+	if parked == null or absf(parked.moved) < 2.0:
+		return
+	_owner_t += dt
+	if owner_ == null:
+		if _owner_t < 14.0:
+			return
+		owner_ = RoadPerson.make(1)
+		add_child(owner_)
+		owner_.global_position = world(round_at(float(has["parked"][0]) - 14.0, 25.0))
+		owner_.goal = world(round_at(float(has["parked"][0]) - 4.0, 12.9))
+		owner_.gaze = world(round_at(has["parked"][0], has["parked"][1]))
+		_owner_t = 14.0
+	var was := owner_.there()
+	owner_.tick(dt, func(g: Vector3) -> float: return Landscape.ground(g.x, g.z))
+	if not was and owner_.there():
+		if owner_.does == RoadPerson.Does.STAND:
+			owner_.does = RoadPerson.Does.SCRATCH
+			_owner_t = 100.0
+			CarBubble.say(owner_, "I left it HERE. Right here!", 4.0, Vector3.UP * 1.75)
+		else:
+			owner_.does = RoadPerson.Does.SHRUG
+			owner_.gaze = parked.global_position
+			CarBubble.say(owner_, "There you are, old girl. Who did this?", 4.0, Vector3.UP * 1.75)
+	elif owner_.there() and _owner_t > 105.0 and owner_.does == RoadPerson.Does.SCRATCH:
+		var by := parked.global_position - world(Vector2.ZERO)
+		by.y = 0.0
+		owner_.goal = parked.global_position + by.normalized() * 1.7
+		_owner_t = 105.0
 
 
 ## Something the logs took with them.
@@ -701,7 +763,7 @@ func _toys() -> void:
 	var grey := ToonMat.make(Color(0.5, 0.5, 0.52))
 	var red := ToonMat.make(RED)
 	# a snowman on the inside, past the worst of it, looking at the traffic
-	var man := _stand("Snowman", round_at(152.0, 4.55), round_at(152.0, 1.0))
+	var man := _stand("Snowman", round_at(152.0, has["man"]), round_at(152.0, 1.0))
 	var body := _solid(man, "SnowmanBody", Vector3(0.8, 1.2, 0.8), Vector3(0, 0.6, 0))
 	body.add_child(Build.sphere(0.5, snow, Vector3(0, -0.2, 0)))
 	body.add_child(Build.sphere(0.36, snow, Vector3(0, 0.42, 0)))
@@ -1018,6 +1080,9 @@ class Tail extends TrafficCar:
 			var a := Build.interact_area(Vector3(0.4, 1.7, 2.6), Vector3(s * 1.45, 1.35, body_half - 1.4), "Hold to shove the tail", func(_p: PlayerRig) -> void: pass, "Shove%d" % s)
 			a.set_meta("prompt_fn", func(_p: PlayerRig) -> String: return "Hold to shove the tail" if bend.state != 2 else "")
 			a.set_meta("hold_fn", func(p: PlayerRig, _dt: float) -> void: bend.lean_on(p))
+			# the shoulder does it: a shovel or a pole in the hand is no hindrance
+			a.set_meta("held_prompt_fn", func(_p: PlayerRig, _it: Node) -> String: return "Hold to shove the tail" if bend.state != 2 else "")
+			a.set_meta("held_action", func(p: PlayerRig, _it: Node, _dt: float, _first: bool) -> void: bend.lean_on(p))
 			add_child(a)
 
 	func stand(x: Transform3D) -> void:
@@ -1417,6 +1482,11 @@ class Parked extends AnimatableBody3D:
 		set_meta("prompt_fn", func(p: PlayerRig) -> String: return "Hold to push the car" if _side(p) != 0.0 else "")
 		set_meta("callback", func(_p: PlayerRig) -> void: pass)
 		set_meta("hold_fn", func(p: PlayerRig, _dt: float) -> void:
+			if _side(p) != 0.0:
+				_push[p] = _side(p))
+		# the back does it: full hands are no hindrance
+		set_meta("held_prompt_fn", func(p: PlayerRig, _it: Node) -> String: return "Hold to push the car" if _side(p) != 0.0 else "")
+		set_meta("held_action", func(p: PlayerRig, _it: Node, _dt: float, _first: bool) -> void:
 			if _side(p) != 0.0:
 				_push[p] = _side(p))
 		set_meta("on_headbutt", func(_p: PlayerRig) -> void:
