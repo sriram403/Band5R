@@ -4,9 +4,27 @@ extends Node3D
 ## the board back the wrong way round. Nothing here knows "solved": a coin, a lever or the microphone sends its current down
 ## its own cable, and the motor the cable's plug sits in gets it. A bar is where motor, crank, shoulders, gravity and whatever
 ## is underneath put it, and a driver goes when he sees it is high enough for him.
-## Local space: cars come from +Z and go to -Z, lane 0 is left of the booth (its window), lane 1 right (its blind wall).
+## Local space: cars come from +Z and go to -Z, lane 0 is left of the booth (its window), the others right (its blind wall).
+## Easy: one lane, its machine knocked over, a crank. Medium: two lanes, their plugs crossed. Hard: three lanes, the plugs one
+## on, one of them drops out unless somebody holds it, and one fuse for everything: it carries two things at a time, and the
+## kettle is one of them. There the van's own bar is the heavy one, and its crank has lost its handle.
 const Man := preload("res://scripts/world/JamDriver.gd")
-const LANE := [-3.3, 3.5]                     ## x of each lane's middle
+## What each level has. lanes: x of each lane's middle; right: where the snow bank begins; plugs: cable -> socket (-1 none);
+## dead: the machine lies there, no cable left; loose: the cable whose plug drops out; fuse: things it carries at once, 0 any;
+## heavy: the lane whose bar one person gets only half up, without a crank; van: z where it waits.
+## queue: lane, z of the middle, kind, paint, mind
+const M := TrafficCar.Mind
+const LEVELS := [
+	{"lanes": [-3.3], "right": 3.9, "plugs": [-1], "dead": true, "loose": -1, "fuse": 0, "heavy": -1, "van": 12.2, "queue": [
+		[0, 3.3, "hatch", 0, M.PASSIVE], [0, 21.0, "pickup", 1, M.ARROGANT], [0, 27.5, "hatch", 4, M.PASSIVE]]},
+	{"lanes": [-3.3, 3.5], "right": 8.0, "plugs": [1, 0], "dead": false, "loose": -1, "fuse": 0, "heavy": -1, "van": 17.6, "queue": [
+		[0, 3.3, "hatch", 0, M.PASSIVE], [0, 9.0, "estate", 3, M.CAREFUL], [0, 26.5, "pickup", 1, M.ARROGANT], [0, 33.0, "hatch", 4, M.PASSIVE],
+		[1, 3.6, "estate", 4, M.AGGRESSIVE], [1, 9.6, "van", 2, M.PASSIVE], [1, 16.4, "truck", 0, M.CAREFUL], [1, 23.6, "hatch", 1, M.PASSIVE]]},
+	{"lanes": [-3.3, 3.5, 9.3], "right": 13.8, "plugs": [1, 2, -1], "dead": false, "loose": 2, "fuse": 2, "heavy": 0, "van": 17.6, "queue": [
+		[0, 3.6, "estate", 3, M.CAREFUL], [0, 9.6, "van", 0, M.PASSIVE], [0, 26.5, "pickup", 1, M.ARROGANT], [0, 33.0, "hatch", 4, M.PASSIVE],
+		[1, 3.6, "estate", 4, M.AGGRESSIVE], [1, 9.6, "hatch", 2, M.PASSIVE], [1, 16.4, "pickup", 0, M.CAREFUL],
+		[2, 4.5, "truck", 2, M.PASSIVE], [2, 11.6, "van", 4, M.ARROGANT], [2, 18.0, "hatch", 1, M.CAREFUL]]},
+]
 const PIVOT := 2.15                           ## m from there to the bar's post, on the driver's side
 const POST_Y := 1.0
 const BAR := 4.1
@@ -17,9 +35,10 @@ const OPEN_S := 6.5                           ## s a coin buys
 const RAM := 4.0                              ## m/s
 const END := 112.0                            ## the tunnels: out of sight
 const BOOTH := Vector3(0, 0, 5.2)
-const COLOURS := ["white", "black"]           ## cable 0 and socket 0, cable 1 and socket 1
+const COLOURS := ["white", "black", "striped"]   ## cable 0 and socket 0, 1 and 1, 2 and 2
+const DROPS := 2.2                            ## s the loose plug stays in by itself
+const HALF_UP := 34.0                         ## degrees: as far as one person gets the heavy bar
 const SHOULDER := 2.05                        ## m, how high a bar is carried
-const M := TrafficCar.Mind
 
 const SAYS := {
 	"stuck": ["I put a coin in. Nothing!", "I've paid! Why won't it open?", "Is anybody in there?", "The kettle's on, so where is he?", "Hey! Can you get this thing open?"],
@@ -37,6 +56,9 @@ const SAYS := {
 	"later broken": ["Somebody drove right through it, I heard.", "No bar today? Lovely."],
 	"treat": ["Go on, red van. This one's on me."],
 	"bye": ["Safe drive, you two!", "Bye, red van!"],
+	"bye easy": ["Hey! And who cranks for me now?", "Bye, red van! ... Hello? Anybody?"],
+	"dark": ["Now it's all dead!", "Who blew the fuse?", "Did somebody put the kettle on?"],
+	"low": ["I'm flat enough! Keep it there!", "Mind my aerial!"],
 	"move": ["Mind out!", "You're in my way!"],
 	"jackpot": ["He won! He WON!", "That's my money coming out!"],
 	"knock": ["I've got no coins left. Try the machine.", "Can't you do something? You're out already."],
@@ -102,6 +124,7 @@ class Bar extends RefCounted:
 	var a := 0.0                  ## degrees
 	var v := 0.0                  ## degrees a second, falling
 	var motor := 0.0              ## s of current left
+	var fed := -1                 ## the cable the last current came down
 	var cranked := 0.0            ## s ago: below 0.1 somebody turns it
 	var geared := false           ## the crank's ratchet lets it down slowly
 	var wheel: Node3D
@@ -109,6 +132,7 @@ class Bar extends RefCounted:
 	var took := 0
 	var broken := false
 	var rests := false            ## on somebody's roof or head
+	var heavy := false
 	var hang: Node3D
 	var swing := 0.0
 	var swing_v := 0.0
@@ -116,12 +140,15 @@ class Bar extends RefCounted:
 	var hum: NoiseLoop
 
 
+var level := 1
+var has: Dictionary = LEVELS[1]
+var lanes: Array = has["lanes"]
 var route: Route
 var bars: Array[Bar] = []
 var cars: Array[Car] = []
-var socket_of := [1, 0]               ## cable -> the socket its plug sits in, -1 none. THE FAULT: they are crossed
+var socket_of: Array = [1, 0]        ## cable -> the socket its plug sits in, -1 none. THE FAULT: they are crossed
 var hands := {}                       ## player -> cables held, the first one goes in first
-var trust := [false, false]           ## the last coin in this lane opened this lane: its drivers pay by themselves again
+var trust := [false, false, false]           ## the last coin in this lane opened this lane: its drivers pay by themselves again
 var through := 0                      ## times the van has come through
 var rammed := 0
 var bonks := 0
@@ -133,7 +160,12 @@ var cables := []                      ## per cable: its pieces
 var board: Node3D
 var _watch := []                      ## [lane, s until he looks whether his own bar went up]
 var _levers: Array[Node3D] = []
-var _lever_t := [1.0, 1.0]
+var _lever_t := [1.0, 1.0, 1.0]
+var power := true                     ## the fuse is in
+var blown := 0                        ## times it has gone
+var _fuse: Node3D
+var _grip_t := 9.0                    ## s since somebody held the loose plug in
+var dropped := 0                      ## times it fell out
 var _siren := 0.0
 var _siren_loop: NoiseLoop
 var _beacon: MeshInstance3D
@@ -181,9 +213,9 @@ static func gym(b: GymBuilder) -> Node3D:
 	for tile: MeshInstance3D in b.world.get_node("Terrain/TerrainMesh").get_children():
 		tile.material_override = field
 	b.world.add_child(Landscape.build_river())
-	build(b.world, Transform3D.IDENTITY, b.route)
+	var toy = build(b.world, Transform3D.IDENTITY, b.route, b.level())
 	b._world_edge()
-	b.camper_spawn = Transform3D(Basis(), Vector3(LANE[0], 0.8, 17.6))
+	b.camper_spawn = Transform3D(Basis(), Vector3(toy.lanes[0], 0.8, toy.has["van"]))
 	b.poi["camper_spawn"] = b.camper_spawn.origin
 	b.player_spawns.append(Transform3D(Basis(Vector3.UP, 0.1), Vector3(-0.5, 0.25, 12.5)))
 	b.player_spawns.append(Transform3D(Basis(Vector3.UP, -0.2), Vector3(0.6, 0.25, 14.0)))
@@ -191,8 +223,12 @@ static func gym(b: GymBuilder) -> Node3D:
 
 
 ## The booth with its lanes, tunnels and drivers, at a place of its own.
-static func build(parent: Node3D, at: Transform3D, r: Route) -> Node3D:
+static func build(parent: Node3D, at: Transform3D, r: Route, which := 1):
 	var toy := new()
+	toy.level = which
+	toy.has = LEVELS[which]
+	toy.lanes = toy.has["lanes"]
+	toy.socket_of = (toy.has["plugs"] as Array).duplicate()
 	toy.name = "TollBooth"
 	toy.transform = at
 	toy.route = r
@@ -205,44 +241,51 @@ func _ready() -> void:
 	_rng.seed = 7
 	_ground()
 	_booth()
-	for k in 2:
+	for k in lanes.size():
 		_lane(k)
-	_board()
+	if not has["dead"]:
+		_board()
 	_queue()
 
 
 # --- what stands there
 
 func _ground() -> void:
-	add_child(Build.box(Vector3(12.6, 0.04, 250), road, Vector3(0.1, 0.02, 0), Vector3.ZERO, "Plaza"))
+	var right: float = has["right"]
+	var wide := right + 6.2
+	var mid := (right - 6.2) * 0.5
+	add_child(Build.box(Vector3(wide, 0.04, 250), road, Vector3(mid, 0.02, 0), Vector3.ZERO, "Plaza"))
+	if lanes.size() > 2:
+		add_child(Build.box(Vector3(1.5, 0.05, 7.0), grey, Vector3(6.3, 0.045, 1.4), Vector3.ZERO, "Island2"))
 	add_child(Build.box(Vector3(2.5, 0.05, 11.0), grey, Vector3(0, 0.045, 3.2), Vector3.ZERO, "Island"))
 	for z: float in [-60.0, -38.0, -19.0, 24.0, 41.0, 59.0, 78.0]:
-		add_child(Build.box(Vector3(0.14, 0.01, 4.5), white, Vector3(0.1, 0.045, z), Vector3.ZERO, "Dash"))
+		for k in range(1, lanes.size()):
+			add_child(Build.box(Vector3(0.14, 0.01, 4.5), white, Vector3((lanes[k - 1] + lanes[k]) * 0.5, 0.045, z), Vector3.ZERO, "Dash"))
 	# ploughed up on both sides, no two heaps alike
 	for s: int in [-1, 1]:
 		var z := -46.0
 		while z < 62.0:
 			var r := _rng.randf_range(1.3, 2.3)
-			var x := s * (7.9 + r * 0.35) + 0.1
+			var x := right + r * 0.35 if s > 0 else -7.8 - r * 0.35
 			add_child(Build.sphere(r, snow, Vector3(x, _rng.randf_range(-0.35, 0.0), z), Vector3(1.0, 0.62, _rng.randf_range(1.1, 1.7)), "Heap"))
 			z += r * _rng.randf_range(1.1, 1.5)
 		var wall := StaticBody3D.new()
 		wall.name = "Bank"
-		wall.add_child(_shape(Vector3(1.6, 1.4, 108), Vector3(s * 8.3 + 0.1, 0.5, 8)))
+		wall.add_child(_shape(Vector3(1.6, 1.4, 108), Vector3(right + 0.5 if s > 0 else -8.2, 0.5, 8)))
 		add_child(wall)
 	# a tunnel at either end: cars come out of it and go into it
 	for s: int in [-1, 1]:
 		var t := Node3D.new()
 		t.name = "Tunnel"
-		t.position = Vector3(0.1, 0, s * 92.0)
+		t.position = Vector3(mid, 0, s * 92.0)
 		add_child(t)
-		t.add_child(Build.box(Vector3(12.6, 5.2, 0.3), black, Vector3(0, 2.6, s * 34.0)))
+		t.add_child(Build.box(Vector3(wide, 5.2, 0.3), black, Vector3(0, 2.6, s * 34.0)))
 		for w: int in [-1, 1]:
-			t.add_child(Build.solid_box(Vector3(1.2, 5.6, 34), black, Vector3(w * 6.9, 2.8, s * 17.0)))
-			t.add_child(Build.box(Vector3(1.8, 6.2, 1.0), grey, Vector3(w * 7.0, 3.1, 0)))
-			t.add_child(Build.sphere(9.0, snow, Vector3(w * 15.0, -1.0, s * 9.0), Vector3(1.0, 0.9, 1.0)))
-		t.add_child(Build.box(Vector3(14.6, 0.5, 34), black, Vector3(0, 5.5, s * 17.0)))
-		t.add_child(Build.box(Vector3(15.8, 1.2, 1.0), grey, Vector3(0, 5.8, 0)))
+			t.add_child(Build.solid_box(Vector3(1.2, 5.6, 34), black, Vector3(w * (wide * 0.5 + 0.6), 2.8, s * 17.0)))
+			t.add_child(Build.box(Vector3(1.8, 6.2, 1.0), grey, Vector3(w * (wide * 0.5 + 0.7), 3.1, 0)))
+			t.add_child(Build.sphere(9.0, snow, Vector3(w * (wide * 0.5 + 8.7), -1.0, s * 9.0), Vector3(1.0, 0.9, 1.0)))
+		t.add_child(Build.box(Vector3(wide + 2.0, 0.5, 34), black, Vector3(0, 5.5, s * 17.0)))
+		t.add_child(Build.box(Vector3(wide + 3.2, 1.2, 1.0), grey, Vector3(0, 5.8, 0)))
 		t.add_child(Build.sphere(11.0, snow, Vector3(1.5, 3.0, s * 13.0), Vector3(1.4, 0.55, 1.1)))
 
 
@@ -303,23 +346,23 @@ func _booth() -> void:
 	kettle.add_child(Build.interact_area(Vector3(0.35, 0.4, 0.4), Vector3(0, 0.15, 0), "Kettle", _on_kettle, "Kettle"))
 	# the microphone
 	var mic := Node3D.new()
-	mic.position = Vector3(-0.85, 0.95, 0.35)
+	mic.position = Vector3(-0.85, 0.95, 0.35 if lanes.size() < 3 else 0.55)
 	b.add_child(mic)
 	mic.add_child(Build.cyl(0.07, 0.03, black, Vector3(0, 0.015, 0)))
 	mic.add_child(Build.cyl(0.012, 0.25, black, Vector3(0, 0.14, 0), Vector3(0, 0, 12), 6))
 	mic.add_child(Build.sphere(0.04, grey, Vector3(-0.03, 0.28, 0)))
 	mic.add_child(Build.interact_area(Vector3(0.25, 0.4, 0.3), Vector3(0, 0.18, 0), "Speak", _on_mic, "Mic"))
 	# two levers that keep a bar up as long as they are held
-	for k in 2:
+	for k in (0 if has["dead"] else lanes.size()):
 		var lever := Node3D.new()
 		lever.name = "Lever%d" % k
-		lever.position = Vector3(-0.72, 0.95, -0.30 - 0.38 * (1 - k))
+		lever.position = Vector3(-0.72, 0.95, -0.68 + 0.38 * k - (0.08 if lanes.size() > 2 else 0.0))
 		b.add_child(lever)
-		lever.add_child(Build.box(Vector3(0.2, 0.05, 0.16), white if k == 0 else black, Vector3(0, 0.02, 0)))
+		lever.add_child(Build.box(Vector3(0.2, 0.05, 0.16), _paint(k), Vector3(0, 0.02, 0)))
 		var stick := Node3D.new()
 		lever.add_child(stick)
 		stick.add_child(Build.cyl(0.014, 0.24, grey, Vector3(0, 0.12, 0), Vector3.ZERO, 8))
-		stick.add_child(Build.sphere(0.035, white if k == 0 else black, Vector3(0, 0.25, 0)))
+		stick.add_child(Build.sphere(0.035, _paint(k), Vector3(0, 0.25, 0)))
 		_levers.append(stick)
 		var a := Build.interact_area(Vector3(0.3, 0.38, 0.3), Vector3(0, 0.15, 0), "", func(_p: PlayerRig) -> void: pass, "LeverArea%d" % k)
 		a.set_meta("prompt_fn", func(_p: PlayerRig) -> String: return "Hold to keep the bar up")
@@ -329,6 +372,8 @@ func _booth() -> void:
 	for s: int in [-1, 1]:
 		b.add_child(Build.cone(0.24, 0.42, grey, Vector3(s * 1.15, 2.95, -1.3), Vector3(0, 0, s * 75.0)))
 	b.add_child(Build.cyl(0.13, 0.08, black, Vector3(0, 2.93, 0.9)))
+	if has["fuse"] > 0:
+		_fuse_box(b)
 	_beacon = Build.sphere(0.13, red, Vector3(0, 3.03, 0.9))
 	b.add_child(_beacon)
 	_siren_loop = NoiseLoop.new()
@@ -338,10 +383,39 @@ func _booth() -> void:
 	b.add_child(_siren_loop)
 
 
+## Each cable's own colour; the third is striped, for one piece it takes turns.
+func _paint(c: int, j := 0) -> Material:
+	return white if c == 0 or (c == 2 and j % 2 == 0) else black
+
+
+## By the door, low on the front wall: one big switch for all there is, and the kettle's lead goes into it as well.
+func _fuse_box(b: Node3D) -> void:
+	var at := Node3D.new()
+	at.name = "Fuse"
+	at.position = Vector3(0.78, 1.5, -1.5)
+	b.add_child(at)
+	at.add_child(Build.box(Vector3(0.34, 0.5, 0.08), black))
+	at.add_child(Build.box(Vector3(0.06, 0.3, 0.03), grey, Vector3(0, 0, 0.05)))
+	_fuse = Node3D.new()
+	_fuse.position = Vector3(0, 0, 0.06)
+	at.add_child(_fuse)
+	_fuse.add_child(Build.box(Vector3(0.05, 0.05, 0.16), grey, Vector3(0, 0, 0.07)))
+	_fuse.add_child(Build.box(Vector3(0.2, 0.07, 0.06), red, Vector3(0, 0, 0.16)))
+	var a := Build.interact_area(Vector3(0.45, 0.6, 0.4), Vector3(0, 0, 0.15), "", func(p: PlayerRig) -> void: _fuse_in(p), "FuseArea")
+	a.set_meta("prompt_fn", func(_p: PlayerRig) -> String: return "" if power else "Push the switch back up")
+	at.add_child(a)
+	for seg in [[Vector3(-0.78, 1.0, -1.28), Vector3(-0.78, 1.28, -1.5)], [Vector3(-0.78, 1.28, -1.5), Vector3(0.62, 1.33, -1.5)]]:
+		var d: Vector3 = seg[1] - seg[0]
+		var n := Build.cyl(0.014, d.length(), red, (seg[0] + seg[1]) * 0.5, Vector3.ZERO, 6, "KettleLead")
+		n.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
+		b.add_child(n)
+
+
 func _lane(k: int) -> void:
-	var x: float = LANE[k] + PIVOT
+	var x: float = lanes[k] + PIVOT
 	var bar := Bar.new()
 	bar.k = k
+	bar.heavy = k == has["heavy"]
 	bars.append(bar)
 	add_child(Build.solid_box(Vector3(0.34, 1.25, 0.34), grey, Vector3(x + 0.1, 0.625, 0), Vector3.ZERO, "Post"))
 	add_child(Build.sphere(0.24, snow, Vector3(x + 0.1, 1.25, 0), Vector3(1, 0.4, 1)))
@@ -356,6 +430,10 @@ func _lane(k: int) -> void:
 	bar.body.sync_to_physics = false
 	bar.body.add_child(_shape(Vector3(BAR - 0.4, 0.14, 0.08), Vector3(-0.4 - (BAR - 0.4) * 0.5, 0, 0)))
 	_stripes(bar.body, Vector3.ZERO)
+	if bar.heavy:                              # an iron rail under it, iced over
+		bar.body.add_child(Build.box(Vector3(BAR - 0.7, 0.1, 0.12), black, Vector3(-0.3 - BAR * 0.5, -0.11, 0)))
+		for j in 7:
+			bar.body.add_child(Build.cone(0.025, 0.16 + 0.05 * (j % 3), snow, Vector3(-0.8 - j * 0.48, -0.23, 0), Vector3(180, 0, 0), 6))
 	bar.body.set_meta("prompt", "Take it on your shoulder")
 	bar.body.set_meta("prompt_fn",func(p: PlayerRig) -> String: return "" if bar.bearer != null or bar.a > 50.0 or p.seat != null else "Take it on your shoulder")
 	bar.body.set_meta("callback", func(p: PlayerRig) -> void: shoulder(k, p))
@@ -365,12 +443,19 @@ func _lane(k: int) -> void:
 	bar.wheel.position = Vector3(x + 0.34, 0.95, 0)
 	add_child(bar.wheel)
 	bar.wheel.add_child(Build.cyl(0.05, 0.16, black, Vector3.ZERO, Vector3(0, 0, 90), 8))
-	bar.wheel.add_child(Build.box(Vector3(0.04, 0.34, 0.05), black, Vector3(0.07, 0.15, 0)))
-	bar.wheel.add_child(Build.cyl(0.03, 0.18, red, Vector3(0.16, 0.30, 0), Vector3(0, 0, 90), 8))
+	if bar.heavy:                              # its handle has snapped off and lies there
+		bar.wheel.add_child(Build.box(Vector3(0.04, 0.08, 0.05), black, Vector3(0.07, 0.03, 0), Vector3(12, 0, 0)))
+		add_child(Build.box(Vector3(0.05, 0.04, 0.3), black, Vector3(x + 0.75, 0.09, -0.75), Vector3(0, 35, 0), "SnappedHandle"))
+	else:
+		bar.wheel.add_child(Build.box(Vector3(0.04, 0.34, 0.05), black, Vector3(0.07, 0.15, 0)))
+		bar.wheel.add_child(Build.cyl(0.03, 0.18, red, Vector3(0.16, 0.30, 0), Vector3(0, 0, 90), 8))
 	var crank := Build.interact_area(Vector3(0.45, 0.8, 0.7), Vector3(x + 0.48, 0.98, 0), "", func(_p: PlayerRig) -> void: pass, "Crank%d" % k)
 	crank.set_meta("prompt_fn", func(_p: PlayerRig) -> String: return "Hold to turn the crank")
 	crank.set_meta("hold_fn", func(_p: PlayerRig, _dt: float) -> void: bar.cranked = 0.0)
-	add_child(crank)
+	if bar.heavy:
+		crank.free()
+	else:
+		add_child(crank)
 	bar.hum = NoiseLoop.new()
 	bar.hum.kind = NoiseLoop.Kind.ENGINE
 	bar.hum.volume_db = -14.0
@@ -382,7 +467,15 @@ func _lane(k: int) -> void:
 	m.name = "Machine%d" % k
 	m.position = Vector3(x + 0.1, 0, SLOT_Z)
 	add_child(m)
-	var box := Build.solid_box(Vector3(0.4, 1.35, 0.5), white if k == 0 else black, Vector3(0, 0.675, 0), Vector3(0, 0, 2.0 if k == 1 else -1.0))
+	var box := Build.solid_box(Vector3(0.4, 1.35, 0.5), _paint(k), Vector3(0, 0.675, 0), Vector3(0, 0, 2.0 if k == 1 else -1.0))
+	if k == 2:
+		for j in 3:
+			m.add_child(Build.box(Vector3(0.41, 0.2, 0.51), black, Vector3(0, 0.25 + j * 0.4, 0), Vector3(0, 0, -1)))
+	if has["dead"]:                            # somebody drove into it: it leans, its cable torn off
+		m.rotation_degrees = Vector3(0, 0, -17)
+		m.position.y = -0.04
+		for j in 3:
+			m.add_child(Build.cyl(0.02, 0.32, black, Vector3(0.05 + 0.1 * j, 0.10 + 0.05 * j, 0.36 + 0.1 * j), Vector3(50 + 20 * j, 30 * j, 20), 6, "TornCable"))
 	box.set_meta("on_headbutt", func(p: PlayerRig) -> void: _butt(k, p))
 	m.add_child(box)
 	m.add_child(Build.sphere(0.27, snow, Vector3(0, 1.35, 0), Vector3(0.8, 0.35, 1)))
@@ -405,39 +498,46 @@ func _board() -> void:
 	board.name = "Board"
 	board.position = BOOTH + Vector3(1.03, 1.3, -0.3)
 	add_child(board)
-	board.add_child(Build.box(Vector3(0.05, 0.8, 1.3), grey, Vector3(0, 0, 0)))
-	for s in 2:
+	board.add_child(Build.box(Vector3(0.05, 0.8, 1.3 if lanes.size() < 3 else 1.95), grey, Vector3(0, 0, 0)))
+	for s in lanes.size():
 		var at := _socket(s)
-		board.add_child(Build.box(Vector3(0.03, 0.34, 0.34), white if s == 0 else black, at + Vector3(0.035, 0, 0)))
-		board.add_child(Build.cyl(0.07, 0.05, black if s == 0 else white, at + Vector3(0.01, 0, 0), Vector3(0, 0, 90), 14))
+		board.add_child(Build.box(Vector3(0.03, 0.34, 0.34), _paint(s), at + Vector3(0.0, 0, 0)))
+		if s == 2:
+			for j in 3:
+				board.add_child(Build.box(Vector3(0.032, 0.34, 0.06), black, at + Vector3(0.0, 0, -0.11 + 0.11 * j)))
+		board.add_child(Build.cyl(0.07, 0.05, black if s != 1 else white, at + Vector3(-0.005, 0, 0), Vector3(0, 0, 90), 14))
 		# which way its lane lies: an arrow towards the window, one towards the wall behind it
 		bars[s].lamp = Build.sphere(0.055, glow, at + Vector3(0, 0.3, 0))
 		board.add_child(bars[s].lamp)
 		var a := Build.interact_area(Vector3(0.3, 0.42, 0.42), at + Vector3(-0.1, -0.02, 0), "", func(p: PlayerRig) -> void: use_socket(s, p), "Socket%d" % s)
 		a.set_meta("prompt_fn", func(p: PlayerRig) -> String: return _socket_word(s, p))
+		if has["loose"] >= 0:                    # only the plug that won't stay in asks for it
+			a.set_meta("hold_fn", func(_p: PlayerRig, _dt: float) -> void:
+				if _in_socket(s) == has["loose"]: _grip_t = 0.0)
 		board.add_child(a)
-	for c in 2:
+	for c in lanes.size():
 		var plug := Node3D.new()
 		plug.name = "Plug%d" % c
 		board.add_child(plug)
 		plug.add_child(Build.cyl(0.055, 0.14, red, Vector3(-0.07, 0, 0), Vector3(0, 0, 90), 12))
-		plug.add_child(Build.cyl(0.03, 0.08, white if c == 0 else black, Vector3(-0.17, 0, 0), Vector3(0, 0, 90), 8))
+		plug.add_child(Build.cyl(0.03, 0.08, _paint(c), Vector3(-0.17, 0, 0), Vector3(0, 0, 90), 8))
 		var a := Build.interact_area(Vector3(0.3, 0.25, 0.3), Vector3(-0.08, 0, 0), "", func(p: PlayerRig) -> void: take_plug(c, p), "PlugArea%d" % c)
 		a.set_meta("prompt_fn", func(_p: PlayerRig) -> String: return "Pick up the %s plug" % COLOURS[c] if _loose(c) else "")
 		plug.add_child(a)
 		plugs.append(plug)
 		var line := []
 		for j in 10:
-			var piece := Build.cyl(0.02, 1.0, white if c == 0 else black, Vector3.ZERO, Vector3.ZERO, 6)
+			var piece := Build.cyl(0.02, 1.0, _paint(c, j), Vector3.ZERO, Vector3.ZERO, 6)
 			board.add_child(piece)
 			line.append(piece)
 		cables.append(line)
 	# ... and outside, along the ground, from each machine to the booth
-	for c in 2:
-		var mat := white if c == 0 else black
-		var from := Vector3(LANE[c] + PIVOT + 0.1, 0.075, SLOT_Z + 0.25)
-		var to := Vector3(-0.9 if c == 0 else 1.2, 0.075, BOOTH.z - 1.65 if c == 0 else BOOTH.z - 0.6)
-		_wire(from, to, mat)
+	for c in lanes.size():
+		var from := Vector3(lanes[c] + PIVOT + 0.1, 0.075, SLOT_Z + 0.25)
+		var to := Vector3(-0.9 if c == 0 else 1.2, 0.075, BOOTH.z - 1.65 if c == 0 else BOOTH.z - 0.6 + 0.5 * (c - 1))
+		var bits := 1 if c < 2 else 24
+		for j in bits:
+			_wire(from.lerp(to, float(j) / bits), from.lerp(to, float(j + 1) / bits), _paint(c, j))
 
 
 func _wire(a: Vector3, b: Vector3, mat: Material) -> void:
@@ -448,13 +548,11 @@ func _wire(a: Vector3, b: Vector3, mat: Material) -> void:
 
 
 func _socket(s: int) -> Vector3:
-	return Vector3(-0.06, 0.02, -0.32 + 0.64 * (1 - s))
+	return Vector3(-0.06, 0.02, ((lanes.size() - 1) * 0.5 - s) * 0.64)
 
 
 func _queue() -> void:
-	#          lane  z of the middle  kind  paint  mind
-	for row in [[0, 3.3, "hatch", 0, M.PASSIVE], [0, 9.0, "estate", 3, M.CAREFUL], [0, 26.5, "pickup", 1, M.ARROGANT], [0, 33.0, "hatch", 4, M.PASSIVE],
-			[1, 3.6, "estate", 4, M.AGGRESSIVE], [1, 9.6, "van", 2, M.PASSIVE], [1, 16.4, "truck", 0, M.CAREFUL], [1, 23.6, "hatch", 1, M.PASSIVE]]:
+	for row in has["queue"]:
 		var c := Car.new()
 		c.name = "Toll%d" % cars.size()
 		c.lane = row[0]
@@ -476,26 +574,29 @@ func _queue() -> void:
 
 func coin(k: int, by: Node3D) -> void:
 	coins += 1
-	var at := to_global(Vector3(LANE[k] + PIVOT - 0.1, 1.1, SLOT_Z))
+	var at := to_global(Vector3(lanes[k] + PIVOT - 0.1, 1.1, SLOT_Z))
 	Sfx.play3d("glass", at, -2.0, 0.1, 1.5)
 	print("[toll] coin %d in lane %d's slot, its plug sits in %d" % [coins, k, socket_of[k]])
 	_send(k, OPEN_S)
 	_watch.append([k, 1.5])
 	if by is PlayerRig and coins % 5 == 0:
 		_jackpot(k)
-	if socket_of[k] == -1 and by is PlayerRig:
+	if has["dead"]:                            # straight through and out at the bottom
+		_spill(k, 1)
+	if (socket_of[k] == -1 or not power) and by is PlayerRig:
 		(by as PlayerRig).think("Clonk. Nothing at all.", 2.0)
 
 
 ## Current down cable k: whatever its plug sits in gets it.
 func _send(k: int, secs: float) -> void:
 	var s: int = k if Plant.on("toll_straight") else socket_of[k]
-	if s < 0:
+	if s < 0 or not power:
 		return
 	var b := bars[s]
 	if b.motor <= 0.0:
 		Sfx.play3d("latch", b.pivot.global_position, 0.0)
 	b.motor = maxf(b.motor, secs)
+	b.fed = k
 	b.geared = false
 
 
@@ -507,7 +608,7 @@ func _butt(k: int, p: PlayerRig) -> void:
 
 
 func _jackpot(k: int) -> void:
-	Sfx.play3d("bell", to_global(Vector3(LANE[k] + PIVOT, 1.2, SLOT_Z)), 2.0, 0.0, 1.5)
+	Sfx.play3d("bell", to_global(Vector3(lanes[k] + PIVOT, 1.2, SLOT_Z)), 2.0, 0.0, 1.5)
 	_spill(k, 26)
 	_say_near(k, "jackpot")
 
@@ -528,16 +629,19 @@ func _spill(k: int, n: int) -> void:
 		c.add_child(cs)
 		c.add_child(Build.cyl(0.05, 0.016, white if j % 3 else grey, Vector3.ZERO, Vector3.ZERO, 12))
 		add_child(c)
-		c.position = Vector3(LANE[k] + PIVOT - 0.38, 0.8, SLOT_Z + randf_range(-0.08, 0.08))
+		c.position = Vector3(lanes[k] + PIVOT - 0.38, 0.8, SLOT_Z + randf_range(-0.08, 0.08))
 		c.linear_velocity = global_basis * Vector3(randf_range(-3.2, -0.8), randf_range(1.0, 3.6), randf_range(-1.6, 1.6))
 		c.angular_velocity = Vector3(randf(), randf(), randf()) * 12.0
 		get_tree().create_timer(25.0 + randf() * 8.0).timeout.connect(func() -> void:
 			if is_instance_valid(c): c.queue_free())
 		if j % 5 == 0:
-			get_tree().create_timer(j * 0.05).timeout.connect(func() -> void: Sfx.play3d("glass", to_global(Vector3(LANE[k] + 1.6, 0.3, SLOT_Z)), -5.0, 0.3, 1.6))
+			get_tree().create_timer(j * 0.05).timeout.connect(func() -> void: Sfx.play3d("glass", to_global(Vector3(lanes[k] + 1.6, 0.3, SLOT_Z)), -5.0, 0.3, 1.6))
 
 
 func _on_kettle(p: PlayerRig) -> void:
+	if not power:
+		p.think("No current.", 2.0)
+		return
 	_kettle = not _kettle
 	Sfx.play3d("click", p.head.global_position)
 	p.think("Still hot. He can't be far." if not _kettle else "Tea for two, then.", 2.5)
@@ -545,7 +649,7 @@ func _on_kettle(p: PlayerRig) -> void:
 
 ## Said to the window; it comes out where the white cable goes.
 func _on_mic(p: PlayerRig) -> void:
-	var s: int = socket_of[0]
+	var s: int = 0 if has["dead"] else socket_of[0] if power else -1
 	Sfx.play3d("gurgle", p.head.global_position, -12.0, 0.1, 1.6)
 	if s < 0:
 		p.think("It's dead.", 2.0)
@@ -565,7 +669,7 @@ func _in_socket(s: int) -> int:
 func _socket_word(s: int, p: PlayerRig) -> String:
 	var c := _in_socket(s)
 	if c >= 0:
-		return "Pull the plug"
+		return "Hold the plug in" if c == has["loose"] else "Pull the plug"
 	var h: Array = hands.get(p, [])
 	return "Plug in the %s one" % COLOURS[h[0]] if not h.is_empty() else ""
 
@@ -574,7 +678,9 @@ func use_socket(s: int, p: PlayerRig) -> void:
 	var c := _in_socket(s)
 	var h: Array = hands.get(p, [])
 	var at := board.to_global(_socket(s))
-	if c >= 0:
+	if c >= 0 and c == has["loose"]:
+		_grip_t = 0.0                          # it comes out by itself as soon as you let go
+	elif c >= 0:
 		socket_of[c] = -1
 		hands[p] = h + [c]
 		bars[s].motor = 0.0
@@ -583,12 +689,66 @@ func use_socket(s: int, p: PlayerRig) -> void:
 	elif not h.is_empty():
 		socket_of[h[0]] = s
 		hands[p] = h.slice(1)
+		_grip_t = 0.0
 		Sfx.play3d("charger_plug", at, 2.0)
 		_spark(at)
 		# the motor twitches: you see and hear that something is there
 		if bars[s].a < 1.0 and not bars[s].broken:
-			bars[s].motor = 0.12
-	print("[toll] plugs now: white in %d, black in %d" % socket_of)
+			bars[s].motor = 0.12 if power else 0.0
+	print("[toll] plugs now: %s" % [socket_of])
+
+
+## Nobody holds it: the worn plug sinks out of its socket and hangs there.
+func _slips(dt: float) -> void:
+	var c: int = has["loose"]
+	if c < 0 or socket_of[c] < 0:
+		return
+	_grip_t += dt
+	if _grip_t < (DROPS if not Plant.on("toll_glued") else INF):
+		return
+	var s: int = socket_of[c]
+	socket_of[c] = -1
+	bars[s].motor = 0.0
+	dropped += 1
+	var at := board.to_global(_socket(s))
+	Sfx.play3d("pluck", at, 0.0, 0.1, 0.8)
+	Sfx.play3d("hit_wood", at + Vector3.DOWN * 0.8, -6.0)
+	_spark(at)
+	print("[toll] the %s plug drops out" % COLOURS[c])
+
+
+## One fuse for the motors and the kettle. Too much at once: bang, dark, and every bar that was up comes down.
+func _load() -> int:
+	return bars.filter(func(b: Bar) -> bool: return b.motor > 0.0).size() + (1 if _kettle else 0)
+
+
+func _fuses() -> void:
+	if has["fuse"] <= 0 or not power or _load() <= has["fuse"] or Plant.on("toll_nofuse"):
+		return
+	power = false
+	blown += 1
+	print("[toll] the fuse goes: %d motors, kettle %s" % [_load() - (1 if _kettle else 0), _kettle])
+	for b in bars:
+		b.motor = 0.0
+	var at := _fuse.global_position
+	Sfx.play3d("bang", at, 2.0, 0.1, 1.5)
+	Sfx.play3d("glass", at, 0.0)
+	for j in 3:
+		_spark(at + global_basis * Vector3(0, 0, 0.1 * j))
+	for k in bars.size():
+		_say_near(k, "dark", 0.8 + k * 1.3, k == 0)
+
+
+func _fuse_in(p: PlayerRig) -> void:
+	if power:
+		return
+	power = true
+	Sfx.play3d("latch", _fuse.global_position, 2.0)
+	Sfx.play3d("bong", _fuse.global_position, -6.0)
+	p.think("And the kettle's on again." if _kettle else "There we go.", 2.5)
+	for b in bars:                             # a twitch in every motor that has a plug
+		if _in_socket(b.k) >= 0 and b.a < 1.0 and not b.broken and not _kettle:
+			Sfx.play3d("click", b.pivot.global_position)
 
 
 func take_plug(c: int, p: PlayerRig) -> void:
@@ -636,8 +796,10 @@ func _physics_process(dt: float) -> void:
 	if van == null:
 		van = get_tree().get_first_node_in_group("camper") as Camper
 	_booth_tick(dt)
-	for k in 2:
+	_slips(dt)
+	for k in _levers.size():
 		_lever(k, dt)
+	_fuses()
 	for b in bars:
 		_bar(b, dt)
 	for w: Array in _watch.duplicate():
@@ -654,13 +816,18 @@ func _physics_process(dt: float) -> void:
 ## Whoever paid looks at his own bar: that decides whether the next one puts money in.
 func _looked(k: int) -> void:
 	var was: bool = trust[k]
-	trust[k] = not bars[k].broken and bars[k].a > 30.0 and bars[k].motor > 0.0
+	# up on somebody else's coin does not count
+	trust[k] = not bars[k].broken and bars[k].a > 30.0 and bars[k].motor > 0.0 and (bars[k].fed == k or Plant.on("toll_anycoin"))
 	if trust[k] and not was:
 		_say_near(k, "works", 0.3, true)
 	elif not trust[k] and not bars[k].broken:
-		_say_near(k, "cheated" if bars[1 - k].a > 30.0 else "stuck", 0.0, true)
-		if bars[1 - k].a > 30.0:
-			_say_near(1 - k, "lucky", 0.9, true)
+		var other := -1
+		for b in bars:
+			if b.k != k and b.motor > 0.0 and b.a > 30.0 and b.k == socket_of[k]:
+				other = b.k
+		_say_near(k, "cheated" if other >= 0 else "stuck", 0.0, true)
+		if other >= 0:
+			_say_near(other, "lucky", 0.9, true)
 
 
 func _lever(k: int, dt: float) -> void:
@@ -675,7 +842,8 @@ func _lever(k: int, dt: float) -> void:
 func _bar(b: Bar, dt: float) -> void:
 	b.motor = maxf(0.0, b.motor - dt)
 	b.cranked += dt
-	b.lamp.material_override = lit if b.motor > 0.0 else glow
+	if b.lamp != null:
+		b.lamp.material_override = lit if b.motor > 0.0 else glow
 	var turns := b.cranked < 0.1
 	if turns:
 		b.wheel.rotation.x -= dt * 7.0
@@ -706,13 +874,17 @@ func _bar(b: Bar, dt: float) -> void:
 	if was > 0.0 and b.a <= 0.0:
 		Sfx.play3d("hit_metal_heavy" if b.v > 40.0 else "hit_metal", b.pivot.to_global(Vector3(-2, 0, 0)), 0.0)
 		b.v = 0.0
+		# down again before he got under it: his coin is used up, he has to pay again
+		for c in cars:
+			if c.lane == b.k and c.z - c.body_half > b.pivot.position.z and not Plant.on("toll_paidstays"):
+				c.paid = false
 
 
 ## The motor lowers it evenly, the crank's ratchet slowly; with no plug in its motor it just drops.
 func _lower(b: Bar, dt: float) -> void:
 	if b.a <= 0.0:
 		return
-	var powered := _in_socket(b.k) >= 0
+	var powered := _in_socket(b.k) >= 0 and power
 	b.v = 15.0 if b.geared else 48.0 if powered else minf(190.0, b.v + 260.0 * dt)
 	var to := maxf(0.0, b.a - b.v * dt)
 	var under := _under(b, to)
@@ -796,6 +968,13 @@ func _carry(b: Bar, _dt: float) -> void:
 		put_down(b)
 		return
 	var goal := rad_to_deg(atan2((1.45 if p.crouching else SHOULDER) - POST_Y, maxf(0.3, d)))
+	if b.heavy and not Plant.on("toll_light"):
+		if goal > HALF_UP and b.a >= HALF_UP - 1.0 and float(_said.get("heavy", 0.0)) < _t:
+			_said["heavy"] = _t + 6.0
+			p.think("Too heavy. That's all I've got!", 2.5)
+			Sfx.play3d("creak", b.pivot.global_position, 0.0)
+			_say_near(b.k, "low", 1.0)
+		goal = minf(goal, HALF_UP + sin(_t * 23.0) * 0.5)
 	b.a = move_toward(b.a, clampf(goal, 0.0, UP), 1.6)
 	var text := "[%s]  Let the bar down" % p.dev.glyph("interact")
 	if p.prompt_text != text:
@@ -820,7 +999,7 @@ func _ram() -> void:
 	var l := to_local(van.global_position)
 	var v := global_basis.inverse() * van.linear_velocity
 	for b in bars:
-		if b.broken or absf(l.x - LANE[b.k]) > 2.6 or absf(v.z) < RAM:
+		if b.broken or absf(l.x - lanes[b.k]) > 2.6 or absf(v.z) < RAM:
 			continue
 		# its nose is 3.95 m before its origin, its back doors 2.9 m behind it
 		var ahead := signf((global_basis.inverse() * -van.global_basis.z).z) == signf(v.z)
@@ -875,13 +1054,14 @@ func snap(b: Bar, v: Vector3) -> void:
 		bit.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
 	_siren = 9.0
 	_say_near(b.k, "ram", 0.8, true)
-	_say_near(1 - b.k, "ram angry", 2.2, true)
+	if bars.size() > 1:
+		_say_near((b.k + 1) % bars.size(), "ram angry", 2.2, true)
 
 
 # --- the drivers
 
 func _place(c: Car, dt: float) -> void:
-	c.put(global_transform * Transform3D(Basis(), Vector3(LANE[c.lane], 0.04, c.z)), dt)
+	c.put(global_transform * Transform3D(Basis(), Vector3(lanes[c.lane], 0.04, c.z)), dt)
 
 
 ## Could he get under it with half a hand to spare?
@@ -908,7 +1088,7 @@ func _drive(c: Car, dt: float) -> void:
 		var f :=global_basis.inverse() * -van.global_basis.z
 		var along := absf(f.z) * 3.45 + absf(f.x) * 1.2
 		var wide := absf(f.x) * 3.45 + absf(f.z) * 1.2
-		if absf(l.x - LANE[c.lane]) < wide + c.half_width + 0.1 and l.y > -2.0:
+		if absf(l.x - lanes[c.lane]) < wide + c.half_width + 0.1 and l.y > -2.0:
 			var mid := l.z + f.z * 0.5
 			if mid < c.z and nose - (mid + along) - 1.6 < gap:
 				gap = nose - (mid + along) - 1.6
@@ -917,11 +1097,23 @@ func _drive(c: Car, dt: float) -> void:
 		if p.seat != null or p.vehicle != null:
 			continue
 		var l := to_local(p.global_position)
-		if absf(l.x - LANE[c.lane]) < c.half_width + 0.42 and l.z < c.z and nose - l.z - 1.1 < gap:
+		if absf(l.x - lanes[c.lane]) < c.half_width + 0.42 and l.z < c.z and nose - l.z - 1.1 < gap:
 			gap = nose - l.z - 1.1
 			who = p
+	# it came down on his bonnet: he backs out from under it, and with no room behind he shoves on through
+	var caught := not b.broken and nose < STOP - 0.5 and nose > -1.5 and b.a < 25.0 and b.motor <= 0.0 and b.bearer == null \
+		and b.cranked > 0.1 and not clears(b, c) and not Plant.on("toll_caught")
+	if caught:
+		c.paid = false
+		if _behind(c) > 0.5:
+			c.speed = 0.0
+			c.wait = 0.0
+			c.z += 1.3 * dt
+			_place(c, dt)
+			return
+		b.a = maxf(b.a, 14.0)
 	# the bar: he stops before it until it is high enough for him
-	if nose > -0.4 and not b.broken and (not clears(b, c) or (nose > STOP - 0.6 and b.motor <= 0.0 and b.bearer == null and b.cranked > 0.1)):
+	if not caught and nose > -0.4 and not b.broken and (not clears(b, c) or (nose > STOP - 0.6 and b.motor <= 0.0 and b.bearer == null and b.cranked > 0.1)):
 		if nose - STOP < gap:
 			gap = maxf(0.0, nose - STOP) if nose > 0.1 else 0.0
 			who = b.pivot
@@ -948,6 +1140,24 @@ func _drive(c: Car, dt: float) -> void:
 			at = p.head.global_position
 	if near < 14.0 or c.wait > 0.0:
 		c.man.tick(c, dt, at, b.pivot.to_global(Vector3(-1.5, 0, 0)) if c.wait > 1.0 and who == b.pivot else Vector3.INF, 0)
+
+
+## m free behind him: the next one, the van, anybody on foot.
+func _behind(c: Car) -> float:
+	var back := c.z + c.body_half
+	var room := 9.0
+	for o in cars:
+		if o != c and o.lane == c.lane and o.z > c.z:
+			room = minf(room, o.z - o.body_half - back)
+	var who: Array = get_tree().get_nodes_in_group("player").filter(func(p: PlayerRig) -> bool: return p.seat == null)
+	if van != null:
+		who.append(van)
+	for n: Node3D in who:
+		var l := to_local(n.global_position)
+		var half := 3.95 if n is Camper else 0.4
+		if l.z > c.z and absf(l.x - lanes[c.lane]) < c.half_width + (1.2 if n is Camper else 0.4):
+			room = minf(room, l.z - half - back)
+	return room
 
 
 ## First at the bar, he puts his coin in, if the last one here got what he paid for.
@@ -1016,7 +1226,7 @@ func _say(c: Car, about: String) -> void:
 ## Those at the bars say what is wrong; later, when it runs, somebody who comes by says so.
 func _talk(dt: float) -> void:
 	var still := false
-	for k in 2:
+	for k in lanes.size():
 		var c := first(k)
 		if c == null or c.z > 9.0:
 			continue
@@ -1030,7 +1240,7 @@ func _talk(dt: float) -> void:
 	_stream = 0.0 if still else _stream + dt
 	if _stream > 22.0:
 		_stream = 0.0
-		for k in 2:
+		for k in lanes.size():
 			var c := first(k)
 			if c != null and c.z < 22.0 and c.round > 0 and (trust[k] or bars[k].broken):
 				_say(c, "later" if trust[k] else "later broken")
@@ -1038,24 +1248,32 @@ func _talk(dt: float) -> void:
 				return
 
 
+func _lane_at(x: float) -> int:
+	var best := 0
+	for k in lanes.size():
+		if absf(x - lanes[k]) < absf(x - lanes[best]):
+			best = k
+	return best
+
+
 func _van_through(dt: float) -> void:
 	if van == null:
 		return
 	_ram()
 	var l := to_local(van.global_position)
-	if _van_z > -4.5 and l.z <= -4.5 and _van_z < 20.0 and absf(l.x) < 6.5:
+	if _van_z > -4.5 and l.z <= -4.5 and _van_z < 20.0 and l.x > -6.2 and l.x < has["right"]:
 		through += 1
 		print("[toll] the van is through, %d" % through)
-		var c := first(0 if l.x < 0.0 else 1)
+		var c := first(_lane_at(l.x))
 		if c != null:
 			c.honk()
-			_say_near(c.lane, "bye", 0.6, true)
+			_say_near(c.lane, "bye easy" if has["dead"] else "bye", 0.6, true)
 	_van_z = l.z
 	# the van stands first in a lane that works: somebody in the queue treats them
 	_treat_rest -= dt
-	var k := 0 if l.x < 0.0 else 1
+	var k := _lane_at(l.x)
 	var b := bars[k]
-	var there: bool = l.z > 3.0 and l.z < 7.5 and absf(l.x - LANE[k]) < 1.4 and van.linear_velocity.length() < 0.4
+	var there: bool = l.z > 3.0 and l.z < 7.5 and absf(l.x - lanes[k]) < 1.4 and van.linear_velocity.length() < 0.4
 	_treat_t = _treat_t + dt if there and trust[k] and b.a < 5.0 and b.motor <= 0.0 else 0.0
 	if _treat_t > 2.5 and _treat_rest <= 0.0:
 		var best: Car = null
@@ -1075,7 +1293,7 @@ func _throw_coin(c: Car, k: int) -> void:
 	var n := Build.cyl(0.05, 0.016, white, Vector3.ZERO, Vector3.ZERO, 12)
 	add_child(n)
 	var from := to_local(c.man.global_position)
-	var to := Vector3(LANE[k] + PIVOT - 0.12, 1.12, SLOT_Z)
+	var to := Vector3(lanes[k] + PIVOT - 0.12, 1.12, SLOT_Z)
 	var fly := func(f: float) -> void:
 		n.position = from.lerp(to, f) + Vector3.UP * 3.0 * 4.0 * f * (1.0 - f) * 0.7
 		n.rotation.x = f * 30.0
@@ -1091,13 +1309,17 @@ func _throw_coin(c: Car, k: int) -> void:
 func _booth_tick(dt: float) -> void:
 	for j in _steam.size():
 		var f := fposmod(_t * 0.5 + j * 0.2, 1.0)
-		_steam[j].visible = _kettle
+		_steam[j].visible = _kettle and power
 		_steam[j].position = Vector3(sin(_t * 1.7 + j) * 0.03, 0.27 + f * 0.6, 0.18 + 0.05 * f)
 		_steam[j].scale = Vector3.ONE * (0.4 + f * 1.1) * (1.0 - smoothstep(0.7, 1.0, f) * 0.95)
+	if _fuse != null:
+		_fuse.rotation.x = lerpf(_fuse.rotation.x, -0.6 if power else 0.7, minf(1.0, dt * 18.0))
 	_siren = maxf(0.0, _siren - dt)
 	_siren_loop.target = 0.8 if _siren > 0.0 else 0.0
 	_siren_loop.pitch = 1.5 if fmod(_siren, 0.9) < 0.45 else 1.1
 	_beacon.material_override = alarm if _siren > 0.0 and fmod(_siren, 0.45) < 0.25 else red
+	if board == null:
+		return
 	for p: PlayerRig in hands.keys():
 		if not is_instance_valid(p):
 			hands.erase(p)
@@ -1106,17 +1328,22 @@ func _booth_tick(dt: float) -> void:
 				Sfx.play3d("pluck", p.head.global_position, 2.0, 0.1, 0.7)
 				p.think("The cable's too short.", 2.0)
 			hands.erase(p)
-	for c in 2:
+	for c in plugs.size():
 		_plug(c)
 
 
 func _plug(c: int) -> void:
 	var plug := plugs[c]
-	var at := Vector3(-0.07, -0.55, 0.5 - c * 1.0)            # hangs down off the board
+	var foot := ((lanes.size() - 1) * 0.5 - c) * (1.0 if lanes.size() < 3 else 0.7)
+	var at := Vector3(-0.07, -0.55, foot)            # hangs down off the board
 	var turn := Basis(Vector3.BACK, 1.3)
 	if socket_of[c] >= 0:
 		at = _socket(socket_of[c]) + Vector3(-0.03, 0, 0)
 		turn = Basis()
+		if c == has["loose"]:                    # worn: it sags, and slides out bit by bit
+			var out := clampf(_grip_t / DROPS, 0.0, 1.0)
+			at.x -= 0.09 * out
+			turn = Basis(Vector3.BACK, 0.08 + 0.35 * out + 0.03 * sin(_t * 31.0))
 	else:
 		for p: PlayerRig in hands:
 			var i: int = (hands[p] as Array).find(c)
@@ -1127,7 +1354,7 @@ func _plug(c: int) -> void:
 	# in a socket or a hand it is not in the way of what you look at
 	(plug.get_node("PlugArea%d" % c) as Area3D).collision_layer = 4 if _loose(c) else 0
 	# its cable: out of the floor on its own side, hanging to the plug
-	var a := Vector3(-0.03, -1.25, 0.5 - c * 1.0)
+	var a := Vector3(-0.03, -1.25, foot)
 	var z := plug.transform * Vector3(-0.2, 0, 0)
 	var last := a
 	for j in 10:

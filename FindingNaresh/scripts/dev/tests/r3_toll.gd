@@ -5,6 +5,9 @@ extends RefCounted
 ## Each rule with its fault put back (--plant=): toll_straight (a coin opens its own lane from the start: HANDS),
 ## toll_ghost (the bar falls through heads: HANDS), toll_lever (BOOTH), toll_blind (cars do not see the van: PLUGS),
 ## toll_steel (the bar never breaks: RAM).
+## toy_toll_easy/r3_toll: dead machine, crank, van; :TOLL=SHOULDER the same with the bar on a shoulder.
+## toy_toll_hard/r3_toll: the loose plug held, the plugs put right, the fuse and the kettle, the van; :TOLL=HEAVY the heavy bar.
+## Their faults: toll_glued (the worn plug stays in), toll_nofuse, toll_light (HEAVY).
 
 var pt: PlayTest
 var y
@@ -15,7 +18,7 @@ var c: Camper
 
 func run(pt_: PlayTest) -> void:
 	pt = pt_
-	pt.check(pt.boot.gym == "toy_toll", "the small map is up")
+	pt.check(pt.boot.gym.begins_with("toy_toll"), "the small map is up")
 	y = pt.boot.world.get_node("TollBooth")
 	p = pt.p1()
 	q = pt.p2()
@@ -25,20 +28,39 @@ func run(pt_: PlayTest) -> void:
 	await pt.wait(1.0)
 	pt.get_tree().physics_frame.connect(_overlaps)
 	await pt.shot("r3_toll_start")
-	pt.check(y.first(0).z < 5.0 and y.bars[0].a < 1.0 and y.bars[1].a < 1.0, "both queues stand before closed bars")
+	pt.check(y.first(0).z < 5.0 and y.bars.all(func(b) -> bool: return b.a < 1.0), "the queues stand before closed bars, level %d" % y.level)
 	# each part stands alone, side by side: r3_toll:TOLL=HANDS r3_toll:TOLL=PLUGS r3_toll:TOLL=RAM
 	var only := OS.get_environment("TOLL")
-	if only in ["", "HANDS"]:
+	var t0 := GameClock._ms
+	if y.level == 0:
+		if only == "SHOULDER":
+			await _easy_shoulder()
+		else:
+			await _easy()
+		only = "-"
+	elif y.level == 2:
+		if only == "HEAVY":
+			await _heavy()
+		else:
+			await _hard()
+		only = "-"
+	# without a part: the booth, the plugs, the van, the ram; the others are in the list by name
+	if only == "HANDS":
 		await _hands()
-	if only in ["", "PLUGS"]:
-		await _plugs()
 	if only == "WRONG":
 		await _wrong_lane()
-	if only == "BOOTH":
+	if only == "PAIR":
+		await _pair()
+	if only == "PAID":
+		await _paid()
+	if only in ["", "BOOTH"]:
 		await _booth()
+	if only in ["", "PLUGS"]:
+		await _plugs()
 	if only in ["", "RAM"]:
 		await _ram()
 	pt.check(_worst < 0.0, "no car was ever in another one, the van or a player (%s)" % _worst_who)
+	pt.log_line("level %d played in %.0f s of game" % [y.level, (GameClock._ms - t0) / 1000.0])
 	pt.get_tree().physics_frame.disconnect(_overlaps)
 
 
@@ -108,6 +130,12 @@ func _hands() -> void:
 
 ## The plugs: P2 in the booth, P1 at the left machine.
 func _plugs() -> void:
+	await _plugs_right()
+	if y.socket_of == [0, 1]:
+		await _van_treated()
+
+
+func _plugs_right() -> void:
 	if y.to_local(q.global_position).z < 4.0:
 		await _pad_walk(q, Vector3(5.0, 0, -2.5))
 		await _pad_walk(q, Vector3(0.0, 0, -2.5))
@@ -132,8 +160,9 @@ func _plugs() -> void:
 	await _press(q, _sock(1))
 	await _press(q, _sock(0))
 	pt.check(y.socket_of == [0, 1], "black right, white left: %s" % [y.socket_of])
-	if y.socket_of != [0, 1]:
-		return                       # nothing after this can work: no waiting for it
+
+
+func _van_treated() -> void:
 
 	# --- now a coin opens its own bar, and the rest follows by itself
 	await pt.until(func() -> bool: return y.bars[0].a < 1.0 and y.bars[0].motor <= 0.0, 10.0)
@@ -154,6 +183,211 @@ func _plugs() -> void:
 	await pt.shot("r3_toll_treat")
 	await _drive_to(-16.0)
 	pt.check(y.through == 1 and y.rammed == 0, "the van is through (%d), nothing broken (%d)" % [y.through, y.rammed])
+
+
+func _to_front(who: PlayerRig) -> void:
+	for at: Vector3 in [Vector3(1.6, 0, 7.9), Vector3(1.6, 0, 2.6)]:
+		if who == p: await _walk(who, at)
+		else: await _pad_walk(who, at)
+
+
+## Easy: the coin is for nothing, P2 turns the crank, P1 drives.
+func _easy() -> void:
+	await pt.seat_p1_driver()
+	await pt.engine_on()
+	await _to_front(q)
+	await _pad_walk(q, Vector3(-0.1, 0, 1.5))
+	await pt.look_at_point(q, _slot(0))
+	await pt.shot("r3_toll_easy_slot")
+	await _press(q, _slot(0))
+	await pt.wait(2.0)
+	pt.check(y.coins == 1 and y.bars[0].a < 1.0, "a coin: it falls through, nothing opens")
+	await _pad_walk(q, Vector3(-0.15, 0, 0.5))
+	await pt.look_at_point(q, _crank(0))
+	pt.check(q.prompt_text.contains("crank"), "the crank: '%s'" % q.prompt_text)
+	var was: TrafficCar = y.first(0)
+	pt.pad_button(JOY_BUTTON_X, true)
+	await pt.until(func() -> bool: return y.first(0) != was, 10.0)
+	pt.check(y.first(0) != was, "cranked up, the first one drives")
+	await _drive_to(4.0)
+	await pt.shot("r3_toll_easy_crank")
+	await _drive_to(-16.0)       # at -9 the next one stood behind it, under the bar: it rested on his roof, rightly
+	pt.check(y.through == 1 and y.rammed == 0, "the van is through, nothing broken")
+	pt.pad_button(JOY_BUTTON_X, false)
+	await pt.until(func() -> bool: return y.bars[0].a < 1.0, 14.0)
+	pt.check(y.bars[0].a < 1.0, "let go, it sinks")
+	pt.check(y._count.get("bye easy", 0) >= 1, "the one behind asks who cranks for him now")
+	# back in with P1
+	await _pad_walk(q, Vector3(-0.3, 0, -2.5))
+	pt.check(c.linear_velocity.length() < 0.5, "and the van waits for P2")
+
+
+## Easy, another way: the bar on P2's shoulder, by the post, the van drives under it.
+func _easy_shoulder() -> void:
+	await pt.seat_p1_driver()
+	await pt.engine_on()
+	await _to_front(q)
+	await _pad_walk(q, Vector3(0.6, 0, 0.6))
+	await _pad_walk(q, Vector3(0.6, 0, -1.4))
+	await _pad_walk(q, Vector3(-2.2, 0, -1.3))
+	await pt.look_at_point(q, y.to_global(Vector3(-2.2, 1.0, -0.28)))
+	await pt.pad_tap(JOY_BUTTON_X)
+	var was: TrafficCar = y.first(0)
+	await _pad_walk(q, Vector3(-1.6, 0, -0.8), 0.15)
+	await pt.until(func() -> bool: return y.first(0) != was, 8.0)
+	await _drive_to(4.0)
+	await pt.shot("r3_toll_easy_shoulder")
+	await _drive_to(-9.0)
+	pt.check(y.through == 1 and y.rammed == 0 and y.bars[0].bearer == q, "the van is through under P2's shoulder (%.0f)" % y.bars[0].a)
+	pt.check(q.knocked_t <= 0.0, "P2 was not run over")
+
+
+## Hard: P2 in the booth, P1 outside from lane to lane.
+func _hard() -> void:
+	await _pad_walk(q, Vector3(0.0, 0, 7.9))
+	await _pad_walk(q, Vector3(0.0, 0, 5.0))
+	await _to_front(p)
+	await _walk(p, Vector3(0.85, 0, 0.6))
+	await _walk(p, Vector3(0.85, 0, -2.5))
+	await _walk(p, Vector3(12.1, 0, -2.5))
+	await _walk(p, Vector3(12.1, 0, 2.3))
+	await pt.look_at_point(q, y.board.to_global(Vector3.ZERO))
+	await pt.shot("r3_toll_hard_board")
+	# the striped plug hangs down; in the white socket it opens the van's lane as long as it is held
+	await _press(q, y.plugs[2].global_position + Vector3(-0.05, 0, 0))
+	pt.check(y.hands.get(q, []) == [2], "the striped plug is in P2's hand")
+	await pt.look_at_point(q, _sock(0))
+	pt.pad_button(JOY_BUTTON_X, true)
+	await pt.wait(3.5)
+	pt.check(y.socket_of[2] == 0 and y.dropped == 0, "held, it stays in: %s" % [y.socket_of])
+	await _press(p, _slot(2))
+	await pt.until(func() -> bool: return y.bars[0].a > 60.0, 4.0)
+	pt.check(y.bars[0].a > 60.0, "paid on the far right: the bar on the far left goes up")
+	pt.pad_button(JOY_BUTTON_X, false)
+	await pt.until(func() -> bool: return y.dropped > 0, 5.0)
+	pt.check(y.dropped == 1 and y.socket_of[2] == -1, "let go, it drops out")
+	if y.dropped == 0:
+		return
+	await pt.until(func() -> bool: return y.bars[0].a < 1.0, 8.0)
+	# white and black where they belong, the worn one left out: the lane to give up
+	await _press(q, _sock(1))
+	await _press(q, _sock(2))
+	await _press(q, _sock(0))
+	await _press(q, _sock(1))
+	pt.check(y.socket_of == [0, 1, -1], "white and black are right: %s" % [y.socket_of])
+	if y.socket_of != [0, 1, -1]:
+		return
+	await _walk(p, Vector3(12.1, 0, -2.5))
+	await _pay_middle()
+	pt.check(y.trust[1], "the middle lane runs")
+	await _walk(p, Vector3(6.6, 0, -2.5))
+	await _pay_left()
+	# two lanes pay by themselves, the kettle is on: too much
+	await pt.until(func() -> bool: return y.blown > 0, 30.0)
+	pt.check(y.blown == 1 and not y.power, "two bars and the kettle: the fuse goes")
+	if y.blown == 0:
+		return
+	await pt.wait(1.5)
+	await pt.look_at_point(q, y._fuse.global_position)
+	await pt.shot("r3_toll_hard_fuse")
+	# the kettle off first: no current needed to see it; then the switch
+	await _press(q, y._fuse.global_position)
+	pt.check(y.power, "P2 pushes it up again")
+	var kettle: Node3D = y.get_node("Booth").find_child("Kettle", true, false)
+	await _press(q, kettle.global_position)
+	pt.check(not y._kettle, "and takes the kettle off")
+	await pt.until(func() -> bool: return y.bars[0].a < 1.0 and y.bars[1].a < 1.0, 15.0)
+	if not y.trust[0]:
+		await _press(p, _slot(0))
+	await pt.wait(2.0)
+	if not y.trust[1]:
+		await _walk(p, Vector3(0.85, 0, 0.6))
+		await _walk(p, Vector3(0.85, 0, -2.5))
+		await _pay_middle()
+	await pt.until(func() -> bool: return y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0, 40.0)
+	pt.check(y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0 and y.power, "without tea both lanes run at once")
+	await pt.seat_p1_driver()
+	await pt.engine_on()
+	await _drive_to(5.0, 60.0)
+	await pt.until(func() -> bool: return y.treated > 0, 20.0)
+	await pt.until(func() -> bool: return y.bars[0].a > 70.0, 5.0)
+	await pt.shot("r3_toll_hard_van")
+	await _drive_to(-9.0)
+	pt.check(y.through == 1 and y.rammed == 0 and y.blown == 1, "the van is through (fuse gone %d times)" % y.blown)
+
+
+func _pay_middle() -> void:
+	await _walk(p, Vector3(6.6, 0, -2.5))
+	await _walk(p, Vector3(6.6, 0, 2.3))
+	await _press(p, _slot(1))
+	await pt.wait(2.0)
+
+
+func _pay_left() -> void:
+	await _walk(p, Vector3(0.85, 0, -2.5))
+	await _walk(p, Vector3(0.85, 0, 0.6))
+	await _walk(p, Vector3(-0.1, 0, 1.5))
+	await _press(p, _slot(0))
+	await pt.wait(2.0)
+
+
+## Hard: the van's own bar is too heavy for one.
+func _heavy() -> void:
+	await _to_front(q)
+	await _pad_walk(q, Vector3(0.6, 0, 0.6))
+	await _pad_walk(q, Vector3(0.6, 0, -1.4))
+	await _pad_walk(q, Vector3(-2.2, 0, -1.3))
+	await pt.look_at_point(q, y.to_global(Vector3(-2.2, 1.0, -0.28)))
+	await pt.pad_tap(JOY_BUTTON_X)
+	var was: TrafficCar = y.first(0)
+	await _pad_walk(q, Vector3(-1.6, 0, -0.8), 0.15)
+	await pt.wait(3.0)
+	pt.check(y.bars[0].bearer == q and y.bars[0].a > 30.0 and y.bars[0].a < 36.0, "one gets it half up (%.0f)" % y.bars[0].a)
+	pt.check(y.first(0) == was, "not enough for the one in front")
+	await pt.shot("r3_toll_hard_heavy")
+
+
+## Both pay at the same moment, the plugs still crossed: both bars go up, and neither driver may take it for his own coin.
+func _pair() -> void:
+	await _to_front(p)
+	await _walk(p, Vector3(-0.1, 0, 1.5))
+	await _to_front(q)
+	await _pad_walk(q, Vector3(0.85, 0, 0.6))
+	await _pad_walk(q, Vector3(0.85, 0, -2.5))
+	await _pad_walk(q, Vector3(6.6, 0, -2.5))
+	await _pad_walk(q, Vector3(6.6, 0, 2.3))
+	await pt.look_at_point(p, _slot(0))
+	await pt.look_at_point(q, _slot(1))
+	pt.key(KEY_E, true)
+	pt.pad_button(JOY_BUTTON_X, true)
+	await pt.physics_frames(5)
+	pt.key(KEY_E, false)
+	pt.pad_button(JOY_BUTTON_X, false)
+	await pt.until(func() -> bool: return y.bars[0].a > 60.0 and y.bars[1].a > 60.0, 4.0)
+	pt.check(y.coins == 2 and y.bars[0].a > 60.0 and y.bars[1].a > 60.0, "two coins at once, both bars up")
+	await pt.wait(2.0)
+	pt.check(not y.trust[0] and not y.trust[1] and y._count.get("works", 0) == 0, "nobody takes it for repaired: %s" % [y.trust])
+
+
+## He has paid, P1 stands before him until the bar is down again: he pays once more and drives.
+func _paid() -> void:
+	await _plugs_right()
+	await pt.until(func() -> bool: return y.bars[0].a < 1.0 and y.bars[0].motor <= 0.0, 10.0)
+	await _press(p, _slot(0))
+	var was: TrafficCar = y.first(0)
+	await pt.until(func() -> bool: return y.first(0) != was, 8.0)
+	await _walk(p, Vector3(-0.8, 0, 1.0), 0.2)
+	await _walk(p, Vector3(-3.3, 0, 0.55), 0.25)
+	var next = y.first(0)
+	await pt.until(func() -> bool: return next.paid, 20.0)
+	pt.check(next.paid, "the next one pays by himself")
+	await pt.until(func() -> bool: return y.bars[0].a > 60.0, 4.0)
+	await pt.until(func() -> bool: return y.bars[0].a < 1.0, 15.0)
+	pt.check(y.first(0) == next, "P1 stands in front of him until the bar is down")
+	var had: int = y.coins
+	await _walk(p, Vector3(-0.8, 0, 1.0), 0.3)
+	await pt.until(func() -> bool: return next.z < -3.0, 15.0)
+	pt.check(next.z < -3.0 and y.coins > had, "he pays again and is through (z %.1f)" % next.z)
 
 
 ## Nothing repaired: P2 pays in the right lane for each one on the left, the van too, P1 drives.
@@ -233,7 +467,7 @@ func _ram() -> void:
 	for o in y.cars:
 		if o.lane == 0 and o.z > 0.0:
 			o.z = 70.0 + 9.0 * y.cars.find(o)
-	c.global_transform = Transform3D(Basis(), Vector3(y.LANE[0], 0.8, 30.0))
+	c.global_transform = Transform3D(Basis(), Vector3(y.lanes[0], 0.8, 30.0))
 	c.linear_velocity = Vector3.ZERO
 	c.reset_physics_interpolation()
 	y.bars[0].motor = 0.0
@@ -248,12 +482,18 @@ func _ram() -> void:
 		return
 	await pt.until(func() -> bool: return c.global_position.z < -14.0, 5.0)
 	pt.key(KEY_W, false)
+	pt.key(KEY_S, true)          # it is faster than the cars ahead: unbraked it ran into one from behind (join19, 2027-01-02)
 	pt.check(y.rammed == 1 and c.global_position.z < -8.0, "at speed the bar snaps and the van goes on (z %.1f)" % c.global_position.z)
 	pt.check(y._siren > 0.0 and y.bars[0].hang != null, "siren, and the rest hangs on a string")
 	await pt.obs_shot("r3_toll_after", y.to_global(Vector3(-4.5, 1.7, -5.5)), y.to_global(Vector3(-1.2, 1.0, 0)))
-	var n: int = y.cars.filter(func(o) -> bool: return o.lane == 0 and o.z < 0.0).size()
-	await pt.wait(14.0)
-	pt.check(y.cars.filter(func(o) -> bool: return o.lane == 0 and (o.z < 0.0 or o.round > 0)).size() > n, "the queue streams through the broken bar")
+	await pt.until(func() -> bool: return c.linear_velocity.length() < 0.25, 3.0)
+	pt.key(KEY_S, false)
+	# those that stand before the bar now: each of them has to get by it
+	var before: Array = y.cars.filter(func(o) -> bool: return o.lane == 0 and o.z > 0.0)
+	var rounds: Array = before.map(func(o) -> int: return o.round)
+	var by := func() -> bool: return range(before.size()).all(func(i: int) -> bool: return before[i].z < 0.0 or before[i].round > rounds[i])
+	await pt.until(by, 25.0)
+	pt.check(before.size() > 0 and by.call(), "the %d before the broken bar all get by it" % before.size())
 
 
 var _worst := -1.0
@@ -270,10 +510,10 @@ func _overlaps() -> void:
 				_bad("%s in %s" % [a.name, b.name])
 		for who: PlayerRig in [p, q]:
 			var l: Vector3 = y.to_local(who.global_position)
-			if who.seat == null and absf(l.x - y.LANE[a.lane]) < a.half_width + 0.1 and absf(l.z - a.z) < a.body_half + 0.1:
+			if who.seat == null and absf(l.x - y.lanes[a.lane]) < a.half_width + 0.1 and absf(l.z - a.z) < a.body_half + 0.1:
 				_bad("P%d in %s" % [who.index + 1, a.name])
 		var v: Vector3 = y.to_local(c.global_position)
-		if absf(v.x - y.LANE[a.lane]) < a.half_width + 1.0 and absf(v.z - 0.5 - a.z) < a.body_half + 3.3:
+		if absf(v.x - y.lanes[a.lane]) < a.half_width + 1.0 and absf(v.z - 0.5 - a.z) < a.body_half + 3.3:
 			_bad("the van in %s, %.1f / %.1f" % [a.name, v.z, a.z])
 
 
@@ -285,11 +525,11 @@ func _bad(what: String) -> void:
 
 
 func _slot(k: int) -> Vector3:
-	return y.to_global(Vector3(y.LANE[k] + y.PIVOT + 0.1, 1.05, y.SLOT_Z))
+	return y.to_global(Vector3(y.lanes[k] + y.PIVOT + 0.1, 1.05, y.SLOT_Z))
 
 
 func _crank(k: int) -> Vector3:
-	return y.to_global(Vector3(y.LANE[k] + y.PIVOT + 0.48, 0.98, 0))
+	return y.to_global(Vector3(y.lanes[k] + y.PIVOT + 0.48, 0.98, 0))
 
 
 func _sock(s: int) -> Vector3:
