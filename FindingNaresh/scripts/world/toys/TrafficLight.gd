@@ -589,7 +589,8 @@ func _ready() -> void:
 ## m left of the middle a car drives there.
 func lane_at(x: float) -> float:
 	var out := smoothstep(NARROW, WIDE, absf(x))
-	return LANE * (maxf(out, 1.0 - smoothstep(BAY, BAY + 8.0, absf(x))) if BAY > 0.0 else out)
+	# wider apart in the passing place: somebody stands between them, at the sign
+	return maxf(LANE * out, 2.95 * (1.0 - smoothstep(BAY, BAY + 8.0, absf(x)))) if BAY > 0.0 else LANE * out
 
 
 ## The line before him he may not cross by himself (his nose, m along his way); INF: none any more.
