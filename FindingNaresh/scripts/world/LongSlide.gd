@@ -338,7 +338,7 @@ func _on_van(van: Camper, hard: float) -> void:
 func _back_up(s: Sledge, dt: float) -> void:
 	var away := s.global_position.distance_to(s.home.origin) > 12.0
 	_alone[s] = float(_alone.get(s, 0.0)) + dt if away and s.riders == [null, null] and s.tower == null and s.pusher == null \
-		and s.load_item() == null and _unseen(s.global_position, 35.0) else 0.0      # never with somebody's wheel on it
+		and s.load_item() == null and not s.kept() and _unseen(s.global_position, 35.0) else 0.0      # never with somebody's wheel on it
 	if float(_alone[s]) > BACK_S and _unseen(s.home.origin, 25.0):
 		_alone[s] = 0.0
 		s.put_home()

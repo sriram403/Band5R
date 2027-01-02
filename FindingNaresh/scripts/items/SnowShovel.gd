@@ -6,6 +6,9 @@ extends Carryable
 const A_SECOND := 0.55               ## m a second it grows
 
 
+var _stood_at := Vector3.ZERO
+
+
 func _init() -> void:
 	item_name = "snow shovel"
 	kind = "shovel"
@@ -14,6 +17,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	_stood_at = position
 	var wood := ToonMat.make(Color(0.30, 0.30, 0.32), 0.006)
 	var tin := ToonMat.make(Color(0.62, 0.63, 0.66), 0.008, 0.5)
 	add_child(Build.cyl(0.02, 1.0, wood, Vector3(0, 0.02, 0.32), Vector3(90, 0, 0), 8, "Shaft"))
@@ -26,6 +30,13 @@ func _ready() -> void:
 	cs.shape = b
 	cs.position = Vector3(0, 0.02, 0.13)
 	add_child(cs)
+
+
+## Loaded where it was left lying: in P2's shed it stands frozen, anywhere else it lies on the ground.
+func load_safe(saved: Transform3D) -> void:
+	super(saved)
+	if stowed_in == null and get_parent().name == "Garage" and position.distance_to(_stood_at) > 0.3:
+		freeze = false
 
 
 ## Snow that can be heaped up: its ground offers the shovel its work. `into` lies under `ground`, so what is heaped
