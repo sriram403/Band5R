@@ -194,6 +194,8 @@ func _physics_process(dt: float) -> void:
 		van = get_tree().get_first_node_in_group("camper") as Camper
 		if van == null or van._body_root == null:
 			return
+		for n: String in ["TowHook", "TowHookArea"]:      # this map has its own hook and line
+			van._body_root.get_node(n).queue_free()
 		van._body_root.add_child(Build.box(Vector3(0.12, 0.12, 0.62), black, HOOK + Vector3(0, -0.2, -0.27)))
 		_eye(van._body_root, HOOK, 0)
 		_eye(tub, EYE, 1)

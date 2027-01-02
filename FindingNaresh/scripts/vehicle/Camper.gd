@@ -262,6 +262,7 @@ func _ready() -> void:
 	toys = CabToys.new()
 	_body_root.add_child(toys)
 	toys.setup(self)
+	TowHook.add(self)
 	for n in blinkers.get_children():      # the amber lamps at the back sit on the doors
 		if n is MeshInstance3D and (n as Node3D).position.z > 2.8:
 			back_doors.carry(n, signf((n as Node3D).position.x))
