@@ -706,9 +706,7 @@ func _walk(delta: float) -> void:
 		velocity.y -= GRAVITY * f * f * delta
 	elif dev.just_pressed("jump") and guiding == null and not map_open and not plan_open and not in_box:
 		var back := Hands.open_back(self) if not net_predict else null
-		if back != null and held != null and held.two_handed:
-			think("Too big to climb in with... maybe put it in from out here.", 2.5)
-		elif back != null:
+		if back != null and not (held != null and held.two_handed):      # the chest's place shows in the back (StoreOutline)
 			back.jump_in(self)            # up and in, no button (List 14, 27)
 			if inside != null:
 				inside.walk(self, delta)  # this tick already: no standstill in a run

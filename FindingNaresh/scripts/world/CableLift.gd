@@ -3,13 +3,19 @@ extends Node3D
 
 ## The old goods lift from P2's mountain down over P1's road (2027-01-01, first rough version). Two open baskets on one
 ## rope: one comes up while the other goes down. Levers at both ends and a cord in each basket: pulled at rest it goes,
-## pulled on the way the lever turns it round and the cord stops it. The baskets are moved here, along the rope, and whoever
+## pulled on the way they stop it; the lever pulled once more sends it back the other way. Once started it goes round and
+## round by itself: at the ends it waits a little, then turns back (the user, 2027-01-02). The baskets hang and swing, floor,
+## riders and load with them; near the stations rails hold them still. The baskets are moved here, along the rope, and whoever
 ## stands in one is carried with it; they walk, look, throw and step off as anywhere.
 ## Where it runs: Mountain.LIFT. All heights come from Landscape.ground, and the rope is lifted until it clears road and land.
 
 const R := 1.9                     ## m: half the way between the two ropes, the wheels' radius
 const HANG := 2.75                 ## m from the rope down to a basket's floor
 const SPEED := 8.0                 ## m/s
+const HALT := 6.0                  ## s it waits at an end: time to hop on or off
+const SWING := 0.32                ## rad it swings along the rope at most, and ...
+const ROLL := 0.10                 ## ... sideways
+const RAILS := 9.0                 ## m from an end within which it is held more and more
 const GAIN := 1.8                  ## m/s2
 const ROAD_CLEAR := 5.8            ## m from a road to a basket's floor
 const LAND_CLEAR := 2.0
@@ -22,6 +28,7 @@ var at_m := 0.0                    ## m the first basket is down the line
 var speed := 0.0                   ## m/s, + = the first basket goes down
 var going := 0                     ## the way it is asked to go: 1, -1, 0 stopped
 var far := 0.0                     ## m from end to end
+var halt := 0.0                    ## s left of the wait at an end
 var baskets: Array[AnimatableBody3D] = []
 var chest: NareshChest
 var riders := {}                   ## PlayerRig -> basket
@@ -31,16 +38,21 @@ var startled := 0                  ## drivers who said something (tests)
 
 var _from := Vector2.ZERO
 var _way := Vector2.ZERO
+var _face := Basis.IDENTITY
 var _knots: Array[Vector2] = []    ## m along, height of a basket's floor: the two ends and the masts
 var _sways: Array[Node3D] = []
 var _swing := [0.0, 0.0]
 var _swing_v := [0.0, 0.0]
+var _roll := [0.0, 0.0]
+var _roll_v := [0.0, 0.0]
 var _clothes: Array[Dictionary] = []
 var _wheels: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _loads := {}                   ## Carryable -> [basket, place in it]
 var _still := {}                   ## Carryable -> s it has lain in there
+var _feet := {}                    ## PlayerRig -> where their feet are in the basket's frame
 var _off := {}                     ## PlayerRig -> [height they left a basket at, s since]
+var _hung := {}                    ## Bathtub -> {k, t s since, from: where it was in the basket's frame}
 var _seen := {}                    ## TrafficCar -> s since it was flown over
 var _told := {}
 var _snow: SnowAnswers
@@ -165,14 +177,17 @@ func _basket_at(k: int) -> Vector3:
 	return (_on_rope(at_m + k * (far + PI * R))[0] as Vector3) - Vector3.UP * HANG
 
 
+## Where a basket hangs: turned about its clamp on the rope, its origin in the middle of its floor.
+func _basket_xf(k: int) -> Transform3D:
+	var held := smoothstep(0.0, RAILS, minf(at_m, far - at_m))
+	var turn := _face * Basis.from_euler(Vector3(_swing[k] * held, 0, _roll[k] * held))
+	return Transform3D(turn, _basket_at(k) + Vector3.UP * HANG + turn * Vector3.DOWN * HANG)
+
+
 func deck_point(top: bool) -> Vector3:
 	var p := _spot(-3.6 if top else far + 3.6)
 	p.y = _knots[0].y if top else _knots[-1].y
 	return p
-
-
-func speed_of(k: int) -> Vector3:
-	return (_basket_at(k) - baskets[k].global_position) * 60.0 if not baskets.is_empty() else Vector3.ZERO
 
 
 # --- building it ------------------------------------------------------------------------
@@ -183,7 +198,8 @@ func _make() -> void:
 	_dark = ToonMat.make(Color(0.10, 0.10, 0.11), 0.01)
 	_pale = ToonMat.make(Color(0.80, 0.81, 0.83), 0.01)
 	_red = ToonMat.make(Color(0.84, 0.10, 0.13), 0.01)
-	var face := Basis.looking_at(Vector3(_way.x, 0, _way.y), Vector3.UP)     # -Z down the line, +X to the right of it
+	_face = Basis.looking_at(Vector3(_way.x, 0, _way.y), Vector3.UP)     # -Z down the line, +X to the right of it
+	var face := _face
 	var still := Node3D.new()
 	still.name = "Line"
 	add_child(still)
@@ -299,7 +315,8 @@ func _station(top: bool, face: Basis) -> void:
 	n.add_child(lever)
 	_arms.append(lever)
 	n.add_child(_pull(Vector3(0.5, 1.1, 0.5), Vector3(0, 1.0, 0.75), "LeverZone", func(p): pull_lever(p), func() -> String:
-		return "Pull the lever" if going == 0 else "Pull the lever: turn it round"))
+		return "Pull the lever: go" if going == 0 else "Pull the lever: stop"))
+	n.add_child(_drift(Vector3(-out * 3.4, 0, 2.7)))
 	if top:
 		_hut(n, deep, x, out)
 	gaps.reparent(n, false)
@@ -314,6 +331,28 @@ func _pull(size: Vector3, at: Vector3, nm: String, does: Callable, says: Callabl
 		if first:
 			does.call(p))
 	return a
+
+
+## Snow blown onto the deck, a few steps from the baskets: snowballs for the way.
+func _drift(at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Drift"
+	n.position = at
+	for p: Array in [[Vector3.ZERO, Vector3(0.72, 0.42, 0.85)], [Vector3(0.1, 0, 0.55), Vector3(0.5, 0.28, 0.5)], [Vector3(-0.1, 0, -0.6), Vector3(0.45, 0.2, 0.45)]]:
+		n.add_child(Build.sphere(1.0, _pale, p[0], p[1], "Snow"))
+	for k in 4:                       # balls somebody made and left
+		n.add_child(Build.sphere(Snowball.R, _pale, Vector3(0.52 - 0.11 * (k % 2), 0.31 - 0.03 * k, -0.25 + 0.19 * k), Vector3.ONE, "Left"))
+	var a := Build.interact_area(Vector3(1.4, 0.9, 1.9), Vector3(0, 0.3, 0), "", _make_ball, "DriftZone")
+	a.set_meta("prompt_fn", func(p) -> String: return "Make a snowball" if p.held == null else "")
+	n.add_child(a)
+	return n
+
+
+func _make_ball(p) -> void:
+	for y in get_tree().get_nodes_in_group("snow_target"):
+		if y is SnowYard:
+			y.make_snowball(p)        # his list of balls in the air: the drivers they hit
+			return
 
 
 func _hut(n: Node3D, deep: float, x: float, out: float) -> void:
@@ -377,7 +416,7 @@ func _basket(k: int, face: Basis) -> void:
 	b.collision_mask = 0
 	b.transform = Transform3D(face, _basket_at(k))
 	add_child(b)
-	var s := Node3D.new()                     # what sways; the solid part stays level
+	var s := Node3D.new()                     # what is seen
 	s.name = "Sway"
 	s.position.y = HANG
 	b.add_child(s)
@@ -401,11 +440,128 @@ func _basket(k: int, face: Basis) -> void:
 	s.add_child(Build.box(Vector3(0.16, 0.22, 0.5), _dark, Vector3.ZERO, Vector3.ZERO, "Clamp"))
 	s.add_child(Build.box(Vector3(0.025, 1.0, 0.025), _pale, Vector3(0.5, 1.75 - HANG, -0.2), Vector3.ZERO, "Cord"))
 	s.add_child(Build.box(Vector3(0.16, 0.05, 0.05), _pale, Vector3(0.5, 1.25 - HANG, -0.2), Vector3.ZERO, "Handle"))
-	Build.join(s)
 	b.add_child(_pull(Vector3(0.34, 0.9, 0.34), Vector3(0.5, 1.5, -0.2), "CordZone", func(p): pull_cord(p), func() -> String:
 		return "Pull the cord: go" if going == 0 else "Pull the cord: stop"))
+	# two arms over the outer rail: the bathtub hangs there, lengthwise
+	var o := _outer(k)
+	for e: float in [-0.95, 0.95]:
+		s.add_child(_bar(Vector3(o * x, 0.98 - HANG, e), Vector3(o * 1.55, 1.24 - HANG, e), 0.03, _dark))
+		s.add_child(_bar(Vector3(o * x, 0.60 - HANG, e), Vector3(o * 1.25, 1.15 - HANG, e), 0.02, _dark))
+		s.add_child(_bar(Vector3(o * 1.47, 1.24 - HANG, e), Vector3(o * 1.47, 0.93 - HANG, e * 0.97), 0.014, _pale))
+		s.add_child(Build.box(Vector3(0.05, 0.03, 0.10), _pale, Vector3(o * 1.47, 0.92 - HANG, e * 0.95), Vector3.ZERO, "Hook"))
+	Build.join(s)
+	var hook := _pull(Vector3(0.34, 0.45, 0.62), Vector3(o * 0.92, 1.0, -0.85), "HookZone", func(p): _hook(k, p), func() -> String:
+		return "Let the bathtub go" if _tub_on(k) != null else ("Hang the bathtub on" if _tub_near(k) != null else ""))
+	b.add_child(hook)
 	baskets.append(b)
 	_sways.append(s)
+
+
+# --- the bathtub on its arm (2027-01-02) ---------------------------------------------------
+
+func _outer(k: int) -> float:
+	return -1.0 if k == 0 else 1.0
+
+
+func _tub_on(k: int) -> Bathtub:
+	for t: Bathtub in _hung:
+		if _hung[t].k == k:
+			return t
+	return null
+
+
+func _tub_place(k: int) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3(_outer(k) * 1.47, 0.25, 0))
+
+
+## One lying close enough to heave it over, at a station only: on the way the basket is too high.
+func _tub_near(k: int) -> Bathtub:
+	if absf(speed) > 0.1:
+		return null
+	for s in get_tree().get_nodes_in_group("sledge"):
+		if s is Bathtub and not _hung.has(s) and not s.freeze and s.linear_velocity.length() < 2.0 and s.global_position.distance_to(baskets[k].global_transform * _tub_place(k).origin) < 4.5:
+			return s
+	return null
+
+
+func _hook(k: int, _p = null) -> void:
+	var t := _tub_on(k)
+	if t != null:
+		_unhook(t, true)
+		return
+	t = _tub_near(k)
+	if t == null:
+		return
+	for who in [t.tower, t.pusher]:
+		if who != null:
+			t.let_go(who)
+	t.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	t.freeze = true
+	t.set_meta("on_lift", true)
+	_hung[t] = {"k": k, "t": 0.0, "from": baskets[k].global_transform.affine_inverse() * t.global_transform}
+	t.add_collision_exception_with(baskets[k])
+	Sfx.play3d("creak", t.global_position, 2.0)
+	print("[lift] the tub goes onto basket %d" % k)
+
+
+## Off the hooks: it falls with the basket's own speed, and whoever sits in it with it.
+func _unhook(t: Bathtub, heard: bool) -> void:
+	var k: int = _hung[t].k
+	var v: Vector3 = _hung[t].get("v", Vector3.ZERO)
+	_hung.erase(t)
+	_rest(t)
+	t.remove_meta("on_lift")
+	t.freeze = false
+	t.grounded = false
+	t.linear_velocity = v
+	t.angular_velocity = Vector3.ZERO
+	t._was = v
+	t._late.clear()
+	_swing_v[k] += 0.25
+	_roll_v[k] += 0.5 * _outer(k)          # rid of the weight, the basket jumps
+	var b := baskets[k]
+	get_tree().create_timer(1.5, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(t) and not _hung.has(t):
+			t.remove_collision_exception_with(b))
+	if heard:
+		Sfx.play3d("latch", t.global_position, 4.0)
+		_echo("bell", t.global_position, -4.0)
+	print("[lift] the tub is let go, %.1f m over the ground" % (t.global_position.y - Landscape.ground(t.global_position.x, t.global_position.z)))
+
+
+## What its riders asked of it in the air is not saved up for the landing.
+func _rest(t: Bathtub) -> void:
+	t.pull = Vector3.ZERO
+	t.steer = 0.0
+	t.drag_n = 0.0
+	t.tuck = 0.0
+	t.face = NAN
+
+
+func _carry_tubs(k: int, dt: float) -> void:
+	for t in _hung.keys():
+		if not is_instance_valid(t):
+			_hung.erase(t)
+			continue
+		var h: Dictionary = _hung[t]
+		if h.k != k:
+			continue
+		if not t.freeze or (h.has("at") and t.global_position.distance_to(h.at) > 1.0):      # somebody put it elsewhere
+			_unhook(t, false)
+			continue
+		h.t += dt
+		var u := smoothstep(0.0, 1.0, float(h.t) / 1.1)
+		var from: Transform3D = h.from
+		var at := from.orthonormalized().interpolate_with(_tub_place(k), u)
+		at.origin.y += sin(u * PI) * 0.35
+		if h.t >= 1.1 and h.t - dt < 1.1:
+			Sfx.play3d("bell", t.global_position, 0.0, 0.1, 0.45)
+			_roll_v[k] -= 0.35 * _outer(k)
+		var was: Vector3 = h.get("at", t.global_position)
+		t.global_transform = baskets[k].global_transform * at
+		h.at = t.global_position
+		h.v = (t.global_position - was) / dt
+		_rest(t)
 
 
 ## Frozen stiff on the rope.
@@ -455,26 +611,27 @@ func pull_lever(p = null) -> void:
 		var tw := create_tween()
 		tw.tween_property(a, "rotation:x", -0.7, 0.12)
 		tw.tween_property(a, "rotation:x", 0.0, 0.5)
-	_go(_next() if going == 0 else -going, p)
+	_go(_next(-_last_way) if going == 0 else 0, p)
 
 
 func pull_cord(p = null) -> void:
-	_go(_next() if going == 0 else 0, p)
+	_go(_next(_last_way) if going == 0 else 0, p)
 
 
 var _last_way := 1
 
 
-func _next() -> int:
+func _next(way: int) -> int:
 	if at_m < 0.5:
 		return 1
 	if at_m > far - 0.5:
 		return -1
-	return _last_way
+	return way
 
 
 func _go(way: int, p) -> void:
 	going = way
+	halt = 0.0
 	if way != 0:
 		_last_way = way
 	var at: Vector3 = (p as Node3D).global_position if p is Node3D else global_position
@@ -496,10 +653,9 @@ func _echo(key: String, at: Vector3, db: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
-	var was := [baskets[0].global_position, baskets[1].global_position]
 	_drive(dt)
 	for k in 2:
-		_carry(k, was[k], _basket_at(k), dt)
+		_carry(k, _basket_xf(k), dt)
 	_landed()
 	_laundry(dt)
 	_below(dt)
@@ -508,23 +664,59 @@ func _physics_process(dt: float) -> void:
 
 
 func _drive(dt: float) -> void:
+	if halt > 0.0:
+		halt -= dt
+		if halt <= 0.0:
+			going = -1 if at_m > far * 0.5 else 1
+			_last_way = going
+			for w in _wheels:
+				_echo("creak", w.global_position, -2.0)
 	var left := (far - at_m) if going > 0 else at_m
-	var want := going * minf(SPEED, 0.5 + sqrt(2.0 * 1.3 * maxf(left, 0.0)))
+	var want := 0.0 if halt > 0.0 else going * minf(SPEED, 0.5 + sqrt(2.0 * 1.3 * maxf(left, 0.0)))
 	var held := speed
 	speed = move_toward(speed, want, (GAIN if speed * want >= 0.0 and absf(want) > absf(speed) else 3.2) * dt)
 	at_m += speed * dt
-	if going != 0 and (at_m >= far if going > 0 else at_m <= 0.0) or at_m < 0.0 or at_m > far:
+	if halt <= 0.0 and going != 0 and (at_m >= far if going > 0 else at_m <= 0.0) or at_m < 0.0 or at_m > far:
 		at_m = clampf(at_m, 0.0, far)
 		speed = 0.0
-		going = 0
+		if Plant.on("lift_once"):
+			going = 0
+		elif going != 0:
+			halt = HALT
 		for w in _wheels:
 			Sfx.play3d("hit_metal_heavy", w.global_position, 0.0, 0.05, 0.7)
 	for k in 2:
-		_swing_v[k] += (speed - held) * -0.05 + (-3.5 * _swing[k] - 0.5 * _swing_v[k]) * dt + sin(_clock * 1.7 + k * 2.0) * 0.0006 * absf(speed)
-		_swing[k] = clampf(_swing[k] + _swing_v[k] * dt, -0.09, 0.09)
-		_sways[k].rotation = Vector3(_swing[k] * (1.0 if k == 0 else -1.0), 0, sin(_clock * 1.1 + k) * 0.012)
+		_hang_loose(k, (speed - held) * (1.0 if k == 0 else -1.0), absf(speed) * dt, dt)
 	for w in _wheels:
 		w.rotate_y((1.0 if w == _wheels[0] else 1.0) * speed * dt / R)
+
+
+## A basket is a pendulum under its clamp: what speeds up or brakes leaves it behind, every mast's rollers give it a knock,
+## the wind pushes, and whoever stands at one end tips it. -Z is down the line; `faster` m/s gained that way in this tick.
+func _hang_loose(k: int, faster: float, moved: float, dt: float) -> void:
+	var tip := Vector3.ZERO
+	for p: PlayerRig in riders:
+		if riders[p] == baskets[k]:
+			tip += (baskets[k].global_transform.affine_inverse() * p.global_position).limit_length(1.5)
+	if _tub_on(k) != null:
+		tip.x += _outer(k)
+	for i in range(1, _knots.size() - 1):
+		var s := at_m if k == 0 else far - at_m
+		if absf(s - _knots[i].x) <= moved * 0.5:
+			_swing_v[k] += 0.16 * signf(_swing_v[k] + 0.001)
+			_roll_v[k] += 0.10 * (1.0 if i % 2 == 0 else -1.0)
+	var fast := absf(speed) / SPEED
+	_swing_v[k] -= faster / HANG * cos(_swing[k])
+	_swing_v[k] += (-9.8 / HANG * sin(_swing[k] - tip.z * 0.05) - 0.16 * _swing_v[k] + sin(_clock * 1.8 + k * 2.0) * 0.07 * fast) * dt
+	_roll_v[k] += (-9.8 / HANG * sin(_roll[k] + tip.x * 0.05) - 0.35 * _roll_v[k] + sin(_clock * 1.3 + k) * 0.05 * (0.4 + fast)) * dt
+	_swing[k] += _swing_v[k] * dt
+	_roll[k] += _roll_v[k] * dt
+	if absf(_swing[k]) > SWING:
+		_swing[k] = signf(_swing[k]) * SWING
+		_swing_v[k] = 0.0
+	if absf(_roll[k]) > ROLL:
+		_roll[k] = signf(_roll[k]) * ROLL
+		_roll_v[k] = 0.0
 
 
 func _inside(b: Node3D, at: Vector3, spare := 0.0) -> bool:
@@ -532,9 +724,9 @@ func _inside(b: Node3D, at: Vector3, spare := 0.0) -> bool:
 	return absf(l.x) < FLOOR.x * 0.5 + spare and absf(l.z) < FLOOR.y * 0.5 + spare and l.y > -0.25 and l.y < 2.3
 
 
-func _carry(k: int, was: Vector3, to: Vector3, dt: float) -> void:
+func _carry(k: int, to: Transform3D, dt: float) -> void:
 	var b := baskets[k]
-	var by := to - was
+	var by := to * b.global_transform.affine_inverse()          # how this tick moves whatever is in it
 	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
 		var on: bool = p.seat == null and p.inside == null and _inside(b, p.global_position)
 		if on and not riders.has(p):
@@ -543,21 +735,35 @@ func _carry(k: int, was: Vector3, to: Vector3, dt: float) -> void:
 				p.set_meta("lift_floors", p.platform_floor_layers)
 			p.platform_floor_layers = 0          # carried here, not by the physics as well
 			_swing_v[k] += 0.12
-			Sfx.play3d("creak", to, -8.0, 0.1, 1.2)
+			Sfx.play3d("creak", to.origin, -8.0, 0.1, 1.2)
 		elif not on and riders.get(p) == b:
 			riders.erase(p)
+			_feet.erase(p)
 			_swing_v[k] -= 0.15
 			_off[p] = [p.global_position.y, 0.0]
 			if p.seat == null:
-				p.nudge(by / dt * 0.8)
+				p.nudge((by * p.global_position - p.global_position) / dt * 0.8)
 		if riders.get(p) == b:
-			p.global_position += by
-	_goods(b, by, dt)
-	b.global_position = to
+			# standing still, the feet stay where they are on the floor, however it tilts
+			var at := b.global_transform.affine_inverse() * p.global_position
+			var stood: Vector3 = _feet.get(p, Vector3.INF)
+			if stood.distance_to(at) < 0.05 and p._plan_vel.length() < 0.05 and p.velocity.y < 0.5 and not Plant.on("feet_slip"):
+				at = stood
+			_feet[p] = at
+			p.global_position = to * at
+			# the head goes a little with the floor
+			var lean := b.global_basis.x * b.rotation.x + b.global_basis.z * b.rotation.z
+			p.cam_roll = lerpf(p.cam_roll, lean.dot(Basis(Vector3.UP, p.yaw).z) * 0.5, 0.5)
+	_goods(b, by, to, dt)
+	if Plant.on("lift_level"):           # as it was: only the picture swings, the floor stays level
+		_sways[k].transform = Transform3D(_face.inverse() * to.basis, Vector3.UP * HANG)
+		to = Transform3D(_face, _basket_at(k))
+	b.global_transform = to
+	_carry_tubs(k, dt)
 
 
 ## What lies in a basket stays where it lies in it until somebody takes it.
-func _goods(b: Node3D, by: Vector3, dt: float) -> void:
+func _goods(b: Node3D, by: Transform3D, to: Transform3D, dt: float) -> void:
 	for it: Carryable in get_tree().get_nodes_in_group("carryable"):
 		if it.global_position.distance_squared_to(b.global_position) > 16.0:
 			continue
@@ -565,26 +771,42 @@ func _goods(b: Node3D, by: Vector3, dt: float) -> void:
 			if _loads[it][0] != b:
 				continue
 			if not it.holders.is_empty() or not it.freeze or it.stowed_in != null:
+				var from: Vector3 = b.global_transform * (_loads[it][1] as Vector3)
 				_loads.erase(it)
 				_still.erase(it)
+				_come_down(b, from)
 			else:
-				it.global_position += by
+				it.global_transform = to * (b.global_transform.affine_inverse() * it.global_transform).orthonormalized()
 				if it is NareshChest:
-					_aside(b, it, by, dt)
+					_aside(to, it, dt)
+				elif it is Snowball:
+					it._life = Snowball.MELT_S      # out in the cold it keeps
 			continue
 		if not it.holders.is_empty() or it.freeze or it.stowed_in != null or not _inside(b, it.global_position, -0.05):
 			_still.erase(it)
 			continue
-		it.global_position += by
+		if it is Snowball and it._thrown:
+			continue
+		it.global_transform = by * it.global_transform
 		_still[it] = float(_still.get(it, 0.0)) + dt
-		if _still[it] > 0.35 and (it.get_contact_count() > 0 or it.sleeping or _still[it] > 1.5):
+		# a snowball sticks where it touches down; anything else gets a moment to settle
+		var down: bool = it.get_contact_count() > 0 or it.sleeping
+		if (_still[it] > 0.35 and (down or _still[it] > 1.5)) or (it is Snowball and down and _still[it] > 0.05 and not Plant.on("ball_rolls_off")):
 			it.freeze = true
-			_loads[it] = [b, 0]
+			_loads[it] = [b, b.global_transform.affine_inverse() * it.global_position]
+
+
+## Something was taken out of a heap: what lay on it comes down.
+func _come_down(b: Node3D, from: Vector3) -> void:
+	for it: Carryable in _loads.keys():
+		if _loads[it][0] == b and it is Snowball and it.global_position.y > from.y + 0.03 and it.global_position.distance_to(from) < 0.6:
+			_loads.erase(it)
+			_still.erase(it)
+			it.freeze = false
 
 
 ## The chest in the middle left no way past it: it slides along the floor to the side, lengthwise.
-func _aside(b: Node3D, it: Node3D, by: Vector3, dt: float) -> void:
-	var frame := Transform3D(b.global_basis, b.global_position + by)
+func _aside(frame: Transform3D, it: Node3D, dt: float) -> void:
 	var l := frame.affine_inverse() * it.global_transform
 	if absf(l.origin.x + 0.55) < 0.005:
 		return
@@ -662,6 +884,7 @@ func snowball_hit(at: Vector3) -> void:
 
 const UP_THERE := ["Is that... washing?", "Trousers! There are trousers in the sky!", "Whoa! Look up!", "That old thing still runs?!"]
 const PERSON := ["There's somebody up there!", "Hey! Are you out of your mind?!", "Hold on tight up there!", "Is that thing safe?!"]
+const TUB := ["A bathtub. Flying. Right.", "Is that a BATHTUB up there?!", "Somebody's bath just went over us!"]
 const LATER := ["I saw a pair of trousers fly today.", "My wife won't believe me. Flying trousers.", "You didn't lose any trousers, did you?"]
 
 
@@ -689,7 +912,8 @@ func _below(dt: float) -> void:
 				startled += 1
 				var full: bool = t in riders.values()
 				c.honk()
-				CarBubble.say(c, (PERSON if full else UP_THERE)[startled % 4], 4.0)
+				var said: Array = TUB if t in baskets and _tub_on(baskets.find(t)) != null else (PERSON if full else UP_THERE)
+				CarBubble.say(c, said[startled % said.size()], 4.0)
 				break
 	if _said_van:
 		return
@@ -711,7 +935,7 @@ func _look() -> void:
 	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
 		if p.current_target == chest or p.held == chest:
 			_found = true
-			p.think("An N on the lid. Shut, and no keyhole. Maybe I should check abandoned places on the way to Naresh.", 8.0)
+			p.think("Locked. No keyhole. Maybe someone can open it.", 5.0)
 			Sfx.play3d("hit_wood_heavy", chest.global_position, -6.0, 0.05, 0.7)
 
 

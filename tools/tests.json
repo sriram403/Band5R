@@ -8,6 +8,7 @@
   "m1_jackplace": "traffic_yard",
   "l13_sledge": "sledge",
   "m1_lift": "world",
+  "r2_lift": "world",
   "m1_jump": "world",
   "l14_talk": "traffic_yard",
   "l16_mirrors": "traffic_yard",
@@ -153,7 +154,11 @@
   "l15_indicator",
   "opening_full",
   "m1_lift:M1L=CHEST",
-  "m1_lift:M1L=OFF"
+  "m1_lift:M1L=OFF",
+  "r2_lift:R2L=RIDE",
+  "r2_lift:R2L=BALLS",
+  "r2_lift:R2L=VAN",
+  "r2_lift:R2L=TUB"
  ],
  "retired": {
   "opening": "the opening before List 13; opening_full plays today's",

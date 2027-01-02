@@ -249,6 +249,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_t = 0.2
 	for s: Sledge in [tub, sledge]:
+		if s.has_meta("on_lift"):        # CableLift has it
+			continue
 		if s.freeze:                     # the world is still going up: it fell through the heap before that was solid
 			var h := s.home.origin
 			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(h + Vector3.UP * 2.0, h + Vector3.DOWN, 1))

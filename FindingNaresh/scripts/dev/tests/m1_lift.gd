@@ -30,7 +30,7 @@ func _ride(pt, most: float, until := Callable()) -> float:
 				least["road"] = minf(least.get("road", 99.0), up)
 			elif l.at_m > 16.0 and l.at_m < l.far - 16.0:
 				least["land"] = minf(least.get("land", 99.0), up)
-		if (l.going == 0 and absf(l.speed) < 0.01) or (until.is_valid() and until.call()):
+		if ((l.going == 0 or l.halt > 0.0) and absf(l.speed) < 0.01) or (until.is_valid() and until.call()):
 			break
 	return t
 
@@ -71,7 +71,7 @@ func _down_with_chest(pt, p: PlayerRig, q: PlayerRig, top: Node3D, draw: bool) -
 	await pt.place_player(p, l.chest.global_position + chest_side * 1.5, 0.0)
 	await pt.look_at_point(p, l.chest.global_position + Vector3.UP * 0.3)
 	await pt.wait(0.3)
-	pt.check("abandoned places" in p.thought, "looking at the chest: \"%s\" (prompt: %s)" % [p.thought, p.prompt_text])
+	pt.check("No keyhole" in p.thought and not "Naresh" in p.thought, "looking at the chest: \"%s\" (prompt: %s)" % [p.thought, p.prompt_text])
 	if draw:
 		await pt.shot("m1l_chest")
 		await pt.obs_shot("m1l_hut", top.global_transform * Vector3(9, 3.5, -7), top.global_position + Vector3.UP * 1.5)
@@ -125,7 +125,10 @@ func _back_and_off(pt, p: PlayerRig, q: PlayerRig, draw: bool) -> void:
 	pt.check(l.going == -1, "the lever sends P2 up again")
 	await pt.wait(6.0)
 	await pt.tap(KEY_E)
-	pt.check(l.going == 1, "pulled again it brings P2 back")
+	pt.check(l.going == 0, "pulled on the way it stops it")
+	await pt.wait(3.0)
+	await pt.tap(KEY_E)
+	pt.check(l.going == 1, "pulled once more it brings P2 back")
 	await _ride(pt, 30.0)
 	pt.check(l.at_m >= l.far, "and it stands at the foot")
 	# P1 walks in beside P2, pulls the cord, and steps off halfway: out at the back, on their own legs

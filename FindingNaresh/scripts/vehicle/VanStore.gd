@@ -88,6 +88,7 @@ static func build_rack(van: Camper) -> void:
 	for k in RACK.size():
 		_rack_place(van, g, k)
 	Build.join(g)
+	load("res://scripts/vehicle/StoreOutline.gd").add_chest(van)
 
 
 static func _rack_place(van: Camper, g: Node3D, k: int) -> void:
