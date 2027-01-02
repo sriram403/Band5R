@@ -6,6 +6,7 @@ extends RefCounted
 ##   DRIVE   the van really drives it: one jam on the way, then none; how long the road is clear, in driving time
 ##   REPEAT  the jam after the station may come again on a later drive
 ##   TWO     a friend at each of two jams: neither waits for ever
+##   CLIMB   no side road for 1.9 km between "works" and P2's house: still somebody comes past on the climb
 ##   FAST    the fast car that comes while the driver looks away drives at its own pace again afterwards
 
 const ROW := ["birch", "hill", "orchard", "ditch", "gate"]
@@ -25,7 +26,7 @@ func run(t: PlayTest) -> void:
 	st = pt.boot.story
 	lane = (tr.turnings["home"] as Turning).road
 	var only := OS.get_environment("R3_ONLY")
-	for part: String in ["PICK", "SAVE", "DRIVE", "REPEAT", "TWO", "FAST"]:
+	for part: String in ["PICK", "SAVE", "DRIVE", "REPEAT", "TWO", "CLIMB", "FAST"]:
 		if only == "" or only == part:
 			pt.log_line("--- " + part)
 			await call("_" + part.to_lower())
@@ -38,11 +39,11 @@ func _i(key: String) -> int:
 	return (tr.turnings[key] as Turning).i
 
 
-func _van(i: int, speed := 0.0) -> void:
+func _van(i: int, speed := 0.0, side := 2.4) -> void:
 	var c := pt.camper()
 	var f := lane.forward(i)
 	c.freeze = false
-	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * 2.4 + Vector3.UP * 0.8)
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * side + Vector3.UP * 0.8)
 	c.linear_velocity = f * speed
 	c.angular_velocity = Vector3.ZERO
 	c.set_parking_brake(speed == 0.0)
@@ -120,11 +121,13 @@ func _pick() -> void:
 			pt.check(j.optional == (last in KnotEvents.MAY), "the way to the windmill: %s %s" % [last, "may be driven round" if j.optional else "has to be solved"])
 		_van(_i(last) - 30)
 		await pt.wait(1.5)
+		await pt.shot("r3_%d_jam_%s" % [n + 1, last])
 		await _solved(last)
 		pt.check(_up().is_empty(), "solved: none on the rest of the way (%s)" % [_up()])
 		if last != "gate":
-			_van(_i(ROW[ROW.find(last) + 1]) - 60)
+			_van(_i(ROW[ROW.find(last) + 1]) - 30)
 			await pt.wait(1.5)
+			await pt.shot("r3_%d_free_%s" % [n + 1, ROW[ROW.find(last) + 1]])
 			pt.check(_up().is_empty(), "nor in front of the next side road (%s)" % [_up()])
 		_van(_i("mill") - 4)
 		await pt.wait(5.0)               # long enough to get the next one's cars ready
@@ -273,6 +276,25 @@ func _two() -> void:
 	pt.check(a.on, "P1's still waits for him: it has to be solved")
 
 
+func _climb() -> void:
+	await _both_in()
+	tr.flow = true
+	for e in tr.entries:
+		(e["car"] as TrafficCar).set_active(true)
+	for i: int in ([700, 1100, 1300] if OS.get_environment("R3_AT") == "" else [int(OS.get_environment("R3_AT"))]):
+		_van(i)
+		await pt.wait(8.0)
+		var past := {}
+		for k in 90:
+			await pt.wait(0.5)
+			for e in tr.entries:
+				var o: TrafficCar = e["car"]
+				if o.active and o.visible and o.speed > 3.0 and o._pos.distance_to(pt.camper().global_position) < 60.0:
+					past[o.name] = true
+		pt.log_line("CLIMB sample %d, %d m from works, %d m from P2's: %d cars past in 45 s" % [i, (i - _i("works")) * 2, (_i("p2") - i) * 2, past.size()])
+		pt.check(past.size() >= 2, "sample %d: the road is not empty there (%d cars)" % [i, past.size()])
+
+
 func _fast() -> void:
 	await _both_in()
 	var c := pt.camper()
@@ -300,20 +322,23 @@ func _fast() -> void:
 		var fast := car.cruise
 		var own := _own_pace(car)
 		pt.log_line("%s: %.1f m/s, its own pace %.1f" % [car.name, fast, own])
-		_van(int(i))
-		var near := INF
-		var slowed_near := false
+		_van(int(i), 0.0, 8.0)                # beside the road: it only has to come by
+		c.freeze = true
+		var before := true
+		var m := -999.0
 		var s := 0.0
-		while s < 35.0:
+		while s < 85.0 and m < 150.0 and car.active and car.spur == TrafficCar.Spur.NONE:
 			await pt.wait(0.5)
 			s += 0.5
-			var m := car._pos.distance_to(c.global_position)
-			if m < near:
-				near = m
-				slowed_near = slowed_near or car.cruise < fast - 0.01 and car.nails == null and car.scold == null and near > 30.0
-		pt.log_line("it came as near as %.0f m; then it wants %.1f m/s" % [near, car.cruise])
-		pt.check(not slowed_near, "still fast until it has come by")
-		pt.check(absf(car.cruise - _own_pace(car)) < 0.6, "half a minute later it drives at its own pace again (%.1f, own %.1f)" % [car.cruise, _own_pace(car)])
+			m = (car.progress - float(lane.nearest(c.global_position.x, c.global_position.z)["index"])) * float(car.direction) * Route.SAMPLE_SPACING
+			before = before and (m > 0.0 or absf(car.cruise - fast) < 0.01)
+			if fmod(s, 10.0) < 0.1:
+				pt.log_line("%2.0f s: %.0f m past the van, %.1f m/s, wants %.1f" % [s, m, car.speed, car.cruise])
+		c.freeze = false
+		await pt.wait(1.0)
+		pt.check(m >= 150.0, "it came by and is %.0f m on after %.0f s" % [m, s])
+		pt.check(before, "still at %.1f m/s until it had come by" % fast)
+		pt.check(absf(car.cruise - _own_pace(car)) < 0.6, "past the van it drives at its own pace again (%.1f, own %.1f)" % [car.cruise, _own_pace(car)])
 
 
 func _own_pace(c: TrafficCar) -> float:

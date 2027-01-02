@@ -95,6 +95,8 @@ func run(t: PlayTest) -> void:
 	pt.check(ev.now == ev.standing_at("fields"), "the one nearest is the one they deal with")
 	await _solved("fields")
 	pt.check(st.flags.has("knot_fields") and ev.standing_at("fields") == null, "solved: remembered, and it doesn't come back")
+	await pt.wait(3.0)                    # it looks once a second
+	pt.check(_names().all(func(k: String) -> bool: return not k in KnotEvents.STRETCH), "none between P2's house and the windmill before the two have met (%s)" % [_names()])
 	st.opening_mode = false
 	st.index = st.index_of("to_windmill")
 	await pt.wait(6.0)

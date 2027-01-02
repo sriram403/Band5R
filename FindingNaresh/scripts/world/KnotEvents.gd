@@ -222,7 +222,7 @@ func _physics_process(delta: float) -> void:
 	if now != null:
 		_people(0.25)
 		_voices(0.25)
-		_by_themselves()
+	_by_themselves()
 	_rest -= 0.25
 	if on:
 		_next(0.25)
@@ -384,8 +384,7 @@ func _close(key: String) -> bool:
 func _stretch(van: Camper, story: Story) -> void:
 	if standing.any(func(j: KnotPuzzle) -> bool: return j.turning.key in STRETCH):
 		return
-	var first := _must(SECOND, story) or _must(GATE, story)      # the way to the windmill: as soon as P1 is on his way to P2
-	if not first and story.opening_mode:
+	if story.opening_mode and not Plant.on("jam_early"):      # none of them before the two have met
 		return
 	var last := _last(story)
 	var state := _is()
@@ -492,13 +491,13 @@ func _over(j: KnotPuzzle) -> void:
 	_rest = REST
 	_again[j.turning.key] = _clock + AGAIN
 	_done_with(j)
-	for at: String in [FIRST, "west_end"]:    # the dice for the next time past
-		if at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
-			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
 	if story != null:
 		story.flags["knot_seen"] = true       # they know how it is done
 		if not j.optional:
 			story.flags["knot_" + j.turning.key] = true
+	for at: String in [FIRST, "west_end"]:    # the dice for the next time past, after it counts as solved
+		if at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
+			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
 	for p in _players():
 		if p.seat == null and j.moved > 0 and p.global_position.distance_to(j.spot(0.0, 0.0)) < 60.0:
 			p.think("The road's free. Back to the van.", 4.0, "", func() -> bool: return p.seat == null)
@@ -648,7 +647,7 @@ func _voices(dt: float) -> void:
 		now.call_out(String((_st.calls.pop_front() as Array)[1]))
 
 
-# --- an optional one nobody helps with
+# --- an optional one nobody helps with, wherever the other player is
 
 func _by_themselves() -> void:
 	if _task >= 0:
@@ -656,27 +655,31 @@ func _by_themselves() -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		if _task_of == now and now.quiet() and now.idle >= HELPLESS:      # nobody has done anything meanwhile
-			_st.plan = _found
-	if not now.optional:
+		if _of.has(_task_of) and _task_of.on and _task_of.quiet() and _task_of.idle >= HELPLESS:      # nobody has done anything meanwhile
+			_of[_task_of].plan = _found
+	for j in standing:
+		if j.optional and j.on and _task < 0:
+			_left_alone(j, _of[j])
+
+
+func _left_alone(j: KnotPuzzle, st: Stand) -> void:
+	if j.idle < HELPLESS:
+		st.plan.clear()
 		return
-	if now.idle < HELPLESS:
-		_st.plan.clear()
+	if not st.visited or not j.quiet():
 		return
-	if not _st.visited or not now.quiet():
-		return
-	if _st.plan.is_empty():
-		_solver = now.solver()
-		_task_of = now
+	if st.plan.is_empty():
+		_solver = j.solver()
+		_task_of = j
 		_found = []
-		var s := now.stand()
+		var s := j.stand()
 		var me := _solver
 		var out := _found
 		_task = WorkerThreadPool.add_task(func() -> void: out.assign(me.plan(s[0], s[1], s[2])))
 		return
-	var step: Array = _st.plan.pop_front()
-	if not now.by_himself(int(step[0]), int(step[1])):
-		_st.plan.clear()                  # it stands differently by now: think again
+	var step: Array = st.plan.pop_front()
+	if not j.by_himself(int(step[0]), int(step[1])):
+		st.plan.clear()                  # it stands differently by now: think again
 
 
 func _exit_tree() -> void:

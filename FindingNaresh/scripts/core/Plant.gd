@@ -6,6 +6,8 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   jam_early      a jam between P2's house and the windmill may stand before the two have met (r5_whole)
+##   rush_stays     the fast car that comes while the driver looks away keeps that speed for good (r3_rhythm FAST)
 ##   past_scolds    a driver who told the van to go past complains when it does (r2_words PAST)
 ##   van_unseen     a driver in a jam does not notice the van behind him (r2_words GATE)
 ##   card_all       the wave card draws every sign, whether it works or not (r2_words CARD)
