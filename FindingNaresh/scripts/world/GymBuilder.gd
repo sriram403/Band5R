@@ -16,7 +16,7 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_ladder", "wheel"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_ballrope", "toy_ladder", "wheel"]
 const WORKSHOP_SITE := Vector3(-40, 0, 0)
 const CRANE_SITE := Vector3(-40, 0, 0)
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
@@ -105,6 +105,11 @@ func build() -> Node3D:
 		_world_edge()
 		_gym_spawns()
 		preload("res://scripts/world/toys/Tow.gd").gym_setup(self)
+		return world
+	if gym == "toy_ballrope":
+		_world_edge()
+		_gym_spawns()
+		preload("res://scripts/world/toys/BallRope.gd").gym_setup(self)
 		return world
 	_grid()
 	_slope_signs()
