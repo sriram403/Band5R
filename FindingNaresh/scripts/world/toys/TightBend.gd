@@ -81,6 +81,7 @@ var scratches := 0
 var shoved := 0.0                 ## m the tail was pushed by hand (tests)
 var last_words := ""
 var _push := {}                   ## who shoves the tail this tick -> side
+var _hauled := 0.0                ## s since hands last moved the tail, counting down
 var _blocked_t := 0.0
 var _chat_t := 8.0
 var _after := 0.0
@@ -162,7 +163,13 @@ static func gym(b: GymBuilder) -> Node3D:
 	b.world.add_child(b._environment())
 	b.world.add_child(b._sun())
 	b.world.add_child(Landscape.build_terrain())
-	b.world.add_child(Landscape.build_road(b.route, 0.0))
+	var field := ToonMat.make(Color(0.74, 0.75, 0.77), 0.0)          # all of it under snow
+	for tile: MeshInstance3D in b.world.get_node("Terrain/TerrainMesh").get_children():
+		tile.material_override = field
+	var road := Landscape.build_road(b.route, 0.0)
+	for side: Node in road.find_children("Shoulder*", "MeshInstance3D", true, false):
+		(side as MeshInstance3D).material_override = ToonMat.make(Color(0.66, 0.67, 0.70), 0.0)
+	b.world.add_child(road)
 	b.world.add_child(Landscape.build_river())
 	b._world_edge()
 	var brow := SnowballBrow.new()        # the flakes that fly
@@ -464,7 +471,10 @@ func _creep(dt: float) -> void:
 		_say("Where did you go? I'm not driving blind!", 3.0)
 		return
 	var m := minf(PACE * dt, left_m)
+	_hauled = maxf(0.0, _hauled - dt)
 	if not _step(m):
+		if _hauled > 0.0 and order > 0 and _with != "cab" and against != null:
+			return                    # they are still pushing: he keeps the strain on and follows
 		_stuck_now()
 		return
 	_blocked_t = 0.0
@@ -614,6 +624,16 @@ func _shove(dt: float) -> void:
 		against = before
 		return
 	shoved += absf(m)
+	# hard: told on and hung up by the tail, he comes along for as long as hands are on it
+	if level == 2 and not Plant.on("bend_no_haul"):
+		_hauled = 0.4
+		left_m = maxf(left_m, 0.5) if order > 0 else left_m
+		if order == 0 and _stuck_way > 0 and before != null and is_instance_valid(before) and not before is PlayerRig and _with != "cab":
+			order = 1
+			left_m = has["sign"]
+			_told = 1.0
+			_yes = true
+			_say("Keep pushing! She's coming!" if many > 1 else "Yes! More! Get your mate!", 2.5)
 	if int(shoved * 4.0) != int((shoved - absf(m)) * 4.0):
 		Sfx.play3d("groan" if many > 1 else "creak", tail.global_position, -6.0)
 	_put()
@@ -887,18 +907,49 @@ func _hit_sign(plate: StaticBody3D, d: Vector3) -> void:
 	took("sign", "That sign was bent before.")
 
 
+## A piece of cliff with flat broken faces, so that nobody takes it for a heap of snow to dig; snow lies on its top only.
+func _crag(to: Node3D, where: Vector3, r: float, h: float, rock: Material, snow: Material) -> void:
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = int(r * 100.0)
+	const SIDES := 9
+	var rings := []
+	for row: Array in [[0.0, 1.0], [0.34, 0.97], [0.68, 0.84], [0.93, 0.52], [1.0, 0.0]]:
+		var ring := []
+		for k in SIDES:
+			var a := TAU * (k + rnd.randf_range(-0.22, 0.22)) / SIDES
+			var out := r * float(row[1]) * rnd.randf_range(0.88, 1.0)
+			ring.append(Vector3(sin(a) * out, h * (float(row[0]) + (rnd.randf_range(-0.05, 0.05) if row[1] != 0.0 and row[0] != 0.0 else 0.0)), cos(a) * out))
+		rings.append(ring)
+	for white: bool in [false, true]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(-1)
+		for j in rings.size() - 1:
+			for k in SIDES:
+				if (j == 3 or (j == 2 and k % 3 == 0)) != white:
+					continue
+				var n := (k + 1) % SIDES
+				for v: Vector3 in [rings[j][k], rings[j + 1][k], rings[j + 1][n], rings[j][k], rings[j + 1][n], rings[j][n]]:
+					st.add_vertex(v)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = snow if white else rock
+		mi.position = where
+		to.add_child(mi)
+
+
 func _scenery() -> void:
 	var snow := ToonMat.make(SNOW)
-	var rock := ToonMat.make(Color(0.24, 0.24, 0.26))
+	var rock := ToonMat.make(Color(0.36, 0.36, 0.39), 0.0)
 	var ink := ToonMat.make(INK)
 	# the rock the road goes round: you can't see over or through it
 	var core := StaticBody3D.new()
 	core.name = "Rock"
 	add_child(core)
 	core.global_position = world(Vector2(-0.6, 0))
-	for r: Array in [[Vector3(0, 1.2, 0), float(has["rock"]), Vector3(1, 2.3 / float(has["rock"]), 1)], [Vector3(-2.6, 0.9, 0.5), 1.8, Vector3(1.1, 1.15, 1)], [Vector3(-5.4, 0.7, 0.6), 1.6, Vector3(1.3, 1.2, 1)], [Vector3(0.3, 2.9, -0.2), 1.2, Vector3.ONE]]:
-		core.add_child(Build.sphere(r[1], rock, r[0], r[2]))
-		core.add_child(Build.sphere(float(r[1]) * 0.93, snow, (r[0] as Vector3) + Vector3(0, float(r[1]) * 0.22, 0), r[2]))
+	for r: Array in [[Vector3(0, 1.2, 0), float(has["rock"]), 3.9], [Vector3(-2.6, 0.9, 0.5), 1.8, 2.9], [Vector3(-5.4, 0.7, 0.6), 1.6, 2.3]]:
+		_crag(core, Vector3((r[0] as Vector3).x, -0.1, (r[0] as Vector3).z), r[1], r[2], rock, snow)
 		var cs := CollisionShape3D.new()
 		var s := CylinderShape3D.new()
 		s.radius = float(r[1]) * 0.97

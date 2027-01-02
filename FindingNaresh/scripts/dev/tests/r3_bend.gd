@@ -5,7 +5,7 @@ extends RefCounted
 ## only signs), ALL (hard, both sides cleared and the widest line, no hands).
 ## Planted faults: bend_ghost (he drives through things), bend_rigid (the trailer does not cut the corner),
 ## bend_anyway (told back he breaks what is before him), bend_spin (his wheels dig a heap away), bend_blind (he needs nobody
-## in front).
+## in front), bend_no_haul (hard: he doesn't come along while hands push his tail).
 
 var y
 var pt: PlayTest
@@ -13,6 +13,7 @@ var p: PlayerRig
 var q: PlayerRig
 var c: Camper
 var pushed_with := 0.0            ## m the tail went in one go, at most
+var came_with := 0.0              ## m he came along meanwhile, without another sign
 
 
 func run(test: PlayTest) -> void:
@@ -30,6 +31,12 @@ func run(test: PlayTest) -> void:
 	var part := OS.get_environment("PART")
 	for name: String in ([part] if part != "" else ["FIT", ["EASY", "TIGHT", "HARD"][level]]):
 		pt.log_line("---- " + name)
+		if name in ["EASY", "TIGHT", "HARD"] and pt.shots_dir != "":       # as it stands, seen by one before him and one behind
+			await pt.place_player(p, y.world(Vector2(15.5, -5.0), 0.1), 0.0)
+			await pt.place_player(q, y.world(Vector2(-14.0, 2.6), 0.1), 0.0)
+			await pt.look_at_point(p, y.cab.global_position + Vector3.UP * 1.2)
+			await pt.look_at_point(q, y.tail.global_position + Vector3.UP * 1.6)
+			await pt.shot("r3_bend_%s_view" % name.to_lower())
 		var t := pt.gms()
 		await call("_" + name.to_lower())
 		pt.log_line("%s took %.0f s of the game" % [name, (pt.gms() - t) / 1000.0])
@@ -161,8 +168,9 @@ func _clear_outside() -> void:
 func _push_car(who: PlayerRig) -> void:
 	var back: Vector3 = y.parked.to_global(Vector3(0, 0, 3.0))
 	back.y = 0.1
-	var there := await _walk_round(who, 170.0, 88.0, 8.6) if who.held == null else false
-	there = there and await _walk(who, y.parked.to_global(Vector3(-2.2, 0, 1.0)), "beside the parked car") and await _walk(who, back, "behind the parked car")
+	# on the outer side, by the rail: on hard the cab's nose stands against the car
+	var there := await _walk_round(who, 170.0, 105.0, 9.5) if who.held == null else false
+	there = there and await _walk(who, y.parked.to_global(Vector3(2.0, 0, -3.0)), "before the parked car") and await _walk(who, y.parked.to_global(Vector3(2.0, 0, 2.8)), "round its outer side") and await _walk(who, back, "behind the parked car")
 	if who.held == null:
 		pt.check(there, "one walks there, behind the parked car: %.1f m off" % who.global_position.distance_to(back))
 	if not there:
@@ -262,7 +270,7 @@ func _fit() -> void:
 			pt.log_line("%s, %.1f m out: %s" % [name, o, r])
 			if r.begins_with("ROUND"):
 				rounds[name].append(o)
-	var straight_on := _through(start, start[4], y.queue)
+	var straight_on := _through(start, start[4], [] + y.queue)
 	pt.check(not straight_on.begins_with("ROUND"), "doing nothing but 'on' does not do it: %s" % straight_on)
 	match int(y.level):
 		0:
@@ -561,6 +569,7 @@ func _shunt(hands: bool) -> void:
 			await _both_push()
 	if hands:
 		pt.check(pushes > 0 and y.shoved > 0.3, "it took hands on the tail: %d times, %.1f m" % [pushes, y.shoved])
+		pt.check(came_with > 2.0, "he comes along while they push, without another sign: %.1f m in one go" % came_with)
 		pt.check(y.state == 2, "round, %d signs, %d scratches, swept %s" % [y.signs, y.scratches, y.swept])
 		if y.state == 2:
 			await _leaves_well()
@@ -584,11 +593,36 @@ func _both_push() -> void:
 	if pt.shots_dir != "" and was < 0.1:
 		await pt.shot("r3_bend_both_push")
 	var words := "%s / %s" % [p.prompt_text, q.prompt_text]
+	var from: float = y.along
 	pt.key(KEY_E, true)
 	pt.pad_button(JOY_BUTTON_X, true)
-	await pt.wait(1.5)
-	pt.key(KEY_E, false)
+	# he comes along while they push: both step after the tail's end, to their left, until they lose it
+	var still := 0
+	for k in 60:
+		if y.state == 2 or still > 7:
+			break
+		var at: float = y.along
+		for who: PlayerRig in [p, q]:
+			var z := b - (0.9 if who == p else 2.1)
+			var l: Vector3 = y.tail.to_local(who.global_position)
+			await pt.look_at_point(who, y.tail.to_global(Vector3(-1.45, 1.3, z)))
+			var side := clampf((l.z - z) * 1.2, -1.0, 1.0) if absf(l.z - z) > 0.2 else 0.0
+			var close := 0.5 if l.x < -2.7 else 0.0
+			if who == p:
+				pt.key(KEY_A, side > 0.0)
+				pt.key(KEY_D, side < 0.0)
+				pt.key(KEY_W, close > 0.0)
+			else:
+				pt.pad_axis(JOY_AXIS_LEFT_X, -side)
+				pt.pad_axis(JOY_AXIS_LEFT_Y, -close)
+		await pt.physics_frames(6)
+		still = still + 1 if y.along - at < 0.01 else 0
+	for code: int in [KEY_E, KEY_A, KEY_D, KEY_W]:
+		pt.key(code, false)
 	pt.pad_button(JOY_BUTTON_X, false)
+	pt.pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	pt.pad_axis(JOY_AXIS_LEFT_Y, 0.0)
 	await pt.physics_frames(4)
 	pushed_with = maxf(pushed_with, y.shoved - was)
-	pt.log_line("pushed %.2f m ('%s')" % [y.shoved - was, words])
+	came_with = maxf(came_with, y.along - from)
+	pt.log_line("pushed %.2f m, he came along %.1f m, against %s ('%s' -> '%s' / '%s')" % [y.shoved - was, y.along - from, y.against.name if y.against != null else "nothing", words, p.prompt_text, q.prompt_text])
