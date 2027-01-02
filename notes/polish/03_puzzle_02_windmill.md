@@ -1,6 +1,45 @@
 # Final polish, part 2, puzzle 1: the windmill (first on the road; the file name has the old number)
 
-PAUSED Dec 23 by the user, no picks given. Bring it up when they reach the windmill.
+## Fresh proposal, 2027-01-02, after design/FUN.md. Waits for the user's pick; nothing built
+Everything here is Claude's suggestion. Replaces the December proposal below, which stays for its list of small faults.
+
+**What is wrong today against FUN.md:** one holds a button for 45 s and only watches, the other does the same butt four times.
+Once it is done nobody would do it again. The good part: the head-butt, the tall tower, the fall, the view from the top.
+
+### A. Take the windmill for a walk (the boldest, my pick)
+The storm has walked the windmill off its stones and into the meadow. Its cable no longer reaches the switch house.
+- **One at the lever:** the fan is the engine. More wind in it = the tower shakes, feet lift, longer steps. Too much = it runs away.
+- **The other at the legs:** a butt on a lifted foot swings it the way you face. So the windmill is steered, step by step, like
+  walking a heavy fridge across a kitchen. The lever player sees the lean, the leg player sees the feet: they have to shout.
+- **Any way that works counts:** walk it to its stones, walk it only as near as the cable reaches, pull the cable to it, pull a leg
+  with the van on the rope, or leave it and get the gate open by hand or by ramming.
+- **Silly:** it tramples the fence, puts a foot through a shed roof, steps over the van, chases a player. It can fall; it is
+  winched up by its own fan again, never the end.
+- **Ride it:** one can stand on the walkway at the top while the other walks it.
+- **Answers at once:** ground shakes, snow drops off the trees, birds leave, drivers stop and get out to look.
+  **Later:** deep footprints stay across the meadow, and a driver further on tells of a windmill that crossed the road.
+- **Is it real?** A tall stiff thing walks when it is rocked from side to side; heavy statues have been moved upright that way
+  with ropes. A windmill doing it by its own fan is a joke on that, not a fact.
+
+### B. The stuck leg (the December pick)
+One butts the opposite leg out on purpose, so the stuck foot lifts, the other butts it home. Smaller, a cleverer "aha", but once
+it is understood there is no reason to do it again.
+
+### C. Leave the puzzle, repair only the ten small faults (list below)
+
+### How it would go
+1. A as a toy on the Try list: bare meadow, tower, lever, four legs, the van, a fence to trample. Fun or out.
+2. Only then into the world, with the cable, the gate, the ladder, the view and the napin as they are today.
+3. First thing to prove, before any joke: does steering it by butts feel good, and can two people really get it to a place they
+   chose? If the toy does not do that, B.
+Also first: P2's shove failed in the last December run, cause unknown (below).
+
+### Questions for the user
+1. A walk it (my pick), B stuck leg, C only repairs.
+2. May it cross the road and stop the cars? A yes (my pick), B it stays in the meadow.
+3. When it falls on somebody: A they wake up beside it with a dent in the snow in their shape (my pick), B start again as today.
+
+## Older: paused Dec 23 by the user, no picks given
 
 Same way as puzzle 1 (02_puzzle_01_water_works.md): play, propose, wait for the
 picks and the time limit, build, test, video. Nothing in the game changed yet.
