@@ -16,7 +16,8 @@ extends LevelBuilder
 ##          real Ghat (springs, pots, milestone, fog, Problem), at the world's own coordinates; nothing else
 ##          (no other roads, puzzles, traffic or storm). The van parks at GHAT_GYM_VAN_I, the breakdown stretch.
 
-const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_ballrope", "toy_ladder", "wheel", "toy_light", "toy_bend", "toy_toll"]
+const GYMS := ["base", "tyre", "house", "traffic", "tagging", "binoculars", "stealth", "creature", "naresh", "photo", "storm", "ghat", "net", "crane", "workshop", "traffic_yard", "sledge", "toy_tow", "toy_ballrope", "toy_ladder", "wheel", "toy_light", "toy_bend", "toy_toll",
+		"toy_light_easy", "toy_light_hard", "toy_bend_easy", "toy_bend_hard", "toy_toll_easy", "toy_toll_hard"]    # without a word: medium (level())
 const WORKSHOP_SITE := Vector3(-40, 0, 0)
 const CRANE_SITE := Vector3(-40, 0, 0)
 const GHAT_GYM_VAN_I := 290        ## ghat road sample the van parks at (breakdowns measured at 291-319)
@@ -46,6 +47,11 @@ func _init(gym_name: String = "base") -> void:
 	gym = gym_name if gym_name in GYMS else "base"
 
 
+## 0 easy, 1 medium, 2 hard: which version of a toy this map is.
+func level() -> int:
+	return 0 if gym.ends_with("_easy") else 2 if gym.ends_with("_hard") else 1
+
+
 static func slope_height(x: float, z: float) -> float:
 	var h := 0.0
 	for s in SLOPES:
@@ -61,11 +67,11 @@ func build() -> Node3D:
 	Creature.funnels.clear()
 	if gym == "ghat":
 		return _ghat_gym()
-	if gym == "toy_light":
+	if gym.begins_with("toy_light"):
 		return preload("res://scripts/world/toys/TrafficLight.gd").gym(self)
-	if gym == "toy_bend":
+	if gym.begins_with("toy_bend"):
 		return preload("res://scripts/world/toys/TightBend.gd").gym(self)
-	if gym == "toy_toll":
+	if gym.begins_with("toy_toll"):
 		return preload("res://scripts/world/toys/TollBooth.gd").gym(self)
 	if gym == "traffic_yard":
 		return _traffic_yard()
