@@ -30,6 +30,17 @@ Two lanes with a barrier each, a booth with nobody in it but a kettle still stea
 ## queue (copy t-red, branch r3-queue): world/NailStop.gd
 The user's own play today (join13/appdata/FindingNaresh/logs/godot2027-01-02T14.41.13.log, lines 150 to 530): after the flat the van stood in the road, and 12 cars stood from 43 m back to -48 m for the whole rest of that game, over ten minutes, FastCar4 waiting for the van all the time. Our test r2_nails was green with 8 of 8. Find which place and angle of the van gives this (the log has no van position: first make the line print the van's place along the road, distance from the middle, heading, and why each way past is refused), make the test red in that place, then fix it: also with P1 far away on the mountain, with the van left by a real drive into the nails and not placed by code, across the lane, at every 10 m from 20 to 70, both sides. If the road is truly shut, people get out, turn round or push within a minute: never for ever. Write nothing else new.
 
+## NOT STARTED: walk (the windmill). Only after the traffic is finished (the user, 2027-01-02: "let's finish the traffic thing first")
+To wire then: toys/WalkingWindmill.gd, map "toy_walk", test r3_walk, like the three above.
+The user, 2027-01-02: "A, we'll do that in gym env to see whether it works without world in the way of building and optimizing, let's focus only on the puzzle we are handling at a time, no distraction, everything related to the puzzle can be there", and: it may cross the road and stop the cars; when it falls on somebody they wake up beside it, their shape pressed into the snow.
+What it is: notes/polish/03_puzzle_02_windmill.md, top, A. Flat snow meadow, the windmill off its stones, its four stones, lever, cable and switch house with one lamp, a fence to trample, one piece of road with a few cars, the van. Nothing else: no shop, no story, no other puzzle.
+Order, each step working before the next:
+1. **The walk.** A stiff tower on four feet, rocked by the fan; a foot with no weight on it can be butted the way you face. Real footing: which feet carry follows from the lean, no fixed order, no fake counter. More wind = more lift and longer steps, too much = it runs. Try two or three ways to move it in numbers first and keep the one that steers well: can two people bring it to a spot they chose, 15 m away and round a corner, in 2 to 4 minutes?
+2. **The goals that work:** on its stones, or only so near that the cable reaches, or the cable pulled to it. Then the lamp is on. The van on a rope only if the game's own rope does it without trouble.
+3. **The falls and the silly ones:** fence, over the road (cars stop, drivers get out and look), over the van, onto a player (wakes beside it, shape in the snow), it stands itself up again. Ride on the walkway at the top.
+4. **Answers:** ground shakes, snow and dust, sounds; footprints stay.
+The lever must not be a button held for ever: whoever has it feels and hears the lean and plays with the wind all the time. One player alone must be able to go on too (TAB), slower.
+
 ## rhythm (copy m-wheel, branch r3-rhythm): world/Traffic.gd, JunctionJam.gd, KnotGate.gd and friends
 The user: "Players are getting really bored ... the same thing, the same traffic they see."
 1. Between P2's house and the windmill four knots stand within 1.1 km: ONE of them per drive stays a knot (another one than last time), the other junctions just work, with at least two clear minutes of driving after each. Before P2's house nothing changes.
