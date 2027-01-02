@@ -261,8 +261,9 @@ func _hard() -> void:
 	await pt.wait(3.5)
 	pt.check(y.socket_of[2] == 0 and y.dropped == 0, "held, it stays in: %s" % [y.socket_of])
 	await _press(p, _slot(2))
-	await pt.until(func() -> bool: return y.bars[0].a > 60.0, 4.0)
-	pt.check(y.bars[0].a > 60.0, "paid on the far right: the bar on the far left goes up")
+	await pt.wait(1.5)
+	# iced up (16:03: the motor alone no longer opens it, somebody has to lift as well)
+	pt.check(y.bars[0].a > 30.0 and y.bars[0].a < 37.0, "paid on the far right: the iced bar on the far left goes half up (%.0f)" % y.bars[0].a)
 	pt.pad_button(JOY_BUTTON_X, false)
 	await pt.until(func() -> bool: return y.dropped > 0, 5.0)
 	pt.check(y.dropped == 1 and y.socket_of[2] == -1, "let go, it drops out")
@@ -306,14 +307,34 @@ func _hard() -> void:
 		await _pay_middle()
 	await pt.until(func() -> bool: return y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0, 40.0)
 	pt.check(y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0 and y.power, "without tea both lanes run at once")
+	pt.check(y.first(0).round == 0 and y.first(0).z > 2.0, "on the left nobody got through on the motor alone")
+	# P2 out of the booth and under the iced bar, P1 into the van: shoulder and motor together
 	await pt.seat_p1_driver()
 	await pt.engine_on()
+	await _pad_walk(q, Vector3(0.0, 0, 7.9))
+	await _under_bar(q)
+	pt.check(y.bars[0].bearer == q, "P2 has the iced bar")
 	await _drive_to(5.0, 60.0)
 	await pt.until(func() -> bool: return y.treated > 0, 20.0)
+	pt.check(y.treated > 0, "the next driver pays for the van")
 	await pt.until(func() -> bool: return y.bars[0].a > 70.0, 5.0)
 	await pt.shot("r3_toll_hard_van")
-	await _drive_to(-9.0)
+	await _drive_to(-16.0)
 	pt.check(y.through == 1 and y.rammed == 0 and y.blown == 1, "the van is through (fuse gone %d times)" % y.blown)
+	pt.check(q.knocked_t <= 0.0, "P2 was not run over")
+
+
+## From the front of the booth round the post, under the bar of lane 0 when it is down, then close to its post.
+func _under_bar(who: PlayerRig) -> void:
+	await _to_front(who)
+	await _pad_walk(who, Vector3(0.6, 0, 0.6))
+	await _pad_walk(who, Vector3(0.6, 0, -1.4))
+	await _pad_walk(who, Vector3(-1.7, 0, -1.3), 0.2)
+	await pt.until(func() -> bool: return y.bars[0].a < 1.0, 15.0)
+	await pt.look_at_point(who, y.to_global(Vector3(-1.9, 1.0, -0.28)))
+	pt.log_line("P2 looks: '%s'" % who.prompt_text)
+	await pt.pad_tap(JOY_BUTTON_X)
+	await _pad_walk(who, Vector3(-1.6, 0, -0.8), 0.15)
 
 
 func _pay_middle() -> void:
@@ -333,18 +354,43 @@ func _pay_left() -> void:
 
 ## Hard: the van's own bar is too heavy for one.
 func _heavy() -> void:
-	await _to_front(q)
-	await _pad_walk(q, Vector3(0.6, 0, 0.6))
-	await _pad_walk(q, Vector3(0.6, 0, -1.4))
-	await _pad_walk(q, Vector3(-2.2, 0, -1.3))
-	await pt.look_at_point(q, y.to_global(Vector3(-2.2, 1.0, -0.28)))
-	await pt.pad_tap(JOY_BUTTON_X)
 	var was: TrafficCar = y.first(0)
-	await _pad_walk(q, Vector3(-1.6, 0, -0.8), 0.15)
+	await _under_bar(q)
 	await pt.wait(3.0)
 	pt.check(y.bars[0].bearer == q and y.bars[0].a > 30.0 and y.bars[0].a < 36.0, "one gets it half up (%.0f)" % y.bars[0].a)
 	pt.check(y.first(0) == was, "not enough for the one in front")
+	# P1 from the other side: two shoulders do it, no current needed. Both stay until the two before the van are out.
+	await _to_front(p)
+	await _walk(p, Vector3(-0.1, 0, 1.5))
+	await _walk(p, Vector3(-0.8, 0, 1.0), 0.2)
+	await _walk(p, Vector3(-1.5, 0, 0.55), 0.2)
+	await pt.look_at_point(p, y.bars[0].pivot.to_global(Vector3(-0.7, 0, 0)))
+	pt.check(p.prompt_text.contains("friend"), "P1 can help: '%s'" % p.prompt_text)
+	await pt.tap(KEY_E)
+	await pt.until(func() -> bool: return y.bars[0].a > 60.0, 3.0)
+	pt.check(y.bars[0].mate == p and y.bars[0].a > 60.0, "the two of them get it up (%.0f)" % y.bars[0].a)
 	await pt.shot("r3_toll_hard_heavy")
+	await pt.until(func() -> bool: return y.first(0) == null or y.first(0).z > 20.0, 25.0)
+	pt.check(y.first(0).z > 20.0 and y.coins == 0, "both before the van drive out, nobody paid")
+	# P1 lets go: too heavy for P2 alone again
+	await pt.tap(KEY_E)
+	await pt.wait(1.5)
+	pt.check(y.bars[0].mate == null and y.bars[0].a < 37.0, "P1 lets go, it sinks half down on P2 (%.0f)" % y.bars[0].a)
+	await pt.pad_tap(JOY_BUTTON_X)
+	await _pad_walk(q, Vector3(0.0, 0, -2.5))
+	# nobody left to lift while P1 drives: with a run-up through it
+	await pt.seat_p1_driver()
+	await pt.engine_on()
+	pt.key(KEY_W, true)
+	await pt.until(func() -> bool: return y.rammed > 0 or y.to_local(c.global_position).z < 2.0, 12.0)
+	await pt.until(func() -> bool: return y.to_local(c.global_position).z < -6.0, 4.0)
+	pt.key(KEY_W, false)
+	pt.key(KEY_S, true)
+	await pt.until(func() -> bool: return c.linear_velocity.length() < 0.25, 4.0)
+	pt.key(KEY_S, false)
+	pt.check(y.rammed == 1 and y.through == 1, "the van goes through the bar from where it stood")
+	await pt.until(func() -> bool: return y.through == 1 and y.bars[0].hang != null, 2.0)
+	pt.check(q.knocked_t <= 0.0, "P2 was not run over")
 
 
 ## Both pay at the same moment, the plugs still crossed: both bars go up, and neither driver may take it for his own coin.

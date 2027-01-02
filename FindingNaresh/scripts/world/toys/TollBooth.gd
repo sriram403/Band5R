@@ -7,11 +7,12 @@ extends Node3D
 ## Local space: cars come from +Z and go to -Z, lane 0 is left of the booth (its window), the others right (its blind wall).
 ## Easy: one lane, its machine knocked over, a crank. Medium: two lanes, their plugs crossed. Hard: three lanes, the plugs one
 ## on, one of them drops out unless somebody holds it, and one fuse for everything: it carries two things at a time, and the
-## kettle is one of them. There the van's own bar is the heavy one, and its crank has lost its handle.
+## kettle is one of them. There the van's own bar is the heavy one, iced up, and its crank
+## has lost its handle: the motor alone and one shoulder alone get it half up. Two shoulders do it, or one and the motor.
 const Man := preload("res://scripts/world/JamDriver.gd")
 ## What each level has. lanes: x of each lane's middle; right: where the snow bank begins; plugs: cable -> socket (-1 none);
 ## dead: the machine lies there, no cable left; loose: the cable whose plug drops out; fuse: things it carries at once, 0 any;
-## heavy: the lane whose bar one person gets only half up, without a crank; van: z where it waits.
+## heavy: the lane whose bar one person or the motor gets only half up, without a crank; van: z where it waits.
 ## queue: lane, z of the middle, kind, paint, mind
 const M := TrafficCar.Mind
 const LEVELS := [
@@ -37,7 +38,7 @@ const END := 112.0                            ## the tunnels: out of sight
 const BOOTH := Vector3(0, 0, 5.2)
 const COLOURS := ["white", "black", "striped"]   ## cable 0 and socket 0, 1 and 1, 2 and 2
 const DROPS := 2.2                            ## s the loose plug stays in by itself
-const HALF_UP := 34.0                         ## degrees: as far as one person gets the heavy bar
+const HALF_UP := 34.0                         ## degrees: as far as one person, or the motor, gets the heavy bar
 const SHOULDER := 2.05                        ## m, how high a bar is carried
 
 const SAYS := {
@@ -59,6 +60,8 @@ const SAYS := {
 	"bye easy": ["Hey! And who cranks for me now?", "Bye, red van! ... Hello? Anybody?"],
 	"dark": ["Now it's all dead!", "Who blew the fuse?", "Did somebody put the kettle on?"],
 	"low": ["I'm flat enough! Keep it there!", "Mind my aerial!"],
+	"iced": ["It's stuck halfway! Somebody lift!", "It's iced up. Give it a shove!", "So close! Push it!"],
+	"two": ["Look at those two! Heave!", "Hold it there! I'm coming!"],
 	"move": ["Mind out!", "You're in my way!"],
 	"jackpot": ["He won! He WON!", "That's my money coming out!"],
 	"knock": ["I've got no coins left. Try the machine.", "Can't you do something? You're out already."],
@@ -129,6 +132,7 @@ class Bar extends RefCounted:
 	var geared := false           ## the crank's ratchet lets it down slowly
 	var wheel: Node3D
 	var bearer: PlayerRig
+	var mate: PlayerRig           ## the second one under the heavy bar
 	var took := 0
 	var broken := false
 	var rests := false            ## on somebody's roof or head
@@ -356,7 +360,7 @@ func _booth() -> void:
 	for k in (0 if has["dead"] else lanes.size()):
 		var lever := Node3D.new()
 		lever.name = "Lever%d" % k
-		lever.position = Vector3(-0.72, 0.95, -0.68 + 0.38 * k - (0.08 if lanes.size() > 2 else 0.0))
+		lever.position = Vector3(-0.72, 0.95, -0.68 + 0.38 * k + (0.08 if lanes.size() > 2 else 0.0))
 		b.add_child(lever)
 		lever.add_child(Build.box(Vector3(0.2, 0.05, 0.16), _paint(k), Vector3(0, 0.02, 0)))
 		var stick := Node3D.new()
@@ -435,7 +439,12 @@ func _lane(k: int) -> void:
 		for j in 7:
 			bar.body.add_child(Build.cone(0.025, 0.16 + 0.05 * (j % 3), snow, Vector3(-0.8 - j * 0.48, -0.23, 0), Vector3(180, 0, 0), 6))
 	bar.body.set_meta("prompt", "Take it on your shoulder")
-	bar.body.set_meta("prompt_fn",func(p: PlayerRig) -> String: return "" if bar.bearer != null or bar.a > 50.0 or p.seat != null else "Take it on your shoulder")
+	bar.body.set_meta("prompt_fn", func(p: PlayerRig) -> String:
+		if bar.a > 50.0 or p.seat != null or p in [bar.bearer, bar.mate]:
+			return ""
+		if bar.bearer == null:
+			return "Take it on your shoulder"
+		return "Lift with your friend" if bar.heavy and bar.mate == null else "")
 	bar.body.set_meta("callback", func(p: PlayerRig) -> void: shoulder(k, p))
 	bar.pivot.add_child(bar.body)
 	# the crank on the post's far side from the cars
@@ -769,7 +778,16 @@ func _spark(at: Vector3) -> void:
 
 func shoulder(k: int, p: PlayerRig) -> void:
 	var b := bars[k]
-	if b.broken or b.bearer != null or p.seat != null:
+	if b.broken or p.seat != null or p in [b.bearer, b.mate]:
+		return
+	if b.bearer != null:
+		if b.heavy and b.mate == null:
+			b.mate = p
+			b.took = Engine.get_physics_frames()
+			p.add_collision_exception_with(b.body)
+			Sfx.play3d("creak", b.pivot.global_position, 2.0, 0.1, 0.8)
+			_say_near(k, "two", 0.8)
+			print("[toll] both under bar %d" % k)
 		return
 	b.bearer = p
 	b.took = Engine.get_physics_frames()
@@ -782,11 +800,17 @@ func shoulder(k: int, p: PlayerRig) -> void:
 func put_down(b: Bar) -> void:
 	if b.bearer == null:
 		return
-	if is_instance_valid(b.bearer):
-		b.bearer.remove_collision_exception_with(b.body)
-		_bonk_t[b.bearer] = _t + 1.2           # he steps out from under it
-	b.bearer = null
+	_steps_out(b, b.bearer)
+	b.bearer = b.mate                          # whoever is left has it alone
+	b.mate = null
 	b.geared = false
+
+
+func _steps_out(b: Bar, p: PlayerRig) -> void:
+	if is_instance_valid(p):
+		if b.body != null:
+			p.remove_collision_exception_with(b.body)
+		_bonk_t[p] = _t + 1.2                  # he steps out from under it
 
 
 # --- every tick
@@ -840,6 +864,11 @@ func _lever(k: int, dt: float) -> void:
 
 
 func _bar(b: Bar, dt: float) -> void:
+	# the coin ran out while somebody holds it half up: whoever still stands before it has to pay again
+	if b.motor > 0.0 and b.motor <= dt and b.heavy and b.bearer != null and b.mate == null and not Plant.on("toll_paidstays"):
+		for c in cars:
+			if c.lane == b.k and c.z - c.body_half > b.pivot.position.z:
+				c.paid = false
 	b.motor = maxf(0.0, b.motor - dt)
 	b.cranked += dt
 	if b.lamp != null:
@@ -864,8 +893,13 @@ func _bar(b: Bar, dt: float) -> void:
 		if was < 20.0 and b.a >= 20.0:
 			_say_near(b.k, "crank", 0.0)
 	elif b.motor > 0.0:
-		b.a = minf(UP, b.a + 62.0 * dt)
+		# iced up: it pulls and shakes halfway; what somebody lifted past the ice it holds
+		var iced: bool = b.heavy and not Plant.on("toll_light")
+		b.a = minf(UP if not iced else maxf(b.a, HALF_UP), b.a + 62.0 * dt)
 		b.v = 0.0
+		if iced and absf(b.a - HALF_UP) < 1.0:
+			b.a = HALF_UP + sin(_t * 31.0) * 0.6
+			_say_near(b.k, "iced", 0.0)
 	else:
 		_lower(b, dt)
 	b.hum.target = 0.7 if b.motor > 0.0 and absf(b.a - was) > 0.01 else 0.0
@@ -941,7 +975,7 @@ func _under(b: Bar, a: float) -> Array:
 	var out := []
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 12):
 		var n: Object = h["collider"]
-		if (n is Car or n is Camper or n is PlayerRig) and n != b.bearer and not n in out:
+		if (n is Car or n is Camper or n is PlayerRig) and not n in [b.bearer, b.mate] and not n in out:
 			out.append(n)
 	return out
 
@@ -956,32 +990,61 @@ func _pushed_up(b: Bar) -> void:
 		b.a += 1.0
 
 
-## The nearer you walk to its post the higher it goes.
+## The nearer you walk to its post the higher it goes. The heavy one asks for two, or for one and the motor.
 func _carry(b: Bar, _dt: float) -> void:
-	var p := b.bearer
-	if not is_instance_valid(p) or p.seat != null or p.knocked_t > 0.0:
+	if b.mate != null and not _carries(b, b.mate):
+		_steps_out(b, b.mate)
+		b.mate = null
+	if not _carries(b, b.bearer):
 		put_down(b)
 		return
-	var l := to_local(p.global_position)
-	var d := b.pivot.position.x - l.x
-	if d < 0.15 or d > BAR or absf(l.z - b.pivot.position.z) > 1.1:
-		put_down(b)
-		return
-	var goal := rad_to_deg(atan2((1.45 if p.crouching else SHOULDER) - POST_Y, maxf(0.3, d)))
-	if b.heavy and not Plant.on("toll_light"):
+	var goal := _lift(b, b.bearer)
+	if b.mate != null:
+		goal = maxf(goal, _lift(b, b.mate))
+	if b.heavy and b.motor > 0.0:
+		goal = UP
+	elif b.heavy and b.mate == null and not Plant.on("toll_light"):
 		if goal > HALF_UP and b.a >= HALF_UP - 1.0 and float(_said.get("heavy", 0.0)) < _t:
 			_said["heavy"] = _t + 6.0
-			p.think("Too heavy. That's all I've got!", 2.5)
+			b.bearer.think("Too heavy. That's all I've got!", 2.5)
 			Sfx.play3d("creak", b.pivot.global_position, 0.0)
 			_say_near(b.k, "low", 1.0)
 		goal = minf(goal, HALF_UP + sin(_t * 23.0) * 0.5)
-	b.a = move_toward(b.a, clampf(goal, 0.0, UP), 1.6)
-	var text := "[%s]  Let the bar down" % p.dev.glyph("interact")
-	if p.prompt_text != text:
-		p.prompt_text = text
-		p.prompt_changed.emit(text)
-	if Engine.get_physics_frames() > b.took + 5 and p.dev.just_pressed("interact"):
-		put_down(b)
+	var to := move_toward(b.a, clampf(goal, 0.0, UP), 1.6)
+	# a roof beneath it carries it
+	if to > b.a or not _under(b, to).any(func(n: Node3D) -> bool: return not n is PlayerRig):
+		b.a = to
+	for p: PlayerRig in [b.mate, b.bearer]:
+		if p == null:
+			continue
+		var text := "[%s]  Let the bar down" % p.dev.glyph("interact")
+		if p.prompt_text != text:
+			p.prompt_text = text
+			p.prompt_changed.emit(text)
+		if Engine.get_physics_frames() > b.took + 5 and p.dev.just_pressed("interact"):
+			if p == b.mate:
+				_steps_out(b, p)
+				b.mate = null
+			else:
+				put_down(b)
+
+
+func _carries(b: Bar, p: PlayerRig) -> bool:
+	if not is_instance_valid(p) or p.seat != null or p.knocked_t > 0.0:
+		return false
+	var l := to_local(p.global_position)
+	var d := b.pivot.position.x - l.x
+	return d >= 0.15 and d <= BAR and absf(l.z - b.pivot.position.z) <= 1.1
+
+
+func _lift(b: Bar, p: PlayerRig) -> float:
+	var d := b.pivot.position.x - to_local(p.global_position).x
+	return rad_to_deg(atan2((1.45 if p.crouching else SHOULDER) - POST_Y, maxf(0.3, d)))
+
+
+## Down, or held half up by somebody who waits for the motor: then a coin is worth it.
+func _wants_coin(b: Bar) -> bool:
+	return b.motor <= 0.0 and (b.a < 5.0 or (b.heavy and b.bearer != null and b.a < HALF_UP + 2.0))
 
 
 func _hang(b: Bar, dt: float) -> void:
@@ -1019,6 +1082,7 @@ func snap(b: Bar, v: Vector3) -> void:
 	rammed += 1
 	b.broken = true
 	put_down(b)
+	put_down(b)                                # the second one too
 	var at := b.pivot.to_global(Vector3(-1.9, 0, 0))
 	print("[toll] the van breaks bar %d at %.1f m/s" % [b.k, v.length()])
 	b.body.queue_free()
@@ -1165,7 +1229,7 @@ func _pays(c: Car, b: Bar, nose: float) -> void:
 	if b.broken or c.paid or c.wait < 0.9 or nose > STOP + 0.9 or nose < 0.0:
 		return
 	if trust[c.lane]:
-		if b.motor <= 0.0 and b.a < 5.0:
+		if _wants_coin(b):
 			c.paid = true
 			coin(c.lane, c)
 	elif c.wait > 3.0:
@@ -1274,7 +1338,7 @@ func _van_through(dt: float) -> void:
 	var k := _lane_at(l.x)
 	var b := bars[k]
 	var there: bool = l.z > 3.0 and l.z < 7.5 and absf(l.x - lanes[k]) < 1.4 and van.linear_velocity.length() < 0.4
-	_treat_t = _treat_t + dt if there and trust[k] and b.a < 5.0 and b.motor <= 0.0 else 0.0
+	_treat_t = _treat_t + dt if there and trust[k] and _wants_coin(b) else 0.0
 	if _treat_t > 2.5 and _treat_rest <= 0.0:
 		var best: Car = null
 		for c in cars:
