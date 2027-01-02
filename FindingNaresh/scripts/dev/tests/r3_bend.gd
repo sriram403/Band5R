@@ -110,6 +110,10 @@ func _walk_ahead(who: PlayerRig) -> void:
 		await pt.place_player(who, to, 0.0)
 	elif who.global_position.distance_to(to) > 0.8:
 		await _walk(who, to, "ahead of the lorry")
+	if not y.seen():                  # on the wide line his cab points outwards: over to where he looks
+		var before: Vector3 = y.cab.to_global(Vector3(0, 0, -8.0))
+		before.y = 0.1
+		await _walk(who, before, "before his windscreen")
 
 
 func _walk(who: PlayerRig, to: Vector3, what: String, near := 0.5) -> bool:
