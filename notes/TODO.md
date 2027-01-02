@@ -19,6 +19,8 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 
 ## Known faults, parked
 - Round of 2027-01-02, small: a hedge stands at the snow wall where nothing else should (`l12_waiting`); the goal line says "wave him back" while he waits for the van to be moved; the lift stands still after loading a save until the lever is pulled; P2 was thrown out of the tub when it was let go 2.4 m up; no typing on a controller, only phrases; saving with the tub on the hook not tried.
+- A bathtub dragged by the rope slides on into a player when it is hooked to the van; a first fix broke hooking it again.
+- Not run on the joined game: `m1_jump` STORY2, `l14_nails_busy`, `l14_nails`.
 - **Frame rate with the denser wood not measured** (`lag`, `m1_wood:M1=FPS`, old against new, quiet PC). Before it: front yard 41 fps, the slowest place.
 - The second jam with the Orchard does not come: it waits until nobody sees its place, and some of it stays in view (`r5_whole:R5_WITH=orchard`, 0 of 5, older than the faster tests).
 - Idea, not measured: the made-up noises (engine, wind) worked out once and stored; they cost more than half of a tick in a profile.

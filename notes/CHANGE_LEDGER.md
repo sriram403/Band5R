@@ -10,7 +10,11 @@
 - New on the Try list: rope + big snowball.
 - **Found when joined:** the denser wood put a trunk in the big snowball's way (stopped after 16 m) and one at the foot of the lift's ramp. `BigWood.stays_open`, asked after the dice are thrown so no other tree moves. Checks: `m1_ball`, `m1_lift:M1L=CHEST` (both red with the trunks there, green without). A stuck walk in a test now names what stands there.
 - Could break: anything else standing in the wood that no test walks to; frame rate (more trees).
-RESULTS_HERE
+- Results on the joined game: old list part 1: 62 of 63 (`l8_looks` red, known since 2027-01-01); part 2: every one that ran is green (`r2_nails` all 3 parts, `l17_queue`, `opening_full` 66 checks, `m1_lift`, `r2_*`, `m1_ball`, `m1_wood` and more); `start` and `r2_house` in the Play copy too, saves untouched.
+  The two lists ran on joins from just before the tree fix; after it: `m1_ball`, `m1_lift:M1L=CHEST`, `start`, `r2_house`, `r2_words` PAST.
+- `r2_words` PAST: red at random (the test sets the van down behind the car and that read as an overtake); the test puts the van behind first now: red twice, then green 4 times. If it comes back, look there.
+- NOT run: `m1_jump` STORY2, `l14_nails_busy`, `l14_nails` on the joined game ("behind" red on the branch, as before), frame rate, two pads, sounds by ear, online.
+- Tried and left out: the tub gets the van's speed when hooked (m-tub/appdata/t/hook_speed.patch): `r2_tub` "and on again" goes red. A rope-dragged tub still slides on at 4.3 m/s into whoever stands there.
 
 ## Tests faster, 2027-01-01 evening (branch faster2, built on mountain 7f13906b)
 - The user: "90 % faster, everywhere". Ideas: Claude, GPT, Gemini; built by Claude.
