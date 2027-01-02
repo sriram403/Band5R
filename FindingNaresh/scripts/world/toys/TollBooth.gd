@@ -148,7 +148,7 @@ var _treat_t := 0.0
 var _treat_rest := 0.0
 var _stream := 0.0
 var _rng := RandomNumberGenerator.new()
-var snow := ToonMat.make(Color(0.96, 0.96, 0.97))
+var snow := ToonMat.make(Color(0.80, 0.80, 0.83))
 var white := ToonMat.make(Color(0.90, 0.90, 0.90))
 var grey := ToonMat.make(Color(0.50, 0.50, 0.52))
 var black := ToonMat.make(Color(0.07, 0.07, 0.08))
@@ -176,7 +176,7 @@ static func gym(b: GymBuilder) -> Node3D:
 	b.world.add_child(b._environment())
 	b.world.add_child(b._sun())
 	b.world.add_child(Landscape.build_terrain())
-	var field := ToonMat.make(Color(0.86, 0.86, 0.88)).duplicate() as StandardMaterial3D      # all of it under snow
+	var field := ToonMat.make(Color(0.70, 0.70, 0.73)).duplicate() as StandardMaterial3D      # all of it under snow
 	field.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for tile: MeshInstance3D in b.world.get_node("Terrain/TerrainMesh").get_children():
 		tile.material_override = field
@@ -291,8 +291,12 @@ func _booth() -> void:
 	kettle.add_child(Build.sphere(0.12, grey, Vector3(0, 0.13, 0), Vector3(1, 0.95, 1)))
 	kettle.add_child(Build.cyl(0.02, 0.14, grey, Vector3(0, 0.17, 0.13), Vector3(50, 0, 0), 8))
 	kettle.add_child(Build.box(Vector3(0.02, 0.02, 0.18), black, Vector3(0, 0.29, 0)))
+	var steam := StandardMaterial3D.new()
+	steam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	steam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	steam.albedo_color = Color(1, 1, 1, 0.28)
 	for k in 5:
-		var puff := Build.sphere(0.05, snow)
+		var puff := Build.sphere(0.05, steam)
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		kettle.add_child(puff)
 		_steam.append(puff)
@@ -818,7 +822,9 @@ func _ram() -> void:
 	for b in bars:
 		if b.broken or absf(l.x - LANE[b.k]) > 2.6 or absf(v.z) < RAM:
 			continue
-		var gap := absf(l.z - b.pivot.position.z) - 3.5
+		# its nose is 3.95 m before its origin, its back doors 2.9 m behind it
+		var ahead := signf((global_basis.inverse() * -van.global_basis.z).z) == signf(v.z)
+		var gap := absf(l.z - b.pivot.position.z) - (3.95 if ahead else 2.9)
 		if signf(l.z - b.pivot.position.z) == signf(v.z) or gap > maxf(0.35, absf(v.z) * 0.07) or gap < -3.0:
 			continue
 		if not _under(b, b.a).is_empty() and b.a > 30.0:
@@ -852,7 +858,7 @@ func snap(b: Bar, v: Vector3) -> void:
 	b.hang.add_child(piece)
 	for j in 2:
 		piece.add_child(Build.box(Vector3(0.46, 0.14, 0.08), red if j % 2 else white, Vector3(-0.23 - 0.46 * j, 0, 0)))
-	b.swing_v = clampf(v.z * 0.9, -7.0, 7.0)
+	b.swing_v = clampf(-v.z * 0.5, -3.4, 3.4)          # along with the van, never over the post
 	# the rest flies off in front of the van
 	for j in 4:
 		var bit := RigidBody3D.new()

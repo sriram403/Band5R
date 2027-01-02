@@ -171,7 +171,15 @@ func _wrong_lane() -> void:
 		await _press(q, _slot(1))
 		await pt.until(func() -> bool: return y.first(0) != was, 8.0)
 		await pt.until(func() -> bool: return y.bars[0].a < 1.0, 10.0)
-	await _drive_to(5.0)
+	# gently against the closed bar: it holds
+	await _drive_to(2.0, 9.0)
+	var z: float = y.to_local(c.global_position).z
+	pt.key(KEY_W, true)
+	await pt.physics_frames(120)
+	pt.key(KEY_W, false)
+	# the low bonnet goes in under it, the windscreen stands against it: 2.7
+	var z2: float = y.to_local(c.global_position).z
+	pt.check(z2 > 2.3 and z < 4.6 and absf(z - z2) < 0.15 and y.rammed == 0, "pushed gently the bar holds the van (z %.2f, after 2 s more %.2f)" % [z, z2])
 	await _press(q, _slot(1))
 	await pt.until(func() -> bool: return y.bars[0].a > 70.0, 4.0)
 	await pt.shot("r3_toll_wronglane")
@@ -234,6 +242,10 @@ func _ram() -> void:
 	await pt.until(func() -> bool: return y.rammed > 0 or c.global_position.z < -12.0, 12.0)
 	await pt.physics_frames(12)
 	await pt.shot("r3_toll_ram")
+	if y.rammed == 0:
+		pt.key(KEY_W, false)
+		pt.check(false, "at speed the bar snaps")
+		return
 	await pt.until(func() -> bool: return c.global_position.z < -14.0, 5.0)
 	pt.key(KEY_W, false)
 	pt.check(y.rammed == 1 and c.global_position.z < -8.0, "at speed the bar snaps and the van goes on (z %.1f)" % c.global_position.z)
@@ -302,9 +314,9 @@ func _press(who: PlayerRig, at: Vector3) -> void:
 
 
 ## Forward in the lane behind whoever is before it, to this z: W, and S to stop.
-func _drive_to(z: float) -> void:
+func _drive_to(z: float, most := 30.0) -> void:
 	var t := 0.0
-	while t < 60.0:
+	while t < most:
 		await pt.physics_frames(1)
 		t += 1.0 / 60.0
 		var l: Vector3 = y.to_local(c.global_position)
