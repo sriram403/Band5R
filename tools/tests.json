@@ -58,6 +58,7 @@
  "limit": {
   "opening_full": 900,
   "l14_nails": 600,
+  "r2_nails": 480,
   "m1_jump": 600,
   "l14_nails_busy": 480
  },
@@ -151,6 +152,9 @@
   "l16_headon:L16_ONLY=TURN:L16_FROM=8:L16_TO=10",
   "l16_headon:L16_ONLY=TURN:L16_FROM=10:L16_TO=12",
   "l17_queue",
+  "r2_nails:R2_CASES=user+verge+half",
+  "r2_nails:R2_CASES=other+middle+across",
+  "r2_nails:R2_CASES=before+late+shut",
   "m1_hill",
   "m1_seat:M1_ONLY=CAB",
   "m1_seat:M1_ONLY=ROAD",
