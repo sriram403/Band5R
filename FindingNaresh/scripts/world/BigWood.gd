@@ -26,13 +26,19 @@ const FENCE := [[Vector2(-245.1, 1525.2), Vector2(-249.72, 1522)],
 ## "I'm more eager to go in front of the house on that highway"). From the upstairs window you look over them.
 const HEDGE := [[Vector2(-267, 1564), Vector2(-256, 1561.0), Vector2(-243.4, 1559)], [Vector2(-236.6, 1559), Vector2(-225, 1561.5), Vector2(-214, 1564)]]
 const WOOD := Rect2(-440, 1386, 350, 138)
-const APART := 6.2                          ## m between two big trunks at least
+const APART := 4.5                          ## m between two big trunks at least
+const YOUNG_APART := 2.1                    ## ... and between two young firs: one still walks through
+## From P1's eyes at the nails (Roadworks.AT) to the house: no tree stands in this line, so its smoke and its lit window
+## are seen from down there (the user, 2027-01-02). Half as wide as GAP says, at the nails and at the house.
+const SIGHT := [Vector2(-389, 1728), Vector2(-242, 1534)]
+const GAP := Vector2(15.0, 8.5)
 const C_BARK := Color(0.25, 0.22, 0.21)
 const C_NEEDLE := Color(0.17, 0.30, 0.19)
 
 static var _lines := {}                     ## name -> PackedVector2Array, a point every metre
 
 var trees: Array[Vector3] = []              ## x, height, z of every big one, for the tests
+var young: Array[Vector3] = []              ## the same of the young firs between them
 
 
 static func line(nm: String) -> PackedVector2Array:
@@ -64,9 +70,18 @@ static func off_path(x: float, z: float) -> float:
 	return sqrt(best)
 
 
+static func in_gap(p: Vector2, more := 0.0) -> bool:
+	var a: Vector2 = SIGHT[0]
+	var b: Vector2 = SIGHT[1]
+	var t := (p - a).dot(b - a) / a.distance_squared_to(b)
+	return t > 0.0 and t < 1.0 and p.distance_to(a.lerp(b, t)) < lerpf(GAP.x, GAP.y, t) + more and not Plant.on("no_gap")
+
+
 ## Where the small wood of the whole valley (LevelScatter) leaves room for paths, shed, camp and fence.
 static func keeps_clear(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
+	if in_gap(p):
+		return true
 	# in the great wood itself only the giants stand: the valley's small round trees looked like toys between them
 	return off_path(x, z) < (45.0 if WOOD.has_point(p) else 3.0) or p.distance_to(SHED) < 7.0 or p.distance_to(CAMP) < 7.0
 
@@ -99,32 +114,20 @@ func _plant(b: LevelBuilder) -> void:
 	var crowns := [{}, {}]
 	var cols := [{}, {}]
 	var spots: Array[Vector2] = []
-	for k in 3600:
+	for k in 9000:
 		var p := Vector2(rng.randf_range(WOOD.position.x, WOOD.end.x), rng.randf_range(WOOD.position.y, WOOD.end.y))
-		# thick along the paths, thinner far from them, so nobody feels a wall they never walk through
-		var off := off_path(p.x, p.y)
-		if off > 45.0 and rng.randf() < 0.45:
-			continue
 		spots.append(p)
 	# a few that frame the yard from the sides, so the house sits in the wood's edge and the eye goes round the back
-	for k in 130:
+	for k in 420:
 		var side := -1.0 if k % 2 == 0 else 1.0
 		spots.append(Vector2(Mountain.HOUSE.x + side * rng.randf_range(32.0, 62.0), rng.randf_range(1512.0, 1562.0)))
 	for p in spots:
-		if off_path(p.x, p.y) < 3.3 or p.distance_to(SHED) < 7.5 or p.distance_to(CAMP) < 8.5 or p.distance_to(Vector2(Mountain.HOUSE.x, Mountain.HOUSE.z)) < 13.0 \
+		if not _free(cells, APART, p, APART):
+			continue
+		if in_gap(p, 4.5) or off_path(p.x, p.y) < 3.3 or _by_log(p) < 1.3 or p.distance_to(SHED) < 7.5 or p.distance_to(CAMP) < 8.5 or p.distance_to(Vector2(Mountain.HOUSE.x, Mountain.HOUSE.z)) < 13.0 \
 				or Mountain.built(p.x, p.y) or Landscape.road_distance(p.x, p.y) < 14.0 or _by_fence(p) < 1.6 or _in_yard(p):
 			continue
-		var c := Vector2i(int(floor(p.x / APART)), int(floor(p.y / APART)))
-		var free := true
-		for i in range(-1, 2):
-			for j in range(-1, 2):
-				for q: Vector2 in cells.get(c + Vector2i(i, j), []):
-					free = free and q.distance_to(p) > APART
-		if not free:
-			continue
-		if not cells.has(c):
-			cells[c] = []
-		cells[c].append(p)
+		_note(cells, APART, p)
 		var tall := rng.randf_range(19.0, 27.0) if rng.randf() < 0.72 else rng.randf_range(28.0, 37.0)
 		var s := tall / 26.0
 		var thick := s * rng.randf_range(0.9, 1.25)
@@ -147,7 +150,10 @@ func _plant(b: LevelBuilder) -> void:
 		for kind in 2:
 			if not crowns[kind][tile].is_empty():
 				add_child(b._multi("BigCrowns%d_%d" % [tile, kind], _crown_mesh(kind), needles, crowns[kind][tile], cols[kind][tile]))
-	print("[World] the great wood: %d big trees" % trees.size())
+	_young(b, cells)
+	for tile: int in _bodies:
+		add_child(_bodies[tile])
+	print("[World] the great wood: %d big trees, %d young ones" % [trees.size(), young.size()])
 	_fallen(rng)
 
 
@@ -158,7 +164,6 @@ func _trunk_shape(tile: int, base: Vector3, r: float) -> void:
 	if not _bodies.has(tile):
 		var body := StaticBody3D.new()
 		body.name = "BigTrunksBody%d" % tile
-		add_child(body)
 		_bodies[tile] = body
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
@@ -209,16 +214,96 @@ static func _crown_mesh(kind: int) -> ArrayMesh:
 		c.height = lerpf(4.6, 3.6, f)
 		c.radial_segments = 9
 		c.rings = 0
+		c.cap_top = false
 		var y := lerpf(8.2 if kind == 0 else 10.5, 24.2, f)
 		st.append_from(c, 0, Transform3D(Basis(Vector3.UP, k * 0.7) * Basis(Vector3.RIGHT, rng.randf_range(-0.07, 0.07)), Vector3(rng.randf_range(-0.2, 0.2), y, rng.randf_range(-0.2, 0.2))))
 	return st.commit()
+
+
+static func _free(cells: Dictionary, size: float, p: Vector2, apart: float) -> bool:
+	var c := Vector2i(int(floor(p.x / size)), int(floor(p.y / size)))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for q: Vector2 in cells.get(c + Vector2i(i, j), []):
+				if q.distance_to(p) < apart:
+					return false
+	return true
+
+
+static func _note(cells: Dictionary, size: float, p: Vector2) -> void:
+	var c := Vector2i(int(floor(p.x / size)), int(floor(p.y / size)))
+	if not cells.has(c):
+		cells[c] = []
+	cells[c].append(p)
+
+
+## Young firs between the giants, man-high to house-high, in thickets with open places between: they close the view at the
+## height of the eyes, which the giants' bare trunks leave open (the user, 2027-01-02: "much denser").
+func _young(b: LevelBuilder, giants: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2027
+	var own := {}
+	var at_all := {}
+	var cols := {}
+	for k in 9000:
+		var p := Vector2(rng.randf_range(WOOD.position.x, WOOD.end.x), rng.randf_range(WOOD.position.y, WOOD.end.y))
+		var thick := sin(p.x * 0.19 + 1.3) * cos(p.y * 0.23) + 0.5 * sin((p.x + p.y) * 0.11)
+		var s := lerpf(0.4, 1.45, pow(rng.randf(), 1.6))          # 2.6 to 9 m
+		var wide := 1.75 * s
+		if thick < -0.15 or not _free(own, YOUNG_APART, p, YOUNG_APART) or not _free(giants, APART, p, 1.9):
+			continue
+		if in_gap(p, 2.0) or off_path(p.x, p.y) < 3.0 + wide or _by_log(p) < 0.8 or p.distance_to(SHED) < 7.5 + wide or p.distance_to(CAMP) < 7.0 + wide \
+				or Mountain.built(p.x, p.y) or Landscape.road_distance(p.x, p.y) < 12.0 or _by_fence(p) < 1.2 + wide or _in_yard(p):
+			continue
+		_note(own, YOUNG_APART, p)
+		var tile := int((p.x - WOOD.position.x + 200.0) / 130.0)
+		if not at_all.has(tile):
+			at_all[tile] = []
+			cols[tile] = []
+		var base := at(p, -0.12)
+		at_all[tile].append(Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(s * rng.randf_range(0.85, 1.15), s, s)), base))
+		cols[tile].append(C_NEEDLE.lerp(Color(0.24, 0.37, 0.25), rng.randf()).darkened(rng.randf_range(0.0, 0.12)))
+		young.append(Vector3(p.x, 6.2 * s, p.y))
+		_trunk_shape(tile, base, 0.16 * s)
+	var needles := SnowMat.tree(Color.WHITE, 0.0)
+	for tile: int in at_all:
+		add_child(b._multi("YoungFirs%d" % tile, _young_mesh(), needles, at_all[tile], cols[tile]))
+
+
+## 6.2 m tall at size 1, boughs down to the snow.
+static func _young_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 5:
+		var f := k / 4.0
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0 if k == 4 else 0.12
+		c.bottom_radius = lerpf(1.75, 0.55, f)
+		c.height = lerpf(1.9, 1.5, f)
+		c.radial_segments = 7
+		c.rings = 0
+		c.cap_top = false
+		st.append_from(c, 0, Transform3D(Basis(Vector3.UP, k * 0.8) * Basis(Vector3.RIGHT, 0.05 * sin(k * 2.0)), Vector3(0, lerpf(1.25, 5.45, f), 0)))
+	return st.commit()
+
+
+## The giants on the ground: middle, which way (degrees), how long.
+const LOGS := [[Vector2(-243, 1492), 62.0, 15.0], [Vector2(-212, 1499), 118.0, 13.0], [Vector2(-276, 1474), 20.0, 16.0], [Vector2(-311, 1452), 75.0, 17.0], [Vector2(-301, 1516), 100.0, 12.0], [Vector2(-226, 1470), 8.0, 16.0]]
+
+
+static func _by_log(p: Vector2) -> float:
+	var best := INF
+	for e: Array in LOGS:
+		var d := Vector2.from_angle(deg_to_rad(float(e[1]))) * float(e[2]) * 0.5
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, (e[0] as Vector2) - d, (e[0] as Vector2) + d)))
+	return best
 
 
 ## Giants the wind has laid down: to walk round, along and over.
 func _fallen(rng: RandomNumberGenerator) -> void:
 	var bark := ToonMat.make(C_BARK, 0.0)
 	var snow := ToonMat.make(Color(0.92, 0.94, 0.97), 0.0)
-	for e in [[Vector2(-243, 1492), 62.0, 15.0], [Vector2(-212, 1499), 118.0, 13.0], [Vector2(-276, 1474), 20.0, 16.0], [Vector2(-311, 1452), 75.0, 17.0], [Vector2(-301, 1516), 100.0, 12.0], [Vector2(-226, 1470), 8.0, 16.0]]:
+	for e in LOGS:
 		var mid: Vector2 = e[0]
 		var yaw := deg_to_rad(float(e[1]))
 		var long: float = e[2]
@@ -365,6 +450,8 @@ func _hedge(b: LevelBuilder) -> void:
 				for row in 2:
 					var p := a.lerp(c, (i + 0.5 * row + rng.randf_range(-0.15, 0.15)) / n) + Vector2(0, row * 1.25 + rng.randf_range(-0.2, 0.2))
 					var s := rng.randf_range(0.17, 0.235)          # 4.4 to 6 m
+					if in_gap(p, 1.0):
+						s *= 0.45                                  # low where P1 looks up from the nails; the brow hides the road there
 					at_all.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)) * Basis.from_scale(Vector3(s * 1.45, s, s * 1.45)), at(p, -1.3)))
 					cols.append(C_NEEDLE.lerp(Color(0.22, 0.34, 0.24), rng.randf()))
 			var p3 := at(a)
@@ -428,7 +515,7 @@ func _light(p: Vector3, energy: float, reach: float) -> void:
 
 ## Boards at the forks, as the family would have nailed them up. `to`: where it points.
 func _signs() -> void:
-	_board(Vector2(-242.75, 1539.1), [["SHED", Vector2(-252, 1536.5), true]])      # seen from the front door
+	_board(Vector2(-242.6, 1537.4), [["SHED", Vector2(-252, 1536.5), true]])      # seen from the front door
 	_board(Vector2(-249.0, 1519.6), [["SHED", SHED, true]])
 	_board(Vector2(-250.0, 1509.0), [["SHED", Vector2(-262, 1492), true], ["CAMP", Vector2(-238, 1501), false]])
 	_board(Vector2(-267.5, 1494.4), [["LIFT  +  TUB", Vector2(-280, 1492), true]])

@@ -738,10 +738,14 @@ func add_fragment(id: String, p) -> void:
 		return
 	collected.append(id)
 	fragments += 1
-	var msg := "A rose petal. It is warm. (%d of 3 for a Memory Rose.)" % (fragments % 3 if fragments % 3 != 0 else 3)
+	# the count is of both together: each hears of the other's, or "3 of 3" comes out of nowhere (the user, 2027-01-02)
+	var have := "You two have %d of 3." % (fragments % 3 if fragments % 3 != 0 else 3)
 	if fragments % 3 == 0:
-		msg += "\nThe three petals fold together into a Memory Rose. The van's journal takes it to save."
-	p.say(msg, 6.0)
+		have += "\nThe three petals fold together into a Memory Rose. The van's journal takes it to save."
+	p.say("A rose petal. It is warm. " + have, 6.0)
+	for q in p.get_tree().get_nodes_in_group("player"):
+		if q is PlayerRig and q != p:
+			q.say("P%d found a rose petal. %s" % [p.index + 1, have], 6.0)
 
 
 ## Memory Roses ready to spend: every three fragments make one.
