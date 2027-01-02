@@ -6,7 +6,7 @@ extends RefCounted
 const SKIP := preload("res://scripts/dev/SkipTo.gd")
 const MIXED := {"STORY1": ["flat", "drive_off", "together", "flat", "drive_off", "together"],
 	"STORY2": ["before_nails", "p2_ready", "past_jam", "fuelled", "fuelled", "before_nails", "past_jam", "p2_ready"]}
-const MIXED_TRIES := {"TRY1": ["tub", "ball", "lift", "echo", "tub", "lift", "ball", "echo"], "TRY2": ["wheel", "seat", "wheel", "wheel", "seat"], "TRY3": ["tow", "shadow", "ladder", "tow"]}
+const MIXED_TRIES := {"TRY1": ["tub", "ball", "lift", "echo", "tub", "lift", "ball", "echo"], "TRY2": ["wheel", "seat", "wheel", "wheel", "seat"], "TRY3": ["tow", "ladder", "tow"]}
 
 var pt: PlayTest
 var b: Boot

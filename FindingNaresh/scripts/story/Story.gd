@@ -693,6 +693,7 @@ func _opening_gear_stowed() -> bool:
 func _beats() -> void:
 	if boot.gym != "":
 		return
+	_old_places()
 	if _van_near("j1", 60.0) and not flags.has("text_j1"):
 		flags["text_j1"] = true
 		_tell_all("Your phone finds one bar. An old message from Naresh, sent eight days ago:\n\n\"found the road!! we're taking the ridge, he says it's quicker. I mean I am. whatever. bessi tomorrow\"")
@@ -706,6 +707,31 @@ func _beats() -> void:
 	if _van_near("j2", 70.0) and not flags.has("text_j2"):
 		flags["text_j2"] = true
 		_tell_all("Another old message from Naresh:\n\n\"last fuel is closed lol. we left a can behind the shop for the way back. i left it. one of us did\"")
+
+
+## Places nobody lives or works in any more, on the way to Naresh -> m from the middle at which one is passed.
+const OLD_PLACES := {"barn": 60.0, "gas_station": 70.0, "bridge_hut": 35.0}
+const OLD_WORDS := ["Nobody's been in there for years. Might be worth a look around.", "Another empty place. Who knows what they left behind."]
+
+
+## Whoever passes an abandoned place thinks of searching it: once for each place, twice in all (the user, 2027-01-02).
+func _old_places() -> void:
+	var said := OLD_PLACES.keys().filter(func(k: String) -> bool: return flags.has("old_place_" + k)).size()
+	if said >= OLD_WORDS.size():
+		return
+	for k: String in OLD_PLACES:
+		if flags.has("old_place_" + k) or not boot.builder.poi.has(k):
+			continue
+		var at: Vector3 = boot.builder.poi[k]
+		var who: PlayerRig = null
+		for p: PlayerRig in boot.players:          # the passenger has the time to look; else whoever is there
+			if Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() < OLD_PLACES[k] and p.thought_t <= 0.0 \
+					and (who == null or who == boot.camper.driver):
+				who = p
+		if who != null:
+			flags["old_place_" + k] = true
+			who.think(OLD_WORDS[said], 5.0)
+			return
 
 
 # --- actions from the world ---------------------------------------------------
