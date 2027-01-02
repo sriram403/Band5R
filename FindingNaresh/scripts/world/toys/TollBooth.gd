@@ -6,8 +6,8 @@ extends Node3D
 ## is underneath put it, and a driver goes when he sees it is high enough for him.
 ## Local space: cars come from +Z and go to -Z, lane 0 is left of the booth (its window), the others right (its blind wall).
 ## Easy: one lane, its machine knocked over, a crank. Medium: two lanes, their plugs crossed. Hard: three lanes, the plugs one
-## on, one of them drops out unless somebody holds it, and one fuse for everything: it carries two things at a time, and the
-## kettle is one of them. There the van's own bar is the heavy one, iced up, and its crank
+## on, one of them drops out unless somebody holds it. No levers, no fuse there ("plain"; the user, 2027-01-02: "i don't
+## understand what to do ... why kettle is there connected to a button"); a fuse of 2 still works, for a variation. There the van's own bar is the heavy one, iced up, and its crank
 ## has lost its handle: the motor alone and one shoulder alone get it half up. Two shoulders do it, or one and the motor.
 const Man := preload("res://scripts/world/JamDriver.gd")
 ## What each level has. lanes: x of each lane's middle; right: where the snow bank begins; plugs: cable -> socket (-1 none);
@@ -21,7 +21,7 @@ const LEVELS := [
 	{"lanes": [-3.3, 3.5], "right": 8.0, "plugs": [1, 0], "dead": false, "loose": -1, "fuse": 0, "heavy": -1, "van": 17.6, "queue": [
 		[0, 3.3, "hatch", 0, M.PASSIVE], [0, 9.0, "estate", 3, M.CAREFUL], [0, 26.5, "pickup", 1, M.ARROGANT], [0, 33.0, "hatch", 4, M.PASSIVE],
 		[1, 3.6, "estate", 4, M.AGGRESSIVE], [1, 9.6, "van", 2, M.PASSIVE], [1, 16.4, "truck", 0, M.CAREFUL], [1, 23.6, "hatch", 1, M.PASSIVE]]},
-	{"lanes": [-3.3, 3.5, 9.3], "right": 13.8, "plugs": [1, 2, -1], "dead": false, "loose": 2, "fuse": 2, "heavy": 0, "van": 17.6, "queue": [
+	{"lanes": [-3.3, 3.5, 9.3], "right": 13.8, "plugs": [1, 2, -1], "dead": false, "loose": 2, "fuse": 0, "plain": true, "heavy": 0, "van": 17.6, "queue": [
 		[0, 3.6, "estate", 3, M.CAREFUL], [0, 9.6, "van", 0, M.PASSIVE], [0, 26.5, "pickup", 1, M.ARROGANT], [0, 33.0, "hatch", 4, M.PASSIVE],
 		[1, 3.6, "estate", 4, M.AGGRESSIVE], [1, 9.6, "hatch", 2, M.PASSIVE], [1, 16.4, "pickup", 0, M.CAREFUL],
 		[2, 4.5, "truck", 2, M.PASSIVE], [2, 11.6, "van", 4, M.ARROGANT], [2, 18.0, "hatch", 1, M.CAREFUL]]},
@@ -347,7 +347,8 @@ func _booth() -> void:
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		kettle.add_child(puff)
 		_steam.append(puff)
-	kettle.add_child(Build.interact_area(Vector3(0.35, 0.4, 0.4), Vector3(0, 0.15, 0), "Kettle", _on_kettle, "Kettle"))
+	if not has.get("plain", false):
+		kettle.add_child(Build.interact_area(Vector3(0.35, 0.4, 0.4), Vector3(0, 0.15, 0), "Kettle", _on_kettle, "Kettle"))
 	# the microphone
 	var mic := Node3D.new()
 	mic.position = Vector3(-0.85, 0.95, 0.35 if lanes.size() < 3 else 0.55)
@@ -357,7 +358,7 @@ func _booth() -> void:
 	mic.add_child(Build.sphere(0.04, grey, Vector3(-0.03, 0.28, 0)))
 	mic.add_child(Build.interact_area(Vector3(0.25, 0.4, 0.3), Vector3(0, 0.18, 0), "Speak", _on_mic, "Mic"))
 	# two levers that keep a bar up as long as they are held
-	for k in (0 if has["dead"] else lanes.size()):
+	for k in (0 if has["dead"] or has.get("plain", false) else lanes.size()):
 		var lever := Node3D.new()
 		lever.name = "Lever%d" % k
 		lever.position = Vector3(-0.72, 0.95, -0.68 + 0.38 * k + (0.08 if lanes.size() > 2 else 0.0))

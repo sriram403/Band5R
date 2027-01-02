@@ -1,5 +1,11 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## After their play of the nine toys, 2027-01-02 17:30 (branch traffic, copy join19)
+- The user: "everything i understood other than toll one" (hard: "i don't understand what to do, why is there lever ... why kettle is there connected to a button"); "not full normal traffic jams, just sample or the core of easy med and hard ... 3 base, out of that u can tweak for variety". Not yet said: keep, change or out for each.
+- Toll hard: levers, fuse and the kettle's switch gone (`"plain"` in LEVELS); left: three plugs, the one that falls out, the iced bar. Test `_hard` expects that now: the fuse part is out because the fuse is. Medium unchanged.
+- Try list, newest on top: "Normal jam" easy, medium, hard (KnotPuzzle number 0 of each, always the same: the base) and "Walk the windmill" (`r3-walk` merged).
+- Results: toll hard both ways, medium, easy; `m1_jump` TRY3, TRY4 (new; it goes by the keys when the row is out of view); windmill STONES, ALONE, CABLE, SILLY green, RIDE red (no shape in the snow), its planted faults not run.
+
 ## The traffic round, 2027-01-02 (branch traffic, copy join19)
 - Jobs, the user's words and the levels: design/ROUND_TRAFFIC_2027-01-02.md. Helpers: Claude Opus 5.6, medium; cut off once by the usage limit at 15:58, new ones carried on in the same copies.
 - On the Try list, each easy, medium, hard: **hand-worked light** (toys/TrafficLight), **timber lorry in a bend** (toys/TightBend), **toll booth gone mad** (toys/TollBooth). Not in the world yet: the user says keep, change or out first.

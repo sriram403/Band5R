@@ -6,7 +6,8 @@ extends RefCounted
 const SKIP := preload("res://scripts/dev/SkipTo.gd")
 const MIXED := {"STORY1": ["flat", "drive_off", "together", "flat", "drive_off", "together"],
 	"STORY2": ["before_nails", "p2_ready", "past_jam", "fuelled", "fuelled", "before_nails", "past_jam", "p2_ready"]}
-const MIXED_TRIES := {"TRY1": ["tub", "ball", "lift", "echo", "tub", "lift", "ball", "echo"], "TRY2": ["wheel", "seat", "wheel", "wheel", "seat"], "TRY3": ["tow", "ladder", "tow"]}
+const MIXED_TRIES := {"TRY1": ["tub", "ball", "lift", "echo", "tub", "lift", "ball", "echo"], "TRY2": ["wheel", "seat", "wheel", "wheel", "seat"], "TRY3": ["tow", "ladder", "tow"],
+	"TRY4": ["jam_easy", "jam_medium", "jam_easy", "jam_hardest", "jam_medium", "jam_hardest"]}
 
 var pt: PlayTest
 var b: Boot
@@ -109,7 +110,7 @@ func _by_menu(tab: String, name: String, click: bool) -> bool:
 		await pt.shot("m1j_tab_%s" % tab.to_lower())
 	var was := b.get_instance_id()
 	var t0 := Time.get_ticks_msec()
-	if click:
+	if click and m._list.get_global_rect().has_point(m._list.global_position + m._list.get_item_rect(row).get_center()):      # further down: by the keys
 		var at: Vector2 = m._list.global_position + m._list.get_item_rect(row).get_center()
 		at = b.get_viewport().get_final_transform() * at
 		for down: bool in [true, false]:
@@ -123,7 +124,7 @@ func _by_menu(tab: String, name: String, click: bool) -> bool:
 			if is_instance_valid(b) and b.menu != "loading":
 				await pt.get_tree().process_frame
 	else:
-		for i in 12:
+		for i in m._rows.size():
 			if m._sel[m.tab] == row:
 				break
 			await pt.tap(KEY_DOWN if m._sel[m.tab] < row else KEY_UP)
@@ -326,6 +327,17 @@ func _ready(id: String, p: PlayerRig, q: PlayerRig) -> void:
 			pt.check(lumps.size() == SnowballBrow.LUMPS.size() and lumps.all(func(g: GiantSnowball) -> bool: return g.stuck > 0.0), "all %d lumps lie ready" % lumps.size())
 			for g: GiantSnowball in lumps:
 				g.queue_free()
+		"jam_easy", "jam_medium", "jam_hardest":
+			var y := b.world.get_node("TrafficYard") as TrafficYard
+			var j := y.traffic.jam as KnotPuzzle
+			pt.check(j != null and j.level == id.trim_prefix("jam_") and j.on, "its jam stands: %s %d" % [j.level if j != null else "none", j.number if j != null else -1])
+			if j == null:
+				return
+			pt.check(j.number == 0, "the same one every time (%d)" % j.number)
+			_near(p, q, j.turning.road.point(j.turning.i), 16.0, "junction")
+			pt.check(j.cars.all(func(o: TrafficCar) -> bool: return o._pos.distance_to(p.global_position) > 3.0 and o._pos.distance_to(q.global_position) > 3.0), "nobody stands in a car's way")
+			await pt.wait(3.0)
+			pt.check(j.on and j.cars.all(func(o: TrafficCar) -> bool: return o.speed < 1.0), "they wait for a sign")
 		"seat":
 			pt.check(p.seat_role == "driver" and p.vehicle == c and q.seat_role == "passenger" and q.vehicle == c, "both sit in the van")
 			pt.check(c.toys.open == 0.0 and c.engine_on, "the window is shut, the engine runs")

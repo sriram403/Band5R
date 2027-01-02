@@ -21,6 +21,10 @@ const JUMPS := [
 ##	["tow", "Tub on a rope", "toy_tow", "What you do there."],
 ## On the mountain: what lives from the long way down, the road's cars and the echo of the far side.
 const TRIES := [
+	["jam_easy", "Normal jam: easy", "traffic_yard", "Cars stuck at a side road. Stand where a driver sees you, wave him on or back.\n\nA small map with a road and cars.", "_jam"],
+	["jam_medium", "Normal jam: medium", "traffic_yard", "Cars stuck at a side road. Stand where a driver sees you, wave him on or back.\n\nA small map with a road and cars.", "_jam"],
+	["jam_hardest", "Normal jam: hard", "traffic_yard", "Cars stuck at a side road. Stand where a driver sees you, wave him on or back.\n\nA small map with a road and cars.", "_jam"],
+	["walk", "Walk the windmill", "toy_walk", "One holds the lever: wind rocks the windmill. The other head-butts a leg while it hangs in the air, and it steps that way. Bring it back to its four stones, or near enough for its cable.\n\nA small map with a road and cars."],
 	["tub", "Bathtub", "", "Down the long slide, over the road three times.\n\nOn the mountain: the slide and the cars it flies over are the fun of it.", "", Mountain.RUN[0] + TUB_FROM, Mountain.RUN[0] + TUB_LOOK],
 	["lift", "Cable lift", "", "The old lift beside the slide. Pull the lever, get in.\n\nOn the mountain: it hangs over the slope and the road.", "_on_the_deck", Mountain.LIFT[0], Mountain.LIFT[1]],
 	["ball", "Giant snowball", "", "Push a lump off the lookout and watch it grow.\n\nOn the mountain: it needs the whole way down, and somebody to hit.", "", Mountain.LOOKOUT + BALL_FROM, Mountain.LOOKOUT + BALL_LOOK],
@@ -30,7 +34,6 @@ const TRIES := [
 	["tow", "Tub on a rope", "toy_tow", "One drives the van, the other rides the bathtub behind it on a rope.\n\nA small map."],
 	["ballrope", "Snowball on a rope", "toy_ballrope", "Tie the snowball behind the van and drive: it rolls and grows. Pull the red ring in the cab and it rolls on, into the snowmen.\n\nA small map."],
 	["ladder", "Old ladder", "toy_ladder", "Carry it between you, lean it on a tree or a roof, climb.\n\nA small map."],
-	["walk", "Walk the windmill", "toy_walk", "One holds the lever: wind rocks the windmill. The other head-butts a leg while it hangs in the air, and it steps that way. Bring it back to its four stones, or near enough for its cable.\n\nA small map with a road and cars."],
 	["light_easy", "Light: easy", "toy_light_easy", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],
 	["light", "Light: medium", "toy_light", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],
 	["light_hard", "Light: hard", "toy_light_hard", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],
@@ -39,7 +42,7 @@ const TRIES := [
 	["bend_hard", "Lorry: hard", "toy_bend_hard", "A timber lorry is stuck in a bend that is too tight for it. Get it round.\n\nA small map."],
 	["toll_easy", "Toll: easy", "toy_toll_easy", "The toll booth has gone mad. Get the van through.\n\nA small map with a road and cars."],
 	["toll", "Toll: medium", "toy_toll", "Pay in one lane and the other one opens. Get the van through.\n\nA small map with a road and cars."],
-	["toll_hard", "Toll: hard", "toy_toll_hard", "The toll booth has gone mad. Get the van through.\n\nA small map with a road and cars."],
+	["toll_hard", "Toll: hard", "toy_toll_hard", "Three plugs in the wrong holes: match the pictures. The striped one falls out unless you hold it. Your own bar is iced up: one lifts it while the motor pulls.\n\nA small map with a road and cars."],
 ]
 
 ## THE PLACES that may have to follow when the mountain changes: x, z in metres from the thing's own place (Mountain).
@@ -105,7 +108,10 @@ static func land(boot: Boot) -> void:
 			_story_at(boot, "fuelled")
 			_stand(boot, t[5], t[6])
 		if t.size() > 4 and t[4] != "":
-			_ready_for(boot, t[4])
+			if t[4] == "_jam":
+				_jam(boot, id.trim_prefix("jam_"))
+			else:
+				_ready_for(boot, t[4])
 	if boot.keyboard_shared():
 		boot._find_keyboard(owner)
 	boot._set_layout(_view.get("layout", boot.layout))
@@ -335,6 +341,19 @@ static func _ready_for(boot: Boot, what: String) -> void:
 		"_flat_below": _flat_below(boot)
 		"_on_the_deck": _on_the_deck(boot)
 		_: push_error("SkipTo: no '%s'" % what)
+
+
+## One of the game's own jams (KnotPuzzle), always the first of its kind: the base the user tunes, variety comes on top of it
+## (the user, 2027-01-02: "just sample or the core ... so 3 base"). Both stand across the road from its side road.
+static func _jam(boot: Boot, which: String) -> void:
+	var y := boot.world.get_node("TrafficYard") as TrafficYard
+	y.junction(which, 0)
+	var t: Turning = y.traffic.jam.turning
+	var i := t.i
+	for k in 2:
+		var at := t.road.point(i + 2 - 4 * k) - t.road.right(i) * t.side * 9.0
+		at.y = Landscape.ground(at.x, at.z) + 0.05
+		_face(boot.players[k], at, t.road.point(i) + Vector3.UP)
 
 
 static func _in_the_seats(boot: Boot) -> void:

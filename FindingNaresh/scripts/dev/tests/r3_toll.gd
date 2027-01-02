@@ -287,30 +287,13 @@ func _hard() -> void:
 	pt.check(y.trust[1], "the middle lane runs")
 	await _walk(p, Vector3(6.6, 0, -2.5))
 	await _pay_left()
-	# two lanes pay by themselves, the kettle is on: too much
-	await pt.until(func() -> bool: return y.blown > 0, 30.0)
-	pt.check(y.blown == 1 and not y.power, "two bars and the kettle: the fuse goes")
-	if y.blown == 0:
-		return
-	await pt.wait(1.5)
-	await pt.look_at_point(q, y._fuse.global_position)
-	await pt.shot("r3_toll_hard_fuse")
-	# the kettle off first: no current needed to see it; then the switch
-	await _press(q, y._fuse.global_position)
-	pt.check(y.power, "P2 pushes it up again")
-	var kettle: Node3D = y.get_node("Booth").find_child("Kettle", true, false)
-	await _press(q, kettle.global_position)
-	pt.check(not y._kettle, "and takes the kettle off")
+	# the fuse, the levers and the kettle's switch are gone: the user did not understand them (2027-01-02)
+	pt.check(y._fuse == null and y._levers.is_empty() and y.get_node("Booth").find_child("Kettle", true, false) == null, "plugs and a shoulder are all there is")
 	await pt.until(func() -> bool: return y.bars[0].a < 1.0 and y.bars[1].a < 1.0, 15.0)
 	if not y.trust[0]:
 		await _press(p, _slot(0))
-	await pt.wait(2.0)
-	if not y.trust[1]:
-		await _walk(p, Vector3(0.85, 0, 0.6))
-		await _walk(p, Vector3(0.85, 0, -2.5))
-		await _pay_middle()
 	await pt.until(func() -> bool: return y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0, 40.0)
-	pt.check(y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0 and y.power, "without tea both lanes run at once")
+	pt.check(y.bars[0].motor > 0.0 and y.bars[1].motor > 0.0 and y.power, "both lanes run at once")
 	pt.check(y.first(0).round == 0 and y.first(0).z > 2.0, "on the left nobody got through on the motor alone")
 	# P2 out of the booth and under the iced bar, P1 into the van: shoulder and motor together
 	await pt.seat_p1_driver()
@@ -324,7 +307,7 @@ func _hard() -> void:
 	await pt.until(func() -> bool: return y.bars[0].a > 70.0, 5.0)
 	await pt.shot("r3_toll_hard_van")
 	await _drive_to(-16.0)
-	pt.check(y.through == 1 and y.rammed == 0 and y.blown == 1, "the van is through (fuse gone %d times)" % y.blown)
+	pt.check(y.through == 1 and y.rammed == 0 and y.blown == 0, "the van is through")
 	pt.check(q.knocked_t <= 0.0, "P2 was not run over")
 
 
