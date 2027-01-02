@@ -41,6 +41,8 @@ func run(t: PlayTest) -> void:
 		await _road()
 	if part in ["", "all", "together"]:
 		await _together()
+	if part in ["all", "way"]:
+		await _way()
 	pt.check(net.connected, "still connected at the end")
 	pt.log_line("mirror %s, sending %.0f KB/s, nodes %d" % [net.mirror.stats, net._kb_out, net.mirror.nodes.size()])
 	pt.log_line("TABLE step | host and guest agree | what differs")
@@ -281,6 +283,39 @@ func _road() -> void:
 	await p2_look(c.global_position + Vector3.UP)
 	await step("the wheel is changed")
 	await shots("wheel")
+
+
+## The one jam between P2's house and the windmill (KnotEvents.STRETCH): the host picks it, the guest sees the same one.
+func _way() -> void:
+	var tr: Traffic = boot.builder.traffic
+	var ev: KnotEvents = tr.events
+	var lane: Route = (tr.turnings["home"] as Turning).road
+	var i := (tr.turnings["p2"] as Turning).i + 8
+	var f := lane.forward(i)
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(f.x, 0, f.z), Vector3.UP), lane.point(i) - lane.right(i) * 2.4 + Vector3.UP * 0.8)
+	c.linear_velocity = Vector3.ZERO
+	c.set_parking_brake(true)
+	c.snap_visuals()
+	boot.story.opening_mode = false
+	boot.story.index = boot.story.index_of("to_windmill")
+	boot.story.flags["knot_seen"] = true
+	boot.story.flags["knot_fields"] = true
+	if ev._ready_at.is_empty():
+		ev._deal_all()
+	ev._on_t = 99.0
+	ev.on = true
+	await pt.wait(5.0)
+	var up := ev.standing.filter(func(j: KnotPuzzle) -> bool: return j.turning.key in KnotEvents.STRETCH)
+	pt.check(up.size() == 1, "online: one jam on the way to the windmill (%s)" % [up.map(func(j: KnotPuzzle) -> String: return j.turning.key)])
+	if up.size() != 1:
+		return
+	var j: KnotPuzzle = up[0]
+	tr.flow = false
+	await pt.place_player(pt.p1(), j.spot(-11.0, 11.0) + Vector3.UP * 2.0, 0.0)
+	await pt.place_player(pt.p2(), j.spot(-9.0, 12.0) + Vector3.UP * 2.0, 0.0)
+	await p2_look(j.spot(0.0, 0.0) + Vector3.UP)
+	await pt.wait(1.5)
+	await step("the jam at %s stands on both PCs" % j.turning.key)
 
 
 func _together() -> void:
