@@ -169,16 +169,15 @@ func _big_tree(at: Vector3) -> void:
 	info[at] = {"floor": TREE_FLOOR, "round": 1.65, "bough": TREE_FLOOR-0.95, "out": 2.35}
 	trees.append(at)
 	var bark := ToonMat.make(BigWood.C_BARK)
-	var needles := ToonMat.make(BigWood.C_NEEDLE)
+	var needles := SnowMat.tree(Color(0.45,0.58,0.47),0.0) # as light as the wood behind it, snow on its boughs
 	var trunk := Build.solid_cyl(0.42,13,bark,at+Vector3.UP*6.0)
 	yard.add_child(trunk)
 	_support(trunk,at)
-	yard.add_child(Build.cyl(0.62,0.7,bark,at+Vector3.UP*0.1))
+	yard.add_child(Build.cone(0.8,2.4,bark,at+Vector3.UP*0.7))
 	for i in 5:
 		var r := 3.3-i*0.56
 		var turn := Vector3(0,i*37.0,0)
 		yard.add_child(Build.cone(r,2.7,needles,at+Vector3.UP*(8.1+i*1.55),turn,9))
-		yard.add_child(Build.cone(r*0.66,1.75,white,at+Vector3.UP*(8.68+i*1.55),turn,9))
 	# the floor: planks as somebody nailed them, red along the edge where the ladder comes up
 	yard.add_child(Build.solid_cyl(1.65,0.16,timber,at+Vector3.UP*(TREE_FLOOR-0.08)))
 	for i in range(-5,6):
