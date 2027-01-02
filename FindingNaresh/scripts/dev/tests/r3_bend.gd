@@ -110,6 +110,10 @@ func _walk_ahead(who: PlayerRig) -> void:
 		await pt.place_player(who, to, 0.0)
 	elif who.global_position.distance_to(to) > 0.8:
 		await _walk(who, to, "ahead of the lorry")
+	if not y.seen():                  # on the wide line his cab points outwards: over to where he looks
+		var before: Vector3 = y.cab.to_global(Vector3(0, 0, -8.0))
+		before.y = 0.1
+		await _walk(who, before, "before his windscreen")
 
 
 func _walk(who: PlayerRig, to: Vector3, what: String, near := 0.5) -> bool:
@@ -185,7 +189,13 @@ func _push_car(who: PlayerRig) -> void:
 	else:
 		pt.pad_button(JOY_BUTTON_X, true)
 		pt.pad_axis(JOY_AXIS_LEFT_Y, -0.6)
-	await pt.until(func() -> bool: return y.parked.moved > 7.0, 20.0)
+	for k in 120:
+		if y.parked.moved > 7.0:
+			break
+		await pt.look_at_point(who, y.parked.to_global(Vector3(0, 0.9, 1.9)))      # he keeps his eyes on its back
+		await pt.physics_frames(8)
+		if k % 15 == 0:
+			pt.log_line("pushing: %.1f m, he at %s of the car, '%s'" % [y.parked.moved, y.parked.to_local(who.global_position).snappedf(0.1), who.prompt_text])
 	if who == p:
 		pt.key(KEY_E, false)
 		pt.key(KEY_W, false)
