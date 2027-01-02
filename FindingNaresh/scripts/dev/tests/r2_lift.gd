@@ -154,23 +154,23 @@ func _throws(pt, p: PlayerRig, b: Node3D, balls: Array[Snowball]) -> void:
 				break
 			pile.sort_custom(func(x, y) -> bool: return x.global_position.y > y.global_position.y)
 			p.pick_up(pile[0])
+			await pt.wait(0.4)
 			continue
 		for c: TrafficCar in pt.get_tree().get_nodes_in_group("traffic_car"):
 			var to := c._pos + Vector3.UP * 0.9 - p.head.global_position
 			if not c.active or not c.visible or to.length() > 34.0 or to.length() < 9.0 or l.at_m < 12.0:
 				continue
-			await pt.look_at_point(p, c._pos + Vector3.UP * 0.9)
+			await pt.look_at_point(p, c._pos + Vector3.UP * 0.9 + c._heading * c.speed * 4.0 / 60.0)
 			var sb := p.held
 			p.throw_held()
 			gone += 1
-			var struck: Node = null
+			var on := [null]                 # read as it goes: it is gone within the tick it bursts
+			sb.tree_exiting.connect(func() -> void: on[0] = sb.struck)
 			for k in 150:
 				await pt.physics_frames(1)
-				if not is_instance_valid(sb) or sb.is_queued_for_deletion():
+				if not is_instance_valid(sb):
 					break
-				struck = sb.struck if sb.struck != null else struck
-				if sb._burst:
-					break
+			var struck: Node = on[0]
 			hit += 1 if struck is TrafficCar else 0
 			pt.log_line("thrown at a car %.0f m off: it hit %s; it says \"%s\"" % [to.length(), struck.name if struck != null else "?", CarBubble.read(c)])
 			if draw and struck is TrafficCar:
