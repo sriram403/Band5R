@@ -30,6 +30,7 @@ const TRIES := [
 	["tow", "Tub on a rope", "toy_tow", "One drives the van, the other rides the bathtub behind it on a rope.\n\nA small map."],
 	["ballrope", "Snowball on a rope", "toy_ballrope", "Tie the snowball behind the van and drive: it rolls and grows. Pull the red ring in the cab and it rolls on, into the snowmen.\n\nA small map."],
 	["ladder", "Old ladder", "toy_ladder", "Carry it between you, lean it on a tree or a roof, climb.\n\nA small map."],
+	["walk", "Walk the windmill", "toy_walk", "One holds the lever: wind rocks the windmill. The other head-butts a leg while it hangs in the air, and it steps that way. Bring it back to its four stones, or near enough for its cable.\n\nA small map with a road and cars."],
 	["light_easy", "Light: easy", "toy_light_easy", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],
 	["light", "Light: medium", "toy_light", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],
 	["light_hard", "Light: hard", "toy_light_hard", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],

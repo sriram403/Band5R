@@ -6,6 +6,13 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   walk_wrong_feet  the windmill's feet lift on the side it leans to (r3_walk STONES)
+##   walk_butt_any  a butt swings a leg that stands on the ground (r3_walk STONES)
+##   walk_stiff     a butt never swings a leg (r3_walk STONES, CABLE, ALONE)
+##   walk_tab_holds the one TAB left at its lever gives full wind, not gentle wind (r3_walk ALONE)
+##   walk_soft      it falls on somebody and nothing happens to them (r3_walk SILLY)
+##   walk_cars_blind  cars do not see it on the road (r3_walk SILLY)
+##   walk_through_cars  its feet go through cars (r3_walk SILLY)
 ##   jam_early      a jam between P2's house and the windmill may stand before the two have met (r5_whole)
 ##   rush_stays     the fast car that comes while the driver looks away keeps that speed for good (r3_rhythm FAST)
 ##   past_scolds    a driver who told the van to go past complains when it does (r2_words PAST)
