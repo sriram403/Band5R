@@ -32,6 +32,7 @@ const YOUNG_APART := 2.1                    ## ... and between two young firs: o
 ## are seen from down there (the user, 2027-01-02). Half as wide as GAP says, at the nails and at the house.
 const SIGHT := [Vector2(-389, 1728), Vector2(-242, 1534)]
 const GAP := Vector2(16.0, 15.0)
+const BALL_RUN := -293.0                     ## x of the slope below the brow
 const C_BARK := Color(0.25, 0.22, 0.21)
 const C_NEEDLE := Color(0.17, 0.30, 0.19)
 
@@ -123,6 +124,8 @@ func _plant(b: LevelBuilder) -> void:
 		spots.append(Vector2(Mountain.HOUSE.x + side * rng.randf_range(32.0, 62.0), rng.randf_range(1512.0, 1562.0)))
 	for p in spots:
 		if not _free(cells, APART, p, APART):
+			continue
+		if p.y > 1538.0 and absf(p.x - BALL_RUN) < 16.0:      # the big snowball goes down here (SnowballBrow)
 			continue
 		if in_gap(p, 4.5) or off_path(p.x, p.y) < 3.3 or _by_log(p) < 1.3 or p.distance_to(SHED) < 7.5 or p.distance_to(CAMP) < 8.5 or p.distance_to(Vector2(Mountain.HOUSE.x, Mountain.HOUSE.z)) < 13.0 \
 				or Mountain.built(p.x, p.y) or Landscape.road_distance(p.x, p.y) < 14.0 or _by_fence(p) < 1.6 or _in_yard(p):

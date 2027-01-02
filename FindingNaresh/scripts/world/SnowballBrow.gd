@@ -167,7 +167,7 @@ func burst(b: GiantSnowball, what: Variant, at: Vector3, go: Vector3) -> void:
 	if kind != "rest":
 		Sfx.play3d("hit_soft", c, 6.0, 0.1, 0.5)
 	_heap(c - go.normalized() * b.r * (0.8 if kind != "rest" else 0.0), b.r)
-	print("[giant] burst on %s: %.1f m across after %.0f m, %d hops, fastest %.1f m/s" % [kind, b.r * 2.0, b.gone, b.hops, b.fastest])
+	print("[giant] burst on %s (%s): %.1f m across after %.0f m, %d hops, fastest %.1f m/s" % [kind, what, b.r * 2.0, b.gone, b.hops, b.fastest])
 	if b.last_by != null and b.r > 0.6 and b.last_by.global_position.distance_to(c) > 25.0:
 		b.last_by.think({"van": "That was our van.", "car": "Sorry! Wasn't me!", "tree": "Poor tree.", "wall": "Oops.", "rest": "All the way down!"}[kind], 3.0)
 
