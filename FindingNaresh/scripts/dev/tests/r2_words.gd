@@ -48,6 +48,7 @@ func run(p_: PlayTest) -> void:
 
 
 func _invited(mind: int) -> void:
+	await _far()                         # the last part left the van ahead: set behind him it would read as if he had overtaken it
 	await _road(190.0, 1, mind, 8.0, 8.0)
 	for t: String in RoadWords.LINES["close_behind"][mind]:
 		if not "go past" in t:
