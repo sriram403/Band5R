@@ -14,6 +14,8 @@ var chosen := ""                         ## "on" / "back" / "left" / "right" / "
 var answer := ""
 var why := ""
 var can := {"on": true, "back": true, "left": true, "right": true, "uleft": true, "uright": true}
+var shown := {"on": true, "back": true, "left": false, "right": false, "uleft": false, "uright": false}      ## drawn at all
+var _look_in := 0.0                      ## s until the jam is asked again
 var _held := false
 var _t := 0.0
 var _stop := ""
@@ -50,6 +52,10 @@ func tick(delta: float) -> void:
 			chosen = ""
 			_t = 0.0
 		car = c
+		_look_in = 0.0
+		for d: String in shown:
+			shown[d] = false
+	_look_in -= delta
 	if _t <= 0.0:
 		chosen = ""
 	visible = car != null and player.seat == null and not player.phone_open and not player.map_open \
@@ -66,15 +72,24 @@ func tick(delta: float) -> void:
 
 func _read() -> void:
 	var knot: bool = car is JunctionJam.Car and car.knot
-	var st: Dictionary = car.call("wave_state", player) if car.has_method("wave_state") else {}
-	for d: String in can:
-		can[d] = bool(st.get(d, true)) and not (knot and not d in ["on", "back"])
-	answer = str(st.get("answer", ""))
-	why = str(st.get("why", ""))
 	_stop = ""
-	if knot:
-		if answer == "" and car.arm_t > 0.0:
-			answer = "ok" if car.arm_yes else "no room"
+	if knot:                                 # go on or back, nothing else; grey: it would not move him now, but he says why
+		if _look_in <= 0.0:
+			_look_in = 0.2
+			for d: String in can:
+				can[d] = d in ["on", "back"] and (car.jam as JunctionJam).works(car, JunctionJam.ON if d == "on" else JunctionJam.BACK)
+			why = car._why_not(chosen == "on")
+		answer = ""
+		if car.arm_t > 0.0:
+			answer = "ok" if car.arm_yes else "no room" if not why.begins_with("no room") else ""      # else his own words say it
+	else:
+		var st: Dictionary = car.wave_state(player)
+		for d: String in can:
+			can[d] = bool(st[d])
+		answer = str(st["answer"])
+		why = str(st["why"])
+	for d: String in shown:                  # what was picked stays while he does it
+		shown[d] = d in ["on", "back"] if knot else can[d] or (chosen == d and shown[d]) or Plant.on("card_all")
 	if chosen == "":
 		answer = ""
 
@@ -88,7 +103,8 @@ func _draw() -> void:
 		draw_circle(at, 7.0, Color(0.05, 0.05, 0.05))
 		draw_circle(at, 5.0, Color.WHITE)
 	for id: String in SIGNS:
-		_sign(id, SIGNS[id][0], SIGNS[id][1])
+		if shown[id]:
+			_sign(id, SIGNS[id][0], SIGNS[id][1])
 	_car(mid)
 	_keys(198.0)
 	# the bottom line: his answer, or the raised hand
@@ -99,6 +115,8 @@ func _draw() -> void:
 		var said := "No room" + (": " + why if why != "" else "")
 		said = said if text_w(said, 16) < W - 20 else why
 		word(self, Vector2(mid.x - minf(text_w(said, 16), W - 20) * 0.5, y), said, 16, Color.WHITE, W - 20)
+	elif why != "" and not shown.values().has(true):
+		word(self, Vector2(mid.x - text_w(why, 16) * 0.5, y), why, 16, Color.WHITE)
 	elif _stop != "":
 		var g := player.dev.glyph("tag")
 		var x := mid.x - (cap_w(g, 24) + 8 + text_w(_stop, 16)) * 0.5

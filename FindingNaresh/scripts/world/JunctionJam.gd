@@ -101,6 +101,9 @@ class Car extends TrafficCar:
 	var about := ""                ## what he spoke of last
 	var said := {}                 ## about what -> his last words on it
 	var turns := 0
+	var van_waits := false         ## told to back up, and the players' van stands there: goes as soon as it is gone
+	var van_goal := 0.0            ## m along its line, as far back as he has to get
+	var van_t := 0.0               ## s the way back has been free of it
 	var said_t := 0.0              ## s his own words still stand: the others' turn does not wipe them
 
 	## In the knot only the side he wants to go blinks: never all four, never forgotten.
@@ -293,6 +296,7 @@ func start_now() -> void:
 		c.held_t = 0.0
 		c.held_by = null
 		c.knocked = 0.0
+		c.van_waits = false
 		c.clear_t = 0.0
 		c.room_t = 0.0
 		c.arm_t = 0.0
@@ -481,6 +485,8 @@ func _mood(c: Car, delta: float) -> void:
 	if not c._looked:
 		return
 	var dt := TrafficCar.LOOK_EVERY
+	if _van_gone(c, dt):
+		return
 	var through := _clear(c)
 	c.clear_t = c.clear_t + dt if through else 0.0
 	var gap := _free(c, 1, 3.0, true)
@@ -588,6 +594,7 @@ func _go(c: Car, what: int) -> void:
 func _drive(c: Car, delta: float) -> void:
 	c._touch_t = maxf(0.0, c._touch_t - delta)
 	var way := 1 if c.order == ON else -1
+	_van_came(c)
 	if c._looked and c.order != NONE:
 		c.gap_m = _free(c, way, 4.0, false)
 	var top := 0.0
@@ -999,6 +1006,9 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 		TrafficCar.Mind.CARELESS:
 			yes = what == BACK or not few or not _crowded(c)
 	print("[jam] P%d waves the %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
+	if what == BACK and (yes or c.mind == TrafficCar.Mind.CAREFUL) and c._line_s - c.back_to > 0.6 and _van_shuts(c, _back_goal(c)):
+		_wait_for_van(c)
+		return
 	_answer(c, yes)
 	c.say_next = ""
 	_speak(c, _reply(c, what, yes))
@@ -1015,7 +1025,111 @@ func _wave(p: PlayerRig, c: Car, what: int) -> void:
 		c.help = "on"
 	c.held_t = 0.0
 	c.held_by = null
+	c.van_goal = _back_goal(c)
 	_go(c, what)
+
+
+# --- the players' van behind him (the user, 2027-01-02: he said "backing up" and could not)
+
+func _van() -> Camper:
+	return get_tree().get_first_node_in_group("camper") as Camper
+
+
+## m along his line: back to here at least, or it was no use.
+func _back_goal(c: Car) -> float:
+	return maxf(c.back_to, c._line_s - 1.0)
+
+
+## Does the van stand where he has to back up to? By the same measure as `_free`.
+func _van_shuts(c: Car, goal: float) -> bool:
+	var van := _van()
+	if van == null or van.global_position.distance_squared_to(c._pos) > 900.0 or Plant.on("van_unseen"):
+		return false
+	var b := box_of(van)
+	var here := gap_of(_box(c, c._line_s), b)
+	var near := _squeeze(c, b, 0.12 if c.mind == TrafficCar.Mind.CARELESS else 0.28)
+	var s := c._line_s - 0.25
+	while s > goal - 0.3:
+		var g := gap_of(_box(c, s), b)
+		if g < near and g < here:
+			return true
+		s -= 0.25
+	return false
+
+
+## "van_behind" or "van_beside": where he sees it.
+func _van_where(c: Car) -> String:
+	var b := box_of(_van())
+	return "van_behind" if ((b[0] as Vector2) - Vector2(c._pos.x, c._pos.z)).dot(Vector2(c._heading.x, c._heading.z)) < -c.body_half else "van_beside"
+
+
+## He would back up, but for the van: says so, points at it, and does it as soon as it has gone.
+func _wait_for_van(c: Car) -> void:
+	c.van_goal = _back_goal(c) if not c.van_waits and c.order != BACK else c.van_goal
+	c.van_waits = true
+	c.van_t = 0.0
+	c.order = NONE
+	c.say_next = ""
+	_van_says(c)
+	c.sent = _van()
+	c.sent_at = Vector3.INF
+	c.sent_t = 5.0
+	_answer(c, false)
+	c.arm_t = 4.0
+	c._toot_t = 0.0
+	c.honk()
+	print("[jam] %s can't back up: the van is there" % c.who)
+
+
+func _van_says(c: Car) -> void:
+	_speak(c, _van_where(c))
+
+
+## Driven behind him while he backs up.
+func _van_came(c: Car) -> void:
+	if c._looked and c.order == BACK and c._way < 0.0 and c.speed < 0.05 and c.order_t > 0.3 and c._line_s > c.van_goal + 0.3 and _van_shuts(c, c.van_goal):
+		_wait_for_van(c)
+
+
+## True: the van has gone, so he backs up now, unasked.
+func _van_gone(c: Car, dt: float) -> bool:
+	if not c.van_waits:
+		return false
+	if c.order != NONE or c._line_s <= c.van_goal + 0.1:
+		c.van_waits = false               # it went another way
+		return false
+	c.van_t = 0.0 if _van_shuts(c, c.van_goal) else c.van_t + dt
+	if c.van_t < 0.5 or not _can_back(c):
+		return false
+	c.van_waits = false
+	c.sent_t = 0.0
+	idle = 0.0
+	_answer(c, true)
+	_go(c, BACK)
+	_says_backing(c)
+	print("[jam] the van is gone: %s backs up by himself" % c.who)
+	return true
+
+
+func _can_back(_c: Car) -> bool:
+	return true
+
+
+func _says_backing(c: Car) -> void:
+	_speak(c, "backing")
+
+
+## Would this sign move him now? (WaveCard lights it.)
+func works(c: Car, what: int) -> bool:
+	if c.mind == TrafficCar.Mind.CARELESS and not c.awake:
+		return false
+	if what == BACK:
+		return _free(c, -1, 2.0, true) > 0.6 and not _van_shuts(c, _back_goal(c)) and (c.mind != TrafficCar.Mind.ARROGANT or c.knocked > 0.0 or _made_room(c))
+	match c.mind:
+		TrafficCar.Mind.CAREFUL, TrafficCar.Mind.AGGRESSIVE: return _clear(c)
+		TrafficCar.Mind.ARROGANT: return (c.knocked > 0.0 or _made_room(c)) and _free(c, 1, 2.0, true) > 0.6
+		TrafficCar.Mind.CARELESS: return not (few and _crowded(c)) and _free(c, 1, 2.0, true) > 0.6
+	return _free(c, 1, 2.0, true) > 0.6
 
 
 ## Whoever `c` stands in the way of remembers what the player did about it (Thanks).
@@ -1119,7 +1233,7 @@ const BLAMES := ["blocked", "turn_taken", "little", "close", "wrong_lane", "wron
 
 ## What only somebody who stands there says: gone as soon as he drives (the user, 2026-12-25: "when they already left,
 ## there shouldn't be any text related to confusion or doubt").
-const STANDING := ["help", "help_again", "wrong_me", "wrong_shut", "wrong_lane", "phone_again", "want", "clear", "aside", "person", "refuse", "room", "enough", "queue", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close"]
+const STANDING := ["help", "help_again", "wrong_me", "wrong_shut", "wrong_lane", "phone_again", "want", "clear", "aside", "person", "refuse", "room", "enough", "queue", "no_room", "back_end", "asleep", "blocked", "turn_taken", "close", "van_behind", "van_beside"]
 
 
 ## Is what he is saying no longer true?
@@ -1132,6 +1246,8 @@ func _over(c: Car) -> bool:
 		return not _person_ahead(c)         # you have stepped aside
 	if c._looked and c.about == "clear":
 		return not _clear(c)
+	if c.about in ["van_behind", "van_beside"]:
+		return not c.van_waits
 	return c.about == "backing" and c.order != BACK and c.speed < 0.05
 
 
@@ -1221,6 +1337,8 @@ func _state(c: Car) -> String:
 		return "asleep"
 	if c.speed > 0.05:
 		return "backing" if c.order == BACK else "going"
+	if c.van_waits and _van() != null:
+		return _van_where(c)
 	if c.holder != null:
 		if few and c.who == "hatch" and _crowded(c):
 			return "close"

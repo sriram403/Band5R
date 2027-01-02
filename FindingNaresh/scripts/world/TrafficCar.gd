@@ -2190,24 +2190,42 @@ var _state_ms := -1000
 ## What a hand may ask of it now, for the signs a player sees. Worked out four times a second at most.
 func wave_state(_p: PlayerRig) -> Dictionary:
 	var now := GameClock.ms()
-	if not _state.is_empty() and now - _state_ms < 250:
-		return _state
+	if not _state.is_empty() and now - _state_ms < (60 if _sign_new > 0 else 250):
+		return _for_player(_p)
 	_state_ms = now
 	_load_frame(progress)
 	var back := _backing or _room_to_go(false) or _others_make_way(false, 0, false)
-	var on := _room_to_go(true) or _others_make_way(true, 0, false)
-	_look_signs(_p != null and _p.guiding == self)
-	# as the player sees it: face to face with the driver the sides change over
-	var l: float = 1.0 if _p == null or _p.head.global_basis.x.dot(_fl) < 0.0 else -1.0
+	var front := _in_the_way(true)           # whoever waves him on stands there and steps aside
+	var on := _room_to_go(true) or _others_make_way(true, 0, false) or (not front.is_empty() and front.all(func(n: Node3D) -> bool: return n is PlayerRig))
+	if _sign_new > 0 or now - _sign_ms > 1000 or (_p != null and _p.guiding == self):      # seldom while he only looks
+		_look_signs(_p != null)
 	var why := ""
 	if not back or not on:
 		why = _why_not(back)
 	var asked := told() or _aside_t > 0.0 or _backing or (_turn >= 0.0 and _plan_kind != Plan.NONE)
 	var going := _backing or (_turn >= 0.0 and _plan_kind != Plan.NONE and not waiting) or speed > 0.2 or _aside_t > 0.0 or (back if _waved < 0 else on)
-	_state = {"back": back, "on": on, "left": _sign_ok[l], "right": _sign_ok[-l],
-		"uleft": _sign_ok[l * 2.0], "uright": _sign_ok[l * -2.0],
-		"answer": "" if not asked else "ok" if going else "no room", "why": why}
-	return _state
+	_state = {"back": back, "on": on, "answer": "" if not asked else "ok" if going else "no room", "why": why}
+	return _for_player(_p)
+
+
+## The sides as this player sees them: face to face with the driver they change over. Only what wave_side and wave_turn
+## would really do.
+func _for_player(p: PlayerRig) -> Dictionary:
+	var to := Vector3.ZERO if p == null else p.head.global_basis.x
+	to.y = 0.0
+	to = to.normalized()
+	var l: float = 1.0 if p == null or to.dot(_fl) < 0.0 else -1.0
+	var busy := _turn >= 0.0 and _turn_s > 0.01 and _plan_kind != Plan.ASIDE
+	var along := to.dot(_heading)
+	var out := _state.duplicate()
+	out["left"] = _sign_ok[l] and not busy
+	out["right"] = _sign_ok[-l] and not busy
+	if absf(along) > 0.75:               # beside the car: left and right are on and back
+		out["right"] = _state["on" if along > 0.0 else "back"]
+		out["left"] = _state["back" if along > 0.0 else "on"]
+	out["uleft"] = _sign_ok[l * 2.0] and not busy
+	out["uright"] = _sign_ok[l * -2.0] and not busy
+	return out
 
 
 func _why_not(on: bool) -> String:
@@ -2272,6 +2290,7 @@ var _plan_blocked := 0.0         ## s something stood in its way
 ## What there is room for, by side (1 left of its own way, -1 right; 2 and -2 turning round).
 var _sign_ok := {1.0: true, -1.0: true, 2.0: true, -2.0: true}
 var _sign_n := 0
+var _sign_new := 4               ## so many not worked out yet since somebody came to look
 var _sign_ms := 0
 
 
@@ -2291,21 +2310,27 @@ func _base() -> float:
 	return body_half * 1.2
 
 
-## One sign after the other, a few times a second, and only while somebody chooses: each is a whole way worked out.
+## One sign after the other, a few times a second, and only while somebody stands before it: each is a whole way worked out.
 func _look_signs(choosing: bool) -> void:
 	var now := GameClock.ms()
 	if not choosing or _turn >= 0.0 or spur != Spur.NONE:
-		if now - _sign_ms > 4000:
+		_sign_new = 0
+		if spur != Spur.NONE:
 			for k: float in _sign_ok:
-				_sign_ok[k] = spur == Spur.NONE and _can_steer()
+				_sign_ok[k] = false
 		return
+	if now - _sign_ms > 1500:            # nobody has looked for a while: nothing is promised before it is worked out
+		_sign_new = 4
+		for k: float in _sign_ok:
+			_sign_ok[k] = false
 	_sign_ms = now
+	_sign_new = maxi(0, _sign_new - 1)
 	_sign_n = (_sign_n + 1) % 4
 	var k: float = [1.0, 2.0, -1.0, -2.0][_sign_n]
 	if not _can_steer():
 		_sign_ok[k] = false
 	elif absf(k) > 1.5:
-		_sign_ok[k] = not _round_way(signf(k), false).is_empty()
+		_sign_ok[k] = not _round_way(signf(k), true).is_empty()      # people step aside (wave_turn)
 	else:
 		_sign_ok[k] = _free_of(_side_way(k, 1.0)) == INF or _free_of(_side_way(k, -1.0)) == INF
 

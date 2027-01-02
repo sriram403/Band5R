@@ -26,6 +26,14 @@ const LINES := {
 		M.ARROGANT: ["In that thing? Seriously?", "I let you pass. Remember that.", "Wow. A van. Really.", "Go on then. See you at the next bend.", "I wasn't even trying."],
 		M.AGGRESSIVE: ["OH NO YOU DON'T!", "DID A FUCKING VAN JUST PASS ME?!", "YOU WANT TO RACE?! COME ON!", "GET BACK HERE!", "ARE YOU SHITTING ME?!"],
 	},
+	# ... after he told them to go past (RoadTalk): he got what he asked for, however fast
+	"let_past": {
+		M.PASSIVE: ["There you go! Bye!", "Thanks! Have a good trip!", "That's better. Bye!"],
+		M.CAREFUL: ["Oh good. Thank you!", "Thanks. Bye!", "OK, that's better. Thank you."],
+		M.CARELESS: ["ok, thanks, bye", "there they go. bye", "nice, bye"],
+		M.ARROGANT: ["Good. Bye.", "Thank you. Finally some peace.", "There. Was that so hard? Bye."],
+		M.AGGRESSIVE: ["THANK YOU! BYE!", "FINALLY! OFF YOU GO!"],
+	},
 	# ... far too fast
 	"speeding": {
 		M.PASSIVE: ["Hey, slow down!", "Whoa, that's too fast!", "Slow down, you'll hurt somebody!", "Where's the fire?", "Easy! It's not a race!"],
@@ -315,7 +323,7 @@ const AGAIN := {
 	"overtakes": ["Me again! Bye!", "Sorry, me again!", "oh, same van", "Stay behind me this time.", "AND STAY BEHIND ME!"],
 	"overtaken": ["There they go again.", "Oh no, them again.", "that van again", "You again?", "YOU AGAIN?!"],
 	"slow": ["Still slow, but OK.", "Why are they still so slow?", "still behind that van", "Still slow. Great.", "STILL?! COME ON!"],
-	"close_behind": ["You're still very close.", "They're still there!", "they're still there", "I said back off.", "STILL ON MY ARSE?!"],
+	"close_behind": ["You're still very close.", "They're still there!", "they're still there", "Still there? Back off.", "STILL ON MY ARSE?!"],
 	"wrong_side": ["Wrong side again!", "Not again!", "uh, van again", "Wrong side. Again.", "AGAIN?! WRONG FUCKING SIDE!"],
 	"honked": ["I heard you the first time.", "I said sorry!", "yeah, hi", "Yes. We all heard it.", "SHUT THE FUCK UP!"],
 	"touched": ["Hey, you hit me again!", "You did it again!", "ow. again", "That's twice now. You're paying.", "AGAIN?! ARE YOU SERIOUS?!"],
@@ -326,6 +334,14 @@ const AGAIN := {
 	"odd": ["You're still {do}?", "They're still {do}...", "still {do} lol", "Still {do}. Wow.", "YOU'RE STILL {do}?!"],
 	"in_road": ["You're on the road again!", "Please, not the road again!", "on the road again, dude", "Off the road. Again.", "GET OFF THE FUCKING ROAD! AGAIN!"],
 }
+
+## Words that tell the van to go past: whoever said them doesn't complain when it does.
+const INVITES := ["go past"]
+
+
+static func invites(words: String) -> bool:
+	return INVITES.any(func(t: String) -> bool: return words.to_lower().contains(t))
+
 
 const FRESH := 40                ## lines that nobody near may use again
 

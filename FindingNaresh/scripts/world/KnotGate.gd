@@ -49,6 +49,12 @@ const TRUCK := {
 	"on": ["I'd love to! But {who} is right in front of me. Wave him back!"],
 	"go": ["Finally! Thank you!"],
 }
+## Any of them, when it is the players' own van that stands in the way.
+const VAN := {
+	"van_behind": ["Your van's behind me. Can you move it?", "I can't back up, your van's behind me. Can you move it?"],
+	"van_beside": ["Your van's right beside me. Can you move it?", "I can't back up, your van's too close. Can you move it?"],
+	"van_ahead": ["Your van's in my way. Can you move it?", "I'd love to go! But your van's in front of me. Can you move it?"],
+}
 const QUEUE := {
 	"on": ["I can't! {who} is in the way!"],
 	"back": ["Not me! {who} has to move first!"],
@@ -109,7 +115,7 @@ func start_now() -> void:
 
 ## `at`: what he points at, a car or a place.
 func _tell(c: Piece, about: String, at: Variant, secs := 4.0) -> void:
-	var from: Array = (HATCH if c == hatch() else ESTATE if c == estate() else TRUCK if c == truck() else QUEUE)[about]
+	var from: Array = (HATCH if c == hatch() else ESTATE if c == estate() else TRUCK if c == truck() else QUEUE).get(about, VAN.get(about, []))
 	var key := "%s %s" % [c.who, about]
 	var n := int(_times.get(key, 0))
 	_times[key] = n + 1
@@ -173,6 +179,11 @@ func _plead(delta: float) -> void:
 		return
 	if e.order != NONE or e.speed > 0.05 or not _press.is_empty():
 		return
+	for c: Piece in [h, e]:
+		if c.van_waits:                   # nothing else helps him now
+			if _quiet > AGAIN_AFTER:
+				_van_says(c)
+			return
 	if _shoved(van, delta) or _truck_says():
 		return
 	if before != null and _stands_t > 0.8 and _quiet > 1.5 and not _times.has("1 front"):
@@ -219,7 +230,9 @@ func _horn() -> void:
 	var fresh := GameClock.ms() - ms < 500 and ms - _horn_ms > 900
 	_horn_ms = ms
 	if fresh and van.global_position.distance_to(gate()) < SEEN and hatch().knot and hatch().strayed and hatch().order == NONE and quiet():
-		if int(_times.get("1 horn", 0)) == 1 and int(_times.get("2 horn", 0)) == 0:
+		if hatch().van_waits:
+			_van_says(hatch())
+		elif int(_times.get("1 horn", 0)) == 1 and int(_times.get("2 horn", 0)) == 0:
 			_tell(estate(), "horn", hatch())
 		else:
 			_tell(hatch(), "horn", _here())
@@ -244,7 +257,9 @@ func _knock_window(p: PlayerRig, car_: Car) -> void:
 
 
 func _knocked(c: Piece) -> void:
-	if c == hatch():
+	if c.van_waits:
+		_van_says(c)
+	elif c == hatch():
 		_tell(c, "knock", _here())
 	elif c == truck():
 		_tell(c, "knock", null)
@@ -271,6 +286,11 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 	signs += 1
 	_hand(p, "on" if what == ON else "back", c)
 	var other := estate() if c == hatch() else hatch()
+	if what == BACK and _can_back(c) and _van_shuts(c, _back_goal(c)):
+		_wait_for_van(c)
+		return
+	if what == ON and _van_ahead(c):
+		return
 	var yes: bool = _open(c, c.at - c.spaces) and c.at > c.least if what == BACK else _on_way(c) == null
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	if not yes:
@@ -287,12 +307,42 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 	c.sent_t = 0.0
 	_answer(c, true)
 	c.help = "on"
+	c.van_goal = _back_goal(c)
 	_go(c, what)
 	if what == BACK:
 		_tell(c, "back", null, 3.0)
 	else:
 		_speak(c, "going")
 	c.about = "backing" if what == BACK else "going"
+
+
+func _van_says(c: Car) -> void:
+	_tell(c as Piece, _van_where(c), _van())
+
+
+func _says_backing(c: Car) -> void:
+	moved += 1
+	c.help = "on"
+	_tell(c as Piece, "back", null, 3.0)
+	c.about = "backing"
+
+
+## Nobody else in his way, only the van: he says so, and goes by himself once it is gone (KnotPuzzle._mood).
+func _van_ahead(c: Piece) -> bool:
+	if _on_way(c) != null or not _in_his_way(c) is Camper:
+		return false
+	c._toot_t = 0.0
+	c.honk()
+	_answer(c, false)
+	_tell(c, "van_ahead", _van())
+	return true
+
+
+func works(car_: Car, what: int) -> bool:
+	var c := car_ as Piece
+	if what == ON:
+		return _in_his_way(c) == null and (not c.tail or _may_follow(c))
+	return not c.tail and _can_back(c) and not _van_shuts(c, _back_goal(c))
 
 
 ## The truck and those behind the two: they tell who has to go first.
@@ -302,6 +352,8 @@ func _wave_other(p: PlayerRig, c: Piece, what: int) -> void:
 	signs += 1
 	_hand(p, "on" if what == ON else "back", c)
 	var o := _on_way(c)
+	if what == ON and _van_ahead(c):
+		return
 	var yes := what == ON and _may_follow(c)
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
