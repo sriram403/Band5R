@@ -8,7 +8,7 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 1. **The mountain, rough version built** (design/FUN.md): they play, we keep what is fun. Still to build from that sheet: finds in
    the wood, the torch, the jam under the porch, the heavy chest into the van, truck manners on the road, trouble that follows Naresh.
    Which 3 or 4 of today's puzzles stay: asked, waits for the user.
-2. The windmill: picked 2027-01-02, A "take it for a walk" (notes/polish/03_puzzle_02_windmill.md). Toy, Try entry and test written in copy m-seat (`r3-walk`, 2be7a60c), NEVER run. First runs: `--draw r3_walk:R3=STONES`, then ALONE, CABLE, SILLY, then the planted faults. Joining it clashes in Plant, SkipTo, GymBuilder, tests.json: keep both sides.
+2. The windmill: picked 2027-01-02, A "take it for a walk" (notes/polish/03_puzzle_02_windmill.md). Toy, Try entry and test written in copy m-seat (`r3-walk`, c7b13f72, `traffic` merged in). It walks: home in 133 s, falls and gets up, cable way, one alone. Red: no shape in the snow when thrown off the top (`R3=RIDE`); footprints look like white rings, no check sees it. Then all five parts once on the commit and the seven planted faults (none run yet). No test game while the user plays: wait for their word.
    The traffic toys: they play the nine and say keep, change or out; what stays is the base, variations come on top.
 3. The coolant: a new co-op puzzle in place of the old one (design/COOLANT_NEW.md, pick: the water lift). Waits for their pick.
 4. Then the rest of the way in order, each one played, proposed, agreed, built: barn maze or lookout, the ghat, the watchtower,
