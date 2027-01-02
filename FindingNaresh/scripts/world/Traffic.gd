@@ -168,6 +168,7 @@ func _physics_process(delta: float) -> void:
 			_feed(van)
 		if SURPRISE:
 			_surprise(van, delta)
+	_rush_over(van, delta)
 	var off := Vector2(van.global_position.x - station.x, van.global_position.z - station.z).length()
 	var v := van.linear_velocity.length()
 	if off > STATION_R:
@@ -259,6 +260,8 @@ var flow := true:                ## off: every car keeps to its own stretch of t
 var last_surprise := 0           ## 1 it was oncoming, -1 from behind, 0 none yet
 var surprise_car: TrafficCar
 var _surprise_rest := 0.0
+var _rushes := false             ## that one still hurries: until it is past
+var _rush_t := 0.0
 var _drive_t := 0.0              ## s driven so far
 var _aside_t := 0.0              ## s the driver has looked to one side
 var _aside := 0
@@ -619,8 +622,30 @@ func _surprise(van: Camper, delta: float) -> void:
 		return
 	car.cruise = 23.0 if now > 0 else 27.0
 	surprise_car = car
+	_rushes = true
 	last_surprise = now
 	_surprise_rest = randf_range(SURPRISE_REST.x, SURPRISE_REST.y)
+
+
+const RUSH_ON := 120.0           ## m past the van until it drives at its own pace again
+const RUSH_MOST := 90.0          ## s, if it never gets by
+
+## It came by, or turned off: an ordinary car again. It kept its 97 km/h for the rest of the game.
+func _rush_over(van: Camper, delta: float) -> void:
+	_rush_t -= delta
+	if not _rushes or _rush_t > 0.0 or Plant.on("rush_stays"):
+		return
+	_rush_t = 0.5
+	var c := surprise_car
+	if c == null or not is_instance_valid(c):
+		_rushes = false
+		return
+	var n := c.route.nearest(van.global_position.x, van.global_position.z)
+	var past := int(n["index"]) >= 0 and (c.progress - float(n["index"])) * float(c.direction) * Route.SAMPLE_SPACING > RUSH_ON
+	if c.active and c.spur != TrafficCar.Spur.AWAY and not past and _clock - float(_placed.get(c, 0.0)) < RUSH_MOST:
+		return
+	_rushes = false
+	c.set_temper(c.temper)
 
 
 # --- the van left standing in the road (the user, 2026-12-24: it has a consequence)

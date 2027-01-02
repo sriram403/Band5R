@@ -9,8 +9,12 @@ extends Node
 ##              KnotGate, List 13); "fields", a while after the station, where the last one in the row has to go first; P1 alone; "birch" medium, both; "gate" medium, the way into the
 ##              windmill's area
 ##              Before the two meet P1 comes past these two and no other.
-##   MAY        two of these on the drive to the windmill, others on the way back: help, drive round on the grass, or wait and see the
-##              drivers sort it out themselves
+##   MAY        help, drive round on the grass, or wait and see the drivers sort it out themselves
+##   STRETCH    from P2's house to the windmill ONE of these jams per drive, another one than last time, the other junctions
+##              just work (the user, 2027-01-02: "the same thing, the same traffic they see"). Which one: the story's flags,
+##              so it is in the save, and the host alone decides (the guest's world runs no scripts, NetMirror shows it).
+##                "knot_now"  the place; "knot_is"  "ahead" nobody has been near yet, "met", "over" solved, driven round or
+##                left behind, "past" and that drive has ended: the next one may come, after CLEAR.
 ##
 ## They are set up out of sight as soon as the story leads there, all of them at once, long before anybody comes near: one that
 ## waited for the one before it to be over never formed when that was driven round. The far ones sleep. `now` is the one
@@ -27,7 +31,11 @@ const MAY := ["hill", "orchard", "ditch", "west_end"]
 ## These leave a lane open that the van can just drive through (design/junctions/blocks.py): never where it has to be solved.
 ## The easy ones all shut it (easy.js).
 const OPEN := {"medium": [6]}
-const ON_THE_WAY := 2             ## so many of the first three of MAY on a drive to the windmill
+const STRETCH := ["birch", "hill", "orchard", "ditch", "gate"]
+const BUILT := 3                  ## so many of them stand ready: one may be last time's, one in view
+const CLEAR := 120.0              ## s of driving after a jam before the next one that comes by chance
+const CLEAR_M := 1700.0           ## m of lane between two of those: two minutes at 14 m/s (51 km/h)
+const MEETS := 120.0            ## m: from here they have met it, a page read later finds the same one
 const TINY := 420.0               ## m: from here a car is a few dots, nobody sees one come
 const FAR := 780.0                ## m from everybody: one they left is gone
 const AWAKE := 520.0              ## m: farther from everybody they stand like parked cars
@@ -56,6 +64,8 @@ var _on_t := 0.0
 var _look := 0.0
 var _t := 0.0
 var _rest := 0.0
+var driven := CLEAR               ## s driven since the last jam was over
+static var _shown := ""           ## where the last one of STRETCH stood since this program runs: the same page read again brings another
 var _task := -1
 var _task_of: KnotPuzzle
 var _found: Array = []
@@ -212,7 +222,7 @@ func _physics_process(delta: float) -> void:
 	if now != null:
 		_people(0.25)
 		_voices(0.25)
-		_by_themselves()
+	_by_themselves()
 	_rest -= 0.25
 	if on:
 		_next(0.25)
@@ -237,10 +247,13 @@ func _tend() -> void:
 			j.sleep(far)
 		# driven round and left behind; or the story went on without it (a journal entry, the test menu)
 		var gone := j.optional and st.visited and m > FAR
+		if m < MEETS and not st.by_hand and j.turning.key in STRETCH and _is() == "ahead":
+			story.flags["knot_is"] = "met"
 		var needless := on and not st.by_hand and not j.optional and story != null and not _must(j.turning.key, story) and m > 420.0
 		st.alone = st.alone + 0.25 if gone or needless else 0.0
 		if st.alone > (20.0 if gone else 1.0):
 			_again[j.turning.key] = _clock + AGAIN
+			_done_with(j)
 			standing.erase(j)
 			_of.erase(j)
 			traffic.drop_jam(j)
@@ -252,7 +265,7 @@ func _tend() -> void:
 
 ## What stands ready at each place; `may`: does it come on this drive.
 var _ready_at := {}               ## side road -> [level, number]
-var _due := {}                    ## side road -> true
+var _due := {}                    ## side road before P2's house -> true
 var _parked := 0.0
 
 
@@ -270,14 +283,14 @@ func _deal(at: String) -> void:
 
 func _deal_all() -> void:
 	var t0 := Time.get_ticks_msec()
-	var way := MAY.slice(0, 3)
+	var way := STRETCH.duplicate()
 	way.shuffle()
-	for k in way.size():
-		_due[way[k]] = k < ON_THE_WAY
 	_due["west_end"] = false
-	for at: String in MUST.keys() + MAY:
-		if MUST.has(at) or _due[at]:
-			_deal(at)
+	for at: String in [HOME, FIRST] + way.slice(0, BUILT):
+		_deal(at)
+	for at: String in [SECOND, GATE]:     # whichever comes later: not while they drive up to it
+		if turn(at) != null:
+			_trees(at)
 	print("[jam] %d junctions stand ready, %d ms" % [_ready_at.size(), Time.get_ticks_msec() - t0])
 
 
@@ -306,6 +319,7 @@ func _next(dt: float) -> void:
 		return
 	_on_t += dt
 	_look -= dt
+	driven += dt if van.driver != null and van.linear_velocity.length() > 2.0 else 0.0
 	# the cars of the next ones are built while the van stands: nobody feels it
 	_parked = _parked + dt if van.linear_velocity.length() < 0.2 else 0.0
 	if _parked > 3.0:
@@ -314,19 +328,103 @@ func _next(dt: float) -> void:
 			if _due[key] and not _ready_at.has(key) and _clock > float(_again.get(key, 0.0)) and not _taken(key):
 				_deal(key)
 				return
+		if not story.opening_mode and _ready_on_stretch().size() < 2:
+			var more := STRETCH.filter(func(k: String) -> bool: return not _ready_at.has(k) and not _taken(k) and k != _last(story))
+			if not more.is_empty():
+				_deal(more.pick_random())
+				return
 	if _look > 0.0:
 		return
 	_look = 0.25 if _on_t < FRESH else 1.0
-	for key: String in MUST.keys() + MAY:
+	for key: String in [HOME, FIRST, "west_end"]:
 		if _taken(key):
 			continue
 		if _must(key, story):
 			if _place(van, key, false):
 				return
 		elif not story.opening_mode and _due.get(key, false) and _ready_at.has(key) and _rest <= 0.0 and traffic.density >= 0.3 \
-				and _clock > float(_again.get(key, 0.0)) and story.flags.has("knot_seen"):
+				and _clock > float(_again.get(key, 0.0)) and story.flags.has("knot_seen") and driven >= CLEAR and not _close(key):
 			if _place(van, key, true):
 				return
+	_stretch(van, story)
+
+
+# --- one a drive between P2's house and the windmill
+
+func _is() -> String:
+	var story := _story()
+	return str(story.flags.get("knot_is", "")) if story != null else ""
+
+
+## Last time's; of an old save the one it remembers as solved.
+func _last(story: Story) -> String:
+	return str(story.flags.get("knot_now", GATE if _flag(GATE) else SECOND if _flag(SECOND) else ""))
+
+
+func _ready_on_stretch() -> Array:
+	return STRETCH.filter(func(k: String) -> bool: return _ready_at.has(k))
+
+
+## That drive is over: they are past either end, or off the lane.
+func _off_stretch(van: Camper) -> bool:
+	var a: Turning = traffic.turnings.get("p2")
+	var z: Turning = traffic.turnings.get("mill")
+	if a == null or z == null:
+		return true
+	var n := a.road.nearest(van.global_position.x, van.global_position.z)
+	var i := int(n["index"])
+	return i < 0 or float(n["dist"]) > 60.0 or i < a.i or i > z.i - 15
+
+
+## Another jam by chance stands less than two minutes' drive from there.
+func _close(key: String) -> bool:
+	return standing.any(func(j: KnotPuzzle) -> bool: return absi(j.turning.i - turn(key).i) * Route.SAMPLE_SPACING < CLEAR_M)
+
+
+func _stretch(van: Camper, story: Story) -> void:
+	if standing.any(func(j: KnotPuzzle) -> bool: return j.turning.key in STRETCH):
+		return
+	if story.opening_mode and not Plant.on("jam_early"):      # none of them before the two have met
+		return
+	var last := _last(story)
+	var state := _is()
+	if state == "" and last != "":        # an old save: that one was it on this drive
+		state = "over"
+		story.flags["knot_now"] = last
+		story.flags["knot_is"] = state
+	if state == "over":
+		if not _off_stretch(van):
+			return
+		state = "past"
+		story.flags["knot_is"] = state
+	if state == "met":                     # a page read beside it: the same one again
+		if not _taken(last) and not _place(van, last, not (MUST.has(last) and _must(last, story))) and why == IN_IT:
+			_ready_at.erase(last)          # its queue reaches to where they stand: another one of its kind
+		return
+	if state == "past" and (driven < CLEAR or traffic.density < 0.3):
+		return
+	var keys := _ready_on_stretch().filter(func(k: String) -> bool: return k != last and not _taken(k))
+	keys.shuffle()
+	keys.sort_custom(func(a: String, b: String) -> bool: return a != _shown and b == _shown)
+	for key: String in keys:
+		if state == "past" and _close(key):
+			continue
+		if _place(van, key, not (state != "past" and MUST.has(key) and _must(key, story))):
+			story.flags["knot_now"] = key
+			story.flags["knot_is"] = "ahead"
+			_shown = key
+			print("[jam] on this drive it is %s%s" % [key, ", last time %s" % last if last != "" else ""])
+			return
+
+
+## Solved, sorted out, driven round or not needed any more.
+func _done_with(j: KnotPuzzle) -> void:
+	var st: Stand = _of.get(j)
+	driven = 0.0
+	var story := _story()
+	if story != null and j.turning.key in STRETCH and not (st != null and st.by_hand):
+		story.flags["knot_now"] = j.turning.key
+		story.flags["knot_is"] = "over"
 
 
 func _taken(key: String) -> bool:
@@ -349,13 +447,13 @@ static func _by_weight() -> String:
 func _place(van: Camper, at: String, optional: bool) -> bool:
 	var t := turn(at)
 	var eyes := traffic._eyes(van)
-	if not optional and _on_t < FRESH:       # the page is still up: only nobody may stand where the cars come
+	if (not optional or _is() == "met") and _on_t < FRESH:     # the page is still up: only nobody may stand where the cars come
 		if not _ready_at.has(at):
 			_deal(at)
 		for c: KnotPuzzle.Piece in _puzzle(_ready_at[at][0], _ready_at[at][1], at).cars:
 			var p := c._line_point(c.lines[0], c.start)
 			if p.distance_to(van.global_position) < 9.0 or eyes.any(func(e: Vector3) -> bool: return e.distance_to(p) < 5.0):
-				why = "somebody is in it"
+				why = IN_IT
 				return false
 		for q in _players():                 # who stood on the snow when it was written down stands on it again, not in it
 			if at != HOME and q.seat == null and q.global_position.distance_to(t.road.point(t.i)) < 75.0:
@@ -385,19 +483,21 @@ func _unseen(p: Vector3, eyes: Array[Vector3], least: float) -> bool:
 	return eyes.all(func(e: Vector3) -> bool: return e.distance_to(p) > TINY) or traffic._hidden(p, eyes, least)
 
 
+const IN_IT := "somebody is in it"
 var why := ""                     ## why none was set up at the last try (tests)
 
 func _over(j: KnotPuzzle) -> void:
 	var story := _story()
 	_rest = REST
 	_again[j.turning.key] = _clock + AGAIN
-	for at: String in MUST.keys() + MAY:      # the dice for the next time past
-		if at != HOME and at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
-			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
+	_done_with(j)
 	if story != null:
 		story.flags["knot_seen"] = true       # they know how it is done
 		if not j.optional:
 			story.flags["knot_" + j.turning.key] = true
+	for at: String in [FIRST, "west_end"]:    # the dice for the next time past, after it counts as solved
+		if at == j.turning.key or (at == "west_end" and not _due.get(at, false)):
+			_due[at] = (_flag(at) or not MUST.has(at)) and randf() < CHANCE
 	for p in _players():
 		if p.seat == null and j.moved > 0 and p.global_position.distance_to(j.spot(0.0, 0.0)) < 60.0:
 			p.think("The road's free. Back to the van.", 4.0, "", func() -> bool: return p.seat == null)
@@ -547,7 +647,7 @@ func _voices(dt: float) -> void:
 		now.call_out(String((_st.calls.pop_front() as Array)[1]))
 
 
-# --- an optional one nobody helps with
+# --- an optional one nobody helps with, wherever the other player is
 
 func _by_themselves() -> void:
 	if _task >= 0:
@@ -555,27 +655,31 @@ func _by_themselves() -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		if _task_of == now and now.quiet() and now.idle >= HELPLESS:      # nobody has done anything meanwhile
-			_st.plan = _found
-	if not now.optional:
+		if _of.has(_task_of) and _task_of.on and _task_of.quiet() and _task_of.idle >= HELPLESS:      # nobody has done anything meanwhile
+			_of[_task_of].plan = _found
+	for j in standing:
+		if j.optional and j.on and _task < 0:
+			_left_alone(j, _of[j])
+
+
+func _left_alone(j: KnotPuzzle, st: Stand) -> void:
+	if j.idle < HELPLESS:
+		st.plan.clear()
 		return
-	if now.idle < HELPLESS:
-		_st.plan.clear()
+	if not st.visited or not j.quiet():
 		return
-	if not _st.visited or not now.quiet():
-		return
-	if _st.plan.is_empty():
-		_solver = now.solver()
-		_task_of = now
+	if st.plan.is_empty():
+		_solver = j.solver()
+		_task_of = j
 		_found = []
-		var s := now.stand()
+		var s := j.stand()
 		var me := _solver
 		var out := _found
 		_task = WorkerThreadPool.add_task(func() -> void: out.assign(me.plan(s[0], s[1], s[2])))
 		return
-	var step: Array = _st.plan.pop_front()
-	if not now.by_himself(int(step[0]), int(step[1])):
-		_st.plan.clear()                  # it stands differently by now: think again
+	var step: Array = st.plan.pop_front()
+	if not j.by_himself(int(step[0]), int(step[1])):
+		st.plan.clear()                  # it stands differently by now: think again
 
 
 func _exit_tree() -> void:

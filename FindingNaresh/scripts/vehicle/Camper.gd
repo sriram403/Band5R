@@ -2146,7 +2146,9 @@ func _check_pedestrians(speed: float) -> void:
 			continue
 		var local := inv * (p.global_position + Vector3.UP * 0.9)
 		local.y -= BODY_Y + 1.70
-		if absf(local.x) > 1.12 + 0.34 + reach or absf(local.z) > 2.9 + 0.34 + reach or absf(local.y) > 1.9:
+		# who holds a toll bar up presses against its post: a slow van that only passes close by misses them
+		var side := 0.0 if speed < 5.0 and p.has_meta("holds_bar") else reach
+		if absf(local.x) > 1.12 + 0.34 + side or absf(local.z) > 2.9 + 0.34 + reach or absf(local.y) > 1.9:
 			continue
 		var rel := linear_velocity - p.velocity
 		var away := p.global_position - global_position

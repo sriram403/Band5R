@@ -907,6 +907,7 @@ func _physics_process(delta: float) -> void:
 		_drop_mood()
 	if _looked and _near_van:
 		HornReply.listen(self)
+		NailStop.mind_van(self)
 	if scold != null and scold.drive(delta):
 		pass
 	elif wreck != Wreck.NONE:
@@ -1727,6 +1728,8 @@ func _back_pose_free(back: float, side: float) -> bool:
 	var p := (fr[0] as Vector3) + l * (lane_offset + _dodge + side)
 	var h := (f - l * (side / back)).normalized()
 	for n in _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + 0.3, 1.0, body_half * 2.0), true):
+		if n is Camper and (n.global_position - _pos).dot(_heading) > body_half and not Plant.on("nails_lean"):
+			continue                 # the van against its nose: it backs away from that
 		if n is PlayerRig:           # only somebody behind it counts, not whoever stands at its side
 			var d := n.global_position - _pos
 			if d.dot(_heading) > -body_half + 0.2 or absf(d.dot(_heading.cross(Vector3.UP))) > half_width + 0.25:
@@ -1845,7 +1848,7 @@ func _blocker() -> Node3D:
 func _plan_pass(b: Node3D) -> void:
 	var v := Vector3.ZERO
 	if b is Camper:
-		v = (b as Camper).linear_velocity
+		v = NailStop.van_v(b as Camper)
 	elif b is CharacterBody3D:
 		v = (b as CharacterBody3D).velocity
 	if v.length() > 1.0:
@@ -3090,6 +3093,9 @@ func _set_wreck(w: Wreck) -> void:
 		_back_m = randf_range(10.0, 17.0) if not Spite.flees(self) else 1.2      # s it stands there first
 
 
+var _at_van_t := 0.0             ## s it has stood off its lane with its nose at the standing van
+var _shut_t := 0.0               ## s something has stood in its way back into the lane
+
 func _drive_wreck(delta: float) -> void:
 	_wreck_t += delta
 	waiting = wreck != Wreck.REJOIN and wreck != Wreck.BACK
@@ -3134,6 +3140,11 @@ func _drive_wreck(delta: float) -> void:
 			var side := (Landscape.ROAD_HALF + 1.5) if _dead else lane_offset
 			if _looked:
 				_touch_t = 0.3 if _blocked(3.0) else 0.0
+				_shut_t = _shut_t + LOOK_EVERY if _touch_t > 0.0 else 0.0
+				if _shut_t > 8.0 and not Plant.on("nails_lean"):      # no way on from here: back off and try again, it stood there for ever
+					_shut_t = 0.0
+					_set_wreck(Wreck.STAND)
+					return
 			waiting = _touch_t > 0.0
 			speed = move_toward(speed, 0.0 if waiting else 1.6 if _dead else 2.6, (6.0 if waiting else 1.0) * delta)
 			var turn_to := clampf((side - _lat) * 0.3, -0.6, 0.6)

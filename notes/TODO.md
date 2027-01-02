@@ -8,7 +8,8 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 1. **The mountain, rough version built** (design/FUN.md): they play, we keep what is fun. Still to build from that sheet: finds in
    the wood, the torch, the jam under the porch, the heavy chest into the van, truck manners on the road, trouble that follows Naresh.
    Which 3 or 4 of today's puzzles stay: asked, waits for the user.
-2. The windmill: proposal ready since Dec 23 (notes/polish/03_puzzle_02_windmill.md). Waits for their pick.
+2. The windmill: picked 2027-01-02, A "take it for a walk" (notes/polish/03_puzzle_02_windmill.md). Toy, Try entry and test written in copy m-seat (`r3-walk`, 2be7a60c), NEVER run. First runs: `--draw r3_walk:R3=STONES`, then ALONE, CABLE, SILLY, then the planted faults. Joining it clashes in Plant, SkipTo, GymBuilder, tests.json: keep both sides.
+   The traffic toys: they play the nine and say keep, change or out; what stays is the base, variations come on top.
 3. The coolant: a new co-op puzzle in place of the old one (design/COOLANT_NEW.md, pick: the water lift). Waits for their pick.
 4. Then the rest of the way in order, each one played, proposed, agreed, built: barn maze or lookout, the ghat, the watchtower,
    Bessi (photo, roses, shutter, boat), the village, the salt pans, the estuary bridge, the tunnel, the mast, home.
@@ -18,7 +19,10 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 - The real racing wheel: set up and driven by them.
 
 ## Known faults, parked
-- **From the log of their play on 2027-01-02:** the van left standing at the nails, 12 cars stood behind it for the rest of that game and found no way past. Job "queue" in design/ROUND_TRAFFIC_2027-01-02.md.
+- **Queue at the nails (their play of 2027-01-02):** no endless jam any more in any place tried, but slow with the handbrake off and the van 3.0 m left: 5 of 10 cars in 100 s, longest stand 35 s, one 0.27 m overlap (`r3_queue:R3_PART=loose:R3_LEFT=3.0`, red); 4.5 left: 9 of 10. A dented car goes back and forth. 21 of 30 sweep places at 40 and 50 m and all at 20, 30, 60, 70 not run. Whether it is their jam is not proven: the log now prints the van's place and handbrake (`NailStop.tell`), read it after their next play. Two cars overlap about 450 m away in the `drive` runs, older.
+- Light, hard: too many let in has no consequence, the passing place holds them all (`toy_light_hard/r3_light:R3=MANY` red). To try: the calm drivers' 12 m rule only at the outer lines, then `bay` 6.0, `BAY_STOP` 5.4, bank slope 3 to 7. The wave card covers much of P2's view there.
+- Lorry: hard may be too easy once both push (14 to 18 m in one go) and looks like medium from the front; medium: he loses sight of the one in front quickly.
+- Toll, hard: the bar cuts through the players' heads and their arms hang; the coin machine is a plain white block from the booth's side; "pays again when the coin ran out under a half-lifted bar" has no check.
 - Round of 2027-01-02, small: a hedge stands at the snow wall where nothing else should (`l12_waiting`); the goal line says "wave him back" while he waits for the van to be moved; the lift stands still after loading a save until the lever is pulled; P2 was thrown out of the tub when it was let go 2.4 m up; no typing on a controller, only phrases; saving with the tub on the hook not tried.
 - A bathtub dragged by the rope slides on into a player when it is hooked to the van; a first fix broke hooking it again.
 - Not run on the joined game: `m1_jump` STORY2, `l14_nails_busy`, `l14_nails`.

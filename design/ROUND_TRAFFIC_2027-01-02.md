@@ -1,5 +1,5 @@
 # The traffic round, 2027-01-02: who builds what
-Mode: swarm (whole run). The user: "i played, let's do the traffic thing next, then windmill", then "Continue". Start 15:25. Helpers hand in by 16:10 (hard stop 16:15), all done by 16:30.
+Mode: swarm (whole run). The user: "i played, let's do the traffic thing next, then windmill", then "Continue". Start 15:22. Times set by the user at 15:45: build 30 min, join 5, check 10, the rest 5 = all done by 16:35. Queue and rhythm hand in 16:05, all levels 16:15 (older times below are void).
 
 ## Rules for every helper
 - You are a helper: do the work yourself, start no helpers. Claude Opus 5.6, medium. Work ONLY in your copy (D:\mine\Agentics\T3_Code_Works\FindingNaresh\<copy>); your branch is checked out. Scripts: FindingNaresh/scripts.
@@ -15,6 +15,13 @@ Mode: swarm (whole run). The user: "i played, let's do the traffic thing next, t
 - Write files with the Write / Edit tools, not by a shell heredoc (a guard blocks that).
 - Commit a first working version by 15:55. At 16:10 hand in what works; unfinished things stay out. Use `date`.
 - Report, short: commit, what was built and how each player spends the minutes, every reaction (at once / later), what could break, tests with results, what you saw in the pictures, NOT tested.
+
+## Easy, medium, hard (light, bend, toll), asked 15:42
+The user: "show me easy, medium, hard versions as well, so I can see whether everything makes sense, then you can keep whatever I reviewed and we finalize as base and starting point and have variation on top of that to make it interesting and fun to play with."
+- One script, one table of what each level has; `b.level()` in `gym()`: 0 easy, 1 medium, 2 hard. Maps, Try entries and tests are wired on `traffic` (`git merge traffic`): "toy_light_easy", "toy_light" = medium, "toy_light_hard", the same for bend and toll; test e.g. `toy_light_easy/r3_light`.
+- **Easy** teaches the idea: one thing to understand, hard to get wrong, done in about a minute, still funny and for two. **Medium** is the section below as it stands, 2 to 3 min. **Hard** asks for a new decision, not just more cars or less time: both must plan and talk, 4 to 5 min, never stuck.
+- My start, better ideas welcome: light: easy = short stretch, three cars, no bus; hard = long stretch with a passing place in the middle where bus and lorry must swap. bend: easy = a short lorry, one heap in the way; hard = a longer one, real hairpin, cars close behind so there is hardly room to go back. toll: easy = one lane, its coin slot dead, a crank; hard = three lanes, three plugs going round, one of them loose.
+- Medium first, then easy, then hard. Each level is played through to its end by the test.
 
 ## light (copy m-ball, branch r3-light): toys/TrafficLight.gd
 The user: "the traffic signal itself, where we can have the button, pressing green, yellow and red to solve the traffic."
