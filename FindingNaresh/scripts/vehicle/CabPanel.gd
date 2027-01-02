@@ -170,7 +170,6 @@ func _build_console() -> void:
 	_button(p, "swap_seat", "SEATS", "Swap seats", Vector3(0, -0.055, 0), BLACK)
 	_button(p, "hazard", "HAZARD", "Hazard lights", Vector3(-0.10, -0.055, 0), BLACK)
 	_button(p, "radio", "RADIO", "Radio", Vector3(0.10, -0.055, 0), BLACK)
-	_button(p, "demist", "HEATER", "Window heater", Vector3(0.20, -0.055, 0), BLACK)
 
 
 func _button(parent: Node3D, id: String, tag: String, plain: String, pos: Vector3, col: Color) -> void:

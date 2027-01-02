@@ -900,6 +900,14 @@ func to_main_menu() -> void:
 	reload_with_loading("Back to the main menu...")
 
 
+## The loading page over everything, with these words.
+func _cover(what: String) -> void:
+	if _start_page() == null:
+		MenuScreen.START.hang(get_tree(), MenuScreen.START.page())
+	if not Plant.on("load_steps"):
+		MenuScreen.START.say(_start_page() as Control, what)
+
+
 ## Rebuilding the world takes ~4 s (roads, terrain, 53k trees; measured 2026-12-19): show "Loading" at once, so the
 ## pick never looks frozen, then rebuild. Keys and clicks are ignored meanwhile (menu "loading").
 func reload_with_loading(what: String) -> void:
@@ -912,8 +920,7 @@ func reload_with_loading(what: String) -> void:
 	_refresh_overlay()
 	if not free_mouse and not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if _start_page() == null:
-		MenuScreen.START.hang(get_tree(), MenuScreen.START.page())
+	_cover(what)
 	for i in 2:                      # let the loading screen reach the window before the long build
 		await get_tree().process_frame
 	get_tree().paused = false
@@ -1868,13 +1875,17 @@ func _minds_the_cross() -> bool:
 ## The game ends: the log says who wanted it.
 func leave(why: String) -> void:
 	print("[Boot] the game ends: %s" % why)
+	if not shot_mode and DisplayServer.get_name() != "headless":
+		_cover("Closing the game...")
+		for i in 2:                  # let it reach the window: taking the world down takes a moment
+			await get_tree().process_frame
 	get_tree().quit()
 
 
 func load_slot(slot: int) -> void:
 	gym_request = ""            # a save belongs to the real world, also when it is opened from a small map
 	SaveGame.pending_load = slot
-	reload_with_loading("Going on..." if slot == SaveGame.BOOKMARK else "Opening your journal entry...")
+	reload_with_loading("Opening your save...")
 
 
 func _apply_load(d: Dictionary, going_on := false) -> void:

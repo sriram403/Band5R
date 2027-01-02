@@ -53,12 +53,11 @@ class Hole:
 	var at := Vector3.ZERO
 	var root: Node3D
 	var wraps: Array[Node3D] = []
-	var drip: CPUParticles3D
+	var drip: LeakWarning.Drops       ## its drops, each heard as it lands
 	var area: Area3D
 	var last := Vector3.INF           ## where its last spot fell
 	var puddle := -1                  ## the spot growing under the standing van
 	var size := 0.0
-	var flow: AudioStreamPlayer3D     ## its running and dripping, heard from where it is
 
 var camper: Camper
 var holes: Array[Hole] = []
@@ -498,12 +497,7 @@ func _run(h: Hole, on: bool) -> void:
 		return
 	if h.drip.emitting != on:
 		h.drip.emitting = on
-	var heard := on and not Sfx.muted and not Plant.on("leak_faint")
-	if h.flow.playing != heard:
-		if heard:
-			h.flow.play(randf() * 1.5)
-		else:
-			h.flow.stop()
+	h.drip.every = 1.6 if Plant.on("leak_faint") else 0.75 if seep and h == holes[0] else 0.26 if h == holes[1] else 0.32
 
 
 ## A spot on the ground every couple of metres; standing, one that grows.
@@ -629,28 +623,9 @@ func _build_hole(at: Vector3, col: Color, nm: String, reach_at: Vector3, reach: 
 		w.visible = false
 		h.root.add_child(w)
 		h.wraps.append(w)
-	var drip := CPUParticles3D.new()
-	drip.name = "Drip"
-	drip.emitting = false
-	drip.amount = 8 if Plant.on("leak_faint") else 22
-	drip.lifetime = 0.45
-	drip.position = Vector3(0, -0.22, -0.03) if front else way * 0.02 + Vector3.DOWN * 0.05
-	drip.direction = Vector3.DOWN
-	drip.spread = 6.0
-	drip.initial_velocity_min = 0.1
-	drip.initial_velocity_max = 0.3
-	drip.gravity = Vector3(0, -7.0, 0)
-	var ball := SphereMesh.new()
-	ball.radius = 0.024 if front else 0.018
-	ball.height = 0.066 if front else 0.05
-	ball.radial_segments = 6
-	ball.rings = 3
-	ball.material = ToonMat.make(col, 0.0, 0.2)
-	drip.mesh = ball
-	h.root.add_child(drip)
-	h.drip = drip
-	h.flow = LeakWarning.flow(col == FUEL_COL)
-	h.root.add_child(h.flow)
+	h.drip = LeakWarning.Drops.make(col, 0.024 if front else 0.020, col == FUEL_COL, camper)
+	h.drip.position = Vector3(0, -0.22, -0.03) if front else way * 0.02 + Vector3.DOWN * 0.05
+	h.root.add_child(h.drip)
 	var i := holes.size()
 	h.area = Build.interact_area(reach, Vector3(reach_at.x, at.y + reach_at.y + 0.02, reach_at.z), "", func(_p): pass, nm + "Tape")
 	h.area.set_meta("blocked_fn", func() -> String: return "Leaking, needs tape")

@@ -12,6 +12,7 @@ uniform float mist = 0.0;
 uniform float down = 0.0;
 uniform float soft = 0.0;
 uniform bool stain = false;
+uniform float warm = 0.0;
 void fragment() {
 	vec2 at = UV - vec2(0.0, down);
 	if (at.y < 0.0) { discard; }
@@ -19,6 +20,8 @@ void fragment() {
 	ALBEDO = stain ? vec3(0.50, 0.29, 0.14) : vec3(0.93, 0.95, 0.97);
 	EMISSION = stain ? vec3(0.05, 0.03, 0.012) : vec3(0.16);
 	float edge = soft > 0.0 ? smoothstep(0.0, soft, UV.x) : 1.0;
+	// warm air from below: it clears from the dash upwards
+	edge *= mix(1.0, smoothstep(0.0, 0.35, 1.25 * mist - UV.y + 0.15), warm);
 	ALPHA = stain ? m * 0.8 : mist * edge * (1.0 - m * 0.95);
 }"
 
@@ -35,6 +38,10 @@ var down := 0.0:                  ## m the glass is wound down
 	set(v):
 		down = v
 		(material_override as ShaderMaterial).set_shader_parameter("down", v / size.y)
+var warm := 0.0:                  ## the heater blows on it
+	set(v):
+		warm = v
+		(material_override as ShaderMaterial).set_shader_parameter("warm", v)
 var stain := false
 var _tex: ImageTexture
 var _dirty := false
