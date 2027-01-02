@@ -19,8 +19,68 @@ static func add(van: Camper, what: String) -> void:
 	VanStore.slot(van, what).add_child(n)
 
 
+# --- Naresh's chest: on the floor between the shelves (2027-01-02) --------------------------
+
+const CHEST_AT := Vector3(-0.065, 0.78, 2.30)
+var _into: Area3D                ## the open back, for whoever has the chest in the hands
+var _place := {}                 ## VanPlaces.near: {at, yaw}
+var _look_t := 0.0
+
+
+static func add_chest(van: Camper) -> void:
+	var n: Node3D = load("res://scripts/vehicle/StoreOutline.gd").new()
+	n.name = "ChestOutline"
+	n.c = van
+	n.kind = "naresh_chest"
+	n.visible = false
+	van._body_root.add_child(n)
+	var a := Build.interact_area(Vector3(1.0, 1.0, 0.5), Vector3(-0.06, 1.28, 2.62), "", Callable(), "ChestPlace")
+	a.collision_layer = 0
+	a.set_meta("prompt_fn", func(_p) -> String: return "")
+	a.set_meta("held_prompt_fn", func(_p, it) -> String:
+		return "Put the %s in the van" % it.label() if it is NareshChest and not n._place.is_empty() else "")
+	a.set_meta("held_action", func(_p, it, _dt: float, first: bool) -> void:
+		if first and it is NareshChest:
+			n._put_in(it))
+	van._body_root.add_child(a)
+	n._into = a
+
+
+func _put_in(it: Carryable) -> void:
+	if _place.is_empty():
+		return
+	for h in it.holders.duplicate():
+		h.drop_held()
+	c.cabin.lay_at(it, _place.at, _place.yaw)
+	Sfx.play3d("hit_wood_heavy", it.global_position, -3.0, 0.05, 0.8)
+	_place = {}
+
+
+## The chest in somebody's hands at the van, and room for it on the floor.
+func _chest(delta: float) -> Carryable:
+	for n in get_tree().get_nodes_in_group("player"):
+		var p := n as PlayerRig
+		if p == null or not p.held is NareshChest or p.global_position.distance_to(c._body_root.to_global(CHEST_AT)) > NEAR or Plant.on("no_store_outline"):
+			continue
+		_look_t -= delta
+		if _look_t <= 0.0:
+			_look_t = 0.25
+			_place = c.cabin.places.near(p.held, CHEST_AT, 0.0)
+			if not _place.is_empty():
+				var own := VanPlaces.size_of(p.held, _place.yaw)
+				var mid := own.get_center()
+				position = (_place.at as Vector3) - Vector3(mid.x, own.position.y - 0.003, mid.z)
+				rotation = Vector3(0, _place.yaw, 0)
+		return p.held if not _place.is_empty() else null
+	_look_t = 0.0
+	_place = {}
+	return null
+
+
 func _process(delta: float) -> void:
-	var it := _carried()
+	var it := _chest(delta) if kind == "naresh_chest" else _carried()
+	if _into != null:
+		_into.collision_layer = (4 | VanCabin.INNER) if it != null and c.back_doors.u > 0.6 else 0
 	visible = it != null
 	if it == null:
 		return

@@ -38,4 +38,4 @@ func speed_factor() -> float:
 
 
 func label() -> String:
-	return "old chest (shut, no keyhole)"
+	return "old chest"
