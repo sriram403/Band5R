@@ -14,9 +14,12 @@ extends Node3D
 ##           head is under snow)
 ##   medium  the long bus, the lorry, the pushy ones
 ##   hard    a lorry and the bus have each swung out into the other side's way out: nobody leaves the lane past them. They have
-##           to come in, both, and swap in the passing place half way; only one fits there each way, so the light must let in
-##           just one (yellow shuts both ends), and the other player turns the stop/go sign in the passing place.
-## Plants: light_same (both ends show the same), light_blind (they drive whatever it shows), light_no_back (nobody backs out).
+##           to come in, both, and swap in the passing place half way; only so many fit there each way, so the
+##           light must not let in the whole queue (yellow shuts both ends), and the other player turns the stop/go sign in the passing place.
+## Nobody stands for ever (a second reader, 2027-01-02): your van left in the way out is driven round, or they say so, back out
+## of the lane and wait outside; who has no room to back gives it up; with nobody near the buttons they help themselves.
+## Plants: light_same (both ends show the same), light_blind (they drive whatever it shows), light_no_back (nobody backs out),
+##         light_van_out (they stand behind your parked van), light_no_room (backs for ever), light_wait (waits for ever, nobody there).
 
 const Man := preload("res://scripts/world/JamDriver.gd")
 const LEN := 0.5                  ## m between two points of a car's line (Turning.STEP)
@@ -46,6 +49,7 @@ const SAYS := {
 	"dark": ["Is that thing on?", "What does it want from me?"],
 	"snow": ["I can't see the light! There's snow on it!", "Knock the snow off, will you?"],
 	"snow_go": ["Can't see it, I'm going!"],
+	"van_out": ["Your van's in the way!", "I can't get out, move your van!"],
 	"alone": ["Nobody there? Then I'm going!"],
 	"swung": ["I swung out too far. Let me in first!", "I'm blocking the way out, I know!"],
 	"beside": ["Nobody gets out past him!", "He has to go in first!"],
@@ -104,6 +108,11 @@ class Car extends TrafficCar:
 	var said_thanks := false
 	var wrong := false             ## swung out into the lane the others come out by
 	var _gate := INF
+	var passing := false           ## round the parked van on the other side
+	var stall := 0.0               ## s it should back and can't
+	var no_room := 0.0             ## s it does not try again
+	var block_t := 0.0             ## s it stands in the lane behind something that does not move
+	var _plan_t := 0.0
 
 	func _kind() -> String:
 		return "truck" if kind == "bus" else kind
@@ -152,7 +161,7 @@ class Car extends TrafficCar:
 		return false
 
 	func wave_prompt(p: PlayerRig) -> String:
-		return "" if gone or order == BACK or nose() < -light.STOP - 25.0 or u() > light.NARROW else super(p)
+		return "" if gone or nose() < -light.STOP - 25.0 or u() > light.NARROW else super(p)
 
 	## On: he goes, whatever the light says. Back: out of the lane, or a car's length if he is not in it.
 	func wave(on: bool) -> bool:
@@ -160,6 +169,7 @@ class Car extends TrafficCar:
 		if on:
 			yes = free > 1.5 or ahead is PlayerRig      # you will step aside
 			if yes:
+				order = NONE
 				let = 14.0
 				tell("on", 3)
 			else:
@@ -212,6 +222,10 @@ class Car extends TrafficCar:
 			return true
 		if nose() < -light.STOP + 0.4 and light.after_him(self):
 			return false
+		if nose() < -light.STOP + 0.4 and light.exit_shut(self):
+			if wait_t > 2.0:
+				tell("van_out", 2, 14.0)
+			return false
 		if sees == GREEN:
 			# the calm ones look first; round the bend nobody can
 			return not (mind <= Mind.CAREFUL and ahead is TrafficCar and (ahead as TrafficCar)._heading.dot(_heading) < 0.0 and free < 12.0)
@@ -220,7 +234,7 @@ class Car extends TrafficCar:
 		if sees == -2 and mind == Mind.AGGRESSIVE and wait_t > 9.0:
 			tell("snow_go", 2, 9.0)
 			return true
-		if light.finished and wait_t > 12.0:      # you two have driven on: they help themselves
+		if (light.finished if Plant.on("light_wait") else light.alone_t > 20.0) and wait_t > 12.0 and not (ahead is Car and (ahead as Car).way != way):      # you two have driven on: they help themselves
 			tell("alone", 2, 9.0)
 			return true
 		return false
@@ -235,6 +249,7 @@ class Car extends TrafficCar:
 		let = maxf(0.0, let - dt)
 		arm_t = maxf(0.0, arm_t - dt)
 		quiet -= dt
+		no_room = maxf(0.0, no_room - dt)
 		_watch(dt)
 		if _looked:
 			var r: Array = light.room(self, -1 if order == BACK else 1, 3.0 if order == BACK else 20.0)
@@ -266,6 +281,13 @@ class Car extends TrafficCar:
 		speed = move_toward(speed, top, (5.0 if top < speed else 1.6) * dt)
 		_line_s += speed * dt * _way
 		free -= speed * dt
+		stall = stall + dt if speed < 0.05 and free < 0.8 and not Plant.on("light_no_room") else 0.0
+		if stall > 3.0:                   # no room there: he gives it up, and the light counts again
+			stall = 0.0
+			no_room = 5.0
+			order = NONE
+			wait_t = 0.0
+			return
 		if speed < 0.05 and free < 0.8:
 			if ahead is Camper:
 				tell("behind", 3, 5.0)
@@ -300,6 +322,7 @@ class Car extends TrafficCar:
 				wait_t += dt
 		if _way < 0.0:
 			_way = 1.0
+		top = minf(top, _round_van(dt))
 		if _touch_t > 0.0:
 			top = 0.0
 			if inside() and ahead is Camper and light.send_back(self, light.refuge(self)):
@@ -316,6 +339,42 @@ class Car extends TrafficCar:
 		if nose() > LONG - 3.0:
 			light.leave(self)
 
+	## Your van stands in his lane with nobody going anywhere in it: round it, if the other lane is free. Else he keeps
+	## room to swing out, says so, and does not fill the single lane for good.
+	func _round_van(dt: float) -> float:
+		var d: float = light.gate(self) - nose()
+		var top := INF
+		if Plant.on("light_van_out"):
+			return top
+		_plan_t -= dt
+		if passing:
+			top = 4.2
+		elif ahead is Camper and nose_t == 0.0 and light.parked(ahead as Camper, self):
+			if _plan_t <= 0.0:
+				_plan_t = 0.5
+				var l: PackedVector3Array = light.way_round(self, u())
+				if not l.is_empty():
+					_line = l
+					passing = true
+					free = 3.0
+					print("[light] %s drives round the van" % name)
+					return 4.2
+			if u() > 0.0:
+				top = sqrt(6.0 * maxf(0.0, free - (14.0 if body_half > 2.6 else 11.0)))
+		# the tail still where the road narrows: nobody gets in past him either
+		var in_it: bool = nose() > -light.STOP + 0.4 and u() - body_half < light.WIDE + 1.0
+		var stuck: bool = speed < 0.05 and nose_t == 0.0 and in_it and ahead != null and not ahead is PlayerRig and (d > 900.0 or ahead is Camper)
+		block_t = block_t + dt if stuck else 0.0
+		if block_t > 3.0 and ahead is Camper:
+			if fmod(block_t, 6.0) < dt:
+				honk()
+			tell("van_out", 3, 6.0)
+		if block_t > 8.0 and no_room <= 0.0 and light.van_in_way(way):
+			light.shut[way] = true
+			if light.send_back(self, light.refuge(self)):
+				block_t = 0.0
+		return top
+
 	## Nose to nose with somebody, in the lane.
 	func _facing(dt: float) -> void:
 		var face := 0.0
@@ -331,9 +390,9 @@ class Car extends TrafficCar:
 			blare(1.1)
 			tell("van" if ahead is Camper else "mine" if light.shows(way) == GREEN else "yours", 3)
 		nose_t += dt
-		if Plant.on("light_no_back"):
+		if Plant.on("light_no_back") or no_room > 0.0:
 			pass
-		elif (nose_t > 1.6 and light.shows(way) == RED) or (nose_t > 30.0 and (not ahead is Car or (ahead as Car).wrong or mind < (ahead as Car).mind or (mind == (ahead as Car).mind and way > 0))):
+		elif (nose_t > 2.0 and ahead is Car and (ahead as Car).no_room > 0.0) or (nose_t > 1.6 and light.shows(way) == RED) or (nose_t > 30.0 and (not ahead is Car or (ahead as Car).wrong or mind < (ahead as Car).mind or (mind == (ahead as Car).mind and way > 0))):
 			if light.send_back(self, light.refuge(self)):      # he sees red; or nobody helps them, and the calmer one gives in
 				return
 		if fmod(nose_t, 8.0) < dt and nose_t > 1.0:
@@ -443,6 +502,10 @@ var sign_to := 0                  ## the stop/go sign there: green for those goi
 var sign_area: Area3D
 var _sign: Node3D
 var road: Route
+var shut := {1: false, -1: false}       ## they came back because the van stands in that way out
+var alone_t := 0.0                ## s no player has been near the buttons
+var _plain := {}                  ## way -> the line without any swinging out
+var _shut_t := 0.0
 var _far_m := PackedFloat32Array()      ## m from the middle, for each sample
 var mid := 0
 var cars: Array[Car] = []
@@ -613,12 +676,11 @@ func after_him(c: Car) -> bool:
 
 
 func _place(c: Car, u: float) -> void:
-	c._line = PackedVector3Array()
-	for k in int(LONG * 2.0 / LEN) + 1:
-		var x := float(k) * LEN - LONG
-		var p := spot(x * c.way, lane_at(x) * c.way * (-1.0 if c.wrong and x < -NARROW else 1.0))
-		p.y = road.point(roundi(sample(x * c.way))).y + 0.05
-		c._line.append(p)
+	c._line = _line_of(c.way, c.wrong)
+	c.passing = false
+	c.stall = 0.0
+	c.no_room = 0.0
+	c.block_t = 0.0
 	c._line_end = LONG * 2.0
 	c._line_s = u + LONG
 	c.spur = TrafficCar.Spur.LEAVING
@@ -636,6 +698,103 @@ func _place(c: Car, u: float) -> void:
 	c._position_on_road()
 	c.reset_physics_interpolation()
 	c._show(true)
+
+
+## `from`, `to`, `len`: on the other side between those two (m along his way), swinging over in so many metres.
+func _line_of(way: int, wrong := false, from := 0.0, to := 0.0, swing := 0.0) -> PackedVector3Array:
+	var l := PackedVector3Array()
+	for k in int(LONG * 2.0 / LEN) + 1:
+		var x := float(k) * LEN - LONG
+		var side := lane_at(x) * (-1.0 if wrong and x < -NARROW else 1.0)
+		if swing > 0.0:
+			side *= 1.0 - 2.0 * smoothstep(from - swing, from, x) * (1.0 - smoothstep(to, to + swing, x))
+		var p := spot(x * way, side * way)
+		p.y = road.point(roundi(sample(x * way))).y + 0.05
+		l.append(p)
+	return l
+
+
+func _van() -> Camper:
+	return get_tree().get_first_node_in_group("camper") as Camper
+
+
+## Left standing, not just waiting in the queue with somebody at the wheel.
+func parked(van: Camper, c: Car) -> bool:
+	return van.linear_velocity.length() < 0.4 and (van.driver == null or c.nose() > -STOP + 0.4)
+
+
+## Does the van stand where those going that way come out?
+func van_in_way(way: int) -> bool:
+	var van := _van()
+	if van == null or van.linear_velocity.length() > 0.4:
+		return false
+	var u := x_of(van.global_position) * way
+	if u < -STOP or u > STOP + 60.0:
+		return false
+	if not _plain.has(way):
+		_plain[way] = _line_of(way)
+	var l: PackedVector3Array = _plain[way]
+	var box := JunctionJam.box_of(van)
+	for k in range(int((u - 7.0 + LONG) / LEN), int((u + 7.0 + LONG) / LEN)):
+		var f := l[k + 1] - l[k]
+		if JunctionJam.gap_of([Vector2(l[k].x, l[k].z), Vector2(f.x, f.z).normalized(), 0.5, 1.15], box) < 0.25:
+			return true
+	return false
+
+
+## They have come back out because of the van, and there is still no way round it.
+func exit_shut(c: Car) -> bool:
+	if shut[c.way] and _t > _shut_t:
+		_shut_t = _t + 0.5
+		if not van_in_way(c.way) or not way_round(c, -STOP).is_empty():
+			shut[c.way] = false
+	return shut[c.way]
+
+
+## His line from `at` on, round the parked van over the other lane; empty: not free, or too short to swing out.
+func way_round(c: Car, at: float) -> PackedVector3Array:
+	var none := PackedVector3Array()
+	var van := _van()
+	if van == null:
+		return none
+	var b := JunctionJam.box_of(van)
+	var mid_u := x_of(Vector3(b[0].x, 0, b[0].y)) * c.way
+	var f := along(mid_u * c.way)
+	var turn := absf((b[1] as Vector2).dot(Vector2(f.x, f.z)))
+	var half := float(b[2]) * turn + float(b[3]) * sqrt(maxf(0.0, 1.0 - turn * turn)) + 0.8
+	var big := c.body_half > 2.6
+	var from := mid_u - half
+	var to := mid_u + half
+	var swing := minf(14.0 if big else 10.0, from - at - c.body_half * 0.6)
+	if swing < (9.0 if big else 6.0) or not (from - swing > WIDE - 4.0 or to + swing < -WIDE):
+		return none
+	var l := _line_of(c.way, false, from, to, swing)
+	var others: Array = []
+	for o in cars:
+		if o == c or o.gone:
+			continue
+		if o.way == c.way:
+			if o.speed < 0.5 and o.u() > at:
+				others.append(JunctionJam.box_of(o))
+			continue
+		var his := -o.u()
+		if his > at and his < to + swing + 45.0 and o.speed > 0.4:
+			return none                       # somebody is coming
+		others.append(JunctionJam.box_of(o))
+	others.append(b)
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if p.seat == null:
+			others.append(JunctionJam.box_of(p))
+	var was := c._line
+	c._line = l
+	var s := maxf(at, from - swing) + LONG
+	var free := true
+	while free and s < to + swing + LONG:
+		var here := _box(c, s)
+		free = not others.any(func(o: Array) -> bool: return JunctionJam.gap_of(here, o) < 0.25)
+		s += 1.0
+	c._line = was
+	return l if free else none
 
 
 # --- the light
@@ -721,6 +880,9 @@ func _physics_process(dt: float) -> void:
 	_hush -= dt
 	_show()
 	_chain()
+	var desk := spot(-STOP - 5.5, 7.6)
+	var near := get_tree().get_nodes_in_group("player").any(func(n: Node) -> bool: return (n as Node3D).global_position.distance_to(desk) < 80.0)
+	alone_t = 0.0 if near else alone_t + dt
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null:
 		return
@@ -775,6 +937,8 @@ func room(c: Car, way: int, upto: float) -> Array:
 func send_back(c: Car, to: float) -> bool:
 	if c.order == BACK:
 		return true
+	if c.no_room > 0.0:
+		return false
 	var r := room(c, -1, 2.0)
 	if float(r[0]) < 0.6 and not r[1] is Car:
 		c.tell("behind" if r[1] is Camper else "person", 3)
@@ -796,7 +960,7 @@ func _chain() -> void:
 		if c.gone or c.order != BACK:
 			continue
 		for o in cars:
-			if o == c or o.gone or o.way != c.way or o.u() > c.u():
+			if o == c or o.gone or o.way != c.way or o.u() > c.u() or o.no_room > 0.0:
 				continue
 			var to := c.until - c.body_half - o.body_half - 1.4
 			if o.u() > to + 0.1 and c.u() - c.body_half - o.nose() < 4.0:

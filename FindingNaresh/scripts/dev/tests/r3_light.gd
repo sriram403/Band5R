@@ -4,6 +4,8 @@ extends RefCounted
 ##   SOON   the light turned too soon: nose to nose; the right colour gets them out again
 ##   WAVE   not one button: both only wave
 ##   SILLY  (those four: the medium map)
+##   VANOUT the van left in the way out on the far side    CLOSE  the van close up behind the queue, a driver waved back
+##   GONE   both have driven on and the light says red: they help themselves      (a second reader's three, 2027-01-02)
 ##   EASY   the easy map to its end    HARD  the hard one to its end    MANY  the hard one, too many let in: they back out
 ##          buttons mashed, the sack lifted, and still every car gets through (P2 on the buttons, P1 on the bank)
 
@@ -28,7 +30,7 @@ func run(t: PlayTest) -> void:
 	pt.get_tree().physics_frame.connect(_watch)
 	var only := OS.get_environment("R3")
 	var first := true
-	for part: String in [["EASY"], ["SHOUT", "SOON", "WAVE", "SILLY"], ["HARD", "MANY"]][level]:
+	for part: String in [["EASY"], ["SHOUT", "SOON", "WAVE", "SILLY", "VANOUT", "CLOSE", "GONE"], ["HARD", "MANY"]][level]:
 		if only != "" and only != part:
 			continue
 		if not first:
@@ -169,6 +171,89 @@ func _knock(who: PlayerRig, way: int) -> bool:
 
 
 # --- the parts
+
+## The van stands there, its nose the way the road goes, brake on, nobody in it.
+func _van_at(x: float, side: float) -> void:
+	var c := pt.camper()
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = Transform3D(Basis.looking_at(y.along(x), Vector3.UP), y.spot(x, side) + Vector3.UP * 0.8)
+	c.set_parking_brake(true)
+	c.reset_physics_interpolation()
+	await pt.physics_frames(30)
+
+
+## Of the three that began at this end (they come back from the other one later).
+func _past(far: float) -> int:
+	return y.cars.slice(0, 3).filter(func(c: Variant) -> bool: return c.trips > 0 or c.u() > far).size()
+
+
+func _vanout() -> void:
+	await _van_at(y.STOP + 14.0, y.LANE)
+	await _to_buttons(p)
+	# the far queue stands beside the van: no way past it, so nobody may fill the lane for good
+	await _press(p, 2)
+	await pt.wait(25.0)
+	await _press(p, 0)
+	await _far(q)
+	if y.heads[-1].covered:
+		await _walk(q, _at(36.0, -3.6), 0.6)
+		await _knock(q, -1)
+	await _walk(q, _at(39.5, -7.5), 0.8)
+	var ok: bool = await pt.until(func() -> bool: return _left(-1) == 0 and _lane_free(), 75.0)
+	pt.check(ok, "the far end gets through although the van shuts this end's way out")
+	if not ok:
+		_tell_all()
+		return
+	if y.heads[1].covered:                 # the bus again: nobody here can read it
+		await _walk(p, _at(-44.0, 9.4), 0.5)
+		await _walk(p, _at(-39.5, 7.6), 0.5)
+		pt.check(await _knock(p, 1), "P1 knocks this one clean")
+		await _walk(p, _at(-39.5, 7.6), 0.5)
+		await _walk(p, _at(-44.0, 9.4), 0.5)
+		await _to_buttons(p)
+	await _press(p, 2)
+	if await pt.until(func() -> bool: return y.cars.any(func(c: Variant) -> bool: return c.way > 0 and c.passing and c.u() > y.STOP + 8.0), 40.0):
+		await pt.look_at_point(q, pt.camper().global_position + Vector3.UP)
+		await pt.shot("r3_light_round_van")
+	ok = await pt.until(func() -> bool: return _past(y.STOP + 22.0) == 3, 60.0)
+	pt.check(ok, "then this end drives round the van on the other side: %d of 3 are past it" % _past(y.STOP + 22.0))
+	if not ok:
+		_tell_all()
+
+
+func _close() -> void:
+	var last: Variant = y.cars[2]
+	await _van_at(last.u() - last.body_half - 0.9 - TrafficCar.VAN_HALF - TrafficCar.VAN_MID, y.LANE)
+	var c: Variant = y.cars[0]
+	await _walk(p, _at(-36.0, 4.0), 0.5)
+	await pt.look_at_point(p, c._pos + c._heading * (c.body_half - 0.2) + Vector3.UP * 0.85)
+	await pt.physics_frames(6)
+	await _sign(p, -1.0)
+	pt.check(c.order != 0, "the first one is waved back, the van close behind the last")
+	await _walk(p, _at(-36.0, 7.6), 0.5)
+	await _to_buttons(q)
+	await _press(q, 2)
+	var ok: bool = await pt.until(func() -> bool: return _left(1) == 0, 30.0)
+	pt.check(ok, "green: all three drive off all the same")
+	if not ok:
+		_tell_all()
+
+
+func _gone() -> void:
+	await _to_buttons(p)
+	await _press(p, 0)
+	await pt.until(func() -> bool: return _left(-1) == 0 and _lane_free(), 60.0)
+	pt.check(_left(1) == 3, "red here: three wait")
+	# the two of them have driven on
+	await _van_at(y.STOP + 130.0, 9.0)
+	await pt.place_player(p, y.spot(y.STOP + 126.0, 12.0), 0.0)
+	await pt.place_player(q, y.spot(y.STOP + 124.0, 12.0), 0.0)
+	var ok: bool = await pt.until(func() -> bool: return y.out_first == 7, 90.0)
+	pt.check(ok, "nobody is there any more: they help themselves, %d of 7" % y.out_first)
+	if not ok:
+		_tell_all()
+
 
 func _shout() -> void:
 	await pt.shot("r3_light_start")
