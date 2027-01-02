@@ -97,7 +97,7 @@ static func only_the_tarp(story: Story, who: int) -> bool:
 ## The first texts, and whose chat is still unopened. Later ones do not take the tick away again.
 func _phone_row(story: Story, who: int) -> Array:
 	var rows_now: Array = PhonePanel.chat_rows(story, who)
-	var from: Array = rows_now.filter(func(r: Array) -> bool: return r[3] > 0).map(func(r: Array) -> String: return r[0])
+	var from: Array = rows_now.filter(func(r: Array) -> bool: return PhonePanel.unseen(story, who, r[0], true) > 0).map(func(r: Array) -> String: return r[0])
 	var done: bool = from.is_empty() or story.opening_steps[who] > 0
 	return ["Read the message on your phone" + ("" if done or from.size() == rows_now.size() else "  from " + " and ".join(from)), done, "phone"]
 
@@ -188,7 +188,7 @@ const WHEEL_HERE := 14.0          ## m from the van: it has arrived
 func _house_rows(story: Story) -> Array:
 	if player.seat != null:
 		return []
-	if story.phone_unread(1) > 0 and story.opening_steps[1] == 0:
+	if story.story_unread(1) > 0 and story.opening_steps[1] == 0:
 		title = "Home"
 		return [_phone_row(story, 1)]
 	var house := story.boot.world.get_node_or_null("P2Home") as HouseInterior

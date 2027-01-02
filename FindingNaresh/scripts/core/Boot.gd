@@ -97,7 +97,7 @@ var _shot_n := 0
 
 
 ## The tests that begin as a new game does (the rest stand in a world whose opening is over).
-const OPENS := ["opening", "l13_home1", "l14_guide", "l14_yard", "l15_phone", "l15_hold", "l16_net", "m1_wheel", "m1_jump", "m1_wood"]
+const OPENS := ["opening", "l13_home1", "l14_guide", "l14_yard", "l15_phone", "l15_hold", "l16_net", "m1_wheel", "m1_jump", "m1_wood", "r2_phone"]
 
 
 static func opens(a: String) -> bool:
@@ -2051,6 +2051,8 @@ func _input(event: InputEvent) -> void:
 	if started and not paused:
 		for d in devices:
 			d.feed_event(event)
+		if event is InputEventKey and (event as InputEventKey).unicode >= 32 and devices.any(func(d: InputDevice) -> bool: return d.typing and d.active):
+			return                     # a letter of a text being written ("[" is no hotkey then)
 	if menu == "sides" and sides != null and not (dev_menu != null and dev_menu.visible) and _sides_event(event):
 		return
 	if event is InputEventJoypadButton and _from_wheel(event):

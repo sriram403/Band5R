@@ -431,12 +431,14 @@ func begin_opening() -> void:
 	phone_threads = [[], []]
 	phone_seen = [0, 0]
 	flags["opening_started"] = true
+	_texts_quiet = true               # these were there before you picked it up
 	var windmill: Vector3 = boot.builder.poi["j1"]
 	boot.map_state.reveal_around(Vector2(windmill.x, windmill.z), 140.0)
 	_send_phone(0, "Naresh's mother", "He's gone. He hasn't answered in four days. Please find him and bring him home.")
 	_send_phone(1, "Naresh's mother", "He's gone. He hasn't answered in four days. Please help find him.")
 	_send_phone(0, "P2", "I'm free. Come get me. I'll get the gear ready.")
 	_send_phone(1, "P1", "I'll come get you. Bring:", false, "gear")
+	_texts_quiet = false
 	objective_changed.emit()
 
 
@@ -447,6 +449,24 @@ func _send_phone(who: int, sender: String, body: String, photo := false, checkli
 	if checklist != "":
 		msg["checklist"] = checklist
 	phone_threads[who].append(msg)
+	if not _texts_quiet and boot != null and who < boot.players.size():
+		# it lies in their pocket: whoever stands beside them hears it too
+		Sfx.play3d(PING, boot.players[who].head.global_position, -6.0, 0.0, 1.5)
+
+
+const PING := "bong"
+const TEXT_MAX := 90              ## letters in a text the players write
+var _texts_quiet := false
+
+
+## What one player writes to the other. Marked as theirs: the story never waits for it to be read.
+func send_text(from: int, body: String) -> bool:
+	body = body.strip_edges().left(TEXT_MAX)
+	if body == "":
+		return false
+	_send_phone(1 - from, "P%d" % (from + 1), body)
+	phone_threads[1 - from].back()["typed"] = true
+	return true
 
 
 ## A message as the phone shows it: P1's checklist ticks itself (S5) as each
@@ -492,6 +512,11 @@ func phone_text(who: int) -> String:
 ## Texts not read yet, over all chats. Each text knows it itself ("seen"); phone_seen is for saves from before that.
 func phone_unread(who: int) -> int:
 	return PhonePanel.unseen(self, who)
+
+
+## The story's own texts not read yet: what the players write to each other holds nothing up.
+func story_unread(who: int) -> int:
+	return PhonePanel.unseen(self, who, "", not Plant.on("typed_blocks"))
 
 
 ## These texts were on the screen: read. The other chats stay as they are.
@@ -601,7 +626,7 @@ func _wood_thoughts() -> void:
 	if not flags.has("walk_up") and apart and _flat_s > 9.0 and p1.seat == null:
 		flags["walk_up"] = true
 		p1.think("That's their house, right up there. I could just walk up and get them.", 6.0)
-	if not flags.has("their_wheel") and apart and p2.seat == null and phone_unread(1) == 0 and _flat_s > 4.0:
+	if not flags.has("their_wheel") and apart and p2.seat == null and story_unread(1) == 0 and _flat_s > 4.0:
 		flags["their_wheel"] = true
 		p2.think("The red wheel in the shed! I have to get it down to them. Somehow.", 5.0)
 
@@ -629,7 +654,7 @@ func _opening_done(who: int, step: int) -> bool:
 	var house := boot.world.get_node_or_null("P2Home") as HouseInterior
 	if who == 0:
 		match step:
-			0: return phone_unread(0) == 0 or _opening_done(0, 1)      # in town with a chat unopened: the story does not wait for it
+			0: return story_unread(0) == 0 or _opening_done(0, 1)      # in town with a chat unopened: the story does not wait for it
 			1: return _van_near("town_fuel", 35.0)
 			2: return flags.has("town_fuel_filled") and boot.camper.fuel >= 12.0
 			3: return flags.has("opening_puncture_done") or _van_near("p2_home", 30.0) or _van_near("p2_gate", 20.0)   # even if it came before the refuel; or they got round the nails
@@ -639,7 +664,7 @@ func _opening_done(who: int, step: int) -> bool:
 			7: return boot.players[0].seat != null and boot.players[1].seat != null
 	else:
 		match step:
-			0: return phone_unread(1) == 0 or _opening_done(1, 1)
+			0: return story_unread(1) == 0 or _opening_done(1, 1)
 			1: return house != null and house.drawer_open and boot.players[1].flashlight_seconds > 0.0
 			2: return house != null and house.fuel_can.litres >= P2_CAN
 			3: return boot.map_state.holder == 1
