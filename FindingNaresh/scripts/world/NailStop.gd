@@ -58,6 +58,8 @@ var _sign := 0                    ## a player waves it past (1) or holds it back
 var _sign_t := 0.0
 var _waits := WAITS
 var _out := 9.0                   ## the end of what it goes round: from here back into its lane
+var _no: Array[String] = []       ## for the log: why each way past the van was refused
+var _hit := ""
 var _clear := true                ## there is a way past the nails and the van
 var _seen_van := Vector3.INF      ## where the van stood when the line was made
 var _try_t := 0.0
@@ -227,6 +229,21 @@ func _line(s: float, lat: float) -> void:
 	_pts = [Vector2(s, lat), Vector2(maxf(s + 2.0, _waits), car.lane_offset), Vector2(maxf(s + 8.0, b.x), _side), Vector2(b.y, _side), Vector2(slot, car.lane_offset)]
 
 
+## For the log: where the van stands as this car reckons it, and why each way past it is refused.
+func tell() -> String:
+	var van := car.get_tree().get_first_node_in_group("camper") as Camper
+	if van == null:
+		return "no van"
+	var w := Roadworks.where(car.route, van.global_position)
+	var f := car.route.forward(clampi(Roadworks.AT + int(w.x / Route.SAMPLE_SPACING), 1, car.route.point_count() - 2))
+	var n := -van.global_basis.z
+	return "van at %.1f m (road %.1f), %.1f m left of the middle, turned %.0f deg, %.2f m/s%s%s, driver %s, box %s; this car way %d, %.1f m left, goes %s, clear %s, line %s; refused: %s" % [
+		(w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING, w.x, -w.y * float(way),
+		rad_to_deg(Vector2(n.x, n.z).angle_to(Vector2(f.x, f.z))), van.linear_velocity.length(),
+		" frozen" if van.freeze else "", " handbrake" if van.parking_brake else "", is_instance_valid(van.driver), _van_box(),
+		way, car.lane_offset + car._dodge, _goes, _clear, _pts, _no]
+
+
 ## The van as it stands: metres along the way, metres left, and half of what it takes up along and across the road.
 func _van_box() -> Array:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
@@ -279,6 +296,10 @@ func _way_past(from: Vector2, g: Array) -> Array[Vector2]:
 		at_van = [from.y]
 	elif not from.y in at_van:
 		at_van.append(from.y)
+	_no.clear()
+	for l in at_van:
+		if l > float(g[2]) and l < float(g[3]):
+			_no.append("%.1f: the van" % l)
 	at_van = at_van.filter(func(l: float) -> bool: return l <= float(g[2]) or l >= float(g[3]))
 	var nails_first := float(g[0]) + float(g[1]) > 0.0
 	var both := float(g[0]) < 9.0 and float(g[1]) > -9.0 and from.x < 9.0
@@ -295,6 +316,7 @@ func _way_past(from: Vector2, g: Array) -> Array[Vector2]:
 				for k in ([0, 1] if nails_first else [1, 0]):
 					ok = ok and (_reach(pts, -9.0, 9.0, n) if k == 0 else _reach(pts, g[0], g[1], v))
 			if not ok:
+				_no.append("%.1f at the nails, %.1f at the van: too near to steer over" % [n, v])
 				continue
 			var last: Vector2 = pts[pts.size() - 1]
 			pts.append(Vector2(last.x + maxf(18.0, 1.8 * absf(last.y - car.lane_offset)), car.lane_offset))
@@ -306,6 +328,7 @@ func _way_past(from: Vector2, g: Array) -> Array[Vector2]:
 	for f: Array in found:
 		if _nothing_on(f[1]):
 			return f[1]
+		_no.append("%s: %s" % [(f[1] as Array).map(func(q: Vector2) -> float: return snappedf(q.y, 0.1)), _hit])
 	return []
 
 
@@ -336,12 +359,14 @@ func _nothing_on(pts: Array[Vector2]) -> bool:
 			if absf(lat) > Landscape.ROAD_HALF:
 				var y := Landscape.ground(p.x, p.z)
 				if absf(y - p.y) > 1.3:
+					_hit = "the ground %.1f m off at %.0f m" % [y - p.y, x]
 					return false
 				p.y = maxf(y, p.y)
 			var h := ((fr[1] as Vector3) + (fr[2] as Vector3) * (_lat_on(pts, x + 0.5) - lat) * 2.0).normalized()
 			for n in car._hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), size, true):
 				var c := n as TrafficCar
 				if not (n is Camper or n is PlayerRig or c != null) or (c != null and c.nails != null and c.nails.aside()):
+					_hit = "%s at %.0f m" % [n.name, x]
 					return false
 		x += 2.5
 	return true
@@ -621,7 +646,7 @@ func _pull(delta: float) -> void:
 			if _stood_t > 5.0 and _honk_ms < _gms():
 				_honk_ms = _gms() + 20000
 				car.honk()
-				print("[nails] %s waits at %.0f m for %s" % [car.name, s, car._hits(car._probe_pose(5.0), Vector3(car._probe_width(), 1.1, 5.0), false)])
+				print("[nails] %s waits at %.0f m for %s; %s" % [car.name, s, car._hits(car._probe_pose(5.0), Vector3(car._probe_width(), 1.1, 5.0), false).map(func(n: Node3D) -> String: return n.name), tell()])
 		if not _told and _clear and s > -44.0 and car._anyone_within(70.0) and _gms() - _spoke > 5000:      # one at a time
 			_told = true
 			_spoke = _gms()
