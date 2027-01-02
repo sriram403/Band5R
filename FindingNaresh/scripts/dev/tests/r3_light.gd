@@ -1,4 +1,413 @@
 extends RefCounted
+## The hand-worked light (toys/TrafficLight), played by two: P1 on the keyboard, P2 on a controller. R3=<part> runs one part.
+##   SHOUT  one on the buttons, one on the bank; every car through, then the van, then the other one is picked up
+##   SOON   the light turned too soon: nose to nose; the right colour gets them out again
+##   WAVE   not one button: both only wave
+##   SILLY  buttons mashed, the sack lifted, and still every car gets through (P2 on the buttons, P1 on the bank)
 
-func run(pt: PlayTest) -> void:
+var pt: PlayTest
+var y: Node3D
+var p: PlayerRig
+var q: PlayerRig
+var worst := 9.0
+var worst_who := ""
+var stands := {}                       ## car -> ticks it has stood at a green it can read, with a free road
+var stood := ""
+
+
+func run(t: PlayTest) -> void:
+	pt = t
 	pt.check(pt.boot.gym == "toy_light", "the small map is up")
+	p = pt.p1()
+	q = pt.p2()
+	pt.plain_e = true
+	await pt.p2_pad()
+	pt.get_tree().physics_frame.connect(_watch)
+	var only := OS.get_environment("R3")
+	var first := true
+	for part: String in ["SHOUT", "SOON", "WAVE", "SILLY"]:
+		if only != "" and only != part:
+			continue
+		if not first:
+			await _fresh()
+		first = false
+		y = pt.boot.world.get_node("TrafficLight")
+		worst = 9.0
+		worst_who = ""
+		await pt.wait(0.5)
+		pt.log_line("--- " + part)
+		await call("_" + part.to_lower())
+		pt.check(stood == "", "%s: nobody stands at green with a free road %s" % [part, stood])
+		pt.check(worst > -0.03, "%s: nobody is inside anybody: %.2f m (%s)" % [part, worst, worst_who])
+	pt.get_tree().physics_frame.disconnect(_watch)
+
+
+## The whole toy again from its first moment.
+func _fresh() -> void:
+	y.queue_free()
+	y = null
+	for who: PlayerRig in [p, q]:
+		if who.seat != null:
+			who.force_exit = true
+	await pt.physics_frames(4)
+	var c := pt.camper()
+	c.linear_velocity = Vector3.ZERO
+	c.angular_velocity = Vector3.ZERO
+	c.global_transform = pt.boot.builder.camper_spawn
+	c.set_parking_brake(true)
+	c.reset_physics_interpolation()
+	var r: Route = pt.boot.builder.route
+	preload("res://scripts/world/toys/TrafficLight.gd").build(pt.boot.world, r, int(r.nearest(0, -7)["index"]))
+	await pt.place_player(p, pt.boot.builder.player_spawns[0].origin, -PI * 0.5)
+	await pt.place_player(q, pt.boot.builder.player_spawns[1].origin, -PI * 0.5)
+
+
+func _watch() -> void:
+	if not is_instance_valid(y):
+		return
+	var all: Array[Node3D] = []
+	for c in y.cars:
+		if not c.gone:
+			all.append(c)
+		var idle: bool = not c.gone and c.order == 0 and c.speed < 0.05 and c.free > 14.0 and c.nose() > -y.STOP - 1.0 and c.nose() < -y.STOP + 0.4 and y.seen_by(c) == y.GREEN
+		stands[c] = int(stands.get(c, 0)) + 1 if idle else 0
+		if stands[c] == 60 * 6 and stood == "":
+			stood = c.name
+			_tell_all()
+	all.append(pt.camper())
+	for who: PlayerRig in [p, q]:
+		if who.seat == null and who.global_position.y < 1.5:
+			all.append(who)
+	for i in all.size():
+		for k in range(i + 1, all.size()):
+			if all[i].global_position.distance_to(all[k].global_position) > 13.0 or not (all[i] is TrafficCar or all[k] is TrafficCar):
+				continue
+			var g := JunctionJam.gap_of(JunctionJam.box_of(all[i]), JunctionJam.box_of(all[k]))
+			if all[k] is PlayerRig:
+				g += 0.1                       # a person is round, not a box
+			if g < worst:
+				worst = g
+				worst_who = "%s, %s" % [all[i].name, all[k].name]
+
+
+# --- what a person does
+
+func _side(who: PlayerRig) -> bool:
+	return who == q                        # on the controller
+
+
+func _walk(who: PlayerRig, to: Vector3, near := 0.5) -> bool:
+	if _side(who):
+		return await pt.pad_walk_to(who, to, near)
+	return await pt.walk_to(who, to, "a spot", near, 40.0)
+
+
+func _use(who: PlayerRig) -> void:
+	if _side(who):
+		await pt.pad_tap(JOY_BUTTON_X)
+	else:
+		await pt.tap(KEY_E)
+
+
+## Before the cabinet, the button looked at and pressed.
+func _to_buttons(who: PlayerRig) -> void:
+	await _walk(who, y.spot(-44.1, 7.6), 0.3)
+
+
+func _press(who: PlayerRig, k: int) -> bool:
+	await pt.look_at_point(who, y.boxes[k].global_position)
+	await pt.physics_frames(6)
+	var ok: bool = who.current_target == y.boxes[k]
+	if not ok:
+		pt.log_line("looks at %s instead ('%s')" % [who.current_target, who.prompt_text])
+	await _use(who)
+	await pt.physics_frames(4)
+	return ok and y.state == k
+
+
+## Up the bank from outside, on the left (1) or right (-1) of the lane.
+func _climb(who: PlayerRig, side: float) -> void:
+	await _walk(who, y.spot(-46.0, side * 9.0), 1.0)
+	await _walk(who, y.spot(-20.0, side * 14.5), 1.0)
+	await _walk(who, y.spot(1.0, side * 13.0), 1.0)
+	await _walk(who, y.spot(3.0, side * 4.9), 0.5)
+
+
+## What the one on the bank sees: is anybody in the lane, or driving into it?
+func _lane_free() -> bool:
+	for c in y.cars:
+		if not c.gone and c.nose() > -y.STOP + 0.5 and c.u() - c.body_half < y.NARROW + 4.0:
+			return false
+	return true
+
+
+func _left(way: int) -> int:
+	return y.cars.filter(func(c: Variant) -> bool: return not c.gone and c.way == way and c.trips == 0 and c.nose() < -y.STOP + 1.0).size()
+
+
+func _knock(who: PlayerRig, way: int) -> bool:
+	var h: Node3D = y.heads[way]
+	await _walk(who, h.to_global(Vector3(0.9, 0, 1.3)), 0.4)      # on the road's side of it
+	await pt.look_at_point(who, h.global_position + Vector3.UP * 1.9)
+	await pt.physics_frames(6)
+	var words := who.prompt_text
+	await _use(who)
+	await pt.physics_frames(5)
+	pt.log_line("P%d at the head: '%s'" % [who.index + 1, words])
+	return not h.covered
+
+
+# --- the parts
+
+func _shout() -> void:
+	await pt.shot("r3_light_start")
+	await _to_buttons(p)
+	await pt.look_at_point(p, y.boxes[1].global_position)
+	await pt.shot("r3_light_buttons")
+	pt.check(y.cars.all(func(c: Variant) -> bool: return c.nose() < -y.STOP + 0.3), "while it only blinks nobody drives in")
+	await _climb(q, 1.0)
+	pt.check(q.global_position.y > 2.4, "P2 stands on the bank: %.1f m up" % q.global_position.y)
+	await pt.look_at_point(q, y.get_node("Bench").global_position + Vector3.UP * 0.4)
+	await pt.shot("r3_light_bench")
+	await pt.look_at_point(q, y.spot(34.0, -1.0))
+	await pt.shot("r3_light_bank")
+	pt.check(_sees(q, y.spot(38.0, -2.4)) and _sees(q, y.spot(0, 0)) and not _sees(p, y.spot(38.0, -2.4)) and not _sees(p, y.spot(5, 0)),
+		"from the bank the far end and the middle are seen, from the buttons neither")
+	pt.check(await _press(p, 2), "P1 presses green")
+	pt.check(y.shows(1) == y.GREEN and y.shows(-1) == y.RED, "green here is red there: %d and %d" % [y.shows(1), y.shows(-1)])
+	await pt.wait(5.0)
+	await pt.look_at_point(q, y.spot(-8.0, 0))
+	await pt.shot("r3_light_goes")
+	pt.check(y.cars.all(func(c: Variant) -> bool: return c.way > 0 or c.nose() < -y.STOP + 0.3), "the far end waits at red")
+	pt.check(await pt.until(func() -> bool: return _left(1) == 0 and _lane_free(), 50.0), "this end's three are through")
+	pt.check(y.heads[-1].covered, "the lorry has thrown slush over the far head")
+	pt.check(await _press(p, 0), "P1 presses red")
+	await pt.wait(6.0)
+	pt.check(y.shows(-1) == y.GREEN and _left(-1) == 4, "green at the far end, but nobody can read it: %d wait" % _left(-1))
+	await _walk(q, y.spot(4.0, 13.0), 1.0)
+	await _walk(q, y.spot(30.0, 14.0), 1.0)
+	await _walk(q, y.spot(44.0, 7.0), 1.0)
+	await _walk(q, y.spot(43.0, 0.0), 1.0)
+	await pt.look_at_point(q, y.heads[-1].global_position + Vector3.UP * 2.5)
+	await pt.shot("r3_light_snow")
+	await _walk(q, y.spot(36.5, -3.8), 0.5)
+	pt.check(await _knock(q, -1), "P2 knocks it clean on the controller")
+	await _walk(q, y.spot(39.5, -7.5), 0.8)
+	await pt.look_at_point(q, y.spot(34.0, -2.4))
+	await pt.wait(2.5)
+	await pt.shot("r3_light_bus")
+	var ok: bool = await pt.until(func() -> bool: return _left(-1) == 0 and _lane_free(), 90.0)
+	pt.check(ok and y.out_first == 7, "all seven are through: %d" % y.out_first)
+	pt.check(y.meets == 0, "nobody met anybody: %d" % y.meets)
+	pt.check(y.heads[1].covered, "the bus has covered this end's head")
+	pt.check(_reds() == 0, "nobody drove in at red: %d" % _reds())
+	# now their own van: P2 takes the buttons
+	await _walk(p, y.spot(-44.0, 9.4), 0.5)
+	await _walk(p, y.spot(-39.5, 7.6), 0.5)
+	pt.check(await _knock(p, 1), "P1 knocks this one clean")
+	await _walk(p, y.spot(-39.5, 7.6), 0.5)
+	await _walk(p, y.spot(-44.0, 9.4), 0.5)
+	await _walk(p, y.spot(-52.0, 8.0), 0.8)
+	await _walk(q, y.spot(39.0, 9.0), 1.0)
+	await _walk(q, y.spot(20.0, 14.0), 1.0)
+	await _walk(q, y.spot(-20.0, 14.5), 1.0)
+	await _walk(q, y.spot(-46.0, 9.0), 0.6)
+	await _to_buttons(q)
+	pt.check(await _press(q, 2), "P2 presses green on the controller")
+	await pt.until(_lane_free, 40.0)
+	pt.check(await _drive_through(), "the van drives through: %d" % y.van_through)
+	pt.check(y.finished, "that was everybody")
+	await _walk(q, y.spot(-46.0, 9.0), 0.8)
+	await _walk(q, y.spot(-20.0, 14.5), 1.0)
+	await _walk(q, y.spot(20.0, 14.5), 1.0)
+	await _walk(q, y.spot(44.0, 9.0), 1.0)
+	var bus: TrafficCar = y.cars[3]
+	pt.check(await pt.until(func() -> bool: return not bus.gone and bus.trips > 0, 60.0), "the bus comes back")
+	pt.check(await pt.until(func() -> bool: return bus.trips > 0 and bus.tune >= 0.0, 100.0), "and plays its tune as it meets them again")
+	await pt.look_at_point(q, bus.global_position + Vector3.UP * 1.5)
+	await pt.shot("r3_light_again")
+	pt.check(CarBubble.of(bus) != null and CarBubble.of(bus).text in y.SAYS["bus_again"], "the driver knows them: '%s'" % (CarBubble.of(bus).text if CarBubble.of(bus) != null else ""))
+
+
+func _soon() -> void:
+	await _to_buttons(p)
+	await _climb(q, 1.0)
+	await _press(p, 0)
+	var bus: Variant = y.cars[3]
+	pt.check(await pt.until(func() -> bool: return bus.u() > -14.0, 30.0), "the bus is in the lane")
+	await _press(p, 2)
+	pt.check(await pt.until(func() -> bool: return y.meets > 0, 25.0), "green too soon: nose to nose")
+	await pt.wait(1.0)
+	await pt.look_at_point(q, bus.global_position + bus._heading * 5.0 + Vector3.UP)
+	await pt.shot("r3_light_nose")
+	# green here: the bus and all behind it see red and go back
+	pt.check(await pt.until(func() -> bool: return bus.nose() < -y.STOP + 0.3 and bus.speed < 0.05, 60.0), "the bus sees red and backs all the way out")
+	pt.check(await pt.until(func() -> bool: return _left(1) == 0 and _lane_free(), 60.0), "and this end drives through")
+	await _walk(q, y.spot(4.0, 13.0), 1.0)
+	await _walk(q, y.spot(30.0, 14.0), 1.0)
+	await _walk(q, y.spot(44.0, 7.0), 1.0)
+	await _walk(q, y.spot(36.5, -3.8), 0.5)
+	pt.check(await _knock(q, -1), "the far head is clean")
+	await _press(p, 1)
+	var yellow: bool = y.shows(1) == y.YELLOW and y.shows(-1) == y.YELLOW
+	await pt.wait(4.0)
+	pt.check(yellow and bus.nose() < -y.STOP + 0.3, "yellow at both ends, the bus driver waits")
+	await _walk(q, y.spot(39.5, -7.5), 0.8)
+	await _press(p, 0)
+	var through: bool = await pt.until(func() -> bool: return y.out_first == 7, 90.0)
+	pt.check(through, "then the other end: %d of 7" % y.out_first)
+	if not through:
+		_tell_all()
+
+
+## Nobody touches a button: P1 waves at this end, P2 at the other.
+func _wave() -> void:
+	await _walk(q, y.spot(-46.0, 9.0), 1.0)
+	await _walk(q, y.spot(-20.0, 14.5), 1.0)
+	await _walk(q, y.spot(20.0, 14.5), 1.0)
+	await _walk(q, y.spot(44.0, 9.0), 1.0)
+	await _wave_all(p, 1)
+	await _wave_all(q, -1)
+	pt.check(y.out_first == 7 and y.state == -1, "without a button, only by waving: %d of 7 through" % y.out_first)
+
+
+func _wave_all(who: PlayerRig, way: int) -> void:
+	for n in 9:
+		if _left(way) == 0:
+			break
+		var c: Variant = null
+		for o in y.cars:
+			if not o.gone and o.way == way and o.nose() < -y.STOP + 1.0 and (c == null or o.u() > c.u()):
+				c = o
+		await pt.until(func() -> bool: return c.speed < 0.05 and c.nose() > -y.STOP - 1.5, 15.0)
+		await _walk(who, y.spot(-way * (y.STOP - 2.6), way * 4.0), 0.5)
+		await pt.look_at_point(who, c._pos + c._heading * (c.body_half - 0.2) + Vector3.UP * 0.85)
+		await pt.physics_frames(6)
+		if n == 0:
+			pt.log_line("P%d before %s: '%s'" % [who.index + 1, c.name, who.prompt_text])
+			await pt.shot("r3_light_wave%d" % (who.index + 1))
+		await _sign(who, 1.0)
+		await _walk(who, y.spot(-way * (y.STOP - 1.5), way * 4.9), 0.4)      # out of his way
+		await pt.until(func() -> bool: return c.nose() > -y.STOP + 2.0, 6.0)
+		await pt.until(func() -> bool: return c.u() > y.NARROW, 25.0)
+	await pt.until(_lane_free, 20.0)
+
+
+## E (X) held, the hand drawn down: come on. Up: back.
+func _sign(who: PlayerRig, down: float) -> void:
+	if _side(who):
+		pt.pad_button(JOY_BUTTON_X, true)
+		await pt.wait(0.15)
+		pt.pad_axis(JOY_AXIS_RIGHT_Y, down)
+		await pt.wait(0.5)
+		pt.pad_button(JOY_BUTTON_X, false)
+		await pt.physics_frames(3)
+		pt.pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	else:
+		pt.key(KEY_E, true)
+		await pt.wait(0.15)
+		pt.mouse(Vector2(0, 90.0 * down) / p.dev.look_sensitivity)
+		await pt.wait(0.4)
+		pt.key(KEY_E, false)
+	await pt.physics_frames(4)
+
+
+func _silly() -> void:
+	await _to_buttons(q)
+	for k in 7:
+		await pt.look_at_point(q, y.boxes[k % 3].global_position)
+		await pt.physics_frames(2)
+		await _use(q)
+	pt.check(y.mad > 0.0, "mashed: it flickers")
+	await pt.wait(1.6)
+	pt.check(y.cars.any(func(c: Variant) -> bool: return CarBubble.of(c) != null and CarBubble.of(c).text in y.SAYS["mash"]), "the drivers have something to say about it")
+	await pt.wait(3.0)
+	# the sack
+	await _walk(q, y.spot(-44.3, 6.4), 0.3)
+	await pt.look_at_point(q, y._sack_area.global_position)
+	await pt.physics_frames(6)
+	await _use(q)
+	pt.check(not y.sack_on, "P2 lifts the sack ('%s')" % q.prompt_text)
+	var seen := {}
+	for k in 50:
+		await pt.physics_frames(6)
+		seen["%d%d" % [y.shows(1), y.shows(-1)]] = true
+	await pt.shot("r3_light_sack")
+	pt.check(seen.size() > 3, "the automatic is mad: %d different pictures in 5 s" % seen.size())
+	await _use(q)
+	pt.check(y.sack_on, "the sack is back on")
+	await _to_buttons(q)
+	# whatever that did: the two of them sort it out, by looking
+	pt.check(await _sort_out(), "still everybody gets through: %d of 7, %d times nose to nose" % [y.out_first, y.meets])
+
+
+## P2 at the buttons, P1 goes round and keeps the heads clean.
+func _sort_out() -> bool:
+	var t0 := Engine.get_physics_frames()
+	while y.out_first < 7 and Engine.get_physics_frames() - t0 < 60 * 260:
+		var want: int = y.GREEN if _left(1) > 0 or y.cars.any(func(c: Variant) -> bool: return c.way == 1 and c.inside() and not c.gone) else y.RED
+		if y.state != want:
+			if want == y.RED:
+				await pt.until(_lane_free, 40.0)
+			await _press(q, want)
+		var way := 1 if want == y.GREEN else -1
+		if y.heads[way].covered:
+			if way < 0 and y.x_of(p.global_position) < 30.0:
+				await _walk(p, y.spot(-46.0, -9.0), 1.0)
+				await _walk(p, y.spot(-20.0, -14.5), 1.0)
+				await _walk(p, y.spot(20.0, -14.5), 1.0)
+				await _walk(p, y.spot(37.0, -7.4), 0.6)
+			await _knock(p, way)
+			await _walk(p, y.spot(-way * 39.5, way * 7.8), 0.8)
+		await pt.wait(1.0)
+	return y.out_first == 7
+
+
+func _tell_all() -> void:
+	for c in y.cars:
+		pt.log_line("%s way %d u %.1f speed %.1f order %d until %.1f sees %d free %.1f ahead %s let %.1f gone %s trips %d touch %.1f" % [
+			c.name, c.way, c.u(), c.speed, c.order, c.until, c.sees, c.free, c.ahead, c.let, c.gone, c.trips, c._touch_t])
+	pt.log_line("P1 %.1f  P2 %.1f %s  van %.1f  state %d" % [y.x_of(p.global_position), y.x_of(q.global_position), q.global_position, y.x_of(pt.camper().global_position), y.state])
+
+
+func _reds() -> int:
+	var n := 0
+	for c in y.cars:
+		n += c.through_red
+	return n
+
+
+func _sees(who: PlayerRig, at: Vector3) -> bool:
+	var ask := PhysicsRayQueryParameters3D.create(who.head.global_position, at + Vector3.UP * 1.2, 1, [who.get_rid()])
+	var hit := who.get_world_3d().direct_space_state.intersect_ray(ask)
+	return hit.is_empty() or hit["collider"] is TrafficCar
+
+
+## P1 gets in and steers through with the keys.
+func _drive_through() -> bool:
+	await pt.seat_p1_driver()
+	await pt.engine_on()
+	var c := pt.camper()
+	c.set_parking_brake(false)
+	var shot := false
+	for i in 60 * 70:
+		await pt.physics_frames(1)
+		var x: float = y.x_of(c.global_position)
+		if x > y.STOP + 14.0:
+			break
+		if x > -12.0 and not shot:
+			shot = true
+			await pt.shot("r3_light_van")
+		var to: Vector3 = y.spot(x + 9.0, y.LANE * smoothstep(y.NARROW, y.WIDE, absf(x + 9.0))) - c.global_position
+		var a := (-c.global_basis.z).signed_angle_to(to, Vector3.UP)
+		pt.key(KEY_A, a > 0.05)
+		pt.key(KEY_D, a < -0.05)
+		var v := c.linear_velocity.length()
+		pt.key(KEY_W, v < 6.0)
+	for k: Key in [KEY_W, KEY_A, KEY_D]:
+		pt.key(k, false)
+	pt.key(KEY_S, true)
+	await pt.until(func() -> bool: return c.linear_velocity.length() < 0.5, 6.0)
+	pt.key(KEY_S, false)
+	await pt.physics_frames(10)
+	return y.van_through == 1
