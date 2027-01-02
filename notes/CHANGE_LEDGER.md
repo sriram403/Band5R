@@ -1,5 +1,17 @@
 # Change ledger (Milestone G, the puzzle tuning)
 
+## The user's list after their second play, 2027-01-02 (branch mountain, copy join19)
+- The list with the user's words and who built what: design/ROUND_2027-01-02.md. Nine helpers (Claude Opus 5.6, medium) built, one hour, all nine parts joined. Our picks: "LTC car" = many cars to throw snow at; "back to the top" = the tub rides up on the lift.
+- Traffic: cars get past the nails with the van on the verge (the user's spot, all four verges, half in the lane: 8 of 8 each, was 0 of 8 with the old rule put back); a lane really shut: the driver asks, and goes on by himself once the van is moved; the one who lets you past no longer scolds; only wave signs that work.
+- Van: new drip sound with each drop seen, silent in the menu; loading words that fit the choice; hand draws in the mist, heater knob.
+- Phone: players write to each other in Baat (keyboard types, controller picks a phrase).
+- P2's house: red pennant on a mast, dark smoke and a gap in the firs, seen from the nails; denser wood; petals shared; loose snow; snow slides off when you hit it.
+- Big snowball: answers E at once, rolls sooner, bowls over either player. Lift: loops, chest and riders swing, snowballs at cars, chest fits in the van and says one line. Tub: hook behind the van in the world, carries the shed's things, rides the lift, shovel fills it. Old ladder in the wood. Shadow animals out (the user; test retired).
+- New on the Try list: rope + big snowball.
+- **Found when joined:** the denser wood put a trunk in the big snowball's way (stopped after 16 m) and one at the foot of the lift's ramp. `BigWood.stays_open`, asked after the dice are thrown so no other tree moves. Checks: `m1_ball`, `m1_lift:M1L=CHEST` (both red with the trunks there, green without). A stuck walk in a test now names what stands there.
+- Could break: anything else standing in the wood that no test walks to; frame rate (more trees).
+RESULTS_HERE
+
 ## Tests faster, 2027-01-01 evening (branch faster2, built on mountain 7f13906b)
 - The user: "90 % faster, everywhere". Ideas: Claude, GPT, Gemini; built by Claude.
 - One started game runs many tests, each in a world from nothing (`dev/TestQueue.gd`); one game stays ready for the next call; the ground is shared by all
