@@ -59,6 +59,7 @@ Not taken: a missed turning with a frozen waterfall (needs a second road; maybe 
 - **The two players talk inside the game:** the phone, typed messages.
 - Chests: only foreshadow ("maybe someone can open it"), no Naresh in the line; abandoned places are hinted at when you pass them.
 - The words on the screen and in the bubbles must fit what really happens at that moment.
+- **One puzzle at a time, in a test place of its own:** "without world in the way of building and optimizing ... focus only on the puzzle we are handling at a time, no distraction ... everything related to the puzzle can be there." One thing gets finished before the next one starts ("let's finish the traffic thing first").
 
 ## Played and judged (fill in after each play: fun / not fun / out)
 | What | When | Verdict |

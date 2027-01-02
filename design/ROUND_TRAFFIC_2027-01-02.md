@@ -16,6 +16,13 @@ Mode: swarm (whole run). The user: "i played, let's do the traffic thing next, t
 - Commit a first working version by 15:55. At 16:10 hand in what works; unfinished things stay out. Use `date`.
 - Report, short: commit, what was built and how each player spends the minutes, every reaction (at once / later), what could break, tests with results, what you saw in the pictures, NOT tested.
 
+## Easy, medium, hard (light, bend, toll), asked 15:42
+The user: "show me easy, medium, hard versions as well, so I can see whether everything makes sense, then you can keep whatever I reviewed and we finalize as base and starting point and have variation on top of that to make it interesting and fun to play with."
+- One script, one table of what each level has; `b.level()` in `gym()`: 0 easy, 1 medium, 2 hard. Maps, Try entries and tests are wired on `traffic` (`git merge traffic`): "toy_light_easy", "toy_light" = medium, "toy_light_hard", the same for bend and toll; test e.g. `toy_light_easy/r3_light`.
+- **Easy** teaches the idea: one thing to understand, hard to get wrong, done in about a minute, still funny and for two. **Medium** is the section below as it stands, 2 to 3 min. **Hard** asks for a new decision, not just more cars or less time: both must plan and talk, 4 to 5 min, never stuck.
+- My start, better ideas welcome: light: easy = short stretch, three cars, no bus; hard = long stretch with a passing place in the middle where bus and lorry must swap. bend: easy = a short lorry, one heap in the way; hard = a longer one, real hairpin, cars close behind so there is hardly room to go back. toll: easy = one lane, its coin slot dead, a crank; hard = three lanes, three plugs going round, one of them loose.
+- Medium first, then easy, then hard. Each level is played through to its end by the test.
+
 ## light (copy m-ball, branch r3-light): toys/TrafficLight.gd
 The user: "the traffic signal itself, where we can have the button, pressing green, yellow and red to solve the traffic."
 A narrow single-lane stretch between high snow walls (or a stone gate), cars queue at both ends. The light has lost its mind and somebody hung a sack over the automatic. On a box beside one end: three big buttons, red, yellow, green, for a signal with a head at each end; green for one end is red for the other. Who stands at the box sees only one end. The other player goes where the blind end and the middle can be seen (a snow heap, a bench, the van's roof) and shouts. Press too soon = the long bus is still inside: nose to nose, horns, everybody has to back out (they do it when asked with the wave card or the right colour). Yellow: impatient ones step on it, careful ones brake. Mash the buttons and the drivers react to that too. In the end your own van has to go through as well, so one drives and the other works the light, then must get picked up. Ending: the last of the queue thanks you, the bus honks its tune; later the same bus meets you again and knows you.
@@ -29,6 +36,19 @@ Two lanes with a barrier each, a booth with nobody in it but a kettle still stea
 
 ## queue (copy t-red, branch r3-queue): world/NailStop.gd
 The user's own play today (join13/appdata/FindingNaresh/logs/godot2027-01-02T14.41.13.log, lines 150 to 530): after the flat the van stood in the road, and 12 cars stood from 43 m back to -48 m for the whole rest of that game, over ten minutes, FastCar4 waiting for the van all the time. Our test r2_nails was green with 8 of 8. Find which place and angle of the van gives this (the log has no van position: first make the line print the van's place along the road, distance from the middle, heading, and why each way past is refused), make the test red in that place, then fix it: also with P1 far away on the mountain, with the van left by a real drive into the nails and not placed by code, across the lane, at every 10 m from 20 to 70, both sides. If the road is truly shut, people get out, turn round or push within a minute: never for ever. Write nothing else new.
+
+## walk (the windmill; copy m-seat, branch r3-walk): toys/WalkingWindmill.gd
+The traffic comes first; the user, 2027-01-02: "if we can cramp this as well, then good to go on my end". Measured 15:42: processor 100 %, 4.9 GB memory free.
+So: writing and a small sum script only, NO game start (t.py neither) until the main thread says the PC is free. No clock to beat.
+The helper wires it like the three above: map "toy_walk", Try entry "Walk the windmill", test r3_walk.
+The user, 2027-01-02: "A, we'll do that in gym env to see whether it works without world in the way of building and optimizing, let's focus only on the puzzle we are handling at a time, no distraction, everything related to the puzzle can be there", and: it may cross the road and stop the cars; when it falls on somebody they wake up beside it, their shape pressed into the snow.
+What it is: notes/polish/03_puzzle_02_windmill.md, top, A. Flat snow meadow, the windmill off its stones, its four stones, lever, cable and switch house with one lamp, a fence to trample, one piece of road with a few cars, the van. Nothing else: no shop, no story, no other puzzle.
+Order, each step working before the next:
+1. **The walk.** A stiff tower on four feet, rocked by the fan; a foot with no weight on it can be butted the way you face. Real footing: which feet carry follows from the lean, no fixed order, no fake counter. More wind = more lift and longer steps, too much = it runs. Try two or three ways to move it in numbers first and keep the one that steers well: can two people bring it to a spot they chose, 15 m away and round a corner, in 2 to 4 minutes?
+2. **The goals that work:** on its stones, or only so near that the cable reaches, or the cable pulled to it. Then the lamp is on. The van on a rope only if the game's own rope does it without trouble.
+3. **The falls and the silly ones:** fence, over the road (cars stop, drivers get out and look), over the van, onto a player (wakes beside it, shape in the snow), it stands itself up again. Ride on the walkway at the top.
+4. **Answers:** ground shakes, snow and dust, sounds; footprints stay.
+The lever must not be a button held for ever: whoever has it feels and hears the lean and plays with the wind all the time. One player alone must be able to go on too (TAB), slower.
 
 ## rhythm (copy m-wheel, branch r3-rhythm): world/Traffic.gd, JunctionJam.gd, KnotGate.gd and friends
 The user: "Players are getting really bored ... the same thing, the same traffic they see."

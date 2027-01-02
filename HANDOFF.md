@@ -5,6 +5,9 @@
 - Way of working since 2027-01-01: every puzzle or mechanism first as a small thing on the Try list, the user says fun or not, then it goes into the world. FUN FIRST: design/FUN.md.
   Claude builds; GPT and Gemini only give ideas.
 - They played it on 2027-01-02 and said: "let's do the traffic thing next, then windmill". No verdict on the single parts was given.
-- **NOW: the traffic round**, in a new thread at their word. Branch `traffic` (local, on top of `mountain`), copy `join19`. All jobs: design/ROUND_TRAFFIC_2027-01-02.md. Three empty test places are wired and start (`r3_light`, `r3_bend`, `r3_toll`: 3 of 3); no helper has started yet.
-- Then the windmill (freshen the old proposal to design/FUN.md first). Still open: frame rate with the denser wood (quiet PC, ask the user first).
+- **NOW: the traffic round**, branch `traffic` (local, on top of `mountain`), copy `join19`. Mode: swarm (whole run). Jobs: design/ROUND_TRAFFIC_2027-01-02.md.
+  Five helpers started 15:22, each in its own copy, hand in by 16:10: m-ball `r3-light`, m-lift `r3-bend`, m-tub `r3-toll`, t-red `r3-queue`, m-wheel `r3-rhythm`.
+  Then: join here, each part's own check on the joined game, a second reader, `t.py old`, ledger, into join13 only when the user is not playing, the play link.
+  m-wheel's old uncommitted test edit is kept in `FindingNaresh/patches/`, beside the copies.
+- Beside the traffic, without running games until the traffic is done (PC full; the user: "if we can cramp this as well, then good to go"), copy m-seat `r3-walk`: the windmill, picked A "take it for a walk", first in a test place of its own with nothing but the puzzle. Plan: top of notes/polish/03_puzzle_02_windmill.md; brief: "walk" in the round file. Still open: frame rate with the denser wood (quiet PC, ask the user first).
 - Only the newest state stands here, replaced each time. Before: notes/archive/HANDOFF_until_2026-12-31.md.
