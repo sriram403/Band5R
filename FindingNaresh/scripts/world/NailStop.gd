@@ -736,7 +736,10 @@ static func mind_van(c: TrafficCar) -> void:
 	if not Roadworks.spilled or c.speed > 0.3 or is_instance_valid(_holds) or not _on_it(c) or absf(along(c)) > 130.0 or Plant.on("nails_lean"):
 		return
 	var van := c.get_tree().get_first_node_in_group("camper") as Camper
-	if van == null or van.parking_brake or is_instance_valid(van.driver) or van.tyre.raised > 0.0 or van_v(van).length() > 0.3:
+	if van == null or van_v(van).length() > 0.3:
+		return
+	_off_again(c, van)
+	if van.parking_brake or is_instance_valid(van.driver) or van.tyre.raised > 0.0:
 		return
 	if not c._hits(Transform3D(Basis.looking_at(c._heading, Vector3.UP), c._pos + Vector3.UP * 1.0), Vector3(c.half_width * 2.0 + 0.8, 1.2, c.body_half * 2.0 + 1.6), false).any(func(n: Node3D) -> bool: return n is Camper):
 		return
@@ -748,6 +751,41 @@ static func mind_van(c: TrafficCar) -> void:
 		_holds.car = c
 		_holds.van = van
 		c.get_parent().add_child(_holds)
+
+
+## Its way round was over when the van came to stand against its nose: an ordinary car on the verge, which can't get by from
+## there and doesn't back off. It and the nine behind it stood for ever (r3_queue loose, 4.5 left, 2027-01-02). So it takes
+## its way round up again, and backs off first if it has to; those behind it make room as they do for any other.
+static func _off_again(c: TrafficCar, van: Camper) -> void:
+	var s := along(c)
+	if c.nails != null or c.wreck != TrafficCar.Wreck.NONE or c._over != 0 or c._turn >= 0.0 or not c._pass.is_empty() or absf(c._dodge) < 0.6 or absf(s) > 68.0 \
+			or not c._hits(c._probe_pose(3.0), Vector3(c._probe_width(), 1.1, 3.0), false).has(van):
+		c._at_van_t = 0.0
+		return
+	c._at_van_t += TrafficCar.LOOK_EVERY
+	if c._at_van_t < 5.0:
+		return
+	c._at_van_t = 0.0
+	var lat := c.lane_offset + c._dodge
+	var n := NailStop.new()
+	n.car = c
+	n.way = c.direction
+	n._side = VERGE * float(c.direction)
+	n.wheel = true
+	n.doing = Doing.PULL
+	n._told = true
+	n._goes = true
+	n._pts = [Vector2(s - 1.0, lat), Vector2(s + 1.0, lat)]
+	n._trail = [Vector2(s - 30.0, lat), Vector2(s, lat)]
+	c.nails = n
+	all.append(n)
+	c._wp = c._pos
+	c._wh = c._heading
+	c._fence_at = INF
+	n._line(s, lat)
+	n._backs = not n._clear
+	n._back_to = s - 6.0
+	print("[nails] %s has its nose at the van at %.0f m, %s" % [c.name, s, "backs off" if n._backs else "finds a way"])
 
 
 ## The driver on the way to the van's nearer front door, and back.
