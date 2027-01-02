@@ -783,6 +783,7 @@ func shoulder(k: int, p: PlayerRig) -> void:
 	if b.bearer != null:
 		if b.heavy and b.mate == null:
 			b.mate = p
+			p.set_meta("holds_bar", true)
 			b.took = Engine.get_physics_frames()
 			p.add_collision_exception_with(b.body)
 			Sfx.play3d("creak", b.pivot.global_position, 2.0, 0.1, 0.8)
@@ -790,6 +791,7 @@ func shoulder(k: int, p: PlayerRig) -> void:
 			print("[toll] both under bar %d" % k)
 		return
 	b.bearer = p
+	p.set_meta("holds_bar", true)
 	b.took = Engine.get_physics_frames()
 	p.add_collision_exception_with(b.body)
 	Sfx.play3d("creak", b.pivot.global_position, 0.0)
@@ -808,6 +810,7 @@ func put_down(b: Bar) -> void:
 
 func _steps_out(b: Bar, p: PlayerRig) -> void:
 	if is_instance_valid(p):
+		p.remove_meta("holds_bar")
 		if b.body != null:
 			p.remove_collision_exception_with(b.body)
 		_bonk_t[p] = _t + 1.2                  # he steps out from under it
@@ -996,6 +999,9 @@ func _carry(b: Bar, _dt: float) -> void:
 		_steps_out(b, b.mate)
 		b.mate = null
 	if not _carries(b, b.bearer):
+		if is_instance_valid(b.bearer):
+			var at := to_local(b.bearer.global_position) - b.pivot.position
+			print("[toll] bar %d slips off P%d: %.2f m from the post, %.2f m along the road, knocked %.1f" % [b.k, b.bearer.index + 1, -at.x, at.z, b.bearer.knocked_t])
 		put_down(b)
 		return
 	var goal := _lift(b, b.bearer)

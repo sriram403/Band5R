@@ -237,9 +237,13 @@ func _easy_shoulder() -> void:
 	await pt.until(func() -> bool: return y.first(0) != was, 8.0)
 	await _drive_to(4.0)
 	await pt.shot("r3_toll_easy_shoulder")
+	var hit := [false]                     # all the way through: two seconds later they are on their feet again
+	var see := func() -> void: hit[0] = hit[0] or q.knocked_t > 0.0
+	pt.get_tree().physics_frame.connect(see)
 	await _drive_to(-9.0)
+	pt.get_tree().physics_frame.disconnect(see)
 	pt.check(y.through == 1 and y.rammed == 0 and y.bars[0].bearer == q, "the van is through under P2's shoulder (%.0f)" % y.bars[0].a)
-	pt.check(q.knocked_t <= 0.0, "P2 was not run over")
+	pt.check(not hit[0], "P2 was not run over")
 
 
 ## Hard: P2 in the booth, P1 outside from lane to lane.

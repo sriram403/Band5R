@@ -881,7 +881,8 @@ func _physics_process(dt: float) -> void:
 	_show()
 	_chain()
 	var desk := spot(-STOP - 5.5, 7.6)
-	var near := get_tree().get_nodes_in_group("player").any(func(n: Node) -> bool: return (n as Node3D).global_position.distance_to(desk) < 80.0)
+	var far := spot(STOP + 5.5, 7.6)             # both at the far end, 95 m from the buttons on hard, are still at it
+	var near := get_tree().get_nodes_in_group("player").any(func(n: Node) -> bool: return minf((n as Node3D).global_position.distance_to(desk), (n as Node3D).global_position.distance_to(far)) < 80.0)
 	alone_t = 0.0 if near else alone_t + dt
 	var van := get_tree().get_first_node_in_group("camper") as Camper
 	if van == null:
