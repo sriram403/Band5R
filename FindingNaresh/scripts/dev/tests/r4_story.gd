@@ -40,6 +40,12 @@ func _come(a: int, b: int, at: String) -> int:
 
 func _one(tag: String, at: String, a: int, both: bool, flag: String) -> void:
 	var st: Story = pt.boot.story
+	if at in KnotEvents.STRETCH:          # one of them a drive: this time it is this one
+		st.flags.erase("knot_now")
+		st.flags.erase("knot_is")
+		for k: String in KnotEvents.STRETCH:
+			ev._ready_at.erase(k)
+		ev._deal(at)
 	var t: Turning = tr.turnings[at]
 	var p := pt.p1()
 	var i := await _come(a, t.i - 60, at)
@@ -132,7 +138,7 @@ func run(t: PlayTest) -> void:
 	if only == "" or only == "GATE":
 		st.opening_mode = false
 		st.flags["knot_seen"] = true
-		st.flags["knot_birch"] = true
+		st.flags.erase("knot_birch")      # one a drive (2027-01-02): with that one solved none would stand here
 		st.index = st.index_of("to_windmill")
 		if pt.p1().seat == null:
 			await pt.seat_p1_driver()
