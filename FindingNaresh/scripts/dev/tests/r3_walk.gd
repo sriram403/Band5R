@@ -4,6 +4,7 @@ extends RefCounted
 ##   ALONE   one person: TAB leaves P1 at the lever, the wind stays gentle, P2 makes a leg step
 ##   STONES  walked home onto its four stones, the lamp is on
 ##   CABLE   walked only part of the way, P1 brings it the cable's end
+##   RIDE    P2 climbs up and works the lever on the walkway, P1 walks the windmill with P2 on it; then full wind: P2 flies
 ##   SILLY   full wind: it runs, trips or falls, over the road and onto P2, who wakes beside it; then it is walked home
 ## The two play with 0.2 s of delay, and see only what is there: the lean at the lever, the feet at the legs.
 
@@ -26,6 +27,11 @@ var wrong_feet := 0                    ## ticks the highest foot was on the side
 var looked := 0
 var butts := 0
 var stopped := {}                      ## cars that stood for it while it lay on the road
+var by_pad := false                    ## P2 has the lever, not P1
+var presses := 0                       ## of the lever, and the longest time the hand did nothing new (s)
+var same := 0.0
+var longest := 0.0
+var worst_stuck := 0.0                 ## s P2 pushed against something and did not get on
 
 
 func run(t: PlayTest) -> void:
@@ -37,7 +43,7 @@ func run(t: PlayTest) -> void:
 	pt.get_tree().physics_frame.connect(_watch)
 	var only := OS.get_environment("R3")
 	var first := true
-	for part: String in ["ALONE", "STONES", "CABLE", "SILLY"]:
+	for part: String in ["ALONE", "STONES", "CABLE", "RIDE", "SILLY"]:
 		if only != "" and only != part:
 			continue
 		if not first:
@@ -48,6 +54,10 @@ func run(t: PlayTest) -> void:
 		wrong_feet = 0
 		looked = 0
 		butts = 0
+		presses = 0
+		same = 0.0
+		longest = 0.0
+		worst_stuck = 0.0
 		stopped = {}
 		if part == "ALONE":
 			await pt._p2_on_keyboard()
@@ -102,9 +112,17 @@ func _watch() -> void:
 	if wind == Wind.NONE:
 		want = false
 		_wants.clear()
+	if wind == Wind.GENTLE and w.walks_now():
+		same += DT
+		longest = maxf(longest, same)
 	if want != _e_down:
 		_e_down = want
-		pt.key(KEY_E, want)
+		presses += int(want)
+		same = 0.0
+		if by_pad:
+			pt.pad_button(JOY_BUTTON_X, want)
+		else:
+			pt.key(KEY_E, want)
 	if w.walks_now():
 		most_lean = maxf(most_lean, w.lean.length())
 		var up: Vector3 = y.tower.global_basis.y
@@ -201,6 +219,7 @@ func _step_to(to: Array[Vector2], done: Callable, max_s: float) -> bool:
 	var mark_t := 0.0
 	var aside_t := 0.0
 	var aside := 1.0
+	var jam := 0.0
 	while t < max_s and not done.call():
 		await pt.get_tree().physics_frame
 		t += DT
@@ -227,12 +246,17 @@ func _step_to(to: Array[Vector2], done: Callable, max_s: float) -> bool:
 		if left < 0.6 or q.global_position.distance_to(mark) > 0.25:
 			mark = q.global_position
 			mark_t = t
+			jam = 0.0
 		elif t - mark_t > 0.7:                # against something: round it, the other side next time
+			jam += t - mark_t
+			worst_stuck = maxf(worst_stuck, jam)
 			aside = -aside
 			aside_t = 0.9
 			mark_t = t
 		seen = seen + DT if w.lift[k] > TOY.Walk.LIFT + 0.04 and not w.swung[k] else 0.0
 		if seen > 0.2 and left < 0.45 and rest <= 0.0:
+			if butts == 2:
+				await pt.shot("r3_walk_up")       # a foot in the air: how the two see it
 			_rb(true)
 			rest = 0.66
 			butts += 1
@@ -240,6 +264,9 @@ func _step_to(to: Array[Vector2], done: Callable, max_s: float) -> bool:
 	_rb(false)
 	var ok: bool = done.call()
 	_tell("%s after %.0f s" % ["there" if ok else "NOT there", t])
+	pt.log_line("the lever: %d presses, never the same for more than %.1f s; P2 against something for at most %.1f s" % [presses, longest, worst_stuck])
+	pt.check(presses > t / 12.0 and longest < 8.0, "whoever is at the lever is busy all the time")
+	pt.check(worst_stuck < 3.0, "P2 never gets stuck on a leg or the fence")
 	return ok
 
 
@@ -378,6 +405,56 @@ func _cable() -> void:
 	pt.check(y.plugged and y.lit and y.walk.walks_now(), "and it stays on")
 
 
+func _on_top() -> bool:
+	return y.riders.has(q)
+
+
+func _ride() -> void:
+	for spot: Vector2 in [Vector2(-7.0, 7.4), Vector2(2.4, 7.4)]:      # round the legs
+		await pt.pad_walk_to(q, _world(spot), 0.5)
+	await pt.pad_walk_to(q, y.ladder.to_global(Vector3(0, 0, 1.1)), 0.35)
+	await pt.look_at_point(q, y.ladder.to_global(Vector3(0, 1.2, 0)))
+	pt.check(q.prompt_text.contains("Climb the ladder"), "P2 is at the ladder: '%s'" % q.prompt_text)
+	await pt.pad_tap(JOY_BUTTON_X)
+	_stick(Vector2(0, 1))
+	var up: bool = await pt.until(_on_top, 15.0)
+	_stick(Vector2.ZERO)
+	pt.check(up, "P2 is up on the walkway")
+	await pt.pad_walk_to(q, y.tower.to_global(Vector3(1.2, TOY.TOP, 2.9)), 0.3, 4.0)
+	await pt.look_at_point(q, y.levers[1].global_position + Vector3.UP * 0.2)
+	pt.check(q.prompt_text.contains("Hold for wind"), "the lever up there is before P2: '%s'" % q.prompt_text)
+	await pt.shot("r3_walk_top")
+	# P1 at a leg on the ground, P2 makes the wind from up there
+	for spot: Vector2 in [Vector2(-11.9, -4.4), Vector2(-9.0, -4.4)]:      # round the lever
+		await pt.walk_to(p, _world(spot), "round the lever", 0.4)
+	await pt.walk_to(p, _shin(3) - _dir(Vector2.RIGHT) * STAND, "behind a leg", 0.3)
+	by_pad = true
+	wind = Wind.GENTLE
+	var from := Vector2(y.walk.c)
+	for n in 6:
+		await pt.until(func() -> bool: return y.walk.lift[3] <= TOY.Walk.LIFT, 6.0)
+		await pt.until(func() -> bool: return y.walk.lift[3] > TOY.Walk.LIFT + 0.04, 8.0)
+		await pt.look_at_point(p, _shin(3))
+		await pt.tap(KEY_G)
+		await pt.wait(1.5)
+		await pt.walk_to(p, _shin(3) - _dir(Vector2.RIGHT) * STAND, "behind a leg", 0.3)
+	await pt.shot("r3_walk_ride")
+	pt.check(y.walk.steps >= 2, "P1 walks it with P2 on top: %d steps, %.1f m" % [y.walk.steps, from.distance_to(y.walk.c)])
+	pt.check(_on_top() and y.tower.to_local(q.global_position).y > TOY.TOP - 0.3, "P2 is still up there")
+	wind = Wind.FULL
+	pt.check(await pt.until(func() -> bool: return y.walk.state == TOY.Walk.Is.FALLS, 45.0), "full wind: over it goes, with P2 on it")
+	wind = Wind.NONE
+	pt.check(await pt.until(func() -> bool: return y.shapes > 0, 8.0), "P2 flies off and lands in the snow")
+	by_pad = false
+	await pt.wait(4.0)
+	pt.check(q.knocked_t <= 0.0 and q.taken_hold <= 0.0 and q.global_position.y < 1.0 and q.is_on_floor(), "and is on their feet again, at %s" % q.global_position.snapped(Vector3.ONE * 0.1))
+	var at := q.global_position
+	_stick(Vector2(0, -1))
+	await pt.wait(0.8)
+	_stick(Vector2.ZERO)
+	pt.check(q.global_position.distance_to(at) > 0.8, "and walks")
+
+
 func _silly() -> void:
 	# P2 goes to stand just where it will come down, on the other side of the road
 	for spot: Vector2 in [Vector2(-10.5, 8.0), Vector2(-9.0, 15.0), Vector2(0.0, 24.0), Vector2(12.5, 30.0)]:
@@ -396,8 +473,9 @@ func _silly() -> void:
 	pt.check(y.shapes > 0 and y.has_node("Shape1"), "P2's shape is in the snow")
 	pt.check(await pt.until(func() -> bool: return y.crushed.is_empty(), 6.0), "P2 wakes up")
 	await pt.physics_frames(4)
-	pt.check(q.whiteout == 0.0 and q.taken_hold <= 0.0 and q.global_position.distance_to(was) > 1.0 and q.global_position.distance_to(was) < 18.0,
+	pt.check(q.whiteout == 0.0 and q.taken_hold <= 0.0 and q.global_position.distance_to(was) > 1.0 and q.global_position.distance_to(was) < 9.0,
 		"beside it, %.1f m from the shape" % q.global_position.distance_to(was))
+	await pt.wait(1.2)                     # up on their feet again
 	await pt.shot("r3_walk_shape")
 	var before := q.global_position
 	_stick(Vector2(0, -1))

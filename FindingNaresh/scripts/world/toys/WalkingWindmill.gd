@@ -391,7 +391,8 @@ var black := ToonMat.make(Color(0.08, 0.08, 0.09))
 var red := ToonMat.make(Color(0.85, 0.04, 0.04))
 var dark := ToonMat.make(Color(0.25, 0.25, 0.27))
 var glow := ToonMat.make(Color(1, 1, 1), 0.0, 0.4, Color(1.0, 0.95, 0.85) * 2.5)
-var hollow := ToonMat.make(Color(0.50, 0.50, 0.55), 0.0)
+var hollow := ToonMat.make(Color(0.36, 0.37, 0.43), 0.0)
+var heap := ToonMat.make(Color(0.76, 0.76, 0.79), 0.0)
 
 
 # --- the small map -----------------------------------------------------------------------
@@ -637,8 +638,8 @@ func _build_prints() -> void:
 	rim.outer_radius = 0.78
 	rim.rings = 16
 	rim.ring_segments = 6
-	_print_mesh = _many(disc, hollow)
-	_rim_mesh = _many(rim, snow)
+	_print_mesh = _many(disc, hollow)          # NOT SEEN in the game, cause unknown (2027-01-02): prints look like rings
+	_rim_mesh = _many(rim, heap)
 
 
 func _many(mesh: Mesh, mat: Material) -> MultiMesh:
@@ -661,8 +662,9 @@ func _print(p: Vector2, size := 1.0) -> void:
 	var k := trail % PRINTS
 	trail += 1
 	var b := Basis(Vector3.UP, trail * 1.7)
-	_print_mesh.set_instance_transform(k, Transform3D(b.scaled(Vector3(size, 1, size)), _at(p, 0.02)))
-	_rim_mesh.set_instance_transform(k, Transform3D(b.scaled(Vector3(size, 0.35 * size, size)), _at(p, 0.0)))
+	# a dark hole with a low heap round it: the heap must not stand higher than the hole is seen over
+	_print_mesh.set_instance_transform(k, Transform3D(b.scaled(Vector3(size, 1, size)), _at(p, 0.05 + 0.0004 * (k % 20))))
+	_rim_mesh.set_instance_transform(k, Transform3D(b.scaled(Vector3(size, 0.25 * size, size)), _at(p, 0.035)))
 	_print_mesh.visible_instance_count = mini(trail, PRINTS)
 	_rim_mesh.visible_instance_count = mini(trail, PRINTS)
 
@@ -989,7 +991,9 @@ func _wake(dt: float) -> void:
 		var along := d.dot(walk.fall_to)
 		var side := d - walk.fall_to * along
 		var dir := side.normalized() if side.length() > 0.3 else walk.fall_to.orthogonal()
-		var to := from + walk.fall_to * along + dir * (UNDER + 1.2)
+		# on its back or face only the walkway reaches the ground; on its side the fan and the tail do. Near enough to see the shape
+		var flat_down := absf(Walk.turned(walk.fall_to, -walk.yaw).y) > 0.7
+		var to := from + walk.fall_to * along + dir * maxf(WindmillPower.WALK_HALF + 1.2 if flat_down else UNDER + 1.2, side.length() + 1.6)
 		p.global_position = to_global(_at(to, 0.15))
 		p.velocity = Vector3.ZERO
 		var look := global_basis * _at(was - to)
@@ -1011,7 +1015,7 @@ func _press(world: Vector3, yaw: float) -> void:
 	add_child(n)
 	n.position = _at(_flat(world), 0.0)
 	n.rotation.y = yaw
-	for layer: Array in [[snow, 0.012, 0.14], [hollow, 0.03, 0.0]]:
+	for layer: Array in [[heap, 0.045, 0.14], [hollow, 0.07, 0.0]]:
 		var mat: Material = layer[0]
 		var y: float = layer[1]
 		var more: float = layer[2]

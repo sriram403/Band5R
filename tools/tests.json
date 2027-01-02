@@ -84,6 +84,7 @@
   "r3_walk:R3=ALONE",
   "r3_walk:R3=STONES",
   "r3_walk:R3=CABLE",
+  "r3_walk:R3=RIDE",
   "r3_walk:R3=SILLY",
   "r3_toll:TOLL=HANDS",
   "r3_toll:TOLL=WRONG",
