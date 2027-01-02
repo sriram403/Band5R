@@ -78,6 +78,12 @@ static func in_gap(p: Vector2, more := 0.0) -> bool:
 	return t > 0.0 and t < 1.0 and p.distance_to(a.lerp(b, t)) < lerpf(GAP.x, GAP.y, t) + more and not Plant.on("no_gap")
 
 
+## No tree here: the big snowball goes down the slope below the brow (SnowballBrow), people walk up the lift's ramp.
+## Asked after a tree's dice are thrown, so a bigger clearing moves no other tree.
+static func stays_open(p: Vector2) -> bool:
+	return not Plant.on("trees_in_way") and ((p.y > 1536.0 and absf(p.x - BALL_RUN) < 16.0) or p.distance_to(Mountain.LIFT[0]) < 13.5)
+
+
 ## Where the small wood of the whole valley (LevelScatter) leaves room for paths, shed, camp and fence.
 static func keeps_clear(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
@@ -125,8 +131,6 @@ func _plant(b: LevelBuilder) -> void:
 	for p in spots:
 		if not _free(cells, APART, p, APART):
 			continue
-		if p.y > 1538.0 and absf(p.x - BALL_RUN) < 16.0:      # the big snowball goes down here (SnowballBrow)
-			continue
 		if in_gap(p, 4.5) or off_path(p.x, p.y) < 3.3 or _by_log(p) < 1.3 or p.distance_to(SHED) < 7.5 or p.distance_to(CAMP) < 8.5 or p.distance_to(Vector2(Mountain.HOUSE.x, Mountain.HOUSE.z)) < 13.0 \
 				or Mountain.built(p.x, p.y) or Landscape.road_distance(p.x, p.y) < 14.0 or _by_fence(p) < 1.6 or _in_yard(p):
 			continue
@@ -138,12 +142,15 @@ func _plant(b: LevelBuilder) -> void:
 		var kind := 0 if rng.randf() < 0.6 else 1
 		var base := at(p, -0.5)
 		var turn := Basis(Vector3.UP, rng.randf_range(0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.025, 0.025))
+		var tint := C_NEEDLE.lerp(Color(0.22, 0.34, 0.24), rng.randf()).darkened(rng.randf_range(0.0, 0.18))
+		if stays_open(p):
+			continue
 		for d: Dictionary in [trunks, crowns[0], crowns[1], cols[0], cols[1]]:
 			if not d.has(tile):
 				d[tile] = []
 		trunks[tile].append(Transform3D(turn * Basis.from_scale(Vector3(thick, s, thick)), base))
 		crowns[kind][tile].append(Transform3D(turn * Basis.from_scale(Vector3(lerpf(s, 1.0, 0.4), s, lerpf(s, 1.0, 0.4))), base))
-		cols[kind][tile].append(C_NEEDLE.lerp(Color(0.22, 0.34, 0.24), rng.randf()).darkened(rng.randf_range(0.0, 0.18)))
+		cols[kind][tile].append(tint)
 		trees.append(Vector3(p.x, tall, p.y))
 		_trunk_shape(tile, base, 0.55 * thick)
 	var bark := ToonMat.make(C_BARK, 0.0)
@@ -264,8 +271,12 @@ func _young(b: LevelBuilder, giants: Dictionary) -> void:
 			at_all[tile] = []
 			cols[tile] = []
 		var base := at(p, -0.12)
-		at_all[tile].append(Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(s * rng.randf_range(0.85, 1.15), s, s)), base))
-		cols[tile].append(C_NEEDLE.lerp(Color(0.24, 0.37, 0.25), rng.randf()).darkened(rng.randf_range(0.0, 0.12)))
+		var t := Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(s * rng.randf_range(0.85, 1.15), s, s)), base)
+		var tint := C_NEEDLE.lerp(Color(0.24, 0.37, 0.25), rng.randf()).darkened(rng.randf_range(0.0, 0.12))
+		if stays_open(p):
+			continue
+		at_all[tile].append(t)
+		cols[tile].append(tint)
 		young.append(Vector3(p.x, 6.2 * s, p.y))
 		_trunk_shape(tile, base, 0.16 * s)
 	var needles := SnowMat.tree(Color.WHITE, 0.0)

@@ -1273,6 +1273,14 @@ func _key_walk(p: PlayerRig, target: Vector3, max_s := 8.0) -> bool:
 		p.yaw = atan2(-d.x, -d.z)
 		p.rotation.y = p.yaw
 	key(KEY_W, false)
+	var ball := SphereShape3D.new()
+	ball.radius = 0.7
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = ball
+	ask.transform.origin = p.global_position + Vector3.UP * 0.8
+	ask.exclude = [p.get_rid()]
+	for hit in p.get_world_3d().direct_space_state.intersect_shape(ask):
+		print("[test] in the way, maybe: %s at %s" % [hit.collider.get_path(), hit.collider.global_position])
 	check(false, "P1 walks to %s (stands at %s)" % [target, p.global_position])
 	return false
 
