@@ -78,7 +78,7 @@ func _push() -> void:
 	while b.stuck > 0.0 and loose < 8.0:
 		await pt.physics_frames(1)
 		loose += 1.0 / 60.0
-	pt.check(loose > 1.5 and loose < 5.0, "it gives after %.1f s of shoving" % loose)
+	pt.check(loose > 0.3 and loose < 1.1, "it gives after %.1f s of shoving" % loose)
 	var t := 0.0
 	while p.towing == b and t < 20.0 and is_instance_valid(b):
 		await pt.physics_frames(1)
