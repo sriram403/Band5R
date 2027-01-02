@@ -26,9 +26,15 @@ const NEAR := 60.0                ## m from the house: standing still there is a
 const STANDS := 2.0               ## s
 const SPLATS := 3                 ## on one car at most
 const SPLAT_S := 420.0            ## s they last in this cold
+const HEAP := Vector2(1.45, 1.15)  ## half its length and width
+const HEAP_H := 0.72
+const FRONT := Vector2(0.55, -0.83) ## the side of a heap one comes to, from the house
+const BALLS := 4                  ## somebody rolled these and left them lying
 const TELLS := 28.0               ## m from the van
 
 var count := 0
+var ready_balls := [BALLS, BALLS]   ## still lying on each heap
+var _heaps: Array[Dictionary] = [] ## node, mesh, balls, scoops, k
 var closed := false               ## P1 has come: the row is finished
 var van_hit := false
 var told := false                 ## P1 has heard about the record
@@ -69,9 +75,10 @@ static func _at(house: Node3D, p: Vector2, up := 0.0) -> Vector3:
 
 # --- what stands there ---------------------------------------------------------
 
+## Loose snow off the shovel, and it looks it (the user, 2027-01-02): lumpy, clods rolled off it, hollows where hands dug
+## in with the fingers' grooves, and a few balls lying ready. Every ball made leaves one more hollow.
 func _heap(house: Node3D, at: Vector2, k: int) -> void:
-	var snow := ToonMat.make(Color(0.90, 0.92, 0.95), 0.01)
-	var grey := ToonMat.make(Color(0.72, 0.73, 0.75), 0.01)
+	var snow := ToonMat.make(Color(0.93, 0.95, 0.98), 0.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77 + k
 	var n := Node3D.new()
@@ -79,18 +86,139 @@ func _heap(house: Node3D, at: Vector2, k: int) -> void:
 	n.position = _at(house, at)
 	n.rotation.y = 0.5 * k
 	add_child(n)
-	n.add_child(Build.solid_box(Vector3(1.1, 0.9, 0.8), snow, Vector3(0, -0.05, 0), Vector3.ZERO, "Core"))
-	for j in 7:
-		var r := rng.randf_range(0.35, 0.55)
-		n.add_child(Build.sphere(r, snow, Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.0, 0.25), rng.randf_range(-0.35, 0.35)),
-			Vector3(1.3, 0.85, 1.1), "Lump"))
-	for j in 4:
-		n.add_child(Build.sphere(0.4, grey, Vector3(rng.randf_range(-1.0, 1.0), -0.02, rng.randf_range(-0.7, 0.7)), Vector3(1.5, 0.22, 1.1), "Slush"))
-	Build.join(n)
-	var a := Build.interact_area(Vector3(2.1, 1.1, 1.6), Vector3(0, 0.35, 0), "", make_snowball, "SnowArea")
-	a.set_meta("tag_name", "snow")
-	a.set_meta("prompt_fn", func(p) -> String: return "Make a snowball" if p.held == null else "")
-	n.add_child(a)
+	var body := StaticBody3D.new()
+	body.name = "Core"
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.1, 0.9, 0.8)
+	cs.shape = box
+	cs.position.y = -0.05
+	body.add_child(cs)
+	n.add_child(body)
+	# the ground under it, in the heap's own frame
+	var lie := func(x: float, z: float) -> float:
+		var w: Vector3 = house.transform * (n.transform * Vector3(x, 0, z))
+		return Landscape.ground(w.x, w.z) - house.position.y - n.position.y
+	var mi := MeshInstance3D.new()
+	mi.name = "Loose"
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mi.material_override = m
+	n.add_child(mi)
+	var side := Vector2(-FRONT.y, FRONT.x)
+	var heap := {"node": n, "mesh": mi, "k": k, "lie": lie, "balls": [], "scoops": [[FRONT * 0.52 + side * 0.34, FRONT], [FRONT * 0.40 - side * 0.42, (FRONT - side * 0.5).normalized()], [side * 0.72 - FRONT * 0.1, side]]}
+	_heaps.append(heap)
+	_model(heap)
+	var clods := Node3D.new()
+	n.add_child(clods)
+	for j in 16:
+		var a := rng.randf_range(0.0, TAU)
+		var out := rng.randf_range(0.78, 1.12)
+		var p := Vector2(cos(a) * HEAP.x, sin(a) * HEAP.y) * out
+		var r := rng.randf_range(0.02, 0.06)
+		clods.add_child(Build.sphere(r, snow, Vector3(p.x, _high(heap, p) + lie.call(p.x, p.y) + r * 0.45, p.y), Vector3(1.2, 0.85, 1.0), "Clod"))
+	Build.join(clods)
+	# three and one on top, on the near foot of the heap
+	var mid := FRONT * 0.86
+	for j in BALLS:
+		var p := mid + (Vector2.from_angle(TAU * j / 3.0 + 0.4) * 0.108 if j < 3 else Vector2.ZERO)
+		var y: float = _high(heap, mid) + lie.call(mid.x, mid.y) + (Snowball.R * 0.8 if j < 3 else Snowball.R * 2.25)
+		var ball := Build.sphere(Snowball.R, ToonMat.make(Color(0.94, 0.96, 0.99), 0.01), Vector3(p.x, y, p.y), Vector3.ONE, "ReadyBall%d" % j)
+		n.add_child(ball)
+		heap["balls"].append(ball)
+	var area := Build.interact_area(Vector3(2.5, 1.1, 2.2), Vector3(0, 0.35, 0), "", func(p) -> void: _take(k, p), "SnowArea")
+	area.set_meta("tag_name", "snow")
+	area.set_meta("prompt_fn", func(p) -> String:
+		return "" if p.held != null else "Take a snowball" if ready_balls[k] > 0 else "Make a snowball")
+	n.add_child(area)
+
+
+## How high the loose snow lies over the ground at `p` of the heap.
+static func _high(heap: Dictionary, p: Vector2) -> float:
+	var d := Vector2(p.x / HEAP.x, p.y / HEAP.y).length()
+	var k: int = heap["k"]
+	var lumps := 0.13 * sin(p.x * 5.1 + k) * cos(p.y * 6.3 - k) + 0.08 * sin(p.x * 11.0 + p.y * 8.0 + k * 2.0) + 0.05 * sin(p.y * 17.0 - p.x * 9.0)
+	var h := HEAP_H * (1.0 - smoothstep(0.0, 1.0, d)) * (1.0 + lumps) + 0.05 * (1.0 - smoothstep(0.8, 1.0, d))
+	for s: Array in heap["scoops"]:
+		var q: Vector2 = p - s[0]
+		var along := q.dot(s[1])
+		var across := q.dot((s[1] as Vector2).orthogonal())
+		var hollow := maxf(0.0, 1.0 - Vector2(along / 0.27, across / 0.20).length_squared())
+		h -= hollow * 0.18
+	return maxf(h, 0.0)
+
+
+func _model(heap: Dictionary) -> void:
+	const NX := 46
+	const NZ := 38
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in NZ + 1:
+		for i in NX + 1:
+			var p := Vector2((i * 2.0 / NX - 1.0) * HEAP.x, (j * 2.0 / NZ - 1.0) * HEAP.y)
+			var dug := 0.0
+			for s: Array in heap["scoops"]:
+				dug = maxf(dug, 1.0 - p.distance_to(s[0]) / 0.25)
+			st.set_color(Color(0.93, 0.95, 0.98).lerp(Color(0.66, 0.70, 0.78), clampf(dug * 1.4, 0.0, 0.8)))
+			var h := _high(heap, p)
+			st.add_vertex(Vector3(p.x, float(heap["lie"].call(p.x, p.y)) + h - 0.05 * (1.0 - smoothstep(0.0, 0.12, h)), p.y))
+	for j in NZ:
+		for i in NX:
+			var a := j * (NX + 1) + i
+			for v: int in [a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1]:
+				st.add_index(v)
+	st.generate_normals()
+	(heap["mesh"] as MeshInstance3D).mesh = st.commit()
+	# four fingers went down each hollow
+	var old := (heap["node"] as Node3D).get_node_or_null("Fingers")
+	if old != null:
+		old.free()
+	var marks := Node3D.new()
+	marks.name = "Fingers"
+	(heap["node"] as Node3D).add_child(marks)
+	var shade := ToonMat.make(Color(0.56, 0.61, 0.72), 0.0)
+	for s: Array in heap["scoops"]:
+		var way: Vector2 = s[1]
+		for j in 4:
+			var mid: Vector2 = s[0] + way.orthogonal() * (j - 1.5) * 0.055 - way * (0.05 + 0.02 * (j % 3))
+			var ends: Array = []
+			for e: float in [-0.08, 0.08]:
+				var p := mid + way * e
+				ends.append(Vector3(p.x, float(heap["lie"].call(p.x, p.y)) + _high(heap, p), p.y))
+			var f := Build.sphere(0.5, shade, Vector3.ZERO, Vector3.ONE, "Finger")
+			f.transform = Transform3D(Basis.looking_at(((ends[1] as Vector3) - ends[0]).normalized(), Vector3.UP).scaled_local(Vector3(0.026, 0.016, 0.19)), ((ends[0] as Vector3) + ends[1]) * 0.5)
+			f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			marks.add_child(f)
+	Build.join(marks)
+
+
+func _take(k: int, p) -> void:
+	if p.held != null:
+		return
+	make_snowball(p)
+	if not p.held is Snowball:
+		return
+	if ready_balls[k] > 0:
+		ready_balls[k] -= 1
+		_show_balls(k)
+		return
+	# a handful out of the side one stands at
+	var heap := _heaps[k]
+	var to: Vector3 = (heap["node"] as Node3D).to_local(p.global_position)
+	var d := Vector2(to.x, to.z).normalized().rotated(randf_range(-0.5, 0.5))
+	var scoops: Array = heap["scoops"]
+	if scoops.size() > 8:
+		scoops.remove_at(3)                  # the snow slides together again
+	scoops.append([d * randf_range(0.35, 0.6), d])
+	_model(heap)
+
+
+func _show_balls(k: int) -> void:
+	for j in BALLS:
+		(_heaps[k]["balls"][j] as Node3D).visible = j < ready_balls[k]
 
 
 func make_snowball(p) -> void:
@@ -144,6 +272,7 @@ func _washing_line(house: Node3D) -> void:
 		var k := pans.size()
 		body.set_meta("on_hit", func(_item, speed: float) -> void: ring(k, speed))      # a stone does it too
 		piv.add_child(body)
+		body.set_meta("hangs", -0.11 if row[3] == "bell" else r)      # snow on it swings along and slips off (Snowball._slip)
 		pans.append({"pivot": piv, "body": body, "r": maxf(r, 0.15), "key": row[3], "pitch": row[4], "swing": -1.0, "push": 0.0})
 
 
@@ -437,7 +566,7 @@ func _show() -> void:
 # --- save --------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"count": count, "closed": closed, "van": van_hit, "told": told}
+	return {"count": count, "closed": closed, "van": van_hit, "told": told, "balls": ready_balls.duplicate()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -445,6 +574,10 @@ func from_dict(d: Dictionary) -> void:
 	closed = bool(d.get("closed", false))
 	van_hit = bool(d.get("van", false))
 	told = bool(d.get("told", false))
+	var left: Array = d.get("balls", [BALLS, BALLS])
+	for k in _heaps.size():
+		ready_balls[k] = int(left[k])
+		_show_balls(k)
 	for i in ROOM:
 		_chalk.set_instance_transform(i, _stroke_at(i, 1))
 	_show()

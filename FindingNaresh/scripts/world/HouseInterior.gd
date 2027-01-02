@@ -456,10 +456,88 @@ func _shell(inside: Color) -> void:
 	_block(Vector3(1.3, 0.07, 0.34), Vector3(0, 2.385, 4.0), Color(0.55, 0.55, 0.58), false, Vector3.ZERO, "DoorHead")
 
 
+## What P1 sees of it from the flat tyre, 250 m off and 45 m lower (the user, 2027-01-02): the smoke over the trees and a
+## lit attic window. The storeys below lie behind the brow; BigWood.in_gap keeps the trees between away.
+func _seen_from_below(rise: float) -> void:
+	_block(Vector3(2.5, 1.9, 2.6), Vector3(-2.9, WALL_H + 1.25, 2.3), WHITE, false, Vector3.ZERO, "Dormer")
+	var dr := Node3D.new()
+	dr.position = Vector3(-2.9, WALL_H + 2.2, 2.1)
+	dr.rotation_degrees.y = 90.0
+	_decor.add_child(dr)
+	HomeYard.roof(dr, Vector3.ZERO, 2.8, 2.5, 0.25)
+	var at := Vector3(-2.9, WALL_H + 1.35, 3.62)
+	var lit := ToonMat.make(Color(1.0, 0.80, 0.48), 0.0, 0.9, Color(1.0, 0.62, 0.25) * 1.6)
+	_block(Vector3(1.9, 1.5, 0.05), at, Color(0.36, 0.36, 0.39), false, Vector3.ZERO, "AtticFrame")
+	_decor.add_child(Build.box(Vector3(1.7, 1.3, 0.05), lit, at + Vector3(0, 0, 0.02), Vector3.ZERO, "AtticLight"))
+	_decor.add_child(Build.box(Vector3(0.06, 1.3, 0.05), _mat(Color(0.36, 0.36, 0.39)), at + Vector3(0, 0, 0.04), Vector3.ZERO, "AtticBar"))
+	_decor.add_child(Build.box(Vector3(1.7, 0.06, 0.05), _mat(Color(0.36, 0.36, 0.39)), at + Vector3(0, 0.1, 0.04), Vector3.ZERO, "AtticBar"))
+	# its shine in the cold air: only from afar, where the pane itself is a few dots
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.70, 0.34, 0.85))
+	ramp.add_point(0.3, Color(1.0, 0.62, 0.28, 0.28))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1.0, 0.55, 0.22, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = ramp
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = tex
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 50.0
+	m.distance_fade_max_distance = 130.0
+	var quad := QuadMesh.new()
+	quad.size = Vector2(6.5, 6.5)
+	var shine := Build.node(quad, m, Transform3D(Basis(), at + Vector3(0, 0, 1.2)), "AtticShine")
+	shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shine)
+	# the stove is lit: a tall plume, darker than the snow sky it stands against
+	var s := CPUParticles3D.new()
+	s.name = "ChimneySmoke"
+	s.position = Vector3(-1.3, WALL_H + rise + 1.1, -1.4)
+	s.amount = 130
+	s.lifetime = 15.0
+	s.preprocess = 15.0
+	s.direction = Vector3(0.22, 1, 0.05)
+	s.spread = 5.0
+	s.gravity = Vector3(0.05, 0.0, 0.01)
+	s.initial_velocity_min = 1.7
+	s.initial_velocity_max = 2.2
+	s.scale_amount_min = 0.8
+	s.scale_amount_max = 1.2
+	var grow := Curve.new()
+	grow.max_value = 6.0
+	grow.add_point(Vector2(0, 0.6))
+	grow.add_point(Vector2(1, 5.0))
+	s.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.25, 0.26, 0.30, 0.75))
+	fade.add_point(0.6, Color(0.33, 0.34, 0.38, 0.5))
+	fade.set_color(fade.get_point_count() - 1, Color(0.5, 0.51, 0.55, 0.0))
+	s.color_ramp = fade
+	var puff := SphereMesh.new()
+	puff.radius = 0.45
+	puff.height = 0.9
+	puff.radial_segments = 10
+	puff.rings = 5
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.vertex_color_use_as_albedo = true
+	puff.material = pm
+	s.mesh = puff
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(s)
+
+
 func _outside() -> void:
 	var rise := HomeYard.roof(_decor, Vector3(0, WALL_H, 0), 10.5, 8.3, 0.5)
 	_block(Vector3(0.8, 2.4, 0.8), Vector3(-1.3, WALL_H + rise - 0.3, -1.4), Color(0.5, 0.5, 0.53), false, Vector3.ZERO, "Chimney")
 	_block(Vector3(1.0, 0.16, 1.0), Vector3(-1.3, WALL_H + rise + 0.95, -1.4), COAL, false, Vector3.ZERO, "ChimneyCap")
+	_seen_from_below(rise)
 	# porch roof on two brackets, a lamp and a letter box by the door
 	_block(Vector3(2.5, 0.12, 1.5), Vector3(0, 2.95, 4.86), COAL, false, Vector3(10, 0, 0), "PorchRoof")
 	for x in [-1.1, 1.1]:

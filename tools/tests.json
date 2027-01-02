@@ -1,5 +1,6 @@
 {
  "map": {
+  "r2_house": "world",
   "m1_toy_tow": "toy_tow",
   "m1_toy_ladder": "toy_ladder",
   "r2_ladder": "world",
@@ -59,6 +60,7 @@
   "l14_nails_busy": 480
  },
  "old": [
+  "r2_house",
   "m1_toy_tow",
   "r2_ladder:M1=TREE",
   "r2_ladder:M1=PLACES",
