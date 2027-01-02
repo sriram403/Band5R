@@ -345,7 +345,7 @@ static func apply(boot: Node, d: Dictionary) -> void:
 	for e in d.get("items", []):
 		saved[e["name"]] = e
 	for n in boot.get_tree().get_nodes_in_group("carryable"):
-		if not saved.has(String(n.name)) and (cd.has("brakes") or n.kind != "brake_kit"):      # a save from before the discs: they lie in the shop
+		if not saved.has(String(n.name)) and (cd.has("brakes") or n.kind != "brake_kit") and (n.kind != "shovel"):      # a save from before the discs: they lie in the shop
 			n.queue_free()
 	for e in d.get("items", []):
 		var it := world.find_child(e["name"], true, false) as Carryable

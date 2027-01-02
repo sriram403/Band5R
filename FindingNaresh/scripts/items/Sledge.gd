@@ -251,11 +251,20 @@ func _loose_kg() -> float:
 	return LOAD_FEELS * 0.45 if load_item() != null else 0.0
 
 
+func _tow_text(p: PlayerRig) -> String:
+	if p == pusher:
+		return "[%s]  Jump on     [%s]  Let go" % [p.dev.glyph("enter"), p.dev.glyph("drop")]
+	return "[%s]  Let go" % p.dev.glyph("drop")
+
+
+## Stays where it is, however long nobody is near (LongSlide).
+func kept() -> bool:
+	return false
+
+
 ## Every tick with the rope or the back edge in hand (PlayerRig._scan).
 func tow_controls(p: PlayerRig) -> void:
-	var text := "[%s]  Let go" % p.dev.glyph("drop")
-	if p == pusher:
-		text = "[%s]  Jump on     [%s]  Let go" % [p.dev.glyph("enter"), p.dev.glyph("drop")]
+	var text := _tow_text(p)
 	if text != p.prompt_text:
 		p.prompt_text = text
 		p.prompt_changed.emit(text)

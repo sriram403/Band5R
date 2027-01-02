@@ -49,14 +49,12 @@ static func build(house: Node3D, middle: Vector3) -> void:
 		tyre.name = "OldTyre"
 		g.add_child(tyre)
 	_solid(g, Vector3(0.62, 0.42, 0.62), Vector3(1.83, 0.24, 2.30))
-	# a snow shovel leaning in the other corner
-	var sh := Node3D.new()
+	# a snow shovel leaning in the other corner: to be taken, for the bathtub
+	var sh := SnowShovel.new()
 	sh.name = "SnowShovel"
-	sh.position = Vector3(-2.05, 0.03, 2.45)
-	sh.rotation_degrees = Vector3(0, 35, 9)
-	sh.add_child(Build.box(Vector3(0.44, 0.36, 0.03), grey, Vector3(0, 0.18, 0), Vector3.ZERO, "Blade"))
-	sh.add_child(Build.cyl(0.016, 1.05, pale, Vector3(0, 0.86, 0), Vector3.ZERO, 8, "Shaft"))
-	sh.add_child(Build.box(Vector3(0.14, 0.03, 0.03), dark, Vector3(0, 1.39, 0), Vector3.ZERO, "Grip"))
+	sh.position = Vector3(-2.05, 0.62, 2.45)
+	sh.rotation_degrees = Vector3(-90, 35, 0)
+	sh.freeze = true
 	g.add_child(sh)
 
 
