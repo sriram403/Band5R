@@ -11,28 +11,41 @@ const R := 8.0                    ## m, the road's middle
 const ROAD := 4.0                 ## m, half its width
 const WHEELBASE := 4.0
 const NOSE := 5.0                 ## m from the cab's rear axle to its bumper
-const AXLE := 7.5                 ## m from the hitch to the trailer's axle
 const LOG_FORE := 1.0             ## m the logs reach before the hitch
-const LOG_AFT := 11.0             ## m they reach behind it
 const LOG_WIDE := 2.5
 const BED_WIDE := 2.1
 const LOCK := 0.66                ## rad, the most the wheels turn
 const SEES := 4.5                 ## m along the line he steers for
 const PACE := 1.3                 ## m/s, creeping
-const A_SIGN := 4.5               ## m he goes for one sign
 const SIDE := 0.9                 ## m further over for one sign
 const MOST := 2.7                 ## m out of the middle, at most
 const LANE := -2.0                ## where he drives when nothing is wrong
 const COMES_FROM := -34.0         ## m along the road where he was still straight
-const TIGHT_A := [28.0, 48.0, 68.0, 88.0, 108.0, 128.0]      ## degrees round the bend: the heaps inside
-const POLES := [[22.0, 11.1], [44.0, 11.0], [112.0, 11.1], [136.0, 11.0]]
-const PARKED := [78.0, 11.8]
+## What each level has. `axle`: m from the hitch to the trailer's axle, `aft`: m the logs reach behind the hitch, `sign`: m
+## he goes for one sign, `heaps`: [degrees round the bend, m from its middle, size], `poles` and `parked`: the same without
+## a size, `rock`: m, `gap`: m the cars keep behind him, `aside`: m one of them backs when only he asks.
+## Easy: a short one, one heap. Medium: the bank inside or poles and car outside, one of the two. Hard: so long that no line
+## alone takes him round the thick rock: stop him in the bend and push the tail over, with the cars right behind.
+const LEVELS := [
+	{"axle": 4.6, "aft": 7.0, "sign": 9.0, "rock": 1.5, "gap": 5.0, "aside": 6.0, "behind": 1,
+		"heaps": [[62.0, 7.2, 2.3]], "poles": [], "parked": []},
+	{"axle": 7.5, "aft": 11.0, "sign": 4.5, "rock": 1.65, "gap": 4.2, "aside": 6.0, "behind": 2,
+		"heaps": [[28.0, 3.75, 1.05], [48.0, 3.87, 1.25], [68.0, 3.65, 1.15], [88.0, 3.85, 1.3], [108.0, 3.8, 1.1], [128.0, 3.7, 1.2]],
+		"poles": [[22.0, 11.1], [44.0, 11.0], [112.0, 11.1], [136.0, 11.0]], "parked": [78.0, 11.8]},
+	{"axle": 9.6, "aft": 13.2, "sign": 4.5, "rock": 2.9, "gap": 1.8, "aside": 2.5, "behind": 3,
+		"heaps": [[40.0, 4.3, 1.15], [70.0, 4.4, 1.3], [100.0, 4.3, 1.2], [130.0, 4.4, 1.1]],
+		"poles": [[22.0, 11.1], [44.0, 11.0], [112.0, 11.1], [136.0, 11.0]], "parked": [78.0, 11.8]},
+]
 const SNOW := Color(0.97, 0.97, 0.98)
 const INK := Color(0.08, 0.08, 0.09)
 const RED := Color(0.85, 0.05, 0.05)
 
 enum { WAITS, ROLLS, GONE }
 
+var level := 1
+var has: Dictionary = LEVELS[1]
+var axle_m: float
+var aft: float
 var state := WAITS
 var cab: Cab
 var tail: Tail
@@ -151,7 +164,7 @@ static func gym(b: GymBuilder) -> Node3D:
 	brow.name = "SnowballBrow"
 	brow.bare = true
 	b.world.add_child(brow)
-	build(b.world, Transform3D.IDENTITY)
+	build(b.world, Transform3D.IDENTITY, b.level())
 	# your van came the other way and stands behind the first car there
 	b.camper_spawn = Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP), Vector3(-35, 0.8, -R - 2.4))
 	b.poi["camper_spawn"] = b.camper_spawn.origin
@@ -161,8 +174,10 @@ static func gym(b: GymBuilder) -> Node3D:
 
 
 ## The part itself, at any level hairpin of this size.
-static func build(parent: Node3D, where: Transform3D) -> Node3D:
+static func build(parent: Node3D, where: Transform3D, level_ := 1) -> Node3D:
 	var t := new()
+	t.level = level_
+	t.has = LEVELS[level_]
 	t.name = "TightBend"
 	t.transform = where
 	parent.add_child(t)
@@ -171,25 +186,30 @@ static func build(parent: Node3D, where: Transform3D) -> Node3D:
 
 func _ready() -> void:
 	process_physics_priority = 5
+	axle_m = has["axle"]
+	aft = has["aft"]
 	_scenery()
-	for k in TIGHT_A.size():
+	for row: Array in has["heaps"]:
 		var h := Heap.new()
 		h.bend = self
-		h.big = [1.05, 1.25, 1.15, 1.3, 1.1, 1.2][k]
+		h.big = row[2]
 		heaps.append(h)
 		add_child(h)
-		h.global_position = world(round_at(TIGHT_A[k], 3.75 + [0.0, 0.12, -0.1, 0.1, 0.05, -0.05][k]))
-	for k in POLES.size():
+		h.global_position = world(round_at(row[0], row[1]))
+	for row: Array in has["poles"]:
+		var k := poles.size()
 		var p := Pole.new()
 		poles.append(p)
 		add_child(p)
-		p.global_transform = Transform3D(Basis(Vector3(1, 0, [0.4, -0.7, 0.2, 1.1][k]).normalized(), [0.05, -0.08, 0.04, 0.07][k]), world(round_at(POLES[k][0], POLES[k][1]), 0.78))
-	parked = Parked.new()
-	parked.bend = self
-	add_child(parked)
-	# its nose a little off the road: rolled on it ends in the snow by the rail, rolled back it is in the way for good
-	parked.axis = spot_on(deg_to_rad(PARKED[0]) * R + 0.1, 0.0).direction_to(spot_on(deg_to_rad(PARKED[0]) * R + 0.2, 0.0)).rotated(deg_to_rad(15.0))
-	parked.global_transform = Transform3D(facing(parked.axis), world(round_at(PARKED[0], PARKED[1]), 0.05))
+		p.global_transform = Transform3D(Basis(Vector3(1, 0, [0.4, -0.7, 0.2, 1.1][k % 4]).normalized(), [0.05, -0.08, 0.04, 0.07][k % 4]), world(round_at(row[0], row[1]), 0.78))
+	if not (has["parked"] as Array).is_empty():
+		var deg: float = has["parked"][0]
+		parked = Parked.new()
+		parked.bend = self
+		add_child(parked)
+		# its nose a little off the road: rolled on it ends in the snow by the rail, rolled back it is in the way for good
+		parked.axis = Vector2(cos(deg_to_rad(deg)), -sin(deg_to_rad(deg))).rotated(deg_to_rad(15.0))
+		parked.global_transform = Transform3D(facing(parked.axis), world(round_at(deg, has["parked"][1]), 0.05))
 	_toys()
 	shovel = SnowShovel.new()
 	shovel.freeze = true
@@ -210,8 +230,10 @@ func _ready() -> void:
 		hands.add_to_group("jam")
 		hands.process_physics_priority = 20
 		add_child(hands)
-	for row: Array in [["estate", 3, TrafficCar.Mind.AGGRESSIVE, LANE, false, COMES_FROM], ["hatch", 0, TrafficCar.Mind.CAREFUL, LANE, false, COMES_FROM - 9.0],
-			["van", 4, TrafficCar.Mind.PASSIVE, 1.5, true, 0.0]]:
+	for row: Array in [["estate", 3, TrafficCar.Mind.AGGRESSIVE, 1, false, 0.0], ["hatch", 0, TrafficCar.Mind.CAREFUL, 2, false, 9.0],
+			["pickup", 2, TrafficCar.Mind.ARROGANT, 3, false, 18.0], ["van", 4, TrafficCar.Mind.PASSIVE, 0, true, 0.0]]:
+		if int(row[3]) > int(has["behind"]):
+			continue
 		var w := Waiter.new()
 		w.bend = self
 		w.kind = row[0]
@@ -221,7 +243,7 @@ func _ready() -> void:
 		add_child(w)
 		w._line = lane_line(2.4 if row[4] else LANE, 2.4 if row[4] else -1.7, row[4])
 		w.goes = lane_line(2.2, 0.7, true) if row[4] else w._line
-		w._line_s = 105.0 - 20.0 if row[4] else 105.0 + float(row[5]) - 20.0
+		w._line_s = 105.0 - 20.0 if row[4] else 105.0 + COMES_FROM - aft - 9.0 - float(row[5])
 		w.place()
 		queue.append(w)
 	_put()
@@ -284,7 +306,7 @@ func _roll(m: float) -> void:
 	var turn := clampf(atan(2.0 * WHEELBASE * to.dot(_left(way)) / SEES), -LOCK, LOCK)
 	steer = move_toward(steer, turn, m * 0.9)
 	var a := m / WHEELBASE * tan(steer)
-	var axle := at - pull * AXLE
+	var axle := at - pull * axle_m
 	at += way.rotated(-a * 0.5) * m
 	way = way.rotated(-a).normalized()
 	_drag(axle)
@@ -293,17 +315,17 @@ func _roll(m: float) -> void:
 
 ## The trailer's axle stays on its own line, its hitch goes with the cab.
 func _drag(axle: Vector2) -> void:
-	pull = (at - axle).normalized() if not Plant.on("bend_rigid") else (at - spot_on(along - AXLE, off)).normalized()
+	pull = (at - axle).normalized() if not Plant.on("bend_rigid") else (at - spot_on(along - axle_m, off)).normalized()
 
 
 ## Cab, bed and logs as boxes: [half sizes, place].
 func _parts() -> Array:
 	var c := at + way * (NOSE - 3.1)
-	var bed := at - pull * (AXLE * 0.5 + 0.3)
-	var logs := at - pull * ((LOG_AFT - LOG_FORE) * 0.5)
+	var bed := at - pull * (axle_m * 0.5 + 0.3)
+	var logs := at - pull * ((aft - LOG_FORE) * 0.5)
 	return [[Vector3(2.15, 2.1, 6.2), Transform3D(facing(way), world(c, 1.5)), "cab"],
-		[Vector3(BED_WIDE, 0.7, AXLE + 0.9), Transform3D(facing(pull), world(bed, 0.72)), "bed"],
-		[Vector3(LOG_WIDE, 1.4, LOG_AFT + LOG_FORE), Transform3D(facing(pull), world(logs, 1.9)), "logs"]]
+		[Vector3(BED_WIDE, 0.7, axle_m + 0.9), Transform3D(facing(pull), world(bed, 0.72)), "bed"],
+		[Vector3(LOG_WIDE, 1.4, aft + LOG_FORE), Transform3D(facing(pull), world(logs, 1.9)), "logs"]]
 
 
 ## Everything real that cab, bed or logs would stand in: [body, which part].
@@ -354,7 +376,7 @@ func _stops(hits: Array, going: Vector2) -> Node3D:
 func _step(m: float) -> bool:
 	var was := _save()
 	var going := way * float(order)
-	var axle := at - pull * AXLE
+	var axle := at - pull * axle_m
 	if order > 0:
 		_roll(m)
 	else:
@@ -406,7 +428,7 @@ func _flat(p: Array) -> Array:
 
 func _put() -> void:
 	cab.stand(Transform3D(facing(way), world(at + way * (NOSE - 3.1), 0.05)))
-	tail.stand(Transform3D(facing(pull), world(at - pull * ((LOG_AFT - LOG_FORE) * 0.5), 0.05)))
+	tail.stand(Transform3D(facing(pull), world(at - pull * ((aft - LOG_FORE) * 0.5), 0.05)))
 	cab._slope = steer / 0.6
 
 
@@ -437,7 +459,7 @@ func _creep(dt: float) -> void:
 	insists = 0
 	left_m -= m
 	_put()
-	var axle := at - pull * AXLE
+	var axle := at - pull * axle_m
 	if axle.y < 0.0 and axle.x < -5.0:
 		_swings_free()
 	elif left_m <= 0.001:
@@ -469,7 +491,7 @@ func _stuck_now() -> void:
 	elif against is Parked:
 		_say("Who parks in a bend?", 3.5)
 	else:
-		_say("That's rock. That won't move.", 3.0)
+		_say("That's rock! Push my tail over!" if level == 2 else "That's rock. That won't move.", 3.5)
 
 
 ## Told to go on against the same thing once more: he does as he is told.
@@ -522,7 +544,7 @@ func told(what: String, side := 0.0) -> bool:
 		return false
 	if order != now:
 		order = now
-	left_m = A_SIGN
+	left_m = has["sign"]
 	_forces()
 	if against == null:
 		_say(["Coming!", "Off we go.", "On your word!"][signs % 3] if now > 0 else ["Back it is.", "Backing up!", "All the way back again?"][signs % 3], 2.0)
@@ -556,7 +578,7 @@ func _shove(dt: float) -> void:
 		return
 	var m := 0.16 * dt * sum * (1.5 if many > 1 else 1.0)
 	var was := pull
-	pull = pull.rotated(-m / AXLE)
+	pull = pull.rotated(-m / axle_m)
 	# tail.x points right of `pull`: pushed to the right the axle goes right
 	var stop := _stops(_hits(), -_left(was) * signf(m))
 	if (stop != null and not stop is PlayerRig) or pull.dot(way) < 0.25:
@@ -581,7 +603,7 @@ func _swings_free() -> void:
 	print("[bend] round after %d signs, %d scratches, swept %s" % [signs, scratches, swept])
 	gift = Log.new()
 	add_child(gift)
-	gift.global_transform = tail.global_transform * Transform3D(Basis(), Vector3(0, 2.75, 3.6))
+	gift.global_transform = tail.global_transform * Transform3D(Basis(), Vector3(0, 2.75, tail.body_half - 2.4))
 	gift.linear_velocity = tail.global_basis * Vector3(1.6, 0.8, 1.5)
 	tail.top_log.visible = false
 	for w in queue:
@@ -761,7 +783,7 @@ func _behead(head: StaticBody3D) -> void:
 	var local := tail.to_local(head.global_position)
 	head.reparent(tail)
 	var from := head.transform
-	var to := Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.1, 3.02, clampf(local.z, -4.0, 4.4)))
+	var to := Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.1, 3.02, clampf(local.z, -tail.body_half + 2.0, tail.body_half - 1.6)))
 	head.create_tween().tween_method(func(f: float) -> void:
 		head.transform = from.interpolate_with(to, f)
 		head.position.y += sin(f * PI) * 1.1, 0.0, 1.0, 0.7)
@@ -812,7 +834,7 @@ func _scenery() -> void:
 	core.name = "Rock"
 	add_child(core)
 	core.global_position = world(Vector2(-0.6, 0))
-	for r: Array in [[Vector3(0, 1.2, 0), 1.65, Vector3(1, 1.4, 1)], [Vector3(-2.6, 0.9, 0.5), 1.8, Vector3(1.1, 1.15, 1)], [Vector3(-5.4, 0.7, 0.6), 1.6, Vector3(1.3, 1.2, 1)], [Vector3(0.3, 2.9, -0.2), 1.2, Vector3.ONE]]:
+	for r: Array in [[Vector3(0, 1.2, 0), float(has["rock"]), Vector3(1, 2.3 / float(has["rock"]), 1)], [Vector3(-2.6, 0.9, 0.5), 1.8, Vector3(1.1, 1.15, 1)], [Vector3(-5.4, 0.7, 0.6), 1.6, Vector3(1.3, 1.2, 1)], [Vector3(0.3, 2.9, -0.2), 1.2, Vector3.ONE]]:
 		core.add_child(Build.sphere(r[1], rock, r[0], r[2]))
 		core.add_child(Build.sphere(float(r[1]) * 0.93, snow, (r[0] as Vector3) + Vector3(0, float(r[1]) * 0.22, 0), r[2]))
 		var cs := CollisionShape3D.new()
@@ -942,17 +964,19 @@ class Tail extends TrafficCar:
 	var rag: MeshInstance3D
 
 	func _build() -> void:
+		var aft: float = bend.aft
+		var axle_m: float = bend.axle_m
 		var ink := ToonMat.make(Color(0.10, 0.10, 0.11))
 		var steel := ToonMat.make(Color(0.5, 0.5, 0.53))
 		var bark := ToonMat.make(Color(0.30, 0.29, 0.28))
 		var cut := ToonMat.make(Color(0.86, 0.85, 0.82))
 		var snow := ToonMat.make(SNOW)
-		var mid := (LOG_AFT - LOG_FORE) * 0.5           # m from the hitch back to this node
-		body_half = (LOG_AFT + LOG_FORE) * 0.5
+		var mid := (aft - LOG_FORE) * 0.5           # m from the hitch back to this node
+		body_half = (aft + LOG_FORE) * 0.5
 		half_width = LOG_WIDE * 0.5
 		mass_kg = 20000.0
-		var axle := AXLE - mid
-		add_child(Build.box(Vector3(0.9, 0.24, AXLE + 1.2), ink, Vector3(0, 0.98, (AXLE + 0.9) * 0.5 - mid - 0.2), Vector3.ZERO, "Beam"))
+		var axle := axle_m - mid
+		add_child(Build.box(Vector3(0.9, 0.24, axle_m + 1.2), ink, Vector3(0, 0.98, (axle_m + 0.9) * 0.5 - mid - 0.2), Vector3.ZERO, "Beam"))
 		for z: float in [axle - 0.55, axle + 0.55]:
 			for s: int in [-1, 1]:
 				add_child(Build.cyl(0.46, 0.34, ink, Vector3(s * 0.86, 0.46, z), Vector3(0, 0, 90), 18, "Tyre"))
@@ -974,8 +998,8 @@ class Tail extends TrafficCar:
 				for s: int in [-1, 1]:
 					add_child(Build.cyl(r * 0.9, 0.02, cut, Vector3(x, row[0], -short * 0.3 + s * long * 0.5), Vector3(90, 0, 0), 12, "Cut"))
 				k += 1
-		add_child(Build.box(Vector3(0.9, 0.07, 7.5), snow, Vector3(-0.05, 2.62, -1.2), Vector3(0, 1, 0), "SnowOnTop"))
-		for b: Array in [[Vector3(BED_WIDE, 0.95, 2.1), Vector3(0, 0.55, axle)], [Vector3(0.9, 0.3, AXLE), Vector3(0, 0.98, AXLE * 0.5 - mid)],
+		add_child(Build.box(Vector3(0.9, 0.07, body_half * 1.25), snow, Vector3(-0.05, 2.62, -body_half * 0.2), Vector3(0, 1, 0), "SnowOnTop"))
+		for b: Array in [[Vector3(BED_WIDE, 0.95, 2.1), Vector3(0, 0.55, axle)], [Vector3(0.9, 0.3, axle_m), Vector3(0, 0.98, axle_m * 0.5 - mid)],
 				[Vector3(LOG_WIDE, 1.45, body_half * 2.0), Vector3(0, 1.85, 0)]]:
 			var cs := CollisionShape3D.new()
 			var s := BoxShape3D.new()
@@ -986,7 +1010,7 @@ class Tail extends TrafficCar:
 
 	func _ready() -> void:
 		super()
-		top_log = Build.cyl(0.2, 2.4, ToonMat.make(Color(0.36, 0.35, 0.33)), Vector3(0.0, 2.80, 3.6), Vector3(90, 0, 0), 12, "LooseLog")
+		top_log = Build.cyl(0.2, 2.4, ToonMat.make(Color(0.36, 0.35, 0.33)), Vector3(0.0, 2.80, body_half - 2.4), Vector3(90, 0, 0), 12, "LooseLog")
 		add_child(top_log)
 		rag = Build.box(Vector3(0.34, 0.5, 0.02), ToonMat.make(RED), Vector3(0.0, 1.62, body_half + 0.05), Vector3(8, 0, 4), "Rag")
 		add_child(rag)
@@ -1095,7 +1119,7 @@ class Waiter extends TrafficCar:
 	## Up to what stands before him.
 	func settle() -> void:
 		for k in 200:
-			if _room(1.0, 0.25) < 4.2:
+			if _room(1.0, 0.25) < float(bend.has["gap"]):
 				break
 			_line_s += 0.25
 			place()
@@ -1134,7 +1158,7 @@ class Waiter extends TrafficCar:
 		for o in TrafficCar._all:
 			if o != self and o.active and o.visible and o._pos.distance_squared_to(_pos) < 1200.0:
 				others.append(JunctionJam.box_of(o))
-		if is_instance_valid(bend.parked):
+		if bend.parked != null:
 			others.append(bend.parked.box())
 		for n in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("camper"):
 			if n is Camper or (n as PlayerRig).seat == null:
@@ -1159,7 +1183,7 @@ class Waiter extends TrafficCar:
 		if _ask_t >= 0.0:
 			_ask_t -= delta
 			if _ask_t < 0.0:
-				aside = 6.0
+				aside = bend.has["aside"]
 				words("All right, all right. I'm going.", 2.5)
 		_look_t -= delta
 		if _look_t <= 0.0:
@@ -1173,9 +1197,15 @@ class Waiter extends TrafficCar:
 					if w != self and w._pos.distance_to(_pos) < 9.0 and (w._pos - _pos).dot(_heading) < 0.0:
 						w.asked()
 		elif free_to_go:
+			if speed < 0.1 and _far_free < 2.0:
+				_stood += delta
+				if _stood > 3.0:
+					_stood = -5.0
+					honk()
+					words("Mind your toes! Coming through!", 2.5)
 			top = minf(5.0 if absf(_pos.x - bend.global_position.x) < 14.0 else 10.0, sqrt(2.0 * 2.2 * maxf(0.0, _far_free - 1.5)))
-		elif goes == _line and (_far_free > 7.5 or (speed > 0.1 and _far_free > 4.0)):       # closes up; who comes towards him stays where he is
-			top = minf(1.5, _far_free - 3.9)
+		elif goes == _line and (_far_free > float(bend.has["gap"]) + 3.3 or (speed > 0.1 and _far_free > float(bend.has["gap"]))):       # closes up; who comes towards him stays where he is
+			top = minf(1.5, _far_free - float(bend.has["gap"]) + 0.3)
 		speed = move_toward(speed, top, (1.6 if top > speed else 6.0) * delta)
 		_far_free -= speed * delta
 		var m := speed * delta
@@ -1187,7 +1217,8 @@ class Waiter extends TrafficCar:
 				aside = 0.0
 				_stood = 0.0
 		else:
-			_stood = 0.0
+			if not free_to_go or m > 0.02:
+				_stood = 0.0
 			_line_s += m
 		if m > 0.0:
 			place()
