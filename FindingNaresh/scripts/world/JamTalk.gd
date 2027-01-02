@@ -12,6 +12,8 @@ static var helpers := 1
 ## doubt, hope, works, hero: about whoever gets out to help (the user, 2026-12-25: "we encourage the player like a main character").
 const LINES := {
 	M.AGGRESSIVE: {
+		"van_behind": ["YOUR VAN'S BEHIND ME! MOVE IT!", "BACK WHERE?! MOVE YOUR DAMN VAN FIRST!"],
+		"van_beside": ["YOUR VAN'S RIGHT NEXT TO ME! MOVE IT!", "I CAN'T GET OUT! MOVE YOUR DAMN VAN!"],
 		"room": ["YEAH, I SEE THE ROOM! I'M NOT BACKING UP!", "I KNOW THERE'S ROOM! I DON'T GO BACKWARDS!"],
 		"enough": ["THAT'S ENOUGH! NOW MOVE!"],
 		"queue": ["I'M JUST IN THE LINE! SORT IT OUT UP FRONT!"],
@@ -40,6 +42,8 @@ const LINES := {
 		"refuse": ["NO FUCKING WAY! {who} FIRST!", "ME?! HELL NO! {who} HAS TO MOVE FIRST!"],
 	},
 	M.ARROGANT: {
+		"van_behind": ["Your van's behind me. Move it.", "Fine, but your van's behind me. Move it first."],
+		"van_beside": ["Your van's right beside me. Move it.", "I can't get past your van. Move it."],
 		"room": ["Yeah, I know there's room. I was here first.", "I can see the gap, thanks. I'm still not moving."],
 		"enough": ["That's enough. I've moved plenty."],
 		"queue": ["I'm only waiting in line. Talk to the ones in front."],
@@ -68,6 +72,8 @@ const LINES := {
 		"refuse": ["Not me. {who} has to move first.", "Why me? {who} moves first, then I will."],
 	},
 	M.CARELESS: {
+		"van_behind": ["um, your van's behind me. can you move it?", "i would, but your van's there. behind me"],
+		"van_beside": ["um, your van's right next to me. can you move it?", "your van's kinda close. can you move it?"],
 		"room": ["yeah there's room, but nah"],
 		"enough": ["i think that's enough, right?"],
 		"queue": ["me? i'm just in the line"],
@@ -101,6 +107,8 @@ const LINES := {
 		"refuse": ["uh, {who} first maybe?", "me? nah, {who} has to move first"],
 	},
 	M.PASSIVE: {
+		"van_behind": ["Your van's behind me. Can you move it?", "I'd back up, but your van's behind me. Can you move it?"],
+		"van_beside": ["Your van's right beside me. Can you move it?", "I can't back up, your van's too close. Can you move it?"],
 		"room": ["There's room, but I'd rather not."],
 		"enough": ["That should be enough room for you.", "I've made room. Is that enough?"],
 		"queue": ["I'm just waiting in line. It's stuck further up."],
@@ -131,6 +139,8 @@ const LINES := {
 		"refuse": ["{who} has to move first. I'll wait.", "Not yet. {who} first, please."],
 	},
 	M.CAREFUL: {
+		"van_behind": ["Your van's behind me! Can you move it, please?", "I'd hit your van! Can you move it first?"],
+		"van_beside": ["Your van's so close! Can you move it, please?", "I'd scratch your van! Can you move it first?"],
 		"room": ["There's room, but I don't dare."],
 		"enough": ["Is that enough? I'd rather stop here."],
 		"queue": ["I'm only in the line! It's stuck further up!"],

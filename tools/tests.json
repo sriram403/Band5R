@@ -1,6 +1,7 @@
 {
  "map": {
   "r2_house": "world",
+  "r2_words": "traffic_yard",
   "m1_toy_tow": "toy_tow",
   "m1_toy_ladder": "toy_ladder",
   "r2_ladder": "world",
@@ -62,6 +63,13 @@
  },
  "old": [
   "r2_house",
+  "r2_words:R2_ONLY=PAST",
+  "r2_words:R2_ONLY=CARD",
+  "r2_words:R2_ONLY=GATE",
+  "r2_words:R2_ONLY=LATE",
+  "r2_words:R2_ONLY=BESIDE",
+  "r2_words:R2_ONLY=AHEAD",
+  "r2_words:R2_ONLY=PUZZLE",
   "m1_toy_tow",
   "r2_ladder:M1=TREE",
   "r2_ladder:M1=PLACES",

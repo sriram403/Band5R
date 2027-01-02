@@ -6,6 +6,9 @@ extends RefCounted
 ## clean game). Test only: every plant is off unless the game is started with
 ## --method-fixture=<name>[,<name>...] (tools/method_run.sh FIXTURE=...). The
 ## game reads them only at the line each plant breaks; nothing judges by them.
+##   past_scolds    a driver who told the van to go past complains when it does (r2_words PAST)
+##   van_unseen     a driver in a jam does not notice the van behind him (r2_words GATE)
+##   card_all       the wave card draws every sign, whether it works or not (r2_words CARD)
 ##   title_cut      New game cuts to the player instead of gliding (title)
 ##   passing_rams   a fast car that just clears the van beside it rams it all the same (l16_headon TURN, case 1)
 ##   p2_mouth       a queue stands across P2's drive (l17_queue)

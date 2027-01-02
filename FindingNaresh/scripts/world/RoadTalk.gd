@@ -16,6 +16,7 @@ const REST := 9.0                ## s until the same driver speaks again
 const QUIET := 2.0               ## s between two drivers
 const FORGETS := 150.0           ## s until he may speak of the same thing as if new
 const SECS := 3.2
+const INVITED := 60.0            ## s he remembers that he told them to go past
 const AFTER_JAM := 0.4           ## of those out of a jam
 const PLAIN := 0.4               ## of those who pass somebody who just stands there
 const NOW := ["touched", "crashed", "hit_person", "hit_van", "swerved", "snowball", "giant", "tub", "sledge"]      ## said at once, whoever else is talking
@@ -241,7 +242,11 @@ func _with_van(c: TrafficCar, n: Dictionary, van: Camper, dt: float) -> void:
 	var was := float(n["van"])
 	if along > clear:
 		if was < 0.0 and v > c.speed and v > 3.0:
-			_speak(c, "speeding" if v > Traffic.WILD_FROM else "overtaken")
+			if _now - float(n.get("invited", -INF)) < INVITED and not Plant.on("past_scolds"):
+				n.erase("invited")           # his own idea: thanks, and not a word about how fast
+				_speak(c, "let_past")
+			else:
+				_speak(c, "speeding" if v > Traffic.WILD_FROM else "overtaken")
 		n["van"] = 1.0
 	elif along < -clear:
 		if was > 0.0 and c.speed > v and v > 1.0:
@@ -355,7 +360,7 @@ func _speak(c: TrafficCar, about: String, who: PlayerRig = null) -> bool:
 	if who != null and who.seat != null:
 		return false
 	if not at_once:
-		if about in ["call", "call_van", "left"]:
+		if about in ["call", "call_van", "left"] or (about == "let_past" and CarBubble.read(c) in ["", String(n.get("words", ""))]):
 			CarBubble.hush(c)                # more to say than whose way he is in
 		elif float(n["rest"]) > 0.0 or _too_soon(c) or CarTalk.in_knot(c) or CarBubble.read(c) != "" \
 				or (Spite.busy(c) and about != "chased"):
@@ -381,6 +386,8 @@ func _speak(c: TrafficCar, about: String, who: PlayerRig = null) -> bool:
 	n["up"] = about
 	n["who"] = who
 	n["words"] = words
+	if about == "close_behind" and RoadWords.invites(words):
+		n["invited"] = _now
 	n["since"] = _now
 	n["doing"] = doing_of(who) if who != null else ""
 	_quiet = QUIET

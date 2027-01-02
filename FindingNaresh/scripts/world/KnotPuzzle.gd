@@ -529,6 +529,8 @@ func _mood(car_: Car, delta: float) -> void:
 	if not c._looked:
 		return
 	var dt := TrafficCar.LOOK_EVERY
+	if _van_gone(c, dt):
+		return
 	var through := _clear(c)
 	c.clear_t = c.clear_t + dt if through else minf(c.clear_t, 0.0)
 	if c.tail:
@@ -599,6 +601,7 @@ func _drive(car_: Car, delta: float) -> void:
 		while c.at > c.least and c._line_s - c.stands[c.at] < 1.0 and _open(c, c.at - c.spaces):
 			c.at -= 1
 			_fill(c)
+	_van_came(c)
 	var to_go := float(way) * (c.stands[c.at] - c._line_s) if c.order != NONE else 0.0
 	if c._looked and c.order != NONE:
 		c.gap_m = _free(c, way, 4.0, false)
@@ -697,6 +700,9 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 		_speak(c, "asleep", 2.0)
 		return
 	var yes := will(c, what)
+	if what == BACK and yes and _can_back(c) and _van_shuts(c, _back_goal(c)):
+		_wait_for_van(c)
+		return
 	print("[jam] P%d waves %s %s: %s" % [p.index + 1, c.who, "on" if what == ON else "back", "yes" if yes else "no"])
 	_answer(c, yes)
 	c.say_next = ""
@@ -718,7 +724,41 @@ func _wave(p: PlayerRig, car_: Car, what: int) -> void:
 	_helps(c, "other")
 	if what == ON and not c.awake:
 		c.help = "on"
+	c.van_goal = _back_goal(c)
 	_go(c, what)
+
+
+## Back in his own lane if he left it, else one space.
+func _back_goal(car_: Car) -> float:
+	var c := car_ as Piece
+	return c.stands[maxi(c.least, c.tuck if c.strayed and c.tuck >= 0 else mini(c.at, floori(_nose_at(c) + 0.06)) - 1)]
+
+
+func _can_back(car_: Car) -> bool:
+	var c := car_ as Piece
+	return c.at > c.least and _open(c, c.at - c.spaces)
+
+
+## `at` is the space he was rolling to: he is not there yet.
+func _wait_for_van(car_: Car) -> void:
+	super(car_)
+	var c := car_ as Piece
+	c.at = maxi(c.at, ceili(_nose_at(c) - 0.06))
+
+
+func _says_backing(c: Car) -> void:
+	super(c)
+	moved += 1
+	_helps(c, "other")
+
+
+func works(car_: Car, what: int) -> bool:
+	var c := car_ as Piece
+	if (c.mind == M.CARELESS and not c.awake) or not will(c, what):
+		return false
+	if what == BACK:
+		return _can_back(c) and not _van_shuts(c, _back_goal(c))
+	return c.at < c.out_no and _open(c, c.at + 1) and _free(c, 1, 1.5, true) > 0.6
 
 
 func _knock_window(p: PlayerRig, c: Car) -> void:
@@ -748,6 +788,8 @@ func _reply(car_: Car, what: int, yes: bool) -> String:
 		if c.tail:
 			return "queue"
 		if _open(c, c.at - c.spaces):
+			if not yes and c.at > c.least and _van_shuts(c, _back_goal(c)):
+				return "refuse"           # he won't anyway, and room there is none
 			return "room" if not yes else "backing" if c.at > c.least else "enough"
 		c.holder = _seen.get(c.track[c.at - c.spaces])      # who shuts it: named and pointed at
 		return "no_room"
@@ -880,6 +922,8 @@ func _plead(dt: float) -> void:
 
 ## In the wrong lane: what he wants, or who is in the gap he came from.
 func _astray(c: Piece) -> String:
+	if c.van_waits and _van() != null:
+		return _van_where(c)
 	var k := c.at - c.spaces
 	if c.at > c.least and not _open(c, k):
 		c.holder = _seen[c.track[k]]
