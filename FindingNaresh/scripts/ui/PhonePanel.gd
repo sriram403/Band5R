@@ -298,21 +298,73 @@ static func clock_text(at: float) -> String:
 	return "%d:%02d" % [int(at / 60.0) % 24, int(at) % 60]
 
 
-static func unseen(story: Story, who: int, contact := "") -> int:
+## `story_only`: without what the players wrote each other.
+static func unseen(story: Story, who: int, contact := "", story_only := false) -> int:
 	stamp(story)
 	var n := 0
 	for m in story.phone_threads[who]:
-		if not m.get("seen", false) and (contact == "" or m["from"] == contact):
+		if not m.get("seen", false) and (contact == "" or m["from"] == contact) and not (story_only and m.get("typed", false)):
 			n += 1
 	return n
 
 
-## Everyone who has written, the first one first.
+## The other player, as the phone calls them.
+static func partner(who: int) -> String:
+	return "P%d" % (2 - who)
+
+
+## Ready words for the write page, at most eight, those that fit the moment first.
+const NEAR := 25.0                ## m: beside it
+static func quick(p: PlayerRig, story: Story) -> Array:
+	var them: PlayerRig = story.boot.players[1 - p.index]
+	var van: Camper = story.boot.camper
+	var at := p.global_position
+	var far := at.distance_to(them.global_position) > 40.0
+	var by_van := van != null and at.distance_to(van.global_position) < NEAR
+	var they_by_van := van != null and them.global_position.distance_to(van.global_position) < NEAR
+	var poi: Dictionary = story.boot.builder.poi if story.boot.builder != null else {}
+	var home: Vector3 = poi.get("p2_home", Vector3.INF)
+	var out: Array = []
+	var asked := talk(story, p.index, partner(p.index)).filter(func(e: Array) -> bool: return not e[1])
+	if not asked.is_empty() and String(asked[-1][0]["body"]).to_lower().contains("where are you"):
+		out.append(_where(p, by_van, at.distance_to(home) < NEAR))
+	if van != null and van.tyre_flat and story.flags.has("opening_puncture_done"):
+		if by_van and not they_by_van:
+			out.append("Flat tyre, bring the wheel")
+		elif not by_van:
+			out.append("I'm bringing the wheel")
+	if van != null and by_van and van.fuel < Story.LOW:
+		out.append("Nearly out of petrol")
+	if far:
+		out.append("Where are you?")
+		if them.global_position.distance_to(home) < 15.0:
+			out.append("Look out of the window")
+		out.append_array(["I'm on my way", "Come here", "Wait for me"])
+	else:
+		if van != null and van.driver == them:
+			out.append_array(["Slow down!", "Stop here"])
+		out.append_array(["Look behind you", "Was that you?", "Race you to the van"])
+	return out.slice(0, 5) + ["Yes", "No", "Ha ha"]
+
+
+static func _where(p: PlayerRig, by_van: bool, at_home: bool) -> String:
+	if p.seat != null:
+		return "In the van"
+	if by_van:
+		return "By the van"
+	if at_home:
+		return "At your house" if p.index == 0 else "At home"
+	return "No idea. Snow everywhere"
+
+
+## Everyone who has written, the first one first; the other player always.
 static func contacts(story: Story, who: int) -> Array:
 	var out: Array = []
 	for m in story.phone_threads[who]:
 		if not m["from"] in out:
 			out.append(m["from"])
+	if not partner(who) in out:
+		out.append(partner(who))
 	return out
 
 
@@ -329,7 +381,7 @@ static func first_contact(story: Story, who: int, photo_job: bool) -> String:
 		if rank > best_rank or (rank == best_rank and rank == 1):
 			best = m["from"]
 			best_rank = rank
-	return best
+	return best if best != "" else partner(who)
 
 
 ## The list of chats, the one with the newest text on top: [name, last text, mine, unread].
@@ -337,7 +389,8 @@ static func chat_rows(story: Story, who: int) -> Array:
 	stamp(story)
 	var out: Array = []
 	for c: String in contacts(story, who):
-		var e: Array = talk(story, who, c)[-1]
+		var said := talk(story, who, c)
+		var e: Array = said[-1] if not said.is_empty() else [{"n": 0, "body": ""}, false]      # not a word yet
 		out.append([c, e[0], e[1], unseen(story, who, c)])
 	out.sort_custom(func(a, b) -> bool: return int(a[1]["n"]) > int(b[1]["n"]))
 	for r: Array in out:
@@ -495,17 +548,22 @@ func _update_chat(story: Story, w: float, delta: float) -> void:
 		_live = contact
 		_live_n = said.size()
 		_typing = 0.0
+	elif said.size() < _live_n:            # an older game was loaded
+		_live_n = said.size()
 	elif said.size() > _live_n:
 		_typing += delta
-		if said[_live_n][1] or _typing >= TYPING_S:
+		if said[_live_n][1] or said[_live_n][0].get("typed", false) or _typing >= TYPING_S:
 			_live_n += 1
 			player.phone_scroll = 0      # the new one comes into view
 			_typing = 0.0
 	var typing := _typing > 0.0
+	# the other player is writing to you this moment
+	var them: PlayerRig = story.boot.players[1 - who] if story.boot != null and story.boot.players.size() == 2 else null
+	var writes := them != null and contact == partner(who) and them.phone_open and them.phone_mode == "write"
 	var last := maxi(mini(1, _live_n), _live_n - player.phone_scroll)      # the lowest text on show
 	var first := maxi(0, last - SHOWN)
 	player.phone_older = last > 1 and (first > 0 or _thread.size.y > (_thread.get_parent() as Control).size.y + 1.0)
-	var sig := "%s|%.0f|%d|%d|%s|%s|%s" % [contact, w, last, _live_n, typing, story.photo_texture != null, story.checklist_sig()]
+	var sig := "%s|%.0f|%d|%d|%s|%s|%s|%s" % [contact, w, last, _live_n, typing, writes, story.photo_texture != null, story.checklist_sig()]
 	story.mark_phone_read(who, said.slice(0, _live_n).filter(func(e: Array) -> bool: return not e[1]).map(func(e: Array) -> Dictionary: return e[0]))
 	for e in said.slice(0, _live_n):
 		sig += "1" if e[0].get("seen", false) else "0"
@@ -527,7 +585,7 @@ func _update_chat(story: Story, w: float, delta: float) -> void:
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(nm)
 	var last_at := float(said[_live_n - 1][0]["at"]) if _live_n > 0 else 0.0
-	names.add_child(_label("typing..." if typing else ("last seen %s" % clock_text(last_at) if _live_n > 0 else ""), 13, Color(0.75, 0.75, 0.75)))
+	names.add_child(_label("typing..." if typing or writes else ("last seen %s" % clock_text(last_at) if _live_n > 0 else ""), 13, Color(0.75, 0.75, 0.75)))
 	for c in contacts(story, who):
 		if c != contact and unseen(story, who, c) > 0:      # somebody else has written
 			_head.add_child(_face(24.0, true))
@@ -563,6 +621,9 @@ func _draw_page() -> void:
 	if player.phone_mode == "chats":
 		_draw_chats(s, story)
 		return
+	if player.phone_mode == "write":
+		_draw_write(s)
+		return
 	# one list, as Down walks it; the clock over it, or left of it when the phone lies on its side
 	var top := 10.0
 	var x := 12.0
@@ -591,6 +652,43 @@ func _draw_page() -> void:
 			_text(b + Vector2(-14, 6), str(n), 16, Color.WHITE, 28, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## Under the chat: the ready words (two columns when the phone lies on its side) and, on a keyboard, your own line.
+const LINE_H := 38.0
+func _write_rows() -> int:
+	return ceili(player.phone_quick.size() / (2.0 if _flat else 1.0))
+
+
+func _write_high() -> float:
+	return _write_rows() * (34.0 if _flat else 28.0) + (LINE_H + 6.0 if player.dev != null and player.dev.can_type() else 0.0) + 4.0
+
+
+func _draw_write(s: Vector2) -> void:
+	var own := player.dev != null and player.dev.can_type()
+	var rows := maxi(1, _write_rows())
+	var high := (s.y - 4.0 - (LINE_H + 6.0 if own else 0.0)) / rows
+	var wide := (s.x - 16.0) / (2.0 if _flat else 1.0)
+	var px := _px(15, 18)
+	for i in player.phone_quick.size():
+		@warning_ignore("integer_division")
+		var r := Rect2(8.0 + wide * (i / rows), high * (i % rows), wide - 4.0, high - 4.0)
+		_round(r, Color.WHITE, 9, 3 if i == player.phone_pick else 0, INK)
+		_short(Vector2(r.position.x + 12.0, r.get_center().y + px * 0.36), player.phone_quick[i], px, INK, r.size.x - 20.0)
+	if not own:
+		return
+	var line := Rect2(8, s.y - LINE_H - 2.0, s.x - 20.0, LINE_H)
+	_round(line, Color.WHITE, 12, 3 if player.phone_pick < 0 else 0, INK)
+	# a long text: its end stays in sight
+	var font := get_theme_default_font()
+	var text := player.phone_draft
+	while font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > line.size.x - 30.0:
+		text = text.substr(1)
+	var y := line.get_center().y + px * 0.36
+	_text(Vector2(line.position.x + 12.0, y), text, px, INK)
+	if player.phone_pick < 0 and Time.get_ticks_msec() % 1000 < 600:
+		var x := line.position.x + 14.0 + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		_page.draw_line(Vector2(x, line.position.y + 9.0), Vector2(x, line.end.y - 9.0), INK, 2.0)
+
+
 ## The list of chats: face, name, the start of the last text, its time, and how many are unread.
 func _draw_chats(s: Vector2, story: Story) -> void:
 	var rows := chat_rows(story, player.index)
@@ -613,7 +711,8 @@ func _draw_chats(s: Vector2, story: Story) -> void:
 		_draw_face(_page, Vector2(r.position.x + 12.0 + d * 0.5, mid), d)
 		var x := r.position.x + d + 24.0
 		var right := r.end.x - 14.0
-		_text(Vector2(right - 60.0, mid - 8.0), clock_text(float(row[1]["at"])), small, INK if fresh else Color(0.45, 0.45, 0.45), 60.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		if row[1].has("at"):
+			_text(Vector2(right - 60.0, mid - 8.0), clock_text(float(row[1]["at"])), small, INK if fresh else Color(0.45, 0.45, 0.45), 60.0, HORIZONTAL_ALIGNMENT_RIGHT)
 		_short(Vector2(x, mid - 8.0), row[0], big, INK, right - 58.0 - x)
 		var last := ("You: " if row[2] else "") + ("Photo. " if row[1].get("photo", false) else "") + String(row[1]["body"]).replace("\n", " ")
 		_short(Vector2(x, mid + 17.0), last, small, INK if fresh else Color(0.42, 0.42, 0.42), right - (34.0 if fresh else 4.0) - x)
@@ -1122,7 +1221,10 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 	var arrows := player.dev != null and player.dev.phone_by_arrows()
 	var chat := not dead and not player.phone_mode in ["home", "chats", "van"]
 	_thread_pad.visible = chat
-	_page.visible = not dead and not chat
+	var write := chat and player.phone_mode == "write"
+	_page.visible = not dead and (not chat or write)
+	_page.size_flags_vertical = Control.SIZE_FILL if write else Control.SIZE_EXPAND_FILL
+	_page.custom_minimum_size.y = minf(_write_high(), h - 150.0) if write else 0.0
 	_dead_box.visible = dead
 	_head.visible = not dead and player.phone_mode != "home"
 	_turn()
@@ -1137,11 +1239,20 @@ func _update_handset(story: Story, batt_pct: int, delta: float) -> void:
 		return
 
 	var foot_parts: Array[String] = []
-	if chat:
+	if write:
+		_update_chat(story, w, delta)
+		_page.queue_redraw()
+		foot_parts.append(_keys(["phone_write", "Send"]))
+		foot_parts.append(_keys(["phone_pick", "Choose"]))
+		foot_parts.append(_keys(["phone_back", "Back"]))
+	elif chat:
 		_update_chat(story, w, delta)
 		# with the arrows, right goes on: this chat's photo, from there the next chat
 		var photo := player.chat_has_photo(story) if arrows else player.has_story_photo(story)
-		if photo:
+		var friend := player.phone_contact == partner(player.index)
+		if friend:
+			foot_parts.append(_keys(["phone_write", "Write"]))
+		if photo and not friend:
 			foot_parts.append(_keys(["phone_ok", "Zoom photo"]))
 		if player.is_photo_puzzle_active() and player.index == 0:
 			foot_parts.append("P2 has the camera")

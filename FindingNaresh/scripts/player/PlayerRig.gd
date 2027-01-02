@@ -89,11 +89,13 @@ var _plan_t := 0.0                     ## s since the plan was opened
 var _plan_vel := Vector2.ZERO          ## intended horizontal velocity (see _walk)
 var journal_open := false              ## reading the van's travel journal
 var phone_open := false                ## handset open (messages / photo zoom / camera / gallery)
-var phone_mode := "messages"           ## "home" | "chats" (the list) | "messages" (one chat) | "van" | "zoom" | "camera" | "gallery"
+var phone_mode := "messages"           ## "home" | "chats" (the list) | "messages" (one chat) | "write" (a text to the partner) | "van" | "zoom" | "camera" | "gallery"
 var phone_pick := 0                    ## the marked app (home) or door (van page)
 var phone_scroll := 0                  ## texts scrolled back from the newest in the chat
 var phone_older := false               ## there is something older above what the chat shows (PhonePanel sets it)
 var phone_contact := ""                ## whose chat is up, or marked in the list ("" = PhonePanel picks)
+var phone_draft := ""                  ## the text being written; kept until it is sent
+var phone_quick: Array = []            ## the ready words on the write page (phone_pick marks one, -1 = your own line)
 var phone_zoom := 1.0                  ## 1.0..3.0 zoom inside Photo Zoom overlay
 var phone_battery := 1.0               ## 0..1; starts at 0.16 (4 snaps) for P2 during #8
 var photo_gallery: Array[ImageTexture] = []   ## recent snaps (up to 6, newest first)
@@ -433,6 +435,7 @@ func _physics_process(delta: float) -> void:
 		crane.drive(self, delta)
 		return
 	dev.set_phone_up(phone_open)
+	dev.set_typing(phone_open and phone_mode == "write")
 	var phone_was := phone_open
 	if phone_open:
 		if dev.just_pressed("phone_raise"):      # P, on a keyboard
@@ -1874,6 +1877,8 @@ func set_phone_open(open: bool) -> void:
 	var story := get_tree().get_first_node_in_group("story") as Story if is_inside_tree() else null
 	# something new: straight to the list of chats
 	phone_mode = "messages" if not open else ("chats" if story != null and story.phone_unread(index) > 0 else "home")
+	if dev != null:
+		dev.set_typing(false)
 	phone_pick = 0
 	phone_scroll = 0
 	phone_contact = ""
@@ -2068,6 +2073,13 @@ func _phone_controls(delta: float) -> void:
 			if back:
 				phone_mode = "chats"         # the mark on the chat you were in
 				Sfx.play_ui("ui_back", -8.0)
+			elif dev.just_pressed("phone_ok") and phone_contact == PhonePanel.partner(index):
+				phone_mode = "write"
+				phone_scroll = 0
+				phone_quick = PhonePanel.quick(self, st)
+				phone_pick = -1 if dev.can_type() else 0
+				dev.set_typing(true)
+				Sfx.play_ui("ui_move", -8.0)
 			elif right and not chat_has_photo(st):
 				_phone_next_chat(st, 1)
 			elif use and has_story_photo(st):
@@ -2079,6 +2091,23 @@ func _phone_controls(delta: float) -> void:
 			elif (dy < 0 and phone_older) or (dy > 0 and phone_scroll > 0):
 				phone_scroll -= dy
 				Sfx.play_ui("tick", -8.0)
+		"write":
+			for letter in dev.take_typed():
+				phone_pick = -1
+				phone_draft = phone_draft.left(-1) if letter == "\b" else (phone_draft + letter).left(Story.TEXT_MAX)
+				Sfx.play_ui("tick", -18.0)
+			if back:
+				_phone_written()
+				Sfx.play_ui("ui_back", -8.0)
+			elif use and not (right and phone_pick < 0):
+				if st.send_text(index, phone_draft if phone_pick < 0 else String(phone_quick[phone_pick])):
+					if phone_pick < 0:
+						phone_draft = ""
+					_phone_written()
+					Sfx.play_ui("ui_ok", -8.0)
+			elif dy + dx != 0:
+				var least := -1 if dev.can_type() else 0
+				_phone_mark(wrapi(phone_pick + signi(dy + dx), least, phone_quick.size()))
 		"home":
 			if back:
 				set_phone_open(false)
@@ -2120,6 +2149,13 @@ func _phone_controls(delta: float) -> void:
 			if turn != 0:
 				gallery_index = wrapi(gallery_index + turn, 0, photo_gallery.size())
 				Sfx.play_ui("tick", -8.0)
+
+
+## From the write page back to the chat.
+func _phone_written() -> void:
+	phone_mode = "messages"
+	phone_pick = 0
+	dev.set_typing(false)
 
 
 ## The next chat, false when there is no other.

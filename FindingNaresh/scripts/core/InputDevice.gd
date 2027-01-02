@@ -200,6 +200,61 @@ static func pad_called(key: String, pads: Array[int]) -> int:
 	return -1
 
 
+## Writing a text on the phone (a keyboard): the letters go into the text and nowhere else. This device alone: the other
+## player on the same keyboard has their own.
+var typing := false
+var typed: Array[String] = []      ## letters since they were last taken, "\b" = rub out
+var _type_key := 0                 ## the letter last pressed: only that one repeats while held
+var _still := {}                   ## walking / driving keys still down from the text: nothing until let go
+const TYPING_KEYS := ["phone_up", "phone_down", "phone_left", "phone_right", "phone_ok", "phone_back"]
+
+
+func can_type() -> bool:
+	return kind == Kind.KBM
+
+
+func set_typing(on: bool) -> void:
+	on = on and can_type()
+	if on == typing:
+		return
+	typing = on
+	typed.clear()
+	_type_key = 0
+	if not on:
+		for a: String in KEYS:
+			if Input.is_key_pressed(KEYS[a]):
+				_ignore[a] = true
+				_still[a] = true
+
+
+func take_typed() -> Array[String]:
+	var out := typed.duplicate()
+	typed.clear()
+	return out
+
+
+## A key while writing: true when it went into the text.
+func _type(e: InputEventKey) -> bool:
+	if e.is_echo() and e.keycode != _type_key:
+		return false
+	if e.keycode == KEY_KP_ENTER and not e.is_echo():
+		_latched["phone_ok"] = true
+		return true
+	var letter := "\b" if e.keycode == KEY_BACKSPACE else (String.chr(e.unicode) if e.unicode >= 32 and e.unicode != 127 and e.ctrl_pressed == e.alt_pressed else "")
+	if letter == "":
+		return false
+	_type_key = e.keycode
+	typed.append(letter)
+	return true
+
+
+## A walking or driving key, down for that.
+func _key(action: String) -> bool:
+	if Plant.on("typing_walks"):
+		return Input.is_key_pressed(KEYS[action])
+	return not typing and not _still.has(action) and Input.is_key_pressed(KEYS[action])
+
+
 ## With the phone up a pad's D-pad, A and B work the phone and nothing else (no jump, crouch, handbrake, lights, map).
 var phone_up := false
 
@@ -275,7 +330,7 @@ func glyph(action: String) -> String:
 			"recover": return "View"
 			"journal": return "RB"
 			"phone": return "D-Right"
-			"phone_ok": return "A"
+			"phone_ok", "phone_write": return "A"
 			"phone_back": return "B"
 			"phone_pick": return "D-pad"
 			"phone_updown": return "D-Up / D-Down"
@@ -318,6 +373,7 @@ func glyph(action: String) -> String:
 		"journal": return "J"
 		"phone": return "Up"
 		"phone_ok", "phone_chat": return "Right"
+		"phone_write": return "Enter"
 		"phone_back": return "Left"
 		"phone_pick", "phone_updown", "phone_turn": return "Up / Down"
 		"nav_swing": return "N"
@@ -356,6 +412,9 @@ func poll() -> void:
 	_again.clear()
 	_held.clear()
 	_rim_held.clear()
+	for a: String in _still.keys():
+		if not Input.is_key_pressed(KEYS[a]):
+			_still.erase(a)
 	if wheel != null:
 		wheel.watch()
 	if not active:
@@ -379,7 +438,8 @@ func poll() -> void:
 		for a in WheelInput.ACTIONS:
 			_rim_held[a] = _down(a, wheel.held(a), _rim_ignore, _rim_latched)
 	for a in all_actions():
-		_held[a] = _down(a, _own_held(a), _ignore, _latched) or _rim_held.get(a, false)
+		var mine: bool = not typing or a in TYPING_KEYS
+		_held[a] = (mine and _down(a, _own_held(a), _ignore, _latched)) or _rim_held.get(a, false)
 	_latched.clear()
 	_rim_latched.clear()
 
@@ -453,6 +513,8 @@ func take_wheel() -> int:
 
 ## Fed every input event so very short taps are never missed between polls.
 func feed_event(e: InputEvent) -> void:
+	if typing and active and e is InputEventKey and e.is_pressed() and _type(e as InputEventKey):
+		return
 	if not active or not e.is_pressed() or e.is_echo():
 		return
 	if wheel != null and wheel.present() and e is InputEventJoypadButton and e.device == wheel.id:
@@ -531,8 +593,8 @@ func move() -> Vector2:
 			-Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 		return _dead(v)
 	var v2 := Vector2(
-		(1.0 if Input.is_key_pressed(KEYS["right"]) else 0.0) - (1.0 if Input.is_key_pressed(KEYS["left"]) else 0.0),
-		(1.0 if Input.is_key_pressed(KEYS["fwd"]) else 0.0) - (1.0 if Input.is_key_pressed(KEYS["back"]) else 0.0))
+		(1.0 if _key("right") else 0.0) - (1.0 if _key("left") else 0.0),
+		(1.0 if _key("fwd") else 0.0) - (1.0 if _key("back") else 0.0))
 	return v2.limit_length(1.0)
 
 
@@ -574,7 +636,7 @@ func look(delta: float) -> Vector2:
 func throttle() -> float:
 	if not active:
 		return 0.0
-	var own := 1.0 if kind == Kind.KBM and Input.is_key_pressed(KEYS["fwd"]) else 0.0
+	var own := 1.0 if kind == Kind.KBM and _key("fwd") else 0.0
 	if kind == Kind.PAD:
 		own = clampf(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT), 0.0, 1.0)
 	return own if wheel == null else maxf(own, wheel.throttle())
@@ -583,7 +645,7 @@ func throttle() -> float:
 func brake() -> float:
 	if not active:
 		return 0.0
-	var own := 1.0 if kind == Kind.KBM and Input.is_key_pressed(KEYS["back"]) else 0.0
+	var own := 1.0 if kind == Kind.KBM and _key("back") else 0.0
 	if kind == Kind.PAD:
 		own = clampf(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT), 0.0, 1.0)
 	return own if wheel == null else maxf(own, wheel.brake())
@@ -599,7 +661,7 @@ func steer() -> float:
 		if absf(x) >= DEADZONE:
 			own = signf(x) * (absf(x) - DEADZONE) / (1.0 - DEADZONE)
 	else:
-		own = (1.0 if Input.is_key_pressed(KEYS["right"]) else 0.0) - (1.0 if Input.is_key_pressed(KEYS["left"]) else 0.0)
+		own = (1.0 if _key("right") else 0.0) - (1.0 if _key("left") else 0.0)
 	return own if wheel == null or absf(own) > 0.001 else wheel.steer()
 
 
