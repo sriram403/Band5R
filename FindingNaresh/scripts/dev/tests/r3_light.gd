@@ -11,7 +11,8 @@ var p: PlayerRig
 var q: PlayerRig
 var worst := 9.0
 var worst_who := ""
-var reds := 0
+var stands := {}                       ## car -> ticks it has stood at a green it can read, with a free road
+var stood := ""
 
 
 func run(t: PlayTest) -> void:
@@ -36,6 +37,7 @@ func run(t: PlayTest) -> void:
 		await pt.wait(0.5)
 		pt.log_line("--- " + part)
 		await call("_" + part.to_lower())
+		pt.check(stood == "", "%s: nobody stands at green with a free road %s" % [part, stood])
 		pt.check(worst > -0.03, "%s: nobody is inside anybody: %.2f m (%s)" % [part, worst, worst_who])
 	pt.get_tree().physics_frame.disconnect(_watch)
 
@@ -67,6 +69,11 @@ func _watch() -> void:
 	for c in y.cars:
 		if not c.gone:
 			all.append(c)
+		var idle: bool = not c.gone and c.order == 0 and c.speed < 0.05 and c.free > 14.0 and c.nose() > -y.STOP - 1.0 and c.nose() < -y.STOP + 0.4 and y.seen_by(c) == y.GREEN
+		stands[c] = int(stands.get(c, 0)) + 1 if idle else 0
+		if stands[c] == 60 * 6 and stood == "":
+			stood = c.name
+			_tell_all()
 	all.append(pt.camper())
 	for who: PlayerRig in [p, q]:
 		if who.seat == null and who.global_position.y < 1.5:
@@ -160,6 +167,8 @@ func _shout() -> void:
 	pt.check(y.cars.all(func(c: Variant) -> bool: return c.nose() < -y.STOP + 0.3), "while it only blinks nobody drives in")
 	await _climb(q, 1.0)
 	pt.check(q.global_position.y > 2.4, "P2 stands on the bank: %.1f m up" % q.global_position.y)
+	await pt.look_at_point(q, y.get_node("Bench").global_position + Vector3.UP * 0.4)
+	await pt.shot("r3_light_bench")
 	await pt.look_at_point(q, y.spot(34.0, -1.0))
 	await pt.shot("r3_light_bank")
 	pt.check(_sees(q, y.spot(38.0, -2.4)) and _sees(q, y.spot(0, 0)) and not _sees(p, y.spot(38.0, -2.4)) and not _sees(p, y.spot(5, 0)),
@@ -214,6 +223,10 @@ func _shout() -> void:
 	await _walk(q, y.spot(44.0, 9.0), 1.0)
 	var bus: TrafficCar = y.cars[3]
 	pt.check(await pt.until(func() -> bool: return not bus.gone and bus.trips > 0, 60.0), "the bus comes back")
+	pt.check(await pt.until(func() -> bool: return bus.trips > 0 and bus.tune >= 0.0, 100.0), "and plays its tune as it meets them again")
+	await pt.look_at_point(q, bus.global_position + Vector3.UP * 1.5)
+	await pt.shot("r3_light_again")
+	pt.check(CarBubble.of(bus) != null and CarBubble.of(bus).text in y.SAYS["bus_again"], "the driver knows them: '%s'" % (CarBubble.of(bus).text if CarBubble.of(bus) != null else ""))
 
 
 func _soon() -> void:

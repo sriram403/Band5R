@@ -34,6 +34,7 @@ const SAYS := {
 	"dark": ["Is that thing on?", "What does it want from me?"],
 	"snow": ["I can't see the light! There's snow on it!", "Knock the snow off, will you?"],
 	"snow_go": ["Can't see it, I'm going!"],
+	"alone": ["Nobody there? Then I'm going!"],
 	"green": ["Finally!", "Here we go!", "Green! Thank you!"],
 	"rush": ["I can still make it!", "Yellow means faster!"],
 	"careful": ["Yellow! I'm stopping!"],
@@ -196,7 +197,13 @@ class Car extends TrafficCar:
 			return not (mind <= Mind.CAREFUL and ahead is TrafficCar and (ahead as TrafficCar)._heading.dot(_heading) < 0.0 and free < 12.0)
 		if sees == YELLOW:
 			return _pushes()
-		return sees == -2 and mind == Mind.AGGRESSIVE and wait_t > 9.0
+		if sees == -2 and mind == Mind.AGGRESSIVE and wait_t > 9.0:
+			tell("snow_go", 2, 9.0)
+			return true
+		if light.finished and wait_t > 12.0:      # you two have driven on: they help themselves
+			tell("alone", 2, 9.0)
+			return true
+		return false
 
 	func _drive_spur(dt: float) -> void:
 		if gone:
