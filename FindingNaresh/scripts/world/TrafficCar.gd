@@ -1728,6 +1728,8 @@ func _back_pose_free(back: float, side: float) -> bool:
 	var p := (fr[0] as Vector3) + l * (lane_offset + _dodge + side)
 	var h := (f - l * (side / back)).normalized()
 	for n in _hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), Vector3(half_width * 2.0 + 0.3, 1.0, body_half * 2.0), true):
+		if n is Camper and (n.global_position - _pos).dot(_heading) > body_half and not Plant.on("nails_lean"):
+			continue                 # the van against its nose: it backs away from that
 		if n is PlayerRig:           # only somebody behind it counts, not whoever stands at its side
 			var d := n.global_position - _pos
 			if d.dot(_heading) > -body_half + 0.2 or absf(d.dot(_heading.cross(Vector3.UP))) > half_width + 0.25:
@@ -3091,6 +3093,7 @@ func _set_wreck(w: Wreck) -> void:
 		_back_m = randf_range(10.0, 17.0) if not Spite.flees(self) else 1.2      # s it stands there first
 
 
+var _at_van_t := 0.0             ## s it has stood off its lane with its nose at the standing van
 var _shut_t := 0.0               ## s something has stood in its way back into the lane
 
 func _drive_wreck(delta: float) -> void:
