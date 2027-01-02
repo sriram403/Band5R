@@ -28,6 +28,7 @@ const TRIES := [
 	["wheel", "The wheel", "wheel", "P2 stands at the shed with the good wheel on top of a hill, P1 at the van with the flat at its foot. Fetch it, roll it, change it.\n\nA small map.", "_flat_below"],
 	["echo", "Echo", "", "Whistle from the lookout, the far side answers twice.\n\nOn the mountain: it is the mountain that answers.", "", Mountain.LOOKOUT + ECHO_FROM, Mountain.LOOKOUT + ECHO_LOOK],
 	["tow", "Tub on a rope", "toy_tow", "One drives the van, the other rides the bathtub behind it on a rope.\n\nA small map."],
+	["ballrope", "Snowball on a rope", "toy_ballrope", "Tie the snowball behind the van and drive: it rolls and grows. Pull the red ring in the cab and it rolls on, into the snowmen.\n\nA small map."],
 	["shadow", "Shadow animals", "toy_shadow", "Stand in the headlights and throw a giant shadow on the rock.\n\nA small map."],
 	["ladder", "Old ladder", "toy_ladder", "Carry it between you, lean it on a tree or a roof, climb.\n\nA small map."],
 ]
