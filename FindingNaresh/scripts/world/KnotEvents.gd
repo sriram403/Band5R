@@ -384,8 +384,7 @@ func _close(key: String) -> bool:
 func _stretch(van: Camper, story: Story) -> void:
 	if standing.any(func(j: KnotPuzzle) -> bool: return j.turning.key in STRETCH):
 		return
-	var first := _must(SECOND, story) or _must(GATE, story)      # the way to the windmill: as soon as P1 is on his way to P2
-	if not first and story.opening_mode:
+	if story.opening_mode and not Plant.on("jam_early"):      # none of them before the two have met
 		return
 	var last := _last(story)
 	var state := _is()
