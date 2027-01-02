@@ -1,7 +1,7 @@
 # Final polish, part 2, puzzle 1: the windmill (first on the road; the file name has the old number)
 
 ## Fresh proposal, 2027-01-02, after design/FUN.md. **Picked 2027-01-02: A, 1 A (may cross the road), 2 A (wake up beside it)**
-Not started: the traffic is finished first (the user). First in a test place of its own, only the puzzle and what belongs to it, no world round it (the user). Brief: design/ROUND_TRAFFIC_2027-01-02.md, "walk".
+The traffic has the right of way on the PC. First in a test place of its own, only the puzzle and what belongs to it, no world round it (the user). Brief: design/ROUND_TRAFFIC_2027-01-02.md, "walk".
 Everything here is Claude's suggestion. Replaces the December proposal below, which stays for its list of small faults.
 
 **What is wrong today against FUN.md:** one holds a button for 45 s and only watches, the other does the same butt four times.

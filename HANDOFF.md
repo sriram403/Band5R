@@ -9,5 +9,5 @@
   Five helpers started 15:22, each in its own copy, hand in by 16:10: m-ball `r3-light`, m-lift `r3-bend`, m-tub `r3-toll`, t-red `r3-queue`, m-wheel `r3-rhythm`.
   Then: join here, each part's own check on the joined game, a second reader, `t.py old`, ledger, into join13 only when the user is not playing, the play link.
   m-wheel's old uncommitted test edit is kept in `FindingNaresh/patches/`, beside the copies.
-- Only when the traffic is finished (the user): the windmill, picked A "take it for a walk", first in a test place of its own with nothing but the puzzle. Plan: top of notes/polish/03_puzzle_02_windmill.md; brief: "walk" in the round file. Not started. Still open: frame rate with the denser wood (quiet PC, ask the user first).
+- Beside the traffic, without running games until the traffic is done (PC full; the user: "if we can cramp this as well, then good to go"), copy m-seat `r3-walk`: the windmill, picked A "take it for a walk", first in a test place of its own with nothing but the puzzle. Plan: top of notes/polish/03_puzzle_02_windmill.md; brief: "walk" in the round file. Still open: frame rate with the denser wood (quiet PC, ask the user first).
 - Only the newest state stands here, replaced each time. Before: notes/archive/HANDOFF_until_2026-12-31.md.

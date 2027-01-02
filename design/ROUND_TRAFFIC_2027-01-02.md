@@ -30,8 +30,10 @@ Two lanes with a barrier each, a booth with nobody in it but a kettle still stea
 ## queue (copy t-red, branch r3-queue): world/NailStop.gd
 The user's own play today (join13/appdata/FindingNaresh/logs/godot2027-01-02T14.41.13.log, lines 150 to 530): after the flat the van stood in the road, and 12 cars stood from 43 m back to -48 m for the whole rest of that game, over ten minutes, FastCar4 waiting for the van all the time. Our test r2_nails was green with 8 of 8. Find which place and angle of the van gives this (the log has no van position: first make the line print the van's place along the road, distance from the middle, heading, and why each way past is refused), make the test red in that place, then fix it: also with P1 far away on the mountain, with the van left by a real drive into the nails and not placed by code, across the lane, at every 10 m from 20 to 70, both sides. If the road is truly shut, people get out, turn round or push within a minute: never for ever. Write nothing else new.
 
-## NOT STARTED: walk (the windmill). Only after the traffic is finished (the user, 2027-01-02: "let's finish the traffic thing first")
-To wire then: toys/WalkingWindmill.gd, map "toy_walk", test r3_walk, like the three above.
+## walk (the windmill; copy m-seat, branch r3-walk): toys/WalkingWindmill.gd
+The traffic comes first; the user, 2027-01-02: "if we can cramp this as well, then good to go on my end". Measured 15:42: processor 100 %, 4.9 GB memory free.
+So: writing and a small sum script only, NO game start (t.py neither) until the main thread says the PC is free. No clock to beat.
+The helper wires it like the three above: map "toy_walk", Try entry "Walk the windmill", test r3_walk.
 The user, 2027-01-02: "A, we'll do that in gym env to see whether it works without world in the way of building and optimizing, let's focus only on the puzzle we are handling at a time, no distraction, everything related to the puzzle can be there", and: it may cross the road and stop the cars; when it falls on somebody they wake up beside it, their shape pressed into the snow.
 What it is: notes/polish/03_puzzle_02_windmill.md, top, A. Flat snow meadow, the windmill off its stones, its four stones, lever, cable and switch house with one lamp, a fence to trample, one piece of road with a few cars, the van. Nothing else: no shop, no story, no other puzzle.
 Order, each step working before the next:
