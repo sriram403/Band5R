@@ -756,6 +756,8 @@ func _carry(k: int, to: Transform3D, dt: float) -> void:
 				at = stood
 			_feet[p] = at
 			p.global_position = to * at
+			if p.held is Snowball:           # thrown over the side it does not burst on the basket's own boards
+				p.held.add_collision_exception_with(b)
 			# the head goes a little with the floor
 			var lean := b.global_basis.x * b.rotation.x + b.global_basis.z * b.rotation.z
 			p.cam_roll = lerpf(p.cam_roll, lean.dot(Basis(Vector3.UP, p.yaw).z) * 0.5, 0.5)
@@ -779,6 +781,7 @@ func _goods(b: Node3D, by: Transform3D, to: Transform3D, dt: float) -> void:
 				var from: Vector3 = b.global_transform * (_loads[it][1] as Vector3)
 				_loads.erase(it)
 				_still.erase(it)
+				_wade(it, false)
 				_come_down(b, from)
 			else:
 				it.global_transform = to * (b.global_transform.affine_inverse() * it.global_transform).orthonormalized()
@@ -791,7 +794,15 @@ func _goods(b: Node3D, by: Transform3D, to: Transform3D, dt: float) -> void:
 			_still.erase(it)
 			continue
 		if it is Snowball and it._thrown:
+			var who = it._thrower
+			if who is PlayerRig and riders.get(who) == b and not it.has_meta("aimed"):
+				it.set_meta("aimed", true)
+				b.collision_layer = 0        # aimed past the boards, at what is behind them
+				it.linear_velocity = it._aim(who, -who.head.global_basis.z, it.throw_speed())
+				b.collision_layer = 8
 			continue
+		if it is Snowball:
+			it.remove_collision_exception_with(b)
 		it.global_transform = by * it.global_transform
 		_still[it] = float(_still.get(it, 0.0)) + dt
 		# a snowball sticks where it touches down; anything else gets a moment to settle
@@ -799,6 +810,21 @@ func _goods(b: Node3D, by: Transform3D, to: Transform3D, dt: float) -> void:
 		if (_still[it] > 0.35 and (down or _still[it] > 1.5)) or (it is Snowball and down and _still[it] > 0.05 and not Plant.on("ball_rolls_off")):
 			it.freeze = true
 			_loads[it] = [b, b.global_transform.affine_inverse() * it.global_position]
+			_wade(it, true)
+
+
+## A heap of snowballs is no wall: people walk through it to get in and out.
+func _wade(it: Carryable, through: bool) -> void:
+	if not it is Snowball:
+		return
+	for p: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if through:
+			it.add_collision_exception_with(p)
+			p.add_collision_exception_with(it)
+		else:
+			p.remove_collision_exception_with(it)
+			if not p in it.holders and it._thrower != p:
+				it.remove_collision_exception_with(p)
 
 
 ## Something was taken out of a heap: what lay on it comes down.
