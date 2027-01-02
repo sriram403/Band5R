@@ -57,6 +57,15 @@ var _asked := 0.0                 ## s it has waited for it
 var _sign := 0                    ## a player waves it past (1) or holds it back (-1)
 var _sign_t := 0.0
 var _waits := WAITS
+var _out := 9.0                   ## the end of what it goes round: from here back into its lane
+var _clear := true                ## there is a way past the nails and the van
+var _seen_van := Vector3.INF      ## where the van stood when the line was made
+var _try_t := 0.0
+var _trail: Array[Vector2] = []   ## the line it has driven: backwards it goes the same way
+var _backs := false               ## it backs off, to try again or to let the others out
+var _back_to := 0.0
+const MOVE_VAN := "Your van's in the way, can you move it?"
+static var _asked_ms := -99999
 
 
 # --- who does what -----------------------------------------------------------------
@@ -174,7 +183,7 @@ static func _round_at(c: TrafficCar, s: float) -> void:
 # --- the drive ---------------------------------------------------------------------
 
 func _coming(s: float) -> void:
-	if wheel or s < LEAVES + _bounds().x + 9.0:
+	if wheel or car._backing or s < LEAVES + _bounds().x + 9.0:
 		return
 	if car._over == 1:                   # only thinking of overtaking: not here
 		car._over = 0
@@ -195,34 +204,241 @@ func _coming(s: float) -> void:
 func _line(s: float, lat: float) -> void:
 	var b := _bounds()
 	_waits = b.x - 21.0
+	_out = b.y
+	var g := _van_gate(3.6)
+	_clear = true
+	_seen_van = _van_key()
+	if not g.is_empty() and not Plant.on("nails_one_verge"):
+		var from := Vector2(s, lat) if _goes or s > _waits else Vector2(_waits, car.lane_offset)
+		var way_past := _way_past(from, g)
+		if way_past.is_empty():
+			way_past = _way_past(from, _van_gate(1.0))
+		_clear = not way_past.is_empty()
+		if _clear:
+			_pts = way_past
+			if from.x > s:
+				_pts.push_front(Vector2(s, lat))
+			_out = _pts[_pts.size() - 2].x
+			slot = _pts[_pts.size() - 1].x
+			return
+		if _goes:
+			return                   # it keeps its line, and backs off along it
 	slot = b.y + 18.0
 	_pts = [Vector2(s, lat), Vector2(maxf(s + 2.0, _waits), car.lane_offset), Vector2(maxf(s + 8.0, b.x), _side), Vector2(b.y, _side), Vector2(slot, car.lane_offset)]
 
 
-## From where to where the road is shut, along its way: the wreck, and the van if it stands near it. Both sides count
-## with the same stretch: who waits, waits clear of where the others come back into their lane.
-func _bounds() -> Vector2:
-	var b := Vector2(-9.0, 9.0)
+## The van as it stands: metres along the way, metres left, and half of what it takes up along and across the road.
+func _van_box() -> Array:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van.linear_velocity.length() > 1.0:
-		return b
-	var w := Roadworks.where(car.route, van.global_position)
+		return []
+	var n := -van.global_basis.z
+	n.y = 0.0
+	n = n.normalized()
+	var w := Roadworks.where(car.route, van.global_position + n * TrafficCar.VAN_MID)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
-	if absf(w.y) > 6.0 or absf(m) > 45.0:
-		return b
-	return Vector2(minf(b.x, m - 7.0 - car.body_half), maxf(b.y, m + 7.0 + car.body_half))
+	if absf(m) > 70.0:
+		return []
+	var f := car.route.forward(clampi(Roadworks.AT + int(w.x / Route.SAMPLE_SPACING), 0, car.route.point_count() - 2))
+	f.y = 0.0
+	var c := absf(f.normalized().dot(n))
+	var q := sqrt(maxf(0.0, 1.0 - c * c))
+	return [m, -w.y * float(way), TrafficCar.VAN_HALF * c + q, TrafficCar.VAN_HALF * q + c]
 
 
-## The van has come to stand there, or has left: the way round is another one.
+func _van_key() -> Vector3:
+	var v := _van_box()
+	return Vector3.INF if v.is_empty() else Vector3(snappedf(v[0], 0.5), snappedf(v[1], 0.25), snappedf(v[3], 0.25))
+
+
+## [from, to, least left, most left]: where the middle of this car may not be, if the van stands on the road or on the
+## verge they go round by; `room`: m kept before and behind it. Empty: it is in nobody's way.
+func _van_gate(room: float) -> Array:
+	var v := _van_box()
+	if v.is_empty():
+		return []
+	var lat: float = v[1]
+	var wide: float = v[3]
+	var on_road := absf(lat) - wide < 3.9
+	var on_verge := absf(lat - _side) - wide < 1.6 and absf(float(v[0])) < 34.0
+	if not on_road and not on_verge:
+		return []
+	var long: float = float(v[2]) + car.body_half + room
+	var side: float = wide + car.half_width + 0.45
+	return [float(v[0]) - long, float(v[0]) + long, lat - side, lat + side]
+
+
+## The line from `from` past the nails and past the van `g`, each on whatever side there is room: the least swerving one
+## that nothing stands on. Empty: there is none.
+func _way_past(from: Vector2, g: Array) -> Array[Vector2]:
+	var at_nails: Array[float] = [_side, _side * 1.25]
+	if from.x > -9.0:
+		at_nails = [from.y]
+	var at_van: Array[float] = [car.lane_offset, 0.0, -car.lane_offset, 5.0, -5.0, _side, -_side, _side * 1.25, -_side * 1.25]
+	if from.x > float(g[0]):
+		at_van = [from.y]
+	elif not from.y in at_van:
+		at_van.append(from.y)
+	at_van = at_van.filter(func(l: float) -> bool: return l <= float(g[2]) or l >= float(g[3]))
+	var nails_first := float(g[0]) + float(g[1]) > 0.0
+	var both := float(g[0]) < 9.0 and float(g[1]) > -9.0 and from.x < 9.0
+	var found := []
+	for v: float in at_van:
+		for n: float in ([v] if both else at_nails):
+			if both and not at_nails.any(func(l: float) -> bool: return absf(l - n) < 0.1):
+				continue
+			var pts: Array[Vector2] = [from]
+			var ok := true
+			if both:
+				ok = _reach(pts, minf(-9.0, g[0]), maxf(9.0, g[1]), v)
+			else:
+				for k in ([0, 1] if nails_first else [1, 0]):
+					ok = ok and (_reach(pts, -9.0, 9.0, n) if k == 0 else _reach(pts, g[0], g[1], v))
+			if not ok:
+				continue
+			var last: Vector2 = pts[pts.size() - 1]
+			pts.append(Vector2(last.x + maxf(18.0, 1.8 * absf(last.y - car.lane_offset)), car.lane_offset))
+			var cost := 0.8 if absf(v) > 4.0 else 0.4 if v * car.lane_offset < 0.0 else 0.0
+			for i in range(1, pts.size()):
+				cost += absf(pts[i].y - pts[i - 1].y)
+			found.append([cost, pts])
+	found.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+	for f: Array in found:
+		if _nothing_on(f[1]):
+			return f[1]
+	return []
+
+
+## On from the last point to `lat`, which it keeps from `a` to `b`. False: too short for wheels to get over there.
+func _reach(pts: Array[Vector2], a: float, b: float, lat: float) -> bool:
+	var p: Vector2 = pts[pts.size() - 1]
+	if b <= p.x:
+		return true                  # behind it already
+	var need := 1.8 * absf(lat - p.y)
+	if a - p.x < need and need > 0.1:
+		return false
+	if a > p.x:
+		pts.append(Vector2(a - minf(a - p.x, maxf(need, 12.0)), p.y))
+		pts.append(Vector2(a, lat))
+	pts.append(Vector2(b, lat))
+	return true
+
+
+## Trees, fences, the wreck, a ditch? Beside the nails themselves the verge is known to be good.
+func _nothing_on(pts: Array[Vector2]) -> bool:
+	var size := Vector3(car.half_width * 2.0 + 0.3, 1.0, car.body_half * 2.0)
+	var x := pts[0].x + 1.0
+	while x < pts[pts.size() - 1].x:
+		var lat := _lat_on(pts, x)
+		if absf(x) > 12.0:
+			var fr := car._frame(at() + x * float(way) / Route.SAMPLE_SPACING)
+			var p := (fr[0] as Vector3) + (fr[2] as Vector3) * lat
+			if absf(lat) > Landscape.ROAD_HALF:
+				var y := Landscape.ground(p.x, p.z)
+				if absf(y - p.y) > 1.3:
+					return false
+				p.y = maxf(y, p.y)
+			var h := ((fr[1] as Vector3) + (fr[2] as Vector3) * (_lat_on(pts, x + 0.5) - lat) * 2.0).normalized()
+			for n in car._hits(Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 1.1), size, true):
+				var c := n as TrafficCar
+				if not (n is Camper or n is PlayerRig or c != null) or (c != null and c.nails != null and c.nails.aside()):
+					return false
+		x += 2.5
+	return true
+
+
+func _bounds() -> Vector2:
+	var b := Vector2(-9.0, 9.0)
+	var g := _van_gate(3.6)
+	return b if g.is_empty() else Vector2(minf(b.x, g[0]), maxf(b.y, g[1]))
+
+
 func _round_van(s: float) -> void:
-	if not _goes:
-		_line(s, car.lane_offset + car._dodge)
+	if not _goes and not _backs:
+		_try_t -= TrafficCar.LOOK_EVERY
+		var key := _van_key()
+		if key == Vector3.INF or key != _seen_van or s < _waits or _try_t <= 0.0:
+			if key == Vector3.INF or key != _seen_van or _try_t <= 0.0:
+				_try_t = 1.0
+				_line(s, car.lane_offset + car._dodge)
 		return
-	var out := _bounds().y
-	if out > _pts[3].x and s < _pts[3].x:
-		_pts[3].x = out
-		slot = out + 18.0
-		_pts[4].x = slot
+	var now := _van_key()
+	if now == Vector3.INF:
+		_clear = true                # it drives, or it is gone: the line is good again
+		_seen_van = now
+		return
+	_try_t -= TrafficCar.LOOK_EVERY
+	if now != _seen_van or (not _clear and _try_t <= 0.0):
+		_try_t = 0.5
+		_line(s, car.lane_offset + car._dodge)
+
+
+## Back along the way it came: no way on from here, one of its own before it wants back, or it waits where the others
+## have to come out.
+func _wants_off(s: float) -> void:
+	if Plant.on("nails_one_verge"):
+		return
+	if _backs:
+		if not _goes and s <= _back_to:
+			_backs = false
+		elif _goes and s <= _waits:
+			_goes = false
+			_backs = false
+		elif _goes and _clear and s <= _back_to:
+			_backs = false
+			_line(s, car.lane_offset + car._dodge)
+			_backs = not _clear
+		if not _backs:
+			_stood_t = 0.0
+		return
+	if car.speed > 0.1:
+		return
+	var van_stands := _seen_van != Vector3.INF
+	if _goes and (not _clear or (van_stands and _stood_t > 4.0 and _van_ahead(4.0))):
+		_backs = true
+		_back_to = s - 6.0
+	elif not _goes and van_stands and s > _waits + 3.0:
+		_backs = true
+		_back_to = _waits - 2.0
+	else:
+		for n in _mine():
+			var gap := along(n.car) - s - n.car.body_half - car.body_half
+			if n != self and n._backs and n.way == way and gap > -1.0 and gap < 7.0:
+				_backs = true
+				_back_to = s - 7.0
+
+
+func _back_off(delta: float) -> void:
+	if car._looked:
+		_stop = not car._back_pose_free(1.2, 0.0)
+	car.waiting = _stop
+	car.speed = move_toward(car.speed, 0.0 if _stop else TrafficCar.BACK_SPEED, (6.0 if _stop else 1.8) * delta)
+	car.progress -= float(way) * car.speed * delta / Route.SAMPLE_SPACING
+	var s := along(car)
+	while _trail.size() > 1 and _trail[_trail.size() - 2].x >= s:
+		_trail.pop_back()
+	car._blink = 0
+	_place(_lat_on(_trail, s), (_lat_on(_trail, s + 0.25) - _lat_on(_trail, s - 0.25)) / 0.5)
+
+
+func _place(lat: float, slope: float) -> void:
+	car._slope = slope
+	car._dodge = lat - car.lane_offset
+	car._load_frame(car.progress)
+	car._wp = car._fp + car._fl * lat
+	car._wh = (car._ff + car._fl * slope).normalized()
+
+
+## The first of those who find no way asks for it.
+func _ask_for_room(s: float) -> void:
+	if _clear or car.speed > 0.3 or _gms() - _asked_ms < 12000 or not car._anyone_within(70.0):
+		return
+	for n in _mine():
+		if n != self and n.way == way and n.wheel and n.plan == Plan.ROUND and along(n.car) > s and not n._clear:
+			return
+	_asked_ms = _gms()
+	_spoke = _asked_ms
+	CarBubble.say(car, MOVE_VAN, 5.0)
 
 
 ## Its turn on the verge? One way at a time: up to BATCH of them, one behind the other, then the other side. (It was one
@@ -233,7 +449,8 @@ func _may_go(delta: float) -> bool:
 		return false
 	if _goes:
 		return true
-	if _van_on_line():
+	if not _clear or _van_on_line():
+		_asked = 0.0
 		return false
 	if not _room_beyond():
 		_asked = 0.0                 # the other side may go meanwhile
@@ -304,7 +521,7 @@ func _van_leaves() -> bool:
 ## On the verge, about to go back into the lane, and the van drives off right there: it goes first.
 func _van_beside(s: float) -> bool:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
-	if van == null or s < _pts[3].x - 6.0 or s > _pts[3].x + 4.0 or Plant.on("nails_leaves") or van.linear_velocity.dot(car.route.forward(int(car.progress))) * float(way) < 0.5:
+	if van == null or s < _out - 6.0 or s > _out + 4.0 or Plant.on("nails_leaves") or van.linear_velocity.dot(car.route.forward(int(car.progress))) * float(way) < 0.5:
 		return false
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
@@ -322,14 +539,15 @@ func _van_ahead(m: float) -> bool:
 
 
 ## The van stands on the very strip they go round by: they wait well before it, so that it can pull out. A truck drove up
-## to its nose and the two stood there (2026-12-30, opening_full).
+## to its nose and the two stood there (2026-12-30, opening_full). Once it stands, the line goes round it (`_way_past`).
 func _van_on_line() -> bool:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
-	if van == null or van.linear_velocity.length() > 6.0 or Plant.on("nails_nose"):
+	if van == null or van.linear_velocity.length() > 6.0 or Plant.on("nails_nose") \
+			or (van.linear_velocity.length() <= 1.0 and not Plant.on("nails_one_verge")):
 		return false
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
-	return m > along(car) and m < _pts[3].x + 12.0 and absf(-w.y * float(way) - _side) < 1.4 + car.half_width
+	return m > along(car) and m < _out + 12.0 and absf(-w.y * float(way) - _side) < 1.4 + car.half_width
 
 
 ## A player's hand: past the wreck now, before the other side, or stay there.
@@ -344,10 +562,14 @@ func _road_free() -> bool:
 
 
 func _lat(s: float) -> float:
-	for k in range(1, _pts.size()):
-		if s < _pts[k].x:
-			return lerpf(_pts[k - 1].y, _pts[k].y, smoothstep(_pts[k - 1].x, _pts[k].x, s))
-	return _pts[_pts.size() - 1].y
+	return _lat_on(_pts, s)
+
+
+static func _lat_on(pts: Array[Vector2], s: float) -> float:
+	for k in range(1, pts.size()):
+		if s < pts[k].x:
+			return lerpf(pts[k - 1].y, pts[k].y, smoothstep(pts[k - 1].x, pts[k].x, s))
+	return pts[pts.size() - 1].y
 
 
 ## On the grass beside the road: the others drive past without minding it.
@@ -373,6 +595,13 @@ func _pull(delta: float) -> void:
 		_sign = 0
 	if car._looked:
 		_round_van(s)
+		_wants_off(s)
+		_ask_for_room(s)
+		car._wants_back = _backs       # an ordinary car behind it makes room
+	if _backs:
+		_back_off(delta)
+		return
+	if car._looked:
 		var van := car.get_tree().get_first_node_in_group("camper") as Camper
 		var comes := maxf(0.0, -van.linear_velocity.dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
 		var shut := car._blocked(4.0) or (comes > 0.5 and _van_ahead(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
@@ -385,11 +614,11 @@ func _pull(delta: float) -> void:
 				_honk_ms = _gms() + 20000
 				car.honk()
 				print("[nails] %s waits at %.0f m for %s" % [car.name, s, car._hits(car._probe_pose(5.0), Vector3(car._probe_width(), 1.1, 5.0), false)])
-		if not _told and s > -44.0 and car._anyone_within(70.0) and _gms() - _spoke > 5000:      # one at a time
+		if not _told and _clear and s > -44.0 and car._anyone_within(70.0) and _gms() - _spoke > 5000:      # one at a time
 			_told = true
 			_spoke = _gms()
 			CarBubble.say(car, LINES[car.mind], 5.0)
-	var best := 6.5 if s > _waits and s < _pts[3].x + 4.0 else 8.0
+	var best := 6.5 if s > _waits and s < _out + 4.0 else 8.0
 	car.waiting = _stop
 	if car._looked:
 		_file = _file_top(s)
@@ -400,11 +629,9 @@ func _pull(delta: float) -> void:
 	car._blink = (1 if _side < 0.0 else 2) if s < 0.0 else 0
 	var lat := _lat(s)
 	var slope := (_lat(s + 0.25) - _lat(s - 0.25)) / 0.5
-	car._slope = slope
-	car._dodge = lat - car.lane_offset
-	car._load_frame(car.progress)
-	car._wp = car._fp + car._fl * lat
-	car._wh = (car._ff + car._fl * slope).normalized()
+	_place(lat, slope)
+	if _trail.is_empty() or s > _trail[_trail.size() - 1].x + 0.5:
+		_trail.append(Vector2(s, lat))
 	if left < 0.12:
 		# in its lane again: an ordinary car
 		car._slope = 0.0
@@ -520,6 +747,7 @@ func end() -> void:
 			_door.queue_free()
 		if car.nails == self:
 			car.nails = null
+			car._wants_back = false
 	_door = null
 	flat = false
 	all.erase(self)
