@@ -33,6 +33,7 @@ const TRIES := [
 	["light", "Hand-worked light", "toy_light", "One works the red, yellow and green buttons, the other stands where the blind side can be seen.\n\nA small map with a road and cars."],
 	["bend", "Lorry in the bend", "toy_bend", "A timber lorry is stuck in a bend that is too tight for it. Get it round.\n\nA small map."],
 	["toll", "Toll booth gone mad", "toy_toll", "Pay in one lane and the other one opens. Get the van through.\n\nA small map with a road and cars."],
+	["walk", "Walk the windmill", "toy_walk", "One holds the lever: wind rocks the windmill. The other head-butts a leg while it hangs in the air, and it steps that way. Bring it back to its four stones, or near enough for its cable.\n\nA small map with a road and cars."],
 ]
 
 ## THE PLACES that may have to follow when the mountain changes: x, z in metres from the thing's own place (Mountain).
