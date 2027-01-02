@@ -315,7 +315,7 @@ func _station(top: bool, face: Basis) -> void:
 	n.add_child(lever)
 	_arms.append(lever)
 	n.add_child(_pull(Vector3(0.5, 1.1, 0.5), Vector3(0, 1.0, 0.75), "LeverZone", func(p): pull_lever(p), func() -> String:
-		return "Pull the lever: go" if going == 0 else "Pull the lever: stop"))
+		return "Pull the lever: go" if _rests() else "Pull the lever: stop"))
 	n.add_child(_drift(Vector3(-out * 3.4, 0, 2.7)))
 	if top:
 		_hut(n, deep, x, out)
@@ -441,7 +441,7 @@ func _basket(k: int, face: Basis) -> void:
 	s.add_child(Build.box(Vector3(0.025, 1.0, 0.025), _pale, Vector3(0.5, 1.75 - HANG, -0.2), Vector3.ZERO, "Cord"))
 	s.add_child(Build.box(Vector3(0.16, 0.05, 0.05), _pale, Vector3(0.5, 1.25 - HANG, -0.2), Vector3.ZERO, "Handle"))
 	b.add_child(_pull(Vector3(0.34, 0.9, 0.34), Vector3(0.5, 1.5, -0.2), "CordZone", func(p): pull_cord(p), func() -> String:
-		return "Pull the cord: go" if going == 0 else "Pull the cord: stop"))
+		return "Pull the cord: go" if _rests() else "Pull the cord: stop"))
 	# two arms over the outer rail: the bathtub hangs there, lengthwise
 	var o := _outer(k)
 	for e: float in [-0.95, 0.95]:
@@ -611,14 +611,19 @@ func pull_lever(p = null) -> void:
 		var tw := create_tween()
 		tw.tween_property(a, "rotation:x", -0.7, 0.12)
 		tw.tween_property(a, "rotation:x", 0.0, 0.5)
-	_go(_next(-_last_way) if going == 0 else 0, p)
+	_go(_next(-_last_way) if _rests() else 0, p)
 
 
 func pull_cord(p = null) -> void:
-	_go(_next(_last_way) if going == 0 else 0, p)
+	_go(_next(_last_way) if _rests() else 0, p)
 
 
 var _last_way := 1
+
+
+## Stopped, or waiting at an end: a pull sends it off at once.
+func _rests() -> bool:
+	return going == 0 or halt > 0.0
 
 
 func _next(way: int) -> int:
@@ -747,7 +752,7 @@ func _carry(k: int, to: Transform3D, dt: float) -> void:
 			# standing still, the feet stay where they are on the floor, however it tilts
 			var at := b.global_transform.affine_inverse() * p.global_position
 			var stood: Vector3 = _feet.get(p, Vector3.INF)
-			if stood.distance_to(at) < 0.05 and p._plan_vel.length() < 0.05 and p.velocity.y < 0.5 and not Plant.on("feet_slip"):
+			if stood.distance_to(at) < 0.6 and p._plan_vel.length() < 0.05 and p._shove.length() < 0.05 and p.knocked_t <= 0.0 and p.velocity.y < 0.5 and not Plant.on("feet_slip"):
 				at = stood
 			_feet[p] = at
 			p.global_position = to * at
