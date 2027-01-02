@@ -1,6 +1,7 @@
 {
  "map": {
   "m1_toy_tow": "toy_tow",
+  "r2_ball": "world",
   "m1_toy_shadow": "toy_shadow",
   "m1_toy_ladder": "toy_ladder",
   "m1_bubbles": "traffic_yard",
@@ -60,6 +61,7 @@
  },
  "old": [
   "m1_toy_tow",
+  "r2_ball",
   "m1_toy_shadow",
   "m1_toy_ladder",
   "m1_bubbles",

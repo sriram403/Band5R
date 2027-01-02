@@ -14,6 +14,7 @@ const TELLS := 28.0
 
 static var now: SnowballBrow
 
+var bare := false                     ## without its lumps and drift: only what balls do (toys/BallRope)
 var heaps: Array[Node3D] = []
 var bursts := {"van": 0, "car": 0, "tree": 0, "wall": 0, "rest": 0}      ## (tests)
 var _tracks: SnowTracks
@@ -44,6 +45,9 @@ func _ready() -> void:
 	add_child(_tracks)
 	_tracks.global_transform = Transform3D.IDENTITY
 	_tracks.custom_aabb = AABB(Vector3(-700, -40, 1250), Vector3(860, 260, 680))
+	if bare:
+		_tracks.custom_aabb = AABB(Vector3(-400, -40, -400), Vector3(800, 120, 800))
+		return
 	var snow := ToonMat.make(Color(0.90, 0.92, 0.95), 0.0)
 	var d := Node3D.new()
 	d.name = "Drift"
@@ -102,6 +106,42 @@ static func snow_at(at: Vector3) -> bool:
 
 func track(b: GiantSnowball, at: Vector3, n: Vector3) -> void:
 	_tracks.mark(b.get_instance_id(), at, n, b.r * 1.1)
+
+
+## The cracks in the crust round a lump that is being rocked; they stay as its empty bed.
+func bed(b: GiantSnowball) -> Node3D:
+	var at := b.global_position
+	var g := _ground(at)
+	var n := Vector3(Landscape.ground(at.x - 0.5, at.z) - Landscape.ground(at.x + 0.5, at.z), 1.0,
+		Landscape.ground(at.x, at.z - 0.5) - Landscape.ground(at.x, at.z + 0.5)).normalized()
+	var h := Node3D.new()
+	h.name = "Bed"
+	add_child(h)
+	h.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, n)), g + n * 0.015)
+	var grey := ToonMat.make(Color(0.50, 0.53, 0.60), 0.0)
+	h.add_child(Build.cyl(b.r * 0.62, 0.02, ToonMat.make(Color(0.62, 0.65, 0.71), 0.0), Vector3.ZERO, Vector3.ZERO, 11))
+	for k in 9:
+		var a := TAU * k / 9.0 + randf_range(-0.25, 0.25)
+		var from := b.r * 0.55
+		for s in 2:                     # each crack has a knee
+			var long := b.r * randf_range(0.55, 0.95)
+			var out := Vector3(cos(a), 0, sin(a))
+			var mid := out * (from + long * 0.5)
+			h.add_child(Build.box(Vector3(long, 0.008, 0.024 - 0.012 * s), grey, mid, Vector3(0, -rad_to_deg(a), 0), "Crack"))
+			from += long * 0.95
+			a += randf_range(-0.12, 0.12)
+	Build.join(h)
+	return h
+
+
+## They get up again, and both have something to say about it.
+func bowled_over(p: PlayerRig) -> void:
+	get_tree().create_timer(2.2, false).timeout.connect(func() -> void:
+		if is_instance_valid(p) and p.bench == null:
+			p.think(["Snow. Everywhere.", "It didn't even slow down!", "I've got snow in my ears.", "Okay. Ow."].pick_random(), 2.5))
+	for q: PlayerRig in get_tree().get_nodes_in_group("player"):
+		if q != p and q.knocked_t <= 0.0 and q.global_position.distance_to(p.global_position) < 40.0:
+			q.think(["Strike!", "Ooh. Right over.", "Down they go!"].pick_random(), 2.0)
 
 
 # --- where it bursts ------------------------------------------------------------------

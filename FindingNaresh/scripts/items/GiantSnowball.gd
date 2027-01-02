@@ -4,7 +4,7 @@ extends AnimatableBody3D
 ## The world's longest snowball (design/FUN.md, 3): pushed off the brow it rolls down by the slope's own pull, grows with
 ## the way it has gone over snow, hops over the road and bursts on whatever is hard: the van, a car, a tree, a wall; or it
 ## stands still and slumps. Who stands in its way rides along inside and comes out where it bursts.
-## Hands: E takes hold, walking pushes, X lets go; it is let go by itself when it runs away. What it does to those it hits
+## Hands: E takes hold and shoves (held, it goes on shoving), walking pushes too, X lets go; it is let go by itself when it runs away. What it does to those it hits
 ## is in world/SnowballBrow.gd (one in the world, it keeps the heaps and the tracks as well).
 ## It rolls on the ground by its own sums (no RigidBody): it never falls through and ten of them cost next to nothing.
 
@@ -15,9 +15,12 @@ const GROWS := 0.0046                ## m radius a metre rolled ...
 const GROWS_SMALL := 0.05            ## ... and while still as small as a football
 const TOP := 17.0                    ## m/s
 const AIR := 0.0036
-const LOOSE_S := 2.6                 ## s one person shoves until a frozen lump gives; two are quicker
-const PUSH := 1.5                    ## m/s one person walks it
-const SWALLOWS := 0.55               ## m radius from which it takes people along; smaller, it knocks them over
+const LOOSE_S := 0.8                 ## s one person shoves until a frozen lump gives; two are quicker
+const PUSH := 2.2                    ## m/s one person walks it
+const POPS := 1.6                    ## m/s it comes out of its bed with
+const TAP_S := 0.3                   ## s of shoving in one press of E
+const TOUCH := 0.5                   ## m from its skin to somebody's middle: more than the 0.36 at which the bodies stop each other
+const SWALLOWS := 0.85               ## m radius from which a fast one takes people along (as tall as they are); else it bowls them over
 const GROUND := 1                    ## layer: land, slabs, walls, trees, cars
 
 var r := LUMP
@@ -34,6 +37,14 @@ var inside: Array[PlayerRig] = []
 var hands: Array[PlayerRig] = []
 var last_by: PlayerRig = null        ## who pushed it last
 var on_snow := true
+var grows := 1.0                     ## times as fast as on the mountain (toys/BallRope)
+var bowled := 0                      ## people it knocked over (tests)
+var _heave := {}                     ## PlayerRig -> s its last press of E still shoves
+var _sway := 0.0                     ## m it is rocked out of its bed, along _sway_to
+var _sway_v := 0.0
+var _sway_to := Vector3.BACK
+var _bed: Node3D                     ## the cracks round it
+var _taken_at := 0
 var _look: Node3D
 var _shape: SphereShape3D
 var _probe := SphereShape3D.new()
@@ -46,7 +57,6 @@ var _spare := {}                     ## who it has just touched: PlayerRig -> s
 var _ride_t := 0.0
 var _creak := 0.0
 var _axis := Vector3.RIGHT
-var _rock := 0.0
 
 
 static var _mesh: ArrayMesh
@@ -75,6 +85,11 @@ func _init() -> void:
 	set_meta("prompt_fn", func(p: PlayerRig) -> String:
 		return "" if p in hands or vel.length() > 3.0 else ("Help push" if not hands.is_empty() else "Push it"))
 	set_meta("callback", take)
+	# something in the hands: the shoulder does it
+	set_meta("held_prompt_fn", func(_p: PlayerRig, _it: Node) -> String: return "Shove it" if stuck > 0.0 or vel.length() < 1.0 else "")
+	set_meta("held_action", func(p: PlayerRig, _it: Node, _dt: float, first: bool) -> void:
+		if first:
+			shove(p))
 
 
 ## A lumpy unit ball with grey patches and bits of grass in it: one sees it turn. Made once.
@@ -139,7 +154,42 @@ func take(p: PlayerRig) -> void:
 	p.towing = self
 	add_collision_exception_with(p)
 	p.add_collision_exception_with(self)
-	Sfx.play3d("hit_soft", global_position, -10.0, 0.1, 1.2)
+	_taken_at = Engine.get_physics_frames()
+	if not Plant.on("ball_deaf"):
+		shove(p)
+
+
+## One press of E: a shove one sees and hears, whatever state it is in.
+func shove(p: PlayerRig) -> void:
+	_heave[p] = TAP_S
+	still_t = 0.0
+	Sfx.play3d("hit_soft", global_position, -6.0, 0.1, 1.1)
+
+
+func _rocked(to: Vector3) -> void:
+	_sway_to = to
+	_sway_v = 2.0
+	_creak = 0.24
+	Sfx.play3d("creak", global_position, -8.0, 0.2, 1.5)
+	Sfx.play3d("crack", global_position, -14.0, 0.2, 1.4)
+	# snow trickles off it, down the hill
+	SnowballBrow.puff(global_position + to * r * 0.8 + Vector3.UP * r * 0.2, 0.25)
+	if _bed == null and SnowballBrow.now != null:
+		_bed = SnowballBrow.now.bed(self)
+
+
+## Back into its bed like something heavy on a soft rim; the seen ball only.
+func _settle(delta: float) -> void:
+	if _sway == 0.0 and _sway_v == 0.0:
+		return
+	var was := _sway
+	_sway_v += (-300.0 * _sway - 9.0 * _sway_v) * delta
+	_sway += _sway_v * delta
+	if absf(_sway) < 0.001 and absf(_sway_v) < 0.05:
+		_sway = 0.0
+		_sway_v = 0.0
+	_look.position = _sway_to * _sway
+	_look.rotate(Vector3.UP.cross(_sway_to).normalized(), (_sway - was) / r)
 
 
 func let_go(p: PlayerRig) -> void:
@@ -148,7 +198,8 @@ func let_go(p: PlayerRig) -> void:
 		p.towing = null
 	remove_collision_exception_with(p)
 	p.remove_collision_exception_with(self)
-	_spare[p] = 1.2
+	_heave.erase(p)
+	_spare[p] = 0.3
 
 
 func tow_speed(p: PlayerRig, v: float) -> float:
@@ -156,15 +207,17 @@ func tow_speed(p: PlayerRig, v: float) -> float:
 	# hands on it: never into it
 	if p.movement_input().y > 0.2 and Vector2(d.x, d.z).length() < maxf(0.45, r) + 0.45:
 		return 0.0 if stuck > 0.0 else minf(v, Vector2(vel.x, vel.z).length() * 0.9)
-	return minf(v, 0.5 if stuck > 0.0 else maxf(PUSH * (1.0 + 0.4 * (hands.size() - 1)), vel.length() + 0.4))
+	return minf(v, 1.0 if stuck > 0.0 else maxf(PUSH * (1.0 + 0.4 * (hands.size() - 1)), vel.length() + 0.4))
 
 
 func tow_controls(p: PlayerRig) -> void:
-	var text := "[%s]  Push     [%s]  Let go" % [p.dev.glyph("fwd"), p.dev.glyph("drop")]
+	var text := "[%s] / [%s]  Push     [%s]  Let go" % [p.dev.glyph("interact"), p.dev.glyph("fwd"), p.dev.glyph("drop")]
 	if text != p.prompt_text:
 		p.prompt_text = text
 		p.prompt_changed.emit(text)
 	p.current_target = null
+	if p.dev.just_pressed("interact") and Engine.get_physics_frames() > _taken_at + 2 and not Plant.on("ball_deaf"):
+		shove(p)
 	var d := p.global_position - global_position
 	d.y = 0.0
 	if p.knocked_t > 0.0 or p.seat != null or p.bench != null or p.dev.just_pressed("drop"):
@@ -179,32 +232,44 @@ func tow_controls(p: PlayerRig) -> void:
 ## What the hands on it do this tick: m/s2 along the ground.
 func _pushed(delta: float) -> Vector3:
 	var sum := Vector3.ZERO
-	for p: PlayerRig in hands:
-		var mv := p.movement_input()
-		if mv.y < 0.2:
-			continue
-		var f := Basis(Vector3.UP, p.yaw) * Vector3.FORWARD
+	for p: PlayerRig in _heave.keys():
+		_heave[p] -= delta
+		if _heave[p] <= 0.0 or not is_instance_valid(p):
+			_heave.erase(p)
+	var deaf := Plant.on("ball_deaf")
+	var all: Array = hands.duplicate()
+	for p: PlayerRig in _heave:
+		if p not in all:
+			all.append(p)
+	for p: PlayerRig in all:
 		var to := global_position - p.global_position
 		to.y = 0.0
-		if to.normalized().dot(f) < 0.2:
+		to = to.normalized()
+		if not deaf and (_heave.has(p) or (p in hands and p.dev.held("interact"))):
+			last_by = p
+			sum += to
+			continue
+		var mv := p.movement_input()
+		var f := Basis(Vector3.UP, p.yaw) * Vector3.FORWARD
+		if mv.y < 0.2 or to.dot(f) < 0.2:
 			continue
 		last_by = p
 		sum += f * mv.y
 	if sum == Vector3.ZERO:
-		stuck = minf(1.0, stuck + delta * 0.3) if stuck > 0.0 else 0.0
+		stuck = minf(1.0, stuck + delta * 0.08) if stuck > 0.0 else 0.0
 		return sum
 	if stuck > 0.0:
 		stuck -= delta * sum.length() / LOOSE_S
-		_rock += delta * 9.0
 		_creak -= delta
 		if _creak <= 0.0:
-			_creak = 0.55
-			Sfx.play3d("creak", global_position, -12.0, 0.2, 1.5)
-		_look.position = sum.normalized() * sin(_rock) * 0.05 * (1.2 - stuck)
+			_rocked(sum.normalized())
+		if _bed != null:
+			_bed.scale = Vector3.ONE * lerpf(1.0, 0.45, clampf(stuck, 0.0, 1.0))
 		if stuck <= 0.0:
 			stuck = 0.0
-			_look.position = Vector3.ZERO
+			vel = sum.normalized() * POPS
 			Sfx.play3d("hit_soft", global_position, 0.0, 0.1, 0.7)
+			Sfx.play3d("crack", global_position, -4.0, 0.1, 0.9)
 			SnowballBrow.puff(global_position - Vector3.UP * r * 0.7, 0.7)
 		return Vector3.ZERO
 	# a walk's speed, and less with a big one unless there are two
@@ -238,6 +303,10 @@ func _roll(delta: float) -> void:
 		_spare[p] -= delta
 		if _spare[p] <= 0.0:
 			_spare.erase(p)
+			if p not in hands:
+				remove_collision_exception_with(p)
+				p.remove_collision_exception_with(self)
+	_settle(delta)
 	var push := _pushed(delta)
 	if stuck > 0.0 or (push == Vector3.ZERO and vel == Vector3.ZERO and still_t > 1.0):
 		still_t += delta
@@ -291,7 +360,7 @@ func _roll(delta: float) -> void:
 	free_m += step if hands.is_empty() else 0.0
 	on_snow = air_t <= 0.0 and Landscape.road_distance(to.x, to.z) > Landscape.ROAD_HALF + 0.5
 	if on_snow and r < MOST:
-		r = minf(MOST, r + step * lerpf(GROWS_SMALL, GROWS, clampf((r - 0.08) / 0.2, 0.0, 1.0)))
+		r = minf(MOST, r + step * lerpf(GROWS_SMALL, GROWS, clampf((r - 0.08) / 0.2, 0.0, 1.0)) * grows)
 		_resize()
 	if step > 0.0005:
 		_axis = Vector3(v.z, 0, -v.x).normalized()
@@ -301,10 +370,10 @@ func _roll(delta: float) -> void:
 	if brow != null:
 		brow.track(self, Vector3(to.x, low - r * 0.94, to.z) if on_snow else Vector3.INF, n)
 	_carry(delta)
+	_people()                            # before it bursts: who stands against the wall is hit as well
 	if not hit.is_empty():
 		_burst(hit["what"], hit["at"])
 		return
-	_people()
 	if step / delta < 0.35 and push == Vector3.ZERO:
 		still_t += delta
 		if still_t > 0.5 and n.y > 0.995:
@@ -358,24 +427,49 @@ func _hard(to: Vector3, v: Vector3) -> Dictionary:
 # --- people ---------------------------------------------------------------------------
 
 func _people() -> void:
-	if vel.length() < 2.5:
+	var old := Plant.on("ball_misses")
+	var go := Vector3(vel.x, 0, vel.z)
+	if go.length() < (2.5 if old else 0.9):
 		return
 	for p: Node3D in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("naresh"):
-		if _spare.has(p) or p in inside or p.global_position.distance_to(global_position) > r + 1.6:
+		if _spare.has(p) or p in inside or p in hands or p.global_position.distance_to(global_position) > r + 1.9:
 			continue
 		var l := p.global_position - global_position
 		var near := Vector3(l.x, clampf(0.0, l.y, l.y + 1.6), l.z)
-		if near.length() > r + 0.3 or float(p.get("knocked_t")) > 0.0:
+		if near.length() > r + (0.3 if old else TOUCH) or float(p.get("knocked_t")) > 0.0:
 			continue
+		if not old and Vector3(l.x, 0, l.z).normalized().dot(go.normalized()) < -0.3:
+			continue                     # it rolls away from them
 		var q := p as PlayerRig
 		if q != null and (q.seat != null or q.inside != null or q.bench != null or q.ladder != null or q.crane != null or q.taken_hold > 0.0):
 			continue
-		if q == null or r < SWALLOWS:
+		if q == null:
 			p.call("knock", vel * 0.5 + Vector3.UP * 2.5)
-			if q != null:
-				_spare[q] = 2.0
-			continue
-		swallow(q)
+		elif r < SWALLOWS or go.length() < 3.0:
+			bowl(q, go)
+		else:
+			swallow(q)
+
+
+## Off their feet, out of its way and it rolls on over the spot.
+func bowl(p: PlayerRig, go: Vector3) -> void:
+	if p.towing != null:
+		p.towing.let_go(p)
+	var d := go.normalized()
+	var beside := d.cross(Vector3.UP)
+	var to := p.global_position - global_position
+	beside *= 1.0 if beside.dot(to) >= 0.0 else -1.0
+	p.knock(d * clampf(go.length() * 0.55, 2.2, 7.0) + beside * 1.6 + Vector3.UP * clampf(2.4 + r, 2.5, 3.6))
+	bowled += 1
+	_spare[p] = 1.6
+	add_collision_exception_with(p)
+	p.add_collision_exception_with(self)
+	Sfx.play3d("splat", p.global_position, 0.0, 0.1, 0.8)
+	Sfx.play3d("gasp", p.global_position, 0.0)
+	SnowballBrow.puff(p.global_position + Vector3.UP * 0.9, 0.8)
+	print("[giant] P%d is bowled over, %.1f m across, %.1f m/s" % [p.index + 1, r * 2.0, go.length()])
+	if SnowballBrow.now != null:
+		SnowballBrow.now.bowled_over(p)
 
 
 func swallow(p: PlayerRig) -> void:
