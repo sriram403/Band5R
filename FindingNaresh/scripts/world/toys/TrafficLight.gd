@@ -9,14 +9,18 @@ extends Node3D
 ##   lorry and bus   throw slush over the head they drive out past: nobody there can read it until it is knocked clean
 ##   mashed buttons  the light flickers and everybody has something to say about it
 ##   sack off        the automatic is back, as mad as ever
+## Three levels, one table (LEVELS):
+##   easy    a short lane, three cars, one thing to find out: green here is red there, and somebody has to look (and the far
+##           head is under snow)
+##   medium  the long bus, the lorry, the pushy ones
+##   hard    a lorry and the bus have each swung out into the other side's way out: nobody leaves the lane past them. They have
+##           to come in, both, and swap in the passing place half way; only one fits there each way, so the light must let in
+##           just one (yellow shuts both ends), and the other player turns the stop/go sign in the passing place.
 ## Plants: light_same (both ends show the same), light_blind (they drive whatever it shows), light_no_back (nobody backs out).
 
 const Man := preload("res://scripts/world/JamDriver.gd")
 const LEN := 0.5                  ## m between two points of a car's line (Turning.STEP)
 const LONG := 300.0               ## m from the middle to where a car comes from
-const NARROW := 22.0              ## m from the middle the single lane goes
-const WIDE := 36.0                ## ... and from here on there are two again
-const STOP := 37.5                ## where they wait
 const LANE := 2.4
 const HIGH := 3.3                 ## m, the banks
 enum { RED, YELLOW, GREEN }
@@ -24,10 +28,18 @@ enum { NONE, BACK }
 const M := TrafficCar.Mind
 const LAMPS := [Color(1.0, 0.05, 0.04), Color(1.0, 0.72, 0.05), Color(0.10, 0.95, 0.30)]
 
-#            from, kind, paint, mind, m from the line to its nose
-const ROWS := [
-	[1, "hatch", 0, M.PASSIVE], [1, "truck", 4, M.CAREFUL], [1, "estate", 3, M.AGGRESSIVE],
-	[-1, "bus", 0, M.PASSIVE], [-1, "pickup", 1, M.AGGRESSIVE], [-1, "van", 2, M.CAREFUL], [-1, "hatch", 3, M.CARELESS]]
+## half: m from the middle the single lane goes; curve: the road's bend; bay: the passing place, m from the middle to its end;
+## cars: from, kind, paint, mind, swung out into the other lane
+const LEVELS := [
+	{"half": 11.0, "curve": [32.0, 5.0], "bay": 0.0, "bench": 3.0, "snow": true, "cars": [
+		[1, "hatch", 0, M.PASSIVE], [1, "estate", 3, M.CAREFUL], [-1, "pickup", 1, M.PASSIVE]]},
+	{"half": 22.0, "curve": [46.0, 7.0], "bay": 0.0, "bench": 6.0, "snow": false, "cars": [
+		[1, "hatch", 0, M.PASSIVE], [1, "truck", 4, M.CAREFUL], [1, "estate", 3, M.AGGRESSIVE],
+		[-1, "bus", 0, M.PASSIVE], [-1, "pickup", 1, M.AGGRESSIVE], [-1, "van", 2, M.CAREFUL], [-1, "hatch", 3, M.CARELESS]]},
+	{"half": 42.0, "curve": [76.0, 12.0], "bay": 11.0, "bench": 27.0, "snow": false, "cars": [
+		[1, "truck", 4, M.CAREFUL, true], [1, "hatch", 0, M.PASSIVE], [1, "estate", 3, M.AGGRESSIVE],
+		[-1, "bus", 0, M.PASSIVE, true], [-1, "van", 2, M.CAREFUL], [-1, "pickup", 1, M.AGGRESSIVE]]}]
+const BAY_STOP := 9.5             ## m past the middle: here they wait for the sign
 
 const SAYS := {
 	"wait": ["Anybody at the buttons?", "My tea's getting cold!", "Is it ever going to change?", "I can't see round the bend!"],
@@ -35,6 +47,10 @@ const SAYS := {
 	"snow": ["I can't see the light! There's snow on it!", "Knock the snow off, will you?"],
 	"snow_go": ["Can't see it, I'm going!"],
 	"alone": ["Nobody there? Then I'm going!"],
+	"swung": ["I swung out too far. Let me in first!", "I'm blocking the way out, I know!"],
+	"beside": ["Nobody gets out past him!", "He has to go in first!"],
+	"shut": ["How do I get out? You're in my lane!", "I can't get out, he's in the way!"],
+	"bay": ["Which way is the sign?", "Is it my turn or his?"],
 	"green": ["Finally!", "Here we go!", "Green! Thank you!"],
 	"rush": ["I can still make it!", "Yellow means faster!"],
 	"careful": ["Yellow! I'm stopping!"],
@@ -86,6 +102,8 @@ class Car extends TrafficCar:
 	var quiet := 0.0
 	var tune := -1.0
 	var said_thanks := false
+	var wrong := false             ## swung out into the lane the others come out by
+	var _gate := INF
 
 	func _kind() -> String:
 		return "truck" if kind == "bus" else kind
@@ -128,13 +146,13 @@ class Car extends TrafficCar:
 		return u() + body_half
 
 	func inside() -> bool:
-		return nose() > -STOP + 0.4 and u() - body_half < NARROW + 2.0
+		return nose() > -light.STOP + 0.4 and u() - body_half < light.NARROW + 2.0
 
 	func is_stuck() -> bool:
 		return false
 
 	func wave_prompt(p: PlayerRig) -> String:
-		return "" if gone or order == BACK or nose() < -STOP - 25.0 or u() > NARROW else super(p)
+		return "" if gone or order == BACK or nose() < -light.STOP - 25.0 or u() > light.NARROW else super(p)
 
 	## On: he goes, whatever the light says. Back: out of the lane, or a car's length if he is not in it.
 	func wave(on: bool) -> bool:
@@ -147,7 +165,7 @@ class Car extends TrafficCar:
 			else:
 				tell("no", 3)
 		else:
-			yes = light.send_back(self, minf(u() - 2.0, -STOP - 1.5 - body_half) if inside() else u() - 4.0)
+			yes = light.send_back(self, minf(u() - 2.0, light.refuge(self)) if inside() else u() - 4.0)
 		arm_yes = yes
 		arm_t = 2.5
 		if not yes:
@@ -179,7 +197,7 @@ class Car extends TrafficCar:
 		_new_t -= dt
 		if _new_t <= 0.0 and sees != _new:
 			sees = _new
-			if nose() <= -STOP + 0.4 and nose() > -STOP - 16.0:
+			if light.gate(self) - nose() < 16.0:
 				if sees == GREEN and wait_t > 3.0:
 					tell("green", 2)
 				elif sees == YELLOW:
@@ -192,6 +210,8 @@ class Car extends TrafficCar:
 	func _may() -> bool:
 		if Plant.on("light_blind") or let > 0.0:
 			return true
+		if nose() < -light.STOP + 0.4 and light.after_him(self):
+			return false
 		if sees == GREEN:
 			# the calm ones look first; round the bend nobody can
 			return not (mind <= Mind.CAREFUL and ahead is TrafficCar and (ahead as TrafficCar)._heading.dot(_heading) < 0.0 and free < 12.0)
@@ -254,12 +274,17 @@ class Car extends TrafficCar:
 				tell("person", 2, 4.0)
 
 	func _go_on(dt: float) -> void:
-		var d := -STOP - nose()
+		var gate: float = light.gate(self)
+		if gate != _gate:                 # a wave is good for one line
+			_gate = gate
+			let = 0.0
+			went_on = -1
+		var d := gate - nose()
 		var top := 11.0
-		if absf(u()) < STOP + 14.0:
+		if absf(u()) < light.STOP + 14.0:
 			top = 7.5 if rush else 4.3 if kind == "bus" else 5.4
 		top = minf(top, sqrt(2.0 * 3.0 * maxf(0.0, free - 0.9)))
-		if d > -0.4:                      # not in yet: the light counts
+		if d < 900.0:                     # a line before him: the light counts, or the sign in the passing place
 			rush = false
 			if not _may() and d * 2.0 * HARD_BRAKE > speed * speed - 0.5:
 				top = minf(top, sqrt(2.0 * 3.2 * maxf(0.0, d - 0.05)))
@@ -277,7 +302,7 @@ class Car extends TrafficCar:
 			_way = 1.0
 		if _touch_t > 0.0:
 			top = 0.0
-			if inside() and ahead is Camper and light.send_back(self, -STOP - 1.5 - body_half):
+			if inside() and ahead is Camper and light.send_back(self, light.refuge(self)):
 				tell("pushed", 3)        # the van shoves: that counts as well
 		speed = move_toward(speed, top, (HARD_BRAKE if top < speed else 2.0) * dt)
 		_line_s += speed * dt
@@ -285,7 +310,7 @@ class Car extends TrafficCar:
 		waiting = speed < 0.05
 		_facing(dt)
 		_chat()
-		if u() > NARROW + 4.0 + body_half and not said_thanks:
+		if u() > light.NARROW + 4.0 + body_half and not said_thanks:
 			said_thanks = true
 			light.out(self)
 		if nose() > LONG - 3.0:
@@ -306,16 +331,28 @@ class Car extends TrafficCar:
 			blare(1.1)
 			tell("van" if ahead is Camper else "mine" if light.shows(way) == GREEN else "yours", 3)
 		nose_t += dt
-		if nose_t > 1.6 and light.shows(way) == RED and not Plant.on("light_no_back"):
-			if light.send_back(self, -STOP - 1.5 - body_half):
+		if Plant.on("light_no_back"):
+			pass
+		elif (nose_t > 1.6 and light.shows(way) == RED) or (nose_t > 30.0 and (not ahead is Car or (ahead as Car).wrong or mind < (ahead as Car).mind or (mind == (ahead as Car).mind and way > 0))):
+			if light.send_back(self, light.refuge(self)):      # he sees red; or nobody helps them, and the calmer one gives in
 				return
 		if fmod(nose_t, 8.0) < dt and nose_t > 1.0:
 			honk()
 			tell("unsure" if light.shows(way) != GREEN else "van" if ahead is Camper else "mine", 2)
 
 	func _chat() -> void:
-		if nose() > -STOP - 9.0 and nose() < -STOP + 0.5 and speed < 0.1:
-			if sees == -2 and wait_t > 2.0:
+		if ahead is Car and (ahead as Car).wrong and (ahead as Car).way != way and free < 3.0 and speed < 0.1:
+			tell("shut", 2, 9.0)
+		var d: float = light.gate(self) - nose()
+		if d < 9.0 and speed < 0.1:
+			if nose() > -light.STOP + 1.0:
+				if wait_t > 3.0:
+					tell("bay", 1, 12.0)
+			elif wrong and wait_t > 3.0 and sees != GREEN:
+				tell("swung", 2, 14.0)
+			elif light.after_him(self) and wait_t > 5.0:
+				tell("beside", 1, 15.0)
+			elif sees == -2 and wait_t > 2.0:
 				tell("snow", 2, 9.0)
 			elif sees < 0 and wait_t > 5.0:
 				tell("dark", 1, 14.0)
@@ -396,6 +433,15 @@ class WaveHands extends JunctionJam:
 		_hands_tick(dt)
 
 
+var LEVEL := 1
+var L := {}
+var NARROW := 22.0                ## m from the middle the single lane goes
+var WIDE := 36.0                  ## ... and from here on there are two again
+var STOP := 37.5                  ## where they wait
+var BAY := 0.0                    ## the passing place: as wide as the road, so far from the middle; 0: none
+var sign_to := 0                  ## the stop/go sign there: green for those going this way, red for the others; 0: edge on
+var sign_area: Area3D
+var _sign: Node3D
 var road: Route
 var _far_m := PackedFloat32Array()      ## m from the middle, for each sample
 var mid := 0
@@ -432,7 +478,8 @@ static func gym(b: GymBuilder) -> Node3D:
 	Landscape.EXTENT = 1200.0
 	Landscape.setup(null, null, [], [])
 	b.network = RoadNetwork.new()
-	b.route = b._road("light_lane", [Vector2(-340, 0), Vector2(-150, 0), Vector2(-46, 0), Vector2(0, -7), Vector2(46, 0), Vector2(150, 0), Vector2(340, 0)], NAN, NAN)
+	var way: Array = LEVELS[b.level()]["curve"]
+	b.route = b._road("light_lane", [Vector2(-345, 0), Vector2(-170, 0), Vector2(-float(way[0]), 0), Vector2(0, -float(way[1])), Vector2(float(way[0]), 0), Vector2(170, 0), Vector2(345, 0)], NAN, NAN)
 	b.river = Route.new(PackedVector2Array([Vector2(-420, -520), Vector2(-300, -400), Vector2(-180, -330)]), false, Landscape.base_height, NAN, NAN, 40)
 	b.river.make_monotonic_descending()
 	Landscape.setup(b.network, b.river, [], [])
@@ -449,17 +496,24 @@ static func gym(b: GymBuilder) -> Node3D:
 	b.world.add_child(Landscape.build_road(b.route, 0.0))
 	b.world.add_child(Landscape.build_river())
 	b._world_edge()
-	var toy := build(b.world, b.route, int(b.route.nearest(0, -7)["index"]))
-	b.camper_spawn = Transform3D(Basis.looking_at(toy.along(-60.0), Vector3.UP), toy.spot(-66.0, LANE) + Vector3.UP * 0.8)
+	var toy := build(b.world, b.route, int(b.route.nearest(0, -float(way[1]))["index"]), b.level())
+	var s: float = toy.STOP
+	b.camper_spawn = Transform3D(Basis.looking_at(toy.along(-s - 24.0), Vector3.UP), toy.spot(-s - 28.5, LANE) + Vector3.UP * 0.8)
 	b.poi["camper_spawn"] = b.camper_spawn.origin
 	for k in 2:
-		b.player_spawns.append(Transform3D(Basis.looking_at(toy.along(-50.0), Vector3.UP), toy.spot(-54.0 - 1.5 * k, 6.4 + 1.3 * k) + Vector3.UP * 0.25))
+		b.player_spawns.append(Transform3D(Basis.looking_at(toy.along(-s - 12.0), Vector3.UP), toy.spot(-s - 16.5 - 1.5 * k, 6.4 + 1.3 * k) + Vector3.UP * 0.25))
 	return b.world
 
 
 ## The same at any road: `i` is the sample in the middle of the narrow piece, 310 m of road on both sides.
-static func build(parent: Node3D, r: Route, i: int) -> Node3D:
+static func build(parent: Node3D, r: Route, i: int, level := 1) -> Node3D:
 	var t := new()
+	t.LEVEL = level
+	t.L = LEVELS[level]
+	t.NARROW = t.L["half"]
+	t.WIDE = t.NARROW + 14.0
+	t.STOP = t.NARROW + 15.5
+	t.BAY = t.L["bay"]
 	t.name = "TrafficLight"
 	t.road = r
 	t.mid = i
@@ -504,13 +558,15 @@ func _ready() -> void:
 		_head(w)
 	_desk()
 	_lived_in()
+	if BAY > 0.0:
+		_stop_go()
 	var hands := WaveHands.new()
 	hands.name = "LightHands"
 	hands.process_physics_priority = 20
 	hands.add_to_group("jam")
 	add_child(hands)
 	var at := {1: 0.0, -1: 0.0}
-	for row in ROWS:
+	for row: Array in L["cars"]:
 		var c := Car.new()
 		c.light = self
 		c.name = "Light_%s%d" % [row[1], cars.size()]
@@ -521,16 +577,45 @@ func _ready() -> void:
 		c.configure(road, 4, road.point_count() - 4, mid, c.way)
 		add_child(c)
 		cars.append(c)
-		_place(c, -STOP - float(at[c.way]) - 0.1 - c.body_half)
-		at[c.way] = float(at[c.way]) + c.body_half * 2.0 + 1.3
+		c.wrong = row.size() > 4
+		_place(c, -STOP - (0.0 if c.wrong else float(at[c.way])) - 0.1 - c.body_half)
+		if not c.wrong:
+			at[c.way] = float(at[c.way]) + c.body_half * 2.0 + 1.3
+	if L["snow"]:
+		(heads[-1] as Head).cover(true)
 	_show()
+
+
+## m left of the middle a car drives there.
+func lane_at(x: float) -> float:
+	var out := smoothstep(NARROW, WIDE, absf(x))
+	return LANE * (maxf(out, 1.0 - smoothstep(BAY, BAY + 8.0, absf(x))) if BAY > 0.0 else out)
+
+
+## The line before him he may not cross by himself (his nose, m along his way); INF: none any more.
+func gate(c: Car) -> float:
+	if c.nose() <= -STOP + 0.4:
+		return -STOP
+	return BAY_STOP if BAY > 0.0 and c.nose() <= BAY_STOP + 0.4 else INF
+
+
+## Where he is out of everybody's way: back in the passing place, or behind the line he came over.
+func refuge(c: Car) -> float:
+	if BAY > 0.0 and c.nose() > BAY_STOP + 0.4:
+		return BAY_STOP - 0.3 - c.body_half
+	return -STOP - 1.5 - c.body_half
+
+
+## Somebody swung out stands beside him at the line, or is just going in: he first.
+func after_him(c: Car) -> bool:
+	return not c.wrong and cars.any(func(o: Car) -> bool: return o.wrong and not o.gone and o.way == c.way and o.u() - o.body_half < -STOP + 3.0)
 
 
 func _place(c: Car, u: float) -> void:
 	c._line = PackedVector3Array()
 	for k in int(LONG * 2.0 / LEN) + 1:
 		var x := float(k) * LEN - LONG
-		var p := spot(x * c.way, LANE * c.way * smoothstep(NARROW, WIDE, absf(x)))
+		var p := spot(x * c.way, lane_at(x) * c.way * (-1.0 if c.wrong and x < -NARROW else 1.0))
 		p.y = road.point(roundi(sample(x * c.way))).y + 0.05
 		c._line.append(p)
 	c._line_end = LONG * 2.0
@@ -561,6 +646,8 @@ func shows(way: int) -> int:
 
 ## What this driver can make out: the head at the line before him, in the lane the small lamps at its far end. -2: snow on it.
 func seen_by(c: Car) -> int:
+	if c.nose() > -STOP + 0.4 and gate(c) < 900.0:
+		return -1 if sign_to == 0 else GREEN if sign_to == c.way else RED
 	if c.nose() > -STOP + 0.4:
 		return (heads[-c.way] as Head).behind
 	if c.nose() < -STOP - 70.0:
@@ -732,6 +819,7 @@ func out(c: Car) -> void:
 		_slush(c)
 		h.cover(true)
 		print("[light] slush over the head at the %s end" % ("far" if c.way > 0 else "near"))
+	c.wrong = false
 	if c.trips == 0:
 		out_first += 1
 	if c.trips == 0 and out_first == cars.size():
@@ -771,6 +859,8 @@ func leave(c: Car) -> void:
 ## Back the other way, if the road there is free and not too many wait already.
 func come(c: Car) -> void:
 	c.away = 2.0
+	if LEVEL != 1 and out_first < cars.size():
+		return
 	var wait := cars.filter(func(o: Car) -> bool: return not o.gone and o.way == -c.way and o.nose() < -STOP + 1.0).size()
 	if wait >= 3 and c.kind != "bus":
 		return
@@ -806,19 +896,56 @@ func says(c: Car, about: String, rank: int, least := 0.0) -> void:
 
 # --- what stands there
 
+## m from the road's middle to the foot of the snow.
+func _foot(x: float) -> float:
+	var w := lerpf(2.45, 5.6, smoothstep(NARROW - 1.0, NARROW + 11.0, absf(x)))
+	return maxf(w, lerpf(5.3, 2.45, smoothstep(BAY + 1.0, BAY + 10.0, absf(x)))) if BAY > 0.0 else w
+
+
+## The round sign on its pole in the middle of the passing place: one face green, the other red. Whoever holds it turns it.
+func _stop_go() -> void:
+	var at := spot(0.0, 0.0)
+	var base := Node3D.new()
+	base.name = "StopGo"
+	add_child(base)
+	base.global_transform = Transform3D(Basis.looking_at(along(0.0), Vector3.UP), at)
+	base.add_child(Build.solid_cyl(0.035, 2.5, black, Vector3.UP * 1.25))
+	base.add_child(Build.sphere(0.5, snow_mat, Vector3(0, 0.02, 0), Vector3(1, 0.5, 1)))
+	_sign = Node3D.new()
+	_sign.position = Vector3.UP * 2.25
+	_sign.rotation.y = PI * 0.5
+	base.add_child(_sign)
+	_sign.add_child(Build.cyl(0.46, 0.05, black, Vector3.ZERO, Vector3(90, 0, 0), 24))
+	for s: float in [1.0, -1.0]:          # +Z faces those who come along the road: green at 0 degrees
+		var col: Color = LAMPS[GREEN] if s > 0.0 else LAMPS[RED]
+		_sign.add_child(Build.cyl(0.41, 0.02, ToonMat.make(col, 0.0, 0.5, col * 0.35), Vector3(0, 0, 0.03 * s), Vector3(90, 0, 0), 24))
+	sign_area = Build.interact_area(Vector3(0.5, 1.9, 0.5), Vector3(0, 1.6, 0), "Turn the sign", func(_p: PlayerRig) -> void: turn_sign(), "StopGoArea")
+	base.add_child(sign_area)
+
+
+func turn_sign() -> void:
+	sign_to = 1 if sign_to <= 0 else -1
+	Sfx.play3d("creak", _sign.global_position, 2.0)
+	_sign.create_tween().tween_property(_sign, "rotation:y", 0.0 if sign_to > 0 else PI, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	print("[light] the sign: green for those going %s" % ("away from the buttons" if sign_to > 0 else "towards the buttons"))
+
+
 ## One snow bank: steep to the lane, broad on top, and on the outside a slope to walk up.
 func _bank(side: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows: Array[PackedVector3Array] = []
-	for k in 85:
-		var x := float(k) - 42.0
-		var inner := lerpf(2.45, 5.6, smoothstep(NARROW - 1.0, 33.0, absf(x)))
+	var far := int(NARROW + 20.0)
+	for k in far * 2 + 1:
+		var x := float(k - far)
+		var inner := _foot(x)
+		# into the passing place one can walk down
+		var soft := 1.0 - smoothstep(4.0, 8.0, absf(x)) if BAY > 0.0 and side > 0.0 else 0.0
 		var bump := sin(x * 0.53 + side) * 0.5 + sin(x * 1.31 + side * 2.0) * 0.3
-		var h := (HIGH + bump * 0.35) * (1.0 - smoothstep(24.0, 41.0, absf(x)))
+		var h := (HIGH + bump * 0.35) * (1.0 - smoothstep(NARROW + 2.0, NARROW + 19.0, absf(x)))
 		var row := PackedVector3Array()
 		for q: Array in [[0.0, -0.1], [0.22, 0.45], [0.6, 0.86], [1.2, 1.0], [3.4, 0.98 + bump * 0.02], [5.2, 0.72], [9.4 + bump, -0.06]]:
-			var p := spot(x, side * (inner + float(q[0])))
+			var p := spot(x, side * (inner + float(q[0]) + soft * minf(float(q[0]) * 2.6, 3.2)))
 			p.y = road.point(mid).y + h * float(q[1]) + (-0.06 if float(q[1]) <= 0.0 else 0.03)
 			row.append(p)
 		rows.append(row)
@@ -919,7 +1046,7 @@ func _desk() -> void:
 	var d := Node3D.new()
 	d.name = "Desk"
 	add_child(d)
-	d.global_transform = Transform3D(Basis.looking_at(along(-44.0), Vector3.UP), spot(-43.0, 7.6))      # you face the lane as you press
+	d.global_transform = Transform3D(Basis.looking_at(along(-STOP - 6.5), Vector3.UP), spot(-STOP - 5.5, 7.6))      # you face the lane as you press
 	d.add_child(Build.solid_box(Vector3(0.62, 1.15, 0.4), black, Vector3(0, 0.95, 0)))
 	d.add_child(Build.solid_box(Vector3(0.16, 0.5, 0.16), grey, Vector3(0, 0.2, 0)))
 	d.add_child(Build.sphere(0.4, snow_mat, Vector3(0, 1.53, 0), Vector3(1, 0.22, 0.6)))
@@ -969,7 +1096,7 @@ func _lived_in() -> void:
 	var bench := Node3D.new()
 	bench.name = "Bench"
 	add_child(bench)
-	bench.global_transform = Transform3D(Basis.looking_at(spot(6, 0) - spot(6, -5), Vector3.UP) * Basis(Vector3.UP, 0.14), spot(6.0, -5.3) * Vector3(1, 0, 1) + Vector3.UP * (y + HIGH - 0.02))
+	bench.global_transform = Transform3D(Basis.looking_at(spot(L["bench"], 0) - spot(L["bench"], -5), Vector3.UP) * Basis(Vector3.UP, 0.14), spot(L["bench"], -5.3) * Vector3(1, 0, 1) + Vector3.UP * (y + HIGH - 0.02))
 	bench.add_child(Build.solid_box(Vector3(1.7, 0.07, 0.42), wood, Vector3(0, 0.46, 0)))
 	for s: float in [-0.68, 0.66]:
 		bench.add_child(Build.box(Vector3(0.1, 0.5, 0.36), wood, Vector3(s, 0.22, 0)))
@@ -977,10 +1104,11 @@ func _lived_in() -> void:
 	bench.add_child(Build.cyl(0.05, 0.24, black, Vector3(0.45, 0.62, 0.04), Vector3.ZERO, 10))
 	bench.add_child(Build.cyl(0.035, 1.25, wood, Vector3(1.35, 0.5, 0.25), Vector3(7, 0, -11), 8))
 	bench.add_child(Build.box(Vector3(0.34, 0.07, 0.05), black, Vector3(1.48, 1.12, 0.3), Vector3(7, 0, -11)))
-	for x: float in [-31.0, -19.5, -8.0, 5.5, 17.0, 30.5]:
+	for f: float in [-1.41, -0.89, -0.36, 0.25, 0.77, 1.39]:
+		var x := f * NARROW
 		for s: float in [1.0, -1.0]:
-			var at := spot(x + s * 1.7, s * (lerpf(2.45, 5.6, smoothstep(21.0, 33.0, absf(x))) + 0.75))
-			at.y = y + HIGH * (1.0 - smoothstep(24.0, 41.0, absf(x))) + 0.25
+			var at := spot(x + s * 1.7, s * (_foot(x + s * 1.7) + 0.95))
+			at.y = y + HIGH * (1.0 - smoothstep(NARROW + 2.0, NARROW + 19.0, absf(x + s * 1.7))) + 0.25
 			add_child(Build.cyl(0.035, 1.5, black, at, Vector3(s * 4.0 + x * 0.1, 0, x * 0.2), 6, "SnowPole"))
 	var fir := ToonMat.make(Color(0.20, 0.21, 0.21))
 	for k in 46:
