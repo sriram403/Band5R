@@ -264,7 +264,7 @@ func _van_gate(room: float) -> Array:
 	if not on_road and not on_verge:
 		return []
 	var long: float = float(v[2]) + car.body_half + room
-	var side: float = wide + car.half_width + 0.45
+	var side: float = wide + car.half_width + (0.7 if room > 2.0 else 0.45)      # the wider gap if there is one
 	return [float(v[0]) - long, float(v[0]) + long, lat - side, lat + side]
 
 
@@ -394,7 +394,7 @@ func _wants_off(s: float) -> void:
 	if car.speed > 0.1:
 		return
 	var van_stands := _seen_van != Vector3.INF
-	if _goes and (not _clear or (van_stands and _stood_t > 4.0 and _van_ahead(4.0))):
+	if _goes and not _clear:
 		_backs = true
 		_back_to = s - 6.0
 	elif not _goes and van_stands and s > _waits + 3.0:
@@ -538,6 +538,14 @@ func _van_ahead(m: float) -> bool:
 	return car._hits(car._probe_pose(m), Vector3(car._probe_width(), 1.1, m), false).any(func(n: Node3D) -> bool: return n is Camper)
 
 
+## Something in the way within `m` metres? Not the standing van its line leads past: looking straight ahead, a car in the
+## bend saw the van's edge and stopped beside it for good (2027-01-02, the van in the middle of the road).
+func _shut(m: float) -> bool:
+	if not _goes or not _clear or _seen_van == Vector3.INF or _van_key() != _seen_van or Plant.on("nails_one_verge"):
+		return car._blocked(m)
+	return car._hits(car._probe_pose(m), Vector3(car._probe_width(), 1.1, m), false).any(func(n: Node3D) -> bool: return not n is Camper)
+
+
 ## The van stands on the very strip they go round by: they wait well before it, so that it can pull out. A truck drove up
 ## to its nose and the two stood there (2026-12-30, opening_full). Once it stands, the line goes round it (`_way_past`).
 func _van_on_line() -> bool:
@@ -604,7 +612,7 @@ func _pull(delta: float) -> void:
 	if car._looked:
 		var van := car.get_tree().get_first_node_in_group("camper") as Camper
 		var comes := maxf(0.0, -van.linear_velocity.dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
-		var shut := car._blocked(4.0) or (comes > 0.5 and _van_ahead(5.0 + 2.0 * comes)) or (car.speed > 6.0 and car._blocked(12.0))
+		var shut := _shut(4.0) or (comes > 0.5 and _van_ahead(5.0 + 2.0 * comes)) or (car.speed > 6.0 and _shut(12.0))
 		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY)) or _van_beside(s)
 		if not shut:
 			_stood_t = 0.0
