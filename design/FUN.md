@@ -54,8 +54,20 @@ Not taken: a missed turning with a frozen waterfall (needs a second road; maybe 
 - **Skip to:** "a teleportation point so I can easily get to the scripted scenario we are setting ... so I don't waste time." They do one full test without it when the whole section up to the windmill is done.
 - Where they see it: P1's house being tuned, P1 -> P2 "about 80 %, good", P2's house now, P2 -> windmill in the traffic stage (TRAFFIC_NEXT.md). More ideas for P2's house are welcome (GYM_IDEAS.md).
 
+## After their second play (2027-01-02; the full list: design/ROUND_2027-01-02.md)
+- **Combine what is there:** "whatever we have in the world, you should have the mechanics around it ... not only creating mechanics, we also need to fit [them] into the world, and it should be obvious to match two different things and combine [them] into one thing."
+- **The two players talk inside the game:** the phone, typed messages.
+- Chests: only foreshadow ("maybe someone can open it"), no Naresh in the line; abandoned places are hinted at when you pass them.
+- The words on the screen and in the bubbles must fit what really happens at that moment.
+
 ## Played and judged (fill in after each play: fun / not fun / out)
 | What | When | Verdict |
 |---|---|---|
 | Cave with the horn | 2027-01-01 | out: "not useful" |
+| Shadow animals | 2027-01-02 | out: "I don't know what that is, it's not clear" |
+| Tub on a rope behind the van | 2027-01-02 | "I love that", but it must be seen that it can be attached: in the world now |
+| Old ladder, and the rest of the Try list | 2027-01-02 | "everything else is good": ladder in the world now |
+| Lift | 2027-01-02 | fun, should loop for ever, swing, take snowballs and ride back up |
+| Big snowball | 2027-01-02 | liked, but "takes too long", must answer E at once and knock both players over |
+| Trees at P2's house | 2027-01-02 | "I like this for now", much denser |
 | Bathtub, lift, snowball and the rest of the mountain | 2027-01-01 | "I love mostly whatever you built here"; each one still to be judged in the gym |

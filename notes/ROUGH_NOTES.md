@@ -4,6 +4,12 @@
 - Assumed: most of a test is the test. Reality: of 48 s, 36 were starting up, compiling and building the world. Habit: split the time before making anything faster.
 - Assumed: three reds after my change are mine, then "just dice". Reality: both guesses were made before running the old version beside it. Habit: old and new, same test, same minutes, three rounds each.
 
+## 2027-01-02, the round after their second play
+- Assumed: "the check passes, so P2's house is seen from the nails". Reality: a few pixels of roof, grey smoke on grey sky. Habit: look at the picture from the player's spot before the check is believed.
+- Assumed: two test batches with PLACES = 3 each fill six places. Reality: both took places 1 to 3 and three stood idle. Habit: look which places are taken, or give the second batch its own range.
+- Assumed: a check that the ball knocks a player over proves it. Reality: it passed with the old fault too (it came half a second late). Habit: put the fault back first.
+- Assumed: a wave sign is off when somebody stands before the car. Reality: the one who waves always stands there. Habit: leave the asker out of his own question.
+
 ## 2027-01-01, the ground that was not there
 - Assumed: P2 sticks on a slope, so make the slope gentler. Reality: same spot, same height after the change; the run used ground saved on disk from before.
   Habit: when a change to the ground changes nothing, look for "disk cache (used)" in the log first; a new class the ground reads goes into `GROUND_SCRIPTS` in the same edit.
