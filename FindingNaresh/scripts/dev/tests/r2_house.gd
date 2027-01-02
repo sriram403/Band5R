@@ -57,7 +57,7 @@ func _sight() -> void:
 			if Geometry2D.get_closest_point_to_segment(Vector2(xf.origin.x, xf.origin.z), BigWood.SIGHT[0], BigWood.SIGHT[1]).distance_to(Vector2(xf.origin.x, xf.origin.z)) < 25.0:
 				var size := xf.basis.get_scale()
 				all.append([Vector3(xf.origin.x, (xf.origin.y + box.end.y * size.y) - Landscape.ground(xf.origin.x, xf.origin.z), xf.origin.z), box.size.x * size.x * 0.5])
-	for e: Array in [["lit window", window], ["smoke", top]]:
+	for e: Array in [["lit window", window], ["smoke", top], ["pennant", house.to_global(Vector3(-3.0, 27.0, 2.2))]]:
 		for s: float in [-6.0, 0.0, 6.0]:
 			var eye := Roadworks.p(lane, s, 3.4, 1.65)
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, e[1], 1))

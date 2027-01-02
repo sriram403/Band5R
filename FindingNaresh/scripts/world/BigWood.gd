@@ -31,7 +31,7 @@ const YOUNG_APART := 2.1                    ## ... and between two young firs: o
 ## From P1's eyes at the nails (Roadworks.AT) to the house: no tree stands in this line, so its smoke and its lit window
 ## are seen from down there (the user, 2027-01-02). Half as wide as GAP says, at the nails and at the house.
 const SIGHT := [Vector2(-389, 1728), Vector2(-242, 1534)]
-const GAP := Vector2(15.0, 8.5)
+const GAP := Vector2(16.0, 15.0)
 const C_BARK := Color(0.25, 0.22, 0.21)
 const C_NEEDLE := Color(0.17, 0.30, 0.19)
 
@@ -451,7 +451,7 @@ func _hedge(b: LevelBuilder) -> void:
 					var p := a.lerp(c, (i + 0.5 * row + rng.randf_range(-0.15, 0.15)) / n) + Vector2(0, row * 1.25 + rng.randf_range(-0.2, 0.2))
 					var s := rng.randf_range(0.17, 0.235)          # 4.4 to 6 m
 					if in_gap(p, 1.0):
-						s *= 0.45                                  # low where P1 looks up from the nails; the brow hides the road there
+						s *= 0.32                                  # low where P1 looks up from the nails; the brow hides the road there
 					at_all.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)) * Basis.from_scale(Vector3(s * 1.45, s, s * 1.45)), at(p, -1.3)))
 					cols.append(C_NEEDLE.lerp(Color(0.22, 0.34, 0.24), rng.randf()))
 			var p3 := at(a)

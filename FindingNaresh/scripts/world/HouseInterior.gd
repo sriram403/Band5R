@@ -490,32 +490,33 @@ func _seen_from_below(rise: float) -> void:
 	m.distance_fade_min_distance = 50.0
 	m.distance_fade_max_distance = 130.0
 	var quad := QuadMesh.new()
-	quad.size = Vector2(6.5, 6.5)
+	quad.size = Vector2(13.0, 13.0)
 	var shine := Build.node(quad, m, Transform3D(Basis(), at + Vector3(0, 0, 1.2)), "AtticShine")
 	shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shine)
+	_pennant()
 	# the stove is lit: a tall plume, darker than the snow sky it stands against
 	var s := CPUParticles3D.new()
 	s.name = "ChimneySmoke"
 	s.position = Vector3(-1.3, WALL_H + rise + 1.1, -1.4)
-	s.amount = 130
-	s.lifetime = 15.0
-	s.preprocess = 15.0
-	s.direction = Vector3(0.22, 1, 0.05)
+	s.amount = 120
+	s.lifetime = 16.0
+	s.preprocess = 16.0
+	s.direction = Vector3(0.16, 1, 0.12)
 	s.spread = 5.0
-	s.gravity = Vector3(0.05, 0.0, 0.01)
-	s.initial_velocity_min = 1.7
-	s.initial_velocity_max = 2.2
+	s.gravity = Vector3(0.14, 0.0, 0.10)      # the wind that holds the pennant out
+	s.initial_velocity_min = 2.9
+	s.initial_velocity_max = 3.5
 	s.scale_amount_min = 0.8
 	s.scale_amount_max = 1.2
 	var grow := Curve.new()
-	grow.max_value = 6.0
-	grow.add_point(Vector2(0, 0.6))
-	grow.add_point(Vector2(1, 5.0))
+	grow.max_value = 16.0
+	grow.add_point(Vector2(0, 1.2))
+	grow.add_point(Vector2(1, 14.0))
 	s.scale_amount_curve = grow
 	var fade := Gradient.new()
-	fade.set_color(0, Color(0.25, 0.26, 0.30, 0.75))
-	fade.add_point(0.6, Color(0.33, 0.34, 0.38, 0.5))
+	fade.set_color(0, Color(0.13, 0.13, 0.16, 0.85))
+	fade.add_point(0.6, Color(0.20, 0.21, 0.24, 0.5))
 	fade.set_color(fade.get_point_count() - 1, Color(0.5, 0.51, 0.55, 0.0))
 	s.color_ramp = fade
 	var puff := SphereMesh.new()
@@ -531,6 +532,40 @@ func _seen_from_below(rise: float) -> void:
 	s.mesh = puff
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(s)
+
+
+## The red pennant on its mast by the gable, over the tops of the firs: the one red thing up there, seen from the whole road.
+func _pennant() -> void:
+	const TOP := 29.0
+	var foot := Vector3(-6.7, 0, -0.6)
+	_decor.add_child(Build.solid_cyl(0.13, TOP + 1.5, _mat(COAL), foot + Vector3.UP * (TOP - 1.5) * 0.5, Vector3.ZERO, "Mast"))
+	_decor.add_child(Build.sphere(0.24, _mat(WHITE), foot + Vector3.UP * (TOP + 0.1), Vector3.ONE, "MastKnob"))
+	var cloth := PlaneMesh.new()
+	cloth.orientation = PlaneMesh.FACE_Z
+	cloth.size = Vector2(9.0, 3.8)
+	cloth.subdivide_width = 18
+	cloth.subdivide_depth = 2
+	var code := Shader.new()
+	code.code = """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+void vertex() {
+	float u = UV.x;
+	VERTEX.y = VERTEX.y * mix(1.0, 0.25, u) - 0.9 * u * u + 0.25 * u * sin(u * 5.0 - TIME * 3.1);
+	VERTEX.z += 0.75 * u * sin(u * 8.0 - TIME * 5.2);
+}
+void fragment() {
+	ALBEDO = vec3(0.80, 0.03, 0.03);
+	EMISSION = vec3(0.34, 0.01, 0.01);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = code
+	# its foot on the mast, out along the wind, broadside to the nails
+	var turn := Basis(Vector3.UP, -atan2(0.6, 0.8))
+	var flag := Build.node(cloth, m, Transform3D(turn, foot + Vector3.UP * (TOP - 2.1) + turn.x * 4.6), "Pennant")
+	flag.extra_cull_margin = 2.0
+	add_child(flag)
 
 
 func _outside() -> void:
