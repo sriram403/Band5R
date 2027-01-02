@@ -4,5 +4,7 @@
 - What was built, tested and not: top of notes/CHANGE_LEDGER.md. Known faults: notes/TODO.md.
 - Way of working since 2027-01-01: every puzzle or mechanism first as a small thing on the Try list, the user says fun or not, then it goes into the world. FUN FIRST: design/FUN.md.
   Claude builds; GPT and Gemini only give ideas.
-- Next: their word on this round, then the frame rate with the denser wood (quiet PC). Once P1's house, P2's house, windmill is settled: the traffic stage (design/TRAFFIC_NEXT.md).
+- They played it on 2027-01-02 and said: "let's do the traffic thing next, then windmill". No verdict on the single parts was given.
+- **NOW: the traffic round**, in a new thread at their word. Branch `traffic` (local, on top of `mountain`), copy `join19`. All jobs: design/ROUND_TRAFFIC_2027-01-02.md. Three empty test places are wired and start (`r3_light`, `r3_bend`, `r3_toll`: 3 of 3); no helper has started yet.
+- Then the windmill (freshen the old proposal to design/FUN.md first). Still open: frame rate with the denser wood (quiet PC, ask the user first).
 - Only the newest state stands here, replaced each time. Before: notes/archive/HANDOFF_until_2026-12-31.md.

@@ -1,5 +1,8 @@
 {
  "map": {
+  "r3_light": "toy_light",
+  "r3_bend": "toy_bend",
+  "r3_toll": "toy_toll",
   "r2_house": "world",
   "r2_words": "traffic_yard",
   "m1_toy_tow": "toy_tow",
@@ -67,6 +70,9 @@
   "l14_nails_busy": 480
  },
  "old": [
+  "r3_light",
+  "r3_bend",
+  "r3_toll",
   "r2_house",
   "r2_words:R2_ONLY=PAST",
   "r2_words:R2_ONLY=CARD",

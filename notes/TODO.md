@@ -18,6 +18,7 @@ What was left over from List 17 waits for the final polish: `notes/POLISH.md`, "
 - The real racing wheel: set up and driven by them.
 
 ## Known faults, parked
+- **From the log of their play on 2027-01-02:** the van left standing at the nails, 12 cars stood behind it for the rest of that game and found no way past. Job "queue" in design/ROUND_TRAFFIC_2027-01-02.md.
 - Round of 2027-01-02, small: a hedge stands at the snow wall where nothing else should (`l12_waiting`); the goal line says "wave him back" while he waits for the van to be moved; the lift stands still after loading a save until the lever is pulled; P2 was thrown out of the tub when it was let go 2.4 m up; no typing on a controller, only phrases; saving with the tub on the hook not tried.
 - A bathtub dragged by the rope slides on into a player when it is hooked to the van; a first fix broke hooking it again.
 - Not run on the joined game: `m1_jump` STORY2, `l14_nails_busy`, `l14_nails`.
