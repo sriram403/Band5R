@@ -117,6 +117,7 @@ func _p2_home() -> void:
 	poi["p2_drive_mid"] = slab.position
 	MountainEcho.build(self)
 	BigWood.build(self, h)
+	preload("res://scripts/world/toys/OldLadder.gd").in_wood(self, h)
 	CableLift.build(self)
 
 

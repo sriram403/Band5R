@@ -18,7 +18,7 @@ const JUMPS := [
 ## THE LIST OF MECHANISMS, one line each: [id, name, its own small map (GymBuilder.GYMS) or "" for the mountain, what it is,
 ## then only if needed: what else is made ready (_ready_for, "" = nothing), where both stand and what they look at (x, z)].
 ## A small map that puts the players in the right place by itself needs the first four only:
-##	["shadow", "Shadow play", "toy_shadow", "What you do there."],
+##	["tow", "Tub on a rope", "toy_tow", "What you do there."],
 ## On the mountain: what lives from the long way down, the road's cars and the echo of the far side.
 const TRIES := [
 	["tub", "Bathtub", "", "Down the long slide, over the road three times.\n\nOn the mountain: the slide and the cars it flies over are the fun of it.", "", Mountain.RUN[0] + TUB_FROM, Mountain.RUN[0] + TUB_LOOK],
@@ -28,7 +28,6 @@ const TRIES := [
 	["wheel", "The wheel", "wheel", "P2 stands at the shed with the good wheel on top of a hill, P1 at the van with the flat at its foot. Fetch it, roll it, change it.\n\nA small map.", "_flat_below"],
 	["echo", "Echo", "", "Whistle from the lookout, the far side answers twice.\n\nOn the mountain: it is the mountain that answers.", "", Mountain.LOOKOUT + ECHO_FROM, Mountain.LOOKOUT + ECHO_LOOK],
 	["tow", "Tub on a rope", "toy_tow", "One drives the van, the other rides the bathtub behind it on a rope.\n\nA small map."],
-	["shadow", "Shadow animals", "toy_shadow", "Stand in the headlights and throw a giant shadow on the rock.\n\nA small map."],
 	["ladder", "Old ladder", "toy_ladder", "Carry it between you, lean it on a tree or a roof, climb.\n\nA small map."],
 ]
 

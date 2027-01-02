@@ -1,8 +1,8 @@
 {
  "map": {
   "m1_toy_tow": "toy_tow",
-  "m1_toy_shadow": "toy_shadow",
   "m1_toy_ladder": "toy_ladder",
+  "r2_ladder": "world",
   "m1_bubbles": "traffic_yard",
   "m1_leak": "traffic_yard",
   "m1_jackplace": "traffic_yard",
@@ -60,7 +60,8 @@
  },
  "old": [
   "m1_toy_tow",
-  "m1_toy_shadow",
+  "r2_ladder:M1=TREE",
+  "r2_ladder:M1=PLACES",
   "m1_toy_ladder",
   "m1_bubbles",
   "m1_leak",
@@ -158,6 +159,7 @@
  "retired": {
   "opening": "the opening before List 13; opening_full plays today's",
   "l13_out": "the van had no tarp then; l14_yard takes it off and drives out to the lane",
+  "m1_toy_shadow": "the shadow animals are out of the game (the user, 2027-01-02, point 25)",
   "r6_save": "needed one save file of Dec 25",
   "l10_float": "a one-time sweep for floating trucks, more than 7 minutes"
  },
