@@ -244,10 +244,22 @@ func tell() -> String:
 		way, car.lane_offset + car._dodge, _goes, _clear, _pts, _no]
 
 
+static var _still_at := Vector3.INF
+static var _still_ms := 0
+
+## How fast the van really goes: a van that has not moved for a second stands, whatever its speed reads. They believed the
+## number, took it for one that drives, and waited behind it for ever: 12 cars, over ten minutes (the user, 2027-01-02).
+static func van_v(van: Camper) -> Vector3:
+	if van.global_position.distance_to(_still_at) > 0.15:
+		_still_at = van.global_position
+		_still_ms = _gms()
+	return Vector3.ZERO if _gms() - _still_ms > 1000 and not Plant.on("nails_speed") else van.linear_velocity
+
+
 ## The van as it stands: metres along the way, metres left, and half of what it takes up along and across the road.
 func _van_box() -> Array:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
-	if van == null or van.linear_velocity.length() > 1.0:
+	if van == null or van_v(van).length() > 1.0:
 		return []
 	var n := -van.global_basis.z
 	n.y = 0.0
@@ -278,7 +290,10 @@ func _van_gate(room: float) -> Array:
 	var wide: float = v[3]
 	var on_road := absf(lat) - wide < 3.9
 	var on_verge := absf(lat - _side) - wide < 1.6 and absf(float(v[0])) < 34.0
-	if not on_road and not on_verge:
+	# right in front of this car, wherever that is: 50 m past the nails on the verge it was "in nobody's way", and the car
+	# behind it drove up to its doors (2027-01-02)
+	var before_me := wheel and float(v[0]) > along(car) and absf(lat - car.lane_offset - car._dodge) - wide < car.half_width + 0.5 and not Plant.on("nails_far_verge")
+	if not on_road and not on_verge and not before_me:
 		return []
 	var long: float = float(v[2]) + car.body_half + room
 	var side: float = wide + car.half_width + (0.7 if room > 2.0 else 0.45)      # the wider gap if there is one
@@ -536,7 +551,7 @@ func _van_leaves() -> bool:
 	if not is_instance_valid(van.driver):
 		_no_driver_ms = _gms()
 		return false
-	if van.linear_velocity.length() < 0.3 and _gms() - _no_driver_ms > SITS_MS:
+	if van_v(van).length() < 0.3 and _gms() - _no_driver_ms > SITS_MS:
 		return false
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING - along(car)
@@ -546,7 +561,7 @@ func _van_leaves() -> bool:
 ## On the verge, about to go back into the lane, and the van drives off right there: it goes first.
 func _van_beside(s: float) -> bool:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
-	if van == null or s < _out - 6.0 or s > _out + 4.0 or Plant.on("nails_leaves") or van.linear_velocity.dot(car.route.forward(int(car.progress))) * float(way) < 0.5:
+	if van == null or s < _out - 6.0 or s > _out + 4.0 or Plant.on("nails_leaves") or van_v(van).dot(car.route.forward(int(car.progress))) * float(way) < 0.5:
 		return false
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
@@ -576,7 +591,7 @@ func _shut(m: float) -> bool:
 func _van_on_line() -> bool:
 	var van := car.get_tree().get_first_node_in_group("camper") as Camper
 	if van == null or van.linear_velocity.length() > 6.0 or Plant.on("nails_nose") \
-			or (van.linear_velocity.length() <= 1.0 and not Plant.on("nails_one_verge")):
+			or (van_v(van).length() <= 1.0 and not Plant.on("nails_one_verge")):
 		return false
 	var w := Roadworks.where(car.route, van.global_position)
 	var m := (w.x / Route.SAMPLE_SPACING + Roadworks.AT - at()) * float(way) * Route.SAMPLE_SPACING
@@ -636,7 +651,7 @@ func _pull(delta: float) -> void:
 		return
 	if car._looked:
 		var van := car.get_tree().get_first_node_in_group("camper") as Camper
-		var comes := maxf(0.0, -van.linear_velocity.dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
+		var comes := maxf(0.0, -van_v(van).dot(car._heading)) if van != null and not Plant.on("nails_leaves") else 0.0
 		var shut := _shut(4.0) or (comes > 0.5 and _van_ahead(5.0 + 2.0 * comes)) or (car.speed > 6.0 and _shut(12.0))
 		_stop = shut or (s > _waits - 12.0 and not _may_go(TrafficCar.LOOK_EVERY)) or _van_beside(s)
 		if not shut:
@@ -706,6 +721,88 @@ func _go(what: Doing) -> void:
 ## The last thing before the car is put in its place.
 func lean(b: Basis) -> Basis:
 	return b
+
+
+# --- the van without its handbrake ------------------------------------------------------
+
+const BRAKE_OFF := "Hey! Your handbrake is off!"
+static var _leans := 0.0         ## s the van has leaned on a car
+static var _leaned_ms := 0
+static var _holds: Handbrake
+
+## Left without its handbrake it rolls back onto the nose of the car behind it, and neither ever moves again. After a moment
+## that driver gets out and pulls it. Each look of a car near the van.
+static func mind_van(c: TrafficCar) -> void:
+	if not Roadworks.spilled or c.speed > 0.3 or is_instance_valid(_holds) or not _on_it(c) or absf(along(c)) > 130.0 or Plant.on("nails_lean"):
+		return
+	var van := c.get_tree().get_first_node_in_group("camper") as Camper
+	if van == null or van.parking_brake or is_instance_valid(van.driver) or van.tyre.raised > 0.0 or van_v(van).length() > 0.3:
+		return
+	if not c._hits(Transform3D(Basis.looking_at(c._heading, Vector3.UP), c._pos + Vector3.UP * 1.0), Vector3(c.half_width * 2.0 + 0.8, 1.2, c.body_half * 2.0 + 1.6), false).any(func(n: Node3D) -> bool: return n is Camper):
+		return
+	_leans = _leans + TrafficCar.LOOK_EVERY if _gms() - _leaned_ms < 1000 else 0.0
+	_leaned_ms = _gms()
+	if _leans > 4.0:
+		_leans = 0.0
+		_holds = Handbrake.new()
+		_holds.car = c
+		_holds.van = van
+		c.get_parent().add_child(_holds)
+
+
+## The driver on the way to the van's nearer front door, and back.
+class Handbrake extends Node:
+	var car: TrafficCar
+	var van: Camper
+	var person: RoadPerson
+	var _t := 0.0
+	var _did := false
+
+	func _beside(z: float) -> Vector3:
+		var side := 1.0 if van.to_local(person.global_position).x > 0.0 else -1.0
+		return van.to_global(Vector3(side * 1.55, 0.0, z))
+
+	func _ready() -> void:
+		person = RoadPerson.make(car.look)
+		car.get_parent().add_child(person)
+		var right := Vector3(-car._heading.z, 0.0, car._heading.x)
+		person.global_position = car._pos + right * (car.half_width + 0.35)
+		person.global_position.y = car._surface(person.global_position)
+		person.reset_physics_interpolation()
+		Sfx.play3d("door_open", car._pos, -4.0)
+		CarBubble.say(car, NailStop.BRAKE_OFF, 5.0)
+		person.goal = _beside(2.4)
+		print("[nails] %s gets out to pull the van's handbrake" % car.name)
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		if not is_instance_valid(car) or not is_instance_valid(person) or _t > 25.0:
+			queue_free()
+			return
+		person.tick(delta, car._surface)
+		if _did:
+			if person.there() or _t > 20.0:
+				Sfx.play3d("door_close", person.global_position, -2.0)
+				person.queue_free()
+				queue_free()
+			return
+		if van.parking_brake or is_instance_valid(van.driver):
+			_home()
+		elif person.there() or _t > 12.0:
+			if van.to_local(person.global_position).z < 0.0 or _t > 12.0:
+				van.set_parking_brake(true)
+				_home()
+			else:
+				person.goal = _beside(-1.3)
+
+	func _home() -> void:
+		_did = true
+		_t = minf(_t, 12.0)
+		person.goal = car._pos + Vector3(-car._heading.z, 0.0, car._heading.x) * (car.half_width + 0.35)
+
+	func _exit_tree() -> void:
+		if is_instance_valid(person) and not person.is_queued_for_deletion():
+			person.leave()
 
 
 # --- standing there ------------------------------------------------------------------
